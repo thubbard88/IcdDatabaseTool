@@ -94,6 +94,13 @@ export interface SignalRequirement {
 }
 
 const TBD = '[TBD]';
+/** "Zero-order hold (assumed)" without what stands in brackets at its end. */
+export function withoutNote(label: string): string {
+  if (!label.endsWith(')')) return label;
+  const line = Math.max(...['\n', '\r', '\u2028', '\u2029'].map((x) => label.lastIndexOf(x))) + 1;
+  const at = label.indexOf('(', line);
+  return at < 0 ? label : label.slice(0, at).trimEnd();
+}
 const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs[xs.length - 1]);
 /** Subject of a requirement on publishers. "Each of" several, so that every one has to meet it and not just one of them. */
 const subject = (pubs: string[]) => (pubs.length > 1 ? `Each of ${list(pubs)}` : pubs[0] ?? TBD);
@@ -385,7 +392,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
       const method = methodOf(p, device);
       above.store = named(llr('020', u.device, `${u.device} software shall store ${source ? `the value of ${s.name}${source}` : `the received value of ${s.name}${from}`} in ${variable}.`, [...parents, ...own], 'Test'));
       llr('030', u.device,
-        `${u.device} software shall sample ${s.name}${source ?? from} at a rate of ${device?.sampling?.rateHz ?? TBD} Hz using ${method?.label.toLowerCase().replace(/\s*\(.*\)$/, '') ?? TBD}.`, s.endToEndMs === undefined ? parents : [hlr('065')], 'Analysis, Test');
+        `${u.device} software shall sample ${s.name}${source ?? from} at a rate of ${device?.sampling?.rateHz ?? TBD} Hz using ${method ? withoutNote(method.label.toLowerCase()) : TBD}.`, s.endToEndMs === undefined ? parents : [hlr('065')], 'Analysis, Test');
       above.stale = llr('040', u.device, `${u.device} software shall apply the stale and invalid handling of ${loss(m.id, '080')} and ${loss(m.id, '090')} to ${each ? 'the software variable of each path' : `software variable ${called(mapping)}`}.`, [loss(m.id, '080'), loss(m.id, '090')], 'Test');
     }
     const simulated = llr('050', 'Simulation', `The simulation shall exchange ${s.name}${source ?? from} with the ${u.device} model as ${each ? 'a simulation signal of its own for each path' : `simulation signal ${mapping?.simulation ?? TBD}`}.`, parents, 'Inspection');

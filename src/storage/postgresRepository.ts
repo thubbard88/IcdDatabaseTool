@@ -1,23 +1,25 @@
-import type { Answer, AuditSaid, GovernedAct, Question } from '../core/model/governed';
+import type { Answer, AuditSaid, Governed, GovernedAct, Question } from '../core/model/governed';
+import type { Baseline } from '../core/model/types';
 import type { InstanceDesign } from '../core/instances/types';
 import type { StoredProject, Content } from '../core/stored/storedProject';
 import { tidied } from '../core/bindings/data';
 import type { Connection } from './connection';
-import { NoHistory, readMark } from './governedHistory';
+import { NoHistory, readMark, releasedOf } from './governedHistory';
 import { checkFormat } from './jsonFiles';
 import { named } from '../core/stored/names';
-import { holdsDiscretes, holdsPaths } from './newerForms';
+import { holdsDiscretes, holdsPaths, needsOf, needWords, NEEDS_FROM, KNOWN_NEEDS, readNeeds, type Need } from './newerForms';
 import { same } from '../core/diff';
 import { opened } from '../core/stored/records';
 import { deepText, LIMITS, RECORD_PARTS, said, tell, tooDeep, tooLong, workingCopy } from '../core/stored/acts';
-import { ActRefused, answerTo, asGoverned, carryOut, editsIn, governedOf, isGoverned, NO_RIGHT, numbersOf, perform, standingOf, type Standing } from './postgresGoverned';
+import { ActRefused, answerTo, asGoverned, carryOut, editsIn, governedOf as governedBy, isGoverned, NO_RIGHT, numbersOf, perform, standingOf, type Standing as Stands } from './postgresGoverned';
 import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrationChanges, toIntegrationRows, type IntegrationRow } from './postgresIntegration';
 import { editsFor, knownAfter, knownNow, Overtaken, sameStamps, SERVER, stampsNow, stampText, unstorableIn, withListsOf, writeEdits, type Known, type TableEdit } from './postgresHeld';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, summedOf, toParts, toRows, unknownIn, unstorable, type Part, type Row, type Rows, type Summed } from './postgresRows';
+import { NEEDS_TAKEN } from './protection/needs';
 import { GOVERNED, GOVERNED_FROM, TAKES_DISCRETES, TAKES_LISTS } from './postgresProtection';
 import { RECORDS_FROM, SCHEMA, STEPS, TABLES, TABLES_FORMAT, TABLES_NEEDED } from './postgresTables';
 import { changeByWhole } from './byWhole';
-import { ConflictError, EMPTY, UnreachableError, unknownAccess, type Access, type Changed, type ChangeOptions, type Progress, type ProjectRepository, type Stored as StoredAs, unsure, type Work } from './repository';
+import { ConflictError, EMPTY, UnreachableError, unknownAccess, type Access, type Changed, type ChangeOptions, type Progress, type ProjectRepository, RefusedError, type Stored as StoredAs, unsure, type Work } from './repository';
 
 type Stored = StoredAs<StoredProject>;
 
@@ -52,8 +54,7 @@ export interface PostgresOptions {
 
 /** The database can be reached, but has no tables for the workbench yet, or older ones. */
 export class NotSetUpError extends Error {}
-/** The database does not let this account in. Trying again by itself could lock the account. */
-export class RefusedError extends UnreachableError {}
+export { RefusedError };
 
 /** Why the last event could not be read. What the files of a release say names no server and no account. */
 export function noMark(e: unknown): AuditSaid {
@@ -88,8 +89,29 @@ const FORMAT_DISCRETES = 6;
 export const NEW_DISCRETES = 'This project now holds a flight software variable of a discrete. Earlier versions of ICD Workbench cannot read one, so after this save they no longer open this project. Everybody who works on it has to update. Other projects in the database stay as they are.';
 /** Why a governed project cannot hold something yet. */
 const oldRules = (what: string, out: string) => `Nothing was written. The protection of governed projects in this database is of an older form, which does not take ${what}. Ask the administrator of the database to bring it up to date, with the script of "icd-workbench govern update". Or ${out}. Your edits are still in the workbench.`;
-/** The lowest form that a project can be stored in. */
-const formNeeded = (content: object) => (holdsDiscretes(content) ? FORMAT_DISCRETES : holdsPaths(content) ? FORMAT_NEWER : FORMAT);
+/** The lowest form that the variables of a project can be stored in. */
+const formOfVariables = (content: object) => (holdsDiscretes(content) ? FORMAT_DISCRETES : holdsPaths(content) ? FORMAT_NEWER : FORMAT);
+
+/**
+ * That of a project which says by name what is in it that earlier versions do not know (newerForms.ts), such as a release
+ * policy (#403). The names are in the part `needs`, and are read together with the number. No part of the project itself.
+ */
+const FORMAT_NEEDS = NEEDS_FROM;
+const NEEDS = 'needs';
+/** Asked before the save that is the first to store one of these. */
+export const newNeeds = (names: readonly string[]): string => names.map((n) => { const { what, harm } = needWords(n); return `This project now holds ${what}. Earlier versions of ICD Workbench ${harm}, so after this save they no longer open this project. Everybody who works on it has to update. Other projects in the database stay as they are.`; }).join('\n\n');
+/** The lowest form that a project can be stored in, which needs these. */
+const formNeeded = (content: object, needs: readonly string[]) => (needs.length ? FORMAT_NEEDS : formOfVariables(content));
+/** What a project is stored in with this content. It never goes back: what needed a name may still be asked for. */
+function raised(held: Pick<Held, 'format' | 'needs'>, target: object): Pick<Held, 'format' | 'needs'> {
+  const needs = needsOf(target, held.needs);
+  return { format: Math.max(held.format, formNeeded(target, needs)), needs };
+}
+/** Whether the server of a governed project takes a name from a save. A release policy comes by an act of its own. */
+const takesNeed = (protection: number, name: string) => name !== 'release-policy' && protection >= NEEDS_TAKEN[name as Need];
+/** What goes into the parts: the content, and from that form on what it needs. */
+const withNeeds = (content: Content, format: number, needs: readonly string[]): Content => (format < FORMAT_NEEDS ? content : { ...content, [NEEDS]: needs });
+const NEEDS_AT = `The parts of the project at ${NEEDS}`;
 
 const sqlState = (e: unknown) => (e as { code?: unknown }).code;
 const TABLE_NAMES = Object.values(TABLES).map((t) => t.table);
@@ -173,17 +195,30 @@ const READ_ROWS = TABLE_NAMES.map((t) => `select '${t}' as in_table, record, cop
 const hasRecords = async (c: Connection, tables = 0) => tables >= RECORDS_FROM || (await c.query('select to_regclass($1) is not null as there', [`${SCHEMA}.integration_records`])).rows[0].there as boolean;
 
 /** `marks` are those of integration records that are not read here, which a save puts back. */
-interface Held { id: string; format: number; content: Content; parts: Part[]; rows: Rows; records: IntegrationRow[]; newer?: number; marks: Content; standing?: Standing }
+interface Held { id: string; format: number; needs: readonly string[]; content: Content; parts: Part[]; rows: Rows; records: IntegrationRow[]; newer?: number; marks: Content; standing?: Standing }
 
 /** Its rows are seen, and it is governed, without a right for this account. */
 class NoRight extends Error {}
 interface Head { id: string; format: number; xmin: number; server: string; standing?: Standing }
 
+const HEAD = `select p.id, p.format, p.xmin::text as xmin, ${SERVER} as server, (select n.value::text from ${SCHEMA}.project_parts n where n.project_id = p.id and n.name = '${NEEDS}') as needs from ${SCHEMA}.projects p where p.name = $1`;
+/** Only a project whose form is known, so that no other is ever locked: the number, and each name. */
+const IS_KNOWN = `and p.format % ${GOVERNED_FROM} <= ${FORMAT_NEEDS} and not exists (select 1 from ${SCHEMA}.project_parts n, json_array_elements_text(case json_typeof(n.value) when 'array' then n.value else '[""]' end) as x where n.project_id = p.id and n.name = '${NEEDS}' and x = any ($2::text[]) is not true)`;
+
+/** How it stands, with what the server recorded of its releases. */
+interface Standing extends Stands { released: Record<string, number | null> }
+async function wholeStanding(c: Connection, name: string): Promise<Standing | undefined> {
+  const standing = await standingOf(c, name);
+  return standing && { ...standing, released: standing.releases ? await releasedOf(c, standing.project) : {} };
+}
+const governedOf = (s: Standing): Governed => ({ ...governedBy(s), released: s.released });
+
 /** The project itself, without what is in it. */
 async function headOf(c: Connection, name: string, lock = ''): Promise<Head | undefined> {
-  const standing = await standingOf(c, name);
+  const standing = await wholeStanding(c, name);
   // Only who may edit can lock the row. The functions of a governed project lock it by themselves.
-  const project = (await c.query(`select id, format, xmin::text as xmin, ${SERVER} as server from ${SCHEMA}.projects where name = $1 ${standing && !standing.mayEdit ? '' : lock}`, [name])).rows[0] as { id: string; format: number; xmin: string; server: string } | undefined;
+  const locked = lock && !(standing && !standing.mayEdit) ? (await c.query(`${HEAD} ${IS_KNOWN} ${lock} of p`, [name, KNOWN_NEEDS])).rows[0] : undefined;
+  const project = (locked ?? (await c.query(HEAD, [name])).rows[0]) as { id: string; format: number; xmin: string; server: string; needs: string | null } | undefined;
   if (!project) return undefined;
   let { format } = project;
   if (isGoverned(format)) {
@@ -191,17 +226,25 @@ async function headOf(c: Connection, name: string, lock = ''): Promise<Head | un
     format -= GOVERNED_FROM;
   }
   // Before the rest: records in a newer form may make no sense here.
-  checkFormat(format, 'The format of the project', FORMAT_DISCRETES);
+  checkFormat(format, 'The format of the project', FORMAT_NEEDS);
+  // The row is as it is now, but where this one waited for it, another table was read as it stood before. Asked again, with the lock.
+  if (locked && project.needs === null && format >= FORMAT_NEEDS) project.needs = (await c.query(HEAD, [name])).rows[0].needs as string | null;
+  readNeeds(project.needs === null ? undefined : JSON.parse(project.needs), format, NEEDS_AT);
+  // It was made, or mended, between the two questions.
+  if (lock && !locked && !(standing && !standing.mayEdit)) return headOf(c, name, lock);
   return { id: project.id, format, xmin: Number(project.xmin), server: project.server, standing };
 }
 
 /** The project as `change`, `load` and the watch work with it. `sum` is of its content, once somebody asked for the revision. */
-interface Seen extends Head { known: Known; content: Content; marks: Content; sum?: Summed; before?: Summed }
+interface Seen extends Head { known: Known; needs: readonly string[]; content: Content; marks: Content; sum?: Summed; before?: Summed }
 
 function seenAs(head: Head, known: Known, before?: Seen): Seen {
-  const { content, marks } = known.newer === undefined ? { content: known.design, marks: {} } : apartMarks(known.design);
+  // Once more: while this one waited for the lock, somebody can have stored what is not known here.
+  const { [NEEDS]: said, ...design } = known.design;
+  const needs = readNeeds(said, head.format, NEEDS_AT);
+  const { content, marks } = known.newer === undefined ? { content: design, marks: {} } : apartMarks(design);
   const whole = { ...content, ...known.lists, ...(known.newer === undefined ? {} : { integrationNewer: known.newer }) };
-  return { ...head, known, marks, content: head.standing ? asGoverned(whole, head.standing) : whole, before: before && (before.sum ?? before.before) };
+  return { ...head, known, needs, marks, content: head.standing ? asGoverned(whole, head.standing) : whole, before: before && (before.sum ?? before.before) };
 }
 /** With `from`, only what others wrote since is read. */
 async function see(c: Connection, name: string, tables: number, lock = '', from?: Seen): Promise<Seen | undefined> {
@@ -215,7 +258,7 @@ function revisionSeen(seen: Seen): string {
   return seen.sum.revision;
 }
 /** A right that is taken away changes no row of the project, but it is an event. */
-const stampWith = (stamps: Record<string, string>, standing: Standing | undefined) => (standing ? `${stampText(stamps)}:${standing.events}` : stampText(stamps));
+const stampWith = (stamps: Record<string, string>, standing: Stands | undefined) => (standing ? `${stampText(stamps)}:${standing.events}` : stampText(stamps));
 
 async function read(c: Connection, name: string, tables: number, lock = ''): Promise<Held | undefined> {
   const project = await headOf(c, name, lock);
@@ -229,18 +272,26 @@ async function read(c: Connection, name: string, tables: number, lock = ''): Pro
   const records = (await hasRecords(c, tables))
     ? (await c.query(`select kind, id, data::text as data from ${SCHEMA}.integration_records where project_id = $1`, [project.id])).rows as unknown as IntegrationRow[] : [];
   const { lists, newer } = fromIntegrationRows(records);
-  const design = fromRows(parts, rows);
+  const { [NEEDS]: said, ...design } = fromRows(parts, rows);
+  const needs = readNeeds(said, project.format, NEEDS_AT);
   const { content, marks } = newer === undefined ? { content: design, marks: {} } : apartMarks(design);
   const whole = { ...content, ...lists, ...(newer === undefined ? {} : { integrationNewer: newer }) };
-  return { id: project.id, format: project.format, content: standing ? asGoverned(whole, standing) : whole, parts, rows, records, newer, marks, standing };
+  return { id: project.id, format: project.format, needs, content: standing ? asGoverned(whole, standing) : whole, parts, rows, records, newer, marks, standing };
 }
 
 /** Marks of integration records in a newer form were not given out, and stay. */
 const withMarks = (content: Content, marks: Content): Content => (Object.keys(marks).length ? { ...content, lastChanged: { ...(content.lastChanged as Content | undefined), ...marks } } : content);
 
-async function write(c: Connection, id: string, held: Pick<Held, 'parts' | 'rows' | 'records' | 'newer' | 'marks'>, content: Content): Promise<void> {
-  const design = withMarks(designPart(content), held.marks);
-  const parts = toParts(design);
+/** A release policy is kept to the letter, in whatever words SQL or a newer version wrote it, for as long as it says the same. */
+const asItStands = (part: Part, held: Part[]): Part => {
+  const was = part.name === 'releasePolicy' ? held.find((x) => x.name === part.name && x.kind === 'value') : undefined;
+  return was && JSON.stringify(JSON.parse(was.value!)) === part.value ? was : part;
+};
+
+/** `form` is what the project is stored in by then. */
+async function write(c: Connection, id: string, held: Pick<Held, 'parts' | 'rows' | 'records' | 'newer' | 'marks'>, content: Content, form: Pick<Held, 'format' | 'needs'>): Promise<void> {
+  const design = withNeeds(withMarks(designPart(content), held.marks), form.format, form.needs);
+  const parts = toParts(design).map((p) => asItStands(p, held.parts));
   const rows = toRows(design, held.rows);
   // Rows in a newer format stay as they are.
   const records = held.newer === undefined ? toIntegrationRows(content, held.records) : held.records;
@@ -305,7 +356,7 @@ const WRITTEN = ['projects', 'project_parts', ...TABLE_NAMES, 'integration_recor
 async function accessOn(c: Connection, user: string, project: string): Promise<Access> {
   const { server_reads, edit } = (await c.query(RIGHTS, [SCHEMA, WRITTEN])).rows[0] as { server_reads: boolean; edit: boolean | null };
   if (server_reads) return { edit: false, why: 'The database lets this account only read at the moment, for example because the server is a standby copy. Connect to a server that takes changes, or ask whoever runs the database.' };
-  const standing = await standingOf(c, project);
+  const standing = await wholeStanding(c, project);
   const governed = standing && { governed: governedOf(standing) };
   if (standing && !standing.mayEdit) return { edit: false, why: `You can read this project. Editing needs the right to edit. Ask the project manager to give it to the account "${user}".`, ...governed };
   if (edit === false) return { edit: false, why: `You can read this project. Editing needs the right to edit. Ask whoever runs the database to give it to the account "${user}".`, ...governed };
@@ -325,13 +376,19 @@ const NOT_STORABLE = 'holds a character that a PostgreSQL database cannot store 
 /** The screens name an accepted warning by the names of LRUs and buses, and the server keeps it by their IDs. */
 function inStoredNames(act: GovernedAct, content: Content): GovernedAct {
   if (act.kind !== 'withdraw' && act.kind !== 'release') return act;
+  if (act.kind === 'release') return { ...act, release: decidedInStored(act.release, content) };
+  return { ...act, finding: storedFinding(content)(act.finding) };
+}
+function storedFinding(content: Content): (finding: string) => string {
   const kept = (content.dispositions ?? []) as { finding: string }[];
   const shown = named(opened(content as unknown as StoredProject)).dispositions ?? [];
-  const stored = (finding: string) => kept[shown.findIndex((d) => d.finding === finding)]?.finding ?? finding;
-  if (act.kind === 'withdraw') return { ...act, finding: stored(act.finding) };
-  const { validation } = act.release;
-  if (!validation?.decisions) return act;
-  return { ...act, release: { ...act.release, validation: { ...validation, decisions: validation.decisions.map((d) => ({ ...d, finding: stored(d.finding) })) } } };
+  return (finding) => kept[shown.findIndex((d) => d.finding === finding)]?.finding ?? finding;
+}
+function decidedInStored<R extends Pick<Baseline, 'validation'>>(release: R, content: Content): R {
+  const { validation } = release;
+  if (!validation?.decisions?.length) return release;
+  const stored = storedFinding(content);
+  return { ...release, validation: { ...validation, decisions: validation.decisions.map((d) => ({ ...d, finding: stored(d.finding) })) } };
 }
 
 export class PostgresRepository implements ProjectRepository<StoredProject> {
@@ -427,20 +484,26 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
   /** Says so before the save that changes the tables, which shuts older versions out. */
   conversion(project?: StoredProject): Promise<string | undefined> {
     if (!project) return Promise.resolve(undefined);
-    const [records, needed] = [holdsIntegration(tidied(project)), formNeeded(project)];
-    if (!records && needed === FORMAT) return Promise.resolve(undefined);
+    const [records, needed, names] = [holdsIntegration(tidied(project)), formOfVariables(project), needsOf(project)];
+    if (!records && needed === FORMAT && !names.length) return Promise.resolve(undefined);
     return this.run(async (c) => {
       const format = await tablesFormat(c);
       if (format < TABLES_NEEDED) return undefined;
       // Nobody has a project open that is not there yet.
-      const stored = needed > FORMAT ? (await c.query(`select format from ${SCHEMA}.projects where name = $1`, [this.name])).rows[0]?.format as number | undefined : undefined;
+      const row = needed > FORMAT || names.length ? (await c.query(HEAD, [this.name])).rows[0] as { format: number; needs: string | null } | undefined : undefined;
+      const stored = row?.format;
       // One that is governed is closed already to the versions that do not know units and paths.
       const governed = stored !== undefined && isGoverned(stored);
       const from = stored === undefined ? Infinity : governed ? Math.max(stored - GOVERNED_FROM, FORMAT_NEWER) : stored;
-      if (governed && from >= needed) return undefined;
-      // The save is refused, and says why. To ask first whether older versions may be shut out would be for nothing.
-      if (governed && needed === FORMAT_DISCRETES && ((await c.query(`select format from ${GOVERNED}.meta`)).rows[0]?.format as number) < TAKES_DISCRETES) return undefined;
-      const asked = [...(records && format < TABLES_FORMAT ? [NEW_TABLE] : []), ...(from < needed ? [needed === FORMAT_DISCRETES ? NEW_DISCRETES : NEW_VARIABLES] : [])];
+      const had = row?.needs ? JSON.parse(row.needs) as unknown : [];
+      const added = row && Array.isArray(had) ? names.filter((n) => !had.includes(n)) : [];
+      if (governed) {
+        if (from >= needed && !added.length) return undefined;
+        // The save is refused, and says why. To ask first whether older versions may be shut out would be for nothing.
+        const rules = (await c.query(`select format from ${GOVERNED}.meta`)).rows[0]?.format as number;
+        if (from < needed && needed === FORMAT_DISCRETES && rules < TAKES_DISCRETES || added.some((n) => !takesNeed(rules, n))) return undefined;
+      }
+      const asked = [...(records && format < TABLES_FORMAT ? [NEW_TABLE] : []), ...(from < needed ? [needed === FORMAT_DISCRETES ? NEW_DISCRETES : NEW_VARIABLES] : []), ...(added.length ? [newNeeds(added)] : [])];
       return asked.length ? asked.join('\n\n') : undefined;
     }).catch((e) => { throw this.explain(e, 'save'); });
   }
@@ -526,11 +589,12 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     if (holdsIntegration(target) && !(await hasRecords(c, tables))) throw new NoTable();
     if (seen.standing) return this.putOnGoverned(c, seen, seen.standing, target, over, tables);
 
-    const design = withMarks(target, seen.marks);
+    const needs = needsOf(target, seen.needs);
+    const format = Math.max(seen.format, formNeeded(target, needs));
+    const design = withNeeds(withMarks(target, seen.marks), format, needs);
     const edits = editsFor(known, design);
     if (!edits.length) return { now: seen, over, made: false };
     await this.writeRows(c, seen.id, edits);
-    const format = Math.max(seen.format, formNeeded(target));
     const { xmin } = (await c.query(`update ${SCHEMA}.projects set format = $2, saved_at = now(), saved_by = current_user where id = $1 returning xmin::text as xmin`, [seen.id, format])).rows[0] as { xmin: string };
     const head = { id: seen.id, format, xmin: Number(xmin), server: seen.server };
     const now = seenAs(head, knownAfter(known, edits, design, head.xmin), seen);
@@ -541,8 +605,9 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
 
   private async putOnGoverned(c: Connection, seen: Seen, standing: Standing, target: Content, over: boolean, tables: number): Promise<{ refused: string } | { refused?: undefined; now: Seen; over: boolean; made: boolean }> {
     let edits: TableEdit[] = [];
+    const form = raised(seen, target);
     const done = await this.withServer(c, seen, standing, target, {
-      differs: (edit) => { edits = editsFor(seen.known, withMarks(workingCopy(edit), seen.marks), KEPT_BY_SERVER); return edits.length > 0; },
+      differs: (edit) => { edits = editsFor(seen.known, withNeeds(withMarks(workingCopy(edit), seen.marks), form.format, form.needs), KEPT_BY_SERVER); return edits.length > 0; },
       write: () => this.writeRows(c, seen.id, edits),
     });
     if (done.refused !== undefined) return done;
@@ -575,16 +640,18 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
       if (holdsIntegration(target) && !(await hasRecords(c, tables))) throw new NoTable();
       if (held?.standing) return this.publishGoverned(c, held, held.standing, target, revision, tells, tables);
       // It never goes back: what was stored with a unit or a path may still be asked for.
-      const format = Math.max(held?.format ?? FORMAT, formNeeded(target));
+      const needs = needsOf(target, held?.needs);
+      const format = Math.max(held?.format ?? FORMAT, formNeeded(target, needs));
       const id = held?.id ?? ((await c.query(`insert into ${SCHEMA}.projects (name, format) values ($1, $2) returning id`, [this.name, format])).rows[0].id as string);
-      await write(c, id, held ?? { parts: [], rows: {}, records: [], marks: {} }, target);
+      await write(c, id, held ?? { parts: [], rows: {}, records: [], marks: {} }, target, { format, needs });
       await c.query(`update ${SCHEMA}.projects set format = $2, saved_at = now(), saved_by = current_user where id = $1`, [id, format]);
     }
     return { revision, stamp: await this.readStamp(c, tables), extras: unknownIn(target) };
   }
 
   private async publishGoverned(c: Connection, held: Held, standing: Standing, target: Content, revision: string, tells: boolean, tables: number): Promise<Published> {
-    const done = await this.withServer(c, held, standing, target, { differs: (edit) => editsIn(held.content, edit), write: (edit) => write(c, held.id, withoutRecords(held), workingCopy(edit)) });
+    const form = raised(held, target);
+    const done = await this.withServer(c, held, standing, target, { differs: (edit) => form.needs !== held.needs || editsIn(held.content, edit), write: (edit) => write(c, held.id, withoutRecords(held), workingCopy(edit), form) });
     if (done.refused !== undefined) return { revision: '', stamp: '', extras: {}, refused: done.refused };
     const now = (await read(c, this.name, tables))!;
     // The server puts in its own time, and the account for the name. Then what is stored is not what was handed in. Whoever does not
@@ -598,21 +665,26 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
    * A save of a governed project: the edits go into the working copy, and what was done is asked of the server. All of it, or none.
    * `by` finds out whether the edits hold anything for the working copy, and writes them.
    */
-  private async withServer(c: Connection, held: Pick<Held, 'id' | 'format' | 'content'>, standing: Standing, target: Content, by: { differs(edit: Content): boolean; write(edit: Content): Promise<void> }): Promise<{ refused: string } | { refused?: undefined; acted: boolean }> {
+  private async withServer(c: Connection, held: Pick<Held, 'id' | 'format' | 'needs' | 'content'>, standing: Standing, target: Content, by: { differs(edit: Content): boolean; write(edit: Content): Promise<void> }): Promise<{ refused: string } | { refused?: undefined; acted: boolean }> {
     // Form 1 of the server's rules would refuse the whole save, in words that say nothing.
     const lists = (target as { symbolLists?: { id: string; file?: string }[] }).symbolLists ?? [];
     if (lists.length && standing.format < TAKES_LISTS) throw new Error(oldRules('lists of names', 'remove the list of names under the endpoint again'));
     const large = lists.find((x) => JSON.stringify(x).length > LIMITS.list);
     if (large) throw new Error(`Nothing was written. The list of names from ${large.file} is longer than a governed project takes: ${said(LIMITS.list)} characters as it is stored. Take a list with fewer names. Your edits are still in the workbench.`);
     const told = tell(held.content, target);
+    // Before the names of what is new in it: a release policy is refused as the rule that it is.
     if (told.refused !== undefined) throw new Error(`Nothing was written. ${told.refused}`);
-    const { acts, edit } = told;
+    // Each name has a form of the protection from which on the server knows it. See protection/needs.ts.
+    const more = needsOf(target, held.needs).filter((n) => !held.needs.includes(n) && !takesNeed(standing.format, n));
+    if (more.length) throw new Error(oldRules(more.map((n) => needWords(n).what).join(' and '), 'take it out again'));
+    const { edit } = told;
+    const acts = told.acts.map((a) => (a.kind === 'release' ? { ...a, release: decidedInStored(a.release, target) } : a));
     const edits = by.differs(edit);
     if (edits && !standing.mayEdit) throw new Error(`Nothing was written. This project is governed, and the account "${this.options.user}" has no right to edit it. Your edits are still in the workbench.`);
     const bad = unstorable(acts.map((a): Part => ({ name: a.kind === 'commit' ? `The commit ${a.record.rev}` : a.kind === 'decide' ? 'The accepted warning' : a.kind === 'release' ? 'The release' : 'The approval', kind: 'value', value: JSON.stringify(a) })), {});
     if (bad) throw new Error(`Nothing was written. ${bad} ${NOT_STORABLE}`);
     for (const a of acts) { const long = tooLong(a, held.content.committed); if (long) throw new Error(`Nothing was written. ${long}`); }
-    if (standing.format < TAKES_DISCRETES && formNeeded(target) === FORMAT_DISCRETES) throw new Error(oldRules('flight software variables of discretes', 'take the names of discretes for Flight software and Simulation out again'));
+    if (standing.format < TAKES_DISCRETES && formOfVariables(target) === FORMAT_DISCRETES) throw new Error(oldRules('flight software variables of discretes', 'take the names of discretes for Flight software and Simulation out again'));
     const deep = edits && Object.entries(workingCopy(edit)).find(([, v]) => tooDeep(v))?.[0];
     if (deep) throw new Error(`Nothing was written. ${deepText(`Something in "${deep}"`)} Your edits are still in the workbench.`);
     await c.query('savepoint before');
@@ -620,7 +692,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
       // Before the acts: whoever wrote the edits of a commit is an author of it, and not of the next one.
       if (edits) {
         await by.write(edit);
-        await c.query(`update ${SCHEMA}.projects set format = $2 where id = $1`, [held.id, GOVERNED_FROM + Math.max(held.format, formNeeded(target))]);
+        await c.query(`update ${SCHEMA}.projects set format = $2 where id = $1`, [held.id, GOVERNED_FROM + raised(held, target).format]);
       }
       await perform(c, standing, acts);
     } catch (e) {

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { approvalBlocker, approvalStates, approve, approvedRevision, askFor, NOT_VERIFIED, removeApproval, roleProblem, stopAsking } from '../../core/approvals';
+import { approvalBlocker, approvalStates, approve, approvedRevision, askFor, NOT_VERIFIED, removeApproval, roleProblem, stopAsking, underOtherPolicy } from '../../core/approvals';
 import { candidateOf, type Candidate } from '../../core/baselines';
 import { checkedHistory } from '../../core/checks';
 import { Go } from '../lib/router';
@@ -9,6 +9,8 @@ import { useProject } from '../model/store';
 import type { ApprovalRecord, Project } from '../../core/model/types';
 import { ReleaseRule } from './ReleaseRule';
 import { Approvals } from './governed/Approvals';
+import { GovernedPolicy } from './governed/Policy';
+import { SecondCheck } from './governed/SecondCheck';
 import { Panel } from './ui';
 import { useChanged, useUnapplied } from './Unapplied';
 import { localDay } from '../../core/day';
@@ -25,7 +27,9 @@ const givenBy = (p: Project, saved: Project, r: ApprovalRecord) => <>{r.name ? <
 /** Who has approved the design as it is now, and who approved something it no longer is. */
 export function ApprovalsPanel() {
   const { governed } = useProject().source;
-  return governed ? <Approvals g={governed} /> : <RecordedApprovals />;
+  if (!governed) return <RecordedApprovals />;
+  // In a governed project the policy is a rule of the server, so it is changed there and at once.
+  return <><GovernedPolicy g={governed} /><SecondCheck g={governed} /><Approvals g={governed} /></>;
 }
 
 function RecordedApprovals() {
@@ -81,7 +85,7 @@ function RecordedApprovals() {
                         : <span className="warn">Not approved for the design as it is now</span>}
                       {s.earlier.map((r) => (
                         <div key={r.checksum} className="muted" style={{ marginTop: 6 }}>
-                          No longer counts, because the design has changed since: {givenBy(project, saved, r)}{' '}
+                          No longer counts, because {underOtherPolicy(project, r) ? 'the release policy is another one now' : 'the design has changed since'}: {givenBy(project, saved, r)}{' '}
                           <button type="button" className="btn" style={small} aria-label={`Remove the record of ${s.role} for ${r.revision}`} onClick={() => update((p) => removeApproval(p, r))}>Remove</button>
                         </div>
                       ))}

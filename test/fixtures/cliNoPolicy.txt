@@ -1,0 +1,1145 @@
+$ icd-workbench export <project>
+icd-workbench <version>, export: <project>, working copy dece99b056d62078770141bb
+
+Files
+  generated-requirements.csv: made, sha256 <sha>
+  icd-checks-report.csv: made, sha256 <sha>
+  latency-report-working-f89ce4e1.csv: made, sha256 <sha>
+  latency-report-working-f89ce4e1.pdf: made, sha256 <sha>
+
+Nothing was written. Name a folder with --out to write the files.
+
+4 files made, 0 skipped, 0 left out, 0 failed.
+Result: ok (exit code 0).
+exit 0
+
+$ icd-workbench export <project> --json
+{
+  "format": "icd-workbench-cli",
+  "formatVersion": 1,
+  "tool": "<version>",
+  "command": "export",
+  "exitCode": 0,
+  "outcome": "ok",
+  "project": {
+    "folder": "<project>",
+    "revision": "dece99b056d62078770141bb",
+    "version": "working copy dece99b056d62078770141bb"
+  },
+  "failOn": [],
+  "notes": [],
+  "folder": null,
+  "files": [
+    {
+      "key": "requirements",
+      "path": "generated-requirements.csv",
+      "state": "made",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "checks",
+      "path": "icd-checks-report.csv",
+      "state": "made",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "latency-csv",
+      "path": "latency-report-working-f89ce4e1.csv",
+      "state": "made",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "latency-pdf",
+      "path": "latency-report-working-f89ce4e1.pdf",
+      "state": "made",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    }
+  ],
+  "summary": {
+    "made": 4,
+    "skipped": 0,
+    "leftOut": 0,
+    "failed": 0
+  }
+}
+exit 0
+
+$ icd-workbench export <project> --baseline 2.4 --out <out>
+icd-workbench <version>, export: <project>, baseline 2.4
+
+Files in icd-release-2.4-r118
+  generated-requirements-2.4.csv: written, sha256 <sha>
+  headers/icd_a429_tx3.h: skipped. Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet.
+  headers/icd_a429_tx3.hpp: skipped. Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet.
+  headers/icd_ana_spl.h: written, sha256 <sha>
+  headers/icd_ana_spl.hpp: written, sha256 <sha>
+  headers/icd_ana_trim.h: written, sha256 <sha>
+  headers/icd_ana_trim.hpp: written, sha256 <sha>
+  headers/icd_can_a.h: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+  headers/icd_can_a.hpp: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+  headers/icd_eth_av1.h: skipped. Not ready for integration. Crew_Alerts: No field layout yet.
+  headers/icd_eth_av1.hpp: skipped. Not ready for integration. Crew_Alerts: No field layout yet.
+  icd-pins-2.4.csv: written, sha256 <sha>
+  latency-report-baseline-2.4-e6381e96.csv: written, sha256 <sha>
+  latency-report-baseline-2.4-e6381e96.pdf: written, sha256 <sha>
+  release-manifest.csv: written, sha256 <sha>
+
+9 files made, 6 skipped, 0 left out, 0 failed.
+Result: ok (exit code 0).
+exit 0
+
+$ icd-workbench export <project> --baseline 2.4 --out <out> --json
+{
+  "format": "icd-workbench-cli",
+  "formatVersion": 1,
+  "tool": "<version>",
+  "command": "export",
+  "exitCode": 0,
+  "outcome": "ok",
+  "project": {
+    "folder": "<project>",
+    "revision": "dece99b056d62078770141bb",
+    "version": "baseline 2.4"
+  },
+  "failOn": [],
+  "notes": [],
+  "folder": "icd-release-2.4-r118",
+  "files": [
+    {
+      "key": "requirements",
+      "path": "generated-requirements-2.4.csv",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "c:A429-TX3",
+      "path": "headers/icd_a429_tx3.h",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet."
+    },
+    {
+      "key": "cpp:A429-TX3",
+      "path": "headers/icd_a429_tx3.hpp",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet."
+    },
+    {
+      "key": "c:ANA-SPL",
+      "path": "headers/icd_ana_spl.h",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "cpp:ANA-SPL",
+      "path": "headers/icd_ana_spl.hpp",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "c:ANA-TRIM",
+      "path": "headers/icd_ana_trim.h",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "cpp:ANA-TRIM",
+      "path": "headers/icd_ana_trim.hpp",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "c:CAN-A",
+      "path": "headers/icd_can_a.h",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "key": "cpp:CAN-A",
+      "path": "headers/icd_can_a.hpp",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "key": "c:ETH-AV1",
+      "path": "headers/icd_eth_av1.h",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. Crew_Alerts: No field layout yet."
+    },
+    {
+      "key": "cpp:ETH-AV1",
+      "path": "headers/icd_eth_av1.hpp",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. Crew_Alerts: No field layout yet."
+    },
+    {
+      "key": "pins",
+      "path": "icd-pins-2.4.csv",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "latency-csv",
+      "path": "latency-report-baseline-2.4-e6381e96.csv",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "latency-pdf",
+      "path": "latency-report-baseline-2.4-e6381e96.pdf",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "release-manifest.csv",
+      "path": "release-manifest.csv",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    }
+  ],
+  "summary": {
+    "made": 9,
+    "skipped": 6,
+    "leftOut": 0,
+    "failed": 0
+  }
+}
+exit 0
+
+$ icd-workbench export <project> --baseline 2.4 --without pins --option simulink=yes --out <some>
+icd-workbench <version>, export: <project>, baseline 2.4
+
+Files in icd-release-2.4-r118
+  generated-requirements-2.4.csv: written, sha256 <sha>
+  headers/icd_a429_tx3.h: skipped. Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet.
+  headers/icd_a429_tx3.hpp: skipped. Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet.
+  headers/icd_ana_spl.h: written, sha256 <sha>
+  headers/icd_ana_spl.hpp: written, sha256 <sha>
+  headers/icd_ana_trim.h: written, sha256 <sha>
+  headers/icd_ana_trim.hpp: written, sha256 <sha>
+  headers/icd_can_a.h: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+  headers/icd_can_a.hpp: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+  headers/icd_eth_av1.h: skipped. Not ready for integration. Crew_Alerts: No field layout yet.
+  headers/icd_eth_av1.hpp: skipped. Not ready for integration. Crew_Alerts: No field layout yet.
+  icd-pins-2.4.csv: left out
+  latency-report-baseline-2.4-e6381e96.csv: written, sha256 <sha>
+  latency-report-baseline-2.4-e6381e96.pdf: written, sha256 <sha>
+  release-manifest.csv: written, sha256 <sha>
+  simulink/icd_bus_A429_TX3.m: skipped. Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet.
+  simulink/icd_bus_ANA_SPL.m: written, sha256 <sha>
+  simulink/icd_bus_ANA_TRIM.m: written, sha256 <sha>
+  simulink/icd_bus_CAN_A.m: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+  simulink/icd_bus_ETH_AV1.m: skipped. Not ready for integration. Crew_Alerts: No field layout yet.
+  simulink/icd_lru_ADC_1.m: skipped. Not ready for integration. AirData_Rates: No field layout yet. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. And 1 more, see Code.
+  simulink/icd_lru_DCU.m: skipped. Not ready for integration. SurfacePos_Left: No field layout yet. SurfacePos_Right: No field layout yet.
+  simulink/icd_lru_EICAS.m: skipped. Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet. And 1 more, see Code.
+  simulink/icd_lru_FCC_A.m: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+  simulink/icd_lru_FCC_B.m: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+  simulink/icd_lru_PTA.m: written, sha256 <sha>
+  simulink/icd_lru_SPT_L.m: written, sha256 <sha>
+
+12 files made, 14 skipped, 1 left out, 0 failed.
+Result: ok (exit code 0).
+exit 0
+
+$ icd-workbench export <project> --baseline 2.4 --without pins --option simulink=yes --out <some> --json
+{
+  "format": "icd-workbench-cli",
+  "formatVersion": 1,
+  "tool": "<version>",
+  "command": "export",
+  "exitCode": 0,
+  "outcome": "ok",
+  "project": {
+    "folder": "<project>",
+    "revision": "dece99b056d62078770141bb",
+    "version": "baseline 2.4"
+  },
+  "failOn": [],
+  "notes": [],
+  "folder": "icd-release-2.4-r118",
+  "files": [
+    {
+      "key": "requirements",
+      "path": "generated-requirements-2.4.csv",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "c:A429-TX3",
+      "path": "headers/icd_a429_tx3.h",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet."
+    },
+    {
+      "key": "cpp:A429-TX3",
+      "path": "headers/icd_a429_tx3.hpp",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet."
+    },
+    {
+      "key": "c:ANA-SPL",
+      "path": "headers/icd_ana_spl.h",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "cpp:ANA-SPL",
+      "path": "headers/icd_ana_spl.hpp",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "c:ANA-TRIM",
+      "path": "headers/icd_ana_trim.h",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "cpp:ANA-TRIM",
+      "path": "headers/icd_ana_trim.hpp",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "c:CAN-A",
+      "path": "headers/icd_can_a.h",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "key": "cpp:CAN-A",
+      "path": "headers/icd_can_a.hpp",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "key": "c:ETH-AV1",
+      "path": "headers/icd_eth_av1.h",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. Crew_Alerts: No field layout yet."
+    },
+    {
+      "key": "cpp:ETH-AV1",
+      "path": "headers/icd_eth_av1.hpp",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. Crew_Alerts: No field layout yet."
+    },
+    {
+      "key": "pins",
+      "path": "icd-pins-2.4.csv",
+      "state": "left out",
+      "sha256": null,
+      "bytes": null,
+      "reason": null
+    },
+    {
+      "key": "latency-csv",
+      "path": "latency-report-baseline-2.4-e6381e96.csv",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "latency-pdf",
+      "path": "latency-report-baseline-2.4-e6381e96.pdf",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "release-manifest.csv",
+      "path": "release-manifest.csv",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "simulink-bus:A429-TX3",
+      "path": "simulink/icd_bus_A429_TX3.m",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet."
+    },
+    {
+      "key": "simulink-bus:ANA-SPL",
+      "path": "simulink/icd_bus_ANA_SPL.m",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "simulink-bus:ANA-TRIM",
+      "path": "simulink/icd_bus_ANA_TRIM.m",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "simulink-bus:CAN-A",
+      "path": "simulink/icd_bus_CAN_A.m",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "key": "simulink-bus:ETH-AV1",
+      "path": "simulink/icd_bus_ETH_AV1.m",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. Crew_Alerts: No field layout yet."
+    },
+    {
+      "key": "simulink-lru:ADC-1",
+      "path": "simulink/icd_lru_ADC_1.m",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "key": "simulink-lru:DCU",
+      "path": "simulink/icd_lru_DCU.m",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. SurfacePos_Left: No field layout yet. SurfacePos_Right: No field layout yet."
+    },
+    {
+      "key": "simulink-lru:EICAS",
+      "path": "simulink/icd_lru_EICAS.m",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "key": "simulink-lru:FCC-A",
+      "path": "simulink/icd_lru_FCC_A.m",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "key": "simulink-lru:FCC-B",
+      "path": "simulink/icd_lru_FCC_B.m",
+      "state": "skipped",
+      "sha256": null,
+      "bytes": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "key": "simulink-lru:PTA",
+      "path": "simulink/icd_lru_PTA.m",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    },
+    {
+      "key": "simulink-lru:SPT-L",
+      "path": "simulink/icd_lru_SPT_L.m",
+      "state": "unchanged",
+      "sha256": "<sha>",
+      "bytes": <n>,
+      "reason": null
+    }
+  ],
+  "summary": {
+    "made": 12,
+    "skipped": 14,
+    "leftOut": 1,
+    "failed": 0
+  }
+}
+exit 0
+
+$ icd-workbench release verify <out>/icd-release-2.4-r118 --project <project>
+icd-workbench <version>, release verify: <out>/icd-release-2.4-r118
+
+Made by <generator>, commit <sha>.
+
+Warnings
+  release-incomplete:release
+    The release is not complete: 6 files skipped as not ready.
+
+Not in the release
+  headers/icd_a429_tx3.h: skipped. Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet.
+  headers/icd_a429_tx3.hpp: skipped. Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet.
+  headers/icd_can_a.h: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+  headers/icd_can_a.hpp: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+  headers/icd_eth_av1.h: skipped. Not ready for integration. Crew_Alerts: No field layout yet.
+  headers/icd_eth_av1.hpp: skipped. Not ready for integration. Crew_Alerts: No field layout yet.
+
+8 files in the manifest, 6 omitted. 0 errors, 1 warning.
+This compares checksums. It does not show who made the files.
+Result: ok (exit code 0).
+exit 0
+
+$ icd-workbench release verify <out>/icd-release-2.4-r118 --project <project> --json
+{
+  "format": "icd-workbench-cli",
+  "formatVersion": 1,
+  "tool": "<version>",
+  "command": "release verify",
+  "exitCode": 0,
+  "outcome": "ok",
+  "project": {
+    "folder": "<project>",
+    "revision": "dece99b056d62078770141bb"
+  },
+  "failOn": [
+    "error"
+  ],
+  "notes": [],
+  "release": {
+    "baseline": "2.4-r118-e6381e96c474",
+    "label": "2.4",
+    "revision": "r118",
+    "checksum": "<sha>",
+    "manifestVersion": 2,
+    "generator": "<generator>",
+    "commit": "<sha>",
+    "templates": {
+      "default_c.h.j2": "<sha>",
+      "default_cpp.hpp.j2": "<sha>",
+      "payloads_c.h.j2": "<sha>",
+      "payloads_cpp.hpp.j2": "<sha>"
+    },
+    "options": {
+      "members": "values",
+      "codecs": "no",
+      "simulink": "no",
+      "simulation": "no"
+    },
+    "complete": false
+  },
+  "findings": [
+    {
+      "key": "release-incomplete:release",
+      "level": "Warning",
+      "path": null,
+      "text": "The release is not complete: 6 files skipped as not ready."
+    }
+  ],
+  "files": [
+    {
+      "path": "generated-requirements-2.4.csv",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_a429_tx3.h",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet."
+    },
+    {
+      "path": "headers/icd_a429_tx3.hpp",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet."
+    },
+    {
+      "path": "headers/icd_ana_spl.h",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_ana_spl.hpp",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_ana_trim.h",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_ana_trim.hpp",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_can_a.h",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "path": "headers/icd_can_a.hpp",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "path": "headers/icd_eth_av1.h",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. Crew_Alerts: No field layout yet."
+    },
+    {
+      "path": "headers/icd_eth_av1.hpp",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. Crew_Alerts: No field layout yet."
+    },
+    {
+      "path": "icd-pins-2.4.csv",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "latency-report-baseline-2.4-e6381e96.csv",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "latency-report-baseline-2.4-e6381e96.pdf",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "files": 8,
+    "omitted": 6
+  }
+}
+exit 0
+
+$ icd-workbench release verify <some>/icd-release-2.4-r118 --project <project>
+icd-workbench <version>, release verify: <some>/icd-release-2.4-r118
+
+Made by <generator>, commit <sha>.
+
+Warnings
+  release-incomplete:release
+    The release is not complete: 14 files skipped as not ready.
+
+Not in the release
+  headers/icd_a429_tx3.h: skipped. Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet.
+  headers/icd_a429_tx3.hpp: skipped. Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet.
+  headers/icd_can_a.h: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+  headers/icd_can_a.hpp: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+  headers/icd_eth_av1.h: skipped. Not ready for integration. Crew_Alerts: No field layout yet.
+  headers/icd_eth_av1.hpp: skipped. Not ready for integration. Crew_Alerts: No field layout yet.
+  icd-pins-2.4.csv: left out. Not selected
+  simulink/icd_bus_A429_TX3.m: skipped. Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet.
+  simulink/icd_bus_CAN_A.m: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+  simulink/icd_bus_ETH_AV1.m: skipped. Not ready for integration. Crew_Alerts: No field layout yet.
+  simulink/icd_lru_ADC_1.m: skipped. Not ready for integration. AirData_Rates: No field layout yet. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. And 1 more, see Code.
+  simulink/icd_lru_DCU.m: skipped. Not ready for integration. SurfacePos_Left: No field layout yet. SurfacePos_Right: No field layout yet.
+  simulink/icd_lru_EICAS.m: skipped. Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet. And 1 more, see Code.
+  simulink/icd_lru_FCC_A.m: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+  simulink/icd_lru_FCC_B.m: skipped. Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code.
+
+11 files in the manifest, 15 omitted. 0 errors, 1 warning.
+This compares checksums. It does not show who made the files.
+Result: ok (exit code 0).
+exit 0
+
+$ icd-workbench release verify <some>/icd-release-2.4-r118 --project <project> --json
+{
+  "format": "icd-workbench-cli",
+  "formatVersion": 1,
+  "tool": "<version>",
+  "command": "release verify",
+  "exitCode": 0,
+  "outcome": "ok",
+  "project": {
+    "folder": "<project>",
+    "revision": "dece99b056d62078770141bb"
+  },
+  "failOn": [
+    "error"
+  ],
+  "notes": [],
+  "release": {
+    "baseline": "2.4-r118-e6381e96c474",
+    "label": "2.4",
+    "revision": "r118",
+    "checksum": "<sha>",
+    "manifestVersion": 2,
+    "generator": "<generator>",
+    "commit": "<sha>",
+    "templates": {
+      "default_c.h.j2": "<sha>",
+      "default_cpp.hpp.j2": "<sha>",
+      "payloads_c.h.j2": "<sha>",
+      "payloads_cpp.hpp.j2": "<sha>"
+    },
+    "options": {
+      "members": "values",
+      "codecs": "no",
+      "simulink": "yes",
+      "simulation": "no"
+    },
+    "complete": false
+  },
+  "findings": [
+    {
+      "key": "release-incomplete:release",
+      "level": "Warning",
+      "path": null,
+      "text": "The release is not complete: 14 files skipped as not ready."
+    }
+  ],
+  "files": [
+    {
+      "path": "generated-requirements-2.4.csv",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_a429_tx3.h",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet."
+    },
+    {
+      "path": "headers/icd_a429_tx3.hpp",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet."
+    },
+    {
+      "path": "headers/icd_ana_spl.h",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_ana_spl.hpp",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_ana_trim.h",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_ana_trim.hpp",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_can_a.h",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "path": "headers/icd_can_a.hpp",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "path": "headers/icd_eth_av1.h",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. Crew_Alerts: No field layout yet."
+    },
+    {
+      "path": "headers/icd_eth_av1.hpp",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. Crew_Alerts: No field layout yet."
+    },
+    {
+      "path": "icd-pins-2.4.csv",
+      "listed": "left out",
+      "state": "left out",
+      "sha256": null,
+      "reason": "Not selected"
+    },
+    {
+      "path": "latency-report-baseline-2.4-e6381e96.csv",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "latency-report-baseline-2.4-e6381e96.pdf",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "simulink/icd_bus_A429_TX3.m",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet."
+    },
+    {
+      "path": "simulink/icd_bus_ANA_SPL.m",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "simulink/icd_bus_ANA_TRIM.m",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "simulink/icd_bus_CAN_A.m",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "path": "simulink/icd_bus_ETH_AV1.m",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. Crew_Alerts: No field layout yet."
+    },
+    {
+      "path": "simulink/icd_lru_ADC_1.m",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "path": "simulink/icd_lru_DCU.m",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. SurfacePos_Left: No field layout yet. SurfacePos_Right: No field layout yet."
+    },
+    {
+      "path": "simulink/icd_lru_EICAS.m",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Status, label 203: No field layout yet. AirData_Status, label 205: No field layout yet. AirData_Status, label 213: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "path": "simulink/icd_lru_FCC_A.m",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "path": "simulink/icd_lru_FCC_B.m",
+      "listed": "skipped",
+      "state": "skipped",
+      "sha256": null,
+      "reason": "Not ready for integration. AirData_Rates: No field layout yet. FCC_ModeCmd: No field layout yet. SurfacePos_Left: No field layout yet. And 1 more, see Code."
+    },
+    {
+      "path": "simulink/icd_lru_PTA.m",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "simulink/icd_lru_SPT_L.m",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "files": 11,
+    "omitted": 15
+  }
+}
+exit 0
+
+$ icd-workbench release verify <old> --project <project>
+icd-workbench <version>, release verify: <old>
+
+Made by ICD Workbench 0.0.23, commit <sha>.
+
+Warnings
+  release-generator:release
+    Another program made these files, so that this one may make others from the same baseline. It was made by ICD Workbench 0.0.23, and this is <generator>. The template default_c.h.j2 is another one. The template default_cpp.hpp.j2 is another one. The template payloads_c.h.j2 is another one. The template payloads_cpp.hpp.j2 is another one.
+
+Not in the release
+  headers/icd_a429_tx3.h: left out. Not selected
+  headers/icd_a429_tx3.hpp: left out. Not selected
+  headers/icd_can_a.h: left out. Not selected
+  headers/icd_can_a.hpp: left out. Not selected
+  headers/icd_eth_av1.h: left out. Not selected
+  headers/icd_eth_av1.hpp: left out. Not selected
+  latency-report-baseline-2.4-e6381e96.pdf: left out. Not selected
+
+7 files in the manifest, 7 omitted. 0 errors, 1 warning.
+This compares checksums. It does not show who made the files.
+Result: ok (exit code 0).
+exit 0
+
+$ icd-workbench release verify <old> --project <project> --json
+{
+  "format": "icd-workbench-cli",
+  "formatVersion": 1,
+  "tool": "<version>",
+  "command": "release verify",
+  "exitCode": 0,
+  "outcome": "ok",
+  "project": {
+    "folder": "<project>",
+    "revision": "dece99b056d62078770141bb"
+  },
+  "failOn": [
+    "error"
+  ],
+  "notes": [],
+  "release": {
+    "baseline": "2.4-r118-e6381e96c474",
+    "label": "2.4",
+    "revision": "r118",
+    "checksum": "<sha>",
+    "manifestVersion": 2,
+    "generator": "ICD Workbench 0.0.23",
+    "commit": "<sha>",
+    "templates": {
+      "default_c.h.j2": "<sha>",
+      "default_cpp.hpp.j2": "<sha>"
+    },
+    "options": {
+      "members": "values",
+      "codecs": "no",
+      "simulink": "no"
+    },
+    "complete": true
+  },
+  "findings": [
+    {
+      "key": "release-generator:release",
+      "level": "Warning",
+      "path": null,
+      "text": "Another program made these files, so that this one may make others from the same baseline. It was made by ICD Workbench 0.0.23, and this is <generator>. The template default_c.h.j2 is another one. The template default_cpp.hpp.j2 is another one. The template payloads_c.h.j2 is another one. The template payloads_cpp.hpp.j2 is another one."
+    }
+  ],
+  "files": [
+    {
+      "path": "generated-requirements-2.4.csv",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_a429_tx3.h",
+      "listed": "left out",
+      "state": "left out",
+      "sha256": null,
+      "reason": "Not selected"
+    },
+    {
+      "path": "headers/icd_a429_tx3.hpp",
+      "listed": "left out",
+      "state": "left out",
+      "sha256": null,
+      "reason": "Not selected"
+    },
+    {
+      "path": "headers/icd_ana_spl.h",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_ana_spl.hpp",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_ana_trim.h",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_ana_trim.hpp",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "headers/icd_can_a.h",
+      "listed": "left out",
+      "state": "left out",
+      "sha256": null,
+      "reason": "Not selected"
+    },
+    {
+      "path": "headers/icd_can_a.hpp",
+      "listed": "left out",
+      "state": "left out",
+      "sha256": null,
+      "reason": "Not selected"
+    },
+    {
+      "path": "headers/icd_eth_av1.h",
+      "listed": "left out",
+      "state": "left out",
+      "sha256": null,
+      "reason": "Not selected"
+    },
+    {
+      "path": "headers/icd_eth_av1.hpp",
+      "listed": "left out",
+      "state": "left out",
+      "sha256": null,
+      "reason": "Not selected"
+    },
+    {
+      "path": "icd-pins-2.4.csv",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "latency-report-baseline-2.4-e6381e96.csv",
+      "listed": "included",
+      "state": "ok",
+      "sha256": "<sha>",
+      "reason": null
+    },
+    {
+      "path": "latency-report-baseline-2.4-e6381e96.pdf",
+      "listed": "left out",
+      "state": "left out",
+      "sha256": null,
+      "reason": "Not selected"
+    }
+  ],
+  "summary": {
+    "errors": 0,
+    "warnings": 1,
+    "files": 7,
+    "omitted": 7
+  }
+}
+exit 0

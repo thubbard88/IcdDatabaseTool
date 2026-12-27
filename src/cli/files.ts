@@ -7,7 +7,7 @@ import { codegenBuses, generateHeader, headerBanner, headerFileName, type Struct
 import { defaultTemplate, type CodeLanguage } from '../core/codeTemplates';
 import { reportCsv as checksCsv, sortFindings } from '../core/dispositions';
 import { tryRender } from '../core/jinja';
-import { MANIFEST, packageFolder, releaseFiles, writeRelease, type ReleaseFile, type Results } from '../core/releaseFiles';
+import { MANIFEST, missingRequired, packageFolder, releaseFiles, withRequired, writeRelease, type ReleaseFile, type Results } from '../core/releaseFiles';
 import { reportCsv } from '../core/report/reportCsv';
 import { buildReport, reportFileName, type ReportInput } from '../core/report/reportModel';
 import { reportPdf } from '../core/report/reportPdf';
@@ -186,13 +186,17 @@ export async function exportFiles(o: Opened, label: string | undefined, options:
   const known = (keys: string[]) => { const odd = without.filter((k) => !keys.includes(k)); if (odd.length) throw new Refusal(EXIT.usage, `There is no file ${odd.map((k) => `"${k}"`).join(', ')} to leave out. There is ${keys.join(', ')}.`); };
   const files: (Made & { key: string })[] = [];
   let folder: string | null = null;
+  // Only of a release that was made under a policy.
+  let lacking: ReturnType<typeof missingRequired> | undefined;
   if (label === undefined) {
     const all = workingFiles(o.project);
     known(all.map((f) => f.key));
     for (const f of all) files.push({ key: f.key, ...(without.includes(f.key) ? { path: f.path, state: 'left out', sha256: null, bytes: null, reason: null } : await put(out, f.path, f.make)) });
   } else {
     const b = findBaseline(o, label);
-    const all = filesOf(o, label, options);
+    const required = b.policy?.effective.files;
+    const asked = required ? withRequired(options, required) : options;
+    const all = filesOf(o, label, asked);
     known(all.map((f) => f.key));
     folder = packageFolder(b);
     await out?.check(folder);
@@ -200,20 +204,29 @@ export async function exportFiles(o: Opened, label: string | undefined, options:
     const results: Results = await writeRelease(b, all, without, {}, async (path, content) => {
       put.set(path, { state: out ? await out.put(`${folder}/${path}`, content) : 'made', bytes: content.length });
       return { outcome: 'saved' };
-    }, () => {}, options, ask && (async () => (audit = await ask())));
+    }, () => {}, asked, ask && (async () => (audit = await ask())));
     for (const { key, path } of [...all, { key: MANIFEST, path: MANIFEST }]) {
       const r = results[key];
       const at = put.get(path);
       files.push({ key, path, state: !r ? 'left out' : 'sum' in r ? at!.state : r.state === 'skipped' ? 'skipped' : 'failed', sha256: r && 'sum' in r ? r.sum : null, bytes: r && 'sum' in r ? at!.bytes : null, reason: r && 'why' in r ? r.why : null });
     }
+    if (required) {
+      lacking = missingRequired(all, required, (f) => {
+        const r = results[f.key];
+        return r && 'sum' in r ? undefined : !r ? 'It was left out.' : r.why;
+      });
+    }
   }
   files.sort((a, b) => compare(a.path, b.path));
   const none = audit && 'missing' in audit ? audit : undefined;
+  // What it recorded of the release is in the manifest, as who checked it.
+  const mark = audit && 'number' in audit ? { project: audit.project, number: audit.number, sum: audit.sum, read: audit.read } : audit;
   const count = (state: Made['state']) => files.filter((f) => f.state === state).length;
   return {
-    data: { folder, files, ...(ask ? { audit: audit ?? null } : {}), summary: { made: files.filter((f) => f.sha256).length, skipped: count('skipped'), leftOut: count('left out'), failed: count('failed') } },
-    text: [...section(folder ? `Files in ${folder}` : 'Files', fileLines(files)), ...section('Audit history', !audit ? [] : 'missing' in audit ? [['The number is missing, and the manifest says so.', audit.missing, audit.detail].filter(Boolean).join(' ')] : [`The manifest holds event ${audit.number}, sum ${audit.sum}. Keep the files outside the database.`]), ...unwritten(out), '', `${plural(files.filter((f) => f.sha256).length, 'file')} made, ${count('skipped')} skipped, ${count('left out')} left out, ${count('failed')} failed.`],
+    data: { folder, files, ...(ask ? { audit: mark ?? null } : {}), ...(lacking ? { complete: !lacking.length, missing: lacking.map(({ key, item, text }) => ({ key, item, text })) } : {}), summary: { made: files.filter((f) => f.sha256).length, skipped: count('skipped'), leftOut: count('left out'), failed: count('failed') } },
+    text: [...section(folder ? `Files in ${folder}` : 'Files', fileLines(files)), ...section('Audit history', !audit ? [] : 'missing' in audit ? [['The number is missing, and the manifest says so.', audit.missing, audit.detail].filter(Boolean).join(' ')] : [`The manifest holds event ${audit.number}, sum ${audit.sum}. Keep the files outside the database.`]), ...section('The package is not complete. The release policy asks for', (lacking ?? []).flatMap((m) => [m.key, `  ${m.item}: ${m.text}`])), ...unwritten(out), '', `${plural(files.filter((f) => f.sha256).length, 'file')} made, ${count('skipped')} skipped, ${count('left out')} left out, ${count('failed')} failed.`],
     counts: { skipped: count('skipped'), 'no-audit': none ? 1 : 0 },
     fault: count('failed') > 0,
+    incomplete: !!lacking?.length,
   };
 }

@@ -1,3 +1,4 @@
+import { connectorsKept, connectorsRead, discreteLinksKept, discreteLinksRead, hardwareIn, hardwareOf, ownEverything, realizationsWhole, withInstalled } from '../instances/hardware';
 import { convertedFrom, messagesRead, realizationsRead, rowsOf } from '../instances/present';
 import { subscriptionId, toInstances } from '../instances/form';
 import { toMessages } from '../instances/form';
@@ -62,7 +63,7 @@ const each = <T,>(xs: T[], f: (x: T) => T): T[] => { const next = xs.map(f); ret
 const refreshed = (d: Records, names: Names): Records => referring(d, again(names));
 
 /** The records with other references to devices, and to buses. */
-export function referring(d: Records, turn: { device: (x: string) => string; realization: <T extends Records['realizations'][number]>(r: T) => T }): Records {
+export function referring(d: Records, turn: { device: (x: string) => string; realization: <T extends Pick<Records['realizations'][number], 'bus' | 'title' | 'channels'>>(r: T) => T }): Records {
   const messages = each(d.messages, (m) => {
     const publisher = m.publisher === undefined ? undefined : turn.device(m.publisher);
     const several = m.publishersToSettle && each(m.publishersToSettle, turn.device);
@@ -84,7 +85,8 @@ function changedDirectly(d: Design, r: Records): string | undefined {
   if (messages.length !== d.messages.length) return 'the list of messages';
   const m = d.messages.findIndex((x, i) => x !== messages[i] && !alike(x, messages[i]));
   if (m >= 0) return `the message ${d.messages[m].name}`;
-  const realizations = realizationsRead(r);
+  const hardware = hardwareIn({ devices: d.devices, connectors: d.connectors, records: r });
+  const realizations = realizationsWhole(hardware, realizationsRead(r));
   if (realizations.length !== d.realizations.length) return 'the list of realizations';
   const n = d.realizations.findIndex((x, i) => x !== realizations[i] && !alike(x, realizations[i]));
   if (n >= 0) return `the realization ${d.realizations[n].id}`;
@@ -113,18 +115,32 @@ function settledRecords(d: Design, names?: () => Names): Records | undefined {
 
 const designs = new WeakMap<Design, InstanceDesign>();
 /** A design as it is kept, from one in stored form. One without records, as from before there were any, is converted. */
-export function instancesOf(d: Design, names?: () => Names): InstanceDesign {
-  const had = designs.get(d);
+export function instancesOf(given: Design, names?: () => Names): InstanceDesign {
+  const had = designs.get(given);
   if (had) return had;
+  const d = withInstalled(hardwareIn(given), given);
   // A committed design can hold more than is known here, from a newer version. That stays.
   const { records: _own, ...held } = d;
   const plain: Design = 'history' in d ? designOf(d as Project) : held;
   const records = settledRecords(d, names);
   let next: InstanceDesign;
   const { roles: _roles, ...rest } = plain;
-  if (records) next = { ...rest, devices: installed(d), ...records } as InstanceDesign;
-  else { next = toInstances(plain); convertedFrom(next, d); }
-  designs.set(d, next);
+  if (records) next = { ...rest, ...wiresKept(d), devices: installed(d), ...records } as InstanceDesign;
+  else { next = toInstances(ownEverything(plain)); convertedFrom(next, d); }
+  designs.set(given, next);
+  return next;
+}
+
+/** Discrete links and connectors as they are kept. What the description says of them has to be what they say. */
+function wiresKept(d: Design): Pick<InstanceDesign, 'discreteLinks' | 'connectors'> {
+  const hardware = hardwareIn(d);
+  const next = { discreteLinks: discreteLinksKept(hardware, d.discreteLinks), connectors: connectorsKept(hardware, d.connectors) };
+  const links = next.discreteLinks === d.discreteLinks ? d.discreteLinks : discreteLinksRead(hardware, next.discreteLinks);
+  const link = d.discreteLinks.find((x, i) => x !== links[i] && !alike(x, links[i]));
+  if (link) throw new ChangedDirectlyError(`the discrete link ${link.discretes[0]?.name ?? link.bus}`);
+  const connectors = next.connectors === d.connectors ? d.connectors : connectorsRead(hardware, next.connectors);
+  const connector = d.connectors.find((x, i) => x !== connectors[i] && !alike(x, connectors[i]));
+  if (connector) throw new ChangedDirectlyError(`the connector ${connector.ref}`);
   return next;
 }
 
@@ -135,7 +151,11 @@ export function designRead(d: InstanceDesign): Design {
   if (had) return had;
   const { definitions: _d, interfaces: _i, subscriptions: _s, unplaced: _u, ...rest } = d;
   const records = recordsFrom(d);
-  const read: Design = { ...rest, messages: messagesRead(records), roles: rowsOf(records), realizations: realizationsRead(records), records };
+  const hardware = hardwareOf(d);
+  const read: Design = {
+    ...rest, messages: messagesRead(records), roles: rowsOf(records), realizations: realizationsWhole(hardware, realizationsRead(records)),
+    discreteLinks: discreteLinksRead(hardware, d.discreteLinks), connectors: connectorsRead(hardware, d.connectors), records,
+  };
   // In one order, so that a design reads the same however it was put together.
   const next = { ...Object.fromEntries(DESIGN_KEYS.flatMap((k) => (read[k] === undefined ? [] : [[k, read[k]]]))), ...read };
   presents.set(d, next);
@@ -201,7 +221,8 @@ export function keptToShow(p: Project): StoredProject {
 const shownInstead = new WeakMap<Project, StoredProject>();
 
 /** A design by what is read of it alone, as one from before there were records. What only records can say is not in it. */
-export function asRead<D extends Design>(d: D): D {
+export function asRead<D extends Design>(given: D): D {
+  const d = ownEverything(given);
   const { records: _own, ...rest } = d;
   return {
     ...rest,
@@ -218,7 +239,7 @@ export function opened(s: StoredProject): Project {
   return p;
 }
 
-const DESIGN_ONLY = ['signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'subscriptions', 'unplaced', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'] as const satisfies readonly (keyof InstanceDesign)[];
+const DESIGN_ONLY = ['signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'subscriptions', 'unplaced', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'sourceNeeds'] as const satisfies readonly (keyof InstanceDesign)[];
 export const INSTANCE_KEYS: readonly (keyof InstanceDesign)[] = DESIGN_ONLY;
 const storedDesigns = new WeakMap<StoredProject, InstanceDesign>();
 /** The design of a kept project, without its bookkeeping. */

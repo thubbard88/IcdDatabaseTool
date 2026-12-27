@@ -1,5 +1,7 @@
 import { keptDesign, sumsBefore } from './stored/records';
+import type { Governed } from './model/governed';
 import type { ApprovalRecord, Baseline, Project } from './model/types';
+import { policyIn, rulingSum } from './releasePolicy';
 
 /**
  * Whether a missing approval stops a release. The rule and the list of
@@ -14,6 +16,33 @@ export const blocksRelease = (...of: Rule[]): boolean => of.some((p) => p.missin
 export const rolesAsked = (...of: Rule[]): string[] => [...new Set(of.flatMap((p) => p.approvals))];
 export const rolesWithout = (roles: string[], given: ApprovalRecord[], ...checksums: (string | undefined)[]): string[] =>
   roles.filter((role) => !given.some((a) => a.role === role && checksums.includes(a.checksum) && a.name.trim()));
+
+/**
+ * The approvals that still stand for the rules of the project: with a release policy those given under exactly this one. What
+ * content each is for is another question. Without a policy all of them, as before there were any.
+ */
+export function approvalsUnderPolicy(p: Rule & Pick<Project, 'approvalRecords' | 'releasePolicy'>): ApprovalRecord[] {
+  const [records, sum] = [p.approvalRecords ?? [], rulingSum(p)];
+  return sum === undefined ? records : records.filter((r) => r.policy === sum);
+}
+
+type Kept = Pick<Project, 'releasePolicy' | 'selfApproval'>;
+/**
+ * A project as it was read, with what the server of a governed one judges by beside its release policy. So the checksum of
+ * the policy is the same here as there. The very same project where there is no policy.
+ */
+export const ruledBy = <P extends Kept>(p: P, governed: Governed | undefined): P => (governed && p.releasePolicy !== undefined ? { ...p, selfApproval: governed.rules.selfApproval } : p);
+/** The same without that, as it is stored. */
+export function withoutRules<P extends Kept>(p: P): P {
+  if (!Object.hasOwn(p, 'selfApproval')) return p;
+  const { selfApproval: _server, ...rest } = p;
+  return rest as unknown as P;
+}
+/** A copy of a governed project is an ordinary one, which nobody checks a second time: asked for that, it could never be released. */
+export function asOrdinary<P extends Kept>(p: P): P {
+  const policy = p.selfApproval === undefined ? undefined : policyIn(p)?.policy;
+  return policy?.recheck ? { ...withoutRules(p), releasePolicy: { ...policy, recheck: null } } : withoutRules(p);
+}
 
 /** Two copies of the same release. One from before releases had an ID goes by its label. */
 export const sameRelease = (a: Baseline, b: Baseline) => a.label === b.label && a.id === b.id;

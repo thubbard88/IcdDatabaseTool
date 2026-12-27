@@ -174,7 +174,7 @@ function pairsOf({ ways, missing, silent }: Omit<Overview, 'pairs'>): Pair[] {
 /** "FCC-1 to FCC-4, ACE-LA, ACE-RA": three or more that only differ by consecutive numbers are one entry. */
 export function shortNames(names: string[]): string[] {
   const out: string[] = [];
-  const parts = names.map((n) => /^(.*?)(\d+)$/.exec(n));
+  const parts = names.map((n) => /^(.*?)(?<!\d)(\d+)$/.exec(n));
   for (let i = 0; i < names.length;) {
     let end = i;
     while (parts[i] && parts[end + 1] && parts[end + 1]![1] === parts[i]![1] && Number(parts[end + 1]![2]) === Number(parts[end]![2]) + 1) end++;

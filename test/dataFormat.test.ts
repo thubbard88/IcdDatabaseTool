@@ -92,7 +92,9 @@ describe('the data format reference', () => {
 
   it.each<[string, Record<string, boolean>]>([
     ['Definition revision', revision('DefinitionContent')],
-    ['Interface revision', without(revision('InterfaceContent'), 'released', 'basedOn', 'origin')],
+    ['Interface revision', { ...without(revision('InterfaceContent'), 'released', 'basedOn', 'origin'), supplierSheets: false }],
+    ['Supplier sheet', records.get('SupplierSheet')!],
+    ['Row left out', records.get('LeftRow')!],
     ['Origin', records.get('Origin')!],
     ['Encoding', records.get('Encoding')!],
     ['Published message', records.get('PublishedMessage')!],
@@ -128,7 +130,7 @@ describe('the data format reference', () => {
       const { [key]: _gone, ...rest } = whole;
       try { named(fromFiles({ ...files, [file]: JSON.stringify(rest) })); return true; } catch { return false; }
     };
-    expect(documented(file)).toEqual(Object.fromEntries([...(file === 'project.json' ? ['formatVersion', 'releases'] : []), ...keys].map((k) => [k, !opensWithout(k)])));
+    expect(documented(file)).toEqual(Object.fromEntries([...(file === 'project.json' ? ['formatVersion', 'needs', 'releases'] : []), ...keys].map((k) => [k, !opensWithout(k)])));
   });
 
   it.each(Object.keys(FILES))('gives an example of %s that opens', (file) => {

@@ -7,11 +7,13 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 | File | Holds |
 |---|---|
 | [`project.json`](#projectjson) | an object: format version, labels, review decisions, and definitions that apply to the whole project |
+| [`release-policy.json`](#release-policyjson) | an object: what blocks a release. No part of the design. Absent in a project without one |
 | [`signals.json`](#signalsjson) | a list of signals |
 | [`subsystems.json`](#subsystemsjson) | a list of the folders that messages are sorted into |
 | [`definitions/`](#definitions) | one file for each revision of a message definition: what a message is, its signals, frames and layouts |
 | [`messages/`](#messages) | one file for each message as one LRU publishes it, with the buses it is sent on |
 | [`subscriptions/`](#subscriptions) | one file for each LRU that receives a message |
+| [`sourceNeeds/`](#sourceneeds) | one file for each LRU that needs a number of independent sources of a signal. Absent in a project without one |
 | [`devices/`](#devices) | one file for each device (LRU), with its ports |
 | [`interfaces/`](#interfaces) | one file for each revision of an interface: what every LRU of one kind sends and receives |
 | [`unplaced.json`](#unplacedjson) | an object: what belongs to no message. Absent when there is nothing |
@@ -51,6 +53,7 @@ To get a folder to look at, run `npm run sample-data -- <folder>` in this reposi
 | Message definition | `ICD-DEF-0142` | the ID of a revision, `ICD-DEF-0142-R1` |
 | Interface | `ICD-IFC-0001` | the ID of a revision, `ICD-IFC-0001-R1` |
 | Subscription | `ICD-SUB-0142-0004` | `id`. Made of the message and the device |
+| Source need | `ICD-SRC-0611-0004` | nothing. Made of the signal and the device |
 | Bus | `ICD-BUS-0001` | `id`, never its name `CAN-A` |
 | Realization | `ICD-PHY-0301` | `id` |
 | Frame | `ICD-PHY-0301-F1` | `id` |
@@ -287,12 +290,13 @@ A save that touches `integration/symbols/` writes 6 for the same reason: version
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `formatVersion` | number | yes | Version of the stored form. See [Format version](#format-version). A folder without it is in format 1 |
+| `needs` | list of text | no | What is in the folder that earlier versions do not know, by name. Only in version 7, and there always. See [Version 7](#version-7) |
 | `baselineLabel` | text | yes | Shown in the header: "Baseline 2.3 + working copy" |
 | `baseline` | text | yes | Label of the latest baseline |
 | `nextRelease` | text | yes | Label proposed for the next one |
 | `approvals` | list of text | yes | Approvals to get before a release, each a role: "Systems approval" |
 | `approvalRecords` | list of [approval records](#approval-record) | no | Approvals that were given, also for earlier content. Leave the writing to the Baselines screen |
-| `missingApprovals` | `warn` or `block` | no | What a missing approval does to a release, for everyone on the project. Without it, `warn`. Set on the Baselines screen. Versions up to 0.0.17 do not know it, and do not block |
+| `missingApprovals` | `warn` or `block` | no | What a missing approval does to a release, for everyone on the project. Without it, `warn`. Set on the Baselines screen. Versions up to 0.0.17 do not know it, and do not block. With a [release policy](#release-policyjson) it is written along with the rule `approvals` there |
 | `library` | a [library source](#library-source) | no | Who this project is as a supplier of library packages. Written by the workbench at the first export |
 | `commitDraft` | text | yes | Change message being written on the Changes screen |
 | `samplingMethods` | list of [sampling methods](#sampling-method) | no | Methods this project adds to the built-in ones: `zoh`, `foh`, `interp`, `predictive-foh`, `nearest` |
@@ -462,7 +466,7 @@ A kind of bus the workbench has no rules for, defined by the project. A bus or p
 
 ### Approval record
 
-Who approved what. A note in a file that others can edit, not a signature. It counts only while nothing is uncommitted and `checksum` is that of the committed design. One record for each role and checksum.
+Who approved what. A note in a file that others can edit, not a signature. It counts only while nothing is uncommitted and `checksum` is that of the committed design. In a project with a [release policy](#release-policyjson) it also has to name that policy, so any change of the policy ends it. One record for each role and checksum.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -471,6 +475,7 @@ Who approved what. A note in a file that others can edit, not a signature. It co
 | `date` | text | yes | ISO 8601 date and time it was recorded |
 | `revision` | text | yes | `rev` of the latest commit at that time. That commit can get another label later, so go by `checksum` |
 | `checksum` | text | yes | SHA-256 of the committed design that was approved |
+| `policy` | text | no | SHA-256 of the effective release policy it was given under: the policy without its `number`, and with the approvals asked for. Absent in a project without a policy |
 
 ### Disposition
 
@@ -483,6 +488,39 @@ Who approved what. A note in a file that others can edit, not a signature. It co
 | `reason` | text | yes | Why it is acceptable |
 | `reviewer` | text | yes | Who decided |
 | `date` | text | yes | ISO 8601 date and time |
+
+## `release-policy.json`
+
+What blocks a release of this project. The file is absent in a project without a policy, and such a project does what it always did. It is no part of the design: it is in no checksum, no commit and no release, and not on the Changes screen. It has a file of its own so that a Git server can ask certain people for a review of it, for example with `CODEOWNERS`.
+
+```json
+{
+  "form": 1,
+  "number": 3,
+  "preset": "integration",
+  "rules": {
+    "approvals": "block", "receivers": "settle", "bindings": "report",
+    "unassessed": "block", "estimated": "report", "open": "report",
+    "coverage": "settle", "retired": "report", "warnings": "report"
+  },
+  "files": ["c-headers", "cpp-headers"],
+  "recheck": null
+}
+```
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `form` | number | yes | The form of this record: 1 |
+| `number` | number | yes | Goes up by one with each change |
+| `preset` | `development`, `integration`, `controlled` or `own` | yes | The set of values that it was made from. Only a name: what counts are the values below. `own` when a value differs from every set |
+| `rules` | an object | yes | For each rule how strict it is: `report`, `settle` or `block`. All of them are always there |
+| `files` | list of text | yes | The kinds of file that a release has to give |
+| `recheck` | an object or `null` | yes | The checker that a governed release asks for: `version` and `sha256`. `null` for none |
+
+- **A release goes by the policy as it is saved.** A release and a change of the policy, or of the approvals asked for, cannot be stored in one save. A policy that cannot be read blocks a release and nothing else.
+- A policy with a key or a value that this version does not know, or in a higher `form`, does not stop the project from opening. It counts as a policy that cannot be read, never as none. A save keeps the file to the letter.
+- While there is a policy, `missingApprovals` in `project.json` follows it: `warn` for `report`, and `block` for `block`. A folder in which the two differ is read as the policy says, and the next save writes it.
+- When two people change the policy at the same time, one of the two is chosen as a whole. The workbench asks which. Do the same when Git stops in this file: rules of one and of the other make a policy that nobody chose. The workbench does not open a folder with a merge left unfinished in it.
 
 ## `signals.json`
 
@@ -553,14 +591,14 @@ A requirement kept in another database.
 
 ## One file for each record
 
-Devices, messages, subscriptions, and revisions of definitions and interfaces have a file each, so that two people who add one each, on two Git branches, add two files. The name of the file is the ID of the record. An ID that a script made, and that does not look like `ICD-DEV-0004`, has a file called `x-` and the first 24 digits of the SHA-256 of the ID.
+Devices, messages, subscriptions, needs for sources, and revisions of definitions and interfaces have a file each, so that two people who add one each, on two Git branches, add two files. The name of the file is the ID of the record. An ID that a script made, and that does not look like `ICD-DEV-0004`, has a file called `x-` and the first 24 digits of the SHA-256 of the ID.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `place` | number | yes | Where the record comes among those of its kind: lowest first, and of two with the same number the lower ID. A new record at the end gets the highest number plus one. It need not be whole: 2.5 is between 2 and 3 |
 | `changed` | a [last change](#last-change) | no | Who last changed the record, and when. A script leaves it as it is |
 
-Beside these is the record, under the name of its kind: `device`, `message`, `subscription` or `revision`. When two people both add at the end their records get the same `place`, and nothing has to be settled.
+Beside these is the record, under the name of its kind: `device`, `message`, `subscription`, `need` or `revision`. When two people both add at the end their records get the same `place`, and nothing has to be settled.
 
 Only the workbench writes a second file for an ID, called `ICD-DEV-0004~2.json`, for data in which two records have one ID. Both are shown on the Checks screen.
 
@@ -895,7 +933,7 @@ One signal on one pair of wires, from one source to one or more receivers. Elect
 | `scaling.engHigh` | number | yes | Second value |
 | `scaling.elecLow` | number | yes | What is on the wire at `engLow` |
 | `scaling.elecHigh` | number | yes | What is on the wire at `engHigh` |
-| `source` | an [analog source end](#analog-source-end) | yes | The end that drives the wires |
+| `source` | an [analog source end](#analog-source-end) | yes | The end that drives the wires. With a [use](#hardware-use) the description says its values, and those of `quantity` and, where it has one, `scaling`, which are not in the channel then |
 | `receivers` | list of [analog receiver ends](#analog-receiver-end) | yes | The ends that read them |
 | `cable` | object | no | The cable between them |
 | `cable.description` | text | no | Type of cable |
@@ -905,13 +943,14 @@ One signal on one pair of wires, from one source to one or more receivers. Elect
 
 ### Analog end
 
-What a source and a receiver have in common.
+What a source and a receiver have in common. An end with `use` has only `device`, `description` and `use`: its description says the rest. See [hardware use](#hardware-use).
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `device` | text | yes | ID of the device |
 | `port` | text | no | Name of its port on the link |
 | `description` | text | no | Plain text |
+| `use` | [hardware use](#hardware-use) | no | The description of the device says what this end is |
 | `kind` | `converter` or `direct` | yes | `converter` is a D/A output on a source and an A/D input on a receiver. `direct` has none: a transducer, or an analog load |
 | `converter` | an [analog converter](#analog-converter) | no | Bits and coding, for a `converter` |
 | `wiring` | `single-ended` or `differential` | yes | How it is wired. The same at every end |
@@ -1069,6 +1108,38 @@ One LRU that receives one message.
 | `realizationId` | text, not empty | yes | ID of the realization it is received from |
 | `port` | text, not empty | yes | ID of the port of the receiving device |
 
+## `sourceNeeds/`
+
+How many independent sources of one signal one LRU needs, and how many have to be left after a loss. The folder is there only in a project that has such a need, and brings it to [version 7](#version-7). A need is a requirement on the design. Whether it is met is not stored.
+
+```json
+{
+  "place": 1,
+  "need": {
+    "id": "ICD-SRC-0611-0004",
+    "signalId": "ICD-SIG-0611",
+    "receiver": "ICD-DEV-0004",
+    "nominal": 3,
+    "minimum": 2
+  }
+}
+```
+
+### Source need
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-SRC-0611-0004`, made of the numbers of the signal and the device. So two people who both enter this need change one record |
+| `signalId` | text, not empty | yes | ID of the signal |
+| `receiver` | text, not empty | yes | ID of the device that receives it |
+| `nominal` | number | yes | Independent sources while nothing is lost. A whole number, 1 or more |
+| `minimum` | number | yes | Independent sources that are left after any one loss. From 1 to `nominal` |
+| `separateBuses` | `true` | no | While nothing is lost, each of the `nominal` sources arrives by a bus of its own |
+| `losses` | list of `lru`, `bus`, `connection` | no | The kinds of loss that are looked at. Without it all three. An empty list: none |
+| `own` | list | no | Devices that receive the signal and send it as well, and make the value themselves. Each has the ID of the `device` and the `reason` |
+
+A signal and a device have one need at most.
+
 ## `devices/`
 
 A device is one unit (LRU) that sends or receives.
@@ -1163,6 +1234,33 @@ What every LRU of one kind sends and receives, defined once. A device names the 
 | `typeIds` | list of text | yes | IDs of the [device types](#device-type) it runs on |
 | `outputs` | list of [outputs](#interface-output) | yes | What it sends |
 | `inputs` | list of [inputs](#interface-input) | yes | What it receives |
+| `hardware` | [hardware](#hardware) | no | What each unit has the same: connectors, discretes and analog ends. Only with exactly one device type. Needs [version 7](#version-7) |
+| `supplierSheets` | list of [supplier sheets](#supplier-sheet) | no | Which sheets of a supplier this revision was made from. Only a folder of [version 7](#version-7) has it. A revision that is made from this one does not repeat it: `basedOn` leads there. It is in the checksum of the revision, and not in a library package |
+
+### Supplier sheet
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `port` | text | yes | ID of the [port type](#port-type) that the sheet was compared with |
+| `document` | text | yes | Number of the supplier's document. May be empty |
+| `revision` | text | yes | Its revision. May be empty |
+| `file` | text | yes | Name of the file, without a path |
+| `sheet` | text | yes | Name of the sheet |
+| `sum` | text | yes | SHA-256 of the file |
+| `date` | text | yes | Day it was taken in: `2026-12-27` |
+| `rows` | list of text | yes | One for each signal that a row was found for, sorted: ID of the frame, `/`, ID of the signal, then the row of the sheet, the ID of the supplier and the page of the document, with a tab before each. What is empty at the end is left off. An ID in it may be of something that is gone by now |
+| `left` | list of [rows left out](#row-left-out) | no | New rows that somebody left out |
+
+### Row left out
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `row` | number | yes | Row of the sheet |
+| `page` | text | no | Page of the document |
+| `id` | text | no | ID of the supplier |
+| `name` | text | yes | Name in the sheet |
+| `says` | text | yes | What else the row said. While the next workbook says the same, the row is not asked about again |
+| `reason` | text | yes | Why it was left out |
 
 ### Interface output
 
@@ -1190,6 +1288,92 @@ What every LRU of one kind sends and receives, defined once. A device names the 
 | `configurable` | list of text | no | `address`: each installed unit is strapped to an ID of its own, so the one in the definition is not what it expects. See `strapped` of a [device](#devices) |
 
 A definition that an input accepts and no output offers is what the unit **expects**. Nobody has to send it yet, and nothing marks it: it is worked out. A message of another definition fits the input too when it is the same on the wire: ID or label, SDI, SSM, length, rate (or faster), and for each expected signal its bits, sign, scale, offset, byte order and codes. The codes of an SSM are compared by what they mean, such as “valid” and “normal operation” in a BNR word. A meaning that is missing, ambiguous or not known is unassessed, and then the two are not the same. What is expected has to say where each signal is, or nothing can be the same.
+
+### Hardware
+
+What each unit of a description has the same.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `connectors` | list of [described connectors](#described-connector) | no | Its connectors |
+| `discretes` | list of [described discretes](#described-discrete) | no | Its discrete outputs and inputs |
+| `analog` | list of [described analog ends](#described-analog-end) | no | Its analog outputs and inputs |
+
+### Described connector
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-IFC-0001-H1`. The same in every revision that has it |
+| `name` | text | yes | For people |
+| `configurable` | list of text | yes | The fields that an LRU may set for itself, by the names under [hardware use](#hardware-use) |
+| `ref` | text | yes | What the connector is usually called on the device: `J1` |
+| `type` | text | yes | ID of a connector type |
+| `gender` | `pin` or `socket` | yes | Contacts on the device side |
+| `pins` | object by pin label | yes | What each contact is for |
+| `pins.name` | text | yes | Signal name |
+| `pins.direction` | text | yes | Direction |
+| `pins.port` | text, not empty | no | ID of the [port type](#port-type) it belongs to. The bus follows from the port of each LRU |
+| `pins.use` | text | no | A word such as Power, where it belongs to no port |
+
+### Described discrete
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-IFC-0001-H2` |
+| `name` | text | yes | For people |
+| `configurable` | list of text | yes | As for a connector |
+| `port` | text, not empty | yes | ID of the port type |
+| `side` | `source` or `receiver` | yes | Whether it drives the wire or reads it |
+| `modes` | list of objects | yes | The ways it can be set up. At least one |
+| `modes.id` | text, not empty | yes | `ICD-IFC-0001-H2-M1` |
+| `modes.name` | text | yes | For people |
+| `modes.rows` | list of pairs of text | yes | Label and value, as `source` or `receiver` of a [discrete link](#discrete-link) |
+| `wires` | list of [described wires](#described-wire) | yes | Its wires |
+
+### Described wire
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-IFC-0001-H2-W1` |
+| `name` | text | yes | For people |
+| `activeState` | `Ground` or `Open` | no | State that means true. That of the source counts |
+| `unpowered` | `Ground` or `Open` | no | State when the device has no power |
+| `contact` | object | no | Where it is on the device |
+| `contact.connector` | text, not empty | yes | ID of the described connector. Required inside `contact` |
+| `contact.pin` | text | yes | The contact. Required inside `contact` |
+
+### Described analog end
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-IFC-0001-H3` |
+| `name` | text | yes | For people |
+| `configurable` | list of text | yes | As for a connector |
+| `port` | text, not empty | yes | ID of the port type |
+| `side` | `source` or `receiver` | yes | Whether it drives the wires or reads them |
+| `modes` | list of objects | yes | The ways it can be set up. At least one |
+| `modes.id` | text, not empty | yes | `ICD-IFC-0001-H3-M1` |
+| `modes.name` | text | yes | For people |
+| `modes.quantity` | `voltage` or `current` | yes | As in an [analog channel](#analog-channel) |
+| `modes.end` | object | yes | The fields of an [analog source end](#analog-source-end) or an [analog receiver end](#analog-receiver-end), without `device`, `port` and `description`. `pins.connector` is the ID of the described connector |
+| `modes.scaling` | object | no | The `scaling` of a channel, with `signalId`: it counts only for that signal. Only at a source |
+
+### Hardware use
+
+What one device has of the hardware of its description. The whole values are not stored with the device: they are worked out from the description, and from what is set here.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `of` | text, not empty | yes | ID of the described connector, discrete or analog end, in the revision that the device names |
+| `mode` | text, not empty | no | ID of the mode. A connector has none |
+| `own` | list of objects | no | What this device has different |
+| `own.field` | text, not empty | yes | The field. It has to be in `configurable` |
+| `own.value` | anything | yes | The value, as the field has it. `null` where it is not stated here |
+| `own.reason` | text | yes | Why. Not empty |
+
+Fields are named so: `type`, `gender` and `pins.5.name` (or `port`, `use`, `direction`) of a connector; the label of a row, and `W1.activeState` or `W1.unpowered` for a wire, of a discrete; `quantity`, `scaling` and the fields of an end, such as `range`, `errors.offset` or `filter.cutoffHz`, of an analog end.
+
+A use whose part is not in the revision, and an own value that is not allowed, has no reason or cannot stand in its field, open and are errors in Checks. Scripts and queries see what is stored: read the description as well where a record has a use.
 
 ## `unplaced.json`
 
@@ -1350,6 +1534,8 @@ A list with an entry per link of single wires between two devices.
 | `discretes` | list of [discretes](#discrete) | yes | One for each wire |
 | `source` | list of pairs of text | yes | Label and value for the driving end. An empty value is not set yet |
 | `receiver` | list of pairs of text | yes | The same for the reading end |
+| `sourceUse` | [hardware use](#hardware-use) | no | The description of the driving device says `source`, and the list here is empty |
+| `receiverUse` | [hardware use](#hardware-use) | no | The same for the reading end |
 
 ### Discrete
 
@@ -1363,6 +1549,8 @@ A list with an entry per link of single wires between two devices.
 | `pins` | text | yes | "J4-1 to J4-1" |
 | `trueLabel` | text | yes | What true means |
 | `falseLabel` | text | yes | What false means |
+| `fromWire` | text, not empty | no | ID of the [described wire](#described-wire) of the driving device. What that says of `activeState` and `unpoweredSource` is not here then |
+| `toWire` | text, not empty | no | ID of the described wire of the reading device |
 
 ## `connectors.json`
 
@@ -1398,6 +1586,7 @@ A list with an entry per link of single wires between two devices.
 | `type` | text | yes | ID of a connector type, built in or from `connectorTypes` |
 | `gender` | `pin` or `socket` | yes | Contacts on the device side |
 | `pins` | object by pin label | yes | Each pin is a list of exactly five texts: signal name, interface (the ID of a bus, or a word such as Power), direction, wire, where it goes |
+| `use` | [hardware use](#hardware-use) | no | The description says what the connector is. `type` and `gender` are not here then, and the first three texts of each pin that it has are empty |
 
 ### Connector type
 
@@ -1521,7 +1710,25 @@ One file for each release, written once and never changed. The name is made from
 | `approvals` | object | no | Who had approved the released design. Absent on releases from before this was kept |
 | `approvals.given` | list of [approval records](#approval-record) | yes | Approvals that counted, copied. Required inside `approvals` |
 | `approvals.missing` | list of text | yes | Roles asked for that had not approved. Required inside `approvals` |
+| `policy` | object | no | The [release policy](#release-policyjson) it was released by. Absent on a release without one, as are `evaluation` and `checked` |
+| `policy.number` | number | yes | The `number` of the policy at that time. Required inside `policy` |
+| `policy.checksum` | text | yes | SHA-256 of `policy.effective`. Required inside `policy` |
+| `policy.effective` | object | yes | What it was judged by: the fields of the policy without `number`, with `approvals`, the names asked for, and `selfApproval`, `null` in a project that is not governed. Required inside `policy` |
+| `evaluation` | object | no | What was found by that policy: `policy`, `candidate`, `base` (the release before), `result` and `reasons`, each with a `key` that stays the same when something is renamed |
+| `checked` | [second check](#checked) or `null` | no | The second check of a governed release. `null` where none was asked for |
 | `snapshot` | object | no | The released design, by collection. With `format` 4 it holds `definitions`, `interfaces`, `devices`, `messages`, `subscriptions`, `realizations` and `unplaced`, each a list of the records alone, and the lists of the other files. An older one is a [design](#design). Without it, nothing can be exported |
+
+### Checked
+
+The second check that a release of a governed project rests on. The server writes it. In a folder, or in a release from before the project was governed, it is only what somebody wrote, and the program says that it is not verified.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text | yes | The account that checked it |
+| `date` | text | yes | ISO 8601 date and time of the check |
+| `version` | text | yes | Version of the checker, as it said of itself |
+| `sha256` | text | yes | SHA-256 of the file of the checker, as it said of itself |
+| `event` | number | yes | The number of the check in the audit history |
 
 ## `committed/`
 
@@ -1550,6 +1757,7 @@ What `snapshot` of a baseline from before format 4 holds: the design by collecti
 | `deviceTypes` | as in [`project.json`](#projectjson) | no | |
 | `busTypes` | as in [`project.json`](#projectjson) | no | |
 | `requirementIds` | as in [`project.json`](#projectjson) | no | A baseline without it goes on giving the IDs it gave |
+| `sourceNeeds` | list of [source needs](#source-need) | no | |
 
 ### Message
 
@@ -1602,7 +1810,7 @@ A script need not write this file. When it changes a record, `content` no longer
 
 ## Format version
 
-`formatVersion`, at the top of `project.json`, is a whole number. This form is version **5**, or **6** where a flight software variable is one of a discrete. A folder without the number was written before it was recorded and counts as version 1. Opening an older folder does not write to it. The next save writes it in this form, number included.
+`formatVersion`, at the top of `project.json`, is a whole number. This form is version **5**, or **6** where a flight software variable is one of a discrete, or **7** where the folder has something that is named in `needs`. A folder without the number was written before it was recorded and counts as version 1. Opening an older folder does not write to it. The next save writes it in this form, number included.
 
 A folder with a higher number than the extension knows is not opened, and nothing in it is written: no save, no recovery of an interrupted save, no lock file. The same goes for a number that makes no sense, and for a save that a newer version left unfinished.
 
@@ -1616,6 +1824,30 @@ It stays the same for an added value that can be ignored. It also stays the same
 `minRateHz`, `timeoutMs`, `resolution` and `configurable` of an [interface input](#interface-input), `strapped` of a device and `portChanges` of an LRU type were added this way. A version that does not know them opens the folder, keeps them when it saves, and does not judge by them. It refuses a library package that has them, as a package holds nothing unknown.
 
 Version 0.0.15 and earlier do not look at the number. They open a folder of version 1 or 2 if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. They do not open a folder of version 3 or later, because `changes.json` is missing.
+
+### Version 7
+
+From this version on the number says little, and names say what matters. `project.json` begins with both:
+
+```json
+{ "formatVersion": 7, "needs": ["release-policy"] }
+```
+
+| Name | Stands for |
+|---|---|
+| `release-policy` | The project has a [release policy](#release-policyjson) |
+| `shared-hardware` | A description says what its [hardware](#hardware) is, or an LRU [uses](#hardware-use) that. It counts in the design, in what is committed, in a commit and in a release |
+| `supplier-source` | A description keeps which row of a supplier's workbook its values are from: a [supplier sheet](#supplier-sheet), also in a commit or a release |
+| `sources` | The design, a commit or a release says [how many independent sources](#sourceneeds) an LRU needs |
+
+- **Only a folder that holds something from this table goes to version 7.** Every other folder stays in version 5 or 6, byte for byte, and earlier versions go on opening it. The other files are those of version 5.
+- A version that does not know one of the names does not open the folder, and says the name: "This project holds ..., made by a newer version of ICD Workbench." It writes nothing, and it leaves an interrupted save and the lock file alone.
+- The save that is the first to write a name asks. On no, nothing is written and the edits stay in the window. A second person who saves after it is not asked again.
+- The list never gets shorter, and the number does not go back, also when the policy is taken out again.
+- Versions 0.0.24 to 0.0.30 refuse a folder of version 7 because of its number, and leave it alone. So everybody who works on the project has to update.
+- Nothing else changes. Commits, releases and approvals are not written again. `format` in a commit or release stays 4.
+- When Git merges a branch that has a policy with one that has none, `project.json` can conflict in its first lines: take the higher number and all names of both sides. A `release-policy.json` beside a `project.json` of version 5 or 6 is read all the same, and the next save brings the folder to version 7.
+- In a [database](database.md#what-a-project-needs) the same goes for the number of the one project, and `needs` is a value in `project_parts`.
 
 ### Version 6
 

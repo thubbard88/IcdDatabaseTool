@@ -3,6 +3,7 @@ import { frameCodeName } from '../codegen';
 import { same } from '../diff';
 import { NEW, bringBack, numberOf, setAside, sharedFrameIds, subscriptionId } from './form';
 import { moveFrames } from './settle';
+import { EditRefused } from './refused';
 import type { DefinitionRevision, Encoding, FrameAssignment, InstanceDesign, MessageDefinition, NewId, PublishedMessage, Records, Subscription, Transmission, UnplacedRole } from './types';
 import { frameOver } from './values';
 
@@ -148,8 +149,6 @@ export function convertedFrom(d: Records, from: { messages: Message[]; realizati
 // ---------------------------------------------------------------------------
 // Writing
 
-/** An edit that cannot be made, with the reason in words for the user. */
-export class EditRefused extends Error {}
 const refuse = (why: string): never => { throw new EditRefused(why); };
 
 const replaced = <T,>(xs: T[], at: number, x: T): T[] => xs.map((y, i) => (i === at ? x : y));
@@ -384,7 +383,7 @@ export function setTransmission(d: Records, at: number, wanted: Realization): Re
  * numbered within its record, passing over whatever it has had: see `usedIds`.
  */
 export function newIdFor(record: (kind: RecordKind) => string, used: ReadonlySet<string>): NewId {
-  const PART = { revision: 'R', output: 'O', input: 'I', encoding: 'E', encodingFrame: 'F', frame: 'F' } as const;
+  const PART = { revision: 'R', output: 'O', input: 'I', encoding: 'E', encodingFrame: 'F', frame: 'F', hardware: 'H', hardwareMode: 'M', hardwareWire: 'W' } as const;
   const given = new Set<string>();
   return (kind, within) => {
     if (!(kind in PART)) return record(kind as RecordKind);

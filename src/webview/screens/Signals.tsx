@@ -34,6 +34,7 @@ import {
 import { carriedBy } from '../../core/signalPlaces';
 import { calledWithSource, messageText, messageTexts } from '../../core/sources';
 import { SignalSources } from '../components/SignalSources';
+import { SignalNeeds } from '../components/sourceNeeds/SignalNeeds';
 import { useView } from '../lib/useView';
 import { shade } from '../lib/shade';
 import { useProject } from '../model/store';
@@ -341,7 +342,8 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
   const delays = receiverDelays(pathsOf(project).filter((t) => t.signal.id === s.id));
   const analog = analogOf(project).filter((x) => x.signal.id === s.id).flatMap((x) => x.results);
   const reqs = signalRequirements(project, s.id, trace);
-  const sources = useMemo(() => carriedBy(project, s).filter((c) => c.source !== undefined), [project, s]);
+  const carried = useMemo(() => carriedBy(project, s), [project, s]);
+  const sources = carried.filter((c) => c.source !== undefined);
   const spec = (x: Signal) => [x.resolution, x.unit].filter(Boolean).join(' ') || x.type;
 
   return (
@@ -386,7 +388,9 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
       <Columns
         main={
           <>
-            {sources.length > 0 && <SignalSources signal={s} sources={sources} />}
+            {sources.length > 0
+              ? <SignalSources signal={s} sources={sources}><SignalNeeds key={s.id} signal={s} carried={carried} /></SignalSources>
+              : <SignalNeeds key={s.id} signal={s} carried={carried} alone />}
             <Description signal={s} />
             {s.enumValues && (
               <Panel title="Enum values">

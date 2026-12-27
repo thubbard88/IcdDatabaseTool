@@ -1,9 +1,12 @@
 import { recordProblems } from '../stored/validate';
 import { builtInProtocols } from '../protocols';
-import type { BusType, DeviceType, Project, Signal } from '../model/types';
+import type { BusType, ConnectorType, DeviceType, Project, Signal } from '../model/types';
 import { subsystemId } from '../editMessage';
 import { SPEC } from '../editSignal';
 import { FIELDS, quoted, type Table } from '../fieldWords';
+import { BUILT_IN_TYPES } from '../connectorTypes';
+import { hardwareIds, hardwareWith } from '../instances/hardware';
+import { hardwareProblems } from '../instances/hardwareChecks';
 import { edit, revisionSum, type AnyRevision } from '../instances/edit';
 import type { DefinitionRevision, Edited, InstanceDesign, InterfaceRevision, NewId, Origin, RevisionHead } from '../instances/types';
 import { plainName } from '../newSignal';
@@ -16,7 +19,7 @@ import { contentsOf, libraryIdsOf, signalsIn, withIds, type LibraryPackage, type
 
 export type RowState = 'new' | 'same' | 'used' | 'conflict' | 'missing' | 'incompatible';
 export interface Row {
-  kind: 'Description' | 'Message definition' | 'Signal' | 'LRU type' | 'Bus type' | 'Package';
+  kind: 'Description' | 'Message definition' | 'Signal' | 'LRU type' | 'Bus type' | 'Connector type' | 'Package';
   name: string;
   /** In the package. */
   id: string;
@@ -52,7 +55,8 @@ const RULES = ['base', 'maxPayloadBytes', 'overheadBits', 'bitsPerByte', 'addres
 const differ = <T extends object>(table: Table, a: T, b: T, keys: readonly (keyof T)[]) => keys.filter((k) => !same(a[k], b[k])).map((k) => quoted(table, String(k)));
 const contentOf = (r: AnyRevision): Record<string, unknown> => {
   const { id: _i, label: _l, state: _s, released: _r, basedOn: _b, origin: _o, ...x } = r;
-  const { subsystemId: _folder, aside: _aside, ...content } = x as Record<string, unknown>;
+  // How this project read a workbook is not in a package.
+  const { subsystemId: _folder, aside: _aside, supplierSheets: _sheets, ...content } = x as Record<string, unknown>;
   return content;
 };
 
@@ -117,6 +121,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
   const done = edit(d, (next) => {
     const protocols = new Set<string>([...builtInProtocols(), ...c.busTypes.map((t) => t.name)]);
     for (const t of c.busTypes) busType(next, t);
+    for (const t of c.connectorTypes ?? []) connectorType(next, t);
 
     const types = known(next.deviceTypes ?? []);
     for (const t of c.deviceTypes) {
@@ -159,6 +164,9 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
 
     definitions(next);
     interfaces(next);
+    const had = new Set(d.interfaces.flatMap((x) => x.revisions.map((r) => r.id)));
+    const taken = new Map(next.interfaces.flatMap((x) => x.revisions.flatMap((r) => (had.has(r.id) ? [] : [[r.id, r] as const]))));
+    for (const r of c.interfaces.flatMap((x) => x.revisions)) { const made = taken.get(ids.get(r.id) ?? ''); for (const wrong of made ? hardwareProblems(next, made) : []) broken({ id: r.id, name: `${r.name} ${r.label}` }, wrong); }
     if (rows.some((r) => STOPS.includes(r.state))) return ['The package does not fit this project.'];
     revision = main && ids.get(main.id);
     const before = new Set(recordProblems(d).map((x) => canonical(x)));
@@ -175,6 +183,18 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
     if (off.length) say('Bus type', row, 'conflict', `The project has a bus type of that name that differs in ${list(off)}. One of the two needs another name.`);
     else if (had) say('Bus type', row, 'same');
     else { next.busTypes = [...(next.busTypes ?? []), t]; say('Bus type', row, 'new'); }
+  }
+
+  /** Known by its ID, which the project gave it. */
+  function connectorType(next: InstanceDesign, t: ConnectorType): void {
+    const row = { id: t.id, name: t.label };
+    if (BUILT_IN_TYPES.some((x) => x.id === t.id)) { broken(row, 'It has the ID of a connector type that the workbench knows.'); return; }
+    const had = next.connectorTypes.find((x) => x.id === t.id);
+    // Where its contacts are is what a pin goes by. What it is called is not.
+    const off = had ? differ(FIELDS.connectorTypes, t, had, ['family', 'shape', 'rows', 'labels', 'list']) : [];
+    if (off.length) say('Connector type', row, 'conflict', `The project has a connector type of that ID that differs in ${list(off)}. One of the two needs another ID.`);
+    else if (had) say('Connector type', row, 'same');
+    else { next.connectorTypes = [...next.connectorTypes, t]; say('Connector type', row, 'new'); }
   }
 
   /** What the project requires stays, whatever the package states. */
@@ -242,6 +262,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
           ...head, ...content, typeIds: r.typeIds.map(of),
           outputs: r.outputs.map((o) => ({ ...o, id: part(o.id), definition: of(o.definition), encodings: o.encodings.map(encoding(o.definition)) })),
           inputs: r.inputs.map((i) => ({ ...i, id: part(i.id), accepts: i.accepts.map(of), ...(i.resolution ? { resolution: i.resolution.map((x) => ({ ...x, signalId: of(x.signalId) })) } : {}) })),
+          ...(r.hardware ? { hardware: hardwareWith(r.hardware, { part, signal: of }) } : {}),
         };
       });
     }
@@ -269,7 +290,7 @@ export function importPackage(d: InstanceDesign, pack: LibraryPackage, around: A
     const to = owner;
     const before = [...to.revisions];
     const mine = before.filter((r) => { const id = calls(r); return !r.origin && !(id !== undefined && packed.has(id)); });
-    const partsOf = (rs: AnyRevision[]) => new Set(rs.flatMap((r) => ('encodings' in r ? r.encodings.flatMap((e) => [e.id, ...e.frames.map((f) => f.id)]) : [...r.outputs, ...r.inputs].map((y) => y.id))));
+    const partsOf = (rs: AnyRevision[]) => new Set(rs.flatMap((r) => ('encodings' in r ? r.encodings.flatMap((e) => [e.id, ...e.frames.map((f) => f.id)]) : [...[...r.outputs, ...r.inputs].map((y) => y.id), ...hardwareIds(r.hardware)])));
     const theirs = partsOf(before.filter((r) => !mine.includes(r)));
     const own = new Set([...partsOf(mine)].filter((id) => !theirs.has(id)));
 

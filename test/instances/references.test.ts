@@ -10,6 +10,7 @@ import { upgrade } from '../../src/core/instances/installations';
 import { kindsOfReference, newlyDangling, referencesOf } from '../../src/core/instances/references';
 import { editInterface, reviseFrom } from '../../src/core/instances/revisions';
 import type { InstanceDesign } from '../../src/core/instances/types';
+import { sourceNeedId } from '../../src/core/sourceNeeds';
 import { emptyProject } from '../../src/core/model/empty';
 import { sampleProject } from '../../src/webview/model/sample';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
@@ -40,6 +41,31 @@ function broken(p: Project, ids: string[], how: How) {
   return [committedOf(q), keptDesign(q)].flatMap((d) => newlyDangling(d, committedOf(p), keptDesign(p)).map((x) => x.key));
 }
 
+/** Two LRUs with one description that says what their hardware is, an input or output of each kind and a connector (#408). */
+function withSharedHardware(d: InstanceDesign) {
+  const channel = d.realizations.flatMap((r) => r.channels ?? [])[1];
+  const [link] = d.discreteLinks;
+  const own = 'ICD-IFC-0800';
+  const id = (n: number, more = '') => `${own}-H${n}${more}`;
+  d.deviceTypes!.push({ id: 'ICD-LRU-0800', name: 'With hardware', ports: [{ id: 'OUT8', protocol: 'Analog' }] });
+  const part = (n: number) => ({ id: id(n), name: `Part ${n}`, configurable: [], port: 'OUT8' });
+  const end = { kind: 'direct', wiring: 'single-ended', pins: { connector: id(1), high: '1' } } as const;
+  const discrete = (n: number) => ({ ...part(n), modes: [{ id: id(n, '-M1'), name: '', rows: [] }], wires: [{ id: id(n, '-W1'), name: '', contact: { connector: id(1), pin: '1' } }] });
+  d.interfaces.push({ id: own, revisions: [{ id: `${own}-R1`, label: '1', state: 'working', name: 'Hardware', typeIds: ['ICD-LRU-0800'], outputs: [], inputs: [], hardware: {
+    // Nothing else of the description names the second, so it can come and go for itself.
+    connectors: [1, 6].map((n) => ({ id: id(n), name: '', configurable: [], ref: `J${n}`, type: 'own-9', gender: 'pin', pins: { 1: { name: 'A', port: 'OUT8', direction: '' } } })),
+    discretes: [{ ...discrete(2), side: 'source' }, { ...discrete(3), side: 'receiver' }],
+    analog: [{ ...part(4), side: 'source', modes: [{ id: id(4, '-M1'), name: '', quantity: 'voltage', end, scaling: { signalId: channel.signalId, engLow: 0, engHigh: 1, elecLow: 0, elecHigh: 1 } }] }, { ...part(5), side: 'receiver', modes: [{ id: id(5, '-M1'), name: '', quantity: 'voltage', end }] }],
+  } }] });
+  for (const of of [channel.source.device, channel.receivers[0].device, link.from, link.to]) Object.assign(d.devices.find((x) => x.id === of)!, { typeId: 'ICD-LRU-0800', interfaceRevision: `${own}-R1` });
+  const use = (n: number) => ({ of: id(n), mode: id(n, '-M1') });
+  channel.source = { device: channel.source.device, use: use(4) };
+  channel.receivers[0] = { device: channel.receivers[0].device, use: use(5) };
+  Object.assign(link, { source: [], receiver: [], sourceUse: use(2), receiverUse: use(3) });
+  Object.assign(link.discretes[0], { fromWire: id(2, '-W1'), toWire: id(3, '-W1') });
+  d.connectors.push({ dev: link.from, ref: 'J6', use: { of: id(6) }, pins: {} });
+}
+
 /** A design in which every kind of reference occurs. */
 function everything(): InstanceDesign {
   const s = withConfiguration();
@@ -56,6 +82,7 @@ function everything(): InstanceDesign {
   const [subscription] = d.subscriptions;
   subscription.bindings = [{ realizationId: d.realizations.find((r) => r.messageId === subscription.messageId)!.id, port: d.devices.find((x) => x.id === subscription.device)!.ports[0].id }];
   d.mappings.push({ device: subscription.device, signalId: d.signals[0].id, variable: 'air.speed', type: 'real', requirement: '', subscriptionId: subscription.id });
+  d.sourceNeeds = [{ id: sourceNeedId(d.signals[0].id, subscription.device), signalId: d.signals[0].id, receiver: subscription.device, nominal: 2, minimum: 1, own: [{ device: d.devices.find((x) => x.id !== subscription.device)!.id, reason: 'Its own sensor' }] }];
   d.messages.push({ id: 'ICD-MSG-0900', definition: d.definitions[0].revisions[0].id, publishersToSettle: [s.fccs[0], s.fccs[1]] });
   d.subsystems.push({ id: 'cockpit', name: 'Cockpit' });
   d.devices[0].subsystemId = 'cockpit';
@@ -73,6 +100,7 @@ function everything(): InstanceDesign {
     end.pins = { connector: 'JX', high: '1' };
     d.connectors.push({ dev: end.device, ref: 'JX', type: 'DE-9', gender: 'pin', pins: {} });
   }
+  withSharedHardware(d);
   // One frame field that packs a signal in its code, in each place that has fields.
   const frame = d.definitions[0].revisions[0].encodings[0].frames[0];
   const field = { ...frame.layout!.fields[0], tag: 'X9', signalId: d.signals[0].id, code: [{ name: 'x', value: 'real', raw: 'uint8_T', signalId: d.signals[0].id }] };
@@ -111,7 +139,7 @@ describe('every kind of reference', () => {
     return d;
   };
   // These lead from a record to a part of the same one, so no choice of records comes between.
-  const WITHIN = ['definitions.revisions.basedOn', 'interfaces.revisions.basedOn'];
+  const WITHIN = ['definitions.revisions.basedOn', 'interfaces.revisions.basedOn', 'interfaces.revisions.hardware.discretes.wires.contact.connector', 'interfaces.revisions.hardware.analog.modes.end.pins.connector'];
 
   it.each(kinds.filter((k) => !WITHIN.includes(k)).flatMap((k) => HOW.map((how) => [k, how] as const)))('%s: a choice to %s that breaks it is refused, and is not broken with what is asked to go with it', (kind, how) => {
     // All of it pending, or only what came with the part that is referred to. Without the latter there may be nothing yet of what holds the part.

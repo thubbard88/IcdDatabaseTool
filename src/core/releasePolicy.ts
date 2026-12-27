@@ -1,4 +1,5 @@
 import { checksum } from './sha256';
+import { LIMITS, visible } from './stored/limits';
 
 /**
  * What blocks a release: the record of a project, how it is read, and what is
@@ -18,6 +19,7 @@ export const RULES = {
   estimated: ['report', 'block'],
   open: ['report', 'block'],
   coverage: ['report', 'settle'],
+  retired: ['report', 'settle'],
   warnings: ['report', 'settle'],
 } as const satisfies Record<string, readonly Level[]>;
 export type Rule = keyof typeof RULES;
@@ -30,20 +32,20 @@ export type FileKind = (typeof FILE_KINDS)[number];
 export interface PolicyValues { rules: Rules; files: FileKind[] }
 
 /**
- * The table of presets, here and nowhere else. The owner has not confirmed it yet. Once a version with it is published, other values
+ * The table of presets, here and nowhere else. Once a version with it is published, other values
  * need a new form, and this table stays for reading records of this one.
  */
 export const PRESETS = {
   development: {
-    rules: { approvals: 'report', receivers: 'report', bindings: 'report', unassessed: 'report', estimated: 'report', open: 'report', coverage: 'report', warnings: 'report' },
+    rules: { approvals: 'report', receivers: 'report', bindings: 'report', unassessed: 'report', estimated: 'report', open: 'report', coverage: 'report', retired: 'report', warnings: 'report' },
     files: [],
   },
   integration: {
-    rules: { approvals: 'block', receivers: 'settle', bindings: 'report', unassessed: 'block', estimated: 'report', open: 'report', coverage: 'settle', warnings: 'report' },
+    rules: { approvals: 'block', receivers: 'settle', bindings: 'report', unassessed: 'block', estimated: 'report', open: 'report', coverage: 'settle', retired: 'report', warnings: 'report' },
     files: ['c-headers', 'cpp-headers'],
   },
   controlled: {
-    rules: { approvals: 'block', receivers: 'settle', bindings: 'settle', unassessed: 'block', estimated: 'block', open: 'report', coverage: 'settle', warnings: 'settle' },
+    rules: { approvals: 'block', receivers: 'settle', bindings: 'settle', unassessed: 'block', estimated: 'block', open: 'report', coverage: 'settle', retired: 'settle', warnings: 'settle' },
     files: ['pins', 'requirements', 'latency', 'c-headers', 'cpp-headers'],
   },
 } satisfies Record<string, PolicyValues>;
@@ -128,7 +130,7 @@ function readRecheck(v: unknown): Recheck | null {
   if (v === null) return null;
   if (!isRecord(v)) return mustBe('recheck', 'null or a record');
   const { version, sha256 } = fields(v, ['version', 'sha256']);
-  if (typeof version !== 'string' || !version) return mustBe('version', 'the version of the checker');
+  if (typeof version !== 'string' || version.length > LIMITS.name || !visible(version)) return mustBe('version', 'the version of the checker');
   if (typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(sha256)) return mustBe('sha256', 'a SHA-256 in lower-case hex');
   return { version, sha256 };
 }
@@ -159,6 +161,20 @@ export function readReleasePolicy(value: unknown): { policy: ReleasePolicy; erro
     if (e instanceof Refusal) return { error: e.message };
     throw e;
   }
+}
+
+/** The policy of a project, or why it cannot be read. `undefined` in a project without one. */
+export const policyIn = (project: { releasePolicy?: unknown }): ReturnType<typeof readReleasePolicy> | undefined =>
+  (project.releasePolicy === undefined ? undefined : readReleasePolicy(project.releasePolicy));
+
+/**
+ * The project with the rule on missing approvals as its policy has it, for all that goes by that rule alone. The very same
+ * project where that is so already, where there is no policy, and where it cannot be read.
+ */
+export function alongPolicy<P extends { releasePolicy?: unknown; missingApprovals?: 'warn' | 'block' }>(project: P): P {
+  const policy = policyIn(project)?.policy;
+  const missingApprovals = policy?.rules.approvals === 'block' ? 'block' : 'warn';
+  return !policy || project.missingApprovals === missingApprovals ? project : { ...project, missingApprovals };
 }
 
 /**
@@ -200,3 +216,46 @@ export function effectivePolicy(policy: ReleasePolicy | undefined, asked: Asked,
 
 /** The same on the server, as `icd_governed.checksum`. */
 export const policyChecksum = (policy: EffectivePolicy): string => checksum(policy);
+
+/** The policy with its number, which is not in the effective one: the checksum is of the rules alone. */
+export interface Numbered { number: number; effective: EffectivePolicy }
+/** What the releases of a project are judged by. With `error` its policy cannot be read, and nothing can be released. */
+export type Ruling = Numbered | { error: string };
+
+type Ruled = Asked & { releasePolicy?: unknown };
+
+export const hasPolicy = (p: Ruled): boolean => p.releasePolicy !== undefined;
+
+/** `given` is a policy from outside, as `--policy`. `undefined` when there is neither. */
+export function rulingOf(p: Ruled, given?: ReleasePolicy): Ruling | undefined {
+  const own = policyIn(p);
+  if (own?.error !== undefined) return { error: own.error };
+  const effective = effectivePolicy(own?.policy, p, given);
+  return effective && { number: (own?.policy ?? given)!.number, effective };
+}
+
+/**
+ * The checksum of the effective policy of a project, which an approval is bound to and a release names. `undefined` without a
+ * policy. One that cannot be read has a checksum of its own, so that whoever mends it ends the approvals, as with any change.
+ */
+export function rulingSum(p: Ruled): string | undefined {
+  const ruling = rulingOf(p);
+  if (!ruling) return undefined;
+  return 'error' in ruling ? checksum({ unreadable: p.releasePolicy, approvals: p.approvals }) : policyChecksum(ruling.effective);
+}
+
+/**
+ * Gives a project a policy: a preset, or values of one's own, which get the name of a preset where they are those of one. The
+ * number goes up by one, and the very same project comes back where nothing would change. One that cannot be read is
+ * replaced, as nobody could mend it in a database otherwise. Every approval given before ends with it.
+ */
+export function setReleasePolicy<P extends Ruled>(p: P, choice: PresetName | PolicyValues): P {
+  const values = typeof choice === 'string' ? PRESETS[choice] : choice;
+  const had = policyIn(p)?.policy;
+  const preset = presetOf(values);
+  if (had && had.preset === preset && !differences(had, values).length) return p;
+  const was = had?.number ?? (isRecord(p.releasePolicy) ? p.releasePolicy.number : 0);
+  const number = (typeof was === 'number' && Number.isSafeInteger(was) && was > 0 ? was : 0) + 1;
+  const releasePolicy: ReleasePolicy = { form: POLICY_FORM, number, preset, rules: { ...values.rules }, files: inOrder(values.files), recheck: had?.recheck ?? null };
+  return alongPolicy({ ...p, releasePolicy });
+}

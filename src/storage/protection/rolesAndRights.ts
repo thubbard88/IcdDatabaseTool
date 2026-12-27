@@ -1,5 +1,6 @@
 import { LIMITS, said } from '../../core/stored/acts';
-import { GRANTED, REFUSED } from './common';
+import { GRANTED, REFUSED, type Verb } from './common';
+import { POLICY_FROM, POLICY_NEED } from './policy';
 import { HELD } from './schemaGuards';
 
 /**
@@ -220,8 +221,80 @@ begin
   end;
 end $$;`;
 
+/** From form 4 on the rules hold the release policy too. */
+export const SET_POLICY_4 = String.raw`-- What a governed project does not take in a release policy that can be read, or null.
+create function icd_governed.policy_refused(v json) returns text language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select case when v -> 'rules' ->> 'approvals' <> 'block' then 'A governed project is not released without its approvals. "approvals" in its release policy can only be "block".' end
+$$;
+
+-- Writes the record where the workbench reads it, with the name of what is in the project now. Null takes it away.
+create function icd_governed.hold_policy(p bigint, v json) returns void language plpgsql set search_path = pg_catalog, pg_temp as $$
+begin
+  if v is null then
+    delete from icd_workbench.project_parts where project_id = p and name = 'releasePolicy';
+    return;
+  end if;
+  perform icd_governed.put_part(p, 'releasePolicy', v);
+  if not exists (select from icd_workbench.project_parts where project_id = p and name = 'needs' and json_typeof(value) = 'array' and value::jsonb ? '${POLICY_NEED}') then
+    -- Only names that are known here are carried on.
+    perform icd_governed.put_part(p, 'needs', (select json_agg(x order by n) from (select x, n from icd_workbench.project_parts c cross join lateral json_array_elements_text(case when json_typeof(c.value) = 'array' then c.value else '[]' end) with ordinality y (x, n) where c.project_id = p and c.name = 'needs' and icd_governed.has_need(p, x) is not null
+      union all select '${POLICY_NEED}', 1000000) y));
+  end if;
+  update icd_workbench.projects set format = format - format % 1000 + ${POLICY_FROM} where id = p and format % 1000 < ${POLICY_FROM};
+end $$;
+
+-- "policy" is the new release policy. JSON null takes it away. Without it, the one that is there stays. The number in it is given here.
+-- "seen_policy" is the number of the rules that the caller looked at. It has to be there, so that nobody sets aside what somebody else set meanwhile.
+create function icd_governed.set_policy(p bigint, roles text[], allow_self boolean, reason text, policy json default null, seen_policy integer default null) returns json
+language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare
+  s icd_governed.projects;
+  why text;
+  rules json;
+  rules_sum text;
+begin
+  if not icd_governed.may(p, 'read') then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
+  if not icd_governed.may(p, 'manage') then return icd_governed.refused_act(p, 'policy', 'This account may not change the rules.'); end if;
+  begin
+    -- The row of the project can get another form below. So it is locked for that at once, before the row that every act locks.
+    if json_typeof(policy) = 'object' then perform from icd_workbench.projects where id = p for no key update; end if;
+    s := icd_governed.enter(p);
+    why := case
+      when s.project_id is null or not icd_governed.may(p, 'manage') then 'This account may not change the rules.'
+      when length(reason) > ${LIMITS.reason} then 'A reason can have ${said(LIMITS.reason)} characters.'
+      when not icd_governed.are_roles(roles) or allow_self is null or icd_governed.blank(reason) then 'Name at least one approval and at most ${LIMITS.roles}, each by another name of at most ${said(LIMITS.name)} characters and without characters that cannot be seen, and give a reason.'
+      when seen_policy is null then 'Say which rules were looked at, by their number, in "seen_policy".'
+      when seen_policy <> s.policy_no then 'The rules were changed by somebody else meanwhile. Look at them, and change them again.'
+    end;
+    if why is null and json_typeof(policy) <> 'null' then why := coalesce(icd_governed.policy_error(policy), icd_governed.policy_refused(policy)); end if;
+    if why is not null then perform icd_governed.refuse(why); end if;
+    rules := case when policy is null then s.release_policy when json_typeof(policy) <> 'null' then policy end;
+    if rules is not null then
+      rules := icd_governed.policy_record(rules, s.policy_no + 1);
+      rules_sum := icd_governed.checksum(icd_governed.effective_policy(rules, roles, allow_self));
+    end if;
+    update icd_governed.projects set policy_no = policy_no + 1, required = roles, self_approval = allow_self, release_policy = rules, policy_sum = rules_sum where project_id = p;
+    perform icd_governed.put_part(p, 'approvals', to_json(roles));
+    if rules is not null or s.release_policy is not null then perform icd_governed.hold_policy(p, rules); end if;
+    return json_build_object('ok', true, 'event', icd_governed.record(p, 'policy', icd_governed.joined(json_build_object('policy', s.policy_no + 1, 'required', roles, 'selfApproval', allow_self,
+      'before', icd_governed.joined(json_build_object('required', s.required, 'selfApproval', s.self_approval), case when s.release_policy is not null then json_build_object('releasePolicy', s.release_policy) end), 'reason', reason),
+      case when rules is not null then json_build_object('releasePolicy', rules, 'policySum', rules_sum) end)));
+  exception when sqlstate '${REFUSED}' then return icd_governed.refused_act(p, 'policy', sqlerrm);
+  end;
+end $$;`;
+
+/** From form 4 on there is the right to check. It is for accounts that do nothing else. */
+export const RIGHT_TO_CHECK = `alter table icd_governed.rights drop constraint rights_what_check, add constraint rights_what_check check (what in ('read', 'edit', 'review', 'release', 'manage', 'check'));`;
+export const SET_RIGHT_4 = {
+  rights: `, 'check'`,
+  says: `      when give and wanted = 'check' and not icd_governed.is_checker(who, a.oid) then 'Only an account that the administrator of the database named as a checker can have this right.'
+      when give and wanted = 'check' and icd_governed.does_more(who, a.oid) is not null then 'This account cannot check, as a checker can do nothing else: ' || icd_governed.does_more(who, a.oid) || '.'
+      when give and wanted <> 'check' and exists (select from icd_governed.checkers c where c.login = who) then 'This account is a checker, and a checker can have no other right.'\n`,
+  // Who named the account is not in the events of a project that was governed after that.
+  event: ['icd_governed.joined(', `, case when give and wanted = 'check' then (select json_build_object('named', json_build_object('by', c.named_by, 'at', to_char(c.named_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'reason', c.reason)) from icd_governed.checkers c where c.login = who) end)`],
+};
 /** Gives a right in a project, or takes it away. */
-export const SET_RIGHT = String.raw`create function icd_governed.set_right(p bigint, who name, wanted text, as_role text, give boolean, reason text) returns json
+export const SET_RIGHT = (verb: Verb, by = { rights: '', says: '', event: ['', ''] }) => String.raw`${verb} function icd_governed.set_right(p bigint, who name, wanted text, as_role text, give boolean, reason text) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   s icd_governed.projects;
@@ -237,17 +310,17 @@ begin
     why := case
       when s.project_id is null or not icd_governed.may(p, 'manage') then 'This account may not give or take rights.'
       when length(reason) > ${LIMITS.reason} then 'A reason can have ${said(LIMITS.reason)} characters.'
-      when who is null or give is null or icd_governed.blank(reason) or wanted is null or wanted not in ('read', 'edit', 'review', 'release', 'manage') or (wanted = 'review') <> (as_role <> '') or length(as_role) > ${LIMITS.name} then 'Say which right, and why.'
+      when who is null or give is null or icd_governed.blank(reason) or wanted is null or wanted not in ('read', 'edit', 'review', 'release', 'manage'${by.rights}) or (wanted = 'review') <> (as_role <> '') or length(as_role) > ${LIMITS.name} then 'Say which right, and why.'
       when give and as_role <> '' and not icd_governed.visible(as_role) then 'The name of the approval holds a character that cannot be seen.'
       when not give and not exists (select from icd_governed.rights r where r.project_id = p and r.login = who and r.what = wanted and r.role = as_role) then 'The account does not have this right.'
       when give and (a.oid is null or not a.rolcanlogin or icd_governed.above(a.oid)) then 'This account cannot have rights here.'
-      when not give and wanted = 'manage' and not exists (select from icd_governed.rights r join pg_catalog.pg_roles x on x.oid = r.login_id and x.rolname = r.login
+${by.says}      when not give and wanted = 'manage' and not exists (select from icd_governed.rights r join pg_catalog.pg_roles x on x.oid = r.login_id and x.rolname = r.login
         where r.project_id = p and r.what = 'manage' and r.login <> who and x.rolcanlogin and coalesce(x.rolvaliduntil > now(), true) and not icd_governed.above(x.oid)) then 'A governed project needs a project manager. Give someone else that right first.'
     end;
     if why is not null then perform icd_governed.refuse(why); end if;
     delete from icd_governed.rights r where r.project_id = p and r.login = who and r.what = wanted and r.role = as_role;
     if give then insert into icd_governed.rights values (p, who, a.oid, wanted, as_role); end if;
-    return json_build_object('ok', true, 'event', icd_governed.record(p, 'right', json_build_object('to', who, 'toId', a.oid::bigint, 'right', wanted, 'role', as_role, 'given', give, 'reason', reason)));
+    return json_build_object('ok', true, 'event', icd_governed.record(p, 'right', ${by.event[0]}json_build_object('to', who, 'toId', a.oid::bigint, 'right', wanted, 'role', as_role, 'given', give, 'reason', reason)${by.event[1]}));
   exception when sqlstate '${REFUSED}' then return icd_governed.refused_act(p, 'right', sqlerrm);
   end;
 end $$;`;
@@ -266,10 +339,15 @@ export const OWNERS = String.raw`  -- Owners. The schemas first, as an owner of 
 
 /** A step of protect(): takes away what leads past the rules, and gives each role what it needs. */
 /** From form 3 on: a table that no user reads, whoever was given a right to all of them. */
-export const GRANTS_3 = `  for t in select distinct case when a.grantee = 0 then 'public' else quote_ident(pg_get_userbyid(a.grantee)) end as whom from pg_catalog.pg_class c cross join lateral aclexplode(c.relacl) a where c.oid = 'icd_governed.tally'::regclass and a.grantee <> c.relowner loop
-    execute format('revoke all on icd_governed.tally from %s cascade', t.whom);
+const READ_BY_NOBODY = (table: string) => `  for t in select distinct case when a.grantee = 0 then 'public' else quote_ident(pg_get_userbyid(a.grantee)) end as whom from pg_catalog.pg_class c cross join lateral aclexplode(c.relacl) a where c.oid = 'icd_governed.${table}'::regclass and a.grantee <> c.relowner loop
+    execute format('revoke all on icd_governed.${table} from %s cascade', t.whom);
   end loop;\n`;
-export const GRANTS = (more = '') => String.raw`  -- Rights that were given before stay, but for those that lead past the rules: emptying a table, triggers, and more tables.
+export const GRANTS_3 = READ_BY_NOBODY('tally');
+export const GRANTS_4 = GRANTS_3 + READ_BY_NOBODY('checkers');
+/** What the functions take that a later form makes with more, and which it adds. */
+const CALLS_1 = { release: '', policy: '', more: '' };
+export const CALLS_4 = { release: ', json', policy: ', json, integer', more: ',\n    icd_governed.to_check(), icd_governed.record_check(bigint, integer, text, integer, integer, json, json), icd_governed.fitting_evidence(bigint)' };
+export const GRANTS = (more = '', calls = CALLS_1) => String.raw`  -- Rights that were given before stay, but for those that lead past the rules: emptying a table, triggers, and more tables.
   for t in select c.oid::regclass as name, a.privilege_type as what, case when a.grantee = 0 then 'public' else quote_ident(pg_get_userbyid(a.grantee)) end as whom
     from pg_catalog.pg_class c cross join lateral aclexplode(c.relacl) a
     where c.relkind in ('r', 'v') and c.relnamespace in ('icd_workbench'::regnamespace, 'icd_governed'::regnamespace) and a.grantee <> c.relowner
@@ -303,5 +381,5 @@ ${more}  grant insert, update, delete on all tables in schema icd_workbench to i
   grant execute on function icd_governed.shut(text), icd_governed.standing(text) to public;
   grant execute on function icd_governed.may(bigint, text, text), icd_governed.counting(bigint), icd_governed.problems(bigint), icd_governed.verify(bigint, bigint, text),
     icd_governed.commit(bigint, integer, json, json), icd_governed.approve(bigint, integer, text, integer, integer, text), icd_governed.revoke_approval(bigint, bigint, text),
-    icd_governed.release(bigint, integer, text, integer, text, json, text, text), icd_governed.decide(bigint, text, json, text),
-    icd_governed.set_policy(bigint, text[], boolean, text), icd_governed.set_right(bigint, name, text, text, boolean, text) to icd_readers;`;
+    icd_governed.release(bigint, integer, text, integer, text, json, text, text${calls.release}), icd_governed.decide(bigint, text, json, text),
+    icd_governed.set_policy(bigint, text[], boolean, text${calls.policy}), icd_governed.set_right(bigint, name, text, text, boolean, text)${calls.more} to icd_readers;`;

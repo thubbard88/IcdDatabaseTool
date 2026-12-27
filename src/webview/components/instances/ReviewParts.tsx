@@ -19,6 +19,8 @@ export interface Part {
   name: string;
   changes: string[];
   lost: Note[];
+  /** What no longer fits once it has moved: the harness, or the levels at the other end. */
+  misfits: Note[];
   choices: Choice[];
 }
 
@@ -29,26 +31,31 @@ export function useReviewBox() {
   return box;
 }
 
-/** An LRU that loses a value or needs a choice is told of on its own, and the others together where their changes are the same. */
+/**
+ * An LRU that loses a value, no longer fits or needs a choice is told of on its own, and the others together where their
+ * changes are the same. While something has to be chosen first, it is told of what the upgrade does otherwise.
+ */
 export function partsOf(before: InstanceDesign, done: Upgraded, devices: string[]): Part[] {
   const lost = done.notes.filter((n) => n.kind === 'value lost');
-  const apart = new Set([...done.choices, ...lost].map((x) => x.device));
-  return changesTogether(before, done.design, devices, apart).map(({ devices: all, changes }) => ({
-    id: all[0], name: list(all.map((x) => deviceName(before, x))), changes, lost: lost.filter((n) => n.device === all[0]), choices: done.choices.filter((c) => c.device === all[0]),
+  const misfits = done.notes.filter((n) => n.kind === 'contact' || n.kind === 'levels');
+  const apart = new Set([...done.choices, ...lost, ...misfits].map((x) => x.device));
+  return changesTogether(before, done.trial ?? done.design, devices, apart).map(({ devices: all, changes }) => ({
+    id: all[0], name: list(all.map((x) => deviceName(before, x))), changes, lost: lost.filter((n) => n.device === all[0]), misfits: misfits.filter((n) => n.device === all[0]), choices: done.choices.filter((c) => c.device === all[0]),
   }));
 }
 
 /** What changes, once for all LRUs that it is the same for, with what each has to choose. */
 export function ReviewParts({ parts, picks, onPicks }: { parts: Part[]; picks: Picks; onPicks: (x: Picks) => void }) {
-  return parts.map(({ id, name, changes, lost, choices }) => (
+  return parts.map(({ id, name, changes, lost, misfits, choices }) => (
     <section key={id} aria-label={name} className="inst-each">
       <h4>{name}</h4>
       {changes.length > 0 && <ul className="edit-list">{changes.map((x, i) => <li key={i}>{x}</li>)}</ul>}
       {lost.map((n) => <p key={n.record} className="warn">{n.text}</p>)}
+      {misfits.length > 0 && <><p className="warn">No longer fits:</p><ul className="edit-list" aria-label={`No longer fits at ${name}`}>{misfits.map((n, i) => <li key={i} className="warn">{n.text}</li>)}</ul></>}
       {choices.map((c) => (
         <label key={c.key} className="field inst-choice">
           <span className="warn">{c.text}</span>
-          <select value={picks[c.key] ?? ''} disabled={!c.options.length} onChange={(e) => onPicks({ ...picks, [c.key]: e.target.value })}>
+          <select value={picks[c.key] ?? ''} disabled={!c.options.length} required={c.required} onChange={(e) => onPicks({ ...picks, [c.key]: e.target.value })}>
             <option value="">{c.otherwise}</option>
             {c.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
@@ -61,7 +68,7 @@ export function ReviewParts({ parts, picks, onPicks }: { parts: Part[]; picks: P
 /** What is open and settled afterwards, and the way to apply it, which stays in sight while the review is longer than the window. */
 export function ReviewEnd({ trial, outcome, failed, stays, apply, onApply, onCancel }: {
   /** Nothing when no LRU is ticked. */
-  trial?: { problems: string[] };
+  trial?: { problems: string[]; /** Something has to be chosen first. */ trial?: InstanceDesign };
   outcome: ReturnType<typeof useOutcome>;
   /** Why it was refused when it was applied. */
   failed: string[];
@@ -83,7 +90,7 @@ export function ReviewEnd({ trial, outcome, failed, stays, apply, onApply, onCan
           <p className="muted">{stays} LRUs that are not ticked stay as they are.</p>
         </>
       )}
-      <Problems title="This cannot be done" problems={failed.length ? failed : trial?.problems ?? []} />
+      <Problems title={!failed.length && trial?.trial ? 'Choose this first' : 'This cannot be done'} problems={failed.length ? failed : trial?.problems ?? []} />
       <div className="as-bar">
         <Editing><button type="button" className="btn primary" disabled={!fits || waits} onClick={onApply}>{apply}</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>

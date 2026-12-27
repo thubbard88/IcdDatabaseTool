@@ -16,11 +16,11 @@ import { withDiscreteName } from '../src/core/discreteVariables';
 import { releasable } from './releaseFixture';
 import { embedded, type Server } from './postgresServer';
 import { checked, postgresRepository } from './present';
-import { asBefore3, rightsIn } from './rightsIn';
+import { asBefore, rightsIn } from './rightsIn';
 
 /**
  * What brings a database with form 1 of the protection of governed projects to the form of today. Form 2 takes the flight software
- * variable of a discrete (#338), and form 3 looks at more of what an account can have (#391). The embedded engine has no accounts with rights, so what each of them may do is in test/governed.
+ * variable of a discrete (#338), form 3 looks at more of what an account can have (#391), and form 4 takes a release policy and a second check (#403, #405). The embedded engine has no accounts with rights, so what each of them may do is in test/governed.
  */
 
 const [HEALTHY, FCCA] = ['ICD-DSC-0001', 'ICD-DEV-0004'];
@@ -125,7 +125,7 @@ describe('the protection of a database, brought up to date', () => {
     await s.sql('drop function icd_governed.other()');
     await c.query('alter table icd_governed.rights enable trigger all; revoke select on icd_governed.rights from mia');
     // A fault in a step takes back all before it.
-    for (const step of [2, 3]) {
+    for (const step of Array.from({ length: PROTECTION_FORMAT - 1 }, (_, i) => i + 2)) {
       const faulty = protectionUpdateScript().replace(`update icd_governed.meta set format = ${step};`, (x) => `${x} select 1 / 0;`);
       expect(faulty).not.toBe(protectionUpdateScript());
       expect(await attempt(faulty)).toContain('division by zero');
@@ -139,11 +139,11 @@ describe('the protection of a database, brought up to date', () => {
     const could = await allowed();
     expect(await takes(variable)).toBe(false);
     expect(await attempt(protectionUpdateScript())).toBe('done');
-    expect(asBefore3(await allowed())).toEqual(asBefore3(could));
+    expect(asBefore(await allowed())).toEqual(asBefore(could));
     // Nothing that is new is hidden from this comparison once it is open to somebody.
-    for (const [right, more] of [['execute on function icd_governed.faults(bigint)', 1], ['select on icd_governed.tally', 1]] as const) {
+    for (const [right, more] of [['execute on function icd_governed.faults(bigint)', 1], ['select on icd_governed.tally', 1], ['select on icd_governed.checkers', 1], ['insert on icd_governed.evidence', 1], ['execute on function icd_governed.name_checker(name, boolean, text)', 1]] as const) {
       await s.sql(`grant ${right} to icd_readers`);
-      expect(asBefore3(await allowed())).toHaveLength(asBefore3(could).length + more);
+      expect(asBefore(await allowed())).toHaveLength(asBefore(could).length + more);
       await s.sql(`revoke ${right} from icd_readers`);
     }
     expect(could.length).toBeGreaterThan(500);

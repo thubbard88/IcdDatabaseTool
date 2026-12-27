@@ -1,4 +1,4 @@
-import { baselineProject, exportProblem } from '../baselines';
+import { baselineProject, exportProblem } from '../released';
 import { toCsv, csvRows } from '../csv';
 import { emptyProject } from '../model/empty';
 import type { Baseline, Project } from '../model/types';
@@ -47,6 +47,8 @@ export const CATEGORIES = {
   endpoints: category('Software endpoints, signal bindings and configurations', 'The sheets have no place for them. Only the variables of Flight software are on the sheet Software.', 'They are missing.'),
   discreteVariables: category('Flight software variables of discretes', 'The sheet Software is for signals. The CSV of Signal bindings has these.', 'They are missing.'),
   unitNeeds: category('Needs of units, strapped IDs and reasons for port changes', 'The sheets have no place for what a unit needs by its own description, for the ID that it is strapped to, or for why the ports of released hardware were changed.', 'They are missing.'),
+  hardware: category('Hardware that a description says once', 'The sheets show the whole values of each LRU. They have no place for the hardware of a description, or for which part of it an LRU uses and why it differs.', 'Each LRU has the whole values as its own. No description says them.'),
+  sources: category('How many independent sources an LRU needs', 'The sheets have no place for it.', 'It is missing.'),
   provenance: category('Where records came from', 'The sheets do not say which library package a record came from.', 'The records come without it.'),
   review: category('Commits, releases, approvals and accepted warnings', 'A spreadsheet holds one state of the ICD and no history.', 'There is no history. Nothing is committed, released or approved.'),
   changedBy: category('Who changed what', 'The sheets do not say who saved a record, or when.', 'It is not known.'),
@@ -72,7 +74,7 @@ function lostFrom(a: unknown, b: unknown, path = ''): string[] {
     const byId = new Map(b.filter(isObj).map((x) => [x.id, x]));
     return a.flatMap((x) => {
       if (isObj(x)) return lostFrom(x, typeof x.id === 'string' ? byId.get(x.id) : best(x, b), path);
-      return b.includes(x) || b.some((y) => Array.isArray(y) && !lostFrom(x, y).length) ? [] : [path];
+      return blank(x) || b.includes(x) || b.some((y) => Array.isArray(y) && !lostFrom(x, y).length) ? [] : [path];
     });
   }
   if (isObj(a)) return isObj(b) ? Object.entries(a).flatMap(([k, x]) => lostFrom(x, b[k], path ? `${path}.${k}` : k)) : [path];
@@ -162,7 +164,9 @@ interface Context { types: Set<string>; busTypes: Set<unknown>; methods: Set<unk
 const TYPE_LISTS = new Set(['busTypes', 'connectorTypes', 'samplingMethods']);
 const ENDPOINTS = new Set(['targets', 'signalBindings', 'configurations', 'symbolLists']);
 const HISTORY = new Set(['history', 'baselines', 'approvals', 'approvalRecords', 'dispositions', 'removedIds']);
-const HISTORY_VALUES = new Set(['baselineLabel', 'baseline', 'nextRelease', 'commitDraft', 'missingApprovals']);
+const HISTORY_VALUES = new Set(['baselineLabel', 'baseline', 'nextRelease', 'commitDraft', 'missingApprovals', 'releasePolicy', 'selfApproval']);
+/** Where shared hardware stands in what is stored (issue 408). */
+const HARDWARE_IN = new Set(['interfaces', 'connectors', 'discreteLinks', 'realizations']);
 const DRAWN = /(^|\.)(diagram|collapsed|color|fill)(\.|$)|layout\.(perRow|major|reversed|colLeft|colRight|tickNote|origin)$/;
 
 const mentions = (v: unknown, ids: ReadonlySet<string>): boolean => (typeof v === 'string' ? ids.has(v) : Array.isArray(v) ? v.some((x) => mentions(x, ids)) : isObj(v) && Object.values(v).some((x) => mentions(x, ids)));
@@ -171,7 +175,8 @@ const mentions = (v: unknown, ids: ReadonlySet<string>): boolean => (typeof v ==
 function ofValue(e: Entry, path: string, c: Context): CategoryId {
   const value = e.value as Obj;
   if (e.in === 'project') return e.id === 'library' ? 'provenance' : e.id === 'requirementIds' ? 'requirementNames' : HISTORY_VALUES.has(e.id) ? 'review' : 'other';
-  if (/(^|\.)(libraryIds|origin)(\.|$)/.test(path)) return 'provenance';
+  if (HARDWARE_IN.has(e.in) && /(^|\.)(hardware|use|sourceUse|receiverUse|fromWire|toWire)(\.|$)/.test(path)) return 'hardware';
+  if (/(^|\.)(libraryIds|origin|supplierSheets)(\.|$)/.test(path)) return 'provenance';
   if ((e.in === 'devices' || e.in === 'buses') && path === 'code') return 'requirementNames';
   if (e.in === 'realizations' && path.startsWith('unassignedLayout')) return 'oldLayouts';
   if (/inputs\.(minRateHz|timeoutMs|resolution|configurable)|^strapped|^portChanges/.test(path)) return 'unitNeeds';
@@ -186,6 +191,7 @@ function ofRecord(e: Entry, c: Context): CategoryId {
   if (TYPE_LISTS.has(e.in)) return 'types';
   if (ENDPOINTS.has(e.in)) return 'endpoints';
   if (HISTORY.has(e.in)) return 'review';
+  if (e.in === 'sourceNeeds') return 'sources';
   if (e.in === 'lastChanged') return 'changedBy';
   if (e.in === 'mappings' && (e.value as Obj).discreteId !== undefined) return 'discreteVariables';
   if (c.types.has(e.id) || mentions(e.value, c.types)) return 'types';
@@ -196,7 +202,7 @@ function ofRecord(e: Entry, c: Context): CategoryId {
 
 const PROJECT_VALUES: Record<string, string> = {
   baselineLabel: 'Name of the baseline', baseline: 'Baseline', nextRelease: 'Number of the next release', commitDraft: 'Draft of the commit message',
-  missingApprovals: 'What a missing approval does', library: 'Who the project is as a library supplier', requirementIds: 'How requirement IDs are made',
+  missingApprovals: 'What a missing approval does', releasePolicy: 'What blocks a release', selfApproval: 'Whether people may approve their own work', library: 'Who the project is as a library supplier', requirementIds: 'How requirement IDs are made',
 };
 
 /** What to call a record. */
@@ -219,6 +225,7 @@ function namesOf(p: Project, list: Entry[]): (e: Entry) => string {
     if (e.in === 'mappings') return `${String(x.variable)} at ${of(x.device)}`;
     if (e.in === 'signalBindings') return `${String(x.path)} at ${of(x.device)}`;
     if (e.in === 'subscriptions') return `${of(x.device)} receives ${of(x.messageId)}`;
+    if (e.in === 'sourceNeeds') return `${of(x.signalId)} at ${of(x.receiver)}`;
     if (e.in === 'connectors') return `${String(x.ref)} of ${of(x.dev)}`;
     if (e.in === 'discreteLinks') return `${of(x.from)} to ${of(x.to)}`;
     if (e.in === 'history') return `${e.id}: ${String(x.message)}`;

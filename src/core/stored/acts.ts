@@ -2,7 +2,10 @@ import { identityOf, statesOf } from '../commits';
 import type { InstanceDesign } from '../instances/types';
 import { same } from '../diff';
 import type { ApprovalRecord, Baseline, Disposition, LastChange, Revision } from '../model/types';
+import { LIMITS, said, visible } from './limits';
 import type { Content, StoredProject } from './storedProject';
+
+export { blank, LIMITS, said, UNSEEN_SQL, visible } from './limits';
 
 /**
  * Tells what somebody did from what they edited, for a governed project
@@ -19,7 +22,7 @@ export type Act =
   | { kind: 'release'; release: Baseline; next: unknown };
 
 /** The parts that hold what was recorded, and the rules. An edit never reaches them. */
-export const RECORD_PARTS = ['history', 'committed', 'baselines', 'baseline', 'baselineLabel', 'approvalRecords', 'dispositions', 'approvals', 'missingApprovals', 'oldNames'] as const;
+export const RECORD_PARTS = ['history', 'committed', 'baselines', 'baseline', 'baselineLabel', 'approvalRecords', 'dispositions', 'approvals', 'missingApprovals', 'oldNames', 'releasePolicy'] as const;
 const RECORDS: ReadonlySet<string> = new Set(RECORD_PARTS);
 
 /** Without the parts above: what a save may write by itself. */
@@ -28,50 +31,6 @@ export const workingCopy = (content: Content): Content => Object.fromEntries(Obj
 /** The newest release is the released one, whatever the older ones say: their records stay as they were written. */
 export const withStates = (baselines: Baseline[]): Baseline[] =>
   baselines.map((b, i) => { const state = i ? 'Superseded' : 'Released'; return b.state === state ? b : { ...b, state }; });
-
-/**
- * How long what is recorded can be, in characters. It stays for good, so a governed project does not take any amount. Far
- * more than people write. The server goes by the same (postgresProtection.ts), and there an old record can be longer.
- */
-export const LIMITS = {
-  /** The message of a commit. */
-  message: 100_000,
-  /** Why something was decided, taken back or set. */
-  reason: 10_000,
-  /** A label, an ID, the name of an approval. */
-  name: 200,
-  /** Which warning it is. It is in every list of events. */
-  finding: 10_000,
-  /** What is said about one warning, or about what the checks found, as JSON. */
-  record: 1_000_000,
-  /** How many approvals can be asked for. */
-  roles: 50,
-  /** A list of names of a software endpoint, as JSON: some 200,000 names. */
-  list: 20_000_000,
-  design: 200_000_000,
-  /** A commit with its list of changes: this, and so many times the design before and after it. */
-  changes: 5_000_000, changesTimes: 6,
-  /**
-   * How deep a record can be nested. The known fields of a design go 17 deep, and the examples 14. The page and the extension
-   * cannot take a project apart any more from about 2,300 on (measured with Node, whose stack is as large as that of the
-   * editor), so one deeper record would keep everybody from opening it.
-   */
-  depth: 64,
-} as const;
-/** "at most 10,000", for "can have … characters". */
-export const said = (n: number) => `at most ${n.toLocaleString('en-US')}`;
-
-/** Characters that people do not see, or cannot tell from a plain space. */
-const UNSEEN: [from: number, to: number][] = [[0x1, 0x1f], [0x7f, 0xa0], [0xad, 0xad], [0x34f, 0x34f], [0x61c, 0x61c], [0x115f, 0x1160], [0x1680, 0x1680], [0x17b4, 0x17b5], [0x180b, 0x180f], [0x2000, 0x200f], [0x2028, 0x202f],
-  [0x205f, 0x206f], [0x2800, 0x2800], [0x3000, 0x3000], [0x3164, 0x3164], [0xfe00, 0xfe0f], [0xfeff, 0xfeff], [0xffa0, 0xffa0], [0xfff0, 0xfffc], [0x1d173, 0x1d17a], [0xe0000, 0xe0fff]];
-const ranges = (of: (code: number) => string) => UNSEEN.map(([a, b]) => (a === b ? of(a) : `${of(a)}-${of(b)}`)).join('');
-/** The same characters in a regular expression of PostgreSQL, within E''. */
-export const UNSEEN_SQL = ranges((c) => (c > 0xffff ? `\\\\U${c.toString(16).padStart(8, '0')}` : `\\\\u${c.toString(16).padStart(4, '0')}`));
-const HIDDEN = new RegExp(`[${ranges((c) => `\\u{${c.toString(16)}}`)}]`, 'u');
-/** Text that people tell apart by looking at it, as the server asks for in a label and in the name of an approval. */
-export const visible = (text: string): boolean => text !== '' && text === text.trim() && !HIDDEN.test(text);
-/** Text without a single character that people see. */
-export const blank = (text: string): boolean => [...text].every((c) => c === ' ' || HIDDEN.test(c));
 
 /** Whether anything lies deeper in a value than a governed project takes. Looks no further than that. */
 export function tooDeep(value: unknown, left: number = LIMITS.depth): boolean {
@@ -180,6 +139,8 @@ function marksOfEdits(stored: Content, target: Content, but: ReadonlySet<string>
  */
 export function tell(stored: Content, target: Content): Told {
   try {
+    // First, as the rule on missing approvals is written along with it.
+    if (!same(stored.releasePolicy, target.releasePolicy)) refuse('What blocks a release is a rule of this governed project, and a save does not change it. Take the edit of the release policy back. Your edits are still in the workbench.');
     if (!same(stored.approvals, target.approvals) || !same(stored.missingApprovals, target.missingApprovals)) refuse('Which approvals are needed, and that a release waits for them, are rules of this governed project. A save does not change them.');
     if (!same(stored.oldNames, target.oldNames)) refuse('The former names of LRUs and buses belong to what is recorded, and a save does not change them.');
     const releases = releasesIn(stored, target);

@@ -18,7 +18,7 @@ interface Group<T> {
 }
 /** `one` is what a single element is called, before its ID or name. */
 interface List<T> extends Group<T> { one: string }
-interface Keyed { label: string; one: string; columns?: readonly string[] }
+interface Keyed { label: string; one: string; columns?: readonly string[]; parts?: Table }
 
 type Lists = readonly unknown[];
 type Words<T> = [Exclude<T, Lists>] extends [never] ? (T extends readonly (infer X)[] ? ([X] extends [Lists] ? Name : [X] extends [object] ? List<X> : Words<X>) : never)
@@ -30,11 +30,13 @@ type Kept = 'aside' | 'kept';
 type Everywhere<T> = T extends unknown ? keyof T : never;
 /** A place on a drawing is one of several shapes, of which each has some of the parts. */
 type Drawn<T> = { label: string; parts: Record<Everywhere<T>, Name | Choice<string>> };
-export type Fields<T> = { [K in keyof T]-?: K extends Kept ? Name : K extends 'diagram' ? Drawn<NonNullable<T[K]>> : Words<NonNullable<T[K]>> };
+export type Fields<T> = { [K in keyof T]-?: K extends Kept ? Name : K extends 'diagram' ? Drawn<NonNullable<T[K]>> : unknown extends T[K] ? Name : Words<NonNullable<T[K]>> };
 
 /** Choices that are words already. */
 const asTheyAre = <T extends string>(...xs: T[]) => Object.fromEntries(xs.map((x) => [x, x])) as unknown as Record<T, string>;
 const KEPT = 'Kept from another version';
+/** There can be thousands, and each is IDs, so they are counted. */
+const SHEET_ROWS = 'Rows taken in';
 const place = { x: 'Across', y: 'Down' } as const;
 
 const basis = { label: 'Basis', choices: { datasheet: 'Datasheet', measured: 'Measured', assumed: 'Assumed' } } satisfies Choice<Basis>;
@@ -84,7 +86,21 @@ const end = (impedance: string, filter: string) => ({
     },
   },
   pins: { label: 'Pins', parts: { connector: 'Connector', high: 'High', low: 'Low', shield: 'Shield' } }, responseMs: span('Response'),
-}) as const satisfies Fields<AnalogEnd>;
+}) as const satisfies Fields<Omit<AnalogEnd, 'use'>>;
+const sourceEnd = {
+  ...end('Output impedance', 'Output filter'), updateRateHz: ['Update rate', 'Hz'], transferMs: span('Transfer to the converter'), convertMs: span('Conversion'), settleMs: span('Settling'),
+  clamp: 'Held to the range of the signal', unpowered: { label: 'When unpowered', choices: { zero: 'Output goes to zero', open: 'Output is open' } }, complianceV: stated('Compliance voltage', 'V'),
+} as const;
+const receiverEnd = {
+  ...end('Input impedance', 'Input filter'), sampleRateHz: ['Sample rate', 'Hz'], trigger: { label: 'Conversion started by', choices: { 'free-running': 'Its own schedule, read later by software', software: 'The software cycle that uses it' } }, channelsInScan: 'Channels in the scan',
+  muxMs: span('Multiplexer settling'), acquireMs: span('Acquisition'), convertMs: span('Conversion'), transferMs: span('Transfer to software'), senseOhm: stated('Sense resistor', 'ohms'),
+  openInput: { label: 'With the wire open', choices: { low: 'Reads the low end of its range', high: 'Reads the high end of its range', floating: 'Floats' } }, invalidBelow: 'Invalid below', invalidAbove: 'Invalid above', onInvalid: 'What it does then',
+} as const;
+const scaling = { engLow: 'Low value', engHigh: 'High value', elecLow: 'Low on the wire', elecHigh: 'High on the wire' } as const;
+const quantity = { label: 'Carried as', choices: { voltage: 'Voltage', current: 'Current' } } as const;
+const contacts = { label: 'Contacts', choices: { pin: 'Pins', socket: 'Sockets' } } as const;
+/** Which part of its description an installed connector, input or output is. */
+const use = (label: string) => ({ label, parts: { of: 'Part', mode: 'Mode', own: { label: 'Set here', one: 'Field', parts: { field: 'Field', value: 'Value', reason: 'Reason' } } } }) as const;
 const port = { id: 'Port ID', name: 'Port', bus: 'Bus', portId: 'Port of the type', role: { label: 'Role', choices: asTheyAre('Transmitter', 'Receiver') }, aside: KEPT } as const;
 const head = {
   id: 'ID', label: 'Label', state: { label: 'State', choices: { working: 'Working', released: 'Released' } },
@@ -92,6 +108,32 @@ const head = {
   origin: { label: 'Came from', parts: { id: 'ID in the library', label: 'Label there', supplier: 'Supplier', source: 'Source document', hash: 'Hash of the package' } },
 } as const;
 const level = { Ground: 'Ground', Open: 'Open' } as const;
+const hardwarePart = { id: 'ID', name: 'Name', configurable: 'Each LRU may set its own' } as const;
+const side = { label: 'It is', choices: { source: 'An output', receiver: 'A receiver' } } as const;
+const { device: _device, port: _port, description: _description, ...sharedEnd } = { ...sourceEnd, ...receiverEnd, impedanceOhm: stated('Impedance', 'ohms'), filter: { ...sourceEnd.filter, label: 'Filter' }, transferMs: span('Transfer') } as const;
+const hardware = {
+  label: 'Hardware', plain: true,
+  parts: {
+    connectors: {
+      label: 'Connectors', one: 'Connector',
+      parts: { ...hardwarePart, ref: 'Connector', type: 'Type', gender: contacts, pins: { label: 'Pins', one: 'Pin', parts: { name: 'Signal name', port: 'Port', use: 'Use', direction: 'Direction' } } },
+    },
+    discretes: {
+      label: 'Discrete ends', one: 'Discrete',
+      parts: {
+        ...hardwarePart, port: 'Port', side, modes: { label: 'Modes', one: 'Mode', parts: { id: 'ID', name: 'Name', rows: 'Electrical properties' } },
+        wires: {
+          label: 'Wires', one: 'Wire',
+          parts: { id: 'ID', name: 'Name', activeState: { label: 'Active when the wire is', choices: level }, unpowered: { label: 'Without power it is', choices: level }, contact: { label: 'Contact', parts: { connector: 'Connector', pin: 'Pin' } } },
+        },
+      },
+    },
+    analog: {
+      label: 'Analog ends', one: 'Analog',
+      parts: { ...hardwarePart, port: 'Port', side, modes: { label: 'Modes', one: 'Mode', parts: { id: 'ID', name: 'Name', quantity, end: { label: 'Properties', plain: true, parts: sharedEnd }, scaling: { label: 'Scaling', parts: { signalId: 'Signal', ...scaling } } } } },
+    },
+  },
+} as const;
 
 type Kinds = Omit<InstanceDesign, 'messages' | 'requirementIds'> & { messages: (PublishedMessage & Message)[] };
 type Element<T> = NonNullable<T> extends readonly (infer X)[] ? X : never;
@@ -115,6 +157,13 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
         ...head, name: 'Name', description: 'Description', typeIds: 'Hardware it runs on',
         outputs: { label: 'Outputs', one: 'Output', parts: { id: 'ID', definition: 'Message', required: 'Required', ports: 'Ports it may be sent through', encodings: 'Encodings it may use', configurable: { label: 'Each LRU may set its own', choices: { address: 'Frame ID and priority', rate: 'Rate and jitter', layout: 'Layout' } } } },
         inputs: { label: 'Needs', one: 'Need', parts: { id: 'ID', name: 'Name', accepts: 'Accepts', required: 'Required', ports: 'Ports it may arrive at', minRateHz: ['Slowest rate it needs', 'Hz'], timeoutMs: ['Times out after', 'ms'], resolution: { label: 'Steps that are enough for it', one: 'Step', parts: { signalId: 'Signal', value: 'Step' } }, configurable: { label: 'ID set on each unit', choices: { address: 'Yes' } } } },
+        hardware,
+        supplierSheets: {
+          label: 'Sheets of the supplier', one: 'Sheet', parts: {
+            port: 'Port', document: 'Document', revision: 'Revision of the document', file: 'File', sheet: 'Sheet', sum: 'SHA-256 of the file', date: 'Read on', rows: SHEET_ROWS,
+            left: { label: 'Left out', one: 'Row', parts: { row: 'Row', page: 'Page', id: 'ID of the supplier', name: 'Name', says: 'It says', reason: 'Reason' } },
+          },
+        },
       },
     },
   },
@@ -129,24 +178,11 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     channels: {
       label: 'Analog channels', one: 'Channel',
       parts: {
-        id: 'ID', signalId: 'Signal', description: 'Description', quantity: { label: 'Carried as', choices: { voltage: 'Voltage', current: 'Current' } },
-        scaling: { label: 'Scaling', plain: true, parts: { engLow: 'Low value', engHigh: 'High value', elecLow: 'Low on the wire', elecHigh: 'High on the wire' } },
+        id: 'ID', signalId: 'Signal', description: 'Description', quantity,
+        scaling: { label: 'Scaling', plain: true, parts: scaling },
         cable: { label: 'Cable', parts: { description: 'Description', resistanceOhm: stated('Cable resistance', 'ohms') } }, code: { label: 'In code', plain: true, parts: { name: 'Name in code' } },
-        source: {
-          label: 'Source',
-          parts: {
-            ...end('Output impedance', 'Output filter'), updateRateHz: ['Update rate', 'Hz'], transferMs: span('Transfer to the converter'), convertMs: span('Conversion'), settleMs: span('Settling'),
-            clamp: 'Held to the range of the signal', unpowered: { label: 'When unpowered', choices: { zero: 'Output goes to zero', open: 'Output is open' } }, complianceV: stated('Compliance voltage', 'V'),
-          },
-        },
-        receivers: {
-          label: 'Receivers', one: 'Receiver',
-          parts: {
-            ...end('Input impedance', 'Input filter'), sampleRateHz: ['Sample rate', 'Hz'], trigger: { label: 'Conversion started by', choices: { 'free-running': 'Its own schedule, read later by software', software: 'The software cycle that uses it' } }, channelsInScan: 'Channels in the scan',
-            muxMs: span('Multiplexer settling'), acquireMs: span('Acquisition'), convertMs: span('Conversion'), transferMs: span('Transfer to software'), senseOhm: stated('Sense resistor', 'ohms'),
-            openInput: { label: 'With the wire open', choices: { low: 'Reads the low end of its range', high: 'Reads the high end of its range', floating: 'Floats' } }, invalidBelow: 'Invalid below', invalidAbove: 'Invalid above', onInvalid: 'What it does then',
-          },
-        },
+        source: { label: 'Source', parts: { ...sourceEnd, use: use('In the description') } },
+        receivers: { label: 'Receivers', one: 'Receiver', parts: { ...receiverEnd, use: use('In the description') } },
       },
     },
   },
@@ -161,12 +197,17 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     diagram: { label: 'Place on the diagram', parts: { ...place, w: 'Width', kind: { label: 'Drawn as', choices: { bar: 'A bar', link: 'A line between two LRUs', stub: 'A short bar' } }, route: { label: 'Line', choices: { over: 'Over the LRUs', straight: 'Straight' } } } },
   },
   mappings: { device: 'LRU', signalId: 'Signal', discreteId: 'Discrete', variable: 'Software variable', type: 'Software type', unit: 'Software unit', requirement: 'Software requirement', simulation: 'Simulation signal', subscriptionId: 'Source', frameId: 'Path', port: 'Port', unassigned: 'Not assigned to a path', aside: KEPT },
+  sourceNeeds: {
+    id: 'ID', signalId: 'Signal', receiver: 'LRU', nominal: 'Sources while nothing is lost', minimum: 'Sources left after any one loss', separateBuses: 'While nothing is lost, each source needs a bus of its own',
+    losses: { label: 'Losses to look at', choices: { lru: 'LRU', bus: 'Bus', connection: 'Connection' } }, own: { label: 'LRUs that make the value themselves', one: 'LRU', parts: { device: 'LRU', reason: 'Reason' } },
+  },
   unplaced: { messageId: 'Message', device: 'LRU', role: 'Role' },
   discreteLinks: {
     bus: 'Link', from: 'From', to: 'To', source: 'Source output', receiver: 'Receiver input',
-    discretes: { label: 'Discretes', one: 'Discrete', parts: { id: 'ID', name: 'Name', type: 'Type', activeState: { label: 'Active when the wire is', choices: level }, unpoweredSource: { label: 'With the source unpowered it is', choices: level }, pins: 'Pins', trueLabel: 'Active means', falseLabel: 'Otherwise it means' } },
+    discretes: { label: 'Discretes', one: 'Discrete', parts: { id: 'ID', name: 'Name', type: 'Type', activeState: { label: 'Active when the wire is', choices: level }, unpoweredSource: { label: 'With the source unpowered it is', choices: level }, pins: 'Pins', trueLabel: 'Active means', falseLabel: 'Otherwise it means', fromWire: 'Wire of the source', toWire: 'Wire of the receiver' } },
+    sourceUse: use('Source output in the description'), receiverUse: use('Receiver in the description'),
   },
-  connectors: { dev: 'LRU', ref: 'Connector', type: 'Type', gender: { label: 'Contacts', choices: { pin: 'Pins', socket: 'Sockets' } }, pins: { label: 'Pins', one: 'Pin', columns: ['Signal name', 'Interface', 'Direction', 'Wire', 'Goes to'] } },
+  connectors: { dev: 'LRU', ref: 'Connector', type: 'Type', gender: contacts, use: use('In the description'), pins: { label: 'Pins', one: 'Pin', columns: ['Signal name', 'Interface', 'Direction', 'Wire', 'Goes to'] } },
   connectorTypes: {
     id: 'ID', label: 'Name', family: { label: 'Family', choices: asTheyAre('D-sub', 'D38999', 'Custom') }, standard: 'Standard or part family', shape: { label: 'Shape', choices: { D: 'D-shell', round: 'Circular', rect: 'Rectangular' } }, rows: 'Contacts per row',
     labels: { label: 'Contact labels', choices: { numbers: 'Numbers', letters: 'Letters', list: 'My own list' } }, list: 'Labels, in row order',
@@ -220,6 +261,9 @@ export function wordsAlong(table: Table | undefined, path: readonly string[], na
   return { labels: labels.filter(Boolean), word };
 }
 
+/** The labels along a path as one: "Errors › Offset". */
+export const labelsOf = (table: Table, path: readonly string[]): string => wordsAlong(table, path).labels.join(' › ');
+
 /** The same for a whole path, "signals", "ICD-SIG-0611", "rateHz". */
 export function labelled([collection, , ...rest]: readonly string[]): { label: string; word?: Word } {
   if (collection === 'roles' && rest.length === 1) return { label: rest[0], word: ROLES };
@@ -266,6 +310,7 @@ export function textOf(word: Word | undefined, v: unknown, key = '', nameOf?: Na
   if (typeof v === 'string') return (word?.choices && Object.hasOwn(word.choices, v) ? word.choices[v] : undefined) ?? (v === '' ? '(blank)' : nameOf?.(key, v) ?? v);
   if (Array.isArray(v)) {
     if (!v.length) return 'None';
+    if (word?.label === SHEET_ROWS) return String(v.length);
     if (word?.columns) return word.columns.flatMap((c, i) => (v[i] === undefined || v[i] === '' ? [] : [line(c, String(v[i]))])).join('\n') || '(blank)';
     // Settings are pairs of a label and a value.
     if (v.every((x) => Array.isArray(x))) return v.map((x) => line(String(x[0]), textOf(undefined, x[1]))).join('\n');

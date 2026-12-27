@@ -91,7 +91,7 @@ describe('what the list says', () => {
 
   it('puts each thing under its category, with a name and an ID', async () => {
     const list = omissionsOf(await everything(), 'xlsx');
-    expect(list.filter((o) => !o.records.length).map((o) => o.category)).toEqual(['receivers', 'unsent', 'newIds', 'other']);
+    expect(list.filter((o) => !o.records.length).map((o) => o.category)).toEqual(['hardware', 'receivers', 'unsent', 'newIds', 'other']);
     const names = (c: keyof typeof CATEGORIES) => of(list, c).map((r) => r.name);
     expect(names('types')).toEqual(expect.arrayContaining(['Own bus', 'Own 4', 'Own mean', 'OWN-1', 'J1 of ADU-L', 'PFD-1']));
     expect(names('discreteVariables')).toEqual([expect.stringContaining('gear_down at ')]);
@@ -99,6 +99,7 @@ describe('what the list says', () => {
     expect(of(list, 'unitNeeds').flatMap((r) => r.what).join()).toMatch(/minRateHz.*timeoutMs/);
     expect(of(list, 'unitNeeds').flatMap((r) => r.what).join()).toContain('strapped');
     expect(of(list, 'unitNeeds').flatMap((r) => r.what).join()).toContain('portChanges');
+    expect(names('sources')).toEqual([expect.stringMatching(/ at PFD-1$/)]);
     expect(of(list, 'provenance').length).toBeGreaterThanOrEqual(4);
     expect(of(list, 'oldLayouts')).toHaveLength(1);
     expect(of(list, 'endpoints').map((r) => r.in)).toEqual(expect.arrayContaining(['targets', 'signalBindings', 'configurations', 'symbolLists']));

@@ -33,7 +33,7 @@ export function parseRichText(source: string): Block[] {
       return;
     }
     for (const para of piece.split(/\n\s*\n/)) {
-      const text = para.replace(/\s*\n\s*/g, ' ').trim();
+      const text = para.replace(/(?<!\s)\s*\n\s*/g, ' ').trim();
       if (text) blocks.push({ kind: 'paragraph', parts: inline(text) });
     }
   });

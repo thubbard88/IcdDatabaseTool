@@ -36,7 +36,7 @@ export const WROTE_INTEGRATION_2 = `    elsif tg_table_name = 'integration_recor
     elsif tg_op = 'DELETE' then null;`;
 
 /** After each statement, by anybody but the functions of the protection. */
-export const WROTE = (verb: Verb, integration: string, counts = { pair: '', first: '', last: '' }) => String.raw`${verb} function icd_governed.wrote() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+export const WROTE = (verb: Verb, integration: string, counts = { pair: '', first: '', last: '' }, needs = '') => String.raw`${verb} function icd_governed.wrote() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   touched bigint[] := '{}';
   p bigint;
@@ -56,7 +56,7 @@ ${counts.first}begin
       if bad is not null then raise exception 'The part % of a project is not changed like this: it belongs to what is recorded.', bad using errcode = '42501'; end if;
       select k into bad from jsonb_array_elements_text(known -> 'needed') k where not exists (select from icd_workbench.project_parts x where x.project_id = p and x.name = k) limit 1;
       if bad is not null then raise exception 'ICD Workbench could not open the project without its part %.', bad using errcode = '22023'; end if;
-      if tg_op <> 'DELETE' then
+${needs}      if tg_op <> 'DELETE' then
         select x.name into bad from arrived x where x.project_id = p and not ${PART_READS} limit 1;
       end if;
 ${integration}
@@ -141,13 +141,13 @@ export const CLOSED_3: Closed = (id, wanted) => `not ${id} <@ (select icd_govern
  * same each time. So it reads that back here, and the sum over the protection is the same after a restore.
  */
 export const VIEWS_3 = `    execute format('create or replace view icd_workbench.%I as %s', t.name, pg_get_viewdef(format('icd_workbench.%I', t.name)::regclass));\n`;
-export const ROWS = (closed: Closed, views = '') => String.raw`  for t in select c.oid, c.relname as name, c.relnamespace::regnamespace as s from pg_catalog.pg_class c where c.relkind = 'r' and c.relnamespace in ('icd_workbench'::regnamespace, 'icd_governed'::regnamespace) loop
+export const ROWS = (closed: Closed, views = '', also = { rows: '', keep: '', last: '' }) => String.raw`  for t in select c.oid, c.relname as name, c.relnamespace::regnamespace as s from pg_catalog.pg_class c where c.relkind = 'r' and c.relnamespace in ('icd_workbench'::regnamespace, 'icd_governed'::regnamespace) loop
     execute format('alter table %s.%I enable row level security, no force row level security', t.s, t.name);
     for g in select polname as name from pg_catalog.pg_policy where polrelid = t.oid loop execute format('drop policy %I on %s.%I', g.name, t.s, t.name); end loop;
     if t.name = 'meta' then
       execute format('create policy seen on %s.%I for select using (true)', t.s, t.name);
       continue;
-    end if;
+${also.rows}    end if;
     execute format('create policy seen on %s.%I for select using (${closed('%I', 'read')})', t.s, t.name, case when t.s::text = 'icd_workbench' and t.name = 'projects' then 'id' else 'project_id' end);
     continue when t.s::text = 'icd_governed' or t.name = 'meta';
     editable := case
@@ -177,10 +177,10 @@ export const ROWS = (closed: Closed, views = '') => String.raw`  for t in select
   create or replace trigger keep_all before truncate on icd_governed.events for each statement execute function icd_governed.keep();
   create or replace trigger keep before update or delete on icd_governed.refused for each row execute function icd_governed.keep();
   create or replace trigger keep_all before truncate on icd_governed.refused for each statement execute function icd_governed.keep();
-  -- Without this a view reads as its owner, whom row security does not hold.
+${also.keep}  -- Without this a view reads as its owner, whom row security does not hold.
   for t in select c.relname as name from pg_catalog.pg_class c where c.relkind = 'v' and c.relnamespace = 'icd_workbench'::regnamespace loop
 ${views}    execute format('alter view icd_workbench.%I set (security_invoker = true)', t.name);
-  end loop;`;
+  end loop;${also.last && `\n${also.last.trimEnd()}`}`;
 
 /** A row of a table with a collection of the design, and one of project_parts, as one number. `k`: the key of the project. */
 const ROW_AS = (k: string, table: string) => `icd_governed.mark(${k}, ${table}, x.record, x.copy, x.position, x.data::text)`;
@@ -270,6 +270,15 @@ begin
   update icd_governed.tally set held = icd_governed.tallied(p) where project_id = p;
   perform icd_governed.record(p, 'settled', (select json_build_object('reason', reason, 'commit', s.commit_no, 'accounts', json_agg(json_build_object('login', a.rolname, 'loginId', a.oid::bigint) order by a.rolname)) from pg_catalog.pg_roles a where a.rolname = any (accounts)));
 end $$;`;
+
+/**
+ * Where a later form counts more to a design. The sum of a project stays, as nothing of the new part is in it, except where the project
+ * already holds one. Then somebody has to look. The workbench writes such a part only once the database has that form, so few projects wait.
+ */
+export const COUNTED_BEFORE = `select set_config('icd_governed.counted', (icd_governed.shapes() -> 'design')::text, true);`;
+export const COUNTED_NOW = `-- No sum for a project that already holds a part which comes to the design with this form: settle() names whose that is.
+update icd_governed.tally t set held = null where exists (select from jsonb_array_elements_text(icd_governed.shapes() -> 'design') k join icd_workbench.project_parts x on x.project_id = t.project_id
+  where not current_setting('icd_governed.counted')::jsonb ? k and (x.name = k or x.name = 'committed' and x.value::jsonb ? k));`;
 
 /**
  * For the projects that are governed already when form 3 comes: what is there is taken as it is, but where the design in the working copy

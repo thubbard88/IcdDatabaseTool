@@ -1,4 +1,4 @@
-/** Which file a draft was made from, as a line in the description of the interface revision: the format has no record for it. */
+/** Which file a draft was made from, as a line in the description of the interface revision, for people to read. The rows are in `supplierSheets`: kept.ts. */
 
 export interface Source {
   /** Number of the supplier's document, and its revision. */

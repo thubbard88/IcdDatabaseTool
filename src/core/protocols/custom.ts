@@ -38,7 +38,7 @@ export const stereotypeOf = (base: string) => (Object.hasOwn(STEREOTYPES, base) 
 
 /** The text a new bus starts with: "5 ms", or that nobody has given a value. */
 export const settingText = (s: BusType['settings'][number]): string => (s.value?.trim() ? `${s.value.trim()}${s.unit?.trim() ? ` ${s.unit.trim()}` : ''}` : NOT_SET);
-export const isNotSet = (text: string) => /^\s*(not set)?\s*$/i.test(text);
+export const isNotSet = (text: string) => /^\s*(?:not set\s*)?$/i.test(text);
 
 /** A setting with a unit holds a number. It is told when it does not, but nothing is worked out from it. */
 function ownSetting(type: string, s: BusType['settings'][number]): Setting {

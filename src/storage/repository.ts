@@ -43,6 +43,8 @@ export interface Changed<P = Project> { stored: Stored<P>; over: boolean; made: 
 
 /** Storage cannot be reached at the moment. Says nothing about what it holds. */
 export class UnreachableError extends Error {}
+/** The database does not let this account in. Trying again by itself could lock the account. */
+export class RefusedError extends UnreachableError {}
 
 /** Marks the error of a save that may have been stored all the same, or will be when storage is opened next. `why` is a sentence for somebody who committed or released. */
 export const unsure = <E extends Error>(e: E, why: string): E => Object.assign(e, { unsure: why });

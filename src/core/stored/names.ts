@@ -1,4 +1,6 @@
 import type { Bus, Connector, Design, Device, Project, Realization } from '../model/types';
+import { finder, tokensIn, type Rename, type Token } from './findNames';
+import type { Records } from '../instances/types';
 import { convertOld } from './oldNames';
 import { freeCode } from './requirementCodes';
 
@@ -26,7 +28,6 @@ export const FORM = 4;
 export const DEVICE_ID = /^ICD-DEV-\d+$/;
 export const USUAL_ID = /^ICD-(?:DEV|BUS)-\d+$/;
 const ESCAPED = /^name:(?:name:)*ICD-(?:DEV|BUS)-\d+$/;
-const TOKEN = /\{(\{*)(ICD-(?:DEV|BUS)-\d+|id:[^{}]+)\}/g;
 
 /** Names and IDs of one kind of record, one to one. */
 interface Pairs {
@@ -39,7 +40,7 @@ export interface Names {
   /** By device or bus ID. */
   codes: Map<string, string>;
   /** Devices as stored by ID, for what a name alone does not say. */
-  words?: RegExp;
+  words?: Rename;
 }
 
 export type Pair = readonly [id: string, name: string];
@@ -63,10 +64,6 @@ export function pairsOf([own, ...others]: Pair[][]): Pairs {
   return { nameOf, idOf };
 }
 
-const quoted = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** A name found in running text: whole, and not as part of a longer one. */
-const wordsOf = (names: string[]) => (names.length ? new RegExp(`(?<![\\p{L}\\p{N}_-])(?:${[...names].sort((a, b) => b.length - a.length || (a < b ? -1 : 1)).map(quoted).join('|')})(?![\\p{L}\\p{N}_-])`, 'gu') : undefined);
-
 /** The same names give the same object, so that what was worked out with them can be used again. */
 const known = new Map<string, Names>();
 const KNOWN = 50;
@@ -75,7 +72,9 @@ export function shared(devices: Pairs, buses: Pairs, codes: Map<string, string>)
   const had = known.get(key);
   if (had) return had;
   const both = [...devices.idOf.keys(), ...buses.idOf.keys()].filter((n) => n !== '' && !(devices.idOf.has(n) && buses.idOf.has(n)));
-  const names: Names = { devices, buses, codes, words: wordsOf(both) };
+  // A damaged record without a name stops the work here, before anything is remembered of the records that are in order.
+  if (both.some((n) => typeof n !== 'string')) throw new TypeError('An LRU or a bus has no name.');
+  const names: Names = { devices, buses, codes, ...(both.length ? { words: finder(both) } : {}) };
   if (known.size >= KNOWN) known.delete(known.keys().next().value!);
   known.set(key, names);
   return names;
@@ -112,19 +111,24 @@ const tokenOf = (n: Names, name: string) => {
   const id = n.devices.idOf.get(name) ?? n.buses.idOf.get(name);
   return id === undefined || /[{}]/.test(id) ? name : `{${refTo(id)}}`;
 };
-const unmarked = (n: Names, text: string) => (text.includes('{') ? text.replace(TOKEN, (all, more: string, ref: string) => (more ? all.slice(1) : tokenName(n, ref) ?? all)) : text);
-/** Braces that somebody typed around an ID that exists are doubled, so that they stay what they are. */
-const escaped = (n: Names, text: string) => (text.includes('{') ? text.replace(TOKEN, (all, more: string, ref: string) => (more || tokenName(n, ref) !== undefined ? `{${all}` : all)) : text);
-const marked = (n: Names, text: string) => {
-  if (!n.words || !text) return text;
-  // What is escaped holds no name to replace, so the text is taken in the pieces between.
+/** With something else in the place of each ID in braces, and of what stands between them. */
+function replaced(text: string, token: (t: Token, all: string) => string, between = (x: string) => x): string {
   let out = '';
   let at = 0;
-  for (const m of text.matchAll(TOKEN)) {
-    out += text.slice(at, m.index).replace(n.words, (x) => tokenOf(n, x)) + escaped(n, m[0]);
-    at = m.index + m[0].length;
+  for (const t of tokensIn(text)) {
+    out += between(text.slice(at, t.at)) + token(t, text.slice(t.at, t.end));
+    at = t.end;
   }
-  return out + text.slice(at).replace(n.words, (x) => tokenOf(n, x));
+  return at ? out + between(text.slice(at)) : between(text);
+}
+const unmarked = (n: Names, text: string) => replaced(text, (t, all) => (t.doubled ? all.slice(1) : tokenName(n, t.ref) ?? all));
+/** Braces that somebody typed around an ID that exists are doubled, so that they stay what they are. */
+const doubled = (n: Names) => (t: Token, all: string) => (t.doubled || tokenName(n, t.ref) !== undefined ? `{${all}` : all);
+const escaped = (n: Names, text: string) => replaced(text, doubled(n));
+const marked = (n: Names, text: string) => {
+  const { words } = n;
+  // What is escaped holds no name to replace, so the text is taken in the pieces between.
+  return words && text ? replaced(text, doubled(n), (x) => words(x, (name) => tokenOf(n, name))) : text;
 };
 
 /* ---------- One walk over everything that refers to a device or a bus ---------- */
@@ -279,7 +283,7 @@ function referred(d: Design): Set<string> {
   const out = new Set<string>();
   const add = (x: string) => { const id = idIn(x); if (id !== undefined) out.add(id); return x; };
   const same = <T,>(x: T) => x;
-  const text = (x: string) => { for (const m of x.matchAll(TOKEN)) if (!m[1]) add(m[2]); return x; };
+  const text = (x: string) => { for (const t of tokensIn(x)) if (!t.doubled) add(t.ref); return x; };
   const turn: Turn = { device: same, bus: same, deviceRef: add, busRef: add, text, setting: text, title: (r) => text(r.title) };
   for (const k of Object.keys(RECORDS) as (keyof typeof RECORDS)[]) for (const x of d[k]) (RECORDS[k] as (t: Turn, x: unknown) => unknown)(turn, x);
   for (const [m, row] of Object.entries(d.roles)) roleRow(turn, m, row);
@@ -376,7 +380,7 @@ export function oneByOne(names: Names): { named: OneByOne; stored: OneByOne } {
   };
 }
 /** Any text or reference in a record, brought to the stored form again: a name that led nowhere can have found its record since. */
-export function again(n: Names): { device: (x: string) => string; bus: (x: string) => string; realization: <T extends Pick<Realization, 'bus' | 'title' | 'channels'>>(r: T) => T } {
+export function again(n: Names): { device: (x: string) => string; bus: (x: string) => string; realization: <T extends Pick<Records['realizations'][number], 'bus' | 'title' | 'channels'>>(r: T) => T } {
   const [reading, keeping] = [toNames(n, new Map()), toIds(n, false)];
   return {
     device: (x) => keeping.deviceRef(reading.deviceRef(x)), bus: (x) => keeping.busRef(reading.busRef(x)),

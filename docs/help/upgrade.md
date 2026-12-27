@@ -56,11 +56,15 @@ You should see that ADU-R is on 1.2 and ADU-L is on 1.1.
 
 Try a new revision on one LRU first. When it works, move the others with **Upgrade LRUs to 1.2**.
 
+## When the description says the hardware
+
+**Share hardware data**, under **Physical ports**, puts values such as a threshold into the description. A new value then reaches only the LRUs that you upgrade.
+
 ## When the supplier sends a new workbook
 
 1. On **Revisions**, press **Compare with a supplier workbook**, then **Choose the workbook**.
 2. Choose the port, and whether the sheet lists all that the port sends.
-3. Go through **To settle**. A new name at the same place is only a rename if you say so. To keep a value of the project, give a reason.
+3. Go through **To settle**. A new name at the same place is only a rename if you say so. To keep a value of the project, or to leave a new row out, give a reason. A row whose scale does not reach the required range is taken only if you tick it. Checks then shows an error until it is settled.
 4. Press **Make draft revision**, then **Upgrade LRUs to** the draft.
 
 [Spreadsheets](../spreadsheet.md) says how rows are matched and what is kept.

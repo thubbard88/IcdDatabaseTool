@@ -141,6 +141,7 @@ and while it is not revoked.
 - **The list of changes in a commit is what the caller says.** The server refuses a commit without one, or an empty one when the design changed, and does not work out whether the list is right. The workbench does, for the newest commits, and warns in Checks and when the project is opened. A reviewer compares the design with the last release and does not rely on the list.
 - A version of the workbench that stores something new in a known field so needs a new form of the protection. Form 2 is the first: it takes the flight software variable of a discrete (#338) and lists of names of software endpoints (#339). An administrator brings a database to it with the script of `icd-workbench govern update`, which makes five functions anew and changes no record. It also holds the newer fields `strapped`, `portChanges` and the needs of an interface input to their shape, which form 1 takes as they are. What form 1 is made of is fixed (`src/storage/postgresShapes1.ts`), as databases have it. Until then the workbench refuses to save either in a governed project, before anything is written.
 - **Form 3 takes nothing new.** It looks at more of what an account can have (2.3), has commits wait for edits that nobody is noted for, says by what an account is above the rules and what the administrator does about it, and has `faults()`, with which the administrator sees what approvals and releases wait for. The same script brings a database to it, from form 1 or 2. Until then a governed project goes on as it is, and the page Protection says in one line that there is an update and who runs it.
+- **Form 4 takes a release policy and a second check** (#403, #405), as [release-policy.md](release-policy.md#form-4-of-the-protection) has them. The policy belongs to the rules: only a project manager changes it, with a reason, and that ends all approvals. A project without one goes on as before. The same script brings a database to it, from each earlier form.
 - **A list of names** is written by whoever may edit, as a signal binding is: it is in no commit, ends no approval and makes nobody an author. The server takes no unknown field in it, and at most 20,000,000 characters. The number of the integration data goes up to 3 with the first list. It goes down again only when no list is left, to 2, or to 1 where no signal binding says where it belongs. The row that holds it cannot be removed.
 - **What the server made of a save comes back with it.** The account and the time that it put into a commit are not a change by somebody else, so the edits after it and the steps of Undo stay.
 - **One save, all or nothing.** The connector writes the edits and calls the functions in one transaction. When the server refuses one of them, nothing of that save is stored: the edits stay unsaved in the workbench, with the reason. The refusal is recorded when it was the first act of the save. When an earlier act of the same save went through, the refusal is undone with it.
@@ -344,3 +345,18 @@ The screens are built, in `src/webview/components/governed/`, and `test/governed
 - What is unsaved stays unsaved through all of them. An act of somebody else takes no step of Undo.
 - A name that the server checked is told apart from a typed one.
 - The words are "protected against changes by users". No screen says that nobody can change the records, or that an approval is a signature.
+
+### For the screens of the release policy
+
+The connector carries out what [the release policy](release-policy.md) needs in a governed project. `test/governed/policyConnector.test.ts` tries it. The functions are in [governed.ts](../../src/core/governed.ts).
+
+| For | Use |
+|---|---|
+| The policy that holds | `policyIn(project)`. It is in the project, as in any other, and comes from the row of the server |
+| Changing or removing it | `policyBlocker`, `governedPolicy`, `policyProblem`, `weakened`, then `rulesAct` through `govern`. `null` takes it away. Left out, it stays |
+| The second check | `checkState(governed)`: its state, the words of the server, who can go on, and the event of the report. Undefined where none is asked for |
+| The report | The question `report` with that event. `reportDiffers` says where the workbench finds something else |
+| What blocks | `evaluateRelease` and `blockersOf` with `{ recheck: checkStanding(governed) }`. Without that, a policy that asks for a second check always blocks |
+| Naming a checker | `NAME_CHECKER` says how, and `nameCheckerSql` gives the statement. The workbench never runs it |
+
+`selfApproval` of a project is what the server said when it was read. The checksum of the policy is of that too, and it is never stored. A copy of a governed project is an ordinary one: it keeps the policy, without the second check, and its approvals have to be given again.

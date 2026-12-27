@@ -1,11 +1,13 @@
 import type { Frame } from '../model/types';
 import { edit } from './edit';
+import { removeHardware } from './hardware';
 import { definitionsWithout } from './present';
 import { codeFor, publish, settle } from './settle';
 import type { Edited, InstanceDesign, InstalledDevice, NewId, Note, Setting } from './types';
 import { configurable, definitionRevision, deviceName, deviceOf, fieldsOf, inputsOf, interfaceRevision, messageLabel, messageOf, outputOf, type SettingValues } from './values';
 import { inputIsTaken } from './decisions';
 import { acceptsMessage } from '../expected/source';
+import { needsWithoutDevice } from '../sourceNeeds';
 
 /** The edits of one installation: putting an LRU in, pinning it, what it sends, where it is wired, and taking it out. */
 
@@ -39,8 +41,9 @@ export const install = (d: InstanceDesign, x: NewInstallation, newId: NewId): Ed
   settle(next, device, newId, notes);
 });
 
-/** Moves the given LRUs, and no other, to another revision of the interface they have. */
-export const upgrade = (d: InstanceDesign, devices: string[], revisionId: string, newId: NewId): Edited => edit(d, (next, notes) => {
+/** Moves the given LRUs, and no other, to another revision of the interface they have. `prepare` settles what the revision has no place for, on the copy that is moved. */
+export const upgrade = (d: InstanceDesign, devices: string[], revisionId: string, newId: NewId, prepare?: (next: InstanceDesign) => void): Edited => edit(d, (next, notes) => {
+  prepare?.(next);
   const owner = next.interfaces.find((x) => x.revisions.some((r) => r.id === revisionId));
   for (const id of devices) {
     const device = deviceOf(next, id);
@@ -220,5 +223,7 @@ export const removeDevice = (d: InstanceDesign, id: string): Edited => edit(d, (
   const unplaced = next.unplaced?.filter((u) => u.device !== id && !gone.has(u.messageId));
   if (unplaced?.length) next.unplaced = unplaced; else delete next.unplaced;
   next.mappings = next.mappings.filter((m) => m.device !== id);
-  next.connectors = next.connectors.filter((c) => c.dev !== id);
+  removeHardware(next, id);
+  const needs = needsWithoutDevice(next.sourceNeeds ?? [], id);
+  if (needs.length) next.sourceNeeds = needs; else delete next.sourceNeeds;
 });

@@ -74,6 +74,16 @@ export function decodeRaw(s: Signal, c: CodeField, raw: number): { kind: 'value'
   return ok && (raw < ok.from || raw > ok.to) ? { kind: 'outside', text: `${text}, outside the functional range` } : { kind: 'value', text };
 }
 
+/** What a field reaches, where that is less than the range of the signal in it. Undefined where it holds the range, or nothing says. */
+export function rangeShort(s: Signal, l: Layout, f: LayoutField, c: CodeField | undefined): { min: number; max: number } | undefined {
+  if (!c || s.type === 'bool' || s.type === 'enum' || s.min === undefined || s.max === undefined || c.scale === 0) return undefined;
+  const { width } = codeSpan(l, f, c);
+  const range = width > 0 ? representable(c, width) : undefined;
+  // A millionth of a count absorbs decimal scales such as 0.001 that binary cannot hold exactly.
+  const slack = Math.abs(c.scale ?? 1) * 1e-6;
+  return range && (s.min < range.min - slack || s.max > range.max + slack) ? { min: range.min, max: range.max } : undefined;
+}
+
 /** Checks one signal's encoding against its range and resolution. */
 export function assess(s: Signal, l: Layout, f: LayoutField, c: CodeField | undefined): Assessment {
   const unassessed = (why: string): Assessment => ({ status: 'unassessed', reasons: [why] });

@@ -2,6 +2,7 @@ import { plainName } from '../newSignal';
 import { isNumeric } from '../onWire';
 import { plural } from '../routing';
 import type { PortType, Project, Signal } from '../model/types';
+import { NOTHING_EARLIER, type Earlier, type From } from './kept';
 import { addressKey, docPart, inNote, inWords, keptAs, NOT_LISTED, portBus, type Cells, type Column, type Held } from './held';
 
 /**
@@ -23,6 +24,8 @@ export interface FileRow {
   key: string;
   /** Row of the sheet. */
   n: number;
+  /** Page of the document, where the sheet has a column for it. */
+  page?: string;
   /** ID of the supplier. Empty where the table has none. */
   id: string;
   name: string;
@@ -42,12 +45,16 @@ export interface Decisions {
   scope?: Scope;
   /** By FileRow.key: Held.key, NEW or OUT. */
   answers: Record<string, string>;
+  /** By FileRow.key: the reason for leaving the row out. */
+  out: Record<string, string>;
   /** By `differenceKey`: the reason for keeping the value of the project. `null` takes the value of the supplier again, where an earlier deviation holds. */
   keep: Record<string, string | null>;
   /** By Held.key: what becomes of a signal that a full replacement does not list. */
   gone: Record<string, { how: 'remove' | 'keep'; reason: string }>;
+  /** By FileRow.key: the scale of this row is taken although it does not hold the required range. Never set for many rows at once. */
+  short: Record<string, true>;
 }
-export const noDecisions = (): Decisions => ({ answers: {}, keep: {}, gone: {} });
+export const noDecisions = (): Decisions => ({ answers: {}, out: {}, keep: {}, gone: {}, short: {} });
 export const NEW = 'new';
 export const OUT = 'out';
 
@@ -91,10 +98,14 @@ export interface RowResult {
   instead?: Option[];
   differences: Difference[];
   read: ReadRow;
+  /** Why the row is left out. `needed`: it would be a new signal, so there has to be a reason. */
+  left?: { reason: string; needed: boolean; /** Label of the revision whose import left it out. */ earlier?: string };
+  /** Which row of an earlier workbook the signal is from. */
+  was?: From;
   /** The signal of the project that a new row uses, as the project has one of that name. */
   uses?: Signal;
 }
-export interface Gone { held: Held; is: 'remove' | 'keep' | 'open'; reason?: string; earlier?: true }
+export interface Gone { held: Held; is: 'remove' | 'keep' | 'open'; reason?: string; earlier?: true; /** Which row of an earlier workbook it is from. */ was?: From }
 export interface Comparison {
   rows: RowResult[];
   /** Only of a full replacement. */
@@ -160,9 +171,16 @@ function byName(held: Held[]): Map<string, Held[]> {
   return out;
 }
 
+/** All that a row says beside its name and ID, to tell whether another sheet says the same. The names of the columns are those of the program, and stay. */
+export const saysOf = (row: FileRow, read: ReadRow = row.read()): string =>
+  [...Object.entries(read.cells).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).sort(), row.order ? `byte order ${row.order}` : '', inNote(row.doc)].filter(Boolean).join(', ').replace(/\s+/g, ' ');
+
+/** An ID that so many signals had says nothing. */
+const TOO_MANY = 5;
+
 const tokens = (name: string) => [...new Set(plainName(name).split(/[^a-z0-9]+/).filter((x) => x.length > 2))];
 
-export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[], decided: Decisions, before: ReadonlyMap<string, string> = new Map()): Comparison {
+export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[], decided: Decisions, before: ReadonlyMap<string, string> = new Map(), earlier: Earlier = NOTHING_EARLIER): Comparison {
   const words = inWords(port);
   const bus = portBus(port);
   const addressOf = (x: string) => addressKey(bus, words, x);
@@ -173,14 +191,21 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
   for (const h of held) if (h.address) places.set(h.address, [...(places.get(h.address) ?? []), h]);
   const byId = new Map<string, Held[]>();
   for (const h of held) for (const id of new Set([h.signal.id, ...(h.signal.libraryIds ?? []).flatMap((x) => [x, x.slice(x.indexOf('/') + 1)])])) byId.set(id, [...(byId.get(id) ?? []), h]);
-  const idWas = new Map([...before].map(([id, key]) => [key, id]));
+  /** What the supplier's IDs were by the record of the project. It proposes and never decides. */
+  const recorded = new Map<string, Held[]>();
+  for (const h of held) { const id = earlier.from.get(h.key)?.id; if (id) recorded.set(id, [...(recorded.get(id) ?? []), h]); }
+  const idWas = new Map([...held.flatMap((h) => { const id = earlier.from.get(h.key)?.id; return id ? [[h.key, id] as const] : []; }), ...[...before].map(([id, key]) => [key, id] as const)]);
+  const listedByName = new Set(rows.flatMap((r) => { const hs = names.get(plainName(r.name)) ?? []; return hs.length === 1 ? [hs[0].key] : []; }));
+  const leftBefore = new Map(earlier.left.map((x) => [`${x.id ?? ''}\t${plainName(x.name)}`, x]));
+  /** The row was left out by an earlier import, and says the same now. */
+  const leftOut = (row: FileRow, first: ReadRow) => { const x = leftBefore.get(`${row.id}\t${plainName(row.name)}`); return x && x.says === saysOf(row, first) ? x : undefined; };
   const placeText = (h: Held) => `${noun} ${h.cells.label ?? h.cells.address ?? ''}, from bit ${h.cells.first ?? h.cells.start ?? '?'}`;
   const option = (h: Held): Option => ({ value: h.key, label: `It is ${h.signal.name}, ${placeText(h)}` });
   const asNew: Option = { value: NEW, label: 'It is a new signal' };
   const out: Option = { value: OUT, label: 'Leave this row out' };
 
-  interface Found { row: FileRow; first: ReadRow; address: string; held?: Held; how?: How; question?: Question; instead?: Option[]; repeat?: number }
-  const found = rows.map((row): Found => {
+  interface Found { row: FileRow; first: ReadRow; address: string; held?: Held; how?: How; question?: Question; instead?: Option[]; repeat?: number; left?: Earlier['left'][number] }
+  const matched = rows.map((row): Found => {
     const first = row.read();
     const cells = whole(first.cells, words, !first.cells.last);
     const address = addressOf(cells.label ?? cells.address ?? '');
@@ -212,6 +237,17 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
       if (!ids.length && elsewhere && /^\d+$/.test(row.id)) return { ...at, question: { text: `Number ${row.id} was ${x.signal.name} in the workbook before. The name and the place are others.`, options: [option(x), asNew, out] } };
       return { ...at, held: x, how: ids.length ? 'id' : 'before', ...(named.includes(x) ? {} : { instead: [option(x), asNew, out] }) };
     }
+    const was = row.id ? recorded.get(row.id) ?? [] : [];
+    const agree = named.filter((h) => was.includes(h));
+    if (agree.length === 1) named = agree;
+    else if (!agree.length && was.length && was.length <= TOO_MANY && !(/^\d+$/.test(row.id) && was.every((h) => listedByName.has(h.key)))) {
+      const here = narrow(was);
+      const [x] = here;
+      const label = earlier.from.get(x.key)!.label;
+      if (named.length) return { ...at, question: { text: `The ID ${row.id} was that of ${x.signal.name} in revision ${label}, and the name is that of ${named[0].signal.name}.`, options: [...all([...here, ...named]), asNew, out] } };
+      const there = here.length === 1 && placed(x, address, cells);
+      return { ...at, question: { text: `The ID ${row.id} was that of ${x.signal.name} in revision ${label}. The name is another${there ? '' : ', and so is the place'}. Is it the same signal?`, options: [...here.map((h) => ({ value: h.key, label: `Yes, ${h.called} is now ${row.name}${here.length > 1 ? `, ${placeText(h)}` : ''}` })), { value: NEW, label: 'No, it is a new signal' }, out], ...(there ? { rename: x.key } : {}) } };
+    }
     if (named.length === 1) {
       const [x] = named;
       if (address && address !== x.address) {
@@ -228,16 +264,22 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
     if (here.length) return { ...at, question: { text: `${here[0].signal.name} is at the same ${noun} and bits. Is it renamed?`, options: [...here.map((h) => ({ value: h.key, label: `Yes, ${h.called} is now ${row.name}` })), { value: NEW, label: 'No, it is a new signal' }, out], ...(here.length === 1 ? { rename: here[0].key } : {}) } };
     return at;
   });
+  // A signal that the project has by now is compared, whatever was said of the row before.
+  const found = matched.map((f): Found => { const left = f.held ? undefined : leftOut(f.row, f.first); return left ? { ...f, left } : f; });
 
   // Rows that lead to one signal, or to one new name: they count once where they say the same, and otherwise a person says which.
   const text = (f: Found) => JSON.stringify([plainName(f.row.name), f.row.id, f.row.order, f.first.cells, f.first.doubts, f.row.doc]);
   const together = new Map<string, Found[]>();
   for (const f of found) {
-    if (f.question) continue;
+    if (f.question || f.left) continue;
     const key = f.held?.key ?? `name ${plainName(f.row.name)}`;
     together.set(key, [...(together.get(key) ?? []), f]);
   }
-  for (const all of together.values()) {
+  for (const each of together.values()) {
+    if (each.length < 2) continue;
+    // One of several rows about a signal that was left out before stays out.
+    const before = new Map(each.flatMap((f) => { const left = leftOut(f.row, f.first); return left ? [[f, left] as const] : []; }));
+    const all = before.size < each.length ? each.filter((f) => { f.left = before.get(f); return !f.left; }) : each;
     if (all.length < 2) continue;
     const differ = new Set(all.map(text)).size > 1;
     all.forEach((f, i) => {
@@ -254,7 +296,7 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
   const settled = found.map((f) => {
     const answer = decided.answers[f.row.key];
     if (f.repeat !== undefined) return { f, state: 'repeat' as const };
-    if (answer === OUT) return { f, state: 'out' as const, held: f.held };
+    if (answer === OUT || (answer === undefined && f.left)) return { f, state: 'out' as const, held: f.held };
     const said = answer === NEW ? undefined : heldBy.get(answer ?? '');
     if (answer !== undefined && (answer === NEW || said)) return { f, held: said, how: said ? 'person' as const : undefined };
     if (f.question) return { f, state: 'open' as const };
@@ -281,6 +323,12 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
 
   const results = settled.map(({ f, state, held: h, how }): RowResult => {
     const base = { row: f.row, differences: [], read: f.first, ...(f.question ? { question: f.question } : f.instead ? { instead: f.instead } : {}) };
+    if (state === 'out') {
+      const said = decided.out[f.row.key];
+      const reason = said ?? f.left?.reason ?? '';
+      const needed = !h && (!f.question || f.question.options.some((o) => o.value === NEW));
+      return { ...base, state: needed && !reason.trim() ? 'open' : 'out', left: { reason, needed, ...(f.left && said === undefined ? { earlier: f.left.label } : {}) }, ...(h ? { held: h } : {}) };
+    }
     if (state) return { ...base, state, ...(h ? { held: h } : {}) };
     if (!h) {
       const uses = byPlain.get(plainName(f.row.name));
@@ -295,6 +343,7 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
       const options = f.question?.options ?? [option(h), out];
       return { ...base, state: 'open', held: h, question: { text: `Row ${others.slice(0, 5).join(', ')} is taken for ${h.signal.name} too. Only one can be.`, options: options.some((o) => o.value === OUT) ? options : [...options, out] } };
     }
+    const was = earlier.from.get(h.key);
     const read = f.row.read(h.signal);
     const cells = whole(read.cells, words, isNumeric(h.signal.type));
     if (f.row.order && f.row.order !== (h.big ? 'big' : 'little')) return { ...base, state: 'open', held: h, how, read, question: { text: `The file has another byte order than the frame of ${h.signal.name}. Change that in the form of the frame first.`, options: [out] } };
@@ -304,20 +353,22 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
     if (words && isNumeric(h.signal.type) && read.cells.first === undefined && cells.first !== undefined && Number(h.cells.first) === Number(cells.first) + 1) doubts.first ??= `${read.cells.width} data bits begin at bit ${cells.first}. If the table counts the sign, they begin at bit ${h.cells.first}, as in the project: keep that. If not, give the first bit in the file.`;
     const differences = differencesOf(h, f.row, { ...read, doubts, cells }, decided, addressOf);
     const has = (is: Difference['is']) => differences.some((x) => x.is === is);
-    return { ...base, held: h, how, read: { ...read, cells }, differences, state: has('open') ? 'open' : has('take') ? 'changed' : has('keep') ? 'kept' : 'same' };
+    return { ...base, held: h, how, ...(was ? { was } : {}), read: { ...read, cells }, differences, state: has('open') ? 'open' : has('take') ? 'changed' : has('keep') ? 'kept' : 'same' };
   });
 
   const missing = held.filter((h) => !listed.has(h.key) && !waiting.has(h.key));
   const gone = decided.scope !== 'full' ? [] : missing.map((h): Gone => {
     const said = decided.gone[h.key];
-    const was = h.deviations.find((x) => x.startsWith(NOT_LISTED));
-    if (!said) return was ? { held: h, is: 'keep', reason: was.slice(NOT_LISTED.length), earlier: true } : { held: h, is: 'open' };
-    return said.how === 'remove' ? { held: h, is: 'remove' } : { held: h, is: said.reason.trim() ? 'keep' : 'open', reason: said.reason };
+    const reason = h.deviations.find((x) => x.startsWith(NOT_LISTED))?.slice(NOT_LISTED.length);
+    const was = earlier.from.get(h.key);
+    const base = { held: h, ...(was ? { was } : {}) };
+    if (!said) return reason !== undefined ? { ...base, is: 'keep', reason, earlier: true } : { ...base, is: 'open' };
+    return said.how === 'remove' ? { ...base, is: 'remove' } : { ...base, is: said.reason.trim() ? 'keep' : 'open', reason: said.reason };
   });
   const open = results.reduce((n, x) => n + (x.state !== 'open' ? 0 : x.differences.length ? x.differences.filter((y) => y.is === 'open').length : 1), 0) + gone.filter((x) => x.is === 'open').length;
   return {
     rows: results, gone, unlisted: decided.scope === 'partial' ? missing.length : 0, open,
-    differs: results.some((x) => x.state === 'new' || x.differences.some((y) => y.is === 'take' || (y.is === 'keep' && !y.earlier))) || gone.some((x) => x.is === 'remove' || (x.is === 'keep' && !x.earlier)),
+    differs: results.some((x) => x.state === 'new' || (x.state === 'out' && !x.left!.earlier && !!x.left!.reason.trim()) || x.differences.some((y) => y.is === 'take' || (y.is === 'keep' && !y.earlier))) || gone.some((x) => x.is === 'remove' || (x.is === 'keep' && !x.earlier)),
   };
 }
 

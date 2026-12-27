@@ -94,8 +94,8 @@ begin
 end $$;`;
 
 /** Releases what is committed. */
-export const RELEASE = String.raw`-- The content comes from the database and not from the caller. What the checks found is what the caller says: the server cannot run them.
-create function icd_governed.release(p bigint, seen_commit integer, seen_checksum text, seen_policy integer, release_label text, validation json, generator text, next_label text default null) returns json
+export const RELEASE = (by = { takes: '', is: '', first: '', says: '', body: '', event: ['', ''] }) => String.raw`-- The content comes from the database and not from the caller. What the checks found is what the caller says: the server cannot run them.
+create function icd_governed.release(p bigint, seen_commit integer, seen_checksum text, seen_policy integer, release_label text, validation json, generator text, next_label text default null${by.takes}) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   s icd_governed.projects;
@@ -104,7 +104,7 @@ declare
   missing text;
   content json;
   body json;
-begin
+${by.is}begin
   if not icd_governed.may(p, 'read') then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
   if not icd_governed.may(p, 'release') then return icd_governed.refused_act(p, 'release', 'This account may not release.'); end if;
   begin
@@ -113,13 +113,13 @@ begin
     release_label := btrim(release_label);
     select value into content from icd_workbench.project_parts where project_id = p and name = 'committed';
     select string_agg(r, ', ') into missing from unnest(s.required) r where r not in (select c.role from icd_governed.counting(p) c);
-    why := case
+${by.first}    why := case
       when s.project_id is null or not icd_governed.may(p, 'release') then 'This account may not release.'
       when wrong is not null then 'The database is not set up safely: ' || wrong
       when seen_commit is distinct from s.commit_no or seen_checksum is distinct from s.checksum then 'The committed design is not the one that was looked at.'
       when seen_policy is distinct from s.policy_no then 'The rules for approvals changed.'
       when missing is not null then 'These approvals are missing: ' || missing || '.'
-      when greatest(length(release_label), length(next_label)) > ${LIMITS.name} then 'The label of a release can have ${said(LIMITS.name)} characters.'
+${by.says}      when greatest(length(release_label), length(next_label)) > ${LIMITS.name} then 'The label of a release can have ${said(LIMITS.name)} characters.'
       when not icd_governed.visible(release_label) then 'Give the release a label, without characters that cannot be seen.'
       when icd_governed.too_deep(validation) then '${deepText('What the checks found')}'
       when not icd_governed.readable(validation, icd_governed.shapes() -> 'validation') or generator is null then 'Say what the checks found, and which program made the release.'
@@ -137,12 +137,12 @@ begin
       release_label || '-' || s.revision || '-' || left(s.checksum, 12) as id, s.revision as revision, session_user as actor, s.checksum as checksum, release.generator as generator, release.validation as validation,
       json_build_object('given', (select json_agg(json_build_object('role', c.role, 'name', c.data ->> 'login', 'date', c.data ->> 'at', 'revision', s.revision, 'checksum', s.checksum, 'event', c.number)) from icd_governed.counting(p) c), 'missing', '[]'::json) as approvals,
       content as snapshot) x;
-    insert into icd_workbench.baselines (project_id, record, position, data) select p, release_label, coalesce(min(position), 0) - 1, body from icd_workbench.baselines where project_id = p;
+${by.body}    insert into icd_workbench.baselines (project_id, record, position, data) select p, release_label, coalesce(min(position), 0) - 1, body from icd_workbench.baselines where project_id = p;
     perform icd_governed.put_part(p, 'baseline', to_json(release_label));
     perform icd_governed.put_part(p, 'baselineLabel', to_json('Baseline ' || release_label || ' + working copy'));
     if next_label <> '' then perform icd_governed.put_part(p, 'nextRelease', to_json(next_label)); end if;
-    return json_build_object('ok', true, 'event', icd_governed.record(p, 'release', json_build_object('label', release_label, 'commit', s.commit_no, 'revision', s.revision, 'checksum', s.checksum,
-      'policy', s.policy_no, 'decisions', s.decisions_no, 'approvals', (select json_agg(c.number) from icd_governed.counting(p) c), 'seal', icd_governed.sum_of(body::text))));
+    return json_build_object('ok', true, 'event', icd_governed.record(p, 'release', ${by.event[0]}json_build_object('label', release_label, 'commit', s.commit_no, 'revision', s.revision, 'checksum', s.checksum,
+      'policy', s.policy_no, 'decisions', s.decisions_no, 'approvals', (select json_agg(c.number) from icd_governed.counting(p) c), 'seal', icd_governed.sum_of(body::text))${by.event[1]}));
   exception when sqlstate '${REFUSED}' then return icd_governed.refused_act(p, 'release', sqlerrm);
   end;
 end $$;`;

@@ -31,6 +31,8 @@ export interface FrameDraft {
   /** The frame is there already, and nobody has said its byte order. */
   orderOpen?: boolean;
   rows: FrameRow[]; message: MessagePick;
+  /** A scale may fall short of the range: see Draft.short. */
+  short?: true;
 }
 
 /**
@@ -130,7 +132,7 @@ export function enterFrame(p: Project, d: InstanceDesign, place: Place, x: Frame
       };
     }),
   };
-  const made = buildPlan(project, (signal) => asMessage(message ? output!.id : 'entry', signal), bus.name, plan);
+  const made = buildPlan(project, (signal) => ({ ...asMessage(message ? output!.id : 'entry', signal), ...(x.short ? { short: true as const } : {}) }), bus.name, plan);
   for (const { field, text } of made.problems) {
     const row = all.findIndex((s) => field?.startsWith(`${bus.name}-${s.id}-`));
     const key = field?.split('-').at(-1) ?? '';

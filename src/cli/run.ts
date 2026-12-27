@@ -2,8 +2,10 @@ import { realpath } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import { parseArgs, type ParseArgsOptionsConfig } from 'node:util';
 import { version } from '../../package.json';
+import { CHECK_CLASSES, releaseCheck } from './check';
 import { about, timing, TIMING_CLASSES, needsSince, validate, VALIDATE_CLASSES, validateSince } from './assess';
 import { diff, DIFF_CLASSES, impact, IMPACT_CLASSES, sides } from './compare';
+import { candidateOf } from '../core/baselines';
 import { FINDING_RULES } from '../core/checks';
 import { COVERAGE_RULES } from '../core/lostCoverage';
 import { readOptions } from '../core/provenance';
@@ -15,6 +17,7 @@ import { Output } from './output';
 import { findBaseline, open, versionOf, type Opened } from './project';
 import { EXIT, exitCode, OUTCOME, Refusal, type Classes, type ExitCode, type Result } from './result';
 import { records, RECORDS_CLASSES } from './records';
+import { sources, SOURCES_CLASSES } from './sources';
 import { verify, VERIFY_CLASSES } from './verify';
 
 /** Goes up when a field of the JSON is removed, renamed or changes its meaning. A new field does not change it. */
@@ -79,6 +82,7 @@ export const COMMANDS: Record<string, Command> = {
     },
   },
   timing: { usage: 'timing <folder> [--baseline <label>]', what: 'The delay of every signal to every LRU against its end-to-end limit', options: { baseline: text }, classes: TIMING_CLASSES, failOn: ['error', 'unassessed'], run: assessed(timing) },
+  sources: { usage: 'sources <folder> [--baseline <label>]', what: 'Whether each LRU that needs several sources of a signal has them, also after one loss', options: { baseline: text }, classes: SOURCES_CLASSES, failOn: ['error', 'unassessed'], run: assessed(sources) },
   diff: {
     usage: 'diff <folder> [--from <label>] [--to <label>] [--against <folder>]', what: 'What changed since the last commit, a baseline or another folder', options: SIDES, classes: DIFF_CLASSES, failOn: [],
     run: async (folder, v) => { const c = await compared(folder, v); return { result: diff(c.sides), opened: c.opened }; },
@@ -183,6 +187,13 @@ export const COMMANDS: Record<string, Command> = {
     },
   },
   ...HISTORY_COMMANDS,
+  'release check': {
+    usage: 'release check <folder> [--policy <file or preset>]', what: 'Whether the project can be released now, by its release policy. --policy can only make that stricter', options: { policy: text }, classes: CHECK_CLASSES, failOn: ['failing', 'unassessed'],
+    run: async (folder, v) => {
+      const opened = await open(folder);
+      return { result: await releaseCheck(opened, one(v, 'policy')), opened, version: `committed design, revision ${candidateOf(opened.project).revision}` };
+    },
+  },
   'release verify': {
     usage: 'release verify <release folder> --project <folder> [--baseline <label>]', what: 'Holds exported release files against their manifest and the baseline', options: { project: text, baseline: text }, classes: VERIFY_CLASSES, failOn: ['error'],
     run: async (folder, v) => {

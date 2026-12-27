@@ -6,7 +6,7 @@ import { Panel } from '../ui';
 export function Ports({ type }: { type: DeviceType }) {
   const none = <span className="muted">Not stated</span>;
   return (
-    <Panel title="Physical ports" note="What the hardware can do. The connector and its type are chosen on the installed LRU.">
+    <Panel title="Physical ports" note="What the hardware can do. A connector is chosen on the installed LRU, or said once in Hardware data below.">
       <div className="scroll-x">
         <table className="t" aria-label="Physical ports">
           <thead><tr><th scope="col">Port</th><th scope="col">Protocol</th><th scope="col">Direction</th><th scope="col">Speed</th><th scope="col">Electrical</th><th scope="col">Connector pins</th><th scope="col">Most messages</th><th scope="col">Shared resource</th></tr></thead>

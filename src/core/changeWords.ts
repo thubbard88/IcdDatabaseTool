@@ -4,8 +4,10 @@ import { diff, PATH_FIELDS, type Change } from './diff';
 import { pathName } from './pathWords';
 import { FIELDS, wordsAlong, type Table } from './fieldWords';
 import type { DefinitionRevision, InstanceDesign, InterfaceRevision, PublishedMessage, Subscription, Transmission } from './instances/types';
+import { partsOf } from './instances/hardware';
 import { inputsOf } from './instances/values';
 import { localDay } from './day';
+import { plural } from './routing';
 
 /**
  * Stored changes in the words of whoever made them. Nothing here is stored: a row says which stored changes are behind
@@ -84,6 +86,7 @@ function namesIn(sides: readonly Side[]): Map<string, string> {
     for (const x of d.interfaces) for (const r of x.revisions) {
       for (const i of r.inputs) out.set(i.id, i.name);
       for (const o of r.outputs) out.set(o.id, s.definition(o.definition)?.name ?? o.id);
+      for (const h of partsOf(r.hardware)) { out.set(h.id, h.name || h.id); if ('modes' in h) for (const m of h.modes) out.set(m.id, m.name || m.id); if ('wires' in h) for (const w of h.wires) out.set(w.id, w.name || w.id); }
     }
     for (const x of d.definitions) for (const r of x.revisions) for (const e of r.encodings) {
       const at = e.name ?? ([...new Set(d.realizations.filter((t) => t.encodingId === e.id).map((t) => s.bus(t.bus)))].join(', ') || 'encoding');
@@ -210,7 +213,8 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
 
     /** What one revision says differently from another, a row for each value. */
     const contrast = (a: AnyRevision, b: AnyRevision) => {
-      const content = ({ id: _i, label: _l, state: _s, released: _r, basedOn: _b, origin: _from, ...x }: AnyRevision) => x;
+      // Which workbook it is from is said by its description.
+      const content = ({ id: _i, label: _l, state: _s, released: _r, basedOn: _b, origin: _from, ...x }: AnyRevision) => { const { supplierSheets: _sheets, ...rest } = x as typeof x & Pick<InterfaceRevision, 'supplierSheets'>; return rest; };
       return diff(content(a), content(b));
     };
     const revisionField = (path: string[]) => {
@@ -308,6 +312,9 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
           const cs = [...at(collection, id, 'revisions', revision, 'state'), ...rest.filter((x) => overlap([collection, id, 'revisions', revision, 'released'], x.path) && x.path.length > 4)];
           const state = (s: Side) => { const r = s.revisions.get(revision)?.r; return r && (r.released ? `released by ${r.released.by}, ${localDay(r.released.date)}` : r.state); };
           take(cs, { collection, id, shared: true, field: `${known.r.label} · state`, change: valued([collection, id, 'revisions', revision, 'state'], state(was), state(is)) });
+        } else if (known && inside[0] === 'supplierSheets') {
+          const said = (s: Side) => (s.revisions.get(revision)?.r as InterfaceRevision | undefined)?.supplierSheets?.map((x) => `${x.file}, sheet ${x.sheet}, for ${x.port}: ${plural(x.rows.length, 'row')}${x.left?.length ? `, ${x.left.length} left out` : ''}`).join('; ');
+          take(rest.filter((y) => overlap([collection, id, 'revisions', revision, 'supplierSheets'], y.path) && y.path.length > 4), { collection, id, shared: true, field: `${known.r.label} · sheets of the supplier`, change: valued([collection, id, 'revisions', revision, 'supplierSheets'], said(was), said(is)) });
         } else if (known) revisionRows(collection, id, known.r, [c], [{ ...c, path: inside }]);
         else take([c], asIs(c));
         continue;
@@ -372,7 +379,7 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
 const portSaid = (v: unknown) => { if (v === undefined) return undefined; const { id: _id, ...x } = v as InstanceDesign['devices'][number]['ports'][number]; return x; };
 
 /** Kinds of record in the order in which changes are listed. */
-const ORDER = ['signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'roles', 'subscriptions', 'unplaced', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'];
+const ORDER = ['signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'roles', 'subscriptions', 'sourceNeeds', 'unplaced', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'];
 /** In the order of the screens of before: by kind, and routing in the order of the messages that have any. */
 function inOrder(sides: Sides, rows: Told[], changes: Change[]): Told[] {
   const first = new Map(changes.map((c, i) => [c, i]));

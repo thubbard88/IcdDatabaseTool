@@ -139,7 +139,7 @@ An approval, a release or a right that somebody gives while you edit does not di
 
 ### Bring the protection up to date
 
-The rules that the server holds a governed project to have a form of their own. A later version of ICD Workbench can need a newer one: form 2 takes [flight software variables of discretes](#flight-software-variables-of-discretes) and [lists of names](data-format.md#integrationsymbols) of software endpoints. Form 3 looks at more of what an account can have before something is approved or released. Nothing is brought up to date by itself. Where an update is there, the page **Protection, rights and events** says so. The administrator does it, once for the database, from form 1 or 2:
+The rules that the server holds a governed project to have a form of their own. A later version of ICD Workbench can need a newer one: form 2 takes [flight software variables of discretes](#flight-software-variables-of-discretes) and [lists of names](data-format.md#integrationsymbols) of software endpoints. Form 3 looks at more of what an account can have before something is approved or released. Form 4 can hold a project to a release policy, and can ask for a second check by an account that does nothing else. It also takes [what a project needs by name](#what-a-project-needs), such as how many sources an LRU needs, or which row of a supplier's workbook a value is from. The project manager sets both on **Baselines**, see [A release policy, and a second check](approvals.md#a-release-policy-and-a-second-check). The second check also needs [an account and a program of its own](checker.md). On an older form the screen says so, and a project without a policy goes on as before. Nothing is brought up to date by itself. Where an update is there, the page **Protection, rights and events** says so. The administrator does it, once for the database, from any earlier form:
 
 ```sh
 icd-workbench govern update --check --out try.sql
@@ -147,6 +147,8 @@ psql -X -v ON_ERROR_STOP=1 -h <server> -U <administrator> -d icd -f try.sql
 ```
 
 Then the same without `--check`. It changes no record, rule, approval or right in a project, and each governed project gets an event for each form.
+
+**When it stops at a project that could not be read afterwards,** nothing was changed, and the versions in use go on. It names each such project and what cannot be read. Somebody who may edit there mends that or takes it out, and commits. Then run it again. For a project that nobody needs any more, write its name into the line `icd_update.may_stay_closed` of the script, as `'["Old rig"]'`. Its records stay, and nobody can open it. The others are brought up to date.
 
 **Look at what it lists.** At the end the script lists for each project what approvals and releases wait for, also with `--check`. No line means that all is well. Most often it is an account that is **above the rules**: one that has a right in the project, and can also do what only an administrator should. The server looks at the account and at every role that it may take on, also by way of another role. An example:
 
@@ -171,6 +173,9 @@ In brackets is the way by which the account comes to the role, step by step, wit
 | May read pg_authid, or another table where the server keeps passwords or values | `revoke all on pg_catalog.pg_authid from ann;` also where the right is to single columns |
 | May call a function that reaches files on the server | `revoke all on function pg_catalog.pg_read_file(text) from ann;` with the function as the list names it |
 | It is not known who ann with the number 16390 is here | Say whose account it is: [After the restore](operations.md#after-the-restore), step 4. It comes after a move to another server, and when an account got another name or was removed whose work is not released yet |
+| carl can take on the account ann, which has a right here (carl in ann, granted by postgres) | `revoke ann from carl;` Otherwise the two names can stand for one person. Where there are more steps, take away one of them, as above. A superuser and an account that can make accounts are not listed |
+| It checks here, and a checker can do nothing else | Take away the role or the right that the line names. A right in a project is taken back by its project manager |
+| It may check here, and is not named as a checker | `select icd_governed.name_checker('checker', true, 'why');` where it is one. Otherwise the project manager takes the right away |
 | The working copy holds edits that nobody is noted for | See [below](#edits-that-nobody-is-noted-for) |
 
 Then look at the list again. An account can have more than one thing of this kind, and the list names one at a time.
@@ -194,7 +199,7 @@ from icd_workbench.projects p where p.name = 'Demo';
 
 When it cannot be found out, name everybody who had the right to edit in that time. Those who are named are authors of the next commit, as if the server had noted them, so none of them approves it. An event in the project says who was named, by whom and why. Nothing is changed in the design.
 
-The update itself can find this: where the working copy is not what was last committed, and nobody is noted. That is also so when a project was made governed while it held edits that were not committed, and nobody has edited it since. Name those who worked on it before.
+The update itself can find this: where the working copy is not what was last committed, and nobody is noted. That is also so when a project was made governed while it held edits that were not committed, and nobody has edited it since. Name those who worked on it before. The update to form 4 also lists a project that already holds how many independent sources an LRU needs. Name those who entered that.
 
 **What cannot be found afterwards:**
 
@@ -352,9 +357,20 @@ A flight software variable can have a [`unit`](data-format.md#software-mapping).
 
 A flight software variable can be one of a [discrete](data-format.md#software-mapping). The tables do not change for it: in `software_mappings` its `signal_id`, `type` and `requirement` are null, and the discrete is `data ->> 'discreteId'`. Queries of your own that join on `signal_id` leave it out.
 
-- The first save of a project with one asks first. On **Convert and save** the number of this one project goes to 6, and versions 0.0.30 and earlier refuse it from then on, and leave it alone. On no, nothing is written. Every other project stays at its number.
+- The first save of a project with one of them asks first. On **Convert and save** the number of this one project goes to 6, and versions 0.0.30 and earlier refuse it from then on, and leave it alone. On no, nothing is written. Every other project stays at its number.
 - The number does not go back.
 - In a governed project the server has to take such a variable too. A database that was set up for governed projects by version 0.0.30 refuses it: nothing is written, and the message asks for the administrator, who [brings the protection up to date](#bring-the-protection-up-to-date).
+
+### What a project needs
+
+From number 7 on, a project says by name what is in it that earlier versions do not know. The names are the value `needs` in `project_parts`, the same as [`needs` in a folder](data-format.md#version-7). Today there are four. `release-policy` is for a project with a [release policy](data-format.md#release-policyjson), which is the value `releasePolicy` in `project_parts`. `supplier-source` is for one with a [supplier sheet](data-format.md#supplier-sheet) in a description. `sources` is for one that says [how many independent sources](data-format.md#sourceneeds) an LRU needs, which is the value `sourceNeeds` there. `shared-hardware` is for one whose descriptions say what the [hardware](data-format.md#hardware) of several LRUs is. The tables do not change for them.
+
+Where a connector is one of a description, the columns `type` and `gender` of `connectors` are empty, and the record has a `use`. A query for them has to read the description in `interfaces` as well.
+
+- The first save of a project with one asks first. On **Convert and save** the number of this one project goes to 7, and versions 0.0.30 and earlier refuse it from then on, and leave it alone. On no, nothing is written. Every other project stays at its number.
+- A version that does not know one of the names says so and leaves the project alone. It does not lock the project for that either.
+- Neither the number nor the list goes back.
+- An ordinary save does not change the policy of a [governed project](#make-a-project-governed): nothing is written, and the message says so.
 
 ### Format 4
 

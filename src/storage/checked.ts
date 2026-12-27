@@ -1,10 +1,12 @@
 import type { GovernedAct, Question } from '../core/model/governed';
 import type { Project } from '../core/model/types';
 import { migrate } from '../core/stored/migrate';
+import { alongPolicy } from '../core/releasePolicy';
+import { asOrdinary, ruledBy, withoutRules } from '../core/releaseRule';
 import { TwoFormsError } from '../core/stored/names';
 import { inOrder } from '../core/stored/order';
 import { converted } from '../core/stored/records';
-import { ConflictError, type Access, type ChangeOptions, type ProjectRepository, type Stored, type Work } from './repository';
+import { ConflictError, EMPTY, type Access, type ChangeOptions, type ProjectRepository, type Stored, type Work } from './repository';
 import { isSound, refusal, storeProblems } from '../core/stored/storable';
 import type { StoredProject } from '../core/stored/storedProject';
 import { describe, INSTANCE_KEYS, instanceShapeProblems, shapeProblems } from '../core/stored/validate';
@@ -18,23 +20,28 @@ import { describe, INSTANCE_KEYS, instanceShapeProblems, shapeProblems } from '.
 /** What is stored, or was about to be, is not a project that can be used. */
 export class ProjectFileError extends Error {}
 
-/** The parts of a stored project. An optional one was added after the first release, so older data does not have it. */
-const PARTS: Record<Exclude<keyof Project, 'records'>, 'required' | 'optional'> = {
+/** The parts of a stored project. An optional one was added after the first release, so older data does not have it. `selfApproval` is only ever read from a server. */
+const PARTS: Record<Exclude<keyof Project, 'records' | 'selfApproval'>, 'required' | 'optional'> = {
   baselineLabel: 'required', baseline: 'required', nextRelease: 'required', approvals: 'required', commitDraft: 'required',
   signals: 'required', subsystems: 'required', messages: 'required', devices: 'required', buses: 'required', realizations: 'required',
   roles: 'required', mappings: 'required', discreteLinks: 'required', connectors: 'required', connectorTypes: 'required',
   history: 'required', baselines: 'required',
-  committed: 'optional', samplingMethods: 'optional', deviceTypes: 'optional', busTypes: 'optional', requirementIds: 'optional', dispositions: 'optional', removedIds: 'optional', approvalRecords: 'optional',
+  committed: 'optional', samplingMethods: 'optional', deviceTypes: 'optional', busTypes: 'optional', requirementIds: 'optional', sourceNeeds: 'optional', dispositions: 'optional', removedIds: 'optional', approvalRecords: 'optional',
   targets: 'optional', signalBindings: 'optional', configurations: 'optional', symbolLists: 'optional', integrationNewer: 'optional',
-  lastChanged: 'optional', missingApprovals: 'optional', library: 'optional', oldNames: 'optional',
+  lastChanged: 'optional', missingApprovals: 'optional', releasePolicy: 'optional', library: 'optional', oldNames: 'optional',
 };
 export const PROJECT_KEYS = Object.keys(PARTS) as (keyof typeof PARTS)[];
-/** The parts of a project in format 4. */
-export const STORED_KEYS: string[] = [...PROJECT_KEYS.filter((k) => k !== 'roles' && !INSTANCE_KEYS.includes(k)), ...INSTANCE_KEYS];
+/**
+ * The parts of a project in format 4 that have a shape. A release policy has none here: one that cannot be read does not
+ * stop the project from opening, and core/releasePolicy.ts says what is wrong with it.
+ */
+export const STORED_KEYS: string[] = [...PROJECT_KEYS.filter((k) => k !== 'roles' && k !== 'releasePolicy' && !INSTANCE_KEYS.includes(k)), ...INSTANCE_KEYS];
+/** All parts of a project in format 4 that this version knows. */
+export const KNOWN_KEYS: string[] = [...STORED_KEYS, 'releasePolicy'];
 export const isOptional = (key: string) => key === 'unplaced' || PARTS[key as keyof typeof PARTS] === 'optional';
 /** Whether these values are in format 4, whatever is wrong with them otherwise. */
 export const isShared = (values: object): boolean => 'definitions' in values;
-const keysOf = (values: object): string[] => (isShared(values) ? STORED_KEYS : PROJECT_KEYS);
+const keysOf = (values: object): string[] => (isShared(values) ? KNOWN_KEYS : PROJECT_KEYS);
 
 const MAX_SHOWN = 5;
 
@@ -75,7 +82,7 @@ function projectOf(raw: unknown, where: (key: string, path: string) => string): 
   if (isShared(values)) {
     const p = held as unknown as StoredProject;
     // The first two are always there, so that two people adding to them at once are merged record by record.
-    return { ...p, removedIds: p.removedIds ?? {}, approvalRecords: p.approvalRecords ?? [], history: inOrder(p.history) };
+    return alongPolicy({ ...p, removedIds: p.removedIds ?? {}, approvalRecords: p.approvalRecords ?? [], history: inOrder(p.history) });
   }
   try {
     return converted(migrate(held));
@@ -93,7 +100,7 @@ export function assertStorable(project: Project | StoredProject): void {
 
 /** Puts the checks around a backend. Whoever opens one passes it through here, so that no backend has to remember them. */
 export function checked(repository: ProjectRepository<StoredProject>): ProjectRepository<StoredProject> {
-  const accept = (stored: Stored<StoredProject>): Stored<StoredProject> => ({ ...stored, project: readProject(stored.project) });
+  const accept = (stored: Stored<StoredProject>): Stored<StoredProject> => ({ ...stored, project: ruledBy(readProject(stored.project), stored.governed) });
   const conflict = (e: unknown): never => {
     if (!(e instanceof ConflictError) || !e.stored) throw e;
     let stored: Stored<StoredProject>;
@@ -111,11 +118,12 @@ export function checked(repository: ProjectRepository<StoredProject>): ProjectRe
     },
     async save(project, base, unknown, progress, made) {
       assertStorable(project);
-      return repository.save(project, base, unknown, progress, made && ((stored) => made(accept(stored)))).catch(conflict);
+      // What is new in its place is governed by nobody yet.
+      return repository.save(alongPolicy((base === EMPTY ? asOrdinary : withoutRules)(project)), base, unknown, progress, made && ((stored) => made(accept(stored)))).catch(conflict);
     },
     ...(repository.change && {
       change: async (work: Work<StoredProject>, options: ChangeOptions<StoredProject>) => {
-        const done = await repository.change!((stored, seen) => { const next = work(seen ? stored : accept(stored), seen); assertStorable(next); return next; }, options).catch(conflict);
+        const done = await repository.change!((stored, seen) => { const next = work(seen ? stored : accept(stored), seen); assertStorable(next); return alongPolicy(withoutRules(next)); }, options).catch(conflict);
         return { ...done, stored: accept(done.stored) };
       },
     }),

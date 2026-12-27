@@ -54,6 +54,18 @@ icd-workbench validate icd --since 2.4 --fail-on error,unassessed,coverage
 
 Without `coverage` or one of its rules in `--fail-on`, a loss changes no exit code. Without `--since` both are refused, since there is nothing to compare with. A loss that somebody accepted with a reason does not count, until a value before or after it changes. With `--baseline`, the decisions that the release holds come first, and then those of the working copy.
 
+### Independent sources after one loss
+
+```
+icd-workbench sources <folder> [--baseline <label>]
+```
+
+An LRU can need several independent sources of a signal: a number while nothing is lost, and a number that is left after any one LRU, bus or connection is lost. `sources` lists each of these needs, whether it is **met**, **not met** or **unknown**, and each loss that touches a source, with what is left after it. It also lists what two or more sources share, and why something is unknown. [Enough sources after one loss](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/source-loss.md) says how sources are counted. **It goes by the modelled connections only. This is no safety analysis.**
+
+With `--fail-on`: `error` (needs that are not met) and `unassessed` (unknown). Both by default, so the exit code is 20 when a need is not met, else 21 when one is unknown. A project without needs passes.
+
+With `--json`: `needs`, `summary` (`needs`, `met`, `notMet`, `unknown`) and `note`. Each need has its `id`, `signal` and `receiver` (each `id` and `name`), what is `asked` (`nominal`, `minimum`, `separateBuses`, `losses`, null for every kind, and `own`), `state`, `problems` (why it cannot be judged), `nominal`, `undelivered`, `losses`, `shared` and `unknown`. A loss has `loss` (`kind` `lru` or `bus` with `id` and `name`, or `connection` with `lru`, `port` and `bus`), `state`, `surviving`, `doubtful`, `lost`, and `sure` and `possible`, the lowest and highest number of independent sources.
+
 ### Compare
 
 ```
@@ -100,6 +112,31 @@ What it allows:
 
 It does not look at the rest of the design, at accepted warnings, or at which approvals are needed. It does not show who made a change. `validate` says whether the commits still explain the design. [A project in Git](git.md) says what else a team has to set up.
 
+### Check whether it can be released
+
+```
+icd-workbench release check <folder> [--policy <file or preset>]
+```
+
+Judges the folder by its [release policy](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/release-policy.md), the file `release-policy.json`, and says what blocks a release now. The judgement is the one that the workbench makes: the content as last committed, and beside it the approvals, uncommitted changes and whether anything changed since the last release. Signal bindings and the history change no result. A project without a policy is blocked by what blocks a release without one: errors, uncommitted changes, an empty design, a missing approval where the project blocks on it, and nothing changed.
+
+That nothing changed since the last release does not fail this check, so that it can be required of pull requests that do not touch the ICD: it is listed as `Nothing to release`, and the release itself still refuses it.
+
+Each reason has a key, and one of four effects:
+
+| Effect | What it means |
+|---|---|
+| `blocks` | No release until it is settled |
+| `accepted` | Somebody accepted it with a reason, and the policy allows that |
+| `reported` | Listed, and does not block |
+| `optional` | A file that is not made and that the policy does not ask for |
+
+The exit code is 20 when something known to be wrong blocks, 21 when only what is not assessed blocks, 0 when nothing blocks. A policy that cannot be read ends with 30, whether it is the one of the project or a given one.
+
+**`--policy` can only make the check stricter.** It takes `development`, `integration`, `controlled`, or a file that holds a policy as `release-policy.json` does. Of each rule the stricter level counts, and the files of both are asked for. In a project without a policy the given one counts. The names of the approvals are those of the checked folder. There is no setting and no environment variable that changes the policy. To try a weaker one, use a copy of the project without one.
+
+With `--json`: `policy` (`number`, `preset`, `checksum` of the rules that were judged by, or null without a policy; the number is 0 for a preset in a project without one), `sources` (`project`: `number` and `preset` of its own policy; `given`: `from` what `--policy` named, `number` and `preset`; each null when there is none), `candidate` (`revision`, `checksum`), `base` (`label`, `checksum`, or null when there is no release to compare with), `result` (`passes` or `blocked`), `reasons`, each with `key`, `rule`, `effect`, `nature` (`failing` or `unassessed`), `item`, `text`, `mend` and, where there is one, the `place` in the workbench (`screen`, `param`, `target`, whose fields, such as `show`, `box` and `field`, depend on the screen), and `summary` with the number of reasons by effect.
+
 ### Write files
 
 ```
@@ -128,6 +165,8 @@ icd-workbench simulation <folder> [--baseline <label>] [--lru <name>]... [--out 
 Without a baseline it makes the checks report, the requirements and the latency report of the working copy. `--without` leaves files out, by the `key` in the JSON, such as `latency-pdf`.
 
 `simulation` makes the [file for simulation, SIL and HIL](simulation.md) of the whole system, or one for each LRU that `--lru` names. With `--baseline` they are the files that the release has.
+
+**A release made under a [release policy](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/release-policy.md)** holds the policy, and `export` judges it again with the options you give. A kind of file that the policy asks for and that has to be asked for, such as `simulink`, is switched on, and the manifest names the option. When a file that the policy asks for is skipped or left out, the package is incomplete: the command lists what is missing and ends with exit code 20, also with `--fail-on none`. A release without a policy, and the working copy without `--baseline`, are exported as ever.
 
 Without `--out` these commands only say what they would write, with checksums. A file that is there with other content stays, and the command ends with exit code 1, unless you add `--replace`.
 
@@ -190,6 +229,12 @@ Holds the files of an exported release against `release-manifest.csv`, and the m
 | `release-omission` | Error or warning | The manifest says a file was skipped, but this program can make it |
 | `release-generator` | Warning | Another program made the files: another version, commit or template |
 | `release-incomplete` | Warning | Files were skipped because they were not ready |
+| `release-policy-altered` | Error | The release policy in the baseline no longer matches its checksum, or what was found is of another policy or content |
+| `release-required` | Error | The release does not hold a file that its release policy asks for |
+| `release-not-evaluated` | Error | The release has a policy, and does not hold what was found by it |
+| `release-not-checked` | Error | Its policy asks for a second check, and the release holds none |
+
+The last four are only for a release made under a [release policy](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/release-policy.md). The command also prints the policy, and who says that the checks passed. It works out the checksum of the policy again. It cannot see that a second check was made: it says what the release says, and that this is not verified. A manifest that was made with the database can say more, and that is no error.
 
 The files are made again from the baseline, with the options in the manifest, and compared. When the manifest names the very program that verifies, a difference is an error. When it names another one, the difference can come from that and is a warning. So verify with the version that exported the release, or add `--fail-on error,warning`.
 
@@ -207,6 +252,8 @@ Checksums show that files belong together. They do not show who made them. Someb
 | `# Template` | Each template with its SHA-256 |
 | `# Option` | Each option of `export` that applies, with its value |
 | `# Package` | `complete`, or how many files were skipped |
+| `# Policy` | Only for a release made under a release policy, as the next one: the preset, number and checksum of the policy |
+| `# Checked by` | Who says how the checks stood: the workbench or account that released it, or the account that checked it again. That account stands there alone only where the server of the governed project has the check in its records. Otherwise the row says that it is not verified |
 | `# Audit project` | Only for a [governed project](approvals.md#what-is-recorded-and-where-that-ends), as the next two: its name in the database |
 | `# Audit event` | The number of the last event of its audit history, and the sum of that event. Or `missing`, and why |
 | `# Audit read` | When the server was asked, by its clock, in UTC |
@@ -261,7 +308,7 @@ With `--json`: `project`, `manager`, `approvals`, `selfApproval`, `check` and `f
 icd-workbench govern update [--check] --out <file.sql> [--replace]
 ```
 
-Writes the script with which an administrator brings the protection in a database that has governed projects already to the form that this version knows. It is needed once for each new form. From form 2 on a governed project can hold a flight software variable of a discrete, or a list of names of a software endpoint. Form 3 looks at more before something is approved or released: also at roles that an account may take on, at rights to settings, and at rights to the tables of the protection. It also has a commit wait while there are edits that nobody is noted for. One script leads there from form 1 or 2. This command connects to nothing. The script is one transaction, changes no record, rule, approval or right in a project, and is run as the one above. At its end it lists what approvals and releases wait for, with what to do. With `--check` it only tries, and gives the same list. Afterwards versions that know only the form before no longer open the governed projects of this database. See [Bring the protection up to date](database.md#bring-the-protection-up-to-date).
+Writes the script with which an administrator brings the protection in a database that has governed projects already to the form that this version knows. It is needed once for each new form. From form 2 on a governed project can hold a flight software variable of a discrete, or a list of names of a software endpoint. Form 3 looks at more before something is approved or released: also at roles that an account may take on, at rights to settings, and at rights to the tables of the protection. It also has a commit wait while there are edits that nobody is noted for. Form 4 can hold a project to a release policy, and ask for a second check by an account that does nothing else. One script leads there from any earlier form. This command connects to nothing. The script is one transaction, changes no record, rule, approval or right in a project, and is run as the one above. At its end it lists what approvals and releases wait for, with what to do. With `--check` it only tries, and gives the same list. Afterwards versions that know only the form before no longer open the governed projects of this database. See [Bring the protection up to date](database.md#bring-the-protection-up-to-date).
 
 With `--json`: `check` and `files`.
 
@@ -333,9 +380,9 @@ With `--json` it gives `release` (`baseline`, `revision`, `checksum`), `project`
 | Code | `outcome` | Meaning |
 |---|---|---|
 | 0 | `ok` | Nothing that `--fail-on` names was found |
-| 20 | `failing` | Something is wrong: a check fails, a critical path is over its limit, a header or a connection plan is not ready, a release file was changed, a commit or a release is gone, an exported audit history was changed, or it or the manifest of a release does not agree with the database |
-| 21 | `not assessed` | Nothing is known to be wrong, but critical paths cannot be judged, or whether the audit history matches a release cannot be told |
-| 30 | `invalid` | The project, baseline, release, database or exported audit history cannot be read or used |
+| 20 | `failing` | Something is wrong: a check fails, something known to be wrong blocks a release, a critical path is over its limit, a header or a connection plan is not ready, a release file was changed, a commit or a release is gone, an exported audit history was changed, or it or the manifest of a release does not agree with the database |
+| 21 | `not assessed` | Nothing is known to be wrong, but critical paths cannot be judged, only what is not assessed blocks a release, or whether the audit history matches a release cannot be told |
+| 30 | `invalid` | The project, release policy, baseline, release, database or exported audit history cannot be read or used |
 | 2 | `usage` | The command is not written correctly, or names a baseline, bus or configuration that is not there |
 | 1 | `fault` | The tool itself failed, or could not write a file. Node ends with 1 too when it cannot run the tool |
 
@@ -355,6 +402,7 @@ A name that the command does not know, a misspelled rule too, ends it with exit 
 | `export` | `skipped`: a file was not made because it is not ready. `no-audit`: the number of the audit history was asked for and is missing | `none` |
 | `records` | `error`, `warning`: an approval is gone or was changed | `error` |
 | `release verify` | `error`, `warning`, `omitted`: a file was skipped or left out | `error` |
+| `release check` | `failing`: something known to be wrong blocks. `unassessed`: something that is not assessed blocks | `failing,unassessed` |
 | `govern verify` | `changed`, `altered`, `missing`, `different`, `untold` | `changed,altered,missing,different,untold` |
 
 `unassessed`, `estimated`, `open`, `untold` and the `unknown` of `impact` lead to 21, everything else to 20. When both apply, it is 20.
@@ -427,6 +475,7 @@ With `--since`, `validate` has `coverage` too:
 | `folder` | Folder of the release, or null |
 | `files` | Each with `key`, `path`, `state`, `sha256`, `bytes`, `reason` |
 | `state` | `written`, `unchanged` (it was there already), `made` (nothing was to be written), `skipped`, `left out`, `failed` |
+| `complete`, `missing` | Of `export` of a release with a release policy: whether the package has all that the policy asks for, and what it lacks, each with `key`, `item` and `text` |
 | `audit` | Of `export` with `--database`: `project`, `number`, `sum` and `read`, or `missing` and `detail` why. Null when no manifest was made |
 | `summary` | `ready`, `notReady`; `made`, `skipped`, `leftOut`, `failed` |
 
@@ -452,7 +501,7 @@ With `--since`, `validate` has `coverage` too:
 
 | Field | What it is |
 |---|---|
-| `release` | What the manifest says it is: `baseline`, `revision`, `checksum`, and the `label` in the project, or null. Also `manifestVersion`, `generator`, `commit`, `templates` by name, `options` and `complete`. For an old manifest `manifestVersion` is 1, and `generator`, `commit`, `templates` and `options` are null |
+| `release` | What the manifest says it is: `baseline`, `revision`, `checksum`, and the `label` in the project, or null. Also `manifestVersion`, `generator`, `commit`, `templates` by name, `options` and `complete`. For an old manifest `manifestVersion` is 1, and `generator`, `commit`, `templates` and `options` are null. Of a release with a policy also `policy` (`number`, `preset`, `checksum`), `evaluation` (its `result`, or null) and `checked` (as the release holds it, or null) |
 | `findings` | Each with `key`, `level`, `path`, `text` |
 | `files` | Each line of the manifest: `path`, `listed` (what the manifest says), `state` (`ok`, `changed`, `missing`, `link`, or as listed), `sha256`, `reason` |
 | `summary` | `errors`, `warnings`, `files`, `omitted` |
@@ -527,6 +576,33 @@ To hold a build to a release, verify it and generate from the baseline and not f
       - run: node tools/icd-workbench.js release verify releases/icd-release-2.4-r118 --project icd --baseline 2.4
       - run: node tools/icd-workbench.js generate icd --baseline 2.4 --lang c --out "$RUNNER_TEMP/headers"
 ```
+
+### A release policy that a pull request cannot weaken
+
+`release check` with the policy and the tool of the base branch:
+
+```yaml
+name: ICD release
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: head, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { path: base, ref: '${{ github.event.pull_request.base.sha }}', persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Nothing blocks a release
+        run: node base/tools/icd-workbench.js release check head/icd --policy base/icd/release-policy.json
+```
+
+A pull request that weakens `release-policy.json`, or removes it, is still held to the one of the base branch. The file has to be on the base branch already, else the job ends with exit code 30. Give `release-policy.json`, `project.json`, which names the approvals, and `.github/` owners of their own.
+
+The job passes only when nothing blocks a release of the branch. So everything has to be committed in the workbench, and the approvals that the policy asks for have to be recorded.
 
 ## TeamCity
 

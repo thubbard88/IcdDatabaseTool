@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { database } from '../../src/cli/history';
 import { run } from '../../src/cli/run';
+import { candidateOf, release } from '../../src/core/baselines';
 import { auditRows, readAudit } from '../../src/core/auditMark';
 import { parseCsv, toCsv } from '../../src/core/csv';
 import type { AuditMark, AuditSaid } from '../../src/core/model/governed';
@@ -107,8 +108,14 @@ describe('the manifest of a release of a governed project', () => {
 
   it('is asked of the server by the workbench too, for that release only', async () => {
     const b = project.baselines[0];
-    const ask = async (who: Who, release = { label: b.label, checksum: b.checksum }, name = p.name) => (await repository(who, name).ask!({ about: 'mark', release })).answer as AuditSaid;
-    expect(await ask('eve')).toEqual({ ...mark, read: expect.any(String) });
+    const ask = async (who: Who, about = { label: b.label, checksum: b.checksum }, name = p.name) => (await repository(who, name).ask!({ about: 'mark', release: about })).answer as AuditSaid;
+    expect(await ask('eve')).toEqual({ ...mark, read: expect.any(String), release: { check: null } });
+    // One from before the project was governed: the server recorded nothing of it.
+    const plain = releasable();
+    const before = release(plain, candidateOf(plain), '2.4', 'someone', '2026-05-06T07:08:09Z').project;
+    const { id, name } = await s.governed(before);
+    await s.usualRights(id);
+    expect(await ask('eve', { label: '2.4', checksum: before.baselines[0].checksum }, name)).toMatchObject({ number: expect.any(Number), release: null });
     expect(await ask('eve', { label: '9.1', checksum: 'f'.repeat(64) })).toEqual({ missing: 'The governed project in the database does not hold this release.' });
     const other = await s.governed();
     expect(await ask('eve', undefined, other.name)).toEqual({ missing: expect.stringContaining('no such project for this account') });

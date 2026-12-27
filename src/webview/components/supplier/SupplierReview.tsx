@@ -7,6 +7,7 @@ import { list, plural } from '../../../core/routing';
 import { readFile, type ReadFile } from '../../../core/sheets/files';
 import { compare, idsBefore, noDecisions, type Decisions } from '../../../core/supplier/compare';
 import { heldOn } from '../../../core/supplier/held';
+import { earlierOf } from '../../../core/supplier/kept';
 import { sameSource, sourceOf, type Source } from '../../../core/supplier/source';
 import type { InstanceView } from '../../lib/instances/view';
 import { moveAll } from '../../lib/library/affected';
@@ -45,7 +46,7 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
   const [file, setFile] = useState<ReadFile | undefined>(brought?.file);
   const [refused, setRefused] = useState<string[]>([]);
   const [failed, setFailed] = useState<string[]>([]);
-  const [earlier, setEarlier] = useState<{ name: string; file?: ReadFile; error?: string }>();
+  const [workbook, setWorkbook] = useState<{ name: string; file?: ReadFile; error?: string }>();
   const [decided, setDecided] = useState<Decisions>(NONE);
   const start = (f: ReadFile | undefined, port: string, sheet?: number): Choice => {
     const at = ports.find((x) => x.id === port);
@@ -64,12 +65,13 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
   const read = useMemo(() => (grid && port ? readSheet(grid, port, choice.mapped, choice.counts, held) : undefined), [grid, port, choice.mapped, choice.counts, held]);
   const others = useMemo(() => (file && port ? file.grids.flatMap((g, i) => (i !== choice.sheet && readSheet(g, port)?.rows.length ? [g.hidden ? `${g.name} (hidden)` : g.name] : [])) : []), [file, port, choice.sheet]);
   const before = useMemo(() => {
-    if (!earlier?.file || !port) return undefined;
-    const at = likelySheet(earlier.file.grids, port, held.map((h) => h.called));
-    const rows = at < 0 ? undefined : readSheet(earlier.file.grids[at], port, {}, undefined, held)?.rows;
+    if (!workbook?.file || !port) return undefined;
+    const at = likelySheet(workbook.file.grids, port, held.map((h) => h.called));
+    const rows = at < 0 ? undefined : readSheet(workbook.file.grids[at], port, {}, undefined, held)?.rows;
     return idsBefore(held, rows ?? []);
-  }, [earlier, port, held]);
-  const comparison = useMemo(() => (read && port ? compare(project, port, held, read.rows, decided, before) : undefined), [project, port, held, read, decided, before]);
+  }, [workbook, port, held]);
+  const earlier = useMemo(() => (port ? earlierOf(owner, r.id, port.id) : undefined), [owner, r, port]);
+  const comparison = useMemo(() => (read && port ? compare(project, port, held, read.rows, decided, before, earlier) : undefined), [project, port, held, read, decided, before, earlier]);
 
   const also = useMemo(() => (comparison && port ? changesToo(r, type?.ports ?? [], port, comparison, held) : []), [comparison, port, r, type, held]);
   const apart = useMemo(() => (comparison && decided.scope === 'partial' ? leftBehind(comparison, held) : []), [comparison, decided.scope, held]);
@@ -84,8 +86,8 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
   const ready = !!decided.scope && !!comparison && !comparison.open && anything && !wait;
   const { bytes } = choice;
   // Without the document number, so that typing it does not lay out all words again.
-  const order = useMemo((): DraftOrder | undefined => (ready && type && port && file && grid ? { project, revisionId: r.id, type, port, held, comparison: comparison!, output, bytes, source: { document: '', revision: '', file: file.name, sheet: grid.name, sum: file.sum, date: day } } : undefined),
-    [ready, type, port, file, grid, project, r, held, comparison, output, bytes, day]);
+  const order = useMemo((): DraftOrder | undefined => (ready && type && port && file && grid ? { project, revisionId: r.id, type, port, held, comparison: comparison!, output, bytes, accepted: decided.short, source: { document: '', revision: '', file: file.name, sheet: grid.name, sum: file.sum, date: day } } : undefined),
+    [ready, type, port, file, grid, project, r, held, comparison, output, bytes, decided.short, day]);
   const trial = useMemo(() => {
     if (!order) return undefined;
     const made = makeDraft(design, order, trialIds());
@@ -94,7 +96,7 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
   }, [order, design, project]);
   const outcome = useOutcome(project, trial?.project);
 
-  const changed = Object.keys(decided.answers).length + Object.keys(decided.keep).length + Object.keys(decided.gone).length > 0;
+  const changed = Object.keys(decided.answers).length + Object.keys(decided.out).length + Object.keys(decided.keep).length + Object.keys(decided.gone).length + Object.keys(decided.short).length > 0;
   useUnapplied(INTERFACE_EDIT, `the comparison with ${file?.name ?? 'a workbook'}`, changed, onCancel);
 
   const open = async (f: File, use: (x: ReadFile) => void, fail: (why: string) => void) => {
@@ -130,8 +132,8 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
       <Problems title="The file was not read" problems={refused} />
       {file && (
         <SheetChoice file={file} read={read} choice={{ ...choice, output }} scope={decided.scope} ports={ports} outputs={fresh ? outputs.map((o) => ({ ...o, fresh: true })) : []}
-          before={earlier && { name: earlier.name, text: earlier.error ?? `${plural(before?.size ?? 0, 'ID')} found in the description.` }}
-          others={others} onChoice={choose} onScope={(scope) => setDecided((x) => ({ ...x, scope }))} onBefore={(f) => void open(f, (x) => setEarlier({ name: f.name, file: x }), (error) => setEarlier({ name: f.name, error }))} />
+          before={workbook && { name: workbook.name, text: workbook.error ?? `${plural(before?.size ?? 0, 'ID')} found in the description.` }} knows={[...earlier?.from.values() ?? []].filter((x) => x.id).length}
+          others={others} onChoice={choose} onScope={(scope) => setDecided((x) => ({ ...x, scope }))} onBefore={(f) => void open(f, (x) => setWorkbook({ name: f.name, file: x }), (error) => setWorkbook({ name: f.name, error }))} />
       )}
       {file && port && !read && <p role="status" className="error">No row of this sheet can be its headings. It needs a column with the names of the signals and one with their {port.protocol === 'ARINC 429' ? 'labels' : 'frame IDs'}.</p>}
       {comparison && read && file && grid && (
@@ -140,8 +142,8 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
           {again ? <p role="status" className="ok">Nothing differs, and {r.label} names this sheet already. There is nothing to apply.</p> : ready && !comparison.differs ? <p role="status">Nothing differs. A draft would only name this document.</p> : null}
           {also.length > 0 && <p className="warn">{list(also)} {also.length === 1 ? 'sends' : 'send'} the same messages. What you take from the sheet changes there too.</p>}
           {apart.length > 0 && <p className="warn">{list(apart.length > NAMED ? [...apart.slice(0, NAMED), `${apart.length - NAMED} more`] : apart)}: only {apart.length === 1 ? 'this signal gets' : 'these signals get'} another {port!.protocol === 'ARINC 429' ? 'label' : 'ID'}. The others of the same {port!.protocol === 'ARINC 429' ? 'word' : 'frame'} are not in the sheet and stay where they are.</p>}
-          <DifferenceList comparison={comparison} wrong={trial?.wrong ?? []} decide={setDecided} />
-          <p className="muted">What the aircraft requires of a signal stays as it is: its range, rate, resolution, accuracy and unit. The project has no place for the row and the ID of the supplier, so save the comparison beside the workbook. <UntilChecked><button type="button" className="btn" onClick={() => saveFile(`${file.name.replace(/\.[^.]*$/, '')}-comparison.csv`, comparisonCsv(comparison, { ...source!, port: port!.id }))}>Save the comparison…</button></UntilChecked></p>
+          <DifferenceList comparison={comparison} wrong={trial?.wrong ?? []} short={trial?.short ?? []} taken={decided.short} decide={setDecided} />
+          <p className="muted">What the aircraft requires of a signal stays as it is: its range, rate, resolution, accuracy and unit. The draft keeps the row of each value, the ID of the supplier, and why you left a row out. You can save the whole comparison beside the workbook too. <UntilChecked><button type="button" className="btn" onClick={() => saveFile(`${file.name.replace(/\.[^.]*$/, '')}-comparison.csv`, comparisonCsv(comparison, { ...source!, port: port!.id }))}>Save the comparison…</button></UntilChecked></p>
         </>
       )}
       {trial?.wrong.some((w) => !w.key) && <Problems title="Something is open" problems={trial.wrong.filter((w) => !w.key).map((w) => w.text)} />}

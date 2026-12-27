@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Answers, Governed, HeldRight, RightName } from '../../../core/model/governed';
 import { inFileName } from '../../../core/baselines';
-import { eventText, heldText, manageBlocker, PROTECTED, refusalText, RIGHTS, rightText, rolesProblem, RULES_END, selfApprovalText, TAKE_AWAY_ENDS, UPDATE_DUE } from '../../../core/governed';
+import { eventText, heldText, manageBlocker, PROTECTED, refusalText, RIGHTS, rightsToGive, rightText, rolesProblem, RULES_END, selfApprovalText, TAKE_AWAY_ENDS, UPDATE_DUE } from '../../../core/governed';
 import { leaving } from '../../lib/openEdits';
 import { localMinute } from '../../../core/day';
 import { UntilChecked } from '../UntilChecked';
@@ -143,7 +143,7 @@ function Give({ g, onDone, onCancel }: { g: Governed; onDone: () => void; onCanc
     >
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <label className="field"><span>Account, as it signs in</span><input type="text" autoComplete="off" spellCheck={false} value={account} onChange={(e) => setAccount(e.target.value)} /></label>
-        <label className="field"><span>Right</span><select value={right} onChange={(e) => setRight(e.target.value as RightName)}>{Object.entries(RIGHTS).map(([key, x]) => <option key={key} value={key}>{x.label}</option>)}</select></label>
+        <label className="field"><span>Right</span><select value={right} onChange={(e) => setRight(e.target.value as RightName)}>{rightsToGive(g).map((x) => <option key={x} value={x}>{RIGHTS[x].label}</option>)}</select></label>
         {right === 'review' && <label className="field"><span>Approval</span><select value={role} onChange={(e) => setRole(e.target.value)}>{roles.map((x) => <option key={x}>{x}</option>)}</select></label>}
       </div>
       <p className="muted">{RIGHTS[right].may}</p>

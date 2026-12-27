@@ -1,15 +1,20 @@
 import { signalProblems } from './findings';
+import { hardwareIds } from './hardware';
+import { hardwareProblems } from './hardwareChecks';
 import { settle, moveFrames } from './settle';
 import { allRevisions, edit, revisionSum, type AnyRevision } from './edit';
-import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, InterfaceContent, InterfaceRevision, NewId, RevisionHead } from './types';
+import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, InterfaceContent, InterfaceRevision, NewId, RevisionHead, SupplierSheet } from './types';
 import { nextLabel } from './labels';
 import { list } from '../routing';
 import { definitionRevision, interfaceRevision, setHere } from './values';
 
 /** The edits of shared records: definitions, interfaces and their revisions. */
 
-const contentOf = <T extends RevisionHead>(r: T): Omit<T, keyof RevisionHead> => {
-  const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, origin: _origin, ...content } = structuredClone(r);
+/** What a revision keeps through an edit that is not about it. A new revision does not get it. */
+const sheetsOf = (r: InterfaceRevision): Pick<InterfaceRevision, 'supplierSheets'> => (r.supplierSheets ? { supplierSheets: r.supplierSheets } : {});
+
+const contentOf = <T extends RevisionHead & { supplierSheets?: unknown }>(r: T): Omit<T, keyof RevisionHead | 'supplierSheets'> => {
+  const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, origin: _origin, supplierSheets: _sheets, ...content } = structuredClone(r);
   return content;
 };
 const missing = (id: string) => [`There is no revision ${id}.`];
@@ -32,10 +37,24 @@ function numberEncodings(content: DefinitionContent, owner: string, known: Set<s
   ];
 }
 const numberPins = (content: InterfaceContent, owner: string, known: Set<string>, newId: NewId): string[] =>
-  [...numbered(content.outputs, known, () => newId('output', owner)), ...numbered(content.inputs, known, () => newId('input', owner))];
+  [...numbered(content.outputs, known, () => newId('output', owner)), ...numbered(content.inputs, known, () => newId('input', owner)), ...numberHardware(content, owner, known, newId)];
+/** A contact can name a connector that is new as well by what it is called on the unit, as that has no ID yet. */
+function numberHardware({ hardware }: InterfaceContent, owner: string, known: Set<string>, newId: NewId): string[] {
+  if (!hardware) return [];
+  const { connectors = [], discretes = [], analog = [] } = hardware;
+  const parts = [...connectors, ...discretes, ...analog];
+  const problems = numbered(parts, known, () => newId('hardware', owner));
+  for (const x of [...discretes, ...analog]) problems.push(...numbered(x.modes, known, () => newId('hardwareMode', x.id)));
+  for (const x of discretes) problems.push(...numbered(x.wires, known, () => newId('hardwareWire', x.id)));
+  const ids = new Set(connectors.map((c) => c.id));
+  const named = (at: { connector: string } | undefined) => { if (at && !ids.has(at.connector)) at.connector = connectors.find((c) => c.ref === at.connector)?.id ?? at.connector; };
+  for (const x of discretes) for (const w of x.wires) named(w.contact);
+  for (const x of analog) for (const m of x.modes) named(m.end.pins);
+  return problems;
+}
 
 const encodingParts = (r: DefinitionContent) => r.encodings.flatMap((e) => [e.id, ...e.frames.map((f) => f.id)]);
-const pinParts = (r: InterfaceContent) => [...r.outputs, ...r.inputs].map((x) => x.id);
+const pinParts = (r: InterfaceContent) => [...[...r.outputs, ...r.inputs].map((x) => x.id), ...hardwareIds(r.hardware)];
 
 /** A new definition with its first revision, which is a working one. */
 export const addDefinition = (d: InstanceDesign, content: DefinitionContent, label: string, newId: NewId): Edited => edit(d, (next) => {
@@ -62,6 +81,7 @@ function interfaceProblems(d: InstanceDesign, content: InterfaceContent): string
       return o.encodings.filter((e) => !r.encodings.some((x) => x.id === e)).map((e) => `Output ${o.id} names the encoding ${e}, which ${r.name} ${r.label} does not have.`);
     }),
     ...content.inputs.flatMap((i) => i.accepts.filter((x) => !definitionRevision(d, x)).map((x) => `Need ${i.name} accepts ${x}, which does not exist.`)),
+    ...hardwareProblems(d, content),
   ];
 }
 
@@ -109,7 +129,7 @@ export const editInterface = (d: InstanceDesign, revisionId: string, change: (co
   const content = change(contentOf(old));
   const problems = [...numberPins(content, owner.id, new Set(owner.revisions.flatMap(pinParts)), newId), ...interfaceProblems(next, content)];
   const { id, label, state, basedOn } = old;
-  owner.revisions[at] = { ...content, id, label, state, ...(basedOn === undefined ? {} : { basedOn }) } as InterfaceRevision;
+  owner.revisions[at] = { ...content, id, label, state, ...(basedOn === undefined ? {} : { basedOn }), ...sheetsOf(old) } as InterfaceRevision;
   if (!problems.length) for (const device of next.devices.filter((x) => x.interfaceRevision === id)) settle(next, device, newId, notes);
   return problems;
 });
@@ -187,6 +207,8 @@ export interface RevisedContent {
   content: (x: InterfaceContent) => InterfaceContent;
   /** Signals that the messages are the first to carry. */
   signals: InstanceDesign['signals'];
+  /** The sheets of a supplier that it is made from, once all new parts have their IDs. */
+  sheets?: (d: InstanceDesign, made: InterfaceRevision) => SupplierSheet[];
 }
 /**
  * A new revision of an interface with the messages that change, as one edit. A released revision gets a new one after it.
@@ -229,8 +251,10 @@ export function reviseTogether(d: InstanceDesign, interfaceId: string, x: Revise
       home.revisions.push({ ...content, id: revision, label: nextLabel(home.revisions, from.label), state: 'working', basedOn: from.id });
     } else {
       revision = from.id;
-      home.revisions[home.revisions.indexOf(from)] = { ...content, id: from.id, label: from.label, state: 'working', ...(from.basedOn === undefined ? {} : { basedOn: from.basedOn }) };
+      home.revisions[home.revisions.indexOf(from)] = { ...content, id: from.id, label: from.label, state: 'working', ...(from.basedOn === undefined ? {} : { basedOn: from.basedOn }), ...sheetsOf(from) };
     }
+    const made = home.revisions.find((r) => r.id === revision)!;
+    if (x.sheets && !problems.length) made.supplierSheets = x.sheets(next, made);
     return problems;
   });
   return done.problems.length || revision === undefined ? done : { ...done, revision };

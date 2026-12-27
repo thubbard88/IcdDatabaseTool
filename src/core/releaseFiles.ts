@@ -1,9 +1,10 @@
 import { keptDesign } from './stored/records';
 import { emptyProject } from './model/empty';
 import type { Baseline, Project } from './model/types';
-import { baselineProject, exportProblem, identityRows, inFileName, pinCsv, pinFileName } from './baselines';
+import { baselineProject, exportProblem, identityRows, inFileName, pinCsv, pinFileName, policyRows } from './released';
 import { busNamespace, codegenBuses, generateHeader, headerFileName, type StructMode } from './codegen';
 import { defaultTemplate, type CodeLanguage } from './codeTemplates';
+import { DEFAULT_CODEC } from './codec/cCodec';
 import { filesFor, type CodecChoice, type CodecLanguage } from './codec/codecFiles';
 import { hasWireFrames } from './codec/wireFrames';
 import { hasDissector } from './codec/wireshark';
@@ -23,6 +24,7 @@ import { busByName, deviceById, plural } from './routing';
 import { workingRevisionsInUse } from './instances/decisions';
 import { usesInstances } from './instances/shown';
 import { definitionRevision, interfaceRevision } from './instances/values';
+import { refTo } from './stored/names';
 import { sha256 } from './sha256';
 import { simulationFiles } from './simulation/files';
 import { simulinkFiles, whyNotReady } from './simulink/files';
@@ -64,6 +66,30 @@ export interface AlsoMake {
   simulink?: boolean;
   /** Files for simulation, SIL and HIL: the whole system, and each LRU. */
   simulation?: boolean;
+}
+
+/** The options with every kind of `files` asked for that has to be, so that a release can give what its policy asks for. */
+export function withRequired(options: ReleaseOptions, files: readonly FileKind[]): ReleaseOptions {
+  const [c, python, wireshark] = (['c-codecs', 'python-codecs', 'wireshark'] as const).map((k) => files.includes(k));
+  return {
+    ...options,
+    ...(c || python || wireshark ? { codecs: { ...DEFAULT_CODEC, ...options.codecs, ...(python ? { python } : {}), ...(wireshark ? { wireshark } : {}) } } : {}),
+    ...(files.includes('simulink') ? { simulink: true } : {}), ...(files.includes('simulation') ? { simulation: true } : {}),
+  };
+}
+
+/**
+ * What a package lacks of the kinds that are asked for, under the keys of core/releaseEvaluation.ts. `lacking` says why a
+ * file is not in it, or nothing where it is. One entry for each key: the files of one kind for one bus go together.
+ */
+export function missingRequired(files: ReleaseFile[], required: readonly FileKind[], lacking: (f: ReleaseFile) => string | undefined): { key: string; item: string; text: string; path: string }[] {
+  const found = new Map<string, { key: string; item: string; text: string; path: string }>();
+  for (const f of files) {
+    const text = required.includes(f.kind) ? lacking(f) : undefined;
+    const key = `files:${f.kind}${f.about === undefined ? '' : `:{${refTo(f.about)}}`}`;
+    if (text !== undefined && !found.has(key)) found.set(key, { key, item: f.title, text, path: f.path });
+  }
+  return [...found.values()];
 }
 
 const CODEC_KIND: Record<CodecLanguage, FileKind> = { c: 'c-codecs', python: 'python-codecs', wireshark: 'wireshark' };
@@ -148,7 +174,7 @@ function workingRows(b: Baseline): string[][] {
 function manifest(b: Baseline, files: ReleaseFile[], off: string[], results: Results, options: ReleaseOptions, audit?: AuditSaid): Uint8Array {
   const skipped = files.filter((f) => !off.includes(f.key) && !there(results[f.key])).length;
   return bytes(toCsv([
-    ...identityRows(b), ...workingRows(b), ...provenanceRows(madeWith(options), skipped), ...(audit ? auditRows(audit) : []), ['file', 'result', 'sha256', 'reason'],
+    ...identityRows(b), ...policyRows(b, audit && !('missing' in audit) ? audit.release : undefined), ...workingRows(b), ...provenanceRows(madeWith(options), skipped), ...(audit ? auditRows(audit) : []), ['file', 'result', 'sha256', 'reason'],
     ...files.map((f) => {
       const r = results[f.key];
       if (off.includes(f.key)) return [f.path, 'left out', '', 'Not selected'];

@@ -1,6 +1,6 @@
 # One release policy, and a second check before a governed release
 
-Issues #403 and #405. **A design. A user of the program has none of it yet:** the record of a policy and the evaluator (packages 1 and 2 of section 5) are in `src/core`, with tests, and no screen, command, save or server uses the policy. The independent check is not built. So "does" and "is" below say what the design asks for. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
+Issues #403 and #405. **A design, built in part.** In the program, with tests: the record of a policy, the evaluator, the stored form, the release of an ordinary project, its screens, `release check` on the command line, form 4 of the server's protection, the program `icd-checker`, the connection of the workbench to form 4, the screens of governed projects and their guides (packages 1 to 11 of section 5). Not there yet: the review (package 12). So "does" and "is" below say what the design asks for. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
 
 **In short.** A project can have one *release policy*: a small record that says what blocks a release. One function in the core judges a candidate by it. The screen, the command line tool, the save and the checker of #405 all call that function. A project without a policy does exactly what it does today. In a governed project the policy belongs to the rules on the server. It can also ask that an account of its own, which can do nothing else, has checked the committed design before anybody releases it.
 
@@ -21,7 +21,7 @@ Issues #403 and #405. **A design. A user of the program has none of it yet:** th
   "preset": "controlled",
   "rules": {
     "approvals": "block", "receivers": "settle", "bindings": "settle", "unassessed": "block", "estimated": "block",
-    "open": "report", "coverage": "settle", "warnings": "settle"
+    "open": "report", "coverage": "settle", "retired": "settle", "warnings": "settle"
   },
   "files": ["pins", "requirements", "latency", "c-headers", "cpp-headers"],
   "recheck": null
@@ -45,6 +45,7 @@ Every field is always written. There are no defaults that a later version could 
 | `estimated` | A critical path within its limit by estimate only | `report`, `block` |
 | `open` | Anything else that is not assessed or is an estimate | `report`, `block` |
 | `coverage` | A loss of coverage against the last release (#402) | `report`, `settle` |
+| `retired` | A signal, an LRU or a bus that was taken out as a whole since the last release, and a limit with it: its own, or that of a signal which the LRU sent or received | `report`, `settle` |
 | `warnings` | Every other open warning | `report`, `settle` |
 
 **`files`** lists what the release must be able to give: `pins`, `requirements`, `latency` (PDF and CSV), `c-headers`, `cpp-headers`, `c-codecs`, `python-codecs`, `wireshark`, `simulink`, `simulation`. If one file of a kind is skipped as not ready, it blocks. A kind for which the design has nothing to make is not missing. All other kinds are optional: a skipped one is listed as optional and does not block.
@@ -64,6 +65,7 @@ Every field is always written. There are no defaults that a later version could 
 | `estimated` | report | report | block |
 | `open` | report | report | report |
 | `coverage` | report | settle | settle |
+| `retired` | report | report | settle |
 | `warnings` | report | report | settle |
 | `files` | none | `c-headers`, `cpp-headers` | those, `pins`, `requirements`, `latency` |
 | `recheck` | null | null | null |
@@ -107,6 +109,7 @@ An older program would ignore the policy and release against it, so it has to st
 | `release-policy` | a release policy | #403 |
 | `sources` | how many sources a receiver needs | #406 |
 | `shared-hardware` | electrical properties on a description | #408 |
+| `supplier-source` | where the values from a supplier's workbook are from | #407 |
 
 - **A program refuses a name it does not know**, as it refuses a higher number, before it writes anything or takes a lock: `This project holds shared-hardware, made by a newer version of ICD Workbench.` So each issue can be merged and published alone, and no version 8 or 9 is needed.
 - Versions up to 0.0.30 know numbers up to 6, refuse 7, and leave the folder alone. The save that is the first to write a name asks, as today. Other projects stay in 5 or 6 to the byte.
@@ -129,7 +132,7 @@ interface Subject {
 judgeContent(s: Subject): Reason[]                      // the same on every computer
 judgeStanding(s: Standing, policy): Reason[]           // approvals, uncommitted changes, label, evidence, an altered checksum
 evaluation(subject, reasons, revision, { number, effective }): Evaluation
-evaluateRelease(project, saved, { number, effective } | undefined): Evaluation   // all of it for a project in memory
+evaluateRelease(project, saved, ruling?): Evaluation   // all of it for a project in memory. Without `ruling`, by the policy of the project
 ```
 
 **`judgeContent` sees only the subject.** It makes a project from the design, as `baselineVersion` in `cli/project.ts` does (that part moves to the core as `candidateProject`), and runs `runChecks`, `healthOf` and `releaseFiles` on it. No signal bindings, no history. So the workbench, the tool and the checker get the same reasons to the letter. A warning that rests only on data outside the ICD, or on the history, stays on the Checks screen. The evaluation cannot name it, as it does not see it.
@@ -163,7 +166,7 @@ interface Evaluation {
 
 1. It works on two designs in stored form, without signal bindings or history, and gives each loss as a `Finding` of the level `Warning`, with a stable `id` and `evidence`.
 2. A decision about a loss is an entry in the one list of `dispositions`, with that `id` as `finding`. Then the server already records it, a change cancels approvals and evidence, and a release holds a copy. A list of its own would need a new act on the server.
-3. A signal, an LRU or a bus that was taken out as a whole is `reported` with every policy, and does not block. It can be accepted with a reason.
+3. A signal, an LRU or a bus that was taken out as a whole has the rule `retired`. With `settle` it waits for a reason when a limit went with it. Without a limit it is `reported` with every policy. The owner decided this on 27 December 2026.
 4. A release holds the decisions about losses that hold against the release before, in the one list `validation.decisions`. Whether another release would hold the same is asked without them, as they are about what came before.
 
 **Who calls it**
@@ -174,6 +177,10 @@ interface Evaluation {
 | Save in the host | `prepareSave` judges a new release again, by the policy that is stored. A save that brings a new policy and a release is refused |
 | Command line | `icd-workbench release check <folder> [--policy <file or preset>] [--json]`. Exit code 20 when a `failing` reason blocks, 21 when only `unassessed` ones do, 30 for a policy that cannot be read, 0 otherwise. `validate` and `--fail-on` stay |
 | Governed release | The checker of section 4, or the workbench of who releases |
+
+**What is not saved does not count.** While the policy on screen, or the list of approvals asked for, is not the stored one, `policy:unsaved` blocks. So nobody eases a rule and releases in one step.
+
+**What the save looks at again.** The host judges the content that a new release holds, the approvals, the label and the checksums, and compares its reasons with those in the release. It does not judge a project that was never stored, as a copy brings releases that went by earlier policies.
 
 **A release holds** `policy` (number, checksum and the effective policy in full), `evaluation`, and `checked` (section 4). The manifest gets `# Policy` and `# Checked by`. An older program ignores such rows, so its version stays 2. `release verify` works out the checksum again and says what a release has not.
 
@@ -229,7 +236,9 @@ It cannot see that a program ran. It can only know **which account** said so, an
 - **A new right, `check`.** It includes reading, and allows `record_check` and nothing more.
 - **Only the administrator of the database names an account as a checker** (`icd_governed.name_checker`), once for the database. A project manager can give the right `check` only to such an account. Otherwise one person could give it to a second account of their own and write the evidence, and nobody would see it.
 - A checker account is in `icd_readers`, not in `icd_members`, and can hold no other right in any project. Anything else is refused by `name_checker` and `set_right`. `problems()` looks again at each release.
-- Taking the right away ends its evidence, as with approvals.
+- Nobody else can take on its account, and it can take on no other. `name_checker` refuses that, and `problems()` names it, as for every account with a right in the project.
+- A change of its right ends its evidence, for good: when the right to check is taken away or given, and when the administrator names the account again or ends that. A right that comes back does not bring an old check with it. The checker looks again, which costs it a minute.
+- The event of the right says who named the account as a checker, when and why, as a project that was governed later has no event of that.
 
 ### What the evidence is bound to
 
@@ -237,20 +246,20 @@ It cannot see that a program ran. It can only know **which account** said so, an
 
 | Bound to | Compared with |
 |---|---|
-| Project and revision | `commit_no`, `revision` |
+| Project and revision | `commit_no`, and the label of the newest commit |
 | Content | `checksum` in the row, and worked out again from the stored design |
 | Accepted warnings | `decisions_no` |
 | Policy | `policy_no`, and the checksum of the effective policy |
 | The last release, which coverage is held against | Its label and checksum. A new release does not change `commit_no` |
 | Checker | `version` and `sha256` are those of `recheck` |
 
-The server works out the result itself: passed when no reason in the report has `blocks`. A failed check is recorded too. The report goes into a new table `icd_governed.evidence`, for good, at most 20,000,000 characters. The event `check` holds its checksum, so `verify` finds a change. The same report for the same state gives back the number of the first and adds nothing.
+The server works out the result itself: passed when no reason in the report has `blocks`. A report that counts errors and names nothing that blocks is refused, as an error always blocks. A failed check is recorded too. The report goes into a new table `icd_governed.evidence`, for good, at most 20,000,000 characters. The event `check` holds its checksum, so `verify` finds a change. The same report for the same state gives back the number of the first and adds nothing.
 
 `version` and `sha256` are what the checker says of itself. They keep out a wrong or old program, not a dishonest account.
 
 ### At the release
 
-`release()` looks for the newest evidence that fits everything in the table above, by an account that still has the right. It has to have passed. The counts and accepted warnings in the release then come from the report and not from the caller. The approvals are looked at as today: the report says nothing about them, so the order of the two is free. Best is the check first, so that reviewers can read it.
+`release()` looks for the newest evidence that fits everything in the table above, whoever made it. It counts while its account has had the right to check, and has been named as a checker, without a change since. It has to have passed. Where the newest does not count, no older one takes its place, and a new check is needed. The counts and accepted warnings in the release then come from the report and not from the caller. The approvals are looked at as today: the report says nothing about them, so the order of the two is free. Best is the check first, so that reviewers can read it.
 
 | State | What the server says |
 |---|---|
@@ -259,6 +268,8 @@ The server works out the result itself: passed when no reason in the report has 
 | Old | `The last independent check was of r11. The design changed since.` Or: the policy, the accepted warnings, the last release |
 | Failed | `The independent check of r12 found 2 things that block a release: <first three>.` |
 | Account without the right | `The account that checked r12 may not do so any more. Run the check with another one.` |
+| Account that was named, or got its right, after the check | `The account that checked r12 was named as a checker, or given the right to check, anew since. Run the check again: icd-checker --project "<name>".` |
+| Released already | `Nothing has changed since the last release, 1.` It goes by the approvals: the same ones are for the same commit, rules and accepted warnings. Only in a project with a release policy |
 | Another checker | Refused already at `record_check`: `This project asks for checker 0.0.40, and this is 0.0.41.` |
 
 - `icd_governed.to_check()` gives the checker its list of projects, and notes the time. So "last seen" is true also when there was nothing to do. It takes no lock on a project.
@@ -270,11 +281,13 @@ The server works out the result itself: passed when no reason in the report has 
 
 | Release | Text |
 |---|---|
-| With evidence | "Checked again by the account *checker* with checker 0.0.40, *time*", with a link to the report |
+| The event of the release names a check | "Checked again by the account *checker* with checker 0.0.40, *time*", with a link to the report |
 | Governed, without | "Checks as reported by the releasing account. Not checked again" |
-| Ordinary, or from before | "Checks as reported by the workbench that released it" |
+| From before the project was governed | "Checks as written before the project was governed, not verified" |
+| The release names a check, and no server was asked, as for a folder | "As the release says, not verified: *checker*, checker 0.0.40, *time*" |
+| Ordinary | "Checks as reported by the workbench that released it" |
 
-Nothing is written into older releases. The mark follows from what they do not have.
+Nothing is written into older releases. In a governed project the audit history decides, by the label of the release, and not what the release says of itself. The list of the files is made with the same answer of the server, also by `export --database`. Without a database the command line tool cannot know it, and says so.
 
 ### What it shows, and whom one still has to trust
 
@@ -305,9 +318,27 @@ Form 4 has:
 | Changed | `projects` gets `release_policy` and its checksum. `rights` takes `check`. New `set_policy`, `set_right`, `release`, `standing`, `problems`, `verify`, `saved` (1007). `releasePolicy` is a closed part |
 | New tables | `checkers`, `evidence`. Rows of `evidence` only added, as with `events` |
 | New functions | `name_checker` for the administrator. `to_check`, `record_check`, `fitting_evidence` |
+| Looked at in every project | Who can take on the account of somebody with a right there. A commit is refused when it spells a number in another way than the program, such as 2.0, as its checksum would be another one |
+| At the update | The list `needs` of each governed project is made from what is in it. The sums over the working copies stay. A project that already holds a part which comes to the design with form 4 (`sourceNeeds`) loses its sum, so its commits wait until `settle()` names whose that is. The workbench writes that part only from form 4 on. The update stops where a project could not be read afterwards, and names it |
+| New names | `needs` takes `sources` (#406), `supplier-source` (#407) and `shared-hardware` (#408) from a save, and `release-policy` by `set_policy` |
 | Checks of its own | The policy strictly by its keys and values, in SQL. A test tries the same odd policies on both sides |
 
-`set_policy` gets new arguments, so the old one is dropped in the same step. An older program is shut out by the number of the form anyway. A governed project without a policy goes on exactly as before the update. New fields of #406 and #408 need no form of their own: the server takes a field that it does not know, within its limits.
+`set_policy` gets new arguments, so the old one is dropped in the same step. One of them is the number of the rules that the caller looked at. It is required, so that of two project managers at the same moment the second one is told. An older program is shut out by the number of the form anyway. A governed project without a policy goes on exactly as before the update. New fields alone need no form of their own: the server takes a field that it does not know, within its limits. A new name in `needs` does.
+
+**The names in `needs` are in the SQL of the form** (`storage/protection/needs.ts`). Form 4 knows `release-policy`, `sources`, `supplier-source` and `shared-hardware`. The server cannot leave it to the program which names there are. With a name that stands for nothing, one account could shut everybody out. Without the name, an earlier version would open the project, and drop at its next save what it does not know. So the server knows what each name stands for, and holds the two to each other when a transaction ends, as a save writes them one after the other:
+
+- A save adds a name when the project holds what it stands for: in the working copy, in what is committed, in a release or in a commit. What needs a name is not stored without it, nor committed.
+- No name is taken away, also when what it stands for is gone. One stays too when that was there only for a moment within a transaction. This shuts nobody out, as the program knows the name.
+- A project is not governed while it has a name that the form does not know. A name that is missing for what it holds is added then.
+- A name that the form does not know is refused, as made by a newer version of ICD Workbench.
+- `release-policy` comes with `set_policy`, as only the server writes a policy.
+- A database with form 1, 2 or 3 takes none of them. The program says so before it writes anything, and that the administrator brings the protection up to date.
+
+Whoever adds something with a name of its own, as #408 does:
+
+1. Give the name its entry in `NEEDS` (`storage/newerForms.ts`), and in `NEEDS_TAKEN` and `HELD` (`storage/protection/needs.ts`). The compiler asks for the last two.
+2. Add it to `CASES` in `test/governed/needs.test.ts`, and record form 4 once more: `npx vitest run test/governed/installed.test.ts test/governed/security.test.ts -u`. The files of forms 1 to 3 stay as they are.
+3. This holds until a version with form 4 is published. From then on form 4 stays to the letter too, and a new name or shape needs a form 5.
 
 ## 5. Building it
 
@@ -334,10 +365,13 @@ Each package can be merged alone. The tests named come first.
 
 **The test over all of it** (`releaseAgreement.test.ts`, begun in package 4): one candidate, three presets, and the same keys and result from the core, the tool, the screen and the checker.
 
-## 6. For the owner
+## 6. Decided by the owner
 
-1. **The table of presets.** *Advice: as above.* The hard line is `estimated: block` in `controlled`: a project with one estimated critical path cannot be released until it is measured or bounded, whoever accepts it.
-2. **Does the administrator of the database name the checker, and not the project manager?** *Advice: yes.* It is one more step for the IT department. Without it, a project manager alone could make evidence, and nobody would see it.
-3. **No release while the checker is away, but by changing the policy?** *Advice: yes.* A button for emergencies would be used, and the change of the policy does the same in the open.
-4. **What is a required binding?** *Advice: flight software variables only, and only at an LRU that has some*, as the check `unmapped` does. An LRU without any is listed and does not block. Names for simulation, SIL, HIL and recorders are beside the ICD and in no checksum, so a release cannot vouch for them.
-5. **Does a change of the policy also cancel the approvals in projects that are not governed?** *Advice: yes, once they have a policy*, so that the rule is the same everywhere.
+On 27 December 2026 the owner accepted the advice on five points, and on the sixth on the same day:
+
+1. **The table of presets** is as above. `estimated` is `block` in `controlled`: a project with one estimated critical path cannot be released until it is measured or bounded, whoever accepts it.
+2. **The administrator of the database names the checker**, and not the project manager.
+3. **No release while the checker is away**, but by changing the policy, which is recorded. There is no button for emergencies.
+4. **A required binding** is a flight software variable, and only at an LRU that has some, as in the check `unmapped`. An LRU without any is listed and does not block. Names for simulation, SIL, HIL and recorders are beside the ICD and in no checksum, so a release cannot vouch for them.
+5. **A change of the policy also cancels the approvals in projects that are not governed**, once they have a policy.
+6. **Taking out a whole signal, LRU or bus that has a limit needs a reason** in `controlled`: the rule `retired`.

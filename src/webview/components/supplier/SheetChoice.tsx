@@ -32,12 +32,14 @@ export function FileButton({ label, name, hint, onFile }: { label: string; name?
   );
 }
 
-export function SheetChoice({ file, read, choice, scope, ports, outputs, before, others, onChoice, onScope, onBefore }: {
+export function SheetChoice({ file, read, choice, scope, ports, outputs, before, knows, others, onChoice, onScope, onBefore }: {
   file: ReadFile; read?: SheetRead; choice: Choice; scope?: Scope;
   ports: PortType[];
   /** Messages of the port that new signals can go into. Empty while there are no new ones. */
   outputs: { output: InterfaceOutput; name: string; fresh: boolean }[];
   before?: { name: string; text: string };
+  /** Signals of the port whose supplier ID the project keeps. */
+  knows: number;
   /** Other sheets of the file with such a table. */
   others: string[];
   onChoice: (x: Partial<Choice>) => void; onScope: (x: Scope | undefined) => void; onBefore: (f: File) => void;
@@ -82,7 +84,7 @@ export function SheetChoice({ file, read, choice, scope, ports, outputs, before,
           </div>
           {read.columns.includes('supplierId') && (
             <div className="stack as-gap">
-              <p>The project does not keep the IDs of the supplier. With the workbook before, a signal is found by its ID even if its name and its place are others.</p>
+              <p>{knows ? `The project knows the supplier’s ID of ${plural(knows, 'signal')} from an earlier import. A row with such an ID and another name is proposed as that signal, and you say yes or no.` : 'The project does not know the supplier’s IDs for this port yet. With the workbook before, a signal is found by its ID even if its name and its place are others.'}</p>
               <FileButton label="Choose the workbook before" name={before?.name} hint="Not needed" onFile={onBefore} />
               {before && <p role="status">{before.text}</p>}
             </div>

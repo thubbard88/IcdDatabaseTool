@@ -7,7 +7,9 @@ import { compareDesigns, pendingChanges, type ChangedItem } from '../../core/cha
 import type { StructMode } from '../../core/codegen';
 import { diff } from '../../core/diff';
 import { isAboutCoverage, sortFindings } from '../../core/dispositions';
-import type { AlsoMake } from '../../core/releaseFiles';
+import { releaseFiles, type AlsoMake, type ReleaseFile } from '../../core/releaseFiles';
+import { DEFAULT_CODEC } from '../../core/codec/cCodec';
+import type { FileKind } from '../../core/releasePolicy';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
 import { workingRevisionsInUse } from '../../core/instances/decisions';
 import { reachOf } from '../../core/instances/preview';
@@ -15,6 +17,7 @@ import { usesInstances } from '../../core/instances/shown';
 import { definitionRevision, interfaceRevision } from '../../core/instances/values';
 import { nameProblem } from '../../core/people';
 import { plural } from '../../core/routing';
+import type { Standing } from '../../core/releaseEvaluation';
 import { checksum } from '../../core/sha256';
 import { checksOf } from '../../core/shared';
 
@@ -72,6 +75,8 @@ export interface Around {
   user?: string;
   /** The server says which approvals are missing, not the records in the file. */
   governed?: boolean;
+  /** What the server says of the second check, see `checkStanding`. */
+  recheck?: Standing['recheck'];
 }
 export const releasedBy = (d: ReleaseDraft, at: Pick<Around, 'user'>) => at.user ?? d.by;
 
@@ -80,7 +85,8 @@ export function problemsByStep(p: Project, d: ReleaseDraft, at: Around): Partial
   const moved = movedText(p, d);
   if (moved) one.push({ field: 'candidate', text: `${moved} Review the design as it is now, or go back to what it was.` });
   if (at.conflicts) one.push({ text: `Someone else saved other values for ${plural(at.conflicts, 'edit')} of yours. Settle that in the bar at the top first.` });
-  for (const b of blockersOf(p, at.saved)) {
+  // These kinds do not go by the second check, and one that has not passed would hide that nothing changed.
+  for (const b of blockersOf(p, at.saved, { recheck: at.recheck && { fits: true } })) {
     if (b.kind === 'pending') one.push({ text: `There ${b.text.startsWith('1 ') ? 'is' : 'are'} ${b.text}. Commit or discard first, so that what is reviewed is what is released.` });
     if (b.kind === 'empty') one.push({ text: 'Nothing has been committed yet, so there is nothing to release.' });
     if (b.kind === 'same') one.push({ text: `N${b.text.slice(1)}, so there is nothing to release.` });
@@ -126,6 +132,25 @@ export function rebaseRelease(p: Project, d: ReleaseDraft): { draft: ReleaseDraf
   return { draft: gone ? { ...d, against: '' } : d, notes };
 }
 
+/** What has to be made so that each file that a release policy asks for is there. The rest stays as was chosen. */
+function asked(d: ReleaseDraft, required: readonly FileKind[]): AlsoMake {
+  const [c, python, wireshark] = (['c-codecs', 'python-codecs', 'wireshark'] as const).map((k) => required.includes(k));
+  const codecs = c || python || wireshark ? { ...DEFAULT_CODEC, ...d.codecs, ...(python ? { python } : {}), ...(wireshark ? { wireshark } : {}) } : d.codecs;
+  return { codecs, simulink: d.simulink || required.includes('simulink') || undefined, simulation: d.simulation || required.includes('simulation') || undefined };
+}
+
+/**
+ * The files of a release as the draft has them. A file that the release policy of the release asks for is made, and is not
+ * left out, whatever the draft says. `options` and `off` are what it is written with.
+ */
+export function filesOf(b: Baseline, d: ReleaseDraft): { files: ReleaseFile[]; off: string[]; required: readonly FileKind[]; options: ReleaseDraft } {
+  const required = b.policy?.effective.files ?? [];
+  const options = { ...d, ...asked(d, required) };
+  const files = releaseFiles(b, d.mode, options);
+  const off = d.off.filter((key) => !files.some((f) => f.key === key && required.includes(f.kind)));
+  return { files, off, required, options: { ...options, off } };
+}
+
 export interface WorkingRevision {
   id: string;
   /** "AirData_Status 1.3" */
@@ -152,10 +177,10 @@ export function workingRevisions(p: Project): WorkingRevision[] {
   return [...all.filter((x) => x.kind === 'Description'), ...all.filter((x) => x.kind !== 'Description').sort((a, b) => b.installations - a.installations)];
 }
 
-const STEP_OF: Record<Blocker['kind'], StepId> = { errors: 2, pending: 1, empty: 1, same: 1, approvals: 3 };
+const STEP_OF: Record<Blocker['kind'], StepId> = { errors: 2, pending: 1, empty: 1, same: 1, approvals: 3, policy: 2 };
 const SAY: Record<Blocker['kind'], (text: string) => string> = {
   errors: (t) => `${t} open. An error always blocks a release.`, pending: (t) => `${t}.`, empty: (t) => `There is ${t}.`, same: (t) => `${t}.`,
-  approvals: (t) => `${t}. This project blocks a release while one is missing.`,
+  approvals: (t) => `${t}. This project blocks a release while one is missing.`, policy: (t) => `Blocked by ${t}.`,
 };
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -168,10 +193,10 @@ export interface ReleaseReview extends Verdict<StepId> {
 export function reviewRelease(p: Project, d: ReleaseDraft, at: Around, now: string): ReleaseReview {
   const blocking: ReleaseReview['blocking'] = [
     ...(problemsByStep(p, d, at)[1] ?? []).map((problem) => ({ step: 1 as const, problem })),
-    ...blockersOf(p, at.saved).filter((b) => STEP_OF[b.kind] !== 1 && !(at.governed && b.kind === 'approvals')).map((b) => ({ step: STEP_OF[b.kind], problem: { text: capital(SAY[b.kind](b.text)) } })),
+    ...blockersOf(p, at.saved, { recheck: at.recheck }).filter((b) => STEP_OF[b.kind] !== 1 && !(at.governed && b.kind === 'approvals')).map((b) => ({ step: STEP_OF[b.kind], problem: { text: capital(SAY[b.kind](b.text)) } })),
   ];
   if (blocking.length) return { candidate: p, blocking };
-  const made = release(p, d.candidate, d.label, releasedBy(d, at), now, at.saved);
+  const made = release(p, d.candidate, d.label, releasedBy(d, at), now, at.saved, { recheck: at.recheck });
   return made.error ? { candidate: p, blocking: [{ step: 1, problem: { text: made.error } }] } : { candidate: made.project, blocking: [], baseline: made.project.baselines[0] };
 }
 
@@ -183,7 +208,7 @@ export const releaseIn = (p: Project, d: ReleaseDraft): Baseline | undefined =>
 
 const OTHER: Record<string, string> = {
   history: 'commits', baselines: 'releases', approvals: 'the list of approvals asked for', approvalRecords: 'approvals given', dispositions: 'accepted warnings',
-  missingApprovals: 'the rule on missing approvals', commitDraft: 'the commit message being written', library: 'the name this project exports libraries under',
+  missingApprovals: 'the rule on missing approvals', releasePolicy: 'the release policy', commitDraft: 'the commit message being written', library: 'the name this project exports libraries under',
   targets: 'software endpoints', signalBindings: 'signal bindings', configurations: 'configurations', symbolLists: 'lists of names',
 };
 /** What a save would store: records of the design, and what else of the project is edited. */

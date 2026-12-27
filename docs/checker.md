@@ -1,0 +1,177 @@
+# A second check before a governed release
+
+For the person who sets it up. `icd-checker` is a small program that checks the committed design of a [governed project](database.md#make-a-project-governed) again, with an account of its own. When the release policy of the project asks for this check, the server releases nothing without it, and the release then says **checked again by a separate account**.
+
+It looks once and ends. A timer starts it, for example each minute. It opens no port, and writes nothing but its report.
+
+**How it works.** In one view of the data it reads the committed design, the accepted warnings, the last release and the release policy. It works out the checksum of the design by itself, judges the design as the workbench does, and hands the report to the server. The server takes the report only while all of this is still so. A commit, another decision about a warning, a change of the policy or a new release ends it, and the next run makes a new one.
+
+## What you need
+
+- PostgreSQL 16 or newer, with the protection of governed projects [up to date](database.md#bring-the-protection-up-to-date).
+- A computer inside the network that few people can sign in to, with Node 22 or later. Whoever administers it can record any result: [What you still have to trust](#what-you-still-have-to-trust).
+
+## Set it up
+
+**1. Build the program**, from a checkout of the version you want:
+
+```sh
+npm ci
+npm run build:checker      # dist/checker
+```
+
+It prints the version and the SHA-256 of `icd-checker.js`. The same sources always give the same file, so a second person can build it on another computer and compare the two. Write both values down.
+
+**2. Copy the folder `dist/checker`** to the computer, for example to `/opt/icd-checker` or `C:\Program Files\icd-checker`. Only administrators may change what is in it.
+
+**3. Make the account.** The administrator of the database does this once:
+
+```sql
+create role icd_check login password 'choose-a-long-one' in role icd_readers;
+select icd_governed.name_checker('icd_check', true, 'Second check of releases');
+```
+
+A checker can do nothing else. An account that belongs to `icd_members`, or has another right in a governed project, is refused. So is one that somebody else can take on. To have the server end a transaction that the checker leaves open, set a limit for its account: `alter role icd_check set idle_in_transaction_session_timeout = '1min';`.
+
+**4. Give it the right to check.** The project manager does this in each project: **Baselines**, **Rules for approvals**, **Give a right**, and the right **Check**. No other account than a named checker can get this right.
+
+**5. Ask for the check in the release policy.** The project manager presses **Change the release policy** on **Baselines** (**Choose a release policy** where there is none), ticks **Ask for a second check**, and enters the version and the SHA-256 from step 1. This ends all approvals that were given, as each change of the policy does. Do it right after a release.
+
+**6. Try it by hand:**
+
+```sh
+PGPASSWORD=... /opt/icd-checker/start.sh <sha256> --host db.example.com --database icd --user icd_check
+```
+
+`start.sh`, on Windows `start.ps1`, first compares the file with this SHA-256, and starts nothing when it is another one. Take the value from the release policy, not from the file.
+
+## The password
+
+It comes from the environment variable `PGPASSWORD`, or from a file that holds only the password: `--password-file <file>`. It is never an argument, as other programs on the computer can read those. On Linux and macOS a file that every account may use is refused.
+
+**When somebody else came to know the password,** have every check of before end together with the password. As the administrator of the database:
+
+1. End the checker: `select icd_governed.name_checker('icd_check', false, 'its password became known');`. That takes its right away in every project, and no check of it counts any more.
+2. Give it a new password, and end its open sessions: `select pg_terminate_backend(pid) from pg_stat_activity where usename = 'icd_check';`.
+3. Name it again: `select icd_governed.name_checker('icd_check', true, 'it has a new password');`. The project manager gives it the right to check again.
+4. Look at the releases that were made since the password could have been known. A release names the check that it rests on. It stays as it is, so make a new one where you doubt it.
+
+The next run checks each project again. A check counts only when it is newer than the last change of its account's right, or of its naming.
+
+The connection is encrypted, except to the same computer. If your organisation issues its own certificates, name the root certificate with `--ca <file>`.
+
+## A timer on Linux
+
+Put the password in `/etc/icd-checker/password`, which only root may read (`chmod 600`). systemd (version 250 or newer) hands it to the program, which runs as an account that exists only while it runs.
+
+`/etc/systemd/system/icd-checker.service`:
+
+```ini
+[Unit]
+Description=Checks governed ICD projects again
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+LoadCredential=password:/etc/icd-checker/password
+ExecStart=/opt/icd-checker/start.sh <sha256> --host db.example.com --database icd --user icd_check --password-file %d/password
+SuccessExitStatus=20
+TimeoutStartSec=1h
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+```
+
+`/etc/systemd/system/icd-checker.timer`:
+
+```ini
+[Unit]
+Description=Checks governed ICD projects again, each minute
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+
+[Install]
+WantedBy=timers.target
+```
+
+Then `systemctl daemon-reload` and `systemctl enable --now icd-checker.timer`. What it said is in `journalctl -u icd-checker`. The next run begins a minute after the last one ended, so two never run side by side. `TimeoutStartSec` ends a run that hangs.
+
+If Node is not found, name it in the service: `Environment=NODE=/usr/local/bin/node`.
+
+## A timer on Windows
+
+Make a local account for it, here `icd-checker`, which may sign in as a batch job. Put the password of the database account in a file that only this account may read. In PowerShell, as an administrator:
+
+```powershell
+icacls C:\ProgramData\icd-checker\password.txt /inheritance:r /grant "icd-checker:R" "Administrators:F"
+
+$run = '-NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\icd-checker\start.ps1" <sha256> --host db.example.com --database icd --user icd_check --password-file C:\ProgramData\icd-checker\password.txt'
+$who = Get-Credential icd-checker
+Register-ScheduledTask -TaskName 'icd-checker' -User $who.UserName -Password $who.GetNetworkCredential().Password `
+  -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $run) `
+  -Trigger (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)) `
+  -Settings (New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1))
+```
+
+The program cannot see who else may read the file on Windows, so look at that yourself. **Last Run Result** of the task is the exit code.
+
+## In a job of a build server
+
+The same command can run there. Give the job a limit of time as well. The database sees no difference, but more people can reach the password. So do it only when the job is in a repository of its own, only administrators can change the job, its runner and its secrets, and no pull request can start it.
+
+## How long a project may take
+
+The work on one project may take 300 seconds. A project that takes longer gets no report. The program says so, goes on with the others, and ends with 30. So it does when the work needs more memory than Node gives it. `--time-limit <seconds>` sets another limit.
+
+The limit is for the work on what was read. The program also gives up a question that the server does not answer: after 10 seconds when somebody else holds the project, and after 50 seconds in any case. The limit in the timer is for all projects together. Set it higher when you have many projects.
+
+## What it says
+
+One line for each project. `--json` gives the same with the whole report. A character that does not show, or that turns the direction of the text, is a space in a line and an escape such as `\u202e` in the JSON. A text of more than 1000 characters is cut in a message, which then says how long it is.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Each project was checked, now or before, and nothing blocks a release. Also when there was nothing to do |
+| 20 | Each project was checked, and something blocks a release. The report is recorded, and the workbench shows it |
+| 30 | A project could not be checked, or took too long, or the server refused the report. The line says why, in the words of the server |
+| 2 | Something is wrong with the command. Nothing was done |
+| 1 | A fault in the program |
+
+A project that was checked, and where nothing changed since, is not worked through again.
+
+| Message | What to do |
+|---|---|
+| This account is not a checker | Step 3 |
+| The account that checked r12 was named as a checker, or given the right to check, anew since | Nothing. The next run checks again |
+| There is no such project for this account | Step 4. Also when the name is misspelled |
+| This project asks for checker 0.0.40, and this is 0.0.41 | The release policy names another version. Install that one, or have the project manager change the policy |
+| The committed design is not the one that was checked | Somebody committed while it ran. The next run looks at the new design |
+| The database did not accept the password | Look at `PGPASSWORD` or the file |
+| The check took longer than 300 seconds | Look at what was committed last. If the project really is that large, give it more time with `--time-limit` |
+| The check needs more memory than Node gives it | The same. `NODE_OPTIONS=--max-old-space-size=8192` gives it more |
+| The certificate could not be verified | Name the root certificate with `--ca` |
+
+**In the workbench**, the panel **Second check** on **Baselines** says how the check stands and who goes on, and **Show the report** shows what the checker found.
+
+**When it does not run, nobody can release.** The panel then shows when the checker was last there. There is no button for emergencies. The project manager can take the check out of the release policy, which is recorded with a reason, and the release then says that it was not checked again.
+
+## A new version
+
+Build it, put it beside the old one, change the release policy, and then the SHA-256 in the timer. As the change ends all approvals, do it right after a release. If the projects of one database ask for two versions, run a timer for each. Each says of the projects of the other that they ask for another checker, and ends with 30.
+
+## What you still have to trust
+
+The check shows that an account which can only check looked at exactly this design, by exactly this policy, and that nothing changed until the release. It does not show that the formulas are right: the checker has the same code as the workbench, so a fault is in both. Nor does it show that an estimate is a good one, or that the reason for an accepted warning is true.
+
+You still trust:
+
+- **the administrator of the database**, for everything
+- **whoever has the password of the checker, or administers its computer.** They can record any result. The server knows which account said something, and not which program ran
+- **whoever builds the program.** The SHA-256 says which file it is, not that it is an honest one
+- **the project manager** not to weaken the policy, or the reviewers to notice it. Each change is recorded
+
+This is evaluation software and not a qualified tool.

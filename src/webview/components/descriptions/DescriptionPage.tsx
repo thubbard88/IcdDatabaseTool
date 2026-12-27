@@ -32,6 +32,8 @@ import { UseFor } from './UseFor';
 import { WordForm } from './WordForm';
 import { Editing as MayEdit } from '../readOnly/Editing';
 import { useDone } from '../useDone';
+import { HardwareData } from '../hardware/HardwareData';
+import { HARDWARE_EDIT } from '../hardware/PartEditor';
 
 export type Section = 'overview' | 'ports' | 'sends' | 'needs' | 'revisions';
 export const SECTIONS: Section[] = ['overview', 'ports', 'sends', 'needs', 'revisions'];
@@ -81,8 +83,9 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
     moved.current = section;
   }, [section]);
   const to = (tab: Section, id = r?.id) => {
-    scrolled.current.set(section, window.scrollY);
-    select({ ...targetOf(x, id), tab });
+    const go = () => { scrolled.current.set(section, window.scrollY); select({ ...targetOf(x, id), tab }); };
+    // The forms for hardware data are of one revision.
+    if (id === r?.id) go(); else leaving(go, HARDWARE_EDIT, 'field');
   };
   const edit = (next: Editing) => leaving(() => setEditing(next), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT);
   const opener = useRef<HTMLElement>(null);
@@ -152,7 +155,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       {editing?.what === 'type' && (
         <Panel title={x.type?.id === editing.draft.type.id ? 'Edit the part and its ports' : 'New LRU type'}>
           <TypeEditor key={editing.draft.type.id} draft={editing.draft} onClose={() => setEditing(undefined)} // A new part is another description, so what is typed elsewhere on this page is asked about.
-          onApplied={(id) => { if (id !== x.type?.id) leaving(() => onOpen({ type: id, tab: 'ports' }), INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT); }} />
+          onApplied={(id) => { if (id !== x.type?.id) leaving(() => onOpen({ type: id, tab: 'ports' }), INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT, HARDWARE_EDIT); }} />
         </Panel>
       )}
       {editing?.what === 'interface' && (
@@ -176,6 +179,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
         {x.type ? <>
           <div className="row"><MayEdit><button type="button" className="btn" onClick={() => edit({ what: 'type', draft: { type: x.type! } })}>Edit ports</button></MayEdit></div>
           <Ports type={x.type} />
+          {r && <HardwareData view={view} revision={r} type={x.type} onRevisions={() => to('revisions')} onRevision={(id) => to('ports', id)} />}
         </> : <Panel title="Physical ports"><p>No part is named. Make an LRU type with its ports, then choose it under what it sends and needs.</p></Panel>}
       </div>}</div>
       <div hidden={section !== 'sends'}>{drawn('sends') && <div className="stack">

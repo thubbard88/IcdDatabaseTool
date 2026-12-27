@@ -43,7 +43,7 @@ export function onTopOf(stored: Project, edited: Project): Project {
  * Parts in which only the server writes down what people of a governed project approved, released and set as rules. A save
  * never changes them there, and nobody who edits the design has to look at them first.
  */
-const WRITTEN_DOWN = ['approvals', 'approvalRecords', 'missingApprovals', 'baselines', 'baseline', 'baselineLabel', 'nextRelease'] as const;
+const WRITTEN_DOWN = ['approvals', 'approvalRecords', 'missingApprovals', 'releasePolicy', 'selfApproval', 'baselines', 'baseline', 'baselineLabel', 'nextRelease'] as const;
 
 /** Whether somebody else only approved or released, or changed the rules: `now` is `was` in all that people edit and commit, accepted warnings included. */
 export function onlyWrittenDown(was: Project, now: Project): boolean {
@@ -66,7 +66,7 @@ export function withWrittenDown(stored: Project, was: Project, edited: Project):
 
 const alike = (a: unknown, b: unknown) => canonical(a ?? null) === canonical(b ?? null);
 /** Parts of which the server of a governed project writes one, and which can hold an edit in any other project. */
-const EITHER = ['approvals', 'approvalRecords', 'missingApprovals', 'nextRelease'] as const;
+const EITHER = ['approvals', 'approvalRecords', 'missingApprovals', 'releasePolicy', 'selfApproval', 'nextRelease'] as const;
 
 /**
  * An edited project that rests on `was`, with `stored` under it, which is `was` with what the server of a governed project

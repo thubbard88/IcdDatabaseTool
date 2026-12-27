@@ -104,8 +104,8 @@ const each = (key: string): FolderPlace => ({
   },
 });
 const own = LAYOUT.places.filter((p) => !p.committed);
-const later7: Place[] = own.map((p) => ('file' in p && ['signals.json', 'buses.json'].includes(p.file) ? each(p.file.slice(0, -5)) : p));
-const NEXT_FORM: Layout = { format: 7, places: [...later7, ...committedPlaces(later7)] };
+const later8: Place[] = own.map((p) => ('file' in p && ['signals.json', 'buses.json'].includes(p.file) ? each(p.file.slice(0, -5)) : p));
+const NEXT_FORM: Layout = { format: 8, places: [...later8, ...committedPlaces(later8)] };
 
 interface Case { before: FileSet; layout?: Layout; from?: Project; to?: Project }
 const cases: Record<string, Case> = {
@@ -246,6 +246,6 @@ describe('a form with a folder of records', () => {
     const name = `committed/signals/${old.signals[2].id}.json`;
     writeFolder(dir, { ...data(), [name]: JSON.stringify({ place: 2, record: { ...old.signals[2], rateHz: 'fast' } }) });
     await expect(repo().load()).rejects.toThrow(`${name} at record.rateHz`);
-    await expect(jsonRepository(dir).load()).rejects.toThrow(/format 7.*up to 6/);
+    await expect(jsonRepository(dir).load()).rejects.toThrow(/format 8.*up to 7/);
   });
 });

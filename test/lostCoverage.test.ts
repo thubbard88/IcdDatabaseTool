@@ -144,7 +144,7 @@ describe('what goes away on a side road', () => {
       ...p, devices: p.devices.map((d) => (d.id === 'TX' ? { ...d, id: 'TX-9', uid: 'ICD-DEV-0077' } : d)), mappings: p.mappings.filter((m) => m.device !== 'TX'),
       roles: Object.fromEntries(Object.entries(p.roles).map(([m, row]) => [m, Object.fromEntries(Object.entries(row).map(([d, r]) => [d === 'TX' ? 'TX-9' : d, r]))])),
     };
-    expect(since(p, swapped)).toMatchObject([{ id: `coverage-retired:${TX}`, kind: 'retired', text: expect.stringMatching(/^TX was removed\. It sent AirData, /) }]);
+    expect(since(p, swapped)).toMatchObject([{ id: `coverage-retired:${TX}`, kind: 'retired', limited: true, text: expect.stringMatching(/^TX was removed\. It sent AirData, /) }]);
     const both: Project = { ...p, signals: [], messages: p.messages.map((m) => ({ ...m, signalIds: [] })), devices: p.devices.filter((d) => d.id !== 'RX-1'), roles: roles(p, { TX: 'P', 'RX-2': 'S' }).roles, mappings: [] };
     expect(ids(p, both)).toEqual([`coverage-retired:${RX1}`, `coverage-retired:${CAS}`]);
   });
@@ -175,7 +175,7 @@ describe('what goes away on a side road', () => {
     const limited = { ...p, buses: p.buses.map((b) => ({ ...b, loadLimitPct: 40 })) };
     const b = limited.buses[1];
     const instead = (x: Partial<typeof b>): Project => { const name = x.name ?? b.name; return { ...on(limited, 'R-CAS-B', name), buses: [limited.buses[0], { ...b, id: 'ICD-BUS-0999', ...x, name }], devices: limited.devices.map((d) => ({ ...d, ports: d.ports.map((y) => (y.bus === b.name ? { ...y, bus: name } : y)) })) }; };
-    expect(since(limited, instead({ name: 'CAN-C' }))).toMatchObject([{ id: `coverage-retired:${b.id}`, kind: 'retired', text: 'The bus CAN-B was removed, and its load limit of 40% with it.' }]);
+    expect(since(limited, instead({ name: 'CAN-C' }))).toMatchObject([{ id: `coverage-retired:${b.id}`, kind: 'retired', limited: true, text: 'The bus CAN-B was removed, and its load limit of 40% with it.' }]);
     expect(since(limited, instead({}))).toEqual([]);
     expect(ids(limited, instead({ loadLimitPct: undefined }))).toEqual([`coverage-limit-removed:${b.id}/load`]);
   });
@@ -227,7 +227,7 @@ describe('what is no loss', () => {
   it('sets apart a signal and an LRU that were taken out, and says how they stood', () => {
     const q = committed(p);
     const gone: Project = { ...q, devices: q.devices.filter((d) => d.id !== 'RX-1'), roles: { ...q.roles, [MSG]: { TX: 'P', 'RX-2': 'S' } }, mappings: q.mappings.filter((m) => m.device !== 'RX-1') };
-    expect(since(p, gone)).toMatchObject([{ id: `coverage-retired:${RX1}`, kind: 'retired', before: 'Failed, 120.0 ms', text: 'RX-1 was removed. It received GPS velocity. Before, this delivery took 120.0 ms and failed.' }]);
+    expect(since(p, gone)).toMatchObject([{ id: `coverage-retired:${RX1}`, kind: 'retired', limited: true, before: 'Failed, 120.0 ms', text: 'RX-1 was removed. It received GPS velocity. Before, this delivery took 120.0 ms and failed.' }]);
     const history = [{ rev: 'r7', message: 'Take out the standby display.', changes: [{ path: ['devices', RX1], before: {} }] }];
     const [told] = lostCoverage(q.committed, { ...gone }, history);
     expect(told.text).toContain('was removed in r7: Take out the standby display. It received');

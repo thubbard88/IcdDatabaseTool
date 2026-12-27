@@ -1,6 +1,7 @@
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from '../postgresTables';
 import { STRANGERS } from './movedAccounts';
 import { GOVERNED, GRANTED, type Verb } from './common';
+import { CHECKER_FAULTS } from './evidence';
 
 /**
  * Is the database what it has to be? Whether the tables are as ICD Workbench makes them, whether everything belongs to icd_owner, and
@@ -124,18 +125,21 @@ const WRITERS = `from pg_catalog.pg_class c cross join lateral aclexplode(c.rela
 const WHOM = `case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee)::text end`;
 /** From form 3 on: rights that are those by default are none that are written down after a restore, and the same. */
 export const RIGHTS_3 = `coalesce(f.proacl, acldefault('f', f.proowner))`;
+/** Any right to a table that no user reads. */
+const ANY_RIGHT_TO = (table: string) => `    union all select format('right %s to %s of %s', a.privilege_type, x.what, ${WHOM}) from (select relacl as acl, '${table}' as what, relowner from pg_catalog.pg_class where oid = 'icd_governed.${table}'::regclass
+      union all select k.attacl, '${table}.' || k.attname, c.relowner from pg_catalog.pg_attribute k join pg_catalog.pg_class c on c.oid = k.attrelid where c.oid = 'icd_governed.${table}'::regclass) x cross join lateral aclexplode(x.acl) a where a.grantee <> x.relowner and a.privilege_type = 'SELECT'
+`;
 /** What the sum also covers from form 3 on. */
 export const SHAPE_ALSO_3 = `    -- Rights to a whole table of the protection.
     union all select format('right %s to %s of %s', a.privilege_type, c.oid::regclass, ${WHOM}) ${WRITERS}
     -- And any right to the one that nobody reads.
-    union all select format('right %s to %s of %s', a.privilege_type, x.what, ${WHOM}) from (select relacl as acl, 'tally' as what, relowner from pg_catalog.pg_class where oid = 'icd_governed.tally'::regclass
-      union all select k.attacl, 'tally.' || k.attname, c.relowner from pg_catalog.pg_attribute k join pg_catalog.pg_class c on c.oid = k.attrelid where c.oid = 'icd_governed.tally'::regclass) x cross join lateral aclexplode(x.acl) a where a.grantee <> x.relowner and a.privilege_type = 'SELECT'
-`;
+${ANY_RIGHT_TO('tally')}`;
+export const SHAPE_ALSO_4 = SHAPE_ALSO_3 + ANY_RIGHT_TO('checkers');
 
 /** From form 3 on: what is wrong, for the administrator, and the part of it that problems() shows to a user. */
-export const PROBLEMS_3 = String.raw`-- What in the setup would let someone past the rules, in one project, with what to do about it. For the administrator, who has no right in
+const FAULTS = (verb: Verb, more = '') => String.raw`-- What in the setup would let someone past the rules, in one project, with what to do about it. For the administrator, who has no right in
 -- a project: users ask problems(). Approvals and releases are refused while there is anything. Reading and editing go on.
-create function icd_governed.faults(p bigint) returns setof text
+${verb} function icd_governed.faults(p bigint) returns setof text
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
 ${SET_UP}
     union all select 'The role icd_owner has rights that it must not have. An administrator of the database takes them away: icd_owner is no superuser, and does not pass row security, make accounts or replicate.'
@@ -156,14 +160,18 @@ ${SET_UP}
       where case when exists (select from mine where relkind = 'r' and pg_get_userbyid(relowner) <> 'icd_owner') then false else icd_governed.unnoted(p) end
     union all select 'The number of the form of this project was set back, so that older versions could open it. An administrator of the database adds 1000 to it.' from icd_workbench.projects x join icd_governed.projects g on g.project_id = x.id where x.id = p and x.format < 1000
 ${STRANGERS}
-${GONE}
+${more}${GONE}
   select x from found
-$$;
+$$;`;
+export const PROBLEMS_3 = String.raw`${FAULTS('create')}
 
 create or replace function icd_governed.problems(p bigint) returns setof text
 language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select x from icd_governed.faults(p) x where icd_governed.may(p, 'read')
 $$;`;
+
+/** From form 4 on also what a checker could do beside checking. */
+export const FAULTS_4 = FAULTS('create or replace', CHECKER_FAULTS);
 
 /** A step of protect(): it stops at a trigger or a rule of somebody else. */
 export const NOTHING_OF_OTHERS = String.raw`  -- A trigger or a rule of somebody else would run with the rights of icd_owner. Whoever made it has to take it away first.
