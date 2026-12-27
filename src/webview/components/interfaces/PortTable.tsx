@@ -20,6 +20,9 @@ export interface Row {
 let nextKey = 0;
 export const rowOf = (port: PortType, stored: boolean): Row => ({ key: ++nextKey, stored, port, rates: ratesText(port.rates), capacity: port.capacity === undefined ? '' : String(port.capacity) });
 
+/** The box for the ID of the port that was just added, once it is drawn. */
+export const focusNewPort = (within: HTMLElement | null) => setTimeout(() => within?.querySelector<HTMLElement>('.port-table tbody tr:last-child input')?.focus());
+
 /** Leaves out what is blank, so that not defined is stored as absent. */
 function clean<T extends object>(x: T): T {
   return Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== '')) as T;

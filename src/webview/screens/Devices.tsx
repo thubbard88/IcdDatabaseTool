@@ -23,6 +23,7 @@ import { Pinned } from '../components/installed/Pinned';
 import { StepOf } from '../components/workflow/StepOf';
 import { InterfacePanel } from '../components/interfaces/InterfacePanel';
 import { OneTypePanel, type TypeDraft } from '../components/interfaces/TypePanel';
+import { useTitleOnClose } from '../components/useTitleOnClose';
 import { Columns, Id, KeyValue, Page, PageHead, Panel } from '../components/ui';
 import { ReplaceLru } from '../components/replaceLru/ReplaceLru';
 import { FILES } from '../lib/files';
@@ -115,6 +116,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
   const rate = useRef<HTMLInputElement>(null);
   const renameButton = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<TypeDraft>();
+  useTitleOnClose(!!draft);
   /** What taking it apart from others did. Kept here, as the panel that offers it changes with it. */
   const [apart, setApart] = useState<WayBackSaid>();
   const [asking, setAsking] = useState<'delete' | 'rename'>();

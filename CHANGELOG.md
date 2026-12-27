@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **The keyboard stays where you are after an act on the forms of a description.** After **Add port** it is in the port ID. After **Apply**, a new need or a closed form it is on the title, the first field or the line that says what was done.
 - **Typing in a drop-down list starts with the name, also where every entry begins with the same word.**
 - **A release says that it was checked again only where the server recorded that check.** A release from before the project was governed says that its checks are not verified, and so does a folder, where no server is asked. The list of the files and the command line tool say the same (#405).
 - **`icd-checker` gives each project a limit of time.** One that takes longer than 300 seconds, or as many as `--time-limit` says, gets no report. The program says so, checks the others, and ends with 30. Its JSON writes characters that do not show as escapes, and no message repeats a very long name whole. [The guide](docs/checker.md) has limits for the timers too (#405).

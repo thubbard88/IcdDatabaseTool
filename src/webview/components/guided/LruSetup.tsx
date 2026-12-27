@@ -6,7 +6,7 @@ import { typeOf } from '../../../core/ports';
 import { deviceById, list } from '../../../core/routing';
 import { samplingMethods } from '../../../core/sampling';
 import type { DeviceType, Project } from '../../../core/model/types';
-import { PortTable, readType, rowOf, type Row } from '../interfaces/PortTable';
+import { focusNewPort, PortTable, readType, rowOf, type Row } from '../interfaces/PortTable';
 import { RouteChanges } from '../interfaces/RouteChanges';
 import { Panel } from '../ui';
 import { Check, Pick, Text } from './fields';
@@ -114,7 +114,7 @@ export function LruSetup({ device, stored, hardware, use, onStage, onBack }: { d
             {others.length > 0 && <p className="callout warn">{list(others)} {others.length === 1 ? 'is' : 'are'} the same type. A change here applies to {others.length === 1 ? 'it' : 'them'} too. For hardware that really differs, choose New type and give it its own revision.</p>}
             <div className="as-form">{headField('name', 'Type name')}{headField('manufacturer', 'Manufacturer')}{headField('partNumber', 'Part number')}{headField('revision', 'Revision')}</div>
             <PortTable rows={rows} needs={needs} onRows={(next) => { setAccepted(undefined); setRows(next); }} />
-            <div><button type="button" className="btn" onClick={() => { setAccepted(undefined); setRows([...rows, rowOf({ id: '', protocol: use.protocols[0] ?? 'CAN' }, false)]); }}>Add port</button></div>
+            <div><button type="button" className="btn" onClick={(e) => { setAccepted(undefined); setRows([...rows, rowOf({ id: '', protocol: use.protocols[0] ?? 'CAN' }, false)]); focusNewPort(e.currentTarget.closest('section')); }}>Add port</button></div>
           </section>
         )}
         {open.length > 0 && <p role="status" className="warn">The route stays open until {open.length === 1 ? 'this is' : 'one of these is'} filled in: {open.join('; ')}.</p>}

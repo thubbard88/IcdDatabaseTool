@@ -5,7 +5,7 @@ import { useProject } from '../../model/store';
 import type { DeviceType } from '../../../core/model/types';
 import { Go } from '../../lib/router';
 import { Panel } from '../ui';
-import { PortTable, readType, rowOf } from './PortTable';
+import { focusNewPort, PortTable, readType, rowOf } from './PortTable';
 import { RouteChanges } from './RouteChanges';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
@@ -81,7 +81,7 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
       <PortTable rows={rows} onRows={(next) => { setReviewing(false); setRows(next); }} /></Editing>
       {tried && problems.length > 0 && <div className="error" role="alert" style={{ marginTop: 8 }}>{problems.map((x) => <p key={x}>{x}</p>)}</div>}
       <div className="row" style={{ marginTop: 10 }}>
-        <Editing><button type="button" className="btn" onClick={() => { setReviewing(false); setRows([...rows, rowOf({ id: '', protocol: 'CAN' }, false)]); }}>Add port</button>
+        <Editing><button type="button" className="btn" onClick={() => { setReviewing(false); setRows([...rows, rowOf({ id: '', protocol: 'CAN' }, false)]); focusNewPort(form.current); }}>Add port</button>
         {!fresh && <button type="button" className="btn" onClick={fill}>Fill blanks from current wiring</button>}
         <button type="submit" className="btn primary">{fresh ? 'Apply' : 'Preview changes'}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>

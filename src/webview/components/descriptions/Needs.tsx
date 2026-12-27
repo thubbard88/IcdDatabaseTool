@@ -40,8 +40,12 @@ export function Needs({ view, revision: r, type, asked }: { view: InstanceView; 
   const receiving = portsFor(d.deviceTypes ?? [], typeIds, 'receive');
   const enterable = type && typeIds.includes(type.id) ? portsFor(d.deviceTypes ?? [], [type.id], 'receive').filter(canExpect) : [];
   const installed = r ? d.devices.filter((x) => x.interfaceRevision === r.id).length : 0;
-  const open = (next: Doing | undefined) => leaving(() => { setFailed([]); setSaid(''); setDoing(next); }, NEED_EDIT, ENTRY_EDIT);
-  const done = (text: string) => { applied(NEED_EDIT); setDoing(undefined); setSaid(text); };
+  const open = (next: Doing | undefined) => leaving(() => { setFailed([]); setSaid(''); if (next?.what === 'form') arriving.current = true; setDoing(next); }, NEED_EDIT, ENTRY_EDIT);
+  // The button that was pressed goes with the form, so the line that says what was done takes the focus.
+  const line = useRef<HTMLParagraphElement>(null);
+  const tell = useRef(false);
+  useEffect(() => { if (tell.current && said) { tell.current = false; line.current?.focus(); } }, [said]);
+  const done = (text: string) => { applied(NEED_EDIT); setDoing(undefined); tell.current = true; setSaid(text); };
   /** Where no LRU is installed from the revision, there is nothing to preview. */
   const apply = (change: (inputs: InterfaceInput[]) => InterfaceInput[], text: string) => {
     // A copy each time: the edit names a new part, and it runs once for the preview and once again.
@@ -82,7 +86,7 @@ export function Needs({ view, revision: r, type, asked }: { view: InstanceView; 
       actions={<Editing><button type="button" className="btn primary" disabled={disabled} aria-expanded={adding} aria-describedby={working ? undefined : 'desc-needs-released'} onClick={() => open(adding ? undefined : start())}>Add a need</button></Editing>}
     >
       <div ref={box} className="stack">
-        <p aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
+        <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
         {typeIds.length > 0 && !receiving.length && <NoPort design={d} typeIds={typeIds} />}
         {r && !working && <p id="desc-needs-released" className="muted">Revision {r.label} is released, so its needs are not changed. Make a new revision under Revisions.</p>}
         <div className="scroll-x">
@@ -112,7 +116,7 @@ export function Needs({ view, revision: r, type, asked }: { view: InstanceView; 
           <ExpectForm
             key={doing.n} view={view} type={type} revisionId={r?.id} ports={enterable} start={doing.port} message={doing.message}
             onPort={(port) => setDoing({ ...doing, port })} onDescribed={() => open({ what: 'form' })} onClose={() => setDoing(undefined)}
-            onAdded={({ output, another, said: text }) => { setSaid(text); setDoing(another ? { ...doing, message: output, n: doing.n + 1 } : undefined); }}
+            onAdded={({ output, another, said: text }) => { tell.current = !another; setSaid(text); setDoing(another ? { ...doing, message: output, n: doing.n + 1 } : undefined); }}
           />
         )}
         {doing?.what === 'form' && (

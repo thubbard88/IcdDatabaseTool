@@ -32,6 +32,7 @@ import { UseFor } from './UseFor';
 import { WordForm } from './WordForm';
 import { Editing as MayEdit } from '../readOnly/Editing';
 import { useDone } from '../useDone';
+import { useTitleOnClose } from '../useTitleOnClose';
 import { HardwareData } from '../hardware/HardwareData';
 import { HARDWARE_EDIT } from '../hardware/PartEditor';
 
@@ -57,6 +58,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
   const r = x.owner && (x.owner.revisions.find((y) => y.id === revision) ?? newest(x.owner));
   const [editing, setEditing] = useState<Editing>();
   const [asked, setAsked] = useState<Target>();
+  useTitleOnClose(!!editing);
   /** The word or frame being entered. `n` makes each one a form of its own. */
   const [word, setWord] = useState<{ port: string; message?: string; copy?: EntryProps['copy']; keep?: EntryProps['keep']; /** One that is there, to be changed. */ was?: { name: string; output: string; encoding: string; frame: string }; n: number }>();
   const [added, setAdded] = useDone();
