@@ -5,6 +5,7 @@ import { conflictId, diff } from '../../core/diff';
 import { releasedChange, releasingChange } from '../../core/instances/edit';
 import { LOOK_IN, NOT_DONE, onlyWrittenDown, onTopOf, overServer, UNSURE, withoutUsed, withWrittenDown, type Act } from '../../core/lasting';
 import { isEmptyProject } from '../../core/model/empty';
+import { othersWorkText, type OthersWork } from '../../core/othersWork';
 import type { Project } from '../../core/model/types';
 import { markChanges, withMarks } from '../../core/people';
 import { withBusTypes } from '../../core/protocols';
@@ -20,7 +21,7 @@ import { subscribeRefused } from '../../core/subscribeGuard';
  * Nothing here knows React or the host; store.tsx keeps the state and carries out the effects, in their order.
  *
  * A save hands over what differs between `saved` and what is to be stored: see handOver.ts. `confirmed` is where the answer
- * is put under the edits made since.
+ * is put under the edits made since, with others' work where the save went on top of that.
  */
 
 export type GovernDone = (how: { ok: true } | { ok: false; why: string }) => boolean | void;
@@ -71,6 +72,8 @@ export interface About { kind?: string; governed?: unknown; readOnly?: string }
 export type Effect =
   /** Something to say in the bar, in the place of what is there. */
   | { do: 'say'; text?: string }
+  /** The same in several lines, with a link to `see`, a record on Changes. */
+  | { do: 'sayStored'; lines: string[]; see?: string }
   /** What became of the stored version. */
   | { do: 'sayChanged'; text: string }
   /** Something was not made. That stays in front until the next try. */
@@ -131,11 +134,15 @@ function together(s: State, disk: Project, merged: Project): Pick<State, 'saved'
   return { same, saved: disk, opened: opened === disk ? undefined : opened, working: same ? opened : next, past: same ? [] : [opened], conflict: undefined, version: s.version + 1 };
 }
 
-/** Takes in a newer stored version without losing, or silently overwriting, anything edited here. */
-export function takeIn(as: State, { disk, revision }: Disk, { kind, governed }: About): Step {
+/**
+ * A newer stored version under what is here, without losing, or silently overwriting, anything edited here. `how`: nobody
+ * needs to know; there was no edit; it holds every edit that was here; they were put together; they clash; they could not be.
+ */
+type Under = { state: State; said: string[]; how: 'quiet' | 'taken' | 'holds' | 'together' | 'clash' | 'failed' };
+function under(as: State, { disk, revision }: Disk, { kind, governed }: About): Under {
   if (governed && !as.conflict && onlyWrittenDown(as.saved, disk)) {
     // Somebody approved or released, which changes nothing that is edited here: no word, and every step of Undo stays.
-    return step({ ...as, unchecked: undefined, base: revision, ...toEach(as, as.saved, disk, (p) => withWrittenDown(disk, as.saved, p)) });
+    return { how: 'quiet', said: [], state: { ...as, unchecked: undefined, base: revision, ...toEach(as, as.saved, disk, (p) => withWrittenDown(disk, as.saved, p)) } };
   }
   const s = as.working === startOf(as) ? as : { ...as, working: withoutUsed(disk, as.working) };
   if (s.working === startOf(s)) {
@@ -143,22 +150,32 @@ export function takeIn(as: State, { disk, revision }: Disk, { kind, governed }: 
     const opened = openedPaths(disk, startOf(s));
     // What was shown before the folder was read was never said to be stored.
     const gone = s.unchecked ? [] : missingFrom(s.saved.history, disk.history);
-    const said = [gone.length ? lostHistoryText(kind, gone) : undefined, pathsWritten(disk, opened)].filter(Boolean).join(' ');
-    return step({ ...fresh(disk, { session: s.session, base: revision }, opened), version: s.version + 1 }, said ? { do: 'sayChanged', text: said } : undefined);
+    const said = [gone.length ? lostHistoryText(kind, gone) : undefined, pathsWritten(disk, opened)].filter((x) => x !== undefined);
+    return { how: 'taken', said, state: { ...fresh(disk, { session: s.session, base: revision }, opened), version: s.version + 1 } };
   }
+  const settled = { ...s, unchecked: undefined, saving: undefined };
   let merge;
   try {
     merge = mergeProjects(s.saved, s.working, disk);
   } catch (e) {
     if (!(e instanceof ChangedDirectlyError)) throw e;
-    return step({ ...s, unchecked: undefined, saving: undefined, failed: e.message });
+    return { how: 'failed', said: [], state: { ...settled, failed: e.message } };
   }
   const { merged, conflicts, notes } = merge;
-  if (conflicts.length) return step({ ...s, unchecked: undefined, saving: undefined, conflict: { disk, revision } });
+  if (conflicts.length) return { how: 'clash', said: [], state: { ...settled, conflict: { disk, revision } } };
   // One step back leads to the stored version: older steps would undo the other person's work too.
   const { same, ...next } = together(s, disk, merged);
-  return step({ ...s, ...next, unchecked: undefined, saving: undefined, base: revision },
-    { do: 'sayChanged', text: [same ? holdsAllText(kind) : `${changedText(kind)}. Those changes were added to yours; nothing overlapped. Undo goes back to the stored version.`, ...notes].join(' ') });
+  return { how: same ? 'holds' : 'together', said: notes, state: { ...settled, ...next, base: revision } };
+}
+
+/** Takes in what others stored, and says so. `why`: what does not fit then, as the host found it. */
+export function takeIn(s: State, now: Disk, about: About, why: string[] = []): Step {
+  const { state, said, how } = under(s, now, about);
+  if (how === 'taken') return step(state, said.length ? { do: 'sayChanged', text: said.join(' ') } : undefined);
+  if (how !== 'holds' && how !== 'together') return step(state);
+  const more = why.filter((x) => !said.join(' ').includes(x));
+  const first = how === 'holds' ? holdsAllText(about.kind) : `${changedText(about.kind)}. Those changes were added to yours${why.length ? '' : '; nothing overlapped'}. Undo goes back to the stored version.`;
+  return step(state, { do: 'sayChanged', text: [first, ...said, ...more].join(' ') });
 }
 
 /** What was shown before the folder was read is what is stored. */
@@ -277,14 +294,20 @@ function notMade(s: State, why: string, unsure = false): Effect[] {
   return [{ do: 'sayNotDone', text }, { do: 'answer', done: settling.done, how: { ok: false, why: text } }];
 }
 
+/** What the host says of a save that was stored. */
+export interface Answer { revision: string; lastChanged?: Project['lastChanged']; stored?: Project; over?: string[]; onTop?: { sent: string; project: Project; notes: string[]; others: OthersWork } }
+
 /**
  * The save is stored. Later edits stay, and stay unsaved. Undo reaches back as far as what was stored. The host marked who
  * changed what: every version held here gets those marks, so that they are never taken for an edit. `stored`: what the server
- * made of it, when that is something else. `over`: revisions by others that it went over.
+ * made of it, when that is something else. `over`: revisions by others that it went over. `onTop`: others' edits are in it.
  */
-export function confirmed(s: State, { revision, lastChanged, stored: made, over }: { revision: string; lastChanged?: Project['lastChanged']; stored?: Project; over?: string[] }): Step {
+export function confirmed(s: State, answer: Answer, about: About = {}): Step {
+  const { revision, lastChanged, stored: made, over, onTop } = answer;
   const { project: sent, settling } = s.saving!;
   const { waiting } = s;
+  const next = waiting && waiting.revision !== revision && !over?.includes(waiting.revision) ? { then: waiting } : {};
+  if (onTop) return { ...onTopOfOthers(s, sent, { disk: onTop.project, revision }, onTop, about), ...next };
   const from = settling?.from ?? sent;
   const at = s.past.indexOf(from);
   const stored = made ?? withMarks(sent, lastChanged);
@@ -297,12 +320,24 @@ export function confirmed(s: State, { revision, lastChanged, stored: made, over 
   };
   return {
     ...step(state, settling ? { do: 'answer', done: settling.done, how: { ok: true, project: state.working } } : { do: 'savedAs', stored, from }),
-    ...(waiting && waiting.revision !== revision && !over?.includes(waiting.revision) ? { then: waiting } : {}),
+    ...next,
   };
 }
 
+/**
+ * The save is stored, on top of what others had stored. What was sent is stored first, under the name that the host gave it,
+ * and then the others' work comes in like any change from outside. Edits made since are put together with it, or it is asked.
+ */
+function onTopOfOthers(s: State, sent: Project, now: Disk, { sent: base, others, notes }: NonNullable<Answer['onTop']>, about: About): Step {
+  const at = s.past.indexOf(sent);
+  const rested: State = { ...s, saving: undefined, waiting: undefined, failed: undefined, base, saved: sent, opened: undefined, past: [sent, ...(at >= 0 ? s.past.slice(at + 1) : [])] };
+  const { state, said, how } = under(rested, now, about);
+  const since = how === 'clash' ? ['What you edited since is not saved yet, and clashes with that. Settle the conflicts below, and then save again.'] : [];
+  return step(state, { do: 'sayStored', lines: [`Saved. ${othersWorkText(others)} They are in your project now.`, ...notes, ...said, ...since], see: others.first });
+}
+
 /** The edits up to `version` were stored without a save of the page. Undefined when that is overtaken: a save of the page is under way, or what is stored after it has come in already. */
-export function confirmedAlone(s: State, version: number, alone: { base: string; project: Project }, answer: Parameters<typeof confirmed>[1]): Step | undefined {
+export function confirmedAlone(s: State, version: number, alone: { base: string; project: Project }, answer: Answer): Step | undefined {
   if (isBusy(s) || s.conflict || s.base !== alone.base || s.version < version) return undefined;
   return confirmed({ ...s, saving: { version, project: s.version === version ? s.working : alone.project } }, answer);
 }
@@ -315,10 +350,10 @@ export function failed(s: State, message: string, unsure: boolean | undefined, a
   return step(next.state, ...next.effects, ...notMade(s, message, unsure));
 }
 
-/** Others stored something first. It comes in, and nothing was saved. */
-export function overtaken(s: State, now: Disk, about: About): Step {
+/** Others stored something first, and a person has to look. It comes in, and nothing was saved. */
+export function overtaken(s: State, now: Disk, about: About, why?: string[]): Step {
   const settling = s.saving?.settling;
-  const next = takeIn({ ...s, saving: undefined, waiting: undefined }, now, about);
+  const next = takeIn({ ...s, saving: undefined, waiting: undefined }, now, about, why);
   const { state } = next;
   const again = settling?.act === 'commit' ? 'commit again' : 'release again';
   const said: Effect[] = settling ? notMade(s, state.conflict ? `Someone else changed the same values meanwhile. Settle that in the bar at the top, save, and then ${again}.` : `${changedText(about.kind)} meanwhile. Look at what came in, and then ${again}.`)

@@ -302,7 +302,7 @@ describe('others who change what is stored', () => {
     expect(stored()).toEqual(['mine', 'again']);
   });
 
-  it('during a save that comes too late: nothing of either is lost, and it is not called saved', async () => {
+  it('during a save that comes too late: both are stored, and an edit made since stays one that is not saved', async () => {
     await mount();
     edit(described('mine'));
     const slow = held();
@@ -315,8 +315,12 @@ describe('others who change what is stored', () => {
     expect(now.saving).toBe(true);
     slow.go();
     await settled();
-    expect([now.saving, now.dirty, texts(now.project), now.project.signals[2].description, stored()]).toEqual([false, true, ['mine', 'theirs'], 'later', ['was', 'theirs']]);
-    expect(now.notice).toMatch(/Nothing was saved yet\. Save again/);
+    expect([now.saving, now.dirty, texts(now.project), now.project.signals[2].description, stored()]).toEqual([false, true, ['mine', 'theirs'], 'later', ['mine', 'theirs']]);
+    expect(now.notice).toMatch(/^Saved\. .* stored changes meanwhile: 1 signal\. They are in your project now\./);
+    act(() => now.undo());
+    // One step back is what is stored, with the work of both.
+    expect([now.dirty, texts(now.project)]).toEqual([false, ['mine', 'theirs']]);
+    edit(described('later', 2));
     places['/a'].before = undefined;
     save();
     await settled();

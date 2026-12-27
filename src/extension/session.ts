@@ -68,7 +68,7 @@ export class SessionHost {
     this.edits = new UnsavedEdits(keeper);
     this.desk = new Desk(ui, this.edits, pictures);
     this.storing = new Storing(this.desk, names);
-    this.saving = new Saving(this.desk, this.edits, this.storing);
+    this.saving = new Saving(this.desk, this.edits, this.storing, (s, stored) => { this.desk.rememberOurs(s, stored); this.announce(s, stored, 'external'); });
   }
 
   private get active(): Session | undefined { return this.desk.active; }
@@ -405,7 +405,7 @@ export class SessionHost {
     const draft = this.pending;
     if (!draft) return false;
     try {
-      const stored = await this.storing.store(s, draft.project, EMPTY, undefined, overtaken);
+      const stored = await this.storing.store(s, draft.project, EMPTY, { overtaken });
       if (overtaken()) {
         this.ui.error(`The project was stored in ${s.label}, but something else was chosen before that was done, so the workbench did not move there.`);
         return false;
@@ -474,7 +474,7 @@ export class SessionHost {
       load: () => target.load(),
       save: async (project, base, unknown) => {
         s.known = alsoKnown(s.known, base, project);
-        return (await this.storing.store(s, project, base, unknown)).revision;
+        return (await this.storing.store(s, project, base, { unknown })).revision;
       },
     });
   }
@@ -505,6 +505,8 @@ export class SessionHost {
       const reply = { type: 'answer' as const, session: m.session, id: m.id };
       if (!s || s.id !== m.session || !s.repository?.ask) return this.ui.post({ ...reply, why: 'This project is not governed.' });
       await s.repository.ask(m.question).then((answer) => this.ui.post({ ...reply, answer }), (e: Error) => { if (e instanceof UnreachableError) this.desk.tell(s, e); this.ui.post({ ...reply, why: e.message }); });
+    } else if (m.type === 'wanted') {
+      if (s?.id === m.session) this.saving.again(s, m.version);
     } else if (m.type === 'save') {
       if (!s || s.id !== m.session) {
         this.ui.post({ type: 'saveFailed', session: m.session, version: m.version, message: 'Another project was opened before this was saved, so nothing was written.' });

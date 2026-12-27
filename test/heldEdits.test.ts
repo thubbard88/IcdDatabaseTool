@@ -37,6 +37,14 @@ describe('a save that is confirmed', () => {
     const { draft: later } = saved(drafted({}, draft(2, described('later', 1)(mine))), A, 1, stored(mine, marks));
     expect([later?.base, later?.version, later?.project.lastChanged, later?.project.signals[1].description]).toEqual(['v1', 2, marks, 'later']);
   });
+  it('with others under it leaves later edits on what was sent, wherever they are: the page puts them together', () => {
+    const mine = described('mine')(START);
+    const now = { ...stored(mine), project: described('theirs', 1)(mine), revision: 'v2', sent: 'sent-1' };
+    const later = draft(2, described('later', 2)(mine));
+    expect(saved(drafted({}, draft(1, mine)), A, 1, now)).toEqual({});
+    expect(saved(drafted({}, later), A, 1, now).draft).toEqual({ ...later, base: 'sent-1' });
+    expect(saved(pageClosed(drafted({}, later)), A, 1, now)).toMatchObject({ leaving: { base: 'sent-1' } });
+  });
   it('is nothing to the edits of another opening', () => {
     const h: Held = { draft: draft(1, undefined, B), restoring: draft(1, undefined, B) };
     expect(saved(h, A, 9, stored(START))).toMatchObject(h);
@@ -147,6 +155,12 @@ describe('closing and starting', () => {
 });
 
 describe('what is known of a project', () => {
+  it('does not grow with the names for what was sent', () => {
+    let known = nowStored(NOTHING_KNOWN, 'v0', START);
+    for (let i = 1; i < 40; i++) known = nowStored(alsoKnown(known, `sent-${i}`, START), `v${i}`, START);
+    expect(known.versions.size).toBeLessThanOrEqual(8);
+    expect(known.versions.has('v39')).toBe(true);
+  });
   it('keeps the version that edits were made on, however many come after it', () => {
     let k = nowStored(NOTHING_KNOWN, 'v0', START);
     for (let i = 1; i < 30; i++) k = nowStored(k, `v${i}`, START, 'v0');

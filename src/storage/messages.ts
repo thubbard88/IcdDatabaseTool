@@ -1,6 +1,7 @@
 import type { Act } from '../core/lasting';
 import type { Answer, Governed, GovernedAct, Question } from '../core/model/governed';
 import type { Project } from '../core/model/types';
+import type { OthersWork } from '../core/othersWork';
 import type { Sent } from '../core/stored/records';
 
 /** Where a project is kept, beside its whole label: the short name, and the kind of storage. */
@@ -83,7 +84,16 @@ export type ToHost =
   /** What the server of a governed project is to carry out at once. `base` is the stored revision on screen. Unsaved edits are no part of it. Answered by `governed` with the same `id`. */
   | { type: 'govern'; session: number; id: number; base: string; act: GovernedAct }
   /** Answered by `answer` with the same `id`. */
-  | { type: 'question'; session: number; id: number; question: Question };
+  | { type: 'question'; session: number; id: number; question: Question }
+  /** What `saved` said of others' edits for this version did not fit what the page sent. The host answers with `saved` once more, and the whole project in it. */
+  | { type: 'wanted'; session: number; version: number };
+
+/**
+ * Others had stored since `base`, and the save went on top of that. `set` is the text of what differs between what the page
+ * sent and what is stored, or `project` is all of it. What was sent is stored under no revision, so it has the name `sent`
+ * between page and host: edits made since rest on it until they are put together with the rest.
+ */
+export type OnTop = { sent: string; /** One line for each thing that the person who saved should know. */ notes: string[]; others: OthersWork } & HandedOver;
 
 export type ToWebview =
   /**
@@ -105,8 +115,8 @@ export type ToWebview =
   | { type: 'checked'; session: number }
   /** Put back unsaved edits, made on the project just loaded. */
   | { type: 'restore'; session: number; project: Sent }
-  /** Stored, with the marks of who changed what that the host put on it. `stored` is what is stored when the server of a governed project made something else of it. `over`: revisions by others that it went on from, which can have reached the page during the save and are older than this. `alone`: the page did not ask, and this is what was stored, and the revision it was made on: a person chose Save when another project was to be opened. */
-  | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged']; stored?: Sent; over?: string[]; alone?: { base: string; project: Sent } }
+  /** Stored, with the marks of who changed what that the host put on it. `stored` is what is stored when the server of a governed project made something else of it. `over`: revisions by others that it went on from, which can have reached the page during the save and are older than this. `alone`: the page did not ask, and this is what was stored, and the revision it was made on: a person chose Save when another project was to be opened. `onTop`: others' edits are in it as well. */
+  | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged']; stored?: Sent; over?: string[]; onTop?: OnTop; alone?: { base: string; project: Sent } }
   /**
    * The project that had no place was stored in `folder` as it was at `version`, and has its place there from now on. It is
    * the same opening, so what was edited since, the undo steps and what is being added stay.
@@ -120,8 +130,8 @@ export type ToWebview =
   | { type: 'signalDraft'; session: number; text: string }
   /** `unsure` says of a commit or a release that it may have been stored all the same. */
   | { type: 'saveFailed'; session: number; version: number; message: string; unsure?: true }
-  /** Not saved: storage changed first. Holds what is stored now; no project when the files are gone. */
-  | { type: 'conflict'; session: number; version: number; revision: string; project?: Sent }
+  /** Not saved: storage changed first. Holds what is stored now; no project when the files are gone. `why`: what does not fit though there is nothing to choose, one sentence each. */
+  | { type: 'conflict'; session: number; version: number; revision: string; project?: Sent; why?: string[] }
   /** Show this screen, from the side bar. */
   | ({ type: 'navigate' } & PageAddress)
   /** Open the form or the question the workbench has for this: Add, Edit or Delete of a device, bus, message or signal. */

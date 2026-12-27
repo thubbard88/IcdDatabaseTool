@@ -82,7 +82,7 @@ export function nowStored(k: Known, revision: string, project: Project | undefin
   const versions = new Map(k.versions);
   versions.delete(revision);
   versions.set(revision, project);
-  if (versions.size > VERSIONS_KEPT) versions.delete([...versions.keys()].find((x) => x !== needed)!);
+  while (versions.size > VERSIONS_KEPT) versions.delete([...versions.keys()].find((x) => x !== needed)!);
   return { revision, versions };
 }
 /** The same for what is stored in the place of what a page wanted to change, and is given to it with the refusal. */

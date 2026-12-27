@@ -1,7 +1,8 @@
-import { changeSetOf, setToText } from '../../core/changeSet';
-import { toSend } from '../../core/stored/records';
+import { changeSetOf, setFromText, setToText, withChangeSet } from '../../core/changeSet';
+import { withMarks } from '../../core/people';
+import { received, toSend } from '../../core/stored/records';
 import type { Project } from '../../core/model/types';
-import type { HandedOver, ToHost } from '../../storage/messages';
+import type { HandedOver, OnTop, ToHost } from '../../storage/messages';
 
 /**
  * What the page hands over of its edits: what differs from the stored version they were made on, and where that does not
@@ -47,4 +48,12 @@ export class HandOver {
     const draft = { type: 'draft' as const, session, version: now.version, base: now.base };
     if (now.working) this.send(draft, now.working); else this.post(draft);
   }
+}
+
+/** What is stored after a save that went on top of others' work, from what was `sent`, with the marks of who changed what. Undefined where what the host said does not fit that. */
+export function putTogether(sent: Project, { sent: base, set: text, project }: OnTop, marks: Project['lastChanged']): Project | undefined {
+  if (project) return received(project);
+  const set = setFromText(text ?? '');
+  const got = set && withChangeSet(toSend(sent), base, set);
+  return got && 'made' in got ? received(withMarks(got.made, marks)) : undefined;
 }

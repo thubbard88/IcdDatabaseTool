@@ -337,7 +337,7 @@ describe('an ordinary project', () => {
     const host = new SessionHost(plain, { post: (m) => void posts.push(m), ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {} }, { known: 'Typed Name', need: async () => 'Typed Name' });
     await host.start({ kind: 'folder', path: '/a' });
     const session = posts[0].type === 'project' ? posts[0].session : 0;
-    put(describeSignal('theirs', 1)(held.project));
+    put(describeSignal('theirs')(held.project));
     await host.receive({ type: 'save', session, version: 1, base: 'v0', project: describeSignal('mine')(held.project) });
     expect(posts.map((m) => m.type)).toEqual(['project', 'conflict']);
     tellChange!({ project: held.project, revision: revision() });

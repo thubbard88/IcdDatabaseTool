@@ -24,8 +24,8 @@ export interface Held {
   leaving?: Draft;
 }
 
-/** What storage made of a save. `made`: the server of a governed project, or an approval in between, made something else of it than `given`. */
-export interface Confirmed { given: Project; revision: string; project: Project; made: boolean }
+/** What storage made of a save. `made`: the server of a governed project, or an approval in between, made something else of it than `given`. `sent`: others' edits are in it too, and `given` is known under this name in the place of a revision. */
+export interface Confirmed { given: Project; revision: string; project: Project; made: boolean; sent?: string }
 
 /** Edits that would be lost, on screen or waiting to be put back. */
 export const pendingOf = (h: Held): Draft | undefined => h.draft ?? h.restoring;
@@ -61,8 +61,8 @@ export const takenUp = (h: Held): Held => ({ ...h, restoring: undefined });
 /** They are on screen. The page tells first that nothing is unsaved in what it loaded, its version 0. That is not about these edits. */
 export const putBack = (h: Held, back: Draft, s: Session): Held => ({ ...h, draft: { ...back, session: s, version: 1 } });
 
-/** Edits made while a save was running, on what it stored. */
-export const onStored = (d: Draft, { given, revision, project, made }: Confirmed): Draft => ({ ...d, base: revision, project: made ? overServer(project, given, d.project) : withMarks(d.project, project.lastChanged) });
+/** Edits made while a save was running, on what it stored. With others' edits in that, they rest on what was sent: the page puts them together, and asks where that is needed. */
+export const onStored = (d: Draft, { given, revision, project, made, sent }: Confirmed): Draft => (sent !== undefined ? { ...d, base: sent } : { ...d, base: revision, project: made ? overServer(project, given, d.project) : withMarks(d.project, project.lastChanged) });
 
 /** Edits made while a commit or a release was running, under what it stored. */
 export const onActed = (d: Draft, { given, revision, project, made }: Confirmed): Draft => ({ ...d, base: revision, project: onTopOf(project, made ? overServer(project, given, d.project) : d.project) });
