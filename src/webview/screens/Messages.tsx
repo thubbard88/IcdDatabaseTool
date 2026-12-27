@@ -787,6 +787,15 @@ function MessageScreen({ param, target }: ScreenProps) {
     focusHere(head);
     head?.scrollIntoView?.({ block: 'start' });
   });
+  // "Open the sender" and "Open what is expected" lead to the Edit of the word that differs. This runs after what the
+  // frame below does on arrival, so it has the last word.
+  useEffect(() => {
+    if (target?.show !== 'word' || !byLink()) return;
+    const word = view.design.realizations.flatMap((r) => r.frames).find((f) => f.id === target.frame)?.of ?? target.frame;
+    const edit = main.current?.querySelector<HTMLElement>(`[data-word="${word}"]`);
+    edit?.scrollIntoView?.({ block: 'center' });
+    return focusHere(edit);
+  }, [target]);
   return (
     <div className="msg-shell">
       <Sidebar view={view} selected={definition?.id ?? message?.id} onPick={(x) => (x.definition ? navigate('messages', undefined, { definition: x.definition }) : open(x.id))} />

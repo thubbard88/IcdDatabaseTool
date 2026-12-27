@@ -93,6 +93,29 @@ describe('what a sender sends differently from what is expected', () => {
   });
 });
 
+/** Issue #385: the two links under what differs lead to the Edit of the word, and the page stays there. */
+describe('from what differs to the word', () => {
+  it('Open the sender ends on the Edit of the word, and the focus is there again after the change', async () => {
+    show(agreed(), ...SENDS);
+    click(screen as never, 'Edit label 206'); type('Scale, per count', '0.125'); click(form(), 'Apply'); await apply();
+    show(store.project, 'devices', 'FCC-A', { show: 'receives' });
+    fireEvent.click(screen.getAllByRole('link', { name: /^Open the sender/ })[0]);
+    const edit = () => screen.getByRole('button', { name: /^Edit label 206 of / });
+    expect(document.activeElement).toBe(edit());
+    fireEvent.click(edit()); type('Scale, per count', '0.0625'); click(form(), 'Apply'); await apply();
+    expect(document.activeElement).toBe(edit());
+    expect(screen.getByText(/^Changed label 206 on .*Undo takes it back\./).textContent).toBeTruthy();
+  });
+  it('Open what is expected ends on the Edit of the word that is expected', async () => {
+    show(agreed(), ...SENDS);
+    click(screen as never, 'Edit label 206'); type('Scale, per count', '0.125'); click(form(), 'Apply'); await apply();
+    show(store.project, 'devices', 'FCC-A', { show: 'receives' });
+    fireEvent.click(screen.getAllByRole('link', { name: /^Open what is expected/ })[0]);
+    expect((document.activeElement as HTMLElement).dataset.word).toBeTruthy();
+    expect(document.activeElement!.getAttribute('aria-label')).toMatch(/^Edit .*206 of /);
+  });
+});
+
 describe('a description that nobody has installed', () => {
   it('takes the change at once: Edit, the figure, Save', () => {
     show(described(), ...SENDS);

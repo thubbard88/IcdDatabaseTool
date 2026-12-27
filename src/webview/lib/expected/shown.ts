@@ -38,10 +38,12 @@ function wireOf(p: Project, device: string, input: InterfaceInput, messageId: st
   const one = (path: PathCompared | undefined): Wire | undefined => {
     const owner = path && p.records?.definitions.find((d) => d.revisions.some((r) => r.id === path.expected.id));
     if (!path || !owner) return undefined;
+    // The word to mend: the first that is known to differ, or else the first that cannot be compared.
+    const off = (path.compared.rows.find((x) => isMismatch(x) && x.frames) ?? path.compared.rows.find((x) => !x.same && x.frames))?.frames;
     return {
       device, input, bus: path.bus.name, same: v.by === 'wire', accepted: v.accepted, rows: path.compared.rows, ...(asked !== undefined && path !== own ? { on: path.bus.name } : {}),
-      sender: { screen: 'messages', param: messageId, ...(path.realization ? { target: { realization: path.realization } } : {}) },
-      expected: { screen: 'messages', target: { definition: owner.id, revision: path.expected.id } },
+      sender: { screen: 'messages', param: messageId, ...(path.realization ? { target: { realization: path.realization, ...(off ? { frame: off.sent, show: 'word' as const } : {}) } } : {}) },
+      expected: { screen: 'messages', target: { definition: owner.id, revision: path.expected.id, ...(off ? { frame: off.expected, show: 'word' as const } : {}) } },
     };
   };
   // Of one path itself, unless it is another one that is not accepted.

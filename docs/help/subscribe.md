@@ -30,12 +30,12 @@ AHRS-2 is installed, and port A429-RX2 of PFD-1 is on the bus A429-AHRS-2. See [
 
 PFD-1 expects a meaning for each SSM code. The program filled in only code 11, normal operation. The table of the supplier does not give the others, so in a real project you ask the supplier. Here we enter them.
 
-3. Press **Open the sender**. The page Messages opens.
-4. Find the table **Sent as**. It can be above what you see first. In its row for label 324, press **Edit**.
+3. In the table of differences, press **Open the sender**. The page Messages opens at the table **Sent as**, on the **Edit** of label 324.
+4. Press **Edit**.
 5. In **SSM, bits 30–31**, replace what is there with `00 = Failure warning, 01 = No computed data, 10 = Functional test, 11 = Normal operation`.
 6. Press **Apply**. The form shows what changes.
-7. Press **Change**.
-8. Find **Sent as** again, and do steps 4 to 7 for label 325.
+7. Press **Change**. The page stays at this row.
+8. For label 325, press **Edit** in its row, and do steps 5 to 7.
 
 ![The change of label 324: three SSM codes get a meaning](pictures/subscribe-change.png)
 
