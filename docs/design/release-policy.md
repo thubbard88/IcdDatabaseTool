@@ -69,13 +69,15 @@ Every field is always written. There are no defaults that a later version could 
 | `recheck` | null | null | null |
 
 - A policy is a copy of the values. `preset` is only a name: `own` once a value differs. A record that names a preset and has other values is refused. `recheck` does not count for that.
+- `own` with the values of a preset is accepted. A later version may add a preset that happens to have the values of somebody's own policy, and that policy must stay readable.
+- For the same reason the table does not change any more once a version with it is published. Other values get another name, or `form` goes up. Otherwise a project that chose the preset before could not be read.
 - `open` stays at `report` in all three, because nobody can accept such an entry. With `block` a project could be locked for good.
 
 ### Version, checksum, unknown keys
 
 - `form` is the form of the record. A program refuses a higher one.
 - `number` goes up by one with each change. In a governed project it is the number of the rules on the server (`policy_no`).
-- **The effective policy** is what is judged by and what the checksum is of: `{ form, preset, rules, files, recheck, approvals: [names asked for], selfApproval: true, false or null }`. `number` is not in it, so the same rules have the same checksum. `selfApproval` is `null` in an ordinary project.
+- **The effective policy** is what is judged by and what the checksum is of: `{ form, preset, rules, files, recheck, approvals: [names asked for], selfApproval: true, false or null }`. `number` is not in it, so the same policy has the same checksum however often it was changed in between. `preset` is in it. Whoever records a release or an evaluation needs both, the number and the effective policy. `selfApproval` is `null` in an ordinary project.
 - The checksum is `checksum()` of `core/sha256.ts`: SHA-256 of `canonical()`, keys sorted, no spaces. `icd_governed.checksum` gives the same on the server, and a test already holds the two together. `files` is stored in the order of the table above, without doubles. The names of approvals keep their order.
 - **An unknown key, value or kind of file is refused by name**, at every level: `The release policy has "estimate", which this version does not know.` The project still opens and can be edited. Nothing can be released, and the tool ends with 30.
 
@@ -120,20 +122,23 @@ An older program would ignore the policy and release against it, so it has to st
 ```ts
 interface Subject {
   design: InstanceDesign;                 // as committed, stored form
-  dispositions: Disposition[];
-  base?: { label: string; checksum: string; design: InstanceDesign };  // the last release
+  dispositions: Disposition[];            // stored form as well
+  base?: { label: string; checksum: string; design?: InstanceDesign };  // the last release. No design if it kept none
   policy: EffectivePolicy;
 }
-judgeContent(s: Subject): Reason[]        // the same on every computer
-judgeStanding(s: Standing): Reason[]      // approvals, uncommitted changes, label, evidence, an altered checksum
-evaluation(subject, reasons): Evaluation
+judgeContent(s: Subject, lossesBetween?): Reason[]     // the same on every computer
+judgeStanding(s: Standing, policy): Reason[]           // approvals, uncommitted changes, label, evidence, an altered checksum
+evaluation(subject, reasons, revision, { number, effective }): Evaluation
+evaluateRelease(project, saved, { number, effective } | undefined): Evaluation   // all of it for a project in memory
 ```
 
-**`judgeContent` sees only the subject.** It makes a project from the design, as `baselineVersion` in `cli/project.ts` does (that part moves to the core as `candidateProject`), and runs `runChecks`, `healthOf` and `releaseFiles` on it. No signal bindings, no history. So the workbench, the tool and the checker get the same reasons to the letter. A warning that rests only on data outside the ICD stays on the Checks screen, with "not part of the release" in the evaluation.
+**`judgeContent` sees only the subject.** It makes a project from the design, as `baselineVersion` in `cli/project.ts` does (that part moves to the core as `candidateProject`), and runs `runChecks`, `healthOf` and `releaseFiles` on it. No signal bindings, no history. So the workbench, the tool and the checker get the same reasons to the letter. A warning that rests only on data outside the ICD, or on the history, stays on the Checks screen. The evaluation cannot name it, as it does not see it.
+
+**Without a policy** `evaluateRelease` gives the blockers of `blockersOf`, word for word. A test holds both against answers that were recorded before there was an evaluator.
 
 ```ts
 interface Reason {
-  key: string;        // "estimated:path:ICD-MSG-0101/ICD-SIG-0611/ICD-DEV-0004", "files:c:ICD-BUS-0001"
+  key: string;        // "estimated:path:ICD-MSG-0101/ICD-SIG-0611/{ICD-DEV-0004}", "files:c-headers:{ICD-BUS-0001}"
   rule: keyof Rules | 'files' | 'errors' | 'standing' | 'recheck' | 'policy';
   effect: 'blocks' | 'reported' | 'optional' | 'accepted';
   nature: 'failing' | 'unassessed';
@@ -146,18 +151,19 @@ interface Evaluation {
 }
 ```
 
-- **Keys are stable**: the rule and the permanent IDs, as in [cli.md](../cli.md#keys). A rename or new words change none. Texts may change.
+- **Keys are stable**: the rule and the permanent IDs, as in [cli.md](../cli.md#keys). A rename changes none. Texts may change. The key of something else that is not assessed (`open`) ends in a checksum of its reason, as in `validate`, but with IDs in the place of names. Only there can new words change a key, and two records with one name be mixed up.
 - `result` is `blocked` when one reason has `blocks`. Nothing else decides it.
-- **Omissions.** A skipped file of a required kind is `files:<key>` with `blocks`. Of any other kind it is the same key with `optional`. Before a release the files are judged with the usual options. `export` judges again with those it was given: a required file that is skipped or left out makes the package incomplete, with exit code 20. A required kind that has to be asked for, such as `simulink`, is switched on.
+- **Omissions.** A skipped file of a required kind is `files:<kind>:<bus or LRU>` with `blocks`. Files of one kind for one bus, such as the two of a codec, are one reason. Of any other kind it is the same key with `optional`. Before a release the files are judged with the usual options. `export` judges again with those it was given: a required file that is skipped or left out makes the package incomplete, with exit code 20. A required kind that has to be asked for, such as `simulink`, is switched on.
 - **An estimate** is a critical path with the verdict `Estimated`. A message without a receiver whose signal has a limit counts as `Unassessed`, as `validate` has it.
-- **The first release** has no base, so `coverage` gives no reason. That is said as one line, "Nothing to compare with", and not as a pass.
+- **The first release** has no base, so `coverage` gives no reason. That is said as one line, "Nothing to compare with", and not as a pass. In the evaluation `base` is then `null`.
+- **A last release that did not keep its content**, from an old version, gives `coverage:not-compared` with `reported`: nobody could mend that. The history may know what was in it, but the history is in no checksum, so it is not asked.
 
-**Coverage (#402).** Nothing of #402 was committed when this was written. The evaluator needs this from it, and nothing more:
+**Coverage (#402).** The evaluator takes the comparison as a parameter, `lossesBetween(before, after)`, until #402 is merged:
 
-1. `lossesBetween(before, after)` in the core, on two designs in stored form, without signal bindings.
-2. Each loss has a stable `key`, `evidence` and `text`.
-3. A decision about a loss is an entry in the one list of `dispositions`, with the key as `finding`. Then the server already records it, a change cancels approvals and evidence, and a release holds a copy. A list of its own would need a new act on the server.
-4. An intentional retirement is such a decision with a reason. It is not found out by the program.
+1. It works on two designs in stored form, without signal bindings or history, and gives each loss as a `Finding` of the level `Warning`, with a stable `id` and `evidence`.
+2. A decision about a loss is an entry in the one list of `dispositions`, with that `id` as `finding`. Then the server already records it, a change cancels approvals and evidence, and a release holds a copy. A list of its own would need a new act on the server.
+3. An intentional retirement is such a decision with a reason. It is not found out by the program.
+4. **Without the parameter nothing is passed over in silence.** With a last release to compare with, `coverage:not-compared` blocks where the policy says `settle`. So package 4 and 5 have to pass it on, and the parameter goes once #402 is merged.
 
 **Who calls it**
 
@@ -309,7 +315,7 @@ Each package can be merged alone. The tests named come first.
 | | Package | Files | Tests first | Agent | Needs |
 |---|---|---|---|---|---|
 | 1 | **The record**: types, presets, reading with refusal, effective policy, checksum, the stricter of two | `core/releasePolicy.ts` | `releasePolicy.test.ts`: each unknown key, value and level; a preset name with other values; checksum fixed as text | Sonnet | |
-| 2 | **The evaluator** and `candidateProject` | `core/releaseEvaluation.ts`, `core/baselines.ts`, `cli/project.ts` | `releaseEvaluation.test.ts`: one candidate with an estimate and an omitted header against the three presets; keys after a rename; a signal binding changes nothing | Opus | 1. Coverage when #402 is merged |
+| 2 | **The evaluator** and `candidateProject` | `core/releaseEvaluation.ts`, `core/baselines.ts`, `core/releaseFiles.ts`, `cli/project.ts`, `cli/assess.ts` | `releaseEvaluation.test.ts`: one candidate with an estimate and an omitted header against the three presets; keys after a rename; a signal binding changes nothing | Opus | 1. Coverage when #402 is merged |
 | 3 | **Format 7** with `needs`, folder and ordinary database | `storage/layout.ts`, `newerForms.ts`, `jsonFiles.ts`, `postgresRepository.ts`, `docs/data-format.md` | Without a policy the same bytes; an unknown name is refused before a lock; version 0.0.30 refuses the folder; a broken save; a Git merge of two policies | Opus | 1 |
 | 4 | **Command line**: `release check`, `export`, `verify`, rows of the manifest | `cli/check.ts`, `run.ts`, `files.ts`, `verify.ts`, `core/releaseFiles.ts`, `docs/cli.md` | `cliReleaseCheck.test.ts`: exit codes, JSON, a weaker `--policy` changes nothing | Sonnet | 2, 3 |
 | 5 | **Ordinary release**: blockers, approvals bound to the policy, the save | `core/baselines.ts`, `approvals.ts`, `releaseRule.ts`, `extension/prepareSave.ts` | Answers recorded from today for projects without a policy; policy and release in one save | Opus | 2, 3 |

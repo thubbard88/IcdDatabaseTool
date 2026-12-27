@@ -4,6 +4,7 @@ import type { DeliveryRoute, DeliveryState } from '../core/deliveries';
 import { sortFindings, tally } from '../core/dispositions';
 import { healthOf } from '../core/health';
 import { withBusTypes } from '../core/protocols';
+import { limitsWithoutReceiver, NO_RECEIVER } from '../core/releaseEvaluation';
 import { checksum } from '../core/sha256';
 import { checksOf, deliveriesOf } from '../core/shared';
 import { delayText, marginText } from '../core/timing';
@@ -35,14 +36,8 @@ export function pathsOf({ p, mark }: Version) {
         reasons: at.reasons.map((r) => r.text), routes: d.routes.map(route),
       };
     });
-    // A limit on a signal that goes to nobody is held against nothing, and must not look as if it were met.
-    const asked = new Set(deliveries.signals.map((d) => d.signal.id));
-    const nowhere = p.messages.flatMap((m) => [...new Set(m.signalIds)].flatMap((id): typeof paths => {
-      const s = p.signals.find((x) => x.id === id);
-      return !s || s.endToEndMs === undefined || asked.has(id) ? [] : [{
-        key: `path:${m.id}/${id}/`, message: { id: m.id, name: m.name }, signal: { id, name: s.name }, receiver: null, critical: true, limitMs: s.endToEndMs, state: 'no receiver', verdict: 'Unassessed',
-        reasons: ['It has no receiver, so there is no delay to hold against its end-to-end limit.'], routes: [],
-      }];
+    const nowhere = limitsWithoutReceiver(p, deliveries).map(({ message: m, signal: s, limitMs }): (typeof paths)[number] => ({
+      key: `path:${m.id}/${s.id}/`, message: { id: m.id, name: m.name }, signal: { id: s.id, name: s.name }, receiver: null, critical: true, limitMs, state: 'no receiver', verdict: 'Unassessed', reasons: [NO_RECEIVER], routes: [],
     }));
     return [...paths, ...nowhere].sort(byKey);
   });

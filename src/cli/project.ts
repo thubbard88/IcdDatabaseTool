@@ -1,11 +1,10 @@
 import { ProjectFileError } from '../storage/checked';
-import { markText, named, namedDesign, namesOf, stored } from '../core/stored/names';
+import { markText, named, namesOf, stored } from '../core/stored/names';
 import { opened } from '../core/stored/records';
 import { loadReadOnly } from '../storage/readOnly';
 import { ReadOnlyError } from '../storage/repository';
 import { openedPaths } from '../core/bindings/fixPaths';
-import { baselineDesign, exportProblem } from '../core/baselines';
-import { emptyProject } from '../core/model/empty';
+import { baselineDesign, candidateProject, exportProblem } from '../core/baselines';
 import type { Baseline, Design, Project } from '../core/model/types';
 import { EXIT, Refusal } from './result';
 
@@ -59,13 +58,9 @@ export function designOfBaseline(o: Opened, label: string): Design {
 /** A baseline as a project of its own, so that nothing of the working copy gets into a result. */
 export function baselineVersion(o: Opened, label: string): Version {
   const b = findBaseline(o, label);
-  const design = designOfBaseline(o, label);
-  // Its own rule on requirement IDs or none, never that of a new project.
-  const { requirementIds: _ids, ...none } = emptyProject();
-  const p = {
-    ...none, ...namedDesign(design), committed: design, baseline: label, baselineLabel: `Baseline ${label}`,
-    oldNames: o.project.oldNames, removedIds: o.project.removedIds, dispositions: b.validation?.decisions ?? [],
-  } as Project;
+  const p = candidateProject(designOfBaseline(o, label), {
+    baseline: label, baselineLabel: `Baseline ${label}`, oldNames: o.project.oldNames, removedIds: o.project.removedIds, dispositions: b.validation?.decisions ?? [],
+  });
   return version(p, { kind: 'baseline', label, id: b.id, revision: b.revision, checksum: b.checksum });
 }
 
