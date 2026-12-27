@@ -1,12 +1,11 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { exportProblem, GENERATOR, identityRows, POLICY_ROWS, policyRows } from '../core/baselines';
+import { checkedText, exportProblem, GENERATOR, identityRows, POLICY_ROWS, policyRows } from '../core/baselines';
 import { readAudit } from '../core/auditMark';
 import { parseCsv } from '../core/csv';
 import { madeWith, MANIFEST_VERSION, otherwise, packageText, readOptions, readProvenance, type ReleaseOptions } from '../core/provenance';
 import { MANIFEST, missingRequired, releaseFiles, withRequired } from '../core/releaseFiles';
 import { policyChecksum } from '../core/releasePolicy';
-import type { Baseline } from '../core/model/types';
 import { plural } from '../core/routing';
 import { sha256 } from '../core/sha256';
 import type { Opened } from './project';
@@ -39,12 +38,6 @@ export function readManifest(text: string) {
 async function below(folder: string, at = ''): Promise<{ path: string; link: boolean }[]> {
   const found = await fs.readdir(path.join(folder, at), { withFileTypes: true });
   return (await Promise.all(found.map(async (f) => { const name = at ? `${at}/${f.name}` : f.name; return f.isDirectory() ? below(folder, name) : [{ path: name, link: f.isSymbolicLink() }]; }))).flat();
-}
-
-/** How the checks of a release with a policy are marked. Section 4 of docs/design/release-policy.md has the three. */
-function mark({ policy, checked }: Baseline): string {
-  if (checked) return `Checked again by the account ${checked.by} with checker ${checked.version}, ${checked.date}, as the release says.`;
-  return policy!.effective.selfApproval === null ? 'Checks as reported by the workbench that released it.' : 'Checks as reported by the releasing account. Not checked again.';
 }
 
 export async function verify(folder: string, o: Opened, label: string | undefined): Promise<Result> {
@@ -140,7 +133,7 @@ export async function verify(folder: string, o: Opened, label: string | undefine
     data: { release: { baseline: id, label: b?.label ?? null, revision: identity.get('# Revision') ?? null, checksum: identity.get('# Checksum') ?? null, manifestVersion: provenance.version, generator: provenance.made?.generator ?? null, commit: provenance.made?.commit ?? null, templates: provenance.made?.templates ?? null, options: provenance.made?.options ?? null, complete: !skipped, ...(policy ? { policy: { number: policy.number, preset: policy.effective.preset, checksum: policy.checksum }, evaluation: b.evaluation?.result ?? null, checked: b.checked ?? null } : {}) }, findings: problems, files, summary: { errors: count('Error'), warnings: count('Warning'), files: files.length - omitted.length, omitted: omitted.length } },
     text: [
       '', provenance.made ? `Made by ${provenance.made.generator}, commit ${provenance.made.commit}.` : 'The manifest is from before it said what made the files.',
-      ...(policy ? [`Release policy: ${policy.effective.preset}, number ${policy.number}, sha256 ${policy.checksum}`, mark(b)] : []),
+      ...(policy ? [`Release policy: ${policy.effective.preset}, number ${policy.number}, sha256 ${policy.checksum}`, `${checkedText(b)}${b.checked ? ', as the release says' : ''}.`] : []),
       ...section('Errors', lines('Error')), ...section('Warnings', lines('Warning')), ...section('Not in the release', omitted.map((f) => `${f.path}: ${f.listed}. ${f.reason ?? ''}`.trim())),
       '', `${plural(files.length - omitted.length, 'file')} in the manifest, ${omitted.length} omitted. ${plural(count('Error'), 'error')}, ${plural(count('Warning'), 'warning')}.`,
       'This compares checksums. It does not show who made the files.',

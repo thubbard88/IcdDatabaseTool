@@ -238,6 +238,8 @@ Checksums show that files belong together. They do not show who made them. Someb
 | `# Template` | Each template with its SHA-256 |
 | `# Option` | Each option of `export` that applies, with its value |
 | `# Package` | `complete`, or how many files were skipped |
+| `# Policy` | Only for a release made under a release policy, as the next one: the preset, number and checksum of the policy |
+| `# Checked by` | Who says how the checks stood: the workbench or account that released it, or the account that checked it again |
 | `# Audit project` | Only for a [governed project](approvals.md#what-is-recorded-and-where-that-ends), as the next two: its name in the database |
 | `# Audit event` | The number of the last event of its audit history, and the sum of that event. Or `missing`, and why |
 | `# Audit read` | When the server was asked, by its clock, in UTC |
