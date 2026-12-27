@@ -38,7 +38,7 @@ export function AnalogMode({ view, part: p, at, revision, connectors, problems, 
     <div>
       {p.side === 'source' && (
         <div className="hw-grid">
-          <Field label="Signal of the scaling" problem={problems[`field.${at}.signal`]} hint="A scaling holds for one signal.">
+          <Field label="Signal of the scaling" problem={problems[`field.${at}.signal`]} hint={picked && !m.scaling ? 'Enter the scaling below too. Without it the signal is not kept.' : 'A scaling holds for one signal.'}>
             {(about) => <select {...about} value={chosen} onChange={(e) => { setPicked(e.target.value); if (m.scaling) put({ ...m, scaling: { ...m.scaling, signalId: e.target.value } }); }}><option value="">Not chosen</option>{signals}</select>}
           </Field>
         </div>
