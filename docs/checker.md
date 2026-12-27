@@ -69,6 +69,7 @@ DynamicUser=yes
 LoadCredential=password:/etc/icd-checker/password
 ExecStart=/opt/icd-checker/start.sh <sha256> --host db.example.com --database icd --user icd_check --password-file %d/password
 SuccessExitStatus=20
+TimeoutStartSec=1h
 ProtectHome=yes
 PrivateTmp=yes
 NoNewPrivileges=yes
@@ -88,7 +89,7 @@ OnUnitInactiveSec=1min
 WantedBy=timers.target
 ```
 
-Then `systemctl daemon-reload` and `systemctl enable --now icd-checker.timer`. What it said is in `journalctl -u icd-checker`. The next run begins a minute after the last one ended, so two never run side by side.
+Then `systemctl daemon-reload` and `systemctl enable --now icd-checker.timer`. What it said is in `journalctl -u icd-checker`. The next run begins a minute after the last one ended, so two never run side by side. `TimeoutStartSec` ends a run that hangs.
 
 If Node is not found, name it in the service: `Environment=NODE=/usr/local/bin/node`.
 
@@ -104,24 +105,30 @@ $who = Get-Credential icd-checker
 Register-ScheduledTask -TaskName 'icd-checker' -User $who.UserName -Password $who.GetNetworkCredential().Password `
   -Action (New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $run) `
   -Trigger (New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 1)) `
-  -Settings (New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew)
+  -Settings (New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 1))
 ```
 
 The program cannot see who else may read the file on Windows, so look at that yourself. **Last Run Result** of the task is the exit code.
 
 ## In a job of a build server
 
-The same command can run there. The database sees no difference, but more people can reach the password. So do it only when the job is in a repository of its own, only administrators can change the job, its runner and its secrets, and no pull request can start it.
+The same command can run there. Give the job a limit of time as well. The database sees no difference, but more people can reach the password. So do it only when the job is in a repository of its own, only administrators can change the job, its runner and its secrets, and no pull request can start it.
+
+## How long a project may take
+
+The work on one project may take 300 seconds. A project that takes longer gets no report. The program says so, goes on with the others, and ends with 30. So it does when the work needs more memory than Node gives it. `--time-limit <seconds>` sets another limit.
+
+The limit is for the work on what was read. The program also gives up a question that the server does not answer: after 10 seconds when somebody else holds the project, and after 50 seconds in any case. The limit in the timer is for all projects together. Set it higher when you have many projects.
 
 ## What it says
 
-One line for each project. `--json` gives the same with the whole report.
+One line for each project. `--json` gives the same with the whole report. A character that does not show, or that turns the direction of the text, is a space in a line and an escape such as `\u202e` in the JSON. A text of more than 1000 characters is cut in a message, which then says how long it is.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | Each project was checked, now or before, and nothing blocks a release. Also when there was nothing to do |
 | 20 | Each project was checked, and something blocks a release. The report is recorded, and the workbench shows it |
-| 30 | A project could not be checked, or the server refused the report. The line says why, in the words of the server |
+| 30 | A project could not be checked, or took too long, or the server refused the report. The line says why, in the words of the server |
 | 2 | Something is wrong with the command. Nothing was done |
 | 1 | A fault in the program |
 
@@ -134,6 +141,8 @@ A project that was checked, and where nothing changed since, is not worked throu
 | This project asks for checker 0.0.40, and this is 0.0.41 | The release policy names another version. Install that one, or have the project manager change the policy |
 | The committed design is not the one that was checked | Somebody committed while it ran. The next run looks at the new design |
 | The database did not accept the password | Look at `PGPASSWORD` or the file |
+| The check took longer than 300 seconds | Look at what was committed last. If the project really is that large, give it more time with `--time-limit` |
+| The check needs more memory than Node gives it | The same. `NODE_OPTIONS=--max-old-space-size=8192` gives it more |
 | The certificate could not be verified | Name the root certificate with `--ca` |
 
 **When it does not run, nobody can release.** The workbench then shows when the checker was last there. There is no button for emergencies. The project manager can take the check out of the release policy, which is recorded with a reason, and the release then says that it was not checked again.

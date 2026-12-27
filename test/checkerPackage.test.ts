@@ -5,7 +5,12 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSyn
 import { join, resolve } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { version } from '../package.json';
+import { apart, judge } from '../src/checker/apart';
+import type { Reading } from '../src/checker/server';
+import { presetPolicy } from '../src/core/releasePolicy';
 import { node, scratch } from './cliFolder';
+import { fromPlain } from './present';
+import { releasable } from './releaseFixture';
 
 /* Issue #405: the file that a release policy names by its sha256. The same sources give the same one, and it is started only when it is that one. */
 
@@ -62,6 +67,27 @@ describe('the built checker', () => {
     expect([r.code, JSON.parse(r.stdout).error]).toEqual([30, expect.stringContaining('could not be reached')]);
     expect(r.stdout + r.stderr).not.toContain('geheim-1');
   });
+});
+
+describe('the work on one project', () => {
+  const design = fromPlain(releasable()).committed!;
+  const reading = (over: Partial<Reading> = {}): Reading => ({
+    project: 1, commit: 1, policyNumber: 1, decisions: 1, revision: 'r1', design, dispositions: [], approvals: ['Systems'], selfApproval: false,
+    policy: { ...presetPolicy('controlled', 1), recheck: { version, sha256: 'c'.repeat(64) } }, ...over,
+  });
+  const me = { version, sha256: 'c'.repeat(64) };
+
+  it('is done by the file itself in a thread, with the same report', async () => {
+    const judged = apart(at('icd-checker.js'));
+    expect(await judged(reading(), me, 60)).toEqual(judge(reading(), me));
+    expect(await judged(reading({ policy: undefined }), me, 60)).toBeUndefined();
+    await expect(judged(reading({ design: { ...design, signals: 'none' } as never }), me, 60)).rejects.toThrow(/^The committed design cannot be read/);
+  }, 60_000);
+
+  it('ends when its time is over', async () => {
+    const signals = Array.from({ length: 200_000 }, (_, i) => ({ ...design.signals[0], id: `ICD-SIG-9${i}`, name: `S ${i}` }));
+    await expect(apart(at('icd-checker.js'))(reading({ design: { ...design, signals } }), me, 1)).rejects.toThrow('The check took longer than 1 second, so it was ended.');
+  }, 60_000);
 });
 
 describe('the start script', () => {

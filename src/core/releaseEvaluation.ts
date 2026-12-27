@@ -1,3 +1,4 @@
+import { brief, LONGEST } from './brief';
 import { plainBlockers, sameAsLast, type Blocker } from './blockers';
 import type { Finding, Unassessed } from './checks';
 import { DEFAULT_CODEC } from './codec/cCodec';
@@ -58,10 +59,12 @@ const mark = (id: string) => `{${refTo(id)}}`;
 
 const EFFECTS: readonly Reason['effect'][] = ['blocks', 'reported', 'optional', 'accepted'];
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+/** What it says, without repeating a name that is too long to read. The key is whole, as it says which reason it is. */
+const readable = (r: Reason): Reason => (Math.max(r.item.length, r.text.length, r.mend.length) > LONGEST ? { ...r, item: brief(r.item), text: brief(r.text), mend: brief(r.mend) } : r);
 /** In one order everywhere, what blocks first. One for each key: damaged data can hold an ID twice, and then the worst counts. */
 function inOrder(reasons: Reason[]): Reason[] {
   const seen = new Set<string>();
-  return [...reasons].sort((a, b) => EFFECTS.indexOf(a.effect) - EFFECTS.indexOf(b.effect) || compare(a.key, b.key)).filter((r) => !seen.has(r.key) && seen.add(r.key));
+  return [...reasons].sort((a, b) => EFFECTS.indexOf(a.effect) - EFFECTS.indexOf(b.effect) || compare(a.key, b.key)).filter((r) => !seen.has(r.key) && seen.add(r.key)).map(readable);
 }
 
 /** What stands for or against the content itself. The same on every computer, as it goes by the subject alone. */
