@@ -106,6 +106,7 @@ function callerOf(of: AnyDesign): (collection: Collection, id: string) => string
   const deviceName = (id: string) => { const x = devices().get(id); return x ? x.name ?? x.id : id; };
   const busName = (ref: string) => buses().get(ref)?.name ?? ref;
   const named = later(() => { const times = new Map<string, number>(); for (const m of d.messages) times.set(m.name, (times.get(m.name) ?? 0) + 1); return times; });
+  const needs = later(() => byId(d.sourceNeeds ?? []));
   const discretes = later(() => new Map(d.discreteLinks.flatMap((l) => l.discretes.map((x) => [x.id, x.name] as const))));
   /** "ADC-1.AirData_Status" where another message has the name, and its ID where nobody publishes it. */
   const messageName = (id: string) => {
@@ -124,6 +125,7 @@ function callerOf(of: AnyDesign): (collection: Collection, id: string) => string
       case 'definitions': return definitions().get(id)?.revisions.at(-1)?.name;
       case 'interfaces': return interfaces().get(id)?.revisions.at(-1)?.name;
       case 'subscriptions': { const s = subscriptions().get(id); return s && `${messageName(s.messageId) ?? s.messageId} to ${deviceName(s.device)}`; }
+      case 'sourceNeeds': { const n = needs().get(id); return n && `${signals().get(n.signalId)?.name ?? n.signalId} at ${deviceName(n.receiver)}`; }
       case 'subsystems': return d.subsystems.find((s) => s.id === id)?.name;
       case 'buses': return buses().get(id)?.name;
       case 'deviceTypes': return d.deviceTypes?.find((t) => t.id === id)?.name || undefined;

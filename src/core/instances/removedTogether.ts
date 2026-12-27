@@ -15,7 +15,7 @@ const at = (path: string[]) => path.join('/');
 
 const COLLECTIONS = [
   'signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'devices', 'buses', 'mappings', 'discreteLinks', 'connectors',
-  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'targets', 'signalBindings', 'configurations', 'symbolLists',
+  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'sourceNeeds', 'targets', 'signalBindings', 'configurations', 'symbolLists',
 ] as const;
 /** Records that are named by words, and the field that holds such a name. */
 const NAMED: Record<string, string> = { subsystemId: 'subsystems', protocol: 'busTypes', method: 'samplingMethods' };
@@ -67,6 +67,7 @@ function belongsTo(path: string[], value: unknown): { needs: string[]; follows: 
     case 'messages': return { needs: of('definition'), follows: of('publisher') };
     case 'realizations': return { needs: of('messageId', 'bus'), follows: [] };
     case 'subscriptions': return { needs: of('messageId', 'device'), follows: [] };
+    case 'sourceNeeds': return { needs: of('signalId', 'receiver'), follows: [] };
     case 'mappings': return { needs: of('device', 'signalId'), follows: [...of('subscriptionId', 'frameId', 'discreteId'), ...port] };
     case 'signalBindings': return { needs: of('target'), follows: [...of('device', 'signalId', 'subscriptionId', 'frameId', 'discreteId'), ...port] };
     case 'symbolLists': return { needs: of('id'), follows: [] };
@@ -306,6 +307,7 @@ function finished<T extends object>(merged: T, settled: Settled[], base: object)
       });
       if (!changed) continue;
       next = { ...next, [k]: left };
+      if (k === 'sourceNeeds' && !left.length) delete (next as Obj)[k];
       ids = present();
       more = true;
     }
@@ -352,7 +354,7 @@ const fits = new WeakMap<object, (collection: string, x: Obj) => boolean>();
 const SAID = 12;
 const WORDS: [collection: string, one: string, many: string][] = [
   ['signals', 'signal', 'signals'], ['devices', 'LRU', 'LRUs'], ['buses', 'bus', 'buses'], ['deviceTypes', 'LRU type', 'LRU types'], ['interfaces', 'description', 'descriptions'], ['definitions', 'message definition', 'message definitions'],
-  ['messages', 'message', 'messages'], ['realizations', 'message on a bus', 'messages on a bus'], ['subscriptions', 'receiver', 'receivers'], ['mappings', 'software variable', 'software variables'],
+  ['messages', 'message', 'messages'], ['realizations', 'message on a bus', 'messages on a bus'], ['subscriptions', 'receiver', 'receivers'], ['sourceNeeds', 'need for sources', 'needs for sources'], ['mappings', 'software variable', 'software variables'],
   ['signalBindings', 'name at a software endpoint', 'names at software endpoints'], ['symbolLists', 'list of names', 'lists of names'], ['targets', 'software endpoint', 'software endpoints'], ['discreteLinks', 'discrete link', 'discrete links'], ['connectors', 'connector', 'connectors'],
 ];
 
@@ -384,6 +386,7 @@ export function called(path: string[], value: unknown, without: string[] = []): 
       case 'signalBindings': return `the name ${x.path} at ${x.target}`;
       case 'connectors': return `the connector ${x.ref} of ${x.dev}`;
       case 'subscriptions': return `the receiver ${x.id}`;
+      case 'sourceNeeds': return `the need for sources of ${x.signalId} at ${x.receiver}`;
       case 'symbolLists': return `the list of names of ${x.id}`;
       case 'targets': case 'configurations': case 'busTypes': return x.name ?? path[1];
       default: return path.length > 2 ? `${x.name ?? path.at(-1)} in ${path[1]}` : x.id ?? path[1];
@@ -410,6 +413,11 @@ function cleared(collection: string, x: Obj, missing: (id: string) => boolean): 
       drop('input');
       const bindings = only(next.bindings, (b) => !lacks(b.realizationId) && !lacks(portOf(next.device, b.port)));
       if (bindings !== next.bindings) { if ((bindings as unknown[]).length) next.bindings = bindings; else delete next.bindings; }
+      break;
+    }
+    case 'sourceNeeds': {
+      const own = only(next.own, (o) => !lacks(o.device));
+      if (own !== next.own) { if ((own as unknown[]).length) next.own = own; else delete next.own; }
       break;
     }
     case 'devices': {

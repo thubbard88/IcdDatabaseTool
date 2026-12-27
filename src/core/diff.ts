@@ -160,6 +160,11 @@ const RECORDS = new Set([
   'signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'devices', 'buses', 'mappings', 'discreteLinks', 'connectors',
   'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'sourceNeeds', 'targets', 'signalBindings', 'configurations', 'symbolLists',
 ]);
+/**
+ * Lists that a design does not have while they are empty. The first record that comes and the last one that goes are a change
+ * to that record all the same, and not to the list: two people can both make the first one, and each commit takes back its own.
+ */
+const NONE_IS_ABSENT = new Set(['sourceNeeds']);
 const isRecords = (path: string[]) => RECORDS.has(path.at(-1) ?? '') && (path.length === 1 || (path.length === 2 && path[0] === 'committed'));
 
 export function diff(before: unknown, after: unknown, path: string[] = []): Change[] {
@@ -167,6 +172,7 @@ export function diff(before: unknown, after: unknown, path: string[] = []): Chan
   if (isObj(before) && isObj(after)) {
     return [...new Set([...Object.keys(before), ...Object.keys(after)])].flatMap((k) => diff(before[k], after[k], [...path, k]));
   }
+  if ((before === undefined) !== (after === undefined) && NONE_IS_ABSENT.has(path.at(-1) ?? '') && isRecords(path)) return Array.isArray(before ?? after) ? diff(before ?? [], after ?? [], path) : [{ path, ...(before === undefined ? { after } : { before }) }];
   if (Array.isArray(before) && Array.isArray(after)) {
     const list = path[path.length - 1] ?? '';
     const a = keys(list, before);
@@ -214,6 +220,11 @@ function setAt(node: unknown, path: string[], value: unknown, prev: string | und
     if (value !== undefined) return { ...node, [head]: value };
     const { [head]: _gone, ...left } = node;
     return left;
+  }
+  if (NONE_IS_ABSENT.has(head)) {
+    const next = setAt(node[head] ?? [], rest, value, prev, head, was);
+    const { [head]: _none, ...left } = node;
+    return Array.isArray(next) && !next.length ? left : { ...node, [head]: next };
   }
   return head in node ? { ...node, [head]: setAt(node[head], rest, value, prev, head, was) } : value === undefined ? node : { ...node, [head]: setAt({}, rest, value, prev, head, was) };
 }

@@ -372,7 +372,7 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
 const portSaid = (v: unknown) => { if (v === undefined) return undefined; const { id: _id, ...x } = v as InstanceDesign['devices'][number]['ports'][number]; return x; };
 
 /** Kinds of record in the order in which changes are listed. */
-const ORDER = ['signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'roles', 'subscriptions', 'unplaced', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'];
+const ORDER = ['signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'roles', 'subscriptions', 'sourceNeeds', 'unplaced', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'];
 /** In the order of the screens of before: by kind, and routing in the order of the messages that have any. */
 function inOrder(sides: Sides, rows: Told[], changes: Change[]): Told[] {
   const first = new Map(changes.map((c, i) => [c, i]));
