@@ -132,7 +132,7 @@ export function endFields(side: 'source' | 'receiver', c: AnalogChannel, e: Anal
   ];
 }
 
-type Obj = Record<string, unknown>;
+export type Obj = Record<string, unknown>;
 export const valueOf = (node: unknown, key: string): unknown => key.split('.').reduce<unknown>((n, k) => (typeof n === 'object' && n !== null ? (n as Obj)[k] : undefined), node);
 
 /** What the boxes of a field hold at first. A part with nothing stated is empty, except a choice with only one sensible answer to change. */
@@ -183,7 +183,7 @@ export function fromText(f: AnalogField, text: Record<string, string>, old: unkn
 }
 
 /** Sets or, with undefined, removes what is at a path. A parent left with nothing in it goes too. */
-function put(node: Obj, [head, ...rest]: string[], value: unknown): Obj {
+export function put(node: Obj, [head, ...rest]: string[], value: unknown): Obj {
   const next = rest.length ? put((node[head] as Obj) ?? {}, rest, value) : value;
   const { [head]: _old, ...others } = node;
   if (next === undefined || (rest.length && !Object.keys(next as Obj).length)) return others;

@@ -81,12 +81,12 @@ export function RevisionChanges({ design, from, to }: { design: InstanceDesign; 
   return [...new Set(from)].map((id) => {
     const old = interfaceRevision(design, id);
     if (!old || old === target) return null;
-    const { revisions, meaning, packing } = compareRevisions(design, old, target);
+    const { revisions, meaning, packing, hardware } = compareRevisions(design, old, target);
     return (
       <section key={id} className="touched" aria-label={`Changes from ${old.label} to ${target.label}`}>
         <h4>From {old.label} to {target.label}</h4>
         {revisions.length > 0 && <ul className="edit-list">{revisions.slice(0, LINES).map((x) => <li key={x}>{x}</li>)}</ul>}
-        {([['Meaning', meaning], ['Packing', packing]] as const).map(([title, lines]) => (lines.length ? (
+        {([['Meaning', meaning], ['Packing', packing], ...(hardware.length ? [['Hardware', hardware] as const] : [])] as const).map(([title, lines]) => (lines.length ? (
           <div key={title}>
             <h5>{title}: {lines.length}</h5>
             <ul className="edit-list">{lines.slice(0, LINES).map((x, i) => <li key={i}>{x}</li>)}</ul>

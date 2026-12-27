@@ -84,6 +84,7 @@ const FORMS: Form[] = [
   { name: 'New LRU', at: ['devices'], open: () => press(QUICK_ADD), box: /^Name/ },
   { name: 'New LRU type', at: ['descriptions'], open: () => { press('Add a description'); press('Start with the part and its ports'); }, box: /^Name|^Type name/, around: 'Add a description' },
   { name: 'Edit an interface', at: INTERFACE, of: shared, open: () => press(/^Edit \d/), box: 'Name' },
+  { name: 'Hardware of a description', at: INTERFACE, of: shared, open: () => { press('Physical ports'); press('Add a connector'); }, box: 'Connector' },
   { name: 'New need', at: INTERFACE, of: shared, open: () => { press('Needs'); press('Add a need'); press('Choose a message that is described already'); }, box: /^Name of need/, around: 'Add a need' },
   { name: 'New revision', at: INTERFACE, of: finished, open: () => press(/^New revision from/), box: /^Label of the new revision/ },
   { name: 'Release a revision', at: INTERFACE, of: shared, open: () => press(/^Release revision 1/), box: 'Released by' },
