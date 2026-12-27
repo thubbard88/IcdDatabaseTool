@@ -8,6 +8,7 @@ import { checksum } from './sha256';
  * version, which gives the next free one. When their work is combined, the one that is not stored yet gets another
  * one, everywhere it is written. Two with the same name are taken for the
  * same thing, and get the same ID. Projects are in stored form here.
+ * `moved` says in words which LRUs and buses have another one now.
  */
 
 /** Not inside a longer ID, and not in a text that only looks like one. */
@@ -19,8 +20,8 @@ const idsIn = (text: string) => new Set([...text.matchAll(ID)].map((m) => m[0]))
 const namesIn = (p: StoredProject) => new Map([...p.committed.devices, ...p.committed.buses, ...p.devices, ...p.buses].map((x) => [x.id, x.name?.toLowerCase()]));
 
 /** `local`, with other IDs for what it added where `disk` gave the same ones to something else. The same project when there is nothing to change. */
-export function withFreeIds(base: StoredProject, local: StoredProject, disk: StoredProject, from = NUMBERS): { project: StoredProject; notes: string[] } {
-  const kept = { project: local, notes: [] };
+export function withFreeIds(base: StoredProject, local: StoredProject, disk: StoredProject, from = NUMBERS): { project: StoredProject; notes: string[]; moved: string[] } {
+  const kept = { project: local, notes: [], moved: [] };
   const known = new Set([base, base.committed].flatMap((d) => [...d.devices, ...d.buses]).map((x) => x.id));
   const [ours, theirs] = [namesIn(local), namesIn(disk)];
   // Quick to rule out, as nearly every merge can be.
@@ -49,5 +50,12 @@ export function withFreeIds(base: StoredProject, local: StoredProject, disk: Sto
     notes.push(`Your release ${b.label}, which is not stored yet, has a new checksum, because an LRU or bus in it has another ID now.`);
     return { ...b, checksum: sum, ...(b.id && b.checksum ? { id: b.id.replace(b.checksum.slice(0, 12), sum.slice(0, 12)) } : {}) };
   });
-  return { project: { ...project, baselines }, notes };
+  const moved = [...next].flatMap(([id, to]) => {
+    const name = [...project.devices, ...project.buses].find((x) => x.id === to)?.name;
+    // One that is the same LRU as the stored one has its ID, and nothing else changed.
+    if (name === undefined || theirs.has(to)) return [];
+    const what = id.startsWith('ICD-DEV-') ? 'LRU' : 'bus';
+    return [`Your new ${what} ${name} now has the ID ${to}, because someone else stored another ${what} with ${id}. All that uses it follows.`];
+  });
+  return { project: { ...project, baselines }, notes, moved };
 }

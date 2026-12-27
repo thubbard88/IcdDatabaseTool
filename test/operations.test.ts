@@ -11,19 +11,19 @@ import { setUpTables } from '../src/storage/postgresRepository';
 import { EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
-import { hasReal, real, type Server } from './postgresServer';
+import { real, type Server } from './postgresServer';
+import { commandsOn, hasTools, toolsFor, type Tools } from './postgresTools';
 import { checked, jsonRepository, postgresRepository } from './present';
 
 /** The steps of docs/operations.md, with the commands taken from the page. */
 
-const page = readFileSync(join(__dirname, '../docs/operations.md'), 'utf8').replaceAll('\r\n', '\n');
-const [backUpFolder, backUpDatabase, restoreFolder, restoreBeside, restoreDatabase, ...more] = [...page.matchAll(/```sh\n([^]*?)```/g)].map((m) => m[1].trim().split('\n'));
+const [backUpFolder, backUpDatabase, backUpAccounts, restoreFolder, restoreBeside, restoreDatabase, restoreAccounts, ...more] = commandsOn('operations.md', 'sh').map((x) => x.split('\n'));
 const sample = stored(sampleProject());
 const labelled = (baselineLabel: string): Project => ({ ...sample, baselineLabel });
 
-it('every command on the page is run here', () => {
+it('every command on the page is run here, and those for accounts in governed/restore.test.ts', () => {
   expect(more).toEqual([]);
-  expect([backUpFolder, backUpDatabase, restoreFolder, restoreBeside, restoreDatabase].map((x) => x.length)).toEqual([2, 1, 2, 2, 1]);
+  expect([backUpFolder, backUpDatabase, backUpAccounts, restoreFolder, restoreBeside, restoreDatabase, restoreAccounts].map((x) => x.length)).toEqual([2, 1, 1, 2, 2, 1, 1]);
 });
 
 describe('a folder', () => {
@@ -79,33 +79,28 @@ describe('a folder', () => {
   }, 60_000);
 });
 
-/** The tools of PostgreSQL have to be as new as the server, so they are used from its own container. */
-const container = process.env.ICD_TEST_PG_CONTAINER;
-describe.skipIf(!hasReal || (!container && !process.env.CI))('a database', () => {
+describe.skipIf(!hasTools)('a database', () => {
   let server: Server;
   let name: string;
+  let tools: Tools;
   const repo = (project: string, database = name) => checked(postgresRepository(project, { user: 'me', connect: () => connect({ ...server.at(project), database }, server.password, { encryption: 'auto' }) }));
-  /** A command of the page, for the database of this test. */
-  const tool = (line: string, user?: [string, string]) => execFileSync('docker', ['exec', '-e', `PGPASSWORD=${user?.[1] ?? server.password}`, container!, 'sh', '-c',
-    line.replaceAll('icd_restored', `${name}_restored`).replaceAll('icd.dump', `/tmp/${name}.dump`).replace(/ icd$/, ` ${name}`).replaceAll('db.example.com', 'localhost').replaceAll('--username=postgres', `--username=${user?.[0] ?? server.at('').user}`)], { stdio: 'pipe', encoding: 'utf8' });
-  const refused = (line: string, user?: [string, string]) => { try { tool(line, user); } catch (e) { return String((e as { stderr: string }).stderr); } throw new Error(`${line} worked`); };
-
   beforeAll(async () => {
     server = await real();
     name = server.at('').database;
+    tools = toolsFor(server, name);
     const c = await server.connect();
     await setUpTables(c);
     c.close();
   }, 60_000);
-  afterAll(async () => { await server?.sql(`drop database if exists ${name}_restored with (force)`); await server?.stop(); });
+  afterAll(async () => { await server?.sql(`drop database if exists ${name}_restored with (force)`); await server?.stop(); tools?.stop(); });
 
   it('is backed up while in use, and one project is brought back beside the others', async () => {
     const rev = await repo('A').save(labelled('A before'), EMPTY);
     await repo('B').save(labelled('B before'), EMPTY);
-    backUpDatabase.forEach((x) => tool(x));
+    backUpDatabase.forEach((x) => tools.run(x));
     await repo('A').save(labelled('A spoiled'), rev);
 
-    restoreBeside.forEach((x) => tool(x));
+    restoreBeside.forEach((x) => tools.run(x));
     expect((await repo('A', `${name}_restored`).load())!.project).toEqual(labelled('A before'));
     await copyProject(repo('A', `${name}_restored`), repo('A restored'));
     expect((await repo('A restored').load())!.project).toEqual(labelled('A before'));
@@ -116,17 +111,18 @@ describe.skipIf(!hasReal || (!container && !process.env.CI))('a database', () =>
   it('cannot be backed up with the rights of someone who edits', async () => {
     const who = `dump_${Date.now()}`;
     await server.sql(`create role ${who} login password 'pw'; grant usage on schema icd_workbench to ${who}; grant select, insert, update, delete on all tables in schema icd_workbench to ${who}`);
-    try { expect(refused(backUpDatabase[0], [who, 'pw'])).toMatch(/permission denied/); } finally { await server.sql(`drop owned by ${who}; drop role ${who}`); }
+    try { expect(tools.refused(backUpDatabase[0], { user: who, password: 'pw' })).toMatch(/permission denied|user may lack SELECT privilege/); } finally { await server.sql(`drop owned by ${who}; drop role ${who}`); }
   }, 60_000);
 });
 
-describe.skipIf(!hasReal || (!container && !process.env.CI))('a whole database', () => {
+describe.skipIf(!hasTools)('a whole database', () => {
   it('is replaced by the backup, but not while someone is connected', async () => {
     // Its own, as the connection that a test server keeps would stand in the way.
     const server = await real();
     const admin = await connect({ ...server.at(''), database: 'postgres' }, server.password, { encryption: 'auto' });
     const name = `${server.at('').database}_whole`;
-    const run = (line: string) => execFileSync('docker', ['exec', '-e', `PGPASSWORD=${server.password}`, container!, 'sh', '-c', line.replaceAll('icd.dump', `/tmp/${name}.dump`).replace(/ icd$/, ` ${name}`).replaceAll('db.example.com', 'localhost')], { stdio: 'pipe', encoding: 'utf8' });
+    const tools = toolsFor(server, name);
+    const run = (line: string) => tools.run(line);
     const open = () => connect({ ...server.at(''), database: name }, server.password, { encryption: 'auto' });
     const repo = () => checked(postgresRepository('A', { user: 'me', connect: open }));
     try {
@@ -147,6 +143,7 @@ describe.skipIf(!hasReal || (!container && !process.env.CI))('a whole database',
       await admin.query(`drop database if exists ${name} with (force)`);
       admin.close();
       await server.stop();
+      tools.stop();
     }
   }, 60_000);
 });

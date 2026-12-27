@@ -3,6 +3,7 @@ import { revisionSum, type AnyRevision } from './edit';
 import { recordProblems } from '../stored/validate';
 import { instanceFindings } from './findings';
 import { usesInstances } from './shown';
+import type { MergeNote } from '../mergeNotes';
 import { canonical } from '../sha256';
 import type { InstanceDesign, NewId } from './types';
 
@@ -23,7 +24,7 @@ const called = (r: AnyRevision) => `${r.name} ${r.label}`;
 export interface Beside {
   /** One version of our own work, made fit to go on top of what is stored. `was` is what that version was made on. */
   turn<D extends Shared>(d: D, was: Shared): D;
-  notes: string[];
+  notes: MergeNote[];
 }
 
 /**
@@ -33,7 +34,7 @@ export interface Beside {
  * - Two new revisions of one definition with the same label: ours gets the next one.
  */
 export function beside(base: Shared, local: Shared & { committed: Shared }, disk: Shared & { committed: Shared }, newId: NewId): Beside {
-  const notes: string[] = [];
+  const notes: MergeNote[] = [];
   const turns: { kind: (typeof KINDS)[number]; owner: string; work: (x: Owner, was: Owner | undefined) => Owner }[] = [];
   const gone: { kind: (typeof KINDS)[number]; owner: Owner; release: string }[] = [];
   for (const kind of KINDS) {
@@ -50,13 +51,13 @@ export function beside(base: Shared, local: Shared & { committed: Shared }, disk
         const by = r.released ? ` by ${r.released.by}` : '';
         if (!mine?.revisions.some((x) => x.id === r.id)) {
           gone.push({ kind, owner: before!, release: r.id });
-          notes.push(`${called(r)} was released${by} meanwhile, so it stays, though you removed it.`);
+          notes.push({ kind: 'removal undone', text: `${called(r)} was released${by} meanwhile, so it stays, though you removed it.` });
         }
         const changed = [mine, early].flatMap((x) => x?.revisions.filter((y) => y.id === r.id && !known.has(content(y))) ?? []);
         const fresh = changed.length ? { id: newId('revision', theirs.id), label: label(r.label) } : undefined;
-        if (fresh) notes.push(`${called(r)} was released${by} meanwhile, so it stays as it was released. Your edits of it are in ${changed[0].name} ${fresh.label}, which no LRU uses yet.`);
         const own = mine?.revisions.find((x) => x.id === r.id);
-        if (!fresh && own?.state === 'released' && content(own) !== content(r)) notes.push(`You and someone else both released ${called(r)}. The other one${by} was stored first and is not the same, so that one stays. Look at whether it is what you want.`);
+        if (fresh) notes.push({ kind: own?.state === 'released' ? 'released twice' : 'edits moved', text: `${called(r)} was released${by} meanwhile, so it stays as it was released. Your edits of it are in ${changed[0].name} ${fresh.label}, which no LRU uses yet.` });
+        if (!fresh && own?.state === 'released' && content(own) !== content(r)) notes.push({ kind: 'released twice', text: `You and someone else both released ${called(r)}. The other one${by} was stored first and is not the same, so that one stays. Look at whether it is what you want.` });
         turns.push({ kind, owner: theirs.id, work: (x, was) => {
           const at = x.revisions.findIndex((y) => y.id === r.id);
           const own = x.revisions[at];
@@ -75,7 +76,7 @@ export function beside(base: Shared, local: Shared & { committed: Shared }, disk
       for (const r of [...(mine?.revisions ?? []), ...(early?.revisions.filter((x) => !mine?.revisions.some((y) => y.id === x.id)) ?? [])].filter(isNew)) {
         if (!theirs.revisions.some((x) => x.id !== r.id && isNew(x) && x.label === r.label)) continue;
         const to = label(r.label);
-        notes.push(`Your ${called(r)} is ${to} now, because someone else stored a ${r.label} first.`);
+        notes.push({ kind: 'new label', text: `Your ${called(r)} is ${to} now, because someone else stored a ${r.label} first.` });
         turns.push({ kind, owner: theirs.id, work: (x) => ({ ...x, revisions: x.revisions.map((y) => {
           if (y.id !== r.id || y.label !== r.label) return y;
           const next = { ...y, label: to };
@@ -120,21 +121,34 @@ export function releasedBeside(base: Shared, local: Shared, disk: Shared): strin
     return ownersOf(base, kind).flatMap((x) => x.revisions.filter((r) => {
       if (r.state === 'released') return false;
       const both = sides.map((owners) => owners.get(x.id)?.revisions.find((y) => y.id === r.id));
-      return both.every((y) => y && canonical(y) !== canonical(r)) && both.some((y) => y!.state === 'released');
+      // Asked first, as it is seldom so, and the texts take time.
+      return both.some((y) => y?.state === 'released') && both.every((y) => y && canonical(y) !== canonical(r));
     }).map((r) => [kind, x.id, 'revisions', r.id]));
   });
 }
 
 /**
  * What is wrong with the two together and with neither alone, such as a receiver of an LRU that the other removed. Also
- * what Checks says by a rule of before, which `instanceFindings` marks as known.
+ * what Checks says by a rule of before, which `instanceFindings` marks as known. It is told apart by its words, so a fault
+ * that was there is among them when a name in it is another one now: `caused` is false then. `renumbered` is `local` with
+ * the IDs that it has in the merged version.
  */
-export function wrongTogether(local: InstanceDesign, disk: InstanceDesign, merged: InstanceDesign): string[] {
-  const wrong = (d: InstanceDesign) => [...instanceFindings(d).filter((f) => f.level === 'Error').map((f) => ({ key: `${f.rule}/${f.about}`, text: f.text })), ...recordProblems(d).map((x) => ({ key: `${x.item}/${x.text}`, text: x.text }))];
+export function wrongTogether(local: InstanceDesign, disk: InstanceDesign, merged: InstanceDesign, renumbered: InstanceDesign): { text: string; caused: boolean }[] {
+  const wrong = (d: InstanceDesign) => [
+    // One finding can be about several transmissions. Of these, each counts by itself.
+    ...instanceFindings(d).filter((f) => f.level === 'Error').map((f) => { const [of, several, ...rest] = f.about.split('/'); return { key: `${f.rule}/${f.about}`, parts: (several ?? '').split('+').map((x) => [f.rule, of, x, ...rest].join('/')), text: f.text }; }),
+    ...recordProblems(d).map((x) => ({ key: `${x.item}/${x.text}`, parts: [`${x.item}/${x.about ?? x.text}`], text: x.text })),
+  ];
   const now = usesInstances(merged) ? wrong(merged) : [];
   if (!now.length) return [];
-  const known = new Set([local, disk].flatMap((d) => wrong(d).map((x) => `${x.key}/${x.text}`)));
-  return [...new Set(now.filter((x) => !known.has(`${x.key}/${x.text}`)).map((x) => x.text))];
+  const before = [local, disk].flatMap(wrong);
+  const known = new Set(before.map((x) => `${x.key}/${x.text}`));
+  const left = now.filter((x) => !known.has(`${x.key}/${x.text}`));
+  if (!left.length) return [];
+  const there = new Set([...before, ...(renumbered === local ? [] : wrong(renumbered))].flatMap((x) => x.parts));
+  const out = new Map<string, boolean>();
+  for (const x of left) out.set(x.text, !!out.get(x.text) || !x.parts.every((k) => there.has(k)));
+  return [...out].map(([text, caused]) => ({ text, caused }));
 }
 
 /** An LRU that went on to another revision, while the other person changed the one it had: it does not get that change. */
