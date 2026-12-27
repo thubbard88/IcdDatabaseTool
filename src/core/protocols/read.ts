@@ -4,6 +4,9 @@ import type { AddressRule, BusView, DelayRule, Reader, WirePart } from './types'
 /**
  * Reading settings and addresses, and the parts several protocols share. It imports nothing but types, so that an
  * entry can be loaded before anything that asks the registry.
+ *
+ * A setting holds what somebody typed, of any length. So a pattern starts once for each row of digits or spaces, `(?<!\d)`, and
+ * never has two ways to share out one row.
  */
 
 // ---------------------------------------------------------------------------
@@ -16,7 +19,7 @@ import type { AddressRule, BusView, DelayRule, Reader, WirePart } from './types'
  */
 export function parseBitRate(text: string): number | undefined {
   if (/(^|\s)[-−]\s*\d/.test(text)) return undefined;
-  const base = /(\d+)\s*(G)?BASE/i.exec(text);
+  const base = /(?<!\d)(\d+)\s*(G)?BASE/i.exec(text);
   if (base) return Number(base[1]) * (base[2] ? 1e9 : 1e6);
   const m = /(\d+(?:\.\d+)?)\s*([kMG])?(?:\s*(?:bit\/s|bits\/s|bps|baud|b\/s))?/i.exec(text.replace(/(\d)[ ,](?=\d{3}\b)/g, '$1'));
   if (!m) return undefined;
@@ -34,7 +37,7 @@ export const askUnit = (text: string) => `${text.trim()} has no unit. Type ${tex
 
 /** "50%" or "50" → 50. Undefined unless it is above 0 and at most 100. */
 export function parsePercent(text: string): number | undefined {
-  const m = /^\s*(\d+(?:\.\d+)?)\s*%?\s*$/.exec(text);
+  const m = /^\s*(\d+(?:\.\d+)?)\s*(?:%\s*)?$/.exec(text);
   const value = m ? Number(m[1]) : NaN;
   return value > 0 && value <= 100 ? value : undefined;
 }
@@ -46,9 +49,12 @@ export function parseMs(text: string): number | undefined {
   return value > 0 ? value : undefined;
 }
 
+/** Whether a text goes over more than one line. */
+export const hasLines = (text: string) => /[\n\r\u2028\u2029]/.test(text);
 /** A number, alone or followed by one of the given units. */
 export function quantity(text: string, unit: RegExp): number | undefined {
-  const m = /^(\d+(?:\.\d+)?)\s*(.*)$/.exec(text.trim());
+  const m = /^(\d+(?:\.\d+)?)\s*([^]*)$/.exec(text.trim());
+  if (m && hasLines(m[2])) return undefined;
   return m && (!m[2] || unit.test(m[2])) ? Number(m[1]) : undefined;
 }
 export const within = (n: number | undefined, ok: (n: number) => boolean) => (n !== undefined && ok(n) ? n : undefined);

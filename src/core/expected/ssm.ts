@@ -31,7 +31,7 @@ const partsOf = (t: string) => t.split(/[/()]|\bor\b/i).map(plain).filter(Boolea
 /** The codes that a layout tells, each with every text for it. */
 function matrixOf(f: Frame): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  for (const [, code, text] of (f.layout?.fields.find((x) => x.tag === 'SSM')?.detail ?? '').matchAll(/\b([01]{2})\s*=\s*([^·,;]+?)\s*(?=[·,;]|\b[01]{2}\s*=|$)/g)) out.set(code, [...(out.get(code) ?? []), text]);
+  for (const [, code, text] of (f.layout?.fields.find((x) => x.tag === 'SSM')?.detail ?? '').matchAll(/\b([01]{2})\s*=\s*([^·,;]*?[^·,;\s]|\s)\s*(?=[·,;]|\b[01]{2}\s*=|$)/g)) out.set(code, [...(out.get(code) ?? []), text]);
   return out;
 }
 

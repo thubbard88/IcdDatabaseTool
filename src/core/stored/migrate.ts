@@ -17,7 +17,7 @@ interface OldRealization {
 }
 
 /** "[FRAME ID]" and the like stood for an address nobody had chosen. */
-export const isPlaceholder = (address: string) => /^\s*(\[.*\])?\s*$/.test(address);
+export const isPlaceholder = (address: string) => /^\s*(?:\[.*\]\s*)?$/.test(address);
 
 /**
  * A realization used to hold one layout and one code entry for all its frames.

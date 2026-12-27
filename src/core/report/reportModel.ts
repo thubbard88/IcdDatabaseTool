@@ -628,5 +628,5 @@ export function sumText(f: Figures, which: 'nominal' | 'worst'): string | undefi
 /** "latency-report-ICD-MSG-0142-working-1a2b3c4d.pdf" */
 export function reportFileName(input: Pick<ReportInput, 'scope' | 'source' | 'filter'>, r: { snapshot: { checksum: string } }, extension: 'pdf' | 'csv'): string {
   const parts = ['latency-report', input.scope.id ?? '', isFiltered(input.filter) ? 'filtered' : '', input.source.kind === 'baseline' ? `baseline-${input.source.label}` : 'working', r.snapshot.checksum.slice(0, 8)];
-  return `${parts.map((x) => x.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '')).filter(Boolean).join('-')}.${extension}`;
+  return `${parts.map((x) => x.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|(?<!-)-+$/g, '')).filter(Boolean).join('-')}.${extension}`;
 }
