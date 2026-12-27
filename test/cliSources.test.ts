@@ -4,7 +4,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { run } from '../src/cli/run';
 import { EXIT } from '../src/cli/result';
 import { rename } from '../src/core/rename';
-import { emptyProject } from '../src/core/model/empty';
+import { project } from './sourcesFixture';
 import { sourceLoss, type NeedResult } from '../src/core/sourceLoss';
 import { setSourceNeed, type SourceNeedFields } from '../src/core/sourceNeeds';
 import type { Project } from '../src/core/model/types';
@@ -24,20 +24,7 @@ const need = (p: Project, f: Partial<SourceNeedFields> = {}): Project => {
   return r.project;
 };
 /** ADC-2 also receives what ADC-1 sends, so it may only pass it on. */
-function forwarding(): Project {
-  const can = base.buses[0];
-  const names = ['ADC-1', 'ADC-2', 'FCC-1'];
-  const sent = [{ from: 'ADC-1', to: ['ADC-2', 'FCC-1'] }, { from: 'ADC-2', to: ['FCC-1'] }];
-  return {
-    ...emptyProject(),
-    signals: [{ id: CAS, name: 'Airspeed', type: 'float' }],
-    buses: [can],
-    devices: names.map((id, i) => ({ id, uid: `ICD-DEV-000${i + 1}`, title: id, ports: [{ id: 'P1', name: 'CAN1', bus: can.name }], diagram: { x: 0, y: 0 } })),
-    messages: sent.map((_, i) => ({ id: `ICD-MSG-000${i + 1}`, name: `Air${i + 1}`, subsystemId: '', signalIds: [CAS], requirements: [] })),
-    realizations: sent.map((_, i) => ({ id: `R${i + 1}`, messageId: `ICD-MSG-000${i + 1}`, bus: can.name, title: '', frames: [{ id: `R${i + 1}-F1`, address: `0x${i + 1}`, rateHz: 50, payloadBytes: 8 }] })),
-    roles: Object.fromEntries(sent.map((x, i) => [`ICD-MSG-000${i + 1}`, Object.fromEntries([[x.from, 'P'], ...x.to.map((d) => [d, 'S'])])])),
-  } as Project;
-}
+const forwarding = () => project([{ signal: CAS, from: 'ADC-1', to: ['ADC-2', 'FCC-1'], on: ['A'] }, { signal: CAS, from: 'ADC-2', to: ['FCC-1'], on: ['A'] }]);
 
 const made: string[] = [];
 const folder = (p: Project) => { const f = folderOf(p); made.push(f); return f; };
@@ -46,7 +33,7 @@ const json = async (f: string, ...more: string[]) => { const r = await run(['sou
 
 const MET = need(base);
 const NOT_MET = need(base, { minimum: 2 });
-const UNKNOWN = need(forwarding(), { receiver: 'ICD-DEV-0003', losses: [] });
+const UNKNOWN = need(forwarding(), { receiver: 'ICD-DEV-3', losses: [] });
 
 describe('the exit code', () => {
   it('is 0 when every need is met', async () => {
@@ -64,11 +51,11 @@ describe('the exit code', () => {
   it('is 21 when it is unknown, and says why', async () => {
     const r = await run(['sources', folder(UNKNOWN)]);
     expect(r.code).toBe(EXIT.unassessed);
-    expect(r.stdout).toContain('Airspeed at FCC-1: unknown');
-    expect(r.stdout).toContain('ADC-2 also receives this signal, from ADC-1. It may only pass it on.');
+    expect(r.stdout).toContain(`${CAS} at FCC-1: unknown`);
+    expect(r.stdout).toContain(`ADC-2 receives ${CAS} from ADC-1 as well, so it may only pass it on.`);
   });
   it('is 20 when one need is not met and another unknown, and follows --fail-on', async () => {
-    const f = folder(need(UNKNOWN, { receiver: 'ICD-DEV-0002', nominal: 3 }));
+    const f = folder(need(UNKNOWN, { receiver: 'ICD-DEV-2', nominal: 3 }));
     expect((await run(['sources', f])).code).toBe(EXIT.failing);
     expect((await run(['sources', f, '--fail-on', 'unassessed'])).code).toBe(EXIT.unassessed);
     expect((await run(['sources', f, '--fail-on', 'none'])).code).toBe(EXIT.ok);
@@ -114,7 +101,7 @@ describe('the JSON', () => {
 describe('what is unknown in the JSON', () => {
   it('names the source and where it may have the value from', async () => {
     const r = await json(folder(UNKNOWN));
-    expect(r.needs[0].unknown).toEqual([{ kind: 'forwards', source: { id: 'ICD-DEV-0002', name: 'ADC-2' }, from: [{ id: 'ICD-DEV-0001', name: 'ADC-1' }], text: expect.stringContaining('It may only pass it on.') }]);
+    expect(r.needs[0].unknown).toEqual([{ kind: 'forwards', source: { id: 'ICD-DEV-2', name: 'ADC-2' }, from: [{ id: 'ICD-DEV-1', name: 'ADC-1' }], text: expect.stringContaining('it may only pass it on.') }]);
     expect(r.summary).toEqual({ needs: 1, met: 0, notMet: 0, unknown: 1 });
   });
 });
@@ -127,6 +114,19 @@ describe('a need of a baseline', () => {
     const f = folder(need(p, { signalId, receiver }));
     expect((await json(f)).needs).toHaveLength(1);
     expect((await json(f, '--baseline', '2.4')).needs).toEqual([]);
+  });
+});
+
+describe('validate', () => {
+  const found = async (f: string) => JSON.parse((await run(['validate', f, '--json', '--fail-on', 'rule:sources'])).stdout);
+  it('shows a need that is not met as an error of the rule sources', async () => {
+    const r = await found(folder(NOT_MET));
+    expect(r.exitCode).toBe(EXIT.failing);
+    expect(r.findings.filter((x: any) => x.rule === 'sources')).toEqual([expect.objectContaining({ level: 'Error', text: expect.stringContaining('left after the loss of') })]);
+  });
+  it('lists an unknown one as not assessed, and says nothing of a met one', async () => {
+    expect(JSON.stringify((await found(folder(UNKNOWN))).unassessed)).toContain('it may only pass it on.');
+    expect((await found(folder(MET))).findings.filter((x: any) => x.rule === 'sources')).toEqual([]);
   });
 });
 

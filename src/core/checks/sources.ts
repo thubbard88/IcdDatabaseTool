@@ -1,19 +1,16 @@
-import { deviceById, deviceOf, messageById, realizationById, signalById } from '../lookup';
+import { deviceById, deviceOf, signalById } from '../lookup';
 import type { Project, SourceNeed } from '../model/types';
 import { busByName, list } from '../routing';
-import type { Loss, LossResult, NeedProblem, NeedResult, Unknown } from '../sourceLoss';
-import { messageText, realizationText } from '../sources';
+import type { Loss, LossResult, NeedResult } from '../sourceLoss';
+import { AS_MODELLED, lossName, problemText, unknownText } from '../sourceWords';
 import { finding, rule } from './rule';
 import type { Finding, FindingTarget, Unassessed } from './types';
 
 /** Whether each LRU that needs a number of independent sources has them, also after one loss (issue #406, docs/design/source-loss.md). */
 
-/** Beside every result: it is no more than what the project models. */
-export const AS_MODELLED = 'Goes by the modelled connections only. This is no safety analysis.';
+export { AS_MODELLED };
 const FEW = 3;
 
-/** "CAN-A", or "the connection of ADC-L CAN 1 to CAN-A". */
-export const lossName = (l: Loss): string => (l.kind === 'connection' ? `the connection of ${l.device} ${l.name} to ${l.bus}` : l.id);
 /** By permanent IDs, so that a new name changes nothing. */
 function lossId(p: Project, l: Loss): string {
   const uid = (name: string) => deviceById(p, name)?.uid ?? name;
@@ -21,19 +18,6 @@ function lossId(p: Project, l: Loss): string {
   return l.kind === 'lru' ? `lru ${uid(l.id)}` : `bus ${busByName(p, l.id)?.id ?? l.id}`;
 }
 const some = (all: string[]) => (all.length > FEW + 1 ? `${all.slice(0, FEW).join(', ')} or ${all.length - FEW} more` : all.length > 1 ? `${all.slice(0, -1).join(', ')} or ${all.at(-1)}` : all[0]);
-
-const PROBLEMS: Record<NeedProblem, (n: SourceNeed) => string> = {
-  signal: (n) => `The signal ${n.signalId} does not exist.`,
-  receiver: (n) => `The LRU ${n.receiver} does not exist.`,
-  counts: (n) => `${n.nominal} sources, and ${n.minimum} left after a loss, make no sense together. Both have to be whole numbers from 1 up, and the second no higher than the first.`,
-  twice: () => 'This LRU has more than one need for this signal. Keep one of them.',
-};
-
-function reason(p: Project, name: string, u: Unknown): string {
-  if (u.kind === 'forwards') return `${u.source} receives ${name} from ${list(u.from)} as well, so it may only pass it on. If it makes the value itself, say so with a reason in the need.`;
-  if (u.kind === 'frame') return `No frame of ${list(u.realizations.map((id) => { const r = realizationById(p, id); return r ? realizationText(p, r) : id; }))} says that it holds ${name}.`;
-  return `Several LRUs publish ${list(u.messages.map((id) => { const m = messageById(p, id); return m ? messageText(p, m) : id; }))}, so nobody can tell which of them sends it.`;
-}
 
 const signalTarget = (p: Project, n: SourceNeed): FindingTarget => { const s = signalById(p, n.signalId); return s ? { label: s.name, action: 'Open', screen: 'signals', param: s.id } : { label: 'Signals', action: 'Open', screen: 'signals' }; };
 const lru = (id: string): FindingTarget => ({ label: id, action: 'Open', screen: 'devices', param: id });
@@ -78,7 +62,7 @@ function notKnown(p: Project, x: NeedResult, n: SourceNeed, receiver: string): U
   const s = signalById(p, n.signalId)!;
   return {
     item: `${s.name} at ${receiver}`, about: n.id, where: 'signals', param: s.id,
-    text: `It is not known whether ${receiver} has the sources that it needs. ${[...new Set(x.unknown.map((u) => reason(p, s.name, u)))].join(' ')} ${AS_MODELLED}`,
+    text: `It is not known whether ${receiver} has the sources that it needs. ${[...new Set(x.unknown.map((u) => unknownText(p, s.name, u)))].join(' ')} ${AS_MODELLED}`,
     gap: 'sources that may not be independent',
   };
 }
@@ -99,7 +83,7 @@ export const sources = rule({
       }));
       const gone = (n.own ?? []).filter((o) => !deviceOf(p, o.device)).map((o) => o.device);
       if (gone.length) bad(`${n.id}/own`, `The need says that ${list(gone)} makes the value itself, and no such LRU exists.`);
-      if (x.problems.length || receiver === undefined) bad(n.id, `The need for independent sources cannot be judged. ${x.problems.map((k) => PROBLEMS[k](n)).join(' ')}`);
+      if (x.problems.length || receiver === undefined) bad(n.id, `The need for independent sources cannot be judged. ${x.problems.map((k) => problemText(n, k)).join(' ')}`);
       else if (x.state === 'not met') add(notMet(p, x, n, receiver));
       else if (x.state === 'unknown') unassessed.push(notKnown(p, x, n, receiver));
     });
