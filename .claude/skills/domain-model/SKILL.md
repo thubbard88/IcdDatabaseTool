@@ -38,7 +38,9 @@ Where two layers disagree, there is something to mend. Checks and Timing compare
 
 | | In memory, for the program | As stored |
 |---|---|---|
-| Reference to an LRU or bus | its name (`FCC-A`). `uid` holds the ID | its ID (`ICD-DEV-0004`) |
+| Reference to an LRU or bus | its name (`FCC-A`) | its ID (`ICD-DEV-0004`) |
+| The LRU itself | `id` is the **name**, `uid` the permanent ID | `id` is the ID, `name` the name |
+| The bus itself | `name`, and `id` is the permanent ID | the same |
 | Messages | with content, roles and whole frames | definitions, messages, subscriptions, realizations, in `records` |
 
 `named()` / `stored()` in `src/core/stored/names.ts` and `opened()` / `kept()` in `src/core/stored/records.ts` go between them. What is worked out must not be changed by hand: `ChangedDirectlyError` says that somebody did.

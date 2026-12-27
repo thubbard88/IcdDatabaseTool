@@ -47,7 +47,7 @@ TypeScript (strict), React 19 page in a webview, a Node host in the editor, a co
 
 ## Words
 
-Texts are for engineers who are not native speakers: short sentences, common words, no idioms. The same holds for comments and docs. One word for one thing, held by `test/oneWordOnly.test.ts`:
+Texts are for engineers who are not native speakers: short sentences, common words, no idioms. The same holds for comments and docs. One word for one thing. `test/oneWordOnly.test.ts` finds most words that were given up:
 
 | On screen | In the code, never on screen |
 |---|---|

@@ -10,7 +10,7 @@ Read `docs/design/session.md` (who owns which state, what must always hold) and 
 ## The course of a save
 
 1. **Page:** edits are in the working copy (`src/webview/model/workingCopy.ts`). A save sends what differs from the version that it began from, a *change set*.
-2. **Host:** `src/extension/session.ts` and `src/extension/saving.ts` make the project from it. `src/extension/storing.ts` is the only way to storage.
+2. **Host:** `src/extension/session.ts` and `src/extension/saving.ts` make the project from it. `src/extension/storing.ts` is the only way to store a change.
 3. **Storage** takes its lock, finds out what is stored now, and calls back. `src/core/together.ts` puts the edits on top. Storage knows no rule about merging, and the core knows no file.
 4. Only what differs is written, all of it or nothing. Then the page is told `saved`.
 

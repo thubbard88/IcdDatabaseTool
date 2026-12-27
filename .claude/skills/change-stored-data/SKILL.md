@@ -18,7 +18,7 @@ People keep these files for years, in Git, with releases that others build on. A
 | keep it and lose nothing by not knowing it | an optional field. No new format |
 | misread the project, or release something wrong | it has to refuse. The way is in `src/storage/newerForms.ts` and `src/storage/layout.ts` |
 
-Read those two files and `docs/data-format.md` as they are now: they hold the present number and the way to add to it. Look in `git log` for the last thing that was added in the same way, and do it alike.
+Read those two files and `docs/data-format.md` as they are now: they hold the present number and the way to add to it. Software endpoints, bindings and symbol lists have a format number of their own, in `src/storage/integrationFiles.ts`. Look in `git log` for the last thing that was added in the same way, and do it alike.
 
 ## Rules
 

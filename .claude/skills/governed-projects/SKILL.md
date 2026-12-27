@@ -17,13 +17,13 @@ Read in this order: `docs/approvals.md` (for users), `docs/design/governed-proje
 | Which piece comes when, in an installation and an upgrade | `src/storage/postgresProtection.ts` |
 | Taking a project over, and updates | `src/storage/postgresMoveOver.ts` |
 | The workbench as a client | `src/storage/postgresGoverned.ts`, `src/core/governed.ts` |
-| Screens | `src/webview/components/governed/` |
+| Screens | `src/webview/components/governed/`, `src/webview/components/ApprovalsPanel.tsx`, `src/webview/components/prepareRelease/` |
 
 ## Rules
 
 - **The server trusts nothing that a client says.** A user can connect with any SQL console. A rule that only the page keeps is no rule.
 - **A form that has shipped is never changed**, not even a space. Its SQL is in `test/governed/installed`. Something new is the next form, with an upgrade that an administrator runs. A cut-off upgrade leaves the old one whole.
-- Every function sets its own `search_path`, says who may execute it, and takes locks in one order.
+- A new function sets its own `search_path`, says who may execute it, and takes locks in the order of the others.
 - When something about the protection is not as it should be, nothing is approved or released, and the message says what to do.
 - A change of the design, of an accepted warning or of the rules ends the approvals.
 - **The administrator of the database is trusted**, and the texts say so: "protected against changes by users". Never "tamper-proof".
