@@ -1,13 +1,13 @@
 import { oneByOne, refTo } from './stored/names';
 import { carriedOver, namesFor, recordsBehind, referring } from './stored/records';
-import type { Frame, Message, Project, Realization, Role } from './model/types';
+import type { Connector, DiscreteLink, Frame, Message, Project, Realization, Role } from './model/types';
 import { carried } from './bindings/follow';
 import { addMessage, addTransmission, messagesRead, realizationsRead, removeMessage as withoutMessage, removeTransmissions, setMessage, setRows, setTransmission } from './instances/present';
 import type { DefinitionRevision, Records } from './instances/types';
 
 /**
- * The one door for edits of roles, messages and what they are sent on. Nothing
- * else puts these into a project, so what is stored behind them can change
+ * The one door for edits of roles, messages and what they are sent on, and of
+ * discrete links and connectors. Nothing else puts these into a project, so what is stored behind them can change
  * without a change to whoever edits. See step 3 in section 8 of
  * docs/design/redundancy.md. `npm run typecheck` finds a writer that goes past.
  *
@@ -198,3 +198,23 @@ export const editEncoding = (p: Project, at: Which<Realization>, _reach: Reach, 
 export const setFrame = (p: Project, frameId: string, reach: Reach, change: Partial<Omit<Frame, 'id'>>): Project =>
   editEncoding(p, (r) => r.frames.some((f) => f.id === frameId), reach, (frames) => frames.map((f) =>
     (f.id === frameId ? (Object.fromEntries(Object.entries({ ...f, ...change }).filter(([, v]) => v !== undefined)) as unknown as Frame) : f)));
+
+// ---------------------------------------------------------------------------
+// Discrete links and connectors (issue 408). They are stored as they are read, so these only put them into the project.
+
+type Wires = { discreteLinks?: DiscreteLink[]; connectors?: Connector[] };
+const wire = (p: Project, change: Wires): Project => ({ ...p, ...(change as Partial<Pick<Project, keyof Wires>>) });
+
+/** The link in the place of `old`, or at the end when it is a new one. */
+export const putDiscreteLink = (p: Project, old: DiscreteLink | undefined, link: DiscreteLink): Project =>
+  wire(p, { discreteLinks: old ? p.discreteLinks.map((l) => (l === old ? link : l)) : [...p.discreteLinks, link] });
+export const editDiscreteLinks = (p: Project, change: (l: DiscreteLink) => DiscreteLink): Project => wire(p, { discreteLinks: p.discreteLinks.map(change) });
+export const removeDiscreteLinks = (p: Project, gone: (l: DiscreteLink) => boolean): Project => wire(p, { discreteLinks: p.discreteLinks.filter((l) => !gone(l)) });
+/** The whole list, as an import of a spreadsheet works it out. */
+export const setDiscreteLinks = (p: Project, discreteLinks: DiscreteLink[]): Project => wire(p, { discreteLinks });
+
+export const addConnectors = (p: Project, added: Connector[]): Project => wire(p, { connectors: [...p.connectors, ...added] });
+export const editConnectors = (p: Project, change: (c: Connector) => Connector): Project => wire(p, { connectors: p.connectors.map(change) });
+export const removeConnectors = (p: Project, gone: (c: Connector) => boolean): Project => wire(p, { connectors: p.connectors.filter((c) => !gone(c)) });
+/** The whole list, as an import of a spreadsheet works it out. */
+export const setConnectors = (p: Project, connectors: Connector[]): Project => wire(p, { connectors });

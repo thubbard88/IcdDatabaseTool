@@ -12,6 +12,7 @@ import { useProject } from '../../model/store';
 import type { Connector, ConnectorType, PinDef, Project } from '../../../core/model/types';
 import { differs, useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
+import { addConnectors, editConnectors } from '../../../core/designEdits';
 
 /** Interfaces that are not buses, with their face colours. */
 const EXTRA_IFACES: Record<string, string> = { Power: '#f28b8b', Shield: 'var(--nav)' };
@@ -65,7 +66,7 @@ export function Pins({ param }: { param?: string }) {
   const changeConn = (fn: (c: Connector) => Partial<Connector>) => {
     if (!conn) return;
     const { dev: d, ref } = conn;
-    update((p) => ({ ...p, connectors: p.connectors.map((c) => (c.dev === d && c.ref === ref ? { ...c, ...fn(c) } : c)) }));
+    update((p) => editConnectors(p, (c) => (c.dev === d && c.ref === ref ? { ...c, ...fn(c) } : c)));
     setMsg(null);
   };
 
@@ -91,7 +92,7 @@ export function Pins({ param }: { param?: string }) {
     let n = 1;
     while (mine.some((x) => x.ref === 'J' + n)) n += 1;
     const x: Connector = { dev, ref: 'J' + n, type: 'DE-9', gender: 'pin', pins: {} };
-    update((p) => ({ ...p, connectors: [...p.connectors, x] }));
+    update((p) => addConnectors(p, [x]));
     setSelRef(x.ref);
     setPinSel('1');
     setMsg({ text: `${x.ref} added as a DE-9. Choose its type below.`, bad: false });
@@ -113,10 +114,7 @@ export function Pins({ param }: { param?: string }) {
       input.value = '';
       const text = String(r.result);
       const { done, skipped } = importPinsCsv(text, okIds, conn.pins);
-      update((p) => ({
-        ...p,
-        connectors: p.connectors.map((c) => (c.dev === target.dev && c.ref === target.ref ? { ...c, pins: importPinsCsv(text, okIds, c.pins).pins } : c)),
-      }));
+      update((p) => editConnectors(p, (c) => (c.dev === target.dev && c.ref === target.ref ? { ...c, pins: importPinsCsv(text, okIds, c.pins).pins } : c)));
       setMsg({ text: `${done} pins imported${skipped ? `, ${skipped} rows skipped because this connector has no such pin` : ''}.`, bad: skipped > 0 });
     };
     r.onerror = () => setMsg({ text: 'Could not read that file.', bad: true });

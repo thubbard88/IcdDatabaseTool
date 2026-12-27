@@ -1,11 +1,12 @@
 import { NUMBERS } from './newNumbers';
 import { settled } from './stored/names';
-import type { Bus, Connector, Device, Discrete, DiscreteLink, PinDef, PortType, Project } from './model/types';
+import type { Bus, Connector, Design, Device, Discrete, DiscreteLink, PinDef, PortType, Project } from './model/types';
 import { attachDevice, busNameProblem, detachDevice, diagramFor, portProblem } from './busEdit';
 import { contactIds, EMPTY_PIN } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';
 import { same } from './diff';
 import { compareLimits, quantityOf, readLimit, RECEIVER, SOURCE } from './discreteLevels';
+import { addConnectors, editConnectors, editDiscreteLinks, putDiscreteLink, removeDiscreteLinks } from './designEdits';
 import { directionOf, endpointsOf, typeOf, wiringFaults } from './ports';
 import { carriesLevels } from './protocols';
 import { busByName, deviceById, devicesOn, isAttached, plural } from './routing';
@@ -86,7 +87,7 @@ const plain = (name: string) => inner(name).replace(/[\s_]+/g, ' ').toLowerCase(
 
 /** A new ID for a discrete, that none ever had: also none committed, baselined or since removed. */
 export function nextDiscreteId(p: Project, from = NUMBERS): string {
-  const part = (d: Pick<Project, 'buses' | 'discreteLinks'>) => [d.buses.map((b) => b.id), d.discreteLinks];
+  const part = (d: Pick<Design, 'buses' | 'discreteLinks'>) => [d.buses.map((b) => b.id), d.discreteLinks];
   const seen = JSON.stringify([part(p), part(p.committed), p.baselines.map((b) => b.snapshot && part(b.snapshot)), p.history.map((h) => h.changes),
     // A name that is kept for one that is gone would be that of the new one.
     p.signalBindings]);
@@ -158,11 +159,9 @@ export function formOf(p: Project, id: string): DiscreteForm | undefined {
   };
 }
 
-const freeing = (p: Project, taken: (c: Connector, id: string) => boolean): Project => ({
-  ...p, connectors: p.connectors.map((c) => {
-    const left = Object.entries(c.pins).filter(([id]) => !taken(c, id));
-    return left.length === Object.keys(c.pins).length ? c : { ...c, pins: Object.fromEntries(left) };
-  }),
+const freeing = (p: Project, taken: (c: Connector, id: string) => boolean): Project => editConnectors(p, (c) => {
+  const left = Object.entries(c.pins).filter(([id]) => !taken(c, id));
+  return left.length === Object.keys(c.pins).length ? c : { ...c, pins: Object.fromEntries(left) };
 });
 
 /** The project with one discrete taken off its link and its pins free. The link stays, even with nothing on it. */
@@ -176,7 +175,7 @@ export function without(p: Project, id: string | undefined): Project {
     return own ? [`${link[side]}|${own.ref}|${own.pin}`] : [];
   });
   const q = freeing(p, (c, pin) => mine.includes(`${c.dev}|${c.ref}|${pin}`));
-  return { ...q, discreteLinks: p.discreteLinks.map((l) => (l === link ? { ...l, discretes: l.discretes.filter((d) => d !== discrete) } : l)) };
+  return editDiscreteLinks(q, (l) => (l === link ? { ...l, discretes: l.discretes.filter((d) => d !== discrete) } : l));
 }
 
 const against = (side: Side): PortType['direction'] => (side === 'from' ? 'Receive' : 'Transmit');
@@ -249,19 +248,16 @@ function addPin(p: Project, f: DiscreteForm, side: Side, bus: string, before: Pr
   const chosen = old && oldName !== undefined && (oldName === bracketed(f.name) || !new RegExp(`^${pinName(oldName)}(_\\d+)?$`).test(old[0])) ? old[0] : '';
   const goes = pinText(other) ? `${other.device} ${pinText(other)}` : '';
   const made: Connector[] = e.connector === NEW ? [{ dev: e.device, ref, type: e.newType, gender: 'pin', pins: {} }] : [];
-  return {
-    ...p,
-    connectors: [...p.connectors, ...made].map((c) => {
-      if (c.dev !== e.device || c.ref !== ref) return c;
-      // Two pins of a connector may not share a name.
-      const names = new Set(Object.values(c.pins).map((x) => x[0]));
-      const base = chosen || pinName(f.name);
-      let name = base;
-      for (let n = 2; names.has(name); n++) name = `${base}_${n}`;
-      const pin: PinDef = [name, bus, old?.[2] || (side === 'from' ? 'Out' : 'In'), old?.[3] ?? EMPTY_PIN[3], old && sameEnd(f.own![far], other) ? old[4] : goes];
-      return { ...c, pins: { ...c.pins, [e.pin]: pin } };
-    }),
-  };
+  return editConnectors(addConnectors(p, made), (c) => {
+    if (c.dev !== e.device || c.ref !== ref) return c;
+    // Two pins of a connector may not share a name.
+    const names = new Set(Object.values(c.pins).map((x) => x[0]));
+    const base = chosen || pinName(f.name);
+    let name = base;
+    for (let n = 2; names.has(name); n++) name = `${base}_${n}`;
+    const pin: PinDef = [name, bus, old?.[2] || (side === 'from' ? 'Out' : 'In'), old?.[3] ?? EMPTY_PIN[3], old && sameEnd(f.own![far], other) ? old[4] : goes];
+    return { ...c, pins: { ...c.pins, [e.pin]: pin } };
+  });
 }
 
 /* ---------- Electrical characteristics ---------- */
@@ -436,7 +432,7 @@ export function saveDiscrete(before: Project, f: DiscreteForm): Project {
   const place = was && was.link.bus === bus ? was.link.discretes.indexOf(was.discrete) : old?.discretes.length ?? 0;
   const link: DiscreteLink = { bus, from: from.id, to: to.id, discretes: [...(old?.discretes ?? [])], source: rows('source'), receiver: rows('receiver') };
   link.discretes.splice(place, 0, discrete);
-  q = { ...q, discreteLinks: old ? q.discreteLinks.map((l) => (l === old ? link : l)) : [...q.discreteLinks, link] };
+  q = putDiscreteLink(q, old, link);
   const left = emptied(p, f);
   if (left && !removal(q, left)?.inUse.length) q = removeDiscrete(q, left);
   return same(q, before) ? before : q;
@@ -492,5 +488,5 @@ export function removeDiscrete(p: Project, bus: string, id?: string): Project {
   if (!out.whole) return without(p, id);
   const link = p.discreteLinks.find((l) => l.bus === bus)!;
   const q = [link.from, link.to].reduce((x, dev) => detachDevice(x, bus, dev), freeing(p, linkPin(link)));
-  return keepRemoved(p, { ...q, buses: q.buses.filter((b) => b.name !== bus), discreteLinks: q.discreteLinks.filter((l) => l !== link) });
+  return keepRemoved(p, removeDiscreteLinks({ ...q, buses: q.buses.filter((b) => b.name !== bus) }, (l) => l === link));
 }
