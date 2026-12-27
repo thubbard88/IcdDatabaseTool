@@ -79,9 +79,9 @@ describe('the fleet upgrade', () => {
     expect(screen.getAllByRole<HTMLInputElement>('checkbox').map((x) => x.checked)).toEqual([false, false, false]);
     expect(button('Upgrade 0 LRUs').disabled).toBe(true);
     expect(rows().map((r) => [...r.children].map((c) => c.textContent))).toEqual([
-      ['ADC-L', '1.2', '1.3', 'FCC-1 and FCC-2', expect.stringMatching(/^\d+ bindings$/)],
-      ['ADC-C', '1.2', '1.3', 'FCC-2 and FCC-3', expect.stringMatching(/^\d+ bindings$/)],
-      ['ADC-R', '1.2', '1.3', 'FCC-3 and FCC-4', expect.stringMatching(/^\d+ bindings$/)],
+      ['ADC-L', '1.2', '1.3', 'FCC-1 and FCC-2', expect.stringMatching(/^\d+ names at \d+ LRUs?$/)],
+      ['ADC-C', '1.2', '1.3', 'FCC-2 and FCC-3', expect.stringMatching(/^\d+ names at \d+ LRUs?$/)],
+      ['ADC-R', '1.2', '1.3', 'FCC-3 and FCC-4', expect.stringMatching(/^\d+ names at \d+ LRUs?$/)],
     ]);
     fireEvent.click(button('Select all'));
     expect(button('Upgrade 3 LRUs')).toBeTruthy();

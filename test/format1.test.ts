@@ -22,9 +22,17 @@ const anyVersion = (text: string) => text.replace(/(ICD Workbench) \d+\.\d+\.\d+
 /** For the same reason those two devices were listed with the signals of every message. The one message that they do receive has these. */
 const RECEIVED = /^ICD-SIG-061[123568],/;
 const mendedSoftware = (devices: [string, string[]][]) => devices.map(([id, lines]) => [id, ['constructor', '__proto__'].includes(id) ? lines.filter((x) => !x.startsWith('ICD-SIG-') || RECEIVED.test(x)) : lines]);
+/** The warning about unmapped signals names Flight software, and leads to Fill many there (#385). The recorded answers have neither. An acceptance keeps the words that were accepted. */
+const asFill = (v: unknown): unknown => {
+  if (typeof v === 'string') return v.replace(/(signals are not mapped to )software\./g, '$1Flight software.');
+  if (Array.isArray(v)) return v.map(asFill);
+  if (!v || typeof v !== 'object' || 'reviewer' in v) return v;
+  const made = Object.fromEntries(Object.entries(v).map(([key, x]) => [key, asFill(x)]));
+  return made.rule === 'unmapped' && Array.isArray(made.targets) ? { ...made, targets: made.targets.map((t: object) => ({ ...t, target: { show: 'fill' } })) } : made;
+};
 const answers = (file: string) => {
   const was = sameOrder(JSON.parse(anyVersion(inWords(mended(readFileSync(file, 'utf8')))))) as Record<string, unknown>;
-  return { ...was, software: mendedSoftware(was.software as [string, string[]][]) };
+  return { ...was, checks: asFill(was.checks), software: mendedSoftware(was.software as [string, string[]][]) };
 };
 const answersNow = (p: ReturnType<typeof openFormat1>) => withoutIncomplete(sameOrder(JSON.parse(anyVersion(JSON.stringify(formatAnswers(p))))) as Record<string, unknown>);
 /** A subscription to a message that is not defined is reported since #307, which no recorded answer has. All else of the checks is compared. */
