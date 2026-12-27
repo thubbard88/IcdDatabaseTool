@@ -330,7 +330,18 @@ The open project took 27 MB of memory, and the program that measured used 3.8 GB
 
 When several people save at the very same moment, one is let through and the others start again on what that one saved. No edit was lost, but the last of four can wait half a minute at this size, all in one process. That is so for commits and for whole saves. Edits go on top of what the others stored, and in a database only the records that changed are read and written (#388). For a folder the workbench gives up after 2 seconds with "Another program is saving to this folder"; the measurement waited longer.
 
-This is storage and calculation only. The time the screens need to draw, the network between a computer and its database, and projects larger than this were not measured.
+A slow network makes a save to PostgreSQL slower, as the workbench and the server speak 13 or 14 times for each. Measured in the same project on an Apple M4 Pro, with an embedded database and a connection that waits, 27 December 2026:
+
+| Time to the server and back | One save | On top of somebody else's save | The others wait for it |
+|---|---|---|---|
+| under 1 ms | 0.16 s | 0.29 s | 0.14 s |
+| 20 ms | 0.5 s | 0.7 s | 0.3 s |
+| 50 ms | 1.0 s | 1.2 s | 0.6 s |
+| 100 ms | 1.7 s | 2.0 s | 1.0 s |
+
+So when four people save at the same moment over a network with 100 ms, the last one waits for about 5 s. Opening a project over a slow network, and governed projects, were not measured.
+
+This is storage and calculation only. The time the screens need to draw, and projects larger than this were not measured.
 
 `npm run benchmark` repeats it. CI does so for each change, and fails when a step takes longer than its limit in `scripts/benchmark.limits.json`. On the slowest of GitHub's computers, opening a folder can be over its limit.
 
