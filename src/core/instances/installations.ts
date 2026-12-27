@@ -41,8 +41,9 @@ export const install = (d: InstanceDesign, x: NewInstallation, newId: NewId): Ed
   settle(next, device, newId, notes);
 });
 
-/** Moves the given LRUs, and no other, to another revision of the interface they have. */
-export const upgrade = (d: InstanceDesign, devices: string[], revisionId: string, newId: NewId): Edited => edit(d, (next, notes) => {
+/** Moves the given LRUs, and no other, to another revision of the interface they have. `prepare` settles what the revision has no place for, on the copy that is moved. */
+export const upgrade = (d: InstanceDesign, devices: string[], revisionId: string, newId: NewId, prepare?: (next: InstanceDesign) => void): Edited => edit(d, (next, notes) => {
+  prepare?.(next);
   const owner = next.interfaces.find((x) => x.revisions.some((r) => r.id === revisionId));
   for (const id of devices) {
     const device = deviceOf(next, id);

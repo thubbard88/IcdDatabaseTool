@@ -3,6 +3,8 @@ import { position } from '../layout';
 import { limitsText } from '../expected/limits';
 import { list } from '../routing';
 import { canonical } from '../sha256';
+import { fieldsOfPart, partsOf, pinOfField, WIRE_FIELD, type Part } from './hardware';
+import { fieldText, labelOf, valueText } from './hardwareUse';
 import type { DefinitionRevision, Encoding, InstanceDesign, InterfaceRevision } from './types';
 import { definitionRevision } from './values';
 
@@ -16,6 +18,8 @@ export interface Compared {
   revisions: string[];
   meaning: string[];
   packing: string[];
+  /** What it says of connectors, discretes and analog ends. */
+  hardware: string[];
 }
 
 const value = (x: unknown) => (x === undefined || x === '' ? 'not stated' : String(x));
@@ -76,9 +80,67 @@ function definitions(out: Compared, d: InstanceDesign, a: DefinitionRevision, b:
   for (const [x, y] of both) frames(out, d, `${name}${b.encodings.length > 1 ? `, ${y.name ?? y.id}` : ''}`, x, y);
 }
 
+const KIND = { connector: 'connector', source: 'output', receiver: 'input' } as const;
+const kindOf = (p: Part) => (p.kind === 'connector' ? KIND.connector : `${p.kind} ${KIND[p.side]}`);
+/** Parts, modes, wires and contacts, which keep their IDs too, or are known by their label on the connector. */
+function hardwareLines(d: InstanceDesign, a: InterfaceRevision, b: InterfaceRevision): string[] {
+  const out: string[] = [];
+  const [was, is] = [partsOf(a.hardware), partsOf(b.hardware)];
+  const refs = (parts: Part[]) => (id: string) => { const c = parts.find((p) => p.id === id); return c?.kind === 'connector' ? c.ref : id; };
+  const [had, has] = [refs(was), refs(is)];
+  const parts = matched(was, is);
+  for (const p of parts.gone) out.push(`The ${kindOf(p)} ${p.name} is gone.`);
+  for (const p of parts.added) out.push(`A new ${kindOf(p)} ${p.name}${p.kind === 'connector' ? '' : ` at ${p.port}`}.`);
+  for (const [x, y] of parts.both) {
+    const said = out.length;
+    const say = (text: string) => { out.push(`${y.name}: ${text}`); };
+    const turns = (what: string, p: string, q: string) => { if (p !== q) say(`${what} ${p} becomes ${q}.`); };
+    if (x.name !== y.name) out.push(`${x.name} is renamed to ${y.name}.`);
+    const values = (from: ReturnType<typeof fieldsOfPart>, to: typeof from, where: string) => {
+      for (const f of new Set([...(from?.keys() ?? []), ...(to?.keys() ?? [])])) if (!pinOfField(f) && !(y.kind === 'discrete' && WIRE_FIELD.test(f)) && canonical(from?.get(f) ?? '') !== canonical(to?.get(f) ?? '')) turns(`${where}${fieldText(y, f)}`, valueText(x.kind, f, from?.get(f), had), valueText(y.kind, f, to?.get(f), has));
+    };
+    if (x.kind === 'connector' && y.kind === 'connector') {
+      turns('it is called', x.ref, y.ref);
+      values(fieldsOfPart(x), fieldsOfPart(y), '');
+      for (const c of new Set([...Object.keys(x.pins), ...Object.keys(y.pins)])) if (canonical(x.pins[c] ?? null) !== canonical(y.pins[c] ?? null)) turns(labelOf('connector', `pins.${c}`), valueText('connector', `pins.${c}`, x.pins[c]), valueText('connector', `pins.${c}`, y.pins[c]));
+    } else if (x.kind !== 'connector' && y.kind !== 'connector') {
+      turns('the port', x.port, y.port);
+      if (x.side !== y.side) say(`it is an ${KIND[y.side]} now.`);
+      const modes = matched<{ id: string; name: string }>(x.modes, y.modes);
+      for (const m of modes.gone) say(`the mode ${m.name} is gone.`);
+      for (const m of modes.added) say(`a new mode ${m.name}.`);
+      for (const [m, n] of modes.both) {
+        turns('the mode', m.name, n.name);
+        values(fieldsOfPart(x, m.id), fieldsOfPart(y, n.id), y.modes.length > 1 ? `${n.name}, ` : '');
+        const signal = (p: Part, id: string) => { const s = p.kind === 'analog' ? p.modes.find((z) => z.id === id)?.scaling?.signalId : undefined; return s === undefined ? undefined : d.signals.find((z) => z.id === s)?.name ?? s; };
+        const [s, t] = [signal(x, m.id), signal(y, n.id)];
+        if (s !== undefined && t !== undefined) turns('the scaling is for', s, t);
+      }
+    }
+    if (x.kind === 'discrete' && y.kind === 'discrete') {
+      const wires = matched(x.wires, y.wires);
+      for (const w of wires.gone) say(`the wire ${w.name} is gone.`);
+      for (const w of wires.added) say(`a new wire ${w.name}.`);
+      for (const [v, w] of wires.both) {
+        turns('the wire', v.name, w.name);
+        const of = y.wires.length > 1 ? `${w.name}, ` : '';
+        for (const f of ['activeState', 'unpowered'] as const) turns(`${of}${labelOf('discrete', `W.${f}`)}`, valueText('discrete', `W.${f}`, v[f]), valueText('discrete', `W.${f}`, w[f]));
+        const contact = (z: typeof v, name: typeof had) => (z.contact ? `${name(z.contact.connector)}-${z.contact.pin}` : 'not stated');
+        turns(`${of}contact`, contact(v, had), contact(w, has));
+      }
+    }
+    const [more, less] = [[y, x], [x, y]].map(([p, q]) => p.configurable.filter((f) => !q.configurable.includes(f)).map((f) => `"${fieldText(p, f)}"`));
+    if (more.length) say(`an LRU may now set ${list(more)} for itself.`);
+    if (less.length) say(`an LRU may no longer set ${list(less)} for itself.`);
+    // Whatever else differs is not left unsaid.
+    if (out.length === said && canonical(x) !== canonical(y)) say('other details differ.');
+  }
+  return out;
+}
+
 /** From one interface revision to another of the same interface, with the message definitions each names. */
 export function compareRevisions(d: InstanceDesign, a: InterfaceRevision, b: InterfaceRevision): Compared {
-  const out: Compared = { revisions: [], meaning: [], packing: [] };
+  const out: Compared = { revisions: [], meaning: [], packing: [], hardware: hardwareLines(d, a, b) };
   const named = (id: string) => { const r = definitionRevision(d, id); return r ? `${r.name} ${r.label}` : id; };
   if (canonical(a.typeIds) !== canonical(b.typeIds)) out.meaning.push('It runs on other hardware.');
   const outputs = matched(a.outputs, b.outputs);

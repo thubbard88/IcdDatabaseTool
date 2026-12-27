@@ -69,6 +69,9 @@ export function hardwareFindings(d: InstanceDesign): HardwareFinding[] {
   const idOf = (ref: string) => devices.get(ref)?.id ?? ref;
   const say = (rule: HardwareFinding['rule'], level: HardwareFinding['level'], item: string, about: string, text: string, device: string, realization?: string) => { out.push({ rule, level, item, about, text, device: idOf(device), ...(realization ? { realization } : {}) }); };
 
+  const types = new Map(d.deviceTypes?.map((t) => [t.id, t]));
+  const wired = new Map<string, string>([...d.realizations.map((r) => [`realizations/${r.id}`, r.bus] as const), ...d.discreteLinks.map((l) => [`discreteLinks/${l.bus}`, l.bus] as const)]);
+  const same = new Map<string, string>();
   for (const x of usesOf(d)) {
     const realization = x.kind === 'analog' ? x.at.split('/')[1] : undefined;
     const item = x.kind === 'connector' ? `${nameOf(x.device)} ${x.item}` : x.item;
@@ -76,6 +79,19 @@ export function hardwareFindings(d: InstanceDesign): HardwareFinding[] {
     const part = h.unit(x.device)?.part(x.use.of, x.kind);
     if (lost !== undefined) say('reference', 'Error', item, `${x.at}/part`, `${item} at ${nameOf(x.device)} is ${lost} of a description, and the description of the LRU does not have that. So its values are not known.`, x.device, realization);
     if (!part) continue;
+    if (part.kind === 'connector') {
+      const first = same.get(`${x.device}|${part.id}`);
+      if (first !== undefined) say('hardware', 'Error', item, `${x.at}/twice`, `${first} and ${x.item} at ${nameOf(x.device)} are both ${part.ref} of its description.`, x.device);
+      else same.set(`${x.device}|${part.id}`, x.item);
+    } else {
+      const unit = h.unit(x.device)!;
+      const { name, bus } = unit.port(part.port);
+      const device = devices.get(x.device);
+      const on = wired.get(x.at.split('/').slice(0, 2).join('/'));
+      if (on !== undefined && bus !== on) say('hardware', 'Error', item, `${x.at}/wiring`, `${item} at ${nameOf(x.device)} is ${part.name}, which is at the port ${name}. That port is not wired to it.`, x.device, realization);
+      const way = types.get(device?.typeId ?? '')?.ports.find((p) => p.id === part.port)?.direction;
+      if (way === (part.side === 'source' ? 'Receive' : 'Transmit')) say('hardware', 'Error', item, `${x.at}/direction`, `${item} at ${nameOf(x.device)} is ${part.name}, an ${part.side === 'source' ? 'output' : 'input'}, and its port ${name} can only ${part.side === 'source' ? 'receive' : 'transmit'}.`, x.device, realization);
+    }
     for (const own of x.use.own ?? []) {
       const wrong = ownProblem(part, own);
       if (wrong) say('value', 'Error', item, `${x.at}/own/${own.field}`, `${item} at ${nameOf(x.device)}: ${wrong}`, x.device, realization);

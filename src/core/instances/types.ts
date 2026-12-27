@@ -323,7 +323,7 @@ export type NewId = (kind: NewIdKind, within?: string) => string;
 
 /** Something an edit left for a person to settle. */
 export interface Note {
-  kind: 'output gone' | 'input gone' | 'source not accepted' | 'encoding gone' | 'value lost' | 'value not permitted' | 'choose';
+  kind: 'output gone' | 'input gone' | 'source not accepted' | 'encoding gone' | 'value lost' | 'value not permitted' | 'choose' | /** The harness no longer fits the hardware of the description. */ 'contact' | /** The other end no longer fits, or what the description says of a wire. */ 'levels';
   /** The LRU it is about. */
   device: string;
   /** The record it is about: an instance, a subscription or a frame. */
