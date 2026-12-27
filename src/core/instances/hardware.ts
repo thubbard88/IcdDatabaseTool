@@ -274,6 +274,19 @@ function statesOf(h: Hardware, l: { from: string; sourceUse?: HardwareUse }, id:
   const [activeState, unpoweredSource] = [state('activeState'), state('unpowered')];
   return { ...(activeState ? { activeState } : {}), ...(unpoweredSource ? { unpoweredSource } : {}) };
 }
+const STATES = ['activeState', 'unpoweredSource'] as const;
+/** What is shown for a state that nothing says. */
+const SHOWN = { activeState: 'Ground', unpoweredSource: 'Open' } as const;
+/**
+ * On a discrete that is read while its wire is not known: the states that its record says itself. A copy that an edit makes
+ * has it too, so that an edit neither loses one of these nor stores one that is only shown.
+ */
+const SAID = Symbol('said by the record');
+type Marked = Discrete & { [SAID]?: readonly (typeof STATES)[number][] };
+const discreteRead = (h: Hardware, l: StoredLink, d: StoredDiscrete): Discrete => {
+  const said = STATES.filter((k) => d[k] !== undefined);
+  return { ...d, activeState: d.activeState ?? SHOWN.activeState, unpoweredSource: d.unpoweredSource ?? SHOWN.unpoweredSource, ...statesOf(h, l, d.fromWire), ...(said.length && l.sourceUse && d.fromWire !== undefined && !wireOf(h, l, d.fromWire) ? { [SAID]: said } : {}) };
+};
 export const WIRE_FIELD = /^[^.-]+\.(activeState|unpowered)$/;
 /** The rows of an end, without what is of a single wire. */
 const rowsRead = (h: Hardware, device: string, use: HardwareUse, side: Side): [string, string][] => {
@@ -287,7 +300,7 @@ export function linkRead(h: Hardware, l: StoredLink): DiscreteLink {
   return once(l, [partAt(l.from, l.sourceUse), partAt(l.to, l.receiverUse)], () => ({
     ...l,
     source: l.sourceUse ? rowsRead(h, l.from, l.sourceUse, 'source') : l.source, receiver: l.receiverUse ? rowsRead(h, l.to, l.receiverUse, 'receiver') : l.receiver,
-    discretes: l.discretes.map((d): Discrete => ({ ...d, activeState: d.activeState ?? 'Ground', unpoweredSource: d.unpoweredSource ?? 'Open', ...statesOf(h, l, d.fromWire) })),
+    discretes: l.discretes.map((d) => discreteRead(h, l, d)),
   }));
 }
 export const discreteLinksRead = (h: Hardware, xs: StoredLink[]): DiscreteLink[] => each(xs as DiscreteLink[], (l) => linkRead(h, l));
@@ -377,10 +390,11 @@ export function linkKept(h: Hardware, l: DiscreteLink): StoredLink {
     ...l, source: l.sourceUse ? [] : l.source, receiver: l.receiverUse ? [] : l.receiver,
     discretes: l.discretes.map((d): StoredDiscrete => {
       if (d.fromWire === undefined || !l.sourceUse) return d;
-      // Where the wire is not known either, what is shown for the states is made up.
-      const states = wireOf(h, l, d.fromWire) ? statesOf(h, l, d.fromWire) : { activeState: true, unpoweredSource: true };
-      const { activeState, unpoweredSource, ...rest } = d;
-      return { ...rest, ...(states.activeState ? {} : { activeState }), ...(states.unpoweredSource ? {} : { unpoweredSource }) };
+      const { activeState, unpoweredSource, [SAID]: said, ...rest } = d as Marked;
+      const wire = wireOf(h, l, d.fromWire) && statesOf(h, l, d.fromWire);
+      // Where the wire is not known, nothing of it is shared: the record keeps what it says, and what is only shown does not become a part of it.
+      const own = (k: (typeof STATES)[number]) => (wire ? !wire[k] : said?.includes(k) || d[k] !== SHOWN[k]);
+      return { ...rest, ...(own('activeState') ? { activeState } : {}), ...(own('unpoweredSource') ? { unpoweredSource } : {}) };
     }),
   };
 }

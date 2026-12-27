@@ -5,7 +5,7 @@ import { toMessages } from '../instances/form';
 import type { InstanceDesign, Records, Subscription } from '../instances/types';
 import type { Baseline, Design, LastChange, Project } from '../model/types';
 import { designOf } from './migrate';
-import { again, alike, isStoredDevice, namedDesign, namesOf, settled, stored, type Names, named } from './names';
+import { again, alike, isStoredDevice, judged, namedDesign, namesOf, settled, stored, type Names, named } from './names';
 import { toOldForm } from './oldNames';
 import type { StoredProject } from './storedProject';
 import { DESIGN_KEYS } from './validate';
@@ -188,7 +188,9 @@ export function kept(given: Project): StoredProject {
   const had = kepts.get(p);
   if (had) return had;
   const { messages: _m, roles: _r, realizations: _z, records: _own, committed, ...rest } = p;
-  const next = { ...rest, ...instancesOf(p, () => namesFor(given)), committed: committed && instancesOf(committed) } as StoredProject;
+  let next: StoredProject;
+  try { next = { ...rest, ...instancesOf(p, () => namesFor(given)), committed: committed && instancesOf(committed) } as StoredProject; } catch (e) { judged(p, false); throw e; }
+  judged(p, true);
   kepts.set(p, next);
   return next;
 }

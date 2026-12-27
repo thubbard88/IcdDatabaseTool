@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { hardwareFindings } from '../../src/core/instances/hardwareChecks';
 import { chooseMode, fieldsHere, hardwareUsers, keepAsOwn, setHere, takeBack, wholeDiffers, wholeHardware } from '../../src/core/instances/hardwareUse';
+import { shownFindings } from '../../src/core/instances/shown';
 import type { InstanceDesign } from '../../src/core/instances/types';
 import { copy, done } from './fixtures';
 import { J1, NARROW, OUT, sharedHardware, VALID, WIDE } from './hardwareFixture';
+import { projectOf } from './project';
 
 /* Issue 408: what one LRU sets for itself, where the description allows that. */
 
@@ -66,10 +68,35 @@ describe('who uses what', () => {
 
 describe('Checks', () => {
   const found = (change: (d: InstanceDesign) => void) => { const d = copy(sharedHardware().d); change(d); return hardwareFindings(d).map((f) => f.text); };
+  const scaling = (d: InstanceDesign, signalId: string) => { d.interfaces[0].revisions[0].hardware!.analog![0].modes[0].scaling!.signalId = signalId; };
+  /** As Checks shows them, with the screen that each opens. */
+  const shown = (change: (d: InstanceDesign) => void, given = sharedHardware()) => {
+    const d = copy(given.d);
+    change(d);
+    return shownFindings(projectOf(d), d).filter((f) => f.where === 'descriptions').map((f) => [f.level, f.text, f.targets[0].target]);
+  };
   const adc = (d: InstanceDesign) => d.devices.find((x) => x.name === 'ADC-L')!;
 
   it('finds a part whose port is not wired to it', () => {
     expect(found((d) => { adc(d).ports.find((x) => x.portId === 'D1')!.bus = ''; })).toEqual([expect.stringMatching(/at ADC-L is Valid output, which is at the port VALID\. That port is not wired to it\.$/)]);
+  });
+  it('finds a scaling for a signal that is not there', () => {
+    const at = { interface: sharedHardware().d.interfaces[0].id, revision: sharedHardware().d.interfaces[0].revisions[0].id, tab: 'ports' };
+    expect(shown(() => undefined)).toEqual([]);
+    expect(shown((d) => scaling(d, 'ICD-SIG-777777'))).toEqual([['Error', expect.stringMatching(/^The scaling of Altitude output, 10 V, in the description .* is for the signal ICD-SIG-777777, which does not exist\.$/), at]]);
+    expect(shown((d) => scaling(d, 'ICD-SIG-777777'), sharedHardware({ released: true }))[0][1]).toContain('so this takes a new revision of it');
+  });
+  it('says nothing of a scaling in an old revision that no LRU is on', () => {
+    const next = (d: InstanceDesign, on: string) => {
+      scaling(d, 'ICD-SIG-777777');
+      const [x] = d.interfaces;
+      x.revisions.push({ ...copy(x.revisions[0]), id: `${x.id}-R9`, label: '9', state: 'working' });
+      x.revisions[1].hardware!.analog![0].modes[0].scaling!.signalId = d.signals[0].id;
+      for (const y of d.devices) if (y.interfaceRevision === x.revisions[0].id) y.interfaceRevision = on || y.interfaceRevision;
+    };
+    const old = sharedHardware({ released: true });
+    expect(shown((d) => next(d, `${d.interfaces[0].id}-R9`), old)).toEqual([]);
+    expect(shown((d) => next(d, ''), old)).toHaveLength(1);
   });
   it('finds a port that goes the other way', () => {
     expect(found((d) => { d.deviceTypes![0].ports.find((x) => x.id === 'AN1')!.direction = 'Receive'; })).toEqual(expect.arrayContaining([expect.stringMatching(/is Altitude output, an output, and its port ALT can only receive\.$/)]));
