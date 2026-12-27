@@ -129,7 +129,7 @@ One such line stops the whole import. Otherwise press **Import**. It is one step
 
 When a newer version comes, import it in the same way. Before you do, the preview says which routes, bus loads, delays, software variables and generated files would change if the LRUs on the older revision moved. Then press **Upgrade LRUs** at the new revision, and tick those that should move.
 
-The hash of a package shows whether the file was damaged. It does not show who made it, so take files only from where you trust. The design is in [supplier-libraries.md](design/supplier-libraries.md).
+The hash of a package shows whether the file was damaged. It does not show who made it, so take files only from where you trust. The design is in [supplier-libraries.md](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/supplier-libraries.md).
 
 ## When a wire is cut
 

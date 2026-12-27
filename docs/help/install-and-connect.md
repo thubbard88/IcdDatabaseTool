@@ -10,13 +10,15 @@ You need the description from [Describe an LRU](describe-an-lru.md), and it must
 
 ## Install the unit
 
+The guide that opens calls the description an interface. It is the same thing.
+
 1. Press **Descriptions**, then AH-4 Standby Attitude Unit.
 2. Press **Install it**.
 3. Type the **Name** `AHRS-2`.
 4. In **Subsystem, optional**, choose Navigation.
 5. Press **Continue**.
 6. At the port A429-TX1, choose **New bus for this port**.
-7. Type the name of the bus: `A429-AHRS-2`.
+7. Below, under **New buses**, change the name to `A429-AHRS-2`.
 8. Press **Continue**.
 9. The page says that the data reaches no LRU yet. That is right: we wire the receiver below. Press **Continue to review**.
 10. Read what will be made, and press **Apply to working copy**.

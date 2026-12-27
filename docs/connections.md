@@ -42,7 +42,7 @@ A plan is written also when something is wrong. Then `ready` is `false` and `dia
 | `diagnostics` | What is wrong or unsure, see [Diagnostics](#diagnostics): each with `code`, `level` (`error`, `warning`, `note`, `not-checked`), the `record` it is about and a `message` for a person |
 | `notInPlan` | The discretes that are not in `discretes`: both ends are off, or an end is no LRU |
 
-Records refer to each other by their permanent IDs. [connections.schema.json](connections.schema.json) is the JSON schema. All lists are sorted.
+Records refer to each other by their permanent IDs. [connections.schema.json](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/connections.schema.json) is the JSON schema. All lists are sorted.
 
 ### Variables
 

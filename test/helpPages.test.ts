@@ -21,14 +21,11 @@ const PUT_TOGETHER: Record<string, string[]> = {
   '+ Integration bench': ['+', 'Integration bench'],
   'Upgrade 1 LRU': ['Upgrade', 'LRU'],
   'Release 1.1': ['Release'],
-  'Open in Installed LRUs': ['Open in', 'Installed LRUs'],
-  'Back to PFD-1': ['Back to'],
+  'Back to PFD-1 › Receives': ['Back to', 'Receives'],
   'Back to Checks': ['Back to', 'Checks'],
   'Back to End to end': ['Back to', 'End to end'],
   'Change how PFD-1 reads': ['Change how', 'reads'],
 };
-/** The command comes with the part of #384 that puts the sample in the package. When it is there, take this line and its test out. */
-const NOT_YET: string[] = [];
 
 /** What the program can show: its strings, the text in its JSX and the fixed parts of its templates. Comments do not count. */
 function textsOfTheProgram(): Set<string> {
@@ -61,20 +58,27 @@ describe('the help pages', () => {
 
   it('name only buttons, tabs, fields and screens that are in the program', () => {
     const texts = textsOfTheProgram();
-    const missing = PAGES.flatMap((page) => boldOf(page).filter((b) => !(PUT_TOGETHER[b] ?? [b]).every((t) => texts.has(t)) && !NOT_YET.includes(b)).map((b) => `${page}: ${b}`));
+    const missing = PAGES.flatMap((page) => boldOf(page).filter((b) => !(PUT_TOGETHER[b] ?? [b]).every((t) => texts.has(t))).map((b) => `${page}: ${b}`));
     expect(missing).toEqual([]);
   });
 
   it('has no exception that is not needed', () => {
     const all = new Set(PAGES.flatMap(boldOf));
     expect(Object.keys(PUT_TOGETHER).filter((b) => !all.has(b))).toEqual([]);
-    const texts = textsOfTheProgram();
-    expect(NOT_YET.filter((b) => texts.has(b)), 'it is in the program now: take it out of NOT_YET').toEqual([]);
   });
 
-  it.each([...PAGES.map((p) => `${DIR}/${p}`), 'README.md'])('%s links only to files that are there', (file) => {
-    const links = [...readFileSync(file, 'utf8').matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]).filter((l) => !/^(https?:|#|mailto:)/.test(l));
-    expect(links.filter((l) => !existsSync(path.join(path.dirname(file), l.split('#')[0])))).toEqual([]);
+  const REFERENCE = readdirSync('docs').filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`);
+  const linksOf = (file: string) => [...readFileSync(file, 'utf8').matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]).filter((l) => !/^(https?:|#|mailto:)/.test(l));
+  const fileOf = (from: string, link: string) => path.posix.join(path.posix.dirname(from), link.split('#')[0]);
+
+  it.each([...PAGES.map((p) => `${DIR}/${p}`), ...REFERENCE])('%s links only to files that are in the package', (file) => {
+    // As in .vscodeignore. What is in the repository only gets a full link.
+    const ships = (f: string) => /^(docs\/[^/]+\.md|docs\/help\/.+|samples\/puffin-p212\/.+|README\.md|CHANGELOG\.md|LICENSE)$/.test(f) && existsSync(f);
+    expect(linksOf(file).filter((l) => !ships(fileOf(file, l)))).toEqual([]);
+  });
+
+  it('README.md links only to files that are there', () => {
+    expect(linksOf('README.md').filter((l) => !existsSync(fileOf('README.md', l)))).toEqual([]);
   });
 
   it('show every picture that is there, with words for who cannot see it', () => {

@@ -1,6 +1,6 @@
 # Making a release
 
-For maintainers. A tag such as `v0.1.0` on `main` starts [release.yml](../.github/workflows/release.yml):
+For maintainers. A tag such as `v0.1.0` on `main` starts [release.yml](https://github.com/thubbard88/IcdDatabaseTool/blob/main/.github/workflows/release.yml):
 
 | Job | What it does | It stops when |
 |---|---|---|

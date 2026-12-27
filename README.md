@@ -6,13 +6,13 @@ An extension for VS Code and Positron to define, check and review interface cont
 
 ## Learn the tool
 
-Eight short pages take you through one example on a made-up aircraft, step by step. Begin with [Start here](docs/help/start.md).
+Eight short pages take you through one example on a made-up aircraft, step by step. In VS Code, run **ICD Workbench: Help** to open them. **Get started with ICD Workbench**, on the Welcome page, leads through the same steps. Or begin here with [Start here](docs/help/start.md).
 
 1. [Describe an LRU](docs/help/describe-an-lru.md) from the document of its supplier
 2. [Install and connect](docs/help/install-and-connect.md) it
 3. [Subscribe to signals](docs/help/subscribe.md), and what to do when no sender fits
-4. [Software endpoints](docs/help/software-endpoints.md): name the variables of flight software, a SIL or a HIL
-5. [Check](docs/help/check.md) for errors and late signals
+4. [Name software variables](docs/help/software-endpoints.md) for the flight software, a SIL or a HIL
+5. [Check](docs/help/check.md) for errors and late signals: the step Analyse
 6. [Commit and release](docs/help/commit-and-release.md)
 7. [Upgrade an LRU](docs/help/upgrade.md) to a new revision
 

@@ -1,4 +1,4 @@
-# Software endpoints
+# Name software variables
 
 At the end every signal of the desktop SIL has a variable, and you have a connection plan for it.
 
@@ -8,7 +8,7 @@ The names of the flight software are in the ICD, and they are reviewed and relea
 
 ## Before you start
 
-PFD-1 reads AHRS-2. See [Subscribe to signals](subscribe.md).
+PFD-1 and PFD-2 read AHRS-2. See [Subscribe to signals](subscribe.md).
 
 ## Name one variable
 
@@ -23,13 +23,14 @@ You should see the name with its type and unit. They come from the ICD.
 
 ## Name many variables
 
-1. Press **Software**, then **Endpoints**, then SIL. The page says that 5 signals are open in Desktop SIL.
+1. Press **Software**, then **Endpoints**, then SIL. The page says that 8 signals are open in Desktop SIL.
 2. Press **Fill many…**.
 3. In **At the LRU**, choose PFD-1.
-4. In **Pattern**, type `sil.{lru}.{from}.{signal}`.
+4. In **Pattern**, replace what is there with `sil.{lru}.{from}.{signal}`.
 5. Read the names in the table, and press **Apply 3 variables**.
-6. Press **Fill many…** again. Choose AHRS-2 and type the pattern `sil.{lru}.{signal}`.
-7. Press **Apply 2 variables**.
+6. Do steps 2 to 5 again for PFD-2, with the same pattern.
+7. Press **Fill many…** again. Choose AHRS-2 and enter the pattern `sil.{lru}.{signal}`.
+8. Press **Apply 2 variables**.
 
 You should see "No signal is open in Desktop SIL".
 
@@ -43,14 +44,14 @@ You should see "No signal is open in Desktop SIL".
 4. In **Start from**, choose the names of SIL. This makes a copy of them.
 5. Press **Add 1 endpoint and show it**.
 
-A HIL, an iron bird or a recorder is added in the same way.
+A recorder or a bench of your own is added in the same way.
 
 ## Check and export
 
 1. Press **Software**, then **Signal bindings**.
 2. In **Configuration**, choose Desktop SIL.
 3. Press **Check connections**.
-4. Press **Export connection plan**. The file says which variable is connected to which. See [Connection plan](../connections.md).
+4. Press **Export connection plan**, and choose where to put the file. It says which variable is connected to which. See [Connection plan](../connections.md).
 5. Press **Save** at the top.
 
 You should see "Ready." after step 3. A warning about the serial link SER-LGCU can stay: its encoding is not in the sample.

@@ -105,7 +105,7 @@ export async function run(w: Workbench) {
   await click('Add the input');
   await see('PFD-1 needs Standby attitude, and no source is assigned.');
   await click('Change all 2');
-  await click('Back to PFD-1');
+  await click('Back to PFD-1 › Receives');
   await click('Assign Standby attitude');
   await see('The closest sender');
   await click('Show differences: AHRS-2');
@@ -118,12 +118,18 @@ export async function run(w: Workbench) {
     if (label === '324') await take('subscribe-change', '.work h2 :: Edit label 324', '.work .note :: AH4_ATTITUDE 1.0', '.work tr :: SSM 10');
     await click('Change', PAGE);
   }
-  await click('Back to PFD-1');
+  await click('Back to PFD-1 › Receives');
   await click('Assign Standby attitude');
   await choose('Source for Standby attitude', 'AHRS-2.AH4_ATTITUDE');
   await click('Use this source');
   await see('3 of 3 required needs have a source');
   await take('subscribe-needs', '.work .panel h2 :: Needs', '.work tr :: Standby attitude required');
+  await openLru('PFD-2');
+  await choose('Bus for A429-RX2', 'A429-AHRS-2');
+  await click('Assign Standby attitude');
+  await choose('Source for Standby attitude', 'AHRS-2.AH4_ATTITUDE');
+  await click('Use this source');
+  await see('3 of 3 required needs have a source');
   await save();
 
   // software-endpoints.md
@@ -136,12 +142,16 @@ export async function run(w: Workbench) {
   await take('software-lru-page', '.work .panel :: What each software endpoint calls');
   await open('Software', 'Endpoints');
   await click('SIL', { in: '.work table', tag: 'a, button' });
-  await see('5 signals are open in Desktop SIL');
+  await see('8 signals are open in Desktop SIL');
   await click('Fill many…');
   await choose('At the LRU', 'PFD-1');
   await fill('Pattern', 'sil.{lru}.{from}.{signal}');
   await see('3 variables to make');
   await take('software-fill-many', '.work section :: Fill many variables of PFD-1');
+  await click('Apply 3 variables');
+  await click('Fill many…');
+  await choose('At the LRU', 'PFD-2');
+  await fill('Pattern', 'sil.{lru}.{from}.{signal}');
   await click('Apply 3 variables');
   await click('Fill many…');
   await choose('At the LRU', 'AHRS-2');
@@ -161,31 +171,33 @@ export async function run(w: Workbench) {
   await save();
 
   // check.md
-  await open('Analysis', 'Checks');
-  await see('PFD-2 needs Standby attitude, and no source is assigned.');
-  await take('check-findings', '.work .panel h2 :: Open', '.work tr :: EIS_ALIVE');
-  await click('Open in Installed LRUs: PFD-2');
-  await choose('Bus for A429-RX2', 'A429-AHRS-2');
-  await click('Assign Standby attitude');
-  await choose('Source for Standby attitude', 'AHRS-2.AH4_ATTITUDE');
-  await click('Use this source');
-  await click('Back to Checks');
-  await see('Resolved: the checks no longer find a problem with PFD-2.');
-  await click('Accept warning for EIS_ALIVE');
-  await fill('Reason for accepting EIS_ALIVE', 'Life sign for the maintenance tool. No LRU reads it.');
-  await click('Accept', { in: '.work table' });
-  await see('Accepted with a reason: EIS_ALIVE');
   await open('Analysis', 'End to end');
   await choose('Installed LRU', 'AHRS-2', PAGE);
   await choose('Signal', '[Lateral Acceleration]', PAGE);
   await choose('Receiver and path', 'To PFD-1', PAGE);
   await see('PFD-1 sampling rate is not configured');
   await click('Change how PFD-1 reads: PFD-1 sampling rate is not configured');
-  await fill('Sample rate, Hz', '20');
+  await fill('Sample rate, Hz', '10');
   await key('Enter');
   await click('Back to End to end');
-  await see('Margin');
+  await see('126.1 ms, by estimate · limit 100 ms');
   await take('check-end-to-end', '.work .panel :: How it is calculated');
+  await open('Analysis', 'Checks');
+  await see('can arrive 26.1 ms past their 100 ms end-to-end limit');
+  await take('check-findings', '.work .panel h2 :: Open', '.work tr :: EIS_ALIVE');
+  await click('Compare rates', PAGE);
+  await fill('PFD-1 sample rate, Hz', '20');
+  await see('+23.9 ms');
+  await take('check-candidate', '.work .panel h2 :: Current and candidate', '.work .panel :has(> .muted) :: Axis in ms');
+  await click('Preview changes');
+  await click('Apply', { in: '.work', tag: 'button' });
+  await click('Back to Checks');
+  await see('Resolved: ');
+  await click('Accept warning for EIS_ALIVE');
+  await fill('Reason for accepting EIS_ALIVE', 'Life sign for the maintenance tool. No LRU reads it.');
+  await click('Accept', { in: '.work table' });
+  await see('Accepted with a reason: EIS_ALIVE');
+  await see('Open errors 0');
   await save();
 
   // commit-and-release.md

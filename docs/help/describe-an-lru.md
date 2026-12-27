@@ -7,7 +7,7 @@ A **description** says what one kind of LRU is: its part number, its ports, what
 ## Before you start
 
 - The sample aircraft is open. See [Start here](start.md).
-- Open the file `supplier/borealis-ah3-labels.csv` from the folder of the sample, in VS Code or in a spreadsheet program. We use it as the document of the supplier.
+- Open the file `supplier/borealis-ah3-labels.csv` from the folder of the sample, in VS Code or in a spreadsheet program. It is the supplier's table for the AH-3, the sister unit. We take two of its rows for our AH-4.
 
 ## Enter the part and its port
 
@@ -16,8 +16,9 @@ A **description** says what one kind of LRU is: its part number, its ports, what
 3. Press **Start with the part and its ports**.
 4. Type the **Name** `AH-4 Standby Attitude Unit`, the **Manufacturer** `Borealis Instruments` and the **Part number** `BI-AH4-01`.
 5. Press **Add port**.
-6. Enter the port ID `A429-TX1`, protocol ARINC 429, direction Transmit and rate `100000`.
-7. Press **Apply**.
+6. Enter the port ID `A429-TX1` and choose the protocol ARINC 429.
+7. Choose the direction Transmit and enter the supported rate `100000`. This is in bit/s.
+8. Press **Apply**.
 
 ![The part number and one ARINC 429 port that transmits](pictures/describe-part-and-port.png)
 
@@ -28,7 +29,7 @@ A **description** says what one kind of LRU is: its part number, its ports, what
 3. In the file, copy the row that begins with "Parameter" and the two rows below it, Pitch Angle and Roll Angle.
 4. Paste them into the large field.
 5. Above the value 15, choose **Data bits**. In this table the column "Bits" is the number of bits, and the program first reads it as bit positions.
-6. In **Name of the new message**, type `AH4_ATTITUDE`.
+6. In **Name of the new message**, replace the name with `AH4_ATTITUDE`.
 7. In **Subsystem**, choose Navigation.
 8. Press **Save 2 signals**.
 
@@ -36,14 +37,16 @@ A **description** says what one kind of LRU is: its part number, its ports, what
 
 ## Type one word
 
+The AH-4 sends one word that is not in the file.
+
 1. Beside the port, press **Add word**.
-2. Enter label `332`, rate `50`, first data bit `15` and scale `0.001`.
+2. Enter label `332`, rate `50`, first data bit `15` and scale `0.001`. Leave SDI and SSM empty.
 3. Enter the new signal `Lateral Acceleration`, unit `g`, minimum `-4`, maximum `4`.
 4. Open **Requirements (optional)**. Enter required rate `25`, required resolution `0.01`, specified delay `25` and end-to-end limit `100`.
 5. Press **Save word**.
 6. Press **Save** at the top.
 
-You should see three words, 0324, 0325 and 0332, and no missing entry.
+You should see three words, 0324, 0325 and 0332, and **Nothing missing**.
 
 ![The three words of the unit with their bits](pictures/describe-sends.png)
 

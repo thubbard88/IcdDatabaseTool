@@ -17,7 +17,7 @@ The checks show no error. See [Check](check.md).
 1. Press **Release**, then **Changes**.
 2. Read the list. It shows each item that you added or changed. An item without a tick is not committed.
 3. In the field for the change message, type `AHRS-2 installed. PFD-1 and PFD-2 read it as standby attitude.`
-4. Look at the author. It should be your name.
+4. Look at the author. If it is not your name, press **Change name**.
 5. Press the blue button **Commit** with the number of changes.
 
 You should see that the changes are committed as r3, and saved. The sample had r1 and r2 already.

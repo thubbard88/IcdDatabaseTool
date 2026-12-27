@@ -154,7 +154,7 @@ All but the last are gone when a save ends. None of them belong in Git. A `.giti
 
 ## `integration/`
 
-Integration data: the names that other software has for signals. It is saved with Save and can be undone, but it is no part of the design: not in its checksum, not on the Changes screen, not in a commit, an approval or a baseline. Who last changed a record stands with the record, in `changed`, as `{ by, at }`; `people.json` says nothing about these records. In a [PostgreSQL database](database.md) each record is a row of `integration_records`, its fields as below, with `target` in a binding; who last changed it is in `last_changed`. A newer format is treated there as in a folder. The design is [signal-bindings.md](design/signal-bindings.md), sections 5 and 6.
+Integration data: the names that other software has for signals. It is saved with Save and can be undone, but it is no part of the design: not in its checksum, not on the Changes screen, not in a commit, an approval or a baseline. Who last changed a record stands with the record, in `changed`, as `{ by, at }`; `people.json` says nothing about these records. In a [PostgreSQL database](database.md) each record is a row of `integration_records`, its fields as below, with `target` in a binding; who last changed it is in `last_changed`. A newer format is treated there as in a folder. The design is [signal-bindings.md](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/signal-bindings.md), sections 5 and 6.
 
 The folder is made with the first record. When the last one is removed, `integration.json` stays. A file with a Git merge that is not finished is refused by name, as is a record whose ID another file holds as well. When the format is higher than this version knows, the design opens, and these files are neither read nor changed.
 
@@ -396,7 +396,7 @@ A piece of hardware, defined once and installed as many times as needed.
 | `partNumber` | text | no | Part number |
 | `revision` | text | no | Hardware revision |
 | `ports` | list of [port types](#port-type) | yes | What its ports can do |
-| `libraryIds` | list of text | no | IDs it has in [library packages](design/supplier-libraries.md), each with the namespace of its project: `example-avionics-482137/ICD-LRU-0001`. Written by an import, as on a [signal](#signal) |
+| `libraryIds` | list of text | no | IDs it has in [library packages](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/supplier-libraries.md), each with the namespace of its project: `example-avionics-482137/ICD-LRU-0001`. Written by an import, as on a [signal](#signal) |
 | `portChanges` | list of objects | no | Changes of the direction or protocol of a port that were made while a released interface revision was in use on this hardware. Each has the `text` of the change and the `reason` that was given. Not in a library package |
 
 ### Port type
@@ -528,7 +528,7 @@ A list of signals. A signal is what a value means, whatever carries it.
 | `requirements` | list of [requirements](#requirement) | no | Requirements it answers itself, besides those of its message |
 | `retiredBy` | text | no | On a retired signal: ID of the signal that replaced it |
 | `replaces` | text | no | On a replacement: ID of the signal it replaced |
-| `libraryIds` | list of text | no | IDs it has in [library packages](design/supplier-libraries.md), each with the namespace of its project: `example-avionics-482137/ICD-SIG-0611`. Written by an import. One that starts with `/` is the ID in this project, for a signal that was here before the import |
+| `libraryIds` | list of text | no | IDs it has in [library packages](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/supplier-libraries.md), each with the namespace of its project: `example-avionics-482137/ICD-SIG-0611`. Written by an import. One that starts with `/` is the ID in this project, for a signal that was here before the import |
 
 Once a signal is in a baseline, its type, unit, range, resolution, rate, specified delay, end-to-end limit, bandwidth and fastest change should not change. Make a new signal with `replaces`, and set `retiredBy` on the old one, which stays in the file. Two exceptions: `endToEndMs` and `maxRate` are newer than the rest, so each can be added to such a signal as long as neither the committed design nor a baseline has a value for it.
 
@@ -650,7 +650,7 @@ What a message is, once, however many LRUs send it. `definitions/ICD-DEF-0142/R1
 
 ### Origin
 
-Where a revision that came with a [library package](design/supplier-libraries.md) is from. Written once, by the import.
+Where a revision that came with a [library package](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/supplier-libraries.md) is from. Written once, by the import.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
