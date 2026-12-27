@@ -1,4 +1,5 @@
 import { INTEGRATION_READS_1, INTEGRATION_READS_2, PART_READS, ROW_READS } from './readable';
+import { LIMITS, said } from '../../core/stored/acts';
 import type { Verb } from './common';
 
 /**
@@ -35,13 +36,13 @@ export const WROTE_INTEGRATION_2 = `    elsif tg_table_name = 'integration_recor
     elsif tg_op = 'DELETE' then null;`;
 
 /** After each statement, by anybody but the functions of the protection. */
-export const WROTE = (verb: Verb, integration: string) => String.raw`${verb} function icd_governed.wrote() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+export const WROTE = (verb: Verb, integration: string, counts = { first: '', last: '' }) => String.raw`${verb} function icd_governed.wrote() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   touched bigint[] := '{}';
   p bigint;
   known jsonb := icd_governed.shapes();
   bad text;
-begin
+${counts.first}begin
   if tg_op <> 'INSERT' then touched := touched || (select coalesce(array_agg(distinct project_id), '{}') from changed); end if;
   if tg_op <> 'DELETE' then touched := touched || (select coalesce(array_agg(distinct project_id), '{}') from arrived); end if;
   if touched = '{}' then return null; end if;
@@ -72,7 +73,7 @@ ${integration}
     if tg_argv[0] = 'author' then
       insert into icd_governed.contributors (project_id, login_id, login) select p, oid, rolname from pg_catalog.pg_roles where rolname = session_user
         on conflict (project_id, login_id) do update set login = excluded.login;
-    end if;
+${counts.last}    end if;
   end loop;
   return null;
 end $$;`;
@@ -175,3 +176,97 @@ export const ROWS = (closed: Closed) => String.raw`  for t in select c.oid, c.re
   for t in select c.relname as name from pg_catalog.pg_class c where c.relkind = 'v' and c.relnamespace = 'icd_workbench'::regnamespace loop
     execute format('alter view icd_workbench.%I set (security_invoker = true)', t.name);
   end loop;`;
+
+/** A row of a table with a collection of the design, and one of project_parts, as one number. `k`: the key of the project. */
+const ROW_AS = (k: string, table: string) => `icd_governed.mark(${k}, ${table}, x.record, x.copy, x.position, x.data::text)`;
+const PART_AS = (k: string) => `icd_governed.mark(${k}, 'project_parts', x.name, 0, 0, x.kind || ':' || coalesce(x.value::text, ''))`;
+const sumIn = (rows: string, as: string, more = '') => `(select coalesce(sum(${as}), 0) from ${rows} x where x.project_id = p${more})`;
+/** Only what a commit holds. Labels, marks and targets are in none, and a release writes one of them itself. */
+const OF_DESIGN = ` and known -> 'design' @> to_jsonb(x.name)`;
+const IS_COLLECTION = `known -> 'design' @> to_jsonb(k.key) and k.value ->> 'table' is not null`;
+
+/** From form 3 on wrote() also counts what it saw. */
+export const WROTE_COUNTS = {
+  first: `  its_key uuid;
+  more numeric := 0;
+`,
+  last: `      -- What the design in the working copy adds up to goes along with each change that is seen here, and with no other. See unnoted().
+      select t.key into its_key from icd_governed.tally t where t.project_id = p;
+      more := 0;
+      if tg_table_name = 'project_parts' then
+        if tg_op <> 'DELETE' then more := more + ${sumIn('arrived', PART_AS('its_key'), OF_DESIGN)}; end if;
+        if tg_op <> 'INSERT' then more := more - ${sumIn('changed', PART_AS('its_key'), OF_DESIGN)}; end if;
+      elsif exists (select from jsonb_each(known -> 'tables') k where ${IS_COLLECTION} and k.value ->> 'table' = tg_table_name) then
+        if tg_op <> 'DELETE' then more := more + ${sumIn('arrived', ROW_AS('its_key', 'tg_table_name'))}; end if;
+        if tg_op <> 'INSERT' then more := more - ${sumIn('changed', ROW_AS('its_key', 'tg_table_name'))}; end if;
+      end if;
+      if more <> 0 then update icd_governed.tally t set held = t.held + more where t.project_id = p; end if;
+`,
+};
+
+/** From form 3 on: whether each edit of the design has somebody who is noted for it. */
+export const TALLY = String.raw`-- What the design in the working copy of each project adds up to, as far as wrote() saw the changes. The key is random, and nobody but the
+-- functions here reads this table, so that nobody can choose an edit which leaves the sum as it is. Without a sum the edits are not accounted for.
+create table icd_governed.tally (
+  project_id bigint primary key references icd_governed.projects,
+  key uuid not null default gen_random_uuid(),
+  held numeric
+);
+
+-- One row as a number, half of its SHA-256. It is called for each row, so it names everything in full in place of a path of its own.
+create function icd_governed.mark(key uuid, held_in text, record text, copy integer, place double precision, said text) returns numeric language sql immutable as $$
+  select ('x' || pg_catalog.left(h, 16))::pg_catalog.bit(64)::pg_catalog.int8::pg_catalog.numeric * 18446744073709551616 + ('x' || pg_catalog.substr(h, 17, 16))::pg_catalog.bit(64)::pg_catalog.int8
+  from (select pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(key::text || '|' || held_in || '|' || copy::text || '|' || pg_catalog.encode(pg_catalog.float8send(place), 'hex') || '|' || pg_catalog.length(record)::text || '|' || record || '|' || said, 'UTF8')), 'hex') as h) x
+$$;
+
+-- What the working copy adds up to now, with the name of the project.
+create function icd_governed.tallied(p bigint) returns numeric language plpgsql stable set search_path = pg_catalog, pg_temp as $$
+declare
+  known jsonb := icd_governed.shapes();
+  its_key uuid := (select t.key from icd_governed.tally t where t.project_id = p);
+  total numeric := (select icd_governed.mark(its_key, 'projects', x.name, 0, 0, '') from icd_workbench.projects x where x.id = p);
+  one numeric;
+  t record;
+begin
+  total := total + ${sumIn('icd_workbench.project_parts', PART_AS('its_key'), OF_DESIGN)};
+  for t in select k.value ->> 'table' as name from jsonb_each(known -> 'tables') k where ${IS_COLLECTION} loop
+    execute format('select coalesce(sum(${ROW_AS('$1', '%L')}), 0) from icd_workbench.%I x where x.project_id = $2', t.name, t.name) into one using its_key, p;
+    total := total + one;
+  end loop;
+  return total;
+end $$;
+
+-- Whether the design in the working copy holds an edit that wrote() did not see, so that nobody is noted for it.
+create function icd_governed.unnoted(p bigint) returns boolean language sql stable set search_path = pg_catalog, pg_temp as $$
+  select exists (select from icd_governed.projects s where s.project_id = p) and not exists (select from icd_governed.tally t where t.project_id = p and t.held = icd_governed.tallied(p))
+$$;
+
+-- For the administrator: names the accounts that may have made such edits. They are authors of the next commit, as if they had been noted, and an event says so.
+create function icd_governed.settle(p bigint, accounts text[], reason text) returns void language plpgsql set search_path = pg_catalog, pg_temp as $$
+declare
+  s icd_governed.projects;
+  bad text;
+begin
+  if current_setting('transaction_isolation') <> 'read committed' then raise exception 'Run this in a transaction with the isolation level "read committed".'; end if;
+  s := icd_governed.take(p);
+  if s.project_id is null then raise exception 'There is no governed project with this number.'; end if;
+  if not icd_governed.unnoted(p) then raise exception 'Somebody is noted for every edit in this project. There is nothing to settle, and nothing was changed.'; end if;
+  if coalesce(cardinality(accounts), 0) = 0 or array_position(accounts, null) is not null or icd_governed.blank(reason) or length(reason) > ${LIMITS.reason} then raise exception 'Name each account that may have made the edits, at least one, and give a reason of ${said(LIMITS.reason)} characters. Nothing was changed.'; end if;
+  select string_agg(x, ', ') into bad from unnest(accounts) x where not exists (select from pg_catalog.pg_roles a where a.rolname = x);
+  if bad is not null then raise exception 'There is no account %. Nothing was changed.', bad; end if;
+  bad := icd_governed.unreadable(p);
+  if bad is not null then raise exception 'ICD Workbench could not read %. Mend or remove it first. Nothing was changed.', bad; end if;
+  insert into icd_governed.contributors (project_id, login_id, login) select p, a.oid, a.rolname from pg_catalog.pg_roles a where a.rolname = any (accounts)
+    on conflict (project_id, login_id) do update set login = excluded.login;
+  insert into icd_governed.tally (project_id) values (p) on conflict (project_id) do nothing;
+  update icd_governed.tally set held = icd_governed.tallied(p) where project_id = p;
+  perform icd_governed.record(p, 'settled', (select json_build_object('reason', reason, 'commit', s.commit_no, 'accounts', json_agg(json_build_object('login', a.rolname, 'loginId', a.oid::bigint) order by a.rolname)) from pg_catalog.pg_roles a where a.rolname = any (accounts)));
+end $$;`;
+
+/**
+ * For the projects that are governed already when form 3 comes: what is there is taken as it is, but where the design in the working copy
+ * is another one than the committed and nobody is noted for the difference.
+ */
+export const TALLY_FIRST = String.raw`insert into icd_governed.tally (project_id) select project_id from icd_governed.projects;
+update icd_governed.tally t set held = icd_governed.tallied(t.project_id) from icd_governed.projects s
+  where s.project_id = t.project_id and (exists (select from icd_governed.contributors c where c.project_id = s.project_id) or icd_governed.checksum(icd_governed.working(s.project_id)) = s.checksum);`;

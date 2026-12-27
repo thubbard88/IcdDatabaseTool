@@ -2,13 +2,17 @@ set client_encoding = 'UTF8';
 -- Brings the protection of governed projects in this database to form 3.
 -- Form 2 takes flight software variables of discretes, and lists of names of software endpoints. Form 3 looks at more of what an account can
 -- have before something is approved or released: also at roles that it may take on, at rights to settings, and at rights to the tables of the
--- protection. The forms that are missing are put in one after the other.
+-- protection. It also has a commit wait while the working copy holds edits that nobody is noted for. The forms that are missing are put in
+-- one after the other.
 -- Made by ICD Workbench. Read it, back up the database, ask everybody to save, and then run it as an administrator of the database.
 -- It is one transaction. It looks first, and when anything is not as it has to be it stops with the reason and changes nothing.
 -- It changes no record, rule, approval or right in a project. Each governed project gets an event for each form that is put in. A right to
 -- write the tables of the protection, which nobody but icd_owner should have, is taken away.
 -- At the end it lists what approvals and releases in each project wait for, as an account that the rules of this form do not allow. That
 -- takes no approval away: those that count go on counting. Nothing new is approved or released there until it is mended.
+-- Where the working copy of a project is not what was last committed, and nobody is noted as the author, that is listed too, with the call
+-- of icd_governed.settle() that says whose it may be. Until then commits wait there as well.
+-- Where a governed project has a number that did not come from the server, the numbers of new projects go on after it.
 -- It waits for saves that are under way, and while it runs, which takes a moment, reading and saving wait for it.
 -- Afterwards versions of ICD Workbench that know only the form before no longer open the governed projects of this database.
 

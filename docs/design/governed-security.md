@@ -41,6 +41,9 @@ The SQL is in `src/storage/protection/`, a module for each question. Each module
 | What the server keeps for itself, and what it calls by its own names, is in the hands of its administrators | `schemaGuards.ts`, `rolesAndRights.ts` | `roles.test.ts`: *finds rights to what the server keeps, and to what it calls its own* |
 | Default rights give nobody anything in the two schemas | `rolesAndRights.ts` | `roles.test.ts`: *leaves no right from what things made later would get by themselves* |
 | The numbers of governed projects are not told to who has no right in them | `rolesAndRights.ts`, `workingCopy.ts` | `roles.test.ts`: *does not say which numbers are those of governed projects* |
+| A commit waits while the design holds edits that nobody is noted for, and an administrator settles that with a record | `workingCopy.ts`, `commits.ts` | `roles.test.ts`: *has a commit wait while the working copy holds edits that nobody is noted for, until an administrator says whose they may be* |
+| What an administrator is told to do about each thing that is listed takes it away | `rolesAndRights.ts`, `schemaGuards.ts` | `roles.test.ts`: *names who gave a role or a right, and what an administrator does about each takes it away* |
+| New projects get numbers after an update too, whatever number a governed one has | `postgresProtection.ts` | `roles.test.ts`: *goes on after that number, so that people make projects as before* |
 | An update names who is above the rules, and takes no approval away | `schemaGuards.ts`, `postgresProtection.ts` | `roles.test.ts`: *goes through, names it, and leaves the approvals* |
 | Without proof of sign-in there is no right | `rolesAndRights.ts` | `governed.test.ts`: *counts for nothing in a session that gave no proof of who it is* |
 | A new account with an old name has no right | `rolesAndRights.ts` | `governed.test.ts`: *gives no right to a new login with the name of an old one* |
@@ -71,8 +74,8 @@ The SQL is in `src/storage/protection/`, a module for each question. Each module
 - **A user calls eleven functions** as a member of `icd_readers`, and two more that are open to everybody, as the policies and the workbench ask them in every project. All thirteen run with the rights of `icd_owner`. The seven that change something ask `may()` before they take the lock and again when they have it.
 - **`may()` goes by `session_user`**, which is the account that signed in. `set role` does not change it. It is false when the server says nothing in `system_user`, which means that it asked for no proof.
 - **The other functions are closed to users.** Those marked "caller" below run with the rights of `icd_owner` too when a function of the owner calls them.
-- **`govern()`, `protect()` and `faults()` are for the administrator.** The first two run with the rights of whoever calls them. `faults()` says what approvals and releases of a project wait for. Users get the same from `problems()`, for projects in which they have a right.
-- **Search paths.** Every function has the fixed path `pg_catalog, pg_temp`, but for `fits` and `canonical`. These are called for each value, name everything in full but operators, and are called only by functions with that path. With `pg_temp` last, nothing that a user makes comes before something of the server. Tables and functions of the protection are named with their schema.
+- **`govern()`, `protect()`, `settle()` and `faults()` are for the administrator.** The first three run with the rights of whoever calls them. `faults()` says what approvals and releases of a project wait for. Users get the same from `problems()`, for projects in which they have a right.
+- **Search paths.** Every function has the fixed path `pg_catalog, pg_temp`, but for `fits`, `canonical` and `mark`. These are called for each value or row, name everything in full but operators, and are called only by functions with that path. With `pg_temp` last, nothing that a user makes comes before something of the server. Tables and functions of the protection are named with their schema.
 - **The scripts** set the same path for their transaction, and switch `row_security` off, so that a policy of somebody else is an error and is not asked.
 
 ### Who is above the rules
@@ -83,14 +86,29 @@ It looks at the account itself and at **every role that it belongs to**: directl
 
 - A superuser. An account that row security does not hold, that can make accounts, or that can copy the server.
 - `icd_owner`, the owner of the database, and the roles of the server that run programs, reach its files, write or read every table, lock and rebuild every table, or have the server write what another one sends.
-- A right to change a setting for the whole server. A right to set one that says whether triggers run, what the server loads, or whether its own tables can be changed. Also when everybody has that right, and when an account is set up to work without triggers.
+- A right to change a setting for the whole server. A right to set one that says whether triggers run, what code the server loads or runs, or whether its own tables can be changed. `SETTINGS` in `rolesAndRights.ts` has them, after a look at all that PostgreSQL 16, 17 and 18 keep for administrators. A test goes through those of the server it runs on, so that a new one is noticed. Also when everybody has that right, and when an account is set up to work without triggers.
 - A right to write a table of the protection.
 - A right to read where the server keeps passwords, or the values that its planner took from every table.
 - A right to call functions that reach files of the server.
 
 `faults()` also names, whoever has it: a right to write a table of the protection, rights of `icd_owner` that it must not have, a trigger that is off in ordinary sessions, a session without triggers, and a right to add to `pg_catalog` or something in it that belongs to somebody who is no superuser. Default rights are not named: `protect()` takes away what they gave.
 
-Each line names the account, the role it comes by, and what the administrator does about it.
+Each line names the account, the role that holds the right, each step by which the account comes to that role with who granted it, and what the administrator does about it. [The guide](../database.md#bring-the-protection-up-to-date) has the command for each case.
+
+**A group counts for everybody in it.** `pg_read_all_data` for a shared group stops approvals in each project where one of its members has a right: they can all read where the server keeps passwords. The line says so.
+
+### Edits that nobody is noted for
+
+`wrote()` notes who edits, as a trigger. A session in which triggers do not run is held by row security, and leaves nobody noted. So taking the right to such a session away is not enough: the edits stay, and an open session keeps its setting.
+
+- **`tally` holds a sum over the design in the working copy of each project**, over the rows of its collections, the parts that a commit holds, and the name of the project. `wrote()` adds what arrived and takes off what went, at each statement, so only edits that it saw are in the sum. Each row counts as 128 bits of its SHA-256 together with a random key. No user can read the table, so nobody can look for an edit that leaves the sum as it is.
+- **`unnoted()` works the sum out anew.** Where it is another one, `commit()` refuses and `faults()` says so. A later edit with triggers does not mend it, as only the difference is added.
+- **`settle()` names the accounts that may have made the edits.** They become contributors, so the next commit has them among its authors. It takes the sum as it is now, and adds the event `settled` with the accounts, the reason and who ran it. It refuses when there is nothing to settle.
+- **An update starts from what is there.** Where the design in the working copy is not the committed one and nobody is noted, the project has no sum, and waits to be settled. Otherwise it is taken as it is.
+- `govern()` takes the working copy as it is too. Whoever commits first afterwards is the author of what was not committed.
+- A later form that adds a collection to the design, or changes stored records, has to work the sums out anew in the same transaction, and only where they were right before.
+
+**What it does not find:** what was committed before the update. Edits before it where somebody else was noted. An edit that was taken back to the letter. Which edit it is, and whose. Edits of labels, marks, software endpoints, bindings and configurations, which no commit holds and which make nobody an author. And anything by an administrator who works the sum out as well.
 
 **What it does not find:** a function or an extension of the administrator's own that runs with more rights and was opened to users, a server that lets one person sign in as another, and roles for monitoring, which show the statements of others.
 
@@ -129,7 +147,7 @@ Made from the catalogs of a server after an installation in the form of today, b
 
 <!-- objects -->
 
-Owner of all 48 functions, of all tables and views, and of both schemas: `icd_owner`.
+Owner of all 53 functions, of all tables and views, and of both schemas: `icd_owner`.
 
 #### Roles
 
@@ -150,6 +168,7 @@ Owner of all 48 functions, of all tables and views, and of both schemas: `icd_ow
 | `projects` | One row for each governed project: the last commit, the rules, and how many events there are. | icd_readers: SELECT | `icd_workbench.projects` | `commits.ts` |
 | `refused` | What was refused to somebody with a right in the project. | icd_readers: SELECT |   | `audit.ts` |
 | `rights` | Who holds which right in which project, by the name and the number of the account. | icd_readers: SELECT | `projects` | `rolesAndRights.ts` |
+| `tally` | What the design in the working copy of each project adds up to, as far as wrote() saw its changes. | none | `projects` | `workingCopy.ts` |
 
 #### Rights to the schema of the workbench
 
@@ -168,27 +187,28 @@ Owner of all 48 functions, of all tables and views, and of both schemas: `icd_ow
 | Function | What for | Who may call it | As | Uses | Module |
 |---|---|---|---|---|---|
 | `above` | Whether an account is above the rules: whether above_by() says anything. | the protection itself | owner | `above_by` | `rolesAndRights.ts` |
-| `above_by` | By what an account is above the rules, itself or by a role that it may take on, in words. | the protection itself | owner |   | `rolesAndRights.ts` |
+| `above_by` | By what an account is above the rules, itself or by a role that it may take on, in words. | the protection itself | owner | `way` | `rolesAndRights.ts` |
 | `approve` | Gives an approval for the committed design. | `icd_readers` | owner | `counting`, `enter`, `is_author`, `may`, `problems`, `projects`, `record`, `refuse`, `refused_act` | `approvals.ts` |
 | `are_roles` | Whether a list of approvals can be a rule. | the protection itself | caller | `look`, `visible` | `readable.ts` |
 | `blank` | Whether a text holds nothing that people see. | the protection itself | caller |   | `readable.ts` |
 | `canonical` | A value as the text that the checksum is made of. | the protection itself | caller |   | `audit.ts` |
 | `checksum` | The checksum of a design, as the workbench works it out. | the protection itself | caller | `canonical`, `sum_of` | `audit.ts` |
-| `commit` | Commits a design, with its authors. | `icd_readers` | owner | `checksum`, `contributors`, `enter`, `is_design`, `may`, `projects`, `put_part`, `readable`, `record`, `refuse`, `refused_act`, `shapes`, `signed`, `sum_of`, `too_deep`, `visible`, `working` → `history`, `project_parts` | `commits.ts` |
+| `commit` | Commits a design, with its authors. | `icd_readers` | owner | `checksum`, `contributors`, `enter`, `is_design`, `may`, `projects`, `put_part`, `readable`, `record`, `refuse`, `refused_act`, `shapes`, `signed`, `sum_of`, `too_deep`, `unnoted`, `visible`, `working` → `history`, `project_parts` | `commits.ts` |
 | `counting` | The approvals that count now. | `icd_readers` | owner | `events`, `holds`, `is_author`, `may`, `projects` | `approvals.ts` |
 | `decide` | Accepts a warning, or takes that back. | `icd_readers` | owner | `blank`, `enter`, `may`, `projects`, `readable`, `record`, `refuse`, `refused_act`, `shapes`, `signed`, `too_deep` → `dispositions` | `commits.ts` |
 | `enter` | The lock on a project, for an account with a right in it. | the protection itself | caller | `may`, `projects`, `take` | `commits.ts` |
-| `faults` | What is wrong with the setup, in words, for the administrator. | the administrator | owner | `above_by`, `meta`, `rights`, `shape` | `schemaGuards.ts` |
+| `faults` | What is wrong with the setup, in words, for the administrator. | the administrator | owner | `above_by`, `meta`, `projects`, `rights`, `settle`, `shape`, `unnoted` → `projects` | `schemaGuards.ts` |
 | `fits` | Whether a value has a shape. | the protection itself | caller | `shapes` | `readable.ts` |
-| `govern` | Makes a project governed, and seals the earlier records. | the administrator | caller | `above`, `above_by`, `are_roles`, `blank`, `checksum`, `is_design`, `projects`, `put_part`, `record`, `rights`, `shapes`, `sum_of`, `unreadable` → `approval_records`, `baselines`, `dispositions`, `history`, `project_parts`, `projects` | `commits.ts` |
+| `govern` | Makes a project governed, and seals the earlier records. | the administrator | caller | `above`, `above_by`, `are_roles`, `blank`, `checksum`, `is_design`, `projects`, `put_part`, `record`, `rights`, `shapes`, `sum_of`, `tallied`, `tally`, `unreadable` → `approval_records`, `baselines`, `dispositions`, `history`, `project_parts`, `projects` | `commits.ts` |
 | `holds` | Whether an account, by name and number, has a right. | the protection itself | owner | `rights` | `rolesAndRights.ts` |
 | `is_author` | Whether an account wrote any of what the next release would add. | the protection itself | caller | `events`, `projects` | `approvals.ts` |
 | `is_design` | Whether a value is a whole design. | the protection itself | caller | `readable`, `shapes` | `readable.ts` |
 | `keep` | Trigger: refuses each change of a record that stays. | triggers only | owner | `projects` | `audit.ts` |
 | `look` | A text as people see it, to find two that look the same. | the protection itself | caller |   | `readable.ts` |
+| `mark` | A row of the design as a number, for the sum in tally. | the protection itself | caller |   | `workingCopy.ts` |
 | `may` | Whether the account that signed in has a right. Never without proof of who it is. | `icd_readers` | owner | `holds` | `rolesAndRights.ts` |
 | `problems` | The same as faults(), for an account with a right in the project. | `icd_readers` | owner | `faults`, `may` | `schemaGuards.ts` |
-| `protect` | Sets up owners, row security, policies, triggers and rights, and keeps the sum over them. | the administrator | caller | `approve`, `commit`, `counting`, `decide`, `events`, `keep`, `may`, `meta`, `problems`, `projects`, `record`, `refused`, `release`, `revoke_approval`, `saved`, `set_policy`, `set_right`, `shape`, `shapes`, `shut`, `standing`, `take`, `verify`, `wrote` → each table, `meta`, `projects` | `postgresProtection.ts` |
+| `protect` | Sets up owners, row security, policies, triggers and rights, and keeps the sum over them. | the administrator | caller | `approve`, `commit`, `counting`, `decide`, `events`, `keep`, `may`, `meta`, `problems`, `projects`, `record`, `refused`, `release`, `revoke_approval`, `saved`, `set_policy`, `set_right`, `shape`, `shapes`, `shut`, `standing`, `take`, `tally`, `verify`, `wrote` → each table, `meta`, `projects` | `postgresProtection.ts` |
 | `put_part` | Writes a part of a project that is closed to users. | the protection itself | caller | → `project_parts` | `commits.ts` |
 | `readable` | Whether a value can be kept and has a shape. | the protection itself | caller | `fits` | `readable.ts` |
 | `record` | Adds an event with its sum. | the protection itself | caller | `events`, `projects`, `sum_of` | `audit.ts` |
@@ -199,7 +219,8 @@ Owner of all 48 functions, of all tables and views, and of both schemas: `icd_ow
 | `saved` | Trigger: a governed project keeps its name and form, and the server fills in who saved. | triggers only | owner | `projects` | `workingCopy.ts` |
 | `set_policy` | Changes which approvals are needed, and whether people may approve their own work. | `icd_readers` | owner | `are_roles`, `blank`, `enter`, `may`, `projects`, `put_part`, `record`, `refuse`, `refused_act` | `rolesAndRights.ts` |
 | `set_right` | Gives a right in a project, or takes it away. | `icd_readers` | owner | `above`, `blank`, `enter`, `may`, `projects`, `record`, `refuse`, `refused_act`, `rights`, `visible` | `rolesAndRights.ts` |
-| `shape` | One sum over all that the protection rests on. | the protection itself | owner | `structure`, `sum_of` | `schemaGuards.ts` |
+| `settle` | Names the accounts that may have made edits which nobody is noted for. | the administrator | caller | `blank`, `contributors`, `projects`, `record`, `take`, `tallied`, `tally`, `unnoted`, `unreadable` | `workingCopy.ts` |
+| `shape` | One sum over all that the protection rests on. | the protection itself | owner | `structure`, `sum_of`, `tally` | `schemaGuards.ts` |
 | `shapes` | The checks of the program, as data. | the protection itself | caller |   | `readable.ts` |
 | `shut` | The numbers of projects that are closed to the account, as ranges. The policies ask it. | everybody | owner | `may`, `projects` → `projects` | `rolesAndRights.ts` |
 | `signed` | Puts the account and the time of the server on a record. | the protection itself | caller |   | `audit.ts` |
@@ -208,13 +229,16 @@ Owner of all 48 functions, of all tables and views, and of both schemas: `icd_ow
 | `structure` | What a schema is made of, a line for each thing. | the protection itself | owner |   | `schemaGuards.ts` |
 | `sum_of` | The SHA-256 of a text. | the protection itself | caller |   | `audit.ts` |
 | `take` | The lock on a project, and the number of the next event. | the protection itself | caller | `projects` → `projects` | `commits.ts` |
+| `tallied` | What the design in the working copy adds up to now. | the protection itself | caller | `mark`, `shapes`, `tally` → each table, `project_parts`, `projects` | `workingCopy.ts` |
 | `too_deep` | Whether a value is nested too deep, for the words of a refusal. | the protection itself | caller |   | `readable.ts` |
 | `twice` | An LRU that is in the working copy twice. | the protection itself | caller | → `devices` | `readable.ts` |
+| `unnoted` | Whether the design in the working copy holds an edit that nobody is noted for. | the protection itself | caller | `projects`, `tallied`, `tally` | `workingCopy.ts` |
 | `unreadable` | The first thing in a project that the workbench could not read. | the protection itself | caller | `readable`, `shapes`, `sound`, `twice` → `dispositions`, each table, `integration_records`, `project_parts` | `readable.ts` |
 | `verify` | Works out every sum again and says what does not fit. | `icd_readers` | owner | `checksum`, `events`, `may`, `projects`, `sum_of` → `approval_records`, `baselines`, `dispositions`, `history`, `project_parts` | `audit.ts` |
 | `visible` | Whether people can read a name and tell it from another. | the protection itself | caller |   | `readable.ts` |
+| `way` | By which roles, and by whom, an account came by a role. | the protection itself | owner |   | `rolesAndRights.ts` |
 | `working` | The design in the working copy. | the protection itself | caller | `shapes` → each table, `project_parts` | `workingCopy.ts` |
-| `wrote` | Trigger: after each statement of a user, checks the right, closes the records, and notes the author. | triggers only | owner | `contributors`, `may`, `projects`, `readable`, `shapes`, `sound`, `twice` → `integration_records`, `project_parts`, `projects` | `workingCopy.ts` |
+| `wrote` | Trigger: after each statement of a user, checks the right, closes the records, notes the author, and counts the change. | triggers only | owner | `contributors`, `mark`, `may`, `projects`, `readable`, `shapes`, `sound`, `tally`, `twice` → `integration_records`, `project_parts`, `projects` | `workingCopy.ts` |
 
 #### Policies
 
@@ -223,7 +247,7 @@ Owner of all 48 functions, of all tables and views, and of both schemas: `icd_ow
 | `added` | Which rows it may add. | insert: 25 tables |
 | `changed` | Which rows it may change, and to what. | update: 25 tables |
 | `removed` | Which rows it may remove. | delete: 25 tables |
-| `seen` | Which rows an account sees. | select: 32 tables |
+| `seen` | Which rows an account sees. | select: 33 tables |
 
 #### Triggers
 

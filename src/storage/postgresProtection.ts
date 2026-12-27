@@ -1,10 +1,10 @@
 import { APPROVE, AUTHORS, COUNTING, RELEASE, REVOKE } from './protection/approvals';
 import { EVENTS_TABLE, KEEP, RECORD, REFUSALS_KEPT, REFUSED_TABLE, SIGNED, SUMS, VERIFY } from './protection/audit';
-import { COMMIT, DECIDE, GOVERN, GOVERN_IS, GOVERN_SAYS_3, PROJECTS_TABLE, PUT_PART, STANDING, TAKE } from './protection/commits';
+import { COMMIT, COMMIT_IS, COMMIT_WAITS, DECIDE, GOVERN, GOVERN_IS, GOVERN_SAYS_3, PROJECTS_TABLE, PUT_PART, STANDING, TAKE } from './protection/commits';
 import { INTEGRATION_READS_1, INTEGRATION_READS_2, NAMES, READABLE, SHAPE_DATA, SHAPES, SHAPES_ARE, TWICE, UNREADABLE, UNREADABLE_IS } from './protection/readable';
-import { ABOVE_3, GRANTS, MAY, OWNERS, RIGHTS_TABLE, ROLES, SET_POLICY, SET_RIGHT, SHUT_3 } from './protection/rolesAndRights';
+import { ABOVE_3, GRANTS, GRANTS_3, MAY, OWNERS, RIGHTS_TABLE, ROLES, SET_POLICY, SET_RIGHT, SHUT_3 } from './protection/rolesAndRights';
 import { COMPARED, NOTHING_OF_OTHERS, PROBLEMS, PROBLEMS_3, SHAPE, SHAPE_ALSO_3, STRUCTURE } from './protection/schemaGuards';
-import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, WORKING, WROTE, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS } from './protection/workingCopy';
+import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, TALLY, TALLY_FIRST, WORKING, WROTE, WROTE_COUNTS, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS } from './protection/workingCopy';
 import { type Verb } from './protection/common';
 import { SHAPES_1 } from './postgresShapes1';
 
@@ -37,7 +37,7 @@ set local row_security = off;`;
 export const ENCODING = `set client_encoding = 'UTF8';`;
 
 /** Sets up what the pieces above need on the tables that are there. One function, in steps. */
-const PROTECT = (verb: Verb, closed: typeof CLOSED_1) => String.raw`-- Sets up owners, row security, triggers and rights on the tables that are there. It has to run again when a new form of them
+const PROTECT = (verb: Verb, closed: typeof CLOSED_1, grants = GRANTS()) => String.raw`-- Sets up owners, row security, triggers and rights on the tables that are there. It has to run again when a new form of them
 -- brings more: the workbench does that in the same transaction. Each governed project then gets an event.
 ${verb} function icd_governed.protect() returns void language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
@@ -53,7 +53,7 @@ ${OWNERS}
 
 ${ROWS(closed)}
 
-${GRANTS}
+${grants}
 
   update icd_governed.meta set shape = icd_governed.shape();
   for g in select project_id from icd_governed.projects order by project_id loop
@@ -83,7 +83,7 @@ create schema icd_governed;`,
   SIGNED, WORKING, TWICE, `${UNREADABLE_IS}\n${UNREADABLE('create', INTEGRATION_READS_1)}`,
   TAKE, RECORD, REFUSALS_KEPT, PUT_PART, AUTHORS, COUNTING,
   SHAPE('create'), PROBLEMS,
-  COMMIT, APPROVE, REVOKE, RELEASE, DECIDE, SET_POLICY, SET_RIGHT,
+  `${COMMIT_IS}\n${COMMIT('create')}`, APPROVE, REVOKE, RELEASE, DECIDE, SET_POLICY, SET_RIGHT,
   `${GOVERN_IS}\n${GOVERN('create', '4, 5')}`,
   STANDING, VERIFY,
   KEEP, `${WROTE_IS}\n${WROTE('create', WROTE_INTEGRATION_1)}`, SAVED('create', '1004, 1005'),
@@ -118,15 +118,30 @@ select icd_governed.protect();
 
 /**
  * Form 3 looks at more of what an account can have: also at roles that it may take on, by however many steps, at rights to settings, and at
- * rights to the tables of the protection. It says by what an account is above the rules, and tells the administrator what stands in the
+ * rights to the tables of the protection. A commit waits where the working copy holds an edit that nobody is noted for. It says by what an
+ * account is above the rules, and tells the administrator what stands in the
  * way of an approval. And whoever asks which projects are closed to them gets ranges, which do not say what is governed.
  * No record, rule, right in a project or approval is touched, and nothing that a project may hold is another one.
  */
+/** Half of what the program can tell apart as a number. */
+const HIGHEST = String(2 ** 52);
 const FORM_3 = String.raw`do $$
 declare
   t record;
+  top bigint;
 begin
   if (select format from icd_governed.meta) is distinct from 2 then raise exception 'This step is for form 2 of the protection, and this database has another. Nothing was changed.'; end if;
+  -- shut() closes up to the highest number of a governed project, so new ones have to come after it. Unlike setval() this goes back with the
+  -- transaction. nextval() has the server take the number as given.
+  select max(project_id) into top from icd_governed.projects;
+  if top > coalesce(pg_sequence_last_value(pg_get_serial_sequence('icd_workbench.projects', 'id')::regclass), 0) then
+    if top > ${HIGHEST} then
+      raise exception 'The governed project "%" has the number %, which did not come from the server and leaves too few for new projects. Copy the project into another database with "ICD Workbench: Copy Project", and govern the copy there. Nothing was changed, and this database goes on as it is.', (select name from icd_workbench.projects where id = top), top;
+    end if;
+    select max(id) into top from icd_workbench.projects where id <= ${HIGHEST};
+    execute format('alter table icd_workbench.projects alter column id restart with %s', top);
+    perform nextval(pg_get_serial_sequence('icd_workbench.projects', 'id')::regclass);
+  end if;
   -- They rest on the function that is made anew below. protect() makes them again, before this transaction ends.
   for t in select l.polname as name, l.polrelid::regclass as rel from pg_catalog.pg_policy l join pg_catalog.pg_class c on c.oid = l.polrelid where c.relnamespace in ('icd_workbench'::regnamespace, 'icd_governed'::regnamespace) loop
     execute format('drop policy %I on %s', t.name, t.rel);
@@ -138,13 +153,21 @@ ${SHUT_3}
 
 ${ABOVE_3}
 
+${TALLY}
+
+${TALLY_FIRST}
+
+${WROTE('create or replace', WROTE_INTEGRATION_2, WROTE_COUNTS)}
+
+${COMMIT('create or replace', COMMIT_WAITS)}
+
 ${SHAPE('create or replace', SHAPE_ALSO_3)}
 
 ${PROBLEMS_3}
 
 ${GOVERN('create or replace', '4, 5, 6', GOVERN_SAYS_3)}
 
-${PROTECT('create or replace', CLOSED_3)}
+${PROTECT('create or replace', CLOSED_3, GRANTS(GRANTS_3))}
 
 update icd_governed.meta set format = 3;
 select icd_governed.protect();

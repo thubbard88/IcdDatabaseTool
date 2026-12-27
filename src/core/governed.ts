@@ -124,6 +124,7 @@ export function eventText(e: GovernedEvent, p?: Project): string {
   const about = p && e.about !== undefined ? warningText(p, e.about) : e.about;
   switch (e.action) {
     case 'governed': return `Governed the project, with ${e.manager ?? 'nobody'} as project manager.`;
+    case 'settled': return `Noted ${list(e.accounts ?? [])} for edits that nobody was noted for.`;
     case 'protected': return 'Put the protection in place again.';
     case 'commit': return `Committed ${e.revision}.`;
     case 'approve': return `Gave the approval ${e.role} for ${e.revision}.`;

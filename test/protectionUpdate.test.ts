@@ -140,6 +140,12 @@ describe('the protection of a database, brought up to date', () => {
     expect(await takes(variable)).toBe(false);
     expect(await attempt(protectionUpdateScript())).toBe('done');
     expect(asBefore3(await allowed())).toEqual(asBefore3(could));
+    // Nothing that is new is hidden from this comparison once it is open to somebody.
+    for (const [right, more] of [['execute on function icd_governed.faults(bigint)', 1], ['select on icd_governed.tally', 1]] as const) {
+      await s.sql(`grant ${right} to icd_readers`);
+      expect(asBefore3(await allowed())).toHaveLength(asBefore3(could).length + more);
+      await s.sql(`revoke ${right} from icd_readers`);
+    }
     expect(could.length).toBeGreaterThan(500);
     expect(await one('select format from icd_governed.meta')).toBe(PROTECTION_FORMAT);
     expect(await held()).toBe(before);

@@ -320,8 +320,8 @@ describe.skipIf(!hasReal)('a governed project', () => {
 
   it('holds with each barrier around names alone: written in full, and a path that is fixed', async () => {
     const functions = await s.server.sql(`select proname::text as name, proconfig from pg_proc where pronamespace = 'icd_governed'::regnamespace`);
-    // These two are called for each value. Only functions with a path of their own call them, and all names in them are written in full.
-    expect(functions.filter((f) => !((f.proconfig ?? []) as string[]).includes('search_path=pg_catalog, pg_temp')).map((f) => f.name).sort()).toEqual(['canonical', 'fits']);
+    // These three are called for each value or row. Only functions with a path of their own call them, and all names in them are written in full.
+    expect(functions.filter((f) => !((f.proconfig ?? []) as string[]).includes('search_path=pg_catalog, pg_temp')).map((f) => f.name).sort()).toEqual(['canonical', 'fits', 'mark']);
     const open = await setting({ change: (sql) => { const without = sql.replaceAll(' set search_path = pg_catalog, pg_temp', ''); expect(without).not.toBe(sql); return without; } });
     try {
       const { id } = await open.governed();

@@ -1,5 +1,5 @@
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from '../postgresTables';
-import { GOVERNED, type Verb } from './common';
+import { GOVERNED, GRANTED, type Verb } from './common';
 
 /**
  * Is the database what it has to be? Whether the tables are as ICD Workbench makes them, whether everything belongs to icd_owner, and
@@ -112,6 +112,11 @@ ${GONE}
   select x from found where icd_governed.may(p, 'read')
 $$;`;
 
+/** What the server calls its own, with the owner of each. */
+const ITS_OWN = [['nspowner', 'pg_namespace', `nspname = 'pg_catalog'`], ...['pro:pg_proc', 'opr:pg_operator', 'typ:pg_type', 'rel:pg_class', 'coll:pg_collation', 'con:pg_conversion', 'opc:pg_opclass', 'opf:pg_opfamily', 'cfg:pg_ts_config', 'dict:pg_ts_dict'].map((x) => {
+  const [of, table] = x.split(':');
+  return [`${of}owner`, table, `${of}namespace = 'pg_catalog'::regnamespace`];
+})].map(([owner, table, where]) => `select ${owner} from pg_catalog.${table} where ${where}`).join('\n        union ');
 /** Who may write a whole table that belongs to the protection alone. */
 const WRITERS = `from pg_catalog.pg_class c cross join lateral aclexplode(c.relacl) a
       where (c.relnamespace = 'icd_governed'::regnamespace or c.relnamespace = 'icd_workbench'::regnamespace and c.relname = 'meta') and c.relkind = 'r' and a.grantee <> c.relowner and a.privilege_type <> 'SELECT'`;
@@ -119,6 +124,9 @@ const WHOM = `case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grant
 /** What the sum also covers from form 3 on. */
 export const SHAPE_ALSO_3 = `    -- Rights to a whole table of the protection.
     union all select format('right %s to %s of %s', a.privilege_type, c.oid::regclass, ${WHOM}) ${WRITERS}
+    -- And any right to the one that nobody reads.
+    union all select format('right %s to %s of %s', a.privilege_type, x.what, ${WHOM}) from (select relacl as acl, 'tally' as what, relowner from pg_catalog.pg_class where oid = 'icd_governed.tally'::regclass
+      union all select k.attacl, 'tally.' || k.attname, c.relowner from pg_catalog.pg_attribute k join pg_catalog.pg_class c on c.oid = k.attrelid where c.oid = 'icd_governed.tally'::regclass) x cross join lateral aclexplode(x.acl) a where a.grantee <> x.relowner and a.privilege_type = 'SELECT'
 `;
 
 /** From form 3 on: what is wrong, for the administrator, and the part of it that problems() shows to a user. */
@@ -129,18 +137,21 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
 ${SET_UP}
     union all select 'The role icd_owner has rights that it must not have. An administrator of the database takes them away: icd_owner is no superuser, and does not pass row security, make accounts or replicate.'
       from pg_catalog.pg_roles where rolname = 'icd_owner' and (rolsuper or rolbypassrls or rolcreaterole or rolreplication)
-    union all select distinct format('%s may write to %s, which is for the protection alone. An administrator of the database takes that right away.', case when a.grantee = 0 then 'Everybody' else pg_get_userbyid(a.grantee)::text end, c.oid::regclass) ${WRITERS}
+    union all select distinct format('%s may write to %s, which is for the protection alone%s. An administrator of the database takes that right away.', case when a.grantee = 0 then 'Everybody' else pg_get_userbyid(a.grantee)::text end, c.oid::regclass, ${GRANTED('c.relowner')}) ${WRITERS}
     union all select format('Trigger %s of %s is switched off in ordinary sessions.', t.tgname, c.relname) from pg_catalog.pg_trigger t join mine c on c.oid = t.tgrelid where not t.tgisinternal and t.tgenabled = 'R'
     union all select 'The triggers do not run in this session, as session_replication_role is replica. An administrator of the database sets it back to origin.' where current_setting('session_replication_role') = 'replica'
     -- The functions here rest on what the server itself calls by these names.
     union all select 'An account other than that of the server can add to the schema pg_catalog. An administrator of the database takes that right away.' where exists (
       select from pg_catalog.pg_namespace n cross join lateral aclexplode(n.nspacl) a where n.nspname = 'pg_catalog' and a.grantee <> n.nspowner and a.privilege_type = 'CREATE')
     union all select distinct format('Something in the schema pg_catalog belongs to %s, who is no superuser. An administrator of the database looks at it, and removes it or takes it over.', r.rolname)
-      from (select nspowner from pg_catalog.pg_namespace where nspname = 'pg_catalog' union select proowner from pg_catalog.pg_proc where pronamespace = 'pg_catalog'::regnamespace
-        union select oprowner from pg_catalog.pg_operator where oprnamespace = 'pg_catalog'::regnamespace union select typowner from pg_catalog.pg_type where typnamespace = 'pg_catalog'::regnamespace) o (owner)
+      from (${ITS_OWN}) o (owner)
       join pg_catalog.pg_roles r on r.oid = o.owner where not r.rolsuper
     union all select format('%s has a right here and is above the rules: %s. An administrator of the database takes that away, or gives this person a second account for work in the project.', x.login, x.why)
       from (select r.login, icd_governed.above_by(r.login_id) as why from icd_governed.rights r where r.project_id = p group by r.login, r.login_id) x where x.why is not null
+    union all select format('The working copy holds edits that nobody is noted for, made while the protection did not run or before it looked for them. Commits wait as well. An administrator of the database finds out who may have made them, and names those accounts: select icd_governed.settle(%s, array[''...''], ''why'');', p)
+      -- It reads the tables as icd_owner. One that belongs to somebody else is named above.
+      where case when exists (select from mine where relkind = 'r' and pg_get_userbyid(relowner) <> 'icd_owner') then false else icd_governed.unnoted(p) end
+    union all select 'The number of the form of this project was set back, so that older versions could open it. An administrator of the database adds 1000 to it.' from icd_workbench.projects x join icd_governed.projects g on g.project_id = x.id where x.id = p and x.format < 1000
 ${GONE}
   select x from found
 $$;

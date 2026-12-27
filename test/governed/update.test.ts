@@ -112,6 +112,10 @@ describe.skipIf(!hasReal)('a governed project whose protection is brought up to 
     expect(await kept()).toEqual(before);
     expect(asBefore3(await rightsIn(s.server))).toEqual(asBefore3(rights));
     expect(await counting()).toEqual(approvals);
+    // The commit of this test holds what is not in the working copy, and nobody was noted for the difference.
+    expect(await sound()).toEqual([[expect.stringContaining('edits that nobody is noted for')], []]);
+    await s.settle(id, ['ann']);
+    expect(await counting()).toEqual(approvals);
     expect(await sound()).toEqual([[], []]);
     expect(await s.events(id, 'protected')).toContainEqual(expect.objectContaining({ protection: PROTECTION_FORMAT }));
   }, 30_000);

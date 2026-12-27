@@ -4,8 +4,13 @@ import { moveOverScript, protectionUpdateScript } from '../../src/storage/postgr
 import { protectionForms, PROTECTION_FORMAT } from '../../src/storage/postgresProtection';
 import { hasReal } from '../postgresServer';
 import { postgresRepository } from '../present';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { SETTINGS } from '../../src/storage/protection/rolesAndRights';
 import { releasable } from '../releaseFixture';
 import { EMPTY } from '../../src/storage/repository';
+import { FORM } from '../../src/core/stored/names';
+import { checksum } from '../../src/core/sha256';
 import { codeOf, setting, type Setting } from './setting';
 
 /**
@@ -17,6 +22,15 @@ import { codeOf, setting, type Setting } from './setting';
 const inForm = (n: number) => (sql: string) => sql.replace(protectionForms(), () => protectionForms(n));
 const ENGINES: [string, boolean][] = [['the embedded engine', true], ...(hasReal ? [['a real server', false] as [string, boolean]] : [])];
 const EARLIER = Array.from({ length: PROTECTION_FORMAT - 1 }, (_, i) => i + 1);
+/** What a server from PostgreSQL 16 on keeps for administrators beside those: what it logs and measures, how it writes to disk, and help for whoever develops it. */
+const HARMLESS = new Set(`allow_in_place_tablespaces backtrace_functions commit_delay composite_type_mismatch compute_query_id deadlock_timeout debug_copy_parse_plan_trees debug_deadlocks debug_discard_caches
+  debug_raw_expression_coverage_test debug_write_read_parse_plan_trees event_triggers ignore_checksum_failure jit_dump_bitcode lc_messages lo_compat_privileges log_btree_build_stats log_duration log_error_verbosity log_executor_stats
+  log_lock_failures log_lock_waits log_min_duration_sample log_min_duration_statement log_min_error_statement log_min_messages log_parameter_max_length log_parser_stats log_planner_stats log_replication_commands log_statement
+  log_statement_sample_rate log_statement_stats log_temp_files log_transaction_sample_rate max_stack_depth plpgsql.variable_conflict temp_file_limit timing_clock_source trace_lock_oidmin trace_lock_table trace_locks trace_lwlocks trace_userlocks
+  track_activities track_cost_delay_timing track_counts track_functions track_io_timing track_wal_io_timing update_process_title wal_compression wal_consistency_checking wal_debug wal_init_zero wal_recycle zero_damaged_pages`.split(/\s+/));
+/** What docs/database.md says of it, and the block of SQL there with something in it. */
+const doc = readFileSync(join(__dirname, '../../docs/database.md'), 'utf8').split('### Bring the protection up to date')[1].split('\n## ')[0];
+const inDoc = (has: string) => [...doc.matchAll(/```sql\n([^]*?)```/g)].map((m) => m[1]).find((x) => x.includes(has))!;
 const TO_DO = 'An administrator of the database takes that';
 
 /** `give` and `take` go to the server as an administrator. `role` is a role of its own that is there while it is tried. */
@@ -26,6 +40,10 @@ describe.each(ENGINES.flatMap(([engine, inside]) => [PROTECTION_FORMAT, ...EARLI
   let s: Setting;
   let p: number;
   let version: number;
+  /** The superuser that made the server. Each other superuser gives and takes roles in its name. */
+  let first: string;
+  /** What is said of a role that ann comes by, by each step on the way: the first is the one she was given. */
+  const by = (...steps: string[]) => `it can take on the role ${steps.at(-1)} (${steps.map((x, i) => `${i ? steps[i - 1] : as('ann')} in ${x}, granted by ${first}`).join('; ')}), which `;
   const as = (who: string) => s.as(who);
   const problems = async (project = p) => (await s.rows('eve', 'select icd_governed.problems($1) as x', [project])).map((r) => r.x as string);
   const faults = async (project = p) => (await s.server.sql('select icd_governed.faults($1) as x', [project])).map((r) => r.x as string);
@@ -33,8 +51,9 @@ describe.each(ENGINES.flatMap(([engine, inside]) => [PROTECTION_FORMAT, ...EARLI
 
   beforeAll(async () => {
     s = await setting({ embedded: inside, change: inForm(n) });
-    p = (await s.governed()).id;
+    p = (await s.governed(releasable())).id;
     await s.usualRights(p);
+    first = (await s.server.sql('select rolname from pg_roles where oid = 10'))[0].rolname as string;
     if (n < PROTECTION_FORMAT) await s.server.sql(s.own(protectionUpdateScript()));
     version = Number((await s.server.sql(`select current_setting('server_version_num')::int as v`))[0].v);
     expect(await s.commit(p, 'ann', 'c1')).toMatchObject({ ok: true });
@@ -67,10 +86,10 @@ describe.each(ENGINES.flatMap(([engine, inside]) => [PROTECTION_FORMAT, ...EARLI
     const drop = `drop owned by ${one}, ${two}; drop role ${one}, ${two}`;
     const roles = (attribute: string, how = '') => `create role ${one} ${attribute}; create role ${two}; grant ${one} to ${two} ${how}; grant ${two} to ${ann} ${how}`;
     for (const [attribute, says] of [['superuser', 'is a superuser'], ['bypassrls', 'is not held by row security'], ['createrole', 'can make and change accounts'], ['replication', 'can copy the whole server']]) {
-      await stops({ what: attribute, give: roles(attribute), take: drop, says: `it can take on the role ${one}, which ${says}` });
+      await stops({ what: attribute, give: roles(attribute), take: drop, says: `${by(two, one)}${says}; so can everybody else in the role ${two}` });
     }
     for (const how of ['with inherit false, set true', 'with inherit true, set false', 'with inherit false, set false, admin true']) {
-      await stops({ what: how, give: roles('superuser', how), take: drop, says: `it can take on the role ${one}, which is a superuser` });
+      await stops({ what: how, give: roles('superuser', how), take: drop, says: `${by(two, one)}is a superuser` });
     }
     // The account itself, as before.
     await stops({ what: 'itself', give: `alter role ${ann} createrole`, take: `alter role ${ann} nocreaterole`, says: 'above the rules: it can make and change accounts' });
@@ -82,21 +101,21 @@ describe.each(ENGINES.flatMap(([engine, inside]) => [PROTECTION_FORMAT, ...EARLI
   it('finds the roles of the server that lead past the rules, also by way of another role', async () => {
     const [ann, one] = [as('ann'), as('one')];
     const ways: [string, string, number?][] = [['pg_execute_server_program', 'can run programs'], ['pg_write_server_files', 'can write files'], ['pg_read_server_files', 'can read files'],
-      ['pg_create_subscription', 'what another server sends'], ['pg_maintain', 'lock and rebuild', 170000], ['pg_write_all_data', 'which can write to every table'], ['pg_read_all_data', 'also where the server keeps passwords']];
+      ['pg_create_subscription', 'can have the server write what another server sends'], ['pg_maintain', 'can lock and rebuild', 170000], ['pg_write_all_data', 'can write to every table'], ['pg_read_all_data', 'can read every table, also where the server keeps passwords']];
     for (const [role, says, from = 0] of ways) {
       if (version < from) continue;
-      await stops({ what: role, give: `create role ${one}; grant ${role} to ${one}; grant ${one} to ${ann}`, take: `drop role ${one}`, says: `it can take on the role ${role}, which ` });
+      await stops({ what: role, give: `create role ${one}; grant ${role} to ${one}; grant ${one} to ${ann}`, take: `drop role ${one}`, says: `${by(one, role)}${says}` });
       await stops({ what: role, give: `grant ${role} to ${ann}`, take: `revoke ${role} from ${ann}`, says });
     }
     const [{ db, owner }] = await s.server.sql('select current_database() as db, pg_get_userbyid(datdba) as owner from pg_database where datname = current_database()');
-    await stops({ what: 'owner of the database', give: `create role ${one}; grant ${one} to ${ann}; alter database ${db} owner to ${one}`, take: `alter database ${db} owner to "${owner}"; drop role ${one}`, says: `it can take on the role ${one}, which owns this database` });
+    await stops({ what: 'owner of the database', give: `create role ${one}; grant ${one} to ${ann}; alter database ${db} owner to ${one}`, take: `alter database ${db} owner to "${owner}"; drop role ${one}`, says: `${by(one)}owns this database` });
   }, 60_000);
 
   it('finds rights to settings, and settings that somebody works with', async () => {
     const [ann, one] = [as('ann'), as('one')];
     const all: Way[] = [
       { what: 'a setting', give: `grant set on parameter session_replication_role to ${ann}`, take: `revoke set on parameter session_replication_role from ${ann}`, says: 'it may set session_replication_role.' },
-      { what: 'by a role', give: `create role ${one}; grant ${one} to ${ann} with inherit false; grant set on parameter session_replication_role to ${one}`, take: `revoke set on parameter session_replication_role from ${one}; drop role ${one}`, says: `it can take on the role ${one}, which may set session_replication_role` },
+      { what: 'by a role', give: `create role ${one}; grant ${one} to ${ann} with inherit false; grant set on parameter session_replication_role to ${one}`, take: `revoke set on parameter session_replication_role from ${one}; drop role ${one}`, says: `${by(one)}may set session_replication_role` },
       { what: 'what is loaded', give: `grant set on parameter session_preload_libraries to ${ann}`, take: `revoke set on parameter session_preload_libraries from ${ann}`, says: 'may set session_preload_libraries' },
       { what: 'for the server', give: `grant alter system on parameter work_mem to ${ann}`, take: `revoke alter system on parameter work_mem from ${ann}`, says: 'may set work_mem for the whole server' },
       // Rights to settings belong to the whole server, where other tests are at work.
@@ -140,14 +159,15 @@ describe.each(ENGINES.flatMap(([engine, inside]) => [PROTECTION_FORMAT, ...EARLI
     await stops({ what: 'passwords', give: `grant select (rolpassword) on pg_catalog.pg_authid to ${ann}`, take: `revoke select (rolpassword) on pg_catalog.pg_authid from ${ann}`, says: 'it may read pg_authid' });
     const one = as('one');
     // The role that holds it is named, also where the account inherits from it.
-    await stops({ what: 'passwords by a role', give: `create role ${one}; grant ${one} to ${ann}; grant select on pg_catalog.pg_shadow to ${one}`, take: `drop owned by ${one}; drop role ${one}`, says: `it can take on the role ${one}, which may read pg_shadow` });
-    await stops({ what: 'a table by a role', give: `create role ${one}; grant ${one} to ${ann}; grant insert on icd_governed.rights to ${one}`, take: `drop owned by ${one}; drop role ${one}`, says: `it can take on the role ${one}, which may write to icd_governed.rights` });
-    await stops({ what: 'files', give: `grant execute on function pg_catalog.lo_export(oid, text) to ${ann}`, take: `revoke execute on function pg_catalog.lo_export(oid, text) from ${ann}`, says: 'it may call lo_export' });
+    await stops({ what: 'passwords by a role', give: `create role ${one}; grant ${one} to ${ann}; grant select on pg_catalog.pg_shadow to ${one}`, take: `drop owned by ${one}; drop role ${one}`, says: `${by(one)}may read pg_shadow` });
+    await stops({ what: 'a table by a role', give: `create role ${one}; grant ${one} to ${ann}; grant insert on icd_governed.rights to ${one}`, take: `drop owned by ${one}; drop role ${one}`, says: `${by(one)}may write to icd_governed.rights` });
+    await stops({ what: 'files', give: `grant execute on function pg_catalog.lo_export(oid, text) to ${ann}`, take: `revoke execute on function pg_catalog.lo_export(oid, text) from ${ann}`, says: 'it may call lo_export(oid,text)' });
     for (const [give, take, says] of [
       [`grant create on schema pg_catalog to ${ann}`, `revoke create on schema pg_catalog from ${ann}`, 'can add to the schema pg_catalog'],
       [`create function pg_catalog.icd_test_only() returns integer language sql as 'select 1'; alter function pg_catalog.icd_test_only() owner to ${ann}`, 'drop function pg_catalog.icd_test_only()', `belongs to ${ann}, who is no superuser`],
       [`alter role ${owner} bypassrls`, `alter role ${owner} nobypassrls`, 'has rights that it must not have'],
       ['alter table icd_governed.events enable replica trigger keep', 'alter table icd_governed.events enable trigger keep', 'is switched off in ordinary sessions'],
+      [`alter table icd_workbench.signals owner to ${ann}`, `alter table icd_workbench.signals owner to ${owner}`, 'Table signals does not belong to'],
       [`alter schema icd_governed owner to ${ann}`, `alter schema icd_governed owner to ${owner}`, 'Schema icd_governed does not belong to'],
       [`alter function icd_governed.blank(text) owner to ${ann}`, `alter function icd_governed.blank(text) owner to ${owner}`, 'is not as it was set up'],
     ]) {
@@ -158,6 +178,149 @@ describe.each(ENGINES.flatMap(([engine, inside]) => [PROTECTION_FORMAT, ...EARLI
       } finally { await s.server.sql(take); }
       expect([give, await problems()]).toEqual([give, []]);
     }
+  }, 60_000);
+
+  it('goes through every setting that a server keeps for administrators', async () => {
+    const there = (await s.server.sql(`select name from pg_settings where context = 'superuser' order by 1`)).map((r) => r.name as string);
+    // One that is new to this list is looked at first: does it switch off triggers, or say what code is loaded or run?
+    expect(there.filter((x) => !SETTINGS.includes(x) && !HARMLESS.has(x))).toEqual([]);
+    for (const x of SETTINGS.filter((x) => there.includes(x) || x.includes('.'))) await stops({ what: x, give: `grant set on parameter ${x} to ${as('ann')}`, take: `revoke set on parameter ${x} from ${as('ann')}`, says: `it may set ${x}.` });
+  }, 60_000);
+
+  it('names who gave a role or a right, and what an administrator does about each takes it away', async () => {
+    const [{ db }] = await s.server.sql('select quote_ident(current_database()) as db');
+    const mine = (sql: string) => sql.replace(/\b(ann|carl|team|dba_group|icd_readers)\b/g, (x) => as(x)).replace(/\bdatabase icd\b/g, `database ${db}`);
+    const byCarl = (grant: string) => `set role carl; ${grant}; reset role`;
+    // What is wrong, what is said of it, and the command as it is in the document. `inside`: where other tests are at work on the same server it would hold for them.
+    const cases: { give: string; says: string; command: string; inside?: true }[] = [
+      { give: 'grant dba_group to ann', says: `(ann in dba_group, granted by ${first})`, command: 'revoke dba_group from ann;' },
+      { give: 'grant dba_group to team; grant team to ann', says: `(ann in team, granted by ${first}; team in dba_group, granted by ${first}), which is a superuser; so can everybody else in the role team.`, command: 'revoke team from ann;' },
+      { give: 'grant dba_group to team; grant team to ann', says: `team in dba_group, granted by ${first}`, command: 'revoke dba_group from team;' },
+      // Nobody but a superuser gives the role of one.
+      { give: `alter role dba_group nosuperuser createrole; grant dba_group to carl with admin option; ${byCarl('grant dba_group to ann')}`, says: '(ann in dba_group, granted by carl)', command: 'revoke dba_group from ann granted by carl;' },
+      { give: 'grant pg_read_all_data to icd_readers', says: 'can read every table, also where the server keeps passwords; so can everybody else in the role icd_members', command: 'revoke pg_read_all_data from icd_readers;' },
+      { give: 'grant set on parameter session_replication_role to ann', says: 'it may set session_replication_role.', command: 'revoke set on parameter session_replication_role from ann;' },
+      { give: 'grant alter system on parameter work_mem to ann', says: 'it may set work_mem for the whole server.', command: 'revoke alter system on parameter work_mem from ann;' },
+      { give: 'grant all on parameter session_replication_role to ann', says: 'may set session_replication_role', command: 'revoke all on parameter session_replication_role from ann;' },
+      { give: 'grant set on parameter session_replication_role to public', says: 'as everybody may', command: 'revoke set on parameter session_replication_role from public;', inside: true },
+      { give: `grant set on parameter session_replication_role to carl with grant option; ${byCarl('grant set on parameter session_replication_role to ann')}`, says: 'it may set session_replication_role, granted by carl.', command: 'revoke all on parameter session_replication_role from carl cascade;' },
+      { give: 'alter role ann set session_replication_role = replica', says: 'set for this account.', command: 'alter role ann reset session_replication_role;' },
+      { give: 'alter role ann in database icd set session_replication_role = replica', says: 'set for this account in this database.', command: 'alter role ann in database icd reset session_replication_role;' },
+      { give: 'alter database icd set session_replication_role = replica', says: 'set for every account in this database.', command: 'alter database icd reset session_replication_role;' },
+      { give: 'alter role all set session_replication_role = replica', says: 'set for every account.', command: 'alter role all reset session_replication_role;', inside: true },
+      { give: 'grant all on icd_governed.rights to ann', says: 'ann may write to icd_governed.rights, which is for the protection alone.', command: 'revoke all on icd_governed.rights from ann;' },
+      { give: `grant usage on schema icd_governed to carl; grant all on icd_governed.rights to carl with grant option; ${byCarl('grant all on icd_governed.rights to ann')}`, says: 'which is for the protection alone, granted by carl.', command: 'revoke all on icd_governed.rights from carl cascade;' },
+      { give: 'grant all on pg_catalog.pg_authid to ann', says: 'it may read pg_authid', command: 'revoke all on pg_catalog.pg_authid from ann;' },
+      { give: 'grant select (rolpassword) on pg_catalog.pg_authid to ann', says: 'it may read pg_authid', command: 'revoke all on pg_catalog.pg_authid from ann;' },
+      { give: 'grant execute on function pg_catalog.pg_read_file(text) to ann', says: 'it may call pg_read_file(text)', command: 'revoke all on function pg_catalog.pg_read_file(text) from ann;' },
+    ];
+    for (const { give, says, command, inside: alone } of cases) {
+      expect([command, doc.includes(`\`${command}\``)]).toEqual([command, true]);
+      if (alone && !inside) continue;
+      await s.server.sql(mine('create role carl; create role team; create role dba_group superuser'));
+      try {
+        await s.server.sql(mine(give));
+        expect([command, (await problems()).some((x) => x.includes(mine(says).replaceAll('icd_members', as('icd_members'))))]).toEqual([command, true]);
+        await s.server.sql(mine(command));
+        expect([command, await problems(), await faults()]).toEqual([command, [], []]);
+      } finally { await s.server.sql(mine('drop owned by carl, team; drop role carl; drop role team; drop role dba_group')); }
+    }
+    // Each command in the table was tried.
+    const rows = doc.split('\n').filter((x) => x.startsWith('| ') && /`(revoke|alter)/.test(x));
+    const tried = new Set(cases.map((x) => x.command));
+    expect(rows.length).toBeGreaterThan(4);
+    expect(rows.flatMap((x) => [...x.matchAll(/`((?:revoke|alter) [^`]*;)`/g)].map((m) => m[1])).filter((x) => !tried.has(x))).toEqual([]);
+  }, 120_000);
+
+  it('has a commit wait while the working copy holds edits that nobody is noted for, until an administrator says whose they may be', async () => {
+    const { id, name } = await s.governed(releasable());
+    await s.usualRights(id);
+    const WAITS = 'edits that nobody is noted for';
+    const [ann, edit] = [as('ann'), `update icd_workbench.signals set data = jsonb_set(data::jsonb, '{description}', '"by nobody"')::json where project_id = ${id} and position = (select min(position) from icd_workbench.signals where project_id = ${id})`];
+    const without = (sql: string) => s.at.ann.query(`begin; set local session_replication_role = replica; ${sql}; commit`);
+    const contributors = async () => (await s.server.sql('select login::text as x from icd_governed.contributors where project_id = $1 order by 1', [id])).map((r) => r.x);
+
+    // An edit as any other is counted, whatever the statement.
+    for (const sql of [`update icd_workbench.signals set position = position + 1 where project_id = ${id}`, `insert into icd_workbench.signals (project_id, record, copy, position, data) select project_id, record, copy + 1, position, data from icd_workbench.signals where project_id = ${id}`,
+      `insert into icd_workbench.signals (project_id, record, copy, position, data) select project_id, record, copy, position, data from icd_workbench.signals where project_id = ${id} on conflict (project_id, record, copy) do update set position = excluded.position - 1`,
+      `delete from icd_workbench.signals where project_id = ${id} and copy = 1`, `update icd_workbench.project_parts set value = value where project_id = ${id} and name = 'samplingMethods'`]) {
+      expect([sql, await codeOf(s.at.ann.query(sql))]).toEqual([sql, 'done']);
+      expect([sql, await faults(id)]).toEqual([sql, []]);
+    }
+    expect(await contributors()).toEqual([ann]);
+    // A commit that holds all of it leaves nobody noted.
+    const committed = async (who: 'ann' | 'bob', rev: string) => {
+      const design = (await s.server.sql('select icd_governed.working($1) as x', [id]))[0].x as Record<string, unknown>;
+      const { commit_no } = await s.state(id);
+      const record = { id: rev, rev, format: FORM, message: rev, design: checksum(design), changes: [{ path: ['signals', 'x', 'description'], before: 'a', after: 'b' }] };
+      return s.call(who, 'commit', id, commit_no, JSON.stringify(record), JSON.stringify(design));
+    };
+    expect(await committed('ann', 'k1')).toMatchObject({ ok: true });
+    expect([await contributors(), await faults(id)]).toEqual([[], []]);
+
+    // Edits of every kind past the triggers. Taken back to the letter they leave no trace.
+    await s.server.sql(`grant set on parameter session_replication_role to ${ann}`);
+    for (const [there, back] of [[edit, `update icd_workbench.signals x set data = k.data from kept k where x.project_id = k.project_id and x.record = k.record and x.copy = k.copy`],
+      [`delete from icd_workbench.signals where project_id = ${id}`, `insert into icd_workbench.signals (project_id, record, copy, position, data) select project_id, record, copy, position, data from kept`],
+      [`update icd_workbench.signals set position = -position where project_id = ${id}`, `update icd_workbench.signals set position = -position where project_id = ${id}`],
+      [`update icd_workbench.projects set name = name || 'x' where id = ${id}`, `update icd_workbench.projects set name = left(name, -1) where id = ${id}`]]) {
+      await s.server.sql(`drop table if exists public.kept; create table public.kept as select * from icd_workbench.signals where project_id = ${id}; grant select on public.kept to ${ann}`);
+      const how = (sql: string) => without(sql.replaceAll(/\bkept\b/g, 'public.kept'));
+      await how(there);
+      expect([there, await faults(id)]).toEqual([there, expect.arrayContaining([expect.stringContaining(`${WAITS}, `)])]);
+      await how(back);
+      expect([there, (await faults(id)).filter((x) => x.includes(WAITS))]).toEqual([there, []]);
+    }
+    await s.server.sql('drop table public.kept');
+    await without(`update icd_workbench.projects set format = format - 1000 where id = ${id}`);
+    expect(await faults(id)).toEqual(expect.arrayContaining([expect.stringContaining('The number of the form of this project was set back')]));
+    await s.server.sql('update icd_workbench.projects set format = format + 1000 where id = $1', [id]);
+
+    // The right is gone again, and the edit stays.
+    const open = inside ? undefined : await s.session('ann');
+    await open?.query('set session_replication_role = replica');
+    if (!open) await without(edit);
+    await s.server.sql(`revoke set on parameter session_replication_role from ${ann}`);
+    // A session that is open goes on with what it has set.
+    if (open) {
+      await open.query(edit);
+      await s.server.sql(inDoc('pg_terminate_backend').replace("'ann'", `'${ann}'`));
+      expect(await codeOf(open.query('select 1'))).not.toBe('done');
+      open.close();
+      s.at.ann.close();
+      s.at.ann = await s.session('ann');
+      expect(await codeOf(s.at.ann.query('set session_replication_role = replica'))).toBe('42501');
+    }
+    expect([await contributors(), await problems(id)]).toEqual([[], [expect.stringContaining(`select icd_governed.settle(${id}, `)]]);
+    expect(await committed('bob', 'k2')).toMatchObject({ ok: false, why: expect.stringContaining(WAITS) });
+    expect(await s.approve(id, 'rita', 'Systems')).toMatchObject({ ok: false, why: expect.stringContaining(WAITS) });
+    // Another edit of the same record does not cover it, and all other work goes on.
+    expect(await s.attempt('bob', 'update icd_workbench.signals set position = position + 1 where project_id = $1', [id])).toBeGreaterThan(0);
+    expect(await problems(id)).toHaveLength(1);
+    expect((await s.rows('eve', 'select 1 from icd_workbench.signals where project_id = $1 limit 1', [id])).length).toBe(1);
+
+    // An administrator settles it, and nobody else.
+    for (const who of ['ann', 'manager'] as const) expect(await codeOf(s.at[who].query('select icd_governed.settle($1, $2, $3)', [id, [as('rita')], 'x']))).toBe('42501');
+    expect(await codeOf(s.at.ann.query('select * from icd_governed.tally'))).toBe('42501');
+    await expect(s.settle(id, [])).rejects.toThrow('Name each account');
+    await expect(s.settle(id, ['ann'], ' ')).rejects.toThrow('give a reason');
+    await expect(s.settle(id, ['ann', 'nobody'])).rejects.toThrow(`There is no account ${as('nobody')}`);
+    expect(await problems(id)).toHaveLength(1);
+    await s.server.sql(inDoc('icd_governed.settle').replace(`'ann'`, `'${ann}'`).replace(`'Demo'`, `'${name}'`));
+    expect([await contributors(), await problems(id)]).toEqual([[ann, as('bob')], []]);
+    expect(await s.events(id, 'settled')).toMatchObject([{ reason: 'Could work without triggers from 1 to 3 March', accounts: [{ login: ann }] }]);
+    await expect(s.settle(id)).rejects.toThrow('There is nothing to settle');
+
+    // The commit of somebody else names her as an author, so she does not approve it.
+    expect(await committed('bob', 'k2')).toMatchObject({ ok: true });
+    expect((await s.events(id, 'commit')).at(-1)!.authors.map((x: { login: string }) => x.login).sort()).toEqual([ann, as('bob')]);
+    expect(await s.right(id, 'ann', 'review', 'Systems')).toMatchObject({ ok: true });
+    expect(await s.approve(id, 'ann', 'Systems')).toMatchObject({ ok: false, why: 'Nobody approves their own work in this project.' });
+    for (const [who, role] of [['rita', 'Systems'], ['rolf', 'Safety']] as const) expect(await s.approve(id, who, role)).toMatchObject({ ok: true });
+    // A release writes the label of the next one itself.
+    const now = await s.state(id);
+    expect(await s.call('max', 'release', id, now.commit_no, now.checksum, now.policy_no, '1', '{"errors":0,"warnings":0}', 'test', '2')).toMatchObject({ ok: true });
+    expect([await problems(id), (await s.rows('eve', 'select icd_governed.verify($1) as x', [id])).map((r) => r.x)]).toEqual([[], []]);
   }, 60_000);
 
   it('leaves no right from what things made later would get by themselves', async () => {
@@ -218,7 +381,7 @@ describe.each(ENGINES.flatMap(([engine, inside]) => [PROTECTION_FORMAT, ...EARLI
     const [ann, one] = [as('ann'), as('one')];
     const { id } = await s.project();
     await s.server.sql(`create role ${one} superuser; grant ${one} to ${ann}`);
-    try { await expect(s.server.sql(`select icd_governed.govern($1, $2, array['Systems'], false, 'r')`, [id, ann])).rejects.toThrow(`is above the rules: it can take on the role ${one}, which is a superuser.`); } finally { await s.server.sql(`drop role ${one}`); }
+    try { await expect(s.server.sql(`select icd_governed.govern($1, $2, array['Systems'], false, 'r')`, [id, ann])).rejects.toThrow(`is above the rules: ${by(one)}is a superuser.`); } finally { await s.server.sql(`drop role ${one}`); }
   });
 
   it('releases on the approvals that stood all the while', async () => {
@@ -228,12 +391,52 @@ describe.each(ENGINES.flatMap(([engine, inside]) => [PROTECTION_FORMAT, ...EARLI
   });
 });
 
+describe.each(ENGINES.flatMap(([engine, inside]) => EARLIER.map((from) => ({ engine, inside, from }))))('an update from form $from with a project whose number did not come from the server, on $engine', ({ inside, from }) => {
+  const withNumber = async (number: string) => {
+    const s = await setting({ embedded: inside, change: inForm(from) });
+    const next = `alter table icd_workbench.projects alter column id restart with`;
+    await s.project();
+    await s.server.sql(`${next} ${number}`);
+    const { id, name } = await s.governed(releasable());
+    await s.server.sql(`${next} 2`);
+    await s.usualRights(id);
+    const made = async (x: string) => Number((await s.rows('ann', `insert into icd_workbench.projects (name, format) values ($1, 5) returning id`, [x]))[0].id);
+    const update = async (check = false) => { const c = await s.server.connect(); try { await c.query(s.own(protectionUpdateScript(check))); } catch (e) { await c.query('rollback'); throw e; } finally { c.close(); } };
+    const form = async () => (await s.server.sql('select format from icd_governed.meta'))[0].format;
+    return { s, id, name, made, update, form };
+  };
+
+  it('goes on after that number, so that people make projects as before', async () => {
+    const { s, id, made, update, form } = await withNumber('5000');
+    try {
+      expect(await made('before')).toBe(2);
+      await s.server.sql(`insert into icd_workbench.projects (id, name, format) overriding system value values (5002, 'near', 5)`);
+      await update(true);
+      // Only tried, so the number goes back too.
+      expect([await form(), await made('tried')]).toEqual([from, 3]);
+      await update();
+      expect([id, await form(), await made('after')]).toEqual([5000, PROTECTION_FORMAT, 5003]);
+      const plain = await s.project();
+      await s.server.sql(`select icd_governed.govern($1, $2, array['Systems'], false, 'r')`, [plain.id, s.as('manager')]);
+    } finally { await s.stop(); }
+  }, 60_000);
+
+  it('stops, and says what to do, where that leaves no numbers', async () => {
+    const { s, name, made, update, form } = await withNumber('9007199254740000');
+    try {
+      await expect(update()).rejects.toThrow(`The governed project "${name}" has the number 9007199254740000, which did not come from the server and leaves too few for new projects. Copy the project into another database`);
+      expect([await form(), await made('after')]).toEqual([from, 2]);
+      expect(await s.server.sql('select 1 from icd_governed.projects')).toHaveLength(1);
+    } finally { await s.stop(); }
+  }, 60_000);
+});
+
 describe.each(ENGINES.flatMap(([engine, inside]) => EARLIER.map((from) => ({ engine, inside, from }))))('an update from form $from that finds an account above the rules, on $engine', ({ inside, from }) => {
   it('goes through, names it, and leaves the approvals', async () => {
     const s = await setting({ embedded: inside, change: inForm(from) });
     const [rita, one] = [s.as('rita'), s.as('one')];
     try {
-      const { id, name } = await s.governed();
+      const { id, name } = await s.governed(releasable());
       await s.usualRights(id);
       expect(await s.commit(id, 'ann', 'c1')).toMatchObject({ ok: true });
       for (const [who, role] of [['rita', 'Systems'], ['rolf', 'Safety']] as const) expect(await s.approve(id, who, role)).toMatchObject({ ok: true });
@@ -242,12 +445,15 @@ describe.each(ENGINES.flatMap(([engine, inside]) => EARLIER.map((from) => ({ eng
       const counting = async () => (await s.rows('eve', 'select number, role from icd_governed.counting($1) order by 1', [id]));
       const [before, stood] = [await kept(), await counting()];
       expect(stood).toHaveLength(2);
-      const says = `${rita} has a right here and is above the rules: it can take on the role ${one}, which can make and change accounts.`;
+      const [{ first }] = await s.server.sql('select rolname as first from pg_roles where oid = 10');
+      const says = `${rita} has a right here and is above the rules: it can take on the role ${one} (${rita} in ${one}, granted by ${first}), which can make and change accounts.`;
       const admin = await s.server.connect();
       try {
         for (const check of [true, false]) {
           const results = (await admin.query(s.own(protectionUpdateScript(check)))) as unknown as { rows: Record<string, unknown>[] }[];
-          expect(results.flatMap((r) => r.rows).filter((r) => 'approvals_and_releases_wait_for' in r)).toEqual([{ project: name, approvals_and_releases_wait_for: expect.stringContaining(says) }]);
+          expect(results.flatMap((r) => r.rows).filter((r) => 'approvals_and_releases_wait_for' in r)).toEqual([
+            // The commit here holds what is not in the working copy, and the older form has nobody noted for the difference.
+            { project: name, approvals_and_releases_wait_for: expect.stringContaining(`select icd_governed.settle(${id}, `) }, { project: name, approvals_and_releases_wait_for: expect.stringContaining(says) }]);
           expect((await s.server.sql('select format from icd_governed.meta'))[0].format).toBe(check ? from : PROTECTION_FORMAT);
         }
       } finally { admin.close(); }
@@ -255,6 +461,10 @@ describe.each(ENGINES.flatMap(([engine, inside]) => EARLIER.map((from) => ({ eng
       expect((await s.server.sql(`select has_table_privilege($1, 'icd_governed.rights', 'INSERT') as x`, [s.as('eve')]))[0].x).toBe(false);
       expect(await s.release(id, 'max', '1')).toMatchObject({ ok: false, why: expect.stringContaining(says) });
       await s.server.sql(`revoke ${one} from ${rita}`);
+      expect(await s.release(id, 'max', '1')).toMatchObject({ ok: false, why: expect.stringContaining('edits that nobody is noted for') });
+      expect(await s.commit(id, 'bob', 'c2')).toMatchObject({ ok: false, why: expect.stringContaining('edits that nobody is noted for') });
+      await s.settle(id, ['ann']);
+      expect(await counting()).toEqual(stood);
       expect(await s.release(id, 'max', '1')).toMatchObject({ ok: true });
     } finally {
       await s.server.sql(`drop role if exists ${one}`);

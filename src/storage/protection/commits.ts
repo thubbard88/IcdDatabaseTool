@@ -47,12 +47,15 @@ export const PUT_PART = String.raw`create function icd_governed.put_part(p bigin
   on conflict (project_id, name) do update set kind = 'value', value = excluded.value
 $$;`;
 
-/** Commits a design. */
-export const COMMIT = String.raw`-- What people do ---------------------------------------------------------------------------------
+/** What stands before commit() in form 1. */
+export const COMMIT_IS = String.raw`-- What people do ---------------------------------------------------------------------------------
 -- Each looks at the right first, before it locks the project, and once more when it has it: the right can have gone while it waited.
 -- What it takes is limited in size, as it stays for good. The limits are far from what people write (src/storage/acts.ts).
-
-create function icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
+`;
+/** From form 3 on a commit waits for an edit that nobody is noted for: it would hold work of somebody who is not among its authors. */
+export const COMMIT_WAITS = `      when icd_governed.unnoted(p) then 'The project holds edits that nobody is noted for. An administrator of the database settles that first. The page "Protection, rights and events" says how.'\n`;
+/** Commits a design. */
+export const COMMIT = (verb: Verb, waits = '') => String.raw`${verb} function icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   s icd_governed.projects;
@@ -70,7 +73,7 @@ begin
     why := case
       when s.project_id is null or not icd_governed.may(p, 'edit') then 'This account may not edit.'
       when made_on is distinct from s.commit_no then 'Someone else committed first.'
-      when length(content::text) > ${LIMITS.design} then 'The design is larger than a governed project takes.'
+${waits}      when length(content::text) > ${LIMITS.design} then 'The design is larger than a governed project takes.'
       when length(history_record ->> 'message') > ${LIMITS.message} then 'The message of a commit can have ${said(LIMITS.message)} characters.'
       when greatest(length(history_record ->> 'id'), length(history_record ->> 'rev')) > ${LIMITS.name} then 'The ID and the label of a commit can have ${said(LIMITS.name)} characters.'
       when history_record ->> 'rev' <> '' and not icd_governed.visible(history_record ->> 'rev') or history_record ->> 'id' <> '' and not icd_governed.visible(history_record ->> 'id') then 'The ID and the label of a commit cannot hold characters that cannot be seen.'
@@ -141,11 +144,12 @@ begin
 end $$;`;
 
 /** The end of what govern() says of a manager who cannot be one, with the value for each `%` in it, and what it looks at first. */
-const GOVERN_SAYS_1 = { first: '', above: `.', manager` };
+const GOVERN_SAYS_1 = { first: '', above: `.', manager`, last: '' };
 /** From form 3 on it says by what the account is above the rules. New projects get higher numbers, and shut() closes up to the highest of a governed one. */
 export const GOVERN_SAYS_3 = {
   first: `  if p > coalesce(pg_sequence_last_value(pg_get_serial_sequence('icd_workbench.projects', 'id')::regclass), 0) then raise exception 'The number of this project does not come from the server. Make a copy with "ICD Workbench: Copy Project", and govern that one. Nothing was changed.'; end if;\n`,
   above: `%.', manager, coalesce(': ' || icd_governed.above_by(a.oid), '')`,
+  last: `  insert into icd_governed.tally (project_id) values (p);\n  update icd_governed.tally set held = icd_governed.tallied(p) where project_id = p;\n`,
 };
 
 /** For the administrator alone: moves a project over. */
@@ -190,7 +194,7 @@ ${says.first}  select value into content from icd_workbench.project_parts where 
       union all select 'baselines', record, copy, data from icd_workbench.baselines where project_id = p
       union all select 'approval_records', record, copy, data from icd_workbench.approval_records where project_id = p
       union all select 'dispositions', record, copy, data from icd_workbench.dispositions where project_id = p) o) as earlier) x));
-end $$;`;
+${says.last}end $$;`;
 
 /** What stands before govern() in form 1. */
 export const GOVERN_IS = String.raw`-- For the administrator: moves a project over. What was recorded before is sealed as it is, and marked as not verified.`;

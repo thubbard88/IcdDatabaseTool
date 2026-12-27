@@ -25,6 +25,7 @@ Use a PostgreSQL 16 or newer that holds nothing else. `ICD_TEST_POSTGRES=postgre
 - Does any function that runs as its owner use something the caller controls: a name, a path, a type, an operator, a setting?
 - Is there a statement that changes a row and calls neither a policy nor a trigger?
 - Is the list of what puts an account above the rules complete (governed-security.md, section 3), for each version of PostgreSQL from 16 on? Does it name something that is harmless?
+- Is there an edit of the design that leaves neither a contributor nor a difference in `tally` (governed-security.md, section 3)?
 - What does an account without a right in a project still learn about it?
 - What can two transactions do at the same moment that one cannot?
 - Can an edit reach a commit without its author?
