@@ -265,7 +265,7 @@ Nobody's work is overwritten without their knowing.
 
 The same holds for [software endpoints, signal bindings and configurations](data-format.md#integration): two people who change different bindings both get their save through, and where both changed one binding, it is named and Bob chooses.
 
-A save is one transaction: all of it is stored, or none. If the connection breaks at the very moment a save is confirmed, the workbench cannot know which of the two happened, and says so. Save again: if it was stored after all, nothing is written twice.
+A save is one transaction: all of it is stored, or none. It writes only the records that you changed. If the connection breaks at the very moment a save is confirmed, the workbench cannot know which of the two happened, and says so. Save again: if it was stored after all, nothing is written twice.
 
 A change made with SQL counts like one by another person. It is noticed, and not written over.
 
