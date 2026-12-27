@@ -251,3 +251,41 @@ describe('A project that changes while the comparison is open', () => {
     expect(design()).toEqual(edited);
   });
 });
+
+describe('What the project keeps of the workbook', () => {
+  it('is asked for in the review, shown at the signal, and proposed with the next workbook', async () => {
+    const made = fuel(3);
+    const lines = structuredClone(made.lines);
+    lines[0].rate = lines[1].rate = lines[2].rate = lines[3].rate = '20';
+    lines.push({ ...lines[4], id: 'FQ-90002', name: 'Spare 3', can: '0x2002' });
+    await open(made.p);
+    await choose(lines);
+    pick('What the sheet lists', 'full');
+    expect(screen.queryByText(/Taken in with revision/)).toBeNull();
+    // Left out, but not yet with a reason.
+    press(/^All /);
+    pick('What row 16, Spare 3, is', 'out');
+    const make = () => within(review()).getByRole('button', { name: /^(Make draft revision|Change )/ });
+    expect(make()).toHaveProperty('disabled', true);
+    reason('Reason to leave out row 16, Spare 3', 'Not fitted');
+    expect(make()).toHaveProperty('disabled', false);
+    await act(async () => { fireEvent.click(make()); });
+    const owner = design().interfaces[0];
+    const r = owner.revisions.at(-1)!;
+    expect(r.supplierSheets).toMatchObject([{ port: 'CAN1', left: [{ row: 16, name: 'Spare 3', reason: 'Not fitted' }] }]);
+
+    await act(async () => { navigate('descriptions', undefined, { interface: owner.id, revision: r.id, tab: 'sends' }); });
+    expect((await screen.findAllByText(/^Row 4 of sheet .*ID FQ-10001/)).length).toBeGreaterThan(0);
+
+    // The next one: another name with a known ID, and the same row to leave out.
+    await act(async () => { navigate('descriptions', undefined, { interface: owner.id, revision: r.id, tab: 'revisions' }); });
+    lines[1].name = 'Quantity left wing';
+    await choose(lines);
+    pick('What the sheet lists', 'full');
+    expect(within(review()).getByText(/The ID FQ-10002 was that of/)).toBeTruthy();
+    expect(make()).toHaveProperty('disabled', true);
+    press(/^All /);
+    expect(within(review()).getByText(/^Left out in revision .*the row says the same\.$/)).toBeTruthy();
+    expect(within(review()).getByRole('textbox', { name: 'Reason to leave out row 16, Spare 3' })).toHaveProperty('value', 'Not fitted');
+  });
+});

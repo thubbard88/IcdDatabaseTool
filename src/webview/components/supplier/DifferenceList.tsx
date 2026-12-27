@@ -63,7 +63,7 @@ function Together({ filter, entries, decide }: { filter: Filter; entries: Entry[
   const renames = filter === 'settle' ? entries.flatMap((x) => (x.row?.state === 'open' && x.row.question?.rename ? [[x.row.row.key, x.row.question.rename] as const] : [])) : [];
   const gone = filter === 'gone' || filter === 'settle' ? entries.flatMap((x) => (x.gone && !x.gone.earlier && (filter === 'gone' || x.gone.is === 'open') ? [x.gone.held.key] : [])) : [];
   const values = BY_VALUE.includes(filter) ? entries.flatMap((x) => x.row?.differences.filter((d) => !d.earlier && d.field !== 'deviation' && isIn({ key: '', row: { ...x.row!, differences: [d] } }, filter, new Set())).map((d) => differenceKey(x.row!.held!.key, d.field)) ?? []) : [];
-  const fresh = filter === 'new' ? entries.flatMap((x) => (x.row && !x.row.question && !x.row.instead ? [x.row.row.key] : [])) : [];
+  const fresh = filter === 'new' ? entries.flatMap((x) => (x.row && !x.row.question && !x.row.instead && !x.row.left?.reason ? [x.row.row.key] : [])) : [];
   if (renames.length < 2 && gone.length < 2 && values.length < 2 && fresh.length < 2) return null;
   const why = reason.trim();
   return (
