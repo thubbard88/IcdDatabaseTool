@@ -1,5 +1,5 @@
 import { inputProblems } from '../inputProblems';
-import { usesInstances } from '../instances/shown';
+import { usesInstances, INSTANCE_KINDS } from '../instances/shown';
 import { deviceById, list, messageById, retiredInUse } from '../routing';
 import { referenceProblems, repeated } from '../stored/validate';
 import { addressOf } from '../targets';
@@ -63,7 +63,7 @@ export const retiredSignal = rule({
 /** What core/instances finds of shared records: only a project that uses them has any. */
 export const instances = rule({
   id: 'instances', says: 'Definitions, descriptions and installed LRUs agree', needs: ['instances'],
-  gives: ['publisher', 'interface', 'required-output', 'realization', 'sending-port', 'value', 'revision', 'input', 'sources', 'mapping', 'hardware', 'group', 'released', 'reference', 'record'].map((x) => `instance-${x}`),
+  gives: INSTANCE_KINDS,
   applies: ({ p }) => !!p.records && usesInstances(p.records),
   check: ({ instances: shown }) => {
     const findings = shown.filter((x) => !x.unassessed).map(({ rule: kind, about, ...x }) => finding(kind, about, x));

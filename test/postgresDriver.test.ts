@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TLSSocket } from 'node:tls';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { database } from '../src/cli/history';
+import { run } from '../src/cli/run';
 import type { DatabaseLocation } from '../src/storage/location';
 import { connect, isEncrypted, isLocal, type Security } from '../src/storage/postgresDriver';
 import { RefusedError } from '../src/storage/postgresRepository';
@@ -104,6 +106,29 @@ describe.skipIf(!openssl)('with certificates', () => {
     const c = await connect(at(await front('localhost')), SECRET, { encryption: 'always', ca: file('ca.pem') });
     expect((await c.query('select 1 as one')).rows).toEqual([{ one: 1 }]);
     c.close();
+  });
+
+  it('leads the command line tool to its own variable when the password is wrong', async () => {
+    vi.stubEnv('ICD_WORKBENCH_PASSWORD', SECRET);
+    const port = await listen((s) => s.once('data', () => {
+      const body = Buffer.from('SFATAL\0VFATAL\0C28P01\0Mno\0\0');
+      const head = Buffer.alloc(5);
+      head.write('E');
+      head.writeInt32BE(body.length + 4, 1);
+      s.end(Buffer.concat([head, body]));
+    }));
+    const r = await run(['govern', 'history', 'Demo', '--database', `postgresql://ann@localhost:${port}/postgres`, '--out', join(dir, 'x.json')]);
+    expect([r.code, r.stderr]).toEqual([30, 'The database did not accept the password for "ann". Look at ICD_WORKBENCH_PASSWORD.\n']);
+  });
+
+  it('leads the command line tool to its own option when the certificate is not trusted', async () => {
+    vi.stubEnv('ICD_WORKBENCH_PASSWORD', SECRET);
+    const to = vi.spyOn(database, 'connect').mockImplementation((where, password, ca) => connect(where, password, { encryption: 'always', ca }));
+    const r = await run(['govern', 'history', 'Demo', '--database', `postgresql://ann@localhost:${await front('localhost')}/postgres`, '--out', join(dir, 'x.json')]);
+    to.mockRestore();
+    expect([r.code, r.stderr]).toEqual([30, expect.stringMatching(/could not be verified.*with --ca\./)]);
+    expect(r.stderr).not.toContain('icdWorkbench.');
+    expect(r.stderr).not.toContain(SECRET);
   });
 
   it.each<[string, string, () => Security, string]>([
