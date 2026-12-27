@@ -1,4 +1,4 @@
-import { baselineProject, exportProblem } from '../baselines';
+import { baselineProject, exportProblem } from '../released';
 import { toCsv, csvRows } from '../csv';
 import { emptyProject } from '../model/empty';
 import type { Baseline, Project } from '../model/types';

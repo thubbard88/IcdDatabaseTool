@@ -152,10 +152,10 @@ export function workingRevisions(p: Project): WorkingRevision[] {
   return [...all.filter((x) => x.kind === 'Description'), ...all.filter((x) => x.kind !== 'Description').sort((a, b) => b.installations - a.installations)];
 }
 
-const STEP_OF: Record<Blocker['kind'], StepId> = { errors: 2, pending: 1, empty: 1, same: 1, approvals: 3 };
+const STEP_OF: Record<Blocker['kind'], StepId> = { errors: 2, pending: 1, empty: 1, same: 1, approvals: 3, policy: 2 };
 const SAY: Record<Blocker['kind'], (text: string) => string> = {
   errors: (t) => `${t} open. An error always blocks a release.`, pending: (t) => `${t}.`, empty: (t) => `There is ${t}.`, same: (t) => `${t}.`,
-  approvals: (t) => `${t}. This project blocks a release while one is missing.`,
+  approvals: (t) => `${t}. This project blocks a release while one is missing.`, policy: (t) => `Blocked by ${t}.`,
 };
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 

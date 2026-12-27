@@ -1,6 +1,6 @@
 import { packageShapeProblems } from '../stored/validate';
 import type { BusType, DeviceType, LibrarySource, Requirement, Signal } from '../model/types';
-import { inFileName } from '../baselines';
+import { inFileName } from '../released';
 import type { AnyRevision } from '../instances/edit';
 import type { DefinitionContent, InstanceDesign, InterfaceContent } from '../instances/types';
 import { cryptoRandom } from '../newNumbers';

@@ -1,5 +1,5 @@
 import type { Baseline, Project } from '../model/types';
-import { GENERATOR } from '../baselines';
+import { GENERATOR } from '../released';
 import { leftOutText } from '../bindings/pathVariables';
 import { busIdent } from '../codegen';
 import { discreteVariables } from '../discreteVariables';
