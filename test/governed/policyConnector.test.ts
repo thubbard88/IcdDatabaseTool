@@ -8,12 +8,13 @@ import { candidateOf, release, releaseBlockers } from '../../src/core/baselines'
 import { commitChanges, pendingChanges } from '../../src/core/changes';
 import { changeId } from '../../src/core/diff';
 import { acceptWarning } from '../../src/core/dispositions';
-import { checkStanding, checkState, eventText, governedPolicy, nameCheckerSql, POLICY_WAITS, policyBlocker, releaseAct, releaseBlocker, reportDiffers, rightsToGive, rulesAct, weakened } from '../../src/core/governed';
+import { checkStanding, checkState, eventText, governedPolicy, missingRoles, nameCheckerSql, POLICY_WAITS, policyBlocker, releaseAct, releaseBlocker, reportDiffers, rightsToGive, rulesAct, weakened } from '../../src/core/governed';
 import type { Answers, GovernedAct, Question } from '../../src/core/model/governed';
 import type { Project } from '../../src/core/model/types';
 import { evaluateRelease } from '../../src/core/releaseEvaluation';
 import { policyIn, PRESETS, presetPolicy, rulingSum, type PolicyValues, type ReleasePolicy } from '../../src/core/releasePolicy';
 import { approvalsUnderPolicy } from '../../src/core/releaseRule';
+import { editRecords } from '../../src/core/editRecords';
 import { runChecks } from '../../src/core/checks';
 import { named } from '../../src/core/stored/names';
 import { prepareSave } from '../../src/extension/prepareSave';
@@ -41,30 +42,34 @@ const LOOSE: PolicyValues = { rules: { ...PRESETS.development.rules, approvals: 
 /** Every open warning waits for a reason. */
 const STRICT: PolicyValues = { ...LOOSE, rules: { ...LOOSE.rules, warnings: 'settle', receivers: 'settle' } };
 
-/** The embedded engine has one session for all, so each transaction, and each question beside one, waits until the one before is over. */
-function takingTurns() {
+/** The embedded engine has one session for all, so each transaction, and each question beside one, waits until the one before is over, also those of the test itself. */
+function takingTurns(s: Setting) {
   let last = Promise.resolve();
   const turn = () => { let done = () => {}; const before = last; last = new Promise((r) => { done = r; }); return before.then(() => done); };
-  return (s: Setting, who: Who) => {
+  const alone = <A extends unknown[], R>(f: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => { const done = await turn(); try { return await f(...a); } finally { done(); } };
+  const at = { ...s.at };
+  for (const who of Object.keys(at) as Who[]) s.at[who] = { ...at[who], query: alone((sql: string, values?: unknown[]) => at[who].query(sql, values)) };
+  s.server.sql = alone(s.server.sql);
+  return (who: Who) => {
     let mine: (() => void) | undefined;
     return {
       close: () => { mine?.(); mine = undefined; }, lost: false,
       query: async (sql: string, values?: unknown[]) => {
         if (mine) {
-          try { return await s.at[who].query(sql, values); } finally { if (/^(commit|rollback)$/.test(sql)) { mine(); mine = undefined; } }
+          try { return await at[who].query(sql, values); } finally { if (/^(commit|rollback)$/.test(sql)) { mine(); mine = undefined; } }
         }
         const done = await turn();
-        if (!/^begin/.test(sql)) { try { return await s.at[who].query(sql, values); } finally { done(); } }
+        if (!/^begin/.test(sql)) { try { return await at[who].query(sql, values); } finally { done(); } }
         mine = done;
-        return s.at[who].query(sql, values);
+        return at[who].query(sql, values);
       },
     };
   };
 }
 
 function people(s: Setting, name: () => string) {
-  const turns = takingTurns();
-  const open = (who: Who) => checked(postgresRepository(name(), { connect: async () => turns(s, who), user: s.as(who), pollMs: 10 }));
+  const turns = takingTurns(s);
+  const open = (who: Who) => checked(postgresRepository(name(), { connect: async () => turns(who), user: s.as(who), pollMs: 10 }));
   const load = async (who: Who) => { const x = (await open(who).load())!; return { ...x, project: named(x.project), governed: x.governed! }; };
   const does = async (who: Who, change: (p: Project) => Project) => {
     const was = await load(who);
@@ -238,7 +243,7 @@ describe('the release policy of a governed project in the workbench', () => {
     await w.sets(asked);
     await w.does('ann', (p) => commit(described(p, 'x')));
     await w.approves();
-    const state = async () => { const { governed } = await w.load('max'); const x = checkState(governed)!; if (x.state !== 'passed') expect(releaseBlocker(governed)).toBe(x.text); return x; };
+    const state = async () => { const { governed } = await w.load('max'); const x = checkState(governed)!; if (x.state !== 'passed' && !missingRoles(governed).length) expect(releaseBlocker(governed)).toBe(x.text); return x; };
     const refused = async (why: string) => {
       const { project, governed } = await w.load('max');
       expect(releaseAct(project, candidateOf(project), '9.1', governed, NOW)).toEqual({ error: expect.stringContaining('1 point of the release policy') });
@@ -278,15 +283,19 @@ describe('the release policy of a governed project in the workbench', () => {
     expect(await state()).toMatchObject({ state: 'no right' });
     await refused((await state()).text);
     await w.acts('manager', { kind: 'right', account: s.as('checker'), right: 'check', give: true, reason: 'r' });
+    // A newer one that failed counts more, and the next that passes ends that.
+    await c.check(id, await c.report(id, [bad]));
+    expect((await state()).state).toBe('failed');
+    const again = await c.check(id, { ...found, validation: { errors: 0, warnings: 7, unassessed: 1 } });
     await w.releases('9.1');
     const { project: p } = await w.load('eve');
-    expect(p.baselines[0]).toMatchObject({ label: '9.1', validation: { warnings: 7 }, checked: { name: s.as('checker'), version: '0.0.40', event: Number(good.event) } });
+    expect(p.baselines[0]).toMatchObject({ label: '9.1', validation: { warnings: 7 }, checked: { name: s.as('checker'), version: '0.0.40', event: Number(again.event) } });
 
     // The design moved on.
     await w.does('ann', (q) => commit(described(q, 'y')));
     expect(await state()).toMatchObject({ state: 'old', text: expect.stringContaining('The design changed since.') });
     const { list } = await w.asks('eve', { about: 'events' });
-    expect(list.filter((e) => e.action === 'check').map((e) => eventText(e))).toEqual([expect.stringMatching(/^Checked .* with checker 0\.0\.40: passed\.$/), expect.stringMatching(/something blocks a release\.$/)]);
+    expect(list.filter((e) => e.action === 'check').map((e) => eventText(e))).toEqual(['passed', 'something blocks a release', 'passed', 'something blocks a release'].map((x) => expect.stringMatching(new RegExp(`^Checked r\\d+ with checker 0\\.0\\.40: ${x}\\.$`))));
     await expect(w.asks('eve', { about: 'report', event: 1 })).rejects.toThrow('no report');
   }, 60_000);
 
@@ -322,14 +331,17 @@ describe('the release policy of a governed project in the workbench', () => {
 
   it('goes by the row of the server where the part that is read says something else', async () => {
     await w.sets(governedPolicy(STRICT, null));
-    await s.server.sql(`update ${SCHEMA}.project_parts set value = $2 where project_id = $1 and name = 'releasePolicy'`, [id, JSON.stringify({ ...governedPolicy(LOOSE, null), number: 2 })]);
+    // As only an administrator can, who switches the protection off for it.
+    await s.server.sql(`begin; set local session_replication_role = replica; update ${SCHEMA}.project_parts set value = '${JSON.stringify({ ...governedPolicy(LOOSE, null), number: 2 })}' where project_id = ${id} and name = 'releasePolicy'; commit`);
     expect((await policy())!.rules.warnings).toBe('settle');
     await agrees();
   });
 
   it('lets people who may not edit approve in a project that needs more than one name', async () => {
     await w.sets(governedPolicy(LOOSE, null));
-    await s.server.sql(`update ${SCHEMA}.project_parts set value = '["release-policy", "sources"]' where project_id = $1 and name = 'needs'`, [id]);
+    await w.does('ann', (p) => editRecords(p, (d) => ({ design: { ...structuredClone(d), sourceNeeds: [{ id: 'ICD-SRC-0001', signalId: d.signals[0].id, receiver: d.devices[0].id, nominal: 2, minimum: 1 }] }, problems: [], notes: [] })).project);
+    await w.does('ann', commit);
+    expect((await s.server.sql(`select value from ${SCHEMA}.project_parts where project_id = $1 and name = 'needs'`, [id]))[0].value).toEqual(expect.arrayContaining(['release-policy', 'sources']));
     await w.does('rita', (p) => given(p, 'Systems'));
     expect(approvalsUnderPolicy(await agrees())).toHaveLength(1);
   });
@@ -376,7 +388,7 @@ describe.each([1, 2, 3])('with form %i of the protection', (form) => {
     await w.sets(undefined, { self: true });
     await w.does('ann', (p) => commit(described(p, 'x')));
     // Somebody wrote a policy by SQL: the server knows of none, and so it holds up nothing here.
-    await s.server.sql(`insert into ${SCHEMA}.project_parts (project_id, name, kind, value) values ($1, 'releasePolicy', 'value', $2)`, [id, JSON.stringify(presetPolicy('controlled', 1))]);
+    await s.at.ann.query(`insert into ${SCHEMA}.project_parts (project_id, name, kind, value) values ($1, 'releasePolicy', 'value', $2)`, [id, JSON.stringify(presetPolicy('controlled', 1))]);
     await w.approves();
     await w.releases('9.1');
     const { project } = await w.load('eve');

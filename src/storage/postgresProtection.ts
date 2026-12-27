@@ -6,7 +6,8 @@ import { POLICY, POLICY_COLUMNS } from './protection/policy';
 import { INTEGRATION_READS_1, INTEGRATION_READS_2, NAMES, READABLE, SHAPE_DATA, SHAPES, SHAPES_ARE, TWICE, UNREADABLE, UNREADABLE_IS } from './protection/readable';
 import { ABOVE_3, CALLS_4, GRANTS, GRANTS_3, GRANTS_4, MAY, OWNERS, RIGHT_TO_CHECK, RIGHTS_TABLE, ROLES, SET_POLICY, SET_POLICY_4, SET_RIGHT, SET_RIGHT_4, SHUT_3 } from './protection/rolesAndRights';
 import { COMPARED, FAULTS_4, NOTHING_OF_OTHERS, PROBLEMS, PROBLEMS_3, RIGHTS_3, SHAPE, SHAPE_ALSO_3, SHAPE_ALSO_4, STRUCTURE } from './protection/schemaGuards';
-import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, TALLY, TALLY_FIRST, WORKING, WROTE, WROTE_COUNTS, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS, WROTE_NEEDS, VIEWS_3 } from './protection/workingCopy';
+import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, TALLY, TALLY_FIRST, WORKING, WROTE, WROTE_COUNTS, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS, VIEWS_3 } from './protection/workingCopy';
+import { COMMIT_ASKS, NEEDS, WROTE_NEEDS } from './protection/needs';
 import { COMMIT_NOTES, CONTRIBUTORS_BY_PAIR, MOVED } from './protection/movedAccounts';
 import { type Verb } from './protection/common';
 import { SHAPES_1 } from './postgresShapes1';
@@ -210,6 +211,10 @@ ${SHAPE_DATA('create or replace', SHAPES)}
 ${TAKE('create or replace')}
 
 ${POLICY}
+
+${NEEDS}
+
+${COMMIT('create or replace', COMMIT_WAITS, COMMIT_NOTES, COMMIT_ASKS)}
 
 ${CHECKERS}
 

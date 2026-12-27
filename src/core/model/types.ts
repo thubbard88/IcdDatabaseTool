@@ -584,6 +584,30 @@ export interface Revision {
   changes?: FieldChange[];
 }
 
+export type LossKind = 'lru' | 'bus' | 'connection';
+
+/**
+ * How many independent sources of a signal one LRU needs (issue #406, docs/design/source-loss.md). At most one for each signal
+ * and LRU. It is a requirement, so it is in the design. LRUs go by permanent ID, also in memory. Only core/sourceNeeds.ts writes one.
+ */
+export interface SourceNeed {
+  /** ICD-SRC-0611-0009: made of the signal and the LRU, so that two people who enter the same need change one record. */
+  id: string;
+  signalId: string;
+  /** The LRU that receives the signal. */
+  receiver: string;
+  /** Independent sources while nothing is lost. */
+  nominal: number;
+  /** Independent sources that have to be left after any one of the losses. From 1 up to `nominal`. */
+  minimum: number;
+  /** While nothing is lost, `nominal` sources each arrive by a bus that none of the others needs. Absent where it is not asked. */
+  separateBuses?: true;
+  /** Which losses are looked at. Without it all of them. An empty list: only the delivery while nothing is lost. */
+  losses?: LossKind[];
+  /** LRUs that receive the signal and send it, and of which somebody states that they make the value themselves. Absent while there are none. */
+  own?: { device: string; reason: string }[];
+}
+
 /**
  * How a design writes the IDs of its generated requirements. Part of the design, so that a release and an earlier commit
  * keep giving the IDs they gave: one without it numbers them by order, as every version up to 0.0.21 did.
@@ -619,6 +643,8 @@ export interface Design {
   busTypes?: BusType[];
   /** Absent on a design whose requirement IDs are numbered by order. */
   requirementIds?: RequirementIds;
+  /** By ID. Absent while there are none. */
+  sourceNeeds?: SourceNeed[];
   /**
    * What is stored of messages, roles and realizations, which are worked out from it: see lib/instances. By ID, whatever
    * the form of the rest. Absent on a design that was put together by hand, and on one from before format 4.

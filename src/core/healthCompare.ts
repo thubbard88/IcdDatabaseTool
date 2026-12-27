@@ -149,7 +149,7 @@ const recordIds = once((p: Project) => new Set<string>([
 /** The checks whose errors rest on a limit, by the limit that lost coverage names. */
 const RESTS_ON: Record<string, readonly string[]> = {
   delay: ['latency', 'delay-unlimited', 'specified-delay'], rate: ['rate', 'input-timeout', 'analog-rate'],
-  resolution: ['encoding'], accuracy: ['encoding'], load: ['bus-load'], timeout: ['input-timeout'],
+  resolution: ['encoding'], accuracy: ['encoding'], load: ['bus-load'], timeout: ['input-timeout'], sources: ['sources'],
 };
 
 /** Each signal at each receiver, by the IDs of the later side. */
@@ -346,7 +346,7 @@ export function compareHealth(p: Project, from: string, to = ''): Comparison | {
     }));
     const accepts = new Set((a.decisions ?? []).map((d) => x.keyOf(d.finding)));
     const [old, fresh] = [recordIds(a.project), recordIds(b.project)];
-    const aboutOf = (key: string, f: Finding) => [...key.slice(key.indexOf(':') + 1).split('/'), ...f.targets.flatMap((t) => (t.target?.signal ? [t.target.signal] : []))];
+    const aboutOf = (key: string, f: Finding) => [...key.slice(key.indexOf(':') + 1).split('/'), ...f.targets.flatMap((t) => (t.target?.signal ? [t.target.signal] : f.rule === 'sources' && t.screen === 'signals' && t.param ? [t.param] : []))];
     const eased = (key: string, f: Finding) => {
       const about = aboutOf(key, f);
       return lost.find((l) => {

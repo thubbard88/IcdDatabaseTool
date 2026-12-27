@@ -13,6 +13,7 @@ import { intact, plainText, sealed } from './recordFiles';
  *   devices/ICD-DEV-0004.json           one LRU
  *   messages/ICD-MSG-0142.json          one published instance, with its realizations
  *   subscriptions/ICD-SUB-0142-0004.json
+ *   sourceNeeds/ICD-SRC-0611-0009.json  how many sources of a signal one LRU needs. No such folder without one
  *   unplaced.json                       what belongs to no message. Absent when there is nothing
  *
  * Beside the record, a file holds its `place` (places.ts) and in `changed` who
@@ -35,11 +36,11 @@ function counted(): (name: string) => string {
 }
 
 const NAME = String.raw`(?:ICD(?:[-.][A-Z0-9]+)+|x-[0-9a-f]{24})(?:~\d+)?`;
-const OWN = new RegExp(String.raw`^(?:(?:devices|messages|subscriptions)/${NAME}|(?:definitions|interfaces)/${NAME}/(?:R\d{1,15}|x-[0-9a-f]{24})(?:~\d+)?)\.json$`);
+const OWN = new RegExp(String.raw`^(?:(?:devices|messages|subscriptions|sourceNeeds)/${NAME}|(?:definitions|interfaces)/${NAME}/(?:R\d{1,15}|x-[0-9a-f]{24})(?:~\d+)?)\.json$`);
 const UNPLACED = 'unplaced.json';
 
 type Rec = { id: string } & Obj;
-const FLAT = [['devices', 'device'], ['messages', 'message'], ['subscriptions', 'subscription']] as const;
+const FLAT = [['devices', 'device'], ['messages', 'message'], ['subscriptions', 'subscription'], ['sourceNeeds', 'need']] as const;
 const REVISED = ['definitions', 'interfaces'] as const;
 const WHAT = { definitions: 'a definition', interfaces: 'an interface' };
 
@@ -63,12 +64,12 @@ const known = (entries: [string, number | undefined][]) => new Map(entries.filte
 
 export const RECORDS: RecordsPlace = {
   records: 'instances',
-  keys: ['definitions', 'interfaces', 'devices', 'messages', 'realizations', 'subscriptions', 'unplaced'],
-  folders: ['definitions', 'interfaces', 'devices', 'messages', 'subscriptions'],
+  keys: ['definitions', 'interfaces', 'devices', 'messages', 'realizations', 'subscriptions', 'sourceNeeds', 'unplaced'],
+  folders: ['definitions', 'interfaces', 'devices', 'messages', 'subscriptions', 'sourceNeeds'],
   files: [UNPLACED],
   owns: (name) => name === UNPLACED || OWN.test(name),
   fixed: (name, text) => (isReleased(name, text) ? 'a released revision' : undefined),
-  marked: ['definitions', 'interfaces', 'devices', 'messages', 'realizations', 'subscriptions'],
+  marked: ['definitions', 'interfaces', 'devices', 'messages', 'realizations', 'subscriptions', 'sourceNeeds'],
 
   write(design, stored, marks, had) {
     const files: Record<string, string> = {};
@@ -204,7 +205,7 @@ export const RECORDS: RecordsPlace = {
     const content = (text: string) => { const { of, revision } = JSON.parse(plainText(text)) as Obj; return [of, revision]; };
     return sameValue(content(next), content(stored));
   },
-  known: (name) => (name === UNPLACED ? ['roles', 'realizations'] : REVISED.some((k) => name.startsWith(`${k}/`)) ? ['sum', 'place', 'order', 'of', 'revision', 'changed'] : ['place', 'device', 'message', 'subscription', 'realizations', 'changed']),
+  known: (name) => (name === UNPLACED ? ['roles', 'realizations'] : REVISED.some((k) => name.startsWith(`${k}/`)) ? ['sum', 'place', 'order', 'of', 'revision', 'changed'] : ['place', 'device', 'message', 'subscription', 'need', 'realizations', 'changed']),
 
   read(held) {
     const design: Obj = {};
@@ -254,7 +255,8 @@ export const RECORDS: RecordsPlace = {
         if (key === 'messages') takeRealizations(name, v);
         return { place: number(name, v, 'place'), id: name, value: x };
       }).sort(byPlace);
-      design[key] = all.map((x) => x.value);
+      // A project without a need has no list of them.
+      if (all.length || key !== 'sourceNeeds') design[key] = all.map((x) => x.value);
       paths[key] = all.map((x) => `${x.id} at ${what}`);
     }
     const loose = held.find((h) => h.name === UNPLACED);

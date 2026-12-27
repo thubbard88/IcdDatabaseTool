@@ -2,7 +2,7 @@ import type { Server } from './postgresServer';
 
 /** What forms 3 and 4 of the protection bring, for nobody but the protection itself. */
 const NEW = new RegExp(String.raw`^icd_governed\.((tally|checkers|evidence)$|(${['above_by', 'faults', 'way', 'mark', 'tallied', 'unnoted', 'settle', 'authors', 'strangers', 'confirm',
-  'blocking', 'checks', 'does_more', 'effective_policy', 'fields_error', 'hold_policy', 'is_checker', 'joined', 'last_release', 'name_checker', 'policy_error', 'policy_record', 'policy_refused', 'recheck_says', 'report_error'].join('|')})\()`);
+  'blocking', 'checks', 'does_more', 'effective_policy', 'fields_error', 'hold_policy', 'is_checker', 'joined', 'last_release', 'name_checker', 'policy_error', 'policy_record', 'policy_refused', 'recheck_says', 'report_error', 'asks', 'has_need', 'recorded', 'needed'].join('|')})\()`);
 /** What form 4 also opens to whoever reads: a report, and three functions that ask for the right themselves. */
 const TO_READERS = /^icd_governed\.(evidence$|(fitting_evidence|record_check|to_check)\()/;
 const NEW_TABLES = ['tally', 'checkers', 'evidence'];
@@ -16,7 +16,7 @@ const AS_CALLED = [['set_policy(bigint,text[],boolean,text,json,integer)', 'set_
 export const asBefore = (lines: string[]): string[] => lines
   .filter((x) => {
     const { name = '', owner, whom, attname, what = '', tablename = '', policyname } = JSON.parse(x) as Record<string, string | undefined>;
-    if (NEW_TABLES.includes(tablename) && policyname === 'seen' || NEW_TABLES.some((t) => name === `icd_governed.${t}_pkey`) || name === 'icd_governed.evidence' && what.startsWith('CREATE TRIGGER keep')) return false;
+    if (NEW_TABLES.includes(tablename) && policyname === 'seen' || NEW_TABLES.some((t) => name === `icd_governed.${t}_pkey`) || name === 'icd_governed.evidence' && what.startsWith('CREATE TRIGGER keep') || !!what?.includes('EXECUTE FUNCTION icd_governed.needed(')) return false;
     if (attname !== undefined || whom === undefined) return true;
     return !(whom === owner ? NEW.test(name) || TO_READERS.test(name) : /^icd_readers(_|$)/.test(whom) && ['SELECT', 'EXECUTE'].includes(what) && TO_READERS.test(name));
   })

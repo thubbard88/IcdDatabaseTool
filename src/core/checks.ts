@@ -9,6 +9,7 @@ import { instances, invalidInput, range, reference, retiredSignal, uniqueSignal 
 import { loneDevice, onePublisher, pathLost, pinReused, portsUnpinned, routing, subscriptionUnavailable, transmitters, wiredPorts } from './checks/routing';
 import type { Rule } from './checks/rule';
 import { codeName, header, namesUnassigned, unmapped } from './checks/software';
+import { sources } from './checks/sources';
 import { carried, delayInputs, inTime, inputTimeout, latency, load, rate, rateFaster, specifiedDelay } from './checks/timing';
 import type { CheckReport } from './checks/types';
 import type { Deliveries } from './deliveries';
@@ -28,7 +29,7 @@ export const RULES: readonly Rule[] = [
   inputTimeout, carried, rate, specifiedDelay, rateFaster, latency, delayInputs,
   analog, analogChain, discreteLevels, inTime,
   load, loneDevice, pinReused, portsUnpinned,
-  unmapped, namesUnassigned, instances, header, pathLost, history,
+  unmapped, namesUnassigned, instances, header, pathLost, sources, history,
 ];
 
 /** Every kind of finding that a rule gives, Finding.rule: the names that `--fail-on rule:<name>` of the command line tool takes. */

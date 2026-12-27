@@ -15,6 +15,7 @@ import { checksum } from './sha256';
 import { signalTrace, onWords } from './signalCatalogue';
 import { calledWithSource, mappingFor } from './sources';
 import { tellsPaths } from './coverage';
+import { deviceOf } from './lookup';
 import { pathsByMessage } from './bindings/paths';
 import { outcomeText } from './timing';
 
@@ -72,7 +73,7 @@ export interface Impact {
 }
 
 /** A version of the design in the form the other modules read. */
-export const versionOf = (p: Project, d: Design): Project => ({ ...p, ...d, samplingMethods: d.samplingMethods, deviceTypes: d.deviceTypes, busTypes: d.busTypes, requirementIds: d.requirementIds, records: d.records } as Project);
+export const versionOf = (p: Project, d: Design): Project => ({ ...p, ...d, samplingMethods: d.samplingMethods, deviceTypes: d.deviceTypes, busTypes: d.busTypes, requirementIds: d.requirementIds, sourceNeeds: d.sourceNeeds, records: d.records } as Project);
 
 /** Load of each bus, by name. One bus carries many paths. Where two share a name the first counts, as in busByName. */
 const loadTexts = once((p: Project) => new Map([...p.buses].reverse().map((b) => [b.name, carriesChannels(b) ? 'no bus load' : busLoad(p, b).text])));
@@ -120,6 +121,8 @@ function pathsIn(p: Project, signalId: string): ImpactPath[] {
 /** Whether a bus has the changed bus type. The first types of a project are one change without an ID. */
 const hasType = (p: Project, b: Bus, id: string) => (id ? b.protocol === id : !!p.busTypes?.some((t) => t.name === b.protocol));
 
+const needIn = (p: Project, id: string) => p.sourceNeeds?.find((n) => n.id === id);
+
 /** Signals a changed record concerns, in either version. */
 function signalsOf(item: ChangedItem, versions: Project[]): string[] {
   const ids = new Set<string>();
@@ -137,6 +140,7 @@ function signalsOf(item: ChangedItem, versions: Project[]): string[] {
       case 'realizations': message(p, p.realizations.find((r) => r.id === item.id)?.messageId); break;
       // The variable of a discrete concerns no signal.
       case 'mappings': { const { signalId } = partsOfVariable(item.id); if (!signalId.startsWith('ICD-DSC-')) ids.add(signalId); break; }
+      case 'sourceNeeds': { const n = needIn(p, item.id); if (n) ids.add(n.signalId); break; }
       case 'devices': p.messages.filter((m) => p.roles[m.id]?.[item.id]).forEach((m) => message(p, m.id)); break;
       case 'buses': {
         const bus = p.buses.find((b) => b.id === item.id);
@@ -166,6 +170,7 @@ function touches(c: Change, item: ChangedItem, r: ImpactPath, versions: Project[
       const from = source === undefined ? [] : versions.flatMap((p) => p.records?.subscriptions.filter((s) => s.id === source).map((s) => s.messageId) ?? []);
       return !from.length || from.includes(r.messageId);
     }
+    case 'sourceNeeds': return versions.some((p) => { const n = needIn(p, item.id); return n?.signalId === r.signalId && r.role === 'Subscriber' && deviceOf(p, n.receiver)?.id === r.device; });
     case 'devices': return r.device === item.id;
     case 'buses': return versions.some((p) => p.buses.find((b) => b.id === item.id)?.name === r.bus);
     case 'busTypes': return versions.some((p) => p.buses.some((b) => b.name === r.bus && hasType(p, b, item.id)));

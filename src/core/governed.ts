@@ -1,7 +1,7 @@
 import type { CheckReport, GivenApproval, Governed, GovernedAct, GovernedEvent, HeldRight, Refusal, Right, RightName, Rules as Asked } from './model/governed';
 import type { Evaluation, Reason } from './model/evaluation';
 import type { Standing as BesideContent } from './releaseEvaluation';
-import { LEVELS, POLICY_FORM, presetOf, PRESETS, readReleasePolicy, type PolicyValues, type PresetName, type Recheck, type ReleasePolicy, type Rule } from './releasePolicy';
+import { LEVELS, POLICY_FORM, presetOf, PRESETS, readReleasePolicy, RULES, type PolicyValues, type PresetName, type Recheck, type ReleasePolicy, type Rule } from './releasePolicy';
 import { blank, LIMITS, said, visible } from './stored/acts';
 import type { Project } from './model/types';
 import { acceptedLosses, release, type Candidate } from './baselines';
@@ -126,7 +126,7 @@ export function weakened(before: ReleasePolicy | undefined, after: ReleasePolicy
   if (!before) return [];
   const rules = after?.rules ?? { ...PRESETS.development.rules, approvals: 'block' as const };
   return [
-    ...(Object.keys(before.rules) as Rule[]).filter((r) => LEVELS.indexOf(rules[r]) < LEVELS.indexOf(before.rules[r])),
+    ...(Object.keys(RULES) as Rule[]).filter((r) => LEVELS.indexOf(rules[r]) < LEVELS.indexOf(before.rules[r])),
     ...(before.files.some((f) => !after?.files.includes(f)) ? ['files' as const] : []), ...(before.recheck && !after?.recheck ? ['recheck' as const] : []),
   ];
 }

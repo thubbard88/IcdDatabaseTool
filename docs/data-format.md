@@ -13,6 +13,7 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 | [`definitions/`](#definitions) | one file for each revision of a message definition: what a message is, its signals, frames and layouts |
 | [`messages/`](#messages) | one file for each message as one LRU publishes it, with the buses it is sent on |
 | [`subscriptions/`](#subscriptions) | one file for each LRU that receives a message |
+| [`sourceNeeds/`](#sourceneeds) | one file for each LRU that needs a number of independent sources of a signal. Absent in a project without one |
 | [`devices/`](#devices) | one file for each device (LRU), with its ports |
 | [`interfaces/`](#interfaces) | one file for each revision of an interface: what every LRU of one kind sends and receives |
 | [`unplaced.json`](#unplacedjson) | an object: what belongs to no message. Absent when there is nothing |
@@ -52,6 +53,7 @@ To get a folder to look at, run `npm run sample-data -- <folder>` in this reposi
 | Message definition | `ICD-DEF-0142` | the ID of a revision, `ICD-DEF-0142-R1` |
 | Interface | `ICD-IFC-0001` | the ID of a revision, `ICD-IFC-0001-R1` |
 | Subscription | `ICD-SUB-0142-0004` | `id`. Made of the message and the device |
+| Source need | `ICD-SRC-0611-0004` | nothing. Made of the signal and the device |
 | Bus | `ICD-BUS-0001` | `id`, never its name `CAN-A` |
 | Realization | `ICD-PHY-0301` | `id` |
 | Frame | `ICD-PHY-0301-F1` | `id` |
@@ -589,14 +591,14 @@ A requirement kept in another database.
 
 ## One file for each record
 
-Devices, messages, subscriptions, and revisions of definitions and interfaces have a file each, so that two people who add one each, on two Git branches, add two files. The name of the file is the ID of the record. An ID that a script made, and that does not look like `ICD-DEV-0004`, has a file called `x-` and the first 24 digits of the SHA-256 of the ID.
+Devices, messages, subscriptions, needs for sources, and revisions of definitions and interfaces have a file each, so that two people who add one each, on two Git branches, add two files. The name of the file is the ID of the record. An ID that a script made, and that does not look like `ICD-DEV-0004`, has a file called `x-` and the first 24 digits of the SHA-256 of the ID.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `place` | number | yes | Where the record comes among those of its kind: lowest first, and of two with the same number the lower ID. A new record at the end gets the highest number plus one. It need not be whole: 2.5 is between 2 and 3 |
 | `changed` | a [last change](#last-change) | no | Who last changed the record, and when. A script leaves it as it is |
 
-Beside these is the record, under the name of its kind: `device`, `message`, `subscription` or `revision`. When two people both add at the end their records get the same `place`, and nothing has to be settled.
+Beside these is the record, under the name of its kind: `device`, `message`, `subscription`, `need` or `revision`. When two people both add at the end their records get the same `place`, and nothing has to be settled.
 
 Only the workbench writes a second file for an ID, called `ICD-DEV-0004~2.json`, for data in which two records have one ID. Both are shown on the Checks screen.
 
@@ -1104,6 +1106,38 @@ One LRU that receives one message.
 |---|---|---|---|
 | `realizationId` | text, not empty | yes | ID of the realization it is received from |
 | `port` | text, not empty | yes | ID of the port of the receiving device |
+
+## `sourceNeeds/`
+
+How many independent sources of one signal one LRU needs, and how many have to be left after a loss. The folder is there only in a project that has such a need, and brings it to [version 7](#version-7). A need is a requirement on the design. Whether it is met is not stored.
+
+```json
+{
+  "place": 1,
+  "need": {
+    "id": "ICD-SRC-0611-0004",
+    "signalId": "ICD-SIG-0611",
+    "receiver": "ICD-DEV-0004",
+    "nominal": 3,
+    "minimum": 2
+  }
+}
+```
+
+### Source need
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-SRC-0611-0004`, made of the numbers of the signal and the device. So two people who both enter this need change one record |
+| `signalId` | text, not empty | yes | ID of the signal |
+| `receiver` | text, not empty | yes | ID of the device that receives it |
+| `nominal` | number | yes | Independent sources while nothing is lost. A whole number, 1 or more |
+| `minimum` | number | yes | Independent sources that are left after any one loss. From 1 to `nominal` |
+| `separateBuses` | `true` | no | While nothing is lost, each of the `nominal` sources arrives by a bus of its own |
+| `losses` | list of `lru`, `bus`, `connection` | no | The kinds of loss that are looked at. Without it all three. An empty list: none |
+| `own` | list | no | Devices that receive the signal and send it as well, and make the value themselves. Each has the ID of the `device` and the `reason` |
+
+A signal and a device have one need at most.
 
 ## `devices/`
 
@@ -1630,6 +1664,7 @@ What `snapshot` of a baseline from before format 4 holds: the design by collecti
 | `deviceTypes` | as in [`project.json`](#projectjson) | no | |
 | `busTypes` | as in [`project.json`](#projectjson) | no | |
 | `requirementIds` | as in [`project.json`](#projectjson) | no | A baseline without it goes on giving the IDs it gave |
+| `sourceNeeds` | list of [source needs](#source-need) | no | |
 
 ### Message
 
@@ -1709,6 +1744,7 @@ From this version on the number says little, and names say what matters. `projec
 |---|---|
 | `release-policy` | The project has a [release policy](#release-policyjson) |
 | `supplier-source` | A description keeps which row of a supplier's workbook its values are from: a [supplier sheet](#supplier-sheet), also in a commit or a release |
+| `sources` | The design, a commit or a release says [how many independent sources](#sourceneeds) an LRU needs |
 
 - **Only a folder that holds something from this table goes to version 7.** Every other folder stays in version 5 or 6, byte for byte, and earlier versions go on opening it. The other files are those of version 5.
 - A version that does not know one of the names does not open the folder, and says the name: "This project holds ..., made by a newer version of ICD Workbench." It writes nothing, and it leaves an interrupted save and the lock file alone.

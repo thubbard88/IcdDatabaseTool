@@ -149,7 +149,7 @@ describe.each([['the embedded engine', true], ...(hasReal ? [['a real server', f
     expect(await part(p, 'releasePolicy')).toEqual({ ...good, number: 2 });
     for (const sql of [`delete from icd_workbench.project_parts where project_id = ${p} and name = 'needs'`, `update icd_workbench.project_parts set value = '[]' where project_id = ${p} and name = 'needs'`, `update icd_workbench.project_parts set value = '"release-policy"' where project_id = ${p} and name = 'needs'`]) expect([sql, await codeOf(s.at.ann.query(sql))]).toEqual([sql, '22023']);
     // More names are for later versions, whose records this server takes as they are.
-    expect(await codeOf(s.at.ann.query(`update icd_workbench.project_parts set value = '["release-policy", "later"]' where project_id = ${p} and name = 'needs'`))).toBe('done');
+    expect(await codeOf(s.at.ann.query(`update icd_workbench.project_parts set value = '["release-policy", "later"]' where project_id = ${p} and name = 'needs'`))).toBe('22023');
     // A project that has none does not get one by a save either.
     const { id: q } = await governed();
     expect(await codeOf(s.at.ann.query(`insert into icd_workbench.project_parts (project_id, name, kind, value) values (${q}, 'releasePolicy', 'value', '${weak}')`))).toBe('42501');

@@ -1,4 +1,5 @@
 import type { Reason } from '../../core/releaseEvaluation';
+import { NEEDS_LAST } from './needs';
 import { RULES } from '../../core/releasePolicy';
 import { LIMITS, said } from '../../core/stored/acts';
 import { VALIDATION } from '../../core/stored/validate';
@@ -285,6 +286,7 @@ export const ROWS_4 = {
       continue;\n`,
   keep: `  create or replace trigger keep before update or delete on icd_governed.evidence for each row execute function icd_governed.keep();
   create or replace trigger keep_all before truncate on icd_governed.evidence for each statement execute function icd_governed.keep();\n`,
+  last: NEEDS_LAST,
 };
 
 /** Lines of faults(): what a checker of this project could do beside checking. */

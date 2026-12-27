@@ -83,7 +83,7 @@ The deviation is found again by the sentence that the program would write, as th
 - **A renamed field or signal** keeps its line, as names are not in it.
 - **Two people** who take in sheets for two ports of one draft keep both entries. The same sheet in two versions is one question, about the whole entry: rows of one and reasons of the other are what nobody read.
 - **An older program** would drop it at the next save. So a project that has one needs `supplier-source` ([release-policy.md](release-policy.md), "One new data format"). It is there only once a workbook was taken in with this version. Every other project stays the same to the byte.
-- **A governed project** does not take the record yet: its server lets a save bring no new name into `needs`. The save is refused as a whole. A form of the protection has to take `supplier-source` first.
+- **A governed project** takes the record from [form 4 of its protection](release-policy.md#form-4-of-the-protection) on. Before that the save is refused as a whole, and says that the administrator brings the protection up to date.
 
 **The next comparison** uses it as a proposal:
 

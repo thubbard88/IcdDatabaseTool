@@ -65,6 +65,8 @@ const NEEDS = {
   'release-policy': { parts: ['releasePolicy'], inPart: () => true, what: 'a release policy', harm: 'would not know it and release against it' },
   // Everywhere a description is: in the design, in what is committed, in a release, and in a commit as a whole or as one field.
   'supplier-source': { ...ofRevisions('interfaces', 'supplierSheets'), what: 'which row of a supplier’s workbook each value is from', harm: 'would drop that at their next save' },
+  // In the design, so in what is committed and released too. A commit can take the last one out, and still names it.
+  sources: { parts: ['sourceNeeds'], inPart: () => true, inChange: () => true, what: 'how many independent sources an LRU needs', harm: 'would leave that out, and not check it' },
 } satisfies Record<string, Newer & { /** For the question before the first save. */ what: string; /** What an earlier version would do. */ harm: string }>;
 export type Need = keyof typeof NEEDS;
 const NAMES = Object.keys(NEEDS) as Need[];
