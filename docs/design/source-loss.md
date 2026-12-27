@@ -1,6 +1,6 @@
 # Enough sources after one loss
 
-Issue #406. A receiver can say how many independent sources of a signal it needs. The workbench then takes away one LRU, bus or connection after the other, and says who has too few left. **Built so far:** the evaluator, `src/core/sourceLoss.ts`. The record is not stored yet, and no screen, check or command uses it. It builds on [redundancy.md](redundancy.md).
+Issue #406. A receiver can say how many independent sources of a signal it needs. The workbench then takes away one LRU, bus or connection after the other, and says who has too few left. **Built so far:** the evaluator, `src/core/sourceLoss.ts`, the record with its edits, `src/core/sourceNeeds.ts`, the rule in Checks, `src/core/checks/sources.ts`, lost coverage, and the command `sources` (`src/cli/sources.ts`), whose words are in `src/core/sourceWords.ts`. No screen enters a need yet. It builds on [redundancy.md](redundancy.md).
 
 ## 1. The need
 
@@ -17,7 +17,9 @@ One record for each signal and receiver:
 
 There is no field for distinct publishers. That is what a source is, and it cannot be turned off.
 
-**Where it lives.** In the design, as a list `sourceNeeds`. It is a requirement, so it is in commits, checksums and baselines, and a change ends an approval. It does not belong in the description of an LRU: that says what a kind of LRU takes in, and the number of sources is a matter of the aircraft. The ID is made of the signal and the LRU, as for a subscription. So two people who enter the same need on two branches change one record, and Git shows the conflict.
+**Where it lives.** In the design, as a list `sourceNeeds`. It is a requirement, so it is in commits, checksums and baselines, and a change ends an approval. It does not belong in the description of an LRU: that says what a kind of LRU takes in, and the number of sources is a matter of the aircraft. The ID is made of the signal and the LRU, as for a subscription. So two people who enter the same need on two branches change one record, and Git shows the conflict. The record holds permanent IDs in memory too, so a rename changes nothing in it. Without a need there is no list, not an empty one.
+
+**What happens to it.** When an LRU is deleted, its needs go too, and what other needs say of it under `own`. The review before the deletion names them. A signal cannot be deleted while there is a need for it. When a signal is replaced, the need goes to the new one, as one change with it.
 
 **Who may change it.** Whoever may edit the design. In a governed project that is an editor, and the reviewers approve it with the rest. A need that is removed or made easier is reported as [lost coverage](lost-coverage.md), so that a failure does not go away without a word.
 
@@ -60,8 +62,8 @@ The project is never copied or changed. Each route is worked out once, as a list
 
 | | Package | Files | Tests first | Agent |
 |---|---|---|---|---|
-| 1 | **The record.** Type and list in the design; `sources` in `needs` of format 7 ([release-policy.md](release-policy.md)); removal of an LRU or signal names its needs, a replaced signal keeps them | `core/model/types.ts`, `core/stored/{validate,names,records}.ts`, `core/{diff,changes,changeWords,deleteLru,replacedSignals}.ts`, `storage/{layout,newerForms,checked,postgresTables}.ts`, `docs/data-format.md` | Without a need the same bytes; an older version refuses; folder and database give the same; a Git merge of two needs; a rename | Opus |
-| 2 | **The rule** `sources`, in the group routing: not met is a finding, unknown is unassessed, a need that cannot be read is a finding. A target for each LRU and bus | `core/checks/{analysis,routing}.ts`, `core/checks.ts`, `core/lostCoverage.ts`, `docs/design/lost-coverage.md` | The cases of the issue as findings; evidence that a rename leaves alone; an eased need is a loss | Sonnet |
+| 1, built | **The record.** Type and list in the design; `sources` in `needs` of format 7 ([release-policy.md](release-policy.md)); removal of an LRU or signal names its needs, a replaced signal keeps them | `core/model/types.ts`, `core/stored/{validate,names,records}.ts`, `core/{diff,changes,changeWords,deleteLru,replacedSignals}.ts`, `storage/{layout,newerForms,checked,postgresTables}.ts`, `docs/data-format.md` | Without a need the same bytes; an older version refuses; folder and database give the same; a Git merge of two needs; a rename | Opus |
+| 2, built | **The rule** `sources`, in a file of its own: not met is an error, unknown is unassessed, a need that cannot be read is an error. A target for each LRU and bus | `core/checks/{analysis,sources}.ts`, `core/checks.ts`, `core/lostCoverage.ts`, `docs/design/lost-coverage.md` | The cases of the issue as findings; evidence that a rename leaves alone; an eased need is a loss | Sonnet |
 | 3 | **Screen.** On the page of a signal, in the panel **Sources**: a line for each receiver with its need, what is left after the worst loss, and an edit. On the page of an LRU, under **Receives**, the same line for its signals. The list of losses opens below it | `components/SignalSources.tsx`, `components/installed/Receives.tsx`, new `components/sourceNeeds/`, `docs/redundant-lrus.md`, `docs/help/` | By keyboard; read-only; one Undo; the words of section 4; a signal that two LRUs send without a shared definition, which has no panel today | Sonnet |
 | 4 | **Command line.** `validate` gives the findings by itself. New `sources <folder>` lists each need with every loss, as text and JSON | `cli/{assess,run}.ts`, `docs/cli.md` | Exit codes; the JSON agrees with the core | Sonnet |
 
