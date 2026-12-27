@@ -5,6 +5,7 @@ import { setSourceNeed, type SourceNeedFields } from '../src/core/sourceNeeds';
 import { named } from '../src/core/stored/names';
 import type { Project } from '../src/core/model/types';
 import { Shell } from '../src/webview/App';
+import { TypeToChoose } from '../src/webview/components/TypeToChoose';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
@@ -165,6 +166,23 @@ describe('the page of an LRU', () => {
     press('Remove the need for [Baro Altitude]');
     expect(store.project.sourceNeeds).toHaveLength(1);
   });
+});
+
+// The list of every drop-down box is drawn by the App around the Shell.
+it.each(['baro', '[Baro', 'ICD-SIG-0612'])('finds a signal to choose by typing "%s", and adds the need by keyboard', async (typed) => {
+  const p = example();
+  window.location.hash = onLru(p, 'FCC-2');
+  render(<ProjectProvider initial={p}><Grab /><Shell /><TypeToChoose /></ProjectProvider>);
+  press('Add a need for sources');
+  const box = screen.getByLabelText<HTMLSelectElement>('Signal that it receives');
+  expect(document.activeElement).toBe(box);
+  for (const key of [...typed, 'Enter']) act(() => { fireEvent.keyDown(box, { key }); });
+  expect(box.value).toBe('ICD-SIG-0612');
+  expect(document.activeElement).toBe(box);
+  type(NOMINAL, '2');
+  type(MINIMUM, '1');
+  act(() => { fireEvent.submit(screen.getByRole('form', { name: /Need for sources/ })); });
+  expect(store.project.sourceNeeds!.map((n) => n.signalId)).toEqual(['ICD-SIG-0612']);
 });
 
 it('keeps the line of an LRU that is renamed', () => {
