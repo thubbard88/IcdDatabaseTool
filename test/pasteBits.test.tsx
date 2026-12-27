@@ -41,6 +41,16 @@ describe('a column "Bits"', () => {
     expect(kindsOf('Label\tName\tBits\n270\tA\tbit 11')).toEqual(['label', 'name', 'bits']);
   });
 
+  it('is a count as "No. bits" and "# bits", and "Range min" is no range', () => {
+    expect(kindsOf('Label\tName\tNo. bits\tRange min\tRange max\n203\tA\t15\t0\t10')).toEqual(['label', 'name', 'width', 'min', 'max']);
+    expect(kindsOf('Label\tName\t# bits\n203\tA\t15')[2]).toBe('width');
+  });
+
+  it('is asked about where the table ends at the sign and does not say whether that counts', () => {
+    const rows = rowsOf('Label\tName\tMSB\tBits\n203\tA\t28\t15\n204\tB\t29\t15');
+    expect(rows.map((r) => [r.given!.first, r.doubts?.first])).toEqual([['14', undefined], ['15', expect.stringMatching(/begins at bit 15 if .* count the sign, and at 14 if not/)]]);
+  });
+
   it('is asked about where nothing tells, and no row is taken before', () => {
     const text = 'Label\tName\tBits\tScale\tRate\n203\tA\t15\t1\t10';
     expect(kindsOf(text)).toEqual(['label', 'name', 'ask', 'scale', 'rate']);

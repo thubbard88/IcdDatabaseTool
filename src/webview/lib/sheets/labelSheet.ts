@@ -27,7 +27,7 @@ export interface LabelSheet {
 
 const text = (c: GridCell | undefined): string => {
   // A number that the file shows as a date is no figure of this table.
-  const x = c?.kind === 'date' ? 'a date' : c?.percent && typeof c.value === 'number' ? `${c.value * 100}%` : shown(c);
+  const x = c?.kind === 'date' ? 'a date' : c?.percent && typeof c.value === 'number' ? `${Number((c.value * 100).toPrecision(12))}%` : shown(c);
   return /["\t\r\n]/.test(x) ? `"${x.replace(/[\t\r\n]+/g, ' ').replaceAll('"', '""')}"` : x;
 };
 /** Such a table says which message, bus or LRU a row is of. The import has sheets for that. */
@@ -38,16 +38,19 @@ function inGrid(grid: Grid, place: string): LabelSheet | undefined {
   for (const at of grid.rows.slice(0, 20)) {
     const headings = at.cells.map((c) => shown(c).trim());
     if (headings.filter(Boolean).length < 4 || headings.some((x) => PLACED.test(x))) continue;
-    const rows = grid.rows.filter((r) => r.n >= at.n);
+    // The headings stand again where the table goes on over a page.
+    const again = headings.join('\n');
+    const rows = grid.rows.filter((r) => r === at || (r.n > at.n && r.cells.map((c) => shown(c).trim()).join('\n') !== again));
     const wide = Math.max(...rows.map((r) => r.cells.length));
     const table = rows.map((r) => Array.from({ length: wide }, (_, i) => text(r.cells[i])).join('\t')).join('\n');
     const read = readPaste(table, true);
     const label = read.columns.indexOf('label');
     if (!read.heading || label < 0 || !read.columns.includes('name') || read.columns.filter((k) => FIGURES.includes(k)).length < 2) continue;
     const labels = read.rows.map((r) => (r[label] ?? '').trim()).filter(Boolean);
-    if (!labels.length || !labels.every((x) => /^0?[0-3]?[0-7]{1,2}$/.test(x))) continue;
+    // A label that cannot be one is marked in Paste rows. One of them does not make it another table.
+    if (labels.filter((x) => /^0?[0-3]?[0-7]{1,2}$/.test(x)).length <= labels.length / 2) return undefined;
     const filled = (i: number) => rows.slice(1).some((r) => !isBlank(r.cells[i]));
-    return { place, heading: at.n, labels: labels.length, text: table, columns: read.columns.flatMap((kind, i) => (filled(i) ? [{ heading: read.heading![i]?.trim() || `Column ${i + 1}`, kind }] : [])) };
+    return { place, heading: at.n, labels: new Set(labels).size, text: table, columns: read.columns.flatMap((kind, i) => (filled(i) ? [{ heading: read.heading![i]?.trim() || `Column ${i + 1}`, kind }] : [])) };
   }
   return undefined;
 }

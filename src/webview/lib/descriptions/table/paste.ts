@@ -24,10 +24,10 @@ export function kinds(words: boolean): [Kind, string][] {
 const HEADINGS: [RegExp, Kind][] = [
   [/^sdi\b/, 'sdi'], [/^ssm\b/, 'ssm'], [/label|^lbl\b/, 'label'], [/^(can[- ]?|message[- ]?|msg[- ]?|frame[- ]?)?(id|identifier)\b/, 'address'],
   [/endian|byte order|motorola|intel/, 'order'], [/full.?scale|\bdlc\b|payload|^(frame|message|msg) (length|size)/, 'skip'], [/^((start|first) )?byte( (no|number|offset|pos|position))?\.?$/, 'byte'],
-  [/^offset/, 'offset'], [/^(no\.?|number) of bits|(sig(nificant|\.)?|data|resolution)\W*bits/, 'width'], [/^lsb (bit|pos)/, 'first'], [/^msb\b/, 'last'],
+  [/^offset/, 'offset'], [/^(no\.?|nr\.?|number|#) ?(of )?bits|(sig(nificant|\.)?|data|resolution)\W*bits/, 'width'], [/^lsb (bit|pos)/, 'first'], [/^msb\b/, 'last'],
   [/scale|resolution|factor|lsb value|^lsb$/, 'scale'], [/period|interval|\bms(ec)?\b/, 'period'], [/rate|\bhz\b|frequency/, 'rate'],
   [/^(start|first)/, 'first'], [/^(last|end|stop)/, 'last'], [/length|width|^size|^bits? (count|size|used)/, 'width'], [/^bits?\b|bit (position|range|field)/, 'bits'],
-  [/^min/, 'min'], [/^max/, 'max'], [/range/, 'range'], [/^units?$|engineering unit/, 'unit'], [/^type|data type|format/, 'type'], [/values?|states?|enum|meaning/, 'values'],
+  [/^min|range min/, 'min'], [/^max|range max/, 'max'], [/range/, 'range'], [/^units?$|engineering unit/, 'unit'], [/^type|data type|format/, 'type'], [/values?|states?|enum|meaning/, 'values'],
   [/signal|name|parameter|^data$/, 'name'],
 ];
 const UNIT = /^(kts?|knots?|ft|feet|ft\/min|fpm|m|m\/s|km|nm|deg|deg\/s|°|°c|degc|c|k|pa|hpa|kpa|mbar|psi|%|v|a|w|s|ms|hz|n|kg|lb|g|rad|rad\/s|mach|bar|l|rpm)$/i;
@@ -301,7 +301,11 @@ function bitsOf(at: (k: Kind) => string, heading: (k: Kind) => string, asWords: 
   const width = size && (bytes || !size.unit || /^bits?$/i.test(size.unit)) ? Number(size.n) * (bytes ? 8 : 1) : undefined;
   if (at('width') && width === undefined) { put('width', at('width')); doubt(asWords ? start : 'width', `The length in the table is ${at('width')}.`); }
 
-  if (first === undefined && !at('first') && last !== undefined && width !== undefined && last >= width) first = last - width + 1;
+  if (first === undefined && !at('first') && last !== undefined && width !== undefined && last >= width) {
+    first = last - width + 1;
+    // Some tables count the sign among the bits and some do not.
+    if (asWords && numeric && last === 29) doubt('first', `The table ends at bit 29, the sign. The value begins at bit ${first} if the ${width} bits count the sign, and at ${first - 1} if not.`);
+  }
 
   if (asWords && numeric) {
     if (last !== undefined && last !== 28 && last !== 29) doubt('first', `The table ends the value at bit ${last}. A number ends at bit 28.`);

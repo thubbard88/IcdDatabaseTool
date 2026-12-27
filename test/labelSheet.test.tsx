@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { designOfStored, kept } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
+import { pastedRows, readPaste } from '../src/webview/lib/descriptions/table/paste';
+import { emptyProject } from '../src/webview/model/empty';
 import { FILES } from '../src/webview/lib/files';
 import { saveType } from '../src/webview/lib/interfaces';
 import { navigate } from '../src/webview/lib/router';
@@ -63,7 +65,6 @@ describe('the label sheet of a supplier', () => {
   });
 
   it('makes no requirement of what the supplier states', async () => {
-    const { emptyProject } = await import('../src/webview/model/empty');
     await open(saveType(emptyProject(), TYPE));
     // The only port is taken already.
     press('Open in Paste rows');
@@ -75,10 +76,22 @@ describe('the label sheet of a supplier', () => {
   });
 
   it('sends the person to the descriptions where no port can send words', async () => {
-    const { emptyProject } = await import('../src/webview/model/empty');
     await open(emptyProject());
     expect(screen.getByText(/No description has a port that sends ARINC 429 words yet/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Open in Paste rows' })).toBeNull();
+  });
+
+  it('is known by other headings, on a later sheet, and loses no row', async () => {
+    const files = await csvOf({
+      notes: 'About,This file\nRevision,B',
+      labels: 'Rev B\nSignal,Octal label,SDI,Engineering unit,Range min,Range max,Update rate (ms),LSB value,MSB,Sig. bits,Remarks\nAltitude,203,00,ft,-1000,50000,62.5,1,28,17,x\nAltitude,203,01,ft,-1000,50000,62.5,1,28,17,\nSignal,Octal label,SDI,Engineering unit,Range min,Range max,Update rate (ms),LSB value,MSB,Sig. bits,Remarks\nBaro,012,00,hPa,900,1100,125,0.1,28,14,\nSpare,8,,,,,,,,,',
+    });
+    const [sheet, ...more] = labelSheetsOf(files);
+    expect([more.length, sheet.heading, sheet.labels]).toEqual([0, 2, 3]);
+    expect(sheet.columns.map((c) => c.kind)).toEqual(['name', 'label', 'sdi', 'unit', 'min', 'max', 'period', 'scale', 'last', 'width', 'skip']);
+    const rows = pastedRows(emptyProject(), readPaste(sheet.text, true), [], '');
+    expect(rows.map((r) => [r.given!.label, r.given!.rate, r.given!.min, r.given!.max, r.given!.first])).toEqual([
+      ['203', '16', '-1000', '50000', '12'], ['203', '16', '-1000', '50000', '12'], ['012', '8', '900', '1100', '15'], ['8', undefined, undefined, undefined, undefined]]);
   });
 
   it('is not proposed as frames, and other tables are not taken for one', async () => {
