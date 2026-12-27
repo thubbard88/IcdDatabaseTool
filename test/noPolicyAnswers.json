@@ -1,0 +1,186 @@
+{
+ "records": [
+  {
+   "role": "Air data supplier approval",
+   "name": "R. Viewer",
+   "date": "2026-05-06T07:08:09Z",
+   "revision": "r118",
+   "checksum": "f453a09050bebe7c568ae727ccb2b41d0b1bcb79615c477caee1528665bdc3b8"
+  },
+  {
+   "role": "Flight control software approval",
+   "name": "R. Viewer",
+   "date": "2026-05-06T07:08:09Z",
+   "revision": "r118",
+   "checksum": "f453a09050bebe7c568ae727ccb2b41d0b1bcb79615c477caee1528665bdc3b8"
+  },
+  {
+   "role": "Systems approval",
+   "name": "R. Viewer",
+   "date": "2026-05-06T07:08:09Z",
+   "revision": "r118",
+   "checksum": "f453a09050bebe7c568ae727ccb2b41d0b1bcb79615c477caee1528665bdc3b8"
+  }
+ ],
+ "states": [
+  {
+   "role": "Systems approval",
+   "asked": true,
+   "current": {
+    "role": "Systems approval",
+    "name": "R. Viewer",
+    "date": "2026-05-06T07:08:09Z",
+    "revision": "r118",
+    "checksum": "f453a09050bebe7c568ae727ccb2b41d0b1bcb79615c477caee1528665bdc3b8"
+   },
+   "earlier": []
+  },
+  {
+   "role": "Flight control software approval",
+   "asked": true,
+   "earlier": []
+  },
+  {
+   "role": "Air data supplier approval",
+   "asked": true,
+   "earlier": []
+  }
+ ],
+ "at": {
+  "given": [
+   {
+    "role": "Systems approval",
+    "name": "R. Viewer",
+    "date": "2026-05-06T07:08:09Z",
+    "revision": "r118",
+    "checksum": "f453a09050bebe7c568ae727ccb2b41d0b1bcb79615c477caee1528665bdc3b8"
+   }
+  ],
+  "missing": [
+   "Flight control software approval",
+   "Air data supplier approval"
+  ]
+ },
+ "lacking": [
+  "Flight control software approval",
+  "Air data supplier approval"
+ ],
+ "blockers": [
+  [
+   [
+    {
+     "kind": "approvals",
+     "text": "3 missing approvals (Systems approval, Flight control software approval and Air data supplier approval)"
+    }
+   ],
+   "Blocked by 3 missing approvals (Systems approval, Flight control software approval and Air data supplier approval)"
+  ],
+  [
+   [
+    {
+     "kind": "approvals",
+     "text": "2 missing approvals (Flight control software approval and Air data supplier approval)"
+    }
+   ],
+   "Blocked by 2 missing approvals (Flight control software approval and Air data supplier approval)"
+  ],
+  [
+   [],
+   null
+  ],
+  [
+   [
+    {
+     "kind": "same",
+     "text": "nothing has changed since 2.4"
+    }
+   ],
+   "Nothing has changed since 2.4"
+  ],
+  [
+   [
+    {
+     "kind": "empty",
+     "text": "an empty design"
+    },
+    {
+     "kind": "approvals",
+     "text": "3 missing approvals (Systems approval, Flight control software approval and Air data supplier approval)"
+    }
+   ],
+   "Blocked by an empty design"
+  ]
+ ],
+ "release": {
+  "label": "2.4",
+  "format": 4,
+  "state": "Released",
+  "date": "2026-05-06T07:08:09Z",
+  "id": "2.4-r118-f453a09050be",
+  "revision": "r118",
+  "actor": "someone",
+  "checksum": "f453a09050bebe7c568ae727ccb2b41d0b1bcb79615c477caee1528665bdc3b8",
+  "generator": "ICD Workbench",
+  "validation": {
+   "errors": 0,
+   "warnings": 16,
+   "unassessed": 28,
+   "accepted": 0,
+   "reopened": 0,
+   "decisions": []
+  },
+  "approvals": {
+   "given": [
+    {
+     "role": "Systems approval",
+     "name": "R. Viewer",
+     "date": "2026-05-06T07:08:09Z",
+     "revision": "r118",
+     "checksum": "f453a09050bebe7c568ae727ccb2b41d0b1bcb79615c477caee1528665bdc3b8"
+    },
+    {
+     "role": "Flight control software approval",
+     "name": "R. Viewer",
+     "date": "2026-05-06T07:08:09Z",
+     "revision": "r118",
+     "checksum": "f453a09050bebe7c568ae727ccb2b41d0b1bcb79615c477caee1528665bdc3b8"
+    },
+    {
+     "role": "Air data supplier approval",
+     "name": "R. Viewer",
+     "date": "2026-05-06T07:08:09Z",
+     "revision": "r118",
+     "checksum": "f453a09050bebe7c568ae727ccb2b41d0b1bcb79615c477caee1528665bdc3b8"
+    }
+   ],
+   "missing": []
+  },
+  "snapshot": "f453a09050bebe7c568ae727ccb2b41d0b1bcb79615c477caee1528665bdc3b8"
+ },
+ "refused": "Not released: 2 missing approvals (Flight control software approval and Air data supplier approval).",
+ "saves": [
+  "34d50539cae3e77316cbcd46826ae1a3ea1fb93ea656a690693c9d5d8788b746",
+  "7c58343b3e0e80c48076f88dd651970bd0158f828c34a57552bd00a18f07a87d",
+  "Release 2.4 cannot be stored: this project blocks a release while an approval is missing, and it lacks Flight control software approval, Air data supplier approval. Release again once they are given.",
+  "1ed9e053baf7d25cd5d43141082e28fce272450d08fc9feb6f41d7bb30e2d563",
+  "Release 2.3 cannot be stored: this project blocks a release while an approval is missing, and it lacks Systems approval, Flight control software approval, Air data supplier approval. Release again once they are given.",
+  "0b2e93c733632e87f9afb10e375ec715a63693bbb5daf8ab16fa948fc296b7d3"
+ ],
+ "manifest": [
+  "# Baseline,2.4-r118-f453a09050be",
+  "# Revision,r118",
+  "# Checksum,f453a09050bebe7c568ae727ccb2b41d0b1bcb79615c477caee1528665bdc3b8",
+  "# Released,2026-05-06T07:08:09Z",
+  "# Generated by,ICD Workbench",
+  "# Manifest version,2",
+  "# Files made by,ICD Workbench",
+  "# Option,members,values",
+  "# Option,codecs,no",
+  "# Option,simulink,no",
+  "# Option,simulation,no",
+  "# Package,complete",
+  "file,result,sha256,reason",
+  "icd-pins-2.4.csv,included,9eeaa862a9e1f044cf055ae89658ad99120857881c1705878cc0b90a72823ce9,",
+  ""
+ ]
+}
