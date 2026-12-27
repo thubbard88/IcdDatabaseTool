@@ -41,7 +41,7 @@ function next(d: InstanceDesign, newId: ReturnType<typeof giver>) {
 
 describe('the guide to redundant LRUs', () => {
   it('names buttons, panels and steps as the screens do', () => {
-    const code = ['src/webview', 'src/extension'].flatMap((dir) => readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((x) => /\.tsx?$/.test(x)).map((x) => readFileSync(`${dir}/${x}`, 'utf8'))).join('\n');
+    const code = ['src/webview', 'src/core', 'src/extension'].flatMap((dir) => readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((x) => /\.tsx?$/.test(x)).map((x) => readFileSync(`${dir}/${x}`, 'utf8'))).join('\n');
     // A name with an LRU, a value or a revision in it is put together on the screen.
     const made: Record<string, string> = {
       'Delete ADC-S': 'Delete {id}',

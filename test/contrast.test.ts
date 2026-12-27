@@ -100,10 +100,10 @@ describe('stored colours', () => {
     expect(shade('#6CB0FF')).toBe(shade('#6cb0ff'));
     expect([shade('var(--nav)'), tint('var(--panel)')]).toEqual(['var(--nav)', 'var(--panel)']);
     // Nothing asks which theme it is, so nothing is drawn anew and no edit is lost.
-    const files = readdirSync('src/webview', { recursive: true, encoding: 'utf8' }).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.tsx?$/.test(f));
-    expect(files.filter((f) => /vscode-(light|dark|high)/.test(readFileSync(`src/webview/${f}`, 'utf8')))).toEqual([]);
+    const files = ['src/webview', 'src/core'].flatMap((d) => readdirSync(d, { recursive: true, encoding: 'utf8' }).map((f) => `${d}/${f.replaceAll('\\', '/')}`)).filter((f) => /\.tsx?$/.test(f));
+    expect(files.filter((f) => /vscode-(light|dark|high)/.test(readFileSync(f, 'utf8')))).toEqual([]);
     // Nor do files that are written know of the shades.
-    expect(files.filter((f) => /^(lib|model)\//.test(f) && /from '.*\/shade'/.test(readFileSync(`src/webview/${f}`, 'utf8')))).toEqual([]);
+    expect(files.filter((f) => /^src\/(webview\/(lib|model)|core)\//.test(f) && /from '.*\/shade'/.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 });
 

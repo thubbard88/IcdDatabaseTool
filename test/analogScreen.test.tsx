@@ -193,7 +193,7 @@ describe('several receivers on one link', () => {
 });
 
 it('no new text or name uses the short names of converters', () => {
-  const src = join(__dirname, '../src/webview');
+  const src = join(__dirname, '../src');
   const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : /analog/i.test(join(dir, e.name).slice(src.length)) ? [join(dir, e.name)] : []));
   const mine = files(src);
   expect(mine.length).toBeGreaterThan(12);

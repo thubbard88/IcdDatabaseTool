@@ -153,7 +153,7 @@ describe('Check connections', () => {
 
 describe('where each finding is mended', () => {
   it('has a place for every code that the resolver knows', () => {
-    const union = /export type Code =([^;]+);/.exec(readFileSync('src/webview/lib/bindings/resolve/types.ts', 'utf8'))![1];
+    const union = /export type Code =([^;]+);/.exec(readFileSync('src/core/bindings/resolve/types.ts', 'utf8'))![1];
     const codes = [...union.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]);
     expect(codes.length).toBeGreaterThan(20);
     expect(Object.keys(LEADS).sort()).toEqual([...codes].sort());

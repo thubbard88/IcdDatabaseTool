@@ -30,8 +30,8 @@ function documented(heading: string): Record<string, boolean> {
 }
 
 const plain = (name: string) => read(name).replace(/\/\*[\s\S]*?\*\//g, '');
-const types = plain('src/webview/model/types.ts');
-const recordTypes = plain('src/webview/lib/instances/types.ts');
+const types = plain('src/core/model/types.ts');
+const recordTypes = plain('src/core/instances/types.ts');
 
 /** Splits "a: x; b?: { c: y }" at the semicolons and line ends that are not inside brackets. */
 function members(body: string): string[] {
