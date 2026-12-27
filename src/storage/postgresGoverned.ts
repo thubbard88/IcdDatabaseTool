@@ -75,7 +75,7 @@ export function asGoverned(content: Content, standing: Standing): Content {
 
 /** What the screens are told of it. */
 export const governedOf = (s: Standing): Governed => ({
-  ...(s.format < TAKES_LISTS ? { oldRules: true as const } : {}),
+  ...(s.format < TAKES_LISTS ? { oldRules: true as const } : {}), ...(s.format < PROTECTION_FORMAT ? { updateDue: true as const } : {}),
   account: s.account, rights: s.rights, rules: { number: s.policy, required: s.required, selfApproval: s.selfApproval }, commits: s.commit - 1, releases: s.releases,
   approvals: [...s.approvals.map((a) => ({ ...a, verified: true })), ...s.earlier.map(({ role, name, date, revision, checksum: sum }) => ({ role, name, date, revision, checksum: sum, verified: false, counts: false }))],
 });
@@ -95,7 +95,7 @@ async function call(c: Connection, index: number, f: string, ...values: unknown[
 
 /** What `icd_governed.set_right` says of an account that is not there, cannot sign in or is above the rules. */
 const NO_RIGHTS_HERE = 'This account cannot have rights here.';
-const CHECK_ACCOUNT = 'Check that it is spelled exactly as it signs in, capitals included, and that the administrator of the database gave it icd_members, to edit, or icd_readers. An administrator of the database needs a second account.';
+const CHECK_ACCOUNT = 'Check that it is spelled exactly as it signs in, capitals included, and that the administrator of the database gave it icd_members, to edit, or icd_readers. An administrator of the database needs a second account, and so does whoever can act as one by way of a role.';
 
 /** Has the server carry out what is no part of a save. `committed` is the design that was on screen. */
 export async function carryOut(c: Connection, s: Standing, act: GovernedAct, committed: InstanceDesign): Promise<void> {
@@ -140,7 +140,7 @@ export async function answerTo(c: Connection, { project }: Standing, question: Q
       about: 'events',
       answer: await page<GovernedEvent>(`select json_strip_nulls(json_build_object('number', number, 'at', at, 'account', login, 'action', action, 'reason', data ->> 'reason', 'revision', data ->> 'revision',
         'checksum', case when action <> 'decide' then coalesce(data ->> 'checksum', data ->> 'after') end, 'role', nullif(data ->> 'role', ''), 'approval', data -> 'approval', 'label', data ->> 'label', 'about', data ->> 'about', 'to', data ->> 'to', 'right', data ->> 'right',
-        'given', data -> 'given', 'required', data -> 'required', 'selfApproval', data -> 'selfApproval', 'manager', data ->> 'manager'))::jsonb
+        'given', data -> 'given', 'required', data -> 'required', 'selfApproval', data -> 'selfApproval', 'manager', data ->> 'manager', 'accounts', (select json_agg(distinct case when action = 'confirmed' then format(case when a ->> 'to' is null then '%s (%s) has no account' else '%s (%s) is %s' end, a ->> 'login', a ->> 'loginId', a ->> 'to') else a ->> 'login' end) from json_array_elements(data -> 'accounts') a)))::jsonb
         || case when action = 'decide' then jsonb_build_object('accepted', json_typeof(data -> 'after') = 'object') else '{}' end as x from ${GOVERNED}.events where project_id = $1`, question.before),
     };
     case 'refusals': return { about: 'refusals', answer: await page<Refusal>(`select json_build_object('number', number, 'at', at, 'account', login, 'tried', tried, 'why', why) as x from ${GOVERNED}.refused where project_id = $1`, question.before) };

@@ -2,6 +2,7 @@ import { basename } from 'node:path';
 import { moveOverScript, protectionUpdateScript, type MoveOver } from '../storage/postgresMoveOver';
 import { reasonProblem, rolesProblem, selfApprovalText } from '../core/governed';
 import { list } from '../core/routing';
+import { PROTECTION_FORMAT } from '../storage/postgresProtection';
 import { sha256 } from '../core/sha256';
 import type { Output } from './output';
 import { EXIT, Refusal, section, type Result } from './result';
@@ -53,8 +54,11 @@ export async function governUpdate(check: boolean, out: Output, file: string): P
     text: [
       ...section('Files', [`${made.path}: ${state}, sha256 ${made.sha256}`]),
       ...section('What it does', [
-        'Brings the protection of governed projects in a database up to date, so that they can hold flight software variables of discretes, and lists of names of software endpoints.',
-        'It changes no record, right, rule or approval.',
+        `Brings the protection of governed projects in a database to form ${PROTECTION_FORMAT}.`,
+        'From form 2 on they can hold flight software variables of discretes, and lists of names of software endpoints.',
+        'From form 3 on the server also looks at roles that an account may take on, at rights to settings, and at rights to the tables of the protection.',
+        'It changes no record, rule, approval or right in a project. A right to write the tables of the protection is taken away.',
+        'At the end it lists what approvals and releases wait for, such as an account that is above the rules. Approvals that count go on counting.',
         'It waits for saves that are under way. Whoever reads or saves while it runs waits for a moment, and loses nothing.',
         'Afterwards older versions of ICD Workbench no longer open the governed projects of this database. Everybody who works on them has to update.',
         'Who has one open in an older version reads that the project is governed by newer rules. Edits that are not saved are kept until the update.',
@@ -64,6 +68,7 @@ export async function governUpdate(check: boolean, out: Output, file: string): P
         '1. Read the file. Nothing has been changed yet.',
         '2. Back up the database, and ask everybody to save.',
         `3. Run it as an administrator of the database: psql -X -v ON_ERROR_STOP=1 -d <database> -f ${file}`,
+        '4. When it lists something, mend that. It says what to do in each line. Until then nothing new is approved or released in that project.',
       ]),
     ],
     counts: {}, fault: false,

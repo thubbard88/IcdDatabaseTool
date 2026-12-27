@@ -10,7 +10,7 @@ import { commitChanges, pendingChanges } from '../src/core/changes';
 import { changeId } from '../src/core/diff';
 import { acceptWarning } from '../src/core/dispositions';
 import { runChecks } from '../src/core/checks';
-import { ACCOUNT, BEFORE, PROTECTED, PROTECTION, RECORDED, standingSaid } from '../src/core/governed';
+import { ACCOUNT, BEFORE, PROTECTED, PROTECTION, RECORDED, standingSaid, UPDATE_DUE } from '../src/core/governed';
 import type { Project } from '../src/core/model/types';
 import { releasable } from './releaseFixture';
 
@@ -20,7 +20,7 @@ const THEN = '2030-01-01T10:00:00.000Z';
 const ME = 'ann_account';
 
 let held: { project: Project; number: number };
-let is: { governed: boolean; rights: Governed['rights']; required: string[]; selfApproval: boolean; commits: number; releases: number; approvals: GivenApproval[]; readOnly?: string; rulesNumber: number; oldRules?: true };
+let is: { governed: boolean; rights: Governed['rights']; required: string[]; selfApproval: boolean; commits: number; releases: number; approvals: GivenApproval[]; readOnly?: string; rulesNumber: number; oldRules?: true; updateDue?: true };
 let answers: Partial<Answers>;
 let acts: GovernedAct[];
 let asked: Question[];
@@ -36,7 +36,7 @@ let now: ReturnType<typeof import('../src/webview/model/store').useProject>;
 
 const governed = (): Governed => ({
   account: ME, rights: is.rights, rules: { number: is.rulesNumber, required: is.required, selfApproval: is.selfApproval },
-  commits: is.commits, releases: is.releases, approvals: is.approvals, ...(is.oldRules ? { oldRules: is.oldRules } : {}),
+  commits: is.commits, releases: is.releases, approvals: is.approvals, ...(is.oldRules ? { oldRules: is.oldRules } : {}), ...(is.updateDue ? { updateDue: is.updateDue } : {}),
 });
 const stored = (): Stored => ({ project: structuredClone(held.project), revision: `v${held.number}`, ...(is.governed ? { governed: governed() } : {}) });
 const access = (): Access => ({ ...(is.readOnly ? { edit: false as const, why: is.readOnly } : { edit: true as const }), ...(is.governed ? { governed: governed() } : {}) });
@@ -639,6 +639,15 @@ describe('the page Protection', () => {
     refusal = 'No connection.';
     await press('Look again');
     expect(page()).toContain('The state of the protection could not be found out. No connection.');
+  });
+
+  it('says in one line that there is an update, and who runs it', async () => {
+    await protection({ rights: [] });
+    expect(page()).not.toContain(UPDATE_DUE);
+    cleanup();
+    await protection({ rights: [], updateDue: true });
+    expect(page()).toContain(UPDATE_DUE);
+    expect(UPDATE_DUE).toMatch(/administrator of the database.*icd-workbench govern update.*works as before/);
   });
 
   it('lists who holds what, and is off for who may not manage', async () => {
