@@ -124,7 +124,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
     overview: 'Overview', ports: 'Physical ports', sends: 'Sends', needs: 'Needs', revisions: `Revisions · ${x.owner?.revisions.length ?? 0}`,
   };
   const drawn = (s: Section) => seen.current.has(s);
-  const none = (title: string) => <Panel title={title}><p>So far only the part and its ports are described. <MayEdit><button type="button" className="sig-link" onClick={() => edit({ what: 'interface' })}>Say what it sends and needs</button></MayEdit></p></Panel>;
+  const none = (title: string) => <Panel title={title}><div>So far only the part and its ports are described. <MayEdit><button type="button" className="sig-link" onClick={() => edit({ what: 'interface' })}>Say what it sends and needs</button></MayEdit></div></Panel>;
   return (
     <div className="stack">
       <div className="page-head">

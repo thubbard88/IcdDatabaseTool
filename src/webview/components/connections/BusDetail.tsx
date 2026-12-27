@@ -188,7 +188,7 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
             );
           })}
         </div></Editing>
-        {own && <p style={{ marginTop: 12, fontSize: 13 }}>{own.description ? `${own.description.replace(/\.$/, '')}. ` : ''}These fields come from the bus type {own.name}. <Editing><button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => onType({ draft: draftOfType(own), was: own.name })}>Edit bus type</button></Editing></p>}
+        {own && <div style={{ marginTop: 12, fontSize: 13 }}>{own.description ? `${own.description.replace(/\.$/, '')}. ` : ''}These fields come from the bus type {own.name}. <Editing><button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => onType({ draft: draftOfType(own), was: own.name })}>Edit bus type</button></Editing></div>}
         {known && !own && <p className="muted" style={{ marginTop: 12, fontSize: 12 }}>
           These fields come from the {bus.protocol} protocol plugin. Other interface types show their own.
         </p>}
