@@ -306,9 +306,10 @@ function contentReasons(p: Project, policy: EffectivePolicy): Reason[] {
 /**
  * The one entry for all that ask whether a project in memory can be released. `saved` is the project as last stored. It goes by
  * the policy of the project, or by `policy`, which is `rulingOf` with one from outside. Without any the reasons are the
- * blockers that a release has always had, word for word. A `label` is looked at only when it is given.
+ * blockers that a release has always had, word for word. A `label` is looked at only when it is given. `recheck` is what the
+ * server of a governed project says of the second check, see `checkStanding`.
  */
-export function evaluateRelease(p: Project, saved: Project = p, policy: Ruling | undefined = rulingOf(p) ?? rulingOf(saved), { label }: { label?: string } = {}): Evaluation {
+export function evaluateRelease(p: Project, saved: Project = p, policy: Ruling | undefined = rulingOf(p) ?? rulingOf(saved), { label, recheck }: { label?: string } & Pick<Standing, 'recheck'> = {}): Evaluation {
   const last = p.baselines[0];
   const about = { design: keptToShow(p).committed, ...(last ? { base: { label: last.label, checksum: last.checksum ?? '' } } : {}) };
   const { revision } = candidateOf(p);
@@ -322,7 +323,7 @@ export function evaluateRelease(p: Project, saved: Project = p, policy: Ruling |
   }
   const unsaved = (hasPolicy(p) || hasPolicy(saved)) && rulingSum(p) !== rulingSum(saved) ? [UNSAVED] : [];
   if ('error' in policy) return evaluation(about, [unreadablePolicy(policy.error), ...unsaved, ...wrong], revision, undefined);
-  return evaluation(about, [...contentReasons(p, policy.effective), ...judgeStanding(standingOf(p, policy.effective, label), policy.effective), ...unsaved], revision, policy);
+  return evaluation(about, [...contentReasons(p, policy.effective), ...judgeStanding({ ...standingOf(p, policy.effective, label), recheck }, policy.effective), ...unsaved], revision, policy);
 }
 
 const COUNTED: Record<string, (n: number) => string> = {
@@ -350,8 +351,9 @@ export function blockersIn(e: Evaluation): Blocker[] {
 /**
  * Why a save cannot store the releases that it adds, in a project that has a release policy or gets one: each is judged again,
  * by the policy that is stored. For the extension host, whatever the page sent. `undefined` as well where neither has a policy.
+ * In a governed project the server decides, and this only says the same beforehand: `recheck` is what it says of the second check.
  */
-export function refusedByPolicy(stored: Project, next: Project): string | undefined {
+export function refusedByPolicy(stored: Project, next: Project, recheck?: Standing['recheck']): string | undefined {
   if (!hasPolicy(stored) && !hasPolicy(next)) return undefined;
   const added = next.baselines.filter((b) => !stored.baselines.some((x) => sameRelease(x, b)));
   if (!added.length) return undefined;
@@ -360,14 +362,14 @@ export function refusedByPolicy(stored: Project, next: Project): string | undefi
   if (ruling && 'error' in ruling) return refuse(added[0], `the release policy cannot be read. ${ruling.error}`);
   if (!ruling || rulingSum(stored) !== rulingSum(next)) return refuse(added[0], 'the same save changes the release policy, or the approvals that it asks for. Save that first, then release.');
   for (const b of added) {
-    const why = notByPolicy(next, b, ruling);
+    const why = notByPolicy(next, b, ruling, recheck);
     if (why) return refuse(b, why);
   }
   return undefined;
 }
 
 /** What the release policy has against a release that is in the project already, judged as if it were not. */
-function notByPolicy(p: Project, b: Baseline, policy: Numbered): string | undefined {
+function notByPolicy(p: Project, b: Baseline, policy: Numbered, recheck: Standing['recheck']): string | undefined {
   const altered = exportProblem(b);
   if (altered || !b.snapshot) return altered;
   if (b.policy?.checksum !== policyChecksum(policy.effective) || policyChecksum(b.policy.effective) !== b.policy.checksum) return 'it does not hold the release policy of this project as it is stored.';
@@ -379,7 +381,7 @@ function notByPolicy(p: Project, b: Baseline, policy: Numbered): string | undefi
   const label = labelProblem(before, b.label);
   const reasons = [
     ...judgeContent({ ...subjectOf(before), design, policy: policy.effective }),
-    ...judgeStanding({ lacking: rolesWithout(policy.effective.approvals, approvalsUnderPolicy(p), sumOf(design), ...sumsBefore(design)), pending: 0, ...(label ? { label } : {}), ...(wrong ? { altered: wrong } : {}) }, policy.effective),
+    ...judgeStanding({ lacking: rolesWithout(policy.effective.approvals, approvalsUnderPolicy(p), sumOf(design), ...sumsBefore(design)), pending: 0, ...(label ? { label } : {}), ...(wrong ? { altered: wrong } : {}), recheck }, policy.effective),
   ];
   const blocking = inOrder(reasons).filter((r) => r.effect === 'blocks');
   if (blocking.length) return `its release policy blocks it for ${plural(blocking.length, 'reason')}. ${blocking.slice(0, 3).map((r) => `${r.item}: ${r.text}`).join(' ')}${blocking.length > 3 ? ` And ${blocking.length - 3} more.` : ''}`;

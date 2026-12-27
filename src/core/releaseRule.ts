@@ -1,6 +1,7 @@
 import { keptDesign, sumsBefore } from './stored/records';
+import type { Governed } from './model/governed';
 import type { ApprovalRecord, Baseline, Project } from './model/types';
-import { rulingSum } from './releasePolicy';
+import { policyIn, rulingSum } from './releasePolicy';
 
 /**
  * Whether a missing approval stops a release. The rule and the list of
@@ -23,6 +24,24 @@ export const rolesWithout = (roles: string[], given: ApprovalRecord[], ...checks
 export function approvalsUnderPolicy(p: Rule & Pick<Project, 'approvalRecords' | 'releasePolicy'>): ApprovalRecord[] {
   const [records, sum] = [p.approvalRecords ?? [], rulingSum(p)];
   return sum === undefined ? records : records.filter((r) => r.policy === sum);
+}
+
+type Kept = Pick<Project, 'releasePolicy' | 'selfApproval'>;
+/**
+ * A project as it was read, with what the server of a governed one judges by beside its release policy. So the checksum of
+ * the policy is the same here as there. The very same project where there is no policy.
+ */
+export const ruledBy = <P extends Kept>(p: P, governed: Governed | undefined): P => (governed && p.releasePolicy !== undefined ? { ...p, selfApproval: governed.rules.selfApproval } : p);
+/** The same without that, as it is stored. */
+export function withoutRules<P extends Kept>(p: P): P {
+  if (!Object.hasOwn(p, 'selfApproval')) return p;
+  const { selfApproval: _server, ...rest } = p;
+  return rest as unknown as P;
+}
+/** A copy of a governed project is an ordinary one, which nobody checks a second time: asked for that, it could never be released. */
+export function asOrdinary<P extends Kept>(p: P): P {
+  const policy = p.selfApproval === undefined ? undefined : policyIn(p)?.policy;
+  return policy?.recheck ? { ...withoutRules(p), releasePolicy: { ...policy, recheck: null } } : withoutRules(p);
 }
 
 /** Two copies of the same release. One from before releases had an ID goes by its label. */

@@ -643,12 +643,12 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     if (lists.length && standing.format < TAKES_LISTS) throw new Error(oldRules('lists of names', 'remove the list of names under the endpoint again'));
     const large = lists.find((x) => JSON.stringify(x).length > LIMITS.list);
     if (large) throw new Error(`Nothing was written. The list of names from ${large.file} is longer than a governed project takes: ${said(LIMITS.list)} characters as it is stored. Take a list with fewer names. Your edits are still in the workbench.`);
-    if (!same(held.content.releasePolicy, target.releasePolicy)) throw new Error('Nothing was written. What blocks a release is a rule of this governed project, and a save does not change it. Take the edit of the release policy back. Your edits are still in the workbench.');
+    const told = tell(held.content, target);
+    // Before the names of what is new in it: a release policy is refused as the rule that it is.
+    if (told.refused !== undefined) throw new Error(`Nothing was written. ${told.refused}`);
     // The server says by itself which names it takes. A save brings none that is not there.
     const more = needsOf(target, held.needs).filter((n) => !held.needs.includes(n));
     if (more.length) throw new Error(oldRules(more.map((n) => needWords(n).what).join(' and '), 'take it out again'));
-    const told = tell(held.content, target);
-    if (told.refused !== undefined) throw new Error(`Nothing was written. ${told.refused}`);
     const { acts, edit } = told;
     const edits = by.differs(edit);
     if (edits && !standing.mayEdit) throw new Error(`Nothing was written. This project is governed, and the account "${this.options.user}" has no right to edit it. Your edits are still in the workbench.`);

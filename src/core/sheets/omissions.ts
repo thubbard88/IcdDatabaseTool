@@ -162,7 +162,7 @@ interface Context { types: Set<string>; busTypes: Set<unknown>; methods: Set<unk
 const TYPE_LISTS = new Set(['busTypes', 'connectorTypes', 'samplingMethods']);
 const ENDPOINTS = new Set(['targets', 'signalBindings', 'configurations', 'symbolLists']);
 const HISTORY = new Set(['history', 'baselines', 'approvals', 'approvalRecords', 'dispositions', 'removedIds']);
-const HISTORY_VALUES = new Set(['baselineLabel', 'baseline', 'nextRelease', 'commitDraft', 'missingApprovals', 'releasePolicy']);
+const HISTORY_VALUES = new Set(['baselineLabel', 'baseline', 'nextRelease', 'commitDraft', 'missingApprovals', 'releasePolicy', 'selfApproval']);
 const DRAWN = /(^|\.)(diagram|collapsed|color|fill)(\.|$)|layout\.(perRow|major|reversed|colLeft|colRight|tickNote|origin)$/;
 
 const mentions = (v: unknown, ids: ReadonlySet<string>): boolean => (typeof v === 'string' ? ids.has(v) : Array.isArray(v) ? v.some((x) => mentions(x, ids)) : isObj(v) && Object.values(v).some((x) => mentions(x, ids)));
@@ -196,7 +196,7 @@ function ofRecord(e: Entry, c: Context): CategoryId {
 
 const PROJECT_VALUES: Record<string, string> = {
   baselineLabel: 'Name of the baseline', baseline: 'Baseline', nextRelease: 'Number of the next release', commitDraft: 'Draft of the commit message',
-  missingApprovals: 'What a missing approval does', releasePolicy: 'What blocks a release', library: 'Who the project is as a library supplier', requirementIds: 'How requirement IDs are made',
+  missingApprovals: 'What a missing approval does', releasePolicy: 'What blocks a release', selfApproval: 'Whether people may approve their own work', library: 'Who the project is as a library supplier', requirementIds: 'How requirement IDs are made',
 };
 
 /** What to call a record. */

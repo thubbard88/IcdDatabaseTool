@@ -6,6 +6,8 @@ import { emptyProject } from '../core/model/empty';
 import { refusedByPolicy } from '../core/releaseEvaluation';
 import { alongPolicy, hasPolicy } from '../core/releasePolicy';
 import { releaseRefusal } from '../core/releaseRule';
+import { checkStanding } from '../core/governed';
+import type { Governed } from '../core/model/governed';
 import type { Project } from '../core/model/types';
 
 /**
@@ -14,11 +16,12 @@ import type { Project } from '../core/model/types';
  * a release the project does not allow, and marks who changed what. With a release
  * policy a new release is judged again here, by the policy that is stored. `before`
  * is undefined for a project that was never stored: what it was released by then
- * cannot be asked, and a copy with its releases has to be possible.
+ * cannot be asked, and a copy with its releases has to be possible. `governed` of a governed project: there the server
+ * decides, and this says the same beforehand, so that nothing is sent for nothing.
  */
-export function prepareSave(before: Project | undefined, after: Project, by: string, at: string): { project: Project } | { refused: string } {
+export function prepareSave(before: Project | undefined, after: Project, by: string, at: string, governed?: Governed): { project: Project } | { refused: string } {
   const [stored, next] = [inStoredForm(before ?? emptyProject()), alongPolicy(inStoredForm(after))];
-  const refused = unnamedProblem(stored, next) ?? (hasPolicy(stored) || hasPolicy(next) ? before && refusedByPolicy(stored, next) : releaseRefusal(stored, next));
+  const refused = unnamedProblem(stored, next) ?? (hasPolicy(stored) || hasPolicy(next) ? before && refusedByPolicy(stored, next, checkStanding(governed)) : releaseRefusal(stored, next));
   return refused ? { refused } : { project: withMarks(next, markChanges(kept(stored), kept(next), by, at).lastChanged) };
 }
 
