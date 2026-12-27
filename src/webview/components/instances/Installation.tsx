@@ -12,7 +12,7 @@ import { differsText, isMismatch } from '../../lib/expected/compare';
 import { verdictOn } from '../../lib/expected/source';
 import { LOST } from '../../lib/instances/findings';
 import { publishOutput, setValue } from '../../lib/instances/installations';
-import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, setStrapped, shownOf, sourceLabel, sourcesFor, type Needed, type Sent, type Shown } from '../../lib/instances/installed';
+import { addressTitle, inputsFor, neededOf, sentOf, setInput, setRedundancy, setStrapped, shownOf, sourceLabel, sourcesFor, takenSources, type Needed, type Sent, type Shown } from '../../lib/instances/installed';
 import { inTurn } from '../../lib/instances/sharedEdit';
 import { changeSource, subscribe, unsubscribe } from '../../lib/instances/subscriptions';
 import type { InstalledDevice, Transmission } from '../../lib/instances/types';
@@ -296,6 +296,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
   // Asked of the edit itself, as the store asks it: it is this input that has to take the message.
   const barredBy = (messageId: string) => newUnavailable(project, editRecords(project, (d) => (choosing ? changeSource(d, choosing, messageId) : subscribe(d, { messageId, device, input: input!.id }))).project)[0]?.why;
   const options = input && choosing !== undefined ? sourcesFor(design, device, input.id, choosing || undefined).map((m) => ({ m, arrival: arrivalAt(project, m.id, name, input), barred: barredBy(m.id) })) : [];
+  const taken = input && choosing !== undefined && !options.length ? takenSources(design, device, input.id, choosing || undefined) : [];
   const barred = options.filter((x) => x.barred !== undefined);
   const near = options.filter((x) => x.barred === undefined && x.arrival.by.length);
   const far = options.filter((x) => x.barred === undefined && !x.arrival.by.length);
@@ -387,8 +388,9 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
               </div>
             ) : options.length === 0 ? (
               <div className="stack" style={{ gap: 8 }}>
-                <div className="row"><span>No {choosing ? 'other ' : ''}LRU publishes what {label} accepts.</span><button type="button" className="btn" onClick={stop}>Close</button></div>
-                {input && <Closest project={project} device={name} input={input} not={sources.find((x) => x.id === choosing)?.messageId} back={{ label: `${name} › Receives` }} />}
+                <div className="row"><span>{taken.length ? `No ${choosing ? 'other ' : ''}source is free for ${label}.` : `No ${choosing ? 'other ' : ''}LRU publishes what ${label} accepts.`}</span><button type="button" className="btn" onClick={stop}>Close</button></div>
+                {taken.length > 0 && <ul className="as-list">{taken.map((x) => <li key={x}>{x}</li>)}</ul>}
+                {input && <Closest known={taken.length > 0} project={project} device={name} input={input} not={sources.find((x) => x.id === choosing)?.messageId} back={{ label: `${name} › Receives` }} />}
               </div>
             ) : (
               <div className="row" onKeyDown={(e) => { if (e.key === 'Escape') stop(); }}>

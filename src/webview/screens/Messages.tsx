@@ -49,7 +49,7 @@ import { transmit as send } from '../lib/instances/installations';
 import { waysToSend } from '../lib/instances/sendAs';
 import { entriesOf, sharedDefinition, type Entry } from '../lib/instances/tree';
 import type { InstanceView } from '../lib/instances/view';
-import { calledWithSource, publishedBy } from '../lib/sources';
+import { calledWithSource } from '../lib/sources';
 import { deviceName } from '../lib/instances/values';
 import type { Message, Project, Realization, Signal } from '../model/types';
 import './messages/messages.css';
@@ -704,7 +704,7 @@ function Editor({ message, target, shared }: { message: Message; target?: Target
             {subsystem?.name ?? message.subsystemId} › {message.name} · {message.id}
           </div>
           {shared ? <h2 data-instance tabIndex={-1} style={{ margin: '4px 0 6px', outline: 'none' }}>{called}</h2> : <h1 style={{ margin: '4px 0 6px' }}>{called}</h1>}
-          {shared && <p className="secondary" style={{ maxWidth: 620 }}>From here down: the message as {publishedBy(p, message) || 'nobody'} sends it. Its signals and layout are those of {shared.name}{shared.lrus.length > 1 && `, so a change of them is for ${list(shared.lrus)}`}.</p>}
+          {shared && <p className="secondary" style={{ maxWidth: 620 }}>From here down: the message as {list(publishersOf(p, message)) || 'nobody'} sends it. Its signals and layout are those of {shared.name}{shared.lrus.length > 1 && `, so a change of them is for ${list(shared.lrus)}`}.</p>}
           {!shared && message.description && <p style={{ color: 'var(--text-2)', maxWidth: 620, lineHeight: 1.5 }}>{message.description}</p>}
           <HowTo />
         </div>

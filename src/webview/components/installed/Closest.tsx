@@ -7,10 +7,10 @@ import type { Project } from '../../model/types';
 import { WireTable } from './WireTable';
 
 /** Under a need that no LRU fits: who comes nearest, how much differs, and the table that shows it. */
-export function Closest({ project, device, input, not, back }: { project: Project; device: string; input: InterfaceInput; /** Its source now. */ not?: string; back: ComeBack }) {
+export function Closest({ project, device, input, not, known, back }: { project: Project; device: string; input: InterfaceInput; /** Its source now. */ not?: string; /** Senders that fit are named already. */ known?: boolean; back: ComeBack }) {
   const near = useMemo(() => closestTo(project, device, input, not), [project, device, input, not]);
   const [open, setOpen] = useState<string>();
-  if (!near.length) return <p className="muted">No LRU sends any signal of what it accepts.</p>;
+  if (!near.length) return known ? null : <p className="muted">No {not === undefined ? '' : 'other '}LRU sends any signal of what it accepts.</p>;
   return (
     <div className="stack" style={{ gap: 8 }}>
       <p>{near.length === 1 ? 'The closest sender:' : 'The closest senders:'}</p>
