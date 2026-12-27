@@ -40,10 +40,10 @@ The same page compares rate, resolution and range with what is required.
 ![The delay now, over the limit, and with the trial value, under it](pictures/check-candidate.png)
 
 4. Press **Preview changes**. The page shows what else PFD-1 reads at this rate.
-5. Press **Apply**.
+5. Press **Apply**. On **Timing** you should see that the delay is now 76.1 ms, and 23.9 ms are left.
 6. Press **Back to Checks** at the top.
 
-You should see 0 open errors. The delay is now 76.1 ms, and 23.9 ms are left.
+You should see 0 open errors. **End to end** shows the same 76.1 ms.
 
 In a real project, first ask the maker of the display if it can read at 20 Hz. An error stops a release. A warning does not, but somebody should look at it.
 
