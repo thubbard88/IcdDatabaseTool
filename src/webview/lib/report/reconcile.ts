@@ -1,4 +1,4 @@
-import type { Message, Project } from '../../model/types';
+import type { Message, Project } from '../../../core/model/types';
 import type { AnalogDelay } from '../analogDelay';
 import { pathsTo, type Path } from '../connections';
 import type { ReceiverDelay } from '../endToEndDelay';

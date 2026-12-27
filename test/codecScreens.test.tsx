@@ -10,7 +10,7 @@ import { newRelease, reviewRelease, type ReleaseDraft } from '../src/webview/lib
 import { MANIFEST, releaseFiles, writeRelease } from '../src/webview/lib/releaseFiles';
 import { checksum, sha256 } from '../src/webview/lib/sha256';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Baseline, Project } from '../src/webview/model/types';
+import type { Baseline, Project } from '../src/core/model/types';
 import { Code } from '../src/webview/screens/Code';
 import { releasable } from './releaseFixture';
 

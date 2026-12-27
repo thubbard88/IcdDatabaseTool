@@ -9,7 +9,7 @@ import { isAttached } from '../src/webview/lib/routing';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Bus, Device, Project } from '../src/webview/model/types';
+import type { Bus, Device, Project } from '../src/core/model/types';
 
 /** `n` LRUs in five subsystems and one of none, on `m` buses, spread in a fixed pattern that is not regular. */
 function madeUp(n: number, m: number): Project {

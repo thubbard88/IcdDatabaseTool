@@ -1,4 +1,4 @@
-import type { AnalogChannel, Configuration, Project, SignalBinding, SymbolList, Target } from '../../../model/types';
+import type { AnalogChannel, Configuration, Project, SignalBinding, SymbolList, Target } from '../../../../core/model/types';
 import { scalingLine } from '../../analog';
 import { list } from '../../routing';
 import type { SignalPath } from '../paths';

@@ -1,5 +1,5 @@
 import { settled } from '../../storage/names';
-import type { Device, Project } from '../model/types';
+import type { Device, Project } from '../../core/model/types';
 import type { ScreenId } from './checks';
 import { unsubscribeAll } from './designEdits';
 import { nameTextProblem } from './rename';

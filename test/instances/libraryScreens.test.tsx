@@ -8,7 +8,7 @@ import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { exportPackage, LIMITS } from '../../src/webview/lib/library/package';
 import { navigate } from '../../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, done, threeAdcs } from './fixtures';
 import { projectOf } from './project';
 

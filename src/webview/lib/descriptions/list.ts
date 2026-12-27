@@ -1,4 +1,4 @@
-import type { DeviceType } from '../../model/types';
+import type { DeviceType } from '../../../core/model/types';
 import type { InstalledDevice, InstanceDesign, InterfaceDefinition, InterfaceRevision } from '../instances/types';
 import type { Target } from '../router';
 

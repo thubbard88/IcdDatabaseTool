@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { sampleAnalog } from '../src/webview/model/sampleAnalog';
 import { sampleProject } from '../src/webview/model/sample';
 import { designOf } from '../src/storage/migrate';
-import type { AnalogChannel, AnalogReceiverEnd, AnalogSourceEnd, Project, Signal } from '../src/webview/model/types';
+import type { AnalogChannel, AnalogReceiverEnd, AnalogSourceEnd, Project, Signal } from '../src/core/model/types';
 import { named, stored } from '../src/storage/names';
 import { fromFiles } from './present';
 

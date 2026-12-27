@@ -18,7 +18,7 @@ import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { DeviceType, PortType, Project } from '../src/webview/model/types';
+import type { DeviceType, PortType, Project } from '../src/core/model/types';
 import { hardware } from './addSignalFixture';
 import { made, seeded } from './integrationFixture';
 

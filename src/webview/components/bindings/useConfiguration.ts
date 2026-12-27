@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { rememberConfiguration, rememberedConfiguration } from '../../lib/bindings/remembered';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
-import type { Configuration } from '../../model/types';
+import type { Configuration } from '../../../core/model/types';
 
 /** The configuration that the page shows. It is view state: choosing one writes nothing to the project. */
 export function useConfiguration(): [Configuration | undefined, (id: string) => void] {

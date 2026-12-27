@@ -1,4 +1,4 @@
-import type { Bus, CodeField, EnumValue, Frame, LayoutField, Project, Realization, Signal } from '../../model/types';
+import type { Bus, CodeField, EnumValue, Frame, LayoutField, Project, Realization, Signal } from '../../../core/model/types';
 import { instanceCodes } from '../codeInstances';
 import { usableName } from '../codeNames';
 import { codeEntries } from '../frames';

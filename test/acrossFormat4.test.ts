@@ -13,7 +13,7 @@ import { addToMessage, addable, takeOut } from '../src/webview/lib/editMessage';
 import { changeId, diff } from '../src/webview/lib/diff';
 import { releaseFiles } from '../src/webview/lib/releaseFiles';
 import { setRole } from '../src/webview/lib/roleEdit';
-import type { Design, Project, Revision } from '../src/webview/model/types';
+import type { Design, Project, Revision } from '../src/core/model/types';
 import { readFolder } from './folder';
 import { openFormat1 } from './formatAnswers';
 import { byHand, toFiles } from './present';

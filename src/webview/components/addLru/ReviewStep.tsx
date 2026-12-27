@@ -1,6 +1,6 @@
 import { hasRates, NEW_TYPE, type LruDraft, type LruReview, type StepId } from '../../lib/addLru';
 import { list } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { RouteChanges } from '../interfaces/RouteChanges';
 import { KeyValue, Panel } from '../ui';

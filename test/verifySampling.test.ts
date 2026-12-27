@@ -5,7 +5,7 @@ import { receiverDelays } from '../src/webview/lib/endToEndDelay';
 import { STANDARD_METHODS, receiverSampling, spacing, valueError } from '../src/webview/lib/sampling';
 import { rateFor, timingPaths } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Device, Signal } from '../src/webview/model/types';
+import type { Device, Signal } from '../src/core/model/types';
 import { analogProject } from './analogFixture';
 import { random } from './reference/random';
 import { samplingErrors, takenAt } from './reference/signals';

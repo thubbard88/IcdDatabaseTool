@@ -1,5 +1,5 @@
 import { keptDesign, recordsBehind } from '../../storage/records';
-import type { Device, Project } from '../model/types';
+import type { Device, Project } from '../../core/model/types';
 import { carried } from './bindings/follow';
 import { publish, unsubscribe, type RoleCellId } from './designEdits';
 import { editRecords } from './editRecords';

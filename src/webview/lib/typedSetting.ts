@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { setBusSetting } from './busEdit';
 import { defaultsOf, settingProblem, valueOf } from './protocols';
 import { askUnit, lostUnit } from './protocols/read';

@@ -1,4 +1,4 @@
-import type { ApprovalRecord, Baseline } from './types';
+import type { ApprovalRecord, Baseline } from '../../model/types';
 
 /**
  * A governed project as the workbench works with it: how it stands for the

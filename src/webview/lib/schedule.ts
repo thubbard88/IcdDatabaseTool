@@ -1,4 +1,4 @@
-import type { Bus, Frame, Message, Project, Realization } from '../model/types';
+import type { Bus, Frame, Message, Project, Realization } from '../../core/model/types';
 import { frameGap, framesOf } from './busLoad';
 import { receiversOf, sendersOf } from './connections';
 import { frameSignals, sourcesDiffer } from './frames';

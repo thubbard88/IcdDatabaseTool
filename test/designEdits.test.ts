@@ -4,7 +4,7 @@ import {
   addDefinition, connect, editDefinition, editEncoding, editTransmission, forReading, publish, removeMessage, replaceTransmission, setFrame, stopTransmitting, subscribe, transmit, unsubscribe, unsubscribeAll,
 } from '../src/webview/lib/designEdits';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Message, Project, Realization } from '../src/webview/model/types';
+import type { Message, Project, Realization } from '../src/core/model/types';
 import { answer, EDITS, made, start } from './editAnswers';
 import before from './editAnswers.json';
 import { fromFiles, toFiles } from './present';

@@ -6,7 +6,7 @@ import { typeOf } from '../../lib/ports';
 import { navigate, type Target } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { PortType, Project } from '../../model/types';
+import type { PortType, Project } from '../../../core/model/types';
 import type { Problem } from '../../lib/guided/steps';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { KeyValue, Panel } from '../ui';

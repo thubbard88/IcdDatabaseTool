@@ -5,7 +5,7 @@ import { BOX_W, namesIn, overviewDrawing } from '../src/webview/lib/overviewDraw
 import { currentRoute, navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project, Role } from '../src/webview/model/types';
+import type { Project, Role } from '../src/core/model/types';
 import { Topology } from '../src/webview/screens/Topology';
 import { useRoute } from '../src/webview/lib/router';
 import { manyDevices } from './largeProject';

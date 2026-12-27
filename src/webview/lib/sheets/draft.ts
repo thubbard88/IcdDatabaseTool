@@ -1,4 +1,4 @@
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import type { Finding } from '../checks';
 import { effectOf, type Effect } from '../guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed, type Problem, type Step, type StepState, type Verdict } from '../guided/steps';

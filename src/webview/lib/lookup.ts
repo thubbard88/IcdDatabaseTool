@@ -1,4 +1,4 @@
-import type { Bus, Device, Message, Project, Realization, Role, Signal, SoftwareMapping } from '../model/types';
+import type { Bus, Device, Message, Project, Realization, Role, Signal, SoftwareMapping } from '../../core/model/types';
 import { once } from './once';
 import { signalVariables } from './discreteVariables';
 

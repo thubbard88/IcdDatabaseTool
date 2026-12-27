@@ -20,7 +20,7 @@ import { fixRequirementIds, idRows } from '../src/webview/lib/requirementIds';
 import { projectRequirements } from '../src/webview/lib/requirements';
 import { keepRemoved } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { readFolder } from './folder';
 import { jsonRepository, byHand } from './present';
 import { received } from '../src/storage/records';

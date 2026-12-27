@@ -12,7 +12,7 @@ import { decodeRaw } from '../src/webview/lib/encoding';
 import { installType, saveType } from '../src/webview/lib/interfaces';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Project } from '../src/webview/model/types';
+import type { CodeField, Project } from '../src/core/model/types';
 import { ADC, complete, FCC, hardware, logical, wired } from './addSignalFixture';
 import { fromFiles, toFiles } from './present';
 

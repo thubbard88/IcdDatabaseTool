@@ -5,7 +5,7 @@ import { variablesShown } from '../src/webview/lib/bindings/endpoints';
 import { withDiscreteName } from '../src/webview/lib/discreteVariables';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 /** Issue #338: the flight software variable of a discrete on the page of the endpoint and on the page of the LRU. */
 

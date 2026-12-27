@@ -7,7 +7,7 @@ import { receiverDelays } from '../src/webview/lib/endToEndDelay';
 import { STANDARD_METHODS, addSamplingMethod, methodChoice, receiverSampling, removeSamplingMethod, samplingMethods, setDeviceSampling, valueError } from '../src/webview/lib/sampling';
 import { timingPaths } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 import { openScreen } from './bar';
 

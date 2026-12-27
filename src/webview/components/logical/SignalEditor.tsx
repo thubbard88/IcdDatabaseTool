@@ -4,7 +4,7 @@ import { clearLeftovers, deleteSignal, fixedIn, leftoverMappings, signalReferenc
 import { navigate, useRoute } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { Signal } from '../../model/types';
+import type { Signal } from '../../../core/model/types';
 import { Ask } from './Ask';
 import { SignalChange, wayText } from './SignalChange';
 import { applied, leaving } from '../../lib/openEdits';

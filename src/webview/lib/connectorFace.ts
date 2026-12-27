@@ -1,4 +1,4 @@
-import type { Connector, ConnectorType, PinDef } from '../model/types';
+import type { Connector, ConnectorType, PinDef } from '../../core/model/types';
 import { unguard } from './csv';
 
 /**

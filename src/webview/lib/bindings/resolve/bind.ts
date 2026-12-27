@@ -1,4 +1,4 @@
-import type { Project, SignalBinding, SoftwareMapping, Target } from '../../../model/types';
+import type { Project, SignalBinding, SoftwareMapping, Target } from '../../../../core/model/types';
 import { deviceById } from '../../lookup';
 import { severalSources } from '../../sources';
 import { placeRecords, type NameRecord, type Place, type SignalPath } from '../paths';

@@ -1,4 +1,4 @@
-import type { Bus } from '../model/types';
+import type { Bus } from '../../core/model/types';
 import { assumption, payloadLimit as limitOf, valueOf } from './protocols';
 
 /** What the registry says about the framing of a bus, for views that show nothing where there is nothing to show. */

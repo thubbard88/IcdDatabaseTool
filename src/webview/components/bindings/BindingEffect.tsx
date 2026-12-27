@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { bindingEffect } from '../../lib/bindings/follow';
 import { Go } from '../../lib/router';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 
 /** In the preview of an edit: what it does to signal bindings, in numbers by target. Nothing where it touches none. */
 export const BindingLines = ({ of = [] }: { of?: string[] }) => <>{of.map((text) => <p key={text}>{text}</p>)}</>;

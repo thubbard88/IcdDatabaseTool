@@ -7,7 +7,7 @@ import { setPanel } from '../src/webview/lib/panel';
 import { navigate, SCREENS, type Target } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import type { DeviceType, Project } from '../src/core/model/types';
 
 const MODE = 'ICD-MSG-0150';
 const AIR = 'ICD-MSG-0142';

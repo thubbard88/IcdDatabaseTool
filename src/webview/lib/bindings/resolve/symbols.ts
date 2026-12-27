@@ -1,4 +1,4 @@
-import type { SymbolList } from '../../../model/types';
+import type { SymbolList } from '../../../../core/model/types';
 import { judge } from '../symbols';
 import type { Use } from './collisions';
 import type { Add } from './diagnostics';

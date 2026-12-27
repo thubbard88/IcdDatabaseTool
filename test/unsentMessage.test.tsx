@@ -10,9 +10,9 @@ import { enterRows, fill, type TableRow } from '../src/webview/lib/descriptions/
 import { editRecords } from '../src/webview/lib/editRecords';
 import { addInterface } from '../src/webview/lib/instances/revisions';
 import { navigate } from '../src/webview/lib/router';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import type { DeviceType, Project } from '../src/core/model/types';
 import { giver } from './instances/fixtures';
 import { fromFiles, toFiles } from './present';
 import { planCsv } from './sheetFixture';

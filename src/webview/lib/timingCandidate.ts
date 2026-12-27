@@ -1,4 +1,4 @@
-import type { Bus, Device, Frame, Project, Realization } from '../model/types';
+import type { Bus, Device, Frame, Project, Realization } from '../../core/model/types';
 import { analogDelays, analogPaths, timedPaths } from './analogDelay';
 import { busLoad, type BusLoad, limitText } from './busLoad';
 import { isPositive } from './inputFaults';

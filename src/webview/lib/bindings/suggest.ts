@@ -1,4 +1,4 @@
-import type { Project, Signal } from '../../model/types';
+import type { Project, Signal } from '../../../core/model/types';
 import { softwareFor } from '../signalCatalogue';
 import { suggestFor } from '../suggestMappings';
 import { mappingFor } from '../sources';

@@ -8,7 +8,7 @@ import { mergeProjects } from '../src/webview/lib/commits';
 import { href } from '../src/webview/lib/router';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { designRead, keptDesign, withDesign } from '../src/storage/records';
 
 /** After a Git merge the committed records and those worked on can stand in another order. That is no change to any of them. */

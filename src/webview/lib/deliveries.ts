@@ -1,4 +1,4 @@
-import type { AnalogChannel, Bus, Discrete, Frame, Message, Project, Realization, Signal } from '../model/types';
+import type { AnalogChannel, Bus, Discrete, Frame, Message, Project, Realization, Signal } from '../../core/model/types';
 import { analogPaths, type AnalogDelay, type AnalogPath } from './analogDelay';
 import { connectionsOf } from './connections';
 import type { Outcome, ReceiverDelay } from './endToEndDelay';

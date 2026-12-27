@@ -1,5 +1,5 @@
 import { NOT_ASSIGNED } from '../softwareCsv';
-import type { AnalogChannel, AnalogEnd, Frame, Project, Realization } from '../../model/types';
+import type { AnalogChannel, AnalogEnd, Frame, Project, Realization } from '../../../core/model/types';
 import type { FrameAssignment, RevisionHead } from '../instances/types';
 import { contactIds } from '../connectorFace';
 import { connectorLibrary, findType } from '../connectorTypes';

@@ -1,4 +1,4 @@
-import type { Baseline, Project } from '../model/types';
+import type { Baseline, Project } from '../../core/model/types';
 import { createGuide, type Origin, type Place } from './guided/session';
 import { confirmRelease, newRelease, problemsByStep, rebaseRelease, releaseIn, releaseStates, STEPS, type ReleaseDraft, type StepId } from './prepareRelease';
 import { packageFolder, releaseFiles, writeRelease, type Results } from './releaseFiles';

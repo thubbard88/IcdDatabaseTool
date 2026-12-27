@@ -22,7 +22,7 @@ import { projectRequirements } from '../src/webview/lib/requirements';
 import { givenSource, lostVariables, mappingFor, openVariables } from '../src/webview/lib/sources';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Port, Project, SignalBinding, SoftwareMapping } from '../src/webview/model/types';
+import type { Port, Project, SignalBinding, SoftwareMapping } from '../src/core/model/types';
 import { ADL, airData, bind, CAS, FCCA, FCCB, HIL, SAT, sub, TARGETS } from './bindingsResolverFixture';
 
 /* Step 4 of section 15 of docs/design/signal-bindings.md: a name is found by its path, and set aside when that is gone. */

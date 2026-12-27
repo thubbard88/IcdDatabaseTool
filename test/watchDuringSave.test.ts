@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stored } from '../src/storage/names';
 import { ConflictError } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { readFolder, writeFolder } from './folder';
 import { jsonRepository, toFiles } from './present';
 

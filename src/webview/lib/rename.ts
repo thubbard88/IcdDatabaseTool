@@ -1,6 +1,6 @@
 import { named, stored, withId } from '../../storage/names';
 import { withFreshRecords } from '../../storage/records';
-import type { Bus, Device, Project } from '../model/types';
+import type { Bus, Device, Project } from '../../core/model/types';
 import { kindLabel, type Collection } from './changes';
 import { diff, type Change } from './diff';
 

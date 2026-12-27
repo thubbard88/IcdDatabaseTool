@@ -12,7 +12,7 @@ import { RecordedWith } from '../governed/RecordedWith';
 import { Editing } from '../readOnly/Editing';
 import { useProject } from '../../model/store';
 import { list, plural } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { ComparedItems } from '../ComparedItems';
 import { controlId, Pick, problemOf, Text } from '../guided/fields';
 import { KeyValue, Panel } from '../ui';

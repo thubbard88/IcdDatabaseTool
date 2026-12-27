@@ -6,10 +6,10 @@ import { runChecks } from '../src/webview/lib/checks';
 import { installType, saveType } from '../src/webview/lib/interfaces';
 import { endpointsOf } from '../src/webview/lib/ports';
 import { navigate } from '../src/webview/lib/router';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import type { DeviceType, Project } from '../src/core/model/types';
 
 /* Issue #248: adding, renaming and removing the ports of an LRU on its own page. */
 

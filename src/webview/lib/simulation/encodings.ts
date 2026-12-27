@@ -1,4 +1,4 @@
-import type { Bus, Project } from '../../model/types';
+import type { Bus, Project } from '../../../core/model/types';
 import { hasWireFrames, wireFrames } from '../codec/wireFrames';
 import type { Encoding } from './file';
 import type { GapCode } from './gaps';

@@ -1,4 +1,4 @@
-import type { ConnectorType, Project } from '../model/types';
+import type { ConnectorType, Project } from '../../core/model/types';
 import { MAX_LETTERS, totalContacts } from './connectorFace';
 
 /** The built-in connector library, and validation for a user-added type. */

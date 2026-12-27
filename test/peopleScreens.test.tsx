@@ -6,7 +6,7 @@ import { approve } from '../src/webview/lib/approvals';
 import { candidateOf } from '../src/webview/lib/baselines';
 import { markChanges } from '../src/webview/lib/people';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { stored } from '../src/storage/names';
 
 const NOW = '2026-05-06T07:08:09.000Z';

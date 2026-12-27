@@ -4,7 +4,7 @@ import { editInterface, reviseFrom } from './instances/revisions';
 import { inTurn } from './instances/sharedEdit';
 import type { Edited, InstanceDesign, InterfaceRevision, NewId } from './instances/types';
 import { deviceName, interfaceRevision } from './instances/values';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { list, plural } from './routing';
 
 /**

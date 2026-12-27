@@ -1,4 +1,4 @@
-import type { Baseline, Project } from '../../model/types';
+import type { Baseline, Project } from '../../../core/model/types';
 import { GENERATOR } from '../baselines';
 import { leftOutText } from '../bindings/pathVariables';
 import { busIdent } from '../codegen';

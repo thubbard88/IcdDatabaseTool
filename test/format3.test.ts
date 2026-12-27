@@ -17,7 +17,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { fixRequirementIds, idRows } from '../src/webview/lib/requirementIds';
 import { usedIds } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { format2, format3, readFolder, writeFolder } from './folder';
 import { fromFiles, jsonRepository, readFiles, toFiles } from './present';
 

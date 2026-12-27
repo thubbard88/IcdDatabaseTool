@@ -1,4 +1,4 @@
-import type { Bus, Frame, Layout } from '../../model/types';
+import type { Bus, Frame, Layout } from '../../../core/model/types';
 import type { BusBound } from '../busBound';
 
 /**

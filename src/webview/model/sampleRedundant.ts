@@ -5,9 +5,9 @@ import { install, transmit, wire } from '../lib/instances/installations';
 import { addDefinition, addInterface, release } from '../lib/instances/revisions';
 import { subscribe } from '../lib/instances/subscriptions';
 import type { Edited, InstanceDesign, InstalledDevice, NewId } from '../lib/instances/types';
-import { emptyProject } from './empty';
+import { emptyProject } from '../../core/model/empty';
 import { sampleProject } from './sample';
-import type { Bus, Project } from './types';
+import type { Bus, Project } from '../../core/model/types';
 
 /**
  * The second example: three air data computers of one kind, and four flight control computers that take their air data

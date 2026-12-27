@@ -9,7 +9,7 @@ import { busIdent, generateHeader, headerBanner, headerFileName, type StructMode
 import { defaultTemplate, type CodeLanguage } from '../src/webview/lib/codeTemplates';
 import { renderTemplate } from '../src/webview/lib/jinja';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Project } from '../src/webview/model/types';
+import type { CodeField, Project } from '../src/core/model/types';
 import { encodeWord } from './bnrWord';
 import { setFrame } from './setFrame';
 

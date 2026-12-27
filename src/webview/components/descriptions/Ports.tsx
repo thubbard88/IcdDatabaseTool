@@ -1,4 +1,4 @@
-import type { DeviceType } from '../../model/types';
+import type { DeviceType } from '../../../core/model/types';
 import { ratesText } from '../../lib/interfaces';
 import { Panel } from '../ui';
 

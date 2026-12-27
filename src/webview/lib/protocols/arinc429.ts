@@ -1,4 +1,4 @@
-import type { Frame, Layout, LayoutField } from '../../model/types';
+import type { Frame, Layout, LayoutField } from '../../../core/model/types';
 import { limitHelp, LOAD, recorded, speedHelp } from './help';
 import { kbit, oneRate, orderNotRecorded, parseAddress, parseBitRate, quantity, rateText, take, within } from './read';
 import { known, unassessed, type BusView, type CompleteEntry, type FrameId, type Reader, type ScheduleId } from './types';

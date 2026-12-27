@@ -7,7 +7,7 @@ import { FORM } from '../../storage/names';
 import { designOfStored, designRead, INSTANCE_KEYS, isKept, kept, keptDesign, keptToShow, opened, type AnyDesign } from '../../storage/records';
 import type { StoredProject } from '../../storage/storedProject';
 import { fromOldForm, toOldForm, type OldForm } from '../../storage/oldNames';
-import type { Design, Project, Revision } from '../model/types';
+import type { Design, Project, Revision } from '../../core/model/types';
 import { applyChanges, conflictId, diff, inOrderOf, merge, overlapping, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
 import { mended } from './instances/mend';
 import { inWords } from './changeWords';

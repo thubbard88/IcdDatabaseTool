@@ -1,6 +1,6 @@
 import { stored as inStoredForm } from '../../storage/names';
 import { keptDesign } from '../../storage/records';
-import type { Baseline, Project } from '../model/types';
+import type { Baseline, Project } from '../../core/model/types';
 import { approvalStates } from './approvals';
 import { baselineDesign, blockersOf, candidateOf, labelProblem, release, type Blocker, type Candidate } from './baselines';
 import { compareDesigns, pendingChanges, type ChangedItem } from './changes';

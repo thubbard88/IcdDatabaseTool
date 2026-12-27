@@ -21,7 +21,7 @@ import { recordsOf } from '../src/webview/lib/sharedRecords';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Changes } from '../src/webview/screens/Changes';
 import { done, giver } from './instances/fixtures';
 import { jsonRepository } from './present';

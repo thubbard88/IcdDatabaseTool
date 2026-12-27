@@ -18,7 +18,7 @@ import { upgradable } from '../../lib/upgradeLrus';
 import { beginUpgrade } from '../../lib/upgradeLrusSession';
 import { capital } from '../../lib/protocols/read';
 import { useProject } from '../../model/store';
-import type { Frame, PortType, Project } from '../../model/types';
+import type { Frame, PortType, Project } from '../../../core/model/types';
 import { EditPacked } from '../descriptions/EditPacked';
 import { ENTRY_EDIT } from '../descriptions/EntryForm';
 import { leaving } from '../../lib/openEdits';

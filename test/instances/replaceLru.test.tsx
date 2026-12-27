@@ -6,7 +6,7 @@ import { newReplacement, replaced, reviewReplacement, TAKE_OFF, withSuggestions,
 import { REPLACE_LRU, replaceGuide } from '../../src/webview/lib/replaceLruSession';
 import { navigate } from '../../src/webview/lib/router';
 import { ProjectProvider } from '../../src/webview/model/store';
-import type { DeviceType } from '../../src/webview/model/types';
+import type { DeviceType } from '../../src/core/model/types';
 import { copy, threeAdcs } from './fixtures';
 import { projectOf } from './project';
 

@@ -6,7 +6,7 @@ import { asProject } from '../../src/webview/lib/instances/sharedEdit';
 import { inWork } from '../../src/webview/lib/instances/sharedChange';
 import type { DefinitionContent, DefinitionRevision, InstanceDesign } from '../../src/webview/lib/instances/types';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, done, giver, threeAdcs } from './fixtures';
 
 /* Edits that are made for one message anywhere in the workbench, and reach a definition that others share. */

@@ -11,7 +11,7 @@ import { DEFAULT_METHOD } from '../../src/webview/lib/sampling';
 import { checksOf, deliveriesOf } from '../../src/webview/lib/shared';
 import { busCycleMs, timingPaths } from '../../src/webview/lib/timing';
 import { sampleProject } from '../../src/webview/model/sample';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { byHand } from '../present';
 import { classicBits, worstResponse, type RefMessage } from '../reference/can';
 import { copy, threeAdcs } from './fixtures';

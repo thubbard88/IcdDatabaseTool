@@ -1,4 +1,4 @@
-import type { Message, Project, Signal } from '../model/types';
+import type { Message, Project, Signal } from '../../core/model/types';
 import type { AnalogDelay } from './analogDelay';
 import { pathsByMessage, type SignalPath } from './bindings/paths';
 import type { ScreenId } from './checks';

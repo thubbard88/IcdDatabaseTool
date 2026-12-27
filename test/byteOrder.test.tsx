@@ -10,7 +10,7 @@ import { conventionText, encodingOf } from '../src/webview/lib/fieldDetails';
 import { renderTemplate } from '../src/webview/lib/jinja';
 import { signalRequirements } from '../src/webview/lib/requirements';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Layout, LayoutField, Project } from '../src/webview/model/types';
+import type { Layout, LayoutField, Project } from '../src/core/model/types';
 import { altered } from './folder';
 import { byHand as changed, fromFiles, toFiles } from './present';
 

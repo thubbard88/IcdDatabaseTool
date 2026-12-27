@@ -1,4 +1,4 @@
-import type { Project, Signal } from '../model/types';
+import type { Project, Signal } from '../../core/model/types';
 import { allReceivers, draftPublishers, emptyMessage, emptySignal, freshId, messageIdOf, messageProblems, signalIdOf, signalProblems, type Problem } from './addSignal';
 import { draftId, usedIds } from './usedIds';
 import { candidateOf, encodingBasis, framesProblems, nextFrameId, type Draft } from './addSignalFrames';

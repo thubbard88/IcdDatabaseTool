@@ -6,7 +6,7 @@ import type { ReceiverDelay } from '../../lib/endToEndDelay';
 import { frameAddress } from '../../lib/frames';
 import { deviceById, list } from '../../lib/routing';
 import { outcomeTone, STATUS_LABEL } from '../../lib/timing';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { KeyValue, Panel } from '../ui';
 

@@ -27,7 +27,7 @@ import { checksOf } from '../../src/webview/lib/shared';
 import { timingPaths } from '../../src/webview/lib/timing';
 import { editRecords, projectWith } from '../../src/webview/lib/editRecords';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { dice, done, giver } from './fixtures';
 
 /**

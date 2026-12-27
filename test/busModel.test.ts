@@ -6,7 +6,7 @@ import { assumptions, runChecks } from '../src/webview/lib/checks';
 import { migrateCanFd } from '../src/webview/lib/protocols/migrateCanFd';
 import { timingPaths, untimed } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fixture, prioritised } from './timingFixture';
 
 const RULE = 'Every bus is under its load limit';

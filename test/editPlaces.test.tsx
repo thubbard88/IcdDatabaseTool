@@ -16,7 +16,7 @@ import { calledWithSource } from '../src/webview/lib/sources';
 import { useInstances } from '../src/webview/model/instances';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { giver, threeAdcs } from './instances/fixtures';
 import { withInputs } from './instances/withInputs';
 import { inStore } from './instances/withView';

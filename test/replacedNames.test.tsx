@@ -8,7 +8,7 @@ import { beforeReplacing, formOf, replaceProblem, replaceSignal } from '../src/w
 import { editRecords } from '../src/webview/lib/editRecords';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { puffin } from './puffin';
 
 /* Issue 385: a new delay on a committed signal makes a new signal. That must not cost the names of the old one. */

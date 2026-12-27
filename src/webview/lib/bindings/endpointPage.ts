@@ -1,4 +1,4 @@
-import type { Message, Project, SignalBinding, SymbolList } from '../../model/types';
+import type { Message, Project, SignalBinding, SymbolList } from '../../../core/model/types';
 import { once } from '../once';
 import { list, plural } from '../routing';
 import { valueOf } from './bound';

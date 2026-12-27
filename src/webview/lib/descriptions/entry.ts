@@ -1,5 +1,5 @@
-import { emptyProject } from '../../model/empty';
-import type { DeviceType, Frame, Message, PortType, Project, Realization, Signal } from '../../model/types';
+import { emptyProject } from '../../../core/model/empty';
+import type { DeviceType, Frame, Message, PortType, Project, Realization, Signal } from '../../../core/model/types';
 import { asSignalDraft, type MessageDraft } from '../addMessage';
 import { assignmentProblems, buildAssignment, encodingBasis, isBnr, type Assignment } from '../addSignalFrames';
 import { forReading } from '../designEdits';

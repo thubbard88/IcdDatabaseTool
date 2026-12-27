@@ -10,7 +10,7 @@ import { touchedBy } from '../src/webview/lib/instances/touched';
 import type { Edited, InstanceDesign, InterfaceContent, NewId } from '../src/webview/lib/instances/types';
 import { upgradeWith } from '../src/webview/lib/instances/upgrade';
 import { affectedBy } from '../src/webview/lib/instances/upgradeAffected';
-import type { Project, SignalBinding, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SignalBinding, SoftwareMapping } from '../src/core/model/types';
 import { giver } from './instances/fixtures';
 import { ADAHRS_NAMES, CAS, FCC_NAMES, twoPaths } from './lruFirstFixture';
 

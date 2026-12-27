@@ -1,5 +1,5 @@
 import { packageShapeProblems } from '../../../storage/validate';
-import type { BusType, DeviceType, LibrarySource, Requirement, Signal } from '../../model/types';
+import type { BusType, DeviceType, LibrarySource, Requirement, Signal } from '../../../core/model/types';
 import { inFileName } from '../baselines';
 import type { AnyRevision } from '../instances/edit';
 import type { DefinitionContent, InstanceDesign, InterfaceContent } from '../instances/types';

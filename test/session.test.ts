@@ -7,7 +7,7 @@ import { labelOf, type Location } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
 import { ConflictError, UnreachableError, type ProjectRepository } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { jsonStorage, memoryStorage, type Storage } from './storages';
 import { checked, readProject } from './present';
 

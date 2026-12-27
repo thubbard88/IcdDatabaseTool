@@ -1,4 +1,4 @@
-import type { Project, Role } from '../model/types';
+import type { Project, Role } from '../../core/model/types';
 import type { Target } from './router';
 import { deviceById, messageById, publishersOf, roleOf } from './routing';
 

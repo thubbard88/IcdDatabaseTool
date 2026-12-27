@@ -3,7 +3,7 @@ import type { Column } from '../../lib/bindings/columns';
 import type { GridRow } from '../../lib/bindings/rows';
 import { closest, listed, symbolListOf } from '../../lib/bindings/symbols';
 import { isObserver } from '../../lib/bindings/edit';
-import type { Project, SignalBinding, SymbolList } from '../../model/types';
+import type { Project, SignalBinding, SymbolList } from '../../../core/model/types';
 import { Editing } from '../readOnly/Editing';
 
 /** The list that does not have the name of this cell. A recorder's name is found by one of its earlier ones too. */

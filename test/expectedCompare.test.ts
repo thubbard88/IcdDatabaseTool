@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compareOnWire, differsText } from '../src/webview/lib/expected/compare';
 import { asBus } from '../src/webview/lib/eligibility';
-import type { CodeField, Frame, Layout, Signal } from '../src/webview/model/types';
+import type { CodeField, Frame, Layout, Signal } from '../src/core/model/types';
 
 /* What a sender sends against what a receiver expects, field by field (issue #370). */
 

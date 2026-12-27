@@ -1,5 +1,5 @@
 import { limitProblems } from '../expected/limits';
-import type { DeviceType, PortType } from '../../model/types';
+import type { DeviceType, PortType } from '../../../core/model/types';
 import { release, releaseProblems } from './revisions';
 import { inTurn, trialIds } from './sharedEdit';
 import type { Edited, InstanceDesign, InterfaceContent, InterfaceInput, InterfaceOutput } from './types';

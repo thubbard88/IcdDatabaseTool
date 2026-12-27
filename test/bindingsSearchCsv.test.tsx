@@ -13,7 +13,7 @@ import { subscriptionOf } from '../src/webview/lib/sources';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import { withDesign } from '../src/storage/records';
-import type { Project, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../src/core/model/types';
 import { Software } from '../src/webview/screens/Software';
 import { Messages } from '../src/webview/screens/Messages';
 import { threeAdcs } from './instances/fixtures';

@@ -1,4 +1,4 @@
-import type { Project, Role } from '../model/types';
+import type { Project, Role } from '../../core/model/types';
 import { withRecordsOf } from './connections';
 import { forReading, publish, subscribe, unsubscribe, type RoleCellId } from './designEdits';
 import { routeChanges } from './interfaces';

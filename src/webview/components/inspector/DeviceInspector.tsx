@@ -9,7 +9,7 @@ import { busScreen, carrierBuses, list, plural } from '../../lib/routing';
 import { methodChoice } from '../../lib/sampling';
 import { deviceOf } from '../../lib/lookup';
 import { useProject } from '../../model/store';
-import type { Device, Message } from '../../model/types';
+import type { Device, Message } from '../../../core/model/types';
 import { IdentityPanel, PowerPanel } from '../devices/DeviceFields';
 import { calledWithSource } from '../../lib/sources';
 import { Findings } from './Findings';

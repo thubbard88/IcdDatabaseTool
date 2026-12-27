@@ -9,7 +9,7 @@ import { applied } from '../../lib/openEdits';
 import { Go } from '../../lib/router';
 import { list } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
-import type { Bus, Project } from '../../model/types';
+import type { Bus, Project } from '../../../core/model/types';
 import { Field } from '../descriptions/Field';
 import { FrameForm } from '../descriptions/FrameForm';
 import { WordForm } from '../descriptions/WordForm';

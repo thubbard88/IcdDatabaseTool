@@ -1,4 +1,4 @@
-import type { Message, Project, Realization, SoftwareMapping } from '../model/types';
+import type { Message, Project, Realization, SoftwareMapping } from '../../core/model/types';
 import type { Records } from './instances/types';
 import { deviceById, mappingOf, messageById, messagesAt, roleOf } from './lookup';
 import { pathKey, pathsByMessage, placeOf, placeRecords, type PathAt } from './bindings/paths';

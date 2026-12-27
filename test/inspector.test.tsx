@@ -12,7 +12,7 @@ import { navigate, parseHash } from '../src/webview/lib/router';
 import { timingPaths } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 vi.mock('../src/webview/lib/timing', async (original) => {
   const real = await original<typeof import('../src/webview/lib/timing')>();

@@ -4,7 +4,7 @@ import { calledWithSource } from '../lib/sources';
 import { useProject } from '../model/store';
 import { leaving } from '../lib/openEdits';
 import { useEdit } from './instances/SharedGate';
-import type { Message } from '../model/types';
+import type { Message } from '../../core/model/types';
 import { useChanged, useUnapplied } from './Unapplied';
 import { Editing } from './readOnly/Editing';
 

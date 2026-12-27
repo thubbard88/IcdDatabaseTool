@@ -1,6 +1,6 @@
 import { keptDesign } from '../../storage/records';
 import { editRecords } from './editRecords';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { setFrame } from './designEdits';
 import { setValue } from './instances/installations';
 import { reachOf, type Reach as Reached } from './instances/preview';

@@ -13,7 +13,7 @@ import { installGuide } from '../src/webview/lib/installLruSession';
 import { removeDevice, wire } from '../src/webview/lib/instances/installations';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { PortType, Project } from '../src/webview/model/types';
+import type { PortType, Project } from '../src/core/model/types';
 import { done } from './instances/fixtures';
 import { ADAHRS, installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';

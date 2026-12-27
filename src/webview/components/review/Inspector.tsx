@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Disposition, Project } from '../../model/types';
+import type { Disposition, Project } from '../../../core/model/types';
 import type { Finding, FindingTarget } from '../../lib/checks';
 import { signedBy } from '../../lib/dispositions';
 import { screenLabel } from '../../lib/screens';

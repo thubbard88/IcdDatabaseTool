@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { LAYERS, linesFor } from '../src/webview/lib/philosophy';
 import { STEPS } from '../src/webview/lib/steps';
 import { navigate } from '../src/webview/lib/router';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { Shell } from '../src/webview/App';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 const CAS = 'ICD-SIG-0611';
 const open = (p: Project = sampleProject()) => render(<ProjectProvider initial={p}><Shell /></ProjectProvider>);

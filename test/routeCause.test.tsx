@@ -10,7 +10,7 @@ import { navigate } from '../src/webview/lib/router';
 import { routingIssues, roleOf } from '../src/webview/lib/routing';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import type { DeviceType, Project } from '../src/core/model/types';
 
 /* Issue #249: the panel of a route that delivers nothing says what is missing and offers what mends it. */
 

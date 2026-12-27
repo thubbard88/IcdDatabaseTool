@@ -1,5 +1,5 @@
 import { NEW_SUBSYSTEM, type MessageForm, type Problem } from '../../lib/addSignal';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Pick as Choice, Text } from '../guided/fields';
 
 export type MessageText = Pick<MessageForm, 'name' | 'subsystem' | 'newSubsystem' | 'description' | 'requirements'>;

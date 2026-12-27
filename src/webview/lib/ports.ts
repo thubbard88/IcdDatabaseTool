@@ -1,4 +1,4 @@
-import type { Bus, Device, DeviceType, PortType, Project, Protocol } from '../model/types';
+import type { Bus, Device, DeviceType, PortType, Project, Protocol } from '../../core/model/types';
 import { busByName, deviceById, roleOf } from './lookup';
 import { carriesFrames, portFits, singleTransmitter } from './protocols';
 import { rateText } from './protocols/read';

@@ -6,7 +6,7 @@ import { same } from '../../lib/diff';
 import { nextSignalId, type SignalForm } from '../../lib/newSignal';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
-import type { Project, Signal } from '../../model/types';
+import type { Project, Signal } from '../../../core/model/types';
 import { useUnfinished } from '../inspector/unfinished';
 import { SignalDefinition } from '../NewSignal';
 import { frameSignals } from '../../lib/frames';

@@ -9,7 +9,7 @@ import type { Problem } from '../../lib/guided/steps';
 import { position, usage } from '../../lib/layout';
 import { addressWords } from '../../lib/protocols';
 import { busByName, list, signalById } from '../../lib/routing';
-import type { Bus, Project } from '../../model/types';
+import type { Bus, Project } from '../../../core/model/types';
 import { EncodingFields, SpareCodes } from '../addSignal/EncodingFields';
 import { PayloadMap } from '../frame/PayloadMap';
 import { controlId, Pick, problemOf, Text } from '../guided/fields';

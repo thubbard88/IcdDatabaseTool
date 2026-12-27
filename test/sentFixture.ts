@@ -2,7 +2,7 @@ import { applyAssignment, proposeAssignment } from '../src/webview/lib/autoAssig
 import { addBus } from '../src/webview/lib/busEdit';
 import { setFrameAddress } from '../src/webview/lib/frames';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Layout, Project, Signal } from '../src/webview/model/types';
+import type { Layout, Project, Signal } from '../src/core/model/types';
 import { byHand } from './present';
 
 /** A message that is defined in both layers, for the tests of issue #307. */

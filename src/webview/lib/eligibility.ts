@@ -1,4 +1,4 @@
-import type { AnalogChannel, Bus, Device, Frame, Message, Project, Realization, Signal } from '../model/types';
+import type { AnalogChannel, Bus, Device, Frame, Message, Project, Realization, Signal } from '../../core/model/types';
 import { channelsOf } from './analogPolicy';
 import { fieldRef } from './analogEdit';
 import type { ScreenId } from './checks';

@@ -1,4 +1,4 @@
-import type { AnalogEnd, Signal } from '../model/types';
+import type { AnalogEnd, Signal } from '../../core/model/types';
 import { unitOf } from './analog';
 import type { RequirementFormula, Verification } from './requirements';
 import type { Implementation } from './signalCatalogue';

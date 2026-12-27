@@ -10,7 +10,7 @@ import { connect } from '../src/storage/postgresDriver';
 import { setUpTables } from '../src/storage/postgresRepository';
 import { EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { hasReal, real, type Server } from './postgresServer';
 import { checked, jsonRepository, postgresRepository } from './present';
 

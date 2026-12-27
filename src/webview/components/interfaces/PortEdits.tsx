@@ -7,7 +7,7 @@ import { Go } from '../../lib/router';
 import { busScreen } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
 import { useProject } from '../../model/store';
-import type { Device, Port } from '../../model/types';
+import type { Device, Port } from '../../../core/model/types';
 import { Findings } from '../instances/Findings';
 import { RouteChanges } from './RouteChanges';
 import { useChanged, useUnapplied } from '../Unapplied';

@@ -11,7 +11,7 @@ import { releaseTogether } from '../src/webview/lib/instances/interfaceEdit';
 import type { InstanceDesign, InterfaceInput } from '../src/webview/lib/instances/types';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { ADAHRS, CAS, installed, twoPaths } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 

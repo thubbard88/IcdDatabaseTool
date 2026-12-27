@@ -9,7 +9,7 @@ import { busByName } from '../../lib/routing';
 import { shade } from '../../lib/shade';
 import { showRecord } from '../../lib/router';
 import { useProject } from '../../model/store';
-import type { Connector, ConnectorType, PinDef, Project } from '../../model/types';
+import type { Connector, ConnectorType, PinDef, Project } from '../../../core/model/types';
 import { differs, useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
 

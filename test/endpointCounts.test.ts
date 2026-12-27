@@ -6,7 +6,7 @@ import { addConfiguration, addTarget, changeTarget } from '../src/webview/lib/bi
 import { resolvedFor } from '../src/webview/lib/bindings/resolved';
 import { pathRows } from '../src/webview/lib/bindings/rows';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 import { named } from '../src/storage/names';
 

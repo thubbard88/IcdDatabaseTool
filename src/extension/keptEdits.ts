@@ -9,7 +9,7 @@ import { accountOf, type Location } from '../storage/location';
 import { opened, toSend } from '../storage/records';
 import type { StoredProject } from '../storage/storedProject';
 import { GENERATOR } from '../webview/lib/baselines';
-import type { Project } from '../webview/model/types';
+import type { Project } from '../core/model/types';
 import { deltaOf, fromText, toText, withDelta, type Delta } from '../webview/lib/delta';
 
 /**

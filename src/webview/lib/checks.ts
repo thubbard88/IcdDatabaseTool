@@ -1,7 +1,7 @@
 import { designOfStored, keptToShow } from '../../storage/records';
 import type { Wire } from './expected/shown';
 import { shownFindings, usesInstances } from './instances/shown';
-import type { Frame, Project, Realization, Signal } from '../model/types';
+import type { Frame, Project, Realization, Signal } from '../../core/model/types';
 import { referenceProblems, repeated } from '../../storage/validate';
 import { analogChains, analogChecks } from './analogChecks';
 import { busLoad, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';

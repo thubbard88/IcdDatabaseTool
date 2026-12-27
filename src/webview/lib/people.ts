@@ -2,7 +2,7 @@ import { keptToShow } from '../../storage/records';
 import type { StoredProject } from '../../storage/storedProject';
 import { NOT_MARKED } from '../../storage/peopleFile';
 import type { MessageDefinition } from './instances/types';
-import type { LastChange, Project } from '../model/types';
+import type { LastChange, Project } from '../../core/model/types';
 import { diff, keyOf, pairsOf, same, valueAt } from './diff';
 import { checksum } from './sha256';
 import { localMinute } from './day';

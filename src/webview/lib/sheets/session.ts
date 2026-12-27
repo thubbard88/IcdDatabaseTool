@@ -1,4 +1,4 @@
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { createGuide, type Origin, type Place } from '../guided/session';
 import { confirmImport, importProblems, importStates, isImported, newImport, rebaseImport, STEPS, type SheetDraft, type StepId } from './draft';
 

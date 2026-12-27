@@ -1,4 +1,4 @@
-import type { Bus, Frame, Project, Realization } from '../model/types';
+import type { Bus, Frame, Project, Realization } from '../../core/model/types';
 import { nextFrameId } from './addSignalFrames';
 import { emptyRealization, proposeAssignment } from './autoAssign';
 import { editEncoding, forReading, transmit } from './designEdits';

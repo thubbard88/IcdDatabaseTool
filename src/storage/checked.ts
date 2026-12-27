@@ -1,4 +1,4 @@
-import type { GovernedAct, Question } from '../model/governed';
+import type { GovernedAct, Question } from '../core/model/governed';
 import type { Project } from '../model/types';
 import { migrate } from './migrate';
 import { TwoFormsError } from './names';

@@ -5,7 +5,7 @@ import type { ScheduleRule } from '../../lib/protocols';
 import { list, messageById, publishersOf, realizationsOn, signalById } from '../../lib/routing';
 import { calledWithSource } from '../../lib/sources';
 import { useProject } from '../../model/store';
-import type { Bus } from '../../model/types';
+import type { Bus } from '../../../core/model/types';
 import { useEdit } from '../instances/SharedGate';
 import { useChanged, useUnapplied } from '../Unapplied';
 import './wordSchedule.css';

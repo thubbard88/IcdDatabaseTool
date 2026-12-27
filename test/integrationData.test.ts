@@ -21,7 +21,7 @@ import { mergeProjects } from '../src/webview/lib/commits';
 import { changeId, conflictId } from '../src/webview/lib/diff';
 import { designOf } from '../src/storage/migrate';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { readFolder, writeFolder } from './folder';
 import { lru, made, seeded, withIntegration } from './integrationFixture';
 import { jsonRepository, toFiles } from './present';

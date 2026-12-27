@@ -1,4 +1,4 @@
-import type { Message, Project, Requirement } from '../model/types';
+import type { Message, Project, Requirement } from '../../core/model/types';
 import { editDefinition } from './designEdits';
 
 /** Links from a message to requirements kept in another database: an ID, a title and, if there is one, a web address. */

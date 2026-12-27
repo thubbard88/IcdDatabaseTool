@@ -1,4 +1,4 @@
-import type { Bus, BusType, BusTypeSetting, Project } from '../model/types';
+import type { Bus, BusType, BusTypeSetting, Project } from '../../core/model/types';
 import { builtInProtocols, defaultsOf, isKnownProtocol, kindText, valueOf, withBusTypes } from './protocols';
 import { framingGaps, isNotSet, LOAD_LIMIT, settingText, stereotypeOf } from './protocols/custom';
 import { parseAddress, parseBitRate, parsePercent, rateText } from './protocols/read';

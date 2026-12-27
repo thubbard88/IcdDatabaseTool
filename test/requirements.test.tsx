@@ -10,7 +10,7 @@ import { signalTrace } from '../src/webview/lib/signalCatalogue';
 import { ProjectProvider } from '../src/webview/model/store';
 import { Requirements } from '../src/webview/screens/Requirements';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, LayoutField, Project, Signal } from '../src/webview/model/types';
+import type { CodeField, LayoutField, Project, Signal } from '../src/core/model/types';
 
 const p = sampleProject();
 const cas = signalRequirements(p, 'ICD-SIG-0611');

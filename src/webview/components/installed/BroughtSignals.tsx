@@ -4,7 +4,7 @@ import { frameAddress, frameName, frameWord, placeOf } from '../../lib/frames';
 import { busByName, signalById } from '../../lib/lookup';
 import type { ReceiveRow } from '../../lib/receives';
 import { Go } from '../../lib/router';
-import type { Project, Realization } from '../../model/types';
+import type { Project, Realization } from '../../../core/model/types';
 
 /** Where a signal is on one path, and how often it comes: "bits 0–15, frame 0x18F" and "50 Hz". */
 function places(p: Project, r: Realization, id: string, onChange?: boolean): { where: string; rate: string }[] {

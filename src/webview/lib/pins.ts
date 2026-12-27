@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { deviceById } from './routing';
 
 /** Interfaces that have at least one connector pin on a device. */

@@ -1,4 +1,4 @@
-import type { Bus, Device, Message, Project } from '../model/types';
+import type { Bus, Device, Message, Project } from '../../core/model/types';
 import { connectionsOf, pathsTo } from './connections';
 import { whyOpen } from './flows';
 import { explainIssue } from './interfaces';

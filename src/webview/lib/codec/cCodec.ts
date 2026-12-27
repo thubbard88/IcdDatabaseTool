@@ -1,7 +1,7 @@
 import { busNamespace, comment } from '../codegen';
 import { refusedName } from '../codeNames';
 import { FILTERS } from '../jinja';
-import type { CodeRange } from '../../model/types';
+import type { CodeRange } from '../../../core/model/types';
 import { bitCounts, isPlain, mayBeInvalid, rangeCounts, typeCounts, type Counts, type WireBus, type WireField, type WireFrame } from './wireFrames';
 
 /** Writes the wire codecs of a bus in C99 that is also C++. What the code does is in docs/wire-codecs.md. */

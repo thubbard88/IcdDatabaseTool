@@ -6,7 +6,7 @@ import { keptText, restoreDrafts } from '../src/webview/lib/guided';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { canProject, dbcText } from './dbcFixture';
 
 /* Issue #185 through the whole app: from Buses, over the comparison, to one edit that Undo takes back; and the export. */

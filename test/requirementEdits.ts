@@ -5,7 +5,7 @@ import { addDevice } from '../src/webview/lib/deviceEdit';
 import { remove } from '../src/webview/lib/removeRealization';
 import { rename } from '../src/webview/lib/rename';
 import { keepRemoved, nextId, usedIds } from '../src/webview/lib/usedIds';
-import type { Project, Realization } from '../src/webview/model/types';
+import type { Project, Realization } from '../src/core/model/types';
 
 /** Edits at random of what requirement IDs rest on, the same ones for the same seed. */
 

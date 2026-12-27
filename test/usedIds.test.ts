@@ -9,7 +9,7 @@ import { deleteType, nextTypeId, saveType } from '../src/webview/lib/interfaces'
 import { remove } from '../src/webview/lib/removeRealization';
 import { idSource, keepRemoved, nextId, usedIds, type NumberedKind } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };

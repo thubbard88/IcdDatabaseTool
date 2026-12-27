@@ -1,4 +1,4 @@
-import type { Bus, Device, Project } from '../model/types';
+import type { Bus, Device, Project } from '../../core/model/types';
 import { isOpen, type Flow } from './flows';
 import { messagesAt } from './lookup';
 import { carrierBuses, devicesOn, isAttached, roleOf } from './routing';

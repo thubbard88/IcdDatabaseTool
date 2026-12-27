@@ -11,7 +11,7 @@ import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { whatIfFaster } from '../src/webview/lib/timingWhatIf';
 import { sampleProject } from '../src/webview/model/sample';
 import { migrateCanFd } from '../src/webview/lib/protocols/migrateCanFd';
-import type { Bus, CodeField, Frame, Layout, Port, Project, Realization, Signal } from '../src/webview/model/types';
+import type { Bus, CodeField, Frame, Layout, Port, Project, Realization, Signal } from '../src/core/model/types';
 import { named } from '../src/storage/names';
 import { format3 } from './folder';
 import { fromFiles, toFiles } from './present';

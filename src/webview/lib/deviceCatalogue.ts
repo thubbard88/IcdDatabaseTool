@@ -1,4 +1,4 @@
-import type { Device, DeviceType, Message, Project } from '../model/types';
+import type { Device, DeviceType, Message, Project } from '../../core/model/types';
 import { grouped, hasWords, number, text, wordsOf, type Group } from './catalogue';
 import type { Finding } from './checks';
 import { rolesOf } from './lookup';

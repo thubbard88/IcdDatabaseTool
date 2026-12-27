@@ -14,7 +14,7 @@ import type { InstanceDesign } from '../src/webview/lib/instances/types';
 import { navigate, type Target } from '../src/webview/lib/router';
 import { exampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Routing } from '../src/webview/screens/Routing';
 import { copy, done, threeAdcs } from './instances/fixtures';
 import { MARKS } from '../src/webview/components/routing/RoleCell';

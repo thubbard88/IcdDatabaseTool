@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { setValidity, type Validity } from '../../lib/editSignal';
 import { useProject } from '../../model/store';
-import type { Signal } from '../../model/types';
+import type { Signal } from '../../../core/model/types';
 import { useUnfinished } from '../inspector/unfinished';
 import { KeyValue, Panel } from '../ui';
 import './logical.css';

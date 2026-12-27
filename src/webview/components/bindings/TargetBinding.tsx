@@ -7,7 +7,7 @@ import { pathRowText, type GridRow } from '../../lib/bindings/rows';
 import { standingOf } from '../../lib/people';
 import { standingSaid } from '../../lib/governed';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { DraftInput } from './DraftInput';
 import { ObserverFields } from './ObserverFields';
 import { ObserverNames } from './ObserverNames';

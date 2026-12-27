@@ -6,7 +6,7 @@ import { withColumnTables } from '../src/webview/lib/sheets/doc';
 import { readFile } from '../src/webview/lib/sheets/files';
 import { sheetsOf, template, xlsxFile } from '../src/webview/lib/sheets/workbook';
 import { NOT_SUBSCRIBED } from '../src/webview/lib/subscribeGuard';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { plan } from './sheetFixture';

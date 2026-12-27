@@ -1,4 +1,4 @@
-import type { Bus, Frame } from '../../model/types';
+import type { Bus, Frame } from '../../../core/model/types';
 import { asBus } from '../eligibility';
 import type { DefinitionRevision, InstanceDesign } from '../instances/types';
 import { definitionRevision, deviceName, deviceOf, effectiveFrame, inputsOf, messageOf } from '../instances/values';

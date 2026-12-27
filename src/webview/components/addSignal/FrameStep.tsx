@@ -10,7 +10,7 @@ import { conventionText, rangeText } from '../../lib/fieldDetails';
 import { frameItems, isPlaced } from '../../lib/frameSelection';
 import { position, usage } from '../../lib/layout';
 import { busByName, list, messageById, signalById } from '../../lib/routing';
-import type { CodeField } from '../../model/types';
+import type { CodeField } from '../../../core/model/types';
 import { PayloadMap } from '../frame/PayloadMap';
 import { KeyValue, Panel } from '../ui';
 import { Check, Pick, Text } from '../guided/fields';

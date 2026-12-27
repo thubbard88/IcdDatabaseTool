@@ -1,4 +1,4 @@
-import type { ApprovalRecord, Project } from '../model/types';
+import type { ApprovalRecord, Project } from '../../core/model/types';
 import { candidateOf, sumsOf, type Candidate } from './baselines';
 import { heads, labelOf } from './commits';
 import { nameProblem } from './people';

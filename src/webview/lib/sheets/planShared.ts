@@ -1,5 +1,5 @@
 import { recordsBehind } from '../../../storage/records';
-import type { Frame, Requirement } from '../../model/types';
+import type { Frame, Requirement } from '../../../core/model/types';
 import { same } from '../diff';
 import { revisionSum } from '../instances/edit';
 import type { DefinitionRevision, Encoding, InterfaceRevision, RevisionHead } from '../instances/types';

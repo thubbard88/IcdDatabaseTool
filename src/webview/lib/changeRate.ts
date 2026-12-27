@@ -1,4 +1,4 @@
-import type { Bus, Frame, Message, Project, Realization, Signal } from '../model/types';
+import type { Bus, Frame, Message, Project, Realization, Signal } from '../../core/model/types';
 import { compareDesigns } from './changes';
 import type { Finding } from './checks';
 import { designImpact, movedTerms, type DesignImpact, type PathChange } from './designImpact';

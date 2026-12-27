@@ -1,4 +1,4 @@
-import type { Project, Signal, SignalBinding } from '../../model/types';
+import type { Project, Signal, SignalBinding } from '../../../core/model/types';
 import { signalById } from '../lookup';
 import { signalRequirements } from '../requirements';
 import { list, plural, subscribersOf } from '../routing';

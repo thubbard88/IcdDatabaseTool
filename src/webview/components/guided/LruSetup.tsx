@@ -5,7 +5,7 @@ import { fillFromWiring, typeFromDevice, typeImpact } from '../../lib/interfaces
 import { typeOf } from '../../lib/ports';
 import { deviceById, list } from '../../lib/routing';
 import { samplingMethods } from '../../lib/sampling';
-import type { DeviceType, Project } from '../../model/types';
+import type { DeviceType, Project } from '../../../core/model/types';
 import { PortTable, readType, rowOf, type Row } from '../interfaces/PortTable';
 import { RouteChanges } from '../interfaces/RouteChanges';
 import { Panel } from '../ui';

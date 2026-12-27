@@ -4,7 +4,7 @@ import type { ToHost, ToWebview } from '../src/storage/messages';
 import { kept } from '../src/storage/records';
 import { stored } from '../src/storage/names';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { pendingChanges } from '../src/webview/lib/changes';
 
 let posted: ToHost[];

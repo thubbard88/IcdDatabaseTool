@@ -23,7 +23,7 @@ import { routingIssues } from '../src/webview/lib/routing';
 import { mappingsToCsv } from '../src/webview/lib/softwareCsv';
 import { timingPaths } from '../src/webview/lib/timing';
 import { topology } from '../src/webview/lib/topology';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { inputFor } from './reportFixture';
 import { fromFiles } from './present';
 

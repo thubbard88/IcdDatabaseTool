@@ -11,7 +11,7 @@ import type { InstanceDesign, NewId } from '../src/webview/lib/instances/types';
 import { addressChange } from '../src/webview/lib/protocols';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { ADAHRS, twoPaths } from './lruFirstFixture';
 
 /* What a preview says of a change on the wire (issue #370). */

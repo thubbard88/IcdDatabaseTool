@@ -1,4 +1,4 @@
-import type { Frame, PortType, Project, Signal } from '../../../model/types';
+import type { Frame, PortType, Project, Signal } from '../../../../core/model/types';
 import { frameAddress, layoutSignals } from '../../frames';
 import { editInterface } from '../../instances/revisions';
 import type { Edited, EncodingFrame, InstanceDesign, InterfaceRevision, NewId, Note } from '../../instances/types';

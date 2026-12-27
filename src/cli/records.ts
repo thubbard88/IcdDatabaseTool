@@ -3,7 +3,7 @@ import { exportProblem } from '../webview/lib/baselines';
 import { identityOf, labelOf } from '../webview/lib/commits';
 import { same } from '../webview/lib/diff';
 import { plural } from '../webview/lib/routing';
-import type { Baseline, Project } from '../webview/model/types';
+import type { Baseline, Project } from '../core/model/types';
 import type { Opened } from './project';
 import { byKey, section, type Classes, type Result } from './result';
 

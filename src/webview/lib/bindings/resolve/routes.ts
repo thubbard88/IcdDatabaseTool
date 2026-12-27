@@ -1,5 +1,5 @@
 import { recordsBehind } from '../../../../storage/records';
-import type { AnalogChannel, Device, Frame, Project, Realization } from '../../../model/types';
+import type { AnalogChannel, Device, Frame, Project, Realization } from '../../../../core/model/types';
 import { connectionsOf, pathsBetween, sentBy, type Route } from '../../connections';
 import { codeEntries, frameSignals } from '../../frames';
 import type { Records } from '../../instances/types';

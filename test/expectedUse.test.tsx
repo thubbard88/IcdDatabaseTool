@@ -20,7 +20,7 @@ import { subscribe } from '../src/webview/lib/instances/subscriptions';
 import type { DefinitionContent, Edited, InstanceDesign, NewId } from '../src/webview/lib/instances/types';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ADAHRS, CAS, twoPaths } from './lruFirstFixture';
 

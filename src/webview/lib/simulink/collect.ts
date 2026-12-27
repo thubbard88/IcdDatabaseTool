@@ -1,4 +1,4 @@
-import type { AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Bus, CodeRange, Frame, Message, Project, Realization, Signal, SoftwareMapping } from '../../model/types';
+import type { AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Bus, CodeRange, Frame, Message, Project, Realization, Signal, SoftwareMapping } from '../../../core/model/types';
 import { conversionOf } from '../analog';
 import { codeName } from '../analogCode';
 import { instanceCodes } from '../codeInstances';

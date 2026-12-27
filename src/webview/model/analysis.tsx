@@ -4,7 +4,7 @@ import { Analyst, type Analysis } from '../lib/analyst';
 import type { CheckReport } from '../lib/checks';
 import { calledNow, outcomeOf, type Outcome } from '../lib/guided/review';
 import { useProject } from './store';
-import type { Project } from './types';
+import type { Project } from '../../core/model/types';
 
 /** The results of the checks for every view that shows them, and whether they are of the project on screen. See lib/analyst.ts. With `canWait` they may be pending at first, without any results. */
 export function useAnalysis(canWait = false): Analysis {

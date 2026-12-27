@@ -20,7 +20,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { useAnalysis } from '../src/webview/model/analysis';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { writeFolder } from './folder';
 import { largeProject } from './largeProject';
 import { jsonRepository, toFiles } from './present';

@@ -25,7 +25,7 @@ import { rename } from '../lib/rename';
 import { Go, navigate } from '../lib/router';
 import { deviceById, messageById, plural, signalById } from '../lib/routing';
 import { useProject } from '../model/store';
-import type { AnalogChannel, Bus, Project, Realization } from '../model/types';
+import type { AnalogChannel, Bus, Project, Realization } from '../../core/model/types';
 import { calledWithSource } from '../lib/sources';
 import { leaving } from '../lib/openEdits';
 import { Editing as MayEdit } from '../components/readOnly/Editing';

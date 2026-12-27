@@ -5,7 +5,7 @@ import type { FrameDraft } from '../src/webview/lib/descriptions/frameEntry';
 import { draftOf, repack, type Packed } from '../src/webview/lib/descriptions/repack';
 import { trialIds } from '../src/webview/lib/instances/sharedEdit';
 import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import type { Frame, LayoutField, Project } from '../src/webview/model/types';
+import type { Frame, LayoutField, Project } from '../src/core/model/types';
 import { described, installed } from './lruFirstFixture';
 
 /** A word or frame that exists is changed by the form that enters one, and keeps what the form does not show (issue 370). */

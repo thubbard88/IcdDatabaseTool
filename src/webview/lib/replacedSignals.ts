@@ -1,5 +1,5 @@
 import { readDesign, type AnyDesign } from '../../storage/records';
-import type { Signal } from '../model/types';
+import type { Signal } from '../../core/model/types';
 import { natureOf, shownId, type ChangedItem, type ChangedRow } from './changes';
 import { same, type Change } from './diff';
 import { inTableOrder, tableOf } from './fieldWords';

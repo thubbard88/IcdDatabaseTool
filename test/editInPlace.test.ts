@@ -3,7 +3,7 @@ import { designOf } from '../src/storage/migrate';
 import { addMessage, addSubsystem, addToMessage, deleteMessage, deleteSubsystem, editMessage, messageForm, renameSubsystem, takeOut } from '../src/webview/lib/editMessage';
 import { clearLeftovers, deleteSignal, editSignal, formOf, replaceSignal, replacementOf, setValidity } from '../src/webview/lib/editSignal';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { stored } from '../src/storage/names';
 
 /** Writing to a frozen object throws, so an edit that changes its project in place fails here. */

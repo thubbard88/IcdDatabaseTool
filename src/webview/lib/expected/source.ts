@@ -1,4 +1,4 @@
-import type { Bus, Device, Frame, Project, Signal } from '../../model/types';
+import type { Bus, Device, Frame, Project, Signal } from '../../../core/model/types';
 import type { DefinitionRevision, Encoding, FrameAssignment, InstalledDevice, InstanceDesign, InterfaceInput, PublishedMessage, Transmission } from '../instances/types';
 import { frameOver } from '../instances/values';
 import { permits } from '../instances/inputPorts';

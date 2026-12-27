@@ -11,7 +11,7 @@ import { NO_SCOPE } from './overview';
 import { busByName, deviceById, messageById, signalById } from './routing';
 import { recordsOf, revisionIn, type Revised } from './sharedRecords';
 import { calledWithSource } from './sources';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 
 /**
  * What is selected on a screen, read from its address and nowhere else. A

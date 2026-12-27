@@ -10,7 +10,7 @@ import { shade } from '../../lib/shade';
 import { calledWithSource } from '../../lib/sources';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
-import type { Bus, Message, Project } from '../../model/types';
+import type { Bus, Message, Project } from '../../../core/model/types';
 import { Editing } from '../readOnly/Editing';
 import { Level, Page, PageHead, Panel } from '../ui';
 import './overview.css';

@@ -6,7 +6,7 @@ import { named } from '../src/storage/names';
 import { topology } from '../src/webview/lib/topology';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Connections } from '../src/webview/screens/Connections';
 import { fromFiles, toFiles } from './present';
 

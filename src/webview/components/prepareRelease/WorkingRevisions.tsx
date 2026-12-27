@@ -5,7 +5,7 @@ import { releaseGuide } from '../../lib/prepareReleaseSession';
 import { list, plural } from '../../lib/routing';
 import { useReleaseRevisions } from '../../model/instances';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import type { useYourName } from '../YourName';
 import { UntilChecked } from '../UntilChecked';

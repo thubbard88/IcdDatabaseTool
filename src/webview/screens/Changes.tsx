@@ -28,7 +28,7 @@ import { list, plural } from '../lib/routing';
 import { renameNote } from '../lib/rename';
 import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
-import type { Revision } from '../model/types';
+import type { Revision } from '../../core/model/types';
 import { useUnapplied } from '../components/Unapplied';
 import { UntilChecked } from '../components/UntilChecked';
 import { Editing, useReadOnly } from '../components/readOnly/Editing';

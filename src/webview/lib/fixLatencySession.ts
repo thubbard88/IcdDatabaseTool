@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { confirmFix, fixIsIn, fixStates, newFix, rebaseFix, reviewFix, STEPS, type FixDraft, type FixStart, type StepId } from './fixLatency';
 import { createGuide, type Origin, type Place } from './guided/session';
 import { signalById } from './routing';

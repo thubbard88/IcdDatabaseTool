@@ -1,4 +1,4 @@
-import type { Frame } from '../model/types';
+import type { Frame } from '../../core/model/types';
 import { NEW_TYPE } from './addLru';
 import type { Confirmed as ConfirmedSteps, Problem, Step, StepState } from './guided/steps';
 import { statesOf } from './guided/steps';

@@ -1,5 +1,5 @@
 import type { AnyDesign } from '../../storage/records';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { analogPaths, type AnalogPath } from './analogDelay';
 import { eachNamed } from './changeLines';
 import { compareDesigns, countRows, pendingChanges, pendingItems, type ChangedItem } from './changes';

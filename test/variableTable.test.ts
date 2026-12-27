@@ -9,7 +9,7 @@ import { softwareType } from '../src/webview/lib/bindings/namePattern';
 import { resolvedFor } from '../src/webview/lib/bindings/resolved';
 import { groupSays, missingSays, tableGroups } from '../src/webview/lib/bindings/table';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project, Signal } from '../src/webview/model/types';
+import type { Project, Signal } from '../src/core/model/types';
 import { named } from '../src/storage/names';
 import { largeProject } from './largeProject';
 import { twoPaths } from './lruFirstFixture';

@@ -1,5 +1,5 @@
 import { settled } from '../../../storage/names';
-import type { Device, DeviceType, PortType, Project, Signal } from '../../model/types';
+import type { Device, DeviceType, PortType, Project, Signal } from '../../../core/model/types';
 import { addBus, busNameProblem, isBusProtocol, setBusSetting } from '../busEdit';
 import { addDevice } from '../deviceEdit';
 import { editRecords } from '../editRecords';

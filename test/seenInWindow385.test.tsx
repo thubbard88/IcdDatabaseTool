@@ -15,7 +15,7 @@ import { HELP_PAGES } from '../src/webview/lib/help';
 import { navigate } from '../src/webview/lib/router';
 import { sheetGuide } from '../src/webview/lib/sheets/session';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { puffin, withSecondAhrs } from './puffin';
 import { signalNamed } from './puffinSignal';
 

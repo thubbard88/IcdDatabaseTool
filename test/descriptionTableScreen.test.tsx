@@ -11,9 +11,9 @@ import { fromFiles, toFiles } from './present';
 import { install } from '../src/webview/lib/instances/installations';
 import { saveType } from '../src/webview/lib/interfaces';
 import { navigate } from '../src/webview/lib/router';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import type { DeviceType, Project } from '../src/core/model/types';
 
 /* The same signals on a second port, their requirements, and a supplier's table pasted, each in one table (#370: J4, J7). */
 

@@ -4,7 +4,7 @@ import type { Reason } from '../../lib/eligibility';
 import { carriesChannels } from '../../lib/protocols';
 import { WireTable } from './WireTable';
 import { Go, type ComeBack, type Target } from '../../lib/router';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 
 /**
  * Why something is not available, as lib/eligibility.ts says it, each with the way to the repair. The way back is to the

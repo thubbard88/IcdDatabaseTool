@@ -13,7 +13,7 @@ import { takesPart } from '../src/webview/lib/endToEndTakesPart';
 import { href } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Configuration, Project, Target } from '../src/webview/model/types';
+import type { Configuration, Project, Target } from '../src/core/model/types';
 import { CAS, installed, twoPaths } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 

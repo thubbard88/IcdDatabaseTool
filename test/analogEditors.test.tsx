@@ -13,7 +13,7 @@ import { deleteSignal, editSignal, formOf, replacementOf, replaceSignal, signalR
 import { formProblems } from '../src/webview/lib/newSignal';
 import { signalById } from '../src/webview/lib/routing';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { A, analogProject, B, channelOf, editChannel, surfaceSignal, trimSignal } from './analogFixture';
 import { fromFiles, toFiles } from './present';
 

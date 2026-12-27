@@ -10,7 +10,7 @@ import { codecFor, dataText, filesFor } from '../src/webview/lib/codec/codecFile
 import { encodeModel, vectorsOf, type Values, type Vector } from '../src/webview/lib/codec/vectors';
 import { wireFrames } from '../src/webview/lib/codec/wireFrames';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Project } from '../src/webview/model/types';
+import type { CodeField, Project } from '../src/core/model/types';
 import { build, cleanup, compilers, folder, runner } from './codec/compile';
 import { colours, design, kinds, randomDesign, wordParts, words, type FieldSketch, type FrameSketch } from './codec/fixture';
 import { cantoolsDesign, cantoolsVectors, given, handFrames, handWords } from './codec/golden';

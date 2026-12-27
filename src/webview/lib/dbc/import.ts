@@ -1,4 +1,4 @@
-import type { Bus, CodeField, EnumValue, Frame, Layout, LayoutField, Message, Project, Signal } from '../../model/types';
+import type { Bus, CodeField, EnumValue, Frame, Layout, LayoutField, Message, Project, Signal } from '../../../core/model/types';
 import { detailOf } from '../addSignalFrames';
 import { codeUnit, makeTag, pascal, SIGNAL_COLORS } from '../autoAssign';
 import { attachDevice, portProblem } from '../busEdit';

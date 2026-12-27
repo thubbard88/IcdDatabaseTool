@@ -21,16 +21,16 @@ import { exportsWait } from '../lib/saveFile';
 import { beginAt, currentRoute, forgetRecord, href, navigate, parseHash, type Route } from '../lib/router';
 import { named, settled } from '../../storage/names';
 import { ChangedDirectlyError, keptToShow, received, toSend } from '../../storage/records';
-import type { Answers, Governed, GovernedAct, Question } from '../../model/governed';
+import type { Answers, Governed, GovernedAct, Question } from '../../core/model/governed';
 import type { Act, Kept, PageAddress, ToWebview } from '../../storage/messages';
 import { numberProblems, refusal } from '../../storage/storable';
 import { CutOff } from '../components/CutOff';
 import { handoverLink, pageRun, watchHost } from './cutOff';
 import { host, onHostMessage } from './host';
 import { afterPress } from './press';
-import { emptyProject, isEmptyProject } from './empty';
+import { emptyProject, isEmptyProject } from '../../core/model/empty';
 import { exampleProject } from './sample';
-import type { Project } from './types';
+import type { Project } from '../../core/model/types';
 
 /**
  * Holds the project. Screens read `project` and change it with `update`.

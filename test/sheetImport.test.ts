@@ -10,11 +10,11 @@ import { infoOf, missingColumns, openColumns, openUnits, propose, readAs, source
 import { rowsOf } from '../src/webview/lib/sheets/rows';
 import { csvFiles, sheetsOf, template, xlsxFile } from '../src/webview/lib/sheets/workbook';
 import { NOT_SUBSCRIBED, withoutUnavailable } from '../src/webview/lib/subscribeGuard';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { designOf } from '../src/storage/migrate';
 import { stored } from '../src/storage/names';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { storeProblems } from '../src/storage/storable';
 import { csvOf, legacyUses, plan, planCsv, sheetBytes, utf8 } from './sheetFixture';
 

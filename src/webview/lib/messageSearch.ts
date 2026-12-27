@@ -1,4 +1,4 @@
-import type { Message, Project } from '../model/types';
+import type { Message, Project } from '../../core/model/types';
 import { publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
 
 /** What a message can be found by: name, ID, buses, publisher, subscribers and signals. Example realizations are left out, as in routing. */

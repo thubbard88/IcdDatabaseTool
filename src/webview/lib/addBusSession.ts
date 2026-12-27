@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { busStates, confirmBus, editsOf, nameOfBus, newBus, rebaseBus, reviewBus, STEPS, takeMade, type BusDraft, type BusStart, type StepId } from './addBus';
 import { withStaged } from './guided/hardware';
 import { createGuide, type Origin, type Place, type Session } from './guided/session';

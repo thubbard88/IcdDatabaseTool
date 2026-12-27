@@ -1,4 +1,4 @@
-import type { Frame, PortType, Project } from '../../model/types';
+import type { Frame, PortType, Project } from '../../../core/model/types';
 import { asBus, type Missing } from '../eligibility';
 import { frameAddress, frameName, frameWord, layoutSignals } from '../frames';
 import { signalById } from '../routing';

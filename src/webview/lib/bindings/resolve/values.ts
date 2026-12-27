@@ -1,4 +1,4 @@
-import type { Device, Message, Project, Signal } from '../../../model/types';
+import type { Device, Message, Project, Signal } from '../../../../core/model/types';
 import { signalById } from '../../lookup';
 import { once } from '../../once';
 import { valueOf } from '../bound';

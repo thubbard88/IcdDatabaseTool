@@ -1,4 +1,4 @@
-import type { Bus, Layout } from '../model/types';
+import type { Bus, Layout } from '../../core/model/types';
 import { byteOrderOf, codeEntries, type ByteOrder } from './onWire';
 import { list } from './routing';
 import type { Implementation } from './signalCatalogue';

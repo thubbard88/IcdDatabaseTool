@@ -6,7 +6,7 @@ import { addEndpoints, COMMON_ENDPOINTS, copyPlan, HOW, keyFor, problemsOf, star
 import { leaving } from '../../lib/openEdits';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Editing } from '../readOnly/Editing';
 import { useUnapplied } from '../Unapplied';
 import '../bindings/bindings.css';

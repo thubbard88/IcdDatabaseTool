@@ -4,7 +4,7 @@ import { pathsOfLru } from '../src/webview/lib/bindings/paths';
 import { runChecks } from '../src/webview/lib/checks';
 import { releaseAll } from '../src/webview/lib/instances/revisions';
 import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { A429_BUSES, ADAHRS_NAMES, CAS, described, FCC_NAMES, installed, twoPaths } from './lruFirstFixture';
 import { fromFiles, readFiles, toFiles } from './present';
 

@@ -12,7 +12,7 @@ import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { revisionSum } from '../src/webview/lib/instances/edit';
 import { reviseFrom } from '../src/webview/lib/instances/revisions';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fixture, folderOf, held, link, released, scratch } from './cliFolder';
 import { copy, threeAdcs } from './instances/fixtures';
 

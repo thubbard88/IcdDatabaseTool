@@ -1,7 +1,7 @@
 import { countText, limitedOf, unevenOf, unlimitedText, type Deliveries } from '../../lib/deliveries';
 import { Go } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { messageText } from '../../lib/sources';
 

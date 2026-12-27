@@ -11,7 +11,7 @@ import { realizationText } from '../src/webview/lib/sources';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { oneDiffers, onOneBus } from './codec/sources';
 
 /* Issue #252: a row, a link and the second row of tabs say the message and the bus. The ID stands small beside it. */

@@ -8,7 +8,7 @@ import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Device, Project } from '../src/webview/model/types';
+import type { Device, Project } from '../src/core/model/types';
 import { Devices } from '../src/webview/screens/Devices';
 import { manyDevices } from './largeProject';
 

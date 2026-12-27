@@ -26,7 +26,7 @@ import { scheduleOf } from '../../lib/schedule';
 import { devicesOn, plural, trafficOn } from '../../lib/routing';
 import { useInstances } from '../../model/instances';
 import { useProject } from '../../model/store';
-import type { Bus, Device, Project } from '../../model/types';
+import type { Bus, Device, Project } from '../../../core/model/types';
 import { calledWithSource } from '../../lib/sources';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { leaving } from '../../lib/openEdits';

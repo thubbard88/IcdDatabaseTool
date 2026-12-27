@@ -4,9 +4,9 @@ import { named } from '../src/storage/names';
 import { designOfStored, kept } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
 import { navigate } from '../src/webview/lib/router';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { PortType, Project } from '../src/webview/model/types';
+import type { PortType, Project } from '../src/core/model/types';
 import { described } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 

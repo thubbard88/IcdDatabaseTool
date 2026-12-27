@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { estimateBasis } from './busBound';
 import { coefficient, delaySteps, partOf, plain, TERMS, type DelayPart, type PartValue } from './delayModel';
 import type { ReceiverDelay } from './endToEndDelay';

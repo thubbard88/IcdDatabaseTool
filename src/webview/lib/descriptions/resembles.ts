@@ -1,4 +1,4 @@
-import type { Project, Signal } from '../../model/types';
+import type { Project, Signal } from '../../../core/model/types';
 import { lookalikes } from '../addSignal';
 import { rangeText } from '../fieldDetails';
 import { frameAddress, frameWord, placeOf } from '../frames';

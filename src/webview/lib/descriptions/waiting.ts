@@ -1,4 +1,4 @@
-import type { PortType, Project } from '../../model/types';
+import type { PortType, Project } from '../../../core/model/types';
 import { encodingProtocols } from '../eligibility';
 import { inputFor } from '../expected/carriers';
 import { edit } from '../instances/edit';

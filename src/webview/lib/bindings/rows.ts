@@ -1,4 +1,4 @@
-import type { Discrete, Message, Project, Signal, SoftwareMapping } from '../../model/types';
+import type { Discrete, Message, Project, Signal, SoftwareMapping } from '../../../core/model/types';
 import { deviceMessages } from '../coverage';
 import { list, publishersOf } from '../routing';
 import { isApart } from '../signalCatalogue';

@@ -1,4 +1,4 @@
-import type { Design, Frame } from '../../model/types';
+import type { Design, Frame } from '../../../core/model/types';
 import { frameCodeName } from '../codegen';
 import { canonical } from '../sha256';
 import { edit } from './edit';

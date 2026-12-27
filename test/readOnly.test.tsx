@@ -4,7 +4,7 @@ import type { ToHost, ToWebview } from '../src/storage/messages';
 import { SCREENS } from '../src/webview/lib/screens';
 import type { Route, Target } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { SECTIONS } from '../src/webview/components/descriptions/DescriptionPage';
 import { addBus } from '../src/webview/lib/busEdit';
 import { addDevice } from '../src/webview/lib/deviceEdit';

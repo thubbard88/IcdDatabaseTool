@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { historyWaits, stepHistory, type CheckReport } from './checks';
 import type { Deliveries } from './deliveries';
 import { withBusTypes } from './protocols';

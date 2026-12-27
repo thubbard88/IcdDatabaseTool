@@ -1,4 +1,4 @@
-import type { AnalogChannel, AnalogEnd, AnalogErrors, AnalogReceiverEnd, Basis, DriftTerm, ErrorTerm, Signal } from '../model/types';
+import type { AnalogChannel, AnalogEnd, AnalogErrors, AnalogReceiverEnd, Basis, DriftTerm, ErrorTerm, Signal } from '../../core/model/types';
 import { codesOf, converterProblem, largest, loading, scalingLine, termSize, unitOf, validSpan, type Codes } from './analog';
 import { isLimit, NOISE_SIGMAS, PASS_TOTAL } from './analogPolicy';
 

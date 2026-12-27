@@ -4,7 +4,7 @@ import { Go } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { saveFile } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Panel, Stat } from '../ui';
 import { UntilChecked } from '../UntilChecked';
 

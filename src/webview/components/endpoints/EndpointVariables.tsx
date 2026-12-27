@@ -12,7 +12,7 @@ import { Go, useRoute, type Route, type Target as Place } from '../../lib/router
 import { plural } from '../../lib/routing';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
-import type { Configuration, Target } from '../../model/types';
+import type { Configuration, Target } from '../../../core/model/types';
 import { Drafts } from '../bindings/DraftInput';
 import { FILLING } from '../bindings/fillParts';
 import { FillMany } from '../bindings/FillMany';

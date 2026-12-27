@@ -1,4 +1,4 @@
-import type { Project, Role } from '../model/types';
+import type { Project, Role } from '../../core/model/types';
 import { setOnPage } from './editPlaces';
 import { editRecords } from './editRecords';
 import { planReceivers, setRolesAt, type RoleAt } from './instances/roles';

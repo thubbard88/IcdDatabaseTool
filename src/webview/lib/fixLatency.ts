@@ -1,4 +1,4 @@
-import type { Bus, Project } from '../model/types';
+import type { Bus, Project } from '../../core/model/types';
 import { estimateBasis, priorityOf } from './busBound';
 import { frameGap, invalidInputs } from './busLoad';
 import type { Finding } from './checks';

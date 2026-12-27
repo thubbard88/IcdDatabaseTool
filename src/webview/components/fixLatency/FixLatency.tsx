@@ -7,7 +7,7 @@ import { navigate, type Target } from '../../lib/router';
 import { checksOf } from '../../lib/shared';
 import { refKey } from '../../lib/timingSelection';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { KeyValue, Panel } from '../ui';
 import { CompareStep } from './CompareStep';

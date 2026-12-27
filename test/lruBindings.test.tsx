@@ -6,7 +6,7 @@ import { wire } from '../src/webview/lib/instances/installations';
 import { useInstances } from '../src/webview/model/instances';
 import { pathRows } from '../src/webview/lib/bindings/rows';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Devices } from '../src/webview/screens/Devices';
 import { Software } from '../src/webview/screens/Software';
 import { CAS, twoPaths } from './lruFirstFixture';

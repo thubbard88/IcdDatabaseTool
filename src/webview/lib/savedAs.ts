@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 
 /**
  * Which versions of a project differ only by a save. A save is no edit, but it gives the project again as a new object,

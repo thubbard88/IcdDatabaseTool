@@ -8,7 +8,7 @@ import { endDraft } from '../src/webview/lib/addSignalSession';
 import { editRecords } from '../src/webview/lib/editRecords';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Frame, Project } from '../src/webview/model/types';
+import type { Frame, Project } from '../src/core/model/types';
 import { aircraft, HEIGHT } from './expectedFixture';
 
 /* Step 3 of Add signal and its review say the same of who can be a receiver (issue 381, A9). */

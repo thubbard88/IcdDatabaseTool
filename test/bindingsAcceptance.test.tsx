@@ -29,7 +29,7 @@ import { projectRequirements, requirementsCsv } from '../src/webview/lib/require
 import { simulationFiles } from '../src/webview/lib/simulation/files';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project, SignalBinding, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SignalBinding, SoftwareMapping } from '../src/core/model/types';
 import { Endpoints } from '../src/webview/screens/Endpoints';
 import { addEndpoint } from './addEndpoint';
 import { Software } from '../src/webview/screens/Software';

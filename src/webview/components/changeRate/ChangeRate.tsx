@@ -4,7 +4,7 @@ import { beginRate, rateGuide } from '../../lib/changeRateSession';
 import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { KeyValue, Panel } from '../ui';
 import { CompareStep } from './CompareStep';

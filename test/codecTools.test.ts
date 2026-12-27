@@ -6,7 +6,7 @@ import { codecFor, filesFor, type Codec } from '../src/webview/lib/codec/codecFi
 import { decodeModel, vectorsOf } from '../src/webview/lib/codec/vectors';
 import type { WireFrame } from '../src/webview/lib/codec/wireFrames';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Project } from '../src/webview/model/types';
+import type { CodeField, Project } from '../src/core/model/types';
 import { buildOnce, cleanup, compilers, runner } from './codec/compile';
 import { colours, design, kinds, randomDesign, words, type FieldSketch } from './codec/fixture';
 import { cantoolsDesign, cantoolsVectors, handFrames, handWords } from './codec/golden';

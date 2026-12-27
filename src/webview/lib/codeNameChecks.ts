@@ -1,4 +1,4 @@
-import type { AnalogChannel, Bus, Frame, LayoutField, Message, Project, Realization, Signal } from '../model/types';
+import type { AnalogChannel, Bus, Frame, LayoutField, Message, Project, Realization, Signal } from '../../core/model/types';
 import { codeName } from './analogCode';
 import { channelsOf } from './analogPolicy';
 import { enumClash, namedEnum, sameEnum } from './codeEnums';

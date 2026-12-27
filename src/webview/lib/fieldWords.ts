@@ -1,4 +1,4 @@
-import type { AnalogEnd, Basis, Design, ErrorTerm, DriftTerm, Message } from '../model/types';
+import type { AnalogEnd, Basis, Design, ErrorTerm, DriftTerm, Message } from '../../core/model/types';
 import type { InstanceDesign, PublishedMessage } from './instances/types';
 
 /**

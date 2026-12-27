@@ -20,7 +20,7 @@ import { rename } from '../src/webview/lib/rename';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { folderOf } from './cliFolder';
 import { manyDevices } from './largeProject';
 import { fromFiles, toFiles } from './present';

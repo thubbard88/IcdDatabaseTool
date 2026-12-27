@@ -23,7 +23,7 @@ import { designBefore, historyProblems } from '../src/webview/lib/commits';
 import { withDiscreteName } from '../src/webview/lib/discreteVariables';
 import { applyChanges, changeId, diff, merge, revertChanges } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { releasable } from './releaseFixture';
 import { readFolder, writeFolder } from './folder';
 import { made } from './integrationFixture';

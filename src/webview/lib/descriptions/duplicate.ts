@@ -1,4 +1,4 @@
-import type { Frame, PortType, Project, Signal } from '../../model/types';
+import type { Frame, PortType, Project, Signal } from '../../../core/model/types';
 import { placementOf, RAW_TYPES, type RawType } from '../addSignalFrames';
 import { placeOf } from '../frames';
 import { dbcPlace, wireBits } from '../dbc/bits';

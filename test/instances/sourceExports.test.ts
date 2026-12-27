@@ -11,7 +11,7 @@ import { NO_FILTER } from '../../src/webview/lib/report/scope';
 import { projectRequirements, requirementsCsv } from '../../src/webview/lib/requirements';
 import { sampleProject } from '../../src/webview/model/sample';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { readPdf } from '../pdfReader';
 import { done, threeAdcs } from './fixtures';
 

@@ -14,7 +14,7 @@ import { calledWithSource, publishedBy } from '../../lib/sources';
 import { nextId } from '../../lib/usedIds';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
-import type { Message } from '../../model/types';
+import type { Message } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { Ask } from './Ask';
 import { useChanged, useUnapplied } from '../Unapplied';

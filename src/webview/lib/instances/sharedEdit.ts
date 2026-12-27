@@ -1,6 +1,6 @@
 import { named } from '../../../storage/names';
-import { emptyProject } from '../../model/empty';
-import type { Bus, Frame, Project } from '../../model/types';
+import { emptyProject } from '../../../core/model/empty';
+import type { Bus, Frame, Project } from '../../../core/model/types';
 import { busLoad } from '../busLoad';
 import { addressTwins, frameAddress } from '../frames';
 import { draftOf as settingsOf, editFrame } from '../frameSettings';

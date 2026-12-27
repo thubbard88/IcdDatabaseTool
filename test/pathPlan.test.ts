@@ -16,7 +16,7 @@ import { resolve, type Code, type Resolved } from '../src/webview/lib/bindings/r
 import { noUnitText } from '../src/webview/lib/bindings/resolve/convert';
 import { gapText, type GapCode } from '../src/webview/lib/simulation/gaps';
 import { simulationFiles } from '../src/webview/lib/simulation/files';
-import type { Configuration, Project, SignalBinding, SoftwareMapping } from '../src/webview/model/types';
+import type { Configuration, Project, SignalBinding, SoftwareMapping } from '../src/core/model/types';
 import { ADL, airData, bind, CAS, FCCA, FCCB, FSW, FTI, HIL, SAT, SIL, sub, TARGETS } from './bindingsResolverFixture';
 import { folderOf, scratch } from './cliFolder';
 

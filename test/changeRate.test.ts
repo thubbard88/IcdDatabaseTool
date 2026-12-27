@@ -6,7 +6,7 @@ import { runChecks } from '../src/webview/lib/checks';
 import { timingPaths } from '../src/webview/lib/timing';
 import { refKey, refOf } from '../src/webview/lib/timingSelection';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { CAS, REF } from './timingFixture';
 import { CAN, ETH, OTHER, shared } from './rateFixture';
 

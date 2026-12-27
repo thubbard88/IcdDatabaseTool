@@ -6,7 +6,7 @@ import { overlaps } from '../../lib/layout';
 import { list, signalById } from '../../lib/routing';
 import { shade } from '../../lib/shade';
 import { useProject } from '../../model/store';
-import type { Layout } from '../../model/types';
+import type { Layout } from '../../../core/model/types';
 
 const KIND = { signal: 'Signal', protocol: 'Protocol field', spare: 'Spare', unplaced: 'Signal' };
 const Unknown = () => <span className="warn">Unknown</span>;

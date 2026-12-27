@@ -12,7 +12,7 @@ import { deleteSubsystem, subsystemUses } from '../src/webview/lib/editMessage';
 import { unstage, withStaged } from '../src/webview/lib/guided/hardware';
 import { saveType } from '../src/webview/lib/interfaces';
 import { ADC, FCC, hardware } from './addSignalFixture';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 /* Issue #135: a new LRU, the hardware it is, and what its ports are wired to. */

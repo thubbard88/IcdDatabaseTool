@@ -14,7 +14,7 @@ import type { InterfaceInput } from '../src/webview/lib/instances/types';
 import { busByName, signalById } from '../src/webview/lib/routing';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { CAS, twoPaths } from './lruFirstFixture';
 
 /* A frame is judged on Messages by what its receivers need, as on Checks (issue #370). */

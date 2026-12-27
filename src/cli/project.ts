@@ -5,8 +5,8 @@ import { loadReadOnly } from '../storage/readOnly';
 import { ReadOnlyError } from '../storage/repository';
 import { openedPaths } from '../webview/lib/bindings/fixPaths';
 import { baselineDesign, exportProblem } from '../webview/lib/baselines';
-import { emptyProject } from '../webview/model/empty';
-import type { Baseline, Design, Project } from '../webview/model/types';
+import { emptyProject } from '../core/model/empty';
+import type { Baseline, Design, Project } from '../core/model/types';
 import { EXIT, Refusal } from './result';
 
 /**

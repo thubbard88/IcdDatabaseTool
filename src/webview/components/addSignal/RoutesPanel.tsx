@@ -5,7 +5,7 @@ import { busWanted, type ReceiverRoute, type RouteCheck, type RouteResult, type 
 import { portLabel } from '../../lib/ports';
 import { deviceById, list } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { StepByStep } from '../addLru/StepByStep';
 import { controlId, problemOf } from '../guided/fields';
 import { Panel } from '../ui';

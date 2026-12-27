@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { alsoOnIt, portFacts } from '../../lib/newPort';
-import type { PortType, Project } from '../../model/types';
+import type { PortType, Project } from '../../../core/model/types';
 import { Pick, Text } from './fields';
 
 /** A port that the draft adds to the hardware of an LRU, in one line. It is right as it is for most, so its name and direction are behind Change. */

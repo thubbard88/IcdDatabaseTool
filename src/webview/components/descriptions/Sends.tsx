@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { DeviceType, PortType, Project, Signal } from '../../model/types';
+import type { DeviceType, PortType, Project, Signal } from '../../../core/model/types';
 import { copyOfFrame, copyOfWord } from '../../lib/descriptions/duplicate';
 import { blocksOf, countOf, EVERYTHING, fitsPort, look, narrows, rowsOf, unitOf, UNSTATED, type Block, type FrameRow, type Looking } from '../../lib/descriptions/find';
 import type { WordDraft } from '../../lib/descriptions/entry';

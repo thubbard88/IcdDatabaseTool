@@ -1,4 +1,4 @@
-import type { Frame, Message, Realization, Role } from '../../model/types';
+import type { Frame, Message, Realization, Role } from '../../../core/model/types';
 import { frameCodeName } from '../codegen';
 import { same } from '../diff';
 import { NEW, bringBack, numberOf, setAside, sharedFrameIds, subscriptionId } from './form';

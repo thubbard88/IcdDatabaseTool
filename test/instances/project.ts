@@ -2,7 +2,7 @@ import { withDesign } from '../../src/storage/records';
 import { named } from '../../src/storage/names';
 import { toMessages } from '../../src/webview/lib/instances/form';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, storedSample } from './fixtures';
 
 /** A project as it is opened, with these records and nothing pending. */

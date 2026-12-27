@@ -1,4 +1,4 @@
-import type { Project, Signal, SignalBinding, SoftwareMapping, Target } from '../../model/types';
+import type { Project, Signal, SignalBinding, SoftwareMapping, Target } from '../../../core/model/types';
 import { toCsv } from '../csv';
 import { deviceById, signalById } from '../lookup';
 import { mappingFor } from '../sources';

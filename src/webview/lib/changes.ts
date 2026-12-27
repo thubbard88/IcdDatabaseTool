@@ -3,7 +3,7 @@ import { KIND_WORD, listSaid, recordName } from './bindings/words';
 import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../../storage/names';
 import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptDesign, keptToShow, namesFor, readDesign, withDesign, type AnyDesign } from '../../storage/records';
 import { referenceProblems } from '../../storage/validate';
-import type { Design, Project, Revision, SymbolList } from '../model/types';
+import type { Design, Project, Revision, SymbolList } from '../../core/model/types';
 import { asIs, told } from './changeWords';
 import { designSum, findRevision, heads, newIdentity, nextRevision, rewindTo } from './commits';
 import { applyChanges, changeId, diff, keyOf, partsOfVariable, valueAt, type Change, type Conflict } from './diff';

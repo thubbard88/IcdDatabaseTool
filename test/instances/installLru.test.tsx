@@ -10,7 +10,7 @@ import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { INSTALL_LRU, installGuide } from '../../src/webview/lib/installLruSession';
 import { navigate } from '../../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { hardware } from '../addSignalFixture';
 import { done, threeAdcs, withConfiguration } from './fixtures';
 import { projectOf, renumbered } from './project';

@@ -51,7 +51,7 @@ import { entriesOf, sharedDefinition, type Entry } from '../lib/instances/tree';
 import type { InstanceView } from '../lib/instances/view';
 import { calledWithSource } from '../lib/sources';
 import { deviceName } from '../lib/instances/values';
-import type { Message, Project, Realization, Signal } from '../model/types';
+import type { Message, Project, Realization, Signal } from '../../core/model/types';
 import './messages/messages.css';
 import { useChanged, useUnapplied } from '../components/Unapplied';
 import { leaving } from '../lib/openEdits';

@@ -9,7 +9,7 @@ import type { SimulationFile, Source } from '../src/webview/lib/simulation/file'
 import { readOnLoss, readTime } from '../src/webview/lib/simulation/words';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { exampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { design, kinds, words } from './codec/fixture';
 import { faults } from './simulationSchema';
 

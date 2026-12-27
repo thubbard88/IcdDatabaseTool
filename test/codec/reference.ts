@@ -1,4 +1,4 @@
-import type { CodeField, Frame, Project } from '../../src/webview/model/types';
+import type { CodeField, Frame, Project } from '../../src/core/model/types';
 
 /**
  * The bytes of a frame, worked out from the stored layout as docs/data-format.md describes it. It shares nothing with

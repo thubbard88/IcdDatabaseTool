@@ -1,4 +1,4 @@
-import type { Port, PortType, Project } from '../model/types';
+import type { Port, PortType, Project } from '../../core/model/types';
 import { addBus, attachDevice, busNameProblem, portProblem } from './busEdit';
 import { applyEdit, editProblem, wireProblem } from './guided/hardware';
 import { newPortOf } from './newPort';

@@ -6,7 +6,7 @@ import { install, transmit, wire } from '../../src/webview/lib/instances/install
 import { subscribe } from '../../src/webview/lib/instances/subscriptions';
 import type { DefinitionContent, Edited, InstanceDesign, NewId, Setting } from '../../src/webview/lib/instances/types';
 import { sampleProject } from '../../src/webview/model/sample';
-import type { Design, Project } from '../../src/webview/model/types';
+import type { Design, Project } from '../../src/core/model/types';
 
 /** The scenario of issue #164: three air data computers of one kind on three buses, and four flight control computers that read two each or one. */
 

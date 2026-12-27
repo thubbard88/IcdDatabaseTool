@@ -3,7 +3,7 @@ import { countedWords, unsavedIntegration } from '../../lib/bindings/words';
 import { plural } from '../../lib/routing';
 import { saveBytes } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
-import type { Configuration } from '../../model/types';
+import type { Configuration } from '../../../core/model/types';
 import { UntilChecked } from '../UntilChecked';
 
 /** Export connection plan. It waits while a large folder is still being checked, and says what became of the file. */

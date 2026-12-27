@@ -1,4 +1,4 @@
-import type { Frame, Layout } from '../../model/types';
+import type { Frame, Layout } from '../../../core/model/types';
 import type { AddressRule, BusView, DelayRule, Reader, WirePart } from './types';
 
 /**

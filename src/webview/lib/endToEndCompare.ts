@@ -1,4 +1,4 @@
-import type { Project, Signal } from '../model/types';
+import type { Project, Signal } from '../../core/model/types';
 import { availability, type Reason } from './eligibility';
 import { choicesOf, missingOf, valueRowsOf, verdictOf, analogSlow, type Choice, type Missing } from './endToEndPath';
 import type { ValueRow } from './delivered';

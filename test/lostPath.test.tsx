@@ -18,7 +18,7 @@ import { href } from '../src/webview/lib/router';
 import { checksOf, healthNow, pathsOf } from '../src/webview/lib/shared';
 import { mappingFor } from '../src/webview/lib/sources';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { CAS, installed, twoPaths } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 

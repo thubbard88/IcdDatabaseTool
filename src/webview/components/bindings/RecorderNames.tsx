@@ -4,7 +4,7 @@ import { plural } from '../../lib/routing';
 import { saveFile } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
 import { UntilChecked } from '../UntilChecked';
-import type { Target } from '../../model/types';
+import type { Target } from '../../../core/model/types';
 
 const SHOWN = 200;
 type Chosen = { kind: 'channels' | 'names'; file: string; text: string };

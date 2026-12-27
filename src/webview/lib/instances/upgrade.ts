@@ -4,7 +4,7 @@ import { encodingLabel, inputsFor, neededOf, setEncoding, setInput, sourceLabel,
 import { setValue, upgrade } from './installations';
 import { asProject, inTurn } from './sharedEdit';
 import { changeSource, subscribe, unsubscribe } from './subscriptions';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import type { Edited, InstanceDesign, NewId } from './types';
 import { definitionRevision, deviceName, deviceOf, effectiveFrame, inputsOf, interfaceRevision, messageLabel, messageOf, notPermitted, outputOf } from './values';
 import { refusal, whyNot } from '../subscribeGuard';

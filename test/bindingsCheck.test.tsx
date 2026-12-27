@@ -12,7 +12,7 @@ import { pendingChanges } from '../src/webview/lib/changes';
 import { navigate, travel } from '../src/webview/lib/router';
 import * as saveFiles from '../src/webview/lib/saveFile';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Software } from '../src/webview/screens/Software';
 import { ExportPlan } from '../src/webview/components/bindings/ExportPlan';
 import { Ctx } from '../src/webview/model/store';

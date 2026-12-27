@@ -10,7 +10,7 @@ import { timingPaths } from '../src/webview/lib/timing';
 import { refOf } from '../src/webview/lib/timingSelection';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Device, Project } from '../src/webview/model/types';
+import type { Device, Project } from '../src/core/model/types';
 import { inputFor, issueProject } from './reportFixture';
 import { fixture, overloaded, REF, withSignal } from './timingFixture';
 

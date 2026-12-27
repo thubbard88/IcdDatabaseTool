@@ -4,7 +4,7 @@ import { placeOf } from '../../lib/frames';
 import { position } from '../../lib/layout';
 import { methodLabel } from '../../lib/sampling';
 import { mappingFor } from '../../lib/sources';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Mend } from './Mend';
 
 interface Box { title: string; who: string; code?: string; lines: string[]; link?: Link }

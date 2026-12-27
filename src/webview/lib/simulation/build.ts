@@ -1,5 +1,5 @@
 import { recordsBehind } from '../../../storage/records';
-import type { Bus, Device, Frame, Message, Project, Realization, Signal, SoftwareMapping } from '../../model/types';
+import type { Bus, Device, Frame, Message, Project, Realization, Signal, SoftwareMapping } from '../../../core/model/types';
 import { GENERATOR } from '../baselines';
 import { leftOutOf, leftOutText, variablesAt } from '../bindings/pathVariables';
 import { busBounds, type BusBound } from '../busBound';

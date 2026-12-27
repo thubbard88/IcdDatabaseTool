@@ -1,5 +1,5 @@
 import { keptDesign } from '../../storage/records';
-import type { DeviceType, Project } from '../model/types';
+import type { DeviceType, Project } from '../../core/model/types';
 import { attachDevice, portNames } from './busEdit';
 import { pathsTo, reachAt, type Reach } from './connections';
 import { wireProblem } from './guided/hardware';

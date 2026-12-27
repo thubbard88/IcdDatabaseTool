@@ -1,4 +1,4 @@
-import type { DeviceType, Project } from '../../model/types';
+import type { DeviceType, Project } from '../../../core/model/types';
 import { definitionAt, type Address, type Missing } from '../eligibility';
 import { placeOf } from '../frames';
 import type { InterfaceInput, InterfaceRevision } from '../instances/types';

@@ -12,7 +12,7 @@ import { list, plural } from '../../lib/routing';
 import { givenSource, sourceOf, type OpenVariable } from '../../lib/sources';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
-import type { Message } from '../../model/types';
+import type { Message } from '../../../core/model/types';
 import { focusHere } from '../useArrival';
 import { BindingInspector } from './BindingInspector';
 import { BindingsGrid, type At } from './BindingsGrid';

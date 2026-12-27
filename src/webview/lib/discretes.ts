@@ -1,4 +1,4 @@
-import type { Discrete } from '../model/types';
+import type { Discrete } from '../../core/model/types';
 
 export type Wire = 'Ground' | 'Open';
 

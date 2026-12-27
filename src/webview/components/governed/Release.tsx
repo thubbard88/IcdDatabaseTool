@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Governed } from '../../../model/governed';
+import type { Governed } from '../../../core/model/governed';
 import { labelProblem, type Candidate } from '../../lib/baselines';
 import { releaseAct } from '../../lib/governed';
 import { useProject } from '../../model/store';

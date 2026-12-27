@@ -8,7 +8,7 @@ import { carriesFrames, portFits } from '../../lib/protocols';
 import { leaving } from '../../lib/openEdits';
 import { useNamesAfterEdit } from '../bindings/BindingEffect';
 import { useProject } from '../../model/store';
-import type { Device, Project } from '../../model/types';
+import type { Device, Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
 import { AddPort, RemovePort, RenamePort } from './PortEdits';

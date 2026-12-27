@@ -4,7 +4,7 @@ import { applyAssignment, emptyRealization, openBuses, proposeAssignment } from 
 import { overlaps } from '../src/webview/lib/layout';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Layout, Project, Signal } from '../src/webview/model/types';
+import type { CodeField, Layout, Project, Signal } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 const FCC = 'ICD-MSG-0150';

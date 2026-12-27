@@ -1,4 +1,4 @@
-import type { Device, Message, Project } from '../model/types';
+import type { Device, Message, Project } from '../../core/model/types';
 import { deviceConnections } from './deviceConnections';
 import { messagesAt } from './lookup';
 import { carrierBuses, plural, roleOf } from './routing';

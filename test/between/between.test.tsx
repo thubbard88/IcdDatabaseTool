@@ -10,7 +10,7 @@ import { runChecks } from '../../src/webview/lib/checks';
 import { navigate } from '../../src/webview/lib/router';
 import { carrierBuses } from '../../src/webview/lib/routing';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { FCC, GPWC, trial, type Trial } from './fixture';
 
 /* The form of one message between LRUs, done as a person does it, with each click and choice counted (issue 370). */

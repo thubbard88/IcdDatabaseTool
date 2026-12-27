@@ -9,7 +9,7 @@ import { arinc429 } from '../src/webview/lib/protocols/arinc429';
 import { registerProtocol, scheduleRule, valueOf } from '../src/webview/lib/protocols';
 import { scheduleOf } from '../src/webview/lib/schedule';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Bus, Frame, Project } from '../src/webview/model/types';
+import type { Bus, Frame, Project } from '../src/core/model/types';
 
 const AIR = 'ICD-MSG-0142';
 const TX = 'A429-TX3';

@@ -7,7 +7,7 @@ import { busLoad } from '../src/webview/lib/busLoad';
 import { flexrayBits, leastSlotMs } from '../src/webview/lib/protocols/flexray';
 import { busCycleMs } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Frame, Project } from '../src/webview/model/types';
+import type { Frame, Project } from '../src/core/model/types';
 import { A, analogProject, channelA, surfaceSignal } from './analogFixture';
 
 /**

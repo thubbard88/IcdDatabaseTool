@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import type { Finding } from './checks';
 import { sortFindings } from './dispositions';
 import { once } from './once';

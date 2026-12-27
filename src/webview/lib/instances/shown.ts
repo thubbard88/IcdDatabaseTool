@@ -1,5 +1,5 @@
 import { recordProblems } from '../../../storage/validate';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import type { Finding, FindingTarget } from '../checks';
 import { messageById } from '../lookup';
 import { messageText } from '../sources';

@@ -5,7 +5,7 @@ import { realizationsOf } from '../lib/routing';
 import { screenLabel } from '../lib/screens';
 import { calledWithSource, messageText, realizationText } from '../lib/sources';
 import { useProject } from '../model/store';
-import type { Message } from '../model/types';
+import type { Message } from '../../core/model/types';
 import './studioTabs.css';
 
 export type StudioTab = Extract<ScreenId, 'messages' | 'timing' | 'checks'>;

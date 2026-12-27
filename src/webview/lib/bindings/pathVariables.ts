@@ -1,4 +1,4 @@
-import type { Project, SoftwareMapping } from '../../model/types';
+import type { Project, SoftwareMapping } from '../../../core/model/types';
 import { beyondPath, same } from '../diff';
 import { messagesAt, roleOf, signalById } from '../lookup';
 import { once } from '../once';

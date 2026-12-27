@@ -10,7 +10,7 @@ import { messageOf, sharedFrame } from '../src/webview/lib/instances/values';
 import {
   describedEncoding, describedTransmission, requiredFigure, sentFigure, sharedFigure, specifiedFigure, specifiedSignalFigure, specifiedStep,
 } from '../src/webview/lib/origin';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { done } from './instances/fixtures';
 import { CAS, installed, NEEDED_HZ, RATE_HZ } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';

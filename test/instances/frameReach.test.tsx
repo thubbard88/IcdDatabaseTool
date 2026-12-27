@@ -13,7 +13,7 @@ import { previewOf } from '../../src/webview/lib/timingCandidate';
 import { refOf } from '../../src/webview/lib/timingSelection';
 import { whatIfFaster } from '../../src/webview/lib/timingWhatIf';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, threeAdcs } from './fixtures';
 import { projectOf } from './project';
 

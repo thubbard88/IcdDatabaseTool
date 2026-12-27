@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Answers, Governed, HeldRight, RightName } from '../../../model/governed';
+import type { Answers, Governed, HeldRight, RightName } from '../../../core/model/governed';
 import { eventText, heldText, manageBlocker, PROTECTED, refusalText, RIGHTS, rightText, rolesProblem, RULES_END, selfApprovalText, TAKE_AWAY_ENDS } from '../../lib/governed';
 import { leaving } from '../../lib/openEdits';
 import { localMinute } from '../../lib/day';

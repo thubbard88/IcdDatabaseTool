@@ -1,4 +1,4 @@
-import type { AnalogChannel, AnalogEnd, Signal } from '../../model/types';
+import type { AnalogChannel, AnalogEnd, Signal } from '../../../core/model/types';
 import { conversionOf, endKind, unitOf } from '../../lib/analog';
 import { digits } from '../../lib/analogChecks';
 import { Go } from '../../lib/router';

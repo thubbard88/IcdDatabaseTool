@@ -1,4 +1,4 @@
-import type { AnalogChannel, Device, Project } from '../../../model/types';
+import type { AnalogChannel, Device, Project } from '../../../../core/model/types';
 import { scalingLine } from '../../analog';
 import { connectionsOf, sentBy, type Path } from '../../connections';
 import { encodingsOf } from '../../simulation/encodings';

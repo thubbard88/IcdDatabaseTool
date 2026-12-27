@@ -3,7 +3,7 @@ import { keptToShow } from '../storage/records';
 import { diff } from '../webview/lib/diff';
 import { plural } from '../webview/lib/routing';
 import { countedWords, unsavedIntegration } from '../webview/lib/bindings/words';
-import { emptyProject } from '../webview/model/empty';
+import { emptyProject } from '../core/model/empty';
 import type { Found, Unsaved } from './keptEdits';
 
 /** What people read about edits that were kept, before they decide. */

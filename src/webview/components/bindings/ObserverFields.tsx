@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { changeHere } from '../../lib/bindings/columns';
 import { pathRowText, type GridRow } from '../../lib/bindings/rows';
 import { useProject } from '../../model/store';
-import type { Project, SignalBinding } from '../../model/types';
+import type { Project, SignalBinding } from '../../../core/model/types';
 import { DraftInput } from './DraftInput';
 
 /** What only the binding of a recorder says: where it records from, how often, and whether it must. */

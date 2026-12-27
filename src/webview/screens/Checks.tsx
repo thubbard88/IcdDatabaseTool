@@ -15,7 +15,7 @@ import { RowLeft } from '../components/ReturnBar';
 import { Go, useCameFrom } from '../lib/router';
 import { messageById, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import type { Analysis, Results } from '../lib/analyst';
 import { checksOf } from '../lib/shared';
 import { leaving } from '../lib/openEdits';

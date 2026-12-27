@@ -1,5 +1,5 @@
 import { recordsBehind } from '../../../storage/records';
-import type { Device, Project } from '../../model/types';
+import type { Device, Project } from '../../../core/model/types';
 import { allTargets } from '../bindings/data';
 import { bindingsInUse, setAside, variablesAside } from '../bindings/follow';
 import { pathsOfLru, placeRecords, type NameRecord, type SignalPath } from '../bindings/paths';

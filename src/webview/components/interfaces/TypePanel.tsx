@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fillFromWiring, installType, nextHardware, releasedPorts, routeChanges, saveType, typeImpact, withReason } from '../../lib/interfaces';
 import { deviceById, list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { DeviceType } from '../../model/types';
+import type { DeviceType } from '../../../core/model/types';
 import { Go } from '../../lib/router';
 import { Panel } from '../ui';
 import { PortTable, readType, rowOf } from './PortTable';

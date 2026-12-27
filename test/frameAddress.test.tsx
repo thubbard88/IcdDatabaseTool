@@ -7,7 +7,7 @@ import { addressProblem, frameAddress, frameLabel, frameName, frameProblem, layo
 import { busByName } from '../src/webview/lib/routing';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Frame, Project } from '../src/webview/model/types';
+import type { Frame, Project } from '../src/core/model/types';
 import { Messages } from '../src/webview/screens/Messages';
 
 const RATES = 'ICD-MSG-0143';

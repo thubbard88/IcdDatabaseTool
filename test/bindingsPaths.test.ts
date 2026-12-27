@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { pathByKey, pathKey, pathsOfLru, pathsOfProject, pathsOfValue, placeOf, placeRecords, type NameRecord, type SignalPath } from '../src/webview/lib/bindings/paths';
 import { valuesOf } from '../src/webview/lib/bindings/resolve/values';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../src/core/model/types';
 import { named, namedDesign, stored } from '../src/storage/names';
 import { recordsBehind } from '../src/storage/records';
 import { analogProject, surfaceSignal } from './analogFixture';

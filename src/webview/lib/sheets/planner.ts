@@ -1,4 +1,4 @@
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { editRecords } from '../editRecords';
 import { edit } from '../instances/edit';
 import type { InstanceDesign, NewId } from '../instances/types';

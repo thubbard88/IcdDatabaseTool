@@ -1,4 +1,4 @@
-import type { Frame } from '../../model/types';
+import type { Frame } from '../../../core/model/types';
 import type { BusBound } from '../busBound';
 import { limitHelp, LOAD } from './help';
 import { bitLayout, bytesText, parseBitRate, parseMs, rateText, take } from './read';

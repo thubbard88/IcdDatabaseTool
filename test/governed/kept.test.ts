@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { GovernedAct } from '../../src/model/governed';
+import type { GovernedAct } from '../../src/core/model/governed';
 import { prepareSave } from '../../src/extension/prepareSave';
 import type { Project } from '../../src/model/types';
 import { deepText, LIMITS } from '../../src/storage/acts';

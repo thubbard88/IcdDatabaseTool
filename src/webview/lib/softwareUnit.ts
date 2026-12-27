@@ -1,4 +1,4 @@
-import type { Signal, SignalBinding, SoftwareMapping } from '../model/types';
+import type { Signal, SignalBinding, SoftwareMapping } from '../../core/model/types';
 import { noUnitText } from './bindings/resolve/convert';
 import { sameUnit } from './units';
 

@@ -1,4 +1,4 @@
-import type { Role } from '../../model/types';
+import type { Role } from '../../../core/model/types';
 import { acceptsMessage } from '../expected/source';
 import { inputIsTaken } from './decisions';
 import { edit } from './edit';

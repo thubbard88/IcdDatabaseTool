@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import type { BusStart } from './addBus';
 import { allReceivers, messageIdOf, publisherOf, withLogical, type Logical, type Problem } from './addSignal';
 import { evaluateRoute, type Connection, type Rejection } from './interfaces';

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { isBinding, type Name } from '../../lib/bindings/waiting';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 
 /** Whether what a message speaks of is still so. */
 export type Stands = (p: Project) => boolean;

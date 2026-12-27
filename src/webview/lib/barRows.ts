@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { FRAME_HEAD, FRAME_PAD, GAP, type RedundancyFrame } from './redundancyFrames';
 import { devicesOn } from './routing';
 import { BAR_H, busSummary, CARD_W, lineReach } from './topology';

@@ -8,7 +8,7 @@ import { roleOf } from '../src/webview/lib/routing';
 import { arrangeMessages, isLarge, matrixRows, pieces, recordAt } from '../src/webview/lib/routingMatrix';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { manyDevices } from './largeProject';
 
 const big = manyDevices();

@@ -1,5 +1,5 @@
 import { designRead } from '../../storage/records';
-import type { Design } from '../model/types';
+import type { Design } from '../../core/model/types';
 import { diff, PATH_FIELDS, type Change } from './diff';
 import { pathName } from './pathWords';
 import { FIELDS, wordsAlong, type Table } from './fieldWords';

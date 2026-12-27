@@ -6,7 +6,7 @@ import { commitChanges, designAt, pendingChanges } from '../src/webview/lib/chan
 import { historyProblems, identityOf } from '../src/webview/lib/commits';
 import { changeId } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project, Revision } from '../src/webview/model/types';
+import type { Project, Revision } from '../src/core/model/types';
 
 /** Numbers that look random and are the same every time. */
 const dice = (seed: number) => () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };

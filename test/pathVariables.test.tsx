@@ -16,7 +16,7 @@ import type { Source } from '../src/webview/lib/simulation/file';
 import { simulinkFiles } from '../src/webview/lib/simulink/files';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../src/core/model/types';
 import { Requirements } from '../src/webview/screens/Requirements';
 import { ADL, airData, CAS, FCCA, FCCB, SAT, sub } from './bindingsResolverFixture';
 import { releasable } from './releaseFixture';

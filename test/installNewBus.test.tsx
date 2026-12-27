@@ -10,7 +10,7 @@ import { installGuide } from '../src/webview/lib/installLruSession';
 import { newBus } from '../src/webview/lib/addBus';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { done } from './instances/fixtures';
 import { ADAHRS, installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';

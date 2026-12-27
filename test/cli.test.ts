@@ -17,7 +17,7 @@ import { packageFolder, releaseFiles, writeRelease } from '../src/webview/lib/re
 import { requirementsCsv } from '../src/webview/lib/requirements';
 import { sha256 } from '../src/webview/lib/sha256';
 import { checksOf, deliveriesOf, requirementsOf } from '../src/webview/lib/shared';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { openedPaths } from '../src/webview/lib/bindings/fixPaths';
 import { fixture, folderOf, held, link, PROJECTS, put, released, scratch } from './cliFolder';
 

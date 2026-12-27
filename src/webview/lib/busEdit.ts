@@ -1,5 +1,5 @@
 import { settled } from '../../storage/names';
-import type { Bus, Port, Project } from '../model/types';
+import type { Bus, Port, Project } from '../../core/model/types';
 import { editTransmission, stopTransmitting } from './designEdits';
 import { busProtocols, defaultsOf, kindText, valueOf, withSetting } from './protocols';
 import { endpointsOf, transmitterFault, transmittersOn, wiringFaults, type Endpoint } from './ports';

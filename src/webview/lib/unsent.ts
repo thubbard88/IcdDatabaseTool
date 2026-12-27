@@ -1,5 +1,5 @@
 import { keptDesign } from '../../storage/records';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { editRecords } from './editRecords';
 import { transmit } from './instances/installations';
 import { plural } from './routing';

@@ -16,7 +16,7 @@ import { mergeProjects } from '../src/webview/lib/commits';
 import { SCREENS } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { formatAnswers } from './formatAnswers';
 import { fromFiles, toFiles } from './present';
 

@@ -11,7 +11,7 @@ import { publishersOf, receiversOn, busScreen } from '../src/webview/lib/routing
 import { topology } from '../src/webview/lib/topology';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 afterEach(cleanup);
 let project: Project;

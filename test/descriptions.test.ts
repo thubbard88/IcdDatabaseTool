@@ -3,7 +3,7 @@ import { named } from '../src/storage/names';
 import { descriptionsOf, findDescription, sharing } from '../src/webview/lib/descriptions/list';
 import { sentBy } from '../src/webview/lib/descriptions/packings';
 import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { described, FCC, ADAHRS } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 

@@ -9,7 +9,7 @@ import { renameDevice, wire } from '../../src/webview/lib/instances/installation
 import { bindPaths } from '../../src/webview/lib/instances/subscriptions';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { sampleProject } from '../../src/webview/model/sample';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, done, threeAdcs, withConfiguration } from './fixtures';
 
 const open = (d: InstanceDesign): Project => withDesign(sampleProject(), d);

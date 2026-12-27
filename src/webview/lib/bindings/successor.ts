@@ -1,4 +1,4 @@
-import type { Project, Signal, SignalBinding } from '../../model/types';
+import type { Project, Signal, SignalBinding } from '../../../core/model/types';
 import { same } from '../diff';
 import { signalById } from '../lookup';
 import type { Integration } from './data';

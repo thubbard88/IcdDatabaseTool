@@ -6,7 +6,7 @@ import { deliveriesOf } from '../src/webview/lib/shared';
 import { timingPaths } from '../src/webview/lib/timing';
 import { refKey, refOf } from '../src/webview/lib/timingSelection';
 import { nextUnresolved, unresolvedOf } from '../src/webview/lib/unresolved';
-import type { Device, Project } from '../src/webview/model/types';
+import type { Device, Project } from '../src/core/model/types';
 import { CAS, fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';
 import { setFrame } from './setFrame';
 

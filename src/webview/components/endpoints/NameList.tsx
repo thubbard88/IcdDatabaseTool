@@ -6,7 +6,7 @@ import { fileName, MAX_LIST_BYTES, readSymbols, symbolListOf } from '../../lib/b
 import { localDay } from '../../lib/day';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { Target } from '../../model/types';
+import type { Target } from '../../../core/model/types';
 import { Editing } from '../readOnly/Editing';
 import { Panel } from '../ui';
 

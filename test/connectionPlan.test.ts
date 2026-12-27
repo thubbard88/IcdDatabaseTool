@@ -17,7 +17,7 @@ import { sha256 } from '../src/webview/lib/sha256';
 import type { SimulationFile } from '../src/webview/lib/simulation/file';
 import { simulationFiles } from '../src/webview/lib/simulation/files';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project, SignalBinding } from '../src/webview/model/types';
+import type { Project, SignalBinding } from '../src/core/model/types';
 import { analogProject } from './analogFixture';
 import { ADL, AIRCRAFT, airData, BENCH, bind, CAS, configurations, DESKTOP, FCCA, FSW, FTI, HIL, reference, SAT, SIL, sub } from './bindingsResolverFixture';
 import { folderOf, held, scratch } from './cliFolder';

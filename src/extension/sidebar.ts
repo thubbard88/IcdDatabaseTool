@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { named } from '../storage/names';
 import { historyWaits, stepHistory } from '../webview/lib/checks';
-import type { Project } from '../webview/model/types';
+import type { Project } from '../core/model/types';
 import { countText, indexFindings, keyOf, type FindingIndex, type Ref } from './explorerFindings';
 import { EMPTY, clearRecent, pin, touch, unpin, type Memory } from './explorerMemory';
 import { sidebarTree, type Node } from './sidebarTree';

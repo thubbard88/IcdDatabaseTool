@@ -1,5 +1,5 @@
 import { keptDesign } from '../../storage/records';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { reachOf, type Reach } from './instances/preview';
 import { definitionRevision, deviceName, messageOf } from './instances/values';
 

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { jumpTo } from '../../lib/jump';
 import { lruCounts } from '../../lib/lruCounts';
 import { plural } from '../../lib/routing';
-import type { Device } from '../../model/types';
+import type { Device } from '../../../core/model/types';
 import { useProject } from '../../model/store';
 
 /** One line under the name of an LRU: what it sends and receives, each with a jump to it, and jumps to its connections and its software variables. */

@@ -1,4 +1,4 @@
-import type { Bus, CodeField, Frame, Layout, Project, Signal } from '../model/types';
+import type { Bus, CodeField, Frame, Layout, Project, Signal } from '../../core/model/types';
 import { byteOrderOf, orderDetail } from './byteOrder';
 import { assess, coarseStep, codeSpan, layoutBits, rangeOfCodes, representable } from './encoding';
 import { ownWords, type Needed } from './expected/limits';

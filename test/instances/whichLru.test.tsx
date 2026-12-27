@@ -14,7 +14,7 @@ import { useInstances } from '../../src/webview/model/instances';
 import { sampleProject } from '../../src/webview/model/sample';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { toInstances } from '../../src/webview/lib/instances/form';
 import { done, sampleDesign } from './fixtures';
 import { projectOf } from './project';

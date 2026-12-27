@@ -1,4 +1,4 @@
-import type { Layout, LayoutField } from '../model/types';
+import type { Layout, LayoutField } from '../../core/model/types';
 
 /** Turns a layout into rows of solid blocks for the message-structure graphic. */
 

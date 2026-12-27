@@ -19,7 +19,7 @@ import { navigate } from '../src/webview/lib/router';
 import { subscriptionOf } from '../src/webview/lib/sources';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../src/core/model/types';
 import { Software } from '../src/webview/screens/Software';
 import { made, seeded } from './integrationFixture';
 import { threeAdcs, withConfiguration } from './instances/fixtures';

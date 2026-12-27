@@ -14,7 +14,7 @@ import { installType, saveType } from '../src/webview/lib/interfaces';
 import { endpointsOf } from '../src/webview/lib/ports';
 import { devicesOn } from '../src/webview/lib/routing';
 import { topology } from '../src/webview/lib/topology';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import type { DeviceType, Project } from '../src/core/model/types';
 import { ADC, FCC, hardware, logical } from './addSignalFixture';
 import { fromFiles, toFiles, byHand } from './present';
 

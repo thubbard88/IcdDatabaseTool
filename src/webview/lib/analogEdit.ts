@@ -1,5 +1,5 @@
 import { settled } from '../../storage/names';
-import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Bus, Project, Realization, Signal } from '../model/types';
+import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Bus, Project, Realization, Signal } from '../../core/model/types';
 import { endKind, unitOf } from './analog';
 import { channelsOf } from './analogPolicy';
 import { attachDevice, busNameProblem, detachDevice, diagramFor } from './busEdit';

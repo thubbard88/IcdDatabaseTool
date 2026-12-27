@@ -18,7 +18,7 @@ import { mergeProjects } from '../src/webview/lib/commits';
 import { formOf, replaceSignal } from '../src/webview/lib/editSignal';
 import { signalNamed } from './puffinSignal';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { made } from './integrationFixture';
 import { servers } from './postgresServer';
 import { jsonRepository, postgresRepository } from './present';

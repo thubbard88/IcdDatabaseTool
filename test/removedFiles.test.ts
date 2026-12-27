@@ -17,7 +17,7 @@ import { addDevice, removeDevice } from '../src/webview/lib/deviceEdit';
 import { changeId } from '../src/webview/lib/diff';
 import { nextId, keepRemoved, usedIds } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { readFolder } from './folder';
 import { byHand, fromFiles, jsonRepository, readFiles, toFiles } from './present';
 import * as whole from '../src/storage/jsonFiles';

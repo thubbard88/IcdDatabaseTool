@@ -4,7 +4,7 @@ import { messagesAt } from '../../lib/lookup';
 import { Go } from '../../lib/router';
 import { sendersOf } from '../../lib/connections';
 import { busScreen, list, messageById, publishersOf, realizationsOn, roleOf } from '../../lib/routing';
-import type { Bus, Device, Project, Role } from '../../model/types';
+import type { Bus, Device, Project, Role } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { calledWithSource } from '../../lib/sources';
 

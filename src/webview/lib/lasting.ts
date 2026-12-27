@@ -1,5 +1,5 @@
 import type { Act } from '../../storage/messages';
-import type { Disposition, Project } from '../model/types';
+import type { Disposition, Project } from '../../core/model/types';
 import { editRecords } from './editRecords';
 import { allRevisions, type AnyRevision } from './instances/edit';
 import { withMarks } from './people';

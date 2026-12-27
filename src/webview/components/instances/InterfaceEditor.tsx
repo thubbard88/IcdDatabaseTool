@@ -5,7 +5,7 @@ import { addInterface, editInterface } from '../../lib/instances/revisions';
 import type { InstanceDesign, InterfaceContent, InterfaceInput, InterfaceOutput, Setting } from '../../lib/instances/types';
 import { definitionRevision, interfaceRevision, SETTINGS } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
-import type { PortType } from '../../model/types';
+import type { PortType } from '../../../core/model/types';
 import { Problems } from './Revisions';
 import { SharedEdit } from './SharedEdit';
 import './installation.css';

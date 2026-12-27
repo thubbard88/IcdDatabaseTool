@@ -1,6 +1,6 @@
 import { oneByOne, refTo } from '../../storage/names';
 import { carriedOver, namesFor, recordsBehind, referring } from '../../storage/records';
-import type { Frame, Message, Project, Realization, Role } from '../model/types';
+import type { Frame, Message, Project, Realization, Role } from '../../core/model/types';
 import { carried } from './bindings/follow';
 import { addMessage, addTransmission, messagesRead, realizationsRead, removeMessage as withoutMessage, removeTransmissions, setMessage, setRows, setTransmission } from './instances/present';
 import type { DefinitionRevision, Records } from './instances/types';

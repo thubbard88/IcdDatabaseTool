@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { currentRoute, navigate, parseHash } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { named } from '../src/storage/names';
 import { designOfStored, kept, opened } from '../src/storage/records';
 import { releaseAll } from '../src/webview/lib/instances/revisions';

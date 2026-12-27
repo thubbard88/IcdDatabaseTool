@@ -17,7 +17,7 @@ import { pathRows } from '../src/webview/lib/bindings/rows';
 import { discreteVariables } from '../src/webview/lib/discreteVariables';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 /* Issue #381, B1 to B7: what a trial of the software endpoints found. */

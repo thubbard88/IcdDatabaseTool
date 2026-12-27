@@ -1,4 +1,4 @@
-import type { CodeRange, Message, Project, Requirement, Signal } from '../model/types';
+import type { CodeRange, Message, Project, Requirement, Signal } from '../../core/model/types';
 import { nameAdvice } from './codeNames';
 import { addDefinition, connect, editDefinition } from './designEdits';
 import { NEW_SUBSYSTEM, explicitMembership, subsystemId } from './editMessage';

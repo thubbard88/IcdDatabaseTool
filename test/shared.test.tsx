@@ -16,7 +16,7 @@ import { timingPaths } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
 import { designOf } from '../src/storage/migrate';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { largeProject } from './largeProject';
 import { stored } from '../src/storage/names';
 

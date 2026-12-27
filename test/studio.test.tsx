@@ -7,7 +7,7 @@ import { navigate, parseHash, type Target } from '../src/webview/lib/router';
 import { screenLabel } from '../src/webview/lib/screens';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fixture, REF, withSignal } from './timingFixture';
 
 /* The workflow of issue #20 through the whole app: finding, comparison, frame, one edit, and back to the list. */

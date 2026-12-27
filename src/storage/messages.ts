@@ -1,4 +1,4 @@
-import type { Answer, Governed, GovernedAct, Question } from '../model/governed';
+import type { Answer, Governed, GovernedAct, Question } from '../core/model/governed';
 import type { Project } from '../model/types';
 import type { Sent } from './records';
 

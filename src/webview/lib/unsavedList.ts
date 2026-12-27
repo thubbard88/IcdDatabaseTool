@@ -1,5 +1,5 @@
 import { designOfStored, keptToShow } from '../../storage/records';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { clashWords, linesOf, namesFrom } from './changeLines';
 import { compareDesigns, kindLabel, showValue } from './changes';
 import { diff } from './diff';

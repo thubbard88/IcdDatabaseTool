@@ -1,6 +1,6 @@
 import { recordProblems } from '../../../storage/validate';
 import { builtInProtocols } from '../../../model/protocols';
-import type { BusType, DeviceType, Project, Signal } from '../../model/types';
+import type { BusType, DeviceType, Project, Signal } from '../../../core/model/types';
 import { subsystemId } from '../editMessage';
 import { SPEC } from '../editSignal';
 import { FIELDS, quoted, type Table } from '../fieldWords';

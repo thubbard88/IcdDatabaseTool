@@ -1,4 +1,4 @@
-import type { AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Basis, Project } from '../model/types';
+import type { AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Basis, Project } from '../../core/model/types';
 import { analogItems, attenuation, codesOf, compliance, conversionOf, converterProblem, endKind, loading, noiseFreeStep, readings, scalingLine, termSize, unitOf, validSpan, type AnalogItem } from './analog';
 import { errorBudget } from './analogBudget';
 import { analogPaths, timedPaths, type AnalogDelay } from './analogDelay';

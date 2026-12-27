@@ -1,4 +1,4 @@
-import type { Project, SignalBinding, SoftwareMapping } from '../../model/types';
+import type { Project, SignalBinding, SoftwareMapping } from '../../../core/model/types';
 import { once } from '../once';
 import { takesOpen } from '../sources';
 import { BUILT_IN_TARGETS } from './data';

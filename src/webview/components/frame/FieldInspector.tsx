@@ -8,7 +8,7 @@ import { Go, navigate } from '../../lib/router';
 import { receiversOf, sendersOf } from '../../lib/connections';
 import { busByName, list, messageById, plural, signalById, subscribersOf } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { Frame, Layout, Realization, Signal } from '../../model/types';
+import type { Frame, Layout, Realization, Signal } from '../../../core/model/types';
 import { KeyValue } from '../ui';
 import { Editing } from '../readOnly/Editing';
 

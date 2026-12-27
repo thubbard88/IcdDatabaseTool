@@ -8,7 +8,7 @@ import { Go } from '../../lib/router';
 import { useInstances } from '../../model/instances';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
-import type { Frame, Realization, Signal } from '../../model/types';
+import type { Frame, Realization, Signal } from '../../../core/model/types';
 import { Effect } from '../frame/FrameSettings';
 import { useUnfinished } from '../inspector/unfinished';
 import { VerdictText } from './ValueRows';

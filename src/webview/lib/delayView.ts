@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import type { AnalogDelay } from './analogDelay';
 import { hasDelay, type DelayStatus, type ReceiverDelay } from './endToEndDelay';
 import { frameAddress, frameName } from './frames';

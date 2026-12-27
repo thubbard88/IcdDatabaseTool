@@ -8,7 +8,7 @@ import { busProtocols, carriesFrames, defaultsOf, portFits, valueOf } from '../.
 import { rateSetting } from '../../lib/interfaces';
 import { endpointsOf, portLabel, protocolOf, receives as canReceive, sends as canSend } from '../../lib/ports';
 import { busByName, deviceById, list } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { Pick, Text } from '../guided/fields';
 import { Form, LruSetup, problemsIn } from '../guided/LruSetup';

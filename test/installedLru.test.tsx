@@ -7,7 +7,7 @@ import { messageOf } from '../src/webview/lib/instances/values';
 import { sampleProject } from '../src/webview/model/sample';
 import { useInstances } from '../src/webview/model/instances';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Devices } from '../src/webview/screens/Devices';
 import { installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';

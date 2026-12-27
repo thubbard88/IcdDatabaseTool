@@ -19,7 +19,7 @@ import { sha256 } from '../webview/lib/sha256';
 import { checksOf, requirementsOf } from '../webview/lib/shared';
 import { simulationFiles } from '../webview/lib/simulation/files';
 import { withBusTypes } from '../webview/lib/protocols';
-import type { Project } from '../webview/model/types';
+import type { Project } from '../core/model/types';
 import type { Output } from './output';
 import { busRef, findBaseline, type Opened } from './project';
 import { compare, EXIT, Refusal, section, type Classes, type Result } from './result';

@@ -1,4 +1,4 @@
-import type { Configuration, Device, Project, SignalBinding, SymbolList, Target } from '../../../model/types';
+import type { Configuration, Device, Project, SignalBinding, SymbolList, Target } from '../../../../core/model/types';
 import { deviceById } from '../../lookup';
 import { joins } from '../../ports';
 import { isBuiltIn } from '../data';

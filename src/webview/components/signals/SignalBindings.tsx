@@ -1,4 +1,4 @@
-import type { Project, SignalBinding, SoftwareMapping } from '../../model/types';
+import type { Project, SignalBinding, SoftwareMapping } from '../../../core/model/types';
 import { bindingsAt, signalBindingsOf } from '../../lib/bindings/bound';
 import { columnsOf, type Column } from '../../lib/bindings/columns';
 import { pathsByMessage, type SignalPath } from '../../lib/bindings/paths';

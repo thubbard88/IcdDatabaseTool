@@ -5,7 +5,7 @@ import { portLabel } from '../src/webview/lib/ports';
 import { withBusTypes } from '../src/webview/lib/protocols';
 import { carrierBuses, publishersOf, receiversOn, sendingBuses, subscribersOf } from '../src/webview/lib/routing';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Device, Project, Realization } from '../src/webview/model/types';
+import type { Device, Project, Realization } from '../src/core/model/types';
 
 const STATUS = 'ICD-MSG-0142';
 const base = sampleProject();

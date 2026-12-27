@@ -7,7 +7,7 @@ import {
   type DiscreteForm, type EndForm, type Side,
 } from '../lib/discreteEdit';
 import { list, plural } from '../lib/routing';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { Panel } from './ui';
 import './discreteEditor.css';
 import { useChanged, useUnapplied } from './Unapplied';

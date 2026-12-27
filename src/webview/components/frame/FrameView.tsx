@@ -7,7 +7,7 @@ import { usage } from '../../lib/layout';
 import { addressWords } from '../../lib/protocols';
 import { busByName, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { Frame, Layout, Message, Realization } from '../../model/types';
+import type { Frame, Layout, Message, Realization } from '../../../core/model/types';
 import { Hint } from '../Hint';
 import { calledWithSource } from '../../lib/sources';
 import { FieldTable } from './FieldTable';

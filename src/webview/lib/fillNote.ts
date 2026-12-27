@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { proposeAssignment } from './autoAssign';
 import { frameWord } from './frames';
 import { busByName, list, messageById } from './routing';

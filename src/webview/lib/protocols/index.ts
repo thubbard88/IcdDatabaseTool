@@ -1,4 +1,4 @@
-import type { Bus, BusType, Frame, Layout } from '../../model/types';
+import type { Bus, BusType, Frame, Layout } from '../../../core/model/types';
 import { bitRateFaults, invalidInput } from '../inputFaults';
 import { analog } from './analog';
 import { arinc429 } from './arinc429';

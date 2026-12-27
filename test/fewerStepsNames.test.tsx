@@ -19,7 +19,7 @@ import { navigate } from '../src/webview/lib/router';
 import { CAS, twoPaths } from './lruFirstFixture';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project, Signal } from '../src/webview/model/types';
+import type { Project, Signal } from '../src/core/model/types';
 import { toMessages } from '../src/webview/lib/instances/form';
 import { collect } from '../src/webview/lib/simulink/collect';
 import { fromFiles, toFiles } from './present';

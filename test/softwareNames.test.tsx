@@ -8,7 +8,7 @@ import { nameText, placeOfName, searchNames, softwareNames } from '../src/webvie
 import { subscriptionOf } from '../src/webview/lib/sources';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../src/core/model/types';
 import { Signals } from '../src/webview/screens/Signals';
 import { Software } from '../src/webview/screens/Software';
 import { threeAdcs } from './instances/fixtures';

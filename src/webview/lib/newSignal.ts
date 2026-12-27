@@ -1,4 +1,4 @@
-import type { Project, Signal } from '../model/types';
+import type { Project, Signal } from '../../core/model/types';
 import { snake } from './autoAssign';
 import { faultText, nameAdvice, nameFault } from './codeNames';
 import { isNumeric } from './onWire';

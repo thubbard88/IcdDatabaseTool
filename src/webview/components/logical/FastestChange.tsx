@@ -5,7 +5,7 @@ import { readNumber } from '../../lib/newSignal';
 import { useRoute } from '../../lib/router';
 import { perSecond } from '../../lib/sampling';
 import { useProject } from '../../model/store';
-import type { Signal } from '../../model/types';
+import type { Signal } from '../../../core/model/types';
 import { useUnfinished } from '../inspector/unfinished';
 import './logical.css';
 import { useUnapplied } from '../Unapplied';

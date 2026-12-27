@@ -9,7 +9,7 @@ import { pathsOfLru } from '../src/webview/lib/bindings/paths';
 import { resolve } from '../src/webview/lib/bindings/resolve';
 import { pathRows } from '../src/webview/lib/bindings/rows';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 /* What makes a name quick to enter where there are many LRUs (issue 373): the design is not worked out anew for it. */

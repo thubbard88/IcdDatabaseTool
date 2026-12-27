@@ -32,7 +32,7 @@ import { calledWithSource } from '../lib/sources';
 import { useView } from '../lib/useView';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
-import type { Device, Message, Project, Role } from '../model/types';
+import type { Device, Message, Project, Role } from '../../core/model/types';
 import { refusal, whyNot } from '../lib/subscribeGuard';
 import { UnresolvedNeeds } from '../components/installed/Unresolved';
 import { Editing, useReadOnly } from '../components/readOnly/Editing';

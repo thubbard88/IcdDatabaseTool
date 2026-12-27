@@ -4,9 +4,9 @@ import { install, transmit, wire } from '../src/webview/lib/instances/installati
 import { addDefinition, addInterface } from '../src/webview/lib/instances/revisions';
 import type { Edited, InstanceDesign, InterfaceInput } from '../src/webview/lib/instances/types';
 import type { Unit } from '../src/webview/lib/expected/source';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { asBus } from '../src/webview/lib/eligibility';
-import type { Bus, DeviceType, Frame, PortType, Project, Signal } from '../src/webview/model/types';
+import type { Bus, DeviceType, Frame, PortType, Project, Signal } from '../src/core/model/types';
 import { done, giver } from './instances/fixtures';
 
 /** One sender, one receiver, and what each of them has written down (issue #374). All made up. */

@@ -15,7 +15,7 @@ import { runChecks } from '../src/webview/lib/checks';
 import { heads, historyProblems, identityOf, labelOf, mergeProjects } from '../src/webview/lib/commits';
 import { changeId, conflictId, diff, revertChanges } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Design, Project } from '../src/webview/model/types';
+import type { Design, Project } from '../src/core/model/types';
 import { fromFiles, jsonRepository, toFiles } from './present';
 
 const DATE = '2026-01-02T03:04:05Z';

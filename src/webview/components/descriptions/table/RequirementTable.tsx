@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Signal } from '../../../model/types';
+import type { Signal } from '../../../../core/model/types';
 import { changeRequirements, REQUIREMENTS, stored, without, type ReqCells, type ReqKey } from '../../../lib/descriptions/table/requirements';
 import { applied } from '../../../lib/openEdits';
 import { plural, signalById } from '../../../lib/routing';

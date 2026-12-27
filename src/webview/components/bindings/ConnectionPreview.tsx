@@ -10,7 +10,7 @@ import { DiscreteChain } from './DiscreteChain';
 import { sentBy } from '../../lib/connections';
 import { useNarrow } from '../../lib/panel';
 import { Go } from '../../lib/router';
-import type { Configuration, Device, Project } from '../../model/types';
+import type { Configuration, Device, Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { ObserverBranches } from './ObserverBranches';
 

@@ -5,7 +5,7 @@ import { changeTarget, removeTarget, type Edited } from '../../lib/bindings/edit
 import { Go, navigate } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { Project, Target } from '../../model/types';
+import type { Project, Target } from '../../../core/model/types';
 import { DraftInput } from '../bindings/DraftInput';
 import { RecorderNames } from '../bindings/RecorderNames';
 import { Editing } from '../readOnly/Editing';

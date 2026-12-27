@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import type { AnalogEnd, Project } from '../../model/types';
+import type { AnalogEnd, Project } from '../../../core/model/types';
 import { endKind } from '../../lib/analog';
 import { linkable, linkProblem, type NewLink } from '../../lib/analogEdit';
 import { messageById, publishersOf, subscribersOf } from '../../lib/routing';

@@ -4,7 +4,7 @@ import { analogCode } from '../src/webview/lib/analogCode';
 import type { Integration } from '../src/webview/lib/bindings/data';
 import { connectionPlan } from '../src/webview/lib/bindings/plan/build';
 import { sampleProject } from '../src/webview/model/sample';
-import type { AnalogChannel, Project } from '../src/webview/model/types';
+import type { AnalogChannel, Project } from '../src/core/model/types';
 import { A, analogProject, B, channelOf, editChannel } from './analogFixture';
 import { FSW } from './bindingsResolverFixture';
 

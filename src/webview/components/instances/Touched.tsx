@@ -4,7 +4,7 @@ import { touchedBy, type TouchedLru } from '../../lib/instances/touched';
 import type { InstanceDesign } from '../../lib/instances/types';
 import { interfaceRevision } from '../../lib/instances/values';
 import { plural } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import './touched.css';
 
 /** LRUs listed before "Show all", and lines of one kind shown of one LRU. */

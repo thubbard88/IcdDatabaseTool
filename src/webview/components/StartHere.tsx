@@ -8,11 +8,11 @@ import { beginSheets } from '../lib/sheets/session';
 import { FIRST_ACTION, STEPS } from '../lib/steps';
 import { useView } from '../lib/useView';
 import { host } from '../model/host';
-import { isEmptyDesign, isEmptyProject } from '../model/empty';
+import { isEmptyDesign, isEmptyProject } from '../../core/model/empty';
 import { exampleProject } from '../model/sample';
 import { redundantExample } from '../model/sampleRedundant';
 import { useProject } from '../model/store';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { Editing } from './readOnly/Editing';
 
 interface Need {

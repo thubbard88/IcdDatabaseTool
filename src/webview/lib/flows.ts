@@ -1,4 +1,4 @@
-import type { Message, Project } from '../model/types';
+import type { Message, Project } from '../../core/model/types';
 import { pathsBetween, withRecordsOf } from './connections';
 import { forReading } from './designEdits';
 import { evaluateRoute, type RouteStatus } from './interfaces';

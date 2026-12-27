@@ -6,7 +6,7 @@ import { isObserver } from '../../lib/bindings/edit';
 import { isDiscrete, isNoPath, rowText } from '../../lib/bindings/rows';
 import type { TableCell } from '../../lib/bindings/table';
 import { nameText, type Waiting } from '../../lib/bindings/waiting';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { DraftInput } from '../bindings/DraftInput';
 import { boxAt } from '../bindings/useDrafts';
 import { Breaks } from '../Name';

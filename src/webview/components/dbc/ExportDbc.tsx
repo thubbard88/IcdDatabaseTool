@@ -5,7 +5,7 @@ import { writeBytes } from '../../lib/dbc/text';
 import { list, plural } from '../../lib/routing';
 import { saveBytes } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
-import type { Bus } from '../../model/types';
+import type { Bus } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { UntilChecked } from '../UntilChecked';
 

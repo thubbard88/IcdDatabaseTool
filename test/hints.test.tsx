@@ -14,7 +14,7 @@ import { saveBusType } from '../src/webview/lib/busTypes';
 import { busByName } from '../src/webview/lib/routing';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { BusType, Frame, Project } from '../src/webview/model/types';
+import type { BusType, Frame, Project } from '../src/core/model/types';
 import { Connections } from '../src/webview/screens/Connections';
 
 /** Every setting that any protocol declares, and those the example adds. */

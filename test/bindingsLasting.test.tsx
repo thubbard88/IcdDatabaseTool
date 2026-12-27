@@ -9,7 +9,7 @@ import type { Handover, ToHost, ToWebview } from '../src/storage/messages';
 import { stored } from '../src/storage/names';
 import { addConfiguration } from '../src/webview/lib/bindings/edit';
 import { fromText } from '../src/webview/lib/delta';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { writeFolder } from './folder';
 import { made, seeded } from './integrationFixture';
 import { checked, jsonRepository, toFiles } from './present';

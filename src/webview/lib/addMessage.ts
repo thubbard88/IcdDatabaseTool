@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { emptyMessage, emptySignal, freshId, newMessageProblems, readRequirements, withLogical, type MessageForm } from './addSignal';
 import { encodingBasis, type Draft as SignalDraft } from './addSignalFrames';
 import { checkRoutes, routeProblems, type RouteCheck } from './addSignalRoutes';

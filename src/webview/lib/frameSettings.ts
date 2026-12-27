@@ -1,4 +1,4 @@
-import type { Bus, Frame, Layout, Project, Realization } from '../model/types';
+import type { Bus, Frame, Layout, Project, Realization } from '../../core/model/types';
 import { busBounds, estimateBasis, type BusBound } from './busBound';
 import { busLoad } from './busLoad';
 import { withRecordsOf } from './connections';

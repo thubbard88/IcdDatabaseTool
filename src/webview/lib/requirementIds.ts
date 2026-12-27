@@ -1,7 +1,7 @@
 import { designRead, keptDesign } from '../../storage/records';
 import { codesToTellApart } from '../../storage/requirementCodes';
 import { namedDesign, stored } from '../../storage/names';
-import type { Design, Project } from '../model/types';
+import type { Design, Project } from '../../core/model/types';
 import { baselineDesign } from './baselines';
 import { designAt } from './changes';
 import { pendingCount } from './shared';

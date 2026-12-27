@@ -1,5 +1,5 @@
 import { analogCode, type AnalogCodeMessage } from './analogCode';
-import type { Bus, Frame, Project, Realization, Signal } from '../model/types';
+import type { Bus, Frame, Project, Realization, Signal } from '../../core/model/types';
 import { byteOrderOf, orderComment } from './byteOrder';
 import { recordsOf } from './codeInstances';
 import { enumClash, enumEntries, namedEnum, sameEnum } from './codeEnums';

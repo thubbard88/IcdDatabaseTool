@@ -19,7 +19,7 @@ import { belongTo, navigate, travel, useHistory } from '../src/webview/lib/route
 import { mappingFor } from '../src/webview/lib/sources';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../src/core/model/types';
 import { ADL, airData, bind, CAS, FCCA, FCCB, FTI, HIL, SAT, sub, TARGETS } from './bindingsResolverFixture';
 import { big } from './manySignals';
 

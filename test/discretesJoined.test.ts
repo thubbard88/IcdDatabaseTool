@@ -9,7 +9,7 @@ import { endpointRows, listStanding } from '../src/webview/lib/bindings/endpoint
 import { resolve } from '../src/webview/lib/bindings/resolve';
 import { withDiscreteName } from '../src/webview/lib/discreteVariables';
 import { sampleProject } from '../src/webview/model/sample';
-import type { ListedSymbol, Project } from '../src/webview/model/types';
+import type { ListedSymbol, Project } from '../src/core/model/types';
 import { made, seeded } from './integrationFixture';
 
 /* The variables of discretes (#338) together with lists of names (#339) and with every count of open variables. */

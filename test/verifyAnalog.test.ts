@@ -3,7 +3,7 @@ import { codesOf } from '../src/webview/lib/analog';
 import { errorBudget } from '../src/webview/lib/analogBudget';
 import { analogChecks } from '../src/webview/lib/analogChecks';
 import { deliveriesOf } from '../src/webview/lib/delivered';
-import type { AnalogChannel, Signal } from '../src/webview/model/types';
+import type { AnalogChannel, Signal } from '../src/core/model/types';
 import { analogProject, channelA, surfaceSignal } from './analogFixture';
 import { convert, rootSum, worstSum } from './reference/signals';
 

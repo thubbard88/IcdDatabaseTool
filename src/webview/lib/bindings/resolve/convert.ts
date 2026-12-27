@@ -1,4 +1,4 @@
-import type { Signal, SignalBinding } from '../../../model/types';
+import type { Signal, SignalBinding } from '../../../../core/model/types';
 import { conversion, fits, inverse } from '../../units';
 import type { Code, Level, Line, Variable } from './types';
 

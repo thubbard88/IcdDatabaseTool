@@ -1,5 +1,5 @@
 import { designRead, keptDesign, type AnyDesign } from '../../storage/records';
-import type { Design, Project } from '../model/types';
+import type { Design, Project } from '../../core/model/types';
 import { groupChanges, type ChangedItem } from './changes';
 import { DESIGN_KEYS } from '../../storage/validate';
 import { diff, keyOf, valueAt, type Change } from './diff';

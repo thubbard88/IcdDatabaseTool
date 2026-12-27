@@ -1,4 +1,4 @@
-import type { Device, Project } from '../model/types';
+import type { Device, Project } from '../../core/model/types';
 import type { InterfaceDefinition, MessageDefinition, PublishedMessage, Records, RevisionHead } from './instances/types';
 import { once } from './once';
 

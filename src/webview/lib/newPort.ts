@@ -1,4 +1,4 @@
-import type { Bus, DeviceType, PortType, Project } from '../model/types';
+import type { Bus, DeviceType, PortType, Project } from '../../core/model/types';
 import { deviceById, list } from './routing';
 import { busVariant, endpointsOf, rateText, typeOf } from './ports';
 import { singleTransmitter } from './protocols';

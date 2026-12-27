@@ -9,7 +9,7 @@ import { replaceFile } from '../src/storage/jsonRepository';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { stored } from '../src/storage/names';
 import { historyProblems } from '../src/webview/lib/commits';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { editDefinition } from '../src/webview/lib/instances/revisions';
 import type { InstanceDesign } from '../src/webview/lib/instances/types';
 import { onTopOf } from '../src/webview/lib/lasting';

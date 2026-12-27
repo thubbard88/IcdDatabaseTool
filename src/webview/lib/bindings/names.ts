@@ -1,4 +1,4 @@
-import type { Project, SignalBinding } from '../../model/types';
+import type { Project, SignalBinding } from '../../../core/model/types';
 import { inFileName } from '../baselines';
 import { csvRows } from '../csv';
 import { signalById } from '../lookup';

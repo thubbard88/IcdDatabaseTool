@@ -1,4 +1,4 @@
-import type { Device, Message, Project } from '../model/types';
+import type { Device, Message, Project } from '../../core/model/types';
 import { grouped, hasWords, wordsOf, type Group } from './catalogue';
 import { deviceRows } from './deviceCatalogue';
 import type { Family, Member, Members } from './instances/families';

@@ -9,7 +9,7 @@ import { pathRows } from '../src/webview/lib/bindings/rows';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project, SignalBinding, Target } from '../src/webview/model/types';
+import type { Project, SignalBinding, Target } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 /** Found in the review of issue #373, package P2: copies that lost names without a word, and where the focus goes. */

@@ -9,7 +9,7 @@ import { designOf } from '../src/storage/migrate';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { stored } from '../src/storage/names';
 import { stopTransmitting, transmit } from '../src/webview/lib/designEdits';
-import type { Project, Realization, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, Realization, SoftwareMapping } from '../src/core/model/types';
 import { ADL, airData, bind, CAS, FCCA, HIL, sub, TARGETS } from './bindingsResolverFixture';
 import { held } from './cliFolder';
 import { writeFolder } from './folder';

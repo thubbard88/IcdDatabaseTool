@@ -1,4 +1,4 @@
-import type { AnalogChannel } from '../../../model/types';
+import type { AnalogChannel } from '../../../../core/model/types';
 
 /**
  * What the resolver finds (docs/design/signal-bindings.md, section 8). Records are referred to by their permanent IDs,

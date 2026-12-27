@@ -6,7 +6,7 @@ import { DELAY_HELP } from '../../lib/hints';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
-import type { Message, Signal } from '../../model/types';
+import type { Message, Signal } from '../../../core/model/types';
 import { calledWithSource } from '../../lib/sources';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';

@@ -7,7 +7,7 @@ import { typeOf } from '../webview/lib/ports';
 import { requiredDeliveries } from '../webview/lib/deliveries';
 import { refKey } from '../webview/lib/timingSelection';
 import { unresolvedOf } from '../webview/lib/unresolved';
-import type { Project } from '../webview/model/types';
+import type { Project } from '../core/model/types';
 import { named } from '../storage/names';
 import { FIRST, objectIndex, type Entry, type Kind, type ObjectIndex, type Place } from '../webview/lib/objectIndex';
 import { localDay } from '../webview/lib/day';

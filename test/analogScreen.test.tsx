@@ -12,7 +12,7 @@ import { impactOf } from '../src/webview/lib/impact';
 import { topology } from '../src/webview/lib/topology';
 import { changeId } from '../src/webview/lib/diff';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { A, analogProject, B, channelOf, editChannel, editReceiver, surfaceSignal, trimSignal } from './analogFixture';
 import { fromFiles, toFiles } from './present';
 import { snapshotRead } from '../src/storage/records';

@@ -4,4 +4,4 @@
  * in src/webview/model/types.ts; docs/design/storage-backends.md says how to
  * move them here.
  */
-export type * from '../webview/model/types';
+export type * from '../core/model/types';

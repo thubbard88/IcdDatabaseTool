@@ -1,5 +1,5 @@
 import { keptDesign, sumsBefore } from '../../storage/records';
-import type { ApprovalRecord, Baseline, Project } from '../model/types';
+import type { ApprovalRecord, Baseline, Project } from '../../core/model/types';
 
 /**
  * Whether a missing approval stops a release. The rule and the list of

@@ -1,4 +1,4 @@
-import type { Device, DeviceType, PortType, Project } from '../model/types';
+import type { Device, DeviceType, PortType, Project } from '../../core/model/types';
 import { freshId, readNumber } from './addSignal';
 import type { Finding } from './checks';
 import { deviceNameProblem } from './deviceEdit';

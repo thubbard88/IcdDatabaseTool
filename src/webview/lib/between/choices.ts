@@ -1,4 +1,4 @@
-import type { Bus, Project } from '../../model/types';
+import type { Bus, Project } from '../../../core/model/types';
 import type { DefinitionRevision, InstanceDesign, InstalledDevice, InterfaceInput, InterfaceRevision } from '../instances/types';
 import { definitionRevision, deviceName, deviceOf, inputIsTaken, interfaceRevision } from '../instances/values';
 import { expectedText } from '../expected/carriers';

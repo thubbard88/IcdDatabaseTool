@@ -1,4 +1,4 @@
-import type { Bus, Frame, Project, Realization } from '../model/types';
+import type { Bus, Frame, Project, Realization } from '../../core/model/types';
 import { framesSent, frameGap, invalidInputs } from './busLoad';
 import { sendersOf } from './connections';
 import { addressProblem, frameAddress, parseAddress } from './frames';

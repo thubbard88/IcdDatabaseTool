@@ -3,7 +3,7 @@ import { enterWord, fullCode, joinedWord, keptSsm, SDI_USUAL, ssmUsual, wordEdit
 import type { InstanceView } from '../../lib/instances/view';
 import { emptyForm, isNumeric, type Problems } from '../../lib/newSignal';
 import { EntryForm, firstMessage, type EntryAs, type EntryProps } from './EntryForm';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Field } from './Field';
 import { unstatedText } from './Required';
 import { SignalChoice } from './SignalChoice';

@@ -1,5 +1,5 @@
 import { busNamespace } from '../codegen';
-import type { Bus } from '../../model/types';
+import type { Bus } from '../../../core/model/types';
 import { runs } from './cCodec';
 import { byCount, cleanText, incompleteText, quoted as text, type Identity } from './text';
 import { isPlain, type WireBus, type WireField } from './wireFrames';

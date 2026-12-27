@@ -7,7 +7,7 @@ import { addConfiguration, addTarget, changeTarget, setSymbolList } from '../src
 import { pathRows } from '../src/webview/lib/bindings/rows';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 /* "List of names" on the page of an endpoint, and what it marks in the cells (issue 339). */

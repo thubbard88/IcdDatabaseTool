@@ -5,7 +5,7 @@ import { countedAs, layoutRows, position, rowsAround } from '../../lib/layout';
 import { Go } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import { shade } from '../../lib/shade';
-import type { Bus, Frame, Layout, LayoutField, Message, Realization } from '../../model/types';
+import type { Bus, Frame, Layout, LayoutField, Message, Realization } from '../../../core/model/types';
 import { PayloadMap } from './PayloadMap';
 import './frame.css';
 

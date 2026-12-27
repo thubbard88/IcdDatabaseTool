@@ -1,4 +1,4 @@
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { allTargets } from './data';
 import { changeTarget, type Edited } from './edit';
 

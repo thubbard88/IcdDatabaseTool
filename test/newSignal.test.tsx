@@ -11,7 +11,7 @@ import { addSignal, bracketed, emptyForm, formProblems, nextSignalId, signalOf, 
 import { sampleProject } from '../src/webview/model/sample';
 import { Changes } from '../src/webview/screens/Changes';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { named } from '../src/storage/names';
 import { checksum } from '../src/model/keys';
 import { jsonRepository } from './present';

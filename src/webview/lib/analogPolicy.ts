@@ -1,4 +1,4 @@
-import type { AnalogChannel, Basis, Project, Realization } from '../model/types';
+import type { AnalogChannel, Basis, Project, Realization } from '../../core/model/types';
 
 /**
  * Choices the project has still to confirm, each in this one place so that a

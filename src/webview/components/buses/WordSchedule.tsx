@@ -9,7 +9,7 @@ import { list, plural, signalById } from '../../lib/routing';
 import type { Schedule, ScheduleRow } from '../../lib/schedule';
 import { calledWithSource } from '../../lib/sources';
 import { useProject } from '../../model/store';
-import type { Bus } from '../../model/types';
+import type { Bus } from '../../../core/model/types';
 import { ChipGroup } from '../ui';
 import './wordSchedule.css';
 

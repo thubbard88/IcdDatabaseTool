@@ -7,7 +7,7 @@ import { editRecords } from '../src/webview/lib/editRecords';
 import { navigate } from '../src/webview/lib/router';
 import { useInstances } from '../src/webview/model/instances';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { withInputs } from './instances/withInputs';
 import { inStore } from './instances/withView';
 import { A429_BUSES, FCC_NAMES, installed } from './lruFirstFixture';

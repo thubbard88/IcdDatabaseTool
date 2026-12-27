@@ -6,7 +6,7 @@ import { busScreen, list, plural } from '../../lib/routing';
 import { shade } from '../../lib/shade';
 import { calledWithSource } from '../../lib/sources';
 import { useProject } from '../../model/store';
-import type { Device, Message } from '../../model/types';
+import type { Device, Message } from '../../../core/model/types';
 import { Level, Panel } from '../ui';
 import './connections.css';
 

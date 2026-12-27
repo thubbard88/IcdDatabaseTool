@@ -1,5 +1,5 @@
 import { keptDesign } from '../../storage/records';
-import type { DeviceType, Project } from '../model/types';
+import type { DeviceType, Project } from '../../core/model/types';
 import type { InterfaceRevision } from './instances/types';
 import { ofSignals } from './bindings/data';
 import { placeOf } from './bindings/paths';

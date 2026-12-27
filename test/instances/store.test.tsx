@@ -1,11 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { emptyProject } from '../../src/webview/model/empty';
+import { emptyProject } from '../../src/core/model/empty';
 import { editRecords } from '../../src/webview/lib/editRecords';
 import { useInstances } from '../../src/webview/model/instances';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { named } from '../../src/storage/names';
 import { opened } from '../../src/storage/records';
 import type { StoredProject } from '../../src/storage/storedProject';

@@ -6,7 +6,7 @@ import type { ReceiverDelay } from '../../lib/endToEndDelay';
 import { outcomeTone } from '../../lib/timing';
 import { governs, sideOf } from '../../lib/timingCandidate';
 import { refKey, type PathRef } from '../../lib/timingSelection';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { ErrorCell } from '../DelayTable';
 import { CompareTable, total } from '../timing/CompareTable';
 import { DelayBars } from '../timing/DelayBars';

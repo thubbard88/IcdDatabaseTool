@@ -1,5 +1,5 @@
 import { neededOn, ownWords } from './expected/limits';
-import type { Bus, Frame, Project, Realization, Signal } from '../model/types';
+import type { Bus, Frame, Project, Realization, Signal } from '../../core/model/types';
 import { channelsOf } from './analogPolicy';
 import { setFrame } from './designEdits';
 import { rateEnough } from './endToEndDelay';

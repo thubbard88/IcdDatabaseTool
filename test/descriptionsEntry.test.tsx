@@ -8,9 +8,9 @@ import { releaseTogether } from '../src/webview/lib/instances/interfaceEdit';
 import { editRecords } from '../src/webview/lib/editRecords';
 import { frameAddress } from '../src/webview/lib/frames';
 import { navigate } from '../src/webview/lib/router';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { ADAHRS, described, installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 

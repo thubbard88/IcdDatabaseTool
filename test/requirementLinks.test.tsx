@@ -8,7 +8,7 @@ import { signalRequirements } from '../src/webview/lib/requirements';
 import { sampleProject } from '../src/webview/model/sample';
 import { AskLeave } from '../src/webview/components/Unapplied';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Changes } from '../src/webview/screens/Changes';
 import { Messages } from '../src/webview/screens/Messages';
 import { fromFiles, toFiles } from './present';

@@ -18,7 +18,7 @@ import { simulationFiles } from '../src/webview/lib/simulation/files';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Frame, Project, Signal } from '../src/webview/model/types';
+import type { Frame, Project, Signal } from '../src/core/model/types';
 import { entered, SENT_HZ, STEP, type Needs } from './enteredFixture';
 import { readPdf } from './pdfReader';
 import { fromFiles, toFiles } from './present';

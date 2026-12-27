@@ -20,7 +20,7 @@ import { valueRows } from '../../src/webview/lib/bindings/rows';
 import { unresolvedOf } from '../../src/webview/lib/unresolved';
 import { sampleProject } from '../../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project, SoftwareMapping } from '../../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../../src/core/model/types';
 import { Signals } from '../../src/webview/screens/Signals';
 import { Software } from '../../src/webview/screens/Software';
 import { Timing } from '../../src/webview/screens/Timing';

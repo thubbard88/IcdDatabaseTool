@@ -11,7 +11,7 @@ import { catalogueRows, softwareFor, userOf } from '../src/webview/lib/signalCat
 import { applyCsv, mappingsToCsv } from '../src/webview/lib/softwareCsv';
 import { searchNames, whereOf } from '../src/webview/lib/softwareNames';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../src/core/model/types';
 import { Software } from '../src/webview/screens/Software';
 import { airData, CAS, FCCA, FSW } from './bindingsResolverFixture';
 import { fromFiles, toFiles } from './present';

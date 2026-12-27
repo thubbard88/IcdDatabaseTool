@@ -7,7 +7,7 @@ import { NOT_SUBSCRIBED } from '../src/webview/lib/subscribeGuard';
 import { publishersOf, subscribersOf } from '../src/webview/lib/routing';
 import { runChecks } from '../src/webview/lib/checks';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Layout, Project } from '../src/webview/model/types';
+import type { Layout, Project } from '../src/core/model/types';
 import { hardware } from './addSignalFixture';
 import { CHOICES } from './dbcFixture';
 

@@ -1,4 +1,4 @@
-import type { Answer, Governed, GovernedAct, GovernedEvent, HeldRight, Question, Refusal, Right } from '../model/governed';
+import type { Answer, Governed, GovernedAct, GovernedEvent, HeldRight, Question, Refusal, Right } from '../core/model/governed';
 import { checksum } from '../model/keys';
 import type { InstanceDesign } from '../model/instances';
 import type { ApprovalRecord, Baseline } from '../model/types';

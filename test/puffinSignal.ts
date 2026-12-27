@@ -1,4 +1,4 @@
-import type { Project, Signal } from '../src/webview/model/types';
+import type { Project, Signal } from '../src/core/model/types';
 
 /** The signal of that name that is in use. */
 export const signalNamed = (p: Project, name: string): Signal => {

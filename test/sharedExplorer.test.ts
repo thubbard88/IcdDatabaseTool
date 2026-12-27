@@ -11,7 +11,7 @@ import { nameOf, placeText } from '../src/webview/lib/selection';
 import { addressOf, missingParts } from '../src/webview/lib/targets';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { sampleDesign } from './instances/fixtures';
 import { largeProject } from './largeProject';
 

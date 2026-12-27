@@ -10,9 +10,9 @@ import { ABOUT, GROUPS, type ScreenEntry } from '../webview/lib/screens';
 import { pinOf, revisionIn, sharedOf } from '../webview/lib/sharedRecords';
 import { publishedBy, sourceOf } from '../webview/lib/sources';
 import { countText, keyOf, type Counts, type FindingIndex, type Kind, type Ref } from './explorerFindings';
-import { isEmptyProject } from '../webview/model/empty';
+import { isEmptyProject } from '../core/model/empty';
 import type { DefinitionRevision, InterfaceRevision } from '../webview/lib/instances/types';
-import type { Bus, Discrete, DiscreteLink, Device, Message, Project, Realization } from '../webview/model/types';
+import type { Bus, Discrete, DiscreteLink, Device, Message, Project, Realization } from '../core/model/types';
 
 /** What the side bar shows: the screens, what is pinned and recent, then the logical and the physical architecture and the places to review it. */
 export interface Node {

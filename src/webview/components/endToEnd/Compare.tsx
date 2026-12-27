@@ -5,7 +5,7 @@ import { requiredFigure } from '../../lib/origin';
 import { Go } from '../../lib/router';
 import { delayText, marginText } from '../../lib/timing';
 import { VERDICT } from '../../lib/verdict';
-import type { Project, Signal } from '../../model/types';
+import type { Project, Signal } from '../../../core/model/types';
 import { Why } from '../installed/Why';
 import { Panel } from '../ui';
 import { sentOf } from './Characteristics';

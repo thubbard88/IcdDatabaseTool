@@ -1,4 +1,4 @@
-import type { Frame, PortType, Project, Signal } from '../../model/types';
+import type { Frame, PortType, Project, Signal } from '../../../core/model/types';
 import { buildPlan, type Plan } from '../addMessagePlan';
 import { dbcBits, emptyLayout, sameBits } from '../dbc/bits';
 import { encodingBasis, type RawType } from '../addSignalFrames';

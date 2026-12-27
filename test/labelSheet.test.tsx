@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { designOfStored, kept } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
 import { pastedRows, readPaste } from '../src/webview/lib/descriptions/table/paste';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { FILES } from '../src/webview/lib/files';
 import { saveType } from '../src/webview/lib/interfaces';
 import { navigate } from '../src/webview/lib/router';
@@ -12,7 +12,7 @@ import { propose } from '../src/webview/lib/sheets/mapping';
 import { labelSheetsOf } from '../src/webview/lib/sheets/labelSheet';
 import { sheetGuide } from '../src/webview/lib/sheets/session';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import type { DeviceType, Project } from '../src/core/model/types';
 import { puffin } from './puffin';
 import { csvOf } from './sheetFixture';
 

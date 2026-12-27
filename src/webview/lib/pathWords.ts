@@ -1,4 +1,4 @@
-import type { Design } from '../model/types';
+import type { Design } from '../../core/model/types';
 import { frameAddress } from './frames';
 
 /** The physical path of a name, in words: "CAN-A 0x18F". */

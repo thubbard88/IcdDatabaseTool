@@ -8,7 +8,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { fixRequirementIds } from '../src/webview/lib/requirementIds';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 const saveFile = vi.hoisted(() => vi.fn());
 vi.mock('../src/webview/lib/saveFile', async (original) => ({ ...(await original<object>()), saveFile }));

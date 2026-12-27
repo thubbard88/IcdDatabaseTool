@@ -1,4 +1,4 @@
-import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, Basis, Bus, Message, Project, Realization, SamplingMethod, Signal, StatedSpan } from '../model/types';
+import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, Basis, Bus, Message, Project, Realization, SamplingMethod, Signal, StatedSpan } from '../../core/model/types';
 import { analogItems, type AnalogItem } from './analog';
 import { isLimit } from './analogPolicy';
 import { against, hasDelay, NO_SPECIFIED_DELAY, slowText, tooSlow, type Outcome } from './endToEndDelay';

@@ -10,7 +10,7 @@ import { plural } from '../../lib/routing';
 import { ROWS_LEFT_OUT } from '../../lib/sheets/planner';
 import { navigate, type Target } from '../../lib/router';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { PreviewConflicts, PreviewCounts, PreviewKept, PreviewNotes, PreviewRows } from '../guided/ImportPreview';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';

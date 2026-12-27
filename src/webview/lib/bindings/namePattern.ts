@@ -1,4 +1,4 @@
-import type { Signal, SoftwareMapping } from '../../model/types';
+import type { Signal, SoftwareMapping } from '../../../core/model/types';
 import { refusedName } from '../codeNames';
 import { fits } from '../units';
 import type { SignalPath } from './paths';

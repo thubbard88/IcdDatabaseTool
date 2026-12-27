@@ -1,4 +1,4 @@
-import type { Bus } from '../../model/types';
+import type { Bus } from '../../../core/model/types';
 import { asBus } from '../eligibility';
 import { addressProblem, addressWords, valueOf } from '../protocols';
 import { acceptsMessage } from '../expected/source';

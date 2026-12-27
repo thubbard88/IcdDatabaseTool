@@ -6,7 +6,7 @@ import { sidebarTree, type Node } from '../src/extension/sidebarTree';
 import { runChecks } from '../src/webview/lib/checks';
 import { named } from '../src/storage/names';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 const kids = (n: Node) => n.children?.() ?? [];
 const walk = (nodes: Node[]): Node[] => nodes.flatMap((n) => [n, ...walk(kids(n))]);

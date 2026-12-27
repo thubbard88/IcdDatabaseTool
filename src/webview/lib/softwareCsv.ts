@@ -1,4 +1,4 @@
-import type { Project, SoftwareMapping } from '../model/types';
+import type { Project, SoftwareMapping } from '../../core/model/types';
 import { deviceMessages } from './coverage';
 import { csvRows, toCsv } from './csv';
 import { allTargets, BUILT_IN_TARGETS } from './bindings/data';

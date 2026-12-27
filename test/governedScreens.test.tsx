@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { createElement, type ComponentType } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import type { Answers, GivenApproval, Governed, GovernedAct, Question } from '../src/model/governed';
+import type { Answers, GivenApproval, Governed, GovernedAct, Question } from '../src/core/model/governed';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { UnreachableError, ConflictError, type Access, type ProjectRepository, type Stored } from '../src/storage/repository';
 import { candidateOf } from '../src/webview/lib/baselines';
@@ -11,7 +11,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { acceptWarning } from '../src/webview/lib/dispositions';
 import { runChecks } from '../src/webview/lib/checks';
 import { ACCOUNT, BEFORE, PROTECTED, PROTECTION, RECORDED, standingSaid } from '../src/webview/lib/governed';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { releasable } from './releaseFixture';
 
 /** The screens of a governed project against a made-up server. See governedPage.test.tsx for the store and the host. */

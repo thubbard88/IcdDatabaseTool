@@ -1,4 +1,4 @@
-import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal } from '../model/types';
+import type { Bus, CodeField, Frame, Layout, LayoutField, Message, Project, Realization, Signal } from '../../core/model/types';
 import { BNR_DATA_BITS, bnrFields, sizeBnr, type BnrSize } from './bnr';
 import { busLoad, limitText } from './busLoad';
 import { replaceTransmission, stopTransmitting, transmit } from './designEdits';

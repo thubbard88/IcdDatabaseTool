@@ -7,7 +7,7 @@ import { frameText } from '../../lib/receives';
 import { Go, type ComeBack } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { messageText } from '../../lib/sources';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import './wire.css';
 
 const LOOK: Record<RowVerdict, string> = { Match: 'ok', Compatible: 'ok', Mismatch: 'error', Unassessed: 'warn' };

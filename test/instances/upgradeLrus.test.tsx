@@ -12,7 +12,7 @@ import { upgradeGuide } from '../../src/webview/lib/upgradeLrusSession';
 import { sampleProject } from '../../src/webview/model/sample';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { done, giver } from './fixtures';
 
 /* Change message step by step: a new revision of a message, its interfaces and its LRUs, as one edit. */

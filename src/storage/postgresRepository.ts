@@ -1,4 +1,4 @@
-import type { Answer, GovernedAct, Question } from '../model/governed';
+import type { Answer, GovernedAct, Question } from '../core/model/governed';
 import type { InstanceDesign } from '../model/instances';
 import type { StoredProject } from './storedProject';
 import { tidied } from '../model/integration';

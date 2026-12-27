@@ -10,7 +10,7 @@ import { stored } from '../src/storage/names';
 import { keptDesign } from '../src/storage/records';
 import { historyProblems } from '../src/webview/lib/commits';
 import { fromText } from '../src/webview/lib/delta';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { writeFolder } from './folder';
 import { threeAdcs, type Scenario } from './instances/fixtures';
 import { projectOf } from './instances/project';

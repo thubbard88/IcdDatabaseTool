@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { localDay } from '../src/webview/lib/day';
 import { signedBy } from '../src/webview/lib/dispositions';
-import type { Disposition } from '../src/webview/model/types';
+import type { Disposition } from '../src/core/model/types';
 import { moment } from '../src/webview/lib/people';
 import { Shell } from '../src/webview/App';
 import { navigate } from '../src/webview/lib/router';

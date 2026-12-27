@@ -4,7 +4,7 @@ import { runChecks } from '../src/webview/lib/checks';
 import { wirePort } from '../src/webview/lib/interfaces';
 import { endpointsOf, wiringFaults } from '../src/webview/lib/ports';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Port, Project } from '../src/webview/model/types';
+import type { Port, Project } from '../src/core/model/types';
 
 const BUS = 'A429-TX3';
 const tx = { id: 'TXP', protocol: 'ARINC 429', direction: 'Transmit' as const, rates: [100_000] };

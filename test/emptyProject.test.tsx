@@ -8,10 +8,10 @@ import { ADD_BUS } from '../src/webview/lib/addBusSession';
 import { pathRows } from '../src/webview/lib/bindings/rows';
 import { coverage } from '../src/webview/lib/coverage';
 import { STEPS } from '../src/webview/lib/steps';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 let store: ReturnType<typeof useProject>;
 function Spy() {

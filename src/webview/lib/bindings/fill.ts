@@ -1,4 +1,4 @@
-import type { Project, SignalBinding, Target } from '../../model/types';
+import type { Project, SignalBinding, Target } from '../../../core/model/types';
 import { mappingFor } from '../sources';
 import { withVariables, type VariableWrite } from '../softwareCsv';
 import { bindingsAt, valueOf } from './bound';

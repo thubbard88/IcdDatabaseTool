@@ -5,7 +5,7 @@ import { endToEnd, isComplete } from '../src/webview/lib/endToEnd';
 import { fillMappings, missingMappings, suggestFor } from '../src/webview/lib/suggestMappings';
 import { catalogueRows, signalTrace } from '../src/webview/lib/signalCatalogue';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 const chain = (p: Project, id: string) => Object.fromEntries(endToEnd(p, signalTrace(p, id)!).map((x) => [x.key, x]));
 

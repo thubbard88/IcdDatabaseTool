@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import type { ScreenId } from './checks';
 import { frameSignals, layoutSignals } from './frames';
 import { busOf, deviceOf } from './lookup';

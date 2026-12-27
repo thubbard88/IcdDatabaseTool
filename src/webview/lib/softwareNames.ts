@@ -1,4 +1,4 @@
-import type { Project, Signal, SoftwareMapping } from '../model/types';
+import type { Project, Signal, SoftwareMapping } from '../../core/model/types';
 import { wordsOf, hasWords } from './catalogue';
 import { messageById, messagesAt, signalById } from './lookup';
 import { once } from './once';

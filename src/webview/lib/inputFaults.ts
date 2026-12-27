@@ -1,4 +1,4 @@
-import type { AnalogChannel, AnalogEnd, Bus, BusType, Device, Frame, SamplingMethod, Signal } from '../model/types';
+import type { AnalogChannel, AnalogEnd, Bus, BusType, Device, Frame, SamplingMethod, Signal } from '../../core/model/types';
 
 /**
  * Numbers that no delay may be worked out from: a negative jitter, a worst case below its nominal. The forms refuse

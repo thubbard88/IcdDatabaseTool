@@ -5,7 +5,7 @@ import { closestTo } from '../src/webview/lib/closest';
 import { editRecords } from '../src/webview/lib/editRecords';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Frame } from '../src/webview/model/types';
+import type { Frame } from '../src/core/model/types';
 import { aircraft } from './expectedFixture';
 
 /* A need that no sender fits names the closest one, and what differs (issue 381, A8). */

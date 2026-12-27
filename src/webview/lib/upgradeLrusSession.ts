@@ -1,5 +1,5 @@
 import { keptDesign } from '../../storage/records';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { createGuide, type Origin, type Place } from './guided/session';
 import { confirmUpgrade, isUpgraded, mendUpgrade, newUpgrade, rebaseUpgrade, reviewUpgrade, STEPS, upgradeStates, type StepId, type UpgradeDraft, type UpgradeStart } from './upgradeLrus';
 

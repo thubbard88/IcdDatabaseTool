@@ -5,7 +5,7 @@ import { perSecond } from '../../lib/sampling';
 import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import { rowProps, useRows } from '../inspector/rows';
-import type { Message, Signal } from '../../model/types';
+import type { Message, Signal } from '../../../core/model/types';
 import { ChangeMany } from './ChangeMany';
 import './values.css';
 import { Editing } from '../readOnly/Editing';

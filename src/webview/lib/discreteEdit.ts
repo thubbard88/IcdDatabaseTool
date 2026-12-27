@@ -1,6 +1,6 @@
 import { NUMBERS } from './newNumbers';
 import { settled } from '../../storage/names';
-import type { Bus, Connector, Device, Discrete, DiscreteLink, PinDef, PortType, Project } from '../model/types';
+import type { Bus, Connector, Device, Discrete, DiscreteLink, PinDef, PortType, Project } from '../../core/model/types';
 import { attachDevice, busNameProblem, detachDevice, diagramFor, portProblem } from './busEdit';
 import { contactIds, EMPTY_PIN } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';

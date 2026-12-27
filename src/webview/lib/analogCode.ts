@@ -1,4 +1,4 @@
-import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, Project, Signal } from '../model/types';
+import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, Project, Signal } from '../../core/model/types';
 import { conversionOf, converterProblem, outputLimits, scalingLine, unitOf } from './analog';
 import { channelsOf } from './analogPolicy';
 import { comment, type CodegenField, type Definition, type StructMode } from './codegen';

@@ -4,9 +4,9 @@ import { install, transmit, wire } from '../src/webview/lib/instances/installati
 import { addDefinition, addInterface } from '../src/webview/lib/instances/revisions';
 import { subscribe } from '../src/webview/lib/instances/subscriptions';
 import type { Edited, InstanceDesign, NewId } from '../src/webview/lib/instances/types';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Bus, CodeField, DeviceType, Frame, Layout, LayoutField, PortType, Project, Signal } from '../src/webview/model/types';
+import type { Bus, CodeField, DeviceType, Frame, Layout, LayoutField, PortType, Project, Signal } from '../src/core/model/types';
 import { done, giver } from './instances/fixtures';
 
 /**

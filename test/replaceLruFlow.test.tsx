@@ -10,7 +10,7 @@ import { REPLACE_LRU, replaceGuide } from '../src/webview/lib/replaceLruSession'
 import { navigate, parseHash } from '../src/webview/lib/router';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { DeviceType, PortType, Project } from '../src/webview/model/types';
+import type { DeviceType, PortType, Project } from '../src/core/model/types';
 import { ADC, hardware } from './addSignalFixture';
 
 /* Issue #138 through the whole app: from a device to one undoable edit. */

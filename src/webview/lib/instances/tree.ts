@@ -1,4 +1,4 @@
-import type { Message } from '../../model/types';
+import type { Message } from '../../../core/model/types';
 import { isShared } from './sharedChange';
 import type { InstanceDesign, MessageDefinition } from './types';
 

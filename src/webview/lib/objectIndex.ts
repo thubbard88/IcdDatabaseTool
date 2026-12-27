@@ -9,7 +9,7 @@ import type { Target } from './router';
 import { pinOf, revisionIn, sharedOf, type Revised } from './sharedRecords';
 import { placeOfName, softwareNames, whereOf } from './softwareNames';
 import { calledWithSource, sourceOf } from './sources';
-import type { Bus, Message, Project, Requirement, Signal } from '../model/types';
+import type { Bus, Message, Project, Requirement, Signal } from '../../core/model/types';
 
 /** Everything in a project that has a place in the workbench, for Find Object and the search box in the bar. Pure: knows nothing of the editor. */
 

@@ -8,7 +8,7 @@ import { busByName, list } from '../../lib/routing';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
-import type { Frame, Realization } from '../../model/types';
+import type { Frame, Realization } from '../../../core/model/types';
 import './frameSettings.css';
 import { differs, useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';

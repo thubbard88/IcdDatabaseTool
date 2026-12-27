@@ -1,7 +1,7 @@
 import { designOf } from '../src/storage/migrate';
 import { stored } from '../src/storage/names';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 /** The sample with its three errors mended and everything committed. */
 export function releasable(): Project {

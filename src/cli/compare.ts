@@ -3,7 +3,7 @@ import { compareDesigns, fieldOf, kindLabel, natureOf, shownOf, showValue } from
 import { changeId } from '../webview/lib/diff';
 import { contentOf, impactOf, impactSummary, loadChange, marginChange } from '../webview/lib/impact';
 import { plural } from '../webview/lib/routing';
-import type { Design, Project } from '../webview/model/types';
+import type { Design, Project } from '../core/model/types';
 import { deviceRef, designOfBaseline, findBaseline, type Opened } from './project';
 import { byKey, compare, type Classes, type Result } from './result';
 

@@ -1,4 +1,4 @@
-import type { Bus, Device, Project } from '../model/types';
+import type { Bus, Device, Project } from '../../core/model/types';
 import { directionOf, endpointsOf, receives, sends, type Endpoint } from './ports';
 import { carriesChannels } from './protocols';
 import { devicesOn, plural, realizationsOn } from './routing';

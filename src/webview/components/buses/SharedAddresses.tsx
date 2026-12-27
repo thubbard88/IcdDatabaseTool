@@ -3,7 +3,7 @@ import { giveAddresses, sharedAddresses } from '../../lib/instances/addresses';
 import type { InstanceView } from '../../lib/instances/view';
 import { addressWords } from '../../lib/protocols';
 import { list, plural } from '../../lib/routing';
-import type { Bus } from '../../model/types';
+import type { Bus } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { Editing } from '../readOnly/Editing';
 import { useDone } from '../useDone';

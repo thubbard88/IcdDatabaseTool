@@ -44,7 +44,7 @@ import { DelayOutcome } from '../components/timing/Status';
 import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import { leaving } from '../lib/openEdits';
-import type { Project, Signal } from '../model/types';
+import type { Project, Signal } from '../../core/model/types';
 import { LruLinks } from '../components/catalogue/LruLinks';
 import type { InstanceDesign } from '../lib/instances/types';
 import { useInstances } from '../model/instances';

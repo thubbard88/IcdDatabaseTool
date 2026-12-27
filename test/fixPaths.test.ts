@@ -8,7 +8,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { fixPaths, openedPaths, pathsWritten } from '../src/webview/lib/bindings/fixPaths';
 import { placeOf } from '../src/webview/lib/bindings/paths';
 import { rename } from '../src/webview/lib/rename';
-import type { Project, Realization, SignalBinding, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, Realization, SignalBinding, SoftwareMapping } from '../src/core/model/types';
 import { ADL, airData, bind, CAS, FCCA, HIL, SAT, sub, TARGETS } from './bindingsResolverFixture';
 import { big } from './manySignals';
 import { fromFiles, toFiles } from './present';

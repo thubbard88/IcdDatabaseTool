@@ -7,7 +7,7 @@ import { FRAME_HEAD, FRAME_PAD, sideBySide } from '../src/webview/lib/redundancy
 import { BAR_H, CARD_H, CARD_W, CROSS_GAP, LINE_STEP, lineD, topology } from '../src/webview/lib/topology';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
-import type { Bus, Project } from '../src/webview/model/types';
+import type { Bus, Project } from '../src/core/model/types';
 
 /** The redundant LRUs with 12 buses, all drawn on one line, and every LRU on three of them. */
 export function twelveBuses(): Project {

@@ -1,4 +1,4 @@
-import type { Baseline, Project } from '../../model/types';
+import type { Baseline, Project } from '../../../core/model/types';
 import { baselineProject, exportProblem, GENERATOR, inFileName } from '../baselines';
 import { pendingChanges } from '../changes';
 import { toCsv } from '../csv';

@@ -14,7 +14,7 @@ import { reportPdf } from '../src/webview/lib/report/reportPdf';
 import { signalTrace } from '../src/webview/lib/signalCatalogue';
 import { fillMappings } from '../src/webview/lib/suggestMappings';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { complete, hardware } from './addSignalFixture';
 import { readPdf } from './pdfReader';
 import { inputFor } from './reportFixture';

@@ -1,4 +1,4 @@
-import type { Project, Signal } from '../../../model/types';
+import type { Project, Signal } from '../../../../core/model/types';
 import { recordsBehind } from '../../../../storage/records';
 import { changeProblems, editSignal, fixedFor, formOf, replaceSignal } from '../../editSignal';
 import { releasedChange } from '../../instances/edit';

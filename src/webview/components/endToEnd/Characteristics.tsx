@@ -9,7 +9,7 @@ import { neededBy } from '../../lib/expected/limits';
 import { isNumeric } from '../../lib/newSignal';
 import { outcomeWords } from '../../lib/verdict';
 import type { InstanceDesign } from '../../lib/instances/types';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { SourcedValue } from '../instances/SourcedValue';
 import { Mend } from './Mend';
 

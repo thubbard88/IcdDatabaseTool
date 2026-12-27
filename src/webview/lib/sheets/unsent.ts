@@ -1,5 +1,5 @@
 import { recordsBehind } from '../../../storage/records';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { shelve, unshelve } from '../designEdits';
 import { isBare, waitingOf } from '../descriptions/waiting';
 import { numberOf } from '../instances/form';

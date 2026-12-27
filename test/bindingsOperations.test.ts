@@ -11,7 +11,7 @@ import type { Edited, InstanceDesign, NewId } from '../src/webview/lib/instances
 import { aroundOf, importPackage } from '../src/webview/lib/library/import';
 import { exportPackage, readPackage } from '../src/webview/lib/library/package';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { copy, done, giver, threeAdcs } from './instances/fixtures';
 import { projectOf } from './instances/project';
 import { ADC1, ADC2, ADC3, STATUS, threeCopies } from './instances/threeCopies';

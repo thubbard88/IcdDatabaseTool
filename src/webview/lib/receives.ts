@@ -1,4 +1,4 @@
-import type { Message, Project, Realization } from '../model/types';
+import type { Message, Project, Realization } from '../../core/model/types';
 import { pathsByMessage } from './bindings/paths';
 import { pathsBetween } from './connections';
 import { editRecords } from './editRecords';

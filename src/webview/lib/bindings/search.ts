@@ -1,4 +1,4 @@
-import type { Project, Signal, SignalBinding, Target } from '../../model/types';
+import type { Project, Signal, SignalBinding, Target } from '../../../core/model/types';
 import { hasWords, wordsOf } from '../catalogue';
 import { once } from '../once';
 import type { Target as LinkTarget } from '../router';

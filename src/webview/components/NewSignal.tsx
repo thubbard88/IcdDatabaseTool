@@ -3,7 +3,7 @@ import { emptyForm, formProblems, isNumeric, nextRow, nextSignalId, type EnumRow
 import { quickTitle } from '../lib/addWords';
 import { DELAY_HELP, MAX_RATE_HELP } from '../lib/hints';
 import { perSecond } from '../lib/sampling';
-import type { Project, Signal } from '../model/types';
+import type { Project, Signal } from '../../core/model/types';
 import { Panel } from './ui';
 import { waitWarning } from '../lib/endToEndDelay';
 import './newSignal.css';

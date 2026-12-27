@@ -21,7 +21,7 @@ import { withWords } from '../src/webview/lib/changes';
 import { designSum, mergeProjects } from '../src/webview/lib/commits';
 import { conflictId } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
-import type { ListedSymbol, Project, SymbolList } from '../src/webview/model/types';
+import type { ListedSymbol, Project, SymbolList } from '../src/core/model/types';
 import { folderOf, scratch } from './cliFolder';
 import { readFolder, writeFolder } from './folder';
 import { made, seeded } from './integrationFixture';

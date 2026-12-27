@@ -1,4 +1,4 @@
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 
 /** What every guided workflow has in common: steps that are finished one after the other, and one edit at the end. */
 

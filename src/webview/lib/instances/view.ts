@@ -1,4 +1,4 @@
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import type { Edited, InstanceDesign, NewId } from './types';
 
 /** How a release of revisions ended: those that are released and saved, by name, or why none is. */

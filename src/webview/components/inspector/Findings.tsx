@@ -4,7 +4,7 @@ import { drawnLate } from '../../lib/returnSpot';
 import { Go, currentRoute } from '../../lib/router';
 import { AnalysisNote, useAnalysis } from '../../model/analysis';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { TargetLink } from '../review/Inspector';
 import { Level } from '../ui';
 import { Mark, Section } from './parts';

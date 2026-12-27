@@ -5,7 +5,7 @@ import { exportDbc } from '../src/webview/lib/dbc/export';
 import { planImport } from '../src/webview/lib/dbc/import';
 import { parseDbc } from '../src/webview/lib/dbc/parse';
 import { readBytes, writeBytes } from '../src/webview/lib/dbc/text';
-import type { Project, Realization } from '../src/webview/model/types';
+import type { Project, Realization } from '../src/core/model/types';
 import { canProject, CHOICES, countsIn, dbcPath, dbcText, vectors } from './dbcFixture';
 
 const LONG = 'Cabin_Pressure_Controller_Outflow_Valve_Position';

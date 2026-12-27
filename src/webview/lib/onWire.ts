@@ -1,4 +1,4 @@
-import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Signal } from '../model/types';
+import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Signal } from '../../core/model/types';
 import { addressWords, frameId, scheduleRule, valueOf, wholeWords, type ScheduleId } from './protocols';
 
 /** Where a frame and a signal are on the wire, as one frame alone says it. It needs nothing of the project, so whatever finds out who can read what can stand on it. */

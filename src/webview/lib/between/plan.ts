@@ -1,4 +1,4 @@
-import type { Bus, DeviceType, Frame, PortType, Project } from '../../model/types';
+import type { Bus, DeviceType, Frame, PortType, Project } from '../../../core/model/types';
 import { editRecords } from '../editRecords';
 import { encodingProtocols } from '../eligibility';
 import { edit } from '../instances/edit';

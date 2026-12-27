@@ -16,7 +16,7 @@ import type { ProjectRepository } from '../src/storage/repository';
 import { UnreachableError } from '../src/storage/repository';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
 import { withDiscreteName } from '../src/webview/lib/discreteVariables';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { largeProject } from './largeProject';
 import { checked, readProject } from './present';
 import { jsonStorage, memoryStorage, type Storage } from './storages';

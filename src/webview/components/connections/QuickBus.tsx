@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { quickTitle } from '../../lib/addWords';
 import { busNameProblem, suggestBusName } from '../../lib/busEdit';
 import { busProtocols } from '../../lib/protocols';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Editing } from '../readOnly/Editing';
 import { Panel } from '../ui';
 import { useChanged, useUnapplied } from '../Unapplied';

@@ -6,7 +6,7 @@ import type { GridRow } from '../../lib/bindings/rows';
 import type { TableCell } from '../../lib/bindings/table';
 import { waitingAt, type Waiting, targetOf } from '../../lib/bindings/waiting';
 import { useProject } from '../../model/store';
-import type { Configuration, Project } from '../../model/types';
+import type { Configuration, Project } from '../../../core/model/types';
 import type { At } from '../bindings/BindingsGrid';
 import { useConfiguration } from '../bindings/useConfiguration';
 import { useDrafts } from '../bindings/useDrafts';

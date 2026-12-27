@@ -1,4 +1,4 @@
-import type { Project, Target } from '../../../model/types';
+import type { Project, Target } from '../../../../core/model/types';
 import { withBusTypes } from '../../protocols';
 import { allTargets, listsOf, ofDiscretes, ofSignals, type Integration } from '../data';
 import { designAlone } from '../designAlone';

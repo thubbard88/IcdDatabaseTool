@@ -17,7 +17,7 @@ import { missingParts } from '../src/webview/lib/targets';
 import { sampleProject } from '../src/webview/model/sample';
 import { channelFields, fromText } from '../src/webview/lib/analogEdit';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { CodeField, Project } from '../src/webview/model/types';
+import type { CodeField, Project } from '../src/core/model/types';
 import { complete, hardware, logical } from './addSignalFixture';
 import { A, analogProject, channelOf, editChannel, editReceiver, editSignal as patchSignal } from './analogFixture';
 import { fromFiles, toFiles } from './present';

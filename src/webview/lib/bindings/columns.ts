@@ -1,4 +1,4 @@
-import type { Project, SignalBinding, SoftwareMapping, Target } from '../../model/types';
+import type { Project, SignalBinding, SoftwareMapping, Target } from '../../../core/model/types';
 import { bindingsOf, valueOf } from './bound';
 import { allTargets, BUILT_IN_TARGETS } from './data';
 import { signalVariables, withDiscreteName } from '../discreteVariables';

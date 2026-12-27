@@ -6,7 +6,7 @@ import { withBusTypes } from '../../lib/protocols';
 import { Go } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import { checksOf, deliveriesOf } from '../../lib/shared';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { HealthCounts } from '../../screens/Health';
 import { Level, Panel } from '../ui';
 

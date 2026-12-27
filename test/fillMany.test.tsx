@@ -8,7 +8,7 @@ import { filled, fillResult, type Edits, type NameSource } from '../src/webview/
 import { patternName } from '../src/webview/lib/bindings/namePattern';
 import { spotsOf } from '../src/webview/lib/bindings/fill';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project, Signal, SignalBinding } from '../src/webview/model/types';
+import type { Project, Signal, SignalBinding } from '../src/core/model/types';
 import { checksum } from '../src/webview/lib/sha256';
 import { Software } from '../src/webview/screens/Software';
 import { airData, ADL, bind, HIL, SIL, TARGETS } from './bindingsResolverFixture';

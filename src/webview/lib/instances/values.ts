@@ -1,4 +1,4 @@
-import type { Bus, Frame } from '../../model/types';
+import type { Bus, Frame } from '../../../core/model/types';
 import { addressWords } from '../protocols';
 import { list } from '../routing';
 import type { DefinitionRevision, EncodingFrame, FrameAssignment, InstanceDesign, InterfaceInput, InterfaceOutput, InterfaceRevision, PublishedMessage, Setting, Subscription, Transmission } from './types';

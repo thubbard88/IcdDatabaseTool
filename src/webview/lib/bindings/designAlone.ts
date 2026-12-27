@@ -1,5 +1,5 @@
 import { recordsBehind } from '../../../storage/records';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { INTEGRATION_KEYS } from './data';
 
 /** So many are kept: that on screen, the stored one and those of the last Undo steps. */

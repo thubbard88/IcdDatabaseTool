@@ -12,7 +12,7 @@ import { list, plural } from '../../lib/routing';
 import { useView } from '../../lib/useView';
 import { useArrival } from '../useArrival';
 import { Ctx } from '../../model/store';
-import type { Project, Role } from '../../model/types';
+import type { Project, Role } from '../../../core/model/types';
 import { useNamesAfterEdit } from '../bindings/BindingEffect';
 import { NeedsTable, type Run } from '../instances/Installation';
 import { Problems } from '../instances/Revisions';

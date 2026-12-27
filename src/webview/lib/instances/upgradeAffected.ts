@@ -1,5 +1,5 @@
 import { projectWith } from '../editRecords';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { asideOf, bindingsInUse } from '../bindings/follow';
 import { placeOf, type NameRecord } from '../bindings/paths';
 import { touchedMessages } from './touched';

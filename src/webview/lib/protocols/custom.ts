@@ -1,4 +1,4 @@
-import type { BusType } from '../../model/types';
+import type { BusType } from '../../../core/model/types';
 import { framingFaults, invalidInput, payloadLimitFaults } from '../inputFaults';
 import { limitHelp, recorded, speedHelp } from './help';
 import { bitLayout, kbit, numberAddress, oneRate, orderNotRecorded, parsePercent, rateText, sizeText, speed } from './read';

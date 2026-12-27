@@ -11,7 +11,7 @@ import { fillMappings, missingMappings } from '../src/webview/lib/suggestMapping
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import { Shell } from '../src/webview/App';
-import type { Project, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../src/core/model/types';
 
 /* Step 8 of docs/design/signal-bindings.md: coverage, the checks and the Signals page, by path. */
 

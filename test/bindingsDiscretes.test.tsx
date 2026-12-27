@@ -21,7 +21,7 @@ import { sheetsOf, xlsxFile } from '../src/webview/lib/sheets/workbook';
 import { toCsv } from '../src/webview/lib/csv';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project, SignalBinding } from '../src/webview/model/types';
+import type { Project, SignalBinding } from '../src/core/model/types';
 import { plan as planSheet } from './sheetFixture';
 import { Software } from '../src/webview/screens/Software';
 

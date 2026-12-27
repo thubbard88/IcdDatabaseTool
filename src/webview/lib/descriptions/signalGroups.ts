@@ -1,4 +1,4 @@
-import type { Project, Signal } from '../../model/types';
+import type { Project, Signal } from '../../../core/model/types';
 import type { InstanceDesign } from '../instances/types';
 import { definitionRevision, interfaceRevision } from '../instances/values';
 import type { MessagePick, Place } from './entry';

@@ -2,7 +2,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Unsaved } from '../src/extension/keptEdits';
 import { SessionHost } from '../src/extension/session';
-import type { Answer, Governed, GovernedAct } from '../src/model/governed';
+import type { Answer, Governed, GovernedAct } from '../src/core/model/governed';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { ConflictError, type Access, type ProjectRepository, type Stored } from '../src/storage/repository';
 import { candidateOf } from '../src/webview/lib/baselines';
@@ -11,7 +11,7 @@ import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { acceptWarning } from '../src/webview/lib/dispositions';
 import { runChecks } from '../src/webview/lib/checks';
 import { approveBlocker, eventText, madeByAccount, manageBlocker, missingRoles, reasonProblem, releaseAct, releaseBlocker, revokeBlocker, rolesProblem, withdrawBlocker } from '../src/webview/lib/governed';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { releasable } from './releaseFixture';
 
 /** The page and the host of a governed project together. The server is played: it puts an account and a time of its own into what it records. */

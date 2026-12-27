@@ -1,4 +1,4 @@
-import type { Device, Project, SignalBinding } from '../../model/types';
+import type { Device, Project, SignalBinding } from '../../../core/model/types';
 import { deviceById } from '../lookup';
 import { list } from '../routing';
 import { recordsBehind } from '../../../storage/records';

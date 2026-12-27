@@ -9,7 +9,7 @@ import { list } from '../../lib/routing';
 import { editRecords } from '../../lib/editRecords';
 import { useOutcome } from '../../model/analysis';
 import { Ctx, useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Problems } from './Revisions';
 import { alsoExpected, forSenderOnly } from '../../lib/expected/ownCopy';
 import { receiversAfter } from '../../lib/expected/wireChanges';

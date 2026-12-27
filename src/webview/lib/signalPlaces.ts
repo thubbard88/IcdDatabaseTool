@@ -1,4 +1,4 @@
-import type { Device, Message, Project, Realization, Signal } from '../model/types';
+import type { Device, Message, Project, Realization, Signal } from '../../core/model/types';
 import type { AnalogDelay } from './analogDelay';
 import { connectionsOf, receiversOf } from './connections';
 import { deliveriesOf, type Delivery } from './delivered';

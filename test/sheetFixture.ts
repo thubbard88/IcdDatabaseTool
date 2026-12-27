@@ -4,7 +4,7 @@ import { readFile, type ReadFile } from '../src/webview/lib/sheets/files';
 import { propose, readAs, rowsIn, sourcesOf, type Use } from '../src/webview/lib/sheets/mapping';
 import { planImport, type Choices } from '../src/webview/lib/sheets/plan';
 import type { SheetKey } from '../src/webview/lib/sheets/columns';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 export const sheetPath = (name: string) => join(__dirname, 'fixtures', 'sheets', name);
 export const sheetBytes = (name: string) => new Uint8Array(readFileSync(sheetPath(name)));

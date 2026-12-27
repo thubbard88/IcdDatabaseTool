@@ -1,4 +1,4 @@
-import type { Configuration, Project, SignalBinding, Target } from '../../model/types';
+import type { Configuration, Project, SignalBinding, Target } from '../../../core/model/types';
 import { once } from '../once';
 import { list } from '../routing';
 import { signalBindingsOf } from './bound';

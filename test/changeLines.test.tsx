@@ -8,11 +8,11 @@ import { clashWords, linesOf, namesFrom } from '../src/webview/lib/changeLines';
 import { compareDesigns, countRows, pendingItems } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
 import { pendingCount, pendingOf } from '../src/webview/lib/shared';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Changes } from '../src/webview/screens/Changes';
 
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };

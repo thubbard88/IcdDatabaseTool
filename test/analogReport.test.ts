@@ -9,7 +9,7 @@ import { buildReport, sumText, type Report, type ReportInput } from '../src/webv
 import { reportPdf } from '../src/webview/lib/report/reportPdf';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { checksum } from '../src/webview/lib/sha256';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { A, analogProject, B, channelOf, editChannel, editReceiver, editSignal, editSource, surfaceSignal, trimSignal } from './analogFixture';
 import { readCsv, readPdf } from './pdfReader';
 import { CANDIDATE, inputFor } from './reportFixture';

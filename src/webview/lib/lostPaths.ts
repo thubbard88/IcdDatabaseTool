@@ -1,4 +1,4 @@
-import type { Device, Project, Realization } from '../model/types';
+import type { Device, Project, Realization } from '../../core/model/types';
 import { recordsBehind } from '../../storage/records';
 import { bindingsInUse } from './bindings/follow';
 import { placeRecords, type NameRecord } from './bindings/paths';

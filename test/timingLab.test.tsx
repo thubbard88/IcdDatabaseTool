@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyPreview, compare, previewOf } from '../src/webview/lib/timingCandidate';
 import type { Target } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Timing } from '../src/webview/screens/Timing';
 import { fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';
 import { settled } from '../src/storage/names';

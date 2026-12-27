@@ -23,7 +23,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { currentRoute, navigate } from '../src/webview/lib/router';
 import { exportsWait, saveBytes, saveFile } from '../src/webview/lib/saveFile';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { designOf } from '../src/storage/migrate';
 import { stored as inStoredForm, named } from '../src/storage/names';
 import { format2, writeFolder } from './folder';

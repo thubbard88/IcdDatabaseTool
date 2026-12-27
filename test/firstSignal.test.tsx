@@ -7,10 +7,10 @@ import { portNeeds, usualFor, type PortUse } from '../src/webview/lib/guided/har
 import { NEW_SUBSYSTEM } from '../src/webview/lib/editMessage';
 import { runChecks } from '../src/webview/lib/checks';
 import { navigate } from '../src/webview/lib/router';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { PortType, Project } from '../src/webview/model/types';
+import type { PortType, Project } from '../src/core/model/types';
 import { hardware } from './addSignalFixture';
 
 /* The first signal of a project: two new LRUs on a new bus, each form opened once (#256). */

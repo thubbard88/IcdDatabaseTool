@@ -11,7 +11,7 @@ import { navigate, parseHash } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { useInstances } from '../src/webview/model/instances';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { A429_BUSES, ADAHRS_NAMES, FCC_NAMES, installed, twoPaths, NEEDED_HZ } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 

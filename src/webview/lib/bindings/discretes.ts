@@ -1,4 +1,4 @@
-import type { Discrete, Project, SignalBinding } from '../../model/types';
+import type { Discrete, Project, SignalBinding } from '../../../core/model/types';
 import { deviceById } from '../lookup';
 import { once } from '../once';
 import { discreteVariables, variablesOfDiscrete } from '../discreteVariables';

@@ -11,7 +11,7 @@ import { editDefinition, editInterface, reviseFrom } from '../../src/webview/lib
 import { bindPaths } from '../../src/webview/lib/instances/subscriptions';
 import type { Edited, InstanceDesign } from '../../src/webview/lib/instances/types';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { dice, done, giver } from './fixtures';
 import { projectOf } from './project';
 import { starts, step } from './randomEdits';

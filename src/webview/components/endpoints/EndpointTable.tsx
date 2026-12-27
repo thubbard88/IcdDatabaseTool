@@ -5,7 +5,7 @@ import { isDiscrete, isNoPath, subjectOf, type GridRow } from '../../lib/binding
 import { groupSays, pathsHead, type TableGroup, type TableRow } from '../../lib/bindings/table';
 import { Go } from '../../lib/router';
 import { messageText } from '../../lib/sources';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { PathMaker } from '../bindings/PathMaker';
 import { TYPES, UNITS } from '../bindings/TargetBinding';
 import '../bindings/bindings.css';

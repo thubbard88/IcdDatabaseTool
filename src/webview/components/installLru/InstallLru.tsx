@@ -5,7 +5,7 @@ import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { KeyValue, Panel } from '../ui';
 import { LrusStep } from './LrusStep';

@@ -1,5 +1,5 @@
 import { keptDesign } from '../../../storage/records';
-import type { Baseline, Project } from '../../model/types';
+import type { Baseline, Project } from '../../../core/model/types';
 import { inFileName } from '../baselines';
 import { checksum } from '../sha256';
 import { simulationFile, simulationText } from './build';

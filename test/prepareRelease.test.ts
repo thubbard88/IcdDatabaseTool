@@ -8,7 +8,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { applyRelease, confirmRelease, newRelease, problemsByStep, rebaseRelease, releaseStates, reviewRelease, takeCandidate, type Around, type Confirmed, type StepId } from '../src/webview/lib/prepareRelease';
 import { MANIFEST, outcomeOf, releaseFiles, writeRelease, type Results } from '../src/webview/lib/releaseFiles';
 import { sha256 } from '../src/webview/lib/sha256';
-import type { Baseline, Project } from '../src/webview/model/types';
+import type { Baseline, Project } from '../src/core/model/types';
 import { readPdf } from './pdfReader';
 import { releasable } from './releaseFixture';
 

@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { reachAt } from './connections';
 import { isMismatch } from './expected/compare';
 import { differs, wireAt, type Wire } from './expected/shown';

@@ -10,8 +10,8 @@ import { trialIds } from '../src/webview/lib/instances/sharedEdit';
 import type { InstanceDesign } from '../src/webview/lib/instances/types';
 import { emptyForm } from '../src/webview/lib/newSignal';
 import { saveType } from '../src/webview/lib/interfaces';
-import { emptyProject } from '../src/webview/model/empty';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import { emptyProject } from '../src/core/model/empty';
+import type { DeviceType, Project } from '../src/core/model/types';
 
 /* The rows of the table of a port (#370): what is proposed, what is read from pasted text, and what is made of them. */
 

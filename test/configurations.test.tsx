@@ -8,7 +8,7 @@ import { integrationChecksum } from '../src/webview/lib/bindings/data';
 import { addConfiguration, addTarget, changeTarget } from '../src/webview/lib/bindings/edit';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Software } from '../src/webview/screens/Software';
 import { named } from '../src/storage/names';
 import { lru, made, seeded } from './integrationFixture';

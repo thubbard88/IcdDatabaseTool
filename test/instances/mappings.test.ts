@@ -8,7 +8,7 @@ import { signalTrace, softwareFor, withoutVariable } from '../../src/webview/lib
 import { applyCsv, CSV_HEADER, mappingsToCsv } from '../../src/webview/lib/softwareCsv';
 import { fillMappings, suggestFor } from '../../src/webview/lib/suggestMappings';
 import { sampleProject } from '../../src/webview/model/sample';
-import type { Project, SoftwareMapping } from '../../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../../src/core/model/types';
 import { copy, threeAdcs } from './fixtures';
 
 const s = threeAdcs();

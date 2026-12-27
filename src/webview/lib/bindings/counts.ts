@@ -1,4 +1,4 @@
-import type { Device, Project } from '../../model/types';
+import type { Device, Project } from '../../../core/model/types';
 import { once } from '../once';
 import { plural } from '../routing';
 import { readerOf, rowsOfLru, type Cell } from './cells';

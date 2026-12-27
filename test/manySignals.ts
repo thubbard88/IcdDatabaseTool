@@ -1,8 +1,8 @@
 import { named } from '../src/storage/names';
 import { recordsBehind } from '../src/storage/records';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../src/core/model/types';
 
 const no = (kind: string, n: number) => `ICD-${kind}-${String(n).padStart(6, '0')}`;
 

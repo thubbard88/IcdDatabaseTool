@@ -8,7 +8,7 @@ import { pathText } from '../../lib/bindings/pathText';
 import { rowText } from '../../lib/bindings/rows';
 import { isBinding, nameText, targetOf, type Name, type Waiting } from '../../lib/bindings/waiting';
 import { plural } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { ChipGroup } from '../ui';
 import { Editing } from '../readOnly/Editing';
 

@@ -22,7 +22,7 @@ import { keepFocusInView } from './lib/focusInView';
 import { arrived } from './lib/returnSpot';
 import { belongTo, pinEntry, takeArrival, useReturn, useRoute, fromLink, type Route, type Target } from './lib/router';
 import { ProjectProvider, useProject } from './model/store';
-import type { Project } from './model/types';
+import type { Project } from '../core/model/types';
 import { Baselines } from './screens/Baselines';
 import { Philosophy } from './screens/Philosophy';
 import { Requirements } from './screens/Requirements';

@@ -1,4 +1,4 @@
-import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Project, Signal } from '../model/types';
+import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Project, Signal } from '../../core/model/types';
 import { payloadLimit } from './framing';
 import { codeEntries, codeSpan, rangeOfCodes, representable, UNIT } from './onWire';
 import { payloadProblem, payloadRule, valueOf } from './protocols';

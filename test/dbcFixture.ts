@@ -6,8 +6,8 @@ import { codeEntries } from '../src/webview/lib/frames';
 import type { Choices } from '../src/webview/lib/dbc/import';
 import { readBytes } from '../src/webview/lib/dbc/text';
 import { NEW_SUBSYSTEM } from '../src/webview/lib/editMessage';
-import { emptyProject } from '../src/webview/model/empty';
-import type { CodeField, Frame, Layout, Project, Signal } from '../src/webview/model/types';
+import { emptyProject } from '../src/core/model/empty';
+import type { CodeField, Frame, Layout, Project, Signal } from '../src/core/model/types';
 
 export const dbcPath = (name: string) => join(import.meta.dirname, 'fixtures/dbc', name);
 export const dbcText = (name: string) => readBytes(readFileSync(dbcPath(name))).text;

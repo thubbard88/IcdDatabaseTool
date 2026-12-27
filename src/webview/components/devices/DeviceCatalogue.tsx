@@ -6,7 +6,7 @@ import { deviceById, plural } from '../../lib/routing';
 import { calledWithSource } from '../../lib/sources';
 import { AnalysisNote, useAnalysis } from '../../model/analysis';
 import { useProject } from '../../model/store';
-import type { Message } from '../../model/types';
+import type { Message } from '../../../core/model/types';
 import { CatalogueToolbar, GroupRows, SortHeader } from '../CatalogueControls';
 import { Unlisted } from '../inspector/parts';
 import { rowProps, useRows } from '../inspector/rows';

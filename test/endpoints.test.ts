@@ -9,7 +9,7 @@ import {
 } from '../src/webview/lib/bindings/endpoints';
 import { pathRows } from '../src/webview/lib/bindings/rows';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 /** Saved once, so that the ports have their IDs. */

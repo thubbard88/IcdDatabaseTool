@@ -16,7 +16,7 @@ import type { SignalForm } from '../src/webview/lib/newSignal';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import { inputFor } from './reportFixture';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Changes } from '../src/webview/screens/Changes';
 
 afterEach(cleanup);

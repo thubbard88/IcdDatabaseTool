@@ -6,7 +6,7 @@ import { nextRow } from '../../lib/newSignal';
 import { DELAY_HELP, MAX_RATE_HELP } from '../../lib/hints';
 import { signalById } from '../../lib/routing';
 import { perSecond } from '../../lib/sampling';
-import type { Project, Signal } from '../../model/types';
+import type { Project, Signal } from '../../../core/model/types';
 import { ChipGroup, KeyValue, Panel } from '../ui';
 import { controlId, problemOf, Text } from '../guided/fields';
 

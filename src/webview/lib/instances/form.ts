@@ -1,4 +1,4 @@
-import type { Design, Frame, Message, Realization, Role } from '../../model/types';
+import type { Design, Frame, Message, Realization, Role } from '../../../core/model/types';
 import { frameCodeName } from '../codegen';
 import type { DefinitionRevision, FrameAssignment, InstanceDesign, InstalledDevice, InstalledPort, MessageDefinition, PublishedMessage, SourceMapping, Subscription, Transmission, UnplacedRole } from './types';
 import { frameOver } from './values';

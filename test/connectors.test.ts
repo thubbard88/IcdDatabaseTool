@@ -6,7 +6,7 @@ import { contactIds, duplicateNames, idRange, importPinsCsv, lostPins, place, se
 import { BUILT_IN_TYPES, connectorLibrary, EMPTY_TYPE_FORM, findType, validateType } from '../src/webview/lib/connectorTypes';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Connector } from '../src/webview/model/types';
+import type { Connector } from '../src/core/model/types';
 import { Pins } from '../src/webview/components/connections/Pins';
 
 afterEach(cleanup);

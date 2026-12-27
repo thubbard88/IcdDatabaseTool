@@ -3,9 +3,9 @@ import { toMessages } from '../../src/webview/lib/instances/form';
 import { install, transmit, wire } from '../../src/webview/lib/instances/installations';
 import { addDefinition, addInterface, release } from '../../src/webview/lib/instances/revisions';
 import type { Edited, InstanceDesign } from '../../src/webview/lib/instances/types';
-import { emptyProject } from '../../src/webview/model/empty';
+import { emptyProject } from '../../src/core/model/empty';
 import { sampleProject } from '../../src/webview/model/sample';
-import type { Bus, DeviceType, Frame, PortType, Project, Signal } from '../../src/webview/model/types';
+import type { Bus, DeviceType, Frame, PortType, Project, Signal } from '../../src/core/model/types';
 import { done, giver } from '../instances/fixtures';
 
 /**

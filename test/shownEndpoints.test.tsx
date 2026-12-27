@@ -6,7 +6,7 @@ import { addConfiguration, addTarget } from '../src/webview/lib/bindings/edit';
 import { inView, rememberShown, rememberedShown, whereRuns, withShown } from '../src/webview/lib/bindings/shown';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Devices } from '../src/webview/screens/Devices';
 import { fromFiles, toFiles } from './present';
 

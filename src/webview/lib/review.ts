@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { useProject } from '../model/store';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import type { Finding } from './checks';
 import type { Sorted } from './dispositions';
 import { href, type Target } from './router';

@@ -7,7 +7,7 @@ import { runChecks } from '../../src/webview/lib/checks';
 import { restoreDrafts } from '../../src/webview/lib/guided';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { carrierBuses } from '../../src/webview/lib/routing';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { assertStorable } from '../../src/storage/checked';
 import { RA, trial, type Trial } from './fixture';
 

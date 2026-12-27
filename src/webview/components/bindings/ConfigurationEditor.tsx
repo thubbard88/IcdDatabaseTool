@@ -4,7 +4,7 @@ import { addConfiguration, changeConfiguration, removeConfiguration, type Edited
 import { applied, leaving } from '../../lib/openEdits';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { Configuration, Project } from '../../model/types';
+import type { Configuration, Project } from '../../../core/model/types';
 import { useUnapplied } from '../Unapplied';
 import { DraftInput } from './DraftInput';
 import { useConfiguration } from './useConfiguration';

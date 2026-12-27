@@ -1,4 +1,4 @@
-import type { Frame, Project, Realization } from '../../model/types';
+import type { Frame, Project, Realization } from '../../../core/model/types';
 import { frameSignals } from '../frames';
 import { busByName, carrierBuses, realizationsOf } from '../routing';
 import type { ValueRow } from './rows';

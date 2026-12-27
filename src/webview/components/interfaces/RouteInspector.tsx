@@ -17,7 +17,7 @@ import { calledWithSource } from '../../lib/sources';
 import { delayText, marginText } from '../../lib/timing';
 import { useInstances } from '../../model/instances';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { channelTarget } from '../analog/AnalogDelayDetail';
 import { useEdit } from '../instances/SharedGate';
 import { ConfirmRole } from '../routing/EditBar';

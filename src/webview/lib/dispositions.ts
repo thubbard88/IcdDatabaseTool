@@ -1,4 +1,4 @@
-import type { Disposition, Project } from '../model/types';
+import type { Disposition, Project } from '../../core/model/types';
 import type { CheckReport, Finding } from './checks';
 import { toCsv } from './csv';
 import { screenLabel } from './screens';

@@ -1,5 +1,5 @@
 import { recordsBehind } from '../../../storage/records';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import type { DefinitionRevision, MessageDefinition, PublishedMessage, Records } from '../instances/types';
 import { once } from '../once';
 

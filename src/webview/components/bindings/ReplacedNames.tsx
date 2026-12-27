@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { replacedWhat } from '../../lib/bindings/replacedNames';
 import { plural } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 
 const Lines = ({ of }: { of: string[] }) => <ul className="edit-list">{of.map((x, i) => <li key={i}>{x}</li>)}</ul>;
 /** More than this are folded, so that the button below stays in sight. */

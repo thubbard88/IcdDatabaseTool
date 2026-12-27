@@ -11,7 +11,7 @@ import { setFrameAddress } from '../src/webview/lib/frames';
 import { busByName } from '../src/webview/lib/routing';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Messages } from '../src/webview/screens/Messages';
 import { fromFiles, toFiles } from './present';
 

@@ -2,7 +2,7 @@ import { publishOnPage } from '../../lib/editPlaces';
 import type { InstanceDesign } from '../../lib/instances/types';
 import { Go } from '../../lib/router';
 import { deviceById, devicesWith } from '../../lib/lookup';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { LruLinks } from './LruLinks';
 
 /** Under the matrix of Routing: the LRUs of the selected cell or message, and a publisher that is set on its own page. */

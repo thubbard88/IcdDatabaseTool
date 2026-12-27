@@ -1,4 +1,4 @@
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { list } from '../routing';
 import type { Column, Written } from './columns';
 import { isBuiltIn } from './data';

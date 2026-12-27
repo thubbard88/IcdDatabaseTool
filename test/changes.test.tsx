@@ -6,7 +6,7 @@ import { applyChanges, changeId, diff, merge, revertChanges } from '../src/webvi
 import { impactOf, impactSummary } from '../src/webview/lib/impact';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { designOf } from '../src/storage/migrate';
 import { Changes } from '../src/webview/screens/Changes';
 import { fromFiles, toFiles, byHand } from './present';

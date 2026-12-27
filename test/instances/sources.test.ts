@@ -4,7 +4,7 @@ import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { mappingOf } from '../../src/webview/lib/lookup';
 import { definitionKey, isShared, mappingFor, messageText, severalSources, sourceOf, subscriptionOf } from '../../src/webview/lib/sources';
 import { sampleProject } from '../../src/webview/model/sample';
-import type { Project, SoftwareMapping } from '../../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../../src/core/model/types';
 import { manyDevices } from '../largeProject';
 import { copy, threeAdcs } from './fixtures';
 

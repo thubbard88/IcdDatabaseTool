@@ -19,7 +19,7 @@ import { historyProblems, identityOf } from '../src/webview/lib/commits';
 import { changeId } from '../src/webview/lib/diff';
 import { rename } from '../src/webview/lib/rename';
 import { projectRequirements } from '../src/webview/lib/requirements';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { checked, fromFiles, jsonRepository, toFiles, byHand } from './present';
 
 /** What happens to a folder of format 1 on its way to the present one: references by ID come from format 2, files for commits and releases from format 3. That it says the same as before is in format1.test.ts. */

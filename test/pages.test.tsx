@@ -10,7 +10,7 @@ import { markChanges, standingOf, standingsIn } from '../src/webview/lib/people'
 import { navigate } from '../src/webview/lib/router';
 import * as saving from '../src/webview/lib/saveFile';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { largeProject } from './largeProject';
 
 /* Long lists come a page at a time (#142): nothing is lost on the way, and links, Back, search and exports are about all of it. */

@@ -1,4 +1,4 @@
-import type { AnalogChannel, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
+import type { AnalogChannel, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../../core/model/types';
 import { conversionOf } from './analog';
 import { errorBudget } from './analogBudget';
 import { channelsOf } from './analogPolicy';

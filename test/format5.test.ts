@@ -17,7 +17,7 @@ import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
 import { requirementsCsv, projectRequirements } from '../src/webview/lib/requirements';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../src/core/model/types';
 import { readFolder, writeFolder } from './folder';
 import { checked, fromFiles, jsonRepository, toFiles } from './present';
 

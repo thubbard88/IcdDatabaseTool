@@ -1,4 +1,4 @@
-import type { Configuration, Project } from '../../model/types';
+import type { Configuration, Project } from '../../../core/model/types';
 import { list } from '../routing';
 import { allTargets, isBuiltIn } from './data';
 

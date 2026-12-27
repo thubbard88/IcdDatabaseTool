@@ -4,7 +4,7 @@ import { fieldsOfEncoding } from '../../lib/instances/definitionFields';
 import type { DefinitionRevision, InstanceDesign } from '../../lib/instances/types';
 import type { Target } from '../../lib/router';
 import { asBus, encodingProtocols } from '../../lib/eligibility';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 
 /** What a link to a definition can be about, in words. The keys are the boxes of lib/eligibility.ts. */
 const WORDS: Record<string, string> = {

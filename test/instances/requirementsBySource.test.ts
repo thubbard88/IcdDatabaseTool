@@ -7,7 +7,7 @@ import { subscribe } from '../../src/webview/lib/instances/subscriptions';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { aboutSignal, formulaFor, projectRequirements, repeatedIds, signalRequirements, templateOf } from '../../src/webview/lib/requirements';
 import { sampleProject } from '../../src/webview/model/sample';
-import type { Project, SoftwareMapping } from '../../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../../src/core/model/types';
 import { copy, done, sampleDesign, threeAdcs, type Scenario } from './fixtures';
 
 /** With IDs made of permanent ones. A device gets its code when it is added to a project, so here it is given its first name. */

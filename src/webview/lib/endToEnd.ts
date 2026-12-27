@@ -1,4 +1,4 @@
-import type { Project, Signal } from '../model/types';
+import type { Project, Signal } from '../../core/model/types';
 import type { ScreenId } from './checks';
 import { carriesChannels } from './protocols';
 import { publishersOf, subscribersOf } from './routing';

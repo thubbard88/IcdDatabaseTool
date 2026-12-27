@@ -6,9 +6,9 @@ import { install, transmit, wire } from '../src/webview/lib/instances/installati
 import { addInterface } from '../src/webview/lib/instances/revisions';
 import { subscribe } from '../src/webview/lib/instances/subscriptions';
 import type { Edited, InstanceDesign, NewId } from '../src/webview/lib/instances/types';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import type { DeviceType, PortType, Project } from '../src/webview/model/types';
+import type { DeviceType, PortType, Project } from '../src/core/model/types';
 import { done, giver } from './instances/fixtures';
 
 /** A supplier's words, entered as the form of a description enters them, then installed twice, connected and read by one FCC (issue 361). */

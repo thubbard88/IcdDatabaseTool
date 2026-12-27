@@ -15,7 +15,7 @@ import { carrierBuses, receiversOn, routingIssues, sendingBuses, trafficOn } fro
 import { timingPaths } from '../src/webview/lib/timing';
 import { linkEnds, topology } from '../src/webview/lib/topology';
 import { sampleProject } from '../src/webview/model/sample';
-import type { DeviceType, Port, PortType, Project } from '../src/webview/model/types';
+import type { DeviceType, Port, PortType, Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 const MSG = 'ICD-MSG-0142';

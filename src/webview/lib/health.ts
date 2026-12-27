@@ -1,5 +1,5 @@
 import { designOfStored, keptToShow } from '../../storage/records';
-import type { Frame, LayoutField, Message, Project, Realization } from '../model/types';
+import type { Frame, LayoutField, Message, Project, Realization } from '../../core/model/types';
 import { analogChecks, figuresWith } from './analogChecks';
 import { busLoad, frameGap, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';

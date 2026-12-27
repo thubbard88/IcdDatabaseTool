@@ -8,7 +8,7 @@ import { busBounds } from '../src/webview/lib/busBound';
 import { busLoad } from '../src/webview/lib/busLoad';
 import { addBus, setBusSetting } from '../src/webview/lib/busEdit';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Bus, Frame } from '../src/webview/model/types';
+import type { Bus, Frame } from '../src/core/model/types';
 
 /** CAN FD and FlexRay against their published figures (#46). */
 

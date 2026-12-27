@@ -9,7 +9,7 @@ import { addDefinition, editInterface } from '../src/webview/lib/instances/revis
 import type { Edited, InstanceDesign, NewId } from '../src/webview/lib/instances/types';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { ADAHRS, described, twoPaths } from './lruFirstFixture';
 
 /* "Edit" beside "Duplicate": the packing of a word or frame that exists, changed by the screens (issue #370). */

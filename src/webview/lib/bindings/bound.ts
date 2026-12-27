@@ -1,4 +1,4 @@
-import type { Project, Signal, SignalBinding } from '../../model/types';
+import type { Project, Signal, SignalBinding } from '../../../core/model/types';
 import { subscriptionId } from '../instances/form';
 import { beyondPath, same } from '../diff';
 import { deviceById } from '../lookup';

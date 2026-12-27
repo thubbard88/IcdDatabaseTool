@@ -1,4 +1,4 @@
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { once } from '../once';
 import { resolve, type Resolved } from './resolve';
 

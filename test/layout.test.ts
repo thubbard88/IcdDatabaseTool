@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Layout, LayoutField } from '../src/webview/model/types';
+import type { Layout, LayoutField } from '../src/core/model/types';
 import { columnNumbers, fieldAt, layoutRows, overlaps, position, usage } from '../src/webview/lib/layout';
 
 const real = (id: string) => sampleProject().realizations.find((r) => r.id === id)!.frames[0].layout!;

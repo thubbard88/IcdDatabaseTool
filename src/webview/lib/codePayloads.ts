@@ -1,4 +1,4 @@
-import type { Project, Signal } from '../model/types';
+import type { Project, Signal } from '../../core/model/types';
 import { enumEntries, sameNamedEnum } from './codeEnums';
 import { recordsOf, type CodeRecords } from './codeInstances';
 import { busIdent, comment, frameCodeName, headerWithParts, type CodegenEnum, type CodegenMessage, type CodegenOptions, type Definition, type HeaderPart, type StructMode } from './codegen';

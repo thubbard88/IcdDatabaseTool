@@ -14,7 +14,7 @@ import { crumbsOf } from '../src/webview/lib/selection';
 import { unsentOf } from '../src/webview/lib/unsent';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { done } from './instances/fixtures';
 import { ADAHRS, described, installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';

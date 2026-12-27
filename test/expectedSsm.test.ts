@@ -6,7 +6,7 @@ import { compareOnWire, differsText } from '../src/webview/lib/expected/compare'
 import { acceptsDefinition, verdictOn } from '../src/webview/lib/expected/source';
 import { designOfStored, kept } from '../src/storage/records';
 import { edit } from '../src/webview/lib/instances/edit';
-import type { Frame, Project } from '../src/webview/model/types';
+import type { Frame, Project } from '../src/core/model/types';
 import { aircraft, GEAR, HEIGHT, unit, type Made } from './expectedFixture';
 
 /* What the status bits of an ARINC 429 word mean, for the sender and for the receiver (issue #374). */

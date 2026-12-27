@@ -1,5 +1,5 @@
 import { shapeProblems } from '../../../storage/validate';
-import type { AnalogChannel, AnalogEnd, Bus, CodeField, Connector, Discrete, DiscreteLink, Frame, Layout, LayoutField, PinDef, Realization, Signal } from '../../model/types';
+import type { AnalogChannel, AnalogEnd, Bus, CodeField, Connector, Discrete, DiscreteLink, Frame, Layout, LayoutField, PinDef, Realization, Signal } from '../../../core/model/types';
 import { makeTag, SIGNAL_COLORS, snake } from '../autoAssign';
 import { contactIds, EMPTY_PIN } from '../connectorFace';
 import { connectorLibrary, findType } from '../connectorTypes';

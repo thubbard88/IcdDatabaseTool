@@ -4,7 +4,7 @@ import type { Integration } from '../src/webview/lib/bindings/data';
 import { RANGE_ROUNDING, resolve, type Code, type Resolved } from '../src/webview/lib/bindings/resolve';
 import { convert } from '../src/webview/lib/bindings/resolve/convert';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
-import type { Configuration, Project, SignalBinding, Signal } from '../src/webview/model/types';
+import type { Configuration, Project, SignalBinding, Signal } from '../src/core/model/types';
 import { A, analogProject, editChannel } from './analogFixture';
 import { ADC, ADL, ADR, AIRCRAFT, airData, BENCH, bind, CAS, configurations, DESKTOP, FCCA, FCCB, FSW, FTI, HIL, reference, SAT, SIL, SIMU, sub, TARGETS } from './bindingsResolverFixture';
 

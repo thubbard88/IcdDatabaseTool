@@ -4,7 +4,7 @@ import { Shell } from '../src/webview/App';
 import { definitionState, packingsOf, type Field } from '../src/webview/lib/eligibility';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Frame, Project, Signal } from '../src/webview/model/types';
+import type { Frame, Project, Signal } from '../src/core/model/types';
 import { described } from './lruFirstFixture';
 import { M, NUMBER, STATE, sent } from './sentFixture';
 

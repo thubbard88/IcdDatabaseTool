@@ -1,5 +1,5 @@
 import { snapshotRead } from '../../storage/records';
-import type { Message, Project, Realization, SoftwareMapping } from '../model/types';
+import type { Message, Project, Realization, SoftwareMapping } from '../../core/model/types';
 import { nameAdvice } from './codeNames';
 import { addDefinition, editDefinition, editEncoding, editTransmission, removeMessage } from './designEdits';
 import { fieldWithout, type Reference } from './editSignal';

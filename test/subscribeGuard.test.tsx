@@ -13,7 +13,7 @@ import { newUnavailable, whyNot, withoutUnavailable } from '../src/webview/lib/s
 import { useInstances } from '../src/webview/model/instances';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project, Signal } from '../src/webview/model/types';
+import type { Project, Signal } from '../src/core/model/types';
 import { named } from '../src/storage/names';
 import { fromFiles, toFiles } from './present';
 import { M, NUMBER, sent } from './sentFixture';

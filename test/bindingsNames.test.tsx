@@ -18,7 +18,7 @@ import { candidateOf } from '../src/webview/lib/baselines';
 import { pendingChanges } from '../src/webview/lib/changes';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Endpoints } from '../src/webview/screens/Endpoints';
 import { Software } from '../src/webview/screens/Software';
 import { loadReadOnly } from '../src/storage/readOnly';

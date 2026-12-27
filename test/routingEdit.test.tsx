@@ -8,7 +8,7 @@ import { publishersOf, roleOf } from '../src/webview/lib/routing';
 import { passesFilter } from '../src/webview/lib/routingMatrix';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { manyDevices } from './largeProject';
 
 const AIR = 'ICD-MSG-0142';

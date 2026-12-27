@@ -1,5 +1,5 @@
-import { emptyProject } from '../../../model/empty';
-import type { Baseline, Configuration, Project } from '../../../model/types';
+import { emptyProject } from '../../../../core/model/empty';
+import type { Baseline, Configuration, Project } from '../../../../core/model/types';
 import { baselineProject, exportProblem, GENERATOR, inFileName } from '../../baselines';
 import { sha256 } from '../../sha256';
 import { simulationFile, simulationText } from '../../simulation/build';

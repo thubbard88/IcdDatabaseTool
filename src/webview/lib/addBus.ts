@@ -1,4 +1,4 @@
-import type { Bus, Device, PortType, Project } from '../model/types';
+import type { Bus, Device, PortType, Project } from '../../core/model/types';
 import { freshId } from './addSignal';
 import { busNameProblem, isBusProtocol, suggestBusName } from './busEdit';
 import { isNotSet } from './busTypes';

@@ -6,7 +6,7 @@ import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { historyProblems, identityOf } from '../src/webview/lib/commits';
 import { changeId } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { stored as inStoredForm } from '../src/storage/names';
 import { received } from '../src/storage/records';
 

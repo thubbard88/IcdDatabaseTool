@@ -7,7 +7,7 @@ import { messageReferences } from '../src/webview/lib/editMessage';
 import { endToEnd } from '../src/webview/lib/endToEnd';
 import { sampleProject } from '../src/webview/model/sample';
 import { signalTrace } from '../src/webview/lib/signalCatalogue';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 /** The pass at the end of issue 307: what sends a person somewhere sends them to a place that can do it. */
 afterEach(cleanup);

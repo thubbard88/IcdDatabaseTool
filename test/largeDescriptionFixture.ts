@@ -2,8 +2,8 @@ import { named } from '../src/storage/names';
 import { addDefinition, addInterface } from '../src/webview/lib/instances/revisions';
 import type { Edited, InstanceDesign } from '../src/webview/lib/instances/types';
 import { projectWith } from '../src/webview/lib/editRecords';
-import { emptyProject } from '../src/webview/model/empty';
-import type { DeviceType, Frame, Project, Signal } from '../src/webview/model/types';
+import { emptyProject } from '../src/core/model/empty';
+import type { DeviceType, Frame, Project, Signal } from '../src/core/model/types';
 import { done, giver } from './instances/fixtures';
 import { fromFiles, toFiles } from './present';
 

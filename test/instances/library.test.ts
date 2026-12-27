@@ -19,7 +19,7 @@ import { checksum } from '../../src/webview/lib/sha256';
 import { setMessage } from '../../src/webview/lib/instances/present';
 import { formOf, replaceSignal } from '../../src/webview/lib/editSignal';
 import { editRecords } from '../../src/webview/lib/editRecords';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, done, threeAdcs, type Scenario } from './fixtures';
 import { projectOf } from './project';
 

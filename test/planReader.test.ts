@@ -7,7 +7,7 @@ import { readPlan, readTable, runPlan, type Row } from '../examples/simulation/p
 import { recordsBehind } from '../src/storage/records';
 import { connectionPlan } from '../src/webview/lib/bindings/plan/build';
 import { simulationFiles } from '../src/webview/lib/simulation/files';
-import type { Configuration, Project, SignalBinding } from '../src/webview/model/types';
+import type { Configuration, Project, SignalBinding } from '../src/core/model/types';
 import { analogProject } from './analogFixture';
 import { ADC, ADL, ADR, airData, bind, CAS, FCCA, FSW, reference, SAT, SIL, sub } from './bindingsResolverFixture';
 

@@ -1,4 +1,4 @@
-import type { Device, Message, Project, Realization } from '../../model/types';
+import type { Device, Message, Project, Realization } from '../../../core/model/types';
 import { pathsTo, sendsBy, sentBy, takesBy } from '../connections';
 import { devicesWith, messagesAt, realizationsOf, roleOf } from '../lookup';
 import { once } from '../once';

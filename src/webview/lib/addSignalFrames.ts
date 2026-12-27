@@ -1,4 +1,4 @@
-import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
+import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../../core/model/types';
 import { freshId, messageIdOf, readCodes, readNumber, signalIdOf, type Problem } from './addSignal';
 import { checkRoutes, type RouteCheck, type Routed } from './addSignalRoutes';
 import { codeUnit, makeTag, pascal, proposeAssignment, SIGNAL_COLORS, snake } from './autoAssign';

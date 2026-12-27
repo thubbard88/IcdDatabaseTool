@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { sidebarTree, type Node } from '../src/extension/sidebarTree';
 import { ADD_SIGNAL } from '../src/webview/lib/addSignalSession';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { largeProject } from './largeProject';
 
 /** Every item in the tree, with the way to it: opens all that has an arrow. */

@@ -3,7 +3,7 @@ import { typeOf } from '../../lib/ports';
 import { deviceOf, inventoryOf, withDevice, withType, withTypeCopy, type ReplaceDraft } from '../../lib/replaceLru';
 import { interfaceFit } from '../../lib/replaceInterface';
 import { list, plural } from '../../lib/routing';
-import type { Device, Project } from '../../model/types';
+import type { Device, Project } from '../../../core/model/types';
 import { someOf, TypeFields } from '../addLru/DeviceStep';
 import { controlId, Pick, problemOf, Text } from '../guided/fields';
 import { KeyValue, Panel } from '../ui';

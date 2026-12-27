@@ -11,7 +11,7 @@ import { isBinding, nameText, targetOf, waitingNames, type Name } from '../../li
 import { list, plural } from '../../lib/routing';
 import type { Target } from '../../lib/router';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Ask } from '../logical/Ask';
 import { Panel } from '../ui';
 import { useArrival } from '../useArrival';

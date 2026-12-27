@@ -1,4 +1,4 @@
-import type { Frame, Signal } from '../../model/types';
+import type { Frame, Signal } from '../../../core/model/types';
 import { isNumeric, layoutSignals } from '../onWire';
 
 /**

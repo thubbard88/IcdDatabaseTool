@@ -1,5 +1,5 @@
 import { recordsBehind } from '../../../storage/records';
-import type { Bus, Frame, Message, Realization } from '../../model/types';
+import type { Bus, Frame, Message, Realization } from '../../../core/model/types';
 import { same } from '../diff';
 import type { FrameAssignment, Note, PublishedMessage, Transmission } from '../instances/types';
 import { moveFrames } from '../instances/settle';

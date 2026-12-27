@@ -1,4 +1,4 @@
-import type { Device, Project, Realization } from '../model/types';
+import type { Device, Project, Realization } from '../../core/model/types';
 import { inputIsTaken } from './instances/values';
 import { permits, type SeenPort } from './instances/inputPorts';
 import type { InterfaceInput, Records } from './instances/types';

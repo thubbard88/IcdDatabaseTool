@@ -31,7 +31,7 @@ import { delayText, marginText, outcomeTone, type TimingPath } from '../lib/timi
 import { findResult, refKey, refOf, selectPath, type PathRef } from '../lib/timingSelection';
 import { pathKey } from '../lib/timingWhatIf';
 import { useProject } from '../model/store';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 
 const LEDE = 'How long each signal takes from a new value at the publisher to its use at each receiver: the specified delay of the publisher, the wait for the bus, the transmission and the receiver’s sampling. Signals with an end-to-end limit are held against it.';
 

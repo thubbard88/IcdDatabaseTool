@@ -1,4 +1,4 @@
-import type { Bus, Design, Device, Message, Project, Realization, Signal } from '../model/types';
+import type { Bus, Design, Device, Message, Project, Realization, Signal } from '../../core/model/types';
 import { connectionsOf, isSent, pathsNamed, pathsTo, portNamed, receiversOf, sentBy, wrongPort } from './connections';
 import { wrongPortText } from './instances/inputPorts';
 import { busByName, deviceById, devicesWith, messageById, realizationsOf, roleOf, signalById } from './lookup';

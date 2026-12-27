@@ -1,6 +1,6 @@
 import { devicePairs, flipped } from '../../../storage/names';
 import { recordsBehind } from '../../../storage/records';
-import type { Project, Realization, SignalBinding, SoftwareMapping } from '../../model/types';
+import type { Project, Realization, SignalBinding, SoftwareMapping } from '../../../core/model/types';
 import { deviceById, signalById } from '../lookup';
 import { once } from '../once';
 import { list, plural } from '../routing';

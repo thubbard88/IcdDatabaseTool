@@ -25,7 +25,7 @@ import { Go, type Target } from '../../lib/router';
 import { arrivalAt, sourceText } from '../../lib/routeCause';
 import { busScreen, list, plural } from '../../lib/routing';
 import { leaving } from '../../lib/openEdits';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { useArrival } from '../useArrival';
 import { Problems } from './Revisions';

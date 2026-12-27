@@ -2,7 +2,7 @@ import { keptDesign } from '../../storage/records';
 import { busEdit, newBus, type BusDraft } from './addBus';
 import { suggestBusName } from './busEdit';
 import { editRecords } from './editRecords';
-import type { Bus, Device, DeviceType, Frame, PortType, Project } from '../model/types';
+import type { Bus, Device, DeviceType, Frame, PortType, Project } from '../../core/model/types';
 import type { Finding } from './checks';
 import { deviceNameProblem, freePlace } from './deviceEdit';
 import { addressProblem, addressTwins, frameAddress, parseAddress } from './frames';

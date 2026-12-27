@@ -1,4 +1,4 @@
-import type { DeviceType, PortType, Project } from '../../model/types';
+import type { DeviceType, PortType, Project } from '../../../core/model/types';
 import { definitionAt, definitionState, encodingProtocols, type Missing } from '../eligibility';
 import type { DefinitionRevision, Encoding, InstanceDesign, InterfaceOutput, InterfaceRevision } from '../instances/types';
 import { portsFor } from '../instances/interfaceEdit';

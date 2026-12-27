@@ -11,7 +11,7 @@ import { subscribe } from '../../src/webview/lib/instances/subscriptions';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { fillMappings } from '../../src/webview/lib/suggestMappings';
 import { sampleProject } from '../../src/webview/model/sample';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, done, giver, sampleDesign, threeAdcs } from './fixtures';
 
 const open = (d: InstanceDesign): Project => withDesign(sampleProject(), d);

@@ -1,4 +1,4 @@
-import type { Frame } from '../../model/types';
+import type { Frame } from '../../../core/model/types';
 import { edit } from './edit';
 import { definitionsWithout } from './present';
 import { codeFor, publish, settle } from './settle';

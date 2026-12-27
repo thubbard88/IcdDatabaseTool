@@ -9,7 +9,7 @@ import { connectionPlan } from '../src/webview/lib/bindings/plan/build';
 import { resolve } from '../src/webview/lib/bindings/resolve';
 import { pathRows, valueRows } from '../src/webview/lib/bindings/rows';
 import { isBinding, waitingNames } from '../src/webview/lib/bindings/waiting';
-import type { Configuration, Project, SignalBinding, Target } from '../src/webview/model/types';
+import type { Configuration, Project, SignalBinding, Target } from '../src/core/model/types';
 import { ADC, ADL, airData, bind, BENCH, CAS, FCCA, FCCB, FSW, FTI, HIL, reference, SAT, sub, TARGETS } from './bindingsResolverFixture';
 import { made } from './integrationFixture';
 

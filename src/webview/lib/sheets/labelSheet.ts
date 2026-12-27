@@ -1,4 +1,4 @@
-import type { DeviceType, PortType } from '../../model/types';
+import type { DeviceType, PortType } from '../../../core/model/types';
 import { takesWords } from '../descriptions/entry';
 import { descriptionsOf, newest, targetOf, titleOf } from '../descriptions/list';
 import { readPaste, type Kind } from '../descriptions/table/paste';

@@ -16,7 +16,7 @@ import { fillMappings, suggestFor } from '../src/webview/lib/suggestMappings';
 import * as link from '../src/webview/model/host';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { largeProject, manyDevices } from './largeProject';
 
 /* Issue #122: what an edit sets off is quick in a large project, and what leaves the screen never comes from older results. */

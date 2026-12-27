@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GivenApproval, Governed } from '../../../model/governed';
+import type { GivenApproval, Governed } from '../../../core/model/governed';
 import { candidateOf, type Candidate } from '../../lib/baselines';
 import { localDay } from '../../lib/day';
 import { ACCOUNT, approveBlocker, BEFORE, missingRoles, PROTECTION, revokeBlocker, selfApprovalText } from '../../lib/governed';

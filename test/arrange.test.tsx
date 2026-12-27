@@ -6,7 +6,7 @@ import { overviewDrawing, OVERVIEW_SMALLEST } from '../src/webview/lib/overviewD
 import { sideBySide } from '../src/webview/lib/redundancyFrames';
 import { BAR_H, CARD_H, CARD_W, topology } from '../src/webview/lib/topology';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Bus, Device, Project } from '../src/webview/model/types';
+import type { Bus, Device, Project } from '../src/core/model/types';
 
 /** An aircraft whose LRUs and buses were added one by one, so that all stand in one column (issue 381). */
 export function added(count: number): Project {

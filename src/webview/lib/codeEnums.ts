@@ -1,4 +1,4 @@
-import type { Project, Signal } from '../model/types';
+import type { Project, Signal } from '../../core/model/types';
 
 /** Which signal's enumeration a type name in a layout stands for, and whether that can be told. */
 

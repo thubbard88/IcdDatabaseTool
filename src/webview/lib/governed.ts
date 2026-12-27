@@ -1,6 +1,6 @@
-import type { GivenApproval, Governed, GovernedAct, GovernedEvent, HeldRight, Refusal, Right, RightName } from '../../model/governed';
+import type { GivenApproval, Governed, GovernedAct, GovernedEvent, HeldRight, Refusal, Right, RightName } from '../../core/model/governed';
 import { blank, LIMITS, said, visible } from '../../storage/acts';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { release, type Candidate } from './baselines';
 import { standingText, type Standing } from './people';
 import { list } from './routing';

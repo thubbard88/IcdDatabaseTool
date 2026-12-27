@@ -18,7 +18,7 @@ import { navigate } from '../../src/webview/lib/router';
 import { routingIssues } from '../../src/webview/lib/routing';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { dice } from './fixtures';
 
 /* Issue #265: the lists of sources and readers say which choices can be delivered, by the rule that delivers them. */

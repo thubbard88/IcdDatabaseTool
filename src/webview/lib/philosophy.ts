@@ -1,5 +1,5 @@
 import type { ScreenId } from './checks';
-import type { Project, Signal } from '../model/types';
+import type { Project, Signal } from '../../core/model/types';
 import { plural } from './routing';
 import { GROUPS } from './screens';
 import { signalTrace, onWords } from './signalCatalogue';

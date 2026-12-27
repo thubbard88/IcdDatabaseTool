@@ -1,4 +1,4 @@
-import type { Configuration, Project, SignalBinding, SymbolList, Target } from '../../model/types';
+import type { Configuration, Project, SignalBinding, SymbolList, Target } from '../../../core/model/types';
 import { localDay } from '../day';
 import { same } from '../diff';
 import { list, plural } from '../routing';

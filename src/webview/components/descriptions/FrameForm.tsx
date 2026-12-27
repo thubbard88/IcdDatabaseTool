@@ -7,7 +7,7 @@ import { position } from '../../lib/layout';
 import { trialIds } from '../../lib/instances/sharedEdit';
 import { emptyForm, isNumeric, type Problems } from '../../lib/newSignal';
 import { signalById } from '../../lib/routing';
-import type { Frame } from '../../model/types';
+import type { Frame } from '../../../core/model/types';
 import { PayloadMap } from '../frame/PayloadMap';
 import '../frame/frame.css';
 import { EntryForm, firstMessage, type EntryAs, type EntryProps } from './EntryForm';

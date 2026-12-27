@@ -1,4 +1,4 @@
-import type { Device, Project } from '../model/types';
+import type { Device, Project } from '../../core/model/types';
 import type { InstanceDesign } from './instances/types';
 import { BAR_H, CARD_H, CARD_W, type Bounds } from './topology';
 

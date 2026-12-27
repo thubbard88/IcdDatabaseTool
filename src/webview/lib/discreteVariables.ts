@@ -1,4 +1,4 @@
-import type { Project, SoftwareMapping } from '../model/types';
+import type { Project, SoftwareMapping } from '../../core/model/types';
 import { once } from './once';
 
 /**

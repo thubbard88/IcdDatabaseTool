@@ -6,7 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { defaultTemplate, type CodeLanguage } from '../src/webview/lib/codeTemplates';
 import { generateHeader, headerBanner, headerFileName, type StructMode } from '../src/webview/lib/codegen';
 import { renderTemplate } from '../src/webview/lib/jinja';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { A, analogProject, B, channelB, editChannel, editReceiver, editSource } from './analogFixture';
 
 const cc = (() => {

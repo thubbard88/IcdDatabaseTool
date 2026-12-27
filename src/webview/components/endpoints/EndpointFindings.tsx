@@ -6,7 +6,7 @@ import { isNameOf, type Found, type Show } from '../../lib/bindings/endpointPage
 import { symbolListOf } from '../../lib/bindings/symbols';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
-import type { Configuration, Target } from '../../model/types';
+import type { Configuration, Target } from '../../../core/model/types';
 import { asideNames } from '../bindings/SetAside';
 import { KeyValue, Panel } from '../ui';
 

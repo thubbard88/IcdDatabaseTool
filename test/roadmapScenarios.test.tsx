@@ -12,7 +12,7 @@ import { NO_FILTER } from '../src/webview/lib/report/scope';
 import { navigate, parseHash } from '../src/webview/lib/router';
 import { checksOf, deliveriesOf } from '../src/webview/lib/shared';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { analogProject } from './analogFixture';
 import { hardware } from './addSignalFixture';
 import { CAN, shared } from './rateFixture';

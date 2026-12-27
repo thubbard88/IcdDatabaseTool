@@ -4,7 +4,7 @@ import { groupOf, NO_SCOPE, NO_SUBSYSTEM } from '../../lib/overview';
 import { navigate } from '../../lib/router';
 import { devicesOn, list, plural } from '../../lib/routing';
 import { shade } from '../../lib/shade';
-import type { Bus, Project } from '../../model/types';
+import type { Bus, Project } from '../../../core/model/types';
 
 /** "Only Ethernet." or what else is left of these buses, in one line. */
 export function filterText(buses: Bus[], hidden: ReadonlySet<string>): string {

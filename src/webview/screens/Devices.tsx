@@ -47,7 +47,7 @@ import { useView } from '../lib/useView';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
-import type { Device } from '../model/types';
+import type { Device } from '../../core/model/types';
 import { leaving } from '../lib/openEdits';
 import type { Line } from '../lib/deleteLru';
 import { Editing } from '../components/readOnly/Editing';

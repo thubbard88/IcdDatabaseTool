@@ -1,4 +1,4 @@
-import type { Frame, Layout, LayoutField, Project, Realization } from '../model/types';
+import type { Frame, Layout, LayoutField, Project, Realization } from '../../core/model/types';
 import type { Problem } from './guided/steps';
 import { freshId, readNumber } from './addSignal';
 import { assignmentProblems, buildAssignment, encodingBasis, fixedBytes, isBnr, isNamed, newLayout, placementOf, type Assignment, type Draft, type Encoded, type Placement } from './addSignalFrames';

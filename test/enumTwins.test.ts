@@ -11,7 +11,7 @@ import { renderTemplate } from '../src/webview/lib/jinja';
 import { releaseFiles } from '../src/webview/lib/releaseFiles';
 import { missingParts } from '../src/webview/lib/targets';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Project, Signal } from '../src/webview/model/types';
+import type { CodeField, Project, Signal } from '../src/core/model/types';
 import { A, analogProject, editChannel } from './analogFixture';
 import { fromFiles, toFiles } from './present';
 import { releasable } from './releaseFixture';

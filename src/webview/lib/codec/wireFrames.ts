@@ -1,4 +1,4 @@
-import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Project, Signal } from '../../model/types';
+import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Project, Signal } from '../../../core/model/types';
 import { byteOrderOf } from '../byteOrder';
 import { namedEnum } from '../codeEnums';
 import { generateHeader, isBasicType, type Definition } from '../codegen';

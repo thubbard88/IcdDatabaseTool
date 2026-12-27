@@ -11,9 +11,9 @@ import type { Place } from '../src/webview/lib/objectIndex';
 import { stored } from '../src/storage/names';
 import { PREPARE_RELEASE } from '../src/webview/lib/prepareReleaseSession';
 import { rename } from '../src/webview/lib/rename';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 const p = sampleProject();
 const A = { kind: 'folder', path: '/a' } as const;

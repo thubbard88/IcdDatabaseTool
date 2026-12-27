@@ -1,4 +1,4 @@
-import type { CodeField, Frame, Layout, LayoutField, Project, Signal } from '../model/types';
+import type { CodeField, Frame, Layout, LayoutField, Project, Signal } from '../../core/model/types';
 import { unfitFor } from './bindings/successor';
 import { runChecks, type CheckReport } from './checks';
 import { editDefinition, editDescribed, editEncoding, editTransmission, type OwnPart } from './designEdits';

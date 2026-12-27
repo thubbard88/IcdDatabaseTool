@@ -16,7 +16,7 @@ import { marginText } from '../lib/timing';
 import { outcomeWords, VERDICT } from '../lib/verdict';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import '../components/endToEnd/endToEnd.css';
 
 const LEDE = 'One signal on one path, from the variable in the LRU that sends it to the variable in the LRU that uses it. What is required stands beside what is specified and calculated. Nothing is entered here.';

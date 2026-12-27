@@ -1,4 +1,4 @@
-import type { Device, DeviceType, Port, PortType, Project, Protocol } from '../model/types';
+import type { Device, DeviceType, Port, PortType, Project, Protocol } from '../../core/model/types';
 import { applyAssignment, proposeAssignment, type Proposal } from './autoAssign';
 import { addBus, isBusProtocol, parseBitRate, setBusSetting, suggestBusName } from './busEdit';
 import { barred, pairsBetween } from './connections';

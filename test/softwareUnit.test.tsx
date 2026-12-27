@@ -24,7 +24,7 @@ import { fillMappings } from '../src/webview/lib/suggestMappings';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
-import type { Project, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../src/core/model/types';
 import { Software } from '../src/webview/screens/Software';
 import { ADL, airData, CAS, DESKTOP, FCCA, FSW, reference, SAT } from './bindingsResolverFixture';
 import { complete } from './simulinkFixture';

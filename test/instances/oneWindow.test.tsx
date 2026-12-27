@@ -8,7 +8,7 @@ import { useInstances } from '../../src/webview/model/instances';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
 import { keptDesign } from '../../src/storage/records';
 import { sampleProject } from '../../src/webview/model/sample';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { toFiles } from '../present';
 import { threeAdcs } from './fixtures';
 import { projectOf } from './project';

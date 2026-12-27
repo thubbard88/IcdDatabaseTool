@@ -7,7 +7,7 @@ import { parseDbc } from '../../src/webview/lib/dbc/parse';
 import { setFrameFor } from '../../src/webview/lib/frameReach';
 import type { Setting } from '../../src/webview/lib/instances/types';
 import { sampleProject } from '../../src/webview/model/sample';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { CHOICES } from '../dbcFixture';
 import { copy, threeAdcs } from './fixtures';
 

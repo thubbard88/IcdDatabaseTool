@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, Signal } from '../../model/types';
+import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, Signal } from '../../../core/model/types';
 import { codesOf, compliance, conversionOf, converterProblem, endKind, filterPoints, loading, noiseFreeStep, readings, scalingLine, unitOf, validSpan } from '../../lib/analog';
 import { errorBudget } from '../../lib/analogBudget';
 import { digits } from '../../lib/analogChecks';

@@ -4,7 +4,7 @@ import type { ReceiverDelay } from '../lib/endToEndDelay';
 import { Go } from '../lib/router';
 import { methodLabel, type ErrorGap } from '../lib/sampling';
 import { marginText, outcomeTone } from '../lib/timing';
-import type { Signal } from '../model/types';
+import type { Signal } from '../../core/model/types';
 import { Status } from './timing/Status';
 import { useReviewTarget } from './timing/useReviewTarget';
 import './timing/timing.css';

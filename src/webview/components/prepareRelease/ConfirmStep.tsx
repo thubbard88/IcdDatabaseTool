@@ -3,7 +3,7 @@ import { unsavedEdits, workingRevisions, type ReleaseDraft, type ReleaseReview }
 import { MANIFEST, packageFolder, type ReleaseFile } from '../../lib/releaseFiles';
 import { list, plural } from '../../lib/routing';
 import { chooseExportFolder, type ExportFolder } from '../../lib/saveFile';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { DEFAULT_CODEC } from '../../lib/codec/cCodec';
 import { ChipGroup, KeyValue, Panel } from '../ui';
 import { CodecChoices } from '../WireCodecs';
@@ -11,7 +11,7 @@ import { UntilChecked } from '../UntilChecked';
 import { UnsavedAccepted } from '../governed/UnsavedAccepted';
 import { AT_ONCE } from '../governed/Release';
 import { missingRoles } from '../../lib/governed';
-import type { Governed } from '../../../model/governed';
+import type { Governed } from '../../../core/model/governed';
 
 interface Props {
   base: Project;

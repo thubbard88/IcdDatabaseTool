@@ -1,4 +1,4 @@
-import type { Target } from '../../../model/types';
+import type { Target } from '../../../../core/model/types';
 import type { Source } from '../../simulation/file';
 import type { Code, Delivery, Diagnostic, DiscreteConnection, External, Frame, Line, Lru, Observation, Read, Variable } from '../resolve';
 

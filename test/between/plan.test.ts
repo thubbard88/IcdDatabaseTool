@@ -10,7 +10,7 @@ import { betweenEdit, planBetween, portFor, type Between } from '../../src/webvi
 import { editRecords } from '../../src/webview/lib/editRecords';
 import { interfaceRevision } from '../../src/webview/lib/instances/values';
 import { carrierBuses } from '../../src/webview/lib/routing';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { FCC, RA, trial, type Options, type Trial } from './fixture';
 
 /* One message between LRUs: which edits follow, in words and as one edit (issue 370, J1 and J3). */

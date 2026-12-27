@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Bus } from '../src/webview/model/types';
+import type { Bus } from '../src/core/model/types';
 import { busLoad, frameBits } from '../src/webview/lib/busLoad';
 
 const p = sampleProject();

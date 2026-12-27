@@ -1,4 +1,4 @@
-import type { Project, Signal, SoftwareMapping } from '../model/types';
+import type { Project, Signal, SoftwareMapping } from '../../core/model/types';
 import { withVariables, type VariableWrite } from './softwareCsv';
 import { mappingFor } from './sources';
 import type { SignalPath } from './bindings/paths';

@@ -3,7 +3,7 @@ import { changedNames, setAside, variablesAside } from '../../lib/bindings/follo
 import { Go } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { SoftwareMapping } from '../../model/types';
+import type { SoftwareMapping } from '../../../core/model/types';
 import { Stopped } from '../Stopped';
 
 /** Under the save bar after an edit that set names aside. A project that it cannot read must not take Save away with it. */

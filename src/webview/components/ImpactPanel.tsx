@@ -5,7 +5,7 @@ import { joinPaths } from '../lib/replacedSignals';
 import { latestLabel } from '../lib/commits';
 import { Go } from '../lib/router';
 import { plural } from '../lib/routing';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { Panel } from './ui';
 import { UntilChecked } from './UntilChecked';
 

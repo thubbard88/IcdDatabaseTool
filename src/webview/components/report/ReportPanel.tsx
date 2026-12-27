@@ -9,7 +9,7 @@ import { filterText, NO_FILTER, type ScopeKind } from '../../lib/report/scope';
 import { plural } from '../../lib/routing';
 import { saveBytes, type SaveResult } from '../../lib/saveFile';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { useDelayView } from '../delays/useDelayView';
 import { ChipGroup, Panel } from '../ui';
 import { UntilChecked } from '../UntilChecked';

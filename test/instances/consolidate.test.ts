@@ -9,7 +9,7 @@ import { editDefinition, release } from '../../src/webview/lib/instances/revisio
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { checksum } from '../../src/model/keys';
 import { generateHeader } from '../../src/webview/lib/codegen';
-import type { Design, Project } from '../../src/webview/model/types';
+import type { Design, Project } from '../../src/core/model/types';
 import { copy, dice, done, giver, randomOld, sampleDesign, view, withHardware, type Dice } from './fixtures';
 import { ADC1, ADC2, ADC3, RATES, results, STATUS, threeCopies } from './threeCopies';
 

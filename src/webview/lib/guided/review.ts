@@ -1,5 +1,5 @@
 import { bindingEffect } from '../bindings/follow';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { namesFrom } from '../changeLines';
 import { compareDesigns, type ChangedItem } from '../changes';
 import type { CheckReport, Finding, Unassessed } from '../checks';

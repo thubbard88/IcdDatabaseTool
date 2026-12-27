@@ -16,9 +16,9 @@ import { commitChanges, markedItems, pendingChanges } from '../src/webview/lib/c
 import { mergeProjects } from '../src/webview/lib/commits';
 import { changeId } from '../src/webview/lib/diff';
 import { markChanges, nameProblem, standingOf, standingText } from '../src/webview/lib/people';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { jsonStorage, memoryStorage, type Storage } from './storages';
 import { checked, fromFiles, toFiles } from './present';
 

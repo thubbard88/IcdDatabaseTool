@@ -4,7 +4,7 @@ import { pendingChanges, natureOf } from '../src/webview/lib/changes';
 import { generateHeader } from '../src/webview/lib/codegen';
 import { assess, decodeRaw, validCounts } from '../src/webview/lib/encoding';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Project, Signal } from '../src/webview/model/types';
+import type { CodeField, Project, Signal } from '../src/core/model/types';
 import { altered } from './folder';
 import { fromFiles, toFiles } from './present';
 

@@ -19,7 +19,7 @@ import { nextSignalId } from '../src/webview/lib/newSignal';
 import { signalRequirements } from '../src/webview/lib/requirements';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project, Signal } from '../src/webview/model/types';
+import type { Project, Signal } from '../src/core/model/types';
 import { stored, named } from '../src/storage/names';
 import { jsonRepository } from './present';
 

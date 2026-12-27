@@ -6,7 +6,7 @@ import { assess, boundsProblems, codeSpan } from '../src/webview/lib/encoding';
 import { overlaps, usage } from '../src/webview/lib/layout';
 import { signalRequirements } from '../src/webview/lib/requirements';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Signal } from '../src/webview/model/types';
+import type { CodeField, Signal } from '../src/core/model/types';
 import { decodeBnr, encodeWord } from './bnrWord';
 
 const AIR = 'ICD-MSG-0142';

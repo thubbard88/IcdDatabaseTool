@@ -1,4 +1,4 @@
-import type { ListedSymbol, SymbolList } from '../../model/types';
+import type { ListedSymbol, SymbolList } from '../../../core/model/types';
 import { csvRows } from '../csv';
 import { once } from '../once';
 import type { Integration } from './data';

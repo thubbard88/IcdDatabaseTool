@@ -1,4 +1,4 @@
-import type { CodeField, DeviceType, Frame, Layout, LayoutField, PortType, Project, Signal } from '../../model/types';
+import type { CodeField, DeviceType, Frame, Layout, LayoutField, PortType, Project, Signal } from '../../../core/model/types';
 import { makeTag } from '../autoAssign';
 import { sameBits, wireBits } from '../dbc/bits';
 import { alsoExpected, describedIn } from '../expected/ownCopy';

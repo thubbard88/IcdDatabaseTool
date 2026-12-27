@@ -5,7 +5,7 @@ import { Go } from '../lib/router';
 import { plural } from '../lib/routing';
 import { pendingOf } from '../lib/shared';
 import { useProject } from '../model/store';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 
 /** How many items Changes lists. In a large project they are counted once typing has stopped for a moment, and the number before stands until then. */
 function useNotCommitted(): number | undefined {

@@ -3,7 +3,7 @@ import { delayFaults, errorFaults, faultSentence } from '../../lib/inputFaults';
 import { addSamplingMethod, DEFAULT_METHOD, methodProblem, removeSamplingMethod, samplingMethods, updateSamplingMethod } from '../../lib/sampling';
 import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
-import type { SamplingMethod } from '../../model/types';
+import type { SamplingMethod } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';

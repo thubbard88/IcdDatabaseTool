@@ -1,4 +1,4 @@
-import type { Frame, Signal } from '../model/types';
+import type { Frame, Signal } from '../../core/model/types';
 import { frameAddress } from './frames';
 import { isPositive } from './inputFaults';
 import type { FrameAssignment, InstanceDesign, Transmission } from './instances/types';

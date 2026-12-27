@@ -7,7 +7,7 @@ import { typeOf } from '../../lib/ports';
 import { navigate, type Target } from '../../lib/router';
 import { list } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { KeyValue, Panel } from '../ui';
 import { ConnectionStep } from './ConnectionStep';

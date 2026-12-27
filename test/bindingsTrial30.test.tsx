@@ -22,7 +22,7 @@ import {
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { DeviceType, PortType, Project, SoftwareMapping } from '../src/webview/model/types';
+import type { DeviceType, PortType, Project, SoftwareMapping } from '../src/core/model/types';
 import { hardware } from './addSignalFixture';
 import { fromFiles, toFiles } from './present';
 

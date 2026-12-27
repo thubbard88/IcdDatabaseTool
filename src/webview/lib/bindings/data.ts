@@ -1,4 +1,4 @@
-import type { Configuration, Project, SignalBinding, SoftwareMapping, SymbolList, Target } from '../../model/types';
+import type { Configuration, Project, SignalBinding, SoftwareMapping, SymbolList, Target } from '../../../core/model/types';
 import { checksum } from '../sha256';
 
 /**

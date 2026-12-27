@@ -11,7 +11,7 @@ import { reportPdf } from '../src/webview/lib/report/reportPdf';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { checksum } from '../src/webview/lib/sha256';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { readCsv, readPdf } from './pdfReader';
 import { inputFor, issueInput, issueProject } from './reportFixture';
 import { fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';

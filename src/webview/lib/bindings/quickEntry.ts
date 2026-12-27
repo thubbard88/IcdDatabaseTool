@@ -1,4 +1,4 @@
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import type { Column, Written } from './columns';
 import { allTargets } from './data';
 import type { AnyRow } from './rows';

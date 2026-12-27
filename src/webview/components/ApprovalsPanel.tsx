@@ -6,7 +6,7 @@ import { Go } from '../lib/router';
 import { cleanName, standingOf } from '../lib/people';
 import { leaving } from '../lib/openEdits';
 import { useProject } from '../model/store';
-import type { ApprovalRecord, Project } from '../model/types';
+import type { ApprovalRecord, Project } from '../../core/model/types';
 import { ReleaseRule } from './ReleaseRule';
 import { Approvals } from './governed/Approvals';
 import { Panel } from './ui';

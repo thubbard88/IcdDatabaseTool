@@ -1,4 +1,4 @@
-import type { Configuration, Project, SignalBinding, SymbolList, Target } from '../../model/types';
+import type { Configuration, Project, SignalBinding, SymbolList, Target } from '../../../core/model/types';
 import { NUMBERS, type Numbers } from '../newNumbers';
 import { placeOf } from './paths';
 import { fileName } from './symbols';

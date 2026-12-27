@@ -24,7 +24,7 @@ import { removeMessage } from '../src/webview/lib/designEdits';
 import { remove } from '../src/webview/lib/removeRealization';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Frame, Project } from '../src/webview/model/types';
+import type { Frame, Project } from '../src/core/model/types';
 import { ADAHRS, described, twoPaths } from './lruFirstFixture';
 
 /* What an edit of a word or frame that exists must not lose, and what a person is told of it (issue #370). */

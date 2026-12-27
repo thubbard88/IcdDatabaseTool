@@ -14,7 +14,7 @@ import { exportProblem } from '../src/webview/lib/baselines';
 import { pendingChanges } from '../src/webview/lib/changes';
 import { runChecks } from '../src/webview/lib/checks';
 import { historyProblems } from '../src/webview/lib/commits';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { embedded, type Server } from './postgresServer';
 import { readFolder } from './folder';
 import { checked, jsonRepository, postgresRepository } from './present';

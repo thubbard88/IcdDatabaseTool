@@ -17,7 +17,7 @@ import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import { releasable } from './releaseFixture';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 /* A frame is sent by those who can send it on its bus. Who publishes the same message on another bus sends nothing here. */
 

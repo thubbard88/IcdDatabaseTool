@@ -1,4 +1,4 @@
-import type { Bus, Frame, Project, Realization } from '../model/types';
+import type { Bus, Frame, Project, Realization } from '../../core/model/types';
 import { busLoad, type BusLoad } from './busLoad';
 import { partOf, TERMS, type DelayPart } from './delayModel';
 import { receiverDelays, type ReceiverDelay } from './endToEndDelay';

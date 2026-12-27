@@ -8,7 +8,7 @@ import { dropInterface, makeHardware, makeInterface, setHardware } from '../src/
 import { reachOf } from '../src/webview/lib/instances/preview';
 import { release } from '../src/webview/lib/instances/revisions';
 import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import type { Design, Project } from '../src/webview/model/types';
+import type { Design, Project } from '../src/core/model/types';
 import { coverage, deviceMessages } from '../src/webview/lib/coverage';
 import { checksum } from '../src/model/keys';
 import { separate } from '../src/webview/lib/instances/consolidate';

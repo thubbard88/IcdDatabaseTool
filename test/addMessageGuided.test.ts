@@ -8,7 +8,7 @@ import { addFrame, buildPlan, moveSignal, proposePlan, removeFrame, type Plan } 
 import type { StagedEdit } from '../src/webview/lib/guided/hardware';
 import { joins } from '../src/webview/lib/ports';
 import { canTransmit, messageById, realizationsOf, signalById } from '../src/webview/lib/routing';
-import type { Project, Signal } from '../src/webview/model/types';
+import type { Project, Signal } from '../src/core/model/types';
 import { hardware } from './addSignalFixture';
 import { fromFiles, toFiles } from './present';
 

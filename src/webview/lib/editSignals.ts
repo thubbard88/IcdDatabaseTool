@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { changeProblems, editSignal, fixedFor, formOf, replacementOf, replaceSignal } from './editSignal';
 import type { SignalForm } from './newSignal';
 import { signalById } from './routing';

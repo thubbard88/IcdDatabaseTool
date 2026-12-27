@@ -1,4 +1,4 @@
-import type { Project, SignalBinding, Target } from '../../../model/types';
+import type { Project, SignalBinding, Target } from '../../../../core/model/types';
 import { deviceById, signalById } from '../../lookup';
 import { whyGone } from '../follow';
 import { FLIGHT, SIMULATION, type Loose, type Names } from './bind';

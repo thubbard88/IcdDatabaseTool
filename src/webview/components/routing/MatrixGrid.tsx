@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import type { RoleCellId } from '../../lib/roleEdit';
 import { Go } from '../../lib/router';
 import { pieces, recordAt, type MatrixEntry, type MatrixGroup, type Piece } from '../../lib/routingMatrix';
-import type { Device, Message } from '../../model/types';
+import type { Device, Message } from '../../../core/model/types';
 import './matrix.css';
 
 /**

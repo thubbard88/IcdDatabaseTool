@@ -17,7 +17,7 @@ import { carriedBy, chosenPlace, pathTo, reachOf, type Carried, type Chosen, typ
 import { missingParts } from '../../lib/targets';
 import { inPanel, leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
-import type { Project, Requirement, Signal } from '../../model/types';
+import type { Project, Requirement, Signal } from '../../../core/model/types';
 import { FastestChange } from '../logical/FastestChange';
 import { SignalChange } from '../logical/SignalChange';
 import { SignalEditor } from '../logical/SignalEditor';

@@ -1,4 +1,4 @@
-import type { Bus, Project } from '../../model/types';
+import type { Bus, Project } from '../../../core/model/types';
 import { boundsProblems, codeSpan } from '../encoding';
 import { addressProblem, frameAddress } from '../frames';
 import { overlaps } from '../layout';

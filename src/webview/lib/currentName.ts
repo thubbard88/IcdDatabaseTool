@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { everCalled } from './changes';
 import type { Renamable } from './rename';
 import type { Route, Target } from './router';

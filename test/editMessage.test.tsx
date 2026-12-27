@@ -15,7 +15,7 @@ import { remove } from '../src/webview/lib/removeRealization';
 import { nextId } from '../src/webview/lib/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { stored, named } from '../src/storage/names';
 import { jsonRepository } from './present';
 

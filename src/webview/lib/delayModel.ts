@@ -1,5 +1,5 @@
 import type { ScreenId } from './checks';
-import type { SamplingMethod, Signal } from '../model/types';
+import type { SamplingMethod, Signal } from '../../core/model/types';
 import { slowText, type ReceiverDelay } from './endToEndDelay';
 import { methodLabel, perSecond, sharpestBend, spanOf, type ValueError } from './sampling';
 import { transmissionText, type TimingPath } from './timing';

@@ -10,7 +10,7 @@ import { applyCsv, mappingsToCsv } from '../src/webview/lib/softwareCsv';
 import { mappingFor } from '../src/webview/lib/sources';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 /* The variables that a deleted LRU leaves without a source can be reached: cleared, or given another source. */
 

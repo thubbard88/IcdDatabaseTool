@@ -6,7 +6,7 @@ import type { InstanceDesign, Setting } from '../../src/webview/lib/instances/ty
 import type { SettingValues } from '../../src/webview/lib/instances/values';
 import { sampleProject } from '../../src/webview/model/sample';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, done, threeAdcs } from '../instances/fixtures';
 
 /** Three LRUs that send one definition, with all recorded that a codec needs. */

@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { hasDelay, worstFirst, type ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals } from './frames';
 import { notAssessed } from './framing';

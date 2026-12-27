@@ -10,7 +10,7 @@ import type { InstanceView } from '../../lib/instances/view';
 import { applied, leaving } from '../../lib/openEdits';
 import { fromLink } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
-import type { DeviceType } from '../../model/types';
+import type { DeviceType } from '../../../core/model/types';
 import { InputForm, NoPort } from '../instances/InterfaceEditor';
 import { ENTRY_EDIT } from './EntryForm';
 import { canExpect, ExpectForm } from './ExpectForm';

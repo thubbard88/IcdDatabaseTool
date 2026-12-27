@@ -1,4 +1,4 @@
-import type { Frame, Layout, LayoutField, Message, Project, Realization } from '../model/types';
+import type { Frame, Layout, LayoutField, Message, Project, Realization } from '../../core/model/types';
 import { codeEntries, frameName, frameSignals, layoutSignals, placeOf, signalsOf } from './frames';
 import { position, usage } from './layout';
 import type { Target } from './router';

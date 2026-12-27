@@ -6,7 +6,7 @@ import { installType, saveType, wirePort } from '../src/webview/lib/interfaces';
 import { portOf } from '../src/webview/lib/addSignalSetup';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { sampleProject } from '../src/webview/model/sample';
-import type { DeviceType, PortType, Project } from '../src/webview/model/types';
+import type { DeviceType, PortType, Project } from '../src/core/model/types';
 
 /**
  * The acceptance case of issue #27: ADC-1 sends Probe Heater Current to FCC-A

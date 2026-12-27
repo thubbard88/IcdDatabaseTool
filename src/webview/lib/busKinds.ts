@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { once } from './once';
 
 /** For a kind whose colours all belong to others. test/contrast.test.ts holds them to both themes. */

@@ -6,7 +6,7 @@ import { Go } from '../../lib/router';
 import { pathsOf, untimedOf } from '../../lib/shared';
 import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
-import type { Signal } from '../../model/types';
+import type { Signal } from '../../../core/model/types';
 import { SignalChange, wayText } from '../logical/SignalChange';
 import { SentEditor } from './SentEditor';
 import { ValueRows } from './ValueRows';

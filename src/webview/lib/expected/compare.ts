@@ -1,4 +1,4 @@
-import type { Bus, CodeField, Frame, Layout, LayoutField, Signal } from '../../model/types';
+import type { Bus, CodeField, Frame, Layout, LayoutField, Signal } from '../../../core/model/types';
 import { sameBits, wireBits } from '../dbc/bits';
 import { position } from '../layout';
 import { byteOrderOf, codeSpan, frameAddress, frameName, isNumeric, layoutSignals, placeOf, rangeOfCodes, wordOn, type ByteOrder } from '../onWire';

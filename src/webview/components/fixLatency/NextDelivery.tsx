@@ -6,7 +6,7 @@ import { deliveriesOf } from '../../lib/shared';
 import type { PathRef } from '../../lib/timingSelection';
 import { nextUnresolved, unresolvedOf } from '../../lib/unresolved';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 
 /** On to the next delivery that is late or cannot be judged, with the same place to go back to. */
 export function NextDelivery({ project, after, origin }: { project: Project; after?: PathRef; origin: Origin }) {

@@ -6,9 +6,9 @@ import { asBus } from '../src/webview/lib/eligibility';
 import { frameAddress } from '../src/webview/lib/frames';
 import { meaningRows, resembling, usesOf } from '../src/webview/lib/descriptions/resembles';
 import { navigate } from '../src/webview/lib/router';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project, Signal } from '../src/webview/model/types';
+import type { Project, Signal } from '../src/core/model/types';
 import { emptyForm } from '../src/webview/lib/newSignal';
 import { ADAHRS, described, installed } from './lruFirstFixture';
 

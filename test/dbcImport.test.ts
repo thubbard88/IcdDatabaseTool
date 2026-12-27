@@ -6,7 +6,7 @@ import { parseDbc } from '../src/webview/lib/dbc/parse';
 import { NOT_SUBSCRIBED } from '../src/webview/lib/subscribeGuard';
 import { publishersOf, subscribersOf } from '../src/webview/lib/routing';
 import { runChecks } from '../src/webview/lib/checks';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { canProject, CHOICES, countsIn, dbcText, vectors } from './dbcFixture';
 
 const plan = (p: Project, text: string, choices: Partial<Choices> = {}) => planImport(p, 'BUS', parseDbc(text), { ...CHOICES, ...choices });

@@ -16,7 +16,7 @@ import { effectiveFrame } from '../../src/webview/lib/instances/values';
 import { renderTemplate } from '../../src/webview/lib/jinja';
 import { ProjectProvider } from '../../src/webview/model/store';
 import { sampleProject } from '../../src/webview/model/sample';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { Code } from '../../src/webview/screens/Code';
 import { analogProject } from '../analogFixture';
 import { designOf } from '../../src/storage/migrate';

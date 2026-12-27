@@ -7,7 +7,7 @@ import { deviceMessages } from '../src/webview/lib/coverage';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Software } from '../src/webview/screens/Software';
 import { named } from '../src/storage/names';
 import { fromFiles, toFiles } from './present';

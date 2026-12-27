@@ -1,4 +1,4 @@
-import type { Project, SignalBinding } from '../../model/types';
+import type { Project, SignalBinding } from '../../../core/model/types';
 import { once } from '../once';
 import { mappingFor } from '../sources';
 import { bindingsAt } from './bound';

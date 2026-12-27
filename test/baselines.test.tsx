@@ -8,7 +8,7 @@ import { candidateOf, exportProblem, pinCsv, release, releaseBlockers } from '..
 import { sha256 } from '../src/webview/lib/sha256';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Baselines } from '../src/webview/screens/Baselines';
 import { releasable } from './releaseFixture';
 import { fromFiles, toFiles } from './present';

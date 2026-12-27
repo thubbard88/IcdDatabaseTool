@@ -9,7 +9,7 @@ import { acceptWarning, reportCsv, sortFindings, tally, withdrawDecision } from 
 import { merge } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { designOf } from '../src/storage/migrate';
 import { fromFiles, toFiles } from './present';
 import { openScreen } from './bar';

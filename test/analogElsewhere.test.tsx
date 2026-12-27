@@ -17,10 +17,10 @@ import { linesFor } from '../src/webview/lib/philosophy';
 import { remove, removalOf } from '../src/webview/lib/removeRealization';
 import { busByName } from '../src/webview/lib/routing';
 import { usedIds } from '../src/webview/lib/usedIds';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { A, analogProject, surfaceSignal } from './analogFixture';
 import { fromFiles, toFiles } from './present';
 

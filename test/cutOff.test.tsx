@@ -11,7 +11,7 @@ import { received, toSend } from '../src/storage/records';
 import { handoverLink, watchHost } from '../src/webview/model/cutOff';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { memoryStorage } from './storages';
 
 /* Issue #296: after a restart of the extensions an open tab stays, and nothing answers it. */

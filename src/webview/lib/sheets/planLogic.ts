@@ -1,7 +1,7 @@
 import { UNITS } from './cells';
 import { settled } from '../../../storage/names';
 import { recordsBehind } from '../../../storage/records';
-import type { Bus, Device, DeviceType, EnumValue, Message, Port, PortType, Project, Requirement, Role, Signal, SoftwareMapping, Subsystem } from '../../model/types';
+import type { Bus, Device, DeviceType, EnumValue, Message, Port, PortType, Project, Requirement, Role, Signal, SoftwareMapping, Subsystem } from '../../../core/model/types';
 import { diagramFor } from '../busEdit';
 import { addDefinition, editDefinition, publish, subscribe, unsubscribe, type RoleCellId } from '../designEdits';
 import { same } from '../diff';

@@ -6,7 +6,7 @@ import { navigate, type Target } from '../src/webview/lib/router';
 import type { ScreenId } from '../src/webview/lib/checks';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 /** What the commands of the Command Palette ask the screens to show. */
 

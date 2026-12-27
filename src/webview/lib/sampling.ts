@@ -1,4 +1,4 @@
-import type { Device, Project, SamplingMethod, Signal } from '../model/types';
+import type { Device, Project, SamplingMethod, Signal } from '../../core/model/types';
 import { delayFaults, errorFaults, faultSentence, invalidInput, isPositive, samplingFaults } from './inputFaults';
 
 /**

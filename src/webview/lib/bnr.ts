@@ -1,4 +1,4 @@
-import type { CodeField, LayoutField } from '../model/types';
+import type { CodeField, LayoutField } from '../../core/model/types';
 
 /**
  * ARINC 429 BNR words: two's complement, sign in bit 29, most significant data

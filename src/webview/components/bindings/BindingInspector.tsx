@@ -10,7 +10,7 @@ import { targetOf, type Waiting } from '../../lib/bindings/waiting';
 import { Go } from '../../lib/router';
 import { noUnit, ownUnit } from '../../lib/softwareUnit';
 import { messageText, sourceOf } from '../../lib/sources';
-import type { Message, Project } from '../../model/types';
+import type { Message, Project } from '../../../core/model/types';
 import { Id, KeyValue } from '../ui';
 import { DraftInput } from './DraftInput';
 import { TargetBinding, UNITS } from './TargetBinding';

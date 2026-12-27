@@ -1,4 +1,4 @@
-import type { Design, Device, Frame, Message, Port, Realization, Requirement, SoftwareMapping } from '../../model/types';
+import type { Design, Device, Frame, Message, Port, Realization, Requirement, SoftwareMapping } from '../../../core/model/types';
 
 /**
  * The records of docs/design/redundancy.md: what a message is stands once, in

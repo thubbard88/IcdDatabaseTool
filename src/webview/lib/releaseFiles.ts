@@ -1,6 +1,6 @@
 import { keptDesign } from '../../storage/records';
-import { emptyProject } from '../model/empty';
-import type { Baseline, Project } from '../model/types';
+import { emptyProject } from '../../core/model/empty';
+import type { Baseline, Project } from '../../core/model/types';
 import { baselineProject, exportProblem, identityRows, inFileName, pinCsv, pinFileName } from './baselines';
 import { busNamespace, codegenBuses, generateHeader, headerFileName, type StructMode } from './codegen';
 import { defaultTemplate, type CodeLanguage } from './codeTemplates';

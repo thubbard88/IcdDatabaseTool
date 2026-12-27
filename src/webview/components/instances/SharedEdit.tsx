@@ -7,7 +7,7 @@ import type { InstanceView } from '../../lib/instances/view';
 import { list, plural } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
 import { projectWith } from '../../lib/editRecords';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { alsoExpected, describedIn, forSenderOnly } from '../../lib/expected/ownCopy';
 import { followText, receiversAfter, replacedSignals, wireChanges } from '../../lib/expected/wireChanges';
 import { AlsoExpected, OWN_COPY } from './AlsoExpected';

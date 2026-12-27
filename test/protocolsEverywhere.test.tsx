@@ -27,7 +27,7 @@ import { NO_FILTER } from '../src/webview/lib/report/scope';
 import { candidateOf, framesProblems, withProposals, type Assignment } from '../src/webview/lib/addSignalFrames';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { ADC, FCC, hardware, logical, wired as hook } from './addSignalFixture';
 import { setFrame } from './setFrame';
 import { format3 } from './folder';

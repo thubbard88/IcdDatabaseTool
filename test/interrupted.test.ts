@@ -10,7 +10,7 @@ import { named, stored } from '../src/storage/names';
 import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
 import { changeId } from '../src/webview/lib/diff';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { format2, format3, readFolder, writeFolder } from './folder';
 import { jsonRepository, toFiles } from './present';
 import { addBinding, changeBinding, removeBinding, removeConfiguration } from '../src/webview/lib/bindings/edit';

@@ -11,7 +11,7 @@ import { flowsOf, isOpen, whyOpen } from '../../src/webview/lib/flows';
 import { consequences } from '../../src/webview/lib/roleEdit';
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import { sampleProject } from '../../src/webview/model/sample';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, done, threeAdcs } from './fixtures';
 
 const s = threeAdcs();

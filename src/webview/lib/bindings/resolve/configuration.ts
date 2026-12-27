@@ -1,4 +1,4 @@
-import type { Configuration, Project, Target } from '../../../model/types';
+import type { Configuration, Project, Target } from '../../../../core/model/types';
 import type { Add } from './diagnostics';
 import type { Lru } from './types';
 import { idOf } from './values';

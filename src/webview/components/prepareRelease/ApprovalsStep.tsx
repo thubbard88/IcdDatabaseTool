@@ -4,7 +4,7 @@ import { blockersOf } from '../../lib/baselines';
 import { blocksRelease, rolesAsked } from '../../lib/releaseRule';
 import { Go } from '../../lib/router';
 import { list } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { Approvals } from '../governed/Approvals';
 import { missingRoles } from '../../lib/governed';

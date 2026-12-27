@@ -1,4 +1,4 @@
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import type { DelayView } from '../delayView';
 import { busByName, deviceById, messageById, signalById } from '../routing';
 

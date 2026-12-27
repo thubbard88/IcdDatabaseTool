@@ -6,7 +6,7 @@ import { emptyLayout, valueOf } from '../src/webview/lib/protocols';
 import { signalTrace } from '../src/webview/lib/signalCatalogue';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Layout, LayoutField } from '../src/webview/model/types';
+import type { Layout, LayoutField } from '../src/core/model/types';
 import { Messages } from '../src/webview/screens/Messages';
 import { Signals } from '../src/webview/screens/Signals';
 

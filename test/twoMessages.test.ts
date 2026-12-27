@@ -5,7 +5,7 @@ import { buildReport } from '../src/webview/lib/report/reportModel';
 import { reportPdf } from '../src/webview/lib/report/reportPdf';
 import { fillMappings, heldBack, missingMappings, suggestFor } from '../src/webview/lib/suggestMappings';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { readPdf } from './pdfReader';
 import { inputFor } from './reportFixture';
 

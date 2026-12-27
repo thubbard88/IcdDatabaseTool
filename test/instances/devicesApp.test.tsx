@@ -8,11 +8,11 @@ import { editDefinition, editInterface, reviseFrom } from '../../src/webview/lib
 import type { InstanceDesign } from '../../src/webview/lib/instances/types';
 import type { InstanceView } from '../../src/webview/lib/instances/view';
 import { currentRoute, navigate, type Target } from '../../src/webview/lib/router';
-import { emptyProject } from '../../src/webview/model/empty';
+import { emptyProject } from '../../src/core/model/empty';
 import { useInstances } from '../../src/webview/model/instances';
 import { sampleProject } from '../../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { fromFiles, toFiles } from '../present';
 import { done, threeAdcs, withConfiguration, type Scenario, onEveryBus } from './fixtures';
 

@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { signalById } from './lookup';
 
 /** The signals of a message by name in one short line: the first few, then how many more. */

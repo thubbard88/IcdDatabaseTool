@@ -1,4 +1,4 @@
-import type { Signal } from '../../model/types';
+import type { Signal } from '../../../core/model/types';
 
 /**
  * "Stale after" and "Value on loss" are free text. Only forms that leave no doubt are read, the ones the workbench itself

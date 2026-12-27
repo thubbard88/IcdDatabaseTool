@@ -11,7 +11,7 @@ import { editDefinition, editInterface, release, reviseFrom } from '../src/webvi
 import type { InstanceDesign } from '../src/webview/lib/instances/types';
 import { useInstances } from '../src/webview/model/instances';
 import { Ctx, ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { done, threeAdcs } from './instances/fixtures';
 import { projectOf } from './instances/project';
 import { made, seeded } from './integrationFixture';

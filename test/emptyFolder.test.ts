@@ -12,9 +12,9 @@ import { addBus } from '../src/webview/lib/busEdit';
 import { release, candidateOf, releaseBlockers } from '../src/webview/lib/baselines';
 import { changeId } from '../src/webview/lib/diff';
 import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
-import { emptyProject, isEmptyProject } from '../src/webview/model/empty';
+import { emptyProject, isEmptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { checked, fromFiles, jsonRepository, toFiles } from './present';
 
 let folder: string;

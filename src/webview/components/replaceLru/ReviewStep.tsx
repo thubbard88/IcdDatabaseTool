@@ -2,7 +2,7 @@ import { NEW_TYPE } from '../../lib/addLru';
 import { directionOf } from '../../lib/ports';
 import { portText, type ReplaceDraft, type ReplaceReview, type RequirementChanges, type StepId } from '../../lib/replaceLru';
 import { list, plural } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { someOf } from '../addLru/DeviceStep';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { RouteChanges } from '../interfaces/RouteChanges';

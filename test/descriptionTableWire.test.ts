@@ -10,8 +10,8 @@ import { projectWith } from '../src/webview/lib/editRecords';
 import { saveType } from '../src/webview/lib/interfaces';
 import { trialIds } from '../src/webview/lib/instances/sharedEdit';
 import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import { emptyProject } from '../src/webview/model/empty';
-import type { DeviceType, Frame, Project } from '../src/webview/model/types';
+import { emptyProject } from '../src/core/model/empty';
+import type { DeviceType, Frame, Project } from '../src/core/model/types';
 
 /* What the table of a port proposes is right on the wire, and what is pasted is never replaced by a proposal (#370). */
 

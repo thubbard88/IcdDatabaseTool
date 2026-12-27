@@ -10,7 +10,7 @@ import { endpointsOf } from '../src/webview/lib/ports';
 import { BAR_H, CARD_H, CARD_W } from '../src/webview/lib/topology';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Shell } from '../src/webview/App';
 import { navigate } from '../src/webview/lib/router';
 import { fromFiles, toFiles } from './present';

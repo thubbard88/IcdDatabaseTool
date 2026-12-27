@@ -14,7 +14,7 @@ import { toInstances, toMessages } from '../src/webview/lib/instances/form';
 import { navigate } from '../src/webview/lib/router';
 import * as files from '../src/webview/lib/saveFile';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Design, Project } from '../src/webview/model/types';
+import type { Design, Project } from '../src/core/model/types';
 import { checksum } from '../src/model/keys';
 import { done, giver } from './instances/fixtures';
 import { useLocalView } from './instances/localView';

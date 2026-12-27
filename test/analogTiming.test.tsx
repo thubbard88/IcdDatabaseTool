@@ -5,7 +5,7 @@ import { analogDelays, analogPaths, columnTotals } from '../src/webview/lib/anal
 import { basis, delayRows, summarize, verdict } from '../src/webview/lib/delayView';
 import { formulaFor, projectRequirements, REQUIREMENT_FORMULAS, signalRequirements } from '../src/webview/lib/requirements';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { A, analogProject, B, editChannel, editReceiver, editSignal, editSource, surfaceSignal, trimSignal } from './analogFixture';
 
 const p = analogProject();

@@ -9,7 +9,7 @@ import { keptText, restoreDrafts } from '../src/webview/lib/guided';
 import { navigate, parseHash } from '../src/webview/lib/router';
 import { devicesOn } from '../src/webview/lib/routing';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { ADC, FCC, hardware } from './addSignalFixture';
 
 /* Issue #136 through the whole app: from Buses, from Topology, and for a signal or an LRU that needs a bus. */

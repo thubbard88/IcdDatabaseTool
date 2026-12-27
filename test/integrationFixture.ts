@@ -1,6 +1,6 @@
 import { addBinding, addConfiguration, addTarget, changeTarget, type Edited } from '../src/webview/lib/bindings/edit';
 import { numbers } from '../src/webview/lib/newNumbers';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 /** A HIL bench with two bindings at one LRU and one at another, a recorder, a configuration and a renamed built-in target. */
 export function made(e: Edited): { project: Project; id: string } {

@@ -10,9 +10,9 @@ import { openColumns, propose, SKIP, sourcesOf, withColumn, type Use } from '../
 import { sheetGuide } from '../src/webview/lib/sheets/session';
 import { csvFiles, sheetsOf, xlsxFile } from '../src/webview/lib/sheets/workbook';
 import { readFile } from '../src/webview/lib/sheets/files';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 import { csvOf, plan, planCsv, utf8 } from './sheetFixture';
 

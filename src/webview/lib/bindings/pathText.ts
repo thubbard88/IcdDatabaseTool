@@ -1,5 +1,5 @@
 import { namedDesign } from '../../../storage/names';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { sendsBy } from '../connections';
 import { busByName, deviceById } from '../lookup';
 import { once } from '../once';

@@ -1,4 +1,4 @@
-import type { AnalogEnd, Project, Realization } from '../../model/types';
+import type { AnalogEnd, Project, Realization } from '../../../core/model/types';
 import { analogItems, conversionOf, unitOf, validSpan } from '../../lib/analog';
 import { errorBudget } from '../../lib/analogBudget';
 import { digits } from '../../lib/analogChecks';

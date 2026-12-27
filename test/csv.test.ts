@@ -10,9 +10,9 @@ import { buildReport } from '../src/webview/lib/report/reportModel';
 import { projectRequirements, requirementsCsv } from '../src/webview/lib/requirements';
 import { applyCsv, mappingsToCsv } from '../src/webview/lib/softwareCsv';
 import { deviceMessages } from '../src/webview/lib/coverage';
-import type { SoftwareMapping } from '../src/webview/model/types';
+import type { SoftwareMapping } from '../src/core/model/types';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { readCsv } from './pdfReader';
 import { issueInput } from './reportFixture';
 

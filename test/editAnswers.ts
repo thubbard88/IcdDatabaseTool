@@ -23,7 +23,7 @@ import { addLink, removeLink } from '../src/webview/lib/requirementLinks';
 import { subscribe } from '../src/webview/lib/designEdits';
 import { setRole, setRoles } from '../src/webview/lib/roleEdit';
 import { withCandidate } from '../src/webview/lib/timingCandidate';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import type { DeviceType, Project } from '../src/core/model/types';
 import { hardware } from './addSignalFixture';
 
 /**

@@ -1,4 +1,4 @@
-import type { AnalogChannel, Frame, Message, Project, Realization } from '../model/types';
+import type { AnalogChannel, Frame, Message, Project, Realization } from '../../core/model/types';
 import { channelsOf } from './analogPolicy';
 import { pathsTo, receiversOf, type Path } from './connections';
 import { editEncoding, stopTransmitting } from './designEdits';

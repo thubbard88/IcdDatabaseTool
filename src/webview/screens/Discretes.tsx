@@ -12,7 +12,7 @@ import { Go } from '../lib/router';
 import { list } from '../lib/routing';
 import { leaving } from '../lib/openEdits';
 import { useProject } from '../model/store';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { Editing } from '../components/readOnly/Editing';
 
 export function Discretes({ param }: ScreenProps) {

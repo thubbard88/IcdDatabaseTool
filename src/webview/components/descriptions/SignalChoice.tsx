@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { shortfall } from '../../lib/descriptions/shortfall';
 import { signalGroups } from '../../lib/descriptions/signalGroups';
-import type { Signal } from '../../model/types';
+import type { Signal } from '../../../core/model/types';
 import type { Wire } from '../../lib/descriptions/resembles';
 import type { InstanceView } from '../../lib/instances/view';
 import type { MessagePick, Place, SignalPick } from '../../lib/descriptions/entry';

@@ -9,7 +9,7 @@ import { href, navigate } from '../src/webview/lib/router';
 import { addressOf, missingParts } from '../src/webview/lib/targets';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 const MSG = 'ICD-MSG-0142';
 const LATE = 'latency:ICD-PHY-0301';

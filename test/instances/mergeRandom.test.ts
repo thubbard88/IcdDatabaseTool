@@ -12,7 +12,7 @@ import { inputsOf } from '../../src/webview/lib/instances/values';
 import { repeatedRecordIds } from '../../src/webview/lib/instances/form';
 import type { InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
 import { editRecords } from '../../src/webview/lib/editRecords';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { dice, giver, withConfiguration, type Dice } from './fixtures';
 import { projectOf } from './project';
 import { starts, step } from './randomEdits';

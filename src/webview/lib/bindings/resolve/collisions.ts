@@ -1,4 +1,4 @@
-import type { Target } from '../../../model/types';
+import type { Target } from '../../../../core/model/types';
 import { compare, type Add } from './diagnostics';
 
 /** Step 7: names that are written twice, or read and written, in one namespace: the LRU, or the whole target. */

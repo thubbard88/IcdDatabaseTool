@@ -14,7 +14,7 @@ import { touchedBy } from '../../src/webview/lib/instances/touched';
 import type { Edited, InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
 import { useInstances } from '../../src/webview/model/instances';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { ADAHRS_NAMES, CAS, installed } from '../lruFirstFixture';
 import { done, giver } from './fixtures';
 

@@ -15,7 +15,7 @@ import { outcomeTone, timingPaths } from '../src/webview/lib/timing';
 import { whatIfFaster } from '../src/webview/lib/timingWhatIf';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project, Signal } from '../src/webview/model/types';
+import type { Project, Signal } from '../src/core/model/types';
 import { readPdf } from './pdfReader';
 import { inputFor } from './reportFixture';
 import { fixture, overloaded, REF, withSignal } from './timingFixture';

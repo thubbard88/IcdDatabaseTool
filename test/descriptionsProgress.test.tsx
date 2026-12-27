@@ -6,7 +6,7 @@ import { sentBy } from '../src/webview/lib/descriptions/packings';
 import { progressOf } from '../src/webview/lib/descriptions/progress';
 import { currentRoute, navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { ADAHRS, CAS, described, installed } from './lruFirstFixture';
 
 /* One line on the page of a description says how far it is (#374). */

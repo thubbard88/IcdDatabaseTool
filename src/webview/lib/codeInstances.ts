@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import type { InstanceDesign } from './instances/types';
 
 /** The shared definitions and published instances behind what generated code is made of. */

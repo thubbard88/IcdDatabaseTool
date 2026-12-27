@@ -1,4 +1,4 @@
-import type { Configuration, Project } from '../model/types';
+import type { Configuration, Project } from '../../core/model/types';
 import { choiceName, runsAs } from './bindings/configurations';
 import type { Diagnostic, Observation } from './bindings/resolve';
 import { resolvedFor } from './bindings/resolved';

@@ -19,7 +19,7 @@ import { generateHeader } from '../src/webview/lib/codegen';
 import { historyProblems } from '../src/webview/lib/commits';
 import { changeId } from '../src/webview/lib/diff';
 import { projectRequirements } from '../src/webview/lib/requirements';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 /**
  * How long the storage and the calculations take on a large invented project, without a screen: npm run benchmark

@@ -5,7 +5,7 @@ import { dirname, join, resolve } from 'node:path';
 import { candidateOf, release } from '../src/webview/lib/baselines';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { toFiles } from './present';
 import { releasable } from './releaseFixture';
 

@@ -15,7 +15,7 @@ import { methodProblem, samplingMethods, updateSamplingMethod } from '../src/web
 import { timingPaths, untimed } from '../src/webview/lib/timing';
 import { selectPath } from '../src/webview/lib/timingSelection';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { BusType, Frame, Project, SamplingMethod } from '../src/webview/model/types';
+import type { BusType, Frame, Project, SamplingMethod } from '../src/core/model/types';
 import { Devices } from '../src/webview/screens/Devices';
 import { Timing } from '../src/webview/screens/Timing';
 import { A, analogProject, B, editReceiver, editSource } from './analogFixture';

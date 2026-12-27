@@ -1,7 +1,7 @@
 import { alike, namedDesign } from '../../../storage/names';
 import { keptToShow, recordsBehind } from '../../../storage/records';
-import { emptyProject, isEmptyDesign } from '../../model/empty';
-import type { Device, Project, SignalBinding, SoftwareMapping } from '../../model/types';
+import { emptyProject, isEmptyDesign } from '../../../core/model/empty';
+import type { Device, Project, SignalBinding, SoftwareMapping } from '../../../core/model/types';
 import type { Records } from '../instances/types';
 import { busByName, devicesWith, messageById, messageIdsByDevice, realizationsOf, signalById } from '../lookup';
 import { once } from '../once';

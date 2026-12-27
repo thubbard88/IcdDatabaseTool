@@ -25,7 +25,7 @@ import { SCREENS } from '../src/webview/lib/router';
 import { timingPaths, untimed } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { BusType, Project } from '../src/webview/model/types';
+import type { BusType, Project } from '../src/core/model/types';
 import { setFrame } from './setFrame';
 import { byHand, fromFiles, toFiles } from './present';
 

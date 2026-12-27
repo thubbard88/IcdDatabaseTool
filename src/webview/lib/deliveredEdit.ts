@@ -1,4 +1,4 @@
-import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
+import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../../core/model/types';
 import { asksOrder, codeOf, detailOf, isBnr, newLayout, orderFor, sendsWords, type RawType } from './addSignalFrames';
 import { makeTag, SIGNAL_COLORS } from './autoAssign';
 import { BNR_DATA_BITS, bnrFields, sizeBnr } from './bnr';

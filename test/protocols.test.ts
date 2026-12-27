@@ -5,7 +5,7 @@ import * as registry from '../src/webview/lib/protocols';
 import type { Answer, BusView } from '../src/webview/lib/protocols';
 import { migrateCanFd } from '../src/webview/lib/protocols/migrateCanFd';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Frame, Project } from '../src/webview/model/types';
+import type { Frame, Project } from '../src/core/model/types';
 import { inWords } from './formatAnswers';
 import { inWordsOfToday } from './oneWord';
 import { protocolAnswers } from './protocolAnswers';

@@ -9,7 +9,7 @@ import { limitUnread, notAssessed, payloadLimit } from '../src/webview/lib/frami
 import { evaluateRoute } from '../src/webview/lib/interfaces';
 import { timingPaths, untimed } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Bus, Frame, Project } from '../src/webview/model/types';
+import type { Bus, Frame, Project } from '../src/core/model/types';
 import { fixture, overloaded, prioritised } from './timingFixture';
 
 /**

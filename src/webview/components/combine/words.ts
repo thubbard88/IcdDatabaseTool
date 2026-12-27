@@ -1,6 +1,6 @@
 import type { Difference } from '../../lib/instances/consolidate';
 import type { InstanceDesign, Setting } from '../../lib/instances/types';
-import type { Layout, Requirement } from '../../model/types';
+import type { Layout, Requirement } from '../../../core/model/types';
 import { list, plural } from '../../lib/routing';
 
 /** What differs, and how, for a person to read. */

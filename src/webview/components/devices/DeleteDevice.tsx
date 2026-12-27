@@ -6,7 +6,7 @@ import type { InstanceView } from '../../lib/instances/view';
 import { Go } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';
-import type { Device } from '../../model/types';
+import type { Device } from '../../../core/model/types';
 import { Findings } from '../instances/Findings';
 import { Problems } from '../instances/Revisions';
 import '../guided/guided.css';

@@ -11,7 +11,7 @@ import { timingPaths, untimed } from '../src/webview/lib/timing';
 import { selectPath } from '../src/webview/lib/timingSelection';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Connections } from '../src/webview/screens/Connections';
 import { fixture, prioritised } from './timingFixture';
 

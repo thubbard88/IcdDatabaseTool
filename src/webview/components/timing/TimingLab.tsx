@@ -8,7 +8,7 @@ import { refOf, type PathRef } from '../../lib/timingSelection';
 import { STANDARD_RATES_HZ, whatIfFaster } from '../../lib/timingWhatIf';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { AffectedTable, CompareTable } from './CompareTable';
 import { DelayBars } from './DelayBars';

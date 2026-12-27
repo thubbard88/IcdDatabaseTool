@@ -9,7 +9,7 @@ import { workingRevisions } from '../../src/webview/lib/prepareRelease';
 import { releaseGuide } from '../../src/webview/lib/prepareReleaseSession';
 import { navigate } from '../../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { releasable } from '../releaseFixture';
 import { done, threeAdcs } from './fixtures';
 import { projectOf } from './project';

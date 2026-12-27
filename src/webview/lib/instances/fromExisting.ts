@@ -1,4 +1,4 @@
-import type { PortType } from '../../model/types';
+import type { PortType } from '../../../core/model/types';
 import { portFits } from '../protocols';
 import { edit } from './edit';
 import type { Edited, InstalledPort, InstanceDesign, InterfaceInput, InterfaceOutput, NewId, Setting } from './types';

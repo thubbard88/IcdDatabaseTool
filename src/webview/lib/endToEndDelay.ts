@@ -1,4 +1,4 @@
-import type { Project, Signal } from '../model/types';
+import type { Project, Signal } from '../../core/model/types';
 import { isPositive } from './inputFaults';
 import { deviceById } from './routing';
 import { errorGap, receiverSampling, valueError, type ErrorGap, type ReceiverSampling, type Span, type ValueError } from './sampling';

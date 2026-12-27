@@ -1,4 +1,4 @@
-import type { Project, Realization, Signal } from '../../model/types';
+import type { Project, Realization, Signal } from '../../../core/model/types';
 import type { InterfaceInput, InterfaceRevision } from '../instances/types';
 import { once } from '../once';
 import { connectionsOf } from '../connections';

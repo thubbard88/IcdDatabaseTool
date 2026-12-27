@@ -8,7 +8,7 @@ import { stored } from '../../src/storage/names';
 import { projectRequirements } from '../../src/webview/lib/requirements';
 import { repeatedRecordIds, toInstances, toMessages } from '../../src/webview/lib/instances/form';
 import { instanceFindings } from '../../src/webview/lib/instances/findings';
-import type { Design, Project } from '../../src/webview/model/types';
+import type { Design, Project } from '../../src/core/model/types';
 import { openFormat1 } from '../formatAnswers';
 import { copy, dice, randomOld, sampleDesign, storedSample } from './fixtures';
 import { fromFiles } from '../present';

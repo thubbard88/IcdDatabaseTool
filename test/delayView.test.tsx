@@ -12,7 +12,7 @@ import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { timingPaths } from '../src/webview/lib/timing';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Bus, Device, Frame, Message, Project, Realization, Signal } from '../src/webview/model/types';
+import type { Bus, Device, Frame, Message, Project, Realization, Signal } from '../src/core/model/types';
 import { openScreen } from './bar';
 
 /** A project with nothing in it but what the test names. */

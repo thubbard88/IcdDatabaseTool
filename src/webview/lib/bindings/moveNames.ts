@@ -1,4 +1,4 @@
-import type { Project, SignalBinding, SoftwareMapping } from '../../model/types';
+import type { Project, SignalBinding, SoftwareMapping } from '../../../core/model/types';
 import { deviceById, messageById } from '../lookup';
 import { list, publishersOf } from '../routing';
 import { allTargets, BUILT_IN_TARGETS } from './data';

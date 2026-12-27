@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { unedited } from '../savedAs';
-import { emptyProject } from '../../model/empty';
-import type { Project } from '../../model/types';
+import { emptyProject } from '../../../core/model/empty';
+import type { Project } from '../../../core/model/types';
 import type { ScreenId } from '../checks';
 import { NUMBERS } from '../newNumbers';
 import { leaving } from '../openEdits';

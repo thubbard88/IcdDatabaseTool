@@ -15,7 +15,7 @@ import {
 } from '../src/webview/lib/replaceLru';
 import { projectRequirements } from '../src/webview/lib/requirements';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
-import type { DeviceType, PortType, Project } from '../src/webview/model/types';
+import type { DeviceType, PortType, Project } from '../src/core/model/types';
 import { ADC, FCC, hardware } from './addSignalFixture';
 import { fromFiles, toFiles } from './present';
 

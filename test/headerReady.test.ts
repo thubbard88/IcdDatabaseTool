@@ -8,7 +8,7 @@ import { generateHeader, headerBanner, headerFileName } from '../src/webview/lib
 import { defaultTemplate, type CodeLanguage } from '../src/webview/lib/codeTemplates';
 import { renderTemplate } from '../src/webview/lib/jinja';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Frame, Project } from '../src/webview/model/types';
+import type { CodeField, Frame, Project } from '../src/core/model/types';
 import { A, analogProject } from './analogFixture';
 
 /* Issue #115: a header is ready only when Checks finds nothing against the IDs and encodings in it. */

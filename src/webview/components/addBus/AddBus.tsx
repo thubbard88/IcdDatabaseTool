@@ -5,7 +5,7 @@ import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
 import { devicesOn, list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { LruSetup } from '../guided/LruSetup';
 import { UnsentOn } from '../installed/Unsent';

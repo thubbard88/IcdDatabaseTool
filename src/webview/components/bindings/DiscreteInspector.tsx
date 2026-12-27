@@ -3,7 +3,7 @@ import { SIMULATION, type Column } from '../../lib/bindings/columns';
 import { variablesOfDiscrete } from '../../lib/discreteVariables';
 import { pathRowText, type DiscreteRow, type GridRow } from '../../lib/bindings/rows';
 import { Go } from '../../lib/router';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Id, KeyValue } from '../ui';
 import { Editing } from '../readOnly/Editing';
 import { DraftInput } from './DraftInput';

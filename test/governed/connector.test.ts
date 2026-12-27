@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prepareSave } from '../../src/extension/prepareSave';
 import { SessionHost } from '../../src/extension/session';
-import type { Answers, GovernedAct, Question } from '../../src/model/governed';
+import type { Answers, GovernedAct, Question } from '../../src/core/model/governed';
 import type { Project } from '../../src/model/types';
 import { copyProject } from '../../src/storage/copyProject';
 import { LIMITS } from '../../src/storage/acts';

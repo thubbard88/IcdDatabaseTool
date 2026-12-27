@@ -6,7 +6,7 @@ import { differsText } from '../src/webview/lib/expected/compare';
 import { wireAt } from '../src/webview/lib/expected/shown';
 import { definitionVerdict, verdictOn, type Verdict } from '../src/webview/lib/expected/source';
 import { edit } from '../src/webview/lib/instances/edit';
-import type { Frame, LayoutField } from '../src/webview/model/types';
+import type { Frame, LayoutField } from '../src/core/model/types';
 import { aircraft, HEIGHT, unit, type Made, type Written } from './expectedFixture';
 
 /* Which of several revisions a receiver is taken to read, whatever their order (issue #374). */

@@ -25,7 +25,7 @@ import { nameSources } from '../src/webview/lib/instances/subscriptions';
 import { applyCsv, mappingsToCsv } from '../src/webview/lib/softwareCsv';
 import { fillMappings } from '../src/webview/lib/suggestMappings';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project, SignalBinding, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SignalBinding, SoftwareMapping } from '../src/core/model/types';
 import { readFolder, writeFolder } from './folder';
 import { withIntegration } from './integrationFixture';
 import { servers, type Server } from './postgresServer';

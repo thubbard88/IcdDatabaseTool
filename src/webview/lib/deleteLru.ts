@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import type { ScreenId } from './checks';
 import { deviceUses, type DeviceUse } from './deviceEdit';
 import { projectWith } from './editRecords';

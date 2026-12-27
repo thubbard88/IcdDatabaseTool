@@ -7,7 +7,7 @@ import { classicBits as productionBits } from '../src/webview/lib/protocols/can'
 import { fdBits as productionFd } from '../src/webview/lib/protocols/canFd';
 import { sampleProject } from '../src/webview/model/sample';
 import { addBus, setBusSetting } from '../src/webview/lib/busEdit';
-import type { Bus, Frame, Project } from '../src/webview/model/types';
+import type { Bus, Frame, Project } from '../src/core/model/types';
 import { classicBits, fdBits, fdSize, frameOnTheWire, worstResponse, type RefMessage } from './reference/can';
 import { simulateCan, type SimulatedMessage } from './reference/canSimulation';
 import { random } from './reference/random';
