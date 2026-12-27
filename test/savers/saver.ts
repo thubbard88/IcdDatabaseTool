@@ -31,6 +31,9 @@ const mine = (p: StoredProject, n: number): StoredProject => ({
   devices: p.devices.map((d, i) => (i === k ? { ...d, title: `saved ${n}` } : d)),
 });
 
+/** Nobody saves again in the same moment. Without this the others, who look for the lock now and then, would hardly get a turn. */
+const pause = () => new Promise((done) => setTimeout(done, 40));
+
 async function main() {
   let saves = 0;
   let writes = 0;
@@ -61,6 +64,7 @@ async function main() {
     look(project);
     if (seen[k] !== n) tell(`fault save ${n} is not in what came back`);
     tell(`stored ${n}`);
+    await pause();
   }
   for (let n = seen[k] + 1; Date.now() < Number(until); n++) {
     for (;;) {
@@ -81,6 +85,7 @@ async function main() {
     }
     seen[k] = n;
     tell(`stored ${n}`);
+    await pause();
   }
 }
 /** All that is known of the error, in one line, so that the test can say what the program died of. */
