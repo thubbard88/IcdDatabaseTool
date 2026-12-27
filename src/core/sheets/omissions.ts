@@ -257,7 +257,11 @@ export function omissionsOf(project: Project, format: SheetFormat, baseline?: Ba
   const context: Context = { types: needingTypes(before), busTypes: new Set(list('busTypes').map((t) => t.name)), methods: new Set(list('samplingMethods').map((t) => t.id)), unsent: new Set(p.messages.filter((m) => unsent.has(m.name)).map((m) => m.id)) };
   const nameOf = namesOf(p, original);
   const found = new Map<CategoryId, Affected[]>();
-  const add = (category: CategoryId, e: Entry, what: string[]) => found.set(category, [...(found.get(category) ?? []), { in: e.in, id: e.id, name: nameOf(e), what }]);
+  const add = (category: CategoryId, e: Entry, what: string[]) => {
+    const one: Affected = { in: e.in, id: e.id, name: nameOf(e), what };
+    const have = found.get(category);
+    if (have) have.push(one); else found.set(category, [one]);
+  };
 
   for (const e of original) {
     const now = replaced(e.value, ids);
