@@ -227,7 +227,7 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
     const others = d.devices.filter((y) => y.interfaceRevision === to.id && y.id !== device).map((y) => y.id);
     if (!has(to)) {
       run((y, give) => editInterface(y, to.id, (c) => change(c, !others.length), give));
-      also(what(to, others.length ? ` It is optional, as ${names(d, others)} ${others.length === 1 ? 'has' : 'have'} this specification too.` : ''));
+      also(what(to, others.length ? ` It is optional, as ${names(d, others)} ${others.length === 1 ? 'has' : 'have'} this description too.` : ''));
     }
     if (own && own.id !== to.id) run((y, give) => upgrade(y, [device], to.id, give));
     if (!own) {
@@ -236,10 +236,10 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
       if (outside) {
         // Its older messages would each become an error. That is a step of its own, and not of this one.
         d = was; said.also.length = lines; notes.length = noted;
-        also(`${name} stays without a specification: ${outside} of the messages it has ${outside === 1 ? 'does' : 'do'} not fit ${from.name} ${from.label}.`);
+        also(`${name} stays without a description: ${outside} of the messages it has ${outside === 1 ? 'does' : 'do'} not fit ${from.name} ${from.label}.`);
         return false;
       }
-      also(`${name} is put on ${to.name} ${to.label}, the specification of its hardware.`);
+      also(`${name} is put on ${to.name} ${to.label}, the description of its hardware.`);
     }
     return true;
   };
@@ -359,7 +359,7 @@ function carry(p: Project, before: InstanceDesign, x: Between, newId: NewId): Ca
     for (const m of d.messages) {
       const was = before.messages.find((y) => y.id === m.id);
       const now = definitionRevision(d, m.definition);
-      if (!was && m.id !== message.id) also(`${messageLabel(d, m)} is a new message too, as the specification of ${deviceName(d, m.publisher!)} requires it. It is on no bus yet.`);
+      if (!was && m.id !== message.id) also(`${messageLabel(d, m)} is a new message too, as the description of ${deviceName(d, m.publisher!)} requires it. It is on no bus yet.`);
       else if (was && was.definition !== m.definition) also(`${messageLabel(d, m)} moves from revision ${definitionRevision(before, was.definition)?.label} to ${now?.label}.`);
     }
     for (const n of notes) if (n.kind === 'value lost' || n.kind === 'encoding gone') also(n.text);

@@ -31,7 +31,7 @@ export function OneTypePanel({ draft, onClose }: { draft: TypeDraft; onClose: ()
   return (
     <Panel title={before ? `LRU type (hardware): ${before.name}` : 'New LRU type (hardware)'} actions={<Go to="descriptions" style={{ fontSize: 13 }}>All LRU descriptions</Go>}>
       <p className="secondary" style={{ fontSize: 13 }}>
-        {before ? `This describes the hardware, not one LRU. A change here reaches ${used.length ? `${plural(used.length, 'LRU')}: ${named}` : 'no LRU, as none is of this type'}.` : `This describes the hardware${draft.device ? ` of ${draft.device}. Other LRUs with the same hardware can use it later` : ''}.`}
+        An LRU type is the hardware: a part and its ports. What it sends and needs is in its description. {before ? `This describes the hardware, not one LRU. A change here reaches ${used.length ? `${plural(used.length, 'LRU')}: ${named}` : 'no LRU, as none is of this type'}.` : `This describes the hardware${draft.device ? ` of ${draft.device}. Other LRUs with the same hardware can use it later` : ''}.`}
       </p>
       <TypeEditor key={draft.type.id} draft={draft} onClose={onClose} />
     </Panel>

@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- Where an LRU type is shown, one sentence says what it is and what the description is. The pages of a description say **description** where they said specification.
 - Checks says how many required deliveries **pass**, no longer "proven".
 - **"With problems" on Installed LRUs** lists the LRUs that have findings of their own. One warning about many LRUs no longer lists them all.
 - **A finding for too few independent sources says the ways out** and has a link to the need.

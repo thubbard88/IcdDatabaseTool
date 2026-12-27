@@ -113,7 +113,7 @@ describe('finding one word among 300', () => {
     press('Show all');
     find('label 001');
     press('Add word on A429-TX1');
-    set('Label, octal', '377'); set('Rate (Hz)', '10'); set('Name of the new signal', 'Spare'); set('Minimum', '0'); set('Maximum', '1'); set('First data bit', '11'); set('Scale, per count', '0.5');
+    set('Label, octal', '377'); set('Rate (Hz)', '10'); set('Name of the new signal', 'Spare'); set('Type', 'float'); set('Minimum', '0'); set('Maximum', '1'); set('First data bit', '11'); set('Scale, per count', '0.5');
     set('Message it belongs to', within(form()).getByRole('option', { name: 'Group_0' }).getAttribute('value')!);
     save();
     expect(screen.getByText('Label 377 is not shown: the search or a filter hides it.')).toBeTruthy();

@@ -26,7 +26,7 @@ export function LrusStep({ at, draft, edit, editLru, problems }: StepProps) {
               {installable(d).map((r) => <option key={r.id} value={r.id}>{r.name} {r.label}{r.state === 'working' ? ', working' : ''}</option>)}
             </Pick>
             <Pick
-              field="typeId" label="Hardware" value={draft.typeId} problems={problems} hint="Required"
+              field="typeId" label="Hardware" value={draft.typeId} problems={problems} hint="Required. The LRU type is the part and its ports; the description says what it sends and needs"
               onChange={(typeId) => edit((x) => withHardware(p, x, typeId))}
             >
               <option value="">Choose the LRU type</option>

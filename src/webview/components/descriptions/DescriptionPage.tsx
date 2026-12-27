@@ -138,17 +138,17 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       <div className="desc-tiles">
         <Stat label="Part number" value={x.type?.partNumber || 'Not stated'} />
         {x.type?.manufacturer && <Stat label="Manufacturer" value={x.type.manufacturer} />}
-        <Stat label="Specification" value={r ? `${r.name} ${r.label}, ${r.state}` : 'Not stated'} />
+        <Stat label="Description" value={r ? `${r.name} ${r.label}, ${r.state}` : 'Not stated'} />
         <Stat label="Times installed" value={x.installed.length} />
       </div>
       <Progress progress={progress} here={here.target} section={section} />
-      {shared.traffic.length > 0 && <p className="muted">{list(shared.traffic.map(titleOf))} {shared.traffic.length === 1 ? 'has' : 'have'} the same specification, so what is changed in what it sends and needs is changed there too.</p>}
+      {shared.traffic.length > 0 && <p className="muted">{list(shared.traffic.map(titleOf))} {shared.traffic.length === 1 ? 'has' : 'have'} the same description, so what is changed in what it sends and needs is changed there too.</p>}
       {shared.ports.length > 0 && <p className="muted">{list(shared.ports.map((y) => (y.owner ? newest(y.owner).name : titleOf(y))))} {shared.ports.length === 1 ? 'uses' : 'use'} the same part, so a change of its ports is a change there too.</p>}
       <p aria-live="polite" className={nowUsed ? 'ok' : 'sr-only'}>{nowUsed}</p>
       {loose.length > 0 && !using && (
         <div className="callout row">
-          <span>{list(loose.map((y) => y.name ?? y.id))} {loose.length === 1 ? 'is' : 'are'} of this hardware, but installed without this specification.</span>
-          {r && <MayEdit><button type="button" className="btn" onClick={() => { setNowUsed(''); setUsing(true); }}>Use this specification for…</button></MayEdit>}
+          <span>{list(loose.map((y) => y.name ?? y.id))} {loose.length === 1 ? 'is' : 'are'} of this hardware, but installed without this description.</span>
+          {r && <MayEdit><button type="button" className="btn" onClick={() => { setNowUsed(''); setUsing(true); }}>Use this description for…</button></MayEdit>}
         </div>
       )}
       {using && r && loose.length > 0 && <UseFor key={r.id} view={view} revision={r} devices={loose} onDone={(said) => { setUsing(false); setNowUsed(said); }} onCancel={() => setUsing(false)} />}
@@ -169,7 +169,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       <div hidden={section !== 'overview'}>{drawn('overview') && <div className="stack">
         <div className="row">
           {x.type && <MayEdit><button type="button" className="btn" onClick={() => { to('ports'); edit({ what: 'type', draft: { type: x.type! } }); }}>Edit the part and its ports</button></MayEdit>}
-          {r ? <button type="button" className="btn" onClick={() => to('revisions')}>Change the specification, under Revisions</button>
+          {r ? <button type="button" className="btn" onClick={() => to('revisions')}>Change the description, under Revisions</button>
             : <MayEdit><button type="button" className="btn primary" onClick={() => edit({ what: 'interface' })}>Say what it sends and needs</button></MayEdit>}
           {x.type && <MayEdit><button type="button" className="btn" onClick={copy}>Copy the part and ports</button></MayEdit>}
           {x.type && <MayEdit><button type="button" className="btn danger" disabled={used > 0} aria-describedby={used ? 'desc-delete-why' : undefined} onClick={() => leaving(() => { update((p) => deleteType(p, x.type!.id)); onOpen(x.owner ? { interface: x.owner.id } : undefined, `Deleted the part ${x.type!.name}. Undo brings it back.`); }, 'type')}>Delete the part and ports</button></MayEdit>}
