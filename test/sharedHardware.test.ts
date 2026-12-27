@@ -9,6 +9,7 @@ import { commitChanges, pendingChanges, withWords } from '../src/core/changes';
 import { historyProblems, mergeProjects } from '../src/core/commits';
 import { editHardwareUse, editTransmission, setDiscreteLinks } from '../src/core/designEdits';
 import { changeId, conflictId } from '../src/core/diff';
+import { formOf, removeDiscrete, saveDiscrete } from '../src/core/discreteEdit';
 import { editRecords } from '../src/core/editRecords';
 import { hardwareFindings } from '../src/core/instances/hardwareChecks';
 import { removeDevice, upgrade } from '../src/core/instances/installations';
@@ -208,6 +209,27 @@ describe('Undo and the gate of the window', () => {
     const refused = copyOf.edit(s, (p) => editTransmission(p, (r) => r.id === 'ICD-PHY-0710', (r) => ({ ...r, channels: r.channels!.map((c) => ({ ...c, source: { ...c.source, range: { low: 0, high: 1 } } })) })), {});
     expect(refused).toHaveProperty('refused', expect.stringContaining('"Range at the pins"'));
     expect(copyOf.edit(s, ownOffset, { readOnly: 'Reading only' })).toEqual({ refused: 'Reading only' });
+  });
+});
+
+describe('the form of a discrete', () => {
+  const { p, discretes: [one] } = sharedProject();
+  const form = formOf(p, one)!;
+  it('saves what is of this wire, and leaves the values of the description there', () => {
+    const q = saveDiscrete(p, { ...form, trueLabel: 'Good' });
+    expect(q.discreteLinks[0].discretes[0]).toMatchObject({ trueLabel: 'Good', activeState: 'Ground' });
+    const [was, now] = [design(p), design(q)];
+    expect(now.discreteLinks[0]).toEqual({ ...was.discreteLinks[0], discretes: [{ ...was.discreteLinks[0].discretes[0], trueLabel: 'Good' }] });
+    expect(now.connectors).toEqual(was.connectors);
+    expect(now.interfaces).toEqual(was.interfaces);
+  });
+  it('does not change one of them without a word', () => {
+    expect(() => saveDiscrete(p, { ...form, activeState: 'Open' })).toThrow(/"Active when the wire is"/);
+  });
+  it('removes it, and the contact stays what the description says', () => {
+    const q = removeDiscrete(p, 'DISC-1', one);
+    expect(q.connectors[0].pins[6]?.slice(0, 3)).toEqual(p.connectors[0].pins[6]?.slice(0, 3));
+    expect(lost(design(q))).toEqual([]);
   });
 });
 
