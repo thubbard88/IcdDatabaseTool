@@ -112,7 +112,7 @@ export function labelOf(kind: PartKind, field: string): string {
   if (kind === 'analog') return field === 'port' ? 'Port' : fieldLabel(kind, field);
   if (kind === 'discrete') { const state = STATE_FIELD.exec(field); return state ? wordsAlong(WIRES, [state[1]]).labels.join() : field; }
   const at = CONTACT_FIELD.exec(field);
-  if (at) return `Pin ${at[1]} › Interface`;
+  if (at) return `Pin ${at[1]} › ${FIELDS.connectors.pins.columns![1]}`;
   const whole = /^pins\.(.+)$/.exec(field);
   return whole && !pinOfField(field) ? `Pin ${whole[1]}` : fieldLabel(kind, field);
 }
