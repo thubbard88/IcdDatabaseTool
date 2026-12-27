@@ -71,6 +71,12 @@ export function revokeBlocker(g: Governed, a: GivenApproval): string | undefined
   return has(g, 'manage') || (a.name === g.account && has(g, 'review', a.role)) ? undefined : 'An approval is taken back by whoever gave it, or by a project manager.';
 }
 
+/**
+ * For `blockersOf`, where `releaseBlocker` stands beside the list and says how the second check stands in the words of the
+ * server: what blocks apart from that. Otherwise "1 point of the release policy" would take the place of those words.
+ */
+export const checkAside = (g: Governed | undefined): BesideContent['recheck'] => (g?.check ? { fits: true } : undefined);
+
 /** Beside the blockers that every project has, see `blockersOf`. */
 export function releaseBlocker(g: Governed): string | undefined {
   if (!has(g, 'release')) return lacks(g, 'release');

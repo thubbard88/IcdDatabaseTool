@@ -17,6 +17,7 @@ import { usesInstances } from '../../core/instances/shown';
 import { definitionRevision, interfaceRevision } from '../../core/instances/values';
 import { nameProblem } from '../../core/people';
 import { plural } from '../../core/routing';
+import type { Standing } from '../../core/releaseEvaluation';
 import { checksum } from '../../core/sha256';
 import { checksOf } from '../../core/shared';
 
@@ -74,6 +75,8 @@ export interface Around {
   user?: string;
   /** The server says which approvals are missing, not the records in the file. */
   governed?: boolean;
+  /** What the server says of the second check, see `checkStanding`. */
+  recheck?: Standing['recheck'];
 }
 export const releasedBy = (d: ReleaseDraft, at: Pick<Around, 'user'>) => at.user ?? d.by;
 
@@ -82,7 +85,8 @@ export function problemsByStep(p: Project, d: ReleaseDraft, at: Around): Partial
   const moved = movedText(p, d);
   if (moved) one.push({ field: 'candidate', text: `${moved} Review the design as it is now, or go back to what it was.` });
   if (at.conflicts) one.push({ text: `Someone else saved other values for ${plural(at.conflicts, 'edit')} of yours. Settle that in the bar at the top first.` });
-  for (const b of blockersOf(p, at.saved)) {
+  // These kinds do not go by the second check, and one that has not passed would hide that nothing changed.
+  for (const b of blockersOf(p, at.saved, { recheck: at.recheck && { fits: true } })) {
     if (b.kind === 'pending') one.push({ text: `There ${b.text.startsWith('1 ') ? 'is' : 'are'} ${b.text}. Commit or discard first, so that what is reviewed is what is released.` });
     if (b.kind === 'empty') one.push({ text: 'Nothing has been committed yet, so there is nothing to release.' });
     if (b.kind === 'same') one.push({ text: `N${b.text.slice(1)}, so there is nothing to release.` });
@@ -189,10 +193,10 @@ export interface ReleaseReview extends Verdict<StepId> {
 export function reviewRelease(p: Project, d: ReleaseDraft, at: Around, now: string): ReleaseReview {
   const blocking: ReleaseReview['blocking'] = [
     ...(problemsByStep(p, d, at)[1] ?? []).map((problem) => ({ step: 1 as const, problem })),
-    ...blockersOf(p, at.saved).filter((b) => STEP_OF[b.kind] !== 1 && !(at.governed && b.kind === 'approvals')).map((b) => ({ step: STEP_OF[b.kind], problem: { text: capital(SAY[b.kind](b.text)) } })),
+    ...blockersOf(p, at.saved, { recheck: at.recheck }).filter((b) => STEP_OF[b.kind] !== 1 && !(at.governed && b.kind === 'approvals')).map((b) => ({ step: STEP_OF[b.kind], problem: { text: capital(SAY[b.kind](b.text)) } })),
   ];
   if (blocking.length) return { candidate: p, blocking };
-  const made = release(p, d.candidate, d.label, releasedBy(d, at), now, at.saved);
+  const made = release(p, d.candidate, d.label, releasedBy(d, at), now, at.saved, { recheck: at.recheck });
   return made.error ? { candidate: p, blocking: [{ step: 1, problem: { text: made.error } }] } : { candidate: made.project, blocking: [], baseline: made.project.baselines[0] };
 }
 
