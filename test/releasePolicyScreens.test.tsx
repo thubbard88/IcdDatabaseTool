@@ -2,9 +2,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { approve } from '../src/core/approvals';
-import { candidateOf, release } from '../src/core/baselines';
+import { blockedText, candidateOf, release } from '../src/core/baselines';
 import type { Project } from '../src/core/model/types';
 import { evaluateRelease } from '../src/core/releaseEvaluation';
+import { releaseNow } from '../src/core/releaseNow';
+import { checksOf } from '../src/core/shared';
 import { policyIn, PRESETS, setReleasePolicy, type PolicyValues } from '../src/core/releasePolicy';
 import { stored } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
@@ -12,7 +14,7 @@ import { ApprovalsPanel } from '../src/webview/components/ApprovalsPanel';
 import { AssessmentStep } from '../src/webview/components/prepareRelease/AssessmentStep';
 import { filesOf, newRelease } from '../src/webview/lib/prepareRelease';
 import { releaseGuide } from '../src/webview/lib/prepareReleaseSession';
-import { navigate } from '../src/webview/lib/router';
+import { navigate, parseHash } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { fromFiles, toFiles } from './present';
 import { releasable } from './releaseFixture';
@@ -68,7 +70,49 @@ describe('the reasons in Prepare a baseline release', () => {
     expect(screen.getByRole('heading', { name: 'Listed, does not block' })).toBeTruthy();
     expect(page()).not.toContain('nothing here blocks the release');
     const blocking = document.querySelector('[data-effect="blocks"]')!;
-    expect(within(blocking as HTMLElement).getByRole('link', { name: /^Open/ }).getAttribute('href')).toMatch(/^#/);
+    expect(within(blocking as HTMLElement).getAllByRole('link', { name: /^(Open|Mend) / })[0].getAttribute('href')).toMatch(/^#/);
+  });
+
+  it('are counted in one way on Baselines and in each step, and each step says whether it blocks', () => {
+    const p = setReleasePolicy(releasable(), 'controlled');
+    show(p);
+    const { blockers } = releaseNow(p);
+    const all = blockedText(blockers)!;
+    expect(all).toMatch(/missing approvals .* and \d+ points of the release policy$/);
+    expect(document.getElementById('release-reason')!.textContent).toBe(all);
+    toStep(2);
+    expect(screen.getAllByRole('status').map((x) => x.textContent)).toContain(`${all}.`);
+    const points = Number(/(\d+) points/.exec(all)![1]);
+    const note = (title: string) => screen.getByRole('heading', { name: title }).closest('.panel-head')!.querySelector('.note')!.textContent;
+    expect([note('Blocks the release'), note('Blocks the release, settled in step 3')]).toEqual([`${points}`, `${p.approvals.length}`]);
+    press('Continue');
+    // Finished, and still not done.
+    const steps = () => within(screen.getByRole('navigation', { name: 'Steps' })).getAllByRole('button').map((x) => x.textContent);
+    expect(steps()[1]).toContain('Blocks the release');
+    expect(steps()[1]).not.toContain('Done');
+    expect(screen.getByText(`${points} points of the release policy`)).toBeTruthy();
+    press('Go to step 2');
+    press('Continue');
+    press('Continue to review');
+    expect(steps()[2]).toContain('Blocks the release');
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain(`Blocked by ${points} points of the release policy.`);
+    for (const [text, step] of [[/points of the release policy/, 2], [/missing approvals/, 3]] as const) expect(within(within(alert).getByText(text)).getByRole('button', { name: `Go to step ${step}` })).toBeTruthy();
+  });
+
+  it('are listed once, and a warning that can be accepted leads to where that is done', () => {
+    const p = setReleasePolicy(releasable(), 'controlled');
+    show(p);
+    toStep(2);
+    for (const title of ['Open findings', 'Not assessed', 'Accepted warnings']) expect(screen.queryByRole('heading', { name: title })).toBeNull();
+    for (const more of screen.queryAllByRole('button', { name: /^Show all/ })) fireEvent.click(more);
+    const link = screen.getAllByRole('link', { name: /^Accept in Checks: / })[0];
+    const { finding } = parseHash(link.getAttribute('href')!).target!;
+    expect(checksOf(p).findings.find((f) => f.id === finding)!.level).toBe('Warning');
+    fireEvent.click(link);
+    expect(screen.getAllByRole('button', { name: /^Accept warning for / }).length).toBeGreaterThan(0);
+    press('Back to the draft');
+    expect(screen.getByRole('heading', { name: 'Blocks the release' })).toBeTruthy();
   });
 
   it('are not there, and the step reads as before, without a policy', () => {

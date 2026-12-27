@@ -173,7 +173,7 @@ interface Evaluation {
 
 | | How |
 |---|---|
-| Workbench | `blockersOf` asks it when there is a policy. **Prepare a baseline release** shows the reasons in step 2 with **Open** at each. Kept for each version by `once` |
+| Workbench | `blockersOf` asks it when there is a policy. Every screen counts with `releaseNow` in src/core/releaseNow.ts, so that **Baselines** and each step say one number: points of the policy, missing approvals and the second check are counted apart. **Prepare a baseline release** lists the reasons once, in step 2, with **Mend** and **Accept in Checks** where both can be done. A step in which something blocks says so and never "Done", and each kind of blocker leads to its own step. The content is judged once for each version |
 | Save in the host | `prepareSave` judges a new release again, by the policy that is stored. A save that brings a new policy and a release is refused |
 | Command line | `icd-workbench release check <folder> [--policy <file or preset>] [--json]`. Exit code 20 when a `failing` reason blocks, 21 when only `unassessed` ones do, 30 for a policy that cannot be read, 0 otherwise. `validate` and `--fail-on` stay |
 | Governed release | The checker of section 4, or the workbench of who releases |

@@ -9,7 +9,7 @@ import { PrepareRelease } from '../components/prepareRelease/PrepareRelease';
 import { NameField, useYourName } from '../components/YourName';
 import { Files } from '../components/files/Files';
 import { Hint } from '../components/Hint';
-import { checkAside, madeByAccount, markOf, missingRoles, PROTECTION, releaseBlocker, serverSays } from '../../core/governed';
+import { madeByAccount, markOf, missingRoles, PROTECTION, releaseBlocker, serverSays } from '../../core/governed';
 import { Protection } from '../components/governed/Protection';
 import { ActButton, useActOff, useSaid } from '../components/governed/Act';
 import { Release } from '../components/governed/Release';
@@ -20,11 +20,12 @@ import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { FILES } from '../lib/files';
 import { HINTS } from '../lib/hints';
 import { approvalsAt, NOT_VERIFIED } from '../../core/approvals';
-import { baselineDesign, candidateOf, blockedText, checkedText, blockersOf, labelProblem, release, type Candidate } from '../../core/baselines';
+import { baselineDesign, candidateOf, blockedText, checkedText, labelProblem, release, type Candidate } from '../../core/baselines';
 import { checksOf, comparedOf, pendingCount } from '../../core/shared';
 import { isAboutCoverage, signedBy, sortFindings, tally } from '../../core/dispositions';
 import { cleanName, NOT_RECORDED } from '../../core/people';
 import { beginRelease, PREPARE_RELEASE } from '../lib/prepareReleaseSession';
+import { releaseNow } from '../../core/releaseNow';
 import { hasPolicy } from '../../core/releasePolicy';
 import { policyName } from '../lib/releasePolicy';
 import { blocksRelease } from '../../core/releaseRule';
@@ -57,9 +58,8 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const { errors, warnings, accepted, reopened } = useMemo(() => tally(sortFindings(report, recorded)), [report, recorded]);
   const pending = useMemo(() => pendingCount(project), [project]);
   const { governed } = source;
-  // Where the project is governed, the server says which approvals are missing, not the records in the file.
-  // How the second check stands is said by `barred`, in the words of the server.
-  const blockers = useMemo(() => blockersOf(project, saved, { recheck: checkAside(governed) }).filter((b) => !governed || b.kind !== 'approvals'), [project, saved, !!governed, !!governed?.check]);
+  const { blockers } = useMemo(() => releaseNow(project, saved, governed), [project, saved, governed]);
+  // In the words of the server: the right, the approvals and the second check, one after the other.
   const barred = governed && releaseBlocker(governed);
   const off = useActOff();
   const [say, releasedLine] = useSaid();

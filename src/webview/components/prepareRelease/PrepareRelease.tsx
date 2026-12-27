@@ -8,7 +8,8 @@ import { Frame, Guided } from '../guided/Guided';
 import { useYourName } from '../YourName';
 import { useActOff } from '../governed/Act';
 import { UnsavedAccepted } from '../governed/UnsavedAccepted';
-import { checkStanding, releaseAct, releaseBlocker } from '../../../core/governed';
+import { releaseAct, releaseBlocker } from '../../../core/governed';
+import { releaseNow } from '../../../core/releaseNow';
 import { ApprovalsStep } from './ApprovalsStep';
 import { AssessmentStep } from './AssessmentStep';
 import { CandidateStep } from './CandidateStep';
@@ -36,7 +37,7 @@ function Workflow() {
   const s = releaseGuide.use()!;
   const { base, draft, step, confirmed, seen } = s;
   const place = useMemo(() => ({ opening, folder: source.folder }), [opening, source.folder]);
-  const around = useMemo<Around>(() => ({ saved, conflicts: conflicts.length, user: governed?.account ?? source.user, governed: !!governed, recheck: checkStanding(governed) }), [saved, conflicts.length, source.user, governed?.account, governed?.check?.says]);
+  const around = useMemo<Around>(() => ({ saved, conflicts: conflicts.length, user: governed?.account ?? source.user, governed }), [saved, conflicts.length, source.user, governed]);
   const you = useYourName([draft.by, (by) => releaseGuide.edit((d) => ({ ...d, by }))]);
 
   // An approval given or a save made on the way is no other design, so the review goes on with it. What a finished step
@@ -44,12 +45,13 @@ function Workflow() {
   const stale = releaseGuide.isStale(s, project, place);
   useLayoutEffect(() => { if (stale && stillReviewed(base, project)) releaseGuide.recheck(project, place); }, [stale, base, project, place]);
 
-  const problems = useMemo(() => problemsByStep(base, draft, around), [base, draft, around]);
-  const states = useMemo(() => releaseStates(base, draft, confirmed, problems), [base, draft, confirmed, problems]);
+  // In a governed project the server knows only the accepted warnings that are saved, and the release holds those.
+  const recorded = useMemo(() => (governed && base.dispositions !== saved.dispositions ? { ...base, dispositions: saved.dispositions } : base), [base, saved.dispositions, !!governed]);
+  const problems = useMemo(() => problemsByStep(recorded, draft, around), [recorded, draft, around]);
+  const { blockers } = useMemo(() => releaseNow(recorded, saved, governed), [recorded, saved, governed]);
+  const states = useMemo(() => releaseStates(base, draft, confirmed, problems, blockers), [base, draft, confirmed, problems, blockers]);
   const [opened] = useState(() => new Date().toISOString());
   const { candidate, label, by, against, mode, codecs, simulink, simulation } = draft;
-  // In a governed project the server knows only the accepted warnings that are saved, and the release holds those.
-  const recorded = useMemo(() => (governed ? { ...base, dispositions: saved.dispositions } : base), [base, saved.dispositions, !!governed]);
   const review = useMemo(() => (step === 4 ? reviewRelease(recorded, { ...draft, candidate, label, by, against }, around, opened) : undefined), [step, recorded, candidate, label, by, against, around]);
   const made = useMemo(() => review?.baseline && filesOf(review.baseline, { ...draft, mode, codecs, simulink, simulation }), [review, mode, codecs, simulink, simulation, draft.off]);
   const files = made?.files;
@@ -83,7 +85,7 @@ function Workflow() {
         return got;
       }}
     >
-      {(shown) => {
+      {(shown, go) => {
         switch (step) {
           case 1: return (
             <CandidateStep
@@ -92,7 +94,7 @@ function Workflow() {
             />
           );
           case 2: return <AssessmentStep base={recorded} saved={saved} governed={governed} against={draft.against} unsaved={governed && <UnsavedAccepted project={base} saved={saved} />} />;
-          case 3: return <ApprovalsStep base={base} saved={saved} />;
+          case 3: return <ApprovalsStep base={recorded} saved={saved} go={go} />;
           case 4: return review && <ConfirmStep {...{ base, draft, edit, review, files }} by={releasedBy(draft, around)} saved={saved} folder={s.filesTo} preview={!inFolder} governed={governed} onFolder={(folder) => releaseGuide.patch({ filesTo: folder })} />;
         }
       }}

@@ -10,8 +10,8 @@ import { checksOf, pendingCount } from './shared';
 
 /** What blocks a release, in few words, and the rules of a project that has no release policy. */
 
-/** At most one of each kind. `policy` stands for all that only a release policy asks for, which the reasons of `evaluateRelease` name one by one. */
-export interface Blocker { kind: 'errors' | 'pending' | 'empty' | 'approvals' | 'policy' | 'same'; text: string }
+/** At most one of each kind. `policy` stands for all that only a release policy asks for, which the reasons of `evaluateRelease` name one by one, and `recheck` for the second check. */
+export interface Blocker { kind: 'errors' | 'pending' | 'empty' | 'approvals' | 'policy' | 'recheck' | 'same'; text: string }
 
 /** In a sentence, or undefined when nothing blocks. */
 export const blockedText = (all: Blocker[]): string | undefined => (!all.length ? undefined : all[0].kind === 'same' ? `N${all[0].text.slice(1)}` : `Blocked by ${list(all.map((x) => x.text))}`);

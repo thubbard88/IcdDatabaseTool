@@ -217,10 +217,10 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
             const again = x.changed.length > 0 || (!!s.confirmed[id] && !x.done && id !== last);
             const can = id <= step || x.open;
             return (
-              <li key={id} className={x.done ? 'done' : again ? 'again' : ''}>
+              <li key={id} className={x.holds || again ? 'again' : x.done ? 'done' : ''}>
                 <button type="button" aria-current={id === step ? 'step' : undefined} disabled={!can} onClick={() => go(id)}>
-                  <span className="as-mark" aria-hidden="true">{x.done ? '✓' : again ? '!' : i + 1}</span>
-                  <span>{label}<span className="as-state">{id === step ? 'You are here' : x.done ? 'Done' : again ? 'Confirm again' : 'To do'}</span></span>
+                  <span className="as-mark" aria-hidden="true">{x.holds || again ? '!' : x.done ? '✓' : i + 1}</span>
+                  <span>{label}<span className="as-state">{id === step ? 'You are here' : again ? 'Confirm again' : x.holds ?? (x.done ? 'Done' : 'To do')}</span></span>
                 </button>
               </li>
             );

@@ -1,34 +1,39 @@
 import { useMemo } from 'react';
 import { approvalsLacking, approvalStates, approvedRevision, NOT_VERIFIED, underOtherPolicy } from '../../../core/approvals';
-import { blockersOf } from '../../../core/baselines';
 import { blocksRelease, rolesAsked } from '../../../core/releaseRule';
 import { Go } from '../../lib/router';
 import { list } from '../../../core/routing';
 import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { Approvals } from '../governed/Approvals';
-import { checkAside, missingRoles } from '../../../core/governed';
+import { missingRoles } from '../../../core/governed';
+import { releaseNow } from '../../../core/releaseNow';
+import { STEP_OF, type StepId } from '../../lib/prepareRelease';
 import { SecondCheck } from '../governed/SecondCheck';
 import { useProject } from '../../model/store';
 import { localDay } from '../../../core/day';
 
 /** Who approved the candidate. An approval is recorded on Baselines, as always. */
-export function ApprovalsStep({ base, saved }: { base: Project; saved: Project }) {
+export function ApprovalsStep({ base, saved, go }: { base: Project; saved: Project; /** Leads to the step where something is settled. */ go?: (to: StepId) => void }) {
   const strict = blocksRelease(base, saved);
   const states = useMemo(() => new Map(approvalStates(base).map((s) => [s.role, s])), [base]);
   // Without the block only the approvals that are asked for now are named in the release.
   const roles = strict ? rolesAsked(base, saved) : base.approvals;
   const lacking = useMemo(() => approvalsLacking(base, strict ? saved : base), [base, saved, strict]);
   const { governed } = useProject().source;
-  const blockers = useMemo(() => blockersOf(base, saved, { recheck: checkAside(governed) }), [base, saved, !!governed?.check]);
+  const { blockers } = useMemo(() => releaseNow(base, saved, governed), [base, saved, governed]);
+  const said = (b: (typeof blockers)[number]) => (b.kind === 'recheck' && governed?.check?.says) || (governed && b.kind === 'approvals' ? `These approvals are missing: ${list(missingRoles(governed))}.` : b.text[0].toUpperCase() + b.text.slice(1));
+  const stopping = !blockers.length ? <p className="ok">Nothing blocks it.</p> : (
+    <ul className="as-list error">
+      {blockers.map((b) => { const step = STEP_OF[b.kind]; return <li key={b.kind}><span>{said(b)}</span>{go && step !== 3 && <> <button type="button" className="sig-link" onClick={() => go(step)}>Go to step {step}</button></>}</li>; })}
+    </ul>
+  );
   if (governed) {
-    const missing = missingRoles(governed);
-    const stopping = [...blockers.filter((b) => b.kind !== 'approvals').map((b) => b.text[0].toUpperCase() + b.text.slice(1)), ...(missing.length ? [`These approvals are missing: ${list(missing)}.`] : []), ...(governed.check?.says ? [governed.check.says] : [])];
     return (
       <div className="as-body">
         <div className="as-main">
           <Panel title="What blocks this release">
-            {stopping.length ? <ul className="as-list error">{stopping.map((x) => <li key={x}>{x}</li>)}</ul> : <p className="ok">Nothing blocks it.</p>}
+            {stopping}
             <p className="secondary as-gap" style={{ fontSize: 13 }}>Errors, uncommitted changes, an empty design and a missing approval always block a release.</p>
           </Panel>
           <SecondCheck g={governed} />
@@ -41,7 +46,7 @@ export function ApprovalsStep({ base, saved }: { base: Project; saved: Project }
     <div className="as-body">
       <div className="as-main">
         <Panel title="What blocks this release">
-          {blockers.length ? <ul className="as-list error">{blockers.map((b) => <li key={b.kind}>{b.text[0].toUpperCase() + b.text.slice(1)}</li>)}</ul> : <p className="ok">Nothing blocks it.</p>}
+          {stopping}
           <p className="secondary as-gap" style={{ fontSize: 13 }}>
             Errors, uncommitted changes and an empty design always block a release. {strict ? 'This project also blocks it while an approval is missing.' : 'In this project a missing approval does not block it, but the release says for good which were missing.'}
             {strict && base.missingApprovals !== 'block' && ' The rule was eased, but that is not saved yet, so it still holds.'} The rule is set on <Go to="baselines">Baselines</Go>.
