@@ -15,7 +15,7 @@ import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrat
 import { editsFor, knownAfter, knownNow, Overtaken, sameStamps, SERVER, stampsNow, stampText, unstorableIn, withListsOf, writeEdits, type Known, type TableEdit } from './postgresHeld';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, summedOf, toParts, toRows, unknownIn, unstorable, type Part, type Row, type Rows, type Summed } from './postgresRows';
 import { GOVERNED, GOVERNED_FROM, TAKES_DISCRETES, TAKES_LISTS } from './postgresProtection';
-import { SCHEMA, STEPS, TABLES, TABLES_FORMAT, TABLES_NEEDED } from './postgresTables';
+import { RECORDS_FROM, SCHEMA, STEPS, TABLES, TABLES_FORMAT, TABLES_NEEDED } from './postgresTables';
 import { changeByWhole } from './byWhole';
 import { ConflictError, EMPTY, UnreachableError, unknownAccess, type Access, type Changed, type ChangeOptions, type Progress, type ProjectRepository, type Stored as StoredAs, unsure, type Work } from './repository';
 
@@ -103,11 +103,13 @@ export async function tablesFormat(c: Connection): Promise<number> {
   return format;
 }
 
-async function needTables(c: Connection): Promise<void> {
+/** Gives the form of the tables. */
+async function needTables(c: Connection): Promise<number> {
   const format = await tablesFormat(c);
   if (format < TABLES_NEEDED) {
     throw new NotSetUpError(`${format ? `The tables are in format ${format}, from an older version of ICD Workbench, and have to be brought up to date.` : 'The database has no tables for ICD Workbench yet.'} Run "ICD Workbench: Connect to Database".`);
   }
+  return format;
 }
 
 /** Runs work in a transaction that is undone as a whole when any of it fails. */
@@ -164,8 +166,11 @@ export async function projectNames(c: Connection): Promise<string[]> {
 
 const READ_ROWS = TABLE_NAMES.map((t) => `select '${t}' as in_table, record, copy, position, data::text as data from ${SCHEMA}.${t} where project_id = $1`).join(' union all ');
 
-/** The table of integration data came with form 4, which a database has only once something needed it. */
-const hasRecords = async (c: Connection) => (await c.query('select to_regclass($1) is not null as there', [`${SCHEMA}.integration_records`])).rows[0].there as boolean;
+/**
+ * The table of integration data came with form 4, which a database has only once something needed it. `tables` is the form that
+ * was read in this transaction. No table goes away, so with that one nothing is asked, as others may be waiting for the lock.
+ */
+const hasRecords = async (c: Connection, tables = 0) => tables >= RECORDS_FROM || (await c.query('select to_regclass($1) is not null as there', [`${SCHEMA}.integration_records`])).rows[0].there as boolean;
 
 /** `marks` are those of integration records that are not read here, which a save puts back. */
 interface Held { id: string; format: number; content: Content; parts: Part[]; rows: Rows; records: IntegrationRow[]; newer?: number; marks: Content; standing?: Standing }
@@ -199,11 +204,11 @@ function seenAs(head: Head, known: Known, before?: Seen): Seen {
   return { ...head, known, marks, content: head.standing ? asGoverned(whole, head.standing) : whole, before: before && (before.sum ?? before.before) };
 }
 /** With `from`, only what others wrote since is read. */
-async function see(c: Connection, name: string, lock = '', from?: Seen): Promise<Seen | undefined> {
+async function see(c: Connection, name: string, tables: number, lock = '', from?: Seen): Promise<Seen | undefined> {
   const head = await headOf(c, name, lock);
   if (!head) return undefined;
   const known = from?.id === head.id ? from : undefined;
-  return seenAs(head, await knownNow(c, { name, ...head }, await hasRecords(c), known?.known), known);
+  return seenAs(head, await knownNow(c, { name, ...head }, await hasRecords(c, tables), known?.known), known);
 }
 function revisionSeen(seen: Seen): string {
   seen.sum ??= summedOf(seen.standing ? { ...seen.content, ' governed': numbersOf(seen.standing) } : seen.content, seen.before);
@@ -212,7 +217,7 @@ function revisionSeen(seen: Seen): string {
 /** A right that is taken away changes no row of the project, but it is an event. */
 const stampWith = (stamps: Record<string, string>, standing: Standing | undefined) => (standing ? `${stampText(stamps)}:${standing.events}` : stampText(stamps));
 
-async function read(c: Connection, name: string, lock = ''): Promise<Held | undefined> {
+async function read(c: Connection, name: string, tables: number, lock = ''): Promise<Held | undefined> {
   const project = await headOf(c, name, lock);
   if (!project) return undefined;
   const { standing } = project;
@@ -221,7 +226,7 @@ async function read(c: Connection, name: string, lock = ''): Promise<Held | unde
   for (const r of (await c.query(READ_ROWS, [project.id])).rows as unknown as (Row & { in_table: string })[]) {
     rows[r.in_table].push({ record: r.record, copy: r.copy, position: Number(r.position), data: r.data });
   }
-  const records = (await hasRecords(c))
+  const records = (await hasRecords(c, tables))
     ? (await c.query(`select kind, id, data::text as data from ${SCHEMA}.integration_records where project_id = $1`, [project.id])).rows as unknown as IntegrationRow[] : [];
   const { lists, newer } = fromIntegrationRows(records);
   const design = fromRows(parts, rows);
@@ -373,8 +378,8 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     this.connection = undefined;
   }
 
-  private async readStamp(c: Connection) {
-    return stampWith(await stampsNow(c, this.name, await hasRecords(c)), await standingOf(c, this.name));
+  private async readStamp(c: Connection, tables?: number) {
+    return stampWith(await stampsNow(c, this.name, await hasRecords(c, tables)), await standingOf(c, this.name));
   }
 
   private give({ content, standing }: Pick<Held, 'content' | 'standing'>, revision: string): Stored {
@@ -395,8 +400,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
 
   private look(c: Connection, from?: Seen): Promise<{ seen?: Seen; stamp: string }> {
     return transaction(c, READ, async () => {
-      await needTables(c);
-      const seen = await see(c, this.name, '', from);
+      const seen = await see(c, this.name, await needTables(c), '', from);
       return { seen, stamp: seen ? stampWith(seen.known.stamps, seen.standing) : await this.readStamp(c) };
     });
   }
@@ -498,8 +502,8 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
 
   /** One attempt, with the project locked. */
   private async putOn(c: Connection, work: Work<StoredProject>, base: string, governed: boolean, upgrade: boolean): Promise<{ refused: string } | { refused?: undefined; now: Seen; over: boolean; made: boolean }> {
-    await needTables(c);
-    const seen = await see(c, this.name, 'for update', this.seen);
+    const tables = await needTables(c);
+    const seen = await see(c, this.name, tables, 'for update', this.seen);
     if (!seen) throw new ConflictError(undefined);
     if (seen.standing && !governed) throw new Governs();
     // After the project is locked, as in `publish`.
@@ -511,7 +515,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
       given = work(this.give(seen, revision), !over) as unknown as Content;
     } catch (e) {
       // SQL by hand can come between the stamps and the rows, and then this was asked about something that was never stored.
-      if (over && !seen.standing && !sameStamps(seen.known.stamps, await stampsNow(c, this.name, await hasRecords(c)))) throw new Overtaken();
+      if (over && !seen.standing && !sameStamps(seen.known.stamps, await stampsNow(c, this.name, await hasRecords(c, tables)))) throw new Overtaken();
       throw e;
     }
     const { known } = seen;
@@ -519,8 +523,8 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     // As in `publish`: what is stored in a newer format is not part of what was read, and is not written.
     if (known.newer !== undefined) target = { ...apartMarks(target).content, integrationNewer: known.newer };
     if (known.newer !== undefined ? holdsIntegration(target) : target.integrationNewer !== undefined) throw new Error(NEVER_READ);
-    if (holdsIntegration(target) && !(await hasRecords(c))) throw new NoTable();
-    if (seen.standing) return this.putOnGoverned(c, seen, seen.standing, target, over);
+    if (holdsIntegration(target) && !(await hasRecords(c, tables))) throw new NoTable();
+    if (seen.standing) return this.putOnGoverned(c, seen, seen.standing, target, over, tables);
 
     const design = withMarks(target, seen.marks);
     const edits = editsFor(known, design);
@@ -531,11 +535,11 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     const head = { id: seen.id, format, xmin: Number(xmin), server: seen.server };
     const now = seenAs(head, knownAfter(known, edits, design, head.xmin), seen);
     // Whoever writes past the lock, as SQL by hand does, may have written since the rows were read.
-    if (!sameStamps(now.known.stamps, await stampsNow(c, this.name, await hasRecords(c)))) throw new Overtaken();
+    if (!sameStamps(now.known.stamps, await stampsNow(c, this.name, await hasRecords(c, tables)))) throw new Overtaken();
     return { now, over, made: false };
   }
 
-  private async putOnGoverned(c: Connection, seen: Seen, standing: Standing, target: Content, over: boolean): Promise<{ refused: string } | { refused?: undefined; now: Seen; over: boolean; made: boolean }> {
+  private async putOnGoverned(c: Connection, seen: Seen, standing: Standing, target: Content, over: boolean, tables: number): Promise<{ refused: string } | { refused?: undefined; now: Seen; over: boolean; made: boolean }> {
     let edits: TableEdit[] = [];
     const done = await this.withServer(c, seen, standing, target, {
       differs: (edit) => { edits = editsFor(seen.known, withMarks(workingCopy(edit), seen.marks), KEPT_BY_SERVER); return edits.length > 0; },
@@ -543,7 +547,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     });
     if (done.refused !== undefined) return done;
     if (!edits.length && !done.acted) return { now: seen, over, made: false };
-    const now = (await see(c, this.name, '', seen))!;
+    const now = (await see(c, this.name, tables, '', seen))!;
     return { now, over, made: !same(now.content, target) };
   }
 
@@ -554,9 +558,9 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
   }
 
   private async publish(c: Connection, own: Content, base: string, unknown: Content | undefined, upgrade: boolean, tells: boolean): Promise<Published> {
-    await needTables(c);
+    const tables = await needTables(c);
     // Locks the project, so that of two saves at once the second waits, and then finds itself overtaken.
-    const held = await read(c, this.name, 'for update');
+    const held = await read(c, this.name, tables, 'for update');
     // After the project is locked: the new table locks out writers of every project, and one that had this row would wait for it in a circle.
     if (upgrade) await addSteps(c);
     const extras = unknown ?? (held ? unknownIn(held.content) : this.extras);
@@ -568,26 +572,26 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     if (revision !== current) {
       if (current !== base) throw new ConflictError(held && this.give(held, current));
       if (held?.newer !== undefined ? holdsIntegration(target) : target.integrationNewer !== undefined) throw new Error(NEVER_READ);
-      if (holdsIntegration(target) && !(await hasRecords(c))) throw new NoTable();
-      if (held?.standing) return this.publishGoverned(c, held, held.standing, target, revision, tells);
+      if (holdsIntegration(target) && !(await hasRecords(c, tables))) throw new NoTable();
+      if (held?.standing) return this.publishGoverned(c, held, held.standing, target, revision, tells, tables);
       // It never goes back: what was stored with a unit or a path may still be asked for.
       const format = Math.max(held?.format ?? FORMAT, formNeeded(target));
       const id = held?.id ?? ((await c.query(`insert into ${SCHEMA}.projects (name, format) values ($1, $2) returning id`, [this.name, format])).rows[0].id as string);
       await write(c, id, held ?? { parts: [], rows: {}, records: [], marks: {} }, target);
       await c.query(`update ${SCHEMA}.projects set format = $2, saved_at = now(), saved_by = current_user where id = $1`, [id, format]);
     }
-    return { revision, stamp: await this.readStamp(c), extras: unknownIn(target) };
+    return { revision, stamp: await this.readStamp(c, tables), extras: unknownIn(target) };
   }
 
-  private async publishGoverned(c: Connection, held: Held, standing: Standing, target: Content, revision: string, tells: boolean): Promise<Published> {
+  private async publishGoverned(c: Connection, held: Held, standing: Standing, target: Content, revision: string, tells: boolean, tables: number): Promise<Published> {
     const done = await this.withServer(c, held, standing, target, { differs: (edit) => editsIn(held.content, edit), write: (edit) => write(c, held.id, withoutRecords(held), workingCopy(edit)) });
     if (done.refused !== undefined) return { revision: '', stamp: '', extras: {}, refused: done.refused };
-    const now = (await read(c, this.name))!;
+    const now = (await read(c, this.name, tables))!;
     // The server puts in its own time, and the account for the name. Then what is stored is not what was handed in. Whoever does not
     // want to be told goes on with a revision that is not stored, so that the next look brings it.
     const alike = revisionOf(now.content) === revisionOf(target);
     const known = alike || tells;
-    return { revision: known ? revisionHeld(now) : revision, stamp: known ? await this.readStamp(c) : '', extras: unknownIn(target), ...(tells && !alike ? { made: now } : {}) };
+    return { revision: known ? revisionHeld(now) : revision, stamp: known ? await this.readStamp(c, tables) : '', extras: unknownIn(target), ...(tells && !alike ? { made: now } : {}) };
   }
 
   /**
@@ -631,11 +635,11 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
   }
 
   /** Reads the project as governed, or says that it is none. */
-  private async readGoverned(c: Connection): Promise<Held & { standing: Standing }> {
-    await needTables(c);
-    const held = await read(c, this.name);
+  private async readGoverned(c: Connection): Promise<Held & { standing: Standing; tables: number }> {
+    const tables = await needTables(c);
+    const held = await read(c, this.name, tables);
     if (!held?.standing) throw new Error('This project is not governed, or it is not there any more.');
-    return held as Held & { standing: Standing };
+    return { ...held, standing: held.standing, tables };
   }
 
   act(act: GovernedAct, base: string): Promise<Stored | undefined> {
@@ -650,9 +654,9 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
             // The refusal is recorded in this transaction, so it is an answer and no error until that is over.
             const refused = await carryOut(c, held.standing, inStoredNames(act, held.content), held.content.committed as InstanceDesign).then(() => undefined, (e) => { if (e instanceof ActRefused) return e.message; throw e; });
             if (refused !== undefined) return { refused };
-            const now = await read(c, this.name);
+            const now = await read(c, this.name, held.tables);
             // Without the right that was taken from oneself the project is out of sight.
-            return { now: seen ? now : undefined, stamp: seen && now ? await this.readStamp(c) : '' };
+            return { now: seen ? now : undefined, stamp: seen && now ? await this.readStamp(c, held.tables) : '' };
           });
           if (done.refused !== undefined) throw new Refused(done.refused);
           if (!done.now) return undefined;

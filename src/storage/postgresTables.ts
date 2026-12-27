@@ -292,6 +292,9 @@ update ${SCHEMA}.meta set format = 4;
 /** STEPS[n] takes the tables from form n to form n + 1, and records that. Form 0 is a database without them. */
 export const STEPS = [FORM_1, FORM_2, FORM_3, FORM_4];
 
+/** The form that made the table of integration data. */
+export const RECORDS_FROM = 4;
+
 /** The form of the tables this version knows. */
 export const TABLES_FORMAT = STEPS.length;
 
