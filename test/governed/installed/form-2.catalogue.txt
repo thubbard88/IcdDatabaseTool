@@ -1,0 +1,1039 @@
+The catalogs of the embedded engine after an installation. Its version changes with the package.
+
+form 2, shape cbf0edebf10f0cfba6f8098b7acabfd24207e521cd01caa58b94f0daa5b0b739
+
+## Roles
+
+icd_members: can do nothing by itself; belongs to icd_readers
+icd_owner: can do nothing by itself; belongs to none
+icd_readers: can do nothing by itself; belongs to none
+
+## Schemas
+
+icd_governed: owner icd_owner; icd_readers: USAGE; public: USAGE
+icd_workbench: owner icd_owner; icd_readers: USAGE
+
+## Tables, views and sequences
+
+sequence icd_governed.refused_number_seq: owner icd_owner; nobody else
+table icd_governed.contributors: owner icd_owner; row security on; icd_readers: SELECT
+  project_id bigint not null
+  login_id oid not null
+  login name not null
+  PRIMARY KEY (project_id, login_id)
+  FOREIGN KEY (project_id) REFERENCES icd_governed.projects(project_id)
+  CREATE UNIQUE INDEX contributors_pkey ON icd_governed.contributors USING btree (project_id, login_id)
+table icd_governed.events: owner icd_owner; row security on; icd_readers: SELECT
+  project_id bigint not null
+  number bigint not null
+  data json not null
+  previous text not null
+  sum text not null
+  action text not null made: (data ->> 'action'::text)
+  at text not null made: (data ->> 'at'::text)
+  login text not null made: (data ->> 'login'::text)
+  PRIMARY KEY (project_id, number)
+  FOREIGN KEY (project_id) REFERENCES icd_governed.projects(project_id)
+  CREATE UNIQUE INDEX events_pkey ON icd_governed.events USING btree (project_id, number)
+  CREATE UNIQUE INDEX events_project_id_lower_idx ON icd_governed.events USING btree (project_id, lower((data ->> 'label'::text))) WHERE ((data ->> 'action'::text) = 'release'::text)
+table icd_governed.meta: owner icd_owner; row security on; icd_readers: SELECT; public: SELECT
+  only_row boolean not null default true
+  format integer not null
+  shape text not null default ''::text
+  CHECK (only_row)
+  PRIMARY KEY (only_row)
+  CREATE UNIQUE INDEX meta_pkey ON icd_governed.meta USING btree (only_row)
+table icd_governed.projects: owner icd_owner; row security on; icd_readers: SELECT
+  project_id bigint not null
+  events bigint not null default 0
+  last_sum text not null default ''::text
+  commit_no integer not null default 1
+  revision text not null
+  checksum text not null
+  policy_no integer not null default 1
+  required text[] not null
+  self_approval boolean not null
+  decisions_no integer not null default 1
+  PRIMARY KEY (project_id)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE RESTRICT
+  CHECK (((cardinality(required) > 0) AND (array_position(required, NULL::text) IS NULL) AND (array_position(required, ''::text) IS NULL)))
+  CREATE UNIQUE INDEX projects_pkey ON icd_governed.projects USING btree (project_id)
+table icd_governed.refused: owner icd_owner; row security on; icd_readers: SELECT
+  project_id bigint not null
+  number bigint not null numbered
+  at text not null
+  login text not null
+  login_id bigint not null
+  signed_in text
+  tried text not null
+  why text not null
+  PRIMARY KEY (number)
+  CREATE UNIQUE INDEX refused_pkey ON icd_governed.refused USING btree (number)
+  CREATE INDEX refused_project_id_login_id_at_idx ON icd_governed.refused USING btree (project_id, login_id, at COLLATE "C")
+  CREATE INDEX refused_project_id_number_idx ON icd_governed.refused USING btree (project_id, number)
+table icd_governed.rights: owner icd_owner; row security on; icd_readers: SELECT
+  project_id bigint not null
+  login name not null
+  login_id oid not null
+  what text not null
+  role text not null default ''::text
+  CHECK (((what = 'review'::text) = (role <> ''::text)))
+  PRIMARY KEY (project_id, login, what, role)
+  FOREIGN KEY (project_id) REFERENCES icd_governed.projects(project_id)
+  CHECK ((what = ANY (ARRAY['read'::text, 'edit'::text, 'review'::text, 'release'::text, 'manage'::text])))
+  CREATE UNIQUE INDEX rights_pkey ON icd_governed.rights USING btree (project_id, login, what, role)
+sequence icd_workbench.projects_id_seq: owner icd_owner; nobody else
+table icd_workbench.approval_records: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  role text made: (data ->> 'role'::text)
+  name text made: (data ->> 'name'::text)
+  date text made: (data ->> 'date'::text)
+  revision text made: (data ->> 'revision'::text)
+  checksum text made: (data ->> 'checksum'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX approval_records_pkey ON icd_workbench.approval_records USING btree (project_id, record, copy)
+table icd_workbench.baselines: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  label text made: (data ->> 'label'::text)
+  state text made: (data ->> 'state'::text)
+  date text made: (data ->> 'date'::text)
+  revision text made: (data ->> 'revision'::text)
+  actor text made: (data ->> 'actor'::text)
+  checksum text made: (data ->> 'checksum'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX baselines_pkey ON icd_workbench.baselines USING btree (project_id, record, copy)
+table icd_workbench.bus_types: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  name text made: (data ->> 'name'::text)
+  base text made: (data ->> 'base'::text)
+  description text made: (data ->> 'description'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX bus_types_pkey ON icd_workbench.bus_types USING btree (project_id, record, copy)
+table icd_workbench.buses: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  id text made: (data ->> 'id'::text)
+  name text made: (data ->> 'name'::text)
+  protocol text made: (data ->> 'protocol'::text)
+  kind text made: (data ->> 'kind'::text)
+  bit_rate double precision made: ((data ->> 'bitRate'::text))::double precision
+  load_limit_pct double precision made: ((data ->> 'loadLimitPct'::text))::double precision
+  code text made: (data ->> 'code'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX buses_pkey ON icd_workbench.buses USING btree (project_id, record, copy)
+table icd_workbench.connector_types: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  id text made: (data ->> 'id'::text)
+  label text made: (data ->> 'label'::text)
+  family text made: (data ->> 'family'::text)
+  standard text made: (data ->> 'standard'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX connector_types_pkey ON icd_workbench.connector_types USING btree (project_id, record, copy)
+table icd_workbench.connectors: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  device text made: (data ->> 'dev'::text)
+  ref text made: (data ->> 'ref'::text)
+  type text made: (data ->> 'type'::text)
+  gender text made: (data ->> 'gender'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX connectors_pkey ON icd_workbench.connectors USING btree (project_id, record, copy)
+table icd_workbench.definition_revisions: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  definition text made: (data ->> 'of'::text)
+  id text made: ((data -> 'revision'::text) ->> 'id'::text)
+  label text made: ((data -> 'revision'::text) ->> 'label'::text)
+  state text made: ((data -> 'revision'::text) ->> 'state'::text)
+  name text made: ((data -> 'revision'::text) ->> 'name'::text)
+  description text made: ((data -> 'revision'::text) ->> 'description'::text)
+  subsystem_id text made: ((data -> 'revision'::text) ->> 'subsystemId'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX definition_revisions_pkey ON icd_workbench.definition_revisions USING btree (project_id, record, copy)
+  CREATE INDEX definition_revisions_project_id_id_idx ON icd_workbench.definition_revisions USING btree (project_id, id)
+table icd_workbench.device_types: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  id text made: (data ->> 'id'::text)
+  name text made: (data ->> 'name'::text)
+  manufacturer text made: (data ->> 'manufacturer'::text)
+  part_number text made: (data ->> 'partNumber'::text)
+  revision text made: (data ->> 'revision'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX device_types_pkey ON icd_workbench.device_types USING btree (project_id, record, copy)
+table icd_workbench.devices: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  id text made: (data ->> 'id'::text)
+  title text made: (data ->> 'title'::text)
+  type_id text made: (data ->> 'typeId'::text)
+  supplier text made: (data ->> 'supplier'::text)
+  hardware_part text made: (data ->> 'hardwarePart'::text)
+  software_part text made: (data ->> 'softwarePart'::text)
+  assurance_level text made: (data ->> 'assuranceLevel'::text)
+  name text made: (data ->> 'name'::text)
+  code text made: (data ->> 'code'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX devices_pkey ON icd_workbench.devices USING btree (project_id, record, copy)
+table icd_workbench.discrete_links: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  bus text made: (data ->> 'bus'::text)
+  from_device text made: (data ->> 'from'::text)
+  to_device text made: (data ->> 'to'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX discrete_links_pkey ON icd_workbench.discrete_links USING btree (project_id, record, copy)
+table icd_workbench.dispositions: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  finding text made: (data ->> 'finding'::text)
+  item text made: (data ->> 'item'::text)
+  reason text made: (data ->> 'reason'::text)
+  reviewer text made: (data ->> 'reviewer'::text)
+  date text made: (data ->> 'date'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX dispositions_pkey ON icd_workbench.dispositions USING btree (project_id, record, copy)
+table icd_workbench.history: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  rev text made: (data ->> 'rev'::text)
+  commit_id text made: (data ->> 'id'::text)
+  author text made: (data ->> 'author'::text)
+  date text made: (data ->> 'date'::text)
+  request text made: (data ->> 'request'::text)
+  message text made: (data ->> 'message'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX history_pkey ON icd_workbench.history USING btree (project_id, record, copy)
+table icd_workbench.integration_records: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  kind text not null
+  id text not null
+  data json not null
+  PRIMARY KEY (project_id, kind, id)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX integration_records_pkey ON icd_workbench.integration_records USING btree (project_id, kind, id)
+table icd_workbench.interface_revisions: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  interface text made: (data ->> 'of'::text)
+  id text made: ((data -> 'revision'::text) ->> 'id'::text)
+  label text made: ((data -> 'revision'::text) ->> 'label'::text)
+  state text made: ((data -> 'revision'::text) ->> 'state'::text)
+  name text made: ((data -> 'revision'::text) ->> 'name'::text)
+  description text made: ((data -> 'revision'::text) ->> 'description'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX interface_revisions_pkey ON icd_workbench.interface_revisions USING btree (project_id, record, copy)
+table icd_workbench.last_changed: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  changed_by text made: (data ->> 'by'::text)
+  changed_at text made: (data ->> 'at'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX last_changed_pkey ON icd_workbench.last_changed USING btree (project_id, record, copy)
+table icd_workbench.message_roles: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX message_roles_pkey ON icd_workbench.message_roles USING btree (project_id, record, copy)
+table icd_workbench.messages: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  id text made: (data ->> 'id'::text)
+  name text made: (data ->> 'name'::text)
+  subsystem_id text made: (data ->> 'subsystemId'::text)
+  description text made: (data ->> 'description'::text)
+  definition_revision text made: (data ->> 'definition'::text)
+  publisher text made: (data ->> 'publisher'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX messages_pkey ON icd_workbench.messages USING btree (project_id, record, copy)
+table icd_workbench.meta: owner icd_owner; row security on; icd_readers: SELECT
+  only_row boolean not null default true
+  format integer not null
+  CHECK (only_row)
+  PRIMARY KEY (only_row)
+  CREATE UNIQUE INDEX meta_pkey ON icd_workbench.meta USING btree (only_row)
+table icd_workbench.project_parts: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  name text not null
+  kind text not null
+  value json
+  CHECK (((kind = 'value'::text) = (value IS NOT NULL)))
+  CHECK ((kind = ANY (ARRAY['value'::text, 'list'::text, 'map'::text, 'revised'::text])))
+  PRIMARY KEY (project_id, name)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX project_parts_pkey ON icd_workbench.project_parts USING btree (project_id, name)
+table icd_workbench.projects: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  id bigint not null numbered
+  name text not null
+  format integer not null
+  saved_at timestamp with time zone not null default now()
+  saved_by text not null default CURRENT_USER
+  UNIQUE (name)
+  PRIMARY KEY (id)
+  CREATE UNIQUE INDEX projects_name_key ON icd_workbench.projects USING btree (name)
+  CREATE UNIQUE INDEX projects_pkey ON icd_workbench.projects USING btree (id)
+table icd_workbench.realizations: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  id text made: (data ->> 'id'::text)
+  message_id text made: (data ->> 'messageId'::text)
+  bus text made: (data ->> 'bus'::text)
+  title text made: (data ->> 'title'::text)
+  example boolean made: ((data ->> 'example'::text))::boolean
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX realizations_pkey ON icd_workbench.realizations USING btree (project_id, record, copy)
+table icd_workbench.sampling_methods: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  id text made: (data ->> 'id'::text)
+  label text made: (data ->> 'label'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX sampling_methods_pkey ON icd_workbench.sampling_methods USING btree (project_id, record, copy)
+table icd_workbench.signals: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  id text made: (data ->> 'id'::text)
+  name text made: (data ->> 'name'::text)
+  type text made: (data ->> 'type'::text)
+  unit text made: (data ->> 'unit'::text)
+  min_value double precision made: ((data ->> 'min'::text))::double precision
+  max_value double precision made: ((data ->> 'max'::text))::double precision
+  rate_hz double precision made: ((data ->> 'rateHz'::text))::double precision
+  latency_ms double precision made: ((data ->> 'latencyMs'::text))::double precision
+  accuracy double precision made: ((data ->> 'accuracy'::text))::double precision
+  bandwidth_hz double precision made: ((data ->> 'bandwidthHz'::text))::double precision
+  owner text made: (data ->> 'owner'::text)
+  retired_by text made: (data ->> 'retiredBy'::text)
+  description text made: (data ->> 'description'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX signals_pkey ON icd_workbench.signals USING btree (project_id, record, copy)
+table icd_workbench.software_mappings: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  device text made: (data ->> 'device'::text)
+  signal_id text made: (data ->> 'signalId'::text)
+  variable text made: (data ->> 'variable'::text)
+  type text made: (data ->> 'type'::text)
+  requirement text made: (data ->> 'requirement'::text)
+  simulation text made: (data ->> 'simulation'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX software_mappings_pkey ON icd_workbench.software_mappings USING btree (project_id, record, copy)
+table icd_workbench.subscriptions: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  id text made: (data ->> 'id'::text)
+  message_id text made: (data ->> 'messageId'::text)
+  device text made: (data ->> 'device'::text)
+  input text made: (data ->> 'input'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX subscriptions_pkey ON icd_workbench.subscriptions USING btree (project_id, record, copy)
+  CREATE INDEX subscriptions_project_id_message_id_idx ON icd_workbench.subscriptions USING btree (project_id, message_id)
+table icd_workbench.subsystems: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+  project_id bigint not null
+  record text not null
+  copy integer not null default 0
+  position double precision not null
+  data json not null
+  id text made: (data ->> 'id'::text)
+  name text made: (data ->> 'name'::text)
+  PRIMARY KEY (project_id, record, copy)
+  FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  CREATE UNIQUE INDEX subsystems_pkey ON icd_workbench.subsystems USING btree (project_id, record, copy)
+view icd_workbench.frame_fields: owner icd_owner; security_invoker=true; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+view icd_workbench.frames: owner icd_owner; security_invoker=true; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+view icd_workbench.message_signals: owner icd_owner; security_invoker=true; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+view icd_workbench.ports: owner icd_owner; security_invoker=true; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+view icd_workbench.published_messages: owner icd_owner; security_invoker=true; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+view icd_workbench.routing: owner icd_owner; security_invoker=true; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
+
+## Rights to single columns
+
+(none)
+
+## Default rights
+
+(none)
+
+## Policies
+
+icd_governed.contributors seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_governed.events seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_governed.meta seen: select, for public
+  using true
+icd_governed.projects seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_governed.refused seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_governed.rights seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.approval_records added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+icd_workbench.approval_records changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+icd_workbench.approval_records removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+icd_workbench.approval_records seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.baselines added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+icd_workbench.baselines changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+icd_workbench.baselines removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+icd_workbench.baselines seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.bus_types added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.bus_types changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.bus_types removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.bus_types seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.buses added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.buses changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.buses removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.buses seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.connector_types added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.connector_types changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.connector_types removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.connector_types seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.connectors added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.connectors changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.connectors removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.connectors seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.definition_revisions added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.definition_revisions changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.definition_revisions removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.definition_revisions seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.device_types added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.device_types changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.device_types removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.device_types seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.devices added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.devices changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.devices removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.devices seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.discrete_links added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.discrete_links changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.discrete_links removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.discrete_links seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.dispositions added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+icd_workbench.dispositions changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+icd_workbench.dispositions removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+icd_workbench.dispositions seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.history added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+icd_workbench.history changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+icd_workbench.history removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+icd_workbench.history seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.integration_records added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.integration_records changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.integration_records removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.integration_records seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.interface_revisions added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.interface_revisions changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.interface_revisions removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.interface_revisions seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.last_changed added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.last_changed changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.last_changed removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.last_changed seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.message_roles added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.message_roles changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.message_roles removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.message_roles seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.messages added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.messages changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.messages removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.messages seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.meta seen: select, for public
+  using true
+icd_workbench.project_parts added: insert, for public
+  check ((project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[])) OR ((project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[])) AND (name <> ALL (ARRAY['history'::text, 'committed'::text, 'baselines'::text, 'baseline'::text, 'baselineLabel'::text, 'approvalRecords'::text, 'dispositions'::text, 'approvals'::text, 'missingApprovals'::text, 'oldNames'::text]))))
+icd_workbench.project_parts changed: update, for public
+  using ((project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[])) OR ((project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[])) AND (name <> ALL (ARRAY['history'::text, 'committed'::text, 'baselines'::text, 'baseline'::text, 'baselineLabel'::text, 'approvalRecords'::text, 'dispositions'::text, 'approvals'::text, 'missingApprovals'::text, 'oldNames'::text]))))
+  check ((project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[])) OR ((project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[])) AND (name <> ALL (ARRAY['history'::text, 'committed'::text, 'baselines'::text, 'baseline'::text, 'baselineLabel'::text, 'approvalRecords'::text, 'dispositions'::text, 'approvals'::text, 'missingApprovals'::text, 'oldNames'::text]))))
+icd_workbench.project_parts removed: delete, for public
+  using ((project_id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[])) OR ((project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[])) AND (name <> ALL (ARRAY['history'::text, 'committed'::text, 'baselines'::text, 'baseline'::text, 'baselineLabel'::text, 'approvalRecords'::text, 'dispositions'::text, 'approvals'::text, 'missingApprovals'::text, 'oldNames'::text]))))
+icd_workbench.project_parts seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.projects added: insert, for public
+  check (id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.projects changed: update, for public
+  using (id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.projects removed: delete, for public
+  using (id <> ALL (( SELECT icd_governed.shut('none'::text) AS shut)::bigint[]))
+icd_workbench.projects seen: select, for public
+  using (id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.realizations added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.realizations changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.realizations removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.realizations seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.sampling_methods added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.sampling_methods changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.sampling_methods removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.sampling_methods seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.signals added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.signals changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.signals removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.signals seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.software_mappings added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.software_mappings changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.software_mappings removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.software_mappings seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.subscriptions added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.subscriptions changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.subscriptions removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.subscriptions seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+icd_workbench.subsystems added: insert, for public
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.subsystems changed: update, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+  check (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.subsystems removed: delete, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('edit'::text) AS shut)::bigint[]))
+icd_workbench.subsystems seen: select, for public
+  using (project_id <> ALL (( SELECT icd_governed.shut('read'::text) AS shut)::bigint[]))
+
+## Triggers
+
+icd_governed.events keep, on
+  CREATE TRIGGER keep BEFORE DELETE OR UPDATE ON icd_governed.events FOR EACH ROW EXECUTE FUNCTION icd_governed.keep()
+icd_governed.events keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_governed.events FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_governed.refused keep, on
+  CREATE TRIGGER keep BEFORE DELETE OR UPDATE ON icd_governed.refused FOR EACH ROW EXECUTE FUNCTION icd_governed.keep()
+icd_governed.refused keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_governed.refused FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.approval_records keep, on
+  CREATE TRIGGER keep BEFORE DELETE OR UPDATE ON icd_workbench.approval_records FOR EACH ROW EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.approval_records keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.approval_records FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.approval_records wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.approval_records REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('closed')
+icd_workbench.approval_records wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.approval_records REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('closed')
+icd_workbench.approval_records wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.approval_records REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('closed')
+icd_workbench.baselines keep, on
+  CREATE TRIGGER keep BEFORE DELETE OR UPDATE ON icd_workbench.baselines FOR EACH ROW EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.baselines keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.baselines FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.baselines wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.baselines REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('closed')
+icd_workbench.baselines wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.baselines REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('closed')
+icd_workbench.baselines wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.baselines REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('closed')
+icd_workbench.bus_types keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.bus_types FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.bus_types wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.bus_types REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.bus_types wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.bus_types REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.bus_types wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.bus_types REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.buses keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.buses FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.buses wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.buses REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.buses wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.buses REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.buses wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.buses REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.connector_types keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.connector_types FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.connector_types wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.connector_types REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.connector_types wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.connector_types REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.connector_types wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.connector_types REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.connectors keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.connectors FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.connectors wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.connectors REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.connectors wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.connectors REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.connectors wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.connectors REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.definition_revisions keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.definition_revisions FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.definition_revisions wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.definition_revisions REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.definition_revisions wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.definition_revisions REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.definition_revisions wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.definition_revisions REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.device_types keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.device_types FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.device_types wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.device_types REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.device_types wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.device_types REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.device_types wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.device_types REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.devices keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.devices FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.devices wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.devices REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.devices wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.devices REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.devices wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.devices REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.discrete_links keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.discrete_links FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.discrete_links wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.discrete_links REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.discrete_links wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.discrete_links REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.discrete_links wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.discrete_links REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.dispositions keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.dispositions FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.dispositions wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.dispositions REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('closed')
+icd_workbench.dispositions wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.dispositions REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('closed')
+icd_workbench.dispositions wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.dispositions REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('closed')
+icd_workbench.history keep, on
+  CREATE TRIGGER keep BEFORE DELETE OR UPDATE ON icd_workbench.history FOR EACH ROW EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.history keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.history FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.history wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.history REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('closed')
+icd_workbench.history wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.history REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('closed')
+icd_workbench.history wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.history REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('closed')
+icd_workbench.integration_records keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.integration_records FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.integration_records wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.integration_records REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('edit')
+icd_workbench.integration_records wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.integration_records REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('edit')
+icd_workbench.integration_records wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.integration_records REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('edit')
+icd_workbench.interface_revisions keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.interface_revisions FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.interface_revisions wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.interface_revisions REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.interface_revisions wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.interface_revisions REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.interface_revisions wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.interface_revisions REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.last_changed keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.last_changed FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.last_changed wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.last_changed REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('edit')
+icd_workbench.last_changed wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.last_changed REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('edit')
+icd_workbench.last_changed wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.last_changed REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('edit')
+icd_workbench.message_roles keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.message_roles FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.message_roles wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.message_roles REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.message_roles wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.message_roles REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.message_roles wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.message_roles REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.messages keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.messages FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.messages wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.messages REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.messages wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.messages REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.messages wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.messages REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.project_parts keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.project_parts FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.project_parts wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.project_parts REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.project_parts wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.project_parts REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.project_parts wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.project_parts REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.projects keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.projects FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.projects saved, on
+  CREATE TRIGGER saved BEFORE UPDATE ON icd_workbench.projects FOR EACH ROW EXECUTE FUNCTION icd_governed.saved()
+icd_workbench.realizations keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.realizations FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.realizations wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.realizations REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.realizations wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.realizations REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.realizations wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.realizations REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.sampling_methods keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.sampling_methods FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.sampling_methods wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.sampling_methods REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.sampling_methods wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.sampling_methods REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.sampling_methods wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.sampling_methods REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.signals keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.signals FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.signals wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.signals REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.signals wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.signals REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.signals wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.signals REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.software_mappings keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.software_mappings FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.software_mappings wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.software_mappings REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.software_mappings wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.software_mappings REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.software_mappings wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.software_mappings REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.subscriptions keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.subscriptions FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.subscriptions wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.subscriptions REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.subscriptions wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.subscriptions REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.subscriptions wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.subscriptions REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.subsystems keep_all, on
+  CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.subsystems FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.subsystems wrote_change, on
+  CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.subsystems REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.subsystems wrote_gone, on
+  CREATE TRIGGER wrote_gone AFTER DELETE ON icd_workbench.subsystems REFERENCING OLD TABLE AS changed FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+icd_workbench.subsystems wrote_new, on
+  CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.subsystems REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
+
+## Functions
+
+icd_governed.above(who oid) returns boolean
+  sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 7548f1f4584542265c9123e300acc132fec027767c58cae3e3bb78677d9f173a
+icd_governed.approve(p bigint, seen_commit integer, seen_checksum text, seen_policy integer, seen_decisions integer, as_role text) returns json
+  plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
+  sha256 3072f2a28f1636af2b9714a138cda90887404a4b6988098356bec713112882aa
+icd_governed.are_roles(roles text[]) returns boolean
+  sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 c8e022e76210a46e3b8efbebb5e27c61f1f797b644f08ef4149ca789d25548b3
+icd_governed.blank(t text) returns boolean
+  sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 83e1ac897f494d30ea4c812a502afa8a772a0e19bdc0d2ac35d511a7ca967f05
+icd_governed.canonical(v json) returns text
+  plpgsql, immutable, as the caller; no path of its own; owner icd_owner; nobody else
+  sha256 a123d02d45a092da044a9d5278b7cf405e10771583a33fbe44b459594dc1fefc
+icd_governed.checksum(v json) returns text
+  sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 4a1e9e673631cef8cbb1846b53ae7592c1f1b08eaa3fb6cdfc65d0f143289638
+icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
+  plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
+  sha256 c09e5726f1dad613183431951405e8b0ccbfa2e32f56929190bff50161c71ff7
+icd_governed.counting(p bigint) returns TABLE(role text, number bigint, data json)
+  sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
+  sha256 31636f654fdb029d95f2285a539a811f5534d188977e25add0d53e25eeef9d61
+icd_governed.decide(p bigint, about text, decision json, reason text) returns json
+  plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
+  sha256 c43b0b3e8a1d406fcf375d2d5f88555b74f2c8f396e439e6652583eab3d14b5c
+icd_governed.enter(p bigint) returns icd_governed.projects
+  plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 14275705376b6f346a0c7b8ff8869c5630a24ce5f2215c4b884fa188220ab820
+icd_governed.fits(v jsonb, s jsonb) returns boolean
+  plpgsql, immutable, as the caller; no path of its own; owner icd_owner; nobody else
+  sha256 73aa7845be0b7c97874745742242771cd5b578064015af261a62eed22b73a024
+icd_governed.govern(p bigint, manager name, roles text[], allow_self boolean, reason text) returns void
+  plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 3c46685e43c52684b564f6f7e6c7c03795b59b36c074678f3c037dafe891d94f
+icd_governed.holds(p bigint, who name, who_id oid, wanted text, as_role text) returns boolean
+  sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 f1f257f31ef51c18ae82ccb0d8cc47c0955547e072519053bd24997f5a287e74
+icd_governed.is_author(p bigint, who oid) returns boolean
+  sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 ce60957cc0106c63eda7b434cdd1b49efb389d4f7b6fa31b0530c57e3a4d62f1
+icd_governed.is_design(v json) returns boolean
+  sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 b1ee8674d86e0c8e9c8d31dd08433fce70409f96ee9a230af8ef768412b1dcb4
+icd_governed.keep() returns trigger
+  plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 1e3d3e96d173d3f2b97d240fad50d7819317a815a3a8575885361d6aa01d8121
+icd_governed.look(t text) returns text
+  sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 c133bd26bbd6e5a9893618831300d6621c93e8871b7fa86fc8c3eb196b438ca5
+icd_governed.may(p bigint, wanted text, as_role text) returns boolean
+  sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
+  sha256 e0f40cdeca3ae1514a9a5471645b05d308c61d7b241d022a53f47bc6ff3f6a42
+icd_governed.problems(p bigint) returns SETOF text
+  sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
+  sha256 4065612ff5f66e64ed324008fb8266b7da103a7838ba20d1b3a10179ad34fbcb
+icd_governed.protect() returns void
+  plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 a575bac6b2ae265f60f5db0bc860fc2b56600008cb1803865afb3fb742e770d0
+icd_governed.put_part(p bigint, part text, v json) returns void
+  sql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 877a91114003d2978799fd1b28374382a40c4a70a8b47c0b559fa0fc522829a9
+icd_governed.readable(v json, s jsonb) returns boolean
+  plpgsql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 07d0957b8c431ea5fa6d142b4c383fffa0326618089d5e1081a6e94fc02481d5
+icd_governed.record(p bigint, what text, more json) returns bigint
+  plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 1c046d621f1d2a94c5010fd016deb4717e57f578ab16a5d48d9f30b958e6f418
+icd_governed.refuse(why text) returns void
+  plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 c01083352771dcd56da95498ba30cc48836f3b852a77c24ee5156250a63fa8b0
+icd_governed.refused_act(p bigint, what text, reason text) returns json
+  plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 0628f0360cc729ea6403b082684b0f2e0d296ed56ad940e7b176079da7942cc1
+icd_governed.release(p bigint, seen_commit integer, seen_checksum text, seen_policy integer, release_label text, validation json, generator text, next_label text) returns json
+  plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
+  sha256 00fea437c14d733eba2a19b396107f498e9dc5eb9f0d6ac8ea48f224bc70c579
+icd_governed.revoke_approval(p bigint, approval bigint, reason text) returns json
+  plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
+  sha256 429b618a5403392370777f0e3251ac2312f0eb12b2a5e5e2b233ff6548f85ac9
+icd_governed.saved() returns trigger
+  plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 37482bd97cadb298effbf4c1be6fc75936408517b89de00b66252dc2bd7faf30
+icd_governed.set_policy(p bigint, roles text[], allow_self boolean, reason text) returns json
+  plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
+  sha256 d0b02e158e62185b8284772a608ebdadbf23a6806e15814aacf4ea05981780da
+icd_governed.set_right(p bigint, who name, wanted text, as_role text, give boolean, reason text) returns json
+  plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
+  sha256 033bb5d670b49c354ce823870a09bccf3482205b430e92cdb3126d196a074b0a
+icd_governed.shape() returns text
+  sql, stable, as its owner; search_path=pg_catalog, pg_temp, quote_all_identifiers=off; owner icd_owner; nobody else
+  sha256 6b7bb4b9e0ce36597d30aae21db23373866851bb2e08fb41d11389bcc867a247
+icd_governed.shapes() returns jsonb
+  sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 c21bd6b3a988aba5915c15e932cba27d3117e33cfcde1afac2386e2b4082ef40
+icd_governed.shut(wanted text) returns bigint[]
+  sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; public: EXECUTE
+  sha256 0e9d9712153fa455cae25bbccf64ba0c3122feb3bd14ee6a3eddf08a916827d1
+icd_governed.signed(v json, who text, at text) returns json
+  sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 d40cb55d42b4897cf3bb85e6b7047cb2a4c77931ed37b2411e3964fc79ca1062
+icd_governed.sound(v json) returns boolean
+  plpgsql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 f4a7e90abcc0736563a526475ba232353a2f7a6c9a212913b6f7ecaa2fcc32e2
+icd_governed.standing(project_name text) returns json
+  sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; public: EXECUTE
+  sha256 5d08aa1226658bf9c1cd81c85352c939b97407b178b05852182f117fc511d204
+icd_governed.structure(space text) returns SETOF text
+  sql, stable, as its owner; search_path=pg_catalog, pg_temp, quote_all_identifiers=off; owner icd_owner; nobody else
+  sha256 b1ebfea7f0a54764dcf4c5b41e31c2aa789e4d2edb35708cb837e40a2412857b
+icd_governed.sum_of(t text) returns text
+  sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 08fc2e04768fd10850b8470770338e58d4bb0bc955be0132a7f8f9a530c10f60
+icd_governed.take(p bigint) returns icd_governed.projects
+  sql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 03be809568959c2203026d3f4d14d9f8f93171c584a0e69bd988124b5fe304a7
+icd_governed.too_deep(v json) returns boolean
+  plpgsql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 090ba7cd62bd33a69e946bfc1782bf4ade322134faeca25dd3524c767b883b73
+icd_governed.twice(p bigint) returns text
+  sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 eac7d08b58bd7fba447da7ddecbc95893adf7e19467bcd5a4ca19616983e9c1b
+icd_governed.unreadable(p bigint) returns text
+  plpgsql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 f78475f5d31a1e6b3dde39704c1adeb8b4dee168d971afb864ac5ede3f81964b
+icd_governed.verify(p bigint, known_number bigint, known_sum text) returns SETOF text
+  sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
+  sha256 9fe3bb4432e77a28081358de00a31993824ad126b0e25468f39b465183ca63b9
+icd_governed.visible(t text) returns boolean
+  sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 9bf66038c1db239286cb18ee2a1cf3fd1c3d93b56e8c623d3eabb42bf7f6ad5c
+icd_governed.working(p bigint) returns json
+  plpgsql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 3b5edd7f1b44715659d7326b4e244ee1d989931b58c287740f011d3b9173beb7
+icd_governed.wrote() returns trigger
+  plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 bcb7025a7ac66c20f729dd917586d982c8bed19379933f0cb5da6cd6345f4610
