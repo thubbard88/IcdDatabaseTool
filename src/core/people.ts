@@ -35,10 +35,10 @@ type Marked = StoredProject | Project;
 const listsAlike = (from: Marked, like: Marked): Marked =>
   Object.fromEntries(Object.entries(like).map(([k, v]) => [k, (from as unknown as Record<string, unknown>)[k] ?? (Array.isArray(v) ? [] : undefined)])) as unknown as Marked;
 
-/** The records that differ, as paths: ['signals', 'ICD-SIG-0611'], or ['nextRelease'] for a single value. */
+/** The records that differ, as paths: ['signals', 'ICD-SIG-0611'], or ['nextRelease'] for a single value. A release policy is one, whatever is in it. */
 export function changedRecords(before: Marked, after: Marked): string[][] {
   // A list that is absent holds nothing, so what is added to it is still told record by record.
-  const paths = diff(listsAlike(before, { ...before, ...after } as Marked), listsAlike(after, { ...before, ...after } as Marked)).map((c) => c.path.slice(0, 2)).filter(([k]) => !NOT_MARKED.has(k));
+  const paths = diff(listsAlike(before, { ...before, ...after } as Marked), listsAlike(after, { ...before, ...after } as Marked)).map((c) => c.path.slice(0, c.path[0] === 'releasePolicy' ? 1 : 2)).filter(([k]) => !NOT_MARKED.has(k));
   const all = [...new Map(paths.map((p) => [p.join('/'), p])).values()];
   // An ID is only noted as used when its record goes, and that record has a mark of its own.
   const records = all.filter(([k]) => k !== 'removedIds');

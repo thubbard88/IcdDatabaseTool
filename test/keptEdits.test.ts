@@ -383,6 +383,20 @@ describe('the files of kept edits', () => {
       expect(await formatOf({ ...plain, stored: f(plain.stored!) })).toBe(6);
     }
   });
+  it('say by name what of format 7 they hold, and one with a name that is not known is left alone', async () => {
+    const k = keeper();
+    const u = unsaved();
+    k.hold(() => ({ ...u, project: { ...u.project, releasePolicy: { form: 1 } } })); await k.flush();
+    const { projectFormat, projectNeeds } = JSON.parse(readFileSync(join(dir, sets()[0]), 'utf8'));
+    expect([projectFormat, projectNeeds]).toEqual([7, ['release-policy']]);
+    k.hold(() => undefined); await k.flush();
+    await left();
+    rewrite(sets()[0], (v) => { v.projectFormat = 7; v.projectNeeds = ['release-policy', 'later']; v.generator = 'ICD Workbench 9.0'; });
+    const before = files().map((n) => readFileSync(join(dir, n), 'utf8'));
+    const [f] = await keeper().find(at);
+    expect([f.edits, f.problem]).toEqual([undefined, expect.stringMatching(/newer version, ICD Workbench 9\.0/)]);
+    expect(files().map((n) => readFileSync(join(dir, n), 'utf8'))).toEqual(before);
+  });
   it('of an older format are brought up to date', async () => {
     await left();
     rewrite(sets()[0], (v) => { v.projectFormat = FORMAT - 1; });
