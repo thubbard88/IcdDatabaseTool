@@ -1,5 +1,5 @@
 import { allRevisions, revisionSum } from './edit';
-import { hardwareFindings } from './hardwareChecks';
+import { hardwareFindings, scalingFindings } from './hardwareChecks';
 import { list } from '../routing';
 import { arrivesAt, permits, sentOn, wrongPortText } from './inputPorts';
 import { differsText, isMismatch, unknownSsmOnly } from '../expected/compare';
@@ -26,6 +26,8 @@ export interface InstanceFinding {
   message?: string;
   realization?: string;
   frame?: string;
+  /** ID of the description revision, where that is what to look at. */
+  description?: string;
   /** The input and what differs there, for a list of both values. */
   wire?: string;
   /** Checks says it already, of the messages and roles that are read. */
@@ -33,7 +35,7 @@ export interface InstanceFinding {
   /** Nobody can tell whether anything is wrong: Checks lists it as not assessed. */
   unassessed?: true;
 }
-type More = Pick<InstanceFinding, 'evidence' | 'devices' | 'message' | 'realization' | 'frame' | 'known' | 'wire' | 'unassessed'>;
+type More = Pick<InstanceFinding, 'evidence' | 'devices' | 'message' | 'realization' | 'frame' | 'description' | 'known' | 'wire' | 'unassessed'>;
 
 /** Why the signals of a definition are not final. */
 export const signalProblems = (d: InstanceDesign, r: DefinitionContent): string[] => r.signalIds.flatMap((id) => {
@@ -126,6 +128,8 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
   }
 
   for (const x of hardwareFindings(d)) say(x.level, x.rule, x.item, x.about, x.text, { devices: [x.device], ...(x.realization ? { realization: x.realization } : {}) });
+
+  for (const x of scalingFindings(d)) say(x.level, 'reference', x.revision, x.about, x.text, { description: x.revision, devices: x.devices });
 
   const look = lookupOf(d);
   // One cause is one finding, however many read the message.

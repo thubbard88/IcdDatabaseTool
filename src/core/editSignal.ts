@@ -335,6 +335,7 @@ export function signalReferences(p: Project, id: string): Reference[] {
   const others = p.signals.filter((x) => x.id !== id);
   // Once retired, the name in a text means the signal that took it over.
   const named = s.name && !others.some((x) => x.name === s.name) ? others.filter((x) => TEXTS.some((k) => x[k]?.includes(s.name))) : [];
+  const inUse = new Set(p.records?.messages.map((m) => m.definition));
   return [
     ...p.messages.filter((m) => m.signalIds.includes(id)).map((m): Reference => ({ text: `Message ${m.name} (${m.id}) holds it`, screen: 'messages', param: m.id })),
     ...places(p, id).map((x): Reference => ({ text: `${x.at} carries it`, screen: 'messages', param: x.r.messageId, target: { realization: x.r.id, frame: x.f.id } })),
@@ -342,6 +343,17 @@ export function signalReferences(p: Project, id: string): Reference[] {
     ...p.realizations.filter((r) => placeOf(r.unassignedLayout, id)).map((r): Reference => ({ text: `The layout set aside in ${r.id} has a field for it`, screen: 'messages', param: r.messageId, target: { realization: r.id } })),
     ...p.mappings.filter((m) => m.signalId === id).map((m): Reference => ({ text: `Software mapping in ${m.device}${m.variable ? `: ${m.variable}` : ''}`, screen: 'software', param: m.device })),
     ...(p.sourceNeeds ?? []).filter((n) => n.signalId === id).map((n): Reference => ({ text: `${deviceOf(p, n.receiver)?.id ?? n.receiver} needs independent sources of it`, screen: 'signals', param: id })),
+    // What no message on a bus shows: other revisions, messages that only a description has, and the descriptions themselves.
+    ...(p.records?.definitions ?? []).flatMap((x) => x.revisions.filter((r) => !inUse.has(r.id) && r.signalIds.includes(id)).map((r): Reference => ({ text: `${r.name} ${r.label}, which no LRU sends now, holds it`, screen: 'messages', target: { definition: x.id, revision: r.id } }))),
+    ...(p.records?.interfaces ?? []).flatMap((x) => x.revisions.flatMap((r): Reference[] => {
+      const at = (tab: 'ports' | 'needs') => ({ screen: 'descriptions' as const, target: { interface: x.id, revision: r.id, tab } });
+      const parts = (r.hardware?.analog ?? []).filter((y) => y.modes.some((m) => m.scaling?.signalId === id));
+      const needs = r.inputs.filter((y) => y.resolution?.some((z) => z.signalId === id));
+      return [
+        ...parts.map((y): Reference => ({ text: `The description ${r.name} ${r.label} has a scaling for it, at ${y.name}`, ...at('ports') })),
+        ...needs.map((y): Reference => ({ text: `The description ${r.name} ${r.label} says which step of it is enough, at ${y.name}`, ...at('needs') })),
+      ];
+    })),
     ...others.flatMap((x): Reference[] => [
       ...(x.replaces === id ? [{ text: `${x.id} replaced it`, screen: 'signals' as const, param: x.id }] : []),
       ...(x.retiredBy === id ? [{ text: `${x.id} was retired in favour of it`, screen: 'signals' as const, param: x.id }] : []),
