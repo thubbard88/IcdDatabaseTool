@@ -188,6 +188,8 @@ describe('entering a part', () => {
     press('Apply', x);
     const preview = region('Preview of the change');
     expect(preview.getByRole('heading', { name: 'What changes in Valid output' }).parentElement!.textContent).toContain('Valid output: Maximum current 100 mA becomes 80 mA.');
+    expect(preview.getByText('3 LRUs use this revision. No frame, bus load or source changes.')).toBeTruthy();
+    expect(preview.queryByRole('table', { name: 'What changes' })).toBeNull();
     expect(store.edits).toBe(before);
     await applyAfter('Change all 3');
     expect(hw().discretes![0].modes[0].rows).toContainEqual(['Maximum current', '80 mA']);

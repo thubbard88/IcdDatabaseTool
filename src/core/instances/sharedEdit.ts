@@ -27,6 +27,8 @@ export function trialIds(): NewId {
 export interface TransmissionRow {
   /** Realization.id */
   id: string;
+  /** PublishedMessage.id */
+  message: string;
   /** Device.id. Absent while nobody publishes it. */
   publisher?: string;
   /** Bus.id */
@@ -73,7 +75,7 @@ export function sharedPreview(before: InstanceDesign, after: InstanceDesign, rev
   return {
     installations: [...new Set(reach.flatMap((x) => x.installations))], transmissions: [...mine], subscriptions: [...reached],
     rows: after.realizations.filter((r) => mine.has(r.id)).map((r) => ({
-      id: r.id, publisher: messageOf(after, r.messageId)?.publisher, bus: r.bus,
+      id: r.id, message: r.messageId, publisher: messageOf(after, r.messageId)?.publisher, bus: r.bus,
       receivers: after.subscriptions.filter((s) => s.messageId === r.messageId && reached.has(s.id)).map((s) => s.device),
       load: { before: was(r.bus), after: is(r.bus) },
     })),

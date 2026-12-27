@@ -409,7 +409,9 @@ describe('interfaces', () => {
     press('Edit 1.2');
     tick('Rate and jitter');
     press('Preview changes');
-    expect(screen.getByText('This changes 3 installations, 3 messages on a bus and 6 subscriptions.')).toBeTruthy();
+    // Nothing that is sent differs, so no message is listed and none is counted (review point 10).
+    expect(screen.getByText('3 LRUs use this revision. No frame, bus load or source changes.')).toBeTruthy();
+    expect(screen.queryByRole('table', { name: 'What changes' })).toBeNull();
     expect(runs).toBe(0);
     press('Change all 3');
     expect(runs).toBe(1);
