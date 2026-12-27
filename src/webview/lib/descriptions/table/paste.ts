@@ -1,6 +1,7 @@
 import type { Project, Signal } from '../../../../core/model/types';
 import { csvRows } from '../../../../core/csv';
 import { isNumeric, plainName } from '../../../../core/newSignal';
+import { conversion, sameUnit } from '../../../../core/units';
 import { SDI_MEANS, SSM_MEANS, typeOfCell, type Cells, type Col, type Doubts, type TableRow } from './rows';
 
 /**
@@ -35,7 +36,7 @@ const number = (x: string) => /^[+-]?\d+(\.\d+)?$/.test(x.trim().replace(/^−/,
 /** A unit behind a figure, without what says that the figure is of one count: "ft per count" is ft. */
 const unitAfter = (text: string) => { const u = text.replace(/\s*(\/|\bper )\s*(lsb|bit|count)s?\.?$/i, '').trim(); return /^(lsb|bit|count)s?\.?$/i.test(u) ? '' : u; };
 /** Written where there is nothing to say. */
-const NOTHING = /^([-–—]+|n\/?a|none)$/i;
+export const NOTHING = /^([-–—]+|n\/?a|none)$/i;
 
 /** Cells of a line that has single blanks only, as text copied from a PDF does: words that stand together are one cell. */
 function words(line: string): string[] {
@@ -167,6 +168,14 @@ function rangeOf(text: string): { min: string; max: string; unit: string } | und
 
 const SAME: Record<string, string> = { kts: 'kt', knot: 'kt', knots: 'kt', feet: 'ft', foot: 'ft', fpm: 'ft/min', '°': 'deg', degree: 'deg', degrees: 'deg', '°/s': 'deg/s', '°c': 'c', degc: 'c', 'deg c': 'c', celsius: 'c', sec: 's', percent: '%', volt: 'v', volts: 'v', lbs: 'lb', litre: 'l', litres: 'l' };
 const plainUnit = (x: string) => { const u = x.trim().toLowerCase().replace(/\.$/, ''); return SAME[u] ?? u; };
+/** Whether a table and a signal mean one unit. Capitals can change it a billion times (mW and MW), so where nothing but they differ, only the units that the program knows are taken for one. */
+export function oneUnit(a: string, b: string): boolean {
+  const known = conversion(a, b);
+  if (!('problem' in known)) return sameUnit(a, b);
+  const [x, y] = [a.trim(), b.trim()];
+  if (known.problem === 'unit-incompatible' || (x !== y && x.toLowerCase() === y.toLowerCase() && !Object.hasOwn(SAME, x.toLowerCase()))) return false;
+  return plainUnit(x) === plainUnit(y);
+}
 
 /** The two bits of an SDI or SSM with what they mean. A spreadsheet drops the 0 of 01, and some tables count 0 to 3. */
 function codeText(part: 'sdi' | 'ssm', text: string, numeric: boolean): string {
@@ -187,10 +196,10 @@ export function countsFrom(read: Read): 0 | 1 {
 }
 export const hasBits = (read: Read): boolean => read.columns.some((k) => k === 'bits' || k === 'first' || k === 'last');
 
-interface Line { cells: Cells; doubts: Doubts; notes: string[] }
+export interface Line { cells: Cells; doubts: Doubts; notes: string[] }
 
 /** What one pasted line says, as cells. `s` is the signal if the project has it. */
-function lineOf(line: string[], read: Read, s: Signal | undefined, from: 0 | 1): Line {
+export function lineOf(line: string[], read: Read, s: Signal | undefined, from: 0 | 1): Line {
   const { columns, words: asWords } = read;
   const out: Cells = {};
   const doubts: Doubts = {};
@@ -225,7 +234,7 @@ function lineOf(line: string[], read: Read, s: Signal | undefined, from: 0 | 1):
   if (!unit) unit = units.map(([, u]) => unitAfter(u)).find(Boolean) ?? '';
   put('unit', unit);
   const want = s ? s.unit ?? '' : unit;
-  const other = [...units.map(([k, u]) => [k, unitAfter(u)] as const).filter(([, u]) => u), ...(s && unit && !units.length ? [['unit', unit] as const] : [])].find(([, u]) => want && plainUnit(u) !== plainUnit(want));
+  const other = [...units.map(([k, u]) => [k, unitAfter(u)] as const).filter(([, u]) => u), ...(s && unit && !units.length ? [['unit', unit] as const] : [])].find(([, u]) => want && !oneUnit(u, want));
   if (other && isNumeric(s?.type ?? 'float')) {
     const text = `The table has ${other[1]}, the signal ${want}.`;
     if (out.scale) doubt('scale', text); else notes.push(text);
