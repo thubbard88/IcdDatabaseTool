@@ -25,7 +25,7 @@ export type KnownRows = Record<string, KnownRow[]>;
 /** The rows, by table, and what they make up. */
 export interface Known {
   rows: KnownRows;
-  /** Of each table: see `stampOf`. */
+  /** Of each table: see `stampOf`. And of the server: see `SERVER`. */
   stamps: Record<string, string>;
   /** What the parts and their tables hold. */
   design: Content;
@@ -57,11 +57,16 @@ const stampOf = (rows: readonly KnownRow[]): string => {
   for (const { xmin } of rows) { sum += xmin; squares += ((xmin % 1000003) ** 2) % 2147483647; }
   return `${rows.length}:${sum}:${squares}`;
 };
+/**
+ * When the server was started. A transaction has a number of one server and one past: after a restore, and on the copy that takes
+ * over from a server, another transaction can have the number of one that is known. Each of those starts a server.
+ */
+export const SERVER = 'extract(epoch from pg_postmaster_start_time())::text';
 const stampsQuery = (tables: string[]) => `with p as materialized (select id, xmin::text::bigint as x from ${SCHEMA}.projects where name = $1)
-  select 'projects' as in_table, ${SUMS} as stamp from p ${tables.map((t) => `union all select '${t}', ${SUMS} from (select xmin::text::bigint as x from ${SCHEMA}.${t} where project_id = (select id from p)) ${t}`).join(' ')}`;
+  select 'server' as in_table, ${SERVER} as stamp union all select 'projects', ${SUMS} from p ${tables.map((t) => `union all select '${t}', ${SUMS} from (select xmin::text::bigint as x from ${SCHEMA}.${t} where project_id = (select id from p)) ${t}`).join(' ')}`;
 const STAMPS = [false, true].map((x) => stampsQuery(tablesIn(x)));
 
-/** The stamps of all tables at one moment, that of the row in `projects` too. Reads no content. */
+/** The stamps of all tables at one moment, those of the row in `projects` and of the server too. Reads no content. */
 export const stampsNow = async (c: Connection, name: string, withRecords: boolean): Promise<Record<string, string>> =>
   Object.fromEntries((await c.query(STAMPS[Number(withRecords)], [name])).rows.map((r) => [r.in_table as string, r.stamp as string]));
 const stampOfProject = (xmin: number) => stampOf([{ xmin } as KnownRow]);
@@ -92,14 +97,16 @@ async function rowsOf(c: Connection, id: string, tables: string[], from?: KnownR
   return out;
 }
 
-/** The project that is asked for, and `xmin` of its row in `projects`. */
-export interface Which { name: string; id: string; xmin: number }
+/** The project that is asked for, `xmin` of its row in `projects`, and the server that said so: see `SERVER`. */
+export interface Which { name: string; id: string; xmin: number; server: string }
 
 /** What is stored now, from what is known and what others wrote since. What did not change stays the same object. */
 export async function knownNow(c: Connection, which: Which, withRecords: boolean, from?: Known): Promise<Known> {
   const { name, id } = which;
   const tables = tablesIn(withRecords);
   const stamps = from && await stampsNow(c, name, withRecords);
+  // The rows that are known are of another past.
+  if (stamps && stamps.server !== from.stamps.server) return knownNow(c, which, withRecords);
   const other = stamps ? tables.filter((t) => stamps[t] !== from.stamps[t]) : tables;
   if (from && !other.length) return { ...from, stamps: { ...from.stamps, projects: stampOfProject(which.xmin) } };
   const read = await rowsOf(c, id, other, from?.rows);
@@ -113,7 +120,7 @@ export async function knownNow(c: Connection, which: Which, withRecords: boolean
     return [record, from && !(table in read) && parts.get(record)?.kind === kind ? from.design[record] : partFrom(record, kind as Parameters<typeof partFrom>[1], rows[table])];
   }));
   const { lists, newer } = from && !(RECORDS in read) ? from : fromIntegrationRows((rows[RECORDS] ?? []).map((r) => ({ kind: r.kind!, id: r.record, value: r.value })));
-  return { rows, stamps: { ...stamps, ...Object.fromEntries(Object.entries(read).map(([t, x]) => [t, stampOf(x)])), projects: stampOfProject(which.xmin) }, design, lists, newer };
+  return { rows, stamps: { server: which.server, ...stamps, ...Object.fromEntries(Object.entries(read).map(([t, x]) => [t, stampOf(x)])), projects: stampOfProject(which.xmin) }, design, lists, newer };
 }
 
 // ---------------------------------------------------------------------------

@@ -128,6 +128,17 @@ describe.each(servers)('a change on %s', (engine, begin) => {
     expect(Object.keys(after).filter((k) => after[k] !== before[k])).toEqual([`signals ${start().signals[2].id}#0`]);
   });
 
+  it('takes a field without a value as JSON does, and stores the rows of a full save', async () => {
+    const [a, b] = [fresh(), fresh()];
+    const [part, whole] = [raw(a), raw(b)];
+    const p = start();
+    const next = { ...said(p, 0, 'mine'), definitions: p.definitions.map((d, i) => (i ? d : { ...d, gone: undefined })), lastChanged: { ...p.lastChanged, 'signals/gone': undefined } } as unknown as StoredProject;
+    const [x, y] = [await part.save(p, EMPTY), await whole.save(p, EMPTY)];
+    const done = await part.change(() => next, { base: x, known: p });
+    expect(done.stored.revision).toBe(await whole.save(next, y));
+    await same(a, b, 'the same rows');
+  });
+
   it('writes nothing when nothing differs, not even who saved', async () => {
     const name = fresh();
     const r = raw(name);
@@ -181,6 +192,28 @@ describe.each(servers)('a change on %s', (engine, begin) => {
     const { stored: now } = await r.change((s) => said(s.project, 0, 'on it'), { base, known: start() });
     expect(now.project.signals.map((s) => s.description).filter((d) => ['mine', 'anew', 'on it'].includes(d!))).toEqual(['on it', 'anew']);
   });
+
+  it('reads all again on another server, where the numbers of transactions mean something else', async () => {
+    // Two servers with one past, as after a restore: what one of them did after it, the other did not.
+    const two = [await begin(), await begin()];
+    try {
+      for (const x of two) { const c = await x.connect(); await setUpTables(c); c.close(); }
+      let on = 0;
+      const open = (server: number) => new PostgresRepository('p', { connect: () => two[server].connect(), user: 'me' });
+      const bases = [await open(0).save(start(), EMPTY), await open(1).save(start(), EMPTY)];
+      expect(bases[1]).toBe(bases[0]);
+      const r = new PostgresRepository('p', { connect: () => two[on].connect(), user: 'me' });
+      await r.load();
+      const mine = await r.change(({ project }) => said(project, 0, 'lost with the first server'), { base: bases[0], known: start() });
+      // The same row, by the same number on the embedded engine.
+      await open(1).change(({ project }) => said(project, 0, 'by someone else'), { base: bases[1], known: start() });
+      on = 1;
+      const given: [boolean, string | undefined][] = [];
+      const done = await r.change(({ project }, seen) => { given.push([seen, project.signals[0].description]); return said(project, 1, 'mine'); }, { base: mine.stored.revision, known: mine.stored.project });
+      expect(given).toEqual([[false, 'by someone else']]);
+      expect((await open(1).load())!.revision).toBe(done.stored.revision);
+    } finally { for (const x of two) await x.stop(); }
+  }, 60_000);
 
   // The row is written on the connection of the save itself, so this shows that it is noticed, on every engine. What another connection does is below.
   it.each([

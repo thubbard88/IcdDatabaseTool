@@ -26,8 +26,8 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const sameKey = (r: { record: string; copy: number }) => JSON.stringify([r.record, r.copy]);
 
 interface Revised { id: string; revisions: Record<string, unknown>[] }
-/** Only what can be put together again: no element without a revision, and no two in a row with one ID. */
-const isRevised = (v: unknown): v is Revised[] => Array.isArray(v) && v.every((x: unknown, i) => isObj(x) && typeof x.id === 'string' && Object.keys(x).length === 2
+/** As JSON, which drops a field without a value. Only what can be put together again: no element without a revision, and no two in a row with one ID. */
+const isRevised = (v: unknown): v is Revised[] => Array.isArray(v) && v.every((x: unknown, i) => isObj(x) && typeof x.id === 'string' && Object.keys(x).filter((k) => x[k] !== undefined).length === 2
   && Array.isArray(x.revisions) && x.revisions.length > 0 && x.revisions.every((r) => isObj(r) && typeof r.id === 'string') && (v[i - 1] as Revised | undefined)?.id !== x.id);
 
 /** How a part is stored. One without a table, or not of the shape its table is for, is one value: nothing is refused or bent here. */
@@ -111,7 +111,7 @@ export function positions(old: (number | undefined)[]): number[] {
 export function recordsOf(name: string, value: unknown): { record: string; copy: number; value: unknown }[] {
   const kind = kindOf(name, value);
   const seen = new Map<string, number>();
-  const records = kind === 'list' ? (value as unknown[]).map((x) => [keyOf(name, x) ?? '', x] as const) : kind === 'map' ? Object.entries(value as object)
+  const records = kind === 'list' ? (value as unknown[]).map((x) => [keyOf(name, x) ?? '', x] as const) : kind === 'map' ? Object.entries(value as object).filter(([, x]) => x !== undefined)
     : kind === 'revised' ? (value as Revised[]).flatMap((x) => x.revisions.map((revision) => [revision.id as string, { of: x.id, revision }] as const)) : [];
   return records.map(([record, x]) => {
     const copy = seen.get(record) ?? 0;

@@ -12,7 +12,7 @@ import { opened } from '../core/stored/records';
 import { deepText, LIMITS, RECORD_PARTS, said, tell, tooDeep, tooLong, workingCopy } from '../core/stored/acts';
 import { ActRefused, answerTo, asGoverned, carryOut, editsIn, governedOf, isGoverned, NO_RIGHT, numbersOf, perform, standingOf, type Standing } from './postgresGoverned';
 import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrationChanges, toIntegrationRows, type IntegrationRow } from './postgresIntegration';
-import { editsFor, knownAfter, knownNow, Overtaken, sameStamps, stampsNow, stampText, unstorableIn, withListsOf, writeEdits, type Known, type TableEdit } from './postgresHeld';
+import { editsFor, knownAfter, knownNow, Overtaken, sameStamps, SERVER, stampsNow, stampText, unstorableIn, withListsOf, writeEdits, type Known, type TableEdit } from './postgresHeld';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, summedOf, toParts, toRows, unknownIn, unstorable, type Part, type Row, type Rows, type Summed } from './postgresRows';
 import { GOVERNED, GOVERNED_FROM, TAKES_DISCRETES, TAKES_LISTS } from './postgresProtection';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT, TABLES_NEEDED } from './postgresTables';
@@ -172,13 +172,13 @@ interface Held { id: string; format: number; content: Content; parts: Part[]; ro
 
 /** Its rows are seen, and it is governed, without a right for this account. */
 class NoRight extends Error {}
-interface Head { id: string; format: number; xmin: number; standing?: Standing }
+interface Head { id: string; format: number; xmin: number; server: string; standing?: Standing }
 
 /** The project itself, without what is in it. */
 async function headOf(c: Connection, name: string, lock = ''): Promise<Head | undefined> {
   const standing = await standingOf(c, name);
   // Only who may edit can lock the row. The functions of a governed project lock it by themselves.
-  const project = (await c.query(`select id, format, xmin::text as xmin from ${SCHEMA}.projects where name = $1 ${standing && !standing.mayEdit ? '' : lock}`, [name])).rows[0] as { id: string; format: number; xmin: string } | undefined;
+  const project = (await c.query(`select id, format, xmin::text as xmin, ${SERVER} as server from ${SCHEMA}.projects where name = $1 ${standing && !standing.mayEdit ? '' : lock}`, [name])).rows[0] as { id: string; format: number; xmin: string; server: string } | undefined;
   if (!project) return undefined;
   let { format } = project;
   if (isGoverned(format)) {
@@ -187,7 +187,7 @@ async function headOf(c: Connection, name: string, lock = ''): Promise<Head | un
   }
   // Before the rest: records in a newer form may make no sense here.
   checkFormat(format, 'The format of the project', FORMAT_DISCRETES);
-  return { id: project.id, format, xmin: Number(project.xmin), standing };
+  return { id: project.id, format, xmin: Number(project.xmin), server: project.server, standing };
 }
 
 /** The project as `change`, `load` and the watch work with it. `sum` is of its content, once somebody asked for the revision. */
@@ -528,7 +528,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     await this.writeRows(c, seen.id, edits);
     const format = Math.max(seen.format, formNeeded(target));
     const { xmin } = (await c.query(`update ${SCHEMA}.projects set format = $2, saved_at = now(), saved_by = current_user where id = $1 returning xmin::text as xmin`, [seen.id, format])).rows[0] as { xmin: string };
-    const head = { id: seen.id, format, xmin: Number(xmin) };
+    const head = { id: seen.id, format, xmin: Number(xmin), server: seen.server };
     const now = seenAs(head, knownAfter(known, edits, design, head.xmin), seen);
     // Whoever writes past the lock, as SQL by hand does, may have written since the rows were read.
     if (!sameStamps(now.known.stamps, await stampsNow(c, this.name, await hasRecords(c)))) throw new Overtaken();
