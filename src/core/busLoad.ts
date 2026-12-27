@@ -127,7 +127,7 @@ function loadOn(p: Project, bus: Bus): BusLoad {
   const publishers = new Set(on.flatMap((r) => sendersOf(p, r))).size;
   const frames = on.reduce((n, r) => n + r.frames.length, 0);
   const basis = !rows.length ? 'No messages'
-    : words?.counts ? `${plural(rows.length, 'message')}, ${plural(frames, words.counts)}` : `${plural(rows.length, 'message')} from ${plural(publishers, 'publisher')}`;
+    : words?.counts ? `${plural(rows.length, 'message')}, ${plural(frames, words.counts)}` : `${plural(rows.length, 'message')} from ${plural(publishers, 'sender')}`;
   const understated = [...gaps].map(([gap, ids]) => `${list(ids)} ${ids.length === 1 ? 'has' : 'have'} a frame with ${gap}`).join('; ') || undefined;
   return {
     ...(unassessed ? { unassessed } : {}), ...(understated ? { understated } : {}),

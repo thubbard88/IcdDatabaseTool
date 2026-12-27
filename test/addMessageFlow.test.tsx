@@ -38,7 +38,7 @@ const content = (signals = [/Calibrated Airspeed/, /Mach/]) => {
   signals.forEach(tick);
 };
 const receive = (receivers: string[]) => receivers.forEach((r) => fireEvent.click(within(screen.getByRole('group', { name: 'LRUs that receive it' })).getByRole('checkbox', { name: new RegExp(`^${r}`) })));
-const lrus = (receivers = ['FCC-A', 'FCC-B']) => { type('Publisher', 'ADC-1'); receive(receivers); };
+const lrus = (receivers = ['FCC-A', 'FCC-B']) => { type('Sender', 'ADC-1'); receive(receivers); };
 const fromBus = (p: Project) => { open(p, ['buses', 'CAN-B']); press('Add message on this bus'); };
 const toFrames = () => { content(); next(); lrus(); next(); };
 const toReview = () => { toFrames(); address(1, '0x190'); address(2, '0x191'); press('Continue to review'); };
@@ -224,7 +224,7 @@ describe('what is missing', () => {
     fromBus(p);
     content(); next();
     if (as === 'receiver') lrus(['FCC-A']); else lrus([]);
-    type('Short name of the LRU', 'HMU-1'); press(`Add as ${as}`);
+    type('Short name of the LRU', 'HMU-1'); press(`Add as ${as === 'publisher' ? 'sender' : as}`);
     // Offered beside the list, and again at each route that needs it.
     fireEvent.click(screen.getAllByRole('button', { name: 'Add HMU-1' })[0]);
     expect(title()).toBe('Name the LRU and its hardware');

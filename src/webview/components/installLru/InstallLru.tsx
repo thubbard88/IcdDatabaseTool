@@ -86,7 +86,7 @@ function Done() {
       <Panel title="What was added">
         <KeyValue rows={[
           ['Description', at.own && `${at.own.name} ${at.own.label}`], ['LRUs', list(made.map((d) => d.id))], ['Messages', plural(messages.length, 'message')],
-          ['Sent', plural(sent.length, 'message on a bus', 'messages on a bus')], ['Received by others', plural(readers.length, 'subscription')], ['Sources', plural(reads.length, 'subscription')],
+          ['Sent', plural(sent.length, 'message on a bus', 'messages on a bus')], ['Received by others', plural(readers.length, 'receiver')], ['Sources', plural(reads.length, 'source')],
         ]} />
       </Panel>
     </Applied>

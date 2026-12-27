@@ -88,9 +88,9 @@ function observePath(o: Observing, t: Target, v: Value, path: SignalPath, b: Sig
   const noSource = () => {
     if (!on(v.device.id)) return `has nothing to record: ${v.device.id} is off.`;
     const sources = v.subscription === undefined ? [v.device.id] : liveRoute(p, path.messageId, v.device.id, on)?.sources ?? [];
-    if (!sources.length) return 'has nothing to record: nobody who is on publishes it.';
+    if (!sources.length) return 'has nothing to record: nobody who is on sends it.';
     // Which one is read cannot be told.
-    if (sources.length > 1) return `has nothing to record: ${list([...sources].sort())} publish it. Keep one of them.`;
+    if (sources.length > 1) return `has nothing to record: ${list([...sources].sort())} send it. Keep one of them.`;
     return live ? undefined : `has nothing to record: ${whereText(path)} brings it to nobody who is on.`;
   };
   const channel = live ? channelOf(live.carrier) : {};

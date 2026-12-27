@@ -76,11 +76,11 @@ Slowest = D + wait for the bus + Transmission Time + Tr + k × (Tf + Tr). Nomina
 
 Transmission Time is the frame's bits divided by the bit rate. It has one value, the same nominal and slowest.
 
-D is the specified delay of the signal, entered and not worked out; it covers everything in the publisher, also the wait for the next transmission. Tf is the frame period, Tr the period in which the receiver reads, and k the delay of the sampling method in samples: 0 for a hold, 1 for interpolation.
+D is the specified delay of the signal, entered and not worked out; it covers everything in the sender, also the wait for the next transmission. Tf is the frame period, Tr the period in which the receiver reads, and k the delay of the sampling method in samples: 0 for a hold, 1 for interpolation.
 
 Frames and readings are not in step. A new value can just miss a reading, so two values that a receiver uses can be Tf + Tr apart.
 
-**Assumes** that the publisher keeps D, and that the reading task runs exactly at its rate. **Not counted:** jitter of that task, processing in the receiver, gateways, lost frames. The delay is not the age of the data since it was measured: the sensor comes before D.
+**Assumes** that the sender keeps D, and that the reading task runs exactly at its rate. **Not counted:** jitter of that task, processing in the receiver, gateways, lost frames. The delay is not the age of the data since it was measured: the sensor comes before D.
 
 A margin of zero passes. Differences below 0.000001 µs are taken as rounding.
 

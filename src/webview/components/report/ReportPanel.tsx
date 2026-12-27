@@ -129,7 +129,7 @@ export function ReportPanel({ candidate, onClose }: { candidate?: ReportInput['c
             <>
               <p className={{ bad: 'error', open: 'warn', good: 'ok' }[report.tone]}><strong>{report.headline}</strong></p>
               <p className="secondary" style={{ fontSize: 13 }}>
-                {`Included: ${plural(t.paths, 'path')} for ${plural(t.signals, 'signal')}. Left out: ${report.excluded} of ${plural(report.total, 'path')}. Subscriptions without a modelled path: ${report.subscriptions.uncovered}.`} {report.evidence}
+                {`Included: ${plural(t.paths, 'path')} for ${plural(t.signals, 'signal')}. Left out: ${report.excluded} of ${plural(report.total, 'path')}. Receivers without a modelled path: ${report.subscriptions.uncovered}.`} {report.evidence}
               </p>
               {report.notices.map((n) => <p key={n} className="callout warn">{n}</p>)}
             </>

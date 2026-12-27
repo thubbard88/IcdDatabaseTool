@@ -32,7 +32,7 @@ export function publishOnPage(d: InstanceDesign, messageId: string, device: stri
 export function setOnPage(p: Project, d: InstanceDesign, messageId: string, name: string, role: Role): string | undefined {
   if (roleOf(p, messageId, name) === role) return undefined;
   const uid = deviceById(p, name)?.uid;
-  if (role === 'P' && uid && publishOnPage(d, messageId, uid)) return `${name} publishes it on its own page, as its description has the output.`;
+  if (role === 'P' && uid && publishOnPage(d, messageId, uid)) return `${name} sends it on its own page, as its description says that it sends it.`;
   return undefined;
 }
 

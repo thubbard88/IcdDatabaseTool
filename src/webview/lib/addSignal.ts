@@ -291,9 +291,9 @@ export function messageProblems(p: Project, d: Logical): Problem[] {
   }
   const publishers = draftPublishers(p, d);
   const receivers = allReceivers(p, d);
-  if (!publishers.length) add('publisher', 'Choose the LRU that publishes it.');
+  if (!publishers.length) add('publisher', 'Choose the LRU that sends it.');
   if (!receivers.length) add('receivers', 'Choose at least one receiving LRU.');
-  for (const publisher of publishers.filter((x) => receivers.includes(x))) add('receivers', `${publisher} publishes the message, so it cannot also receive it.`);
+  for (const publisher of publishers.filter((x) => receivers.includes(x))) add('receivers', `${publisher} sends the message, so it cannot also receive it.`);
   const impact = audienceImpact(p, d);
   if (impact && f.accepted !== impact.evidence) add('accepted', 'Confirm the effect on the LRUs and signals already in this message, or create a separate message.');
   return out;

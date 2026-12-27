@@ -54,7 +54,7 @@ export function sentNote(flows: Flow[]): string {
   return !open.length ? '' : open.length === flows.length ? 'not delivered' : `not delivered to ${list(open.map((f) => f.receiver))}`;
 }
 export function receivedNote(flows: Flow[]): string {
-  if (!flows.length) return 'no publisher';
+  if (!flows.length) return 'no sender';
   return flows.every(isOpen) ? 'not delivered' : '';
 }
 

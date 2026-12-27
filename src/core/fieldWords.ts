@@ -155,7 +155,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
       label: 'Revisions', one: 'Revision',
       parts: {
         ...head, name: 'Name', description: 'Description', typeIds: 'Hardware it runs on',
-        outputs: { label: 'Outputs', one: 'Output', parts: { id: 'ID', definition: 'Message', required: 'Required', ports: 'Ports it may be sent through', encodings: 'Encodings it may use', configurable: { label: 'Each LRU may set its own', choices: { address: 'Frame ID and priority', rate: 'Rate and jitter', layout: 'Layout' } } } },
+        outputs: { label: 'Sends', one: 'Sent message', parts: { id: 'ID', definition: 'Message', required: 'Required', ports: 'Ports it may be sent through', encodings: 'Encodings it may use', configurable: { label: 'Each LRU may set its own', choices: { address: 'Frame ID and priority', rate: 'Rate and jitter', layout: 'Layout' } } } },
         inputs: { label: 'Needs', one: 'Need', parts: { id: 'ID', name: 'Name', accepts: 'Accepts', required: 'Required', ports: 'Ports it may arrive at', minRateHz: ['Slowest rate it needs', 'Hz'], timeoutMs: ['Times out after', 'ms'], resolution: { label: 'Steps that are enough for it', one: 'Step', parts: { signalId: 'Signal', value: 'Step' } }, configurable: { label: 'ID set on each unit', choices: { address: 'Yes' } } } },
         hardware,
         supplierSheets: {
@@ -169,7 +169,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
   },
   messages: {
     id: 'ID', name: 'Name', subsystemId: 'Subsystem', description: 'Description', signalIds: 'Signals', requirements,
-    definition: 'Definition', publisher: 'Publisher', output: 'Output of the description', code: 'Ending of names in code', publishersToSettle: 'Publishers to settle',
+    definition: 'Definition', publisher: 'Sender', output: 'Message of the description', code: 'Ending of names in code', publishersToSettle: 'Senders to settle',
   },
   subscriptions: { id: 'ID', messageId: 'Message', device: 'LRU', input: 'Need', bindings: { label: 'Paths', one: 'Path', parts: { realizationId: 'Message on a bus', port: 'Port' } } },
   realizations: {
@@ -239,7 +239,7 @@ const wordOf = (table: Table | undefined, key: string): Word | undefined => {
   return x === undefined ? undefined : typeof x === 'string' ? { label: x } : Array.isArray(x) ? { label: x[0] as string, unit: x[1] as string } : (x as Word);
 };
 /** Who sends and receives a message has no record of its own on the screens: the LRU is the name of the value. */
-const ROLES: Word = { label: 'Role', choices: { P: 'Publisher', S: 'Receiver', '': 'None' } };
+const ROLES: Word = { label: 'Role', choices: { P: 'Sender', S: 'Receiver', '': 'None' } };
 
 export const tableOf = (collection: string): Table | undefined => (Object.hasOwn(FIELDS, collection) ? FIELDS[collection as keyof typeof FIELDS] : undefined);
 

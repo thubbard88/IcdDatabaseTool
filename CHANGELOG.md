@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **One word for each thing on the screen.** An LRU **sends**, and is the **sender**; before, some pages said publishes, publisher or output. A value is **required**, not needed. The routing matrix shows **S** for sends where it showed P or PUB. Files and exports keep their words.
 - **The keyboard stays where you are after an act on the forms of a description.** After **Add port** it is in the port ID. After **Apply**, a new need or a closed form it is on the title, the first field or the line that says what was done.
 - **Typing in a drop-down list starts with the name, also where every entry begins with the same word.**
 - **A release says that it was checked again only where the server recorded that check.** A release from before the project was governed says that its checks are not verified, and so does a folder, where no server is asked. The list of the files and the command line tool say the same (#405).

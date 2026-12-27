@@ -92,7 +92,7 @@ describe('Receives', () => {
     press('Show messages for Air data L');
     expect(row(0)).toContain('Subscribed for Air data L');
     expect(row(1)).toContain('Subscribed for another need, Air data C');
-    expect(screen.getByRole('region', { name: 'Receives' }).textContent).toContain('it covers every path that the message arrives by');
+    expect(screen.getByRole('region', { name: 'Receives' }).textContent).toContain('this covers every path that the message arrives by');
   });
 
   it('shows a need with its arrival port, and links to the description to add one', () => {

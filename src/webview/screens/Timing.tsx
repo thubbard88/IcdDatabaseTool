@@ -33,7 +33,7 @@ import { pathKey } from '../../core/timingWhatIf';
 import { useProject } from '../model/store';
 import type { Project } from '../../core/model/types';
 
-const LEDE = 'How long each signal takes from a new value at the publisher to its use at each receiver: the specified delay of the publisher, the wait for the bus, the transmission and the receiver’s sampling. Signals with an end-to-end limit are held against it.';
+const LEDE = 'How long each signal takes from a new value at the sender to its use at each receiver: the specified delay of the sender, the wait for the bus, the transmission and the receiver’s sampling. Signals with an end-to-end limit are held against it.';
 
 /** "20 ms", "33.3 ms": whole numbers without a decimal. */
 const ms = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1)) + ' ms';

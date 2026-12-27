@@ -31,7 +31,7 @@ const RULES = {
   'specified-delay': 'Every analog source is updated often enough for the specified delay of its signal',
   'analog-shape': 'Every analog link has one channel for each signal and no frames',
   'analog-type': 'Every signal on an analog link is a number',
-  'analog-ends': 'Every analog channel joins the publisher to receivers on its link',
+  'analog-ends': 'Every analog channel joins the sender to receivers on its link',
   'analog-quantity': 'The ends of every analog channel are wired the same way',
   'analog-scaling': 'Every analog scaling covers its signal’s range',
   'analog-saturation': 'Every analog signal fits the range of each end',
@@ -169,7 +169,7 @@ function channelChecks(p: Project, x: AnalogItem, judge: Judge, skip: (text: str
   const wrong: string[] = [];
   if (message) {
     const [pubs, subs] = [publishersOf(p, message), subscribersOf(p, message)];
-    if (!pubs.includes(c.source.device)) wrong.push(`${c.source.device} is the source but does not publish ${message.name}.`);
+    if (!pubs.includes(c.source.device)) wrong.push(`${c.source.device} is the source but does not send ${message.name}.`);
     for (const r of c.receivers) if (!subs.includes(r.device)) wrong.push(`${r.device} has a receiver end here, but is not a receiver of ${message.name}.`);
     const left = subs.filter((d) => !c.receivers.some((r) => r.device === d) && p.devices.find((y) => y.id === d)!.ports.some((y) => y.bus === bus.name));
     if (left.length) skip(`${list(left)} ${left.length === 1 ? 'is' : 'are'} on the link and ${left.length === 1 ? 'is a receiver' : 'are receivers'} of ${message.name}, but the channel has no receiver end there.`);
@@ -356,7 +356,7 @@ export function analogChains(p: Project): Finding[] {
   return p.devices.flatMap((d) => items.filter((x) => x.message && x.signal && x.channel.receivers.some((r) => r.device === d.id)).flatMap((x): Finding[] => {
     const next = messagesWith(p, x.signal!.id).filter((m) => publishersOf(p, m).includes(d.id));
     if (!next.length) return [];
-    const text = `${d.id} receives it on ${x.bus.name} and publishes it again in ${list(next.map((m) => m.name))}. Each hop is timed on its own against the end-to-end limit; the tool does not add them.`;
+    const text = `${d.id} receives it on ${x.bus.name} and sends it again in ${list(next.map((m) => m.name))}. Each hop is timed on its own against the end-to-end limit; the tool does not add them.`;
     return [{ id: `analog-chain:${x.channel.id}/${d.id}`, rule: 'analog-chain', item: x.signal!.name, level: 'Info', text, evidence: next.map((m) => m.id).sort().join(', '), where: 'analog', devices: [d.id], targets: [toChannel(p, x, d.id)] }];
   }));
 }

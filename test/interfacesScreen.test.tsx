@@ -103,7 +103,7 @@ describe('links into the matrix', () => {
     expect(screen.getByRole('region', { name: 'FCC_ModeCmd at EICAS' })).toBeTruthy();
     expect(document.activeElement).toBe(button('EICAS receives FCC_ModeCmd, pending: no wiring carries it. Unknown'));
     act(() => navigate('routing', AIR, { publisher: 'ADC-1' }));
-    expect(document.activeElement).toBe(button('ADC-1 publishes AirData_Status on CAN-A and A429-TX3'));
+    expect(document.activeElement).toBe(button('ADC-1 sends AirData_Status on CAN-A and A429-TX3'));
     act(() => navigate('routing', AIR, { realization: 'ICD-PHY-0302' }));
     expect(screen.getByText(/the one linked to/)).toBeTruthy();
   });
@@ -145,7 +145,7 @@ describe('interfaces on LRUs', () => {
     expect(store.dirty).toBe(false);
     press('Preview changes');
     expect(screen.getByText('EICAS will be of this type.')).toBeTruthy();
-    expect(screen.getByText('No subscription is delivered differently.')).toBeTruthy();
+    expect(screen.getByText('No receiver gets anything differently.')).toBeTruthy();
     press('Apply');
     expect(store.edits).toBe(1);
     expect(device('EICAS').ports.map((x) => x.portId)).toEqual(['A429 RX1', 'ETH2']);

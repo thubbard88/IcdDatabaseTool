@@ -206,7 +206,7 @@ function groupOf(r: DelayRow, by: GroupKey): { key: string; title: string } {
     case 'signal': return { key: r.signal.id, title: `${r.signal.name} (${r.signal.id})` };
     case 'message': return { key: r.message.id, title: `${r.message.name}${r.source === undefined ? '' : ` from ${r.source}`} (${r.message.id})` };
     case 'subsystem': return { key: r.subsystem.id, title: r.subsystem.name };
-    case 'publisher': return { key: r.publishers.join('|'), title: r.publishers.join(', ') || 'No publisher' };
+    case 'publisher': return { key: r.publishers.join('|'), title: r.publishers.join(', ') || 'No sender' };
     case 'bus': return same(r.bus);
     case 'status': return same(statusTitle(r));
     default: return same('');

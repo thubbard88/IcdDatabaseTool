@@ -664,8 +664,8 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     const publishers = message ? publishersOf(q, message) : [];
     let publisher = sender;
     if (sender && message && !publishers.includes(sender) && (publishers.length || roleOf(q, message.id, sender))) {
-      const as = publishers.length ? `${list(publishers)} ${publishers.length === 1 ? 'publishes' : 'publish'} it` : `${sender} receives it, and nobody publishes it,`;
-      if (decide('publisher', '', m.line, sender, `${sender} sends ${message.name} in the file. ${as} in the project.`, [{ value: 'take', label: `${sender} publishes it from now on` }, { value: 'keep', label: 'Keep the roles of the project' }]) === 'keep') publisher = undefined;
+      const as = publishers.length ? `${list(publishers)} ${publishers.length === 1 ? 'sends' : 'send'} it` : `${sender} receives it, and nobody sends it,`;
+      if (decide('publisher', '', m.line, sender, `${sender} sends ${message.name} in the file. ${as} in the project.`, [{ value: 'take', label: `${sender} sends it from now on` }, { value: 'keep', label: 'Keep the roles of the project' }]) === 'keep') publisher = undefined;
     }
 
     const arranged = arrange(m, frame?.layout, matches, gone);
@@ -755,7 +755,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     const mid = id;
     if (publisher && roleOf(q, mid, publisher) !== 'P') {
       q = publish(unsubscribe(q, publishers.map((device) => ({ messageId: mid, device }))), [{ messageId: mid, device: publisher }]);
-      say(m.line, `${publisher} publishes it.${publishers.length ? ` ${list(publishers)} no longer ${publishers.length === 1 ? 'does' : 'do'}.` : ''}`);
+      say(m.line, `${publisher} sends it.${publishers.length ? ` ${list(publishers)} no longer ${publishers.length === 1 ? 'does' : 'do'}.` : ''}`);
     }
     const receivers = [...new Set(receiving.flatMap((r) => devices.get(r) ?? []))];
     const each = receiversOf(m);
@@ -763,7 +763,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     for (const r of each) {
       const device = devices.get(r);
       if (!device) receipt(row, r, r, 'no', dbc.nodes.some((n) => n.name === r) ? 'Its node is not taken over.' : 'It is not in the list of nodes.');
-      else if (roleOf(q, mid, device) === 'P') receipt(row, r, device, 'no', 'It publishes the message, and an LRU has one role in a message.');
+      else if (roleOf(q, mid, device) === 'P') receipt(row, r, device, 'no', 'It sends the message, and an LRU has one role in a message.');
       else if (roleOf(q, mid, device) === 'S') receipt(row, r, device, 'has');
     }
     if (joining.length) {
@@ -784,7 +784,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       notes.push(...left.map((x) => notSubscribed(m.line, x)));
     }
     for (const d of receivers) if (roleOf(q, mid, d) === 'P') say(m.line, `${d} is also a receiver of it in the file. An LRU here has one role in a message.`);
-    if (!publisher && !publishers.length) say(m.line, 'The file names no sender that is taken over, so its publisher stays open.');
+    if (!publisher && !publishers.length) say(m.line, 'The file names no sender that is taken over, so its sender stays open.');
 
     // What the edits do to definitions that others use too.
     const [was, is] = [before.records, q.records];

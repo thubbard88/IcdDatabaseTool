@@ -143,7 +143,7 @@ describe('from a signal that names an LRU nobody has defined', () => {
     type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
     next();
     press('Create a message');
-    type('Message name', 'Probe_Health'); type('Subsystem', 'air'); type('Publisher', 'ADC-1');
+    type('Message name', 'Probe_Health'); type('Subsystem', 'air'); type('Sender', 'ADC-1');
     type('Short name of the LRU', 'HMU-1'); press('Add as receiver');
   };
   it('goes there and comes back with it, and nothing changes until the signal is applied', () => {

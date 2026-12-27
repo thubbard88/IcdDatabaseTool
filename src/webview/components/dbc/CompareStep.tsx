@@ -96,7 +96,7 @@ export function Receivers({ plan, onTake }: { plan: Plan; onTake?: (keys: string
 
 const KIND: Record<Conflict['kind'], string> = {
   classic: 'Classic frames on a CAN FD bus', device: 'Which LRU a node is', port: 'LRUs that are not on the bus', name: 'The same ID with another name', moved: 'The same name with another ID', message: 'Messages the project has elsewhere',
-  signal: 'Signals the project has already', table: 'One name with different values', fixed: 'Signals with a fixed definition', overlap: 'Places that are taken', publisher: 'Another publisher', shared: 'Messages that several LRUs share',
+  signal: 'Signals the project has already', table: 'One name with different values', fixed: 'Signals with a fixed definition', overlap: 'Places that are taken', publisher: 'Another sender', shared: 'Messages that several LRUs share',
 };
 
 /** What the file holds and the project will not, by kind. */

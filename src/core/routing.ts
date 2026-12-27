@@ -53,7 +53,7 @@ export const publishersOf = (p: Project, m: Message) => devicesWith(p, m.id, 'P'
  */
 export const severalPublishers = (p: Project, m: Message): string | undefined => {
   const pubs = publishersOf(p, m);
-  return pubs.length > 1 ? `${m.name} has ${pubs.length} publishers, ${list(pubs)}. Keep exactly one in Routing first.` : undefined;
+  return pubs.length > 1 ? `${m.name} has ${pubs.length} senders, ${list(pubs)}. Keep exactly one in Routing first.` : undefined;
 };
 /** Everyone who publishes one of these messages, once each. For a signal, that is every message that carries it. */
 export const sourcesOf = (p: Project, messages: Message[]): string[] => [...new Set(messages.flatMap((m) => publishersOf(p, m)))];
@@ -95,12 +95,12 @@ export function routingIssues(p: Project, messages: readonly Message[] = p.messa
     const subs = routes.map((x) => x.receiver);
     const add = (kind: RoutingIssue['kind'], about: string, level: RoutingIssue['level'], text: string, detail: string, devices: string[], evidence?: string) =>
       out.push({ kind, about, messageId: m.id, name: m.name, text, detail, level, devices, ...(evidence === undefined ? {} : { evidence }) });
-    if (pubs.length === 0) add('no-publisher', '', 'Error', 'No publisher.', 'No LRU publishes this message.', subs);
-    if (pubs.length > 1) add('publishers', '', 'Error', `${pubs.length} publishers. A logical message needs exactly one.`, `${pubs.length} LRUs publish this message. It needs exactly one.`, pubs);
+    if (pubs.length === 0) add('no-publisher', '', 'Error', 'No sender.', 'No LRU sends this message.', subs);
+    if (pubs.length > 1) add('publishers', '', 'Error', `${pubs.length} senders. A logical message needs exactly one.`, `${pubs.length} LRUs send this message. It needs exactly one.`, pubs);
     if (pubs.length > 0 && subs.length === 0) {
       const buses = busesOf(realizationsOf(p, m.id));
       const published = `Published${buses.length ? ' on ' + buses.join(' and ') : ''}`;
-      add('no-subscriber', '', 'Warning', 'Published but no LRU is a receiver of it.', `${published} but no LRU is a receiver of it.`, pubs, `${published} but no device subscribes.`);
+      add('no-subscriber', '', 'Warning', 'Sent but no LRU is a receiver of it.', `Sent${published.slice('Published'.length)} but no LRU is a receiver of it.`, pubs, `${published} but no device subscribes.`);
     }
     const real = realizationsOf(p, m.id);
     const on = busesOf(real);
@@ -110,12 +110,12 @@ export function routingIssues(p: Project, messages: readonly Message[] = p.messa
       if (sentBy(p, m.id, d).length) continue;
       const faults = near(d).flatMap((bus) => faultsOn(p, deviceById(p, d)!, bus));
       if (faults.length) {
-        add('publisher-off-bus', d, 'Error', `${d} cannot send it. ${faults[0]}`, `${d} publishes but cannot send it. ${faults.join(' ')}`, [d]);
+        add('publisher-off-bus', d, 'Error', `${d} cannot send it. ${faults[0]}`, `${d} sends but cannot send it. ${faults.join(' ')}`, [d]);
         continue;
       }
-      if (real.some((r) => portNamed(p, r) && canTransmit(p, deviceById(p, d)!, r.bus))) add('publisher-off-bus', d, 'Error', `${d} cannot send it by the port chosen for it.`, `${d} publishes but cannot send it by the port chosen for it.`, [d]);
-      else if (near(d).length) add('publisher-off-bus', d, 'Error', `${d} can only receive on ${list(near(d))}.`, `${d} publishes but its port on ${list(near(d))} can only receive.`, [d]);
-      else add('publisher-off-bus', d, 'Error', `${d} is on no bus that carries this message.`, `${d} publishes but is on no bus that carries this message.`, [d]);
+      if (real.some((r) => portNamed(p, r) && canTransmit(p, deviceById(p, d)!, r.bus))) add('publisher-off-bus', d, 'Error', `${d} cannot send it by the port chosen for it.`, `${d} sends but cannot send it by the port chosen for it.`, [d]);
+      else if (near(d).length) add('publisher-off-bus', d, 'Error', `${d} can only receive on ${list(near(d))}.`, `${d} sends but its port on ${list(near(d))} can only receive.`, [d]);
+      else add('publisher-off-bus', d, 'Error', `${d} is on no bus that carries this message.`, `${d} sends but is on no bus that carries this message.`, [d]);
     }
     for (const { receiver: d, paths } of routes) {
       if (paths.length) continue;

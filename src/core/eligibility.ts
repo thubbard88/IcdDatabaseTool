@@ -421,7 +421,7 @@ function portReasons(p: Project, m: Message, d: Device, only: Realization[]): Re
 function connectionReason(p: Project, m: Message, d: Device, only: Realization[], elsewhere: boolean): Reason {
   const publishers = devicesWith(p, m.id, 'P').filter((x) => x !== d).map((x) => x.id);
   const connection = (text: string, at: Address): Reason => ({ kind: 'connection', text, at });
-  if (!publishers.length) return connection(`No LRU publishes ${m.name}, so nothing connects it to ${d.id}.`, { screen: 'routing', param: m.id });
+  if (!publishers.length) return connection(`No LRU sends ${m.name}, so nothing connects it to ${d.id}.`, { screen: 'routing', param: m.id });
   if (!only.length) return connection(`${list(publishers)} ${publishers.length === 1 ? 'does' : 'do'} not send ${m.name} on any bus.`, { screen: 'messages', param: m.id });
   const buses = [...new Set(only.map((r) => r.bus))];
   if (elsewhere) {

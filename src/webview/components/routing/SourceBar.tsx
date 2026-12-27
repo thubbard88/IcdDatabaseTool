@@ -46,11 +46,11 @@ export function SourceBar({ step, device, messageId, message, label, whyNot, onI
   }
   if (step.kind === 'own') {
     return (
-      <Bar label="Publish a message of its own" onEscape={onCancel}>
-        {head(`${step.publisher} already publishes this ${message}`)}
+      <Bar label="Send a message of its own" onEscape={onCancel}>
+        {head(`${step.publisher} already sends this ${message}`)}
         <ul id="source-why">
-          <li>A published message has one publisher, so {device} is not added to it.</li>
-          <li>{device} can publish {message} as a message of its own, with the same content. It gets its own row here.</li>
+          <li>A sent message has one sender, so {device} is not added to it.</li>
+          <li>{device} can send {message} as a message of its own, with the same content. It gets its own row here.</li>
           <li>Nobody receives it, and it is on no bus, until you set that.</li>
         </ul>
         <div className="row">
@@ -62,10 +62,10 @@ export function SourceBar({ step, device, messageId, message, label, whyNot, onI
   }
   if (step.kind === 'several') {
     return (
-      <Bar label="Several publishers" onEscape={onCancel}>
-        {head(`${label} has several publishers already`)}
+      <Bar label="Several senders" onEscape={onCancel}>
+        {head(`${label} has several senders already`)}
         <ul id="source-why">
-          <li>{list(step.publishers)} publish it, and a message has one publisher. So {device} is not added.</li>
+          <li>{list(step.publishers)} send it, and a message has one sender. So {device} is not added.</li>
           <li>Keep one, and set each other one to None: {step.publishers.map((d, i) => <Fragment key={d}>{i > 0 && ', '}<Go to="routing" target={{ message: messageId, device: d }}>go to {d}</Go></Fragment>)}.</li>
         </ul>
         <div className="row">{cancel('Close')}</div>

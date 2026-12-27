@@ -88,10 +88,10 @@ function Sending({ project, at, onSelect }: { project: Project; at: Inspected; o
   const subs = subscribersOf(project, m);
   return (
     <>
-      <KeyValue rows={[['Publisher', pubs.length ? list(pubs) : 'None chosen'], ...(at.device && pubs.includes(at.device) ? [['Sent on', list(carrierBuses(project, m.id, at.device)) || 'No bus'] as [string, string]] : [])]} />
+      <KeyValue rows={[['Sender', pubs.length ? list(pubs) : 'None chosen'], ...(at.device && pubs.includes(at.device) ? [['Sent on', list(carrierBuses(project, m.id, at.device)) || 'No bus'] as [string, string]] : [])]} />
       {pubs.length > 1 && (
         <p className="warn" style={{ ...small, marginTop: 8 }}>
-          It needs exactly one publisher. Set the others to None on Routing, under Edit: {pubs.map((d, i) => <Fragment key={d}>{i > 0 && ', '}<Go to="routing" target={{ message: m.id, device: d }}>{d}</Go></Fragment>)}.
+          It needs exactly one sender. Set the others to None on Routing, under Edit: {pubs.map((d, i) => <Fragment key={d}>{i > 0 && ', '}<Go to="routing" target={{ message: m.id, device: d }}>{d}</Go></Fragment>)}.
         </p>
       )}
       <Part title="Buses it is on">
@@ -167,7 +167,7 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
       <div className="row"><StatusBadge status={e.status} />{e.status === 'Realized' && !e.confirmed && <span className="warn" style={small}>Capabilities not confirmed</span>}</div>
       <p className="secondary" style={{ ...small, margin: '8px 0' }}>{plain ? 'Nothing delivers it yet.' : STATUS_MEANING[e.status]}</p>
       <KeyValue rows={[
-        ['Publisher', e.publishers.length ? list(e.publishers) : 'None chosen'],
+        ['Sender', e.publishers.length ? list(e.publishers) : 'None chosen'],
         ['Receiver', receiver],
         ['Required rate', need.rateHz ? `${need.rateHz} Hz` : 'None stated'],
         ['Shortest specified delay', need.latencyMs !== undefined ? `${need.latencyMs} ms` : 'None stated'],
@@ -240,7 +240,7 @@ function Cause({ cause, messageId, receiver, editable, locked }: { cause: RouteC
         {cause.attach.map(({ bus, port }) => <Go key={bus} className="btn" to="buses" param={bus} target={{ device: receiver, port }}>Attach {receiver} to {bus}</Go>)}
         {onPage ? <Go className="btn" to="devices" param={receiver} target={{ show: 'receives' }} comeBack={{ label: `the route to ${receiver}` }}>Remove it on {receiver} › Receives</Go> : (
           <>
-            <button ref={button} type="button" className="btn" disabled={!editable || !!readOnly} title={readOnly} aria-expanded={asking} onClick={() => { setWhy(undefined); setAsking(!asking); }}>Remove this subscription</button>
+            <button ref={button} type="button" className="btn" disabled={!editable || !!readOnly} title={readOnly} aria-expanded={asking} onClick={() => { setWhy(undefined); setAsking(!asking); }}>Remove this receiver</button>
             {!editable && <span className="muted">{locked}</span>}
           </>
         )}

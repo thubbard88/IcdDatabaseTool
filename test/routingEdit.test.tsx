@@ -46,8 +46,8 @@ describe('one role', () => {
   });
   it('says what is lost with the only publisher', () => {
     const lines = consequences(p, { messageId: AIR, device: 'ADC-1' }, '').join(' ');
-    expect(lines).toContain('ADC-1 no longer publishes AirData_Status on CAN-A and A429-TX3.');
-    expect(lines).toContain('It is the only publisher. AirData_Status then has none, and FCC-A, FCC-B and EICAS receive nothing.');
+    expect(lines).toContain('ADC-1 no longer sends AirData_Status on CAN-A and A429-TX3.');
+    expect(lines).toContain('It is the only sender. AirData_Status then has none, and FCC-A, FCC-B and EICAS receive nothing.');
   });
   it('asks nothing when nothing is lost', () => {
     expect(consequences(p, { messageId: AIR, device: 'DCU' }, 'S')).toEqual([]);
@@ -60,12 +60,12 @@ describe('many roles', () => {
   it('are counted, and refused where a message would lose its publisher or get a second', () => {
     const none = setRoles(p, cells(['ADC-1', 'FCC-A', 'DCU']), '');
     expect(none).toMatchObject({ changed: 1, same: 1, refused: 1 });
-    expect(none.rows.map((r) => r.why)).toEqual(['It is the only publisher of this message. Change it by itself.', undefined, 'It has this role already.']);
-    expect(setRoles(p, cells(['DCU']), 'P').rows[0].why).toContain('ADC-1 publishes this message already.');
+    expect(none.rows.map((r) => r.why)).toEqual(['It is the only sender of this message. Change it by itself.', undefined, 'It has this role already.']);
+    expect(setRoles(p, cells(['DCU']), 'P').rows[0].why).toContain('ADC-1 sends this message already.');
     const free = { ...p, roles: { ...p.roles, [AIR]: {} } };
     const two = setRoles(free, cells(['DCU', 'ADC-1']), 'P');
     expect(two.project).toBe(free);
-    expect(two.rows.map((r) => r.why)).toEqual(Array(2).fill('2 LRUs would publish this message. Select one.'));
+    expect(two.rows.map((r) => r.why)).toEqual(Array(2).fill('2 LRUs would send this message. Select one.'));
   });
   it('reduce several publishers, but not to none', () => {
     const two = setRole(p, { messageId: AIR, device: 'DCU' }, 'P');
@@ -84,7 +84,7 @@ describe('View', () => {
     open();
     expect(screen.getByRole('button', { name: 'View' }).getAttribute('aria-pressed')).toBe('true');
     expect(grid().getAttribute('aria-readonly')).toBe('true');
-    const cell = inGrid(/^ADC-1 publishes AirData_Status/);
+    const cell = inGrid(/^ADC-1 sends AirData_Status/);
     act(() => cell.focus());
     fireEvent.click(cell);
     expect(inspected()).toBe('AirData_Status at ADC-1');
@@ -117,9 +117,9 @@ describe('Edit', () => {
     expect(focused()).toBe('DCU no role AirData_Status');
     expect(store.dirty).toBe(false);
     fireEvent.click(inGrid('DCU no role AirData_Status'));
-    press('Publish');
+    press('Send');
     expect(role('DCU')).toBe('P');
-    expect(focused()).toMatch(/^DCU publishes AirData_Status/);
+    expect(focused()).toMatch(/^DCU sends AirData_Status/);
     expect(store.edits).toBe(1);
   });
 
@@ -135,13 +135,13 @@ describe('Edit', () => {
   it('asks before the only publisher goes, and cancels with Escape', () => {
     open();
     press('Edit');
-    fireEvent.click(inGrid(/^ADC-1 publishes AirData_Status/));
+    fireEvent.click(inGrid(/^ADC-1 sends AirData_Status/));
     press('None');
-    expect(bar('Confirm the role').getByText(/It is the only publisher/)).toBeTruthy();
+    expect(bar('Confirm the role').getByText(/It is the only sender/)).toBeTruthy();
     expect(focused()).toBe('Remove the role of ADC-1 in AirData_Status?');
     key('Escape');
     expect(screen.queryByRole('group', { name: 'Confirm the role' })).toBeNull();
-    expect(focused()).toMatch(/^ADC-1 publishes AirData_Status/);
+    expect(focused()).toMatch(/^ADC-1 sends AirData_Status/);
     expect(store.dirty).toBe(false);
   });
 
@@ -149,7 +149,7 @@ describe('Edit', () => {
     open();
     press('Edit');
     fireEvent.click(inGrid('DCU no role AirData_Status'));
-    press('Publish');
+    press('Send');
     expect(store.dirty).toBe(false);
     press('Add AirData_Status from DCU');
     expect([role('ADC-1'), role('DCU')]).toEqual(['P', '']);
@@ -164,19 +164,19 @@ describe('Edit', () => {
     open({ ...p, roles: { ...p.roles, [AIR]: { ...p.roles[AIR], DCU: 'P' } } });
     press('Edit');
     fireEvent.click(inGrid(/^FCC-A receives AirData_Status/));
-    press('Publish');
-    const b = bar('Several publishers');
-    expect(b.getByText(/^ADC-1 and DCU publish it/)).toBeTruthy();
+    press('Send');
+    const b = bar('Several senders');
+    expect(b.getByText(/^ADC-1 and DCU send it/)).toBeTruthy();
     expect(store.dirty).toBe(false);
     fireEvent.click(b.getByRole('link', { name: 'go to DCU' }));
     expect(inspected()).toBe('AirData_Status at DCU');
     const side = within(screen.getByRole('region', { name: 'AirData_Status at DCU' }));
-    expect(side.getByText(/^It needs exactly one publisher/)).toBeTruthy();
-    fireEvent.click(inGrid(/^DCU publishes AirData_Status/));
+    expect(side.getByText(/^It needs exactly one sender/)).toBeTruthy();
+    fireEvent.click(inGrid(/^DCU sends AirData_Status/));
     press('None');
     press('Remove the role');
     expect(publishersOf(store.project, store.project.messages.find((m) => m.id === AIR)!)).toEqual(['ADC-1']);
-    expect(side.queryByText(/^It needs exactly one publisher/)).toBeNull();
+    expect(side.queryByText(/^It needs exactly one sender/)).toBeNull();
     act(() => store.undo());
     expect(role('DCU')).toBe('P');
   });
@@ -199,7 +199,7 @@ describe('a narrow window', () => {
   it('leaves the matrix the width: the properties are closed and the filters fold (#370)', () => {
     vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(1100);
     open();
-    fireEvent.click(inGrid(/^ADC-1 publishes AirData_Status/));
+    fireEvent.click(inGrid(/^ADC-1 sends AirData_Status/));
     expect(screen.queryByRole('region', { name: 'AirData_Status at ADC-1' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Properties' })).toBeTruthy();
     expect(screen.getByText('Filters').closest('details')!.open).toBe(false);
@@ -210,7 +210,7 @@ describe('several cells', () => {
   const select = () => {
     open();
     press('Edit');
-    fireEvent.click(inGrid(/^ADC-1 publishes AirData_Status/));
+    fireEvent.click(inGrid(/^ADC-1 sends AirData_Status/));
     fireEvent.click(inGrid('DCU no role AirData_Status'), { shiftKey: true });
   };
   it('are previewed one by one, receivers included', () => {
@@ -227,7 +227,7 @@ describe('several cells', () => {
 
   it('offer no Publish for cells of one message, which has one publisher', () => {
     select();
-    expect(bar('Change several roles').queryByRole('button', { name: 'Publish' })).toBeNull();
+    expect(bar('Change several roles').queryByRole('button', { name: 'Send' })).toBeNull();
   });
 
   it('change publishers as one step', () => {
@@ -236,14 +236,14 @@ describe('several cells', () => {
     fireEvent.click(inGrid('DCU no role AirData_Status'));
     fireEvent.click(inGrid('DCU no role Crew_Alerts'), { ctrlKey: true });
     const b = bar('Change several roles');
-    fireEvent.click(b.getByRole('button', { name: 'Publish' }));
-    fireEvent.click(b.getByRole('button', { name: 'Set 2 cells to Publish' }));
+    fireEvent.click(b.getByRole('button', { name: 'Send' }));
+    fireEvent.click(b.getByRole('button', { name: 'Set 2 cells to Send' }));
     expect([role('DCU'), role('DCU', 'ICD-MSG-0170')]).toEqual(['P', 'P']);
     expect(store.edits).toBe(1);
-    expect(screen.getByText(/^Set 2 cells to Publish\./)).toBeTruthy();
+    expect(screen.getByText(/^Set 2 cells to Send\./)).toBeTruthy();
     act(() => store.undo());
     expect(store.dirty).toBe(false);
-    expect(screen.queryByText(/^Set 2 cells to Publish\./)).toBeNull();
+    expect(screen.queryByText(/^Set 2 cells to Send\./)).toBeNull();
   });
 
   it('that a filter hides stay selected, are said to be hidden, and are left out unless asked for', () => {
@@ -282,7 +282,7 @@ describe('several cells', () => {
   it('are not selected at all when there are too many to look through', () => {
     open(big);
     press('Edit');
-    act(() => inGrid(/^ADC-1 publishes Message_1 /).focus());
+    act(() => inGrid(/^ADC-1 sends Message_1 /).focus());
     key('End', { shiftKey: true, ctrlKey: true });
     expect(screen.getByText(/That would select 600000 cells/)).toBeTruthy();
     expect(screen.queryByText(/cells selected/)).toBeNull();
@@ -293,7 +293,7 @@ describe('the selected cell', () => {
   it.each<[string, Project]>([['a small', p], ['a large', big]])('stays selected in %s project when the matrix is turned', (_, q) => {
     const [m, d] = [q.messages[2], q.devices[4]];
     open(q);
-    press(new RegExp(`^${d.id} (no role|publishes|receives) ${m.name}\\b`));
+    press(new RegExp(`^${d.id} (no role|sends|receives) ${m.name}\\b`));
     press('LRUs as rows');
     expect(inspected()).toBe(`${m.name} at ${d.id}`);
     expect([grid().getAttribute('aria-rowcount'), grid().getAttribute('aria-colcount')]).toEqual([String(q.devices.length + 1), String(q.messages.length + 1)]);

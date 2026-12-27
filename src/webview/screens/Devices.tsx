@@ -195,7 +195,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
             />
             {draft && <OneTypePanel draft={draft} onClose={() => setDraft(undefined)} />}
             {!pinned && device.uid && <WayBack view={instances} device={device.uid} said={apart} onSaid={setApart} />}
-            {pinned ? <Installation view={instances} project={project} device={device.uid!} target={target} apart={<WayBack bare view={instances} device={device.uid!} said={apart} onSaid={setApart} />} /> : <div id="lru-sends" tabIndex={-1} className="jumped"><Panel title={sent ? 'Messages it publishes' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Open Routing</Go>}>
+            {pinned ? <Installation view={instances} project={project} device={device.uid!} target={target} apart={<WayBack bare view={instances} device={device.uid!} said={apart} onSaid={setApart} />} /> : <div id="lru-sends" tabIndex={-1} className="jumped"><Panel title={sent ? 'Messages it sends' : 'Messages'} actions={<Go to="routing" style={{ fontSize: 13 }}>Open Routing</Go>}>
               {device.uid && <SendButton view={instances} device={device.uid} way="send" />}
               {sent && <p style={{ marginBottom: 10, fontSize: 13 }}><Go to="devices" param={id}>Show those it receives too</Go></p>}
               <div ref={messages} tabIndex={-1} style={{ overflowX: 'auto' }}>
@@ -220,7 +220,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                             <div><Go to="messages" param={m.id}>{calledWithSource(project, m)}</Go></div>
                             <div><Id>{m.id}</Id></div>
                           </th>
-                          <td><span className="mono" style={{ color: pub ? 'var(--accent)' : 'var(--warn)' }} title={pub ? undefined : 'receives'}>{pub ? 'PUB' : <><span aria-hidden="true">R</span><span className="sr-only">receives</span></>}</span></td>
+                          <td><span className="mono" style={{ color: pub ? 'var(--accent)' : 'var(--warn)' }} title={pub ? undefined : 'receives'}>{pub ? <><span aria-hidden="true">S</span><span className="sr-only">sends</span></> : <><span aria-hidden="true">R</span><span className="sr-only">receives</span></>}</span></td>
                           <td>{bus ? <Go to={busScreen(project, bus)} param={bus}>{bus}</Go> : <Go to="topology" param={m.id} target={pub ? { publisher: id } : { receiver: id }} aria-label={`${calledWithSource(project, m)} on no bus: show on Topology`}>No bus</Go>}</td>
                           <td>{bus ? rateOn(project, m.id, bus) : 'None'}</td>
                           <td>{others.length ? others.join(', ') : 'None'}</td>
@@ -228,7 +228,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
                       );
                     })}
                     {rows.length === 0 && (
-                      <tr><td colSpan={5} className="muted">This LRU publishes no message and is a receiver of none.</td></tr>
+                      <tr><td colSpan={5} className="muted">This LRU sends no message and is a receiver of none.</td></tr>
                     )}
                   </tbody>
                 </table>

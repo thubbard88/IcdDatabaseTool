@@ -77,16 +77,16 @@ describe('the matrix of a large project', () => {
     expect(within(grid()).getAllByRole('button').length).toBeLessThan(400);
     expect(grid().getAttribute('aria-rowcount')).toBe('1501');
     expect(grid().getAttribute('aria-colcount')).toBe('401');
-    const cell = button('ADC-1 publishes Message_1 on CAN-1').closest('td')!;
+    const cell = button('ADC-1 sends Message_1 on CAN-1').closest('td')!;
     expect([cell.getAttribute('aria-colindex'), cell.parentElement!.getAttribute('aria-rowindex')]).toEqual(['2', '2']);
-    expect(within(grid()).getAllByRole('button').filter((b) => b.tabIndex === 0).map((b) => b.getAttribute('aria-label'))).toEqual(['ADC-1 publishes Message_1 on CAN-1']);
+    expect(within(grid()).getAllByRole('button').filter((b) => b.tabIndex === 0).map((b) => b.getAttribute('aria-label'))).toEqual(['ADC-1 sends Message_1 on CAN-1']);
   });
 
   it('moves with the keys, also to cells that were not drawn', () => {
     open(big);
-    act(() => button(/^ADC-1 publishes Message_1 /).focus());
+    act(() => button(/^ADC-1 sends Message_1 /).focus());
     key('ArrowRight'); key('ArrowDown');
-    expect(focused()).toMatch(/^FCC-1 publishes Message_2 /);
+    expect(focused()).toMatch(/^FCC-1 sends Message_2 /);
     key('End', { ctrlKey: true });
     expect(focused()).toBe('PDU-80 no role Message_1500');
     key('Home');
@@ -101,7 +101,7 @@ describe('the matrix of a large project', () => {
 
   it('keeps the focus on a cell that is scrolled out of view', () => {
     open(big);
-    const cell = button(/^ADC-1 publishes Message_1 /);
+    const cell = button(/^ADC-1 sends Message_1 /);
     act(() => cell.focus());
     const box = grid().parentElement!;
     box.scrollTop = 900 * 36;
@@ -116,9 +116,9 @@ describe('the matrix of a large project', () => {
     open({ ...big, roles: { ...big.roles, 'ICD-MSG-0001': {} } });
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(button('ACE-1 no role Message_1'));
-    fireEvent.click(button('Publish'));
+    fireEvent.click(button('Send'));
     expect(store.project.roles['ICD-MSG-0001']['ACE-1']).toBe('P');
-    expect(focused()).toMatch(/^ACE-1 publishes Message_1/);
+    expect(focused()).toMatch(/^ACE-1 sends Message_1/);
   });
 
   it('opens a link on the cell, whatever is filtered', () => {

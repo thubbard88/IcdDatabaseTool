@@ -74,7 +74,7 @@ export function suggestFor(p: Project, signalId: string, taken = takenIn(p), use
     return name;
   };
   return uses.map((u) => {
-    const publishes = u.roles.includes('Publishes');
+    const publishes = u.roles.includes('Sends');
     let variable = u.mapping?.variable ?? '';
     if (!variable && (publishes || !several)) {
       const base = publishes ? `${family(u.device)}_out.${slug}` : `${from(u)}_in.${slug}`;
@@ -96,7 +96,7 @@ export function heldBack(p: Project, signalIds: string[] = p.signals.map((s) => 
   const names = p.messages.filter((m) => publishersOf(p, m).length > 1
     && m.signalIds.some((id) => signalIds.includes(id) && suggestFor(p, id).some((s) => !s.variable || !s.simulation))).map((m) => m.name);
   if (!names.length) return undefined;
-  return `Names made from the publisher are left blank for ${list(names)}, which ${names.length === 1 ? 'has' : 'have'} more than one. Keep exactly one in Routing first.`;
+  return `Names made from the sender are left blank for ${list(names)}, which ${names.length === 1 ? 'has' : 'have'} more than one. Keep exactly one in Routing first.`;
 }
 
 /** Fills every blank across the project. Returns the same project when there is nothing to fill. */

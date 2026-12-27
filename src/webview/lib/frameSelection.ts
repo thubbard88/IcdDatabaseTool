@@ -163,7 +163,7 @@ export function timingChoice(p: Project, r: Realization, f: Frame, item: FrameIt
   const m = messageById(p, r.messageId);
   if (!m) return no('This frame belongs to no message.');
   if (!frameSignals(p, r, f).signalIds.includes(signalId)) return no(`The frame does not list ${s.name} among its signals.`);
-  if (!publishersOf(p, m).length) return no(`No LRU publishes ${m.name}.`);
+  if (!publishersOf(p, m).length) return no(`No LRU sends ${m.name}.`);
   const receivers = receiversOf(p, r);
   return receivers.length ? { receivers } : no(`${m.name} reaches no receiver on ${r.bus}.`);
 }

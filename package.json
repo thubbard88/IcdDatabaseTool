@@ -103,7 +103,7 @@
       },
       {
         "command": "icdWorkbench.showPublishedMessages",
-        "title": "ICD Workbench: Show Messages Published by LRU"
+        "title": "ICD Workbench: Show Messages Sent by LRU"
       },
       {
         "command": "icdWorkbench.showOverloadedBuses",

@@ -165,7 +165,7 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
           </label>
           {form.update === 'periodic' && text('rateHz', 'Required rate (Hz)')}
           {text('latencyMs', 'Specified delay (ms)', wait ? <span className="warn">{wait}</span> : DELAY_HELP)}
-          {text('endToEndMs', 'End-to-end limit (ms)', 'Optional. Longest time from a new value at the publisher to its use at a receiver, the bus and the receiver included')}
+          {text('endToEndMs', 'End-to-end limit (ms)', 'Optional. Longest time from a new value at the sender to its use at a receiver, the bus and the receiver included')}
           {isNumeric(form.type) && text('bandwidthHz', 'Bandwidth (Hz)')}
           {isNumeric(form.type) && text('maxRate', `Fastest change (${perSecond(form.unit)})`, MAX_RATE_HELP)}
           {isNumeric(form.type) && text('accuracy', 'Accuracy, plus or minus', 'Largest error allowed at a receiver')}

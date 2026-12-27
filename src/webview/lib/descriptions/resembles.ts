@@ -150,11 +150,11 @@ export function meaningRows(s: Signal, form: SignalForm, values: string, rate: s
   const often = readNumber(form.rateHz);
   out.push(both('Required rate', often === undefined ? '' : `${form.rateHz.trim()} Hz`, s.onChange ? 'On change' : s.rateHz === undefined ? '' : `${s.rateHz} Hz`, !s.onChange && often === s.rateHz));
   const fine = numeric && have !== undefined && have > 0 && need > 0;
-  out.push(row('Step sent', fine ? `${step.trim()}${unit(form.unit.trim())}, the scale typed` : '', s.resolution ? `${s.resolution}${unit(s.unit ?? '')} or finer needed` : '',
+  out.push(row('Step sent', fine ? `${step.trim()}${unit(form.unit.trim())}, the scale typed` : '', s.resolution ? `${s.resolution}${unit(s.unit ?? '')} or finer required` : '',
     !fine ? 'none' : have > need ? 'differs' : 'same', !fine ? undefined : have > need ? 'Differs: the step typed is coarser' : have < need ? 'Fine enough' : 'Same'));
   const hz = readNumber(rate);
   const timed = hz !== undefined && hz > 0 && s.rateHz !== undefined && !s.onChange;
-  out.push(row('Rate sent', hz !== undefined && hz > 0 ? `${hz} Hz` : '', s.onChange ? 'On change' : s.rateHz === undefined ? '' : `${s.rateHz} Hz or faster needed`,
+  out.push(row('Rate sent', hz !== undefined && hz > 0 ? `${hz} Hz` : '', s.onChange ? 'On change' : s.rateHz === undefined ? '' : `${s.rateHz} Hz or faster required`,
     !timed ? 'none' : hz < s.rateHz! ? 'differs' : 'same', !timed ? undefined : hz < s.rateHz! ? 'Differs: too slow' : hz > s.rateHz! ? 'Fast enough' : 'Same'));
   out.push(row('Requirements', 'The form has no box for them', list(s.requirements?.map((r) => `${r.id} ${r.title}`.trim()) ?? []), 'none'));
   return out;

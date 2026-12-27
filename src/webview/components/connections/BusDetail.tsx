@@ -45,8 +45,8 @@ export function deviceRoleText(p: Project, d: Device, bus: Bus): string {
   const { published, subscribed } = trafficOn(p, d.id, bus);
   const pub = published.length;
   const sub = subscribed.length;
-  if (pub && sub) return `Publishes ${pub}, receiver of ${sub}`;
-  if (pub) return `Publishes ${plural(pub, 'message')}`;
+  if (pub && sub) return `Sends ${pub}, receiver of ${sub}`;
+  if (pub) return `Sends ${plural(pub, 'message')}`;
   if (sub) return `Receiver of ${sub}`;
   return 'No messages yet';
 }
@@ -113,7 +113,7 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
         <thead>
           <tr>
             <th scope="col" style={{ width: '30%' }}>Message</th>
-            <th scope="col" style={{ width: '20%' }}>Publisher</th>
+            <th scope="col" style={{ width: '20%' }}>Sender</th>
             <th scope="col" style={{ width: '15%' }}>Rate</th>
             <th scope="col" style={{ width: '20%' }}>On the wire</th>
             <th scope="col" style={{ width: '15%' }}>Load</th>

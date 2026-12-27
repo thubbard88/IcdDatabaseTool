@@ -275,7 +275,7 @@ describe('J8: LRUs that are installed without the specification of their hardwar
     click('Use this specification for…');
     expect(screen.getByRole('region', { name: 'Use Flight control computer 1.0 for' }).textContent).toMatch(/FCC_Status|FCC-A\.\S+/);
     fireEvent.click(screen.getByRole('checkbox', { name: /^Add to 1\.0 what FCC-A and FCC-B send and read now$/ }));
-    expect(screen.getByRole('region', { name: 'Use Flight control computer 1.0 for' }).textContent).toMatch(/FCC-A\.FCC_Status is not an output of Flight control computer 1\.0/);
+    expect(screen.getByRole('region', { name: 'Use Flight control computer 1.0 for' }).textContent).toMatch(/FCC-A\.FCC_Status is not sent by Flight control computer 1\.0/);
     fireEvent.click(screen.getByRole('checkbox', { name: 'FCC-A' }));
     const apply = screen.getByRole<HTMLButtonElement>('button', { name: 'Use it for FCC-B' });
     await waitFor(() => expect(apply.disabled).toBe(false));
@@ -300,7 +300,7 @@ describe('J8: LRUs that are installed without the specification of their hardwar
     const mine = design().subscriptions.filter((s) => s.device === t.id('FCC-A'));
     expect(new Set(mine.map((s) => s.input))).toEqual(new Set(r.inputs.map((i) => i.id)));
     const texts = runChecks(now.project).findings.map((f) => f.text).join(' ');
-    expect(texts).not.toMatch(/is not an output of|without a need for it/);
+    expect(texts).not.toMatch(/is not sent by|without a need for it/);
     act(() => now.undo());
     expect(now.project).toBe(p);
   });

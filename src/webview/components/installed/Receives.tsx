@@ -188,7 +188,7 @@ function Stored({ view, project, device }: Props) {
             {chosen && <button type="button" className="btn" onClick={() => choose('')}>Show every need</button>}
           </div>
           {left && <RowLeft why={`${left.name}${left.bus ? ` on ${left.bus}` : ''} is now ${left.subscribed && !left.reasons.length ? 'Subscribed' : left.reasons.length ? 'Unavailable' : 'Available'}, and the list shows ${FILTER_NAMES[filter]}${words.length ? ` for "${search.trim()}"` : ''}.`} onShow={() => show(left)} />}
-          <p className="muted">A subscription is to the message, so it covers every path that the message arrives by. The buttons above count paths.</p>
+          <p className="muted">A receiver receives the whole message, so this covers every path that the message arrives by. The buttons above count paths.</p>
           {held > 0 && <p className="muted" role="status">{plural(held, 'unavailable path')} {held === 1 ? 'is' : 'are'} not listed. Choose a need or search to list {held === 1 ? 'it' : 'them'}.</p>}
           {shown.length === 0 ? <p className="muted">{chosen && !scoped.length ? `No LRU sends what ${chosen.name} accepts.` : all.length ? 'No message is listed.' : `No other LRU sends a message.`}</p> : (
             <div ref={table} className="rcv-table">
@@ -224,7 +224,7 @@ function Stored({ view, project, device }: Props) {
                             {reader && <span className={chosen && reader !== chosen ? 'warn' : 'muted'}> for {chosen && reader !== chosen ? 'another need, ' : ''}{reader.name}</span>}
                             {row.wire?.same && <div className="muted">Same on the wire as {row.wire.input.name} expects</div>}
                             {row.wire?.accepted && differs(row.wire) && <div><span className="warn">Not as {row.wire.input.name} expects</span><WireTable project={project} wire={row.wire} what={label} back={{ label: `${name} › Receives`, row: row.key }} /></div>}
-                            {row.subscribed && row.reasons.length > 0 && <div className="warn">Unavailable on this path. Repair it, or untick to remove the subscription.</div>}
+                            {row.subscribed && row.reasons.length > 0 && <div className="warn">Unavailable on this path. Repair it, or untick to stop receiving it.</div>}
                             {row.reasons.length > 0 && <Why project={project} lru={name} reasons={row.reasons} bus={row.bus} what={label} back={{ label: `${name} › Receives`, row: row.key }} />}
                             {refused && <div className="muted">{refused}</div>}
                             </>}

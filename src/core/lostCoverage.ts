@@ -94,9 +94,9 @@ function sameName<T>(was: Map<string, T>, now: Map<string, T>, nameOf: (x: T) =>
 }
 const LIMITS: Limit[] = [
   { id: 'delay', of: (s) => s.endToEndMs, easier: (was, now) => above(now, was), value: ms, gone: (v) => `The ${v} limit was removed.`, moved: (was, now) => `The limit was raised from ${was} to ${now}.` },
-  { id: 'rate', of: (s) => (s.onChange ? undefined : s.rateHz), easier: (was, now) => above(was, now), value: (n) => `${n} Hz`, gone: (v) => `The needed rate of ${v} was removed.`, moved: (was, now) => `The needed rate was lowered from ${was} to ${now}.` },
-  { id: 'resolution', inUnit: true, of: statedStep, easier: (was, now) => above(now, was), value: (n, s) => `${plainNumber(n)}${unit(s)}`, gone: (v) => `The needed resolution of ${v} was removed.`, moved: (was, now) => `The needed resolution was relaxed from ${was} to ${now}.` },
-  { id: 'accuracy', inUnit: true, of: (s) => s.accuracy, easier: (was, now) => above(now, was), value: (n, s) => `±${plainNumber(n)}${unit(s)}`, gone: (v) => `The needed accuracy of ${v} was removed.`, moved: (was, now) => `The needed accuracy was relaxed from ${was} to ${now}.` },
+  { id: 'rate', of: (s) => (s.onChange ? undefined : s.rateHz), easier: (was, now) => above(was, now), value: (n) => `${n} Hz`, gone: (v) => `The required rate of ${v} was removed.`, moved: (was, now) => `The required rate was lowered from ${was} to ${now}.` },
+  { id: 'resolution', inUnit: true, of: statedStep, easier: (was, now) => above(now, was), value: (n, s) => `${plainNumber(n)}${unit(s)}`, gone: (v) => `The required resolution of ${v} was removed.`, moved: (was, now) => `The required resolution was relaxed from ${was} to ${now}.` },
+  { id: 'accuracy', inUnit: true, of: (s) => s.accuracy, easier: (was, now) => above(now, was), value: (n, s) => `±${plainNumber(n)}${unit(s)}`, gone: (v) => `The required accuracy of ${v} was removed.`, moved: (was, now) => `The required accuracy was relaxed from ${was} to ${now}.` },
 ];
 
 /** Where a need for sources cannot be read, Checks names it, and nothing was covered by it. */
@@ -198,7 +198,7 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
         const told = !cases.length ? '' : cases.length === 1 ? ` Before, the delivery to ${lruNamed(cases[0].c.receiver).name} ${toldOf(cases[0].c)}.`
           : ` Before, ${cases.slice(0, FEW).map(({ c }) => `the delivery to ${lruNamed(c.receiver).name} ${toldOf(c)}`).join('; ')}${cases.length > FEW ? `; and ${cases.length - FEW} more` : ''}.`;
         say(b === undefined ? 'coverage-limit-removed' : 'coverage-limit-relaxed', `${s.id}/${l.id}`, {
-          signals: [signalNamed(s.id)], lrus: to.map((c) => lruNamed(c.receiver)), item: signalNamed(s.id).name, before: from, after: into, text: `${b === undefined ? l.gone(from) : by === undefined ? `The needed ${l.id} was ${from} and is ${into} now. These units cannot be compared, so look whether it is easier.` : l.moved(from, into)}${told}`,
+          signals: [signalNamed(s.id)], lrus: to.map((c) => lruNamed(c.receiver)), item: signalNamed(s.id).name, before: from, after: into, text: `${b === undefined ? l.gone(from) : by === undefined ? `The required ${l.id} was ${from} and is ${into} now. These units cannot be compared, so look whether it is easier.` : l.moved(from, into)}${told}`,
           evidence: [`${from} -> ${into}`, ...cases.map(({ c, d }) => `${c.receiver}: ${shortOf(c)} -> ${d ? shortOf(d) : 'not asked for'}`).sort()].join(' | '), target: openSignal(s.id),
         });
       }
@@ -239,13 +239,13 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
         const into = b?.timeoutMs;
         return into === undefined ? [{ c, from: ms(wait) }] : isPositive(into) && above(into, wait) ? [{ c, from: ms(wait), into: ms(into) }] : [];
       }));
-      tell('rate', 'needed rate', pairs.flatMap(({ c, d, m }) => {
+      tell('rate', 'required rate', pairs.flatMap(({ c, d, m }) => {
         const [x, y] = [neededRate(old, messageId, name, c.signal), neededRate(p, m, here, d.signal)];
         const into = y.own || !d.signal.onChange ? y.hz : undefined;
         if ((!x.own && (!y.own || c.signal.onChange)) || !isPositive(x.hz) || (into !== undefined && !(isPositive(into) && above(x.hz, into)))) return [];
         return [{ c, from: `${x.hz} Hz`, ...(into === undefined ? {} : { into: `${into} Hz` }) }];
       }));
-      tell('resolution', 'needed resolution', pairs.flatMap(({ c, d, m }) => {
+      tell('resolution', 'required resolution', pairs.flatMap(({ c, d, m }) => {
         const [x, y] = [neededStep(old, messageId, name, c.signal), neededStep(p, m, here, d.signal)];
         const by = inOldUnit(c.signal, d.signal);
         if ((!x.own && !y.own) || x.step === undefined || (y.step !== undefined && by !== undefined && !above(y.step * by, x.step))) return [];

@@ -62,7 +62,7 @@ export function reviewCombination(p: Project, x: CombineDraft): CombineReview {
       ...problems,
       ...(result?.problems ?? []).map((text) => ({ step: 1 as const, problem: { text } })),
       // The hardware that is chosen can say that a port does not do what it is used for.
-      ...(moved.length ? [{ step: 2 as const, problem: { text: `With this hardware ${plural(moved.length, 'subscription')} would be delivered another way: ${list(moved.map((r) => `${r.name} to ${r.receiver}`))}. Choose other ports or another LRU type.` } }] : []),
+      ...(moved.length ? [{ step: 2 as const, problem: { text: `With this hardware ${plural(moved.length, 'received message')} would be delivered another way: ${list(moved.map((r) => `${r.name} to ${r.receiver}`))}. Choose other ports or another LRU type.` } }] : []),
       // No test reaches this one: no hardware is known that changes a delay and still delivers everything the same way.
       ...(delays.length && !moved.length ? [{ step: 2 as const, problem: { text: `With this hardware ${plural(delays.length, 'delay')} would change. Choose another LRU type.` } }] : []),
     ],

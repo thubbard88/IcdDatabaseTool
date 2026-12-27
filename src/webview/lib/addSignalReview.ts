@@ -63,7 +63,7 @@ function inputs(base: Project, d: Draft, step: StepId, check: RouteCheck): Recor
   if (step >= 2) all['the signal'] = signalIdOf(d);
   if (step >= 3) {
     all['the message'] = messageIdOf(d);
-    all['the publisher'] = draftPublishers(base, d).join();
+    all['the sender'] = draftPublishers(base, d).join();
     all['the receivers'] = allReceivers(base, d).join();
   }
   if (step >= 4) {

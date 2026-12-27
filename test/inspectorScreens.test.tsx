@@ -58,7 +58,7 @@ describe('LRUs', () => {
     fireEvent.click(row(uid('ADC-1')).querySelectorAll('td')[0]);
     expect(title()).toBe('ADC-1');
     expect(address()).toEqual({ screen: 'devices', param: undefined, target: { device: uid('ADC-1') } });
-    expect(shown().getByRole('list', { name: 'Published' }).textContent).toContain('AirData_Status on CAN-A and A429-TX3');
+    expect(shown().getByRole('list', { name: 'Sent' }).textContent).toContain('AirData_Status on CAN-A and A429-TX3');
     fireEvent.click(shown().getByRole('link', { name: 'Open the LRU page' }));
     expect(title()).toBeUndefined();
     press('Go back');
@@ -157,7 +157,7 @@ describe('Routing', () => {
   });
   it('starts a message from the LRU of the chosen cell, also after a rename', () => {
     open('routing');
-    fireEvent.click(cell(/^ADC-1 publishes AirData_Status/));
+    fireEvent.click(cell(/^ADC-1 sends AirData_Status/));
     act(() => store.update((p) => rename(p, 'devices', 'ADC-1', 'ADC-X')));
     press('Add message from ADC-X');
     expect(address()).toMatchObject({ screen: 'messages', param: ADD_MESSAGE });

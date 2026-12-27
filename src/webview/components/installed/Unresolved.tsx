@@ -17,7 +17,7 @@ function Listed() {
   return (
     <section className="panel" aria-labelledby="routing-needs">
       <h2 id="routing-needs" style={{ marginBottom: 4 }}>Needs with no source yet</h2>
-      <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>Each stays listed until a source is chosen. No subscription is made for it.</p>
+      <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>Each stays listed until a source is chosen. It receives nothing for it yet.</p>
       <ul aria-label="Needs with no source yet" style={{ fontSize: 13 }}>
         {open.map((x) => <li key={`${x.device} ${x.input.id}`}><Go to="devices" param={x.name}>{x.name}</Go>: {x.input.name}, {x.input.required ? 'required' : 'optional'}</li>)}
       </ul>

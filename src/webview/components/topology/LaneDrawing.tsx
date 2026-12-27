@@ -39,7 +39,7 @@ export function LaneDrawing({ g, lit, chosen, ringed, pick, onBus, picked, onPai
     ...g.rows.map((r) => {
       const n = (role: 'P' | 'S') => messagesAt(project, r.id).filter((m) => roleOf(project, m.id, r.id) === role).length;
       const redundancy = project.devices.find((d) => d.id === r.id)?.redundancy;
-      return [r.id, `${r.id}, ${r.title}${redundancy ? `, ${redundancy.group} channel ${redundancy.channel}` : ''}. Publishes ${n('P')}, receiver of ${n('S')}`] as const;
+      return [r.id, `${r.id}, ${r.title}${redundancy ? `, ${redundancy.group} channel ${redundancy.channel}` : ''}. Sends ${n('P')}, receiver of ${n('S')}`] as const;
     }),
     ...g.lanes.map((l) => [`bus ${l.bus}`, `${l.bus}, ${l.kind}, ${plural(devicesOn(project, l.bus).length, 'LRU')}, ${plural(new Set(realizationsOn(project, l.bus).map((r) => r.messageId)).size, 'message')}`] as const),
   ]), [g, project]);

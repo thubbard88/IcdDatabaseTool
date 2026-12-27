@@ -50,7 +50,7 @@ describe('routes (#3)', () => {
   });
   it('honours port direction, and lets ports without a role do both', () => {
     const one = [real('R1', 'A')];
-    expect(routingIssues(network([port('A', 'Receiver')], [port('A')], one)).map((i) => i.detail).join()).toMatch(/TX publishes but its port on A can only receive/);
+    expect(routingIssues(network([port('A', 'Receiver')], [port('A')], one)).map((i) => i.detail).join()).toMatch(/TX sends but its port on A can only receive/);
     expect(routingIssues(network([port('A')], [port('A', 'Transmitter')], one)).map((i) => i.detail).join()).toMatch(/RX is a receiver of it, but its port on A can only transmit/);
     expect(routingIssues(network([port('A', 'Transmitter')], [port('A', 'Receiver')], one))).toEqual([]);
     expect(routingIssues(network([port('A')], [port('A')], one))).toEqual([]);

@@ -269,7 +269,7 @@ describe('what stops an import', () => {
 
   it('is a released revision with other content, at the interface and at a message', () => {
     const { p } = fits(customer(), pack);
-    expect(refused(p, forged(pack, (x) => { x.content.interfaces[0].revisions[0].outputs[0].required = false; }))).toMatch(/conflict: ADC-500 air data 1.2: .*differs in "Outputs"/);
+    expect(refused(p, forged(pack, (x) => { x.content.interfaces[0].revisions[0].outputs[0].required = false; }))).toMatch(/conflict: ADC-500 air data 1.2: .*differs in "Sends"/);
     expect(refused(p, forged(pack, (x) => { x.content.definitions[0].revisions[0].encodings[0].frames[0].rateHz = 10; }))).toMatch(/conflict: AirData_Status 1.2: .*differs in "Encodings"/);
   });
   it('is a signal with another specification, known or only of that name', () => {

@@ -27,7 +27,7 @@ export function SharedReach({ before, after, revisionIds, notes = [], outcome, p
   const busName = (id: string) => after.buses.find((b) => b.id === id)?.name ?? id;
   return (
     <>
-      <p>This changes {plural(p.installations.length, 'installation')}, {plural(p.transmissions.length, 'message on a bus', 'messages on a bus')} and {plural(p.subscriptions.length, 'subscription')}.</p>
+      <p>This changes {plural(p.installations.length, 'installation')}, {plural(p.transmissions.length, 'message on a bus', 'messages on a bus')} and {plural(p.subscriptions.length, 'received message')}.</p>
       {shared.map((x) => <p key={x.name}><strong>{x.name} is described for {list(x.by)}.</strong> This changes {x.by.length > 1 ? 'all of them' : 'it there'}.</p>)}
       {wire.length > 0 && (
         <div className="scroll-x">
@@ -47,7 +47,7 @@ export function SharedReach({ before, after, revisionIds, notes = [], outcome, p
             <tbody>
               {p.rows.map((x) => (
                 <tr key={x.id}>
-                  <th scope="row">{x.publisher ? deviceName(after, x.publisher) : <span className="warn">No publisher</span>}</th>
+                  <th scope="row">{x.publisher ? deviceName(after, x.publisher) : <span className="warn">No sender</span>}</th>
                   <td className="mono">{x.id}</td>
                   <td>{busName(x.bus)}</td>
                   <td>{list(x.receivers.map((y) => deviceName(after, y))) || <span className="muted">Nobody</span>}</td>
@@ -61,7 +61,7 @@ export function SharedReach({ before, after, revisionIds, notes = [], outcome, p
       <Touched from={projects.from} to={projects.to} />
       {outcome && <Findings of={outcome} />}
       {notes.length > 0 && <div><h4>To settle afterwards</h4><ul className="edit-list">{notes.map((x) => <li key={x.record + x.text}>{x.text}</li>)}</ul></div>}
-      <p className="muted">Wiring, values set on one LRU, and who listens to whom stay as they are.</p>
+      <p className="muted">Wiring, values set on one LRU, and who receives from whom stay as they are.</p>
     </>
   );
 }

@@ -38,7 +38,7 @@ import { refusal, whyNot } from '../../core/subscribeGuard';
 import { UnresolvedNeeds } from '../components/installed/Unresolved';
 import { Editing, useReadOnly } from '../components/readOnly/Editing';
 
-const LEDE = 'Who publishes each message, who is a receiver of it, and whether it is delivered. Select a cell for its route. Receivers of several LRUs can be set under Edit.';
+const LEDE = 'Who sends each message, who is a receiver of it, and whether it is delivered. Select a cell for its route. Receivers of several LRUs can be set under Edit.';
 
 type Mode = 'review' | 'edit';
 const MODES: { value: Mode; label: string }[] = [{ value: 'review', label: 'View' }, { value: 'edit', label: 'Edit' }];
@@ -60,7 +60,7 @@ function AfterRole({ project: p, design, messageId, device, name }: { project: P
   const input = uid && read ? inputsOf(design, uid).find((i) => i.id === read)?.name : undefined;
   return (
     <p className={`callout${buses.length ? '' : ' warn'}`}>
-      {device} {role === 'P' ? 'now publishes' : 'is now a receiver of'} {name ?? m.name}{input && `, for ${input}`}.{' '}
+      {device} {role === 'P' ? 'now sends' : 'is now a receiver of'} {name ?? m.name}{input && `, for ${input}`}.{' '}
       {buses.length ? `${role === 'P' ? 'It can send it' : 'It receives it'} on ${list(buses)}.` : `It is pending: no wiring carries it ${role === 'P' ? 'from' : 'to'} ${device} yet, because a role wires nothing.`}{' '}
       <Go to="topology" param={m.id} target={role === 'P' ? { publisher: device } : { receiver: device }}>Show on Topology</Go>
       {!buses.length && <> · <Go to="devices" param={device}>Wire the ports of {device}</Go></>}
@@ -72,7 +72,7 @@ function AfterRole({ project: p, design, messageId, device, name }: { project: P
 function Legend({ detailed }: { detailed: boolean }) {
   return (
     <span className="matrix-legend" role="note" aria-label="Legend">
-      <span><b className="role-mark pub"><span>{detailed ? 'PUB' : 'P'}</span></b> publishes</span>
+      <span><b className="role-mark pub"><span>S</span></b> sends</span>
       <span><b className="role-mark sub" aria-hidden="true"><span>R</span></b> receives</span>
       <span><b className="role-mark sub pending" aria-hidden="true"><span>R</span></b> receives, pending: no wiring carries it</span>
       {detailed
@@ -339,7 +339,7 @@ export function Routing({ param, target }: ScreenProps) {
     project.messages.length === 0
       ? 'No messages to check yet.'
     : issues.length === 0
-      ? 'All messages have one publisher and at least one receiver.'
+      ? 'All messages have one sender and at least one receiver.'
       : issues.length === 1
         ? '1 open check'
         : `${issues.length} open checks`;

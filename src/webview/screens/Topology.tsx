@@ -28,7 +28,7 @@ import { busByName, busScreen, deviceById, list, messageById, publishersOf, subs
 import { dropLabel, linkLabel, topology, type BusEntry } from '../../core/topology';
 import { Editing } from '../components/readOnly/Editing';
 
-const LEDE = 'How the LRUs are wired. Choosing a publisher or a receiver wires nothing: until wiring delivers the message, it shows here as a dashed line of its own.';
+const LEDE = 'How the LRUs are wired. Choosing a sender or a receiver wires nothing: until wiring delivers the message, it shows here as a dashed line of its own.';
 const NOTE = 'Select an LRU or bus to see its properties and what it is joined to. Its name opens its page. A dashed line lists its messages below.';
 /** The drawing shrinks to fit the panel down to this, where its text is still readable. Below it, it scrolls. */
 const SMALLEST = 0.75;
@@ -182,7 +182,7 @@ function Drawing({ param, target }: ScreenProps) {
       {message && (
         <div className="callout row" role="group" aria-label="Message shown" style={{ justifyContent: 'space-between' }}>
           <span>
-            Showing <b>{message.name}</b>, published by {list(publishersOf(project, message)) || 'nobody'}; receivers: {list(subscribersOf(project, message)) || 'none'}.
+            Showing <b>{message.name}</b>, sent by {list(publishersOf(project, message)) || 'nobody'}; receivers: {list(subscribersOf(project, message)) || 'none'}.
             {carrying.size > 0 && ` ${list([...carrying])}, outlined, ${carrying.size === 1 ? 'delivers' : 'deliver'} it.`}
             {about!.some(isOpen) && ' A dashed line is a route that no wiring delivers yet.'}
           </span>
@@ -237,7 +237,7 @@ function Drawing({ param, target }: ScreenProps) {
             project={project} all={flows} headingRef={flowHeading} marked={marked}
             title={picked ? `Not delivered from ${picked.from} to ${picked.to}` : message ? `Routes of ${calledWithSource(project, message)}` : 'Not delivered yet'}
             flows={picked ? picked.flows : about ?? open}
-            empty={message ? 'It needs a publisher and a receiver before there is a route.' : flows.length ? 'Wiring delivers every message to all its receivers.' : 'No message has both a publisher and a receiver yet.'}
+            empty={message ? 'It needs a sender and a receiver before there is a route.' : flows.length ? 'Wiring delivers every message to all its receivers.' : 'No message has both a sender and a receiver yet.'}
             onSelect={(f) => select({ message: f.message.id, publisher: f.publisher, receiver: f.receiver })}
             onAll={picked ? () => setPair(undefined) : undefined}
           />

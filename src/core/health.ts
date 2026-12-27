@@ -178,7 +178,7 @@ export function healthOf(p: Project, report: CheckReport, deliveries: Deliveries
   /** Why a signal does not get to a receiver, in the words of the finding where there is one. */
   function lost(d: SignalDelivery): Reason {
     const f = byId.get(`routing-undelivered:${d.message.id}/${d.receiver}`);
-    if (d.state === 'disconnected') return f ? failed(f) : { verdict: 'Failed', text: d.publishers.length ? `No route brings it to ${d.receiver}.` : `Nobody publishes ${messageText(p, d.message)}, so it does not arrive at ${d.receiver}.` };
+    if (d.state === 'disconnected') return f ? failed(f) : { verdict: 'Failed', text: d.publishers.length ? `No route brings it to ${d.receiver}.` : `Nobody sends ${messageText(p, d.message)}, so it does not arrive at ${d.receiver}.` };
     const missing = notCarried.get(d.message.id)?.find((x) => x.evidence.split(', ').includes(d.signal.id));
     return { ...(missing ? failed(missing) : { verdict: 'Failed' as const }), text: `No frame or channel carries it to ${d.receiver}.` };
   }

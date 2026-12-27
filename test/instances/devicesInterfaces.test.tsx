@@ -409,7 +409,7 @@ describe('interfaces', () => {
     press('Edit 1.2');
     tick('Rate and jitter');
     press('Preview changes');
-    expect(screen.getByText('This changes 3 installations, 3 messages on a bus and 6 subscriptions.')).toBeTruthy();
+    expect(screen.getByText('This changes 3 installations, 3 messages on a bus and 6 received messages.')).toBeTruthy();
     expect(runs).toBe(0);
     press('Change all 3');
     expect(runs).toBe(1);

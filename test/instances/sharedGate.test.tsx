@@ -44,7 +44,7 @@ describe('an edit of a definition that others share', () => {
     expect(edit(faster)).toBe(false);
     expect(store.project).toBe(p);
     const box = within(screen.getByRole('dialog', { name: 'Change AirData_Status 1.2 (working)' }));
-    expect(box.getByText('This changes 3 installations, 3 messages on a bus and 6 subscriptions.')).toBeTruthy();
+    expect(box.getByText('This changes 3 installations, 3 messages on a bus and 6 received messages.')).toBeTruthy();
     expect(box.getAllByText('1.4% → 2.7%')).toHaveLength(3);
     press('Change all 3');
     expect(screen.queryByRole('dialog')).toBeNull();

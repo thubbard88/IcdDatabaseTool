@@ -129,7 +129,7 @@ function build(p: Project): ObjectIndex {
   for (const b of p.buses) add({ key: `bus:${b.id}`, kind: 'Bus', name: b.name, id: b.id, parent: b.kind, place: busPlace(b), node: `buses/bus:${b.id}` });
   for (const m of p.messages) {
     const from = sourceOf(p, m.id);
-    add({ key: `message:${m.id}`, kind: 'Message', name: m.name, id: m.id, parent: (subsystems.get(m.subsystemId) ?? 'No subsystem') + (from ? ` · published by ${from}` : ''), place: { screen: 'messages', param: m.id }, node: messageNode(m) });
+    add({ key: `message:${m.id}`, kind: 'Message', name: m.name, id: m.id, parent: (subsystems.get(m.subsystemId) ?? 'No subsystem') + (from ? ` · sent by ${from}` : ''), place: { screen: 'messages', param: m.id }, node: messageNode(m) });
   }
   if (shared) addShared();
   for (const s of p.signals) {

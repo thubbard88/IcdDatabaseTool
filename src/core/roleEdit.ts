@@ -11,7 +11,7 @@ import { whyNot } from './subscribeGuard';
  * allowed before any hardware can carry it, and it never wires anything.
  */
 
-export const ROLES: { value: Role; label: string }[] = [{ value: '', label: 'None' }, { value: 'P', label: 'Publish' }, { value: 'S', label: 'Receive' }];
+export const ROLES: { value: Role; label: string }[] = [{ value: '', label: 'None' }, { value: 'P', label: 'Send' }, { value: 'S', label: 'Receive' }];
 export const roleLabel = (role: Role) => ROLES.find((r) => r.value === role)!.label;
 
 export type { RoleCellId };
@@ -33,8 +33,8 @@ export function consequences(p: Project, { messageId, device }: RoleCellId, role
   const subscribers = subscribersOf(p, m).filter((d) => d !== device);
   if (was === 'P') {
     const buses = carrierBuses(p, messageId, device);
-    out.push(`${device} no longer publishes ${m.name}${buses.length ? ` on ${list(buses)}` : ''}.`);
-    if (!others.length) out.push(`It is the only publisher. ${m.name} then has none, and ${subscribers.length ? `${list(subscribers)} ${subscribers.length === 1 ? 'receives' : 'receive'} nothing.` : 'it has no receiver either.'}`);
+    out.push(`${device} no longer sends ${m.name}${buses.length ? ` on ${list(buses)}` : ''}.`);
+    if (!others.length) out.push(`It is the only sender. ${m.name} then has none, and ${subscribers.length ? `${list(subscribers)} ${subscribers.length === 1 ? 'receives' : 'receive'} nothing.` : 'it has no receiver either.'}`);
   }
   if (was === 'S') {
     const buses = carrierBuses(p, messageId, device);
@@ -86,9 +86,9 @@ export function setRoles(p: Project, cells: RoleCellId[], role: Role, refused: (
     if (!m || !deviceById(p, c.device)) return { ...row, why: `The ${m ? 'device' : 'message'} no longer exists.` };
     if (before === role) return { ...row, same: true, why: 'It has this role already.' };
     const pubs = devicesWith(p, m.id, 'P').map((d) => d.id);
-    if (before === 'P' && pubs.length === 1) return { ...row, why: 'It is the only publisher of this message. Change it by itself.' };
-    if (role === 'P' && pubs.length) return { ...row, why: `${list(pubs)} ${pubs.length === 1 ? 'publishes' : 'publish'} this message already. A message needs exactly one publisher.` };
-    if (role === 'P' && publishing.get(m.id)! > 1) return { ...row, why: `${plural(publishing.get(m.id)!, 'LRU')} would publish this message. Select one.` };
+    if (before === 'P' && pubs.length === 1) return { ...row, why: 'It is the only sender of this message. Change it by itself.' };
+    if (role === 'P' && pubs.length) return { ...row, why: `${list(pubs)} ${pubs.length === 1 ? 'sends' : 'send'} this message already. A message needs exactly one sender.` };
+    if (role === 'P' && publishing.get(m.id)! > 1) return { ...row, why: `${plural(publishing.get(m.id)!, 'LRU')} would send this message. Select one.` };
     const barred = role === 'S' ? whyNot(p, m.id, c.device) : undefined;
     if (barred !== undefined) return { ...row, why: barred };
     return refused[i] === undefined ? row : { ...row, why: refused[i] };
@@ -97,7 +97,7 @@ export function setRoles(p: Project, cells: RoleCellId[], role: Role, refused: (
   if (role !== 'P') {
     for (const id of new Set(rows.filter((r) => !r.why && r.before === 'P').map((r) => r.messageId))) {
       const going = rows.filter((r) => !r.why && r.messageId === id && r.before === 'P');
-      if (going.length === devicesWith(p, id, 'P').length) for (const r of going) r.why = 'This would leave the message without a publisher. Keep one of them.';
+      if (going.length === devicesWith(p, id, 'P').length) for (const r of going) r.why = 'This would leave the message without a sender. Keep one of them.';
     }
   }
   const project = withRoles(p, rows.filter((r) => !r.why), role);

@@ -141,7 +141,7 @@ it('is taken once by many pasted rows, also where an import of before left it wi
   const { project } = await planCsv(start(), SHEETS);
   const [r] = designOfStored(kept(project)).definitions[0].revisions;
   const old = editRecords(project, (d) => ({ design: { ...d, messages: [{ id: 'ICD-MSG-000001', definition: r.id }] }, problems: [], notes: [] })).project;
-  expect(errors(old).map((f) => f.text)).toEqual(['No LRU publishes this message.']);
+  expect(errors(old).map((f) => f.text)).toEqual(['No LRU sends this message.']);
   const newId = giver(500);
   const d = addInterface(designOfStored(kept(old)), { name: 'AH-3', typeIds: [TYPE.id], outputs: [], inputs: [] }, '1.0', newId).design;
   const place = { type: TYPE, port: TYPE.ports[0], revisionId: d.interfaces[0].revisions[0].id };

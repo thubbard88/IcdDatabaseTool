@@ -18,7 +18,7 @@ Nothing in it is wrong. Two notes are there on purpose: FCC-1 and FCC-4 do not u
 - An **LRU description** says what the specification of a kind of LRU says: its part and ports, what it sends and needs, and what each LRU may set for itself. It is on **Descriptions**. What it sends and needs, without the part, is called an **description** by the side bar, the guided steps and library packages.
 - An **installed LRU** is one LRU in the aircraft, such as ADC-L. It uses a description, and has its own wiring and its own copy of each message it sends. Such a copy is a published **instance**, with an ID of its own: `ICD-MSG-0201` for ADC-L.
 - A **source** is the LRU that the data for one need is read from. FCC-2 reads **Air data 1** from ADC-L and **Air data 2** from ADC-C.
-- A **subscription** is one LRU reading one message from one source. The LRU that reads is a **receiver** of the message.
+- A **subscription**, in the files, is one LRU reading one message from one source. The LRU that reads is a **receiver** of the message.
 
 Definitions and descriptions have **revisions**. A *working* revision can be edited, and the edit reaches every LRU that uses it. A *released* one never changes. To change it, make a new revision, and move LRUs to it when you decide to. A release of the project may hold working revisions: it keeps an exact copy, and says how many there are.
 
@@ -46,7 +46,7 @@ An FCC that reads two of the ADCs keeps its software variables: each source gets
 
 Message IDs, frame IDs, buses, receivers and requirement IDs stay. The way back is on the page of each LRU, under **This installation**: **Take the description off ADC-C**, and then **Separate it** for the message, under **Shared description**.
 
-**Why not simply enter one message with three publishers?** Then nobody could tell which of them is missing. If the wire of one were cut, the message would still arrive from another, and nothing would be reported.
+**Why not simply enter one message with three senders?** Then nobody could tell which of them is missing. If the wire of one were cut, the message would still arrive from another, and nothing would be reported.
 
 ## Install a fourth
 
@@ -65,7 +65,7 @@ FCC-1 now has to read 0x190 at Air data 2. That is no finding, as ADC-C has the 
 
 If you keep an ID that is used twice, the review shows the error and asks you to tick **Apply with this error open**. Checks reports it until one of the two has another ID. An LRU can have an ID of its own only because the description allows it. If it did not, you would need a new revision of the description that does.
 
-Without a bus or a reader, Checks says so: "ADC-S publishes but is on no bus that carries this message." and "Published but no LRU is a receiver of it."
+Without a bus or a reader, Checks says so: "ADC-S sends but is on no bus that carries this message." and "Sent but no LRU is a receiver of it."
 
 A source that comes in at the wrong port is not delivered either. With ADC-S on CAN-A and CAN2 of FCC-1 not wired, Checks reports: "FCC-1 takes it for Air data 2 at CAN2 only, and it would arrive at CAN1, on CAN-A. Wire CAN2 of FCC-1 to CAN-A."
 
@@ -91,7 +91,7 @@ In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While 
 LRUs without a description are not part of it. The same by hand:
 
 1. On **Messages**, open `AirData_Status`. At revision 1.2 press **New revision**, and call it 1.3. Nothing uses it yet, and **Next steps** on the same page lists what is left, with links. A step goes from the list once it is done.
-2. At 1.3 press **Edit**, make the change, such as 100 Hz instead of 50 Hz, press **Preview the change**, and then **Change**. The preview says how many installations, transmissions and subscriptions it reaches, what it does to the load of each bus, and which findings of Checks come or go. Here it reaches none, as nobody sends 1.3 yet.
+2. At 1.3 press **Edit**, make the change, such as 100 Hz instead of 50 Hz, press **Preview the change**, and then **Change**. The preview says how many installations, messages on a bus and receivers it reaches, what it does to the load of each bus, and which findings of Checks come or go. Here it reaches none, as nobody sends 1.3 yet.
 3. On **Descriptions**, open **ADC-500 air data** and go to **Revisions**. Make a new revision there too, press **Edit**, and let it send `AirData_Status` 1.3. **Preview changes** and then **Change** puts it in.
 4. Do the same with **FCC-700 air data**. Let both needs accept 1.3, *besides* 1.2.
 5. Move the receivers first: at the new revision of FCC-700 air data press **Upgrade LRUs to** that revision. Nothing is ticked at first, so press **Select all** and then **Upgrade 4 LRUs**. Then do the same for the ADCs. In this order every receiver can read what it gets at every step. If you begin with the ADCs, the review warns you and names the receivers that do not accept 1.3 yet. Before you apply it, you see what changes at each LRU, and which findings of Checks are open after it.
@@ -161,7 +161,7 @@ If the supplier sends a workbook and no package, press **Compare with a supplier
 
 On the **Installed LRUs** screen, open ADC-C and set its port CAN1 to **Not wired**. Nothing arrives from ADC-C any more. ADC-L and ADC-R still send, and that does not hide the loss. Checks reports:
 
-- For the LRU: "ADC-C publishes but is on no bus that carries this message."
+- For the LRU: "ADC-C sends but is on no bus that carries this message."
 - For its frame on CAN-B: "ICD-PHY-0402 puts it on CAN-B, where ADC-C cannot transmit." and "ICD-PHY-0402 is sent through CAN1, which is not wired to its bus."
 - For each receiver: "FCC-2 is a receiver of it and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B." and "FCC-3 is a receiver of it and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B."
 - For FCC-2 and FCC-3, whose variables for what they had from ADC-C now have no path to be on: "3 names are not assigned to a path."

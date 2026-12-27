@@ -47,7 +47,7 @@ const defineMessage = () => {
   press('Create a message');
   type('Message name', 'Probe_Health');
   type('Subsystem', 'air');
-  type('Publisher', 'ADC-1');
+  type('Sender', 'ADC-1');
   tick(/^FCC-A/);
   tick(/^FCC-B/);
 };

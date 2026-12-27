@@ -148,8 +148,8 @@ describe('who transmits the words', () => {
     const text = (q: Project) => list(q).problems.map((x) => x.text).join(' ');
     const off: Project = { ...p, devices: p.devices.map((d) => (d.id === 'ADC-1' ? { ...d, ports: d.ports.filter((x) => x.bus !== TX) } : d)) };
     expect(text(off)).toContain('No transmitter of A429-TX3 is known.');
-    expect(text(publishes(p, 'DCU'))).toBe('Nobody sends AirData_Status here: DCU publishes it and cannot transmit on A429-TX3.');
-    expect(text(publishes(p))).toContain('Nobody publishes AirData_Status');
+    expect(text(publishes(p, 'DCU'))).toBe('Nobody sends AirData_Status here: DCU sends it and cannot transmit on A429-TX3.');
+    expect(text(publishes(p))).toContain('Nobody sends AirData_Status');
     expect(text(setting(p, 'Transmitter', 'ADC-2'))).toBe('The setting Transmitter says ADC-2, but the ports and messages say ADC-1.');
     expect(text(setting(p, 'Transmitter', 'ADC-10'))).not.toBe('');
     expect(text(setting(p, 'Transmitter', 'adc-1 (left)'))).toBe('');

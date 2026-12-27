@@ -198,7 +198,7 @@ describe('for a signal', () => {
     type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
     next();
     press('Create a message');
-    type('Message name', 'Probe_Health'); type('Subsystem', 'air'); type('Publisher', 'ADC-1');
+    type('Message name', 'Probe_Health'); type('Subsystem', 'air'); type('Sender', 'ADC-1');
     fireEvent.click(screen.getByRole('checkbox', { name: /^FCC-A/ }));
     next();
   };

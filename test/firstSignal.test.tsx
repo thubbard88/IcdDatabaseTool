@@ -38,7 +38,7 @@ const toRoutes = () => {
   type('Required rate, Hz', '100'); type('Specified delay, ms, optional', '5'); type('End-to-end limit, ms, optional', '50');
   press('Continue');
   press('Create a message'); type('Message name', 'Wheel_Status'); type('Subsystem', NEW_SUBSYSTEM); type('Name of the new subsystem', 'Brakes');
-  type('Short name of the LRU', 'IRS-1'); press('Add as publisher');
+  type('Short name of the LRU', 'IRS-1'); press('Add as sender');
   type('Short name of the LRU', 'FCC-1'); press('Add as receiver');
   press('Continue');
 };
@@ -125,7 +125,7 @@ describe('a change of a type that others have', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Add signal' })[0]);
     type('Name', 'Wheel Speed'); type(/^Lowest value/, '0'); type(/^Highest value/, '100'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
     press('Continue');
-    press('Create a message'); type('Message name', 'Wheel_Status'); type('Subsystem', 'air'); type('Publisher', 'ADC-1');
+    press('Create a message'); type('Message name', 'Wheel_Status'); type('Subsystem', 'air'); type('Sender', 'ADC-1');
     fireEvent.click(screen.getByRole('checkbox', { name: /^FCC-A/ }));
     press('Continue');
     press('Open the ports of ADC-1');

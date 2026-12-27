@@ -156,7 +156,7 @@ describe('publishers', () => {
     const several = toInstances(old);
     let d = done(choosePublisher(several, 'ICD-MSG-0142', first));
     expect(d.messages.find((m) => m.id === 'ICD-MSG-0142')).toEqual({ id: 'ICD-MSG-0142', definition: 'ICD-DEF-0142-R1', publisher: first });
-    expect(choosePublisher(d, 'ICD-MSG-0142', 'ICD-DEV-0004').problems).toEqual([expect.stringContaining('has a publisher already')]);
+    expect(choosePublisher(d, 'ICD-MSG-0142', 'ICD-DEV-0004').problems).toEqual([expect.stringContaining('has a sender already')]);
     d = done(publishDefinition(d, 'ICD-DEV-0004', 'ICD-DEF-0142-R1', giver()));
     expect(d.messages.at(-1)).toMatchObject({ definition: 'ICD-DEF-0142-R1', publisher: 'ICD-DEV-0004', code: 'FCC_A' });
   });

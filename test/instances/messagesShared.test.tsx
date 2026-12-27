@@ -274,7 +274,7 @@ describe('moving an LRU without an interface', () => {
     expect(screen.queryByRole('button', { name: 'Move to another revision' })).toBeNull();
     // No interface sends the newer one yet, so there is nothing to upgrade to.
     expect(screen.queryByText(/can send a newer revision/)).toBeNull();
-    expect(moveInstances(d, [s.messages[0]], to, giver(70000)).problems).toEqual(['ADC-L publishes what its description says. Upgrade its description.']);
+    expect(moveInstances(d, [s.messages[0]], to, giver(70000)).problems).toEqual(['ADC-L sends what its description says. Upgrade its description.']);
   });
   it('asks for an encoding when the revision does not have the one in use', () => {
     const s = withoutInterface(true);
