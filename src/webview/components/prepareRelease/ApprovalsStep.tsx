@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { approvalsLacking, approvalStates, approvedRevision, NOT_VERIFIED } from '../../../core/approvals';
+import { approvalsLacking, approvalStates, approvedRevision, NOT_VERIFIED, underOtherPolicy } from '../../../core/approvals';
 import { blockersOf } from '../../../core/baselines';
 import { blocksRelease, rolesAsked } from '../../../core/releaseRule';
 import { Go } from '../../lib/router';
@@ -58,7 +58,7 @@ export function ApprovalsStep({ base, saved }: { base: Project; saved: Project }
                         <th scope="row">{role}{!base.approvals.includes(role) && <div className="muted" style={{ fontWeight: 400 }}>Taken off the list, but that is not saved yet</div>}</th>
                         <td>
                           {s?.current ? <><span className="ok">Approved</span> by {s.current.name} {NOT_VERIFIED}, {localDay(s.current.date)}</> : <span className={strict ? 'error' : 'warn'}>Missing{strict ? ', blocks the release' : ', does not block'}</span>}
-                          {s?.earlier.map((r) => <div key={r.checksum} className="muted">{r.name} {NOT_VERIFIED} approved {approvedRevision(base, r)}, which is other content</div>)}
+                          {s?.earlier.map((r) => <div key={r.checksum} className="muted">{r.name} {NOT_VERIFIED} approved {approvedRevision(base, r)}, {underOtherPolicy(base, r) ? 'under another release policy' : 'which is other content'}</div>)}
                         </td>
                       </tr>
                     );

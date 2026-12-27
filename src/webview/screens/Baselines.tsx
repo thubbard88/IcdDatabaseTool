@@ -19,11 +19,13 @@ import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { FILES } from '../lib/files';
 import { HINTS } from '../lib/hints';
 import { approvalsAt, NOT_VERIFIED } from '../../core/approvals';
-import { baselineDesign, candidateOf, blockedText, blockersOf, labelProblem, release, type Candidate } from '../../core/baselines';
+import { baselineDesign, candidateOf, blockedText, checkedText, blockersOf, labelProblem, release, type Candidate } from '../../core/baselines';
 import { checksOf, comparedOf, pendingCount } from '../../core/shared';
 import { isAboutCoverage, signedBy, sortFindings, tally } from '../../core/dispositions';
 import { cleanName, NOT_RECORDED } from '../../core/people';
 import { beginRelease, PREPARE_RELEASE } from '../lib/prepareReleaseSession';
+import { hasPolicy } from '../../core/releasePolicy';
+import { policyName } from '../lib/releasePolicy';
 import { blocksRelease } from '../../core/releaseRule';
 import { Go } from '../lib/router';
 import { list, plural } from '../../core/routing';
@@ -158,7 +160,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                       <td>{errors > 0 ? <span className="error">{errors} open</span> : <span className="ok">None open</span>}</td>
                       <td>
                         <Go to="checks">Open checks</Go>
-                        {(warnings + accepted > 0 || report.unassessed.length > 0) && <div className="muted" style={{ fontSize: 13 }}>{plural(warnings, 'open warning')}{reopened > 0 ? `, ${reopened} of them reopened` : ''}, {accepted} accepted with a reason and {report.unassessed.length} not assessed. They do not block. The numbers and the accepted reasons are recorded in the release.</div>}
+                        {(warnings + accepted > 0 || report.unassessed.length > 0) && <div className="muted" style={{ fontSize: 13 }}>{plural(warnings, 'open warning')}{reopened > 0 ? `, ${reopened} of them reopened` : ''}, {accepted} accepted with a reason and {report.unassessed.length} not assessed. {hasPolicy(project) ? 'The release policy says which of them block.' : 'They do not block.'} The numbers and the accepted reasons are recorded in the release.</div>}
                         {governed && <UnsavedAccepted project={project} saved={saved} />}
                       </td>
                     </tr>
@@ -214,6 +216,8 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                       {b.id && <div className="mono muted" style={{ overflowWrap: 'anywhere' }}>{b.id}</div>}
                       <div className="muted">Released by: {b.actor || NOT_RECORDED}{source.governed && b.actor ? ` ${markOf(source.governed, 'releases', i)}` : ''}</div>
                       {b.validation && <div className="muted">{b.validation.errors} errors, {b.validation.warnings} {b.validation.accepted === undefined ? 'warnings' : `open warnings, ${b.validation.accepted} accepted`}, {b.validation.unassessed ?? 0} not assessed</div>}
+                      {b.policy && <div className="muted">Release policy: {policyName({ preset: b.policy.effective.preset, number: b.policy.number })}</div>}
+                      {(b.policy || b.checked) && <div className="muted">{checkedText(b, !!governed)}</div>}
                       {([['Accepted warnings', (d) => !isAboutCoverage(d.finding)], ['Accepted losses of coverage', (d) => isAboutCoverage(d.finding)]] as [string, (d: Disposition) => boolean][]).map(([title, which]) => {
                         const decisions = b.validation?.decisions?.filter(which);
                         return !!decisions?.length && (

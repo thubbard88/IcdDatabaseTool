@@ -7,7 +7,9 @@ import { compareDesigns, pendingChanges, type ChangedItem } from '../../core/cha
 import type { StructMode } from '../../core/codegen';
 import { diff } from '../../core/diff';
 import { isAboutCoverage, sortFindings } from '../../core/dispositions';
-import type { AlsoMake } from '../../core/releaseFiles';
+import { releaseFiles, type AlsoMake, type ReleaseFile } from '../../core/releaseFiles';
+import { DEFAULT_CODEC } from '../../core/codec/cCodec';
+import type { FileKind } from '../../core/releasePolicy';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
 import { workingRevisionsInUse } from '../../core/instances/decisions';
 import { reachOf } from '../../core/instances/preview';
@@ -124,6 +126,25 @@ export function rebaseRelease(p: Project, d: ReleaseDraft): { draft: ReleaseDraf
   const gone = d.against !== '' && !p.baselines.some((b) => b.label === d.against);
   if (gone) notes.push(`Baseline ${d.against} is not in the project any more, so nothing is compared with it.`);
   return { draft: gone ? { ...d, against: '' } : d, notes };
+}
+
+/** What has to be made so that each file that a release policy asks for is there. The rest stays as was chosen. */
+function asked(d: ReleaseDraft, required: readonly FileKind[]): AlsoMake {
+  const [c, python, wireshark] = (['c-codecs', 'python-codecs', 'wireshark'] as const).map((k) => required.includes(k));
+  const codecs = c || python || wireshark ? { ...DEFAULT_CODEC, ...d.codecs, ...(python ? { python } : {}), ...(wireshark ? { wireshark } : {}) } : d.codecs;
+  return { codecs, simulink: d.simulink || required.includes('simulink') || undefined, simulation: d.simulation || required.includes('simulation') || undefined };
+}
+
+/**
+ * The files of a release as the draft has them. A file that the release policy of the release asks for is made, and is not
+ * left out, whatever the draft says. `options` and `off` are what it is written with.
+ */
+export function filesOf(b: Baseline, d: ReleaseDraft): { files: ReleaseFile[]; off: string[]; required: readonly FileKind[]; options: ReleaseDraft } {
+  const required = b.policy?.effective.files ?? [];
+  const options = { ...d, ...asked(d, required) };
+  const files = releaseFiles(b, d.mode, options);
+  const off = d.off.filter((key) => !files.some((f) => f.key === key && required.includes(f.kind)));
+  return { files, off, required, options: { ...options, off } };
 }
 
 export interface WorkingRevision {
