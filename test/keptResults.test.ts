@@ -89,6 +89,7 @@ interface Version { p: Project; d?: InstanceDesign }
 /** Several with another start are open, and asked about in turn. Undo of one edit or several goes back to the very same objects. */
 function compare(starts: Version[], next: (r: Dice, v: Version, n: number) => Version) {
   let whole = 0;
+  const agreed = new WeakSet<Project>(starts.map((x) => x.p));
   for (let seed = Number(process.env.SEED ?? 1), last = seed + 2; seed <= last; seed++) {
     const r = dice(seed * 7919);
     const open = starts.map((x) => [x]);
@@ -100,7 +101,9 @@ function compare(starts: Version[], next: (r: Dice, v: Version, n: number) => Ve
       const { p } = open[at].at(-1)!;
       const before = (open[at].at(-2) ?? starts[(at + 1) % starts.length]).p;
       // An edit of the page keeps the records and what is read of them the same. Where one of these does not, there is no one answer.
-      if (!agrees(p)) { open[at].pop(); continue; }
+      // One that did agree does so for good: a damaged version after it leaves nothing behind for it.
+      if (!agrees(p)) { expect(agreed.has(p), `seed ${seed}, edit ${n}: a later version changed what is kept of this one`).toBe(false); open[at].pop(); continue; }
+      agreed.add(p);
       frozen(p);
       const fresh = said(structuredClone(p), structuredClone(before));
       said(p, before).forEach((x, i) => { const k = differAt(x, fresh[i]); if (k >= 0) throw new Error(`seed ${seed}, edit ${n}, answer ${i}: ${x.slice(Math.max(0, k - 150), k + 150)}\nand not ${fresh[i].slice(Math.max(0, k - 150), k + 150)}`); });
