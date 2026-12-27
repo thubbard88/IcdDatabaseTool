@@ -4,10 +4,11 @@ import { INTEGRATION_KEYS } from '../core/bindings/data';
 import type { StoredProject } from '../core/stored/storedProject';
 import { instanceShapeProblems } from '../core/stored/validate';
 import { isOptional, STORED_KEYS } from './checked';
-import { early, extrasOf, heldBy, holds, ontoStored, OWN_MARKS, pick, storedFormat, toFiles, within, write, type Extras, type FileSet } from './jsonFiles';
-import { formatFor, isFile, isFolder, isRecords, prefixOf, PROJECT_FILE, type FolderPlace, type Had, type Held, type Layout, type Obj, type Place, type RecordsPlace } from './layout';
+import { early, extrasOf, heldBy, holds, formKeys, isAbsent, ontoStored, OWN_MARKS, pick, storedForm, toFiles, within, write, type Extras, type FileSet } from './jsonFiles';
+import { formFor, hasFilesOf, isFile, isFolder, isRecords, prefixOf, PROJECT_FILE, type FolderPlace, type Had, type Held, type Layout, type Obj, type Place, type RecordsPlace } from './layout';
 import { markKeys, PEOPLE_FILE, writePeople } from './peopleFile';
 import { RECORDS } from './instanceFiles';
+import { RAISING } from './newerForms';
 import { INTEGRATION } from './integrationFiles';
 import { backAgain, REMOVED } from './removedFiles';
 import { SOFTWARE } from './softwareFiles';
@@ -72,12 +73,15 @@ function remarkedIn(was: Obj, now: Obj): Set<string> {
  */
 export function changedFiles({ was, now, files, extras, layout, anew = new Set() }: Given): Map<string, string | null> | undefined {
   const [before, after] = [was, now] as unknown as [Obj, Obj];
-  const format = storedFormat(files, layout);
+  const form = storedForm(files, layout);
   // Whatever is in another form, or was made by a newer version, is not plain.
-  if (!layout.places.includes(RECORDS) || (format !== layout.format && format !== layout.before?.format)) return undefined;
+  if (!layout.places.includes(RECORDS) || !hasFilesOf(layout, form.format)) return undefined;
   if (before.integrationNewer !== undefined || after.integrationNewer !== undefined || !before.committed || !after.committed) return undefined;
   const differs = (keys: readonly string[], p: { committed?: true } = {}) => { const [a, b] = p.committed ? [before.committed as Obj, after.committed as Obj] : [before, after]; return keys.some((k) => a[k] !== b[k]); };
-  if (format !== layout.format && (differs(['mappings', 'baselines', 'history']) || differs(['mappings'], { committed: true })) && formatFor(now, layout, format) !== format) return undefined;
+  if (differs([...RAISING, 'baselines', 'history']) || differs(RAISING, { committed: true })) {
+    const next = formFor(now, layout, form);
+    if (next.format !== form.format || next.needs !== form.needs) return undefined;
+  }
 
   const [oldMarks, marks] = [before.lastChanged ?? {}, after.lastChanged ?? {}] as [Obj, Obj];
   const remarked = remarkedIn(oldMarks, marks);
@@ -134,6 +138,7 @@ export function changedFiles({ was, now, files, extras, layout, anew = new Set()
       main ||= differs(p.keys);
     } else {
       const from = (p.committed ? after.committed : after) as Obj;
+      if (isAbsent(p, from)) { if (files[p.file] !== undefined) gone.push(p.file); continue; }
       const more = p.file === `committed/${PROJECT_FILE}` ? Object.keys({ ...before.committed as Obj, ...from }).filter((k) => !known.has(k)) : [];
       if (!differs([...p.keys, ...more], p) && !anew.has(p.file)) continue;
       made(p.file, write(p.keys.length === 1 ? from[p.keys[0]] : { ...pick(from, p.keys), ...pick(from, more.filter((k) => k in from)) }));
@@ -144,7 +149,7 @@ export function changedFiles({ was, now, files, extras, layout, anew = new Set()
   if (main) {
     for (const p of layout.places) if (isFolder(p) && p.index) index[p.index] = writeFolder(p).index;
     const { keys } = layout.places.filter(isFile).find((p) => p.file === PROJECT_FILE)!;
-    own[PROJECT_FILE] = write({ formatVersion: format, ...pick(after, keys), ...index });
+    own[PROJECT_FILE] = write({ ...formKeys(form), ...pick(after, keys), ...index });
   }
 
   const some = [...Object.keys(own), ...gone];

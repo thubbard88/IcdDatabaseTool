@@ -5,7 +5,7 @@ import { compareDesigns, kindLabel, showValue } from '../../core/changes';
 import { diff } from '../../core/diff';
 
 /** Parts of a project that are not its design, and so not part of a comparison of designs. */
-const BESIDE = ['approvals', 'approvalRecords', 'baseline', 'baselineLabel', 'commitDraft', 'dispositions', 'library', 'missingApprovals', 'nextRelease'];
+const BESIDE = ['approvals', 'approvalRecords', 'baseline', 'baselineLabel', 'commitDraft', 'dispositions', 'library', 'missingApprovals', 'nextRelease', 'releasePolicy'];
 
 /** What was edited since the last save, as text to keep or to type in again. */
 export function unsavedList(saved: Project, working: Project): string {
