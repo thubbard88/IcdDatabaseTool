@@ -1,0 +1,4 @@
+.src-plain { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.src-need { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; overflow-wrap: anywhere; }
+.src-need fieldset.row { border: 1px solid var(--line); border-radius: 4px; }
+.src-reason { flex: 1 1 260px; }

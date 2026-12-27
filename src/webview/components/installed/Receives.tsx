@@ -31,6 +31,7 @@ import { signalNames } from '../../lib/signalNames';
 import { Editing } from '../readOnly/Editing';
 import { useDone } from '../useDone';
 import { Name } from '../Name';
+import { LruNeeds } from '../sourceNeeds/LruNeeds';
 
 interface Props { view: InstanceView; project: Project; /** InstalledDevice.id */ device: string }
 
@@ -177,6 +178,7 @@ function Stored({ view, project, device }: Props) {
           <NeedsTable view={view} project={project} device={device} run={run} chosen={need} onChoose={toNeed} />
         </Panel>
       )}
+      <LruNeeds key={device} lru={name} />
 
       <div ref={list_} tabIndex={-1} className="jumped"><Panel title={chosen ? `For the need ${chosen.name}` : `What ${name} can receive`}>
         <div className="stack">
