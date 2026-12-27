@@ -50,6 +50,7 @@ describe('four programs that save into one folder at once', () => {
       running.add(child);
       let rest = '';
       let errors = '';
+      let dies = false;
       let stopAt = k === 3 ? 1 + (round % 3) : 0;
       child.stderr.on('data', (x) => { errors += x; });
       child.stdout.on('data', (x) => {
@@ -60,14 +61,17 @@ describe('four programs that save into one folder at once', () => {
           const n = Number(more[0]);
           if (what === 'fault') faults.push(`writer ${k}: ${more.join(' ')}`);
           else if (what === 'saving') { sent[k] = Math.max(sent[k], n); if (stopAt && --stopAt === 0) setTimeout(() => child.kill('SIGKILL'), (round * 7) % 23); }
+          else if (what === 'dies') dies = true;
           else if (what === 'stored') confirmed[k] = Math.max(confirmed[k], n);
           else if (what === 'has' && n < confirmed[k]) faults.push(`writer ${k} opened with ${n} after ${confirmed[k]} was called stored`);
         }
       });
       child.on('close', (code, signal) => {
         running.delete(child);
-        if (signal !== 'SIGKILL' && code !== 0) faults.push(`writer ${k} ended with ${code ?? signal}: ${errors}`);
-        done(signal === 'SIGKILL');
+        // On Windows a program that kills itself ends with 1, and without a signal.
+        const wasKilled = signal === 'SIGKILL' || (dies && process.platform === 'win32' && code === 1);
+        if (!wasKilled && code !== 0) faults.push(`writer ${k} ended with ${code ?? signal}: ${errors || 'nothing on its error output'}`);
+        done(wasKilled);
       });
     });
     await Promise.all(Array.from({ length: WRITERS }, async (_, k) => {
