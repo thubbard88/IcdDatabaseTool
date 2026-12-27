@@ -345,8 +345,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const how = s && !isCut.current ? copy.undo(s, about.current) : undefined;
     if (!how) return;
     if ('refused' in how) setNotice(how.refused);
-    else put(how.state);
-  }, [put, setNotice]);
+    else go(how);
+  }, [go, setNotice]);
 
   const discard = useCallback(() => {
     lastTyped.current = null;

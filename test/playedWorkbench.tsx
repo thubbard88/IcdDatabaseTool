@@ -386,8 +386,7 @@ export async function played(seed: number, length = 40): Promise<Course> {
   if (now) {
     const stored = wordsOf(places[here()]?.project).join();
     // Changed and put back by others during one save, it can be shown as it was in between until the next change.
-    // After Undo under a conflict it asks on, with nothing of the person's own left.
-    if (!now.dirty && !now.blocked && !back && here() !== NOWHERE && shown.join() !== stored) wrong(`shown as saved: ${shown.join()}, stored: ${stored}`);
+    if (!now.dirty && !back && here() !== NOWHERE && shown.join() !== stored) wrong(`shown as saved: ${shown.join()}, stored: ${stored}`);
     if (now.dirty && !made.host.unsaved && shown.join() === stored) wrong('shown as unsaved, and it is stored');
     const kept = shown.every((w) => !living.has(w) || stored.includes(w) || sets.some((x) => wordsOf(x.edits.project).includes(w)));
     if (now.dirty ? !made.host.unsaved && !kept : made.host.unsaved) wrong(now.dirty ? 'the host does not know of the edits on the page' : 'the host holds edits that the page has not');
