@@ -72,6 +72,17 @@ describe('the review', () => {
     expect(screen.queryByRole('region', { name: 'Installed LRUs touched' })).toBeNull();
   });
 
+  it('does not call an error new that was there before (review point 22)', async () => {
+    open(stronger);
+    tick('ADC-L');
+    const before = await screen.findByRole('heading', { name: 'Were there before, and read differently now' });
+    expect(before.parentElement!.textContent).toContain('Altitude_Analog is not an output of ADC-500 air data 2.0');
+    expect(screen.getByRole('heading', { name: 'New after this' }).parentElement!.textContent).not.toContain('is not an output of');
+    expect(screen.getByText(/^\d+ findings were there before and are not changed by this\.$/)).toBeTruthy();
+    // The count beside the button is of what is new.
+    expect(screen.queryByText(/errors? open after this|new errors?/)).toBeNull();
+  });
+
   it('says that a level no longer fits, with its values once', () => {
     open((h) => { h.discretes![0].modes[0].rows.push(['Voltage when closed', '1.8 V']); }, (d) => { (d.interfaces[0].revisions[0].hardware!.discretes![0].modes[0].rows).push(['Voltage when closed', '1 V']); });
     tick('ADC-L');

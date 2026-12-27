@@ -104,7 +104,7 @@ export function ReviewEnd({ trial, outcome, failed, stays, apply, onApply, onCan
       <div className="as-bar">
         <Editing><button type="button" className="btn primary" disabled={!fits || waits} onClick={onApply}>{apply}</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-        {errors > 0 && <span className="error">{plural(errors, 'error')} open after this</span>}
+        {errors > 0 && <span className="error">{plural(errors, 'new error')}</span>}
       </div>
     </>
   );

@@ -57,7 +57,12 @@ export function newlyOpen(was: Unassessed[], now: Unassessed[], adding: string |
 
 /** What an edit does to all that Checks shows. */
 export interface Outcome {
+  /** New, or of another level. */
   comes: Finding[];
+  /** There before as well, about the same, and with other words or figures now. */
+  other: Finding[];
+  /** How many there were before that read as they did. */
+  stays: number;
   goes: Finding[];
   /** Not judged any more, or for another reason. */
   open: Unassessed[];
@@ -67,8 +72,10 @@ const LEVELS = ['Error', 'Warning', 'Info'];
 export function outcomeOf(was: CheckReport, now: CheckReport, called = (text: string) => text): Outcome {
   const key = (f: Finding, text = f.text) => JSON.stringify([f.id, f.level, text]);
   const [had, left] = [new Set(was.findings.flatMap((f) => [key(f), key(f, called(f.text))])), new Set(now.findings.map((f) => f.id))];
+  const before = new Set(was.findings.map((f) => key(f, '')));
+  const differs = now.findings.filter((f) => !had.has(key(f))).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level));
   return {
-    comes: now.findings.filter((f) => !had.has(key(f))).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level)),
+    comes: differs.filter((f) => !before.has(key(f, ''))), other: differs.filter((f) => before.has(key(f, ''))), stays: now.findings.length - differs.length,
     goes: was.findings.filter((f) => !left.has(f.id)), open: newlyOpen(was.unassessed, now.unassessed, undefined),
   };
 }
