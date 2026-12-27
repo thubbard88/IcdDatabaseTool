@@ -68,3 +68,34 @@ Of `runChecks`, 25 runs each on one computer, before and after #390. Memory is w
 | Puffin P-212 | 7.3 ms | 6.4 ms | 8.7 ms | 8.3 ms | 17 MB | 14 MB |
 
 Three things made the difference: names of messages and frames are found by a table when C headers are made, the time on each bus is worked out once for all delays, and who sends and receives a message is kept. A C header was already made only once for each bus and language.
+
+## What is kept from one version to the next
+
+Issue #357. A project is never changed in place, so an object that is the same has the same content. Two things rest on that:
+
+- `once` (`src/core/once.ts`) keeps a result for an object, such as the table of messages for the list of messages.
+- `seenAlone` (`src/core/seenAlone.ts`) gives two versions of a project the same object when they differ only in lists that ports, connections and buses hardly ever read, such as signals and names. What was worked out from that object then stays: who sends and receives, and the paths of a value.
+
+Nobody declares what such a result reads. The object sees it: when something reads one of those lists, the object belongs to that one version from then on, and the next version gets a new one. So whoever keeps a result this way works it out from the object that `seenAlone` gives, and from nothing beside it. `test/keptResults.test.ts` makes long random series of edits with Undo and compares every answer with that for a copy of the project that was never seen before.
+
+A project that is edited in place would get old results. Only some tests do that. The load and the delays of a bus are not kept, as such tests ask for them again after the edit.
+
+## After opening
+
+The page shows no results before the history has been held against the design. For a large project that is up to 20 checksums of the whole design, of 8 MB each.
+
+- `Analyst` (`src/webview/lib/analyst.ts`) starts at once after opening. After an edit it still waits until typing has stopped for 0.3 s.
+- The browser works out the checksums (`src/webview/lib/browserSum.ts`), beside the page. Meanwhile the page does the other parts, each in a step of its own. Without the browser's way the program does them itself, with the same result.
+- The text for a checksum comes in pieces of 256 records. A piece that is the same as for the commit before is not written or turned into bytes again.
+
+Median and 95 %, before and after #357, on one computer that was also busy with other work. `runChecks` is 20 runs after an edit of a signal. The rest is from the moment the page has the project until it shows the findings, 15 openings each in a browser.
+
+| | Before | After |
+|---|---|---|
+| Large, made up: `runChecks` after an edit of a signal | 665 / 722 ms | 415 / 425 ms |
+| The same after an edit of a rate, the routing or an LRU | 690 / 792 ms | 523 / 564 ms |
+| Large, made up: opening | 2817 / 2869 ms | 1367 / 1393 ms |
+| Large, made up: opening at Checks, with 18,000 findings in the list | 4328 / 4406 ms | 2689 / 2749 ms |
+| An aircraft with 60 LRUs: opening | 808 / 829 ms | 300 / 306 ms |
+
+What is left at Checks is mostly the browser laying out a row for each finding.

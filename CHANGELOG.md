@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **A large project shows what the checks found sooner after it is opened,** in about half the time, and the checks after an edit take a quarter to a third less. What they say is the same (#357).
 - **The keyboard stays where a command or link leads.** Now and then the editor gave the workbench the focus twice, and the row or part just opened, for example a generated requirement from **Find Object**, lost it (#357).
 - **An edit made while another project is being opened is not lost.** When it was asked whether to restore edits that a closed window had left in the other project, an edit made meanwhile went without a word. It is asked about now (#389).
 - **The last edit before another project is shown is kept.** An edit made in that very moment was dropped without a word. Now it is said in one line that it is kept, and you are asked about it when you open the project again (#389).

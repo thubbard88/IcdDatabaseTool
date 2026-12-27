@@ -9,7 +9,7 @@
   "PostgreSQL: save one edit while 4 save at once": 60000,
   "Embedded PostgreSQL: open": 2000,
   "Embedded PostgreSQL: save one edit": 3000,
-  "Checks of the whole project": 4000,
+  "Checks of the whole project": 2500,
   "What is not committed": 500,
   "Commit": 2000,
   "The history explains the design": 20000,
