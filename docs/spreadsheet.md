@@ -105,6 +105,18 @@ Where a revision is asked for, write its ID, or its name and label, such as `Air
 
 An import puts in what the file says about descriptions, also when an LRU then does not fit its description. **Checks** lists what does not fit.
 
+## Hardware that a description says once
+
+A description can say what the connectors, discrete inputs and outputs and analog channels of an LRU have ([Redundant LRUs](redundant-lrus.md#hardware-described-once) says how). The sheets and the other exports show the whole values of every LRU, the shared ones and its own. So a pin list is read as before.
+
+An import compares a changed cell with what the description says:
+
+- **A shared value is not taken.** The import names the LRU, the description and what to do. To change it for every LRU, change the description. To change it for one LRU, set it on the page of that LRU, with a reason, where the description allows it.
+- **A value that the LRU already sets for itself is taken,** where the description still allows it. The reason stays. A value that is now what the description says is taken back.
+- **What is of the LRU is taken as before,** such as wires, far ends, pin texts of a discrete and descriptions. The other cells of the same row are taken too.
+
+A file that is read into another project gives each LRU the whole values as its own. No description says them there.
+
 ## A workbook with other headings
 
 The second step shows every sheet, what it would be read as, and what each column would be read as, with the first value in it. Common headings are recognised. The row with the headings can be further down, below a title.
@@ -750,6 +762,7 @@ Version 2. One row is one path. Which transmission a receiver takes, and at whic
 - A layout from an earlier version that belongs to no frame.
 - What a unit needs by its own description (slowest rate, time-out, enough resolution), the ID that it is strapped to, and why the ports of released hardware were changed. A project that has them keeps them.
 - Flight software variables of discretes. A project that has them keeps them. The CSV of Signal bindings has them.
+- The hardware that a description says once: which part of it an LRU uses, and why a value differs. The sheets show the whole values of each LRU. A project that has it keeps it.
 - Which library package a record came from. A project that has it already keeps it.
 - Commits, releases, approvals, accepted warnings and who changed what.
 - Software endpoints, signal bindings and configurations. Only the variables of Flight software are on the sheet Software. A project that has them keeps them.
