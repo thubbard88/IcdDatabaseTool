@@ -1,0 +1,92 @@
+import { keyOf, same } from '../diff';
+import type { Design } from '../model/types';
+import { usesHardware } from './hardware';
+import type { HardwareUse, InstanceDesign, InterfaceDefinition, InterfaceRevision, SharedAnalog } from './types';
+
+/**
+ * What counts as one value when two people changed it at the same time. Half of what one entered and half of what the
+ * other did is something that nobody entered, and nothing would ask about it: a need for sources, what an LRU has for
+ * itself of its hardware with the reason, a contact, and a range or a scaling of a description.
+ * Different ones of these are still combined without a question.
+ */
+
+type Seen = Pick<InstanceDesign, 'interfaces' | 'realizations' | 'discreteLinks' | 'connectors'> & Pick<Design, 'sourceNeeds'>;
+/** As `merge` of core/diff.ts takes them. */
+export interface OneValue { whole: string[][] }
+
+/** The same element in the three versions, for those that both people changed and still have. Lists that one of them left alone are not looked at. */
+function* changedByBoth<T>(list: string, [base, local, disk]: readonly (readonly T[] | undefined)[]): Generator<{ key: string; three: [T, T, T] }> {
+  if (!base || !local || !disk || base === local || base === disk) return;
+  const by = (xs: readonly T[]) => new Map(xs.map((x) => [keyOf(list, x), x]));
+  const [own, theirs] = [by(local), by(disk)];
+  for (const was of base) {
+    const key = keyOf(list, was);
+    const [l, d] = [own.get(key), theirs.get(key)];
+    if (key !== undefined && l !== undefined && d !== undefined && l !== was && d !== was && !same(l, was) && !same(d, was)) yield { key, three: [was, l, d] };
+  }
+}
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** The fields of a record whose value is a record of its own, as a range is. Each is one value. */
+const records = (path: string[], three: readonly unknown[]): string[][] => {
+  const [was, ...now] = three.map((x) => (isObj(x) ? x : {}));
+  return Object.keys(was).filter((k) => isObj(was[k]) && now.every((x) => !same(x[k], was[k]))).map((k) => [...path, k]);
+};
+
+/** What an LRU has for itself is said against one part in one mode. Where one of the two chose another, it is one choice with that. */
+function ofUse(path: string[], three: readonly (HardwareUse | undefined)[]): string[][] {
+  const [was, ...now] = three;
+  if (!was || now.some((x) => same(x, was))) return [];
+  if (now.some((x) => x?.of !== was.of || x.mode !== was.mode)) return [path];
+  return [...changedByBoth('own', three.map((x) => x?.own))].map(({ key }) => [...path, 'own', key]);
+}
+
+/** Groups of values in an end, each of which is one: "errors.offset". */
+const GROUPS = ['errors', 'filter'] as const;
+function ofMode(path: string[], three: readonly SharedAnalog['modes'][number][]): string[][] {
+  // Volts or milliamperes: every figure of the mode means something else.
+  if (three.some((x) => x.quantity !== three[0].quantity)) return [path];
+  const end = [...path, 'end'];
+  return [
+    ...records(path, three).filter((p) => p.at(-1) !== 'end'),
+    ...records(end, three.map((x) => x.end)).filter((p) => !(GROUPS as readonly string[]).includes(p.at(-1)!)),
+    ...GROUPS.flatMap((g) => records([...end, g], three.map((x) => x.end[g]))),
+  ];
+}
+function ofHardware(path: string[], three: readonly InterfaceRevision[]): string[][] {
+  const [connectors, discretes, analog] = [three.map((r) => r.hardware?.connectors), three.map((r) => r.hardware?.discretes), three.map((r) => r.hardware?.analog)];
+  const at = (list: string, key: string) => [...path, 'hardware', list, key];
+  return [
+    ...[...changedByBoth('connectors', connectors)].flatMap(({ key, three: x }) => records([...at('connectors', key), 'pins'], x.map((c) => c.pins))),
+    ...[...changedByBoth('discretes', discretes)].flatMap(({ key, three: x }) => [...changedByBoth('wires', x.map((c) => c.wires))].flatMap((w) => records([...at('discretes', key), 'wires', w.key], w.three))),
+    ...[...changedByBoth('analog', analog)].flatMap(({ key, three: x }) => [...changedByBoth('modes', x.map((c) => c.modes))].flatMap((m) => ofMode([...at('analog', key), 'modes', m.key], m.three))),
+  ];
+}
+
+export function oneValues(base: Seen, local: Seen, disk: Seen): OneValue {
+  const three = [base, local, disk];
+  const out: OneValue = { whole: [] };
+  for (const { key } of changedByBoth('sourceNeeds', three.map((d) => d.sourceNeeds))) out.whole.push(['sourceNeeds', key]);
+  if (usesHardware(base)) usesOf(three, out);
+  if (base.interfaces.some((x) => x.revisions.some((r) => r.hardware))) descriptionsOf(three, out);
+  return out;
+}
+
+function usesOf(three: Seen[], out: OneValue): void {
+  for (const { key, three: x } of changedByBoth('connectors', three.map((d) => d.connectors))) out.whole.push(...ofUse(['connectors', key, 'use'], x.map((c) => c.use)));
+  for (const { key, three: x } of changedByBoth('discreteLinks', three.map((d) => d.discreteLinks))) for (const side of ['sourceUse', 'receiverUse'] as const) out.whole.push(...ofUse(['discreteLinks', key, side], x.map((l) => l[side])));
+  for (const { key, three: x } of changedByBoth('realizations', three.map((d) => d.realizations))) {
+    for (const c of changedByBoth('channels', x.map((r) => r.channels))) {
+      const path = ['realizations', key, 'channels', c.key];
+      out.whole.push(...ofUse([...path, 'source', 'use'], c.three.map((y) => y.source.use)));
+      for (const r of changedByBoth('receivers', c.three.map((y) => y.receivers))) out.whole.push(...ofUse([...path, 'receivers', r.key, 'use'], r.three.map((y) => y.use)));
+    }
+  }
+}
+
+function descriptionsOf(three: Seen[], out: OneValue): void {
+  for (const { key, three: x } of changedByBoth<InterfaceDefinition>('interfaces', three.map((d) => d.interfaces))) {
+    for (const r of changedByBoth('revisions', x.map((y) => y.revisions))) {
+      out.whole.push(...ofHardware(['interfaces', key, 'revisions', r.key], r.three));
+    }
+  }
+}

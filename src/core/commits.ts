@@ -14,6 +14,7 @@ import { inWords } from './changeWords';
 import { beside, leftBehind, releasedBeside, wrongTogether } from './instances/beside';
 import { called, mergeWhole } from './instances/removedTogether';
 import { sourceUnits } from './instances/oneSource';
+import { oneValues } from './instances/oneValue';
 import { newIdFor } from './instances/present';
 import type { InstanceDesign, NewId, Note } from './instances/types';
 import { withFreeIds } from './newIds';
@@ -423,7 +424,7 @@ function partIds(...all: StoredProject[]): NewId {
 /** `to` was made from `from`; gives the same step made on `at`. `side` says which of the two holds where both changed one thing. */
 function rebase(from: InstanceDesign, to: InstanceDesign, at: InstanceDesign, side: (c: Conflict) => 'local' | 'disk'): InstanceDesign {
   if (same(from, at)) return to;
-  const whole = releasedBeside(from, to, at);
+  const whole = [...releasedBeside(from, to, at), ...oneValues(from, to, at).whole];
   const units = sourceUnits(from, to, at);
   // As the working copy is mended, so that no frame is left as a change that nobody made.
   return withoutDescription(mended(mergeWhole(from, to, at, side, whole, units).merged), [to, at]);
@@ -566,7 +567,7 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
   const { turn, notes: turned } = beside(base, parts.project, disk, partIds(base, parts.project, disk));
   const [working, committedNow] = [turn(parts.project, base), turn(parts.project.committed, base.committed)];
   const local = working === parts.project && committedNow === parts.project.committed ? parts.project : { ...working, committed: committedNow };
-  const work = mergeWhole(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose, [...releasedBeside(base, local, disk), ...listsOfNames(base, disk), ...sheetsOfSuppliers(base, disk)], [...sourceUnits(base, local, disk), ...policyUnit(base, local, disk)]);
+  const work = mergeWhole(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose, [...releasedBeside(base, local, disk), ...listsOfNames(base, disk), ...sheetsOfSuppliers(base, disk), ...oneValues(base, local, disk).whole], [...sourceUnits(base, local, disk), ...policyUnit(base, local, disk)]);
   const marks = disk.lastChanged ? { lastChanged: disk.lastChanged } : {};
   const own = parts.project;
   const notes: MergeNote[] = [...noted('new checksum', free.notes), ...noted('new ID', free.moved).map((n) => ({ ...n, unsaid: true as const })), ...noted('new ID', signals.notes), ...noted('new checksum', parts.notes), ...turned];
@@ -591,7 +592,7 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
   if (!states) {
     // The unsaved records do not explain the unsaved design, so there is nothing to work it out from: ask.
     const own = Object.fromEntries(Object.entries(choose).flatMap(([id, side]) => (id.startsWith('committed/') ? [[id.slice('committed/'.length), side]] : [])));
-    const { merged, conflicts: asked } = mergeWhole(base.committed, local.committed, disk.committed, own, [], sourceUnits(base.committed, local.committed, disk.committed));
+    const { merged, conflicts: asked } = mergeWhole(base.committed, local.committed, disk.committed, own, oneValues(base.committed, local.committed, disk.committed).whole, sourceUnits(base.committed, local.committed, disk.committed));
     const early = <C extends { path: string[] }>(c: C): C => ({ ...c, path: ['committed', ...c.path] });
     const conflicts = asked.map((c) => ({ ...early(c), ...(c.also ? { also: c.also.map(early) } : {}) }));
     const history = [...mine.map((r, i) => ({ ...r, rev: labels[i] })), ...disk.history];

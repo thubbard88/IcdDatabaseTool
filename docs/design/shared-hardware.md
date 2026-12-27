@@ -75,6 +75,7 @@ The text `pins` of a discrete stays as written, since it names contacts of two L
 
 - **A program without it** refuses the folder before it writes or locks: up to 0.0.30 by the number, later ones by the name. It must, as it would find an analog end without `kind`.
 - **Other projects stay byte for byte.** Without `hardware` no field is written, and reading gives back the same objects. If only the description has it, the files of the LRUs do not change.
+- **Two people at the same time.** What two people changed in different fields is combined. One question each, and never half of both: an own value with its reason, a contact, a range, a figure with its unit, a scaling. Where one of them chose another part or mode for an LRU, or another quantity for a mode, it is one question with what the other changed there (`src/core/instances/oneValue.ts`).
 - **Older snapshots.** Each commit and release is read by its own descriptions. An old one has whole values and no use, so it reads as before. `format` stays 4.
 - **Library packages** carry `hardware`, and the connector types of the project that it names. Older versions refuse such a package by themselves.
 

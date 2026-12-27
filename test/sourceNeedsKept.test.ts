@@ -156,12 +156,12 @@ describe('two people', () => {
     const got = merged(out(from), out(from, from.sourceNeeds![1].id), from);
     expect([got.conflicts, 'sourceNeeds' in got.merged]).toEqual([[], false]);
   });
-  it('who give one need two numbers are asked, and for different fields it is said', () => {
+  it('who change one need are asked which of the two holds, also where they changed different fields', () => {
     const from = settled(held);
     const own = from.sourceNeeds![0].own;
-    expect(merged(put(from, { minimum: 1, own }), put(from, { minimum: 3, own }), from).conflicts.map((c) => c.path.join('/'))).toEqual([`sourceNeeds/${ID}/minimum`]);
+    expect(merged(put(from, { minimum: 1, own }), put(from, { minimum: 3, own }), from).conflicts.map((c) => c.path.join('/'))).toEqual([`sourceNeeds/${ID}`]);
     const both = together(from, put(from, { minimum: 1, own }), put(from, { nominal: 4, own }));
-    expect(JSON.stringify(both)).toContain(`need for sources of ${nameOf(base, A)} at ${one.id}`);
+    expect('asks' in both && both.asks.map((c) => c.path.join('/'))).toEqual([`sourceNeeds/${ID}`]);
   });
   it('of whom one deletes the LRU and the other gives it a need leave none that leads nowhere', () => {
     const lone = settled({ ...base, devices: [...base.devices, { ...one, id: 'LONE-1', uid: 'ICD-DEV-777777', code: 'LONE-1', ports: [], redundancy: undefined }] } as Project);
