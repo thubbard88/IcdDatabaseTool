@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type CSSProperties } from 'react';
+import { useMemo, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { Chip, ChipGroup, Columns, KeyValue, Panel, PickOne } from '../ui';
 import {
   clearPin, contactIds, duplicateNames, EMPTY_PIN, idRange, importPinsCsv, interfacesOn, lostPins, MAX_CSV_BYTES, place, setPinField, shapeLabel, totalContacts,
@@ -13,6 +13,11 @@ import type { Connector, ConnectorType, PinDef, Project } from '../../../core/mo
 import { differs, useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
 import { addConnectors, editConnectors } from '../../../core/designEdits';
+import { pinField } from '../../../core/instances/hardware';
+import { attempt, hereOf, type Here } from '../../lib/hardware/here';
+import { leaving } from '../../lib/openEdits';
+import { PartHead } from '../hardware/PartHead';
+import { ConnectorValue } from '../hardware/ConnectorValue';
 
 /** Interfaces that are not buses, with their face colours. */
 const EXTRA_IFACES: Record<string, string> = { Power: '#f28b8b', Shield: 'var(--nav)' };
@@ -62,6 +67,7 @@ export function Pins({ param }: { param?: string }) {
   const type = conn ? findType(lib, conn.type) : undefined;
   const ids = type ? contactIds(type) : [];
   const pin = ids.includes(pinSel) ? pinSel : ids[0] ?? '';
+  const here = useMemo(() => (conn?.use ? hereOf(project, { kind: 'connector', device: conn.dev, ref: conn.ref }) : undefined), [project, conn]);
 
   const changeConn = (fn: (c: Connector) => Partial<Connector>) => {
     if (!conn) return;
@@ -70,23 +76,25 @@ export function Pins({ param }: { param?: string }) {
     setMsg(null);
   };
 
-  const pickDevice = (d: string) => {
+  /** A value of the description has a form of its own, which these close. */
+  const leave = (go: () => void) => leaving(go, 'field', 'hardwareUse');
+  const pickDevice = (d: string) => leave(() => {
     setDev(d);
     showRecord(d);
     setLost(undefined);
     setSelRef('');
     setPinSel('');
     setMsg(null);
-  };
-  const pickConn = (c: Connector) => {
+  });
+  const pickConn = (c: Connector) => leave(() => {
     setSelRef(c.ref);
     setPinSel('');
     setMsg(null);
-  };
-  const pickPin = (k: string) => {
+  });
+  const pickPin = (k: string) => leave(() => {
     setPinSel(k);
     setMsg(null);
-  };
+  });
 
   const addConnector = () => {
     let n = 1;
@@ -114,7 +122,11 @@ export function Pins({ param }: { param?: string }) {
       input.value = '';
       const text = String(r.result);
       const { done, skipped } = importPinsCsv(text, okIds, conn.pins);
-      update((p) => editConnectors(p, (c) => (c.dev === target.dev && c.ref === target.ref ? { ...c, pins: importPinsCsv(text, okIds, c.pins).pins } : c)));
+      const change = (p: Project) => editConnectors(p, (c) => (c.dev === target.dev && c.ref === target.ref ? { ...c, pins: importPinsCsv(text, okIds, c.pins).pins } : c));
+      const tried = attempt(project, change);
+      // A file cannot say whom a value of the description is changed for.
+      if ('why' in tried) { setMsg({ text: `Nothing was imported. ${tried.why}`, bad: true }); return; }
+      update((p) => (p === project ? tried.next : change(p)));
       setMsg({ text: `${done} pins imported${skipped ? `, ${skipped} rows skipped because this connector has no such pin` : ''}.`, bad: skipped > 0 });
     };
     r.onerror = () => setMsg({ text: 'Could not read that file.', bad: true });
@@ -167,8 +179,17 @@ export function Pins({ param }: { param?: string }) {
               {!conn && <div className="secondary" style={{ marginTop: 12, fontSize: 13 }}>No connectors defined for this LRU yet.</div>}
               {conn && (
                 <>
+                  {here && (
+                    <div style={{ marginTop: 14 }} key={here.at}>
+                      <PartHead here={here} label={conn.ref} />
+                      <Editing><div className="an-fields">
+                        <ConnectorValue conn={conn} here={here} label="Type" keys={['type']} options={lib.map((t) => [t.id, `${t.label}, ${totalContacts(t)} contacts`])} value={conn.type} required set={(c, v) => ({ ...c, type: v })} />
+                        <ConnectorValue conn={conn} here={here} label="Contacts" keys={['gender']} options={[['pin', 'Pins'], ['socket', 'Sockets']]} value={conn.gender} required set={(c, v) => ({ ...c, gender: v as Connector['gender'] })} />
+                      </div></Editing>
+                    </div>
+                  )}
                   <Editing><div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px 16px', marginTop: 14, alignItems: 'flex-end' }}>
-                    <label className="field" style={{ flex: '2 1 260px', minWidth: 0 }}>
+                    {!here && <><label className="field" style={{ flex: '2 1 260px', minWidth: 0 }}>
                       <span>Type</span>
                       <select value={conn.type} onChange={(e) => { const v = e.target.value; changeConn(() => ({ type: v })); }} style={fieldStyle}>
                         {!type && <option value={conn.type}>{conn.type} (not in the library)</option>}
@@ -188,7 +209,7 @@ export function Pins({ param }: { param?: string }) {
                         <option value="pin">Pins</option>
                         <option value="socket">Sockets</option>
                       </select>
-                    </label>
+                    </label></>}
                     <label className="field" style={{ flex: '1 1 230px', minWidth: 0 }}>
                       <span>Import pins from CSV</span>
                       <input type="file" accept=".csv,.txt" onChange={importCsv} style={{ maxWidth: '100%', minHeight: 36, paddingTop: 6, color: 'var(--text)', fontSize: 12 }} />
@@ -204,7 +225,7 @@ export function Pins({ param }: { param?: string }) {
               {msg && <div role="status" className={msg.bad ? 'warn' : 'ok'} style={{ marginTop: 12, fontSize: 13 }}>{msg.text}</div>}
             </Panel>}
 
-            {conn && type && <FacePanel project={project} conn={conn} type={type} ids={ids} pin={pin} onPick={pickPin} change={changeConn} />}
+            {conn && type && <FacePanel project={project} conn={conn} type={type} ids={ids} pin={pin} onPick={pickPin} change={changeConn} here={here} />}
             {conn && !type && (
               <Panel title={conn.ref}>
                 <div className="warn" style={{ fontSize: 13 }}>Type {conn.type} is not in the connector library. Choose a type above.</div>
@@ -327,7 +348,7 @@ function CheckValue({ items, count }: { items: string[]; count?: boolean }) {
   return <span className="warn">{count ? String(items.length) : items.join(', ')}</span>;
 }
 
-function FacePanel({ project, conn, type, ids, pin, onPick, change }: {
+function FacePanel({ project, conn, type, ids, pin, onPick, change, here }: {
   project: Project;
   conn: Connector;
   type: ConnectorType;
@@ -335,6 +356,8 @@ function FacePanel({ project, conn, type, ids, pin, onPick, change }: {
   pin: string;
   onPick: (k: string) => void;
   change: (fn: (c: Connector) => Partial<Connector>) => void;
+  /** The connector is a part of the description of its LRU. */
+  here?: Here;
 }) {
   const g = place(type, conn.gender === 'socket');
   const cur: PinDef = conn.pins[pin] ?? EMPTY_PIN;
@@ -346,6 +369,9 @@ function FacePanel({ project, conn, type, ids, pin, onPick, change }: {
     const v = e.target.value;
     change((c) => ({ pins: setPinField(c.pins, pin, field, v) }));
   };
+  // A contact that the description does not have is of the LRU itself.
+  const said = here && (!here.part || (here.part.kind === 'connector' && Object.hasOwn(here.part.pins, pin))) ? here : undefined;
+  const cell = (i: number) => (c: Connector, v: string): Connector => { const next = (c.pins[pin] ?? EMPTY_PIN).slice() as PinDef; next[i] = v; return { ...c, pins: { ...c.pins, [pin]: next } }; };
   const font = Math.max(9, Math.min(12, g.size * 0.42));
 
   return (
@@ -403,10 +429,17 @@ function FacePanel({ project, conn, type, ids, pin, onPick, change }: {
         <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontWeight: 600 }}>Pin {pin}</span>
-            <Editing><button type="button" className="btn" onClick={() => change((c) => ({ pins: clearPin(c.pins, pin) }))}>Clear pin</button></Editing>
+            <Editing><button type="button" className="btn" onClick={() => change((c) => ({ pins: said ? { ...c.pins, [pin]: [cur[0], cur[1], cur[2], '', ''] } : clearPin(c.pins, pin) }))}>{said ? 'Clear wire' : 'Clear pin'}</button></Editing>
           </div>
           <Editing>
-          <label className="field">
+          {said && here && (
+            <div className="an-fields" key={pin}>
+              <ConnectorValue conn={conn} here={here} label="Signal name" keys={[pinField(pin, 'name')]} name={`pin ${pin}`} value={cur[0]} set={cell(0)} />
+              <ConnectorValue conn={conn} here={here} label="Bus, power or shield" keys={[pinField(pin, 'port'), pinField(pin, 'use')]} name={`pin ${pin}`} value={cur[1]} options={ifaceOptions.map((x) => [x, x])} set={cell(1)} />
+              <ConnectorValue conn={conn} here={here} label="Direction" keys={[pinField(pin, 'direction')]} name={`pin ${pin}`} value={cur[2]} options={[...new Set([...DIRECTIONS, ...(cur[2] ? [cur[2]] : [])])].map((x) => [x, x])} set={cell(2)} />
+            </div>
+          )}
+          {!said && <><label className="field">
             <span>Signal name</span>
             <input value={cur[0]} onChange={set(0)} placeholder="CAN1_H" style={fieldStyle} />
           </label>
@@ -424,7 +457,7 @@ function FacePanel({ project, conn, type, ids, pin, onPick, change }: {
               {DIRECTIONS.map((x) => <option key={x} value={x}>{x}</option>)}
               {cur[2] && !DIRECTIONS.includes(cur[2]) && <option value={cur[2]}>{cur[2]}</option>}
             </select>
-          </label>
+          </label></>}
           <label className="field">
             <span>Wire</span>
             <input value={cur[3]} onChange={set(3)} placeholder="Gauge, pair or shield" style={fieldStyle} />
