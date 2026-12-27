@@ -358,7 +358,7 @@ A flight software variable can be one of a [discrete](data-format.md#software-ma
 
 ### What a project needs
 
-From number 7 on, a project says by name what is in it that earlier versions do not know. The names are the value `needs` in `project_parts`, the same as [`needs` in a folder](data-format.md#version-7). Today there is one: `release-policy`, for a project with a [release policy](data-format.md#release-policyjson), which is the value `releasePolicy` in `project_parts`. The tables do not change for it.
+From number 7 on, a project says by name what is in it that earlier versions do not know. The names are the value `needs` in `project_parts`, the same as [`needs` in a folder](data-format.md#version-7). Today there are two: `release-policy`, for a project with a [release policy](data-format.md#release-policyjson), which is the value `releasePolicy` in `project_parts`, and `sources`, for one that says [how many independent sources](data-format.md#sourceneeds) an LRU needs, which is the value `sourceNeeds` there. The tables do not change for it.
 
 - The first save of a project with one asks first. On **Convert and save** the number of this one project goes to 7, and versions 0.0.30 and earlier refuse it from then on, and leave it alone. On no, nothing is written. Every other project stays at its number.
 - A version that does not know one of the names says so and leaves the project alone. It does not lock the project for that either.
