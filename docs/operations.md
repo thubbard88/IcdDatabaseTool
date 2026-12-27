@@ -10,7 +10,7 @@ This is evaluation software. Keep a backup that does not depend on it, and check
 |---|---|---|---|
 | Windows Server 2025, x64 | yes | 1.151.1 | yes |
 | macOS 26, Apple silicon | yes | 1.151.1 | yes |
-| Ubuntu, x64 | yes | 1.151.1 | yes, also with a real PostgreSQL 17 server |
+| Ubuntu, x64 | yes | 1.151.1 | yes, also with real PostgreSQL servers |
 
 Last run on 24 December 2026, with version 0.0.22 and the changes after it. CI repeats it for every change. In the editor the smoke test installs the package, opens a folder, uses the commands by keyboard, opens every screen, edits, saves, and reloads the window.
 
@@ -19,7 +19,7 @@ Not verified, so not claimed:
 - **Positron.** Downloading it means accepting its licence agreement and privacy policy, which a person has to do. The job in `.github/workflows/positron.yml` is started by hand for that reason, and has not been run yet.
 - Windows 10 and 11 themselves (Windows Server 2025 has the same basis as 11), Intel Macs, and any system on ARM other than macOS.
 - Folders on a network drive or kept in step by a cloud service, and remote windows such as WSL, SSH and containers.
-- PostgreSQL versions other than 17.
+- PostgreSQL versions other than 16, 17 and 18. The whole set of tests runs on 17, and the storage tests on 16 and 18 too.
 - Screen readers.
 
 ## Upgrade

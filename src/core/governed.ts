@@ -16,6 +16,8 @@ import { namesOf, unmarkText } from './stored/names';
 /** Where the database has an older form of the protection. Everything goes on as before. */
 export const UPDATE_DUE = 'An update of the protection is there. The administrator of the database runs it, with the script of "icd-workbench govern update". Until then everything works as before.';
 export const PROTECTED = 'This project is protected against changes by users: since it is governed, only the server records commits, approvals, releases and accepted warnings, each with the account that did it. The database administrator can still change everything.';
+/** Beside the last number of the audit history, which the files of a release hold. */
+export const AUDIT_KEPT = 'Keep the files outside the database: held against them, a later change of its records shows.';
 /** Beside a name that the server put there. */
 export const ACCOUNT = '(account checked by the server)';
 /** Beside any other name in a governed project: a typed name, also that of who last changed something. */

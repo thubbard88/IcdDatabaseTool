@@ -68,7 +68,7 @@ function Workflow() {
           // Without the accepted warnings that are not saved: the server refuses a release that names one.
           const got = releaseAct({ ...project, dispositions: saved.dispositions }, draft.candidate, draft.label, governed, new Date().toISOString());
           if ('error' in got) return got.error;
-          releaseGuide.patch({ results: undefined, writing: undefined });
+          releaseGuide.patch({ results: undefined, writing: undefined, audit: undefined });
           govern(got.act, done);
           return undefined;
         },
@@ -79,7 +79,7 @@ function Workflow() {
         if (inFolder && wanted && !s.filesTo) return { ok: false, why: 'blocked', text: 'Choose a folder for the files first, or select no files.' };
         const got = applyRelease(live === seen, base, draft, around, new Date().toISOString());
         // What an earlier try left behind is not about this one.
-        if (got.ok && !governed) { releaseGuide.patch({ results: undefined, writing: undefined }); you.remember(); }
+        if (got.ok && !governed) { releaseGuide.patch({ results: undefined, writing: undefined, audit: undefined }); you.remember(); }
         return got;
       }}
     >

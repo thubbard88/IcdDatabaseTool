@@ -9,10 +9,10 @@ import { COVERAGE_RULES } from '../core/lostCoverage';
 import { readOptions } from '../core/provenance';
 import { connections, CONNECTIONS_CLASSES, EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES, simulation } from './files';
 import { govern, governUpdate } from './govern';
-import { HISTORY_COMMANDS } from './history';
+import { HISTORY_COMMANDS, markFor } from './history';
 import { namesExport, namesResolve, NAMES_CLASSES } from './names';
 import { Output } from './output';
-import { open, versionOf, type Opened } from './project';
+import { findBaseline, open, versionOf, type Opened } from './project';
 import { EXIT, exitCode, OUTCOME, Refusal, type Classes, type ExitCode, type Result } from './result';
 import { records, RECORDS_CLASSES } from './records';
 import { verify, VERIFY_CLASSES } from './verify';
@@ -97,15 +97,16 @@ export const COMMANDS: Record<string, Command> = {
     },
   },
   export: {
-    usage: 'export <folder> [--baseline <label>] [--without <file>]... [--option <name>=<value>]... [--out <folder> [--replace]]', what: 'The files of a release, or the reports of the working copy', options: { baseline: text, without: many, option: many, out: text, replace: flag }, classes: EXPORT_CLASSES, failOn: [],
+    usage: 'export <folder> [--baseline <label>] [--without <file>]... [--option <name>=<value>]... [--database <url> --project <name> [--ca <file>]] [--out <folder> [--replace]]', what: 'The files of a release, or the reports of the working copy. With --database the manifest gets the last number of the audit history of the governed project that the folder is a copy of', options: { baseline: text, without: many, option: many, database: text, project: text, ca: text, out: text, replace: flag }, classes: EXPORT_CLASSES, failOn: [],
     run: async (folder, v) => {
       // As the rows of a manifest have them, so that the files of a release can be made again from its manifest.
       const said = Object.fromEntries(all(v, 'option').map((x) => { const at = x.indexOf('='); return at < 0 ? [x, ''] : [x.slice(0, at), x.slice(at + 1)]; }));
       const { options, wrong } = readOptions(said);
       if (wrong.length) throw new Refusal(EXIT.usage, wrong.join(' '));
       if (v.option && one(v, 'baseline') === undefined) throw new Refusal(EXIT.usage, '--option is about the files of a release, so it needs --baseline.');
+      const ask = await markFor({ database: one(v, 'database'), project: one(v, 'project'), ca: one(v, 'ca'), label: one(v, 'baseline') });
       const opened = await open(folder);
-      return { result: await exportFiles(opened, one(v, 'baseline'), options, all(v, 'without'), await outputOf(v, folder)), opened, version: madeOf(v, opened) };
+      return { result: await exportFiles(opened, one(v, 'baseline'), options, all(v, 'without'), await outputOf(v, folder), ask && (() => ask(findBaseline(opened, one(v, 'baseline')!)))), opened, version: madeOf(v, opened) };
     },
   },
   records: {

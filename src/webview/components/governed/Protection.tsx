@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { Answers, Governed, HeldRight, RightName } from '../../../core/model/governed';
+import { inFileName } from '../../../core/baselines';
 import { eventText, heldText, manageBlocker, PROTECTED, refusalText, RIGHTS, rightText, rolesProblem, RULES_END, selfApprovalText, TAKE_AWAY_ENDS, UPDATE_DUE } from '../../../core/governed';
 import { leaving } from '../../lib/openEdits';
 import { localMinute } from '../../../core/day';
+import { saveFile } from '../../lib/saveFile';
 import { Go } from '../../lib/router';
 import { list } from '../../../core/routing';
 import { useProject } from '../../model/store';
@@ -210,8 +212,31 @@ function Logs() {
         <ChipGroup<Tab> label="Show" options={[{ value: 'events', label: 'Events' }, { value: 'refusals', label: 'Refused' }]} value={tab} onChange={setTab} />
         {tab === 'refusals' && <p className="secondary" style={{ fontSize: 13 }}>Attempts that were refused. A refusal can be missing here: somebody with SQL can undo it.</p>}
         <Log key={tab} about={tab} />
+        <ExportHistory />
       </div>
     </Panel>
+  );
+}
+
+/** The same file as from the command line tool, which can check it later. */
+function ExportHistory() {
+  const { inquire, source } = useProject();
+  const [state, setState] = useState<{ busy?: true; failed?: string }>({});
+  const go = async () => {
+    setState({ busy: true });
+    try {
+      saveFile(`${inFileName(source.name ?? 'project')}-audit.json`, await inquire({ about: 'history' }), 'application/json');
+      setState({});
+    } catch (e) {
+      setState({ failed: (e as Error).message });
+    }
+  };
+  return (
+    <div>
+      <button type="button" className="btn" disabled={state.busy} onClick={() => void go()}>Export the audit history</button>
+      <p className="secondary" style={{ fontSize: 13 }}>All events and refusals in one file. Keep it outside the database. "icd-workbench govern verify" holds the records against it.</p>
+      {state.failed && <p className="error" role="alert">The audit history was not exported. {state.failed}</p>}
+    </div>
   );
 }
 

@@ -3,8 +3,10 @@ import { checksum } from '../core/sha256';
 import type { InstanceDesign } from '../core/instances/types';
 import type { ApprovalRecord, Baseline } from '../core/model/types';
 import { deepText, tooDeep, withStates, workingCopy, type Act } from '../core/stored/acts';
+import { auditJson, auditOf } from '../core/auditExport';
+import { historyOf } from './governedHistory';
 import { GOVERNED, GOVERNED_FROM, PROTECTION_FORMAT, TAKES_LISTS } from './postgresProtection';
-import type { Connection } from './postgresRepository';
+import type { Connection } from './connection';
 import type { Content } from '../core/stored/storedProject';
 import { sumsBefore } from '../core/stored/records';
 
@@ -121,7 +123,7 @@ export async function carryOut(c: Connection, s: Standing, act: GovernedAct, com
 /** How many of a list are given at once. */
 const PAGE = 100;
 
-export async function answerTo(c: Connection, { project }: Standing, question: Question): Promise<Answer> {
+export async function answerTo(c: Connection, { project }: Standing, question: Exclude<Question, { about: 'mark' }>, name: string): Promise<Answer> {
   const texts = async (sql: string) => (await c.query(sql, [project])).rows.map((r) => r.x as string);
   /** The newest before a number, one more than are given, to see whether there are any. */
   const page = async <T>(sql: string, before: number | undefined) => {
@@ -135,6 +137,7 @@ export async function answerTo(c: Connection, { project }: Standing, question: Q
       answer: (await c.query(`select json_build_object('account', r.login, 'right', r.what, 'role', r.role, 'holds', exists (select from pg_catalog.pg_roles a where a.rolname = r.login and a.oid = r.login_id)) as x
         from ${GOVERNED}.rights r where project_id = $1 order by r.login, r.what, r.role`, [project])).rows.map((r) => r.x as HeldRight),
     };
+    case 'history': return { about: 'history', answer: auditJson(auditOf(name, await historyOf(c, project), null)) };
     // What a warning said and how each earlier record was sealed is left out: a list is for reading.
     case 'events': return {
       about: 'events',

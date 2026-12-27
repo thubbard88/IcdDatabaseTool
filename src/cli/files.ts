@@ -19,6 +19,7 @@ import { sha256 } from '../core/sha256';
 import { checksOf, requirementsOf } from '../core/shared';
 import { simulationFiles } from '../core/simulation/files';
 import { withBusTypes } from '../core/protocols';
+import type { AuditSaid } from '../core/model/governed';
 import type { Project } from '../core/model/types';
 import type { Output } from './output';
 import { busRef, findBaseline, type Opened } from './project';
@@ -27,7 +28,7 @@ import { compare, EXIT, Refusal, section, type Classes, type Result } from './re
 /** `generate` and `export`: the files that Code, the reports and Prepare a baseline release make, with the same bytes. */
 
 export const GENERATE_CLASSES: Classes = { 'not-ready': 'failing' };
-export const EXPORT_CLASSES: Classes = { skipped: 'failing' };
+export const EXPORT_CLASSES: Classes = { skipped: 'failing', 'no-audit': 'failing' };
 export const CONNECTIONS_CLASSES: Classes = { 'not-ready': 'failing' };
 
 /** Written: it is in the folder now. Unchanged: it was there already. Made: nothing was to be written. */
@@ -180,7 +181,8 @@ function workingFiles(p: Project): { key: string; path: string; make: () => Uint
   ];
 }
 
-export async function exportFiles(o: Opened, label: string | undefined, options: ReleaseOptions, without: string[], out: Output | undefined): Promise<Result> {
+export async function exportFiles(o: Opened, label: string | undefined, options: ReleaseOptions, without: string[], out: Output | undefined, ask?: () => Promise<AuditSaid>): Promise<Result> {
+  let audit: AuditSaid | undefined;
   const known = (keys: string[]) => { const odd = without.filter((k) => !keys.includes(k)); if (odd.length) throw new Refusal(EXIT.usage, `There is no file ${odd.map((k) => `"${k}"`).join(', ')} to leave out. There is ${keys.join(', ')}.`); };
   const files: (Made & { key: string })[] = [];
   let folder: string | null = null;
@@ -198,7 +200,7 @@ export async function exportFiles(o: Opened, label: string | undefined, options:
     const results: Results = await writeRelease(b, all, without, {}, async (path, content) => {
       put.set(path, { state: out ? await out.put(`${folder}/${path}`, content) : 'made', bytes: content.length });
       return { outcome: 'saved' };
-    }, () => {}, options);
+    }, () => {}, options, ask && (async () => (audit = await ask())));
     for (const { key, path } of [...all, { key: MANIFEST, path: MANIFEST }]) {
       const r = results[key];
       const at = put.get(path);
@@ -206,11 +208,12 @@ export async function exportFiles(o: Opened, label: string | undefined, options:
     }
   }
   files.sort((a, b) => compare(a.path, b.path));
+  const none = audit && 'missing' in audit ? audit : undefined;
   const count = (state: Made['state']) => files.filter((f) => f.state === state).length;
   return {
-    data: { folder, files, summary: { made: files.filter((f) => f.sha256).length, skipped: count('skipped'), leftOut: count('left out'), failed: count('failed') } },
-    text: [...section(folder ? `Files in ${folder}` : 'Files', fileLines(files)), ...unwritten(out), '', `${plural(files.filter((f) => f.sha256).length, 'file')} made, ${count('skipped')} skipped, ${count('left out')} left out, ${count('failed')} failed.`],
-    counts: { skipped: count('skipped') },
+    data: { folder, files, ...(ask ? { audit: audit ?? null } : {}), summary: { made: files.filter((f) => f.sha256).length, skipped: count('skipped'), leftOut: count('left out'), failed: count('failed') } },
+    text: [...section(folder ? `Files in ${folder}` : 'Files', fileLines(files)), ...section('Audit history', !audit ? [] : 'missing' in audit ? [['The number is missing, and the manifest says so.', audit.missing, audit.detail].filter(Boolean).join(' ')] : [`The manifest holds event ${audit.number}, sum ${audit.sum}. Keep the files outside the database.`]), ...unwritten(out), '', `${plural(files.filter((f) => f.sha256).length, 'file')} made, ${count('skipped')} skipped, ${count('left out')} left out, ${count('failed')} failed.`],
+    counts: { skipped: count('skipped'), 'no-audit': none ? 1 : 0 },
     fault: count('failed') > 0,
   };
 }
