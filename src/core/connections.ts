@@ -4,6 +4,7 @@ import { permits, type SeenPort } from './instances/inputPorts';
 import type { InterfaceInput, Records } from './instances/types';
 import { deviceById, devicesWith, realizationsOf, roleOf } from './lookup';
 import { once } from './once';
+import { seenAlone } from './seenAlone';
 import { endpointsOf, fitting, joins, listenersOn, sendersOn, type Endpoint } from './ports';
 import { busTypesInUse } from './protocols';
 import { verdictIn } from './expected/source';
@@ -54,13 +55,15 @@ export interface Connections {
   sent: Transmission[];
 }
 
-/** Results for one version of a project: a device has the same ports for each of its messages. */
+/** Results for one version of a project, and for each other that differs in nothing they rest on: a device has the same ports for each of its messages. */
 interface Known {
   messages: Map<string, Connections>;
   senders: Map<Device, Map<string, Endpoint[]>>;
   listeners: Map<Device, Map<string, Endpoint[]>>;
   /** Who can send each realization, by name. */
   sending: Map<Realization, readonly string[]>;
+  /** The paths to a receiver from the sources that were last asked about. */
+  between: Map<string, Map<Device, { sources: readonly Device[]; paths: Path[] }>>;
 }
 
 /** By the bus types in use as well: a version can be looked at with those of another one. */
@@ -69,7 +72,7 @@ function knownOf(p: Project): Known {
   const byTypes = known(p);
   const types = busTypesInUse();
   let k = byTypes.get(types);
-  if (!k) byTypes.set(types, (k = { messages: new Map(), senders: new Map(), listeners: new Map(), sending: new Map() }));
+  if (!k) byTypes.set(types, (k = { messages: new Map(), senders: new Map(), listeners: new Map(), sending: new Map(), between: new Map() }));
   return k;
 }
 
@@ -84,15 +87,25 @@ function portsOf(kept: Known['senders'], d: Device, bus: string, find: () => End
 /** What the records say of a path beyond the wiring: the port a transmission leaves by, and the paths that count for a receiver. */
 const chosen = once((r: Records) => ({
   ports: new Map(r.realizations.flatMap((x) => (x.port === undefined ? [] : [[x.id, x.port] as const]))),
-  bindings: new Map(r.subscriptions.flatMap((s) => (s.bindings?.length ? [[JSON.stringify([s.messageId, s.device]), s.bindings] as const] : []))),
+  bindings: bindingsIn(r),
 }));
+/** By message and then by receiver. */
+function bindingsIn(r: Records) {
+  const out = new Map<string, Map<string, NonNullable<Records['subscriptions'][number]['bindings']>>>();
+  for (const { messageId, device, bindings } of r.subscriptions) {
+    if (!bindings?.length) continue;
+    const own = out.get(messageId);
+    if (own) own.set(device, bindings); else out.set(messageId, new Map([[device, bindings]]));
+  }
+  return out;
+}
 /**
  * A copy made with `forReading` to work out delivery on. It has no records, so that no edit starts from it, but which
  * ports and paths are chosen is in them. This gives it those of the project it was made from.
  */
 export const withRecordsOf = (p: Project, copy: Project): Project => (p.records ? { ...copy, records: p.records } : copy);
 
-const bindingsOf = (p: Project, messageId: string, d: Device) => p.records && chosen(p.records).bindings.get(JSON.stringify([messageId, d.uid ?? d.id]));
+const bindingsOf = (p: Project, messageId: string, d: Device) => p.records && chosen(p.records).bindings.get(messageId)?.get(d.uid ?? d.id);
 /** Whether the paths that count for a receiver are named, so that its wiring alone does not decide. */
 export const pathsNamed = (p: Project, messageId: string, d: Device): boolean => !!bindingsOf(p, messageId, d);
 /** Whether a realization leaves by a port that is named. */
@@ -145,7 +158,8 @@ const outputs = (p: Project, k: Known, d: Device, r: Realization): Endpoint[] =>
   portsOf(k.senders, d, r.bus, () => sendersOn(p, d, r.bus)).filter((e) => sendsBy(p, d, e, r));
 
 /** Each pair of ports that takes a realization from one of these sources to this receiver: the wiring joins them, and no port or path that is named rules them out. */
-export function pairsBetween(p: Project, messageId: string, sources: readonly Device[], receiver: Device): { realization: Realization; from: Endpoint; to: Endpoint }[] {
+export function pairsBetween(project: Project, messageId: string, sources: readonly Device[], receiver: Device): { realization: Realization; from: Endpoint; to: Endpoint }[] {
+  const p = seenAlone(project);
   const k = knownOf(p);
   return realizationsOf(p, messageId).flatMap((realization) => {
     const { bus } = realization;
@@ -215,8 +229,14 @@ export function barred(p: Project, messageId: string, from: Endpoint, to: Endpoi
   return { reason: `${d.id} sends it on ${bus} by ${ports.join(' and ')} only.`, step: `Wire that port to ${bus}, or choose another for it.` };
 }
 
-/** The realizations that bring a message from any of these sources to this receiver, whatever Routing says about them. */
-export function pathsBetween(p: Project, messageId: string, sources: readonly Device[], receiver: Device): Path[] {
+/** The realizations that bring a message from any of these sources to this receiver, whatever Routing says about them. Callers share the result and must not change it. */
+export function pathsBetween(project: Project, messageId: string, sources: readonly Device[], receiver: Device): Path[] {
+  const p = seenAlone(project);
+  const { between } = knownOf(p);
+  let own = between.get(messageId);
+  if (!own) between.set(messageId, (own = new Map()));
+  const had = own.get(receiver);
+  if (had && had.sources.length === sources.length && sources.every((d, i) => d === had.sources[i])) return had.paths;
   const paths = new Map<Realization, Path>();
   for (const { realization, from, to } of pairsBetween(p, messageId, sources, receiver)) {
     const path = paths.get(realization) ?? { realization, bus: realization.bus, from: [], to: [] };
@@ -224,11 +244,14 @@ export function pathsBetween(p: Project, messageId: string, sources: readonly De
     if (!path.from.includes(from)) path.from.push(from);
     if (!path.to.includes(to)) path.to.push(to);
   }
-  return [...paths.values()];
+  const made = [...paths.values()];
+  own.set(receiver, { sources, paths: made });
+  return made;
 }
 
 /** Every connection of a message. Callers share the result and must not change it. */
-export function connectionsOf(p: Project, messageId: string): Connections {
+export function connectionsOf(project: Project, messageId: string): Connections {
+  const p = seenAlone(project);
   const k = knownOf(p);
   const have = k.messages.get(messageId);
   if (have) return have;
@@ -260,7 +283,8 @@ export const receiversOf = (p: Project, r: Realization): string[] =>
 export const isSent = (p: Project, r: Realization): boolean => connectionsOf(p, r.messageId).sent.some((x) => isOf(r)(x) && x.senders.length > 0);
 
 /** Everyone who can send this realization, by name. Of two devices with one name the first counts, as in deviceById. Callers share the result and must not change it. */
-export function sendersOf(p: Project, r: Realization): readonly string[] {
+export function sendersOf(project: Project, r: Realization): readonly string[] {
+  const p = seenAlone(project);
   const { sending } = knownOf(p);
   let names = sending.get(r);
   if (!names) sending.set(r, (names = devicesWith(p, r.messageId, 'P').map((d) => d.id).filter((id) => sentBy(p, r.messageId, id).some((x) => isOf(r)({ realization: x })))));
@@ -268,7 +292,8 @@ export function sendersOf(p: Project, r: Realization): readonly string[] {
 }
 
 /** The realizations a device sends a message with. */
-export function sentBy(p: Project, messageId: string, device: string): Realization[] {
+export function sentBy(project: Project, messageId: string, device: string): Realization[] {
+  const p = seenAlone(project);
   const d = deviceById(p, device);
   if (!d || roleOf(p, messageId, device) !== 'P') return [];
   const k = knownOf(p);

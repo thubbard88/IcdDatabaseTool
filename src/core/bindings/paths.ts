@@ -4,6 +4,7 @@ import { devicesWith, messagesAt, realizationsOf, roleOf } from '../lookup';
 import { once } from '../once';
 import { endpointsOf, portLabel, receives, sends, wiringFaults, type Endpoint } from '../ports';
 import { withBusTypes } from '../protocols';
+import { seenAlone } from '../seenAlone';
 import { subscriptionOf, takesOpen } from '../sources';
 import { designAlone } from './designAlone';
 import { carriersOf, portId } from './resolve/routes';
@@ -94,6 +95,21 @@ interface OfLru {
   byKey: Map<string, SignalPath>;
 }
 
+const carried = once((_p: Project) => new Map<Device, Map<string, SignalPath[]>>());
+/** The paths of each value of one LRU. They rest on the connections alone, so an edit of a signal or a name leaves them. */
+function pathsOfValues(project: Project, device: Device, values: Value[]): ValuePaths[] {
+  const p = seenAlone(project);
+  const all = carried(p);
+  let own = all.get(device);
+  if (!own) all.set(device, (own = new Map()));
+  return values.map((value) => {
+    const key = `${value.key} ${value.messages.map((m) => m.id).join(' ')}`;
+    let paths = own.get(key);
+    if (!paths) own.set(key, (paths = pathsOf(p, { ...value, signalId: value.signal.id })));
+    return { value, paths };
+  });
+}
+
 const known = once((_p: Project) => new Map<Device, OfLru>());
 function ofLru(project: Project, lru: string): OfLru | undefined {
   const { p } = read(project);
@@ -102,7 +118,7 @@ function ofLru(project: Project, lru: string): OfLru | undefined {
   const all = known(p);
   let own = all.get(device);
   if (!own) {
-    const values = withBusTypes(p.busTypes, () => valuesOfDevice(p, device).map((value) => ({ value, paths: pathsOf(p, { ...value, signalId: value.signal.id }) })));
+    const values = withBusTypes(p.busTypes, () => pathsOfValues(p, device, valuesOfDevice(p, device)));
     own = { values, bySignal: new Map(), byValue: new Map(), byKey: new Map() };
     for (const x of values) {
       const same = own.bySignal.get(x.value.signal.id);

@@ -25,21 +25,25 @@ export function limitsText(signals: readonly Signal[], i: Limits): string {
 
 const readers = once((p: Project) => {
   const revisions = new Map(p.records?.interfaces.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
-  // By name: what is read goes by it.
-  const inputs = new Map<string, { input: InterfaceInput; revision: InterfaceRevision }>();
+  // By message, and then by name of the LRU: what is read goes by it.
+  const inputs = new Map<string, Map<string, { input: InterfaceInput; revision: InterfaceRevision }>>();
   const names = new Map(p.devices.map((d) => [d.uid ?? d.id, d]));
   for (const s of p.records?.subscriptions ?? []) {
     const d = names.get(s.device);
     const revision = revisions.get(d?.interfaceRevision ?? '');
     const input = revision?.inputs.find((i) => i.id === s.input);
-    if (d && input) inputs.set(`${s.messageId} ${d.id}`, { input, revision: revision! });
+    if (!d || !input) continue;
+    const own = inputs.get(s.messageId);
+    if (own) own.set(d.id, { input, revision: revision! }); else inputs.set(s.messageId, new Map([[d.id, { input, revision: revision! }]]));
   }
   return inputs;
 });
 
 /** The input at which an LRU reads a message, by the name of the LRU. Undefined where no interface says it. */
-export const inputAt = (p: Project, messageId: string, receiver: string): { input: InterfaceInput; revision: InterfaceRevision } | undefined =>
-  readers(p).get(`${messageId} ${deviceById(p, receiver)?.id ?? receiver}`);
+export function inputAt(p: Project, messageId: string, receiver: string): { input: InterfaceInput; revision: InterfaceRevision } | undefined {
+  const own = readers(p).get(messageId);
+  return own?.get(deviceById(p, receiver)?.id ?? receiver);
+}
 
 /** The slowest rate that is enough for a signal at a receiver, and whether it is a figure of the unit itself. */
 export function neededRate(p: Project, messageId: string, receiver: string, s: Signal): { hz?: number; own: boolean } {
@@ -82,6 +86,8 @@ export const receiversOn = (p: Project, r: Realization): string[] => connections
 /** What a transmission has to give a signal, for all whom it reaches. */
 export const neededOn = (p: Project, r: Realization) => {
   const to = receiversOn(p, r);
+  // Where none of them has a need of its own, each signal is needed as it is.
+  if (!to.some((d) => inputAt(p, r.messageId, d))) return (s: Signal): Needed => ({ signal: s, rateBy: [], stepBy: [] });
   return (s: Signal): Needed => neededBy(p, r.messageId, to, s);
 };
 /** "that FCC-A needs by its own description" */

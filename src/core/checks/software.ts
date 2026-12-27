@@ -5,7 +5,7 @@ import { bindingsInUse } from '../bindings/follow';
 import { placeRecords } from '../bindings/paths';
 import { builtHeader, codegenBuses, frameNames, sameInCode, sameInCodeText } from '../codegen';
 import { codeNameFaults, enumClashes } from '../codeNameChecks';
-import { countsPaths, coverage, pathCover } from '../coverage';
+import { counted, countsPaths, pathCover } from '../coverage';
 import { signalVariables } from '../discreteVariables';
 import { messagesAt } from '../lookup';
 import { screenOf } from '../protocols';
@@ -44,11 +44,12 @@ export const unmapped = rule({
   check: ({ p }) => {
     const flightSoftware = allTargets(p).find((t) => t.id === BUILT_IN_TARGETS[0].id)!.name;
     return { findings: p.devices.flatMap((d): Finding[] => {
-      const c = coverage(p, d.id);
+      const all = pathCover(p, d.id);
+      const c = counted(all);
       return c.mapped > 0 && c.mapped < c.total ? [finding('unmapped', d.id, {
         // "Signals" while each has one path, as it has always said.
-        item: d.id, level: 'Warning', text: `${c.total - c.mapped} of ${c.total} ${countsPaths(p, d.id) ? 'paths' : 'signals'} are not mapped to ${flightSoftware}.`, where: 'software', devices: [d.id],
-        evidence: pathCover(p, d.id).filter((x) => !x.mapping).map((x) => x.signalId).sort().join(', '),
+        item: d.id, level: 'Warning', text: `${c.total - c.mapped} of ${c.total} ${countsPaths(p, d.id, c.total) ? 'paths' : 'signals'} are not mapped to ${flightSoftware}.`, where: 'software', devices: [d.id],
+        evidence: all.filter((x) => !x.mapping).map((x) => x.signalId).sort().join(', '),
         targets: [{ label: d.id, action: 'Open', screen: 'software', param: d.id, target: { show: 'fill' } }],
       })] : [];
     }) };
