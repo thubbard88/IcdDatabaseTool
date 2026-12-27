@@ -23,6 +23,7 @@ export function AssessmentStep({ base, against, unsaved, saved = base, governed 
   const report = checksOf(base);
   const health = useMemo(() => withBusTypes(base.busTypes, () => healthOf(base, report, deliveriesOf(base))), [base, report]);
   const sorted = useMemo(() => sortFindings(report, base.dispositions), [report, base.dispositions]);
+  const listed = evaluation?.reasons.filter((r) => r.rule === 'open').length ?? 0;
   const before = baselineDesign(base, against);
   const { errors, warnings, reopened } = tally(sorted);
   const earlier = new Set(sorted.stale.map((x) => x.finding.id));
@@ -37,7 +38,9 @@ export function AssessmentStep({ base, against, unsaved, saved = base, governed 
           {errors ? `${plural(errors, 'error')} open. An error always blocks a release.` : 'No error is open, so nothing here blocks the release.'}{warnings > 0 && ` ${plural(warnings, 'open warning')} ${warnings === 1 ? 'does' : 'do'} not block it, but ${warnings === 1 ? 'is' : 'are'} recorded in it.`}
         </p>
         )}
-        {evaluation && <>{unsaved}<Reasons evaluation={evaluation} project={base} step={2} /></>}
+        {evaluation && <>{unsaved}<Reasons evaluation={evaluation} project={base} step={2} />
+          {listed > 0 && report.unassessed.length > listed && <p style={{ fontSize: 13 }}>Checks counts {report.unassessed.length} that are not assessed. Those that say the same are one line here, so there are {listed} lines.</p>}
+        </>}
         <Panel title="What has been verified" note="Select a count to see what is in it, with its evidence"><HealthCounts health={health} /></Panel>
         {/* With a release policy each of these is among its reasons above, and is listed once. */}
         {before && evaluation?.base?.label !== against && <LostCoverage key={against} readOnly always before={before} since={`baseline ${against}`} project={base} />}

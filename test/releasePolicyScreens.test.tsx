@@ -17,6 +17,7 @@ import { releaseGuide } from '../src/webview/lib/prepareReleaseSession';
 import { navigate, parseHash } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { fromFiles, toFiles } from './present';
+import { puffin } from './puffin';
 import { releasable } from './releaseFixture';
 import { complete } from './simulinkFixture';
 
@@ -113,6 +114,15 @@ describe('the reasons in Prepare a baseline release', () => {
     expect(screen.getAllByRole('button', { name: /^Accept warning for / }).length).toBeGreaterThan(0);
     press('Back to the draft');
     expect(screen.getByRole('heading', { name: 'Blocks the release' })).toBeTruthy();
+  });
+
+  it('has one line for what is not assessed for the same reason, and says how many Checks counts', async () => {
+    const p = setReleasePolicy(await puffin(), 'controlled');
+    render(<ProjectProvider initial={p}><AssessmentStep base={p} against="" /></ProjectProvider>);
+    const lines = evaluateRelease(p).reasons.filter((r) => r.rule === 'open').length;
+    const all = checksOf(p).unassessed.length;
+    expect(all).toBeGreaterThan(lines);
+    expect(page()).toContain(`Checks counts ${all} that are not assessed. Those that say the same are one line here, so there are ${lines} lines.`);
   });
 
   it('are not there, and the step reads as before, without a policy', () => {
