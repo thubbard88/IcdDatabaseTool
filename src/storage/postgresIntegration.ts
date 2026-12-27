@@ -56,8 +56,9 @@ export function fromIntegrationRows(rows: IntegrationRow[]): { lists: Content; n
 
 /**
  * The rows for the lists of this content. The row of the format is made with the first of them, stays, and rises as in a
- * folder. With one exception: it goes down again when the last list of names is removed, because the protection of a
- * governed project (postgresProtection.ts) takes no number above 2, and the project could never be governed otherwise.
+ * folder. With one exception: it goes down again when the last list of names is removed, because form 1 of the
+ * protection (postgresProtection.ts) takes no number above 2, and the project could never be governed there otherwise. The
+ * protection from form 2 on holds a governed project to the same: no other step down.
  */
 export function toIntegrationRows(content: Content, stored: IntegrationRow[]): IntegrationRow[] {
   const rows = INTEGRATION_KEYS.flatMap((key) => {

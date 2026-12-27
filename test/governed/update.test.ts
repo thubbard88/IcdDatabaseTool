@@ -6,9 +6,11 @@ import { protectionUpdateScript } from '../../src/storage/postgresMoveOver';
 import { protectionForms } from '../../src/storage/postgresProtection';
 import type { Connection } from '../../src/storage/postgresRepository';
 import { SCHEMA } from '../../src/storage/postgresTables';
+import { removeSymbolList, setSymbolList } from '../../src/webview/lib/bindings/edit';
 import { commitChanges, pendingChanges } from '../../src/webview/lib/changes';
 import { changeId } from '../../src/webview/lib/diff';
 import { discreteVariables, withDiscreteName } from '../../src/webview/lib/discreteVariables';
+import { made } from '../integrationFixture';
 import { hasReal } from '../postgresServer';
 import { checked, postgresRepository } from '../present';
 import { releasable } from '../releaseFixture';
@@ -41,6 +43,11 @@ describe.skipIf(!hasReal)('a governed project whose protection is brought up to 
     all.push(await s.server.sql(`select number, sum, data::text from icd_governed.events where action <> 'protected' order by project_id, number`));
     return all;
   };
+  const integration = async () => (await s.server.sql(`select x::text as x from ${SCHEMA}.integration_records x where project_id = $1 order by 1`, [id])).map((r) => r.x as string);
+  const number = async () => Number((await s.server.sql(`select data ->> 'format' as n from ${SCHEMA}.integration_records where project_id = $1 and kind = 'format'`, [id]))[0].n);
+  const withList = (p: Project, target: string, names: string[]) => made(setSymbolList(p, { id: target, file: 'build.csv', read: '2026-01-02T03:04:05.000Z', symbols: names.map((x) => ({ name: x })) })).project;
+  /** A row with SQL of one's own. */
+  const put = (who: Who, kind: string, record: string, data: object) => s.at[who].query(`insert into ${SCHEMA}.integration_records (project_id, kind, id, data) values ($1, $2, $3, $4) on conflict (project_id, kind, id) do update set data = excluded.data`, [id, kind, record, JSON.stringify(data)]);
   const sound = async () => [(await s.rows('eve', 'select icd_governed.problems($1) as x', [id])).map((r) => r.x), (await s.rows('eve', 'select icd_governed.verify($1) as x', [id])).map((r) => r.x)];
   const counting = async () => (await load('eve')).governed!.approvals.filter((a) => a.counts).map((a) => a.role).sort();
 
@@ -66,6 +73,16 @@ describe.skipIf(!hasReal)('a governed project whose protection is brought up to 
     expect(await why(s.at.ann.query(`insert into ${SCHEMA}.software_mappings (project_id, record, copy, position, data) values ($1, $2, 0, 1, $3)`, row))).not.toBe('done');
     expect(await why(s.at.ann.query(`update ${SCHEMA}.projects set format = 1006 where id = $1`, [id]))).not.toBe('done');
     expect(await kept()).toEqual(before);
+  });
+
+  it('takes no list of names before, and says what to do', async () => {
+    const before = [await kept(), await integration()];
+    const was = await load('ann');
+    expect(was.governed!.oldRules).toBe(true);
+    const said = await why(open('ann').save(withList(was.project, 'ICD-TGT-0001', ['a']), was.revision));
+    expect(said).toMatch(/^Nothing was written\..*does not take lists of names.*icd-workbench govern update.*Your edits are still in the workbench\.$/);
+    expect(await why(put('ann', 'format', 'integration', { format: 3 }))).toContain('could not read');
+    expect([await kept(), await integration()]).toEqual(before);
   });
 
   it('is changed by an administrator alone', async () => {
@@ -98,6 +115,59 @@ describe.skipIf(!hasReal)('a governed project whose protection is brought up to 
     expect(await sound()).toEqual([[], []]);
     expect(await s.events(id, 'protected')).toContainEqual(expect.objectContaining({ protection: 2 }));
   }, 30_000);
+
+  it('takes lists of names afterwards, changes and removes them, and touches no approval, release or sum with it', async () => {
+    const [before, approvals, none] = [await kept(), await counting(), await integration()];
+    expect(approvals).toEqual(['Safety', 'Systems']);
+    const [ONE, TWO] = ['ICD-TGT-0001', 'ICD-TGT-0002'];
+    const does = async (who: Who, change: (p: Project) => Project) => { const was = await load(who); return open(who).save(change(was.project), was.revision); };
+    const same = async () => { expect(await kept()).toEqual(before); expect(await counting()).toEqual(approvals); expect(await sound()).toEqual([[], []]); };
+    expect((await load('ann')).governed!.oldRules).toBeUndefined();
+
+    await does('ann', (p) => withList(withList(p, ONE, ['a', 'b']), TWO, ['s']));
+    expect((await s.server.sql(`select saved_by from ${SCHEMA}.projects where id = $1`, [id]))[0].saved_by).toBe(s.as('ann'));
+    expect([await number(), (await load('eve')).project.symbolLists!.map((x) => x.symbols.length)]).toEqual([3, [2, 1]]);
+    await same();
+    await does('bob', (p) => withList(p, ONE, ['c']));
+    expect((await s.server.sql(`select saved_by from ${SCHEMA}.projects where id = $1`, [id]))[0].saved_by).toBe(s.as('bob'));
+    await same();
+
+    // Whoever may only read, approve or release writes none, neither through the workbench nor past it.
+    const held = await integration();
+    const list = (more = {}) => ({ id: ONE, file: 'b.csv', read: '2026-01-02', symbols: [{ name: 'x' }], ...more });
+    for (const who of ['eve', 'rita', 'max'] as const) {
+      expect(await why(does(who, (p) => withList(p, ONE, ['mine'])))).toContain('no right to edit');
+      expect(await why(put(who, 'symbolList', ONE, list()))).not.toBe('done');
+      expect(['denied', 0]).toContain(await s.attempt(who, `delete from ${SCHEMA}.integration_records where project_id = $1`, [id]));
+    }
+    // What makes no sense is refused, and so is a number that does not fit what is there.
+    for (const data of [list({ more: 1 }), list({ symbols: [{ name: 'x', access: 'rw' }] }), list({ symbols: [{ name: 'x', more: 1 }] }), list({ id: TWO }), { ...list(), file: undefined }]) expect(await why(put('ann', 'symbolList', ONE, data))).toContain('could not read');
+    for (const n of [2, 1]) expect(await why(put('ann', 'format', 'integration', { format: n }))).toContain('needs integration data in format 3');
+    expect(await why(put('ann', 'format', 'integration', { format: 4 }))).toContain('could not read');
+    expect(await why(s.at.ann.query(`delete from ${SCHEMA}.integration_records where project_id = $1 and kind = 'format'`, [id]))).toContain('does not go back');
+    expect(await why(s.at.ann.query(`update ${SCHEMA}.integration_records set id = 'x' where project_id = $1 and kind = 'format'`, [id]))).not.toBe('done');
+    expect(await integration()).toEqual(held);
+
+    // One list left keeps the number, and the last one lets it go.
+    await does('ann', (p) => removeSymbolList(p, TWO).project!);
+    expect(await number()).toBe(3);
+    await does('ann', (p) => removeSymbolList(p, ONE).project!);
+    expect(await number()).toBe(1);
+    expect((await integration()).filter((x) => !x.includes('"format"'))).toEqual(none.filter((x) => !x.includes('"format"')));
+    expect(await why(put('ann', 'symbolList', ONE, list()))).toContain('format 3');
+
+    // Not below 2 while a binding says its path, and never down from 2.
+    const device = (await load('ann')).project.devices[0].uid!;
+    const binding = { id: 'ICD-BND-900001', target: ONE, device, signalId: 'ICD-SIG-0611', path: 'a', unassigned: true };
+    await put('ann', 'format', 'integration', { format: 3 });
+    await put('ann', 'signalBinding', binding.id, binding);
+    expect(await why(put('ann', 'format', 'integration', { format: 1 }))).toContain('does not go back');
+    await put('ann', 'format', 'integration', { format: 2 });
+    await s.at.ann.query(`delete from ${SCHEMA}.integration_records where project_id = $1 and kind = 'signalBinding' and id = $2`, [id, binding.id]);
+    expect(await why(put('ann', 'format', 'integration', { format: 1 }))).toContain('does not go back');
+    expect(await number()).toBe(2);
+    await same();
+  }, 60_000);
 
   it('takes the variable afterwards from who may edit, with a commit, approvals and a release, and from nobody else', async () => {
     const seen = await load('eve');

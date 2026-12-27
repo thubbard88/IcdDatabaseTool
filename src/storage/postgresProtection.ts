@@ -43,8 +43,8 @@ const listed = (key: string) => (shapeOf(key) as { list: unknown }).list;
 const SHAPES = once({
   closed: RECORD_PARTS, needed: STORED_KEYS.filter((k) => !isOptional(k)), design: INSTANCE_KEYS,
   tables: Object.fromEntries(Object.entries(TABLES).map(([k, { table, form }]) => [k, { table, form }])),
-  parts: Object.fromEntries([...new Set([...STORED_KEYS, ...Object.keys(TABLES)])].filter((k) => k !== 'baselines' && k !== 'symbolLists').map((k) => [k, shapeOf(k)])),
-  integration: { target: listed('targets'), signalBinding: listed('signalBindings'), configuration: listed('configurations') },
+  parts: Object.fromEntries([...new Set([...STORED_KEYS, ...Object.keys(TABLES)])].filter((k) => k !== 'baselines').map((k) => [k, shapeOf(k)])),
+  integration: { target: listed('targets'), signalBinding: listed('signalBindings'), configuration: listed('configurations'), symbolList: listed('symbolLists') },
   validation: VALIDATION, releases: RELEASES,
 });
 /** The tables of today, made beside those that are there. */
@@ -54,11 +54,19 @@ const REFERENCE = STEPS.join('\n').replaceAll(SCHEMA, 'icd_expected');
 const PART_READS = `case x.kind when 'value' then known -> 'parts' -> x.name is null and icd_governed.sound(x.value) or icd_governed.readable(x.value, known -> 'parts' -> x.name)
           else x.kind is not distinct from known -> 'tables' -> x.name ->> 'form' end`;
 const ROW_READS = `icd_governed.readable(case t.form when 'map' then json_build_object(x.record, x.data) when 'revised' then json_build_array(json_build_object('id', x.data -> 'of', 'revisions', json_build_array(x.data -> 'revision'))) else json_build_array(x.data) end, known -> 'parts' -> t.key)`;
-/** The format of integration data that form 1 of the protection takes. A database keeps that SQL, so this is not the newest one. */
-const PROTECTED_INTEGRATION_FORMAT = 2;
-const INTEGRATION_READS = `case x.kind
-        when 'format' then coalesce(x.data ->> 'format' ~ '^[1-9][0-9]{0,8}$' and json_typeof(x.data -> 'format') = 'number' and (x.data ->> 'format')::integer <= ${PROTECTED_INTEGRATION_FORMAT} and icd_governed.sound(x.data), false)
-        else known -> 'integration' -> x.kind is null and icd_governed.sound(x.data) or x.data ->> 'id' is not distinct from x.id and icd_governed.readable(x.data, known -> 'integration' -> x.kind) end`;
+/** The numbers a row of integration data may give as its format. */
+const FORMAT_READS = (most: number) => `coalesce(x.data ->> 'format' ~ '^[1-9][0-9]{0,8}$' and json_typeof(x.data -> 'format') = 'number' and (x.data ->> 'format')::integer <= ${most} and icd_governed.sound(x.data), false)`;
+const KIND_READS = `known -> 'integration' -> x.kind is null and icd_governed.sound(x.data) or x.data ->> 'id' is not distinct from x.id and icd_governed.readable(x.data, known -> 'integration' -> x.kind)`;
+/** Whether a row of integration_records can be read. As with SHAPES_1, what form 1 says is never changed. */
+const INTEGRATION_READS_1 = `case x.kind
+        when 'format' then ${FORMAT_READS(2)}
+        else ${KIND_READS} end`;
+/** Form 2 also takes lists of names (#339), and with them format 3. A list has a size and no field that is not known. */
+const INTEGRATION_READS_2 = `case x.kind
+        when 'format' then x.id = 'integration' and ${FORMAT_READS(3)}
+        when 'symbolList' then case when length(x.data::text) > ${LIMITS.list} or x.data ->> 'id' is distinct from x.id or not icd_governed.readable(x.data, known -> 'integration' -> x.kind) then false
+          else x.data::jsonb - '{id,file,read,symbols}'::text[] = '{}' and not exists (select from json_array_elements(x.data -> 'symbols') s where s::jsonb - '{name,type,access}'::text[] <> '{}') end
+        else ${KIND_READS} end`;
 /**
  * How a script for an administrator begins. Whoever made the tables may have left something in the database that runs as soon as an
  * administrator names it, so names of the server are looked for in the server alone, and nothing is read or called before it is known
@@ -148,6 +156,99 @@ begin
       union all select 'baselines', record, copy, data from icd_workbench.baselines where project_id = p
       union all select 'approval_records', record, copy, data from icd_workbench.approval_records where project_id = p
       union all select 'dispositions', record, copy, data from icd_workbench.dispositions where project_id = p) o) as earlier) x));
+end $$;`;
+
+const UNREADABLE = (verb: Verb, reads: string) => String.raw`${verb} function icd_governed.unreadable(p bigint) returns text language plpgsql stable set search_path = pg_catalog, pg_temp as $$
+declare
+  known jsonb := icd_governed.shapes();
+  t record;
+  bad text;
+begin
+  select format('the part "%s" of the project', x.name) into bad from icd_workbench.project_parts x where x.project_id = p and not ${PART_READS} limit 1;
+  if bad is not null then return bad; end if;
+  for t in select k.key, k.value ->> 'table' as held, k.value ->> 'form' as form from jsonb_each(known -> 'tables') k order by k.key loop
+    -- The name of a release is in its row twice. A place far out would leave no room before it for the next one.
+    execute format($q$select x.record from icd_workbench.%I x cross join (select $2 as key, $3 as form) t cross join (select $4 as known) k where x.project_id = $1
+      and not (abs(x.position) < 1e15 and case when t.key = 'baselines' then x.record is not distinct from x.data ->> 'label'
+        and icd_governed.readable(x.data, known -> 'releases' -> case when json_typeof(x.data -> 'format') = 'number' and (x.data ->> 'format')::numeric >= 4 then 'now' else 'before' end) else ${ROW_READS} end) order by x.record limit 1$q$, t.held)
+      into bad using p, t.key, t.form, known;
+    if bad is not null then return format('the row "%s" of the table %s', bad, t.held); end if;
+  end loop;
+  select format('the row "%s" of the table integration_records', x.id) into bad from icd_workbench.integration_records x where x.project_id = p and not ${reads} limit 1;
+  if bad is not null then return bad; end if;
+  -- One that a release could name and would not find.
+  select format('the row "%s" of the table dispositions', x.record) into bad from icd_workbench.dispositions x where x.project_id = p and (x.record is distinct from x.data ->> 'finding'
+    or x.copy <> 0 and not exists (select from icd_workbench.dispositions y where y.project_id = p and y.record = x.record and y.copy = 0)) limit 1;
+  if bad is not null then return bad; end if;
+  bad := icd_governed.twice(p);
+  return case when bad is not null then format('the LRU "%s", which is there twice, in the table devices', bad) end;
+end $$;`;
+const WROTE_INTEGRATION_1 = `    elsif tg_op = 'DELETE' then null;
+    elsif tg_table_name = 'integration_records' then
+      select x.id into bad from arrived x where x.project_id = p and not ${INTEGRATION_READS_1} limit 1;`;
+/** The number in the row of the format. Other kinds may have a field of that name. */
+const NUMBER_IN = (row: string) => `case when ${row}.kind = 'format' then (${row}.data ->> 'format')::integer end`;
+const ROWS_OF = (row: string, kind: string) => `icd_workbench.integration_records ${row} where ${row}.project_id = p and ${row}.kind = '${kind}'`;
+/**
+ * In form 2 the format also goes with what is there: a list of names needs 3, and the number only goes down from 3, once no list is
+ * left, and not below 2 while a signal binding says where it belongs (`saysPath`). Its row is not taken away or renamed.
+ */
+const WROTE_INTEGRATION_2 = `    elsif tg_table_name = 'integration_records' then
+      if tg_op <> 'DELETE' then
+        select x.id into bad from arrived x where x.project_id = p and not ${INTEGRATION_READS_2} limit 1;
+        if bad is null and exists (select from ${ROWS_OF('l', 'symbolList')}) and not exists (select from ${ROWS_OF('f', 'format')} and ${NUMBER_IN('f')} >= 3) then
+          raise exception 'A list of names needs integration data in format 3.' using errcode = '22023';
+        end if;
+      end if;
+      -- By itself: with an insert there is no table "changed" to ask.
+      if bad is null and tg_op <> 'INSERT' then
+        if exists (select from changed x where x.project_id = p and x.kind = 'format' and not exists (select from ${ROWS_OF('f', 'format')} and f.id = x.id
+          and (${NUMBER_IN('f')} >= ${NUMBER_IN('x')} or ${NUMBER_IN('x')} = 3 and not exists (select from ${ROWS_OF('l', 'symbolList')})
+            and (${NUMBER_IN('f')} = 2 or not exists (select from ${ROWS_OF('b', 'signalBinding')} and coalesce(b.data -> 'frameId', b.data -> 'port', b.data -> 'unassigned', b.data -> 'discreteId') is not null))))) then
+          raise exception 'The format of the integration data does not go back while something in it needs it.' using errcode = '22023';
+        end if;
+      end if;
+    elsif tg_op = 'DELETE' then null;`;
+const WROTE = (verb: Verb, integration: string) => String.raw`${verb} function icd_governed.wrote() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+declare
+  touched bigint[] := '{}';
+  p bigint;
+  known jsonb := icd_governed.shapes();
+  bad text;
+begin
+  if tg_op <> 'INSERT' then touched := touched || (select coalesce(array_agg(distinct project_id), '{}') from changed); end if;
+  if tg_op <> 'DELETE' then touched := touched || (select coalesce(array_agg(distinct project_id), '{}') from arrived); end if;
+  if touched = '{}' then return null; end if;
+  perform from icd_workbench.projects where id = any (touched) order by id for share;
+  for p in select g.project_id from icd_governed.projects g where g.project_id = any (touched) order by g.project_id for share loop
+    if tg_argv[0] = 'closed' then raise exception '% of % is not allowed: these records stay as they are.', tg_op, tg_table_name using errcode = '42501'; end if;
+    if icd_governed.may(p, 'edit') is not true then raise exception 'This account may not edit this project.' using errcode = '42501'; end if;
+    if tg_table_name = 'project_parts' then
+      if tg_op <> 'INSERT' then select x.name into bad from changed x where x.project_id = p and known -> 'closed' @> to_jsonb(x.name) limit 1; end if;
+      if tg_op <> 'DELETE' then select coalesce(bad, (select x.name from arrived x where x.project_id = p and known -> 'closed' @> to_jsonb(x.name) limit 1)) into bad; end if;
+      if bad is not null then raise exception 'The part % of a project is not changed like this: it belongs to what is recorded.', bad using errcode = '42501'; end if;
+      select k into bad from jsonb_array_elements_text(known -> 'needed') k where not exists (select from icd_workbench.project_parts x where x.project_id = p and x.name = k) limit 1;
+      if bad is not null then raise exception 'ICD Workbench could not open the project without its part %.', bad using errcode = '22023'; end if;
+      if tg_op <> 'DELETE' then
+        select x.name into bad from arrived x where x.project_id = p and not ${PART_READS} limit 1;
+      end if;
+${integration}
+    else
+      select x.record into bad from arrived x cross join (select k.key, k.value ->> 'form' as form from jsonb_each(known -> 'tables') k where k.value ->> 'table' = tg_table_name) t where x.project_id = p
+        and not ${ROW_READS} limit 1;
+      if bad is null and tg_table_name = 'devices' then
+        bad := icd_governed.twice(p);
+        if bad is not null then raise exception 'ICD Workbench could not open the project with the LRU % in it twice.', bad using errcode = '22023'; end if;
+      end if;
+    end if;
+    if bad is not null then raise exception 'ICD Workbench could not read % in % as it is written here.', bad, tg_table_name using errcode = '22023'; end if;
+    -- Renewed also when it is there, so that a commit with an older view does not take it away.
+    if tg_argv[0] = 'author' then
+      insert into icd_governed.contributors (project_id, login_id, login) select p, oid, rolname from pg_catalog.pg_roles where rolname = session_user
+        on conflict (project_id, login_id) do update set login = excluded.login;
+    end if;
+  end loop;
+  return null;
 end $$;`;
 
 /** Form 1. As with the tables (postgresTables.ts), a form that a database holds already is never edited: the next one is one more entry below. */
@@ -488,31 +589,7 @@ $$;
 
 -- The first thing in a project that the workbench could not read, in words, or null. A record of an ordinary project can have been written
 -- by anybody, and once the project is governed nobody could take it out again.
-create function icd_governed.unreadable(p bigint) returns text language plpgsql stable set search_path = pg_catalog, pg_temp as $$
-declare
-  known jsonb := icd_governed.shapes();
-  t record;
-  bad text;
-begin
-  select format('the part "%s" of the project', x.name) into bad from icd_workbench.project_parts x where x.project_id = p and not ${PART_READS} limit 1;
-  if bad is not null then return bad; end if;
-  for t in select k.key, k.value ->> 'table' as held, k.value ->> 'form' as form from jsonb_each(known -> 'tables') k order by k.key loop
-    -- The name of a release is in its row twice. A place far out would leave no room before it for the next one.
-    execute format($q$select x.record from icd_workbench.%I x cross join (select $2 as key, $3 as form) t cross join (select $4 as known) k where x.project_id = $1
-      and not (abs(x.position) < 1e15 and case when t.key = 'baselines' then x.record is not distinct from x.data ->> 'label'
-        and icd_governed.readable(x.data, known -> 'releases' -> case when json_typeof(x.data -> 'format') = 'number' and (x.data ->> 'format')::numeric >= 4 then 'now' else 'before' end) else ${ROW_READS} end) order by x.record limit 1$q$, t.held)
-      into bad using p, t.key, t.form, known;
-    if bad is not null then return format('the row "%s" of the table %s', bad, t.held); end if;
-  end loop;
-  select format('the row "%s" of the table integration_records', x.id) into bad from icd_workbench.integration_records x where x.project_id = p and not ${INTEGRATION_READS} limit 1;
-  if bad is not null then return bad; end if;
-  -- One that a release could name and would not find.
-  select format('the row "%s" of the table dispositions', x.record) into bad from icd_workbench.dispositions x where x.project_id = p and (x.record is distinct from x.data ->> 'finding'
-    or x.copy <> 0 and not exists (select from icd_workbench.dispositions y where y.project_id = p and y.record = x.record and y.copy = 0)) limit 1;
-  if bad is not null then return bad; end if;
-  bad := icd_governed.twice(p);
-  return case when bad is not null then format('the LRU "%s", which is there twice, in the table devices', bad) end;
-end $$;
+${UNREADABLE('create', INTEGRATION_READS_1)}
 
 -- What the functions below share. Nobody but they may use these ---------------------------------
 
@@ -968,49 +1045,7 @@ end $$;
 -- now, as those go by what was so when the statement or the transaction began. The locks make a transaction with an older view of the
 -- project fail, and hold up a commit until this one has ended. The first argument is 'closed' for a table of records, 'author' for one
 -- whose changes make somebody an author, and otherwise 'edit'. A row that is moved to another project is written in both.
-create function icd_governed.wrote() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
-declare
-  touched bigint[] := '{}';
-  p bigint;
-  known jsonb := icd_governed.shapes();
-  bad text;
-begin
-  if tg_op <> 'INSERT' then touched := touched || (select coalesce(array_agg(distinct project_id), '{}') from changed); end if;
-  if tg_op <> 'DELETE' then touched := touched || (select coalesce(array_agg(distinct project_id), '{}') from arrived); end if;
-  if touched = '{}' then return null; end if;
-  perform from icd_workbench.projects where id = any (touched) order by id for share;
-  for p in select g.project_id from icd_governed.projects g where g.project_id = any (touched) order by g.project_id for share loop
-    if tg_argv[0] = 'closed' then raise exception '% of % is not allowed: these records stay as they are.', tg_op, tg_table_name using errcode = '42501'; end if;
-    if icd_governed.may(p, 'edit') is not true then raise exception 'This account may not edit this project.' using errcode = '42501'; end if;
-    if tg_table_name = 'project_parts' then
-      if tg_op <> 'INSERT' then select x.name into bad from changed x where x.project_id = p and known -> 'closed' @> to_jsonb(x.name) limit 1; end if;
-      if tg_op <> 'DELETE' then select coalesce(bad, (select x.name from arrived x where x.project_id = p and known -> 'closed' @> to_jsonb(x.name) limit 1)) into bad; end if;
-      if bad is not null then raise exception 'The part % of a project is not changed like this: it belongs to what is recorded.', bad using errcode = '42501'; end if;
-      select k into bad from jsonb_array_elements_text(known -> 'needed') k where not exists (select from icd_workbench.project_parts x where x.project_id = p and x.name = k) limit 1;
-      if bad is not null then raise exception 'ICD Workbench could not open the project without its part %.', bad using errcode = '22023'; end if;
-      if tg_op <> 'DELETE' then
-        select x.name into bad from arrived x where x.project_id = p and not ${PART_READS} limit 1;
-      end if;
-    elsif tg_op = 'DELETE' then null;
-    elsif tg_table_name = 'integration_records' then
-      select x.id into bad from arrived x where x.project_id = p and not ${INTEGRATION_READS} limit 1;
-    else
-      select x.record into bad from arrived x cross join (select k.key, k.value ->> 'form' as form from jsonb_each(known -> 'tables') k where k.value ->> 'table' = tg_table_name) t where x.project_id = p
-        and not ${ROW_READS} limit 1;
-      if bad is null and tg_table_name = 'devices' then
-        bad := icd_governed.twice(p);
-        if bad is not null then raise exception 'ICD Workbench could not open the project with the LRU % in it twice.', bad using errcode = '22023'; end if;
-      end if;
-    end if;
-    if bad is not null then raise exception 'ICD Workbench could not read % in % as it is written here.', bad, tg_table_name using errcode = '22023'; end if;
-    -- Renewed also when it is there, so that a commit with an older view does not take it away.
-    if tg_argv[0] = 'author' then
-      insert into icd_governed.contributors (project_id, login_id, login) select p, oid, rolname from pg_catalog.pg_roles where rolname = session_user
-        on conflict (project_id, login_id) do update set login = excluded.login;
-    end if;
-  end loop;
-  return null;
-end $$;
+${WROTE('create', WROTE_INTEGRATION_1)}
 
 ${SAVED('create', '1004, 1005')}
 
@@ -1133,8 +1168,9 @@ select icd_governed.protect();
 
 /**
  * Form 2 takes the flight software variable of a discrete (#338): a record with `discreteId` and without a signal, which form 1
- * refuses, and a project in form 6, which holds one. The server also holds what the checks learned since version 0.0.30 to its shape
- * (`strapped`, `portChanges` and the needs of an interface input), which form 1 takes as it is. Nothing that was recorded is touched.
+ * refuses, and a project in form 6, which holds one. And it takes the lists of names of software endpoints (#339), and holds the format
+ * of the integration data to what is there. The server also holds what the checks learned since version 0.0.30 to its shape (`strapped`,
+ * `portChanges` and the needs of an interface input), which form 1 takes as it is. Nothing that was recorded is touched.
  */
 const FORM_2 = String.raw`do $$
 begin
@@ -1147,13 +1183,18 @@ ${SAVED('create or replace', '1004, 1005, 1006')}
 
 ${GOVERN('create or replace', '4, 5, 6')}
 
+${UNREADABLE('create or replace', INTEGRATION_READS_2)}
+
+${WROTE('create or replace', WROTE_INTEGRATION_2)}
+
 update icd_governed.meta set format = 2;
 select icd_governed.protect();
 `;
 
 const FORMS = [FORM_1, FORM_2];
-/** From this form on the server takes the flight software variable of a discrete. */
+/** From this form on the server takes the flight software variable of a discrete, and a list of names. */
 export const TAKES_DISCRETES = 2;
+export const TAKES_LISTS = 2;
 
 /** The form of the protection this version knows. It is numbered apart from the tables. */
 export const PROTECTION_FORMAT = FORMS.length;

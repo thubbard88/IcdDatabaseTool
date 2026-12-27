@@ -20,7 +20,7 @@ const THEN = '2030-01-01T10:00:00.000Z';
 const ME = 'ann_account';
 
 let held: { project: Project; number: number };
-let is: { governed: boolean; rights: Governed['rights']; required: string[]; selfApproval: boolean; commits: number; releases: number; approvals: GivenApproval[]; readOnly?: string; rulesNumber: number };
+let is: { governed: boolean; rights: Governed['rights']; required: string[]; selfApproval: boolean; commits: number; releases: number; approvals: GivenApproval[]; readOnly?: string; rulesNumber: number; oldRules?: true };
 let answers: Partial<Answers>;
 let acts: GovernedAct[];
 let asked: Question[];
@@ -36,7 +36,7 @@ let now: ReturnType<typeof import('../src/webview/model/store').useProject>;
 
 const governed = (): Governed => ({
   account: ME, rights: is.rights, rules: { number: is.rulesNumber, required: is.required, selfApproval: is.selfApproval },
-  commits: is.commits, releases: is.releases, approvals: is.approvals,
+  commits: is.commits, releases: is.releases, approvals: is.approvals, ...(is.oldRules ? { oldRules: is.oldRules } : {}),
 });
 const stored = (): Stored => ({ project: structuredClone(held.project), revision: `v${held.number}`, ...(is.governed ? { governed: governed() } : {}) });
 const access = (): Access => ({ ...(is.readOnly ? { edit: false as const, why: is.readOnly } : { edit: true as const }), ...(is.governed ? { governed: governed() } : {}) });
@@ -127,6 +127,18 @@ afterEach(() => { here = false; cleanup(); vi.unstubAllGlobals(); vi.restoreAllM
 const saveBar = async () => (await import('../src/webview/components/SaveBar')).SaveBar;
 const changes = async () => (await import('../src/webview/screens/Changes')).Changes;
 const baselines = async () => (await import('../src/webview/screens/Baselines')).Baselines;
+
+it.each([[undefined], [true]] as const)('a list of names is taken, and only removed where the protection is of the form before (%s)', async (oldRules) => {
+  is.oldRules = oldRules;
+  held.project = { ...held.project, symbolLists: [{ id: 'ICD-TGT-0001', file: 'x.csv', read: THEN, symbols: [{ name: 'a' }] }] };
+  const { allTargets } = await import('../src/webview/lib/bindings/data');
+  await open(async () => (await import('../src/webview/components/endpoints/NameList')).NameList, { target: allTargets(held.project).find((t) => t.id === 'ICD-TGT-0001') });
+  expect(page()).toContain('1 name from x.csv');
+  expect(!!screen.queryByRole('button', { name: 'Replace…' })).toBe(!oldRules);
+  expect(page().includes('icd-workbench govern update')).toBe(!!oldRules);
+  await press(/^Remove/);
+  expect(now.project.symbolLists).toBeUndefined();
+});
 
 describe('names and accounts', () => {
   const released = () => {

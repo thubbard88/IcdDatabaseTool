@@ -6,11 +6,11 @@ import { checkFormat } from './jsonFiles';
 import { named } from './names';
 import { holdsDiscretes, holdsPaths } from './newerForms';
 import { opened } from './records';
-import { deepText, RECORD_PARTS, tell, tooDeep, tooLong, workingCopy } from './acts';
+import { deepText, LIMITS, RECORD_PARTS, said, tell, tooDeep, tooLong, workingCopy } from './acts';
 import { ActRefused, answerTo, asGoverned, carryOut, editsIn, governedOf, isGoverned, NO_RIGHT, numbersOf, perform, standingOf, type Standing } from './postgresGoverned';
 import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrationChanges, toIntegrationRows, type IntegrationRow } from './postgresIntegration';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';
-import { GOVERNED, GOVERNED_FROM, TAKES_DISCRETES } from './postgresProtection';
+import { GOVERNED, GOVERNED_FROM, TAKES_DISCRETES, TAKES_LISTS } from './postgresProtection';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT, TABLES_NEEDED } from './postgresTables';
 import { ConflictError, EMPTY, UnreachableError, unknownAccess, type Access, type Progress, type ProjectRepository, type Stored as StoredAs, unsure } from './repository';
 
@@ -77,8 +77,8 @@ export const NEW_VARIABLES = 'A flight software variable of this project now sta
 const FORMAT_DISCRETES = 6;
 /** Asked before the save that is the first to store one. */
 export const NEW_DISCRETES = 'This project now holds a flight software variable of a discrete. Earlier versions of ICD Workbench cannot read one, so after this save they no longer open this project. Everybody who works on it has to update. Other projects in the database stay as they are.';
-/** Why a governed project cannot hold one yet. */
-const OLD_RULES = 'The protection of governed projects in this database is of an older form, which does not take flight software variables of discretes. Ask the administrator of the database to bring it up to date, with the script of "icd-workbench govern update". Or take the names of discretes for Flight software and Simulation out again.';
+/** Why a governed project cannot hold something yet. */
+const oldRules = (what: string, out: string) => `Nothing was written. The protection of governed projects in this database is of an older form, which does not take ${what}. Ask the administrator of the database to bring it up to date, with the script of "icd-workbench govern update". Or ${out}. Your edits are still in the workbench.`;
 /** The lowest form that a project can be stored in. */
 const formNeeded = (content: object) => (holdsDiscretes(content) ? FORMAT_DISCRETES : holdsPaths(content) ? FORMAT_NEWER : FORMAT);
 
@@ -446,8 +446,11 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
 
   /** A save of a governed project: the edits go into the working copy, and what was done is asked of the server. All of it, or none. */
   private async publishGoverned(c: Connection, held: Held, standing: Standing, target: Content, revision: string, tells: boolean): Promise<Published> {
-    // The server's rules (form 1) take no list of names: it would refuse the whole save, in words that say nothing.
-    if ((target as { symbolLists?: unknown[] }).symbolLists?.length) throw new Error('Nothing was written. This project is governed, and its server does not take lists of names yet. Remove the list under the endpoint, or press Undo.');
+    // Form 1 of the server's rules would refuse the whole save, in words that say nothing.
+    const lists = (target as { symbolLists?: { id: string; file?: string }[] }).symbolLists ?? [];
+    if (lists.length && standing.format < TAKES_LISTS) throw new Error(oldRules('lists of names', 'remove the list of names under the endpoint again'));
+    const large = lists.find((x) => JSON.stringify(x).length > LIMITS.list);
+    if (large) throw new Error(`Nothing was written. The list of names from ${large.file} is longer than a governed project takes: ${said(LIMITS.list)} characters as it is stored. Take a list with fewer names. Your edits are still in the workbench.`);
     const told = tell(held.content, target);
     if (told.refused !== undefined) throw new Error(`Nothing was written. ${told.refused}`);
     const { acts, edit } = told;
@@ -456,7 +459,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     const bad = unstorable(acts.map((a): Part => ({ name: a.kind === 'commit' ? `The commit ${a.record.rev}` : a.kind === 'decide' ? 'The accepted warning' : a.kind === 'release' ? 'The release' : 'The approval', kind: 'value', value: JSON.stringify(a) })), {});
     if (bad) throw new Error(`Nothing was written. ${bad} holds a character that a PostgreSQL database cannot store (NUL, or half of a two-part character). Remove it and save again.`);
     for (const a of acts) { const long = tooLong(a, held.content.committed); if (long) throw new Error(`Nothing was written. ${long}`); }
-    if (standing.format < TAKES_DISCRETES && formNeeded(target) === FORMAT_DISCRETES) throw new Error(`Nothing was written. ${OLD_RULES} Your edits are still in the workbench.`);
+    if (standing.format < TAKES_DISCRETES && formNeeded(target) === FORMAT_DISCRETES) throw new Error(oldRules('flight software variables of discretes', 'take the names of discretes for Flight software and Simulation out again'));
     const deep = edits && Object.entries(workingCopy(edit)).find(([, v]) => tooDeep(v))?.[0];
     if (deep) throw new Error(`Nothing was written. ${deepText(`Something in "${deep}"`)} Your edits are still in the workbench.`);
     await c.query('savepoint before');

@@ -246,7 +246,7 @@ With `--json`: `project`, `manager`, `approvals`, `selfApproval`, `check` and `f
 icd-workbench govern update [--check] --out <file.sql> [--replace]
 ```
 
-Writes the script with which an administrator brings the protection in a database that has governed projects already to the form that this version knows. It is needed once, before a governed project can hold a flight software variable of a discrete. The tool connects to nothing. The script is one transaction, changes no record, right, rule or approval, and is run as the one above. With `--check` it only tries. Afterwards versions that know only the form before no longer open the governed projects of this database. See [Bring the protection up to date](database.md#bring-the-protection-up-to-date).
+Writes the script with which an administrator brings the protection in a database that has governed projects already to the form that this version knows. It is needed once, before a governed project can hold a flight software variable of a discrete, or a list of names of a software endpoint. The tool connects to nothing. The script is one transaction, changes no record, right, rule or approval, and is run as the one above. With `--check` it only tries. Afterwards versions that know only the form before no longer open the governed projects of this database. See [Bring the protection up to date](database.md#bring-the-protection-up-to-date).
 
 With `--json`: `check` and `files`.
 

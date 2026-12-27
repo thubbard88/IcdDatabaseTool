@@ -3,7 +3,7 @@ import { checksum } from '../model/keys';
 import type { InstanceDesign } from '../model/instances';
 import type { ApprovalRecord, Baseline } from '../model/types';
 import { deepText, tooDeep, withStates, workingCopy, type Act } from './acts';
-import { GOVERNED, GOVERNED_FROM, PROTECTION_FORMAT } from './postgresProtection';
+import { GOVERNED, GOVERNED_FROM, PROTECTION_FORMAT, TAKES_LISTS } from './postgresProtection';
 import type { Connection } from './postgresRepository';
 import type { Content } from './postgresRows';
 import { sumsBefore } from './records';
@@ -75,6 +75,7 @@ export function asGoverned(content: Content, standing: Standing): Content {
 
 /** What the screens are told of it. */
 export const governedOf = (s: Standing): Governed => ({
+  ...(s.format < TAKES_LISTS ? { oldRules: true as const } : {}),
   account: s.account, rights: s.rights, rules: { number: s.policy, required: s.required, selfApproval: s.selfApproval }, commits: s.commit - 1, releases: s.releases,
   approvals: [...s.approvals.map((a) => ({ ...a, verified: true })), ...s.earlier.map(({ role, name, date, revision, checksum: sum }) => ({ role, name, date, revision, checksum: sum, verified: false, counts: false }))],
 });

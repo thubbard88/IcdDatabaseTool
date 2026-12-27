@@ -47,6 +47,8 @@ export const LIMITS = {
   record: 1_000_000,
   /** How many approvals can be asked for. */
   roles: 50,
+  /** A list of names of a software endpoint, as JSON: some 200,000 names. */
+  list: 20_000_000,
   design: 200_000_000,
   /** A commit with its list of changes: this, and so many times the design before and after it. */
   changes: 5_000_000, changesTimes: 6,

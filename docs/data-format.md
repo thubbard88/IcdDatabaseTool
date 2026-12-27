@@ -164,7 +164,7 @@ The folder is made with the first record. When the last one is removed, `integra
 
 It is 2 once a signal binding has `frameId`, `port`, `unassigned` or `discreteId`, and 1 until then. The save that writes the first of these raises it, also where the file is there with a 1. It never goes back. Bindings of format 1 stay as they are, and are read as before. Version 0.0.28 and earlier know 1: they open the design, show no software endpoints, and leave the files of format 2 as they are.
 
-It is 3 once an endpoint has a [list of names](#integrationsymbols), and only then; the save that writes the first list raises it. It does not go back when the list is removed. Versions that know 2 open the design, say that the data was made by a newer version, show no software endpoints and leave the files as they are. A folder without a list is written as before, byte for byte.
+It is 3 once an endpoint has a [list of names](#integrationsymbols), and only then; the save that writes the first list raises it. It does not go back when the list is removed (in a database it does). In a governed project the server takes lists from [form 2 of its protection](database.md#bring-the-protection-up-to-date) on. Versions that know 2 open the design, say that the data was made by a newer version, show no software endpoints and leave the files as they are. A folder without a list is written as before, byte for byte.
 
 ## `integration/targets/`
 

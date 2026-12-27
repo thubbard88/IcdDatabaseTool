@@ -91,6 +91,7 @@ ${m.check ? '-- Only tried.\nrollback;' : 'commit;'}
 /** What brings the protection of a database up to date, for the projects that are governed in it already. Changes no record, right or rule. */
 export const protectionUpdateScript = (check = false): string => `${ENCODING}
 -- Brings the protection of governed projects in this database to form ${PROTECTION_FORMAT}.
+-- It makes room for two things that form 1 refuses: flight software variables of discretes, and lists of names of software endpoints.
 -- Made by ICD Workbench. Read it, back up the database, ask everybody to save, and then run it as an administrator of the database.
 -- It is one transaction. It looks first, and when anything is not as it has to be it stops with the reason and changes nothing.
 -- It changes no record, right, rule or approval. Each governed project gets an event that says that the protection was set up again.

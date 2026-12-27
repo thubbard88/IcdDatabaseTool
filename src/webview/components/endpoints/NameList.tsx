@@ -21,8 +21,8 @@ export function NameList({ target: t }: { target: Target }) {
   const [chosen, setChosen] = useState<{ name: string; text: string }>();
   const [status, setStatus] = useState('');
   if (p.integrationNewer !== undefined) return null;
-  /** Of a governed project or a retired endpoint a list can only be removed. */
-  const may = !source.governed && !t.retired;
+  /** Of a retired endpoint, and where the rules of a governed project are from before lists, a list can only be removed. */
+  const may = !source.governed?.oldRules && !t.retired;
   const load = async (file: File) => {
     setStatus('');
     setChosen(undefined);
@@ -43,7 +43,7 @@ export function NameList({ target: t }: { target: Target }) {
         {list
           ? <p>{plural(list.symbols.length, 'name')} from <span className="mono">{list.file}</span>, read on {localDay(list.read)}.</p>
           : <p className="muted">No list, so names of {t.name} are not checked. A list is a CSV file with the columns name, type and access.</p>}
-        {source.governed && <p className="muted">This project is governed, and its server does not take lists of names yet.{list && ' Remove the list, or nothing can be saved.'}</p>}
+        {source.governed?.oldRules && <p className="muted">This project is governed, and its server does not take lists of names yet. The administrator of the database brings it up to date with the script of <span className="mono">icd-workbench govern update</span>.{list && ' Remove the list, or nothing can be saved.'}</p>}
         {(may || list) && (
           <Editing>
             <div className="row">

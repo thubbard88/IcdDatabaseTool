@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { run } from '../src/cli/run';
+import { LIMITS } from '../src/storage/acts';
 import { moveOverScript, protectionUpdateScript } from '../src/storage/postgresMoveOver';
 import { protectionForms, PROTECTION_FORMAT } from '../src/storage/postgresProtection';
 import { setUpTables, type Connection } from '../src/storage/postgresRepository';
@@ -28,10 +29,10 @@ it('form 1 is to the letter what version 0.0.30 put into databases', () => {
   expect(createHash('sha256').update(protectionForms(1)).digest('hex')).toBe('cc7bfa5454f3c8fd73ec807841459912f0d45ad1e5cf41e559b979c3ea977d95');
 });
 
-it('form 2 differs from it in three functions, and in what the checks learned since', () => {
+it('form 2 differs from it in five functions, and in what the checks learned since', () => {
   const shapesOf = (sql: string) => JSON.parse(sql.slice(sql.indexOf('$shapes$') + 8, sql.lastIndexOf('$shapes$')));
   const two = protectionForms().slice(protectionForms(1).length);
-  expect([...two.matchAll(/^create (?:or replace )?(\w+ [\w.]+)/gm)].map((m) => m[1])).toEqual(['function icd_governed.shapes', 'function icd_governed.saved', 'function icd_governed.govern']);
+  expect([...two.matchAll(/^create (?:or replace )?(\w+ [\w.]+)/gm)].map((m) => m[1])).toEqual(['function icd_governed.shapes', 'function icd_governed.saved', 'function icd_governed.govern', 'function icd_governed.unreadable', 'function icd_governed.wrote']);
   // Beside them it only looks at the form, sets it, and has the protection set up again.
   const beside = two.replace(/^create or replace function [^]*?\$\$;$/gm, '').replace(/^do \$\$[^]*?^end \$\$;$/m, 'LOOK');
   expect(beside.split('\n').filter(Boolean)).toEqual(['LOOK', 'update icd_governed.meta set format = 2;', 'select icd_governed.protect();']);
@@ -55,7 +56,7 @@ it('form 2 differs from it in three functions, and in what the checks learned si
     for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) walk(x[k], y[k], k);
   };
   walk(a, b, '');
-  expect([...found].sort()).toEqual(['configurable', 'mappings', 'minRateHz', 'portChanges', 'resolution', 'strapped', 'timeoutMs']);
+  expect([...found].sort()).toEqual(['configurable', 'mappings', 'minRateHz', 'portChanges', 'resolution', 'strapped', 'symbolList', 'symbolLists', 'timeoutMs']);
 });
 
 describe('the protection of a database, brought up to date', () => {
@@ -145,6 +146,30 @@ describe('the protection of a database, brought up to date', () => {
     expect(await attempt(`update icd_workbench.projects set format = 1006`)).toBe('done');
     expect(await attempt(`update icd_workbench.projects set format = 1005`)).toContain('its form does not go back');
   });
+
+  it('takes a list of names with known fields, of a sensible size, and quickly', async () => {
+    const ID = 'ICD-TGT-0001';
+    const list = (symbols: unknown[], more = {}) => ({ id: ID, file: 'build.csv', read: '2026-01-02', symbols, ...more });
+    // Past the triggers, which ask for an account that the embedded engine does not have.
+    const read = async (data: unknown, kind = 'symbolList', record = ID) => {
+      await c.query('begin; set local session_replication_role = replica');
+      try {
+        await c.query(`insert into icd_workbench.integration_records (project_id, kind, id, data) values ($1, $2, $3, $4)`, [id, kind, record, JSON.stringify(data)]);
+        return (await c.query('select icd_governed.unreadable($1) as x', [id])).rows[0].x === null;
+      } finally { await c.query('rollback'); }
+    };
+    const good = { name: 'a', type: 'float32', access: 'read' };
+    expect(await read(list([]))).toBe(true);
+    for (const access of ['read', 'write', 'both']) expect(await read(list([{ ...good, access }, { name: 'b' }]))).toBe(true);
+    for (const bad of [list([good], { more: 1 }), list([{ ...good, unit: 'm' }]), list([{ ...good, access: 'rw' }]), list([{ ...good, type: 1 }]), list([{ type: 'x' }]), list([{ name: '' }]), list([good], { file: '' }), list([good], { read: 1 }),
+      list([good], { symbols: {} }), list([good], { id: 'ICD-TGT-0002' }), list([null]), list(['a']), 'x', null, []]) expect([bad, await read(bad)]).toEqual([bad, false]);
+    expect([await read({ format: 3 }, 'format', 'integration'), await read({ format: 4 }, 'format', 'integration'), await read({ format: 2 }, 'format', 'other')]).toEqual([true, false, false]);
+    const many = (n: number) => list(Array.from({ length: n }, (_, i) => ({ name: `adc.group${i % 40}.signal_${i}`, type: 'float32', access: 'read' })));
+    const began = performance.now();
+    expect(await read(many(10_000))).toBe(true);
+    expect(performance.now() - began).toBeLessThan(5000);
+    expect(await read(list([{ name: 'x'.repeat(LIMITS.list) }]))).toBe(false);
+  }, 60_000);
 
   it('is not run twice', async () => {
     expect(await attempt(protectionUpdateScript())).toContain('up to date already. Nothing was changed.');

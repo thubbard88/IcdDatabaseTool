@@ -26,6 +26,8 @@ export interface Governed {
   releases: number;
   /** Newest first. Without those that were taken back, which the events have. */
   approvals: GivenApproval[];
+  /** The protection in the database is of form 1, which takes no list of names and no flight software variable of a discrete. */
+  oldRules?: true;
 }
 
 /** What the server carries out at once. No save and no Undo has to do with it. */

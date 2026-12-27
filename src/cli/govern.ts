@@ -53,7 +53,7 @@ export async function governUpdate(check: boolean, out: Output, file: string): P
     text: [
       ...section('Files', [`${made.path}: ${state}, sha256 ${made.sha256}`]),
       ...section('What it does', [
-        'Brings the protection of governed projects in a database up to date, so that they can hold flight software variables of discretes.',
+        'Brings the protection of governed projects in a database up to date, so that they can hold flight software variables of discretes, and lists of names of software endpoints.',
         'It changes no record, right, rule or approval.',
         'It waits for saves that are under way. Whoever reads or saves while it runs waits for a moment, and loses nothing.',
         'Afterwards older versions of ICD Workbench no longer open the governed projects of this database. Everybody who works on them has to update.',
