@@ -248,25 +248,33 @@ describe('until the history has been gone through', () => {
     } finally { vi.useRealTimers(); }
   }, 30_000);
 
-  it('a folder opened meanwhile gets its own answer, and nothing is said of the first', async () => {
-    const otherDir = join(root, 'other');
-    mkdirSync(otherDir);
-    writeFolder(otherDir, files);
-    BY_HAND['a value in an old commit']();
-    const said: string[] = [];
-    const mine = new SessionHost((l) => jsonRepository((l as { path: string }).path), { post: () => {}, ask: async () => 'Discard', error: (e) => said.push(e), show: () => {}, reopen: () => {} }, { need: async () => 'me' });
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    try {
-      await mine.start(at(dir));
-      const first = mine.shown!.project;
-      for (let i = 0; i < 10; i++) vi.advanceTimersToNextTimer();
-      expect(historyWaits(first)).toBe(true);
-      await mine.start(at(otherDir));
-      vi.runAllTimers();
-      expect(historyWaits(mine.shown!.project)).toBe(false);
-      expect(said.join()).not.toContain('do not agree');
-    } finally { vi.useRealTimers(); void mine.closed(); }
-  }, 30_000);
+  describe('with a second folder', () => {
+    let otherDir: string;
+    // Written here, within the time a hook has for that. On the build server with Windows the writing alone takes many seconds,
+    // and with it the test below did not end in its own time (#357).
+    beforeEach(() => {
+      otherDir = join(root, 'other');
+      mkdirSync(otherDir);
+      writeFolder(otherDir, files);
+    }, 60_000);
+
+    it('a folder opened meanwhile gets its own answer, and nothing is said of the first', async () => {
+      BY_HAND['a value in an old commit']();
+      const said: string[] = [];
+      const mine = new SessionHost((l) => jsonRepository((l as { path: string }).path), { post: () => {}, ask: async () => 'Discard', error: (e) => said.push(e), show: () => {}, reopen: () => {} }, { need: async () => 'me' });
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        await mine.start(at(dir));
+        const first = mine.shown!.project;
+        for (let i = 0; i < 10; i++) vi.advanceTimersToNextTimer();
+        expect(historyWaits(first)).toBe(true);
+        await mine.start(at(otherDir));
+        vi.runAllTimers();
+        expect(historyWaits(mine.shown!.project)).toBe(false);
+        expect(said.join()).not.toContain('do not agree');
+      } finally { vi.useRealTimers(); void mine.closed(); }
+    }, 30_000);
+  });
 
   it('the side bar shows its tree, and what the checks found after it', async () => {
     BY_HAND['a value in an old commit']();
