@@ -1,7 +1,9 @@
 import { packageShapeProblems } from '../stored/validate';
-import type { BusType, DeviceType, LibrarySource, Requirement, Signal } from '../model/types';
+import type { BusType, ConnectorType, DeviceType, LibrarySource, Requirement, Signal } from '../model/types';
 import { inFileName } from '../baselines';
 import type { AnyRevision } from '../instances/edit';
+import { BUILT_IN_TYPES } from '../connectorTypes';
+import { hardwareWith } from '../instances/hardware';
 import type { DefinitionContent, InstanceDesign, InterfaceContent } from '../instances/types';
 import { cryptoRandom } from '../newNumbers';
 import { canonical, checksum } from '../sha256';
@@ -24,7 +26,7 @@ export interface LibraryPackage {
   format: number;
   package: { /** Its revision. */ interface: string; name: string; version: string; supplier: string; source?: string };
   dependencies: { id: string; name: string }[];
-  content: { interfaces: Packed<PackedInterface>[]; definitions: Packed<PackedDefinition>[]; signals: Signal[]; deviceTypes: DeviceType[]; busTypes: BusType[] };
+  content: { interfaces: Packed<PackedInterface>[]; definitions: Packed<PackedDefinition>[]; signals: Signal[]; deviceTypes: DeviceType[]; busTypes: BusType[]; /** Those of the project that its connectors have. Absent without any. */ connectorTypes?: ConnectorType[] };
   hash: string;
 }
 
@@ -94,6 +96,7 @@ export function exportPackage(d: InstanceDesign, revisionId: string, from: Libra
   const definitions = [...owners.values()].filter((x) => x.id !== own.id) as (Packed<AnyRevision & DefinitionContent> & { name: string })[];
 
   const used = new Set(definitions.flatMap((x) => x.revisions.flatMap((r) => [...r.signalIds, ...signalsIn(r)])));
+  for (const r of interfaces) for (const m of (r.hardware?.analog ?? []).flatMap((x) => x.modes)) if (m.scaling) used.add(m.scaling.signalId);
   const signals = new Map(d.signals.map((s) => [s.id, s]));
   const signal = (id: string) => { const s = signals.get(id); if (!s) problems.add(`The signal ${id} is named and does not exist.`); return s ? nameOf(s) : id; };
   /** The nearest signal it replaced that goes along. One in between that was never released stays out. */
@@ -105,11 +108,16 @@ export function exportPackage(d: InstanceDesign, revisionId: string, from: Libra
   const types = [...new Set(interfaces.flatMap((r) => r.typeIds))].flatMap((id) => { const t = d.deviceTypes?.find((x) => x.id === id); if (!t) problems.add(`The LRU type ${id} is named and does not exist.`); return t ?? []; });
   const protocols = new Set(types.flatMap((t) => t.ports.map((x) => x.protocol)));
 
+  const shells = new Set(interfaces.flatMap((r) => (r.hardware?.connectors ?? []).map((c) => c.type)));
+  const connectorTypes = d.connectorTypes.filter((t) => shells.delete(t.id)).sort(byId);
+  for (const id of shells) if (!BUILT_IN_TYPES.some((t) => t.id === id)) problems.add(`The connector type ${id} is named and does not exist.`);
+
   const content: LibraryPackage['content'] = {
     interfaces: [{ id: owners.get(own.id)!.name, revisions: interfaces.map((r): PackedInterface => ({
       ...head(r), name: r.name, description: r.description, typeIds: r.typeIds.map((id) => { const t = types.find((x) => x.id === id); return t ? nameOf(t) : id; }),
       outputs: r.outputs.map((o) => ({ ...o, id: part(o.id), definition: ref(o.definition), encodings: o.encodings.map(part) })),
       inputs: r.inputs.map((i) => ({ ...i, id: part(i.id), accepts: i.accepts.map(ref), ...(i.resolution ? { resolution: i.resolution.map((x) => ({ ...x, signalId: signal(x.signalId) })) } : {}) })),
+      ...(r.hardware ? { hardware: hardwareWith(r.hardware, { part, signal }) } : {}),
     })) }],
     definitions: definitions.map((x) => ({ id: x.name, revisions: x.revisions.map((r): PackedDefinition => ({
       ...head(r), name: r.name, description: r.description, subsystem: d.subsystems.find((s) => s.id === r.subsystemId)?.name ?? r.subsystemId, ...withIds(r, signal, part), ...cited(r.requirements),
@@ -117,6 +125,7 @@ export function exportPackage(d: InstanceDesign, revisionId: string, from: Libra
     signals: [...used].flatMap((id) => { const s = signals.get(id); if (!s) return []; const { libraryIds: _l, retiredBy: _r, owner: _o, requirements: own, ...rest } = s; return [{ ...rest, ...cited(own), id: nameOf(s), replaces: replaced(s) }]; }).sort(byId),
     deviceTypes: types.map(({ libraryIds: _l, portChanges: _p, ...t }) => ({ ...t, id: nameOf({ id: t.id, libraryIds: _l }) })).sort(byId),
     busTypes: (d.busTypes ?? []).filter((t) => protocols.has(t.name)).sort((a, b) => (a.name < b.name ? -1 : 1)),
+    ...(connectorTypes.length ? { connectorTypes } : {}),
   };
   if (problems.size) return failed();
   const given = source.trim();
@@ -134,7 +143,7 @@ export function exportPackage(d: InstanceDesign, revisionId: string, from: Libra
 /** Everything a package holds, by ID and name. */
 export const contentsOf = (c: LibraryPackage['content']): { id: string; name: string }[] => [
   ...[...c.interfaces, ...c.definitions].flatMap((x) => (x.revisions as (PackedHead & { name: string })[]).map((r) => ({ id: r.id, name: `${r.name} ${r.label}` }))),
-  ...[...c.signals, ...c.deviceTypes, ...c.busTypes.map((t) => ({ id: t.name, name: t.name }))].map(({ id, name }) => ({ id, name })),
+  ...[...c.signals, ...c.deviceTypes, ...c.busTypes.map((t) => ({ id: t.name, name: t.name })), ...(c.connectorTypes ?? []).map((t) => ({ id: t.id, name: t.label }))].map(({ id, name }) => ({ id, name })),
 ];
 
 type Coded = Pick<DefinitionContent, 'signalIds' | 'encodings'>;

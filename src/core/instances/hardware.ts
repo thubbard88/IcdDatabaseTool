@@ -1,4 +1,5 @@
 import { refTo } from '../stored/names';
+import { fitsField } from '../stored/validate';
 import type { AnalogChannel, AnalogReceiverEnd, AnalogSourceEnd, Connector, Design, Device, Discrete, DiscreteLink, PinDef, Realization } from '../model/types';
 import type { HardwareContent, HardwareUse, InstanceDesign, InterfaceDefinition, InterfaceRevision, OwnValue, SharedAnalog, SharedConnector, SharedDiscrete, SharedPin, SharedWire, StoredChannel, StoredConnector, StoredDiscrete, StoredEnd, StoredLink } from './types';
 
@@ -88,11 +89,11 @@ export function fieldsOfPart(part: Part, mode?: string): Values | undefined {
   return out;
 }
 
-/** The values with those that are set here in their place. */
-export function withOwn(values: Values, own: readonly OwnValue[] | undefined): Values {
+/** The values with those that are set here in their place. One that cannot stand in its field, as after an edit of the files by hand, does not count: Checks says so. */
+export function withOwn(kind: PartKind, values: Values, own: readonly OwnValue[] | undefined): Values {
   if (!own?.length) return values;
   const out: Values = new Map(values);
-  for (const x of own) if (x.value === null || x.value === undefined) out.delete(x.field); else out.set(x.field, x.value);
+  for (const x of own) if (!fitsField(kind, x.field, x.value)) continue; else if (x.value === null || x.value === undefined) out.delete(x.field); else out.set(x.field, x.value);
   return out;
 }
 
@@ -175,10 +176,10 @@ export function valuesOfUse(h: Hardware, device: string, use: HardwareUse, kind:
   if (kind === 'connector') {
     const part = h.unit(device)?.part(use.of, 'connector');
     const shared = part && fieldsOfPart(part)!;
-    return part && shared && { part, shared, values: withOwn(shared, use.own) };
+    return part && shared && { part, shared, values: withOwn('connector', shared, use.own) };
   }
   const at = endPart(h, device, use, kind, side!);
-  return at && { part: at.part, shared: at.values, values: withOwn(at.values, use.own) };
+  return at && { part: at.part, shared: at.values, values: withOwn(kind, at.values, use.own) };
 }
 
 // ---------------------------------------------------------------------------
@@ -213,7 +214,7 @@ function endRead(h: Hardware, end: StoredEnd<AnyEnd>, side: Side): AnyEnd {
   const own = { device, ...(description === undefined ? {} : { description }) };
   const at = endPart(h, device, use, 'analog', side);
   if (!at) return { ...own, ...NOWHERE, use };
-  const values = withOwn(at.values, use.own);
+  const values = withOwn('analog', at.values, use.own);
   const { quantity: _quantity, scaling: _scaling, ...whole } = fromFields(values) as Record<string, unknown> & { pins?: AnyEnd['pins'] };
   return { ...own, port: at.unit.port(at.part.port).name, ...NOWHERE, ...whole, ...(whole.pins ? { pins: { ...whole.pins, connector: at.unit.ref(whole.pins.connector) } } : {}), use };
 }
@@ -222,7 +223,7 @@ export function scalingOf(h: Hardware, c: { signalId: string; source: { device: 
   const { device, use } = c.source;
   const at = use && endPart(h, device, use, 'analog', 'source');
   if (!at) return undefined;
-  const own = use.own?.find((x) => x.field === 'scaling');
+  const own = use.own?.find((x) => x.field === 'scaling' && fitsField('analog', x.field, x.value));
   if (own) return (own.value ?? null) as AnalogChannel['scaling'] | null;
   return at.part.modes.find((m) => m.id === use.mode)?.scaling?.signalId === c.signalId ? at.values.get('scaling') as AnalogChannel['scaling'] : undefined;
 }
@@ -244,7 +245,7 @@ export function channelRead(h: Hardware, c: StoredChannel): AnalogChannel {
     const scaling = scalingOf(h, c);
     const given = scaling === undefined ? held : scaling ?? undefined;
     return {
-      ...rest, quantity: (at && withOwn(at.values, c.source.use!.own).get('quantity') as AnalogChannel['quantity']) ?? quantity ?? 'voltage', ...(given ? { scaling: given } : {}),
+      ...rest, quantity: (at && withOwn('analog', at.values, c.source.use!.own).get('quantity') as AnalogChannel['quantity']) ?? quantity ?? 'voltage', ...(given ? { scaling: given } : {}),
       source: endRead(h, c.source as StoredEnd<AnyEnd>, 'source') as AnalogSourceEnd, receivers: c.receivers.map((r) => endRead(h, r as StoredEnd<AnyEnd>, 'receiver') as AnalogReceiverEnd),
     };
   });
@@ -269,7 +270,7 @@ const wireOf = (h: Hardware, l: { from: string; sourceUse?: HardwareUse }, id: s
 function statesOf(h: Hardware, l: { from: string; sourceUse?: HardwareUse }, id: string | undefined): Partial<Pick<Discrete, 'activeState' | 'unpoweredSource'>> {
   const at = wireOf(h, l, id);
   if (!at) return {};
-  const state = (f: 'activeState' | 'unpowered') => { const own = at.own?.find((x) => x.field === wireField(at.wire.id, f)); return (own ? own.value ?? undefined : at.wire[f]) as Discrete['activeState'] | undefined; };
+  const state = (f: 'activeState' | 'unpowered') => { const own = at.own?.find((x) => x.field === wireField(at.wire.id, f) && fitsField('discrete', x.field, x.value)); return (own ? own.value ?? undefined : at.wire[f]) as Discrete['activeState'] | undefined; };
   const [activeState, unpoweredSource] = [state('activeState'), state('unpowered')];
   return { ...(activeState ? { activeState } : {}), ...(unpoweredSource ? { unpoweredSource } : {}) };
 }
@@ -277,7 +278,7 @@ export const WIRE_FIELD = /^[^.-]+\.(activeState|unpowered)$/;
 /** The rows of an end, without what is of a single wire. */
 const rowsRead = (h: Hardware, device: string, use: HardwareUse, side: Side): [string, string][] => {
   const at = endPart(h, device, use, 'discrete', side);
-  return at ? [...withOwn(at.values, use.own)].filter(([k]) => !WIRE_FIELD.test(k)) as [string, string][] : [];
+  return at ? [...withOwn('discrete', at.values, use.own)].filter(([k]) => !WIRE_FIELD.test(k)) as [string, string][] : [];
 };
 
 export function linkRead(h: Hardware, l: StoredLink): DiscreteLink {
@@ -303,7 +304,7 @@ export function connectorRead(h: Hardware, c: StoredConnector): Connector {
   const unit = h.unit(c.dev);
   const part = unit?.part(use.of, 'connector');
   if (!unit || !part) return once(c, [undefined], () => ({ ...c, type: c.type ?? '', gender: c.gender ?? 'pin' }));
-  const values = withOwn(fieldsOfPart(part)!, use.own);
+  const values = withOwn('connector', fieldsOfPart(part)!, use.own);
   const pins = [...contactsOf(part, values)].map(([contact, pin]) => [contact, contactRead(unit, pin)] as const);
   return once(c, [part, ...pins.flatMap(([, x]) => x)], () => ({
     ...c, type: String(values.get('type') ?? ''), gender: (values.get('gender') ?? 'pin') as Connector['gender'],
@@ -322,7 +323,7 @@ export function withInstalled<D extends WholeDesign>(h: Hardware, d: D): D {
     const at = e.use && endPart(h, e.device, e.use, 'analog', side);
     if (!at) return e;
     const port = at.unit.port(at.part.port).name;
-    const named = (withOwn(at.values, e.use!.own).get('pins') as { connector: string } | undefined)?.connector;
+    const named = (withOwn('analog', at.values, e.use!.own).get('pins') as { connector: string } | undefined)?.connector;
     const connector = named !== undefined && e.pins ? at.unit.ref(named) : undefined;
     const moved = connector !== undefined && connector !== e.pins!.connector;
     return port === e.port && !moved ? e : { ...e, port, ...(moved ? { pins: { ...e.pins!, connector } } : {}) };
@@ -340,7 +341,7 @@ export function withInstalled<D extends WholeDesign>(h: Hardware, d: D): D {
     const part = unit?.part(c.use!.of, 'connector');
     if (!unit || !part) return c;
     let pins: Connector['pins'] | undefined;
-    for (const [contact, pin] of contactsOf(part, withOwn(fieldsOfPart(part)!, c.use!.own))) {
+    for (const [contact, pin] of contactsOf(part, withOwn('connector', fieldsOfPart(part)!, c.use!.own))) {
       const x = Object.hasOwn(c.pins, contact) ? c.pins[contact] : undefined;
       if (!x) continue;
       const [, bus] = contactRead(unit, pin);
@@ -487,6 +488,32 @@ export function removeHardware(next: Kept, id: string): void {
   next.connectors = next.connectors.filter((c) => c.dev !== ref);
 }
 
+/**
+ * A design put together from two people's work, in which one gave an LRU another description or none, and the other has its
+ * hardware by the one of before. What that said is still known to one of `before`, so those values become the LRU's own.
+ */
+export function hardwareKept(d: InstanceDesign, before: readonly InstanceDesign[], told: (use: UseAt) => void = () => {}): InstanceDesign {
+  if (!usesHardware(d)) return d;
+  const is = hardwareNow(d);
+  let next = d;
+  for (const b of before) {
+    const was = hardwareNow(b);
+    // By record, as another record of the same LRU can name a part that is still there.
+    const lost = usesOf(next).filter((x) => lostOf(is, x) !== undefined && lostOf(was, x) === undefined);
+    if (!lost.length) continue;
+    lost.forEach(told);
+    const at = (place: string) => new Set(lost.filter((x) => x.at.startsWith(place)).map((x) => x.device));
+    const own = <K extends keyof WholeDesign>(k: K, x: WholeDesign[K][number], devices: Set<string>) => ownEverything({ realizations: [], discreteLinks: [], connectors: [], [k]: [x] } as unknown as WholeDesign, (y) => devices.has(y))[k][0];
+    next = {
+      ...next,
+      realizations: next.realizations.map((r) => { const xs = at(`realizations/${r.id}/`); return xs.size ? realizationKept(was, own('realizations', realizationWhole(was, r as RealizationBare), xs) as Realization) as unknown as typeof r : r; }),
+      discreteLinks: next.discreteLinks.map((l) => { const xs = at(`discreteLinks/${l.bus}/`); return xs.size ? linkKept(was, own('discreteLinks', linkRead(was, l), xs) as DiscreteLink) : l; }),
+      connectors: next.connectors.map((c) => { const xs = at(`connectors/${c.dev}|${c.ref}`); return xs.size ? connectorKept(was, own('connectors', connectorRead(was, c), xs) as Connector) : c; }),
+    };
+  }
+  return next;
+}
+
 type Uses = Around & Parameters<typeof usesOf>[0];
 /** Hardware that an edit takes from under a record: what it names was in the description of its LRU, and is not in that of now. */
 export function lostBetween(before: Uses, after: Uses, name: (device: string) => string): string[] {
@@ -498,4 +525,24 @@ export function lostBetween(before: Uses, after: Uses, name: (device: string) =>
     const old = had.get(x.at);
     return lost === undefined || !old || lostOf(was, old) !== undefined ? [] : [`${x.item} of ${name(x.device)} is ${was.unit(old.device)?.part(old.use.of, old.kind)?.name || lost} of its description, which would no longer say what that is. Give the LRU the values for itself first.`];
   }))];
+}
+
+// ---------------------------------------------------------------------------
+// The content of a description
+
+/** The IDs of its parts, their modes and their wires. */
+export const hardwareIds = (h: HardwareContent | undefined): string[] =>
+  partsOf(h).flatMap((x) => [x.id, ...('modes' in x ? x.modes.map((m) => m.id) : []), ...('wires' in x ? x.wires.map((w) => w.id) : [])]);
+
+/** The same hardware with other IDs, for another project. */
+export function hardwareWith(h: HardwareContent, turn: { part: (id: string) => string; signal: (id: string) => string }): HardwareContent {
+  const { part, signal } = turn;
+  return {
+    ...h,
+    ...(h.connectors ? { connectors: h.connectors.map((x) => ({ ...x, id: part(x.id) })) } : {}),
+    ...(h.discretes ? { discretes: h.discretes.map((x) => ({ ...x, id: part(x.id), modes: x.modes.map((m) => ({ ...m, id: part(m.id) })), wires: x.wires.map((w) => ({ ...w, id: part(w.id), ...(w.contact ? { contact: { ...w.contact, connector: part(w.contact.connector) } } : {}) })) })) } : {}),
+    ...(h.analog ? { analog: h.analog.map((x) => ({ ...x, id: part(x.id), modes: x.modes.map((m) => ({
+      ...m, id: part(m.id), end: m.end.pins ? { ...m.end, pins: { ...m.end.pins, connector: part(m.end.pins.connector) } } : m.end, ...(m.scaling ? { scaling: { ...m.scaling, signalId: signal(m.scaling.signalId) } } : {}),
+    })) })) } : {}),
+  };
 }

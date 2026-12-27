@@ -5,6 +5,7 @@ import {
   channelKept, channelRead, connectorKept, connectorRead, each, endFields, fieldsOfPart, fromFields, linkKept, linkRead, pinField, pinOfField, scalingOf, usesOf, WIRE_FIELD, wireField,
   type Hardware, type Part, type PartKind, type Side, type Unit, type UseAt, type WholeDesign,
 } from './hardware';
+import { fitsField } from '../stored/validate';
 import { EditRefused } from './refused';
 import type { HardwareContent, HardwareUse, InterfaceDefinition, InterfaceRevision, OwnValue, SharedAnalog, SharedConnector, SharedDiscrete } from './types';
 
@@ -160,7 +161,8 @@ const quote = (kind: PartKind, field: string) => { const contact = interfaceOf(f
 export const ownProblem = (part: Part, x: Pick<OwnValue, 'field' | 'reason'> & { value?: unknown }): string | undefined =>
   (!part.configurable.includes(x.field) ? `The description does not allow an LRU to have its own value of "${fieldLabel(part.kind, x.field)}" of ${part.name}.`
     : x.value === null && NEEDED.has(x.field) ? `"${fieldLabel(part.kind, x.field)}" of ${part.name} cannot be empty.`
-      : !x.reason.trim() ? `"${fieldLabel(part.kind, x.field)}" of ${part.name} differs from the description. Say why.` : undefined);
+      : x.value !== undefined && !fitsField(part.kind, x.field, x.value) ? `${JSON.stringify(x.value)} cannot be "${fieldLabel(part.kind, x.field)}" of ${part.name}.`
+        : !x.reason.trim() ? `"${fieldLabel(part.kind, x.field)}" of ${part.name} differs from the description. Say why.` : undefined);
 
 /** The use with these values set here. One that is what the description says is not kept. */
 function withOwnValues(part: Part, use: HardwareUse, given: [string, unknown][], reason: string): HardwareUse {

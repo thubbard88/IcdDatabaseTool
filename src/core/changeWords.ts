@@ -4,6 +4,7 @@ import { diff, PATH_FIELDS, type Change } from './diff';
 import { pathName } from './pathWords';
 import { FIELDS, wordsAlong, type Table } from './fieldWords';
 import type { DefinitionRevision, InstanceDesign, InterfaceRevision, PublishedMessage, Subscription, Transmission } from './instances/types';
+import { partsOf } from './instances/hardware';
 import { inputsOf } from './instances/values';
 import { localDay } from './day';
 
@@ -84,6 +85,7 @@ function namesIn(sides: readonly Side[]): Map<string, string> {
     for (const x of d.interfaces) for (const r of x.revisions) {
       for (const i of r.inputs) out.set(i.id, i.name);
       for (const o of r.outputs) out.set(o.id, s.definition(o.definition)?.name ?? o.id);
+      for (const h of partsOf(r.hardware)) { out.set(h.id, h.name || h.id); if ('modes' in h) for (const m of h.modes) out.set(m.id, m.name || m.id); if ('wires' in h) for (const w of h.wires) out.set(w.id, w.name || w.id); }
     }
     for (const x of d.definitions) for (const r of x.revisions) for (const e of r.encodings) {
       const at = e.name ?? ([...new Set(d.realizations.filter((t) => t.encodingId === e.id).map((t) => s.bus(t.bus)))].join(', ') || 'encoding');

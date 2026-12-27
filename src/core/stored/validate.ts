@@ -94,12 +94,34 @@ const analogEnd = {
     pins: obj({ connector: str, high: str }, { low: str, shield: str }), responseMs: statedSpan,
   },
 };
-const analogChannel = obj({
-  id: key, signalId: str, quantity: oneOf('voltage', 'current'),
-  source: obj(analogEnd.required, { ...analogEnd.optional, updateRateHz: num, transferMs: statedSpan, convertMs: statedSpan, settleMs: statedSpan, clamp: bool, unpowered: oneOf('zero', 'open'), complianceV: stated }),
-  receivers: list(obj(analogEnd.required, { ...analogEnd.optional, sampleRateHz: num, trigger: oneOf('free-running', 'software'), channelsInScan: num, muxMs: statedSpan, acquireMs: statedSpan, convertMs: statedSpan,
-    transferMs: statedSpan, senseOhm: stated, openInput: oneOf('low', 'high', 'floating'), invalidBelow: num, invalidAbove: num, onInvalid: str })),
-}, { description: str, scaling: obj({ engLow: num, engHigh: num, elecLow: num, elecHigh: num }), cable: obj({}, { description: str, resistanceOhm: stated }), code: obj({}, { name: str }) });
+const ofSource = { updateRateHz: num, transferMs: statedSpan, convertMs: statedSpan, settleMs: statedSpan, clamp: bool, unpowered: oneOf('zero', 'open'), complianceV: stated };
+const ofReceiver = { sampleRateHz: num, trigger: oneOf('free-running', 'software'), channelsInScan: num, muxMs: statedSpan, acquireMs: statedSpan, convertMs: statedSpan,
+  transferMs: statedSpan, senseOhm: stated, openInput: oneOf('low', 'high', 'floating'), invalidBelow: num, invalidAbove: num, onInvalid: str };
+const [sourceEnd, receiverEnd] = [obj(analogEnd.required, { ...analogEnd.optional, ...ofSource }), obj(analogEnd.required, { ...analogEnd.optional, ...ofReceiver })];
+const quantity = oneOf('voltage', 'current');
+const scaling = { engLow: num, engHigh: num, elecLow: num, elecHigh: num };
+const channel = (required: Record<string, Check>, source: Check, receiver: Check) =>
+  obj({ id: key, signalId: str, ...required, source, receivers: list(receiver) }, { description: str, scaling: obj(scaling), cable: obj({}, { description: str, resistanceOhm: stated }), code: obj({}, { name: str }) });
+const analogChannel = channel({ quantity }, sourceEnd, receiverEnd);
+
+/** Hardware that a description says for each unit that has it: docs/design/shared-hardware.md. What a record has from there is not in it. */
+const LEVEL = oneOf('Ground', 'Open');
+const use = obj({ of: key }, { mode: key, own: list(obj({ field: key, value: any, reason: str })) });
+const usedEnd = obj({ device: key, use }, { description: str });
+const endOrUse = (whole: Check) => either({ has: 'use' }, usedEnd, whole);
+/** Only a channel whose source is described can do without its quantity. */
+const storedChannel = either({ has: 'quantity' }, channel({ quantity }, endOrUse(sourceEnd), endOrUse(receiverEnd)), channel({}, either({ has: 'use' }, usedEnd, obj({ use })), endOrUse(receiverEnd)));
+const hardwarePart = { id: key, name: str, configurable: list(str) };
+const modesOf = (required: Record<string, Check>, optional: Record<string, Check> = {}) => list(obj({ id: key, name: str, ...required }, optional));
+const side = oneOf('source', 'receiver');
+const { port: _port, description: _description, ...describedEnd } = analogEnd.optional;
+const { device: _device, ...neededEnd } = analogEnd.required;
+const hardware = obj({}, {
+  connectors: list(obj({ ...hardwarePart, ref: str, type: str, gender: oneOf('pin', 'socket'), pins: record(obj({ name: str, direction: str }, { port: key, use: str })) })),
+  discretes: list(obj({ ...hardwarePart, port: key, side, modes: modesOf({ rows: list(tuple(2)) }),
+    wires: list(obj({ id: key, name: str }, { activeState: LEVEL, unpowered: LEVEL, contact: obj({ connector: key, pin: str }) })) })),
+  analog: list(obj({ ...hardwarePart, port: key, side, modes: modesOf({ quantity, end: obj(neededEnd, { ...describedEnd, ...ofSource, ...ofReceiver }) }, { scaling: obj({ signalId: key, ...scaling }) }) })),
+});
 
 const disposition = obj({ finding: key, item: str, text: str, evidence: str, reason: str, reviewer: str, date: str });
 
@@ -228,6 +250,8 @@ const revised = (revision: Check) => check({ revised: revision.shape }, (v, path
   for (const k of Object.keys(v)) if (k !== 'id' && k !== 'revisions') fail(out, `${path}.${k}`, 'nothing, as this belongs to a revision', v[k]);
 });
 const ends = (required: Record<string, Check>, optional: Record<string, Check> = {}) => obj({ id: key, required: bool, ports: list(str), ...required }, optional);
+const levels = { activeState: LEVEL, unpoweredSource: LEVEL };
+const discrete = { id: key, name: str, type: str, pins: str, trueLabel: str, falseLabel: str };
 /** What an input can say of the limits of the unit. All of it may be left out. */
 const limits = { minRateHz: num, timeoutMs: num, resolution: list(obj({ signalId: key, value: num })), configurable: list(oneOf('address')) };
 const frameValues = { label: str, address: str, payloadBytes: num, rateHz: num, signalIds: list(str), layout, priority: num, jitterMs: num, code: obj({}, { name: str, bytes: num, icdId: str }) };
@@ -235,13 +259,17 @@ const RECORD_COLLECTIONS: Record<string, Check> = {
   definitions: list(revised(obj({ ...head, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })),
     encodings: list(obj({ id: key, frames: list(both(frame, obj({ id: key }))) }, { name: str })) }, { ...headMore, description: str, status: str }))),
   interfaces: list(revised(obj({ ...head, name: str, typeIds: list(str), outputs: list(ends({ definition: key, encodings: list(str), configurable: list(oneOf('address', 'rate', 'layout')) })), inputs: list(ends({ name: str, accepts: list(str) }, limits)) },
-    { ...headMore, description: str }))),
+    { ...headMore, description: str, hardware }))),
   messages: list(obj({ id: key, definition: key }, { publisher: key, output: key, code: str, publishersToSettle: list(key) })),
   subscriptions: list(obj({ id: key, messageId: key, device: key }, { input: key, bindings: list(obj({ realizationId: key, port: key })) })),
   devices: both(COLLECTIONS.devices, list(obj({ ports: list(obj({ id: key }, { aside: record(any) })) }, { interfaceRevision: key, redundancy: obj({ group: str, channel: str }), strapped: list(obj({ input: key, address: str })), aside: record(any) }))),
   // A frame has every value itself only where it is not one of a shared definition.
   realizations: list(obj({ id: key, messageId: str, bus: str, title: str, frames: list(either({ has: 'of' }, obj({ id: key, of: key }, frameValues), both(frame, obj({ id: key })))) },
-    { port: key, encodingId: key, aside: record(any), example: bool, rateNote: str, note: str, unassignedLayout: layout, channels: list(analogChannel) })),
+    { port: key, encodingId: key, aside: record(any), example: bool, rateNote: str, note: str, unassignedLayout: layout, channels: list(storedChannel) })),
+  // The wire of an output says its two states, where it is one of a description.
+  discreteLinks: list(obj({ bus: key, from: str, to: str, source: list(tuple(2)), receiver: list(tuple(2)),
+    discretes: list(either({ has: 'fromWire' }, obj({ ...discrete, fromWire: key }, { ...levels, toWire: key }), obj({ ...discrete, ...levels }, { toWire: key }))) }, { sourceUse: use, receiverUse: use })),
+  connectors: list(either({ has: 'use' }, obj({ dev: key, ref: key, use, pins: record(tuple(5)) }), obj({ dev: key, ref: key, type: str, gender: oneOf('pin', 'socket'), pins: record(tuple(5)) }))),
   mappings: list(mapping(both(obj(MAPPING[0], { ...MAPPING[1], ...PATH, unassigned: any, aside: record(any) }), pathFits))),
   unplaced: list(obj({ messageId: str }, { device: str, role: str })),
 };
@@ -263,10 +291,10 @@ const framed = check(frame.shape, (v, path, out) => { frame(v, path, out); if (i
 const libraryPackage = obj({
   kind: str, format: num, hash: str, package: obj({ interface: key, name: str, version: str, supplier: str }, { source: str }), dependencies: list(obj({ id: key, name: str })),
   content: obj({
-    interfaces: packed({ typeIds: list(str), outputs: list(ends({ definition: key, encodings: list(str), configurable: list(oneOf('address', 'rate', 'layout')) })), inputs: list(ends({ name: str, accepts: list(str) }, limits)) }),
+    interfaces: packed({ typeIds: list(str), outputs: list(ends({ definition: key, encodings: list(str), configurable: list(oneOf('address', 'rate', 'layout')) })), inputs: list(ends({ name: str, accepts: list(str) }, limits)) }, { hardware }),
     definitions: packed({ subsystem: str, signalIds: list(str), encodings: list(obj({ id: key, frames: list(framed) }, { name: str })) }, { requirements: list(obj({ id: str, title: str }, { url: str })) }),
     signals: COLLECTIONS.signals, deviceTypes: COLLECTIONS.deviceTypes, busTypes: COLLECTIONS.busTypes,
-  }),
+  }, { connectorTypes: COLLECTIONS.connectorTypes }),
 });
 /** Problems with the shape of a library package. It comes from outside, so what is not known is a problem as well. */
 export function packageShapeProblems(value: unknown): ShapeProblem[] {
@@ -291,6 +319,21 @@ export function instanceShapeProblems(collection: string, value: unknown): Shape
 
 /** What `instanceShapeProblems` asks of a collection, as data. */
 export const shapeOf = (collection: string): Shape => (RECORD_COLLECTIONS[collection] ?? COLLECTIONS[collection]).shape;
+
+const ANALOG_FIELDS: Record<string, Check> = { ...neededEnd, ...describedEnd, ...ofSource, ...ofReceiver, quantity, scaling: obj(scaling) };
+const GROUPS: Record<string, Shape> = { errors: describedEnd.errors.shape, filter: describedEnd.filter.shape };
+/** The check for one value of a described end, connector or discrete, by the name of its field. Undefined for no such field. */
+const checkOfField = (kind: 'connector' | 'discrete' | 'analog', field: string): Check | undefined => {
+  if (kind === 'connector') return field === 'gender' ? oneOf('pin', 'socket') : field === 'type' || /^pins\..+\.(name|use|port|direction)$/.test(field) ? str : undefined;
+  if (kind === 'discrete') return /^[^.-]+\.(activeState|unpowered)$/.test(field) ? LEVEL : str;
+  const at = field.indexOf('.');
+  if (at < 0) return Object.hasOwn(GROUPS, field) || !Object.hasOwn(ANALOG_FIELDS, field) ? undefined : ANALOG_FIELDS[field];
+  const group = GROUPS[field.slice(0, at)] as { must: object; may: object } | undefined;
+  const name = field.slice(at + 1);
+  return group && (Object.hasOwn(group.must, name) || Object.hasOwn(group.may, name)) ? check('any', (v, path, out) => ANALOG_FIELDS[field.slice(0, at)]({ ...(field.startsWith('filter.') && name !== 'response' ? { response: 'none' } : {}), [name]: v }, path, out)) : undefined;
+};
+/** Whether a value that is set for one LRU can stand in that field. The shape of what is stored does not ask it, as it is one for all fields. */
+export const fitsField = (kind: 'connector' | 'discrete' | 'analog', field: string, value: unknown): boolean => { const of = checkOfField(kind, field); return !!of && (value === null || !problemsOf(of, value).length); };
 
 /** Problems with the shape of one collection, up to format 3. */
 export function shapeProblems(collection: string, value: unknown): ShapeProblem[] {

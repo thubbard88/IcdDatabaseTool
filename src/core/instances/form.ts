@@ -1,6 +1,6 @@
 import type { Design, Frame, Message, Realization, Role } from '../model/types';
 import { frameCodeName } from '../codegen';
-import { connectorsRead, discreteLinksRead, hardwareOf, realizationWhole } from './hardware';
+import { hardwareIds, connectorsRead, discreteLinksRead, hardwareOf, realizationWhole } from './hardware';
 import type { DefinitionRevision, FrameAssignment, InstanceDesign, InstalledDevice, InstalledPort, MessageDefinition, PublishedMessage, SourceMapping, Subscription, Transmission, UnplacedRole } from './types';
 import { frameOver } from './values';
 
@@ -170,8 +170,8 @@ export function repeatedRecordIds(d: InstanceDesign): string[] {
     new Set(x.revisions.flatMap((r) => r.encodings.flatMap((e) => [e.id, ...e.frames.map((f) => f.id)]))).forEach(count);
   }
   for (const x of d.interfaces) {
-    for (const r of x.revisions) { const here = [...r.outputs, ...r.inputs].map((o) => o.id); here.filter((id, i) => here.indexOf(id) < i).forEach((id) => twice.add(id)); }
-    new Set(x.revisions.flatMap((r) => [...r.outputs, ...r.inputs].map((o) => o.id))).forEach(count);
+    for (const r of x.revisions) { const here = [...[...r.outputs, ...r.inputs].map((o) => o.id), ...hardwareIds(r.hardware)]; here.filter((id, i) => here.indexOf(id) < i).forEach((id) => twice.add(id)); }
+    new Set(x.revisions.flatMap((r) => [...[...r.outputs, ...r.inputs].map((o) => o.id), ...hardwareIds(r.hardware)])).forEach(count);
   }
   return [...twice];
 }

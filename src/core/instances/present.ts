@@ -383,7 +383,7 @@ export function setTransmission(d: Records, at: number, wanted: Realization): Re
  * numbered within its record, passing over whatever it has had: see `usedIds`.
  */
 export function newIdFor(record: (kind: RecordKind) => string, used: ReadonlySet<string>): NewId {
-  const PART = { revision: 'R', output: 'O', input: 'I', encoding: 'E', encodingFrame: 'F', frame: 'F' } as const;
+  const PART = { revision: 'R', output: 'O', input: 'I', encoding: 'E', encodingFrame: 'F', frame: 'F', hardware: 'H', hardwareMode: 'M', hardwareWire: 'W' } as const;
   const given = new Set<string>();
   return (kind, within) => {
     if (!(kind in PART)) return record(kind as RecordKind);

@@ -44,7 +44,8 @@ export function keyOf(list: string, el: unknown): string | undefined {
       if (value === undefined || !text('frameId')) return value;
       return [value, ...(text('subscriptionId') ? [] : ['']), el.frameId, ...(text('port') ? [el.port] : [])].join('|');
     }
-    case 'connectors': return text('dev', 'ref');
+    // One that a description has is of no LRU.
+    case 'connectors': return text('dev', 'ref') ?? text('id');
     case 'discreteLinks': return text('bus');
     // Two commits can have the same label. See core/commits.ts, which combines histories.
     case 'history': return text('id') ?? text('rev');
@@ -52,6 +53,8 @@ export function keyOf(list: string, el: unknown): string | undefined {
     case 'dispositions': case 'decisions': return text('finding');
     case 'approvalRecords': case 'given': return text('role', 'checksum');
     case 'fields': return text('tag');
+    // What one LRU has for itself of its hardware.
+    case 'own': return text('field');
     // The receiver ends of an analog channel.
     case 'receivers': return text('device');
     // The names of a list are read from one file, and are one value.
