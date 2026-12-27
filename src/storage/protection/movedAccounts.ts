@@ -6,24 +6,30 @@ import { LIMITS, said } from '../../core/stored/acts';
  * From form 3 on nothing here concludes that from a name or a number alone: on another server either can belong to somebody else.
  */
 
-/** Two people can have had one number, or one name, after each other. Each of them is noted, and by which event the last edit came after. */
-export const CONTRIBUTORS_BY_PAIR = 'alter table icd_governed.contributors add column noted bigint not null default 0, drop constraint contributors_pkey, add primary key (project_id, login_id, login);';
+/**
+ * Two people can have had one number, or one name, after each other. Each of them is noted. Where they had both, one note stands for the edits of both:
+ * so it keeps after which event the first edit came, and after which the last. Edits from before form 3 count from the beginning.
+ */
+export const CONTRIBUTORS_BY_PAIR = `alter table icd_governed.contributors add column first_after bigint default 0, add column last_after bigint default 0, drop constraint contributors_pkey, add primary key (project_id, login_id, login);
+alter table icd_governed.contributors alter column first_after drop default, alter column last_after drop default;`;
 
 export const MOVED = String.raw`-- The authors of what the next release would add, the newest commit in any case, as they were recorded, and the accounts that an administrator named
--- for them. With "edits" also those of edits that no commit holds yet. "since" is the event that recorded or named the account, or for edits the last one
--- before them. Only a later answer leads on from there: the name and the number can have been answered for before, and can be those of somebody else since.
-create function icd_governed.authors(p bigint, edits boolean) returns table (login text, id bigint, since bigint) language sql stable set search_path = pg_catalog, pg_temp as $$
+-- for them. With "edits" also those of edits that no commit holds yet. What was written under one name and number can be by
+-- several people after each other. "first" is the event after which the first of it came, and "last" that of the newest. Each answer after "first" adds its account, as
+-- something can be by that person. Only one after "last" settles all of it: see strangers().
+create function icd_governed.authors(p bigint, edits boolean) returns table (login text, id bigint, first bigint, last bigint) language sql stable set search_path = pg_catalog, pg_temp as $$
   with recursive named as materialized (select e.number, x ->> 'login' as login, (x ->> 'loginId')::bigint as id, x ->> 'to' as new_login, (x ->> 'toId')::bigint as new_id
     from icd_governed.events e cross join lateral json_array_elements(e.data -> 'accounts') x where e.project_id = p and e.action = 'confirmed' and x ->> 'toId' is not null),
-  found (login, id, since) as (
-    (select x ->> 'login', (x ->> 'loginId')::bigint, coalesce((select (n ->> 'event')::bigint
-        from json_array_elements(case when json_typeof(e.data -> 'noted') = 'array' then e.data -> 'noted' else '[]' end) n where n ->> 'login' = x ->> 'login' and n ->> 'loginId' = x ->> 'loginId'), e.number)
+  found (login, id, first, last) as (
+    (select x ->> 'login', (x ->> 'loginId')::bigint, coalesce(m.first, e.number), case when x ->> 'login' = e.login and x ->> 'loginId' = e.data ->> 'loginId' then e.number else coalesce(m.last, e.number) end
       from icd_governed.events e join icd_governed.projects s on s.project_id = e.project_id cross join lateral json_array_elements(e.data -> 'authors') x
+      left join lateral (select (n ->> 'firstAfter')::bigint as first, (n ->> 'lastAfter')::bigint as last from json_array_elements(case when json_typeof(e.data -> 'noted') = 'array' then e.data -> 'noted' else '[]' end) n
+        where n ->> 'login' = x ->> 'login' and n ->> 'loginId' = x ->> 'loginId') m on true
       where e.project_id = p and e.action = 'commit' and ((e.data ->> 'commit')::integer = s.commit_no
         or (e.data ->> 'commit')::integer > coalesce((select max((r.data ->> 'commit')::integer) from icd_governed.events r where r.project_id = p and r.action = 'release'), 0))
-    union select c.login::text, c.login_id::bigint, c.noted from icd_governed.contributors c where edits and c.project_id = p)
-    union select n.new_login, n.new_id, n.number from found f join named n on n.login = f.login and n.id = f.id and n.number > f.since)
-  select f.login, f.id, f.since from found f
+    union select c.login::text, c.login_id::bigint, coalesce(c.first_after, 0), coalesce(c.last_after, 0) from icd_governed.contributors c where edits and c.project_id = p)
+    union select n.new_login, n.new_id, n.number, n.number from found f join named n on n.login = f.login and n.id = f.id and n.number > f.first)
+  select f.login, f.id, f.first, f.last from found f
 $$;
 
 create or replace function icd_governed.is_author(p bigint, who oid) returns boolean language sql stable set search_path = pg_catalog, pg_temp as $$
@@ -37,7 +43,7 @@ create function icd_governed.strangers(p bigint, edits boolean) returns table (l
   select distinct x.login, x.id from icd_governed.authors(p, edits) x
   where not exists (select from pg_catalog.pg_roles a where a.oid::bigint = x.id and a.rolname::text = x.login)
     and not exists (select from icd_governed.events e cross join lateral json_array_elements(e.data -> 'accounts') y
-      where e.project_id = p and e.action = 'confirmed' and e.number > x.since and y ->> 'login' = x.login and (y ->> 'loginId')::bigint = x.id and (y ->> 'toId' is not null
+      where e.project_id = p and e.action = 'confirmed' and e.number > x.last and y ->> 'login' = x.login and (y ->> 'loginId')::bigint = x.id and (y ->> 'toId' is not null
         or not exists (select from pg_catalog.pg_roles a where (a.oid::bigint = x.id or a.rolname::text = x.login)
           and not exists (select from json_array_elements(y -> 'others') o where o ->> 'login' = a.rolname::text and (o ->> 'loginId')::bigint = a.oid::bigint))))
 $$;
@@ -89,10 +95,10 @@ begin
   end loop;
 end $$;`;
 
-/** What a commit records of those whose edits it may hold beside whoever commits: after which event the last one came. An answer given since then stays one. */
+/** What a commit records of those whose edits it may hold: after which event the first and the last one came. For whoever commits, the commit is the last. */
 export const COMMIT_NOTES = {
   is: '  noted json;\n',
-  first: `    select json_agg(json_build_object('login', c.login, 'loginId', c.login_id::bigint, 'event', c.noted) order by c.login_id, c.login) into noted from icd_governed.contributors c where c.project_id = p and not exists (select from pg_catalog.pg_roles a where a.rolname = session_user and a.rolname = c.login and a.oid = c.login_id);\n`,
+  first: `    select json_agg(json_build_object('login', c.login, 'loginId', c.login_id::bigint, 'firstAfter', coalesce(c.first_after, 0), 'lastAfter', coalesce(c.last_after, 0)) order by c.login_id, c.login) into noted from icd_governed.contributors c where c.project_id = p;\n`,
   then: `'noted', noted, `,
 };
 /** Lines of faults(), one for each author. It gives no finished answer: the name and the number that are here prove nothing. Whoever may approve their own work needs nobody to know. */

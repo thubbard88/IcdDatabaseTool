@@ -585,6 +585,44 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
     expect(await act('eve', 'may', id, 'read')).toBe(true);
   }), 60_000);
 
+  it.each([['edit', PROTECTION_FORMAT], ['commit', PROTECTION_FORMAT], ['settle', PROTECTION_FORMAT], ['edit', 2], ['settle', 1]] as const)('keeps an author who was named for edits, when somebody else with that name and number has a new %s (from form %i)', (how, from) => run(async ({ s, id, sql, own, number, faults, approve, right, say }) => {
+    const [ann, anna, zoe] = ['ann', 'anna', 'zoe'].map(s.as);
+    const edit = (who: 'ann' | 'bob') => s.attempt(who, 'update icd_workbench.signals set position = position + 1 where project_id = $1', [id]);
+    expect(await edit('ann')).toBeGreaterThan(0);
+    if (from < PROTECTION_FORMAT) await sql(s.own(protectionUpdateScript()));
+    const n = await number('ann');
+    await sql(`alter role ${ann} rename to ${anna}`);
+    await say('ann', n, 'anna');
+    // The old account goes, so that somebody else can have the name and the number.
+    await sql(`create role ${zoe} login password '${s.password}' in role ${s.as('icd_members')}`);
+    if (!inside) return;
+    const free = await number('zoe');
+    const m = async (who: string, to: number) => { await sql('update pg_auth_members set member = $2::oid where member = $1::oid', [await number(who), to]); await sql('update pg_authid set oid = $2::oid where rolname = $1', [s.as(who), to]); };
+    await m('anna', 800001);
+    await m('zoe', n);
+    await sql(`alter role ${zoe} rename to ${ann}`);
+    expect((await sql('select login, id::int from icd_governed.strangers($1, true)', [id]))).toEqual([{ login: anna, id: n }]);
+    await say('anna', n, 'anna');
+    expect(await right('ann', 'edit')).toMatchObject({ ok: true });
+    if (how === 'edit') expect(await edit('ann')).toBeGreaterThan(0);
+    if (how === 'settle') {
+      const c = await s.server.connect();
+      try { await c.query('begin; set local session_replication_role = replica'); await c.query('update icd_workbench.signals set position = position + 1 where project_id = $1', [id]); await c.query('commit'); } finally { c.close(); }
+      await s.settle(id, ['ann']);
+    }
+    expect(await s.commit(id, how === 'commit' ? 'ann' : 'bob', 'c1')).toMatchObject({ ok: true });
+    const authors = async () => Promise.all(['anna', 'ann', 'rita'].map(own));
+    expect(await authors()).toEqual([true, true, false]);
+    // Whoever has the name now gets another one: that is asked, and both go on counting.
+    await sql(`alter role ${ann} rename to ${zoe}`);
+    expect((await faults()).filter((x) => x.includes('It is not known'))).toEqual([expect.stringContaining(`${ann} with the number ${n} is here`)]);
+    await say('ann', n, 'zoe');
+    expect([await own('anna'), await own('zoe'), await own('rita')]).toEqual([true, true, false]);
+    expect(await right('ann', 'edit', '', false)).toMatchObject({ ok: true });
+    for (const x of ['anna', 'zoe']) { expect(await right(x, 'review', 'Safety')).toMatchObject({ ok: true }); expect([x, await approve(x, 'Safety')]).toEqual([x, OWN]); }
+    expect(free).not.toBe(n);
+  }, from), 60_000);
+
   it.each(EARLIER)('keeps those who are noted for edits through the update from form %i', (from) => run(async ({ s, id, sql, own, number, faults }) => {
     expect(await s.attempt('ann', 'update icd_workbench.signals set position = position + 1 where project_id = $1', [id])).toBeGreaterThan(0);
     const noted = () => sql('select login::text, login_id::bigint::int as id from icd_governed.contributors where project_id = $1', [id]);
@@ -708,6 +746,7 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
       expect([await m.strangers(), await own('zoe')]).toEqual([[], true]);
     }), 60_000);
 
+    // Where two people had one name and number for what is not released, both can count.
     it.each([1, 2, 3, 4, 5, 6])('has exactly those count who wrote it, after any moves and new names with true answers (%i)', (seed) => run(async (t) => {
       const { s, id, sql, own, faults, approve, give } = t;
       const m = moves(t);
@@ -719,10 +758,25 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
       const right = (who: string, what: string, role = '') => t.act(people[0].account!, 'set_right', id, s.as(who), what, role, true, 'test');
       const there = () => people.filter((p) => p.account !== null);
       const pool = await Promise.all(EVERYBODY.map((a) => t.number(a)));
-      /** Whose each name with a number is, in what is not released yet. Two people with one there is what the protection cannot tell apart, so it is left out here. */
+      /** Whose each name with a number is, in what is not released yet: of two people, whoever wrote or was named last. */
       const whose = new Map<string, Person>();
-      const free = (p: Person, name: string, n: number) => (whose.get(`${name} ${n}`) ?? p) === p;
-      const note = async (p: Person) => { whose.set(`${p.account} ${await t.number(p.account!)}`, p); };
+      /** The same for good, as it can still be asked about an account that an answer named. */
+      const ever = new Map<string, Person>();
+      /** All of them. */
+      const under = new Map<string, Set<Person>>();
+      /** Who had a name and number under which somebody else wrote something that is not released. Those can count as well: in doubt there is one author more. */
+      const doubt = new Set<Person>();
+      /** Whether somebody can come to it: not while the one who wrote has it still, as then nobody could answer for them. */
+      const held = new Map<Person, string>();
+      const free = (p: Person, name: string, n: number) => { const by = whose.get(`${name} ${n}`) ?? p; return by === p || by.account === null || held.get(by) !== `${name} ${n}`; };
+      let actor: Person | undefined;
+      let left: Person | undefined;
+      const note = async (p: Person) => {
+        const k = `${p.account} ${await t.number(p.account!)}`;
+        whose.set(k, p);
+        ever.set(k, p);
+        under.set(k, (under.get(k) ?? new Set()).add(p));
+      };
       /** New names, each to be free, in one step: also swapped. */
       const rename = async (to: Map<Person, string>) => {
         const were = Object.fromEntries([...to].map(([p, name]) => [p.account!, name]));
@@ -739,7 +793,7 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
           if (!open.length) return;
           for (const { login, id: n } of open) {
             const name = EVERYBODY.concat('anna', 'robert', 'zoe').find((a) => s.as(a) === login)!;
-            const who = whose.get(`${name} ${n}`)!;
+            const who = (whose.get(`${name} ${n}`) ?? ever.get(`${name} ${n}`))!;
             const others: string[] = [];
             if (who.account === null) for (const p of there()) if (p.account === name || (await t.number(p.account!)) === n) others.push(p.account!);
             await t.say(name, n, who.account, who.account === null ? others : undefined);
@@ -750,13 +804,16 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
       let next = '';
       for (let step = 0; step < 16; step++) {
         // After a release two people get the name and the number of each other, and one of them commits.
-        const what = next || pick(['commit', 'commit', 'edit', 'move', 'move', 'rename', 'swap', 'gone', 'release', 'release']);
-        next = what === 'release' ? 'exchange' : what === 'exchange' ? 'commit' : '';
+        const what = next || pick(['commit', 'commit', 'edit', 'move', 'move', 'rename', 'swap', 'gone', 'release', 'release', 'again', 'again', 'again']);
+        held.clear();
+        for (const p of there()) held.set(p, `${p.account} ${await t.number(p.account!)}`);
+        next = what === 'edit' && some(2) ? 'leave' : what === 'leave' ? 'again' : what === 'again' ? pick(['edit', 'commit']) : what === 'release' ? 'exchange' : what === 'exchange' ? 'commit' : '';
         if (what === 'commit' || what === 'edit') {
-          const p = pick(there());
+          const p = actor?.account ? actor : pick(there());
+          actor = undefined;
           expect(await right(p.account!, 'edit')).toMatchObject({ ok: true });
           await note(p);
-          if (what === 'edit') { await sql(`set session authorization ${s.as(p.account!)}`); await sql('update icd_workbench.signals set position = position + 1 where project_id = $1', [id]); await sql(`set session authorization ${s.server.at('').user}`); p.pending = true; }
+          if (what === 'edit') { await sql(`set session authorization ${s.as(p.account!)}`); await sql('update icd_workbench.signals set position = position + 1 where project_id = $1', [id]); await sql(`set session authorization ${s.server.at('').user}`); p.pending = true; left = p; }
           else {
             const was = (await sql(`select value from icd_workbench.project_parts where project_id = $1 and name = 'committed'`, [id]))[0].value as { signals: { id: string; description?: string }[] };
             const c = `c${step}`;
@@ -776,7 +833,11 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
           expect(await right(p.account!, 'edit')).toMatchObject({ ok: true });
           for (const y of people) y.wrote = y.pending;
           // From here on somebody else can have the name and the number of whoever wrote before.
-          for (const [k, y] of whose) if (!y.pending) whose.delete(k);
+          for (const [k, all] of under) {
+            for (const y of all) if (!y.pending) all.delete(y);
+            if (!all.size) { under.delete(k); whose.delete(k); } else if (!all.has(whose.get(k)!)) whose.set(k, [...all].at(-1)!);
+          }
+          if (!whose.size) doubt.clear();
           await note(p);
           const was = (await sql(`select value from icd_workbench.project_parts where project_id = $1 and name = 'committed'`, [id]))[0].value as { signals: { id: string; description?: string }[] };
           const design = { ...was, signals: was.signals.map((y, i) => (i ? y : { ...y, description: `after ${step}` })) };
@@ -794,9 +855,20 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
           const unused = EVERYBODY.concat('anna', 'robert', 'zoe').filter((a) => !all.some((p) => p.account === a));
           const [a, b] = [pick(all), pick(all)];
           const names = new Map(all.map((p) => [p, p.account!]));
-          if (what === 'swap' || what === 'exchange') { names.set(a, b.account!); names.set(b, a.account!); } else if (what === 'rename' || some(2)) names.set(a, pick(unused));
+          if (what === 'swap' || what === 'exchange') { names.set(a, b.account!); names.set(b, a.account!); } else if (what === 'leave') { if (!left?.account) continue; names.set(left, pick(unused)); } else if (what === 'rename' || what === 'move' && some(2)) names.set(a, pick(unused));
           let numbers = new Map<Person, number>();
           for (const p of all) numbers.set(p, await t.number(p.account!));
+          // Whoever edited gets another name and another number, so that those are free.
+          if (what === 'leave') numbers.set(left!, 700000 + step);
+          if (what === 'again') {
+            // Somebody comes to a name and a number under which another one wrote.
+            const old = [...whose].map(([k, y]) => ({ name: k.split(' ')[0], n: Number(k.split(' ')[1]), y })).filter((o) => o.y !== a && unused.includes(o.name) && !all.some((p) => p !== a && numbers.get(p) === o.n) && !(o.y.account !== null && held.get(o.y) === `${o.name} ${o.n}`));
+            if (!old.length) { next = ''; continue; }
+            const o = pick(old);
+            names.set(a, o.name);
+            numbers.set(a, o.n);
+            actor = a;
+          }
           if (what === 'exchange') { const n = numbers.get(a)!; numbers.set(a, numbers.get(b)!); numbers.set(b, n); }
           if (what === 'move') {
             const by = 1 + some(pool.length - 1);
@@ -805,21 +877,22 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
             if (new Set(numbers.values()).size < all.length) continue;
           }
           if (all.some((p) => !free(p, names.get(p)!, numbers.get(p)!))) continue;
+          for (const p of all) if ([...under.get(`${names.get(p)} ${numbers.get(p)}`) ?? []].some((y) => y !== p)) doubt.add(p);
           const were = await rename(names);
           await m.renumber(all.map((p) => [p.account!, numbers.get(p)!]));
-          const held = (await sql('select distinct login::text as x from icd_governed.rights')).map((r) => r.x);
-          await give(Object.fromEntries(Object.entries(were).filter(([k]) => held.includes(s.as(k)))));
+          const withRights = (await sql('select distinct login::text as x from icd_governed.rights')).map((r) => r.x);
+          await give(Object.fromEntries(Object.entries(were).filter(([k]) => withRights.includes(s.as(k)))));
         }
         const waits = (await m.strangers()).length > 0;
         if (!waits) expect(await faults()).toEqual([]);
         await answer();
         expect(await faults()).toEqual([]);
-        for (const p of there()) expect([seed, step, what, p.account, await own(p.account!)]).toEqual([seed, step, what, p.account, p.wrote]);
+        for (const p of there()) if (p.wrote || !doubt.has(p)) expect([seed, step, what, p.account, await own(p.account!)]).toEqual([seed, step, what, p.account, p.wrote]);
         const p = pick(there());
         expect(await right(p.account!, 'review', 'Safety')).toMatchObject({ ok: true });
         if ((await s.state(id)).commit_no > 1) {
           const said = (await approve(p.account!, 'Safety')) as { ok: boolean; why?: string };
-          if (p.wrote) expect(said).toEqual(OWN); else if (!said.ok) expect(said.why).toBe('This approval was given already.');
+          if (p.wrote) expect(said).toEqual(OWN); else if (!said.ok && !doubt.has(p)) expect(said.why).toBe('This approval was given already.');
         }
       }
     }), 60_000);
