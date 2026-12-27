@@ -43,15 +43,17 @@ describe('the rule', () => {
     const { findings: [f, ...rest], unassessed, passing } = ask(p);
     expect([rest, unassessed, passing]).toEqual([[], [], []]);
     expect(f).toMatchObject({ id: `sources:${p.sourceNeeds![0].id}`, rule: 'sources', level: 'Error', item: 'SIG at FCC-1', where: 'signals', devices: ['FCC-1'] });
-    expect(f.text).toBe(`1 of 3 sources left after the loss of A or the connection of FCC-1 CAN1 to A, as modelled. FCC-1 needs 2. ${AS_MODELLED}`);
-    expect(f.targets.map((t) => [t.screen, t.param])).toEqual([['signals', 'SIG'], ['devices', 'FCC-1'], ['buses', 'A']]);
+    expect(f.text).toBe(`1 of 3 sources left after the loss of A or the connection of FCC-1 CAN1 to A, as modelled. FCC-1 needs 2. Add another source, or change the need on FCC-1. ${AS_MODELLED}`);
+    expect(f.targets.map((t) => [t.screen, t.param])).toEqual([['devices', 'FCC-1'], ['signals', 'SIG'], ['buses', 'A']]);
+    // The way out is said once, with its link before the other places (review point 29).
+    expect(f.targets[0]).toMatchObject({ way: 'Change the need on FCC-1', target: { show: 'receives' } });
     for (const t of f.targets) expect(missingParts(p, t)).toEqual([]);
   });
   it('is one where there are too few with nothing lost, and names what does not arrive', () => {
     const p = adcs(['A', 'B', 'C']);
     const cut = put({ ...p, devices: p.devices.map((d) => (d.id === 'ADC-2' ? { ...d, ports: [{ ...d.ports[0], bus: '' }] } : d)) }, { minimum: 1 });
     const [f] = ask(cut).findings;
-    expect(f.text).toBe(`FCC-1 needs 3 independent sources. With nothing lost: 2 sources, as modelled. Nothing brings it from ADC-2. ${AS_MODELLED}`);
+    expect(f.text).toBe(`FCC-1 needs 3 independent sources. With nothing lost: 2 sources, as modelled. Nothing brings it from ADC-2. Add another source, or change the need on FCC-1. ${AS_MODELLED}`);
     expect(f.targets.map((t) => t.param)).toContain('ADC-2');
     const [apart] = ask(put(adcs(['A', 'A', 'B']), { minimum: 1, losses: [], separateBuses: true })).findings;
     expect(apart.text).toMatch(/^FCC-1 needs 3 independent sources, each by a bus of its own\. With nothing lost, 3 LRUs bring it, and at most 2 of them by a bus of their own, as modelled\./);

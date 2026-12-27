@@ -46,13 +46,17 @@ function notMet(p: Project, x: NeedResult, n: SourceNeed, receiver: string): Fin
     const others = failed.length - worst.length;
     text.push(`${leftText(x, fewest, some(worst.map((l) => lossName(l.loss))))}. ${receiver} needs ${n.minimum}.${others ? ` Too few are left after ${others} other ${others === 1 ? 'loss' : 'losses'} too.` : ''}`);
   }
+  // The ways out, in one line, with the need first among the places (review point 29).
+  const way = s.retiredBy ? undefined : `Change the need on ${receiver}`;
+  if (way) text.push(`Add another source, or change the need on ${receiver}.`);
+  const need: FindingTarget[] = way ? [{ label: `The need on ${receiver}`, action: 'Open', screen: 'devices', param: receiver, target: { show: 'receives' }, way }] : [];
   return finding('sources', n.id, {
     item: `${s.name} at ${receiver}`, level: 'Error', where: 'signals', devices: [receiver], text: [...text, AS_MODELLED].join(' '),
     evidence: [
       `${n.nominal}/${n.minimum}${n.separateBuses ? '/separate' : ''}`, `nominal ${nominal.sure}-${nominal.possible}`,
       ...failed.map((l) => `${lossId(p, l.loss)}: ${l.possible}`).sort(),
     ].join(' | '),
-    targets: once([signalTarget(p, n), lru(receiver), ...x.undelivered.map(lru), ...failed.flatMap((l) => toLoss(l.loss))]),
+    targets: [...need, ...once([signalTarget(p, n), ...(way ? [] : [lru(receiver)]), ...x.undelivered.filter((id) => !way || id !== receiver).map(lru), ...failed.flatMap((l) => toLoss(l.loss))]).filter((t) => !way || !(t.screen === 'devices' && t.param === receiver))],
   });
 }
 

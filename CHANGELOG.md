@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **A finding for too few independent sources says the ways out** and has a link to the need.
 - **Remove source** takes the place of **Take off** beside a source, and an open need says to choose a source with **Assign**.
 - **A new signal and a new port start at "Choose".** The type of a signal and the protocol of a port are no longer filled in for you, and the form says which one is missing.
 - **One word for each thing on the screen.** An LRU **sends**, and is the **sender**; before, some pages said publishes, publisher or output. A value is **required**, not needed. The routing matrix shows **S** for sends where it showed P or PUB. Files and exports keep their words.
