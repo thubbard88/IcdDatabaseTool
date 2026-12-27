@@ -8,6 +8,7 @@ import type { Project } from '../../../core/model/types';
 import type { FileKind } from '../../../core/releasePolicy';
 import { policyName } from '../../lib/releasePolicy';
 import { DEFAULT_CODEC } from '../../../core/codec/cCodec';
+import { controlId } from '../guided/fields';
 import { ChipGroup, KeyValue, Panel } from '../ui';
 import { CodecChoices } from '../WireCodecs';
 import { UntilChecked } from '../UntilChecked';
@@ -15,6 +16,11 @@ import { UnsavedAccepted } from '../governed/UnsavedAccepted';
 import { AT_ONCE } from '../governed/Release';
 import { AUDIT_KEPT, missingRoles } from '../../../core/governed';
 import type { Governed } from '../../../core/model/governed';
+
+/** The field of the folder for the files. */
+export const FOLDER = 'folder';
+/** `asked`: the release policy asks for some of the files, so they cannot be left out. */
+export const folderFirst = (asked: boolean) => (asked ? 'Choose a folder for the files first.' : 'Choose a folder for the files first, or select no files.');
 
 interface Props {
   base: Project;
@@ -100,8 +106,8 @@ export function ConfirmStep({ base, recorded = base, draft, edit, review, files,
         <Panel title="Where the files go">
           {preview ? <p style={{ fontSize: 13 }}>Your browser downloads each file to its own place for downloads. The extension can write them to one folder.</p> : (
             <div className="row">
-              <UntilChecked><button type="button" className="btn" onClick={() => void chooseExportFolder().then((f) => f && onFolder(f))}>{folder ? 'Choose another folder' : 'Choose a folder'}</button></UntilChecked>
-              <span className="mono" role="status" style={{ overflowWrap: 'anywhere', fontSize: 13 }}>{folder ? `${folder.path}/${below}/` : <span className="muted">{wanted.length ? 'Not chosen yet' : 'Not needed without files'}</span>}</span>
+              <UntilChecked><button id={controlId(FOLDER)} type="button" className="btn" aria-describedby="release-folder" onClick={() => void chooseExportFolder().then((f) => f && onFolder(f))}>{folder ? 'Choose another folder' : 'Choose a folder'}</button></UntilChecked>
+              <span id="release-folder" className={folder ? 'mono' : undefined} role="status" style={{ overflowWrap: 'anywhere', fontSize: 13 }}>{folder ? `${folder.path}/${below}/` : <span className={wanted.length ? 'warn' : 'muted'}>{wanted.length ? folderFirst(files.some((f) => needs(f.kind))) : 'Not needed without files'}</span>}</span>
             </div>
           )}
           {!preview && <p className="as-hint as-gap">A file that is there already with other content is never replaced.</p>}

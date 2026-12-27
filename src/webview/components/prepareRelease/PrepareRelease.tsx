@@ -13,7 +13,8 @@ import { releaseNow } from '../../../core/releaseNow';
 import { ApprovalsStep } from './ApprovalsStep';
 import { AssessmentStep } from './AssessmentStep';
 import { CandidateStep } from './CandidateStep';
-import { ConfirmStep } from './ConfirmStep';
+import { ConfirmStep, FOLDER, folderFirst } from './ConfirmStep';
+import { controlId } from '../guided/fields';
 import { Done } from './Done';
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
@@ -78,7 +79,10 @@ function Workflow() {
       promise="Nothing is released, saved or written until you confirm the last step."
       apply={(live) => {
         if (source.unchecked) return { ok: false, why: 'blocked', text: 'The folder is still being checked. Release once that is done.' };
-        if (inFolder && wanted && !s.filesTo) return { ok: false, why: 'blocked', text: 'Choose a folder for the files first, or select no files.' };
+        if (inFolder && wanted && !s.filesTo) {
+          document.getElementById(controlId(FOLDER))?.focus();
+          return { ok: false, why: 'blocked', text: folderFirst(files!.some((f) => made!.required.includes(f.kind))) };
+        }
         const got = applyRelease(live === seen, base, draft, around, new Date().toISOString());
         // What an earlier try left behind is not about this one.
         if (got.ok && !governed) { releaseGuide.patch({ results: undefined, writing: undefined, audit: undefined }); you.remember(); }
