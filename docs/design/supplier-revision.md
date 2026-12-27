@@ -113,7 +113,7 @@ Before Apply, the review tries the edit and then the move of every LRU of this d
 
 ## 7. Where it is in the code
 
-- `src/core/supplier/`: matching and differences as data. It gets rows that are read already.
+- `src/core/supplier/`: matching and differences as data. It gets rows that are read already. `kept.ts` is the record of section 4.
 - `src/core/instances/revisions.ts`, `reviseTogether`: the draft as one edit.
 - `src/webview/lib/supplier/`: from cells to rows, the frames by the rules of the forms, and the list with its filters.
 - `src/webview/components/supplier/`: the review.

@@ -126,7 +126,8 @@ When a description is there already, compare the new workbook with it: **Descrip
 1. By its ID, if it is the ID of the signal in the project or in a library package.
 2. By the ID of the supplier in the workbook before, if you choose that file as well.
 3. By its name: that of the signal, or that of its field in the message, which is the name of the supplier.
-4. Another name at the same label or ID and the same bits is only proposed. You say whether it is a rename.
+4. Another name with an ID that the project knows from an earlier import is only proposed, also at another place. You say whether it is the same signal.
+5. Another name at the same label or ID and the same bits is only proposed too. You say whether it is a rename.
 
 Two rows that differ about one signal, or an ID and a name that lead to two signals, wait for your answer too. So does an ID that is only a number, or a name that had another supplier ID, where the label or frame ID and bits are others as well. Where an ID found a signal of another name, you can say that it is another one. The order of the rows does not matter.
 
@@ -134,7 +135,11 @@ Two rows that differ about one signal, or an ID and a name that lead to two sign
 
 **What is taken**: label or ID, SDI, SSM, bits, scale, offset and rate, a new name for the field, and the text of the supplier in the note of the field. A signal keeps its name and what the aircraft requires of it: range, rate, resolution, accuracy and unit. If the sheet has another range, the row says so. If it has another unit, keep the unit of the project with a reason, or define another signal. A scale that does not hold the range that the aircraft requires can be taken into the draft, row by row. The row says what the scale reaches and what is required, and you tick it there. Checks then shows an error, and the project cannot be released until it is settled. The required range stays.
 
-**What is kept of the source.** The description of the new revision names the document, its revision, the file, the sheet, the SHA-256 of the file and the day. A value that you keep against the supplier stands with your reason in the note of the field, and the same workbook does not ask about it again. The project has no place for the row and the ID of the supplier. **Save the comparison…** writes them to a CSV file with every decision, for beside the workbook.
+**What is kept of the source.** The description of the new revision names the document, its revision, the file, the sheet, the SHA-256 of the file and the day. A value that you keep against the supplier stands with your reason in the note of the field, and the same workbook does not ask about it again. The draft also keeps, for each signal, the row of the sheet, the ID of the supplier, and the page if the sheet has a column **Page**. **Descriptions › Sends** shows them under the signal, also in later revisions. A library package does not have them. **Save the comparison…** writes a CSV file with the same, and with old value, new value and decision for every row.
+
+**A row that you leave out** needs a reason. The next workbook leaves it out by itself while the row says the same, wherever it stands in the sheet. If anything in it differs, it comes back as new.
+
+The first save of a project with such a draft asks, as earlier versions of the workbench cannot open the project after it. A project without one stays as it is.
 
 **Make draft revision** makes a new revision of the description and of the messages that differ, as one edit. Released revisions and installed LRUs stay as they are. Then press **Upgrade LRUs to** the draft and tick the LRUs that move. If another port sends the same message, it changes there too, and the review says so.
 

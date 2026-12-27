@@ -47,7 +47,7 @@ export interface Short { /** FileRow.key. */ key: string; reaches: string; requi
 export type DraftMade = Edited & { revision?: string; wrong: Wrong[]; short: Short[] };
 
 /** A signal on its way into a word or frame. */
-interface Going { key: string; name: string; signal: Signal; cells: Cells; address: string; source?: string; output: string; points: string[] }
+interface Going { key: string; name: string; /** The new name that the supplier gives the field. */ called?: string; signal: Signal; cells: Cells; address: string; source?: string; output: string; points: string[] }
 interface Place { definition: string; encoding: string; output: string; frame: Frame; held: Held[] }
 
 const SHARED: Column[] = ['sdi', 'ssm', 'rate'];
@@ -141,7 +141,8 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
       if (rest.includes(h)) continue;
       const row = rowOf.get(h.key)!;
       const cells = { ...h.cells, ...changes.get(h.key) };
-      going.push({ key: h.key, name: h.signal.name, signal: h.signal, cells, address: goal(h), ...(bitsOf(cells.sdi) ? { source: bitsOf(cells.sdi) } : {}), output: h.output, points: pointsAfter(h, row.differences, goneOf.get(h.key)) });
+      const called = row.differences.find((y) => y.field === 'name' && y.is === 'take')?.after;
+      going.push({ key: h.key, name: h.signal.name, ...(called ? { called } : {}), signal: h.signal, cells, address: goal(h), ...(bitsOf(cells.sdi) ? { source: bitsOf(cells.sdi) } : {}), output: h.output, points: pointsAfter(h, row.differences, goneOf.get(h.key)) });
     }
     // Cells that are merged come with their text in the first row only. The word would then move for one of its signals alone.
     if (rest.length < left.length || address !== place.held[0].address) for (const h of left) {
@@ -197,7 +198,7 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
       if (!got.frame) { final.push({ f: place.frame, keys: who, touched: false }); continue; }
       frame = got.frame;
     }
-    frame = said(frame, [...rest.map((h) => ({ signal: h.signal, key: h.key, name: h.signal.name, ...words2(h) })), ...join.map((g) => ({ signal: g.signal, key: g.key, name: g.name, points: g.points }))]);
+    frame = said(frame, [...rest.map((h) => ({ signal: h.signal, key: h.key, name: h.signal.name, ...words2(h) })), ...join.map((g) => ({ signal: g.signal, key: g.key, name: g.name, ...(g.called ? { called: g.called } : {}), points: g.points }))]);
     if (frame !== place.frame) frames.set(place.frame.id, frame);
     for (const h of rest) { const row = rowOf.get(h.key); if (row) holds(frame, h.signal, row.row.key, row.row.name, h); }
     for (const g of join) holdsGoing(frame, g);
