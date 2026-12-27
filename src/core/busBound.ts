@@ -87,6 +87,13 @@ export function busBounds(p: Project, bus: Bus): Map<string, BusBound> {
   return withBusTypes(p.busTypes, () => boundsOn(p, bus));
 }
 
+/** The same for all who need them of one version of the project, each bus worked out when it is asked for first. */
+export type Bounds = (bus: Bus) => ReadonlyMap<string, BusBound>;
+export function boundsFor(p: Project): Bounds {
+  const known = new Map<Bus, ReadonlyMap<string, BusBound>>();
+  return (bus) => { let of = known.get(bus); if (!of) known.set(bus, (of = busBounds(p, bus))); return of; };
+}
+
 /** The frames with a number that cannot be used, and which. */
 const invalidBounds = (bus: Bus, frames: Frame[]) => new Map(frames.flatMap((f): [string, BusBound][] => {
   const [bad] = invalidInputs(bus, f);

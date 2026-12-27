@@ -1,5 +1,5 @@
 import type { Bus, Frame, Message, Project, Realization, Signal } from './model/types';
-import { busBounds, type BusBound } from './busBound';
+import { boundsFor, busBounds, type Bounds, type BusBound } from './busBound';
 import { frameBits, framesSent } from './busLoad';
 import { isSent, receiversOf } from './connections';
 import { against, hasDelay, receiverDelay, spare, tooSlow, type Outcome, type ReceiverDelay } from './endToEndDelay';
@@ -74,7 +74,7 @@ export const transmissionText = (t: Pick<TimingPath, 'wire'>) => t.wire.map((w) 
 export const estimateMs = (p: Project, bus: Bus): number => (canEstimate(bus) && !notAssessed(bus) ? busCycleMs(p, bus) : NaN);
 
 /** Why a frame has no time on the bus, not even an estimate. Reads on as "..., so the delay is not checked". */
-export function untimedReason(p: Project, bus: Bus, f: Frame, bounds = busBounds(p, bus)): string | undefined {
+export function untimedReason(p: Project, bus: Bus, f: Frame, bounds: ReadonlyMap<string, BusBound> = busBounds(p, bus)): string | undefined {
   const why = notAssessed(bus);
   if (why) return why;
   const bound = bounds.get(f.id);
@@ -98,13 +98,13 @@ function withResults(p: Project, parts: Parts): TimingPath {
   return path;
 }
 
-export function timingPaths(p: Project): TimingPath[] {
-  return withBusTypes(p.busTypes, () => pathsIn(p));
+export function timingPaths(p: Project, boundsOf = boundsFor(p)): TimingPath[] {
+  return withBusTypes(p.busTypes, () => pathsIn(p, boundsOf));
 }
 
-function pathsIn(p: Project): TimingPath[] {
+function pathsIn(p: Project, boundsOf: Bounds): TimingPath[] {
   const out: TimingPath[] = [];
-  const busOf = new Map<string, { bounds: Map<string, BusBound>; estimateMs: number; alone: boolean }>();
+  const busOf = new Map<string, { bounds: ReadonlyMap<string, BusBound>; estimateMs: number; alone: boolean }>();
   for (const realization of p.realizations) {
     if (realization.example) continue;
     const bus = busByName(p, realization.bus);
@@ -113,7 +113,7 @@ function pathsIn(p: Project): TimingPath[] {
     const receivers = receiversOf(p, realization);
     if (!receivers.length && !isSent(p, realization)) continue;
     let onBus = busOf.get(bus.name);
-    if (!onBus) busOf.set(bus.name, (onBus = { bounds: busBounds(p, bus), estimateMs: busCycleMs(p, bus), alone: framesSent(p, bus).length < 2 }));
+    if (!onBus) busOf.set(bus.name, (onBus = { bounds: boundsOf(bus), estimateMs: busCycleMs(p, bus), alone: framesSent(p, bus).length < 2 }));
     const { bounds, estimateMs } = onBus;
     const source = sourceOf(p, message.id);
     const group: TimingPath[] = [];
@@ -144,17 +144,15 @@ function pathsIn(p: Project): TimingPath[] {
 }
 
 /** Signals with a specified delay or an end-to-end limit that reach a bus but cannot be timed, with the input that is missing. */
-export function untimed(p: Project): { signal: Signal; realization: Realization; reason: string; frame: Frame }[] {
-  return withBusTypes(p.busTypes, () => untimedIn(p));
+export function untimed(p: Project, boundsOf = boundsFor(p)): { signal: Signal; realization: Realization; reason: string; frame: Frame }[] {
+  return withBusTypes(p.busTypes, () => untimedIn(p, boundsOf));
 }
 
-function untimedIn(p: Project): { signal: Signal; realization: Realization; reason: string; frame: Frame }[] {
-  const boundsOf = new Map<string, Map<string, BusBound>>();
+function untimedIn(p: Project, boundsOf: Bounds): { signal: Signal; realization: Realization; reason: string; frame: Frame }[] {
   return p.realizations.filter((r) => !r.example).flatMap((realization) => {
     const bus = busByName(p, realization.bus);
     if (!bus || !carriesFrames(bus)) return [];
-    const bounds = boundsOf.get(bus.name) ?? busBounds(p, bus);
-    boundsOf.set(bus.name, bounds);
+    const bounds = boundsOf(bus);
     return realization.frames.flatMap((f) => {
       const why = untimedReason(p, bus, f, bounds);
       return frameSignals(p, realization, f).signalIds.flatMap((id) => {
