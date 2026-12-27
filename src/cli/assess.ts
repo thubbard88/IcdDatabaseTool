@@ -100,8 +100,9 @@ export function validateSince(v: Version, o: Opened, label: string): Result {
   if (v.source.kind === 'baseline' && v.source.label === label) throw new Refusal(EXIT.usage, `--since and --baseline both name ${label}, so there is nothing to compare.`);
   const b = findBaseline(o, label);
   const all = lostCoverage(designOfBaseline(o, label), v.p, o.project.history);
-  // Decisions are those of the project: a release has none about what it is compared with later.
-  const { open, accepted, stale, retired, mended } = sortCoverage(all, o.project.dispositions);
+  // A release holds what was accepted in it. That comes before what the project says now, which may be taken back or be about something later.
+  const released = v.source.kind === 'baseline' ? v.p.dispositions ?? [] : [];
+  const { open, accepted, stale, retired, mended } = sortCoverage(all, [...(o.project.dispositions ?? []).filter((d) => !released.some((x) => x.finding === d.finding)), ...released]);
   const reasons = new Map(accepted.map((x) => [x.finding, x.decision.reason]));
   const reopened = new Set<Finding>(stale.map((x) => x.finding));
   const status = (f: CoverageFinding) => (f.kind === 'mended' ? 'mended' : reasons.has(f) ? 'accepted' : reopened.has(f) ? 'reopened' : f.kind === 'retired' ? 'retired' : 'open');

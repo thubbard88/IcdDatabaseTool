@@ -5,6 +5,7 @@ import type { Deliveries } from './deliveries';
 import { sortFindings } from './dispositions';
 import type { InstanceDesign } from './instances/types';
 import { deviceById } from './lookup';
+import { lossesBetween } from './lostCoverage';
 import { isEmptyDesign } from './model/empty';
 import type { Disposition, Project } from './model/types';
 import type { Place } from './places';
@@ -56,12 +57,6 @@ export interface Evaluation {
   reasons: Reason[];
 }
 
-/**
- * What the later design no longer covers of what the earlier one did (#402), each as a warning with its own `id` and `evidence`. It is
- * accepted like any other, by an entry in the dispositions.
- */
-export type LossesBetween = (before: InstanceDesign, after: InstanceDesign) => Finding[];
-
 /** The rule of a warning, by Finding.rule. All others are `warnings`. */
 const RULE_OF = new Map<string, 'receivers' | 'bindings'>([
   ...(['routing-no-subscriber', 'routing-no-sender', 'routing-no-reach', 'not-carried', 'subscription-unavailable'] as const).map((r) => [r, 'receivers'] as const),
@@ -87,7 +82,7 @@ function inOrder(reasons: Reason[]): Reason[] {
 }
 
 /** What stands for or against the content itself. The same on every computer, as it goes by the subject alone. */
-export function judgeContent(s: Subject, lossesBetween?: LossesBetween): Reason[] {
+export function judgeContent(s: Subject): Reason[] {
   const bare = candidateProject(s.design);
   const names = namesOf(bare, stored(bare));
   const say = (text: string) => unmarkText(names, text);
@@ -95,7 +90,7 @@ export function judgeContent(s: Subject, lossesBetween?: LossesBetween): Reason[
   return inOrder([
     ...(isEmptyDesign(p.committed) ? [standing('empty', 'The committed design is empty, so there is nothing to release.', 'Commit a design first.')] : []),
     ...ofFindings(p, checksOf(p).findings, s.policy, (id) => markText(names, id)),
-    ...ofPaths(p, s.policy), ...ofUnassessed(p, s.policy), ...ofFiles(s), ...ofLosses(p, s, (id) => markText(names, id), lossesBetween),
+    ...ofPaths(p, s.policy), ...ofUnassessed(p, s.policy), ...ofFiles(s), ...ofLosses(p, s, (id) => markText(names, id)),
   ]);
 }
 
@@ -104,11 +99,12 @@ function ofFindings(p: Project, findings: Finding[], { rules }: EffectivePolicy,
   const reopened = new Set(sorted.stale.map((x) => x.finding));
   const reasonOf = (f: Finding, accepted?: Disposition): Reason => {
     const rule = f.level === 'Error' ? 'errors' : only ?? RULE_OF.get(f.rule) ?? 'warnings';
-    const level = rule === 'errors' ? 'block' : rules[rule];
+    // What was taken out as a whole is there to be read. Accepting it is possible, and nothing waits for it.
+    const level = rule === 'errors' ? 'block' : f.rule === 'coverage-retired' ? 'report' : rules[rule];
     return {
       key: `${rule}:${keyOf(f.id)}`, rule, effect: effectAt(level, !!accepted), nature: 'failing', item: f.item,
       text: `${f.text}${accepted ? ` Accepted by ${accepted.reviewer}: ${accepted.reason}` : reopened.has(f) ? ' It was accepted on other evidence, which does not count any more.' : ''}`,
-      mend: rule === 'errors' ? 'Mend it. Nobody can accept an error.' : level === 'block' ? 'Mend it. This policy lets nobody accept it.' : accepted ? 'Nothing has to be done.' : 'Mend it, or accept it with a reason.',
+      mend: rule === 'errors' ? 'Mend it. Nobody can accept an error.' : level === 'block' ? 'Mend it. This policy lets nobody accept it.' : accepted ? 'Nothing has to be done.' : f.rule === 'coverage-retired' ? 'Look whether it was meant to be taken out.' : 'Mend it, or accept it with a reason.',
       place: placeOfFinding(f),
     };
   };
@@ -225,13 +221,13 @@ function ofFiles({ design, policy }: Subject): Reason[] {
   });
 }
 
-function ofLosses(p: Project, { base, design, policy }: Subject, keyOf: (id: string) => string, lossesBetween?: LossesBetween): Reason[] {
+/** What the design no longer covers of what the last release did. Accepted like any warning, by an entry in the dispositions. */
+function ofLosses(p: Project, { base, policy }: Subject, keyOf: (id: string) => string): Reason[] {
   if (!base) return [];
-  const uncompared = (effect: Reason['effect'], text: string): Reason[] => [{ key: 'coverage:not-compared', rule: 'coverage', effect, nature: 'unassessed', item: `Baseline ${base.label}`, text, mend: 'Compare the two by hand.', place: { screen: 'baselines' } }];
   // Nobody can mend that afterwards, so it cannot block for good.
-  if (!base.design) return uncompared('reported', `${base.label} did not keep its content, so what was lost since cannot be said.`);
-  if (!lossesBetween) return uncompared(effectAt(policy.rules.coverage), `This version cannot say what was lost since ${base.label}.`);
-  return ofFindings(p, lossesBetween(base.design, design), policy, keyOf, 'coverage');
+  if (!base.design) return [{ key: 'coverage:not-compared', rule: 'coverage', effect: 'reported', nature: 'unassessed', item: `Baseline ${base.label}`, text: `${base.label} did not keep its content, so what was lost since cannot be said.`, mend: 'Compare the two by hand.', place: { screen: 'baselines' } }];
+  // The candidate as it is judged by the other rules, so that its deliveries are not worked out twice.
+  return ofFindings(p, lossesBetween(base.design, p), policy, keyOf, 'coverage');
 }
 
 /** What is known beside the content when somebody wants to release it. */
@@ -312,10 +308,10 @@ const RULE_OF_BLOCKER: Record<Blocker['kind'], Reason['rule']> = { errors: 'erro
  * Judges a project in memory. `saved` is the project as last stored, whose rule on approvals counts as well. Without a policy the
  * reasons are the blockers that a release has always had, word for word. A `label` is looked at only when it is given.
  */
-export function evaluateRelease(p: Project, saved: Project, policy: Numbered | undefined, { label, lossesBetween }: { label?: string; lossesBetween?: LossesBetween } = {}): Evaluation {
+export function evaluateRelease(p: Project, saved: Project, policy: Numbered | undefined, { label }: { label?: string } = {}): Evaluation {
   const subject = subjectOf(p);
   const reasons = policy
-    ? [...judgeContent({ ...subject, policy: policy.effective }, lossesBetween), ...judgeStanding(standingOf(p, policy.effective, label), policy.effective)]
+    ? [...judgeContent({ ...subject, policy: policy.effective }), ...judgeStanding(standingOf(p, policy.effective, label), policy.effective)]
     : [
       ...blockersOf(p, saved).map((b): Reason => ({
         key: `${RULE_OF_BLOCKER[b.kind]}:${b.kind}`, rule: RULE_OF_BLOCKER[b.kind], effect: 'blocks', nature: 'failing', item: 'Release', text: b.text, mend: 'Settle it before the release.', place: { screen: 'baselines' },

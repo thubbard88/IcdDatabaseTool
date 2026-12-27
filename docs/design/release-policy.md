@@ -126,7 +126,7 @@ interface Subject {
   base?: { label: string; checksum: string; design?: InstanceDesign };  // the last release. No design if it kept none
   policy: EffectivePolicy;
 }
-judgeContent(s: Subject, lossesBetween?): Reason[]     // the same on every computer
+judgeContent(s: Subject): Reason[]                      // the same on every computer
 judgeStanding(s: Standing, policy): Reason[]           // approvals, uncommitted changes, label, evidence, an altered checksum
 evaluation(subject, reasons, revision, { number, effective }): Evaluation
 evaluateRelease(project, saved, { number, effective } | undefined): Evaluation   // all of it for a project in memory
@@ -159,12 +159,12 @@ interface Evaluation {
 - **The first release** has no base, so `coverage` gives no reason. That is said as one line, "Nothing to compare with", and not as a pass. In the evaluation `base` is then `null`.
 - **A last release that did not keep its content**, from an old version, gives `coverage:not-compared` with `reported`: nobody could mend that. The history may know what was in it, but the history is in no checksum, so it is not asked.
 
-**Coverage (#402).** The evaluator takes the comparison as a parameter, `lossesBetween(before, after)`, until #402 is merged:
+**Coverage (#402).** The evaluator asks `lossesBetween(before, after)` of [the comparison](lost-coverage.md):
 
 1. It works on two designs in stored form, without signal bindings or history, and gives each loss as a `Finding` of the level `Warning`, with a stable `id` and `evidence`.
 2. A decision about a loss is an entry in the one list of `dispositions`, with that `id` as `finding`. Then the server already records it, a change cancels approvals and evidence, and a release holds a copy. A list of its own would need a new act on the server.
-3. An intentional retirement is such a decision with a reason. It is not found out by the program.
-4. **Without the parameter nothing is passed over in silence.** With a last release to compare with, `coverage:not-compared` blocks where the policy says `settle`. So package 4 and 5 have to pass it on, and the parameter goes once #402 is merged.
+3. A signal, an LRU or a bus that was taken out as a whole is `reported` with every policy, and does not block. It can be accepted with a reason.
+4. A release holds the decisions about losses that hold against the release before, in the one list `validation.decisions`. Whether another release would hold the same is asked without them, as they are about what came before.
 
 **Who calls it**
 

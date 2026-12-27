@@ -1,15 +1,17 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { approve } from '../src/core/approvals';
-import { blockersOf, candidateOf, release } from '../src/core/baselines';
+import { baselineDesign, blockersOf, candidateOf, release } from '../src/core/baselines';
 import { commitChanges, pendingChanges } from '../src/core/changes';
 import { changeId } from '../src/core/diff';
 import { editDefinition, editEncoding, stopTransmitting, unsubscribe } from '../src/core/designEdits';
-import { acceptWarning } from '../src/core/dispositions';
+import { acceptWarning, isAboutCoverage } from '../src/core/dispositions';
+import { unsavedAccepted } from '../src/core/governed';
+import { lossesBetween, lostCoverage } from '../src/core/lostCoverage';
 import { emptyProject } from '../src/core/model/empty';
 import type { Project } from '../src/core/model/types';
 import {
-  evaluateRelease, evaluation, judgeContent, judgeStanding, subjectOf, unreadablePolicy, type LossesBetween, type Numbered, type Reason,
+  evaluateRelease, evaluation, judgeContent, judgeStanding, subjectOf, unreadablePolicy, type Numbered, type Reason,
 } from '../src/core/releaseEvaluation';
 import { effectivePolicy, policyChecksum, presetPolicy, PRESETS, type PresetName, type ReleasePolicy, type Rules } from '../src/core/releasePolicy';
 import { rename } from '../src/core/rename';
@@ -32,7 +34,7 @@ const own = (rules: Partial<Rules>, files: ReleasePolicy['files'] = []) => numbe
 const committed = (p: Project): Project => ({ ...p, committed: designOf(stored(p)) });
 /** The sample with a given delay of each signal: some critical paths are then within their limit by estimate, and headers are left out. */
 const candidate = (): Project => { const p = releasable(); return committed({ ...p, signals: p.signals.map((s) => (s.endToEndMs === undefined ? s : { ...s, latencyMs: 1000, endToEndMs: 100_000 })) }); };
-const judged = (p: Project, policy: Numbered, losses?: LossesBetween) => judgeContent({ ...subjectOf(p), policy: policy.effective }, losses);
+const judged = (p: Project, policy: Numbered) => judgeContent({ ...subjectOf(p), policy: policy.effective });
 const of = (reasons: Reason[], start: string) => reasons.filter((r) => r.key.startsWith(start));
 const effects = (reasons: Reason[], start: string) => [...new Set(of(reasons, start).map((r) => r.effect))];
 const accept = (p: Project, id: string) => acceptWarning(p, checksOf(p).findings.find((f) => f.id === id)!, 'Known', 'someone', NOW);
@@ -196,26 +198,70 @@ describe('what was lost since the last release', () => {
   const start = releasable();
   const before: Project = { ...start, baselines: [] };
   const first = release(start, candidateOf(start), '2.4', 'someone', NOW);
-  const loss: ReturnType<LossesBetween>[number] = { id: 'coverage-limit-removed:ICD-SIG-0611/delay', rule: 'coverage-limit-removed', evidence: '10 ms -> no limit', targets: [], item: 'Mach', level: 'Warning', text: 'The 10 ms limit was removed.', where: 'signals', devices: [] };
+  const MACH = 'ICD-SIG-0611';
+  const LOSS = `coverage:coverage-limit-removed:${MACH}/delay`;
+  const edit = (q: Project, change: (s: Project['signals'][number]) => Project['signals'][number]): Project => committed({ ...q, signals: q.signals.map((s) => (s.id === MACH ? change(s) : s)) });
+  /** The last release has a limit that the design has no more. */
+  const base = release(edit(start, (s) => ({ ...s, endToEndMs: 100_000 })), candidateOf(edit(start, (s) => ({ ...s, endToEndMs: 100_000 }))), '2.4', 'someone', NOW);
+  const less = edit(base.project, ({ endToEndMs: _limit, ...s }) => s);
+  const losses = (q: Project) => lossesBetween(baselineDesign(q, '2.4')!, q.committed);
+  const agreed = (q: Project) => losses(q).reduce((x, f) => acceptWarning(x, f, 'Meant so', 'someone', NOW), q);
 
   it('gives no reason at the first release, and the evaluation has no base', () => {
     expect(first.error).toBeUndefined();
-    expect(of(judged(before, preset('controlled'), () => [loss]), 'coverage:')).toEqual([]);
+    expect(base.error).toBeUndefined();
+    expect(of(judged(before, preset('controlled')), 'coverage:')).toEqual([]);
+    expect(of(judged(first.project, preset('controlled')), 'coverage:')).toEqual([]);
   });
-  it('is asked of the two designs, and is accepted like a warning', () => {
-    const seen: unknown[] = [];
-    const losses: LossesBetween = (before, after) => { seen.push(before, after); return [loss]; };
-    const p = first.project;
-    expect(of(judged(p, preset('integration'), losses), 'coverage:')).toMatchObject([{ key: `coverage:${loss.id}`, effect: 'blocks', place: { screen: 'signals' } }]);
-    expect(seen).toEqual([subjectOf(p).base!.design, subjectOf(p).design]);
-    expect(effects(judged(p, preset('development'), losses), 'coverage:')).toEqual(['reported']);
-    expect(effects(judged(acceptWarning(p, loss, 'Meant so', 'someone', NOW), preset('integration'), losses), 'coverage:')).toEqual(['accepted']);
-    expect(evaluateRelease(p, p, preset('integration')).base).toEqual({ label: '2.4', checksum: p.baselines[0].checksum });
+  it('blocks where the policy asks to settle it, until it is accepted with a reason', () => {
+    expect(of(judged(less, preset('integration')), LOSS)).toMatchObject([{ rule: 'coverage', effect: 'blocks', place: { screen: 'signals', param: MACH }, mend: 'Mend it, or accept it with a reason.' }]);
+    expect(effects(judged(less, preset('development')), 'coverage:')).toEqual(['reported']);
+    expect(evaluateRelease(less, less, own({ coverage: 'settle' })).result).toBe('blocked');
+    const ok = agreed(less);
+    expect(of(judged(ok, preset('integration')), LOSS)).toMatchObject([{ effect: 'accepted', text: expect.stringContaining('Accepted by someone: Meant so') }]);
+    expect(evaluateRelease(ok, ok, own({ coverage: 'settle' })).reasons.filter((r) => r.effect === 'blocks')).toEqual([]);
+    expect(evaluateRelease(ok, ok, preset('integration')).base).toEqual({ label: '2.4', checksum: ok.baselines[0].checksum });
   });
-  it('is not passed over in silence while nothing can compare', () => {
-    expect(of(judged(first.project, preset('integration')), 'coverage:')).toMatchObject([{ key: 'coverage:not-compared', effect: 'blocks', nature: 'unassessed' }]);
-    // The sample has a baseline from before they kept their content. What the history says of it has no checksum, so it is not asked.
-    expect(of(judged(start, preset('integration'), () => [loss]), 'coverage:')).toMatchObject([{ key: 'coverage:not-compared', effect: 'reported' }]);
+  it('opens an accepted loss again when its values change', () => {
+    const later = edit(agreed(less), (s) => ({ ...s, endToEndMs: 200_000 }));
+    // The limit is easier now and not gone: another loss.
+    expect(of(judged(later, preset('integration')), 'coverage:')).toMatchObject([{ key: `coverage:coverage-limit-relaxed:${MACH}/delay`, effect: 'blocks' }]);
+    const eased = agreed(later);
+    expect(effects(judged(eased, preset('integration')), 'coverage:')).toEqual(['accepted']);
+    expect(of(judged(edit(eased, (s) => ({ ...s, endToEndMs: 300_000 })), preset('integration')), 'coverage:')).toMatchObject([{ effect: 'blocks', text: expect.stringContaining('It was accepted on other evidence, which does not count any more.') }]);
+  });
+  it('lists what was taken out as a whole, and does not block for it', () => {
+    const gone = committed({ ...base.project, signals: base.project.signals.filter((s) => s.id !== MACH), messages: base.project.messages.map((m) => ({ ...m, signalIds: m.signalIds.filter((x) => x !== MACH) })), mappings: base.project.mappings.filter((m) => m.signalId !== MACH) });
+    for (const n of ['integration', 'controlled'] as const) expect(of(judged(gone, preset(n)), 'coverage:coverage-retired:')).toMatchObject([{ key: `coverage:coverage-retired:${MACH}`, effect: 'reported' }]);
+    expect(of(judged(agreed(gone), preset('controlled')), 'coverage:coverage-retired:')).toMatchObject([{ effect: 'accepted' }]);
+  });
+  it('finds what the screens and the command line tool find, by the same IDs and evidence', () => {
+    const shown = lostCoverage(baselineDesign(less, '2.4')!, less, less.history).filter((f) => f.kind !== 'mended');
+    expect(shown.length).toBeGreaterThan(0);
+    expect(of(judged(less, preset('integration')), 'coverage:').map((r) => r.text).sort()).toEqual(shown.map((f) => f.text).sort());
+    // Accepted there is accepted here.
+    const ok = shown.reduce((x, f) => acceptWarning(x, f, 'Meant so', 'someone', NOW), less);
+    expect(effects(judged(ok, preset('integration')), 'coverage:')).toEqual(['accepted']);
+  });
+  it('is held by the release, with the decisions, also after they are taken back', () => {
+    const ok = agreed(less);
+    const made = release(ok, candidateOf(ok), '2.5', 'someone', NOW);
+    expect(made.error).toBeUndefined();
+    const { decisions, accepted } = made.project.baselines[0].validation!;
+    expect(decisions!.filter((d) => isAboutCoverage(d.finding))).toMatchObject([{ finding: `coverage-limit-removed:${MACH}/delay`, reason: 'Meant so' }]);
+    // The count is of the warnings of the checks, as before.
+    expect(accepted).toBe(decisions!.filter((d) => !isAboutCoverage(d.finding)).length);
+    // Nothing is lost since the new release, and another one would hold the same.
+    expect(of(judged(made.project, preset('integration')), 'coverage:')).toEqual([]);
+    expect(blockersOf(made.project)).toMatchObject([{ kind: 'same' }]);
+    // One that does not hold is not recorded.
+    const other = edit(ok, (s) => ({ ...s, endToEndMs: 200_000 }));
+    expect(release(other, candidateOf(other), '2.5', 'someone', NOW).project.baselines[0].validation!.decisions!.filter((d) => isAboutCoverage(d.finding))).toEqual([]);
+    expect(unsavedAccepted(ok, less)).toMatch(/^1 accepted warning is not saved\./);
+  });
+  it('is not passed over in silence where the last release did not keep its content', () => {
+    // What the history says of it has no checksum, so it is not asked.
+    expect(of(judged(start, preset('integration')), 'coverage:')).toMatchObject([{ key: 'coverage:not-compared', effect: 'reported', nature: 'unassessed' }]);
   });
 });
 
