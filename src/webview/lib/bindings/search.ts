@@ -17,7 +17,7 @@ import { valueRows, type ValueRow } from '../../../core/bindings/rows';
 /**
  * The search over all LRUs on Signal bindings: signal names and IDs, what every target calls a path, and requirement
  * IDs. A hit is a path of one LRU, a value that no frame carries, or a name that is on no path: one that is not assigned
- * or is set aside (lib/softwareNames.ts has those of the design).
+ * or is set aside (core/softwareNames.ts has those of the design).
  */
 
 export interface Found {

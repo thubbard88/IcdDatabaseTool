@@ -17,7 +17,7 @@ import { signalById } from './lookup';
 /**
  * The CSV of earlier versions: one LRU's software mappings, keyed by signal ID, and no column `target`. Where the
  * device has a signal from several LRUs that send one message, the column `subscription` says which of them a row is
- * for. It is only there then. It is still read; what is written now is in lib/bindings/csv.ts.
+ * for. It is only there then. It is still read; what is written now is in core/bindings/csv.ts.
  */
 
 export const CSV_HEADER = ['signal_id', 'signal', 'variable', 'type', 'requirement', 'simulation'];

@@ -46,7 +46,7 @@ export function keyOf(list: string, el: unknown): string | undefined {
     }
     case 'connectors': return text('dev', 'ref');
     case 'discreteLinks': return text('bus');
-    // Two commits can have the same label. See lib/commits.ts, which combines histories.
+    // Two commits can have the same label. See core/commits.ts, which combines histories.
     case 'history': return text('id') ?? text('rev');
     case 'baselines': return text('label');
     case 'dispositions': case 'decisions': return text('finding');

@@ -73,7 +73,7 @@ export interface User { who: string; writes: boolean; one: unknown }
 
 /**
  * The paths that are there already where a binding at this LRU would use them: those of the LRU, or of the whole target
- * where one program holds all. The same spaces as the resolver's (lib/bindings/resolve/collisions.ts): a value that is
+ * where one program holds all. The same spaces as the resolver's (core/bindings/resolve/collisions.ts): a value that is
  * received is written into its path, one that is sent is read from it.
  */
 export function pathUsers(p: Project, c: Column, device: string): Map<string, User[]> {

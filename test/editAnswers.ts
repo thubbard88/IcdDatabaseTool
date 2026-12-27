@@ -28,7 +28,7 @@ import { hardware } from './addSignalFixture';
 
 /**
  * Every kind of edit that changes messages, roles or what a message is sent on, and what each of them makes of the
- * sample. editAnswers.json holds what they made before they all went through lib/designEdits.ts.
+ * sample. editAnswers.json holds what they made before they all went through core/designEdits.ts.
  */
 
 type Edit = (p: Project) => Project;

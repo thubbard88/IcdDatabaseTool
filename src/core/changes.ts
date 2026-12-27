@@ -24,7 +24,7 @@ import { migrateCanFd } from './protocols/migrateCanFd';
  *
  * Changes are between stored forms, where a device or a bus is referred to by
  * its permanent ID, so that a rename is one changed value. What is shown of
- * them has the names: see `shownOf`. They are changes of the records as they are kept: see lib/instances/types.ts.
+ * them has the names: see `shownOf`. They are changes of the records as they are kept: see core/instances/types.ts.
  */
 
 /** Those of a design as it is kept, and `roles`, which commits from before format 4 have. */

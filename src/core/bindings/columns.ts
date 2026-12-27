@@ -41,7 +41,7 @@ export interface Column {
   shown: (p: Project) => boolean;
   read: (p: Project, row: AnyRow, field: string) => string;
   write: (p: Project, row: AnyRow, field: string, value: string) => Written;
-  /** What is bound, as the resolver reads it (lib/bindings/resolve/convert.ts), and how many bindings there are. */
+  /** What is bound, as the resolver reads it (core/bindings/resolve/convert.ts), and how many bindings there are. */
   bound: (p: Project, row: AnyRow) => { bound: Bound; kind: Kind; count: number } | undefined;
 }
 

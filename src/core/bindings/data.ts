@@ -4,7 +4,7 @@ import { checksum } from '../sha256';
 /**
  * Integration data: targets, signal bindings and configurations, sections 5 and 6 of docs/design/signal-bindings.md.
  * It is saved and can be undone like the design, but is no part of it: not in its checksum, Changes, a commit, an
- * approval or a baseline. lib/bindings/edit.ts is the only place that changes it.
+ * approval or a baseline. core/bindings/edit.ts is the only place that changes it.
  */
 
 export const INTEGRATION_KEYS = ['targets', 'signalBindings', 'configurations', 'symbolLists'] as const;

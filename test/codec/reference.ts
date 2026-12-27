@@ -2,7 +2,7 @@ import type { CodeField, Frame, Project } from '../../src/core/model/types';
 
 /**
  * The bytes of a frame, worked out from the stored layout as docs/data-format.md describes it. It shares nothing with
- * the generator or with lib/encoding.ts: bits are characters in a text, highest first, and a value is written into it.
+ * the generator or with core/encoding.ts: bits are characters in a text, highest first, and a value is written into it.
  */
 
 export const roundOff = (x: number) => (x < 0 ? -Math.floor(-x + 0.5) : Math.floor(x + 0.5));

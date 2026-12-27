@@ -28,11 +28,11 @@ A file for one LRU has that LRU in full, the messages it sends and reads, the LR
 
 | Part | Where |
 |---|---|
-| The file | `src/webview/lib/simulation/file.ts` holds its types, `build.ts` makes it |
-| Reading "stale after" and "value on loss" | `src/webview/lib/simulation/words.ts` |
-| What is not modelled | `src/webview/lib/simulation/gaps.ts` |
-| Encodings, from the description of the wire codecs | `src/webview/lib/simulation/encodings.ts` |
-| The files of a project, for the screen, a release and the command line tool | `src/webview/lib/simulation/files.ts` |
+| The file | `src/core/simulation/file.ts` holds its types, `build.ts` makes it |
+| Reading "stale after" and "value on loss" | `src/core/simulation/words.ts` |
+| What is not modelled | `src/core/simulation/gaps.ts` |
+| Encodings, from the description of the wire codecs | `src/core/simulation/encodings.ts` |
+| The files of a project, for the screen, a release and the command line tool | `src/core/simulation/files.ts` |
 | Schema | `docs/simulation.schema.json` |
 | Example harness | `examples/simulation/`, not part of the extension |
 

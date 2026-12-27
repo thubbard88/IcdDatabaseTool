@@ -42,7 +42,7 @@ import type { Project } from '../../core/model/types';
  * browser preview has no folder to open, so it shows the sample, in memory.
  *
  * What screens read refers to devices and buses by name. What goes to and comes
- * from the host refers to them by ID: see storage/names.ts.
+ * from the host refers to them by ID: see core/stored/names.ts.
  */
 
 /** Where the project on screen came from. */
@@ -149,7 +149,7 @@ interface State {
   base: string;
   saved: Project;
   /**
-   * `saved` with the paths that opening wrote into its names, where it wrote any (lib/bindings/fixPaths.ts). It is not
+   * `saved` with the paths that opening wrote into its names, where it wrote any (core/bindings/fixPaths.ts). It is not
    * saved, and it is no edit of anybody: no step of Undo, and what Discard goes back to. Otherwise either would let a name
    * go to another path without a word.
    */

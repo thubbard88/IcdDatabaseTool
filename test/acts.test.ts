@@ -21,7 +21,7 @@ import { checksum } from '../src/core/sha256';
 import { made, seeded, withIntegration } from './integrationFixture';
 import { releasable } from './releaseFixture';
 
-/** What a save of a governed project hands to the server, told from what is edited: src/storage/acts.ts. */
+/** What a save of a governed project hands to the server, told from what is edited: src/core/stored/acts.ts. */
 const NOW = '2026-01-02T03:04:05.000Z';
 const content = (p: Project): Content => plain(kept(p));
 /** As the extension host hands it to storage, with its marks. */

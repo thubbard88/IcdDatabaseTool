@@ -8,7 +8,7 @@ import { compare } from './diagnostics';
 
 /**
  * Step 2: the values of every LRU, from Routing alone. They are the rows of the page. It is the one notion of a value:
- * lib/bindings/follow.ts takes it from here too.
+ * core/bindings/follow.ts takes it from here too.
  */
 export interface Value {
   key: string;

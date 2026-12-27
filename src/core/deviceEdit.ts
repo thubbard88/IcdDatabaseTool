@@ -128,7 +128,7 @@ export function deviceUses(p: Project, id: string): DeviceUse[] {
   return out;
 }
 
-/** Only one that nothing refers to. The review in lib/deleteLru.ts takes the rest along. */
+/** Only one that nothing refers to. The review in core/deleteLru.ts takes the rest along. */
 export function removeDevice(p: Project, id: string): Project {
   if (!p.devices.some((d) => d.id === id) || deviceUses(p, id).length) return p;
   // A role that was cleared can leave an empty entry behind under the name.

@@ -36,7 +36,7 @@ export interface Handover {
   /** Revision that unsaved edits were made on, the project it is, and what differs from it. No `changes`: nothing unsaved. */
   base: string;
   stored?: Sent;
-  /** A `Delta`, see lib/delta.ts. */
+  /** A `Delta`, see core/delta.ts. */
   changes?: unknown;
   /** What a guided workflow was adding: as in `signalDraft`. */
   adding?: string;

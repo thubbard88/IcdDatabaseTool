@@ -6,7 +6,7 @@ import type { Target } from '../../../core/places';
 import { asBus, encodingProtocols } from '../../../core/eligibility';
 import type { Project } from '../../../core/model/types';
 
-/** What a link to a definition can be about, in words. The keys are the boxes of lib/eligibility.ts. */
+/** What a link to a definition can be about, in words. The keys are the boxes of core/eligibility.ts. */
 const WORDS: Record<string, string> = {
   signals: 'its signals', frame: 'a frame', address: 'the ID or label', payload: 'the payload length', position: 'the bit positions', scaling: 'the scaling',
   sdi: 'what the SDI bits mean', ssm: 'what the SSM bits mean', rate: 'the rate',

@@ -11,7 +11,7 @@ import { rowText, type ValueRow } from './rows';
 
 /**
  * Suggested bindings of one target for the paths of one LRU that have none, each with the reason for it. Names follow
- * lib/suggestMappings.ts, which "Fill names" uses; unlike there, a name that is taken is not numbered but refused. The
+ * core/suggestMappings.ts, which "Fill names" uses; unlike there, a name that is taken is not numbered but refused. The
  * name of a sibling path is shown as an example, and never filled in.
  */
 

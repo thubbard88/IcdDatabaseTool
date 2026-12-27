@@ -6,7 +6,7 @@ import type { Code } from './resolve/types';
 
 /**
  * The list of the names that the software of an endpoint really has: reading it from a CSV file, and holding a variable
- * against it (issue 339). The resolver, the cells and the preview of a list all judge with `judge`. lib/bindings/edit.ts
+ * against it (issue 339). The resolver, the cells and the preview of a list all judge with `judge`. core/bindings/edit.ts
  * puts a list into the project.
  */
 

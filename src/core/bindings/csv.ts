@@ -21,7 +21,7 @@ import { signalVariables } from '../discreteVariables';
  * path it is for. `frame` and `port` find the row, and `bus` is for people. A column that is not in a file changes
  * nothing, and nothing that a file does not name is moved or removed. A row without `frame` is applied where there is
  * exactly one path. A name that is marked as not assigned says so in `bus`, and one that is set aside has its frame and
- * port: both can be made anew from a file. A file without a column `target` is one of an earlier version, and is read by lib/softwareCsv.ts.
+ * port: both can be made anew from a file. A file without a column `target` is one of an earlier version, and is read by core/softwareCsv.ts.
  */
 
 export const BINDING_HEADER = ['lru', 'signal_id', 'signal', 'source', 'bus', 'frame', 'port', 'target', 'field', 'path', 'type', 'unit', 'requirement', 'alternates'];

@@ -10,7 +10,7 @@ import { SignalChange, wayText } from './SignalChange';
 import { applied, leaving } from '../../lib/openEdits';
 import { Editing } from '../readOnly/Editing';
 
-/** How the box of each linked field begins. The last five are those of lib/eligibility.ts. */
+/** How the box of each linked field begins. The last five are those of core/eligibility.ts. */
 const LINKED: Record<string, string> = { latencyMs: 'Specified delay', endToEndMs: 'End-to-end limit', type: 'Type', unit: 'Unit', range: 'Minimum', resolution: 'Resolution', rate: 'Required rate', values: 'Enumeration values' };
 
 /**

@@ -14,7 +14,7 @@ import { withBusTypes } from './protocols';
 import { list } from './routing';
 
 /**
- * The guard on subscriptions: one is made only where the message is available to the LRU (lib/eligibility.ts). The store
+ * The guard on subscriptions: one is made only where the message is available to the LRU (core/eligibility.ts). The store
  * asks it of every edit, so no screen can go round it. It looks only at subscriptions that an edit makes. One that is
  * there stays, also when it is no longer available, its LRU is replaced or renamed, or another state of the project is opened.
  */

@@ -498,7 +498,7 @@ Every field is in [data-format.md](../data-format.md), and the tables are in [da
 - **The present form is worked out in memory** from the records, and not stored. A project that was changed past its records is refused, as proposed below, on the next edit and on saving.
 - **Old commits, releases and approvals** stay as stored and are found by the checksums they had.
 
-**What people read about changes.** The records are not what an engineer changed: a new rate is a value deep in a definition, and a removed message is a change of up to four kinds of record. So the stored changes and the words for them are apart (`lib/changeWords.ts`).
+**What people read about changes.** The records are not what an engineer changed: a new rate is a value deep in a definition, and a removed message is a change of up to four kinds of record. So the stored changes and the words for them are apart (`core/changeWords.ts`).
 
 - A message that one LRU sends, with one working revision, reads as it did before format 4: "Realization AirData_Status on CAN-A, rateHz, 50, 100". The answers recorded with format 1 hold for the screens without any translation.
 - What is shared is said by name, revision and LRU: "AirData_Status, 1.3 · Rate, for ADC-L, ADC-C, ADC-R: 50 Hz becomes 100 Hz". "FCC-2: Air data 2, source: ADC-C.AirData_Status becomes ADC-R.AirData_Status".
@@ -519,19 +519,19 @@ The derived `roles` and frames are read-only types, so the compiler finds the wr
 
 ### What must do something else
 
-The list comes from searching the code for every use of roles, publishers, subscribers, realizations and mappings. Files that were only searched and not read in full are marked °. `lib/` is `src/webview/lib/`.
+The list comes from searching the code for every use of roles, publishers, subscribers, realizations and mappings. Files that were only searched and not read in full are marked °. `lib/` is `src/webview/lib/`, and `core/` is `src/core/`, where most of it went since.
 
 **Core and storage**
 
 | Files | Change |
 |---|---|
-| `webview/model/types.ts`, `model/sample.ts` | The records of section 3 |
+| `core/model/types.ts`, `model/sample.ts` | The records of section 3 |
 | `lib/instances/` | Built in step 2: revisions and effective values, the edits, the rules, the migration and the way back. `consolidate.ts` and `fromExisting.ts` were built ahead for step 6 |
-| `lib/routing.ts`, `lookup.ts`, `ports.ts`, `interfaces.ts`, `flows.ts` | The functions of section 5 |
+| `core/routing.ts`, `lookup.ts`, `ports.ts`, `interfaces.ts`, `flows.ts` | The functions of section 5 |
 | `storage/jsonFiles.ts`, `jsonRepository.ts`, `checked.ts`, `storable.ts`, `validate.ts`, `names.ts`, `migrate.ts`, `oldNames.ts` | Folders of records, format, shapes, references, names |
 | `storage/postgresTables.ts`, `postgresRows.ts`, `postgresRepository.ts`, `copyProject.ts`° | Tables and views |
-| `lib/diff.ts`, `changes.ts`, `commits.ts`, `baselines.ts`, `approvals.ts`° | New collections, keys, `Rewind`, `sumsOf`. Differences of a shared definition say which LRUs they are for (`changeWords.ts`) |
-| `lib/usedIds.ts`, `newIds.ts`, `rename.ts`, `currentName.ts`, `people.ts`, `storage/peopleFile.ts`° | New kinds of ID, new numbers, marks and names. `newIds.ts` moves only devices and buses today |
+| `core/diff.ts`, `changes.ts`, `commits.ts`, `baselines.ts`, `approvals.ts`° | New collections, keys, `Rewind`, `sumsOf`. Differences of a shared definition say which LRUs they are for (`changeWords.ts`) |
+| `core/usedIds.ts`, `newIds.ts`, `rename.ts`, `currentName.ts`, `people.ts`, `storage/peopleFile.ts`° | New kinds of ID, new numbers, marks and names. `newIds.ts` moves only devices and buses today |
 
 **Readers of `roles`**, which ask the functions instead: `extension/sidebarTree.ts`, `screens/Routing.tsx`, `screens/Signals.tsx`, and in `lib/` `addMessage`, `addSignal`, `addSignalReview`, `deviceCatalogue`, `deviceEdit`, `editMessage`, `fixLatency`, `flows`, `impact`, `lookup`, `ports`, `requirements`, `roleEdit`, `routing`, `signalCatalogue`, `suggestMappings`, `timingCandidate`, `usedIds`.
 
@@ -541,13 +541,13 @@ The list comes from searching the code for every use of roles, publishers, subsc
 
 | Files | Change |
 |---|---|
-| `lib/timing.ts`, `endToEnd.ts`, `endToEndDelay.ts`°, `delayView.ts`, `busLoad.ts`, `busBound.ts`, `deliveries.ts`, `delivered.ts`, `sampling.ts`° | No new rule. The publisher in every row and text |
-| `lib/coverage.ts`, `suggestMappings.ts`, `softwareCsv.ts`, `lookup.ts` (`mappingOf`) | By subscription |
-| `lib/checks.ts`, `health.ts`, `recordFindings.ts`, `dispositions.ts`, `inputFaults.ts`°, `extension/explorerFindings.ts` | The rules of section 5. Keys of today's findings stay, so accepted warnings stay accepted |
-| `lib/requirements.ts`, `analogRequirements.ts`, `requirementLinks.ts`° | Section 6 |
-| `lib/codegen.ts`, `codeNames.ts`, `codeNameChecks.ts`, `codeTemplates.ts`, `analogCode.ts` | `code`, and the shared payload header |
-| `lib/analogChecks.ts`, `analogEdit.ts`, `analogDelay.ts`, `analogBudget.ts`°, `discretes.ts`° | Section 9.7 |
-| `lib/impact.ts`, `designImpact.ts` | Counts for a shared edit and an upgrade |
+| `core/timing.ts`, `endToEnd.ts`, `endToEndDelay.ts`°, `delayView.ts`, `busLoad.ts`, `busBound.ts`, `deliveries.ts`, `delivered.ts`, `sampling.ts`° | No new rule. The publisher in every row and text |
+| `core/coverage.ts`, `suggestMappings.ts`, `softwareCsv.ts`, `lookup.ts` (`mappingOf`) | By subscription |
+| `core/checks.ts`, `health.ts`, `recordFindings.ts`, `dispositions.ts`, `inputFaults.ts`°, `extension/explorerFindings.ts` | The rules of section 5. Keys of today's findings stay, so accepted warnings stay accepted |
+| `core/requirements.ts`, `analogRequirements.ts`, `requirementLinks.ts`° | Section 6 |
+| `core/codegen.ts`, `codeNames.ts`, `codeNameChecks.ts`, `codeTemplates.ts`, `analogCode.ts` | `code`, and the shared payload header |
+| `core/analogChecks.ts`, `analogEdit.ts`, `analogDelay.ts`, `analogBudget.ts`°, `discretes.ts`° | Section 9.7 |
+| `core/impact.ts`, `designImpact.ts` | Counts for a shared edit and an upgrade |
 | `lib/report/*`°, `reconcile.ts`, `releaseFiles.ts`, `prepareRelease.ts` | Source columns. `reconcile.ts` compares by subscription |
 
 **Places that treat several publishers as unfinished**, and get simpler, because an instance has one: `roleEdit.ts`, `autoAssign.ts`, `analogEdit.ts`, `AddAnalogLink.tsx`, `addSignalRoutes.ts`, `addSignal.ts`, `addMessage.ts`, `routeTarget.ts`, `endToEnd.ts`. They keep the case for `publishersToSettle`.
@@ -556,12 +556,12 @@ The list comes from searching the code for every use of roles, publishers, subsc
 
 | Screen | Change |
 |---|---|
-| Devices | Two parts: *Interfaces* with their revisions and who uses them, and *Installed LRUs*. Ports, inputs and sources of an installation (`DeviceCatalogue.tsx`, `DeviceFields.tsx`, `NewDevice.tsx`, `DeleteDevice.tsx`, `DeviceInspector.tsx`, `lib/deviceEdit.ts`, `deviceCatalogue.ts`) |
+| Devices | Two parts: *Interfaces* with their revisions and who uses them, and *Installed LRUs*. Ports, inputs and sources of an installation (`DeviceCatalogue.tsx`, `DeviceFields.tsx`, `NewDevice.tsx`, `DeleteDevice.tsx`, `DeviceInspector.tsx`, `core/deviceEdit.ts`, `deviceCatalogue.ts`) |
 | Messages | Pick a definition or make one. The page of a definition, with its instances. "Edit for all 3" is apart from "Set for ADC-L" (`logical/*`, `messageSearch.ts`) |
 | Routing | A group for each definition, a row for each instance (`routingMatrix.ts`, `components/routing/*`, `components/interfaces/*`, `RouteProperties.tsx`) |
 | Signals, Timing | One signal, its sources, and under each its receivers (`signalPlaces.ts`, `signalCatalogue.ts`, `SignalInspector.tsx`, `components/timing/*`°, `components/delays/*`°) |
 | Software | A row for each source (`SoftwareTrace.tsx`) |
-| Topology, Buses | Lines and traffic by instance. Members of a group side by side (`lib/topology.ts`°, `FlowPanel.tsx`, `RolesPanel.tsx`, `BusInspector.tsx`) |
+| Topology, Buses | Lines and traffic by instance. Members of a group side by side (`core/topology.ts`°, `FlowPanel.tsx`, `RolesPanel.tsx`, `BusInspector.tsx`) |
 | Analog, Discretes, Connectors | Section 9.7. No change for Connectors |
 | Requirements, Code, Health, Checks | Filter by source, new findings |
 | Changes, Baselines | The new records, and revisions used |
@@ -597,7 +597,7 @@ As of 24 December 2026.
 
 The screens are given an `InstanceView`, so they could be built and tried before the project held the records.
 
-- **Edits go through `lib/instances/present.ts`.** The table of "The one door" below named functions of `installations.ts` and `revisions.ts`. Those are for the new screens. The edits of before say what a message, a row of roles or a transmission is to be, and `present.ts` finds the records for it. So their callers did not change.
+- **Edits go through `core/instances/present.ts`.** The table of "The one door" below named functions of `installations.ts` and `revisions.ts`. Those are for the new screens. The edits of before say what a message, a row of roles or a transmission is to be, and `present.ts` finds the records for it. So their callers did not change.
 - **Whom an edit is meant for** is asked in one place, `SharedGate`: an edit that reaches a shared definition waits for the preview, wherever it was made. The callers in the list below did not each need a question. A released definition is not changed: a new revision with the change in it is offered.
 - **Consolidation is a guided workflow**, Combine LRUs, and not a command for one message.
 - **Findings for instances** show only in a project that has an interface, a second revision or a definition that several messages use. Otherwise the rules of before say all there is.
@@ -675,7 +675,7 @@ With step 4 the requirements draft needs new words for DM-03 to DM-11, UI-04, VA
 
 ### The one door
 
-Step 3 is `src/webview/lib/designEdits.ts`. Nothing else puts messages, roles or realizations into a project.
+Step 3 is `src/core/designEdits.ts`. Nothing else puts messages, roles or realizations into a project.
 
 | Function | What it does | Later served by |
 |---|---|---|

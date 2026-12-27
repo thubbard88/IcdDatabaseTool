@@ -8,7 +8,7 @@ import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding } from '
 import { idOf } from './resolve/values';
 
 /**
- * The rows of discretes in the CSV of Signal bindings (lib/bindings/csv.ts). `signal_id` has the ID of the discrete,
+ * The rows of discretes in the CSV of Signal bindings (core/bindings/csv.ts). `signal_id` has the ID of the discrete,
  * `bus` the discrete link, and `frame` and `port` are empty.
  */
 

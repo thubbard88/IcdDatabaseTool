@@ -154,7 +154,7 @@ export function renameBindings(p: Project, renames: Renames) {
   return { project, changes, refused };
 }
 
-/* ---------- Many at once, for what is set aside (lib/bindings/follow.ts) ---------- */
+/* ---------- Many at once, for what is set aside (core/bindings/follow.ts) ---------- */
 
 export type Many = { project: Project; done: number; refused?: string };
 

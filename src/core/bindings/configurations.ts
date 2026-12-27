@@ -4,7 +4,7 @@ import { allTargets, isBuiltIn } from './data';
 
 /**
  * Configurations (docs/design/signal-bindings.md, section 6): what each LRU runs as, and which recorders are on.
- * An LRU that is not named takes the default. LRUs are named by permanent ID. lib/bindings/edit.ts changes them.
+ * An LRU that is not named takes the default. LRUs are named by permanent ID. core/bindings/edit.ts changes them.
  */
 
 export interface Choice {
@@ -72,7 +72,7 @@ export function observerEntries(p: Project, c: Configuration): (Choice & { on: b
   ];
 }
 
-/** The key of the column of a target. Those built in have the keys of lib/bindings/columns.ts. */
+/** The key of the column of a target. Those built in have the keys of core/bindings/columns.ts. */
 const columnKey = (target: string): string => ({ 'ICD-TGT-0001': 'fsw', 'ICD-TGT-0002': 'simulation' })[target] ?? target;
 
 /** What the heads of the columns say of one LRU in a configuration, by the key of the column. */

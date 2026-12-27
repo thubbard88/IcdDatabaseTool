@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths: ['src/webview/lib/**', 'test/codec*', 'test/codec/**', 'test/fixtures/codec/**', 'package-lock.json', '.github/workflows/wireshark.yml']
+    paths: ['src/core/**', 'test/codec*', 'test/codec/**', 'test/fixtures/codec/**', 'package-lock.json', '.github/workflows/wireshark.yml']
 concurrency:
   group: wireshark-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

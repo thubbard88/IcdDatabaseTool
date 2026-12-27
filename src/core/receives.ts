@@ -17,7 +17,7 @@ import { messageText } from './sources';
 
 /**
  * What one installed LRU receives and could receive, a row for each message on each physical path (issue 307). Worked
- * out, never stored. Whether a row can be chosen, and why not, is asked of lib/eligibility.ts and of the edit itself.
+ * out, never stored. Whether a row can be chosen, and why not, is asked of core/eligibility.ts and of the edit itself.
  */
 export interface ReceiveRow {
   /** Message.id and Realization.id. */
@@ -46,7 +46,7 @@ export interface ReceiveRow {
 
 /**
  * The buses that bring a message nowhere near a receiver which gets it by another path, and was never to get it there:
- * it has no port on them, and no record says that it was to (lib/lostPaths.ts). Nothing is wrong there.
+ * it has no port on them, and no record says that it was to (core/lostPaths.ts). Nothing is wrong there.
  */
 export function unusedBuses(p: Project, device: string, messageId: string): string[] {
   const d = deviceById(p, device);

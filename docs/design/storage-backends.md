@@ -45,7 +45,7 @@ Whichever way the decisions go, a new backend needs:
 
 | | A. Whole project as one value | B. Rows, same interface | C. Rows, and an interface that passes changes |
 |---|---|---|---|
-| What it is | One table: project as JSON, revision | A table per collection. The backend compares what it is given with what it holds and writes only the rows that differ, in one transaction | `save(changes, base)`, with the `Change` records of `src/webview/lib/diff.ts` |
+| What it is | One table: project as JSON, revision | A table per collection. The backend compares what it is given with what it holds and writes only the rows that differ, in one transaction | `save(changes, base)`, with the `Change` records of `src/core/diff.ts` |
 | Query with SQL (DB-02) | Only by digging in JSON | Yes | Yes |
 | Several users (DB-01) | Yes | Yes | Yes |
 | Edits by two people at once (DB-03) | The second save is refused. The workbench then combines edits that do not overlap and asks about the rest; the user saves again | The same | Can go straight through when they touch different records |
@@ -85,11 +85,6 @@ The package is made with `vsce package --no-dependencies`. That is no obstacle t
 
 Avoid compiled drivers. Whatever is chosen, test the finished `.vsix`: a missing driver shows only when it is first used.
 
-## Left for later: moving the model types
+## The model types, moved
 
-`src/storage/` imports the model from `src/model/`, but for now `src/model/types.ts` and `src/model/keys.ts` only point to `src/webview/model/types.ts` and to `keyOf` in `src/webview/lib/diff.ts`. Several open branches edit those two files, and moving the text would make each of them conflict. Once they are merged:
-
-1. Move the content of `src/webview/model/types.ts` to `src/model/types.ts`, and leave `export type * from '../../model/types';` behind.
-2. Move `keyOf` to `src/model/keys.ts`. In `diff.ts`, import it and export it again.
-
-No other file has to change.
+`src/storage/` used to take the model from the folder of the webview. It now takes it from `src/core/model/`, and `src/model/`, which only pointed there, is gone (issue #387). What the stored form of a project means is in `src/core/stored/`: its names, its records, the checks on it and the conversion of older data. How that form becomes files or rows is here. [architecture.md](architecture.md) says which folder may import which, and what is left to move.

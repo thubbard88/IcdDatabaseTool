@@ -165,7 +165,7 @@ export interface Port {
 
 /**
  * A device. The screens and lib/ read a project in which `id` is its short name, as in every reference to it, and `uid`
- * its permanent ID. In stored data `id` is the permanent ID and `name` the short name. See storage/names.ts.
+ * its permanent ID. In stored data `id` is the permanent ID and `name` the short name. See core/stored/names.ts.
  */
 export interface Device {
   /** Short name, unique: ADC-1, FCC-A. In stored data the permanent ID: ICD-DEV-0001. */
@@ -483,7 +483,7 @@ export interface Realization {
   unassignedLayout?: Layout;
 }
 
-/** A flight software variable: of a signal, or with `discreteId` of a discrete. lib/discreteVariables.ts tells the two apart. */
+/** A flight software variable: of a signal, or with `discreteId` of a discrete. core/discreteVariables.ts tells the two apart. */
 export interface SoftwareMapping {
   device: string;
   /** Absent beside a `discreteId`, as `type` and `requirement` are. */
@@ -553,7 +553,7 @@ export interface ConnectorType {
   list?: string[];
 }
 
-/** One value that changed, by item key and field path. See lib/diff.ts. */
+/** One value that changed, by item key and field path. See core/diff.ts. */
 export interface FieldChange {
   path: string[];
   before?: unknown;
@@ -567,7 +567,7 @@ export interface Revision {
   rev: string;
   /** Form of what `changes` and `design` describe: 2 refers to devices and buses by ID. Absent on a commit from before, which names them. */
   format?: number;
-  /** Tells commits apart wherever they were made. Absent on revisions recorded before this was kept. See lib/commits.ts. */
+  /** Tells commits apart wherever they were made. Absent on revisions recorded before this was kept. See core/commits.ts. */
   id?: string;
   /** IDs of the commits it was made on: one, or several when it is the first after two lines were combined. */
   parents?: string[];
@@ -637,7 +637,7 @@ export interface Baseline {
   label: string;
   /**
    * Form of `snapshot`: 4 holds the records of format 4, and 2 messages with their content, roles and whole frames. Absent on a
-   * release from before devices and buses were referred to by ID. Each stays as it was released: see storage/oldNames.ts.
+   * release from before devices and buses were referred to by ID. Each stays as it was released: see core/stored/oldNames.ts.
    */
   format?: number;
   state: 'Released' | 'Superseded';
@@ -675,7 +675,7 @@ export interface Disposition {
   date: string;
 }
 
-/** Someone's approval of one exact content of the design. A note, not a signature. See lib/approvals.ts. */
+/** Someone's approval of one exact content of the design. A note, not a signature. See core/approvals.ts. */
 export interface ApprovalRecord {
   /** One of Project.approvals. */
   role: string;
@@ -686,7 +686,7 @@ export interface ApprovalRecord {
   checksum: string;
 }
 
-/** Who last saved a change to a record. A recorded name, not proof of who someone is. See lib/people.ts. */
+/** Who last saved a change to a record. A recorded name, not proof of who someone is. See core/people.ts. */
 export interface LastChange {
   by: string;
   at: string;
@@ -700,14 +700,14 @@ export interface OldNames {
   buses: Record<string, string>;
 }
 
-/** Empty here. types/oneDoorClosed.d.ts fills it in for the check that finds whoever writes past lib/designEdits.ts. */
+/** Empty here. types/oneDoorClosed.d.ts fills it in for the check that finds whoever writes past core/designEdits.ts. */
 export interface OneDoor {}
 /** Private, so that a copy made with a spread does not have it. */
 declare class ThroughTheDoor { private readonly mark: true }
 /** No value in it can be set. Lists stay lists, or every function that takes one would have to say that it only reads. */
 type Fixed<T> = T extends (infer X)[] ? Fixed<X>[] : T extends object ? { readonly [K in keyof T]: Fixed<T[K]> } : T;
 /**
- * Written by lib/designEdits.ts only. In that check a value from elsewhere does not fit, and in all others this is just T.
+ * Written by core/designEdits.ts only. In that check a value from elsewhere does not fit, and in all others this is just T.
  * Where a whole design takes the place of another, as when a project is opened, `as Project` says so.
  */
 export type Edited<T> = OneDoor extends { closed: true } ? Fixed<T> & ThroughTheDoor : T;
@@ -736,7 +736,7 @@ export interface SignalBinding {
   id: string;
   target: string;
   device: string;
-  /** Absent only beside a `discreteId`. Such a binding is stored and kept, and `ofSignals` in lib/bindings/data.ts leaves it out for all that show or read bindings. */
+  /** Absent only beside a `discreteId`. Such a binding is stored and kept, and `ofSignals` in core/bindings/data.ts leaves it out for all that show or read bindings. */
   signalId: string;
   subscriptionId?: string;
   /** A frame ID or an analog channel ID: the physical path that the name is for. Without one it is read by the paths there are. */
@@ -792,7 +792,7 @@ export interface SymbolList {
 }
 
 export interface Project extends Design {
-  /** Integration data, each list by ID and absent while it is empty. Only lib/bindings/edit.ts changes it. */
+  /** Integration data, each list by ID and absent while it is empty. Only core/bindings/edit.ts changes it. */
   targets?: Target[];
   signalBindings?: SignalBinding[];
   /** The names that the software of an endpoint really has, one list for an endpoint that has one (issue 339). */

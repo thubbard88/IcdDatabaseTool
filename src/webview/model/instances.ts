@@ -19,7 +19,7 @@ export function useInstances(): InstanceView {
   }), [project, current, take, release]);
 }
 
-/** `InstanceView.release` for the project on screen. See lib/lasting.ts. */
+/** `InstanceView.release` for the project on screen. See core/lasting.ts. */
 export function useReleaseRevisions(): InstanceView['release'] {
   const { current, settle } = useProject();
   return useCallback((edit, done) => {

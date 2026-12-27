@@ -16,7 +16,7 @@ import { idOf, keyOf, valuesOfDevice, type Value } from './resolve/values';
  *
  * The project has to be in the form the program works on, with names. The stored form, the last commit among it, is
  * refused: a bus is not found there by what refers to it, a port that does not fit it would pass, and paths that are
- * none would be listed. Read it with `named` or `namedDesign` of storage/names.ts.
+ * none would be listed. Read it with `named` or `namedDesign` of core/stored/names.ts.
  */
 
 /** What names one path, in the words a record stores it in. `device` and `signalId` are permanent IDs. */

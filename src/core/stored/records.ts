@@ -13,7 +13,7 @@ import { checksum } from '../sha256';
 /**
  * Between a project as it is kept and the one in memory. In memory it holds the records as well, in `records`, and
  * beside them what the workbench reads: messages with their content, roles and whole frames, worked out from them.
- * Only lib/designEdits.ts changes either, both at once. Devices and software mappings are the records themselves.
+ * Only core/designEdits.ts changes either, both at once. Devices and software mappings are the records themselves.
  */
 
 /** Somebody changed what is worked out and not the record behind it. That is never the user's doing. */
@@ -234,7 +234,7 @@ export function designOfStored(s: StoredProject): InstanceDesign {
 export const withFreshRecords = (s: Project, shown: Project): Project => (s.records ? { ...s, records: settledRecords(s, () => namesFor(shown)) } : s);
 
 // ---------------------------------------------------------------------------
-// For lib/designEdits.ts
+// For core/designEdits.ts
 
 /** The names in which the working design of a project is read, and those its references are kept by. */
 export function namesFor(p: Project): Names {

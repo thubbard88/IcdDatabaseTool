@@ -1,7 +1,7 @@
 import { keyOf } from './diff';
 
 /**
- * What differs between two versions of a value, small when little does. Unlike the changes in lib/diff.ts, which are for
+ * What differs between two versions of a value, small when little does. Unlike the changes in core/diff.ts, which are for
  * people and for merging, this gives the second version back exactly, order included, and in one pass over it.
  */
 export type Delta =

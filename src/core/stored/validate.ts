@@ -318,7 +318,7 @@ export function repeated(xs: string[]): string[] {
 /** An LRU was called a device, and a finding named by those words stays the same one. */
 const keyOf = (what: string, says: (word: string) => string) => (what === 'LRU' ? { key: says('device') } : {});
 
-/** Duplicate IDs, references to records that do not exist, and rates that are not positive. `references` is false where those are looked at by the table in lib/instances/references.ts. */
+/** Duplicate IDs, references to records that do not exist, and rates that are not positive. `references` is false where those are looked at by the table in core/instances/references.ts. */
 export function referenceProblems(p: Design, references = true): ReferenceProblem[] {
   const out: ReferenceProblem[] = [];
   const dupes = (where: ReferenceProblem['where'], what: string, ids: string[]) =>
@@ -412,7 +412,7 @@ export function referenceProblems(p: Design, references = true): ReferenceProble
 
 /**
  * The same for the records of format 4, as far as the present form does not show it and the rules in
- * lib/instances/findings.ts do not judge it: IDs used twice, and what definitions and interfaces refer to.
+ * core/instances/findings.ts do not judge it: IDs used twice, and what definitions and interfaces refer to.
  */
 export function recordProblems(d: InstanceDesign): ReferenceProblem[] {
   const out: ReferenceProblem[] = [];

@@ -26,7 +26,7 @@ A frame is refused when, among others:
 
 ## One description of a frame
 
-`wireFrames(project, bus)` in `src/webview/lib/codec/wireFrames.ts` is the only place that reads a layout for this. Generators use what it returns and never the layout.
+`wireFrames(project, bus)` in `src/core/codec/wireFrames.ts` is the only place that reads a layout for this. Generators use what it returns and never the layout.
 
 A frame has its IDs, its name in code, protocol, address, length in bytes, fields, and the bits that nothing uses. A field has:
 

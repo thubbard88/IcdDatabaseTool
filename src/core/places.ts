@@ -59,7 +59,7 @@ export interface Target {
   show?: Show;
   /** DeviceType.id: the definition to open for editing. */
   type?: string;
-  /** Result to list on Health, from lib/verdict.ts. */
+  /** Result to list on Health, from core/verdict.ts. */
   verdict?: string;
   /** Finding.id the link was followed from, so the screen can offer the way back. */
   finding?: string;
