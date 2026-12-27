@@ -268,6 +268,22 @@ export function travel(to: number, link = false): void {
   });
 }
 
+/**
+ * For a record that Back or Forward led to and that is gone: the list it was opened from, as that was left. False where
+ * there is no such list to go by.
+ */
+export function listInstead(): boolean {
+  let i = at - 1;
+  while (i >= 0 && !(entries[i].route.screen === current.screen && entries[i].route.param === undefined)) i--;
+  if (i < 0) return false;
+  const { route, views: kept, spot } = entries[i];
+  entries[at] = { ...entries[at], route, views: kept, spot };
+  arrive(at);
+  writeHash('replaceState');
+  tell();
+  return true;
+}
+
 /** The way up from a record to the list it is in: back to the list as it was left, or a fresh look at it. */
 export function goUp(screen: ScreenId): void {
   for (let i = at - 1; i >= 0; i--) if (entries[i].route.screen === screen && entries[i].route.param === undefined) return travel(i, true);

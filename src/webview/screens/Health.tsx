@@ -42,7 +42,8 @@ export function Health({ param, target }: ScreenProps) {
     shown.current = at;
     if (at === before) return;
     const back = left && row && left.opening === opening && left.row === row.id && left.verdict === verdict ? left : undefined;
-    if (at) (back && element(`item:${back.key}`) || element('list'))?.focus();
+    // Come back to by the navigation, the row has the keyboard already.
+    if (at && !document.activeElement?.closest('.health-list tr')) (back && element(`item:${back.key}`) || element('list'))?.focus();
     else if (before) (element(before) ?? element('counts'))?.focus();
   });
 
@@ -140,14 +141,14 @@ function ItemList({ row, verdict, opening }: { row: HealthRow; verdict?: Verdict
       note={`${items.length} of ${row.items.length} ${row.unit}`}
       actions={<button type="button" className="btn" onClick={() => navigate('health')}>Close list</button>}
     >
-      {moved && <p role="status" className="callout" style={{ marginBottom: 10 }}>{moved}</p>}
+      {moved && <p role="status" data-gone={now ? undefined : true} className="callout" style={{ marginBottom: 10 }}>{moved}</p>}
       {items.length === 0 ? <p className="muted">{row.items.length ? `None of them is ${verdict} now.` : row.none}</p> : (
         <div className="scroll-x">
           <table className="t" aria-label={`${row.label}${verdict ? `, ${verdict}` : ''}`} style={{ minWidth: 720 }}>
             <thead><tr><th scope="col" style={{ width: '22%' }}>Item</th>{!verdict && <th scope="col">Result</th>}<th scope="col" style={{ width: '40%' }}>Why</th><th scope="col">Evidence</th><th scope="col">Edit in</th></tr></thead>
             <tbody>
               {items.slice(0, limit).map((x) => (
-                <tr key={x.key}>
+                <tr key={x.key} data-place={`health ${x.key}`}>
                   <th scope="row">{x.name}{x.detail && <div className="muted" style={{ fontWeight: 400 }}>{x.detail}</div>}</th>
                   {!verdict && <td><VerdictWord verdict={x.verdict} /></td>}
                   <td>

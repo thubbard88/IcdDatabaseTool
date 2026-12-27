@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { Paged } from '../components/Paged';
+import { NamedViews } from '../components/NamedViews';
 import { RichText } from '../components/RichText';
 import { useArrival } from '../components/useArrival';
 import { calledNow, RequirementIds } from '../components/requirements/RequirementIds';
@@ -70,6 +71,7 @@ interface View {
   page?: number;
 }
 const VIEW = 'requirements';
+const STANDARD = { signal: 'all', level: 'all' as Level, status: 'all' as Status, search: '' };
 
 /** Everything that a row shows, and the heading above it. */
 const wordsIn = (r: SignalRequirement, signal: string) =>
@@ -220,6 +222,7 @@ export function Requirements({ param, target }: ScreenProps) {
             {chip<Status>('incomplete', status, (x) => narrow({ status: x }), 'Incomplete')}
             {chip<Status>('complete', status, (x) => narrow({ status: x }), 'Complete')}
           </div>
+          <NamedViews table="requirements" now={{ signal, level, status, search: view.search }} standard={STANDARD} apply={(x) => setView({ ...x, signal: signals.some((s) => s.id === x.signal) ? x.signal : 'all' })} />
         </div>
         <div role="status">{oldTyped && <p className="callout warn" style={{ marginBottom: 14 }}>{oldTyped.text}</p>}</div>
         <Paged searched what="requirements" pages={pages} page={page} onPage={(x) => setView({ ...view, page: x })}>
