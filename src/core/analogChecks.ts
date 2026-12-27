@@ -3,7 +3,7 @@ import { analogItems, attenuation, codesOf, compliance, conversionOf, converterP
 import { errorBudget } from './analogBudget';
 import { analogPaths, timedPaths, type AnalogDelay } from './analogDelay';
 import { channelsOf } from './analogPolicy';
-import type { Finding, FindingTarget, Unassessed } from './checks';
+import type { Finding, FindingTarget, Unassessed } from './checks/types';
 import { contactIds } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';
 import { analogEndFaults, bandwidthFaults, isPositive, limitFaults } from './inputFaults';
@@ -49,6 +49,8 @@ const RULES = {
   'analog-pins': 'Every analog end has its connector pins',
 } as const;
 type Rule = keyof typeof RULES;
+/** The kinds of the findings here: one for each rule, and those that links have in common with buses. */
+export const ANALOG_KINDS: readonly string[] = [...Object.keys(RULES), 'not-carried', 'latency'];
 
 /** The figure as a number, or undefined when the text is not one above zero. */
 export const requiredResolution = (text: string | undefined) => { const n = Number(text); return text?.trim() && n > 0 ? n : undefined; };

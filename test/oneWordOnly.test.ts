@@ -35,7 +35,7 @@ const FILES: [path: RegExp, why: string][] = [
   [/^src\/core\/report\//, 'The latency report: scripts may read the CSV, and the PDF defines its words.'],
   [/^src\/core\/sheets\/columns\.ts$/, 'Spreadsheet headings and the other names they are read by: the file format.'],
   [/^src\/core\/(analogR|r)equirements\.ts$/, 'Generated requirements are a contract for others.'],
-  [/^src\/(storage|core\/stored)\/(postgres\w+|migrate|oldNames|layout|records|recordFiles|instanceFiles|keyOrder|order)\.ts$/, 'Names in files and in the database.'],
+  [/^src\/(storage|core\/stored)\/(postgres\w+|protection\/\w+|migrate|oldNames|layout|records|recordFiles|instanceFiles|keyOrder|order)\.ts$/, 'Names in files and in the database.'],
 ];
 
 const DELAY = '"Transmission" stays where it is a part of a delay: the time of a frame on the wire, or the next sending.';

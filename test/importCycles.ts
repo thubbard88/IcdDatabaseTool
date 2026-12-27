@@ -5,7 +5,6 @@
  * of the two belongs in a third.
  */
 export const CIRCLES: Record<string, string[]> = {
-  'core/analogChecks.ts': ['core/checks.ts'],
   'core/analogRequirements.ts': ['core/requirements.ts'],
   'core/baselines.ts': ['core/approvals.ts'],
   'core/bindings/paths.ts': ['core/bindings/designAlone.ts'],
@@ -16,7 +15,6 @@ export const CIRCLES: Record<string, string[]> = {
   'core/endToEndDelay.ts': ['core/timing.ts'],
   'core/frames.ts': ['core/designEdits.ts'],
   'core/instances/sharedChange.ts': ['core/instances/sharedEdit.ts'],
-  'core/instances/shown.ts': ['core/checks.ts'],
   'core/instances/types.ts': ['core/model/types.ts'],
   'core/instances/values.ts': ['core/routing.ts'],
   'core/protocols/flexray.ts': ['core/busBound.ts'],

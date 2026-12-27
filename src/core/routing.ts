@@ -163,7 +163,7 @@ export function trafficOn(p: Project, device: string, bus: Bus | string) {
 export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
 /** "A, B and C" */
-export function list(items: string[]): string {
+export function list(items: readonly string[]): string {
   if (items.length <= 1) return items.join('');
   return items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1];
 }

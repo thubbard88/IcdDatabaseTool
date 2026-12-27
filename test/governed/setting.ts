@@ -7,7 +7,7 @@ import { setUpTables, type Connection } from '../../src/storage/postgresReposito
 import { EMPTY } from '../../src/storage/repository';
 import { checksum } from '../../src/core/sha256';
 import { sampleProject } from '../../src/webview/model/sample';
-import { postgresStorage, real, type Server } from '../postgresServer';
+import { embedded, postgresStorage, real, type Server } from '../postgresServer';
 
 /** A database with the protection, and people with an account each, for the tests of governed projects. */
 
@@ -18,11 +18,26 @@ export type Setting = Awaited<ReturnType<typeof setting>>;
 
 export const codeOf = (work: Promise<unknown>) => work.then(() => 'done', (e) => (e as { code: string }).code);
 
-/** `change`: for a fault put into the script. */
-export async function setting({ before = async (_c: Connection, _as: (name: string) => string) => {}, change = (sql: string) => sql } = {}) {
+/**
+ * The embedded engine asks nobody for a password, so it has no proof of who somebody is, and the protection gives such a session no right.
+ * There, and only in these tests, the name of the session is taken for that proof. What a real server says is tested on a real one.
+ */
+const PROOF = (sql: string) => sql.replace(/\bsystem_user\b/g, `('test:' || session_user)`);
+/** One session that all take turns in: each statement of a person runs as their account, and the next one is the administrator's again. */
+const inTurn = (c: Connection, name: string, admin: string): Connection => ({
+  query: async (sql, values) => {
+    // After an error within a transaction both of these fail, and only its end goes through.
+    await c.query(`set session authorization ${name}`).catch((e) => { if ((e as { code?: string }).code !== '25P02') throw e; });
+    try { return await c.query(sql, values); } finally { await c.query(`set session authorization ${admin}`).catch(() => {}); }
+  },
+  close: () => {}, get lost() { return c.lost; },
+});
+
+/** `change`: for a fault put into the script. `embedded`: on the engine inside Node, where two people cannot do something at the same moment. */
+export async function setting({ before = async (_c: Connection, _as: (name: string) => string) => {}, change = (sql: string) => sql, embedded: inside = false } = {}) {
   const run = randomBytes(4).toString('hex');
   const as = (name: string) => `${name}_${run}`;
-  const server: Server = await real();
+  const server: Server = await (inside ? embedded() : real());
   const c = await server.connect();
   const password = randomBytes(12).toString('hex');
   const at = {} as Record<Who, Connection>;
@@ -35,14 +50,14 @@ export async function setting({ before = async (_c: Connection, _as: (name: stri
     await server.stop();
   };
   // Accounts belong to the whole server, so each run has names of its own.
-  const own = (sql: string) => sql.replace(/\bicd_(owner|members|readers)\b/g, (x) => as(x));
+  const own = (sql: string) => (inside ? PROOF(sql) : sql).replace(/\bicd_(owner|members|readers)\b/g, (x) => as(x));
   try {
     await setUpTables(c);
     await c.query(PEOPLE.map((x) => `create role ${as(x)} login password '${password}';`).join('\n'));
     await before(c, as);
     await c.query(own(change(protectionScript())));
     await c.query(`grant ${as('icd_members')} to ${PEOPLE.map(as).join(', ')}`);
-    for (const x of PEOPLE) at[x] = await connect(server.at('', as(x)), password, { encryption: 'auto' });
+    for (const x of PEOPLE) at[x] = inside ? inTurn(c, as(x), server.at('').user) : await connect(server.at('', as(x)), password, { encryption: 'auto' });
   } catch (e) { await c.query('rollback'); await stop(); throw e; }
 
   const rows = async (who: Who, sql: string, values?: unknown[]) => (await at[who].query(sql, values)).rows;

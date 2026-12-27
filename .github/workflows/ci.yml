@@ -24,11 +24,15 @@ permissions:
   contents: read
 # Actions are pinned to a commit, because a tag can be moved to other code.
 jobs:
-  test:
+  # All the tests, in four parts side by side: together they take longer than a job should.
+  tests:
+    name: tests, part ${{ matrix.part }} of 4
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    outputs:
-      sha256: ${{ steps.package.outputs.sha256 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     # The database tests run on this as well as on the embedded engine. The password protects nothing: the server lives as long as the job.
     services:
       postgres:
@@ -53,13 +57,36 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
       # Includes compiling the generated C and C++ headers.
-      - run: npm test
+      - run: npm test -- --shard=${{ matrix.part }}/4
         env:
           ICD_TEST_POSTGRES: postgres://postgres:only-for-this-job@localhost:5432/postgres
           # Its container has the tools for a backup, which have to be as new as the server.
           ICD_TEST_PG_CONTAINER: ${{ job.services.postgres.id }}
+
+  # The check that main asks for. It runs always, and fails unless every part has passed: a check that is skipped counts as passed.
+  test:
+    needs: tests
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sha256: ${{ steps.package.outputs.sha256 }}
+    steps:
+      - name: Every part of the tests has passed
+        run: test "$RESULT" = success
+        env:
+          RESULT: ${{ needs.tests.result }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
       # Builds, writes the .vsix, and fails if it holds a file that is not meant to ship.
       # With the time of the commit in it, the same commit gives the same file.
       - id: package

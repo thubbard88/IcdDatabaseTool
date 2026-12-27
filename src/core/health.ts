@@ -3,7 +3,7 @@ import type { Frame, LayoutField, Message, Project, Realization } from './model/
 import { analogChecks, figuresWith } from './analogChecks';
 import { busLoad, frameGap, loadAssumption, loadFault, loadOpen, loadPartial } from './busLoad';
 import { orderGaps } from './byteOrder';
-import type { CheckReport, Finding } from './checks';
+import type { CheckReport, Finding } from './checks/types';
 import type { ScreenId, Target } from './places';
 import { builtHeader, codegenBuses, type Definition } from './codegen';
 import type { Deliveries, DeliveryRoute, SignalDelivery } from './deliveries';
