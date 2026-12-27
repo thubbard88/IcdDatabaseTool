@@ -1,4 +1,4 @@
-import { saysPath } from '../model/integration';
+import { saysPath } from '../core/bindings/data';
 import type { StoredProject } from '../core/stored/storedProject';
 
 /**

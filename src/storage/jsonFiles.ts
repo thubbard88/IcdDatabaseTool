@@ -1,11 +1,11 @@
-import type { Project } from '../model/types';
+import type { Project } from '../core/model/types';
 import { assertStorable, isOptional, isShared, PROJECT_KEYS, ProjectFileError, readProject, STORED_KEYS } from './checked';
 import { INTEGRATION } from './integrationFiles';
 import { doubledKey, unmerged } from './jsonText';
 import { likeStored } from './keyOrder';
 import { allPlaces, CHANGES_FILE, formatFor, isFile, isFolder, isRecords, LAYOUT, layoutOf, prefixOf, PROJECT_FILE, type Held, type Layout, type Obj, type Place, type RecordsPlace } from './layout';
 import { designOf } from '../core/stored/migrate';
-import { INTEGRATION_KEYS } from '../model/integration';
+import { INTEGRATION_KEYS } from '../core/bindings/data';
 import { markKeys, PEOPLE_FILE, readPeople, writePeople } from './peopleFile';
 import { plainText } from './recordFiles';
 import { backAgain, REMOVED } from './removedFiles';

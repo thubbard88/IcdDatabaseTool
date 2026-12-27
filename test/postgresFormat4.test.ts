@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { checksum } from '../src/model/keys';
+import { checksum } from '../src/core/sha256';
 import { checked } from '../src/storage/checked';
 import { PostgresRepository, setUpTables } from '../src/storage/postgresRepository';
 import { SCHEMA } from '../src/storage/postgresTables';

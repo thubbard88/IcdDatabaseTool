@@ -2,7 +2,7 @@ import { allTargets, INTEGRATION_KEYS, integrationChecksum, listsOf, tidied } fr
 import { recordName } from './bindings/words';
 import { withFreeCodes } from './stored/requirementCodes';
 import { designOf } from './stored/migrate';
-import { toInstances, toMessages } from '../model/instances';
+import { toInstances, toMessages } from './instances/form';
 import { FORM } from './stored/names';
 import { designOfStored, designRead, INSTANCE_KEYS, isKept, kept, keptDesign, keptToShow, opened, type AnyDesign } from './stored/records';
 import type { StoredProject } from './stored/storedProject';

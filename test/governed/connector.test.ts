@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { prepareSave } from '../../src/extension/prepareSave';
 import { SessionHost } from '../../src/extension/session';
 import type { Answers, GovernedAct, Question } from '../../src/core/model/governed';
-import type { Project } from '../../src/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copyProject } from '../../src/storage/copyProject';
 import { LIMITS } from '../../src/core/stored/acts';
 import { checkFormat } from '../../src/storage/jsonFiles';

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { beyondPath } from '../src/core/diff';
-import { checksum } from '../src/model/keys';
+import { checksum } from '../src/core/sha256';
 import { recordsBehind } from '../src/core/stored/records';
 import { bindingsToCsv, readCsv } from '../src/core/bindings/csv';
 import { columnsOf } from '../src/core/bindings/columns';

@@ -1,7 +1,7 @@
-import { identityOf, statesOf } from '../../model/history';
-import type { InstanceDesign } from '../../model/instances';
-import { same } from '../../model/keys';
-import type { ApprovalRecord, Baseline, Disposition, LastChange, Revision } from '../../model/types';
+import { identityOf, statesOf } from '../commits';
+import type { InstanceDesign } from '../instances/types';
+import { same } from '../diff';
+import type { ApprovalRecord, Baseline, Disposition, LastChange, Revision } from '../model/types';
 import type { Content } from '../../storage/postgresRows';
 import type { StoredProject } from './storedProject';
 

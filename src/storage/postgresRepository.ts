@@ -1,7 +1,7 @@
 import type { Answer, GovernedAct, Question } from '../core/model/governed';
-import type { InstanceDesign } from '../model/instances';
+import type { InstanceDesign } from '../core/instances/types';
 import type { StoredProject } from '../core/stored/storedProject';
-import { tidied } from '../model/integration';
+import { tidied } from '../core/bindings/data';
 import { checkFormat } from './jsonFiles';
 import { named } from '../core/stored/names';
 import { holdsDiscretes, holdsPaths } from './newerForms';

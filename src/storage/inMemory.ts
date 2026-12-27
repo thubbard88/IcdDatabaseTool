@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../core/model/types';
 import { assertStorable } from './checked';
 import { kept, opened } from '../core/stored/records';
 import { ConflictError, type ProjectRepository, type Stored } from './repository';

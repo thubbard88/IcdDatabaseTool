@@ -15,7 +15,7 @@ import { navigate } from '../src/webview/lib/router';
 import * as files from '../src/webview/lib/saveFile';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Design, Project } from '../src/core/model/types';
-import { checksum } from '../src/model/keys';
+import { checksum } from '../src/core/sha256';
 import { done, giver } from './instances/fixtures';
 import { useLocalView } from './instances/localView';
 import { ADC1, ADC2, ADC3, results, STATUS, threeCopies } from './instances/threeCopies';

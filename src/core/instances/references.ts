@@ -1,4 +1,4 @@
-import { builtInProtocols } from '../../model/protocols';
+import { builtInProtocols } from '../protocols';
 import { BUILT_IN_TYPES } from '../connectorTypes';
 import { keyOf } from '../diff';
 import { STANDARD_METHODS } from '../sampling';

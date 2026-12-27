@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Project } from '../../src/model/types';
+import type { Project } from '../../src/core/model/types';
 import { TABLES } from '../../src/storage/postgresTables';
 import { instanceShapeProblems, shapeOf, type Shape } from '../../src/core/stored/validate';
 import { withDiscreteName } from '../../src/core/discreteVariables';

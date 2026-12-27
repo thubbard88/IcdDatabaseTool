@@ -7,7 +7,7 @@ import { pinInterface, setValue } from '../../src/core/instances/installations';
 import { reachOf } from '../../src/core/instances/preview';
 import { editDefinition, release } from '../../src/core/instances/revisions';
 import type { InstanceDesign } from '../../src/core/instances/types';
-import { checksum } from '../../src/model/keys';
+import { checksum } from '../../src/core/sha256';
 import { generateHeader } from '../../src/core/codegen';
 import type { Design, Project } from '../../src/core/model/types';
 import { copy, dice, done, giver, randomOld, sampleDesign, view, withHardware, type Dice } from './fixtures';

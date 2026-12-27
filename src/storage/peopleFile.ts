@@ -1,4 +1,4 @@
-import { keyOf } from '../model/keys';
+import { keyOf } from '../core/diff';
 
 /**
  * The text of people.json: who last changed each record. Every record of the

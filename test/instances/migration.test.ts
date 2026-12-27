@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { checksum } from '../../src/model/keys';
+import { checksum } from '../../src/core/sha256';
 import { designOf } from '../../src/core/stored/migrate';
 import { stored } from '../../src/core/stored/names';
 import { projectRequirements } from '../../src/core/requirements';

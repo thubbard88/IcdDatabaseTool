@@ -1,5 +1,5 @@
 import type { Answer, Governed, GovernedAct, Question } from '../core/model/governed';
-import type { Project } from '../model/types';
+import type { Project } from '../core/model/types';
 import type { Sent } from '../core/stored/records';
 
 /** Where a project is kept, beside its whole label: the short name, and the kind of storage. */

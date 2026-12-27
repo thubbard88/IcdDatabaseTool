@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Project } from '../../src/model/types';
+import type { Project } from '../../src/core/model/types';
 import { named } from '../../src/core/stored/names';
 import { protectionUpdateScript } from '../../src/storage/postgresMoveOver';
 import { protectionForms } from '../../src/storage/postgresProtection';

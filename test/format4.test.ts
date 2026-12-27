@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { checksum } from '../src/model/keys';
+import { checksum } from '../src/core/sha256';
 import { fromFiles, readFiles, toFiles } from '../src/storage/jsonFiles';
 import { converted } from '../src/core/stored/records';
 import type { StoredProject } from '../src/core/stored/storedProject';

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { Baseline, Revision } from '../model/types';
+import type { Baseline, Revision } from '../core/model/types';
 import type { FolderPlace, Held, Obj } from './layout';
 import { ownFiles } from '../core/stored/order';
 

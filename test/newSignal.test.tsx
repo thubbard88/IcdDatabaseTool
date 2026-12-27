@@ -13,7 +13,7 @@ import { Changes } from '../src/webview/screens/Changes';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
 import { named } from '../src/core/stored/names';
-import { checksum } from '../src/model/keys';
+import { checksum } from '../src/core/sha256';
 import { jsonRepository } from './present';
 
 const p = sampleProject();

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { run } from '../../src/cli/run';
-import type { Project } from '../../src/model/types';
+import type { Project } from '../../src/core/model/types';
 import { moveOverScript, type MoveOver } from '../../src/storage/postgresMoveOver';
 import { setUpTables, type Connection } from '../../src/storage/postgresRepository';
 import { SCHEMA, TABLES } from '../../src/storage/postgresTables';

@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checksum } from '../src/model/keys';
+import { checksum } from '../src/core/sha256';
 import { checked } from '../src/storage/checked';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import { converted, designOfStored } from '../src/core/stored/records';

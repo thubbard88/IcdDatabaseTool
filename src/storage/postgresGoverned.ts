@@ -1,7 +1,7 @@
 import type { Answer, Governed, GovernedAct, GovernedEvent, HeldRight, Question, Refusal, Right } from '../core/model/governed';
-import { checksum } from '../model/keys';
-import type { InstanceDesign } from '../model/instances';
-import type { ApprovalRecord, Baseline } from '../model/types';
+import { checksum } from '../core/sha256';
+import type { InstanceDesign } from '../core/instances/types';
+import type { ApprovalRecord, Baseline } from '../core/model/types';
 import { deepText, tooDeep, withStates, workingCopy, type Act } from '../core/stored/acts';
 import { GOVERNED, GOVERNED_FROM, PROTECTION_FORMAT, TAKES_LISTS } from './postgresProtection';
 import type { Connection } from './postgresRepository';

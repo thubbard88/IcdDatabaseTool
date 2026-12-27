@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { DefinitionRevision, InterfaceRevision, Transmission } from '../model/instances';
+import type { DefinitionRevision, InterfaceRevision, Transmission } from '../core/instances/types';
 import { inFixedOrder, sameValue } from './keyOrder';
 import type { Obj, RecordsPlace } from './layout';
 import { byPlace, placesFor } from './places';

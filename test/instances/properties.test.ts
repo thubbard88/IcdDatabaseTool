@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { checksum } from '../../src/model/keys';
+import { checksum } from '../../src/core/sha256';
 import { applyChanges, diff, revertChanges } from '../../src/core/diff';
 import { allRevisions, edit, revisionSum } from '../../src/core/instances/edit';
 import { instanceFindings } from '../../src/core/instances/findings';

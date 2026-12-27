@@ -1,4 +1,4 @@
-import { byId, INTEGRATION_KEYS, type IntegrationKey } from '../model/integration';
+import { byId, INTEGRATION_KEYS, type IntegrationKey } from '../core/bindings/data';
 import { INTEGRATION_FORMAT, markerFor, needed, SYMBOLS_FORMAT } from './integrationFiles';
 import type { Content } from './postgresRows';
 

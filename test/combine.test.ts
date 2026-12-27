@@ -10,7 +10,7 @@ import { release } from '../src/core/instances/revisions';
 import type { InstanceDesign } from '../src/core/instances/types';
 import type { Design, Project } from '../src/core/model/types';
 import { coverage, deviceMessages } from '../src/core/coverage';
-import { checksum } from '../src/model/keys';
+import { checksum } from '../src/core/sha256';
 import { separate } from '../src/core/instances/consolidate';
 import { setValue } from '../src/core/instances/installations';
 import { deviceOf } from '../src/core/instances/values';

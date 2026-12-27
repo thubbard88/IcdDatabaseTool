@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { run } from '../src/cli/run';
 import { KeptEdits } from '../src/extension/keptEdits';
 import { SessionHost } from '../src/extension/session';
-import { checksum } from '../src/model/keys';
+import { checksum } from '../src/core/sha256';
 import { layoutOf } from '../src/storage/layout';
 import type { ToWebview } from '../src/storage/messages';
 import { named, stored } from '../src/core/stored/names';

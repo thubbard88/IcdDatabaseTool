@@ -1,5 +1,6 @@
-import type { Design, Device, LastChange, OldNames, Project, Revision } from '../../model/types';
-import { checksum, keyOf, valueAt } from '../../model/keys';
+import type { Design, Device, LastChange, OldNames, Project, Revision } from '../model/types';
+import { checksum } from '../sha256';
+import { keyOf, valueAt } from '../diff';
 import { busPairs, DEVICE_ID, deviceId, devicePairs, flipped, highest, idDesign, isStoredDevice, markText, namedDesign, pairsOf, shared, shownKey, TwoFormsError, unmarkText, USUAL_ID, type Names, type Pair } from './names';
 
 /**

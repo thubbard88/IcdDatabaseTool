@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SessionHost } from '../src/extension/session';
-import type { Project } from '../src/model/types';
+import type { Project } from '../src/core/model/types';
 import type { ToWebview } from '../src/storage/messages';
 import { copyProject } from '../src/storage/copyProject';
 import { NEW_TABLE, setUpTables, tablesReady, type Connection } from '../src/storage/postgresRepository';

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Project } from '../src/model/types';
+import type { Project } from '../src/core/model/types';
 import { PROJECT_KEYS } from '../src/storage/checked';
 import { replaceFile, type RepositoryOptions } from '../src/storage/jsonRepository';
 import { readFolder, writeFolder } from './folder';

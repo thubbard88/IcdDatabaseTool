@@ -1,6 +1,6 @@
-import { builtInProtocols } from '../../model/protocols';
-import type { InstanceDesign } from '../../model/instances';
-import type { Project } from '../../model/types';
+import { builtInProtocols } from '../protocols';
+import type { InstanceDesign } from '../instances/types';
+import type { Project } from '../model/types';
 
 /**
  * Runtime checks on what was read from storage. A shape that the screens could

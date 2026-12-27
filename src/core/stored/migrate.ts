@@ -1,5 +1,5 @@
-import { migrateCanFd } from '../../model/protocols';
-import type { Frame, Layout, Project } from '../../model/types';
+import { migrateCanFd } from '../protocols/migrateCanFd';
+import type { Frame, Layout, Project } from '../model/types';
 import { coded } from './names';
 import { convertOld } from './oldNames';
 import { inOrder } from './order';

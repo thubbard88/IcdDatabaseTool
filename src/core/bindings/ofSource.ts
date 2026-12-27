@@ -1,4 +1,4 @@
-import type { Project, SoftwareMapping } from '../../model/types';
+import type { Project, SoftwareMapping } from '../model/types';
 import { messagesAt, roleOf } from '../lookup';
 import { mappingFor, otherSources, subscriptionOf } from '../sources';
 import { pathOf } from './data';

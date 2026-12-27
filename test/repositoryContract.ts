@@ -6,7 +6,7 @@ import { identityOf } from '../src/core/commits';
 import { fixRequirementIds, formerIds } from '../src/core/requirementIds';
 import { projectRequirements } from '../src/core/requirements';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/model/types';
+import type { Project } from '../src/core/model/types';
 import type { AsyncStorage } from './storages';
 import { checked } from './present';
 

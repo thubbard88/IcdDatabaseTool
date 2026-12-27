@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Project } from '../src/model/types';
+import type { Project } from '../src/core/model/types';
 import { prepareSave } from '../src/extension/prepareSave';
 import { blank, LIMITS, tell, tooDeep, tooLong, visible, withStates, workingCopy, type Act } from '../src/core/stored/acts';
 import { plain, type Content } from '../src/storage/postgresRows';

@@ -1,5 +1,5 @@
 import { recordProblems } from '../stored/validate';
-import { builtInProtocols } from '../../model/protocols';
+import { builtInProtocols } from '../protocols';
 import type { BusType, DeviceType, Project, Signal } from '../model/types';
 import { subsystemId } from '../editMessage';
 import { SPEC } from '../editSignal';

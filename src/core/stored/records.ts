@@ -1,13 +1,14 @@
-import { convertedFrom, messagesRead, realizationsRead, rowsOf, subscriptionId, toInstances } from '../../model/instances';
-import { toMessages } from '../../model/instances';
-import type { InstanceDesign, Records, Subscription } from '../../model/instances';
-import type { Baseline, Design, LastChange, Project } from '../../model/types';
+import { convertedFrom, messagesRead, realizationsRead, rowsOf } from '../instances/present';
+import { subscriptionId, toInstances } from '../instances/form';
+import { toMessages } from '../instances/form';
+import type { InstanceDesign, Records, Subscription } from '../instances/types';
+import type { Baseline, Design, LastChange, Project } from '../model/types';
 import { designOf } from './migrate';
 import { again, alike, isStoredDevice, namedDesign, namesOf, settled, stored, type Names, named } from './names';
 import { toOldForm } from './oldNames';
 import type { StoredProject } from './storedProject';
 import { DESIGN_KEYS } from './validate';
-import { checksum } from '../../model/keys';
+import { checksum } from '../sha256';
 
 /**
  * Between a project as it is kept and the one in memory. In memory it holds the records as well, in `records`, and

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { named } from '../../src/core/stored/names';
 import { designOfStored, kept, opened } from '../../src/core/stored/records';
-import { checksum } from '../../src/model/keys';
+import { checksum } from '../../src/core/sha256';
 import { commitChanges, pendingChanges, withWords } from '../../src/core/changes';
 import { historyProblems, mergeProjects } from '../../src/core/commits';
 import { changeId, conflictId, diff, same, valueAt } from '../../src/core/diff';

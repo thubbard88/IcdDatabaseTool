@@ -1,5 +1,5 @@
-import type { Configuration, SignalBinding, SymbolList, Target } from '../model/types';
-import { BUILT_IN_TARGETS, byId, INTEGRATION_KEYS, saysPath } from '../model/integration';
+import type { Configuration, SignalBinding, SymbolList, Target } from '../core/model/types';
+import { BUILT_IN_TARGETS, byId, INTEGRATION_KEYS, saysPath } from '../core/bindings/data';
 import type { Held, Obj, RecordsPlace } from './layout';
 import { plainText } from './recordFiles';
 

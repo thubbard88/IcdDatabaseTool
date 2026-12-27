@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { PGlite } from '@electric-sql/pglite';
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket';
-import type { Project } from '../src/model/types';
+import type { Project } from '../src/core/model/types';
 import type { DatabaseLocation } from '../src/storage/location';
 import { connect } from '../src/storage/postgresDriver';
 import { type Connection } from '../src/storage/postgresRepository';

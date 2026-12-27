@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { keyOf } from '../model/keys';
+import { keyOf } from '../core/diff';
 import { isShared, PROJECT_KEYS, STORED_KEYS } from './checked';
 import { TABLES, type Form } from './postgresTables';
 

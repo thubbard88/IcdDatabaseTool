@@ -1,4 +1,4 @@
-import type { Project } from '../src/model/types';
+import type { Project } from '../src/core/model/types';
 import { assertStorable, checked as wholeChecked, readProject as wholeRead } from '../src/storage/checked';
 import * as files from '../src/storage/jsonFiles';
 import { JsonRepository as WholeJson, type RepositoryOptions } from '../src/storage/jsonRepository';

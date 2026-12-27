@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { prepareSave } from '../../src/extension/prepareSave';
-import type { Project } from '../../src/model/types';
+import type { Project } from '../../src/core/model/types';
 import { LIMITS } from '../../src/core/stored/acts';
 import { FORM, named } from '../../src/core/stored/names';
 import { EMPTY } from '../../src/storage/repository';

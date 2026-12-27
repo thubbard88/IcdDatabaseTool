@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionHost } from '../../src/extension/session';
 import type { GovernedAct } from '../../src/core/model/governed';
-import type { Project } from '../../src/model/types';
+import type { Project } from '../../src/core/model/types';
 import type { ToHost, ToWebview } from '../../src/storage/messages';
 import { runChecks } from '../../src/core/checks';
 import { acceptWarning } from '../../src/core/dispositions';

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readPlan, readTable, runPlan } from '../examples/simulation/plan.mjs';
-import { checksum } from '../src/model/keys';
+import { checksum } from '../src/core/sha256';
 import { layoutOf } from '../src/storage/layout';
 import { named, stored } from '../src/core/stored/names';
 import { recordsBehind } from '../src/core/stored/records';

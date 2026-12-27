@@ -1,5 +1,5 @@
 import type { GovernedAct, Question } from '../core/model/governed';
-import type { Project } from '../model/types';
+import type { Project } from '../core/model/types';
 import { migrate } from '../core/stored/migrate';
 import { TwoFormsError } from '../core/stored/names';
 import { inOrder } from '../core/stored/order';

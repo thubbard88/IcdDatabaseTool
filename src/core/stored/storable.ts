@@ -1,5 +1,5 @@
-import { keyOf } from '../../model/keys';
-import type { Project } from '../../model/types';
+import { keyOf } from '../diff';
+import type { Project } from '../model/types';
 import type { StoredProject } from './storedProject';
 import { instanceShapeProblems, shapeProblems } from './validate';
 
