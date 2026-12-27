@@ -59,8 +59,8 @@ interface Person {
   seen: Set<string>;
   /** Counts edits. What the page had done when it last pressed Save, and whether that was a commit. */
   edits: number; pressed: number; act: boolean;
-  /** They were held up by two things with one name, since the last time that there were not two. */
-  asked: boolean;
+  /** Names for which they were held up, as two signals had them. */
+  asked: Set<string>;
 }
 
 export interface Together { problems: string[]; log: string[]; onTop: number; asked: number; wanted: number; whole: number }
@@ -74,6 +74,8 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
   const problems = new Set<string>();
   const wrong = (what: string) => { if (!problems.has(what)) log.push(`!! ${what}`); problems.add(what); };
   const failures: unknown[] = [];
+  /** Names that somebody was asked about, also in a program that has ended since. */
+  const everAsked = new Set<string>();
   const started = (work: Promise<unknown>) => void work.catch((e: unknown) => failures.push(e));
   const count = { onTop: 0, asked: 0, wanted: 0, whole: 0 };
   /** Whether this storage has a `change` of its own, or whole saves have to do. */
@@ -104,7 +106,7 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
     for (const w of is) { ever.add(w); if (!was.has(w)) living.add(w); }
     for (const x of project.signals) wrote.set(x.id, new Set([...wrote.get(x.id) ?? [], ...authorsOf(x), ...(held.signals.some((y) => y.id === x.id) ? [] : [who])]));
     const twins = (p: Project) => p.signals.filter((s) => s.name === '[Twin]').length;
-    if (twins(project) > 1 && twins(held) < 2 && !people[who].asked) wrong(`${who} stored two things with one name and was not asked`);
+    if (twins(project) > 1 && twins(held) < 2 && !people[who].asked.has('[Twin]')) wrong(`${who} stored two things with one name and was not asked`);
     held = structuredClone(project);
     const state = JSON.stringify(held);
     if (!states.includes(state)) states.push(state);
@@ -155,7 +157,7 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
       ask: async (message, _detail, ...choices) => { log.push(`   ${who} is asked: ${message}`); return calm || chance(0.7) ? choices[0] : undefined; },
       error: (m) => { if (alive()) log.push(`   ${who} is told: ${m}`); }, show: () => {}, reopen: () => {},
     }, { known: who, need: async () => who });
-    const self: Person = { who, host, run, toPage: [], toHost: [], seen, edits: 0, pressed: -1, act: false, asked: false };
+    const self: Person = { who, host, run, toPage: [], toHost: [], seen, edits: 0, pressed: -1, act: false, asked: new Set() };
     return self;
   };
   const people = {} as Record<Who, Person>;
@@ -186,9 +188,10 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
     // Nothing is refused without a reason: something to choose, or something that does not fit.
     if (!x.act && x.edits === x.pressed && !m.why && !x.now!.blocked && x.now!.dirty) wrong(`${x.who} has to save a second time, and nothing says why`);
   };
+  const askedIn = (x: Person, text: string) => { for (const [, name] of text.matchAll(/Two signals are called (\[\w+\]) now/g)) { x.asked.add(name); everAsked.add(name); } };
   const look = (x: Person) => {
     if (!x.now) return;
-    if (/^(?:Nothing was (?:saved yet|committed)).*Two signals are called \[Twin\]/.test(x.now.notice ?? '')) x.asked = true;
+    if (/^Nothing was (?:saved yet|committed)/.test(x.now.notice ?? '')) askedIn(x, x.now.notice!);
     for (const p of [x.now.project, x.now.saved, ...(x.now.blocked ? [held] : [])]) for (const w of wordsOf(p)) x.seen.add(w);
   };
   /** What a person does on purpose: words that go from the screen with it are given up. */
@@ -228,7 +231,7 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
   const commit = (x: Person) => {
     const { project } = x.now!;
     if (!x.now!.saving) { x.pressed = x.edits; x.act = true; }
-    act(() => x.now!.settle({ act: 'commit', seen: project, change: (p) => commitChanges(p, pendingChanges(p).map(changeId), { message: `commit ${++number}`, author: x.who, date: '2026-01-01T00:00:00Z' }), done: (how) => { if (!how.ok && /Two signals are called \[Twin\]/.test(how.why)) x.asked = true; } }));
+    act(() => x.now!.settle({ act: 'commit', seen: project, change: (p) => commitChanges(p, pendingChanges(p).map(changeId), { message: `commit ${++number}`, author: x.who, date: '2026-01-01T00:00:00Z' }), done: (how) => { if (!how.ok) askedIn(x, how.why); } }));
   };
   /** The program ends, and is started again. What was not stored goes with it, as no edits are kept in this play. */
   const end = (x: Person) => {
@@ -297,9 +300,10 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
 
   const there = wordsOf(held);
   for (const w of living) if (!there.has(w)) wrong(`lost: ${w}`);
-  // The word of a new signal is its name. What was stored without its author hearing of it is not stored once more.
+  // The word of a new signal is its name. What was stored without its author hearing of it is not stored once more, unless they
+  // were asked: others' work can have given it another ID here before that is known.
   const called = held.signals.map((s) => s.name).filter((n) => WORDS_IN.test(n));
-  for (const n of called) if (called.indexOf(n) !== called.lastIndexOf(n)) wrong(`stored twice: ${n}`);
+  for (const n of called) if (called.indexOf(n) !== called.lastIndexOf(n) && !everAsked.has(n)) wrong(`stored twice: ${n}`);
   for (const who of PEOPLE) {
     const { now, host } = people[who];
     if (now!.dirty) wrong(`${who} cannot get everything saved: ${now!.notice ?? ''}`);
