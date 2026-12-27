@@ -61,6 +61,16 @@ describe('very many files', () => {
     expect(await many().load()).toEqual(plain);
     expect(readHere().length).toBeGreaterThanOrEqual(Object.keys(files).length);
   }, 20_000);
+  it.each(['take', 'read', 'again'])('are read here when a thread cannot be asked to %s, and the next questions are answered', async (question) => {
+    const plain = await jsonRepository(dir).load();
+    later();
+    let refused = 0;
+    own.before = (what) => { if (what === question && !refused++) throw new Error('It cannot be told.'); };
+    expect(await many().load()).toEqual(plain);
+    expect(refused).toBeGreaterThan(0);
+    // The threads stay, and each answer still belongs to its question.
+    for (let i = 0; i < 3; i++) expect(await many().load()).toEqual(plain);
+  });
   it('are read again when one changes while they are looked at', async () => {
     later();
     let changed = false;
@@ -128,6 +138,14 @@ describe('very many files', () => {
     if (process.getuid?.() === 0) return;
     chmodSync(join(dir, '.elsewhere/s.json'), 0);
     await expect(many().load()).rejects.toThrow('signals.json could not be read: EACCES');
+  });
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('lie in folders whose rights are asked in threads as well', async () => {
+    const r = many();
+    expect(await r.access!()).toEqual({ edit: true });
+    expect(new Set(own.asked)).toEqual(new Set(['writable']));
+    const folder = join(dir, 'devices');
+    chmodSync(folder, 0o555);
+    try { expect(await r.access!()).toEqual(await jsonRepository(dir).access!()); expect((await r.access!()).edit).toBe(false); } finally { chmodSync(folder, 0o755); }
   });
   it('leave the disk to a save that begins', async () => {
     later();

@@ -58,6 +58,7 @@ function placeIn(text: string): { place?: number; order?: number } {
     return {};
   }
 }
+const alike = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 const known = (entries: [string, number | undefined][]) => new Map(entries.filter((e): e is [string, number] => e[1] !== undefined));
 
 export const RECORDS: RecordsPlace = {
@@ -69,44 +70,100 @@ export const RECORDS: RecordsPlace = {
   fixed: (name, text) => (isReleased(name, text) ? 'a released revision' : undefined),
   marked: ['definitions', 'interfaces', 'devices', 'messages', 'realizations', 'subscriptions'],
 
-  write(design, stored, marks) {
+  write(design, stored, marks, had) {
     const files: Record<string, string> = {};
     const left = { ...marks };
     const mark = (key: string) => { const m = left[key]; delete left[key]; return m === undefined ? {} : { changed: m }; };
-    const list = (k: string) => (design[k] ?? []) as Rec[];
+    const list = (k: string, of = design) => (of[k] ?? []) as Rec[];
+    // Half of a project is mostly what is stored already, and one of two equal texts is let go at once.
+    const put = (name: string, text: string) => { files[name] = text === stored[name] ? stored[name] : text; };
+    const keep = (name: string) => { files[name] = stored[name]; };
+
+    // What is in here is only for a save that knows what the stored files say.
+    const still: string[] = [];
+    const written = (at: string) => !!had && [...had.anew].some((n) => n.startsWith(at));
+    /** Nothing of these collections is different, and nobody wrote into their files, which begin with `at`. */
+    const untouched = (keys: string[], at: string[]) => {
+      if (!had || keys.some((k) => design[k] !== had.design[k] || [...had.remarked].some((m) => m.startsWith(`${k}/`))) || at.some(written)) return false;
+      still.push(...at);
+      return true;
+    };
+    /** The marks of records that are there, whose files are not made. */
+    const drop = (key: string, ids: () => (string | undefined)[]) => {
+      let there: Set<string | undefined> | undefined;
+      for (const k of Object.keys(left)) if (k.startsWith(`${key}/`) && (there ??= new Set(ids())).has(k.slice(key.length + 1))) delete left[k];
+    };
 
     for (const [key, what] of FLAT) {
-      const name = counted();
-      const names = list(key).map((x) => `${key}/${name(nameOf(x.id))}.json`);
-      const at = known(names.map((n) => [n, stored[n] === undefined ? undefined : placeIn(stored[n]).place]));
-      const places = placesFor(names, at);
+      const own = key === 'messages' ? ['messages', 'realizations', 'unplaced'] : [key];
+      if (untouched(own, key === 'messages' ? ['messages/', UNPLACED] : [`${key}/`])) {
+        drop(key, () => list(key).map((x) => x.id));
+        if (key === 'messages') drop('realizations', () => list('realizations').map((x) => x.id));
+        continue;
+      }
+      const namesOf = (xs: Rec[]) => { const name = counted(); return xs.map((x) => `${key}/${name(nameOf(x.id))}.json`); };
+      const names = namesOf(list(key));
+      const was = had && list(key, had.design);
+      const wasNames = was && namesOf(was);
+      // The same records in the same order stay in the places that they have.
+      const standing = !!wasNames && alike(names, wasNames) && !written(`${key}/`);
+      const at = standing ? undefined : known(names.map((n) => [n, stored[n] === undefined ? undefined : placeIn(stored[n]).place]));
+      const places = at && placesFor(names, at);
+      const placeOf = (i: number) => (places ? places[i] : placeIn(stored[names[i]]).place!);
+      const before = was && new Map(was.map((x, i) => [wasNames![i], x]));
+      const isStored = (x: Rec, i: number) => !!before && before.get(names[i]) === x && !had!.anew.has(names[i]) && !had!.remarked.has(`${key}/${x.id}`) && (!places || places[i] === at!.get(names[i]));
       if (key !== 'messages') {
-        list(key).forEach((x, i) => { files[names[i]] = json({ place: places[i], [what]: inFixedOrder(x), ...mark(`${key}/${x.id}`) }); });
+        list(key).forEach((x, i) => {
+          const changed = mark(`${key}/${x.id}`);
+          if (isStored(x, i)) keep(names[i]); else put(names[i], json({ place: placeOf(i), [what]: inFixedOrder(x), ...changed }));
+        });
         continue;
       }
       // The first message of an ID counts, as it does everywhere else.
-      const of = new Map<string, string>();
-      list(key).forEach((x, i) => { if (!of.has(x.id)) of.set(x.id, names[i]); });
+      const holders = (xs: Rec[], by: string[]) => { const of = new Map<string, string>(); xs.forEach((x, i) => { if (!of.has(x.id)) of.set(x.id, by[i]); }); return of; };
+      const of = holders(list(key), names);
+      const holderIn = (by: Map<string, string>) => (r: Transmission) => by.get(r.messageId) ?? UNPLACED;
       const realizations = list('realizations') as unknown as Transmission[];
-      const own = counted();
-      const ids = realizations.map((r) => own(r.id));
-      const before = new Map<string, number>();
-      for (const n of new Set([...of.values(), UNPLACED])) if (stored[n] !== undefined) for (const [id, place] of realizationPlaces(stored[n])) if (!before.has(id)) before.set(id, place);
-      const where = placesFor(ids, before);
-      const held = new Map<string, Obj[]>();
-      realizations.forEach((r, i) => {
-        const n = of.get(r.messageId) ?? UNPLACED;
-        held.set(n, [...(held.get(n) ?? []), { place: where[i], realization: inFixedOrder(r), ...mark(`realizations/${r.id}`) }]);
+      const wasRealizations = was && list('realizations', had!.design) as unknown as Transmission[];
+      const holds = holderIn(of);
+      const held = holders(was ?? [], wasNames ?? []);
+      const counting = counted();
+      const ids = realizations.map((r) => counting(r.id));
+      const once = new Set(realizations.map((r) => r.id)).size === realizations.length;
+      const rowsStand = standing && once && !written(UNPLACED) && wasRealizations!.length === realizations.length && realizations.every((r, i) => { const old = wasRealizations![i]; return r === old || (r.id === old.id && holds(r) === holderIn(held)(old)); });
+      const beforeAt = new Map<string, number>();
+      const read = new Set<string>();
+      const readPlaces = (n: string) => { if (read.has(n)) return; read.add(n); if (stored[n] !== undefined) for (const [id, place] of realizationPlaces(stored[n])) if (!beforeAt.has(id)) beforeAt.set(id, place); };
+      if (!rowsStand) for (const n of new Set([...of.values(), UNPLACED])) readPlaces(n);
+      const where = rowsStand ? undefined : placesFor(ids, beforeAt);
+      const grouped = (all: Transmission[], by: (r: Transmission) => string) => { const out = new Map<string, number[]>(); all.forEach((r, i) => { const n = by(r); const had = out.get(n); if (had) had.push(i); else out.set(n, [i]); }); return out; };
+      const rows = grouped(realizations, holds);
+      const wasRows = wasRealizations && grouped(wasRealizations, holderIn(held));
+      const changed = realizations.map((r) => mark(`realizations/${r.id}`));
+      const rowsOf = (n: string) => rows.get(n)?.map((i): Obj => {
+        if (rowsStand) readPlaces(n);
+        return { place: where ? where[i] : beforeAt.get(ids[i])!, realization: inFixedOrder(realizations[i]), ...changed[i] };
       });
-      list(key).forEach((x, i) => { files[names[i]] = json({ place: places[i], [what]: inFixedOrder(x), ...mark(`${key}/${x.id}`), realizations: held.get(names[i]) ?? [] }); });
-      const [roles, orphans] = [design.unplaced as unknown[] | undefined, held.get(UNPLACED)];
-      if (roles || orphans) files[UNPLACED] = json({ ...(roles ? { roles: inFixedOrder(roles) } : {}), ...(orphans ? { realizations: orphans } : {}) });
+      const rowsStored = (n: string) => {
+        const [now, then] = [rows.get(n) ?? [], wasRows?.get(n) ?? []];
+        return once && now.length === then.length && now.every((i, k) => realizations[i] === wasRealizations![then[k]] && !had!.remarked.has(`realizations/${realizations[i].id}`) && (!where || where[i] === beforeAt.get(ids[i])));
+      };
+      list(key).forEach((x, i) => {
+        const own = mark(`${key}/${x.id}`);
+        if (isStored(x, i) && rowsStored(names[i])) keep(names[i]);
+        else put(names[i], json({ place: placeOf(i), [what]: inFixedOrder(x), ...own, realizations: rowsOf(names[i]) ?? [] }));
+      });
+      const [roles, orphans] = [design.unplaced as unknown[] | undefined, rowsOf(UNPLACED)];
+      if (roles || orphans) put(UNPLACED, json({ ...(roles ? { roles: inFixedOrder(roles) } : {}), ...(orphans ? { realizations: orphans } : {}) }));
     }
 
+    type Revised = { id: string; revisions: (DefinitionRevision | InterfaceRevision)[] };
     for (const key of REVISED) {
-      const records = list(key) as unknown as { id: string; revisions: (DefinitionRevision | InterfaceRevision)[] }[];
-      const folder = counted();
-      const folders = records.map((x) => `${key}/${folder(nameOf(x.id))}`);
+      const records = list(key) as unknown as Revised[];
+      if (untouched([key], [`${key}/`])) { drop(key, () => records.map((x) => (x.revisions.length && !x.revisions.at(-1)!.origin ? x.id : undefined))); continue; }
+      const foldersOf = (xs: Revised[]) => { const folder = counted(); return xs.map((x) => `${key}/${folder(nameOf(x.id))}`); };
+      const namesIn = (folder: string, x: Revised) => { const name = counted(); return x.revisions.map((r) => `${folder}/${name(revisionName(x.id, r.id))}.json`); };
+      const folders = foldersOf(records);
       const storedIn = new Map<string, Map<string, { place?: number; order?: number }>>();
       for (const n of Object.keys(stored)) {
         if (!n.startsWith(`${key}/`)) continue;
@@ -115,19 +172,30 @@ export const RECORDS: RecordsPlace = {
       }
       const lowest = (at: string) => { const all = [...(storedIn.get(at)?.values() ?? [])].flatMap((x) => x.place ?? []); return all.length ? Math.min(...all) : undefined; };
       const places = placesFor(folders, known(folders.map((f) => [f, lowest(f)])));
+      const was = had && list(key, had.design) as unknown as Revised[];
+      const wasIn = was && new Map(foldersOf(was).map((f, i) => [f, was[i]]));
       records.forEach((x, i) => {
-        const name = counted();
-        const names = x.revisions.map((r) => `${folders[i]}/${name(revisionName(x.id, r.id))}.json`);
-        const orders = placesFor(names, known(names.map((n) => [n, storedIn.get(folders[i])?.get(n)?.order])));
+        const names = namesIn(folders[i], x);
+        const there = storedIn.get(folders[i]);
+        const orders = placesFor(names, known(names.map((n) => [n, there?.get(n)?.order])));
+        const old = wasIn?.get(folders[i]);
+        const oldNames = old && old !== x ? namesIn(folders[i], old) : names;
+        const same = old === x && !had!.remarked.has(`${key}/${x.id}`);
         x.revisions.forEach((r, k) => {
           // The mark is about all of it, and goes with the latest revision. One from a library has none, but in
           // people.json: two people who import the same package on two branches so write the same file.
-          const body = { place: places[i], order: orders[k], of: x.id, revision: inFixedOrder(r), ...(k === x.revisions.length - 1 && !r.origin ? mark(`${key}/${x.id}`) : {}) };
-          files[names[k]] = r.state === 'released' ? sealed(body) : json(body);
+          const changed = k === x.revisions.length - 1 && !r.origin ? mark(`${key}/${x.id}`) : {};
+          const at = there?.get(names[k]);
+          const isStored = !!old && !had!.anew.has(names[k]) && old.revisions[oldNames.indexOf(names[k])] === r
+            // A released one stays as it was made, whatever became of its place and of the others.
+            && (r.state === 'released' || (same && at?.place === places[i] && at?.order === orders[k]));
+          if (isStored) { keep(names[k]); return; }
+          const body = { place: places[i], order: orders[k], of: x.id, revision: inFixedOrder(r), ...changed };
+          put(names[k], r.state === 'released' ? sealed(body) : json(body));
         });
       });
     }
-    return { files, marks: left };
+    return { files, marks: left, still };
   },
 
   same(name, stored, next) {

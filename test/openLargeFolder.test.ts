@@ -1,11 +1,11 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stored } from '../src/core/stored/names';
 import { sampleProject } from '../src/webview/model/sample';
-import { readFolder, writeFolder } from './folder';
+import { readFolder, replace, writeFolder } from './folder';
 import { jsonRepository, toFiles } from './present';
 
 /**
@@ -100,7 +100,7 @@ describe('a folder that changes while it is opened', () => {
       const at = join(dir, name);
       if (next() < 0.5) return writeFileSync(at, text);
       writeFileSync(join(dir, '.new'), text);
-      renameSync(join(dir, '.new'), at);
+      replace(join(dir, '.new'), at);
     };
     own.before = () => { asked += 1; if (steps < 3 * order.length && next() < 0.7) for (let n = of([1, 2, 5, order.length]); n; n--) write(); };
     const r = new (await import('../src/storage/jsonRepository')).JsonRepository(dir, { many: 1 });

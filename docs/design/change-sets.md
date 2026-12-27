@@ -228,7 +228,7 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 | 1 | **Measure what people wait for.** See below | `scripts/benchmark.ts`, `benchmark.limits.json`, `ci.yml` | That a lost edit and a second Save make the benchmark fail | Sonnet |
 | 2 | **Page and host send change sets.** The host makes the whole project and saves as today. **Built** | `core/changeSet.ts`, `core/contentSum.ts`, `handOver.ts`, `storage/messages.ts`, `tellHost.ts`, `store.tsx`, `session.ts`, `saving.ts` | Random projects: set and base give the project back exactly, order too. Each wrong set is noticed. `wanted` for draft and save | Opus |
 | 3 | **No second Save.** `together`, `change` with `byWhole` for all storage, `saved` with `onTop`, the notices. **Built** | `core/together.ts`, `core/commits.ts` (kinds of notes), `repository.ts`, `storing.ts`, `heldEdits.ts`, `workingCopy.ts` | One test for each row of the table, both ways. The short way against `mergeProjects`. Two pages with one folder | Opus |
-| 4 | **The folder writes only what changed** | `jsonRepository.ts`, `jsonFiles.ts`, `manyFiles.ts` | The contract for `change`. A change by hand, by Git and by a whole save at each step. A break after each file | Opus |
+| 4 | **The folder writes only what changed. Built** | `jsonRepository.ts`, `jsonFiles.ts`, `manyFiles.ts` | The contract for `change`. A change by hand, by Git and by a whole save at each step. A break after each file | Opus |
 | 5 | **PostgreSQL writes only what changed** | `postgresRepository.ts`, `postgresGoverned.ts` | The contract. Two and four connections on the real server. SQL by hand between the steps. All governed tests as they are. **Built** | Opus |
 | 6 | **Checks before a save look at what was touched** | `prepareSave.ts`, `storing.ts`, `storable.ts`, `checkWritable` in `jsonRepository.ts` | Against the check of everything, on random edits | Sonnet |
 | 7 | **From host to page by change sets**: `project` and `conflict`. **Built** | `desk.ts`, `openProject.ts`, `source.ts`, `store.tsx` | The page has the base, has it no more, has another one | Sonnet |
@@ -250,6 +250,20 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 - **One variable for two values that an LRU receives, and one channel of a recorder in two signal bindings,** count as one name for two things. The pages of the bindings show the same as `written-twice` and `channel-twice`.
 - **A signal that was committed while somebody else changed its values** goes through, with a note, as its ID says two things then.
 - **A save on a folder looks once more whether it still has the lock**, before it writes and before it takes anything back.
+
+### What was built otherwise in package 4
+
+- **It writes a file only in a settled folder.** A folder is settled for a project when a whole save of that project would leave every file as it is. What a whole save makes of a file depends on the text that the project gives for it, the text that is stored, and what is not known in it. So in a settled folder a file whose own text is the same stays the same, and only the others are worked out (`changedFiles.ts`). There is no second rule for what a file holds: the places of `layout.ts` write and read themselves, and are told what was there before.
+- **Whether it is settled is asked once, before the lock**, at the first save after opening (0.5 s in the large project). After an edit by hand or a merge in Git it may not be. Then that one save is worked out as a whole.
+- **What a few changed files say is held against the whole:** a project read from them counts only when a save of it would leave these very files. When somebody committed or released, more than 2,000 files differ, or a file has a fault, all is read.
+- **Each file is looked at twice more**, just before the journal and just before it is replaced. When somebody without the lock was there, the save is taken back, their file stays, and it starts again, five times at most.
+- **After more than a second the lock is looked at again** before each file, as a computer that slept may have lost it.
+- **A folder with the time that it had is not listed again** only on APFS, the disk of a Mac. On Linux, on Windows and on a network drive all folders are listed as before. How the folders stand is known from the opening.
+- **Commits, releases and decisions still take `save`**, which works out all files, and goes through the same steps under the lock. So does the watch, which reads all.
+- **The picture of a folder is written in pieces.** As one text it left 75 MB behind with each save.
+- **The rights of all folders** are still asked at each save, now in threads. That is package 6. With four programs at once it is most of the time of the first save, as macOS answers questions about files one after another: each takes four times as long then.
+
+What it relies on: a lock file that only one can create (`wx`), a file that takes the place of another in one step, and the time of the lock by the clock of its own disk. Network drives have the first two when they are mounted as they come. On Windows a file that another program has open cannot be replaced, and it is tried again for two seconds. Between the last look at a file and its new text there is a moment in which nobody without the lock can be kept out.
 
 ### What was built otherwise in package 5
 

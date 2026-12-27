@@ -49,11 +49,11 @@ export const FILES: Record<string, string[]> = Object.fromEntries(LAYOUT.places.
 export const FORMAT = LAYOUT.format;
 const FORMAT_KEY = 'formatVersion';
 /** Integration data keeps its marks in its own files, and a folder without any has no place for it in people.json. */
-const OWN_MARKS: ReadonlySet<string> = new Set([...INTEGRATION_KEYS, 'integrationNewer']);
+export const OWN_MARKS: ReadonlySet<string> = new Set([...INTEGRATION_KEYS, 'integrationNewer']);
 
 export type FileSet = Record<string, string>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
-const write = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
+export const write = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
 
 /** Whether a file, by its path from the data folder with "/" in it, is or was one of the workbench's own. Nothing else is ever read, written or removed. */
 export function isOwn(name: string, layout: Layout = LAYOUT): boolean {
@@ -69,10 +69,10 @@ export function isOwn(name: string, layout: Layout = LAYOUT): boolean {
 }
 const owners = new WeakMap<Layout, { files: ReadonlySet<string>; places: Place[] }>();
 /** The name of a file within a place of records, or undefined when it is not of that place. */
-const within = (p: RecordsPlace & Place, name: string) => { const at = prefixOf(p); return name.startsWith(at) && p.owns(name.slice(at.length)) ? name.slice(at.length) : undefined; };
-const holds = (p: Place, name: string) => (isRecords(p) ? within(p, name) !== undefined : isFolder(p) ? name.startsWith(`${p.folder}/`) && p.owns(name.slice(p.folder.length + 1)) : p.file === name);
+export const within = (p: RecordsPlace & Place, name: string) => { const at = prefixOf(p); return name.startsWith(at) && p.owns(name.slice(at.length)) ? name.slice(at.length) : undefined; };
+export const holds = (p: Place, name: string) => (isRecords(p) ? within(p, name) !== undefined : isFolder(p) ? name.startsWith(`${p.folder}/`) && p.owns(name.slice(p.folder.length + 1)) : p.file === name);
 /** Of these files, those of one place of records, by their names within it. */
-function heldBy(p: RecordsPlace & Place, files: FileSet): FileSet {
+export function heldBy(p: RecordsPlace & Place, files: FileSet): FileSet {
   const out: FileSet = {};
   for (const name of Object.keys(files)) { const own = within(p, name); if (own !== undefined) out[own] = files[name]; }
   return out;
@@ -146,14 +146,14 @@ export function toFiles(given: StoredProject | Project, layout: Layout = LAYOUT,
   return out;
 }
 /** The number in the project.json of these files, 0 without one. What cannot be read is told by whoever reads it. */
-function storedFormat(stored: FileSet, layout: Layout): number {
+export function storedFormat(stored: FileSet, layout: Layout): number {
   try {
     return (stored[PROJECT_FILE] !== undefined && checkFileFormat(PROJECT_FILE, stored[PROJECT_FILE], layout.format)) || 0;
   } catch {
     return 0;
   }
 }
-const pick = (from: Obj, keys: readonly string[]): Obj => Object.fromEntries(keys.map((k) => [k, from[k]]));
+export const pick = (from: Obj, keys: readonly string[]): Obj => Object.fromEntries(keys.map((k) => [k, from[k]]));
 
 const withoutNulls = (v: unknown) => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null)) : v);
 

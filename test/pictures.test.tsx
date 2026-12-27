@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { KeptEdits } from '../src/extension/keptEdits';
-import { Pictures, type PicturesOptions } from '../src/extension/pictures';
+import { asPieces, Pictures, type PicturesOptions } from '../src/extension/pictures';
 import { SessionHost } from '../src/extension/session';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { toSend } from '../src/core/stored/records';
@@ -421,6 +421,10 @@ describe('the file', () => {
     expect([await has(b), await has(c)]).toEqual([false, true]);
     await make(c, { mostBytes: size / 2 });
     expect(readdirSync(kept)).toEqual([]);
+  });
+  it('has the same text in pieces as in one', () => {
+    const many = Array.from({ length: 1201 }, (_, i) => ({ id: i, words: `é " \n ${i}`, none: undefined }));
+    for (const x of [toSend(project), { committed: { many, few: [1, undefined, null], none: undefined, empty: {} }, no: null, n: 1.5 }, many, [], {}, 'x', null]) expect([...asPieces(x)].join('')).toBe(JSON.stringify(x));
   });
   it('that cannot be written is no reason to say anything', async () => {
     writeFileSync(kept, 'a file where the folder would be');

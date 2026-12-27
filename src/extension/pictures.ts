@@ -29,7 +29,24 @@ export interface PicturesOptions {
   unusedMs?: number;
 }
 
-const sumOf = (text: string) => createHash('sha256').update(text).digest('hex');
+const sumOf = (text: string | Uint8Array) => createHash('sha256').update(text).digest('hex');
+/** So many records become text at once. */
+const SOME = 500;
+/**
+ * The same as `JSON.stringify`, in pieces. The text of a large project as a whole takes 80 MB, and stays in memory long
+ * after it was written: with each save one more, up to some hundred megabytes.
+ */
+export function* asPieces(value: unknown): Generator<string> {
+  if (Array.isArray(value) && value.length > SOME) {
+    for (let i = 0; i < value.length; i += SOME) yield (i ? ',' : '[') + JSON.stringify(value.slice(i, i + SOME)).slice(1, -1);
+    yield ']';
+  } else if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+    let before = '{';
+    for (const [k, v] of Object.entries(value)) if (v !== undefined) { yield `${before}${JSON.stringify(k)}:`; before = ','; if (typeof v === 'object') yield* asPieces(v); else yield JSON.stringify(v); }
+    yield before === '{' ? '{}' : '}';
+  } else yield JSON.stringify(value);
+}
+
 const NAME = /^[0-9a-f]{16}\.json$/;
 
 export class Pictures {
@@ -93,9 +110,9 @@ export class Pictures {
   private async write(at: string, project: Stored['project'], revision: string): Promise<void> {
     const file = this.file(at);
     const folder = await settledFolder(at);
-    const body = JSON.stringify(toSend(project));
-    const text = `${JSON.stringify({ generator: GENERATOR, format: FORMAT, folder, revision, sum: sumOf(body) })}\n${body}`;
-    if (!folder || Buffer.byteLength(text) > this.o.mostBytes) return fs.rm(file, { force: true });
+    const body = Buffer.concat([...asPieces(toSend(project))].map((piece) => Buffer.from(piece)));
+    const text = Buffer.concat([Buffer.from(`${JSON.stringify({ generator: GENERATOR, format: FORMAT, folder, revision, sum: sumOf(body) })}\n`), body]);
+    if (!folder || text.length > this.o.mostBytes) return fs.rm(file, { force: true });
     await fs.mkdir(this.dir, { recursive: true, mode: 0o700 });
     await replaceFile(file, text);
     await this.tidy();
