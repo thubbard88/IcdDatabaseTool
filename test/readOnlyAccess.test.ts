@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -277,6 +277,23 @@ folderTest('a save asks about the folders that it writes in', () => {
     expect(refused).toBeGreaterThan(5);
     expect(stored).toBeGreaterThan(5);
   }, 60_000);
+
+  it.each(['save', 'change'] as const)('and leaves an interrupted save as it is where it may not be finished: %s', async (way) => {
+    const f = mkdtempSync(join(tmpdir(), 'icd-ro-'));
+    tidy.push(() => { chmodSync(join(f, 'devices'), 0o755); rmSync(f, { recursive: true, force: true }); });
+    const repository = jsonRepository(f);
+    const revision = await repository.save(project, EMPTY);
+    const known = (await repository.load())!.project;
+    const name = 'devices/ICD-DEV-0001.json';
+    const before = readFolder(f)[name];
+    writeFileSync(join(f, '.icd-journal.json'), JSON.stringify({ direction: 'forward', files: { 'buses.json': { before: readFolder(f)['buses.json'], after: `${readFolder(f)['buses.json']}\n` }, [name]: { before, after: `${before}\n` } } }));
+    const held = readFolder(f);
+    chmodSync(join(f, 'devices'), 0o555);
+    const why = ((await repository.access!()) as { why: string }).why;
+    const next = edit(known, 0);
+    await expect(way === 'save' ? repository.save(next, revision) : repository.change!(() => next, { base: revision, known })).rejects.toThrow(`Nothing was written. ${why} Your edits are still here.`);
+    expect(readFolder(f)).toEqual(held);
+  });
 
   it('and a session says what it said before, and tells the page that it may only read', async () => {
     const f = mkdtempSync(join(tmpdir(), 'icd-ro-'));

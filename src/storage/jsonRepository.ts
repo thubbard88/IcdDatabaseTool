@@ -629,8 +629,11 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     } catch { /* The next save tries again. */ }
   }
 
-  /** Finishes a save that was interrupted. Call with the lock held. Gives a warning when it could not. */
-  private async recover(held: Holding): Promise<string | undefined> {
+  /**
+   * Finishes a save that was interrupted. Call with the lock held. Gives a warning when it could not. `saving`: before a
+   * save, which is refused when one of the folders of the unfinished one takes no new file.
+   */
+  private async recover(held: Holding, saving?: true): Promise<string | undefined> {
     // Again, now that nobody else can be writing.
     await this.checkWritable();
     const text = await this.text(JOURNAL);
@@ -660,6 +663,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       if (now !== before && now !== after) other ??= name;
     });
     if (other) return setAside(`${other} has been changed since`);
+    if (saving) await this.mayWrite(names);
     const notice = this.options.finishing?.();
     try {
       await this.putAll(journal, journal.direction, held, (name) => { other = name; }, notice?.report);
@@ -886,7 +890,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     };
     const done = await this.withLock(async (held) => {
       for (let tries = 1; ; tries++) {
-        await this.recover(held);
+        await this.recover(held, true);
         const { files: disk, unplaced } = await this.stand();
         const current = this.revision(disk);
         // Somebody else saved. Nothing will be written, so the others need not wait until it is worked out what to say.
@@ -982,7 +986,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     await this.ready(base, known);
     const { now, next, changes, seen } = await this.withLock(async (held) => {
       for (let tries = 1; ; tries++) {
-        await this.recover(held);
+        await this.recover(held, true);
         const { files: disk, unplaced } = await this.stand();
         if (!disk) throw new ConflictError(undefined);
         const now = this.nowIn(disk, base, known);
