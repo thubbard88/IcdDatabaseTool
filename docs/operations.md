@@ -186,26 +186,48 @@ select p.name as project, f as waits_for from icd_workbench.projects p join icd_
 
    A right belongs to the name and the internal number of an account. On another server every account has another number, so there the first lists all of them, and nobody sees a governed project. On the same server it lists accounts that were removed or made again since the backup. **Whoever only has the same name, or the same number, gets nothing.** If neither lists anything, go on with step 5. Do step 3 only when the first lists something, and step 4 only when the second names authors.
 
-3. Confirm the rights of the project managers, and record it. Name only accounts of which you know that they belong to the same person as before:
+3. Confirm the rights of the project managers. Give each by its name as the first list has it, with the name that the same person has here, which can be another one: `{"mia": "maria"}`. Name only accounts of which you know whose they are. This gives nothing yet, and shows what it would give:
 
 ```sql
 begin;
-update icd_governed.rights r set login_id = a.oid from pg_catalog.pg_roles a
-  where a.rolname = r.login and r.login in ('mia');
-select (icd_governed.take(project_id)).events, icd_governed.record(project_id, 'protected', json_build_object('reason', 'Restored from the backup of 27 December 2026. Accounts confirmed: mia'))
-  from icd_governed.projects;
+create temporary table given on commit drop as
+  select r.project_id, n.was, n.here, a.oid::bigint as number, r.what, r.role
+  from json_each_text('{"mia": "mia"}') n (was, here) left join icd_governed.rights r on r.login = n.was left join pg_catalog.pg_roles a on a.rolname = n.here
+  where (r.login, r.login_id) is distinct from (a.rolname, a.oid) or a.oid is null;
+select p.name as project, g.was, g.here, g.number, g.what as may, g.role as approval from given g left join icd_workbench.projects p on p.id = g.project_id order by 1, 2, 5, 6;
+```
+
+   A line without a project or a number is a name that is not there. Is each line right? Then give the rights, in the same session. Otherwise write `rollback;` and begin again.
+
+```sql
+do $$
+declare
+  g record;
+begin
+  if exists (select from given where number is null or project_id is null) then raise exception 'There is no such right or account: %. Nothing was changed.', (select string_agg(distinct was || ' as ' || coalesce(here, 'nobody'), ', ') from given where number is null or project_id is null); end if;
+  perform from icd_governed.projects where project_id in (select project_id from given) order by project_id for update;
+  delete from icd_governed.rights r using given d where r.project_id = d.project_id and r.login = d.was and r.what = d.what and r.role = d.role;
+  for g in select * from given order by project_id, here, what, role loop
+    insert into icd_governed.rights (project_id, login, login_id, what, role) values (g.project_id, g.here, g.number::oid, g.what, g.role)
+      on conflict (project_id, login, what, role) do update set login_id = excluded.login_id;
+    perform icd_governed.take(g.project_id);
+    perform icd_governed.record(g.project_id, 'right', json_build_object('to', g.here, 'toId', g.number, 'right', g.what, 'role', g.role, 'given', true, 'reason', 'Restored from the backup of 27 December 2026'));
+  end loop;
+end $$;
 commit;
 ```
 
-   Then the project manager opens the project, **Details**, **Protection, rights and events**. For each other account they give its rights again, or take the old ones away. Until then nobody can approve or release, and the page names the accounts.
+   When a name is not there, this refuses, and nothing is changed. Each right that it gives is an event in its project, and other projects get none. Then the project manager opens the project, **Details**, **Protection, rights and events**. For each other account they give its rights again, or take the old ones away. Until then nobody can approve or release, and the page names the accounts.
 
-4. Say who the authors are. The server knows whoever wrote what is not released yet by a name and a number, and nobody approves their own work. Where it cannot be known who that is here, approvals and releases wait, and the second list of step 2 has the names. Saving, committing and reading go on. Give each of them with the name that the same person has here:
+4. Say whose accounts the authors have. Nobody approves their own work, and the server knows whoever wrote what is not released yet by a name together with a number. Where no account here has both, approvals and releases of that project wait. Saving, committing and reading go on. The second list of step 2 has a line for each such author. It also says who has that name here, and who has that number. **That is a help and no answer**: on another server either can belong to somebody else. Find out who it was, and give the name that this person has here:
 
 ```sql
-select * from icd_governed.confirm('{"ann": "anna"}', 'Restored from the backup of 27 December 2026');
+select * from icd_governed.confirm('[{"name": "ann", "number": 16390, "is": "anna"}]', 'Restored from the backup of 27 December 2026');
 ```
 
-   For somebody who has no account any more, write `null` without quotes: `{"ann": null}`. That is refused while an account has the name or the number: it counts as an author, so name it, or the account that the person has now. The statement only adds authors. Whoever has the recorded name or number goes on counting until the next release, also when that is somebody else. It changes no right. You see the authors before and after, and each project gets an event with the names and the reason.
+   Two people can have had one name after each other. Then there are two lines with two numbers, and each gets its own answer. For somebody who has no account any more, write `null` without quotes, and name the accounts here that have the name or the number, as those of other people: `{"name": "ann", "number": 16390, "is": null, "others": ["zoe"]}`. The statement refuses while one is missing, and says which. You see the authors before and after, and each project concerned gets an event with the answers and the reason. No right is changed.
+
+   An answer can be given again when it was wrong. That is one more event. The account that was named first goes on counting as an author until the next release. When nobody is left who may approve, the project manager gives that right to one more person.
 
 5. With the account of somebody who may read the project, not that of the administrator, look for faults. Put in the newest number and sum that you kept, also when they are from after the backup:
 

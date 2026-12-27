@@ -168,7 +168,7 @@ In brackets is the way by which the account comes to the role, step by step, wit
 | May write to icd_governed.rights, or to another table of the protection | `revoke all on icd_governed.rights from ann;` With `insert, update, delete` in place of `all`, other rights would stay after a `grant all`. Where it was granted by carl: `revoke all on icd_governed.rights from carl cascade;` |
 | May read pg_authid, or another table where the server keeps passwords or values | `revoke all on pg_catalog.pg_authid from ann;` also where the right is to single columns |
 | May call a function that reaches files on the server | `revoke all on function pg_catalog.pg_read_file(text) from ann;` with the function as the list names it |
-| It is not known who these authors of what is not released yet are here | Say it: [After the restore](operations.md#after-the-restore), step 4. It comes after a move to another server, and when an account was removed whose work is not released yet. When somebody gets another name, use `alter role ... rename to ...` and not a new account: then there is nothing to say |
+| It is not known who ann with the number 16390 is here | Say whose account it is: [After the restore](operations.md#after-the-restore), step 4. It comes after a move to another server, and when an account got another name or was removed whose work is not released yet |
 | The working copy holds edits that nobody is noted for | See [below](#edits-that-nobody-is-noted-for) |
 
 Then look at the list again. An account can have more than one thing of this kind, and the list names one at a time.

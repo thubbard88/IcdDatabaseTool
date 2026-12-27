@@ -13,7 +13,7 @@ import { codeOf, PEOPLE, setting, type Setting, type Who } from './setting';
 /** Backup and restore of a database with governed projects, with the commands and statements of docs/operations.md. */
 
 const [, backUp, backUpAccounts, , restoreBeside, restoreWhole, restoreAccounts] = commandsOn('operations.md', 'sh');
-const [WRITE_DOWN, WHO, WAITS, CONFIRM, SAY, LOOK, ...more] = commandsOn('operations.md', 'sql');
+const [WRITE_DOWN, WHO, WAITS, SHOW, GIVE, SAY, LOOK, ...more] = commandsOn('operations.md', 'sql');
 
 it('every statement on the page is run here', () => {
   expect(more).toEqual([]);
@@ -76,8 +76,13 @@ describe.skipIf(!hasTools)('a governed project', () => {
     return through;
   };
   /** The statements of the page, for the accounts of this test. */
-  const confirm = (c: Connection, people: Who[]) => c.query(CONFIRM.replace(`'mia')`, `${people.map((x) => `'${s.as(x)}'`).join(', ')})`));
-  const say = async (c: Connection, people: Partial<Record<Who, string | null>>) => rows(c, SAY.replace('{"ann": "anna"}', JSON.stringify(Object.fromEntries(Object.entries(people).map(([k, v]) => [s.as(k), v && s.as(v)])))));
+  /** Gives what it showed before it gave it. */
+  const confirm = async (c: Connection, people: Partial<Record<Who, string>>) => {
+    const shown = (await c.query(SHOW.replace('{"mia": "mia"}', JSON.stringify(Object.fromEntries(Object.entries(people).map(([k, v]) => [s.as(k), s.as(v)])))))) as unknown as { rows: Record<string, unknown>[] }[];
+    try { await c.query(GIVE); } catch (e) { await c.query('rollback'); throw e; }
+    return shown.at(-1)!.rows;
+  };
+  const say = (c: Connection, name: string, number: number, is: string | null, others?: string[]) => rows(c, SAY.replace('[{"name": "ann", "number": 16390, "is": "anna"}]', JSON.stringify([{ name: s.as(name), number, is: is && s.as(is), ...(others && { others: others.map(s.as) }) }])));
   const waiting = async (c: Connection) => (await rows(c, WAITS)).filter((x) => x.project === project).map((x) => x.waits_for);
   const repo = (database: string, who: Who, path = project) => checked(postgresRepository(path, { user: s.as(who), connect: () => s.into(database, who) }));
 
@@ -143,7 +148,7 @@ describe.skipIf(!hasTools)('a governed project', () => {
       const [last] = await s.server.sql('select events::int as n, last_sum as sum from icd_governed.projects where project_id = $1', [p]);
       expect([await r.list('eve', 'verify', p, last.n, last.sum), await s.rows('eve', 'select icd_governed.verify($1, $2, $3)', [p, last.n, last.sum])]).toEqual([[`Event ${last.n} is not the one that was exported.`], []]);
 
-      await expect(say(r.admin, { ann: 'ann' })).rejects.toThrow('No project waits to know who this is');
+      await expect(say(r.admin, 'ann', 1, 'ann')).rejects.toThrow('No project has this author');
       const event = written.find((x) => x.name === project)!;
       const look = LOOK.replaceAll('Demo', project).replace('14,', `${event.number},`).replace('the sum of event 14', String(event.sum)).split('\n');
       expect(look).toHaveLength(2);
@@ -201,12 +206,23 @@ describe.skipIf(!hasTools)('a governed project', () => {
       expect(await r.call('manager', 'set_right', p, s.as('ann'), 'edit', '', true, 'x')).toMatchObject({ ok: false });
       expect((await rows(r.admin, WHO)).filter((x) => x.project === project).map((x) => [x.account, x.is_there])).toEqual(['ann', 'bob', 'eve', 'manager', 'max', 'rita', 'rolf'].map((x) => [s.as(x), true]));
 
-      await confirm(r.admin, ['manager', 'ann', 'rita']);
-      expect((await rows(r.admin, `select data ->> 'reason' as why from icd_governed.events where project_id = $1 and action = 'protected' order by number desc limit 1`, [p]))[0].why).toContain('Restored from the backup');
-      // Ann committed what is not released yet, and Bob edited since. Whoever has the name counts, and another account of the same person only when it is named.
-      expect(await waiting(r.admin)).toContainEqual(expect.stringContaining(`released yet are here: ${s.as('ann')}.`));
-      await expect(say(r.admin, { ann: null })).rejects.toThrow(`${s.as('ann')} (for ${s.as('ann')})`);
-      expect(await say(r.admin, { ann: 'ann', bob: 'bob' })).toEqual([{ project, authors_before: [s.as('ann'), s.as('bob')].sort().join(', '), authors_after: [s.as('ann'), s.as('bob')].sort().join(', ') }]);
+      const events = async () => (await rows(r.admin, 'select project_id::int as p, events::int as n from icd_governed.projects order by 1')).map((x) => [Number(x.p), Number(x.n)]);
+      const were = await events();
+      for (const people of [{ manager: 'nobody' }, { max: 'max', nobody: 'max' }]) await expect(confirm(r.admin, people)).rejects.toThrow('There is no such right or account');
+      expect(await events()).toEqual(were);
+      expect(await confirm(r.admin, { ann: 'ann', rita: 'rita' })).toMatchObject([{ project, here: s.as('ann'), may: 'edit' }, { project, here: s.as('rita'), may: 'review', approval: 'Systems' }]);
+      // Only where something changed, and once.
+      expect(await events()).toEqual(were.map(([x, n]) => [x, x === p ? n + 2 : n]));
+      expect(await confirm(r.admin, { ann: 'ann' })).toEqual([]);
+      expect(await events()).toEqual(were.map(([x, n]) => [x, x === p ? n + 2 : n]));
+      expect((await confirm(r.admin, { manager: 'manager' })).map((x) => x.project).sort()).toEqual([project, (await rows(r.admin, 'select name from icd_workbench.projects where id = $1', [other]))[0].name].sort());
+      // Ann committed what is not released yet, and Bob edited since.
+      const authors = (await rows(r.admin, 'select login, id::int from icd_governed.strangers($1, true) order by 1', [p])) as { login: string; id: number }[];
+      expect(authors.map((x) => x.login)).toEqual([s.as('ann'), s.as('bob')]);
+      expect(await waiting(r.admin)).toContainEqual(expect.stringContaining(`It is not known who ${s.as('ann')} with the number ${authors[0].id} is here`));
+      await expect(say(r.admin, 'ann', authors[0].id, null)).rejects.toThrow(`${s.as('ann')} for ${s.as('ann')} with the number`);
+      expect(await say(r.admin, 'ann', authors[0].id, 'ann')).toEqual([{ project, authors_before: null, authors_after: s.as('ann') }]);
+      expect(await say(r.admin, 'bob', authors[1].id, 'bob')).toEqual([{ project, authors_before: s.as('ann'), authors_after: `${s.as('ann')}, ${s.as('bob')}` }]);
       expect((await r.list('manager', 'problems', p)).sort()).toEqual(['bob', 'eve', 'max', 'rolf'].map((x) => `The account ${s.as(x)} is not the one the right was given to.`));
       expect([await r.list('manager', 'verify', p), await r.list('manager', 'counting', p), await r.list('eve', 'may', p, 'read')]).toEqual([[], [], [false]]);
       for (const [who, what, role] of [['bob', 'edit', ''], ['rolf', 'review', 'Safety'], ['max', 'release', ''], ['eve', 'read', '']]) await ok(r.call('manager', 'set_right', p, s.as(who), what, role, true, 'The same person as before.'));

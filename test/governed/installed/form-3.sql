@@ -94,54 +94,45 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select icd_governed.above_by(who) is not null
 $$;
 
--- Every pair of a name and a number that the records of a project hold: who acted, wrote, was given a right or was named, and icd_owner at each commit.
-create function icd_governed.recorded(p bigint) returns table (login text, id bigint) language sql stable set search_path = pg_catalog, pg_temp as $$
-  select e.login, (e.data ->> 'loginId')::bigint from icd_governed.events e where e.project_id = p
-  union select x ->> 'login', (x ->> 'loginId')::bigint from icd_governed.events e cross join lateral json_array_elements(e.data -> 'authors') x where e.project_id = p and e.action = 'commit'
-  union select e.data ->> 'to', (e.data ->> 'toId')::bigint from icd_governed.events e where e.project_id = p and e.action = 'right'
-  union select 'icd_owner', (e.data ->> 'ownerId')::bigint from icd_governed.events e where e.project_id = p and e.action = 'commit' and e.data ->> 'ownerId' is not null
-  union select x ->> 'to', (x ->> 'toId')::bigint from icd_governed.events e cross join lateral json_array_elements(e.data -> 'accounts') x where e.project_id = p and e.action = 'confirmed' and x ->> 'toId' is not null
-  union select r.login::text, r.login_id::bigint from icd_governed.rights r where r.project_id = p
-  union select c.login::text, c.login_id::bigint from icd_governed.contributors c where c.project_id = p
-$$;
+alter table icd_governed.contributors drop constraint contributors_pkey, add primary key (project_id, login_id, login);
 
--- The authors of what the next release would add, the newest commit in any case. With "edits" also those of edits that no commit holds yet. With each
--- come the other names that its number was recorded with, and the accounts that an administrator named for it.
-create function icd_governed.authors(p bigint, edits boolean) returns table (login text, id bigint) language sql stable set search_path = pg_catalog, pg_temp as $$
-  with recursive pairs as materialized (select r.login, r.id from icd_governed.recorded(p) r),
-  named as materialized (select x ->> 'login' as login, (x ->> 'loginId')::bigint as id, x ->> 'to' as new_login, (x ->> 'toId')::bigint as new_id
+-- The authors of what the next release would add, the newest commit in any case, as they were recorded, and the accounts that an administrator named
+-- for them. With "edits" also those of edits that no commit holds yet. "since" is the event that named the account, or 0. Only a later answer leads on from
+-- there: somebody can come back to a name and a number that was answered for before.
+create function icd_governed.authors(p bigint, edits boolean) returns table (login text, id bigint, since bigint) language sql stable set search_path = pg_catalog, pg_temp as $$
+  with recursive named as materialized (select e.number, x ->> 'login' as login, (x ->> 'loginId')::bigint as id, x ->> 'to' as new_login, (x ->> 'toId')::bigint as new_id
     from icd_governed.events e cross join lateral json_array_elements(e.data -> 'accounts') x where e.project_id = p and e.action = 'confirmed' and x ->> 'toId' is not null),
-  -- An author by a number that somebody else had before is one too many, and none is one too few.
-  leads (login, id, new_login, new_id) as materialized (select a.login, a.id, b.login, b.id from pairs a join pairs b on b.id = a.id and b.login <> a.login union select n.login, n.id, n.new_login, n.new_id from named n),
-  found (login, id) as (
-    (select x ->> 'login', (x ->> 'loginId')::bigint
+  found (login, id, since) as (
+    (select x ->> 'login', (x ->> 'loginId')::bigint, 0::bigint
       from icd_governed.events e join icd_governed.projects s on s.project_id = e.project_id cross join lateral json_array_elements(e.data -> 'authors') x
       where e.project_id = p and e.action = 'commit' and ((e.data ->> 'commit')::integer = s.commit_no
         or (e.data ->> 'commit')::integer > coalesce((select max((r.data ->> 'commit')::integer) from icd_governed.events r where r.project_id = p and r.action = 'release'), 0))
-    union select c.login::text, c.login_id::bigint from icd_governed.contributors c where edits and c.project_id = p)
-    union select l.new_login, l.new_id from found f join leads l on l.login = f.login and l.id = f.id)
-  select f.login, f.id from found f
+    union select c.login::text, c.login_id::bigint, 0::bigint from icd_governed.contributors c where edits and c.project_id = p)
+    union select n.new_login, n.new_id, n.number from found f join named n on n.login = f.login and n.id = f.id and n.number > f.since)
+  select f.login, f.id, f.since from found f
 $$;
 
 create or replace function icd_governed.is_author(p bigint, who oid) returns boolean language sql stable set search_path = pg_catalog, pg_temp as $$
-  -- By its number, as it may have another name now, and by its name, as somebody may have made the account anew.
-  select exists (select from icd_governed.authors(p, false) x where x.id = who::bigint or x.login = (select a.rolname::text from pg_catalog.pg_roles a where a.oid = who))
+  -- By name and number together. Where an author has no such account here, approvals wait: see strangers().
+  select exists (select from icd_governed.authors(p, false) x join pg_catalog.pg_roles a on a.oid::bigint = x.id and a.rolname::text = x.login where a.oid = who)
 $$;
 
--- The authors of whom it cannot be known who they are here, until an administrator has said it. Where the number has the same name, it is that account.
--- Where it has another one, that is a new name of the account, unless something else that is recorded has a name here under another number:
--- then the numbers can be those of another server. And where nobody has the number, the same person can have another account.
+-- The authors that no account here has the name and the number of, until an administrator has said whose they are. That nobody has an account any
+-- more holds as long as nobody comes to the name or the number who was not named then.
 create function icd_governed.strangers(p bigint, edits boolean) returns table (login text, id bigint) language sql stable set search_path = pg_catalog, pg_temp as $$
-  select x.login, x.id from icd_governed.authors(p, edits) x left join pg_catalog.pg_roles n on n.oid::bigint = x.id
-  where n.rolname::text is distinct from x.login
-    and (n.oid is null or exists (select from icd_governed.recorded(p) r join pg_catalog.pg_roles a on a.rolname = r.login where a.oid::bigint <> r.id and r.id <> x.id))
-    and not exists (select from icd_governed.events e cross join lateral json_array_elements(e.data -> 'accounts') y where e.project_id = p and e.action = 'confirmed' and y ->> 'login' = x.login and (y ->> 'loginId')::bigint = x.id)
+  select distinct x.login, x.id from icd_governed.authors(p, edits) x
+  where not exists (select from pg_catalog.pg_roles a where a.oid::bigint = x.id and a.rolname::text = x.login)
+    and not exists (select from icd_governed.events e cross join lateral json_array_elements(e.data -> 'accounts') y
+      where e.project_id = p and e.action = 'confirmed' and e.number > x.since and y ->> 'login' = x.login and (y ->> 'loginId')::bigint = x.id and (y ->> 'toId' is not null
+        or not exists (select from pg_catalog.pg_roles a where (a.oid::bigint = x.id or a.rolname::text = x.login)
+          and not exists (select from json_array_elements(y -> 'others') o where o ->> 'login' = a.rolname::text and (o ->> 'loginId')::bigint = a.oid::bigint))))
 $$;
 
--- For the administrator, in all governed projects at once: for whom an author counts here. "accounts" has the recorded name of each, with the name of an
--- account here, or null when nobody has one any more: '{"mia": "mia", "ann": "anna", "old": null}'. It only adds authors: whoever has the recorded
--- number or name goes on counting. It changes no right. It gives the authors before and after, by the names of accounts that are here.
-create function icd_governed.confirm(accounts jsonb, reason text) returns table (project text, authors_before text, authors_after text) language plpgsql set search_path = pg_catalog, pg_temp as $$
+-- For the administrator, in all governed projects at once: whose account here an author is. "answers" is a list with the recorded name and number of each and
+-- the name of the account that the same person has here: '[{"name": "ann", "number": 16390, "is": "anna"}]'. Null in "is" says that the person has none any more.
+-- Accounts here with that name or that number are then named in "others", as those of other people. It only adds authors, and changes no right. It
+-- gives the authors before and after, by the names of accounts here.
+create function icd_governed.confirm(answers jsonb, reason text) returns table (project text, authors_before text, authors_after text) language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
   bad text;
   who json;
@@ -152,25 +143,34 @@ begin
   perform from icd_workbench.projects w where w.id in (select s.project_id from icd_governed.projects s) order by w.id for share;
   perform from icd_governed.projects s order by s.project_id for update;
   if icd_governed.blank(reason) or length(reason) > 10000 then raise exception 'Give a reason of at most 10,000 characters. Nothing was changed.'; end if;
-  if jsonb_typeof(accounts) is distinct from 'object' or exists (select from jsonb_each(accounts) x where jsonb_typeof(x.value) not in ('string', 'null')) then raise exception 'Give each account by its recorded name, with the name of an account here, or null when nobody has one any more. Nothing was changed.'; end if;
-  select string_agg(x.value, ', ' order by x.value) into bad from jsonb_each_text(accounts) x where x.value is not null and not exists (select from pg_catalog.pg_roles r where r.rolname = x.value);
+  -- In steps, as the server may look at parts of one condition in any order.
+  bad := 'Give a list with the "name" and the "number" of each author as they are recorded, and in "is" the name of an account here, or null. With null, "others" can have a list of names. Nothing was changed.';
+  if jsonb_typeof(answers) is distinct from 'array' then raise exception '%', bad; end if;
+  if jsonb_array_length(answers) = 0 or exists (select from jsonb_array_elements(answers) x where jsonb_typeof(x) <> 'object') then raise exception '%', bad; end if;
+  if exists (select from jsonb_array_elements(answers) x where jsonb_typeof(x -> 'name') is distinct from 'string' or jsonb_typeof(x -> 'number') is distinct from 'number' or coalesce(x ->> 'number', '') !~ '^[0-9]{1,10}$'
+    or coalesce(jsonb_typeof(x -> 'is'), '') not in ('string', 'null') or jsonb_typeof(x -> 'others') <> 'array' or x ? 'others' and jsonb_typeof(x -> 'is') <> 'null') then raise exception '%', bad; end if;
+  if exists (select from jsonb_array_elements(answers) x cross join lateral jsonb_array_elements(x -> 'others') o where jsonb_typeof(o) <> 'string') then raise exception '%', bad; end if;
+  if (select count(*) > count(distinct (x ->> 'name', x ->> 'number')) from jsonb_array_elements(answers) x) then raise exception 'Say one thing of each author. Nothing was changed.'; end if;
+  select string_agg(distinct n, ', ') into bad from (select x ->> 'is' as n from jsonb_array_elements(answers) x union all select o from jsonb_array_elements(answers) x cross join lateral jsonb_array_elements_text(x -> 'others') o) y
+    where n is not null and not exists (select from pg_catalog.pg_roles r where r.rolname::text = n);
   if bad is not null then raise exception 'There is no account % here. Nothing was changed.', bad; end if;
-  select string_agg(k, ', ' order by k) into bad from jsonb_object_keys(accounts) k where not exists (select from icd_governed.projects s cross join lateral icd_governed.strangers(s.project_id, true) u where u.login = k);
-  if bad is not null then raise exception 'No project waits to know who this is: %. Nothing was changed.', bad; end if;
-  -- By the number, by the name, and by each other name that the number was recorded with.
-  select string_agg(distinct format('%s (for %s)', r.rolname, u.login), ', ') into bad from icd_governed.projects s cross join lateral icd_governed.strangers(s.project_id, true) u
-    join lateral (select v.login from icd_governed.recorded(s.project_id) v where v.id = u.id) v on true join pg_catalog.pg_roles r on r.oid::bigint = u.id or r.rolname::text = v.login
-    where accounts ? u.login and accounts ->> u.login is null;
-  if bad is not null then raise exception 'These accounts are here, with the number or a name of somebody who is said to have none: %. They count as authors. Name one of them, or the account that the person has now. Nothing was changed.', bad; end if;
+  select string_agg(format('%s with the number %s', x ->> 'name', x ->> 'number'), ', ') into bad from jsonb_array_elements(answers) x
+    where not exists (select from icd_governed.projects s cross join lateral icd_governed.authors(s.project_id, true) u where u.login = x ->> 'name' and u.id = (x ->> 'number')::bigint);
+  if bad is not null then raise exception 'No project has this author of something that is not released yet: %. Nothing was changed.', bad; end if;
+  select string_agg(format('%s for %s with the number %s', r.rolname, x ->> 'name', x ->> 'number'), ', ' order by r.rolname) into bad from jsonb_array_elements(answers) x
+    join pg_catalog.pg_roles r on r.oid::bigint = (x ->> 'number')::bigint or r.rolname::text = x ->> 'name'
+    where x ->> 'is' is null and not coalesce(x -> 'others' ? r.rolname::text, false);
+  if bad is not null then raise exception 'An account here has the name or the number of an author who is said to have none: %. Name it in "is" when it is that person, or in "others" when it is somebody else. Nothing was changed.', bad; end if;
   for g in select s.project_id, w.name from icd_governed.projects s join icd_workbench.projects w on w.id = s.project_id order by s.project_id loop
-    select json_agg(json_build_object('login', u.login, 'loginId', u.id, 'to', r.rolname, 'toId', r.oid::bigint) order by u.login, u.id) into who
-      from icd_governed.strangers(g.project_id, true) u left join pg_catalog.pg_roles r on r.rolname = accounts ->> u.login where accounts ? u.login;
+    select json_agg(json_build_object('login', u.login, 'loginId', u.id, 'to', r.rolname, 'toId', r.oid::bigint, 'others',
+        (select coalesce(json_agg(json_build_object('login', o.rolname, 'loginId', o.oid::bigint) order by o.rolname), '[]') from pg_catalog.pg_roles o where x -> 'others' ? o.rolname::text)) order by u.login, u.id) into who
+      from jsonb_array_elements(answers) x join (select distinct a.login, a.id from icd_governed.authors(g.project_id, true) a) u on u.login = x ->> 'name' and u.id = (x ->> 'number')::bigint left join pg_catalog.pg_roles r on r.rolname::text = x ->> 'is';
     continue when who is null;
     project := g.name;
-    select string_agg(r.rolname, ', ' order by r.rolname) into authors_before from pg_catalog.pg_roles r where exists (select from icd_governed.authors(g.project_id, true) x where x.id = r.oid::bigint or x.login = r.rolname::text);
+    select string_agg(r.rolname, ', ' order by r.rolname) into authors_before from (select distinct a.login, a.id from icd_governed.authors(g.project_id, true) a) x join pg_catalog.pg_roles r on r.oid::bigint = x.id and r.rolname::text = x.login;
     perform icd_governed.take(g.project_id);
     perform icd_governed.record(g.project_id, 'confirmed', json_build_object('reason', reason, 'accounts', who));
-    select string_agg(r.rolname, ', ' order by r.rolname) into authors_after from pg_catalog.pg_roles r where exists (select from icd_governed.authors(g.project_id, true) x where x.id = r.oid::bigint or x.login = r.rolname::text);
+    select string_agg(r.rolname, ', ' order by r.rolname) into authors_after from (select distinct a.login, a.id from icd_governed.authors(g.project_id, true) a) x join pg_catalog.pg_roles r on r.oid::bigint = x.id and r.rolname::text = x.login;
     return next;
   end loop;
 end $$;
@@ -227,7 +227,7 @@ begin
   bad := icd_governed.unreadable(p);
   if bad is not null then raise exception 'ICD Workbench could not read %. Mend or remove it first. Nothing was changed.', bad; end if;
   insert into icd_governed.contributors (project_id, login_id, login) select p, a.oid, a.rolname from pg_catalog.pg_roles a where a.rolname = any (accounts)
-    on conflict (project_id, login_id) do update set login = excluded.login;
+    on conflict (project_id, login_id, login) do update set login = excluded.login;
   insert into icd_governed.tally (project_id) values (p) on conflict (project_id) do nothing;
   update icd_governed.tally set held = icd_governed.tallied(p) where project_id = p;
   perform icd_governed.record(p, 'settled', (select json_build_object('reason', reason, 'commit', s.commit_no, 'accounts', json_agg(json_build_object('login', a.rolname, 'loginId', a.oid::bigint) order by a.rolname)) from pg_catalog.pg_roles a where a.rolname = any (accounts)));
@@ -295,7 +295,7 @@ begin
     -- Renewed also when it is there, so that a commit with an older view does not take it away.
     if tg_argv[0] = 'author' then
       insert into icd_governed.contributors (project_id, login_id, login) select p, oid, rolname from pg_catalog.pg_roles where rolname = session_user
-        on conflict (project_id, login_id) do update set login = excluded.login;
+        on conflict (project_id, login_id, login) do update set login = excluded.login;
       -- What the design in the working copy adds up to goes along with each change that is seen here, and with no other. See unnoted().
       select t.key into its_key from icd_governed.tally t where t.project_id = p;
       more := 0;
@@ -361,7 +361,7 @@ begin
     end if;
     update icd_governed.projects set commit_no = commit_no + 1, revision = history_record ->> 'rev', checksum = now_sum where project_id = p;
     return json_build_object('ok', true, 'event', icd_governed.record(p, 'commit', json_build_object('commit', s.commit_no + 1, 'id', history_record ->> 'id',
-      'revision', history_record ->> 'rev', 'before', s.checksum, 'after', now_sum, 'authors', who, 'ownerId', (select oid::bigint from pg_catalog.pg_roles where rolname = 'icd_owner'), 'seal', icd_governed.sum_of(history_record::text))));
+      'revision', history_record ->> 'rev', 'before', s.checksum, 'after', now_sum, 'authors', who, 'seal', icd_governed.sum_of(history_record::text))));
   exception when sqlstate 'ICD01' then return icd_governed.refused_act(p, 'commit', sqlerrm);
   end;
 end $$;
@@ -437,8 +437,10 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
       -- It reads the tables as icd_owner. One that belongs to somebody else is named above.
       where case when exists (select from mine where relkind = 'r' and pg_get_userbyid(relowner) <> 'icd_owner') then false else icd_governed.unnoted(p) end
     union all select 'The number of the form of this project was set back, so that older versions could open it. An administrator of the database adds 1000 to it.' from icd_workbench.projects x join icd_governed.projects g on g.project_id = x.id where x.id = p and x.format < 1000
-    union all select format('It is not known who these authors of what is not released yet are here: %s. An administrator of the database says it, with null for somebody who has no account any more: select * from icd_governed.confirm(''{"name as recorded": "name here"}'', ''why'');', string_agg(distinct x.login, ', '))
-      from icd_governed.projects s cross join lateral icd_governed.strangers(p, false) x where s.project_id = p and not s.self_approval having count(*) > 0
+    union all select format('It is not known who %s with the number %s is here, an author of what is not released yet. %s, and %s. An administrator of the database says whose account it is: select * from icd_governed.confirm(%L, ''why''); For somebody who has no account any more: %L.',
+        x.login, x.id, case when n.oid is null then format('Nobody here has the name %s', x.login) else format('The name %s has the number %s here', n.rolname, n.oid) end, case when i.oid is null then format('nobody the number %s', x.id) else format('the number %s belongs to %s', i.oid, i.rolname) end,
+        json_build_array(json_build_object('name', x.login, 'number', x.id, 'is', 'name here')), json_build_array(json_build_object('name', x.login, 'number', x.id, 'is', null, 'others', array_remove(array[n.rolname::text, i.rolname::text], null))))
+      from icd_governed.projects s cross join lateral icd_governed.strangers(p, false) x left join pg_catalog.pg_roles n on n.rolname::text = x.login left join pg_catalog.pg_roles i on i.oid::bigint = x.id where s.project_id = p and not s.self_approval
     union all select distinct format('The account %s is not the one the right was given to.', r.login) from icd_governed.rights r
       where r.project_id = p and not exists (select from pg_catalog.pg_roles a where a.rolname = r.login and a.oid = r.login_id))
   select x from found

@@ -72,7 +72,7 @@ export interface GovernedEvent {
   required?: string[];
   selfApproval?: boolean;
   manager?: string;
-  /** Those whom an administrator named for edits that nobody was noted for, or as whom an author counts. */
+  /** Those whom an administrator named for edits that nobody was noted for, or whose account an author is. */
   accounts?: string[];
 }
 export interface Refusal { number: number; at: string; account: string; tried: string; why: string }

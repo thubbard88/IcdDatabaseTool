@@ -7,6 +7,7 @@ import { postgresRepository } from '../present';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { SETTINGS } from '../../src/storage/protection/rolesAndRights';
+import { commandsOn } from '../postgresTools';
 import { releasable } from '../releaseFixture';
 import { EMPTY } from '../../src/storage/repository';
 import { FORM } from '../../src/core/stored/names';
@@ -31,6 +32,8 @@ const HARMLESS = new Set(`allow_in_place_tablespaces backtrace_functions commit_
   track_activities track_cost_delay_timing track_counts track_functions track_io_timing track_wal_io_timing update_process_title wal_compression wal_consistency_checking wal_debug wal_init_zero wal_recycle zero_damaged_pages`.split(/\s+/));
 /** What docs/database.md says of it, and the block of SQL there with something in it. */
 const doc = readFileSync(join(__dirname, '../../docs/database.md'), 'utf8').split('### Bring the protection up to date')[1].split('\n## ')[0];
+/** The statements of docs/operations.md that show the rights an administrator would give, and give them. */
+const [SHOW, GIVE] = commandsOn('operations.md', 'sql').filter((x) => x.includes('given'));
 const inDoc = (has: string) => [...doc.matchAll(/```sql\n([^]*?)```/g)].map((m) => m[1]).find((x) => x.includes(has))!;
 const TO_DO = 'An administrator of the database takes that';
 
@@ -416,7 +419,7 @@ describe.each(ENGINES.flatMap(([engine, inside]) => [PROTECTION_FORMAT, ...EARLI
 
 describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrote what is not released yet, on $engine', ({ inside }) => {
   const OWN = { ok: false, why: 'Nobody approves their own work in this project.' };
-  const NOT_KNOWN = { ok: false, why: expect.stringContaining('It is not known who these authors') };
+  const NOT_KNOWN = { ok: false, why: expect.stringContaining('It is not known who ') };
   /** A project with a commit of ann's, and what the tests do in it. `extra`: names that are used beside the usual ones. */
   const begin = async (from = PROTECTION_FORMAT) => {
     const s = await setting({ embedded: inside, change: inForm(from) });
@@ -438,14 +441,20 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
       faults: async () => (await sql('select icd_governed.faults($1) as x', [id])).map((r) => r.x as string),
       approve: async (who: string, role: string) => { const n = await s.state(id); return act(who, 'approve', id, n.commit_no, n.checksum, n.policy_no, n.decisions_no, role); },
       right: (who: string, what: string, role = '', give = true) => act('manager', 'set_right', id, s.as(who), what, role, give, 'test'),
-      confirm: async (accounts: Record<string, string | null>, reason = 'Moved') => sql('select * from icd_governed.confirm($1, $2)', [JSON.stringify(Object.fromEntries(Object.entries(accounts).map(([k, v]) => [s.as(k), v && s.as(v)]))), reason]),
+      /** The recorded name and number, whose account it is, and with nobody those who are other people. */
+      say: (who: string, number: number, is: string | null, others?: string[], reason = 'Moved') => sql('select * from icd_governed.confirm($1, $2)', [JSON.stringify([{ name: s.as(who), number, is: is && s.as(is), ...(others && { others: others.map(s.as) }) }]), reason]),
+      number: async (who: string) => Number(await first('select oid::bigint::int from pg_roles where rolname = $1', [s.as(who)])),
+      /** The step of the guide for rights, with who is who. */
+      give: async (people: Record<string, string>) => {
+        const was = JSON.stringify(Object.fromEntries(Object.entries(people).map(([a, b]) => [s.as(a), s.as(b)])));
+        const c = await s.server.connect();
+        try { await c.query(SHOW.replace('{"mia": "mia"}', was)); await c.query(GIVE); } catch (e) { await c.query('rollback'); throw e; } finally { c.close(); }
+      },
       /** The accounts are gone, and others are made: as on another server, each has another number. */
       anew: async (gone: string[], made: string[]) => {
         for (const x of gone) await sql(`drop owned by ${s.as(x)}; drop role ${s.as(x)}`);
         for (const x of made) await sql(`create role ${s.as(x)} login password '${s.password}' in role ${s.as('icd_members')}`);
       },
-      /** The step of the guide: the administrator confirms the right of the manager, who gives the others. */
-      manager: () => sql(`update icd_governed.rights r set login_id = a.oid from pg_roles a where a.rolname = r.login and r.login = $1`, [s.as('manager')]),
       end: async () => {
         const there = (await sql('select rolname::text as n from pg_roles where rolname = any ($1::text[])', [extra])).map((r) => r.n);
         if (there.length) await sql(`drop owned by ${there.join(', ')}; drop role ${there.join(', ')}`);
@@ -456,9 +465,11 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
   type Begun = Awaited<ReturnType<typeof begin>>;
   const run = async (work: (t: Begun) => Promise<void>, from?: number) => { const t = await begin(from); try { await work(t); } catch (e) { await t.sql('rollback'); await t.end().catch(() => {}); throw e; } await t.end(); };
   const EVERYBODY = ['manager', 'ann', 'bob', 'rita', 'rolf', 'max', 'eve'];
+  const same = Object.fromEntries(EVERYBODY.map((x) => [x, x]));
 
-  it.each([PROTECTION_FORMAT, ...EARLIER])('knows an account by its number under a new name, and asks nobody, with a commit of form %i', (from) => run(async ({ s, id, sql, own, faults, approve, right, confirm }) => {
+  it.each([PROTECTION_FORMAT, ...EARLIER])('asks once after a new name, and has nothing but approvals wait, with a commit of form %i', (from) => run(async ({ s, id, name, sql, own, number, faults, approve, right, say, act }) => {
     expect(await s.commit(id, 'ann', 'c1')).toMatchObject({ ok: true });
+    const n = await number('ann');
     await sql(`alter role ${s.as('ann')} rename to ${s.as('anna')}`);
     for (const [what, role] of [['edit', ''], ['review', 'Safety']]) expect(await right('anna', what, role)).toMatchObject({ ok: true });
     expect(await right('ann', 'edit', '', false)).toMatchObject({ ok: true });
@@ -467,103 +478,296 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
       // Edits that nobody is noted for are another matter.
       await s.settle(id, ['bob']);
     }
-    expect([await faults(), await own('anna'), await approve('anna', 'Safety')]).toEqual([[], true, OWN]);
-    await expect(confirm({ ann: null })).rejects.toThrow('No project waits to know who this is');
-    expect([await own('anna'), await approve('anna', 'Safety')]).toEqual([true, OWN]);
-    expect(await approve('rita', 'Systems')).toMatchObject({ ok: true });
-  }, from), 60_000);
-
-  it('has approvals wait, and nothing else, when an author has no account any more', () => run(async ({ s, id, own, faults, approve, confirm, anew, act }) => {
-    expect(await s.commit(id, 'ann', 'c1')).toMatchObject({ ok: true });
-    await anew(['ann'], []);
-    // The right that is left is another matter: the manager takes it away.
-    expect(await act('manager', 'set_right', id, s.as('ann'), 'edit', '', false, 'gone')).toMatchObject({ ok: true });
-    expect(await faults()).toEqual([expect.stringContaining(`released yet are here: ${s.as('ann')}.`)]);
-    expect(await approve('rita', 'Systems')).toMatchObject(NOT_KNOWN);
-    expect(await s.commit(id, 'bob', 'c2')).toMatchObject({ ok: true });
-    expect(await s.attempt('bob', 'update icd_workbench.signals set position = position + 1 where project_id = $1', [id])).toBeGreaterThan(0);
+    // Who has the name and the number is said, and concluded from neither.
+    expect(await faults()).toEqual([expect.stringContaining(`It is not known who ${s.as('ann')} with the number ${n} is here, an author of what is not released yet. Nobody here has the name ${s.as('ann')}, and the number ${n} belongs to ${s.as('anna')}.`)]);
+    for (const [who, role] of [['anna', 'Safety'], ['rita', 'Systems']]) expect(await approve(who, role)).toMatchObject(NOT_KNOWN);
     expect(await act('eve', 'may', id, 'read')).toBe(true);
+    expect(await s.attempt('bob', 'update icd_workbench.signals set position = position + 1 where project_id = $1', [id])).toBeGreaterThan(0);
+    expect(await s.commit(id, 'bob', 'c2')).toMatchObject({ ok: true });
     // Whoever may approve their own work needs nobody to know.
     expect(await act('manager', 'set_policy', id, '{Systems,Safety}', true, 'test')).toMatchObject({ ok: true });
     expect(await faults()).toEqual([]);
     expect(await act('manager', 'set_policy', id, '{Systems,Safety}', false, 'test')).toMatchObject({ ok: true });
-    await expect(confirm({ ann: null }, '')).rejects.toThrow('Give a reason');
-    expect(await confirm({ ann: null })).toEqual([{ project: expect.any(String), authors_before: s.as('bob'), authors_after: s.as('bob') }]);
-    expect([await faults(), await approve('rita', 'Systems')]).toEqual([[], expect.objectContaining({ ok: true })]);
-    // The name goes on counting.
-    await anew([], ['ann']);
-    expect(await own('ann')).toBe(true);
-    expect((await s.rows('eve', 'select icd_governed.verify($1) as x', [id])).map((r) => r.x)).toEqual([]);
-  }), 60_000);
-
-  it('asks who an author is where the accounts are others, takes no author away, and changes no right', () => run(async ({ s, id, name, sql, own, faults, approve, right, confirm, anew, manager }) => {
-    expect(await s.commit(id, 'ann', 'c1')).toMatchObject({ ok: true });
-    expect(await s.attempt('bob', 'update icd_workbench.signals set position = position + 1 where project_id = $1', [id])).toBeGreaterThan(0);
-    await anew(EVERYBODY, ['manager', 'ann', 'anna', 'robert', 'rita', 'rolf', 'max', 'eve']);
-    await manager();
-    for (const [who, what, role] of [['anna', 'edit'], ['anna', 'review', 'Safety'], ['ann', 'review', 'Safety'], ['rita', 'review', 'Systems'], ['eve', 'read']]) expect([who, await right(who, what, role)]).toEqual([who, expect.objectContaining({ ok: true })]);
-    for (const [who, what, role] of [['ann', 'edit'], ['bob', 'edit'], ['rolf', 'review', 'Safety'], ['max', 'release']]) expect([who, await right(who, what, role, false)]).toEqual([who, expect.objectContaining({ ok: true })]);
-    const rights = () => sql('select * from icd_governed.rights order by login, what, role');
-    const before = await rights();
-    expect(await faults()).toEqual([expect.stringContaining(`released yet are here: ${s.as('ann')}.`)]);
-    for (const who of ['anna', 'rita']) expect(await approve(who, who === 'rita' ? 'Systems' : 'Safety')).toMatchObject(NOT_KNOWN);
-    // The name is here, so the answer cannot be that nobody has it.
-    await expect(confirm({ ann: null })).rejects.toThrow(`${s.as('ann')} (for ${s.as('ann')})`);
-    await expect(confirm({ ann: 'nobody' })).rejects.toThrow('There is no account nobody');
-    await expect(confirm({ ann: 'anna', rita: 'rita' })).rejects.toThrow(`who this is: ${s.as('rita')}`);
-    await expect(sql(`select icd_governed.confirm('[]', 'x')`)).rejects.toThrow('Give each account');
-    // Bob has edits in no commit yet, and can be named with ann or later.
-    expect(await confirm({ ann: 'anna' })).toEqual([{ project: name, authors_before: s.as('ann'), authors_after: [s.as('ann'), s.as('anna')].sort().join(', ') }]);
-    expect([await own('ann'), await own('anna'), await own('robert'), await rights()]).toEqual([true, true, false, before]);
-    expect([await faults(), await approve('anna', 'Safety'), await approve('ann', 'Safety')]).toEqual([[], OWN, OWN]);
+    await expect(say('ann', n, null)).rejects.toThrow(`${s.as('anna')} for ${s.as('ann')} with the number ${n}. Name it`);
+    expect(await say('ann', n, 'anna')).toEqual([{ project: name, authors_before: s.as('bob'), authors_after: `${s.as('anna')}, ${s.as('bob')}` }]);
+    expect([await faults(), await own('anna'), await approve('anna', 'Safety')]).toEqual([[], true, OWN]);
     expect(await approve('rita', 'Systems')).toMatchObject({ ok: true });
-    // With the next commit the edits of before count, and it is asked whose they are.
-    expect(await right('ann', 'edit')).toMatchObject({ ok: true });
-    if (inside) {
-      expect(await s.commit(id, 'ann', 'c2')).toMatchObject({ ok: true });
-      expect(await faults()).toEqual([expect.stringContaining(`released yet are here: ${s.as('bob')}.`)]);
+    expect((await s.rows('eve', 'select icd_governed.verify($1) as x', [id])).map((r) => r.x)).toEqual([]);
+  }, from), 60_000);
+
+  it('refuses what is no answer, and is not for users', () => run(async ({ s, id, sql, number, say }) => {
+    expect(await s.commit(id, 'ann', 'c1')).toMatchObject({ ok: true });
+    const [n, before] = [await number('ann'), (await s.state(id) as unknown as { events: number }).events];
+    const ann = s.as('ann');
+    for (const bad of [{}, [], [1], null, 'ann', [{ name: ann, is: null }], [{ name: ann, number: 'x', is: null }], [{ name: ann, number: 1.5, is: null }], [{ name: ann, number: n }], [{ name: ann, number: n, is: 1 }], [{ name: ann, number: n, is: null, others: ann }], [{ name: ann, number: n, is: null, others: [1] }], [{ name: ann, number: n, is: ann, others: [] }]]) {
+      await expect(sql('select icd_governed.confirm($1, $2)', [JSON.stringify(bad), 'x']), JSON.stringify(bad)).rejects.toThrow('Give a list with');
     }
-    await confirm({ bob: 'robert' });
-    expect([await faults(), await own('robert')]).toEqual([[], inside]);
-    expect((await s.events(id, 'confirmed')).map((e) => e.accounts)).toMatchObject([[{ login: s.as('ann'), to: s.as('anna') }], [{ login: s.as('bob'), to: s.as('robert') }]]);
+    await expect(sql('select icd_governed.confirm($1, $2)', [JSON.stringify([{ name: ann, number: n, is: ann }, { name: ann, number: n, is: s.as('bob') }]), 'x'])).rejects.toThrow('Say one thing of each');
+    await expect(say('ann', n, 'nobody')).rejects.toThrow(`There is no account ${s.as('nobody')} here`);
+    await expect(say('ann', n + 1, 'ann')).rejects.toThrow('No project has this author');
+    await expect(say('ann', n, 'ann', undefined, ' ')).rejects.toThrow('Give a reason');
+    expect((await s.state(id) as unknown as { events: number }).events).toBe(before);
+    expect(await codeOf(s.at.manager.query(`select * from icd_governed.confirm('[]', 'x')`))).toBe('42501');
   }), 60_000);
 
-  it('finds a name that the number was recorded with too, whatever the administrator says of the other one', () => run(async ({ s, id, sql, own, right, approve, confirm, anew, manager, faults }) => {
+  it('takes for an answer that nobody has an account any more, as long as nobody else comes to the name or the number', () => run(async ({ s, id, sql, own, number, faults, approve, say, anew, act }) => {
     expect(await s.commit(id, 'ann', 'c1')).toMatchObject({ ok: true });
-    await sql(`alter role ${s.as('ann')} rename to ${s.as('anna')}`);
-    expect(await right('anna', 'review', 'Safety')).toMatchObject({ ok: true });
-    await anew(['manager', 'anna', 'bob', 'rita', 'rolf', 'max', 'eve'], ['manager', 'anna', 'rita']);
-    await manager();
-    expect(await right('anna', 'review', 'Safety')).toMatchObject({ ok: true });
-    expect(await own('anna')).toBe(true);
-    await expect(confirm({ ann: null })).rejects.toThrow(`${s.as('anna')} (for ${s.as('ann')})`);
-    // Somebody else has the old name.
-    await anew([], ['ann']);
-    await confirm({ ann: 'ann' });
-    expect([await own('ann'), await own('anna')]).toEqual([true, true]);
-    expect(await approve('anna', 'Safety')).toMatchObject(NOT_KNOWN);
-    await confirm({ anna: 'anna' });
-    for (const x of ['ann', 'bob', 'rita', 'rolf', 'max', 'eve']) for (const [what, role] of [['edit', ''], ['review', x === 'rita' ? 'Systems' : 'Safety'], ['release', ''], ['read', '']]) await right(x, what, role, false);
+    const n = await number('ann');
+    await anew(['ann'], ['ann']);
+    expect(await act('manager', 'set_right', id, s.as('ann'), 'edit', '', false, 'another person')).toMatchObject({ ok: true });
+    await expect(say('ann', n, null)).rejects.toThrow('or in "others" when it is somebody else');
+    await say('ann', n, null, ['ann']);
+    expect((await s.events(id, 'confirmed'))[0].accounts).toEqual([{ login: s.as('ann'), loginId: n, to: null, toId: null, others: [{ login: s.as('ann'), loginId: await number('ann') }] }]);
+    expect([await faults(), await own('ann')]).toEqual([[], false]);
+    expect(await approve('rita', 'Systems')).toMatchObject({ ok: true });
+    await anew(['ann'], ['ann']);
+    expect(await faults()).toEqual([expect.stringContaining(`${s.as('ann')} with the number ${n} is here`)]);
+    // It was the same person after all. That is one more event, and the first stays.
+    await say('ann', n, 'ann');
+    expect([await faults(), await own('ann'), (await s.events(id, 'confirmed')).length]).toEqual([[], true, 2]);
+    // A wrong answer is changed, and whoever was named first goes on counting.
+    await sql(`create role ${s.as('zoe')} login`);
+    await say('ann', n, 'zoe');
+    expect([await own('ann'), await own('zoe')]).toEqual([true, true]);
+  }), 60_000);
+
+  it('asks for each of two people who had one name, and one answer is not that of the other', () => run(async ({ s, id, own, number, faults, approve, right, say, anew }) => {
+    expect(await s.commit(id, 'ann', 'c1')).toMatchObject({ ok: true });
+    const first = await number('ann');
+    await anew(['ann'], ['ann']);
+    const second = await number('ann');
+    expect(await right('ann', 'edit')).toMatchObject({ ok: true });
+    // The second one wrote something too.
+    await s.server.sql('insert into icd_governed.contributors (project_id, login_id, login) values ($1, $2, $3)', [id, second, s.as('ann')]);
+    expect(await s.commit(id, 'bob', 'c2')).toMatchObject({ ok: true });
+    await anew(['ann'], ['anna', 'zoe']);
+    expect(await right('ann', 'edit', '', false)).toMatchObject({ ok: true });
+    expect((await faults()).sort()).toEqual([first, second].sort((a, b) => a - b).map((n) => expect.stringContaining(`${s.as('ann')} with the number ${n} is here`)));
+    await say('ann', first, 'anna');
+    expect(await faults()).toEqual([expect.stringContaining(`${s.as('ann')} with the number ${second} is here`)]);
+    expect(await right('zoe', 'review', 'Safety')).toMatchObject({ ok: true });
+    expect(await approve('zoe', 'Safety')).toMatchObject(NOT_KNOWN);
+    await say('ann', second, 'zoe');
+    expect([await faults(), await own('anna'), await own('zoe'), await approve('zoe', 'Safety')]).toEqual([[], true, true, OWN]);
+  }), 60_000);
+
+  it('has swapped names, and the number of somebody else, count for nobody by themselves', () => run(async ({ s, id, sql, own, number, faults, approve, right, say, give }) => {
+    expect(await s.commit(id, 'ann', 'c1')).toMatchObject({ ok: true });
+    const n = await number('ann');
+    const [ann, bob, zoe] = ['ann', 'bob', 'zoe'].map(s.as);
+    await sql(`alter role ${ann} rename to ${zoe}; alter role ${bob} rename to ${ann}; alter role ${zoe} rename to ${bob}`);
+    await give({ ann: 'bob', bob: 'ann' });
+    expect(await faults()).toEqual([expect.stringContaining(`The name ${ann} has the number ${await number('ann')} here, and the number ${n} belongs to ${bob}.`)]);
+    await say('ann', n, 'bob');
+    for (const x of ['ann', 'bob']) expect(await right(x, 'review', 'Safety')).toMatchObject({ ok: true });
+    expect([await own('bob'), await own('ann'), await approve('bob', 'Safety')]).toEqual([true, false, OWN]);
+    expect(await approve('ann', 'Safety')).toMatchObject({ ok: true });
+  }), 60_000);
+
+  it('asks again after a second move, and gives the rights of a manager to another name', () => run(async ({ s, id, own, number, faults, approve, right, say, anew, give }) => {
+    expect(await s.commit(id, 'ann', 'c1')).toMatchObject({ ok: true });
+    const n = await number('ann');
+    await anew(EVERYBODY, ['zoe', 'robert', 'rita']);
+    const events = async () => Number((await s.state(id) as unknown as { events: number }).events);
+    const before = await events();
+    await expect(give({ manager: 'nobody' })).rejects.toThrow('There is no such right or account');
+    await expect(give({ nobody: 'zoe' })).rejects.toThrow('There is no such right or account');
+    expect(await events()).toBe(before);
+    await give({ manager: 'zoe' });
+    expect((await s.events(id, 'right')).at(-1)).toMatchObject({ to: s.as('zoe'), right: 'manage', given: true });
+    expect(await events()).toBe(before + 1);
+    await say('ann', n, 'robert');
+    const second = await number('robert');
+    expect(await own('robert')).toBe(true);
+    await anew(['zoe', 'robert', 'rita'], ['manager', 'anna', 'rita']);
+    await give({ zoe: 'manager' });
+    expect((await faults()).filter((x) => x.includes('It is not known'))).toEqual([expect.stringContaining(`${s.as('robert')} with the number ${second} is here`)]);
+    await say('robert', second, 'anna');
+    for (const [what, role] of [['edit', ''], ['review', 'Systems'], ['review', 'Safety'], ['release', ''], ['read', '']]) for (const x of ['ann', 'bob', 'rita', 'rolf', 'max', 'eve']) await right(x, what, role, false);
+    for (const [who, role] of [['anna', 'Safety'], ['rita', 'Systems']]) expect(await right(who, 'review', role)).toMatchObject({ ok: true });
     expect([await faults(), await approve('anna', 'Safety')]).toEqual([[], OWN]);
+    expect(await approve('rita', 'Systems')).toMatchObject({ ok: true });
   }), 60_000);
 
-  it('asks too where the number is there with another name, and another record speaks for another server', () => run(async ({ s, id, sql, own, faults, confirm, anew }) => {
-    expect(await s.commit(id, 'ann', 'c1')).toMatchObject({ ok: true });
-    // Zoe has the number that ann had. Max has another one than was recorded.
-    await sql(`alter role ${s.as('ann')} rename to ${s.as('zoe')}`);
-    await anew([], ['anna']);
-    expect((await faults()).filter((x) => x.includes('It is not known'))).toEqual([]);
-    await anew(['max'], ['max']);
-    expect(await faults()).toContainEqual(expect.stringContaining(`released yet are here: ${s.as('ann')}.`));
-    await expect(confirm({ ann: null })).rejects.toThrow(`${s.as('zoe')} (for ${s.as('ann')})`);
-    await confirm({ ann: 'anna' });
-    expect([await own('zoe'), await own('anna'), await own('max')]).toEqual([true, true, false]);
-    expect((await faults()).filter((x) => x.includes('It is not known'))).toEqual([]);
-  }), 60_000);
+  // Numbers are given out anew, which only the engine of the tests lets somebody do.
+  if (inside) {
+    /** People, whose accounts change. `account` is null for somebody who has none any more. */
+    interface Person { account: string | null; wrote: boolean; pending: boolean }
+    const moves = (t: Begun) => ({
+      /** The accounts get these numbers, as a server gives them. */
+      renumber: async (to: [string, number][]) => {
+        for (const [k, base] of [[0, 900000], [1, 0]] as const) for (const [i, [who, n]] of to.entries()) {
+          const [was, now] = [await t.number(who), k ? n : base + i];
+          await t.sql('update pg_auth_members set member = $2::oid where member = $1::oid', [was, now]);
+          await t.sql('update pg_authid set oid = $2::oid where oid = $1::oid', [was, now]);
+        }
+      },
+      strangers: async () => (await t.sql('select login, id::int from icd_governed.strangers($1, true) order by 2, 1', [t.id])) as { login: string; id: number }[],
+    });
 
-  it('is not said by a user', () => run(async ({ s }) => {
-    expect(await codeOf(s.at.manager.query(`select * from icd_governed.confirm('{}', 'x')`))).toBe('42501');
-  }), 60_000);
+    it('has one of seven people count who committed, on a fresh server that gives the same numbers to others', () => run(async (t) => {
+      const { s, id, own, faults, approve, right, say, give } = t;
+      const m = moves(t);
+      expect(await s.commit(id, 'bob', 'c1')).toMatchObject({ ok: true });
+      const numbers = await Promise.all(EVERYBODY.map((x) => t.number(x)));
+      const n = numbers[EVERYBODY.indexOf('bob')];
+      await m.renumber(EVERYBODY.map((x, i) => [x, numbers[(i + 1) % numbers.length]]));
+      await give(same);
+      expect(await m.strangers()).toEqual([{ login: s.as('bob'), id: n }]);
+      await say('bob', n, 'bob');
+      expect([await m.strangers(), await faults()]).toEqual([[], []]);
+      expect(await Promise.all(EVERYBODY.map(own))).toEqual(EVERYBODY.map((x) => x === 'bob'));
+      for (const x of EVERYBODY) expect(await right(x, 'review', 'Safety')).toMatchObject({ ok: true });
+      expect(await approve('bob', 'Safety')).toEqual(OWN);
+      for (const x of EVERYBODY.filter((y) => y !== 'bob')) {
+        expect([x, await approve(x, 'Safety')]).toEqual([x, expect.objectContaining({ ok: true })]);
+        const given = (await s.events(id, 'approve')).at(-1)!.number;
+        expect(await t.act(x, 'revoke_approval', id, given, 'next')).toMatchObject({ ok: true });
+      }
+    }), 60_000);
+
+    it('keeps the author of an edit when somebody with that number edits after a move', () => run(async (t) => {
+      const { s, id, give, own, say } = t;
+      const m = moves(t);
+      const edit = (x: 'ann' | 'bob') => s.attempt(x, 'update icd_workbench.signals set position = position + 1 where project_id = $1', [id]);
+      expect(await edit('ann')).toBeGreaterThan(0);
+      const [ann, bob] = [await t.number('ann'), await t.number('bob')];
+      await m.renumber([['ann', bob], ['bob', ann]]);
+      await give(same);
+      expect(await edit('bob')).toBeGreaterThan(0);
+      expect(await s.commit(id, 'bob', 'c1')).toMatchObject({ ok: true });
+      expect(await m.strangers()).toEqual([{ login: s.as('ann'), id: ann }]);
+      await say('ann', ann, 'ann');
+      expect([await own('ann'), await own('bob'), await own('rita')]).toEqual([true, true, false]);
+    }), 60_000);
+
+    it('asks again when somebody leaves a name and number that they came back to', () => run(async (t) => {
+      const { s, id, own, say } = t;
+      const m = moves(t);
+      expect(await s.commit(id, 'ann', 'c1')).toMatchObject({ ok: true });
+      const n = await t.number('ann');
+      const to = async (was: string, name: string, number: number) => { if (was !== name) await t.sql(`alter role ${s.as(was)} rename to ${s.as(name)}`); await m.renumber([[name, number]]); };
+      await to('ann', 'anna', 700001);
+      await say('ann', n, 'anna');
+      await to('anna', 'ann', n);
+      expect(await m.strangers()).toEqual([{ login: s.as('anna'), id: 700001 }]);
+      await say('anna', 700001, 'ann');
+      expect([await m.strangers(), await own('ann')]).toEqual([[], true]);
+      await to('ann', 'zoe', 700002);
+      expect(await m.strangers()).toEqual([{ login: s.as('ann'), id: n }]);
+      await say('ann', n, 'zoe');
+      expect([await m.strangers(), await own('zoe')]).toEqual([[], true]);
+    }), 60_000);
+
+    it.each([1, 2, 3, 4, 5, 6])('has exactly those count who wrote it, after any moves and new names with true answers (%i)', (seed) => run(async (t) => {
+      const { s, id, sql, own, faults, approve, give } = t;
+      const m = moves(t);
+      let x = seed * 7919;
+      const some = (n: number) => { x = (x * 48271) % 2147483647; return x % n; };
+      const pick = <T,>(of: T[]) => of[some(of.length)];
+      const people: Person[] = EVERYBODY.map((account) => ({ account, wrote: false, pending: false }));
+      /** The manager can have another name too. */
+      const right = (who: string, what: string, role = '') => t.act(people[0].account!, 'set_right', id, s.as(who), what, role, true, 'test');
+      const there = () => people.filter((p) => p.account !== null);
+      const pool = await Promise.all(EVERYBODY.map((a) => t.number(a)));
+      /** Whose each name with a number was. One that two people had is what the protection cannot tell apart, so it is left out here. */
+      const whose = new Map<string, Person>();
+      const free = (p: Person, name: string, n: number) => (whose.get(`${name} ${n}`) ?? p) === p;
+      const note = async () => { for (const p of there()) whose.set(`${p.account} ${await t.number(p.account!)}`, p); };
+      /** New names, each to be free, in one step: also swapped. */
+      const rename = async (to: Map<Person, string>) => {
+        const were = Object.fromEntries([...to].map(([p, name]) => [p.account!, name]));
+        for (const [i, a] of Object.keys(were).entries()) await sql(`alter role ${s.as(a)} rename to ${s.as(`between${i}`)}`);
+        for (const [i, a] of Object.values(were).entries()) await sql(`alter role ${s.as(`between${i}`)} rename to ${s.as(a)}`);
+        for (const [p, name] of to) p.account = name;
+        return were;
+      };
+      /** True answers, until nothing is asked. */
+      const answer = async () => {
+        for (let round = 0; ; round++) {
+          expect(round).toBeLessThan(4);
+          const open = await m.strangers();
+          if (!open.length) return;
+          for (const { login, id: n } of open) {
+            const name = EVERYBODY.concat('anna', 'robert', 'zoe').find((a) => s.as(a) === login)!;
+            const who = whose.get(`${name} ${n}`)!;
+            const others: string[] = [];
+            if (who.account === null) for (const p of there()) if (p.account === name || (await t.number(p.account!)) === n) others.push(p.account!);
+            await t.say(name, n, who.account, who.account === null ? others : undefined);
+          }
+        }
+      };
+      await note();
+      for (let step = 0; step < 14; step++) {
+        const what = pick(['commit', 'commit', 'edit', 'move', 'move', 'rename', 'swap', 'gone', 'release']);
+        if (what === 'commit' || what === 'edit') {
+          const p = pick(there());
+          expect(await right(p.account!, 'edit')).toMatchObject({ ok: true });
+          if (what === 'edit') { await sql(`set session authorization ${s.as(p.account!)}`); await sql('update icd_workbench.signals set position = position + 1 where project_id = $1', [id]); await sql(`set session authorization ${s.server.at('').user}`); p.pending = true; }
+          else {
+            const was = (await sql(`select value from icd_workbench.project_parts where project_id = $1 and name = 'committed'`, [id]))[0].value as { signals: { id: string; description?: string }[] };
+            const c = `c${step}`;
+            const next = { ...was, signals: was.signals.map((y, i) => (i ? y : { ...y, description: c })) };
+            const record = { id: c, rev: c, format: FORM, message: c, design: checksum(next as never), changes: [{ path: ['signals', was.signals[0].id, 'description'], before: was.signals[0].description, after: c }] };
+            expect(await t.act(p.account!, 'commit', id, (await s.state(id)).commit_no, JSON.stringify(record), JSON.stringify(next))).toMatchObject({ ok: true });
+            // All whose edits are in no commit yet are authors of it too.
+            for (const y of people) if (y.pending) y.wrote = true;
+            p.wrote = true;
+          }
+        } else if (what === 'release') {
+          const n = (await s.state(id)).commit_no;
+          await sql('select icd_governed.take($1)', [id]);
+          await sql(`select icd_governed.record($1, 'release', json_build_object('commit', $2::integer, 'label', $3::text))`, [id, n, `r${step}`]);
+          // The newest commit counts in any case, so what is known starts with one more.
+          const p = there()[0];
+          expect(await right(p.account!, 'edit')).toMatchObject({ ok: true });
+          for (const y of people) y.wrote = y.pending;
+          const was = (await sql(`select value from icd_workbench.project_parts where project_id = $1 and name = 'committed'`, [id]))[0].value as { signals: { id: string; description?: string }[] };
+          const next = { ...was, signals: was.signals.map((y, i) => (i ? y : { ...y, description: `after ${step}` })) };
+          const record = { id: `a${step}`, rev: `a${step}`, format: FORM, message: 'x', design: checksum(next as never), changes: [{ path: ['signals', was.signals[0].id, 'description'], before: was.signals[0].description, after: `after ${step}` }] };
+          expect(await t.act(p.account!, 'commit', id, n, JSON.stringify(record), JSON.stringify(next))).toMatchObject({ ok: true });
+          p.wrote = true;
+        } else if (what === 'gone') {
+          const p = pick(there().slice(1));
+          if (!p || there().length < 5) continue;
+          await sql(`delete from icd_governed.rights where login = $1`, [s.as(p.account!)]);
+          await sql(`drop owned by ${s.as(p.account!)}; drop role ${s.as(p.account!)}`);
+          p.account = null;
+        } else {
+          const all = there();
+          const unused = EVERYBODY.concat('anna', 'robert', 'zoe').filter((a) => !all.some((p) => p.account === a));
+          const [a, b] = [pick(all), pick(all)];
+          const names = new Map(all.map((p) => [p, p.account!]));
+          if (what === 'swap') { names.set(a, b.account!); names.set(b, a.account!); } else if (what === 'rename' || some(2)) names.set(a, pick(unused));
+          let numbers = new Map<Person, number>();
+          for (const p of all) numbers.set(p, await t.number(p.account!));
+          if (what === 'move') {
+            const by = 1 + some(pool.length - 1);
+            const off = some(pool.length);
+            numbers = new Map(all.map((p, i) => [p, pool[(i * (pool.length % 2 ? by : 1) + off) % pool.length]]));
+            if (new Set(numbers.values()).size < all.length) continue;
+          }
+          if (all.some((p) => !free(p, names.get(p)!, numbers.get(p)!))) continue;
+          const were = await rename(names);
+          await m.renumber(all.map((p) => [p.account!, numbers.get(p)!]));
+          const held = (await sql('select distinct login::text as x from icd_governed.rights')).map((r) => r.x);
+          await give(Object.fromEntries(Object.entries(were).filter(([k]) => held.includes(s.as(k)))));
+          await note();
+        }
+        const waits = (await m.strangers()).length > 0;
+        if (!waits) expect(await faults()).toEqual([]);
+        await answer();
+        expect(await faults()).toEqual([]);
+        for (const p of there()) expect([seed, step, what, p.account, await own(p.account!)]).toEqual([seed, step, what, p.account, p.wrote]);
+        const p = pick(there());
+        expect(await right(p.account!, 'review', 'Safety')).toMatchObject({ ok: true });
+        if ((await s.state(id)).commit_no > 1) {
+          const said = (await approve(p.account!, 'Safety')) as { ok: boolean; why?: string };
+          if (p.wrote) expect(said).toEqual(OWN); else if (!said.ok) expect(said.why).toBe('This approval was given already.');
+        }
+      }
+    }), 60_000);
+  }
 });
 
 describe.each(ENGINES.flatMap(([engine, inside]) => EARLIER.map((from) => ({ engine, inside, from }))))('an update from form $from with a project whose number did not come from the server, on $engine', ({ inside, from }) => {

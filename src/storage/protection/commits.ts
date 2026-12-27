@@ -55,7 +55,7 @@ export const COMMIT_IS = String.raw`-- What people do --------------------------
 /** From form 3 on a commit waits for an edit that nobody is noted for: it would hold work of somebody who is not among its authors. */
 export const COMMIT_WAITS = `      when icd_governed.unnoted(p) then 'The project holds edits that nobody is noted for. An administrator of the database settles that first. The page "Protection, rights and events" says how.'\n`;
 /** Commits a design. */
-export const COMMIT = (verb: Verb, waits = '', more = '') => String.raw`${verb} function icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
+export const COMMIT = (verb: Verb, waits = '') => String.raw`${verb} function icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   s icd_governed.projects;
@@ -103,7 +103,7 @@ ${waits}      when length(content::text) > ${LIMITS.design} then 'The design is 
     end if;
     update icd_governed.projects set commit_no = commit_no + 1, revision = history_record ->> 'rev', checksum = now_sum where project_id = p;
     return json_build_object('ok', true, 'event', icd_governed.record(p, 'commit', json_build_object('commit', s.commit_no + 1, 'id', history_record ->> 'id',
-      'revision', history_record ->> 'rev', 'before', s.checksum, 'after', now_sum, 'authors', who, ${more}'seal', icd_governed.sum_of(history_record::text))));
+      'revision', history_record ->> 'rev', 'before', s.checksum, 'after', now_sum, 'authors', who, 'seal', icd_governed.sum_of(history_record::text))));
   exception when sqlstate '${REFUSED}' then return icd_governed.refused_act(p, 'commit', sqlerrm);
   end;
 end $$;`;

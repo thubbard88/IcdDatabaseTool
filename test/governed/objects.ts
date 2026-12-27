@@ -24,10 +24,9 @@ const FOR: Record<string, string> = {
   // Functions
   above: 'Whether an account is above the rules: whether above_by() says anything.',
   above_by: 'By what an account is above the rules, itself or by a role that it may take on, in words.',
-  authors: 'The authors of what the next release would add, with everybody whom their number or an administrator leads to.',
-  confirm: 'Names the account that a recorded author counts as here. It adds authors, and takes none away.',
-  recorded: 'Every pair of a name and a number that the records of a project hold.',
-  strangers: 'The authors of whom it cannot be known who they are here.',
+  authors: 'The authors of what the next release would add, with the accounts that an administrator named for them.',
+  confirm: 'Says whose account here a recorded author is. It adds authors, and takes none away.',
+  strangers: 'The authors that no account here has the name and the number of, as long as nobody has said whose they are.',
   approve: 'Gives an approval for the committed design.',
   are_roles: 'Whether a list of approvals can be a rule.',
   blank: 'Whether a text holds nothing that people see.',

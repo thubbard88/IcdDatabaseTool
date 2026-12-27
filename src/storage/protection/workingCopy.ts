@@ -36,7 +36,7 @@ export const WROTE_INTEGRATION_2 = `    elsif tg_table_name = 'integration_recor
     elsif tg_op = 'DELETE' then null;`;
 
 /** After each statement, by anybody but the functions of the protection. */
-export const WROTE = (verb: Verb, integration: string, counts = { first: '', last: '' }) => String.raw`${verb} function icd_governed.wrote() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+export const WROTE = (verb: Verb, integration: string, counts = { pair: '', first: '', last: '' }) => String.raw`${verb} function icd_governed.wrote() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   touched bigint[] := '{}';
   p bigint;
@@ -72,7 +72,7 @@ ${integration}
     -- Renewed also when it is there, so that a commit with an older view does not take it away.
     if tg_argv[0] = 'author' then
       insert into icd_governed.contributors (project_id, login_id, login) select p, oid, rolname from pg_catalog.pg_roles where rolname = session_user
-        on conflict (project_id, login_id) do update set login = excluded.login;
+        on conflict (project_id, login_id${counts.pair}) do update set login = excluded.login;
 ${counts.last}    end if;
   end loop;
   return null;
@@ -192,6 +192,8 @@ const IS_COLLECTION = `known -> 'design' @> to_jsonb(k.key) and k.value ->> 'tab
 
 /** From form 3 on wrote() also counts what it saw. */
 export const WROTE_COUNTS = {
+  /** Somebody with the number of somebody else, as on another server, is one more. */
+  pair: ', login',
   first: `  its_key uuid;
   more numeric := 0;
 `,
@@ -262,7 +264,7 @@ begin
   bad := icd_governed.unreadable(p);
   if bad is not null then raise exception 'ICD Workbench could not read %. Mend or remove it first. Nothing was changed.', bad; end if;
   insert into icd_governed.contributors (project_id, login_id, login) select p, a.oid, a.rolname from pg_catalog.pg_roles a where a.rolname = any (accounts)
-    on conflict (project_id, login_id) do update set login = excluded.login;
+    on conflict (project_id, login_id, login) do update set login = excluded.login;
   insert into icd_governed.tally (project_id) values (p) on conflict (project_id) do nothing;
   update icd_governed.tally set held = icd_governed.tallied(p) where project_id = p;
   perform icd_governed.record(p, 'settled', (select json_build_object('reason', reason, 'commit', s.commit_no, 'accounts', json_agg(json_build_object('login', a.rolname, 'loginId', a.oid::bigint) order by a.rolname)) from pg_catalog.pg_roles a where a.rolname = any (accounts)));
