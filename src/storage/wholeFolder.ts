@@ -91,7 +91,8 @@ export function wholeFolder({ folder, root, many, settledMs, list, found, got }:
       taking.add(waiting);
       waiting = [];
     },
-    end: async () => !!await taking?.end(),
+    // When a part was lost, the threads have forgotten how the others stood, and cannot say that they are the same.
+    end: async () => { const all = !!await taking?.end(); sure &&= all; return all; },
     get again() {
       if (!taking || !sure) { taking?.forget(); return undefined; }
       const { again } = taking;
