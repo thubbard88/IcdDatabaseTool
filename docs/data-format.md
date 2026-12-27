@@ -1562,8 +1562,20 @@ One file for each release, written once and never changed. The name is made from
 | `policy.checksum` | text | yes | SHA-256 of `policy.effective`. Required inside `policy` |
 | `policy.effective` | object | yes | What it was judged by: the fields of the policy without `number`, with `approvals`, the names asked for, and `selfApproval`, `null` in a project that is not governed. Required inside `policy` |
 | `evaluation` | object | no | What was found by that policy: `policy`, `candidate`, `base` (the release before), `result` and `reasons`, each with a `key` that stays the same when something is renamed |
-| `checked` | object or `null` | no | The second check of a governed release: `name` of the account, `date`, `version` and `sha256` of the checker, and `event`, its number in the audit history. `null` where none was asked for |
+| `checked` | [second check](#checked) or `null` | no | The second check of a governed release. `null` where none was asked for |
 | `snapshot` | object | no | The released design, by collection. With `format` 4 it holds `definitions`, `interfaces`, `devices`, `messages`, `subscriptions`, `realizations` and `unplaced`, each a list of the records alone, and the lists of the other files. An older one is a [design](#design). Without it, nothing can be exported |
+
+### Checked
+
+The second check that a release of a governed project rests on. The server writes it.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text | yes | The account that checked it |
+| `date` | text | yes | ISO 8601 date and time of the check |
+| `version` | text | yes | Version of the checker, as it said of itself |
+| `sha256` | text | yes | SHA-256 of the file of the checker, as it said of itself |
+| `event` | number | yes | The number of the check in the audit history |
 
 ## `committed/`
 
