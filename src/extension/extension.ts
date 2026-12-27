@@ -231,7 +231,8 @@ export function activate(context: vscode.ExtensionContext): void {
   /** A how-to page of the package, as Markdown is shown: its links and pictures are beside it. */
   const openHelp = async (page: HelpPage) => {
     try {
-      await vscode.commands.executeCommand('markdown.showPreview', vscode.Uri.joinPath(context.extensionUri, 'docs', 'help', page));
+      // Beside the workbench, so that a step can be read where it is done.
+      await vscode.commands.executeCommand(panel ? 'markdown.showPreviewToSide' : 'markdown.showPreview', vscode.Uri.joinPath(context.extensionUri, 'docs', 'help', page));
     } catch (e) {
       complain(e);
     }
@@ -450,9 +451,10 @@ export function activate(context: vscode.ExtensionContext): void {
     tree,
     vscode.commands.registerCommand('icdWorkbench.refresh', () => { latest = undefined; sidebar.refresh(); if (panel) void host.refresh(); }),
     vscode.commands.registerCommand('icdWorkbench.open', (screen?: string, param?: string, target?: Record<string, string>) => {
-      // A step of the walkthrough is done once its screen was asked for.
-      if (typeof screen === 'string') void vscode.commands.executeCommand('setContext', `icdWorkbench.opened.${screen}`, true);
-      open(screen, param, target);
+      // A step of the walkthrough is done once its screen, or the part of one that it names, was asked for.
+      if (typeof screen === 'string') void vscode.commands.executeCommand('setContext', `icdWorkbench.opened.${target?.show ?? screen}`, true);
+      // A link gives null where nothing is named.
+      open(screen, param ?? undefined, target);
     }),
     vscode.commands.registerCommand('icdWorkbench.openSample', async () => {
       try {

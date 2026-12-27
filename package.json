@@ -181,11 +181,12 @@
             "title": "Open the sample aircraft",
             "description": "Practise on a copy of the made-up Puffin P-212, in a folder that you choose ([how to get started](command:icdWorkbench.help?%5B%22start.md%22%5D)).\n[Open the Sample Aircraft](command:icdWorkbench.openSample)",
             "media": {
-              "svg": "media/walk-1.svg",
-              "altText": "Step 1 of 7: Open the sample aircraft"
+              "image": "docs/help/pictures/start-installed-lrus.png",
+              "altText": "The installed LRUs of the sample aircraft"
             },
             "completionEvents": [
-              "onContext:icdWorkbench.sampleOpened"
+              "onContext:icdWorkbench.sampleOpened",
+              "onCommand:icdWorkbench.openSample"
             ]
           },
           {
@@ -193,8 +194,8 @@
             "title": "Describe an LRU",
             "description": "Enter what the specification of each LRU says that it sends and needs ([how to describe an LRU](command:icdWorkbench.help?%5B%22describe-an-lru.md%22%5D)).\n[Open LRU Descriptions](command:icdWorkbench.open?%5B%22descriptions%22%5D)",
             "media": {
-              "svg": "media/walk-2.svg",
-              "altText": "Step 2 of 7: Describe an LRU"
+              "image": "docs/help/pictures/describe-sends.png",
+              "altText": "What a description of an LRU says that it sends"
             },
             "completionEvents": [
               "onContext:icdWorkbench.opened.descriptions"
@@ -205,8 +206,8 @@
             "title": "Install and connect",
             "description": "Put each LRU in the aircraft and connect its ports to the buses ([how to install and connect an LRU](command:icdWorkbench.help?%5B%22install-and-connect.md%22%5D)).\n[Open Installed LRUs](command:icdWorkbench.open?%5B%22devices%22%5D)",
             "media": {
-              "svg": "media/walk-3.svg",
-              "altText": "Step 3 of 7: Install and connect"
+              "image": "docs/help/pictures/install-wire-the-port.png",
+              "altText": "The wiring of a port to a bus"
             },
             "completionEvents": [
               "onContext:icdWorkbench.opened.devices"
@@ -214,20 +215,23 @@
           },
           {
             "id": "subscribe",
-            "title": "Add receivers",
-            "description": "Say which LRU receives which signal ([how to add receivers](command:icdWorkbench.help?%5B%22subscribe.md%22%5D)).\n[Open Installed LRUs](command:icdWorkbench.open?%5B%22devices%22%5D)",
+            "title": "Subscribe to signals",
+            "description": "Say which sender each LRU takes its data from ([how to subscribe to signals](command:icdWorkbench.help?%5B%22subscribe.md%22%5D)).\n[Open Installed LRUs](command:icdWorkbench.open?%5B%22devices%22%2Cnull%2C%7B%22show%22%3A%22receives%22%7D%5D)",
             "media": {
-              "svg": "media/walk-4.svg",
-              "altText": "Step 4 of 7: Add receivers"
-            }
+              "image": "docs/help/pictures/subscribe-needs.png",
+              "altText": "What an LRU needs, and where each need comes from"
+            },
+            "completionEvents": [
+              "onContext:icdWorkbench.opened.receives"
+            ]
           },
           {
             "id": "variables",
             "title": "Name software variables",
             "description": "Say what each software calls the signals that it sends and receives ([how to name software variables](command:icdWorkbench.help?%5B%22software-endpoints.md%22%5D)).\n[Open Endpoints](command:icdWorkbench.open?%5B%22endpoints%22%5D)",
             "media": {
-              "svg": "media/walk-5.svg",
-              "altText": "Step 5 of 7: Name software variables"
+              "image": "docs/help/pictures/software-lru-page.png",
+              "altText": "The software variables on the page of an LRU"
             },
             "completionEvents": [
               "onContext:icdWorkbench.opened.endpoints"
@@ -238,8 +242,8 @@
             "title": "Check",
             "description": "Look through the errors and warnings, and at the timing ([how to check timing and errors](command:icdWorkbench.help?%5B%22check.md%22%5D)).\n[Open Checks](command:icdWorkbench.open?%5B%22checks%22%5D)",
             "media": {
-              "svg": "media/walk-6.svg",
-              "altText": "Step 6 of 7: Check"
+              "image": "docs/help/pictures/check-findings.png",
+              "altText": "The errors and warnings on Checks"
             },
             "completionEvents": [
               "onContext:icdWorkbench.opened.checks"
@@ -250,8 +254,8 @@
             "title": "Commit and release",
             "description": "Commit your changes, then release a baseline that other teams build from ([how to commit and release](command:icdWorkbench.help?%5B%22commit-and-release.md%22%5D)).\n[Open Changes](command:icdWorkbench.open?%5B%22changes%22%5D)",
             "media": {
-              "svg": "media/walk-7.svg",
-              "altText": "Step 7 of 7: Commit and release"
+              "image": "docs/help/pictures/release-confirm.png",
+              "altText": "The release of a baseline"
             },
             "completionEvents": [
               "onContext:icdWorkbench.opened.changes"

@@ -62,6 +62,7 @@ const KEPT: [word: string, file: string, part: string | RegExp, why: string][] =
   ['realized', 'src/webview/lib/interfaces.ts', 'ealized', STATUS],
   ['realized', 'src/webview/components/routing/RoleCell.tsx', 'ealized', STATUS],
   ['realized', 'src/webview/components/interfaces/RouteInspector.tsx', 'Realized', STATUS],
+  ['subscriber', '', /subscribe to signals/i, 'The name of step 3 where it is said in full: the how-to page, the link to it and the step of the walkthrough (issue 384).'],
   ['subscriber', 'src/webview/lib/steps.ts', 'Subscribe', 'The name of step 3 of the four steps (issue 307). What an LRU does there is called subscribing; the one that does it stays a receiver.'],
   ['subscriber', 'src/webview/components/installed/Receives.tsx', /subscribe/i, 'Subscribed is a filter and an indicator of step 3 (issue 307, Words). The LRU that does it stays a receiver.'],
   ['subscriber', 'src/webview/lib/impact.ts', 'Subscriber', ROLE],

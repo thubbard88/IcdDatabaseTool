@@ -9,7 +9,7 @@ import { inMemory } from '../src/storage/inMemory';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import { named } from '../src/storage/names';
 import { runChecks } from '../src/webview/lib/checks';
-import { HELP_PAGES, PAGE_OF } from '../src/webview/lib/help';
+import { HELP_PAGES, pageOf } from '../src/webview/lib/help';
 import { SCREENS } from '../src/webview/lib/screens';
 
 /** What a new user is given: the sample aircraft, the walkthrough and the how-to pages (#384). */
@@ -64,7 +64,7 @@ describe('the sample aircraft', () => {
 
 describe('the walkthrough and the how-to pages', () => {
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const steps: { description: string; media: { svg: string }; completionEvents?: string[] }[] = manifest.contributes.walkthroughs[0].steps;
+  const steps: { description: string; media: { image: string }; completionEvents?: string[] }[] = manifest.contributes.walkthroughs[0].steps;
   const links = steps.flatMap((s) => [...s.description.matchAll(/\(command:([\w.]+)(?:\?([^)]*))?\)/g)].map((m) => ({ command: m[1], args: m[2] ? JSON.parse(decodeURIComponent(m[2])) as string[] : [] })));
 
   it('name only commands, screens and pages that exist', () => {
@@ -76,13 +76,21 @@ describe('the walkthrough and the how-to pages', () => {
       if (command === 'icdWorkbench.help') expect(HELP_PAGES).toContain(args[0]);
       if (command === 'icdWorkbench.open') expect(SCREENS.map((s) => s.id)).toContain(args[0]);
     }
-    for (const s of steps) expect(existsSync(join(root, s.media.svg))).toBe(true);
-    // A screen that a step waits for is one that its button opens.
-    for (const s of steps.slice(1)) if (s.completionEvents) expect(s.description).toContain(`command:icdWorkbench.open?${encodeURIComponent(JSON.stringify([s.completionEvents[0].split('.').pop()]))}`);
+    for (const s of steps) expect(existsSync(join(root, s.media.image))).toBe(true);
+    // What a step waits for is what its button opens: a screen, or the part of one that it names.
+    for (const s of steps.slice(1)) {
+      const [screen, , target] = JSON.parse(decodeURIComponent(/icdWorkbench\.open\?([^)]*)/.exec(s.description)![1])) as [string, null?, { show: string }?];
+      expect(s.completionEvents).toEqual([`onContext:icdWorkbench.opened.${target?.show ?? screen}`]);
+    }
   });
 
-  it('have a page for every screen', () => {
-    for (const { id } of SCREENS) expect(HELP_PAGES).toContain(PAGE_OF[id]);
+  it('lead to every one of the eight pages, each from some place', () => {
+    const places = [...SCREENS.map((s) => pageOf({ screen: s.id })), pageOf({ screen: 'devices', target: { show: 'receives' } }, 'FCC-1'),
+      pageOf({ screen: 'descriptions', target: { tab: 'revisions' } })];
+    expect([...new Set(places)].sort()).toEqual([...HELP_PAGES].sort());
+    expect(pageOf({ screen: 'devices' }, 'FCC-1')).toBe('install-and-connect.md');
+    expect(pageOf({ screen: 'descriptions', target: { interface: 'x' } })).toBe('upgrade.md');
+    expect(pageOf({ screen: 'descriptions', target: { interface: 'x', tab: 'needs' } })).toBe('describe-an-lru.md');
   });
 
   // The pages are written apart from this: once they are there, all of them are.
