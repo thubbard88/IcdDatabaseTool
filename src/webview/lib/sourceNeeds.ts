@@ -1,7 +1,6 @@
 import { once } from '../../core/once';
 import { deviceOf, roleOf } from '../../core/lookup';
 import { sourceLoss, type NeedResult, type SourceState } from '../../core/sourceLoss';
-import { STATE_WORDS } from '../../core/sourceWords';
 import type { LossKind, Project, Signal } from '../../core/model/types';
 
 /** Every need of a project judged, by its ID. Worked out once for each version of the project. */

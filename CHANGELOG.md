@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **The forms of the needs for sources ask before what you typed in them is lost,** as the other forms do (#406).
 - **The server of governed projects can hold a project to a release policy,** and can ask that an account which does nothing else has checked the design before it is released. This is form 4 of the protection, and the administrator [brings a database to it](docs/database.md#bring-the-protection-up-to-date). No screen sets it yet, and a project without a policy goes on as before (#403, #405).
 - **A release of a project with a release policy goes by that policy.** What the policy settles or blocks holds up the release, and the release keeps the policy and what was found. An approval is for one policy, and ends when the policy changes. You choose a preset or own rules under **Approvals** on **Baselines**, and see which rules change before you apply them. **Prepare a baseline release** lists what blocks, what is only listed and what was accepted. A project without a policy releases as before (#403).
 - **The server of governed projects can hold a project to a release policy,** and can ask that an account which does nothing else has checked the design before it is released. This is form 4 of the protection, and the administrator [brings a database to it](docs/database.md#bring-the-protection-up-to-date). No screen sets it yet, and a project without a policy goes on as before. A copy of such a project keeps the policy, without the second check (#403, #405).
