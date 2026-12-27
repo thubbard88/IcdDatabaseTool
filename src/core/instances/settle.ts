@@ -60,7 +60,7 @@ export function settle(d: InstanceDesign, device: InstalledDevice, newId: NewId,
   const outputs = new Set(own.outputs.map((o) => o.id));
   const published = d.messages.filter((m) => m.publisher === device.id);
   for (const m of published) {
-    if (m.output === undefined || !outputs.has(m.output)) notes.push({ kind: 'output gone', device: device.id, record: m.id, text: `${messageLabel(d, m)} is not an output of ${own.name} ${own.label}.` });
+    if (m.output === undefined || !outputs.has(m.output)) notes.push({ kind: 'output gone', device: device.id, record: m.id, text: `${messageLabel(d, m)} is not sent by ${own.name} ${own.label}.` });
   }
   // Both ends can stop fitting: what this LRU reads, and who reads what it sends.
   const reads = d.subscriptions.filter((s) => s.device === device.id);

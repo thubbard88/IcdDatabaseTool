@@ -363,7 +363,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
   // ---- Low-level requirements: one set per LRU ----
   // One LRU can receive the signal in two messages, and then does each of these things for both.
   const eachMessage = (u: SoftwareUse): SoftwareUse[] => u.messages.map((m) => ({
-    ...u, messages: [m], roles: [...(publishersOf(p, m).includes(u.device) ? ['Publishes' as const] : []), ...(subscribersOf(p, m).includes(u.device) ? ['Receives' as const] : [])],
+    ...u, messages: [m], roles: [...(publishersOf(p, m).includes(u.device) ? ['Sends' as const] : []), ...(subscribersOf(p, m).includes(u.device) ? ['Receives' as const] : [])],
   }));
   // In the old way both are one requirement, unless texts have to say which source they mean.
   const handled = (device: string) => [...new Set(trace.software.flatMap((u) => (u.device === device ? u.messages : [])))];
@@ -384,7 +384,7 @@ export function signalRequirements(p: Project, signalId: string, given?: SignalT
     const parents = u.messages.map((m) => provision(m.id));
     const own = mapping?.requirement ? [mapping.requirement] : [];
     const above: { source?: SignalRequirement; store?: SignalRequirement; stale?: SignalRequirement } = {};
-    if (u.roles.includes('Publishes')) {
+    if (u.roles.includes('Sends')) {
       above.source = named(llr('010', u.device, `${u.device} software shall source the transmitted value of ${s.name}${from} from ${variable}.`, [...parents, ...own], 'Test'));
     }
     if (u.roles.includes('Receives')) {

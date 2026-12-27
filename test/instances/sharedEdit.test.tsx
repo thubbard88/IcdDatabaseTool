@@ -51,13 +51,13 @@ function withOwn() {
 afterEach(cleanup);
 
 describe('an edit for all', () => {
-  it('counts 3 installations, 3 messages on a bus and 6 subscriptions, and lists each with its load before and after', () => {
+  it('counts 3 installations, 3 messages on a bus and 6 received messages, and lists each with its load before and after', () => {
     const s = working();
     open(s.d);
     press('Edit for all 3');
     type('Rate (Hz)', '100');
     press('Preview the change');
-    expect(screen.getByText('This changes 3 installations, 3 messages on a bus and 6 subscriptions.')).toBeTruthy();
+    expect(screen.getByText('This changes 3 installations, 3 messages on a bus and 6 received messages.')).toBeTruthy();
     const rows = cells('What changes');
     expect(rows.map((r) => [r[0], r[2], r[3]])).toEqual([['ADC-L', 'CAN-A', 'FCC-1 and FCC-2'], ['ADC-C', 'CAN-B', 'FCC-2 and FCC-3'], ['ADC-R', 'CAN-C', 'FCC-3 and FCC-4']]);
     const [before] = asProject(s.d).buses.map((b) => busLoad(asProject(s.d), b).text);

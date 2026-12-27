@@ -27,7 +27,7 @@ describe('busLoad on the sample project', () => {
   });
   it('reports details', () => {
     // The design says "from 2 publishers"; ADC-1, FCC-A and DCU all publish on CAN-A.
-    expect(text('CAN-A').basis).toBe('5 messages from 3 publishers');
+    expect(text('CAN-A').basis).toBe('5 messages from 3 senders');
     // 49 150 bit/s is 49.2 kbit/s, as the design shows.
     expect(text('CAN-A').detail).toBe('49.2 of 500 kbit/s, worst-case bit stuffing');
     expect(text('A429-TX3').detail).toBe('130 words/s × 36 bit times of 100 kbit/s');
@@ -48,7 +48,7 @@ describe('Buses screen', () => {
   it('selects CAN-A by default and shows LRU traffic', () => {
     renderAt();
     expect(screen.getByRole('heading', { name: 'CAN-A · settings' })).toBeTruthy();
-    expect(screen.getByText('Publishes 1, receiver of 4')).toBeTruthy();
+    expect(screen.getByText('Sends 1, receiver of 4')).toBeTruthy();
     expect(screen.getByText('Receiver of 5')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'AirData_Status' }).getAttribute('href')).toBe('#/messages/ICD-MSG-0142');
     expect(screen.getByLabelText('Bit rate')).toHaveProperty('value', '500 kbit/s');

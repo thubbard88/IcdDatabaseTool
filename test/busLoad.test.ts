@@ -36,7 +36,7 @@ describe('CAN-A load', () => {
     expect(l.text).toBe('9.8%');
     expect(l.over).toBe(false);
     expect(l.detail).toBe('49.2 of 500 kbit/s, worst-case bit stuffing');
-    expect(l.basis).toBe('5 messages from 3 publishers');
+    expect(l.basis).toBe('5 messages from 3 senders');
   });
   it('row percentages', () => {
     const by = Object.fromEntries(l.rows.map((r) => [r.message.name, r.pct.toFixed(2)]));
@@ -119,12 +119,12 @@ describe('edge cases', () => {
     q.roles['ICD-MSG-0150'] = { ...q.roles['ICD-MSG-0150'], 'ADC-1': 'P' };
     const l = busLoad(q, q.buses[0]);
     expect(l.rows.find((x) => x.message.name === 'FCC_ModeCmd')!.publisher).toBe('ADC-1 and FCC-A');
-    expect(l.basis).toBe('5 messages from 3 publishers');
+    expect(l.basis).toBe('5 messages from 3 senders');
   });
   it('does not count a missing publisher as one', () => {
     const q = sampleProject();
     for (const m of ['ICD-MSG-0150', 'ICD-MSG-0161', 'ICD-MSG-0162']) q.roles[m] = {};
-    expect(busLoad(q, q.buses[0]).basis).toBe('5 messages from 1 publisher');
+    expect(busLoad(q, q.buses[0]).basis).toBe('5 messages from 1 sender');
   });
   it('realization whose message is missing is skipped', () => {
     const q = sampleProject();

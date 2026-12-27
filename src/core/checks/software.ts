@@ -48,7 +48,7 @@ export const unmapped = rule({
       const c = counted(all);
       return c.mapped > 0 && c.mapped < c.total ? [finding('unmapped', d.id, {
         // "Signals" while each has one path, as it has always said.
-        item: d.id, level: 'Warning', text: `${c.total - c.mapped} of ${c.total} ${countsPaths(p, d.id, c.total) ? 'paths' : 'signals'} are not mapped to ${flightSoftware}.`, where: 'software', devices: [d.id],
+        item: d.id, level: 'Warning', text: `${c.total - c.mapped} of ${c.total} ${countsPaths(p, d.id, c.total) ? 'paths' : 'signals'} ${c.total - c.mapped === 1 ? 'is' : 'are'} not mapped to ${flightSoftware}.`, where: 'software', devices: [d.id],
         evidence: all.filter((x) => !x.mapping).map((x) => x.signalId).sort().join(', '),
         targets: [{ label: d.id, action: 'Open', screen: 'software', param: d.id, target: { show: 'fill' } }],
       })] : [];

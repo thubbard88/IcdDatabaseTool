@@ -92,7 +92,7 @@ export const sharedText = (r: NeedResult, x: LossResult): string =>
 export function unknownText(p: Project, name: string, u: Unknown): string {
   if (u.kind === 'forwards') return `${u.source} receives ${name} from ${list(u.from)} as well, so it may only pass it on. If it makes the value itself, say so with a reason in the need.`;
   if (u.kind === 'frame') return `No frame of ${list(u.realizations.map((id) => { const r = realizationById(p, id); return r ? realizationText(p, r) : id; }))} says that it holds ${name}. Say in the frames which one does.`;
-  return `Several LRUs publish ${list(u.messages.map((id) => { const m = messageById(p, id); return m ? messageText(p, m) : id; }))}, so nobody can tell which of them sends it. Leave one of them as the sender.`;
+  return `Several LRUs send ${list(u.messages.map((id) => { const m = messageById(p, id); return m ? messageText(p, m) : id; }))}, so nobody can tell which of them sends it. Leave one of them as the sender.`;
 }
 
 const SETTLE: Record<Unknown['kind'], string> = {

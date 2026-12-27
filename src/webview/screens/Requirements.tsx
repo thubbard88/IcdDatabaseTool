@@ -266,12 +266,12 @@ export function Requirements({ param, target }: ScreenProps) {
           {fixed ? (
             <>
               <li>An identifier names all that the requirement is about, by permanent IDs: HLR-nnnn-050 the signal, HLR-nnnn-Mmmmm-010 the signal in one message, LLR-nnnn-BUS_Ppppp-Ff-010 in one frame on a bus, LLR-nnnn-LRU_Mmmmm-020 in the software of an LRU. It keeps its meaning or disappears, whatever is added, removed or renamed.</li>
-              <li>When messages with different publishers carry a signal, HLRs 020 to 070 and 100 are for every one of them. Their text can gain a publisher while the ID stays, so compare both.</li>
+              <li>When messages with different senders carry a signal, HLRs 020 to 070 and 100 are for every one of them. Their text can gain a sender while the ID stays, so compare both.</li>
             </>
           ) : (
             <>
               <li>Identifiers come from the signal, bus and LRU (HLR-0611-050, LLR-0611-CAN-A-010), so they stay the same every time the requirements are generated. Where two would be the same, the others also name their message, frame or LRU.</li>
-              <li>When messages with different publishers carry a signal, HLRs 020 to 070 and 100 are for every one of them and keep their IDs. A stored or exported ID stands for the same statement, but its text can have gained a publisher, so compare both. HLR 010, 011 and so on are one for each message, numbered in the order of the message IDs.</li>
+              <li>When messages with different senders carry a signal, HLRs 020 to 070 and 100 are for every one of them and keep their IDs. A stored or exported ID stands for the same statement, but its text can have gained a sender, so compare both. HLR 010, 011 and so on are one for each message, numbered in the order of the message IDs.</li>
             </>
           )}
           <li>An HLR traces up to the system requirements linked to its message. An LLR traces to the HLRs it satisfies, and to the LRU's own software requirement where one is mapped.</li>

@@ -53,7 +53,7 @@ describe('the example, where EICAS is on no bus with FCC_ModeCmd', () => {
   it('leads to Receives of the LRU to remove the subscription, where it is removed after saying what that does, and Undo brings it back', () => {
     open();
     inspect();
-    expect(panel().queryByRole('button', { name: 'Remove this subscription' })).toBeNull();
+    expect(panel().queryByRole('button', { name: 'Remove this receiver' })).toBeNull();
     fireEvent.click(panel().getByRole('link', { name: 'Remove it on EICAS › Receives' }));
     fireEvent.click(screen.getByRole('checkbox', { name: /^Subscribe to FCC_ModeCmd/ }));
     expect(roleOf(store.project, MODE, 'EICAS')).toBe('S');
@@ -84,9 +84,9 @@ describe('the cause of a route', () => {
 
   it('says that the publisher is not on the bus, or that there is none, before anything about the receiver', () => {
     const off = detachDevice(sampleProject(), 'CAN-A', 'FCC-A');
-    expect(causeOf(off, MODE, 'EICAS')!.text).toMatch(/^FCC-A publishes but is on no bus that carries this message\./);
+    expect(causeOf(off, MODE, 'EICAS')!.text).toMatch(/^FCC-A sends but is on no bus that carries this message\./);
     expect(causeOf(off, MODE, 'EICAS')!.attach).toEqual([]);
-    expect(causeOf(unsubscribeAll(sampleProject(), 'FCC-A'), MODE, 'EICAS')!.text).toMatch(/^No LRU publishes this message\./);
+    expect(causeOf(unsubscribeAll(sampleProject(), 'FCC-A'), MODE, 'EICAS')!.text).toMatch(/^No LRU sends this message\./);
   });
 
   it('is there for every subscription that Checks finds undelivered, and for no other', () => {

@@ -66,8 +66,8 @@ export function SentEditor({ signal: s, realization: r, frame: f, at, onClose, o
   // Values the need states that differ from what is typed, each one press away.
   const step = neededStep(s);
   const useNeed = [
-    ...(!rateOf && s.rateHz && !s.onChange && draft.rateHz.trim() !== String(s.rateHz) ? [{ label: `Send at the needed ${s.rateHz} Hz`, patch: { rateHz: String(s.rateHz) } }] : []),
-    ...(number && !float && encoding && step !== undefined && Number(draft.step) !== step ? [{ label: `Use the needed ${plainNumber(step)}${s.unit ? ` ${s.unit}` : ''}`, patch: { step: String(step) } }] : []),
+    ...(!rateOf && s.rateHz && !s.onChange && draft.rateHz.trim() !== String(s.rateHz) ? [{ label: `Send at the required ${s.rateHz} Hz`, patch: { rateHz: String(s.rateHz) } }] : []),
+    ...(number && !float && encoding && step !== undefined && Number(draft.step) !== step ? [{ label: `Use the required ${plainNumber(step)}${s.unit ? ` ${s.unit}` : ''}`, patch: { step: String(step) } }] : []),
   ];
   // The other way round: a value chosen here that ought to be the need as well.
   const carried: Partial<SignalForm> = {
@@ -89,7 +89,7 @@ export function SentEditor({ signal: s, realization: r, frame: f, at, onClose, o
         });
       }}
     >
-      <p className="secondary">This changes the physical layer, on {at} only. What {s.name} needs stays as it is. Finer or coarser than needed is allowed, and is said below.</p>
+      <p className="secondary">This changes the physical layer, on {at} only. What {s.name} needs stays as it is. Finer or coarser than required is allowed, and is said below.</p>
       <Editing><div className="values-fields">
         {text('rateHz', 'Send rate (Hz)', rateOf ? <>{rateOf} has its own rate, so it is changed <Go to="devices" param={rateOf} target={{ show: 'published' }} comeBack={{ label: 'the signal' }}>on {rateOf}</Go>.</> : 'How often the whole frame is sent', !!rateOf)}
         {encoding && number && !float && text('step', `Resolution, one count${unit}`, 'The smallest change that can be sent')}
@@ -160,7 +160,7 @@ export function SentEditor({ signal: s, realization: r, frame: f, at, onClose, o
       {Object.keys(carried).length > 0 && (
         <div className="row">
           <Editing><button type="button" className="btn" onClick={() => onNeed(carried)}>Change the need to this instead</button></Editing>
-          <span className="muted">Carries {[carried.rateHz && `${carried.rateHz} Hz`, carried.resolution && `${carried.resolution}${s.unit ? ` ${s.unit}` : ''}`].filter(Boolean).join(' and ')} over to what is needed. Nothing here is applied.</span>
+          <span className="muted">Carries {[carried.rateHz && `${carried.rateHz} Hz`, carried.resolution && `${carried.resolution}${s.unit ? ` ${s.unit}` : ''}`].filter(Boolean).join(' and ')} over to what is required. Nothing here is applied.</span>
         </div>
       )}
       <div className="row">

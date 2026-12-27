@@ -82,8 +82,8 @@ export function senderProblems(p: Project, bus: Bus): SenderProblem[] {
     const m = messageById(p, r.messageId)!;
     const pubs = publishersOf(p, m);
     out.push({
-      level: 'warn', devices: pubs, text: pubs.length ? `Nobody sends ${m.name} here: ${list(pubs)} ${pubs.length > 1 ? 'publish' : 'publishes'} it and cannot transmit on ${bus.name}.` : `Nobody publishes ${m.name}, so who sends its ${rule.unit}s is not known.`,
-      todo: 'Choose its publisher in Routing.',
+      level: 'warn', devices: pubs, text: pubs.length ? `Nobody sends ${m.name} here: ${list(pubs)} ${pubs.length > 1 ? 'send' : 'sends'} it and cannot transmit on ${bus.name}.` : `Nobody sends ${m.name}, so who sends its ${rule.unit}s is not known.`,
+      todo: 'Choose its sender in Routing.',
     });
   }
   return out;

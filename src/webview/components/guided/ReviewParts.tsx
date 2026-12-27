@@ -53,7 +53,7 @@ function Findings<S extends number>({ title, none, items, onStep }: { title: str
 /** What a workflow does not make of what was chosen, with the reason. */
 function LeftOutPanel({ left }: { left: LeftOut[] }) {
   return (
-    <Panel title="Left out" note={plural(left.length, 'subscription')}>
+    <Panel title="Left out" note={plural(left.length, 'receiver')}>
       <p>Everything else is made. Each can be made once the reason given for it is mended.</p>
       <ul className="as-list">{left.slice(0, MANY).map((x) => <li key={`${x.messageId} ${x.device}`}>{refusal(x)}</li>)}<More of={left} /></ul>
     </Panel>

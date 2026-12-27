@@ -105,7 +105,7 @@ function PortCard({ port: x, index, problems, onChange, onRepeat, onRemove }: { 
       <div className="as-form">
         {text('id', 'Port ID', 'For example CAN1 or A429-TX2')}
         <Pick field={portField(x.key, 'protocol')} label="Protocol" value={x.protocol} onChange={(protocol) => onChange({ protocol })} problems={problems}>
-          {protocolNames().map((y) => <option key={y}>{y}</option>)}{!isKnownProtocol(x.protocol) && <option value={x.protocol}>{x.protocol} (unknown type)</option>}
+          {!x.protocol && <option value="">Choose</option>}{protocolNames().map((y) => <option key={y}>{y}</option>)}{!!x.protocol && !isKnownProtocol(x.protocol) && <option value={x.protocol}>{x.protocol} (unknown type)</option>}
         </Pick>
         <Pick field={portField(x.key, 'direction')} label="Direction" value={x.direction} onChange={(v) => onChange({ direction: v as PortForm['direction'] })} problems={problems}>
           <option value="">Not defined</option>{DIRECTIONS.map((y) => <option key={y}>{y}</option>)}

@@ -45,8 +45,8 @@ export function deviceRoleText(p: Project, d: Device, bus: Bus): string {
   const { published, subscribed } = trafficOn(p, d.id, bus);
   const pub = published.length;
   const sub = subscribed.length;
-  if (pub && sub) return `Publishes ${pub}, receiver of ${sub}`;
-  if (pub) return `Publishes ${plural(pub, 'message')}`;
+  if (pub && sub) return `Sends ${pub}, receiver of ${sub}`;
+  if (pub) return `Sends ${plural(pub, 'message')}`;
   if (sub) return `Receiver of ${sub}`;
   return 'No messages yet';
 }
@@ -113,7 +113,7 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
         <thead>
           <tr>
             <th scope="col" style={{ width: '30%' }}>Message</th>
-            <th scope="col" style={{ width: '20%' }}>Publisher</th>
+            <th scope="col" style={{ width: '20%' }}>Sender</th>
             <th scope="col" style={{ width: '15%' }}>Rate</th>
             <th scope="col" style={{ width: '20%' }}>On the wire</th>
             <th scope="col" style={{ width: '15%' }}>Load</th>
@@ -188,7 +188,7 @@ export function BusDetail({ project, bus, target, onType, onDeleted, onRenamed }
             );
           })}
         </div></Editing>
-        {own && <p style={{ marginTop: 12, fontSize: 13 }}>{own.description ? `${own.description.replace(/\.$/, '')}. ` : ''}These fields come from the bus type {own.name}. <Editing><button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => onType({ draft: draftOfType(own), was: own.name })}>Edit bus type</button></Editing></p>}
+        {own && <div style={{ marginTop: 12, fontSize: 13 }}>{own.description ? `${own.description.replace(/\.$/, '')}. ` : ''}These fields come from the bus type {own.name}. <Editing><button type="button" className="btn" style={{ minHeight: 28, padding: '2px 10px' }} onClick={() => onType({ draft: draftOfType(own), was: own.name })}>Edit bus type</button></Editing></div>}
         {known && !own && <p className="muted" style={{ marginTop: 12, fontSize: 12 }}>
           These fields come from the {bus.protocol} protocol plugin. Other interface types show their own.
         </p>}

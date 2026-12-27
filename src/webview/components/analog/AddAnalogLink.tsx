@@ -50,7 +50,7 @@ export function AddAnalogLink({ project: p, onCreate, onCancel }: { project: Pro
             })}
           </fieldset>
         )}</Editing>
-        <p className="muted" style={{ fontSize: 13 }}>Lists messages with one publisher and a signal of type float or uint. Each of those signals gets a channel.</p>
+        <p className="muted" style={{ fontSize: 13 }}>Lists messages with one sender and a signal of type float or uint. Each of those signals gets a channel.</p>
         {tried && problem && <p className="error" role="alert">{problem}</p>}
         <div className="row"><Editing><button type="submit" className="btn primary">Create link</button></Editing><button type="button" className="btn" onClick={onCancel}>Cancel</button></div>
       </form>

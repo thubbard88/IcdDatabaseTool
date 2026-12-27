@@ -22,9 +22,9 @@ export function RouteStep({ base, draft, edit, problems, check, onSetup }: StepP
   return (
     <div className="as-body two">
       <div className="as-main">
-        <Panel title="Publisher and receivers" note="Every receiver gets the whole message">
+        <Panel title="Sender and receivers" note="Every receiver gets the whole message">
           <div className="as-form">
-            <Pick field="publisher" label="Publisher" value={publisher} problems={problems} onChange={(id) => edit((d) => ({ ...d, publisher: id, receivers: d.receivers.filter((x) => x !== id) }))}>
+            <Pick field="publisher" label="Sender" value={publisher} problems={problems} onChange={(id) => edit((d) => ({ ...d, publisher: id, receivers: d.receivers.filter((x) => x !== id) }))}>
               <option value="">{lrus.length ? 'Choose an LRU' : 'None yet, name one below'}</option>
               {lrus.map((id) => <option key={id} value={id}>{[id, note(id)].filter(Boolean).join(', ')}</option>)}
             </Pick>

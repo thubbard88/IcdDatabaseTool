@@ -83,8 +83,8 @@ export interface Implementation {
 /** One device's software handling of a signal. A device that has it from several LRUs that send one message has one of these for each. */
 export interface SoftwareUse {
   device: string;
-  /** Publishes or receives, across every message that carries the signal. */
-  roles: ('Publishes' | 'Receives')[];
+  /** Sends or receives, across every message that carries the signal. */
+  roles: ('Sends' | 'Receives')[];
   messages: Message[];
   mapping?: SoftwareMapping;
   /** Subscription.id, where the variable is for one of several sources. */
@@ -130,7 +130,7 @@ export function softwareFor(p: Project, signalId: string): SoftwareUse[] {
       if (!use.roles.includes(role)) use.roles.push(role);
       if (!use.messages.includes(message)) use.messages.push(message);
     };
-    publishersOf(p, message).forEach((d) => add(d, 'Publishes'));
+    publishersOf(p, message).forEach((d) => add(d, 'Sends'));
     subscribersOf(p, message).forEach((d) => add(d, 'Receives'));
   }
   return out;
@@ -345,7 +345,7 @@ export function matches(row: CatalogueRow, view: Pick<View, 'search' | 'status'>
 
 export type Group = Rows<CatalogueRow>;
 
-const NONE: Record<GroupKey, string> = { none: '', subsystem: 'Not in a message', publisher: 'No publisher', bus: 'Not on a bus', type: '', status: '' };
+const NONE: Record<GroupKey, string> = { none: '', subsystem: 'Not in a message', publisher: 'No sender', bus: 'Not on a bus', type: '', status: '' };
 
 function groupsOf(row: CatalogueRow, key: GroupKey): string[] {
   const or = (xs: string[]) => (xs.length ? xs : [NONE[key]]);

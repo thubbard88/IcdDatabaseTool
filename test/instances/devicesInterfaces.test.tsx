@@ -120,7 +120,7 @@ describe('one installed LRU', () => {
     set('Source for Configuration', s.sources[0]);
     press('Use this source');
     expect(mine()).toEqual([[s.sources[0], s.inputs[0]]]);
-    press('Take CFG-1.Aircraft_Configuration off');
+    press('Remove source CFG-1.Aircraft_Configuration');
     expect(mine()).toEqual([]);
   });
   it('shows on which bus a source arrives', () => {
@@ -236,7 +236,7 @@ describe('an upgrade', () => {
     for (const bus of ['CAN-A', 'CAN-B', 'CAN-C']) expect(screen.getByText(new RegExp(`${bus}: Load is .* over the 50% limit`))).toBeTruthy();
     expect(screen.getByText(/new errors/)).toBeTruthy();
     press('Upgrade 3 LRUs');
-    press('Upgrade LRUs to 1.2');
+    press('Move LRUs to 1.2');
     press('Select all');
     const settled = within(screen.getByRole('heading', { name: 'Settled by this' }).parentElement!);
     expect(settled.getAllByText(/Load is .* over the 50% limit/)).toHaveLength(3);

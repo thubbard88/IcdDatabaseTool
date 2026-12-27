@@ -10,10 +10,10 @@ export function StatusBadge({ status }: { status: RouteStatus }) {
 
 /** What a change that is only being looked at would do to deliveries. */
 export function RouteChanges({ changes }: { changes: RouteChange[] }) {
-  if (!changes.length) return <p className="muted" style={{ fontSize: 13 }}>No subscription is delivered differently.</p>;
+  if (!changes.length) return <p className="muted" style={{ fontSize: 13 }}>No receiver gets anything differently.</p>;
   return (
     <div style={{ fontSize: 13 }}>
-      <p>{plural(changes.length, 'subscription')} affected:</p>
+      <p>{plural(changes.length, 'receiver')} affected:</p>
       <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
         {changes.map((c) => (
           <li key={`${c.messageId}/${c.receiver}`}>

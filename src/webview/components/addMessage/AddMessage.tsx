@@ -27,7 +27,7 @@ export interface StepProps {
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
   1: ['Name the message and choose its signals', 'What belongs together, and which requirements ask for it. How it is sent comes later.'],
-  2: ['Choose the LRUs and the route', 'Who publishes it, who receives it, and the buses that join them.'],
+  2: ['Choose the LRUs and the route', 'Who sends it, who receives it, and the buses that join them.'],
   3: ['Lay out the frames', 'The frames on each bus, and the place and encoding of each signal in them.'],
   4: ['Review and apply', 'What arrives where, and what the message does to load and delay.'],
 };
@@ -93,7 +93,7 @@ function Done() {
     >
       <Panel title="What was added">
         <KeyValue rows={[
-          ['Message', <span className="mono">{m.id}</span>], ['Published by', list(publishersOf(project, m))], ['Received by', list(subscribersOf(project, m))],
+          ['Message', <span className="mono">{m.id}</span>], ['Sent by', list(publishersOf(project, m))], ['Received by', list(subscribersOf(project, m))],
           ['Mapping', <span className={mapping.state === 'complete' ? 'ok' : 'warn'}>{mappingText(mapping)}, {mapping.carried} of {mapping.deliveries.length} deliveries carried</span>],
         ]} />
         {frames.length > 1 && (

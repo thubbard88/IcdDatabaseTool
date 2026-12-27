@@ -33,7 +33,7 @@ export function SharedDrawing() {
         <text className="kind" x={66} y={206}>Source of</text><text className="kind" x={66} y={220}>Air data 1</text>
         <text className="kind" x={296} y={206}>Source of</text><text className="kind" x={296} y={220}>Air data 2</text>
         <Box x={180} y={240} w={220} kind="Installed LRU" name="FCC-2" line="needs Air data 1 and Air data 2" />
-        <text className="kind" x={X[2]} y={206}>FCC-3 and FCC-4</text><text className="kind" x={X[2]} y={220}>listen to this one</text>
+        <text className="kind" x={X[2]} y={206}>FCC-3 and FCC-4</text><text className="kind" x={X[2]} y={220}>receive this one</text>
       </svg>
     </div>
   );

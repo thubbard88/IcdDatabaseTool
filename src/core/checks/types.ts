@@ -12,6 +12,8 @@ export interface FindingTarget {
   screen: ScreenId;
   param?: string;
   target?: Target;
+  /** The way out, in words. Where there are several places, the list of findings shows this link too. */
+  way?: string;
 }
 
 export interface Finding {

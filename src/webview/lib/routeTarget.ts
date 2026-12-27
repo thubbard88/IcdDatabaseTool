@@ -26,7 +26,7 @@ export function openTarget(p: Project, param: string | undefined, target: Target
     return deviceById(p, id)?.id;
   };
   const own = cell(target.device);
-  const publisher = cell(target.publisher, 'P', 'no longer publishes');
+  const publisher = cell(target.publisher, 'P', 'no longer sends');
   const receiver = cell(target.receiver, 'S', 'is no longer a receiver of');
   const pubs = publishersOf(p, m);
   const device = own ?? receiver ?? publisher ?? (target.realization && !target.device && !target.receiver && !target.publisher && pubs.length === 1 ? pubs[0] : undefined);

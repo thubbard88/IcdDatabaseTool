@@ -21,7 +21,7 @@ export function BusTab({ result: r }: { result: ReceiverDelay }) {
         <LoadFigure bus={bus} load={load} />
         <div className="scroll-x tl-scroll" tabIndex={0} role="region" aria-label="Load by message">
           <table className="t" style={{ minWidth: 480 }}>
-            <thead><tr><th scope="col">Message</th><th scope="col">Publisher</th><th scope="col">Rate</th><th scope="col">Load</th></tr></thead>
+            <thead><tr><th scope="col">Message</th><th scope="col">Sender</th><th scope="col">Rate</th><th scope="col">Load</th></tr></thead>
             <tbody>
               {load.rows.map((x) => (
                 <tr key={x.message.id} className={x.message.id === message.id ? 'selected' : undefined}>

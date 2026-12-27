@@ -107,7 +107,7 @@ export function MatrixGrid({ groups, devices, transposed, whole, detailed, selec
       const { message, member } = e;
       if (!member) return { id: message.id, message, note: title || message.id, title: called(message) };
       const revision = member.family.revisions === member.revision ? '' : ` · ${member.revision}`;
-      return { id: message.id, message, note: `${message.id}${revision}`, source: member.publisher ?? 'No publisher', title: member.label };
+      return { id: message.id, message, note: `${message.id}${revision}`, source: member.publisher ?? 'No sender', title: member.label };
     };
     const items: Item[] = transposed ? down
       : groups.flatMap((g): Item[] => [...(g.title ? [{ title: g.title, count: g.count }] : []), ...g.entries.map((e) => lineFor(e, ''))]);

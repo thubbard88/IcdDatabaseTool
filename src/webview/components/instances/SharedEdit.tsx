@@ -39,7 +39,7 @@ export function SharedReach({ before, after, revisionIds, notes = [], outcome, p
       <p>
         {!all && (p.installations.length ? `${plural(p.installations.length, 'LRU')} ${p.installations.length === 1 ? 'uses' : 'use'} this revision. ` : 'No LRU uses this revision yet. ')}
         {changed.rows.length || changed.subscriptions
-          ? `This changes ${all ? `${plural(p.installations.length, 'installation')}, ` : ''}${plural(changed.rows.length, 'message on a bus', 'messages on a bus')} and ${plural(changed.subscriptions, 'subscription')}.`
+          ? `This changes ${all ? `${plural(p.installations.length, 'installation')}, ` : ''}${plural(changed.rows.length, 'message on a bus', 'messages on a bus')} and ${plural(changed.subscriptions, 'received message')}.`
           : p.installations.length > 0 && `No frame${changed.sources ? ' or bus load' : ', bus load or source'} changes.`}
       </p>
       {shared.map((x) => <p key={x.name}><strong>{x.name} is described for {list(x.by)}.</strong> This changes {x.by.length > 1 ? 'all of them' : 'it there'}.</p>)}

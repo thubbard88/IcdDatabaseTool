@@ -76,8 +76,8 @@ describe('the review', () => {
     open(stronger);
     tick('ADC-L');
     const before = await screen.findByRole('heading', { name: 'Were there before, and read differently now' });
-    expect(before.parentElement!.textContent).toContain('Altitude_Analog is not an output of ADC-500 air data 2.0');
-    expect(screen.getByRole('heading', { name: 'New after this' }).parentElement!.textContent).not.toContain('is not an output of');
+    expect(before.parentElement!.textContent).toContain('Altitude_Analog is not sent by ADC-500 air data 2.0');
+    expect(screen.getByRole('heading', { name: 'New after this' }).parentElement!.textContent).not.toContain('is not sent by');
     expect(screen.getByText(/^\d+ findings were there before and are not changed by this\.$/)).toBeTruthy();
     // The count beside the button is of what is new.
     expect(screen.queryByText(/errors? open after this|new errors?/)).toBeNull();

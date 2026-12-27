@@ -249,7 +249,7 @@ function startProblems(d: InstanceDesign, x: CombineDraft): Problem[] {
     return [
       ...(id !== x.model && device.interfaceRevision !== undefined ? [say(device.interfaceRevision === model.interfaceRevision ? `${name} has the description of ${deviceName(d, x.model)} already.` : `${name} has a description already. Take it off first, or start from ${name}.`, 'others')] : []),
       ...(device.typeId !== undefined && device.typeId !== type ? [say(`${name} is ${typeName(device.typeId)}, and another of them is ${typeName(type)}. LRUs with one description have the same hardware. Use Replace on ${name} first.`, 'others')] : []),
-      ...several.map((m) => say(`${messageLabel(d, m)} has several publishers, ${name} among them. Choose one on Routing first.`, 'others')),
+      ...several.map((m) => say(`${messageLabel(d, m)} has several senders, ${name} among them. Choose one on Routing first.`, 'others')),
     ];
   });
 }

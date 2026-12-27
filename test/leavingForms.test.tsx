@@ -80,7 +80,7 @@ const FORMS: Form[] = [
   { name: 'Frame ID', at: ['messages'], open: () => undefined, box: /^Frame ID of/, value: 'zzz' },
   { name: 'Put on a bus', at: ['messages'], of: unsent, open: () => press(/^Put on a bus|^Add by hand/), box: /^Transmit rate/ , value: '7' },
   { name: 'Change what is sent', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press(/^Change what is sent|^Change (on|here)/); }, box: /^Send rate/, value: '7' },
-  { name: 'Change what is needed', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press('Change what is needed'); }, box: /^Unit/ },
+  { name: 'Change what is required', at: ['messages'], open: () => { fireEvent.click(main().getAllByRole('row').find((r) => r.querySelector('button[aria-expanded]'))!.querySelector('button')!); press('Change what is required'); }, box: /^Unit/ },
   { name: 'Set rate or delay of several signals', at: ['messages'], open: () => press(/^Set rate or delay/), box: /^(New value|Value)/, value: '7' },
   { name: 'New LRU', at: ['devices'], open: () => press(QUICK_ADD), box: /^Name/ },
   { name: 'New LRU type', at: ['descriptions'], open: () => { press('Add a description'); press('Start with the part and its ports'); }, box: /^Name|^Type name/, around: 'Add a description' },

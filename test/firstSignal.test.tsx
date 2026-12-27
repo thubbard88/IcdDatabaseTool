@@ -26,7 +26,7 @@ const needed = () => screen.queryAllByText('Needed for this route').map((x) => d
 const define = (id: string, direction: string, more: () => void = () => {}) => {
   fireEvent.click(route().getByRole('button', { name: `Quick add ${id}: only what this route needs` }));
   type('What it is', 'A computer'); type('LRU type', '+'); type('Type name', `${id} unit`);
-  press('Add port'); type('ID of port 1', 'CAN1');
+  press('Add port'); type('ID of port 1', 'CAN1'); type('Protocol of CAN1', 'CAN');
   type('Direction of CAN1', direction); type('Supported rates of CAN1', '500 kbit/s'); type('Variant of CAN1', 'Classic CAN 2.0');
   more();
   press('Stage and return');
@@ -34,11 +34,11 @@ const define = (id: string, direction: string, more: () => void = () => {}) => {
 const toRoutes = () => {
   open(emptyProject());
   fireEvent.click(screen.getAllByRole('button', { name: 'Add signal' })[0]);
-  type('Name', 'Wheel Speed'); type(/^Lowest value/, '0'); type(/^Highest value/, '100'); type(/^Resolution/, '0.1');
+  type('Name', 'Wheel Speed'); press('Float'); type(/^Lowest value/, '0'); type(/^Highest value/, '100'); type(/^Resolution/, '0.1');
   type('Required rate, Hz', '100'); type('Specified delay, ms, optional', '5'); type('End-to-end limit, ms, optional', '50');
   press('Continue');
   press('Create a message'); type('Message name', 'Wheel_Status'); type('Subsystem', NEW_SUBSYSTEM); type('Name of the new subsystem', 'Brakes');
-  type('Short name of the LRU', 'IRS-1'); press('Add as publisher');
+  type('Short name of the LRU', 'IRS-1'); press('Add as sender');
   type('Short name of the LRU', 'FCC-1'); press('Add as receiver');
   press('Continue');
 };
@@ -68,7 +68,7 @@ describe('a signal between two new LRUs on a new bus', () => {
     toRoutes();
     fireEvent.click(route().getByRole('button', { name: 'Quick add IRS-1: only what this route needs' }));
     type('What it is', 'A computer'); type('LRU type', '+'); type('Type name', 'IRS unit');
-    press('Add port'); type('ID of port 1', 'CAN1');
+    press('Add port'); type('ID of port 1', 'CAN1'); type('Protocol of CAN1', 'CAN');
     expect(needed()).toEqual(['Direction of CAN1', 'Supported rates of CAN1', 'Variant of CAN1']);
     expect(screen.getByText('The route stays open until this is filled in: CAN1 direction, supported rates and variant.')).toBeTruthy();
     expect([box('Supported rates of CAN1').placeholder, box('Variant of CAN1').placeholder]).toEqual(['e.g. 500 kbit/s', 'e.g. Classic CAN 2.0']);
@@ -123,9 +123,9 @@ describe('a change of a type that others have', () => {
     const bare = { ...p, deviceTypes: p.deviceTypes!.map((t) => ({ ...t, ports: t.ports.map(({ rates: _r, ...x }) => x) })) };
     open(bare);
     fireEvent.click(screen.getAllByRole('button', { name: 'Add signal' })[0]);
-    type('Name', 'Wheel Speed'); type(/^Lowest value/, '0'); type(/^Highest value/, '100'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
+    type('Name', 'Wheel Speed'); press('Float'); type(/^Lowest value/, '0'); type(/^Highest value/, '100'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
     press('Continue');
-    press('Create a message'); type('Message name', 'Wheel_Status'); type('Subsystem', 'air'); type('Publisher', 'ADC-1');
+    press('Create a message'); type('Message name', 'Wheel_Status'); type('Subsystem', 'air'); type('Sender', 'ADC-1');
     fireEvent.click(screen.getByRole('checkbox', { name: /^FCC-A/ }));
     press('Continue');
     press('Open the ports of ADC-1');

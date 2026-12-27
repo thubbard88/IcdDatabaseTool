@@ -121,10 +121,10 @@ function signalProblems(p: Project, d: MessageDraft): Problem[] {
 
 function roleProblems(p: Project, d: MessageDraft): Problem[] {
   const out: Problem[] = [];
-  if (!d.publisher) out.push({ field: 'publisher', text: 'Choose the LRU that publishes it.' });
+  if (!d.publisher) out.push({ field: 'publisher', text: 'Choose the LRU that sends it.' });
   else if (!deviceById(p, d.publisher)) out.push({ field: 'publisher', text: `${d.publisher} is not in the project yet. Define it, or choose another LRU.` });
   if (!d.receivers.length) out.push({ field: 'receivers', text: 'Choose at least one receiving LRU.' });
-  if (d.receivers.includes(d.publisher)) out.push({ field: 'receivers', text: `${d.publisher} publishes the message, so it cannot also receive it.` });
+  if (d.receivers.includes(d.publisher)) out.push({ field: 'receivers', text: `${d.publisher} sends the message, so it cannot also receive it.` });
   return out;
 }
 
@@ -149,7 +149,7 @@ function inputs(d: MessageDraft, step: StepId, check: RouteCheck): Record<string
   if (step < 3) return {};
   const signals = d.signals.map((id) => signalById(check.project, id));
   return {
-    'the signals': d.signals.join(), 'the publisher': d.publisher, 'the chosen buses': check.buses.join(),
+    'the signals': d.signals.join(), 'the sender': d.publisher, 'the chosen buses': check.buses.join(),
     'the type, range or resolution of a signal': JSON.stringify(signals.map(encodingBasis)), 'the rate a signal needs': JSON.stringify(signals.map((s) => [s?.rateHz, s?.onChange])),
     'the bus settings': JSON.stringify(check.buses.map((b) => busByName(check.project, b)?.settings)),
   };

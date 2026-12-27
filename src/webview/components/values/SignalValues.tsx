@@ -46,20 +46,20 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
   const fixed = fixedIn(p, s.id);
 
   return (
-    <section ref={box} tabIndex={-1} className="values" aria-label={`${s.name}: needed and sent`}>
+    <section ref={box} tabIndex={-1} className="values" aria-label={`${s.name}: required and sent`}>
       <div className="values-head">
         <h3>{s.name} <span className="mono muted">{s.id}</span></h3>
         <button type="button" className="btn" onClick={() => leaving(onClose, 'sent', 'signal')}>Close</button>
       </div>
       <p ref={line} tabIndex={-1} role="status" className={said ? 'ok' : 'sr-only'}>{said}</p>
       <div className="values-sides">
-        <div className={'values-side need' + (changing?.what === 'need' ? ' open' : '')} role="group" aria-label="Needed, logical layer">
-          <h4>Needed <span className="muted">· logical layer</span></h4>
+        <div className={'values-side need' + (changing?.what === 'need' ? ' open' : '')} role="group" aria-label="Required, logical layer">
+          <h4>Required <span className="muted">· logical layer</span></h4>
           <p className="secondary">What the signal has to achieve, wherever it is used.</p>
           <dl className="values-kv">
             {needsOf(s).map((n) => <div key={n.key} style={{ display: 'contents' }}><dt>{n.label}</dt><dd>{n.value ?? <span className="warn">Not stated</span>}</dd></div>)}
           </dl>
-          <Editing>{!s.retiredBy && <div className="row"><button type="button" className="btn primary" aria-expanded={changing?.what === 'need'} onClick={(e) => toggle({ what: 'need' }, changing?.what === 'need', e.currentTarget)}>Change what is needed</button></div>}</Editing>
+          <Editing>{!s.retiredBy && <div className="row"><button type="button" className="btn primary" aria-expanded={changing?.what === 'need'} onClick={(e) => toggle({ what: 'need' }, changing?.what === 'need', e.currentTarget)}>Change what is required</button></div>}</Editing>
           <p className="muted">{wayText(p, s)}{fixed && !s.retiredBy && ' You enter the new values first, then see what follows before anything changes.'}</p>
         </div>
         <div className="values-sent">

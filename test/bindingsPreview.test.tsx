@@ -32,7 +32,7 @@ describe('the preview with a second publisher that is off', () => {
 
   it('shows the publisher that was taken', () => {
     const { container } = show('FCC-A', ADL);
-    expect(container.querySelector('.bd-node')!.textContent).toBe('Publisher · hardwareADAHRS-C · CAN1');
+    expect(container.querySelector('.bd-node')!.textContent).toBe('Sender · hardwareADAHRS-C · CAN1');
   });
   it('shows nothing sent by the one that is off', () => {
     show('ADAHRS-L', ADL);

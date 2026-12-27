@@ -88,7 +88,7 @@ function Chain({ project: p, resolved, row }: { project: Project; resolved: Reso
     const lru = resolved.lrus.find((l) => l.id === uid(d));
     return !lru ? '' : lru.runs === 'software' ? choiceName(p, lru.target!) : lru.runs;
   };
-  const end = (role: 'Publisher' | 'Receiver', d: Device | undefined, subscription: string | undefined, ports: string[], port?: string) => {
+  const end = (role: 'Sender' | 'Receiver', d: Device | undefined, subscription: string | undefined, ports: string[], port?: string) => {
     if (!d) return <Node title={role} main="Nobody" />;
     const as = runs(d);
     const software = as !== 'hardware' && as !== 'off';
@@ -122,7 +122,7 @@ function Chain({ project: p, resolved, row }: { project: Project; resolved: Reso
         </label>
       )}
       <div className="bd-chain">
-        {end('Publisher', publisher, undefined, from)}
+        {end('Sender', publisher, undefined, from)}
         <span className="bd-arrow" aria-hidden="true">→</span>
         {step
           ? <Node title={`${bus(step.delivery.bus)} · ${step.delivery.frame}`} main={[place?.label, place?.rateHz === undefined ? undefined : `${place.rateHz} Hz`].filter(Boolean).join(' · ') || (step.delivery.channel ? 'Analog channel' : 'Frame')} />

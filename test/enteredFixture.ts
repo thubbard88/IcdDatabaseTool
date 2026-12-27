@@ -31,7 +31,7 @@ function project(d: InstanceDesign): Project {
 
 const word = (label: string, signal: Partial<SignalForm>, message: WordDraft['message'], more: Partial<WordDraft> = {}): WordDraft => ({
   label, rate: String(SENT_HZ), sdi: '', ssm: '', first: '11', last: '', scale: '', message,
-  signal: { id: '', form: { ...emptyForm(), ...signal }, values: '' }, ...more,
+  signal: { id: '', form: { ...emptyForm(), type: 'float', ...signal }, values: '' }, ...more,
 });
 
 /** `needs` is what a person typed as required of the airspeed. Without it nothing is required. */

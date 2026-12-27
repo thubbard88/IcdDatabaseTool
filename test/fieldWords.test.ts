@@ -15,8 +15,8 @@ const labels = (x: unknown, path: string): [string, string][] => (typeof x === '
 
 /** What is on no form: worked out by the program, only seen in a drawing, or kept for another version. */
 const ON_NO_FORM = [
-  'Folded in the project tree', 'Date', 'Units in a row', 'Heavier line every', 'Highest unit on the left', 'Heading on the left', 'Heading on the right', 'Note on the scale', 'In code', 'Kept from another version', 'Output of the description',
-  'Ending of names in code', 'Publishers to settle', 'Layout set aside', 'Shared frame', 'Name in requirement IDs', 'Place on the diagram', 'Across', 'Down', 'Drawn as', 'Colour of the area', 'How requirement IDs are made', 'Numbered by order until', 'Names in requirement IDs',
+  'Folded in the project tree', 'Date', 'Units in a row', 'Heavier line every', 'Highest unit on the left', 'Heading on the left', 'Heading on the right', 'Note on the scale', 'In code', 'Kept from another version', 'Message of the description',
+  'Ending of names in code', 'Senders to settle', 'Layout set aside', 'Shared frame', 'Name in requirement IDs', 'Place on the diagram', 'Across', 'Down', 'Drawn as', 'Colour of the area', 'How requirement IDs are made', 'Numbered by order until', 'Names in requirement IDs',
   'Steps that are enough for it', 'Strapped IDs', 'Message on a bus', 'IDs in libraries', 'Came from', 'ID in the library', 'Label there', 'Source document', 'Hash of the package',
   // Hardware that a description says once: stored, and not on a screen yet (#408).
   'Set here', 'Source output in the description', 'Receiver in the description', 'Wire of the source', 'Wire of the receiver',
@@ -52,7 +52,7 @@ it('says where in a record a value is, and keeps the name of what it does not kn
   expect(labelled(['realizations', 'R', 'channels', 'R-A1', 'receivers', 'DCU', 'converter', 'bits']).label).toBe('Channel R-A1 › Receiver DCU › Bits');
   expect(labelled(['devices', 'D', 'sampling', 'rateHz']).label).toBe('Sample rate');
   expect(labelled(['connectors', 'D|J1', 'pins', '4']).label).toBe('Pin 4');
-  expect(labelled(['roles', 'M', 'DCU'])).toMatchObject({ label: 'DCU', word: { choices: { P: 'Publisher' } } });
+  expect(labelled(['roles', 'M', 'DCU'])).toMatchObject({ label: 'DCU', word: { choices: { P: 'Sender' } } });
   expect(labelled(['signals', 'S', 'laterField', 'x']).label).toBe('laterField › x');
   expect(labelled(['futureList', 'S', 'constructor']).label).toBe('constructor');
 });

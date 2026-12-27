@@ -2,6 +2,17 @@
 
 ## Not released yet
 
+- **Health** says what stands in the way of a release in the same words as **Baselines**.
+- Going back to an older revision is **Move LRUs to** it. The list of LRUs says **Revision now**, and Discretes asks whether a reading is **Acceptable?**.
+- Where an LRU type is shown, one sentence says what it is and what the description is. The pages of a description say **description** where they said specification.
+- Checks says how many required deliveries **pass**, no longer "proven".
+- **"With problems" on Installed LRUs** lists the LRUs that have findings of their own. One warning about many LRUs no longer lists them all.
+- **A finding for too few independent sources says the ways out** and has a link to the need.
+- **Remove source** takes the place of **Take off** beside a source, and an open need says to choose a source with **Assign**.
+- **A new signal and a new port start at "Choose".** The type of a signal and the protocol of a port are no longer filled in for you, and the form says which one is missing.
+- **One word for each thing on the screen.** An LRU **sends**, and is the **sender**; before, some pages said publishes, publisher or output. A value is **required**, not needed. The routing matrix shows **S** for sends where it showed P or PUB. Files and exports keep their words.
+- **The keyboard stays where you are after an act on the forms of a description.** After **Add port** it is in the port ID. After **Apply**, a new need or a closed form it is on the title, the first field or the line that says what was done.
+- **Typing in a drop-down list starts with the name, also where every entry begins with the same word.**
 - **A release of an unchanged design is told apart.** Where only the accepted warnings or the approvals differ from the last baseline, both ways to release say so (#403).
 - **Discard selected is at the list of changed items,** and not beside the button that commits. After a commit, a release or an approval the keyboard is at the line that says what was done (#403).
 - **The preview of a shared edit or an upgrade says apart what is new and what was there before.** The number of errors beside the button counts only the new ones (#408).

@@ -47,7 +47,7 @@ describe('the port a message leaves by', () => {
     const { deliveries, r, own } = report(cut);
     expect(new Set(deliveries.signals.filter((x) => x.state === 'disconnected').map((x) => x.publishers.join()))).toEqual(new Set(['ADC-L']));
     expect(own.map((f) => f.id)).toEqual([`instance-sending-port:${r0.id}/wiring`]);
-    expect(r.findings.find((f) => f.rule === 'routing-publisher-off-bus')!.text).toBe('ADC-L publishes but cannot send it by the port chosen for it.');
+    expect(r.findings.find((f) => f.rule === 'routing-publisher-off-bus')!.text).toBe('ADC-L sends but cannot send it by the port chosen for it.');
     delete cut.realizations[0].port;
     expect(report(cut).deliveries.signals.filter((x) => x.state === 'disconnected')).toEqual([]);
   });
@@ -103,7 +103,7 @@ describe('the status of a route', () => {
     const wired = withDesign(sampleProject(), second(copy(s.d), s.buses[0]));
     const cut = withDesign(sampleProject(), done(wire(second(copy(s.d), s.buses[0]), s.adcs[0], 'P1', s.buses[2])));
     // The second port is on the bus in both, but it is not the one that is named.
-    const lost = (p: Project) => consequences(p, { messageId: r0.messageId, device: 'ADC-L' }, '').filter((x) => x.includes('no longer publishes'));
+    const lost = (p: Project) => consequences(p, { messageId: r0.messageId, device: 'ADC-L' }, '').filter((x) => x.includes('no longer sends'));
     expect(lost(wired)).toEqual([expect.stringContaining('on CAN-A')]);
     expect(lost(cut)).toEqual([expect.not.stringContaining('on CAN-A')]);
     // The same for the delays when that bus is overloaded.

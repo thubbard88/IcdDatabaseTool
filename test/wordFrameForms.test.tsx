@@ -67,6 +67,7 @@ function newMessage() {
 }
 function number(name: string, extra: { unit?: string; max?: string } = {}) {
   type('Name of the new signal', name);
+  type('Type', 'float');
   type('Unit, if it has one', extra.unit ?? 'kt');
   type('Minimum', '0');
   type('Maximum', extra.max ?? '512');
@@ -262,7 +263,7 @@ describe('a Motorola frame', () => {
   const lru: DeviceType = { id: 'ICD-LRU-0001', name: 'X', partNumber: 'P', revision: 'A', ports: [{ id: 'CAN1', protocol: 'CAN', direction: 'Transmit' }] };
   function byHand(numbering: 'dbc' | 'top') {
     const row = (i: number, name: string, min: string, max: string, scale: string): FrameRow =>
-      ({ signal: { id: '', form: { ...emptyForm(), name, min, max }, values: '' }, start: String(STARTS[numbering][i]), width: String(LENGTHS[i]), raw: '', scale, offset: '' });
+      ({ signal: { id: '', form: { ...emptyForm(), type: 'float' as const, name, min, max }, values: '' }, start: String(STARTS[numbering][i]), width: String(LENGTHS[i]), raw: '', scale, offset: '' });
     const x: FrameDraft = {
       address: '0x100', rate: '50', bytes: '8', byteOrder: 'big', numbering, message: { output: '', name: 'M', subsystem: 'air', newSubsystem: '' },
       rows: [row(0, 'AA', '-1024', '1023.5', '0.5'), row(1, 'BB', '0', '65535', '1'), row(2, 'CC', '-2048', '2047', '1'), row(3, 'DD', '-512', '511', '1')],

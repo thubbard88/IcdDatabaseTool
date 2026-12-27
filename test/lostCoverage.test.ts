@@ -188,7 +188,7 @@ describe('what goes away on a side road', () => {
     expect(to('m/s', 0.5, '0.25')).toEqual([`coverage-limit-relaxed:${CAS}/accuracy`]);
     expect(to('kn', 0.5, '0.5')).toEqual([]);
     expect(to('', 0.5, '0.5')).toEqual([]);
-    expect(texts(q, signal(q, { unit: 'furlong/h', accuracy: 0.5 }))).toContain('The needed accuracy was ±0.5 kt and is ±0.5 furlong/h now. These units cannot be compared, so look whether it is easier.');
+    expect(texts(q, signal(q, { unit: 'furlong/h', accuracy: 0.5 }))).toContain('The required accuracy was ±0.5 kt and is ±0.5 furlong/h now. These units cannot be compared, so look whether it is easier.');
   });
 
   it('does not call a proven failure mended by an estimate', () => {

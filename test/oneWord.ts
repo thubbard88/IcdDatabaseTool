@@ -29,6 +29,18 @@ const SAID: [RegExp, string][] = [
   [/\bjoins this device to\b/g, 'joins this LRU to'],
   // The screen that a finding leads to, in the CSV of Checks (#278).
   [/"Software"(?=,"[^"]*","[^"]*","[^"]*","(?:unmapped:|reference:Mapping ))/g, '"Signal bindings"'],
+  // Review point 9: "sends" and "sender", "receiver" and "required". Only in sentences: keys and IDs keep the old words.
+  [/^Publisher$/g, 'Sender'],
+  [/\b(\d+) publishers\b/g, '$1 senders'],
+  [/(?<=\s)publishes\b|\bpublishes(?=\s)/g, 'sends'],
+  [/(?<=LRUs |does not )publish\b/g, 'send'],
+  [/\bPublished(?= but| on )/g, 'Sent'],
+  [/(?<=\s)published by\b/g, 'sent by'],
+  [/\bNo publisher\b/g, 'No sender'],
+  [/\bno publisher\b/g, 'no sender'],
+  [/(?<=\s)publisher(s?)\b(?!-)/g, 'sender$1'],
+  [/\bThe subscription of (.+?) is kept(?=, though)/g, '$1 stays a receiver'],
+  [/\bThe subscriptions of (.+?) are kept(?=, though)/g, '$1 stay receivers'],
 ];
 /** Recorded answers in the words of today (#261). What a warning was accepted on keeps its words, so `evidence` is left as it is. An error cannot be accepted. */
 export const inWordsOfToday = <T>(v: T, key = ''): T => (typeof v === 'string' ? (key === 'evidence' ? v : SAID.reduce((t, [was, now]) => t.replace(was, now), v as string))

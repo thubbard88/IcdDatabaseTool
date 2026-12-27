@@ -189,7 +189,7 @@ describe('edits of one installed LRU', () => {
     edited(first, () => expect(reads()).toEqual(['S', undefined]));
     first();
     edited(() => { press('Change source of Configuration'); assign(1); }, () => expect(reads()).toEqual([undefined, 'S']));
-    edited(() => press('Take CFG-1.Aircraft_Configuration off'), () => expect(reads()).toEqual([undefined, undefined]));
+    edited(() => press('Remove source CFG-1.Aircraft_Configuration'), () => expect(reads()).toEqual([undefined, undefined]));
   });
   it('set its redundancy group', () => {
     const s = threeAdcs();
@@ -201,6 +201,6 @@ describe('edits of one installed LRU', () => {
     const own = s.d.interfaces[0].revisions[0].id;
     const d = done(editInterface(s.d, own, (c) => ({ ...c, outputs: [...c.outputs, { id: '', definition: s.configuration, required: false, ports: ['CAN1'], encodings: s.d.definitions[1].revisions[0].encodings.map((e) => e.id), configurable: [] }] }), s.newId));
     open(project(d), 'ADC-R');
-    edited(() => press('Publish Aircraft_Configuration'), () => expect(now.view.design.messages.filter((m) => m.publisher === s.adcs[2])).toHaveLength(2));
+    edited(() => press('Send Aircraft_Configuration'), () => expect(now.view.design.messages.filter((m) => m.publisher === s.adcs[2])).toHaveLength(2));
   });
 });

@@ -48,7 +48,7 @@ function begin(protocol: 'ARINC 429' | 'CAN') {
   press(protocol === 'CAN' ? /^Add frame/ : /^Add word/);
 }
 function meaning(name: string) {
-  set('Name of the new signal', name); set('Unit, if it has one', 'kt'); set('Minimum', '0'); set('Maximum', '100');
+  set('Name of the new signal', name); set('Type', 'float'); set('Unit, if it has one', 'kt'); set('Minimum', '0'); set('Maximum', '100');
 }
 function word() {
   begin('ARINC 429');
@@ -185,7 +185,7 @@ describe('a signal that nobody has stated a need for', () => {
 
 describe('what a new signal is held against', () => {
   const s: Signal = { id: 'X', name: '[X]', type: 'float', unit: 'kt', min: 0, max: 10, resolution: '0.5', rateHz: 20 };
-  const rows = (form: Partial<ReturnType<typeof emptyForm>>) => Object.fromEntries(meaningRows(s, { ...emptyForm(), unit: 'kt', min: '0', max: '10', ...form }, '', '40', '0.25').map((x) => [x.label, x.verdict]));
+  const rows = (form: Partial<ReturnType<typeof emptyForm>>) => Object.fromEntries(meaningRows(s, { ...emptyForm(), type: 'float' as const, unit: 'kt', min: '0', max: '10', ...form }, '', '40', '0.25').map((x) => [x.label, x.verdict]));
   it('compares required with required, and what is sent with the need', () => {
     expect(rows({ rateHz: '20', resolution: '0.5' })).toMatchObject({ 'Required rate': 'same', 'Required resolution': 'same', 'Rate sent': 'same', 'Step sent': 'same' });
     expect(rows({ rateHz: '40', resolution: '0.25' })).toMatchObject({ 'Required rate': 'differs', 'Required resolution': 'differs', 'Rate sent': 'same', 'Step sent': 'same' });

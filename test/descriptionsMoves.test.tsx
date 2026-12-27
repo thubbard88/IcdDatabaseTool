@@ -39,7 +39,7 @@ describe('what an LRU needs', () => {
     set(/^Name of need/, 'Gear position');
     press('Add the need');
     expect(inputs()).toHaveLength(before + 1);
-    expect(inputs().at(-1)).toMatchObject({ name: 'Gear position', required: true, accepts: [], ports: [] });
+    expect(inputs().at(-1)).toMatchObject({ name: 'Gear position', required: true, accepts: [], ports: ['CAN1'] });
     expect(designOfStored(kept(saved(store.project))).interfaces).toEqual(design().interfaces);
     press('Edit need Gear position');
     const form = screen.getByRole('form', { name: 'Edit a need' });
@@ -48,7 +48,7 @@ describe('what an LRU needs', () => {
     fireEvent.click(port);
     press('Change the need');
     expect(inputs().at(-1)!.required).toBe(false);
-    expect(inputs().at(-1)!.ports).toHaveLength(1);
+    expect(inputs().at(-1)!.ports).toHaveLength(0);
     const row = within(screen.getByRole('table', { name: 'Needs' })).getByText('Gear position').closest('tr')!;
     expect(row.textContent).toMatch(/Optional.*No message chosen yet/);
     // A click takes the focus in a browser, which ends the run of keystrokes that is one step of Undo.

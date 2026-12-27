@@ -34,7 +34,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 describe('Assign, where no LRU fits', () => {
   it('names the closest sender and the kind of difference, and opens the table', () => {
     assign(make(0.125).p);
-    expect(screen.getByText(/No LRU publishes what Need accepts/)).toBeTruthy();
+    expect(screen.getByText(/No LRU sends what Need accepts/)).toBeTruthy();
     expect(screen.getByText(/^SENDER sends Sent on CAN-X: 1 difference \(Scale.*\)\.$/)).toBeTruthy();
     press(/^Show differences: .*Sent$/);
     const table = screen.getByRole('table', { name: /Sent from SENDER for Need: sent and expected/ });

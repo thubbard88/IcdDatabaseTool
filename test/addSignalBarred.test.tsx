@@ -35,7 +35,7 @@ const toStep3 = (p: Project) => {
   act(() => navigate('signals'));
   render(<ProjectProvider initial={p}><Shell /></ProjectProvider>);
   press('Add signal');
-  type('Name', 'Extra'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '10');
+  type('Name', 'Extra'); press('Float'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '10');
   press('Continue');
   press('Use an existing message');
   type('Existing message', p.messages[0].id);

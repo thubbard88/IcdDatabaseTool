@@ -106,7 +106,7 @@ export function addressTitle(buses: (Bus | undefined)[]): string {
 /** Says which input reads what an LRU subscribes to already. */
 export const setInput = (d: InstanceDesign, id: string, input: string): Edited => edit(d, (next) => {
   const s = next.subscriptions.find((x) => x.id === id);
-  if (!s) return [`There is no subscription ${id}.`];
+  if (!s) return [`There is no receiver ${id}.`];
   const problems = subscriptionProblems(next, { messageId: s.messageId, device: s.device, input }, id);
   s.input = input;
   return problems;

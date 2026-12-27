@@ -27,7 +27,7 @@ export function LrusStep({ d, draft, edit, problems }: StepProps) {
               {others.map(({ x, same }) => (
                 <label key={x.id} className="as-check">
                   <input type="checkbox" checked={draft.others.includes(x.id)} onChange={(e) => toggle(x.id, e.target.checked)} />
-                  <span><strong>{deviceName(d, x.id)}</strong>{x.title ? ` ${x.title}` : ''}<br /><span className="as-hint">Publishes {plural(publishedBy(d, x.id).length, 'message')}, {same || 'none'} with the same signals. Reads {plural(readBy(d, x.id).length, 'message')}.</span></span>
+                  <span><strong>{deviceName(d, x.id)}</strong>{x.title ? ` ${x.title}` : ''}<br /><span className="as-hint">Sends {plural(publishedBy(d, x.id).length, 'message')}, {same || 'none'} with the same signals. Reads {plural(readBy(d, x.id).length, 'message')}.</span></span>
                 </label>
               ))}
               {!others.length && <p className="muted">There is no other LRU in this project.</p>}

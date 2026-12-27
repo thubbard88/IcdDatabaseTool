@@ -78,7 +78,7 @@ export function PathDetail({ result: r, note, finding, paths, trial, tab, onTab,
         <div className="tl-lab">
           <div className="tl-verdict"><Status outcome={r} /> <DelayOutcome outcome={r} />{r.limitMs === undefined && <span className="muted">No end-to-end limit, so there is no verdict</span>}</div>
           <dl className="tl-facts">
-            <div><dt>Publisher and port</dt><dd>{publishers.length ? publishers.map((d) => `${d.id}, ${d.ports.filter((x) => x.bus === bus.name).map((x) => x.name).join(' and ') || 'no port'}`).join('; ') : <span className="warn">No publisher on this bus</span>}</dd></div>
+            <div><dt>Sender and port</dt><dd>{publishers.length ? publishers.map((d) => `${d.id}, ${d.ports.filter((x) => x.bus === bus.name).map((x) => x.name).join(' and ') || 'no port'}`).join('; ') : <span className="warn">No sender on this bus</span>}</dd></div>
             <div><dt>Bus</dt><dd><Go to="buses" param={bus.name} target={review}>{bus.name}</Go></dd></div>
             <div><dt>Message and frame</dt><dd>{calledWithSource(project, message)}, {where} <span className="mono muted">{realization.id}</span> <Go to="messages" param={message.id} target={target}>{field ? 'Locate field' : 'Open frame'}</Go></dd></div>
             <div><dt>Receiver</dt><dd><Go to="devices" param={receiver} target={{ receiver, ...review }}>{receiver}</Go></dd></div>

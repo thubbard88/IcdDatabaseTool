@@ -280,7 +280,7 @@ export function parseDbc(source: string): Dbc {
       while (!r.is(';')) if (!r.accept(',')) names.push(r.word('a node'));
       r.sign(';');
       const more = names.filter((x) => x !== m?.sender && x !== NOBODY);
-      if (m && more.length) note(line, 'More than one sender', `${m.name} is also sent by ${more.join(', ')}. A message here has one publisher, ${m.sender ? `and ${m.sender} is taken` : 'and the file names none first'}.`);
+      if (m && more.length) note(line, 'More than one sender', `${m.name} is also sent by ${more.join(', ')}. A message here has one sender, ${m.sender ? `and ${m.sender} is taken` : 'and the file names none first'}.`);
     },
     VAL_(line) {
       if (r.now?.kind === 'word' && !r.starts) {

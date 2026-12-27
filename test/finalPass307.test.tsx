@@ -31,7 +31,7 @@ describe('a link to where something is changed', () => {
     const p = sampleProject();
     const refs = messageReferences(p, 'ICD-MSG-0142');
     expect(refs.find((r) => r.text === 'EICAS is a receiver of it')).toMatchObject({ screen: 'devices', param: 'EICAS', target: { show: 'receives' } });
-    expect(refs.find((r) => r.text === 'ADC-1 publishes it')).toMatchObject({ screen: 'routing', param: 'ICD-MSG-0142' });
+    expect(refs.find((r) => r.text === 'ADC-1 sends it')).toMatchObject({ screen: 'routing', param: 'ICD-MSG-0142' });
   });
 
   it('sends a signal without a receiver to Installed LRUs, and one without a publisher to Routing', () => {

@@ -39,7 +39,7 @@ function Spy() { store = useProject(); return null; }
 const open = (p: Project, message = 'ICD-MSG-0143') => render(<ProjectProvider initial={p}><Spy /><Messages param={message} /></ProjectProvider>);
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const needed = () => within(screen.getByRole('group', { name: 'Needed, logical layer' }));
+const needed = () => within(screen.getByRole('group', { name: 'Required, logical layer' }));
 const sent = (at: string) => within(screen.getByRole('group', { name: `Sent on ${at}` }));
 
 describe('the two questions of the user, on AirData_Rates', () => {
@@ -71,7 +71,7 @@ describe('the two questions of the user, on AirData_Rates', () => {
     open(uncommitted());
     press('Edit [Airspeed Rate]');
     expect(needed().getByText(/Not committed yet/)).toBeTruthy();
-    press('Change what is needed');
+    press('Change what is required');
     type('Required rate (Hz)', '200');
     type('Resolution', '0.01');
     press('Apply');
@@ -87,7 +87,7 @@ describe('the two questions of the user, on AirData_Rates', () => {
     open(p);
     press('Edit [Airspeed Rate]');
     expect(needed().getByText(/fixed, because it is in the committed design. A change makes a new signal and retires this one/)).toBeTruthy();
-    press('Change what is needed');
+    press('Change what is required');
     type('Required rate (Hz)', '200');
     type('Resolution', '0.01');
     press('Review replacement');
@@ -124,7 +124,7 @@ describe('the message page', () => {
     open(committed(), 'ICD-MSG-0142');
     fireEvent.click(within(screen.getByRole('group', { name: 'Fields' })).getByRole('button', { name: /\[Mach\]/ }));
     press('Change rate, resolution or range');
-    expect(document.activeElement).toBe(screen.getByRole('region', { name: '[Mach]: needed and sent' }));
+    expect(document.activeElement).toBe(screen.getByRole('region', { name: '[Mach]: required and sent' }));
     press('Close');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Edit [Mach]' }));
   });

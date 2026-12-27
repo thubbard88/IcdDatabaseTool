@@ -26,7 +26,7 @@ export function DelayDetail({ row, review }: { row: DelayRow; review?: Target })
       <Facts title="Path">
         <Fact label="Message and frame">{row.message.name} · <span className="mono">{row.frame}</span> <span className="muted">({r.path.frame.id})</span></Fact>
         <Fact label="Bus">{row.bus}</Fact>
-        <Fact label="Published by">{row.publishers.join(', ') || <span className="warn">No publisher on this bus</span>}</Fact>
+        <Fact label="Sent by">{row.publishers.join(', ') || <span className="warn">No sender on this bus</span>}</Fact>
         <Fact label="Received by"><Go to="devices" param={row.receiver} target={review}>{row.receiver}</Go></Fact>
         <Fact label="Sampling method"><span className={r.sampling.choice.source === 'missing' ? 'error' : undefined}>{methodLabel(r.sampling.choice)}</span></Fact>
         <Fact label="Receiver rate">{r.sampling.rateHz ? `${r.sampling.rateHz} Hz` : <NotConfigured receiver={row.receiver} text={r.sampling.rateInvalid ? 'Sample rate not valid' : 'Sample rate not configured'} />}</Fact>

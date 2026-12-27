@@ -204,14 +204,14 @@ function work(d: InstanceDesign, x: Consolidation, newId: NewId, notes: Note[]):
   };
 
   const publishers = new Set([base.publisher]);
-  if (base.publisher === undefined) problems.push(`${messageLabel(d, base)} has no publisher. Choose one first.`);
+  if (base.publisher === undefined) problems.push(`${messageLabel(d, base)} has no sender. Choose one first.`);
   for (const id of ids) {
     const m = messageOf(d, id);
     const from = m && definitionRevision(d, m.definition);
     if (!m || !from) { problems.push(`There is no message ${id} with a definition.`); continue; }
     const label = messageLabel(d, m);
-    if (m.publisher === undefined || !deviceOf(d, m.publisher)) problems.push(`${label} has no publisher. Choose one first.`);
-    else if (publishers.has(m.publisher)) problems.push(`${deviceName(d, m.publisher)} publishes two of these messages. Each LRU can publish one of them.`);
+    if (m.publisher === undefined || !deviceOf(d, m.publisher)) problems.push(`${label} has no sender. Choose one first.`);
+    else if (publishers.has(m.publisher)) problems.push(`${deviceName(d, m.publisher)} sends two of these messages. Each LRU can send one of them.`);
     else if (from === to) problems.push(`${label} shares the definition already.`);
     else if (deviceOf(d, m.publisher)!.interfaceRevision !== undefined) problems.push(`The description of ${deviceName(d, m.publisher)} says which definition ${label} has. Change the description, or take it off first.`);
     else share(m, from);

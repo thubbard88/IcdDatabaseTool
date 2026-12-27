@@ -130,7 +130,7 @@ function BusAssignment({ draft, edit, check, a }: Props & { a: Assignment }) {
             ['Value fits', state(!built || has('scale', 'width', 'raw', 'offset', 'invalid', 'reserved'), 'Yes')],
             [id.isName ? 'Label' : 'Frame ID', state(has('address', 'label'), 'Free on this bus')],
             ['Position', state(!built || has('start', 'width'), 'Free')],
-            ['Rate', state(has('rateHz'), s.onChange || s.rateHz === undefined ? `${a.rateHz} Hz` : `${a.rateHz} Hz, ${s.rateHz} Hz needed`)],
+            ['Rate', state(has('rateHz'), s.onChange || s.rateHz === undefined ? `${a.rateHz} Hz` : `${a.rateHz} Hz, ${s.rateHz} Hz required`)],
             ['Used', layout ? `${usage(layout).assigned} of ${layout.total} ${unit}s` : undefined],
             [`Load of ${a.bus}`, bus.bitRate && after ? `${loadText(before.pct)} to ${loadText(after.pct)}${bus.loadLimitPct ? `, limit ${bus.loadLimitPct}%` : ', no limit set'}` : undefined],
           ]} />

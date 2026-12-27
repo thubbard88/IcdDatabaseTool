@@ -156,9 +156,9 @@ describe('with descriptions', () => {
     d = rows(p);
     const m = d.messages.find((x) => x.publisher === lru('ADAHRS-L').id && x.definition === output.definition)!;
     expect(publishOnPage(d, m.id, lru('ADAHRS-C').id)).toBe(true);
-    expect(setOnPage(p, d, m.id, 'ADAHRS-C', 'P')).toBe('ADAHRS-C publishes it on its own page, as its description has the output.');
+    expect(setOnPage(p, d, m.id, 'ADAHRS-C', 'P')).toBe('ADAHRS-C sends it on its own page, as its description says that it sends it.');
     open(p, 'devices', 'ADAHRS-C');
-    expect(has('button', 'Publish Attitude')).toBe(true);
+    expect(has('button', 'Send Attitude')).toBe(true);
   });
 
   it('sets an ID that one LRU has of its own on its page, and Messages only shows it', () => {

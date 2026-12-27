@@ -40,7 +40,7 @@ function patternOf(p: Project, c: Column, row: ValueRow, signal: Signal): Candid
   const use = softwareFor(p, signal.id).find((u) => u.device === row.device && u.messages.some((m) => m.id === row.messages[0].id));
   if (!use) return undefined;
   // This value alone: what the LRU also sends of the signal is not what it receives.
-  const own = { ...use, mapping: undefined, messages: row.messages, roles: [row.role === 'Sends' ? 'Publishes' as const : 'Receives' as const] };
+  const own = { ...use, mapping: undefined, messages: row.messages, roles: [row.role === 'Sends' ? 'Sends' as const : 'Receives' as const] };
   const s = suggestFor(p, signal.id, new Set(), [own])[0];
   if (c.fields[0].key === 'simulation') return s?.simulation ? { row, path: s.simulation, why: 'The usual name of a simulation signal: sender, signal and unit.' } : undefined;
   return s?.variable ? { row, path: s.variable, type: s.type, why: `The usual pattern: ${row.role === 'Sends' ? 'the LRU' : 'the sender'}, ${row.role === 'Sends' ? 'out' : 'in'}, the signal and its unit.` } : undefined;
@@ -109,7 +109,7 @@ export function suggestions(p: Project, c: Column, device: string): Suggestions 
     const named = siblings.find((x) => nameAt(p, c, x.on));
     const example = named ? `${nameAt(p, c, named.on)} is its name by ${named.where ?? named.on.bus}.` : undefined;
     if (first) out.rows.push({ row, ...(where ? { where } : {}), ...(example ? { example } : {}), candidates: [keeping(first), ...more.map(keeping)] });
-    else out.none.push({ what: spot.text, why: example ?? 'No name can be made while a message has more than one publisher, and nothing else names it.' });
+    else out.none.push({ what: spot.text, why: example ?? 'No name can be made while a message has more than one sender, and nothing else names it.' });
   }
   return out;
 }

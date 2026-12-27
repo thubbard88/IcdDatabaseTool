@@ -14,9 +14,9 @@ export function Overview({ description: x, revision: r, sent, onRevision }: { de
       <Panel title="Part" note="The hardware">
         {x.type ? (
           <KeyValue rows={[['Name', x.type.name || undefined], ['Manufacturer', x.type.manufacturer || undefined], ['Part number', x.type.partNumber || undefined], ['Hardware revision', x.type.revision || undefined], ['LRU type', <span className="mono">{x.type.id}</span>]]} />
-        ) : <p className="muted">The specification names no hardware that is in the project.</p>}
+        ) : <p className="muted">The description names no hardware that is in the project.</p>}
       </Panel>
-      <Panel title="Specification" note="What it sends and needs">
+      <Panel title="Description" note="What it sends and needs">
         {r ? (
           <div className="stack">
             {x.owner!.revisions.length > 1 && <ChipGroup label="Revision" value={r.id} onChange={onRevision} options={x.owner!.revisions.map((y) => ({ value: y.id, label: y.label }))} />}

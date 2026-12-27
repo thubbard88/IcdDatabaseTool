@@ -207,10 +207,10 @@ export class Find {
   }
 
   async publishedBy(): Promise<void> {
-    await this.device('Show Messages Published by LRU', (p) => {
+    await this.device('Show Messages Sent by LRU', (p) => {
       const count = new Map<string, number>();
       for (const m of p.messages) for (const d of publishersOf(p, m)) count.set(d, (count.get(d) ?? 0) + 1);
-      return (d) => `publishes ${plural(count.get(d.id) ?? 0, 'message')}`;
+      return (d) => `sends ${plural(count.get(d.id) ?? 0, 'message')}`;
     }, (e) => ({ ...e.place, target: { show: 'published' } }));
   }
 
@@ -230,7 +230,7 @@ export class Find {
     await this.device('Combine LRUs: LRU to start from', (p) => {
       const count = new Map<string, number>();
       for (const m of p.messages) for (const d of publishersOf(p, m)) count.set(d, (count.get(d) ?? 0) + 1);
-      return (d) => `publishes ${plural(count.get(d.id) ?? 0, 'message')} · ${typeOf(p, d)?.name ?? 'no LRU type'}`;
+      return (d) => `sends ${plural(count.get(d.id) ?? 0, 'message')} · ${typeOf(p, d)?.name ?? 'no LRU type'}`;
     }, (e) => ({ screen: 'devices', param: 'combine:lrus', target: { show: 'new', device: e.id } }));
   }
 

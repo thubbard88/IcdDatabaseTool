@@ -101,12 +101,16 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
           {fixedName === undefined ? text('name', 'Name', 'For example [Calibrated Airspeed]. Brackets are added for you.') : (
             <div className="field"><span>Name</span><div className="readonly">{fixedName}</div><span className="new-signal-note muted">A replacement keeps the name.</span></div>
           )}
-          <label className="field">
-            <span>Type</span>
-            <select value={form.type} autoFocus={fixedName !== undefined} onChange={(e) => set({ type: e.target.value as Signal['type'] })}>
-              {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
-          </label>
+          <div className="field">
+            <label className="field">
+              <span>Type</span>
+              <select value={form.type} autoFocus={fixedName !== undefined} onChange={(e) => set({ type: e.target.value as Signal['type'] })} {...control('type')}>
+                {!form.type && <option value="">Choose</option>}
+                {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </select>
+            </label>
+            {note('type')}
+          </div>
         </div>
         {isNumeric(form.type) && (
           <div className="new-signal-grid">
@@ -165,7 +169,7 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
           </label>
           {form.update === 'periodic' && text('rateHz', 'Required rate (Hz)')}
           {text('latencyMs', 'Specified delay (ms)', wait ? <span className="warn">{wait}</span> : DELAY_HELP)}
-          {text('endToEndMs', 'End-to-end limit (ms)', 'Optional. Longest time from a new value at the publisher to its use at a receiver, the bus and the receiver included')}
+          {text('endToEndMs', 'End-to-end limit (ms)', 'Optional. Longest time from a new value at the sender to its use at a receiver, the bus and the receiver included')}
           {isNumeric(form.type) && text('bandwidthHz', 'Bandwidth (Hz)')}
           {isNumeric(form.type) && text('maxRate', `Fastest change (${perSecond(form.unit)})`, MAX_RATE_HELP)}
           {isNumeric(form.type) && text('accuracy', 'Accuracy, plus or minus', 'Largest error allowed at a receiver')}

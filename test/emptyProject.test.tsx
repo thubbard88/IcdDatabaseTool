@@ -139,8 +139,8 @@ describe('an empty project', () => {
     const box = name.closest('details')!;
     expect(box.open).toBe(true);
     fireEvent.change(name, { target: { value: 'ADC-1' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Add as publisher' }));
-    expect((screen.getByLabelText('Publisher') as HTMLSelectElement).value).toBe('ADC-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Add as sender' }));
+    expect((screen.getByLabelText('Sender') as HTMLSelectElement).value).toBe('ADC-1');
     expect(box.open).toBe(true);
     act(endDraft);
   });

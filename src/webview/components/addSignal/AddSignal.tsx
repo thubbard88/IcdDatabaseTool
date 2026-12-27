@@ -21,8 +21,8 @@ import { EditsPanel, FindingsPanel } from '../guided/ReviewParts';
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
   1: ['Define the signal', 'What the value means, how finely it is known and how often it is needed. How it is sent comes later.'],
-  2: ['Choose the message', 'Which message carries it, which LRU publishes that message and which receive it.'],
-  3: ['Check the physical route', 'Whether the publisher can reach each receiver over a bus. Define only what is missing.'],
+  2: ['Choose the message', 'Which message carries it, which LRU sends that message and which receive it.'],
+  3: ['Check the physical route', 'Whether the sender can reach each receiver over a bus. Define only what is missing.'],
   4: ['Assign it to a frame', 'Where the value sits on each bus, and how it is encoded.'],
   5: ['Review and apply', 'What changes, and what it does to delay, load and the other signals.'],
 };

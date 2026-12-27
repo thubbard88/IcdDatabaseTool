@@ -25,7 +25,7 @@ const opened = (box: HTMLSelectElement, typed = ''): Open => {
 };
 
 function narrowed(o: Open, typed: string): Open {
-  const found = startingWith(o.rows.map((r) => r.text), typed);
+  const found = startingWith(o.rows.map((r) => r.text), typed, (i) => o.rows[i].option.value !== '');
   const at = typed.trim() ? found.findIndex((i) => !o.rows[i].disabled) : found.findIndex((i) => o.rows[i].option.selected);
   return { ...o, typed, found, at: Math.max(0, at) };
 }

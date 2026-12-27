@@ -330,7 +330,7 @@ export function Sends({ view, revision, type, place, sent, onAdd, onEdit, onRevi
   const entry = !!onAdd && ports.some((x) => takesWords(x) || takesFrames(x));
   // A port that cannot send is named too, so that it is not looked for.
   const receiveOnly = !narrowed && type && all.filter((x) => x.direction === 'Receive').map((port) => (
-    <p key={port.id} className="muted">{port.id} only receives.<Editing> <Go to="descriptions" target={{ type: type.id }}>Edit ports</Go> to send through it.</Editing></p>
+    <div key={port.id} className="muted">{port.id} only receives.<Editing> <Go to="descriptions" target={{ type: type.id }}>Edit ports</Go> to send through it.</Editing></div>
   ));
   if (!sent.length && !entry) return <Panel title="Sends"><p className="muted">It sends nothing yet.</p>{receiveOnly}</Panel>;
   const nowhere = shown.filter((b) => !b.port);
@@ -345,7 +345,7 @@ export function Sends({ view, revision, type, place, sent, onAdd, onEdit, onRevi
       <Panel title="Sends" note="By port, then word or frame, then signal">
         <div className="stack" ref={rowsArea}>
           <p aria-live="polite" className={tabled ? 'ok' : 'sr-only'}>{tabled}</p>
-          {!revision && <p>So far only the part and its ports are described. <Editing><button type="button" className="sig-link" onClick={onDescribe}>Say what it sends and needs</button></Editing></p>}
+          {!revision && <div>So far only the part and its ports are described. <Editing><button type="button" className="sig-link" onClick={onDescribe}>Say what it sends and needs</button></Editing></div>}
           {entry && released && <p id="desc-sends-released" className="muted">Revision {revision.label} is released and cannot be changed. Make a new revision under Revisions. <button type="button" className="sig-link" onClick={onRevisions}>Open Revisions</button></p>}
           {sent.length > 0 && (
             <Finding looking={looking} onChange={setLooking} said={said} protocols={[...new Set(ports.map((x) => x.protocol))]} directions={[...new Set(ports.map((x) => x.direction ?? UNSTATED))]}>

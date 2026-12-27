@@ -32,7 +32,7 @@ export function inputsFor(d: InstanceDesign, { messageId, device }: RoleAt): { f
     return { free, why: `${name} has no need for ${nameOf(d, messageId)}.${own ? ` Its description is ${own.name} ${own.label}.` : ''}` };
   }
   const taken = accepting.map((i) => `${i.name} reads ${sourcesOf(i).map((s) => { const m = messageOf(d, s.messageId); return m ? messageLabel(d, m) : s.messageId; }).join(', ')}`);
-  return { free, why: `Every need of ${name} for it has a source: ${taken.join('; ')}. A need takes one source, so end that subscription first.` };
+  return { free, why: `Every need of ${name} for it has a source: ${taken.join('; ')}. A need takes one source, so stop receiving from that one first.` };
 }
 
 /** Whether a role can be set at once, needs an answer first, or cannot be set. */
@@ -51,9 +51,9 @@ function ownProblem(d: InstanceDesign, { messageId, device }: RoleAt): string | 
   const definition = messageOf(d, messageId)!.definition;
   const name = deviceName(d, device);
   const there = d.messages.find((m) => m.publisher === device && m.definition === definition);
-  if (there) return `${name} publishes its own already, ${there.id}.`;
+  if (there) return `${name} sends its own already, ${there.id}.`;
   const own = interfaceRevision(d, deviceOf(d, device)?.interfaceRevision);
-  return own && !own.outputs.some((o) => o.definition === definition) ? `${name} publishes what its description says, and ${own.name} ${own.label} has no output ${nameOf(d, messageId)}.` : undefined;
+  return own && !own.outputs.some((o) => o.definition === definition) ? `${name} sends what its description says, and ${own.name} ${own.label} does not send ${nameOf(d, messageId)}.` : undefined;
 }
 
 export function stepFor(d: InstanceDesign, at: RoleAt, role: Role): Step {
@@ -61,7 +61,7 @@ export function stepFor(d: InstanceDesign, at: RoleAt, role: Role): Step {
   if (role === 'P' && m?.publisher !== undefined && m.publisher !== at.device) {
     const why = ownProblem(d, at);
     const publisher = deviceName(d, m.publisher);
-    return why ? { kind: 'refused', why: `${publisher} publishes it, and a published message has one publisher. ${why}` } : { kind: 'own', publisher };
+    return why ? { kind: 'refused', why: `${publisher} sends it, and a sent message has one sender. ${why}` } : { kind: 'own', publisher };
   }
   if (role === 'P' && m?.publishersToSettle?.length) return { kind: 'several', publishers: m.publishersToSettle.map((x) => deviceName(d, x)) };
   if (role === 'S' && m?.publisher !== at.device && deviceOf(d, at.device)?.interfaceRevision !== undefined) {
@@ -86,9 +86,9 @@ function put(d: InstanceDesign, at: RoleAt, role: Role, input?: string): string 
 
   if (role === 'P') {
     if (publishes) return undefined;
-    if (m.publisher !== undefined) return `${messageLabel(d, m)} has a publisher already, and takes one.`;
-    if (m.publishersToSettle?.length) return `${messageLabel(d, m)} has several publishers. Take the role from all but one of them.`;
-    if (pinned) return `${name} publishes what its description says.`;
+    if (m.publisher !== undefined) return `${messageLabel(d, m)} has a sender already, and takes one.`;
+    if (m.publishersToSettle?.length) return `${messageLabel(d, m)} has several senders. Take the role from all but one of them.`;
+    if (pinned) return `${name} sends what its description says.`;
     const { publishersToSettle: _none, ...rest } = m;
     d.messages[place] = { ...rest, publisher: device };
     d.subscriptions = others;
@@ -96,7 +96,7 @@ function put(d: InstanceDesign, at: RoleAt, role: Role, input?: string): string 
   }
 
   if (publishes) {
-    if (outputOf(d, m)?.required && m.publisher === device) return `The description of ${name} requires that it publishes this.`;
+    if (outputOf(d, m)?.required && m.publisher === device) return `The description of ${name} requires that it sends this.`;
     const { publisher: _was, output: _of, publishersToSettle, ...rest } = m;
     const left = publishersToSettle?.filter((x) => x !== device) ?? [];
     d.messages[place] = { ...rest, ...(left.length === 1 ? { publisher: left[0] } : left.length ? { publishersToSettle: left } : {}) };

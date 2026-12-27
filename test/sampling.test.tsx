@@ -147,7 +147,7 @@ describe('sampling on screen', () => {
     expect(row.textContent).toContain('20.0 ms / 20.0 ms');
     expect(row.textContent).toMatch(/over/);
     const how = screen.getByRole('heading', { name: 'How it is computed' }).closest('section')!;
-    expect(how.textContent).toMatch(/Assumptions\. Publisher and receiver clocks are not synchronised/);
+    expect(how.textContent).toMatch(/Assumptions\. Sender and receiver clocks are not synchronised/);
     expect(how.querySelectorAll('.katex').length).toBeGreaterThan(5);
   });
 

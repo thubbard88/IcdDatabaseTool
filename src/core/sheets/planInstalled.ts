@@ -193,7 +193,7 @@ export function wayOf(pl: Planner, r: Rec, messageId: string, id: string, was: R
   return { ...(port ? { port } : {}), ...(encoding ? { encoding } : {}) };
 }
 function portOf(device: { id: string; ports: { id?: string; name: string }[] } | undefined, text: string): { is: string } | { problem: string } {
-  if (!device) return { problem: 'nobody publishes the message' };
+  if (!device) return { problem: 'nobody sends the message' };
   const hits = device.ports.filter((x) => x.name.toLowerCase() === text.toLowerCase());
   const one = hits.length === 1 ? hits[0] : device.ports.find((x) => x.id === text);
   return one?.id === undefined ? { problem: `${device.id} has ${hits.length ? 'several ports' : 'no port'} of this name` } : { is: one.id };

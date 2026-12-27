@@ -31,7 +31,7 @@ export function ConfirmRole({ project, cell, role, name = messageById(project, c
 }
 
 const rank = (r: BulkRow) => (!r.why ? 0 : r.same ? 2 : 1);
-const NOW: Record<Role, string> = { '': 'None', P: 'Publish', S: 'Receive' };
+const NOW: Record<Role, string> = { '': 'None', P: 'Send', S: 'Receive' };
 
 /** Sets one role on all selected cells, after showing each of them and what becomes of it. */
 export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, plan, nameOf = (r) => r.name, onApply, onCancel }: {

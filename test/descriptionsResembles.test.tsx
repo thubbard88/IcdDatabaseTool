@@ -52,6 +52,7 @@ function word(label: string, name: string, more: { unit?: string; min?: string; 
   set('Label, octal', label);
   set('Rate (Hz)', w.rate);
   set('Name of the new signal', name);
+  set('Type', 'float');
   set('Unit, if it has one', w.unit);
   set('Minimum', w.min);
   set('Maximum', w.max);
@@ -159,7 +160,7 @@ describe('a signal that resembles the typed one', () => {
     set('Frame ID', '0x18F');
     set('Rate (Hz)', '50');
     const fill = (i: number, name: string, start: string) => {
-      set('Name of the new signal', name, i);
+      set('Name of the new signal', name, i); set('Type', 'float', i);
       set('Minimum', '0', i); set('Maximum', '100', i); set('Start bit, from 0', start, i); set('Length in bits', '16', i); set('Scale, per count', '1', i);
     };
     fill(0, 'Air speed', '0');
@@ -177,6 +178,7 @@ describe('a signal that resembles the typed one', () => {
     set('Frame ID', '0x190');
     set('Rate (Hz)', '50');
     set('Name of the new signal', 'Pitch');
+    set('Type', 'float');
     set('Start bit, from 0', '0');
     fireEvent.click(button('Add another signal to this frame'));
     fill(0, 'Pitch', '0');
@@ -232,7 +234,7 @@ describe('what is listed', () => {
 
   it('judges a step and a rate by whether what is typed serves what the signal asks', () => {
     const s = signal('X', { unit: 'kt', resolution: '0.5', rateHz: 20, min: 0, max: 10 });
-    const of = (rate: string, step: string) => meaningRows(s, { ...emptyForm(), unit: 'kt', min: '0', max: '10' }, '', rate, step).filter((x) => x.label === 'Step sent' || x.label === 'Rate sent').map((x) => [x.verdict, x.said]);
+    const of = (rate: string, step: string) => meaningRows(s, { ...emptyForm(), type: 'float' as const, unit: 'kt', min: '0', max: '10' }, '', rate, step).filter((x) => x.label === 'Step sent' || x.label === 'Rate sent').map((x) => [x.verdict, x.said]);
     expect(of('40', '0.25')).toEqual([['same', 'Fine enough'], ['same', 'Fast enough']]);
     expect(of('10', '1')).toEqual([['differs', 'Differs: the step typed is coarser'], ['differs', 'Differs: too slow']]);
     expect(of('', '')).toEqual([['none', 'Not compared'], ['none', 'Not compared']]);

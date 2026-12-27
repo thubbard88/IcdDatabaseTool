@@ -50,7 +50,7 @@ describe('the job that took 45 clicks', () => {
   it('names the other LRUs of shared hardware, and asks nothing new of them', () => {
     const { plan, after, id } = made({ altimeters: 2 }, 'FCC-A', ['RA-1'], 'CAN-B', (t) => t.command);
     expect(plan.also).toContain('Port CAN1 of Radio altimeter: from Transmit to Bidirectional. RA-2 is of this hardware too.');
-    expect(plan.also).toContain('Radio altimeter 1.0 needs FCC_RA_Cmd 1.0 at CAN1. It is optional, as RA-2 has this specification too.');
+    expect(plan.also).toContain('Radio altimeter 1.0 needs FCC_RA_Cmd 1.0 at CAN1. It is optional, as RA-2 has this description too.');
     expect(after.subscriptions.map((s) => s.device)).toEqual([id('RA-1')]);
   });
   it('serves two receivers of one specification with one need', () => {
@@ -92,14 +92,14 @@ describe('a released specification', () => {
 describe('an LRU that is installed without a specification', () => {
   it('is put on the one of its hardware where all it has fits', () => {
     const { plan, after, id } = made({ fccDescribed: true }, 'FCC-A', ['RA-1'], 'CAN-B', (t) => t.command);
-    expect(plan.also).toContain('FCC-A is put on Flight control computer 1.0, the specification of its hardware.');
+    expect(plan.also).toContain('FCC-A is put on Flight control computer 1.0, the description of its hardware.');
     const own = after.interfaces.find((x) => x.revisions[0].name === 'Flight control computer')!.revisions[0];
     expect(after.devices.map((x) => [x.name, x.interfaceRevision === own.id]).filter(([, on]) => on)).toEqual([['FCC-A', true]]);
     expect(after.messages.filter((m) => m.publisher === id('FCC-A'))).toMatchObject([{ output: own.outputs[0].id }]);
   });
   it('stays without where its other messages would fall outside, and still sends', () => {
     const { plan, after, id } = made({ fccDescribed: true, fccSends: true }, 'FCC-A', ['RA-1'], 'CAN-B', (t) => t.command);
-    expect(plan.also).toContain('FCC-A stays without a specification: 1 of the messages it has does not fit Flight control computer 1.0.');
+    expect(plan.also).toContain('FCC-A stays without a description: 1 of the messages it has does not fit Flight control computer 1.0.');
     expect(after.devices.find((x) => x.id === id('FCC-A'))!.interfaceRevision).toBeUndefined();
   });
 });

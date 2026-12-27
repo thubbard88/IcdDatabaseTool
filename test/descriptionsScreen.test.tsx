@@ -133,7 +133,7 @@ describe('editing what there is', () => {
     const p = described();
     p.records!.interfaces[0].revisions[0].state = 'released';
     open(p);
-    press('Change the specification, under Revisions');
+    press('Change the description, under Revisions');
     expect(screen.queryByRole('button', { name: /^Edit 1/ })).toBeNull();
     expect(screen.getByRole('button', { name: /^New revision from/ })).toBeTruthy();
   });

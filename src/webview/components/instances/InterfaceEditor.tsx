@@ -152,7 +152,10 @@ function RevisionOptions({ design, without = [] }: { design: InstanceDesign; wit
 }
 
 const Required = ({ value, onChange }: { value: boolean; onChange: (on: boolean) => void }) => (
-  <label className="inst-tick"><input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /><span>Required</span></label>
+  <>
+    <label className="inst-tick"><input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /><span>Required</span></label>
+    <span className="muted">Ticked is the usual choice.</span>
+  </>
 );
 
 function OutputForm({ design, at, value: o, ports, onChange, onRemove }: { design: InstanceDesign; at: number; value: InterfaceOutput; ports: PortType[]; onChange: (o: InterfaceOutput) => void; onRemove: () => void }) {

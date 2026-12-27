@@ -118,7 +118,7 @@ export function copyPlan(p: Project, c: Column, { device, like, find, replace, o
     const fit = placed.filter((x) => alikePaths(p, there!, from.on, here!, x.on));
     if (!fit.length) {
       leave(!same.length ? `${device} does not ${verb(from.row)} it.`
-        : !placed.length ? (from.row.role === 'Sends' ? `${device} sends it by another output of the description.` : `${device} does not receive it for the need ${list(places.map((x) => inputName(p, like, x)))}.`)
+        : !placed.length ? (from.row.role === 'Sends' ? `${device} sends it as another message of the description.` : `${device} does not receive it for the need ${list(places.map((x) => inputName(p, like, x)))}.`)
           : `${device} has no path like this one: none in the same frame with a port of the same kind.`);
     } else if (fit.length > 1) {
       const froms = new Set(fit.map((x) => x.row.from ?? 'itself'));

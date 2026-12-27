@@ -123,12 +123,12 @@ function checkRoute(p: Project, v: Value, on: (name: string) => boolean, add: Ad
   const cell = { record: v.subscription, lru: v.lru, signal: v.signal.id, subscription: v.subscription };
   const what = `${v.device.id} receives ${v.signal.name} in ${message.name}`;
   if (!route.named.length) {
-    add({ code: 'no-publisher', level, ...cell, message: `${what}, which nobody publishes. Choose its publisher in Routing.` });
+    add({ code: 'no-publisher', level, ...cell, message: `${what}, which nobody sends. Choose its sender in Routing.` });
     return;
   }
   // Those that are on; where none is, all of them.
   const from = [...(route.sources.length ? route.sources : route.named)].sort().join(' and ');
-  if (route.sources.length > 1) add({ code: 'publisher-not-settled', level: 'error', ...cell, message: `${what}, which ${from} publish. Keep one of them in Routing, or turn the others off in the configuration.` });
+  if (route.sources.length > 1) add({ code: 'publisher-not-settled', level: 'error', ...cell, message: `${what}, which ${from} send. Keep one of them in Routing, or turn the others off in the configuration.` });
   if (!route.sources.length) {
     add({ code: 'source-off', level, ...cell, message: `${what} from ${from}, which is off. Turn it on in the configuration, or turn ${v.device.id} off.` });
     return;

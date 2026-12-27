@@ -191,7 +191,7 @@ describe('each diagnostic', () => {
     });
     it('is the error with both on, and source-off with both off', () => {
       const both = run(q, data({}));
-      expect(one(both, 'publisher-not-settled', 'error').message).toContain('which ADAHRS-C and ADAHRS-L publish');
+      expect(one(both, 'publisher-not-settled', 'error').message).toContain('which ADAHRS-C and ADAHRS-L send');
       expect(both.deliveries.map((x) => x.publisher)).toEqual(both.deliveries.map(() => undefined));
       const none = run(q, data({ [ADL]: 'off', [ADC]: 'off' }));
       expect([of(none, 'publisher-not-settled'), of(none, 'source-off').length, none.deliveries]).toEqual([[], 2, []]);
@@ -199,7 +199,7 @@ describe('each diagnostic', () => {
     it('names those that are on, where two of three are', () => {
       const three = redo(airData({ sources: 3 }), (x) => ({ ...x, roles: { ...x.roles, 'ICD-MSG-0001': { 'ADAHRS-L': 'P', 'ADAHRS-C': 'P', 'ADAHRS-R': 'P', 'FCC-A': 'S' } } }));
       const message = of(run(three, data({ [ADR]: 'off' })), 'publisher-not-settled')[0].message;
-      expect(message).toContain('which ADAHRS-C and ADAHRS-L publish');
+      expect(message).toContain('which ADAHRS-C and ADAHRS-L send');
     });
   });
   it('source-off', () => expect(one(run(p, data({ [ADL]: 'off' })), 'source-off', 'error')).toMatchObject({ lru: FCCA }));

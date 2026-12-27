@@ -550,10 +550,10 @@ export function routing(pl: Planner) {
     const mine = devices.map((d) => (d as { is: string }).is);
     const others = Object.keys(row).filter((d) => row[d] === 'P' && !mine.includes(d));
     if (role === 'P' && others.length && mine.some((d) => row[d] !== 'P')) {
-      const choice = pl.ask(r, 'publisher', `${messageById(pl.q, id)!.name} is published by ${list(others)}, and the file says ${list(mine)}`, [
-        { value: 'take', label: 'Take the publisher of the file in its place' }, { value: 'keep', label: 'Keep the publisher there is' }]);
+      const choice = pl.ask(r, 'publisher', `${messageById(pl.q, id)!.name} is sent by ${list(others)}, and the file says ${list(mine)}`, [
+        { value: 'take', label: 'Take the sender of the file in its place' }, { value: 'keep', label: 'Keep the sender there is' }]);
       if (choice !== 'take') { pl.waiting(r, choice, shown); continue; }
-      for (const d of others) { row[d] = ''; cells[''].push({ messageId: id, device: d }); r.details.push({ text: `${d} does not publish it any more.` }); }
+      for (const d of others) { row[d] = ''; cells[''].push({ messageId: id, device: d }); r.details.push({ text: `${d} does not send it any more.` }); }
     }
     const taken = role === 'S' ? inputs.row(r, id, mine) : [];
     const held = taken.flatMap((x) => { const from = inputs.holder(x); return from ? [{ x, from }] : []; });
@@ -574,7 +574,7 @@ export function routing(pl: Planner) {
     inputs.take(taken);
     const changed = mine.filter((d) => row[d] !== role);
     const had = mine.filter((d) => row[d]);
-    for (const d of changed) { if (row[d]) r.details.push({ text: `${d}: ${row[d] === 'P' ? 'publishes' : 'receives'} → ${role === 'P' ? 'publishes' : 'receives'}` }); row[d] = role; cells[role].push({ messageId: id, device: d }); if (role === 'S') pl.joining.set(`${id}|${d}`, r); }
+    for (const d of changed) { if (row[d]) r.details.push({ text: `${d}: ${row[d] === 'P' ? 'sends' : 'receives'} → ${role === 'P' ? 'sends' : 'receives'}` }); row[d] = role; cells[role].push({ messageId: id, device: d }); if (role === 'S') pl.joining.set(`${id}|${d}`, r); }
     pl.tell(r, !changed.length ? (taken.length ? 'changed' : 'same') : had.length ? 'changed' : 'new', `${called} ${role === 'P' ? 'from' : 'to'} ${list(mine)}${role === 'S' && alike ? pl.sender(id) : ''}`);
   }
   pl.q = subscribe(publish(unsubscribe(pl.q, cells['']), cells.P), cells.S);
