@@ -46,5 +46,5 @@ it('tells locations apart by what they are, not by which object says so', () => 
 
 it('storage names nothing of the webview', () => {
   const folder = join(__dirname, '../src/storage');
-  expect(readdirSync(folder).filter((n) => /from '[^']*webview/.test(readFileSync(join(folder, n), 'utf8')))).toEqual([]);
+  expect(readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter((n) => n.endsWith('.ts') && /from '[^']*webview/.test(readFileSync(join(folder, n), 'utf8')))).toEqual([]);
 });
