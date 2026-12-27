@@ -18,7 +18,7 @@ import { NEEDS_TAKEN } from './protection/needs';
 import { GOVERNED, GOVERNED_FROM, TAKES_DISCRETES, TAKES_LISTS } from './postgresProtection';
 import { RECORDS_FROM, SCHEMA, STEPS, TABLES, TABLES_FORMAT, TABLES_NEEDED } from './postgresTables';
 import { changeByWhole } from './byWhole';
-import { ConflictError, EMPTY, UnreachableError, unknownAccess, type Access, type Changed, type ChangeOptions, type Progress, type ProjectRepository, type Stored as StoredAs, unsure, type Work } from './repository';
+import { ConflictError, EMPTY, UnreachableError, unknownAccess, type Access, type Changed, type ChangeOptions, type Progress, type ProjectRepository, RefusedError, type Stored as StoredAs, unsure, type Work } from './repository';
 
 type Stored = StoredAs<StoredProject>;
 
@@ -53,8 +53,7 @@ export interface PostgresOptions {
 
 /** The database can be reached, but has no tables for the workbench yet, or older ones. */
 export class NotSetUpError extends Error {}
-/** The database does not let this account in. Trying again by itself could lock the account. */
-export class RefusedError extends UnreachableError {}
+export { RefusedError };
 
 /** Why the last event could not be read. What the files of a release say names no server and no account. */
 export function noMark(e: unknown): AuditSaid {

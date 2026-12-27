@@ -2,8 +2,8 @@ import { isIP } from 'node:net';
 // The client itself, not the package's front door: that one looks for a compiled driver, which is not in the package.
 import Client from 'pg/lib/client.js';
 import { serverOf, type DatabaseLocation } from './location';
-import { RefusedError, type Connection } from './postgresRepository';
-import { UnreachableError } from './repository';
+import type { Connection } from './connection';
+import { RefusedError, UnreachableError } from './repository';
 
 /** Connects to a PostgreSQL server with the `pg` driver, encrypted unless the server is this very computer. */
 
