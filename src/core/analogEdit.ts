@@ -4,6 +4,7 @@ import { endKind, unitOf } from './analog';
 import { channelsOf } from './analogPolicy';
 import { attachDevice, busNameProblem, detachDevice, diagramFor } from './busEdit';
 import { nameAdvice } from './codeNames';
+import type { Say } from './instances/hardwareWrite';
 import { editTransmission, stopTransmitting, transmit } from './designEdits';
 import { carriesChannels } from './protocols';
 import { busByName, messageById, publishersOf, severalPublishers, signalById, subscribersOf } from './routing';
@@ -190,20 +191,21 @@ function put(node: Obj, [head, ...rest]: string[], value: unknown): Obj {
   return head in node ? { ...node, [head]: next } : { ...others, [head]: next };
 }
 
-const editChannel = (p: Project, id: string, change: (c: AnalogChannel) => AnalogChannel): Project => {
+const editChannel = (p: Project, id: string, change: (c: AnalogChannel) => AnalogChannel, say?: Say): Project => {
   const r = p.realizations.find((x) => x.channels?.some((c) => c.id === id));
-  return r ? editTransmission(p, r.id, (x) => ({ ...x, channels: x.channels!.map((c) => (c.id === id ? change(c) : c)) })) : p;
+  return r ? editTransmission(p, r.id, (x) => ({ ...x, channels: x.channels!.map((c) => (c.id === id ? change(c) : c)) }), say) : p;
 };
 
 export const endAt = (c: AnalogChannel, side: Side): AnalogChannel | AnalogSourceEnd | AnalogReceiverEnd | undefined =>
   (side === 'channel' ? c : side === 'source' ? c.source : c.receivers.find((r) => receiverSide(r.device) === side));
 
-export const setAnalogField = (p: Project, channelId: string, side: Side, key: string, value: unknown): Project => editChannel(p, channelId, (c) => {
+/** `say` is whom a value of the description is changed for. */
+export const setAnalogField = (p: Project, channelId: string, side: Side, key: string, value: unknown, say?: Say): Project => editChannel(p, channelId, (c) => {
   const set = <T,>(node: T) => put(node as Obj, key.split('.'), value) as T;
   if (side === 'channel') return set(c);
   if (side === 'source') return { ...c, source: set(c.source) };
   return { ...c, receivers: c.receivers.map((r) => (receiverSide(r.device) === side ? set(r) : r)) };
-});
+}, say);
 
 export const setAccuracy = (p: Project, signalId: string, accuracy: number | undefined): Project => ({ ...p, signals: p.signals.map((s) => (s.id === signalId ? put(s as unknown as Obj, ['accuracy'], accuracy) as unknown as Signal : s)) });
 
