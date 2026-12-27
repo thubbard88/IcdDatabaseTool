@@ -3,6 +3,7 @@ import { plainName } from '../../../core/newSignal';
 import { isNumeric } from '../../../core/onWire';
 import { shown, type Grid } from '../../../core/sheets/grid';
 import type { FileRow, ReadRow } from '../../../core/supplier/compare';
+import type { Held } from '../../../core/supplier/held';
 import { takesWords } from '../descriptions/entry';
 import { countsFrom, hasBits, kinds, lineOf, NOTHING, plainUnit, readPaste, type Kind, type Read } from '../descriptions/table/paste';
 import type { Cells as TableCells } from '../descriptions/table/rows';
@@ -22,6 +23,10 @@ export interface SheetRead {
   rows: FileRow[];
   /** Where the bits of the sheet count from. Undefined where it has none. */
   from?: 0 | 1;
+  /** Rows with an ID, a label or a frame ID and no name, as the spreadsheet numbers them. They are not compared. */
+  nameless: number[];
+  /** Headings of columns that have something in them and are not used. */
+  unused: string[];
 }
 
 export const supplierKinds = (words: boolean): [SupplierKind, string][] => {
@@ -45,8 +50,8 @@ function ownColumns(heading: string[], words: boolean): Record<number, SupplierK
   return { ...(id === undefined ? {} : { [id]: 'supplierId' as const }), ...(doc < 0 ? {} : { [doc]: 'doc' as const }) };
 }
 
-/** Undefined where no row of the sheet can be its headings. `mapped`: what a person chose for a column, by its number. */
-export function readSheet(grid: Grid, port: PortType, mapped: Record<number, SupplierKind> = {}, counts?: 0 | 1): SheetRead | undefined {
+/** Undefined where no row of the sheet can be its headings. `mapped`: what a person chose for a column, by its number. `held`: the signals of the port, which show where the bits count from. */
+export function readSheet(grid: Grid, port: PortType, mapped: Record<number, SupplierKind> = {}, counts?: 0 | 1, held: Held[] = []): SheetRead | undefined {
   const words = takesWords(port);
   const wide = Math.max(0, ...grid.rows.map((r) => r.cells.length));
   const own = (heading: string[]): Record<number, SupplierKind> => ({ ...ownColumns(heading, words), ...mapped });
@@ -71,13 +76,13 @@ export function readSheet(grid: Grid, port: PortType, mapped: Record<number, Sup
   const again = heading.join('\n');
   // The headings stand again where the table goes on over a page.
   const body = grid.rows.slice(at + 1).filter((r) => Array.from({ length: wide }, (_, i) => shown(r.cells[i]).trim()).join('\n') !== again);
-  // A row of which only a column that stands aside says something is a remark, and no signal.
-  const aside = (i: number) => kindsOf[i] === 'doc';
+  // A row of which only a column that stands aside says something is a remark or a heading, and no signal. The other reader would leave it out, and all rows below would get the cells of the next one.
+  const aside = (i: number) => kindsOf[i] === 'doc' || kindsOf[i] === 'supplierId';
   const mine = body.filter((r) => r.cells.some((c, i) => !aside(i) && shown(c).trim()));
   const got = read(at, mine, kindsOf);
   const columns: SupplierKind[] = Array.from({ length: wide }, (_, i) => (kindsOf[i] === 'supplierId' || kindsOf[i] === 'doc' ? kindsOf[i] : got.columns[i] ?? 'skip'));
-  const from = counts ?? countsFrom(got);
   const [name, id, doc, order] = (['name', 'supplierId', 'doc', 'order'] as const).map((k) => columns.indexOf(k));
+  const from = counts ?? countedAs(mine.map((r, i) => ({ name: shown(r.cells[name]), line: got.rows[i] })), got, held) ?? countsFrom(got);
   const rows = mine.flatMap((r, i): FileRow[] => {
     const line = [...got.rows[i]];
     const said = (n: number) => { const x = n < 0 ? '' : shown(r.cells[n]).trim(); return NOTHING.test(x) ? '' : x; };
@@ -92,20 +97,50 @@ export function readSheet(grid: Grid, port: PortType, mapped: Record<number, Sup
       const had = seen.get(key);
       if (had) return had;
       const { cells, doubts, notes } = lineOf(line, got, s, from);
+      if (s && !isNumeric(s.type)) {
+        // Tables write 1 and 0 at a flag, which say nothing.
+        if (cells.scale && Number(cells.scale) !== 1) doubts.row ??= `The table has the scale ${cells.scale}, and ${s.name} is not a number. Leave the row out, or define another signal for it.`;
+        delete cells.scale;
+        delete cells.offset;
+      }
+      if (s && isNumeric(s.type) && !s.unit && cells.unit) notes.push(`The sheet has the unit ${cells.unit}. The signal has none.`);
       const unit = cells.unit && s && isNumeric(s.type) && s.unit && plainUnit(cells.unit) !== plainUnit(s.unit) ? cells.unit : undefined;
+      const inOther = unit ? (['scale', 'offset'] as const).filter((k) => cells[k]).map((k) => `${k} ${cells[k]}`) : [];
+      if (inOther.length) notes.push(`Not compared, as it is in ${unit}: ${inOther.join(', ')}.`);
       const next: ReadRow = { cells, doubts: doubts as Record<string, string>, notes: unit ? notes.filter((x) => !x.startsWith('The table has')) : notes, ...(unit ? { unit } : {}) };
       seen.set(key, next);
       return next;
     };
     return [{ key: String(r.n), n: r.n, id: said(id), name: said(name), doc: said(doc), ...(/motorola|big|msb/i.test(byteOrder) ? { order: 'big' as const } : /intel|little|lsb/i.test(byteOrder) ? { order: 'little' as const } : {}), read: readAs }];
   });
-  return { headingRow: top.n, heading, columns, rows, ...(hasBits(got) ? { from } : {}) };
+  const placed = columns.flatMap((k, i) => (['supplierId', 'label', 'address', 'hexId', 'decId'].includes(k) ? [i] : []));
+  const nameless = body.filter((r) => !shown(r.cells[name]).trim() && r.cells.filter((c) => shown(c).trim()).length > 1 && placed.some((i) => shown(r.cells[i]).trim())).map((r) => r.n);
+  const unused = heading.filter((x, i) => x && columns[i] === 'skip' && body.some((r) => shown(r.cells[i]).trim()));
+  return { headingRow: top.n, heading, columns, rows, nameless, unused, ...(hasBits(got) ? { from } : {}) };
+}
+
+/** Where the bits count from, told by the rows that name a signal of the port: most of them have not moved. Undefined where that does not tell. */
+function countedAs(rows: { name: string; line: string[] }[], got: Read, held: Held[]): 0 | 1 | undefined {
+  if (!hasBits(got) || !held.length) return undefined;
+  const by = new Map<string, Held | undefined>();
+  for (const h of held) for (const n of new Set([plainName(h.called), plainName(h.signal.name)])) by.set(n, by.has(n) ? undefined : h);
+  const agree = ([0, 1] as const).map((from) => rows.reduce((n, r) => {
+    const h = by.get(plainName(r.name));
+    if (!h) return n;
+    const { cells } = lineOf(r.line, got, h.signal, from);
+    const first = cells.first ?? cells.start;
+    return n + (first !== undefined && first === (h.cells.first ?? h.cells.start) ? 1 : 0);
+  }, 0));
+  return agree[0] === agree[1] ? undefined : agree[0] > agree[1] ? 0 : 1;
 }
 
 /** The sheet that is most likely meant: the one with most rows that name a signal of the port. */
 export function likelySheet(grids: Grid[], port: PortType, names: string[]): number {
   const known = new Set(names.map(plainName));
   const score = grids.map((g) => readSheet(g, port)?.rows.reduce((n, r) => n + (known.has(plainName(r.name)) ? 2 : 1), 1) ?? 0);
-  const best = Math.max(0, ...score);
-  return best ? score.indexOf(best) : -1;
+  // A hidden sheet is often an older one, so it is only taken where nothing else can be meant.
+  const open = score.map((n, i) => (grids[i].hidden ? 0 : n));
+  const from = open.some((n) => n > 0) ? open : score;
+  const best = Math.max(0, ...from);
+  return best ? from.indexOf(best) : -1;
 }

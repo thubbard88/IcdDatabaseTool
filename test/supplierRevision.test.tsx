@@ -175,3 +175,56 @@ describe('A revised workbook of a supplier', () => {
     expect(within(review()).getByRole('button', { name: 'Change draft 1.0' })).toHaveProperty('disabled', true);
   });
 });
+
+describe('What the sheet has and the comparison does not take', () => {
+  it('is said: other sheets, columns, rows without a name, and another range', async () => {
+    const { p, lines } = fuel(1);
+    await open(p);
+    lines[0].max = '30000';
+    press('Compare with a supplier workbook');
+    const text = csvText(lines).split('\n').map((l, i) => (i === 2 ? `${l},Status` : i > 2 ? `${l},${i === 4 ? 'Deleted' : 'Valid'}` : l)).join('\n');
+    const file = new File([`${text}\nFQ-9,,0x1000,,,,,,,,,,`], 'x.csv');
+    await act(async () => { fireEvent.change(screen.getByLabelText('Choose the workbook'), { target: { files: [file] } }); });
+    await screen.findByRole('table', { name: 'The sheet and the project' });
+    expect(within(review()).getByText(/^Columns that are not used: Status\./)).toBeTruthy();
+    expect(within(review()).getByText('Not compared, as it has no name: row 8.')).toBeTruthy();
+    press('Not taken over 1');
+    expect(row(/Probe 0 of tank 0/).textContent).toContain('The signal keeps 0 to 20000');
+  });
+  it('is said of a port that sends the same message', async () => {
+    const { p, lines } = fuel(1);
+    const two = editRecords(p, (d) => {
+      const next = structuredClone(d);
+      next.deviceTypes![0].ports.push({ ...next.deviceTypes![0].ports[0], id: 'CAN2' });
+      next.interfaces[0].revisions[0].outputs[0].ports.push('CAN2');
+      return { design: next, problems: [], notes: [] };
+    }).project;
+    await open(two);
+    for (const x of lines) x.rate = '20';
+    await act(async () => { press('Compare with a supplier workbook'); });
+    await act(async () => { fireEvent.change(screen.getByLabelText('Choose the workbook'), { target: { files: [new File([csvText(lines)], 'x.csv')] } }); });
+    await screen.findByRole('combobox', { name: 'Port that the sheet is about' });
+    pick('Port that the sheet is about', 'CAN1');
+    expect(await within(review()).findByText(/^CAN2 sends the same messages/)).toBeTruthy();
+  });
+});
+
+describe('A project that changes while the comparison is open', () => {
+  it('keeps the answers, and the draft is made from what is there now', async () => {
+    const { p, lines } = fuel(1);
+    await open(p);
+    lines[0].name = 'Main probe';
+    await choose(lines);
+    pick('What the sheet lists', 'full');
+    pick('What row 4, Main probe, is', heldOn(p, design(), design().interfaces[0].revisions[0], design().deviceTypes![0].ports[0])[0].key);
+    act(() => store.update((q) => ({ ...q, devices: q.devices.map((x) => ({ ...x, title: `${x.title}, moved` })) })));
+    const edited = design();
+    await waitFor(() => expect(within(review()).getByRole('button', { name: 'Make draft revision' })).toHaveProperty('disabled', false), { timeout: 20_000 });
+    press('Make draft revision');
+    expect(design().devices).toEqual(edited.devices);
+    expect(design().definitions[0].revisions[1].encodings[0].frames[0].layout!.fields[0].name).toBe('Main probe');
+    expect(design().interfaces[0].revisions[0]).toEqual(edited.interfaces[0].revisions[0]);
+    act(() => store.undo());
+    expect(design()).toEqual(edited);
+  });
+});

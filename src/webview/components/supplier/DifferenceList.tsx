@@ -93,13 +93,13 @@ const Cell = ({ text }: { text: string }) => <span style={{ overflowWrap: 'anywh
 const Wrongs = ({ of }: { of?: string[] }) => <>{of?.map((x) => <p key={x} className="error" style={{ margin: 0 }}>{x}</p>)}</>;
 
 function FileRowOf({ of: r, wrong, decide }: { of: RowResult; wrong: string[]; decide: Decide }) {
-  const { row, held, uses, how, question, maybe, differences, read } = r;
+  const { row, held, uses, how, question, maybe, instead, differences, read } = r;
   const x: Entry = { key: '', row: r };
   const state = stateOf(x);
   const other = held && held.signal.name.replace(/^\[|\]$/g, '') !== row.name ? held.signal.name : uses ? `uses ${uses.name} of the project` : '';
   const at = [read.cells.label ? `label ${read.cells.label}` : read.cells.address ? `ID ${read.cells.address}` : '', row.id && `supplier ID ${row.id}`].filter(Boolean).join(', ');
-  const options = question?.options ?? (maybe || (r.state === 'out' && !question) ? [{ value: NEW, label: 'It is a new signal' }, ...(maybe ?? []), { value: OUT, label: 'Leave this row out' }] : undefined);
-  const now = r.state === 'out' ? OUT : how === 'person' ? held!.key : r.state === 'new' ? NEW : '';
+  const options = question?.options ?? instead ?? (maybe || (r.state === 'out' && !question) ? [{ value: NEW, label: 'It is a new signal' }, ...(maybe ?? []), { value: OUT, label: 'Leave this row out' }] : undefined);
+  const now = r.state === 'out' ? OUT : how === 'person' ? held!.key : r.state === 'new' ? NEW : instead && held ? held.key : '';
   return (
     <tr role="row">
       <td role="cell" className={`nr-state ${TONE[state] ?? 'muted'}`}>{state}</td>

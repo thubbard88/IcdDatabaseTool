@@ -16,7 +16,7 @@ import { saveFile } from '../../lib/saveFile';
 import type { Brought } from '../../lib/supplier/bring';
 import { makeDraft, takesDraft, type DraftOrder } from '../../lib/supplier/draft';
 import { comparisonCsv } from '../../lib/supplier/list';
-import { portsToCompare } from '../../lib/supplier/ports';
+import { changesToo, leftBehind, portsToCompare } from '../../lib/supplier/ports';
 import { likelySheet, readSheet } from '../../lib/supplier/read';
 import { useOutcome } from '../../model/analysis';
 import { Findings } from '../instances/Findings';
@@ -60,15 +60,19 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
 
   const port = ports.find((x) => x.id === choice.port);
   const grid = file?.grids[choice.sheet];
-  const read = useMemo(() => (grid && port ? readSheet(grid, port, choice.mapped, choice.counts) : undefined), [grid, port, choice.mapped, choice.counts]);
   const held = useMemo(() => (port ? heldOn(project, design, r, port) : []), [project, design, r, port]);
+  const read = useMemo(() => (grid && port ? readSheet(grid, port, choice.mapped, choice.counts, held) : undefined), [grid, port, choice.mapped, choice.counts, held]);
+  const others = useMemo(() => (file && port ? file.grids.flatMap((g, i) => (i !== choice.sheet && readSheet(g, port)?.rows.length ? [g.hidden ? `${g.name} (hidden)` : g.name] : [])) : []), [file, port, choice.sheet]);
   const before = useMemo(() => {
     if (!earlier?.file || !port) return undefined;
     const at = likelySheet(earlier.file.grids, port, held.map((h) => h.called));
-    const rows = at < 0 ? undefined : readSheet(earlier.file.grids[at], port)?.rows;
+    const rows = at < 0 ? undefined : readSheet(earlier.file.grids[at], port, {}, undefined, held)?.rows;
     return idsBefore(held, rows ?? []);
   }, [earlier, port, held]);
   const comparison = useMemo(() => (read && port ? compare(project, port, held, read.rows, decided, before) : undefined), [project, port, held, read, decided, before]);
+
+  const also = useMemo(() => (comparison && port ? changesToo(r, type?.ports ?? [], port, comparison, held) : []), [comparison, port, r, type, held]);
+  const apart = useMemo(() => (comparison && decided.scope === 'partial' ? leftBehind(comparison, held) : []), [comparison, decided.scope, held]);
 
   const source: Source | undefined = file && grid && { document: choice.document, revision: choice.revision, file: file.name, sheet: grid.name, sum: file.sum, date: day };
   const wait = takesDraft(design, r.id);
@@ -101,6 +105,8 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
     const other = x.port !== undefined || x.sheet !== undefined;
     // An answer is about a row of this sheet and a signal of this port.
     if (other) setDecided((y) => ({ ...NONE, scope: y.scope }));
+    // Another reading of the columns or the bits gives other values, so an answer about them does not hold.
+    else if (x.mapped || x.counts !== undefined) setDecided((y) => ({ ...NONE, scope: y.scope }));
     setChoice((y) => (x.port !== undefined ? start(file, x.port) : { ...y, ...x }));
   };
   const apply = () => {
@@ -125,13 +131,15 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
       {file && (
         <SheetChoice file={file} read={read} choice={{ ...choice, output }} scope={decided.scope} ports={ports} outputs={fresh ? outputs.map((o) => ({ ...o, fresh: true })) : []}
           before={earlier && { name: earlier.name, text: earlier.error ?? `${plural(before?.size ?? 0, 'ID')} found in the description.` }}
-          onChoice={choose} onScope={(scope) => setDecided((x) => ({ ...x, scope }))} onBefore={(f) => void open(f, (x) => setEarlier({ name: f.name, file: x }), (error) => setEarlier({ name: f.name, error }))} />
+          others={others} onChoice={choose} onScope={(scope) => setDecided((x) => ({ ...x, scope }))} onBefore={(f) => void open(f, (x) => setEarlier({ name: f.name, file: x }), (error) => setEarlier({ name: f.name, error }))} />
       )}
       {file && port && !read && <p role="status" className="error">No row of this sheet can be its headings. It needs a column with the names of the signals and one with their {port.protocol === 'ARINC 429' ? 'labels' : 'frame IDs'}.</p>}
       {comparison && read && file && grid && (
         <>
           <p role="status">{plural(read.rows.length, 'row')} in the sheet, {plural(held.length, 'signal')} on {port!.id}.{decided.scope === 'partial' && comparison.unlisted > 0 && ` ${plural(comparison.unlisted, 'signal')} ${comparison.unlisted === 1 ? 'is' : 'are'} not in the sheet and ${comparison.unlisted === 1 ? 'stays' : 'stay'}.`}</p>
           {again ? <p role="status" className="ok">Nothing differs, and {r.label} names this sheet already. There is nothing to apply.</p> : ready && !comparison.differs ? <p role="status">Nothing differs. A draft would only name this document.</p> : null}
+          {also.length > 0 && <p className="warn">{list(also)} {also.length === 1 ? 'sends' : 'send'} the same messages. What you take from the sheet changes there too.</p>}
+          {apart.length > 0 && <p className="warn">{list(apart.length > NAMED ? [...apart.slice(0, NAMED), `${apart.length - NAMED} more`] : apart)}: only {apart.length === 1 ? 'this signal gets' : 'these signals get'} another {port!.protocol === 'ARINC 429' ? 'label' : 'ID'}. The others of the same {port!.protocol === 'ARINC 429' ? 'word' : 'frame'} are not in the sheet and stay where they are.</p>}
           <DifferenceList comparison={comparison} wrong={trial?.wrong ?? []} decide={setDecided} />
           <p className="muted">What the aircraft requires of a signal stays as it is: its range, rate, resolution, accuracy and unit. The project has no place for the row and the ID of the supplier, so save the comparison beside the workbook. <UntilChecked><button type="button" className="btn" onClick={() => saveFile(`${file.name.replace(/\.[^.]*$/, '')}-comparison.csv`, comparisonCsv(comparison, { ...source!, port: port!.id }))}>Save the comparison…</button></UntilChecked></p>
         </>

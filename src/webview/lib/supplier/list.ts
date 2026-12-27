@@ -6,9 +6,9 @@ import type { Held } from '../../../core/supplier/held';
 /** The differences as one list: rows of the sheet, and signals that it does not list. */
 
 export type Entry = { key: string; row: RowResult; gone?: undefined } | { key: string; gone: Gone; row?: undefined };
-export const FILTERS = ['settle', 'rename', 'encoding', 'rate', 'documentation', 'new', 'gone', 'kept', 'same', 'all'] as const;
+export const FILTERS = ['settle', 'rename', 'encoding', 'rate', 'documentation', 'new', 'gone', 'kept', 'noted', 'same', 'all'] as const;
 export type Filter = (typeof FILTERS)[number];
-export const FILTER: Record<Filter, string> = { settle: 'To settle', rename: 'Renamed', encoding: 'Encoding', rate: 'Rate', documentation: 'Text', new: 'New', gone: 'Not listed', kept: 'Kept', same: 'No change', all: 'All' };
+export const FILTER: Record<Filter, string> = { settle: 'To settle', rename: 'Renamed', encoding: 'Encoding', rate: 'Rate', documentation: 'Text', new: 'New', gone: 'Not listed', kept: 'Kept', noted: 'Not taken over', same: 'No change', all: 'All' };
 /** Those of which many can be answered at once by keeping or taking a value. */
 export const BY_VALUE: Filter[] = ['rename', 'encoding', 'rate', 'documentation'];
 
@@ -21,6 +21,7 @@ export function isIn(x: Entry, f: Filter, wrong: ReadonlySet<string>): boolean {
   const { state, question, differences, row, held } = x.row;
   if (f === 'settle') return !!question || differences.some((d) => d.is === 'open' || (d.cannot && !d.earlier)) || wrong.has(row.key) || (!!held && wrong.has(held.key));
   if (f === 'new' || f === 'same') return state === f || (f === 'same' && (state === 'repeat' || state === 'out'));
+  if (f === 'noted') return x.row.read.notes.length > 0;
   if (f === 'kept') return differences.some((d) => d.is === 'keep');
   return f !== 'gone' && differences.some((d) => kindOf(d.field) === f && d.field !== 'deviation' && !d.earlier);
 }

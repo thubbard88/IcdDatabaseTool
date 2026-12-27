@@ -20,7 +20,14 @@ The first rule that finds a signal of this port decides. The review shows for ea
 | 4 | at the same label or ID and the same bits, under another name | **a person**: renamed, or another signal |
 | 5 | none of these: new | the program, and shown as new |
 
-These also wait for a person: an ID and a name that lead to two signals, two rows that differ and lead to one signal, and a name that is at several places of the port. Two rows that say the same count as one. The order of the rows never counts. Until all is settled, nothing can be applied.
+These also wait for a person: an ID and a name that lead to two signals, two rows that differ and lead to one signal, and a name that is at several places of the port or is that of two signals. So do these, where the place (label or ID, and bits) is another one too:
+
+- an ID that is the number of the signal here or in a package, without the namespace of the package,
+- an ID that is only a number in the workbook before, as it may count the rows,
+- a name that had another supplier ID in the workbook before,
+- the name in the project of a signal that the supplier calls something else.
+
+Where an ID led to a signal of another name, the row can still be given another answer. Two rows that say the same count as one. The order of the rows never counts. Until all is settled, nothing can be applied.
 
 A project cannot keep the ID that a supplier gives a parameter (section 4). So rule 2 needs the earlier file, and without it a parameter that got another name *and* another place shows as one new and one missing signal. The person can say that the new row is the missing signal.
 
@@ -29,6 +36,8 @@ A project cannot keep the ID that a supplier gives a parameter (section 4). So r
 - **Partial sheet or full replacement** is asked, and nothing is chosen at first. A partial sheet says nothing about what it does not list. In a full replacement each signal that is not listed is a *possible removal*, and a person says for each, or for all, whether it goes or stays.
 - **Rename.** The signal belongs to the aircraft and keeps its name. The field in the word gets the supplier's name. The next workbook finds it by that name.
 - **Encoding and rate**: label or ID, SDI, SSM, bits, scale, offset, rate. Taken into the draft by the rules of the forms for one word or frame, unless a person keeps the value of the project. So a scale that cannot hold the required range is refused here as it is there.
+- **An empty cell** says nothing, and the project keeps its value. A label or ID that is empty while the rest of the word or frame moves has to be filled in the file, as merged cells come with their text in the first row only.
+- **Bits** count from 0 or 1 as most rows that name a signal of the port say. A length that may count the sign is a question.
 - **Documentation**: the text of the supplier goes to the note of the field.
 - **What the aircraft requires** is never written: range, resolution, rate, accuracy and unit of a signal that exists. Where the file states another range, the row says so. Another unit has to be settled, as no figure is converted. The range of a *new* signal comes from the file, as in Paste rows. A rate and a resolution never become a requirement.
 - **Local deviation.** Whoever keeps a value against the workbook gives a reason. The same workbook then finds the deviation and does not ask again. If the supplier states another value, it asks.

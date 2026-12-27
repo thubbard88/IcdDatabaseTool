@@ -128,7 +128,7 @@ When a description is there already, compare the new workbook with it: **Descrip
 3. By its name: that of the signal, or that of its field in the message, which is the name of the supplier.
 4. Another name at the same label or ID and the same bits is only proposed. You say whether it is a rename.
 
-Two rows that differ about one signal, or an ID and a name that lead to two signals, wait for your answer too. The order of the rows does not matter.
+Two rows that differ about one signal, or an ID and a name that lead to two signals, wait for your answer too. So does an ID that is only a number, or a name that had another supplier ID, where the label or frame ID and bits are others as well. Where an ID found a signal of another name, you can say that it is another one. The order of the rows does not matter.
 
 **Partial or full.** A partial sheet says nothing about the signals that it does not list. For a full replacement you say for each of them whether it goes, or stays with a reason.
 
@@ -136,7 +136,9 @@ Two rows that differ about one signal, or an ID and a name that lead to two sign
 
 **What is kept of the source.** The description of the new revision names the document, its revision, the file, the sheet, the SHA-256 of the file and the day. A value that you keep against the supplier stands with your reason in the note of the field, and the same workbook does not ask about it again. The project has no place for the row and the ID of the supplier. **Save the comparison…** writes them to a CSV file with every decision, for beside the workbook.
 
-**Make draft revision** makes a new revision of the description and of the messages that differ, as one edit. Released revisions and installed LRUs stay as they are. Then press **Upgrade LRUs to** the draft and tick the LRUs that move.
+**Make draft revision** makes a new revision of the description and of the messages that differ, as one edit. Released revisions and installed LRUs stay as they are. Then press **Upgrade LRUs to** the draft and tick the LRUs that move. If another port sends the same message, it changes there too, and the review says so.
+
+**What is not compared** is said above the list: other sheets with such a table, also hidden ones, columns that are not used, and rows without a name. An empty cell says nothing, and the project keeps its value. **Not taken over** lists the rows with a range or a unit that the project does not take.
 
 Byte order is not changed by this. A new signal in a Motorola frame is entered with **Add frame**.
 

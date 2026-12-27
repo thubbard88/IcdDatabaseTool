@@ -87,6 +87,8 @@ export interface RowResult {
   question?: Question;
   /** A new row that may be one of these after all. Nothing has to be said about it. */
   maybe?: Option[];
+  /** What a row with another name can be instead of the signal that its ID led to. */
+  instead?: Option[];
   differences: Difference[];
   read: ReadRow;
   /** The signal of the project that a new row uses, as the project has one of that name. */
@@ -139,10 +141,12 @@ function whole(cells: Cells, words: boolean, numeric: boolean): Cells {
 export function idsBefore(held: Held[], rows: FileRow[]): Map<string, string> {
   const names = byName(held);
   const out = new Map<string, string>();
+  const seen = new Set<string>();
   const twice = new Set<string>();
   for (const row of rows) {
     if (!row.id) continue;
-    if (out.has(row.id)) twice.add(row.id);
+    if (seen.has(row.id)) twice.add(row.id);
+    seen.add(row.id);
     const found = names.get(plainName(row.name)) ?? [];
     if (found.length === 1) out.set(row.id, found[0].key);
   }
@@ -169,12 +173,13 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
   for (const h of held) if (h.address) places.set(h.address, [...(places.get(h.address) ?? []), h]);
   const byId = new Map<string, Held[]>();
   for (const h of held) for (const id of new Set([h.signal.id, ...(h.signal.libraryIds ?? []).flatMap((x) => [x, x.slice(x.indexOf('/') + 1)])])) byId.set(id, [...(byId.get(id) ?? []), h]);
+  const idWas = new Map([...before].map(([id, key]) => [key, id]));
   const placeText = (h: Held) => `${noun} ${h.cells.label ?? h.cells.address ?? ''}, from bit ${h.cells.first ?? h.cells.start ?? '?'}`;
   const option = (h: Held): Option => ({ value: h.key, label: `It is ${h.signal.name}, ${placeText(h)}` });
   const asNew: Option = { value: NEW, label: 'It is a new signal' };
   const out: Option = { value: OUT, label: 'Leave this row out' };
 
-  interface Found { row: FileRow; first: ReadRow; address: string; held?: Held; how?: How; question?: Question; repeat?: number }
+  interface Found { row: FileRow; first: ReadRow; address: string; held?: Held; how?: How; question?: Question; instead?: Option[]; repeat?: number }
   const found = rows.map((row): Found => {
     const first = row.read();
     const cells = whole(first.cells, words, !first.cells.last);
@@ -186,6 +191,8 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
     /** A signal at several places is told by the label, and then by the SDI. */
     const narrow = (all: Held[]) => {
       if (all.length < 2 || !address) return all;
+      // Where one signal has the name that the supplier gives another, only the label and the bits together tell.
+      if (new Set(all.map((h) => h.signal.id)).size > 1) { const sure = all.filter((h) => placed(h, address, cells)); return sure.length === 1 ? sure : all; }
       const here = all.filter((h) => h.address === address);
       const mine = here.filter((h) => h.source === undefined || h.source === bitsOf(cells.sdi ?? ''));
       return mine.length === 1 ? mine : here.length ? here : all;
@@ -199,11 +206,22 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
       if (known.length > 1) return { ...at, question: { text: `The ID ${row.id} is at ${known.length} places of this port.`, options: [...all(known), out] } };
       if (other.length) return { ...at, question: { text: `The ID ${row.id} is that of ${x.signal.name}, and the name is that of ${other[0].signal.name}.`, options: [...all([x, ...other]), asNew, out] } };
       // Two projects can both have an ICD-SIG-0611. The number alone does not say whose it is.
-      if (ids.length && x.signal.id === row.id && !named.includes(x) && !placed(x, address, cells)) return { ...at, question: { text: `The ID ${row.id} is that of ${x.signal.name} in this project. The name and the place are others.`, options: [option(x), asNew, out] } };
-      return { ...at, held: x, how: ids.length ? 'id' : 'before' };
+      const elsewhere = !named.includes(x) && !placed(x, address, cells);
+      if (ids.length && elsewhere && !(x.signal.libraryIds ?? []).some((id) => id === row.id && id.includes('/'))) return { ...at, question: { text: `The ID ${row.id} is that of ${x.signal.name} in this project. The name and the place are others.`, options: [option(x), asNew, out] } };
+      // A number alone may only count the rows of the sheet.
+      if (!ids.length && elsewhere && /^\d+$/.test(row.id)) return { ...at, question: { text: `Number ${row.id} was ${x.signal.name} in the workbook before. The name and the place are others.`, options: [option(x), asNew, out] } };
+      return { ...at, held: x, how: ids.length ? 'id' : 'before', ...(named.includes(x) ? {} : { instead: [option(x), asNew, out] }) };
     }
-    if (named.length === 1) return { ...at, held: named[0], how: 'name' };
-    if (named.length > 1) return { ...at, question: { text: `${row.name} is at ${named.length} places of this port.`, options: [...all(named), out] } };
+    if (named.length === 1) {
+      const [x] = named;
+      if (address && address !== x.address) {
+        const had = idWas.get(x.key);
+        if (row.id && had !== undefined && had !== row.id) return { ...at, question: { text: `${x.signal.name} had the ID ${had} in the workbook before, and another ${noun}. This row has the ID ${row.id}.`, options: [option(x), out] } };
+        if (plainName(x.called) !== plainName(row.name)) return { ...at, question: { text: `The supplier calls ${x.signal.name} “${x.called}”, and it has another ${noun}.`, options: [option(x), out] } };
+      }
+      return { ...at, held: x, how: 'name' };
+    }
+    if (named.length > 1) { const one = new Set(named.map((h) => h.signal.id)).size === 1; return { ...at, question: { text: one ? `${row.name} is at ${named.length} places of this port.` : `${row.name} is the name of ${named.length} signals here, in the project or with the supplier.`, options: [...all(named), ...(one ? [] : [asNew]), out] } }; }
     const there = (places.get(address) ?? []).filter((h) => placed(h, address, cells));
     const mine = there.filter((h) => h.source === undefined || h.source === bitsOf(cells.sdi ?? ''));
     const here = mine.length ? mine : there;
@@ -212,7 +230,7 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
   });
 
   // Rows that lead to one signal, or to one new name: they count once where they say the same, and otherwise a person says which.
-  const text = (f: Found) => JSON.stringify([f.first.cells, f.first.doubts, f.row.doc]);
+  const text = (f: Found) => JSON.stringify([plainName(f.row.name), f.row.id, f.row.order, f.first.cells, f.first.doubts, f.row.doc]);
   const together = new Map<string, Found[]>();
   for (const f of found) {
     if (f.question) continue;
@@ -262,7 +280,7 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
   for (const s of p.signals) if (!s.retiredBy) byPlain.set(plainName(s.name), s);
 
   const results = settled.map(({ f, state, held: h, how }): RowResult => {
-    const base = { row: f.row, differences: [], read: f.first, ...(f.question ? { question: f.question } : {}) };
+    const base = { row: f.row, differences: [], read: f.first, ...(f.question ? { question: f.question } : f.instead ? { instead: f.instead } : {}) };
     if (state) return { ...base, state, ...(h ? { held: h } : {}) };
     if (!h) {
       const uses = byPlain.get(plainName(f.row.name));
@@ -270,7 +288,7 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
       const type = uses?.type;
       const cells = whole(read.cells, words, type ? isNumeric(type) : !read.cells.last);
       if (f.row.order === 'big') return { ...base, state: 'open', read, question: { text: 'A new signal with the highest byte first (Motorola) is entered with Add frame.', options: [out] } };
-      return { ...base, state: 'new', read: { ...read, cells }, ...(uses ? { uses } : {}), ...(!f.question ? { maybe: maybe(f) } : {}) };
+      return { ...base, state: 'new', read: { ...read, cells }, ...(uses ? { uses } : {}), ...(!f.question && !f.instead ? { maybe: maybe(f) } : {}) };
     }
     if (taken.get(h.key)! > 1) {
       const others = settled.filter((x) => x.held === h && x.state === undefined && x.f !== f).map((x) => x.f.row.n);
@@ -281,7 +299,10 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
     const cells = whole(read.cells, words, isNumeric(h.signal.type));
     if (f.row.order && f.row.order !== (h.big ? 'big' : 'little')) return { ...base, state: 'open', held: h, how, read, question: { text: `The file has another byte order than the frame of ${h.signal.name}. Change that in the form of the frame first.`, options: [out] } };
     if (read.doubts.row) return { ...base, state: 'open', held: h, how, read, question: { text: read.doubts.row, options: [out] } };
-    const differences = differencesOf(h, f.row, { ...read, cells }, decided, addressOf);
+    // Some suppliers count the sign among the data bits. Then the length says one bit more than the word has.
+    const doubts = { ...read.doubts };
+    if (words && isNumeric(h.signal.type) && read.cells.first === undefined && cells.first !== undefined && Number(h.cells.first) === Number(cells.first) + 1) doubts.first ??= `${read.cells.width} data bits begin at bit ${cells.first}. If the table counts the sign, they begin at bit ${h.cells.first}, as in the project: keep that. If not, give the first bit in the file.`;
+    const differences = differencesOf(h, f.row, { ...read, doubts, cells }, decided, addressOf);
     const has = (is: Difference['is']) => differences.some((x) => x.is === is);
     return { ...base, held: h, how, read: { ...read, cells }, differences, state: has('open') ? 'open' : has('take') ? 'changed' : has('keep') ? 'kept' : 'same' };
   });
@@ -320,8 +341,8 @@ function differencesOf(h: Held, row: FileRow, read: ReadRow, decided: Decisions,
   for (const c of COLUMNS) {
     const file = read.cells[c];
     const doubt = read.doubts[c];
-    // A scale in another unit cannot be compared.
-    if ((file === undefined && !doubt) || (c === 'scale' && read.unit)) continue;
+    // A scale or an offset in another unit cannot be compared.
+    if ((file === undefined && !doubt) || ((c === 'scale' || c === 'offset') && read.unit)) continue;
     stated.add(c);
     if (doubt) add(c, h.cells[c] ?? '', file ?? '', doubt);
     else if (!same(c, h.cells[c] ?? '', file!, addressOf)) add(c, h.cells[c] ?? '', file!);

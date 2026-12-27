@@ -126,10 +126,15 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
       const cells = { ...h.cells, ...changes.get(h.key) };
       going.push({ key: h.key, name: h.signal.name, signal: h.signal, cells, address: goal(h), ...(bitsOf(cells.sdi) ? { source: bitsOf(cells.sdi) } : {}), output: h.output, points: pointsAfter(h, row.differences, goneOf.get(h.key)) });
     }
+    // Cells that are merged come with their text in the first row only. The word would then move for one of its signals alone.
+    if (rest.length < left.length || address !== place.held[0].address) for (const h of left) {
+      const row = rowOf.get(h.key);
+      if (row && !row.read.cells.label && !row.read.cells.address) say(h.key, h.signal.name, `It has no ${words ? 'label' : 'ID'} in the sheet, and other signals of its ${words ? 'word' : 'frame'} get another one. Fill in the cell in the file.`);
+    }
     // What a word or frame has once is said by each of its rows, and they have to agree.
     const shared: Cells = {};
     for (const col of SHARED) {
-      const said = new Set(rest.flatMap((h) => { const row = rowOf.get(h.key); if (row?.read.cells[col] === undefined) return []; return [changes.get(h.key)![col] ?? h.cells[col] ?? '']; }));
+      const said = new Set(rest.flatMap((h) => { const row = rowOf.get(h.key); if (row?.read.cells[col] === undefined) return []; const text = changes.get(h.key)![col] ?? h.cells[col] ?? ''; return [(col === 'rate' ? readNumber(text)?.toString() : bitsOf(text)) ?? text]; }));
       if (said.size > 1) for (const h of rest) if (rowOf.get(h.key)?.differences.some((y) => y.field === col)) say(h.key, h.signal.name, `It is one ${words ? 'word' : 'frame'} with ${list(rest.filter((o) => o !== h).map((o) => o.signal.name))}, so all have one ${col === 'rate' ? 'rate' : col.toUpperCase()}. The rows say ${list([...said].map((y) => y || 'nothing'))}.`);
       const one = rest.map((h) => changes.get(h.key)![col]).find((y) => y !== undefined);
       if (one !== undefined) shared[col] = one;

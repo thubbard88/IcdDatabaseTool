@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import type { PortType } from '../../../core/model/types';
 import type { InterfaceOutput } from '../../../core/instances/types';
+import { list, plural } from '../../../core/routing';
 import type { ReadFile } from '../../../core/sheets/files';
 import type { Scope } from '../../../core/supplier/compare';
 import { inWords } from '../../../core/supplier/held';
@@ -31,12 +32,14 @@ export function FileButton({ label, name, hint, onFile }: { label: string; name?
   );
 }
 
-export function SheetChoice({ file, read, choice, scope, ports, outputs, before, onChoice, onScope, onBefore }: {
+export function SheetChoice({ file, read, choice, scope, ports, outputs, before, others, onChoice, onScope, onBefore }: {
   file: ReadFile; read?: SheetRead; choice: Choice; scope?: Scope;
   ports: PortType[];
   /** Messages of the port that new signals can go into. Empty while there are no new ones. */
   outputs: { output: InterfaceOutput; name: string; fresh: boolean }[];
   before?: { name: string; text: string };
+  /** Other sheets of the file with such a table. */
+  others: string[];
   onChoice: (x: Partial<Choice>) => void; onScope: (x: Scope | undefined) => void; onBefore: (f: File) => void;
 }) {
   const port = ports.find((x) => x.id === choice.port);
@@ -45,7 +48,7 @@ export function SheetChoice({ file, read, choice, scope, ports, outputs, before,
   return (
     <>
       <div className="as-form">
-        {file.grids.length > 1 && <Pick field="supplier.sheet" label="Sheet" problems={[]} value={String(choice.sheet)} onChange={(x) => onChoice({ sheet: Number(x), mapped: {}, counts: undefined })}>{file.grids.map((g, i) => <option key={i} value={i}>{g.name}</option>)}</Pick>}
+        {file.grids.length > 1 && <Pick field="supplier.sheet" label="Sheet" problems={[]} value={String(choice.sheet)} onChange={(x) => onChoice({ sheet: Number(x), mapped: {}, counts: undefined })}>{file.grids.map((g, i) => <option key={i} value={i}>{g.name}{g.hidden ? ' (hidden in the workbook)' : ''}</option>)}</Pick>}
         <Pick field="supplier.port" label="Port that the sheet is about" problems={[]} value={choice.port} onChange={(x) => onChoice({ port: x, mapped: {}, counts: undefined, output: '' })}>
           {!port && <option value="">Choose a port</option>}
           {ports.map((x) => <option key={x.id} value={x.id}>{x.id}, {x.protocol}</option>)}
@@ -60,6 +63,10 @@ export function SheetChoice({ file, read, choice, scope, ports, outputs, before,
         {outputs.length > 0 && <Pick field="supplier.output" label="Message that new signals go into" problems={[]} value={choice.output} onChange={(output) => onChoice({ output })}>{!outputs.some((o) => o.output.id === choice.output) && <option value="">Choose a message</option>}{outputs.map((o) => <option key={o.output.id} value={o.output.id}>{o.name}</option>)}</Pick>}
         {outputs.some((o) => o.fresh) && !words && <Text field="supplier.bytes" label="Payload of a new frame, in bytes" numeric problems={[]} value={choice.bytes} onChange={(bytes) => onChoice({ bytes })} />}
       </div>
+      {others.length > 0 && <p className={scope === 'full' ? 'warn' : 'as-hint'}>Not read: {plural(others.length, 'other sheet')} with such a table, {list(others)}.{scope === 'full' ? ' If signals of this port are there too, choose Partial sheet, and take one sheet after the other.' : ''}</p>}
+      {read && read.nameless.length > 0 && <p className="warn">Not compared, as {read.nameless.length === 1 ? 'it has' : 'they have'} no name: {read.nameless.length === 1 ? 'row' : 'rows'} {read.nameless.slice(0, 10).join(', ')}{read.nameless.length > 10 ? ` and ${read.nameless.length - 10} more` : ''}.</p>}
+      {read && read.unused.length > 0 && <p className="as-hint">Columns that are not used: {list(read.unused)}. Choose below what they are, if they matter.</p>}
+      {file.grids[choice.sheet]?.notes.map((x) => <p key={x} className="as-hint">{x}</p>)}
       {read && (
         <details open={asks || undefined}>
           <summary>Columns, and the workbook before</summary>
