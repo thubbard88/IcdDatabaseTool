@@ -8,3 +8,4 @@
 .hw-whom .muted { margin-left: 20px; overflow-wrap: anywhere; }
 .hw-head { display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; font-size: 13px; }
 .hw-head p { margin: 0; overflow-wrap: anywhere; }
+.hw-left { max-height: 200px; overflow: auto; overflow-wrap: anywhere; }

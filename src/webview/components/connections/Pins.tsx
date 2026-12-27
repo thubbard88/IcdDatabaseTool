@@ -1,7 +1,7 @@
 import { useMemo, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { Chip, ChipGroup, Columns, KeyValue, Panel, PickOne } from '../ui';
 import {
-  clearPin, contactIds, duplicateNames, EMPTY_PIN, idRange, importPinsCsv, interfacesOn, lostPins, MAX_CSV_BYTES, place, setPinField, shapeLabel, totalContacts,
+  clearPin, contactIds, duplicateNames, EMPTY_PIN, idRange, interfacesOn, lostPins, MAX_CSV_BYTES, place, setPinField, shapeLabel, totalContacts,
 } from '../../../core/connectorFace';
 import { connectorLibrary, EMPTY_TYPE_FORM, FAMILIES, FAMILY_GROUP, findType, validateType, type TypeForm } from '../../../core/connectorTypes';
 import { portsWithoutPins } from '../../../core/pins';
@@ -14,9 +14,11 @@ import { differs, useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
 import { addConnectors, editConnectors } from '../../../core/designEdits';
 import { pinField } from '../../../core/instances/hardware';
-import { attempt, hereOf, type Here } from '../../lib/hardware/here';
+import { hereOf, type Here } from '../../lib/hardware/here';
+import { readPins, type Left } from '../../lib/hardware/pinsFile';
 import { leaving } from '../../lib/openEdits';
 import { PartHead } from '../hardware/PartHead';
+import { DescriptionLink } from '../hardware/Whom';
 import { ConnectorValue } from '../hardware/ConnectorValue';
 
 /** Interfaces that are not buses, with their face colours. */
@@ -24,7 +26,7 @@ const EXTRA_IFACES: Record<string, string> = { Power: '#f28b8b', Shield: 'var(--
 const SPARE = 'var(--pin-spare)';
 const DIRECTIONS = ['In', 'Out', 'In / out', 'Return', 'Shield'];
 
-type Msg = { text: string; bad: boolean } | null;
+type Msg = { text: string; bad: boolean; /** Values of a file that the description of the LRU says otherwise. */ left?: Left[] } | null;
 type Family = 'All' | (typeof FAMILIES)[number];
 
 function ifaceColor(p: Project, iface: string | undefined): string {
@@ -121,13 +123,12 @@ export function Pins({ param }: { param?: string }) {
     r.onload = () => {
       input.value = '';
       const text = String(r.result);
-      const { done, skipped } = importPinsCsv(text, okIds, conn.pins);
-      const change = (p: Project) => editConnectors(p, (c) => (c.dev === target.dev && c.ref === target.ref ? { ...c, pins: importPinsCsv(text, okIds, c.pins).pins } : c));
-      const tried = attempt(project, change);
-      // A file cannot say whom a value of the description is changed for.
-      if ('why' in tried) { setMsg({ text: `Nothing was imported. ${tried.why}`, bad: true }); return; }
-      update((p) => (p === project ? tried.next : change(p)));
-      setMsg({ text: `${done} pins imported${skipped ? `, ${skipped} rows skipped because this connector has no such pin` : ''}.`, bad: skipped > 0 });
+      const read = readPins(project, target, text, okIds);
+      if ('why' in read) { setMsg({ text: `Nothing was imported. ${read.why}`, bad: true }); return; }
+      const { done, skipped, left } = read;
+      update((p) => { const now = p === project ? read : readPins(p, target, text, okIds); return 'why' in now ? p : now.next; });
+      const partly = new Set(left.map((x) => x.pin)).size;
+      setMsg({ text: `${done} pins imported${partly ? `, ${partly} of them only in part` : ''}${skipped ? `, ${skipped} rows skipped because this connector has no such pin` : ''}.`, bad: skipped > 0 || partly > 0, ...(partly ? { left } : {}) });
     };
     r.onerror = () => setMsg({ text: 'Could not read that file.', bad: true });
     r.readAsText(file);
@@ -223,6 +224,13 @@ export function Pins({ param }: { param?: string }) {
                 </>
               )}
               {msg && <div role="status" className={msg.bad ? 'warn' : 'ok'} style={{ marginTop: 12, fontSize: 13 }}>{msg.text}</div>}
+              {msg?.left && here && (
+                <div className="stack" style={{ marginTop: 8, fontSize: 13 }}>
+                  <p>These values are not taken from the file. <DescriptionLink here={here} /> says them for every LRU that has this connector, and a file cannot say whom a change is for.</p>
+                  <ul className="edit-list hw-left" aria-label="Not taken from the file" tabIndex={0}>{msg.left.map((x) => <li key={`${x.pin} ${x.label}`}>Pin {x.pin}, {x.label}: {x.stays || 'nothing'} stays. The file has {x.file || 'nothing'}.</li>)}</ul>
+                  <p>To change one, choose its pin below and press the value. You are asked whether it is for all of them or only for {here.device}.</p>
+                </div>
+              )}
             </Panel>}
 
             {conn && type && <FacePanel project={project} conn={conn} type={type} ids={ids} pin={pin} onPick={pickPin} change={changeConn} here={here} />}

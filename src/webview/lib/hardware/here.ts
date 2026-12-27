@@ -62,10 +62,19 @@ function useAt(p: Project, x: Spot): { use: HardwareUse; at: string } | undefine
   return undefined;
 }
 
+/** Worked out once for each version of a project: finding a place goes through the whole design. */
+const known = new WeakMap<Project, Map<string, Here>>();
 /** What the description says at a place, and what is set there. Undefined where the LRU has all of it for itself. */
 export function hereOf(p: Project, x: Spot): Here | undefined {
   const found = useAt(p, x);
   if (!found) return undefined;
+  const all = known.get(p) ?? new Map<string, Here>();
+  known.set(p, all);
+  const is = all.get(found.at) ?? readHere(p, x, found);
+  all.set(found.at, is);
+  return is;
+}
+function readHere(p: Project, x: Spot, found: { use: HardwareUse; at: string }): Here {
   const d = design(p);
   const revision = interfaceRevision(d, p.devices.find((y) => y.id === x.device)!.interfaceRevision);
   const owner = revision && d.interfaces.find((y) => y.revisions.includes(revision))?.id;

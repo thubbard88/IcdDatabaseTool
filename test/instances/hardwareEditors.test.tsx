@@ -315,10 +315,43 @@ describe('a connector', () => {
     expect(store.project.connectors.map((c) => c.pins[9][0])).toEqual(['TEST', 'SPARE', 'SPARE']);
   });
 
-  it('takes no file that would change a contact of the description without a word', async () => {
+  const file = (...rows: string[]) => fireEvent.change(main().getByLabelText('Import pins from CSV'), { target: { files: [new File([rows.join('\n')], 'pins.csv')] } });
+  const told = () => within(main().getByRole('list', { name: 'Not taken from the file' })).getAllByRole('listitem').map((x) => x.textContent);
+
+  it('takes the wires and its own contacts from a file, and says which values of the description it left, and what to do', async () => {
     const p = open(PINS);
-    fireEvent.change(main().getByLabelText('Import pins from CSV'), { target: { files: [new File(['5,OTHER,Power,In,W1,CB1'], 'pins.csv')] } });
-    expect(await main().findByText(/^Nothing was imported\. "Pin 5 › Signal name" of J1 at ADC-L is said by/)).toBeTruthy();
+    file('5,OTHER,Shield,In,W55,CB1', '9,TEST,Ground,In,W99,TB1', '1,CAN_H,CAN-A,Both,W01,To the bus');
+    expect(await main().findByText(/^3 pins imported, 1 of them only in part\.$/)).toBeTruthy();
+    expect(told()).toEqual(['Pin 5, Signal name: 28V stays. The file has OTHER.', 'Pin 5, Bus, power or shield: Power stays. The file has Shield.']);
+    expect(main().getByText(/^To change one, choose its pin below and press the value\./)).toBeTruthy();
+    expect(store.project.connectors[0].pins[5]).toEqual(['28V', 'Power', 'In', 'W55', 'CB1']);
+    expect(store.project.connectors[0].pins[9]).toEqual(['TEST', 'Ground', 'In', 'W99', 'TB1']);
+    expect(store.project.connectors.slice(1)).toEqual(p.connectors.slice(1));
+    expect(store.edits).toBe(1);
+    act(() => store.undo());
     expect(store.project).toBe(p);
+  });
+
+  it('takes a value from a file where one is set here already, and keeps its reason', async () => {
+    open(PINS, { change: (h) => { h.connectors![0].configurable = ['pins.5.name', 'pins.5.direction']; } });
+    press('Edit pin 5');
+    press('28V: change signal name of pin 5 of J1');
+    const f = form('Signal name of pin 5 of J1');
+    fireEvent.change(f.getByLabelText('Signal name'), { target: { value: '28V_ESS' } });
+    fireEvent.click(f.getByRole('radio', { name: 'Only ADC-L' }));
+    fireEvent.change(f.getByLabelText('Reason'), { target: { value: 'On the essential bus' } });
+    fireEvent.click(f.getByRole('button', { name: 'Apply' }));
+    file('5,28V_BAT,Power,Out,W5,CB1');
+    await main().findByText(/^1 pins imported, 1 of them only in part\.$/);
+    expect(told()).toEqual(['Pin 5, Direction: In stays. The file has Out.']);
+    expect(field('connectors/ICD-DEV-5008|J1', 'pins.5.name')).toMatchObject({ value: '28V_BAT', here: { reason: 'On the essential bus' } });
+    expect(store.project.connectors.map((c) => c.pins[5][0])).toEqual(['28V_BAT', '28V', '28V']);
+  });
+
+  it('says nothing more where a file has what the description says', async () => {
+    open(PINS);
+    file('5,28V,Power,In,W55,CB1');
+    expect(await main().findByText('1 pins imported.')).toBeTruthy();
+    expect(main().queryByRole('list', { name: 'Not taken from the file' })).toBeNull();
   });
 });
