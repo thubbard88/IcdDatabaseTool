@@ -124,6 +124,21 @@ describe('a folder', () => {
     expect((await load()).releasePolicy).toBeUndefined();
   });
 
+  it('keeps who changed the policy, in the same place whichever way it is saved', async () => {
+    await save(base);
+    const got = (await repo().load())!;
+    const by = (who: string, p: Project, was: Project) => (prepareSave(was, p, who, '2026-05-06T07:08:09.000Z') as { project: Project }).project;
+    await save(by('Ann', withPolicy(got.project), got.project));
+    expect((await load()).lastChanged?.releasePolicy?.by).toBe('Ann');
+    const r = repo();
+    const known = (await r.load())!;
+    await r.change!(({ project: p }) => by('Bob', withPolicy(p, policy('controlled', 2)), p), { base: known.revision, known: known.project });
+    const files = readFolder(dir);
+    expect((await load()).lastChanged?.releasePolicy?.by).toBe('Bob');
+    // A folder written from nothing by a full save has the same text.
+    expect(toFiles(await load())['people.json']).toBe(files['people.json']);
+  });
+
   it.each(unreadable)('with %s opens, is edited, and keeps the file to the letter', async (_what, value) => {
     await save(both);
     const text = JSON.stringify(value, null, 1).replace(/\n/g, '\r\n');
