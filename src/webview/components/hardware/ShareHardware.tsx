@@ -105,7 +105,7 @@ export function ShareHardware({ view, revision: r, onDone, onCancel }: { view: I
             {makes && <label className="field" style={{ maxWidth: 260 }}><span>Label of the new revision</span><input type="text" autoComplete="off" placeholder={owner && nextLabel(owner.revisions, r.label)} value={x.label ?? ''} onChange={(e) => change({ ...x, label: e.target.value })} /></label>}
           </Editing>}
           <div className="as-bar">
-            <Editing><button ref={look} type="button" className="btn primary" disabled={!plan || open.length > 0 || !shares.length} aria-describedby="hw-share-open" onClick={() => leaving(() => setLooking(true), 'field')}>Look at the result</button></Editing>
+            <Editing><button ref={look} type="button" className="btn primary" disabled={!plan || open.length > 0 || !shares.length} aria-describedby="hw-share-open" onClick={() => leaving(() => setLooking(true), 'field')}>Check my answers</button></Editing>
             <button type="button" className="btn" onClick={onCancel}>Cancel</button>
             <span id="hw-share-open" role="status">{!plan ? 'Choose the LRUs first.' : open.length ? `${plural(open.length, 'answer')} missing` : shares.length ? 'Nothing is missing.' : 'Nothing would be shared yet.'}</span>
           </div>

@@ -29,7 +29,7 @@ export function sayOf(said: ValueSaid | undefined, devices: string[], what: 'tak
 
 export interface Choice { value: unknown; text: string; /** LRUs that have it, by name. */ names: string[]; measured: boolean }
 /** Each value that an LRU has, once. For a contact whose port cannot be told, one for each port. */
-export function choicesOf(g: ShareGroup, row: ShareRow): Choice[] {
+function choicesOf(g: ShareGroup, row: ShareRow): Choice[] {
   const out: Choice[] = [];
   for (const c of row.cells) {
     const value = c.value === '' || c.value === undefined ? null : c.value;
@@ -38,6 +38,12 @@ export function choicesOf(g: ShareGroup, row: ShareRow): Choice[] {
   }
   if (!row.among) return out;
   return out.flatMap((x) => { const pin = x.value as SharedPin | null; return pin?.port === undefined ? [x] : row.among!.map((port) => ({ ...x, value: { ...pin, port }, text: valueText(g.kind, row.field, { ...pin, port }) })); });
+}
+/** The choices, and the LRUs without a value where sharing that would do the same as leaving it with each LRU: a contact that the description says nothing of. */
+export function offeredOf(g: ShareGroup, row: ShareRow): { choices: Choice[]; silent: string[] } {
+  const all = choicesOf(g, row);
+  const silent = g.kind === 'connector' && row.canStay && staysBare(g.kind, row.field) ? all.find((c) => c.value === null) : undefined;
+  return { choices: all.filter((c) => c !== silent), silent: silent?.names ?? [] };
 }
 export const isChosen = (said: ValueSaid | undefined, value: unknown) => !!said && !said.each && Object.hasOwn(said, 'value') && same(said.value ?? null, value ?? null);
 /** Left with each LRU, it needs a reason, except where the record of the LRU has always had it. */

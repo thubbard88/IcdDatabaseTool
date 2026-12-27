@@ -122,7 +122,7 @@ Take six LRUs of one kind, ADC-1 to ADC-6. Each has connector J1, an enable inpu
 1. On **Descriptions**, open the description, go to **Physical ports** and press **Share hardware data**. It is under **Hardware data**.
 2. Tick the six LRUs. None is ticked at first. Where an LRU has several records at one port, or none, say under **Which belongs to which** which are the same. A name never decides.
 3. Answer what is open. What is the same in all six is proposed as shared. Where they differ, nothing is chosen. Say ADC-5 reads ground below 1.3 V and the others 1.5 V. Choose 1.5 V. Then ADC-5 takes it, or keeps 1.3 V with a reason, such as "Older part".
-4. Press **Look at the result**. It lists what changes for each LRU. No value changes that nobody chose.
+4. Press **Check my answers**. It lists what changes for each LRU. No value changes that nobody chose.
 5. Press **Share for 6 LRUs**. It is one step for **Undo**. On a released revision this makes a new one and moves the LRUs that you ticked. Approvals end, as the design has changed.
 
 An LRU that you did not tick keeps its data. That is no error.

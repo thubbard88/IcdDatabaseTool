@@ -42,7 +42,7 @@ const radio = (name: string | RegExp, at: At) => at.getByRole<HTMLInputElement>(
 const marked = () => panel().queryAllByRole<HTMLInputElement>('radio').filter((x) => x.checked);
 const level = (d: InstanceDesign, i: number, label: string, value: string) => { const l = d.discreteLinks.find((x) => x.bus === `ICD-BUS-022${i}`)!; l.receiver = l.receiver.map((r) => (r[0] === label ? [label, value] : r)); };
 const hw = (d = design) => d.interfaces[0].revisions.at(-1)!.hardware!;
-const look = () => panel().getByRole<HTMLButtonElement>('button', { name: 'Look at the result' });
+const look = () => panel().getByRole<HTMLButtonElement>('button', { name: 'Check my answers' });
 const question = () => screen.queryByRole('alertdialog', { name: 'Discard the edits?' });
 const applyAfter = async (name: string | RegExp) => { const b = await panel().findByRole<HTMLButtonElement>('button', { name }); await vi.waitFor(() => expect(b.disabled).toBe(false), 10_000); fireEvent.click(b); };
 
@@ -226,7 +226,9 @@ describe('sharing', () => {
     expect((panel().getByText(/^The same in all: 2 parts/).parentElement as HTMLDetailsElement).open).toBe(false);
 
     const j1 = region('J1');
-    expect(j1.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['not stated ADC-L, ADC-R, ADC-4, ADC-5 and ADC-6', 'SPARE ADC-C', 'Another value', 'Leave it with each LRU']);
+    expect(j1.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['SPARE ADC-C', 'Another value', 'Leave it with each LRU']);
+    // "Not stated" as the shared value would do what the last answer does (review point 25).
+    expect(j1.getByText('Not stated on ADC-L, ADC-R, ADC-4, ADC-5 and ADC-6.')).toBeTruthy();
     fireEvent.click(radio('Leave it with each LRU', j1));
     const d2 = region('D2');
     fireEvent.click(radio(/^1.5 V/, d2));
@@ -267,7 +269,7 @@ describe('sharing', () => {
     press('Share hardware data');
     press('Select all');
     expect(panel().queryByRole('region', { name: 'To answer' })).toBeNull();
-    press('Look at the result');
+    press('Check my answers');
     await applyAfter('Share for 6 LRUs');
     expect(hardwareUsers(design, design.interfaces[0].revisions[0].id).parts).toHaveLength(4);
   });
