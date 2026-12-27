@@ -57,7 +57,7 @@ You should see "Released 1.1 from r3, and saved."
 
 A label is used only once. For an important release, press **Prepare a baseline release**, which leads through the changes, checks and review.
 
-In a governed project, keep the files of that release outside the database. Their list holds the last number of the audit history, so a later change of the records shows against it. [Who may approve and release](../approvals.md#what-is-recorded-and-where-that-ends) tells more.
+In a governed project, [keep these files outside the database](../approvals.md#what-is-recorded-and-where-that-ends): a later change of its records shows against them.
 
 ## Give it to others
 

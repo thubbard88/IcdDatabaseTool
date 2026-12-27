@@ -6,7 +6,7 @@ import { deepText, tooDeep, withStates, workingCopy, type Act } from '../core/st
 import { auditJson, auditOf } from '../core/auditExport';
 import { historyOf } from './governedHistory';
 import { GOVERNED, GOVERNED_FROM, PROTECTION_FORMAT, TAKES_LISTS } from './postgresProtection';
-import type { Connection } from './postgresRepository';
+import type { Connection } from './connection';
 import type { Content } from '../core/stored/storedProject';
 import { sumsBefore } from '../core/stored/records';
 

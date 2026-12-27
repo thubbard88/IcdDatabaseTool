@@ -1,6 +1,6 @@
 import type { AuditSaid, MarkedRelease } from '../core/model/governed';
 import { PROTECTION_FORMAT } from './postgresProtection';
-import type { Connection } from './postgresRepository';
+import type { Connection } from './connection';
 
 /**
  * The audit history of a governed project, as far as the account may read it. It only reads, in one read only transaction, what

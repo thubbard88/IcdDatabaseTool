@@ -2,6 +2,7 @@ import type { Answer, AuditSaid, GovernedAct, Question } from '../core/model/gov
 import type { InstanceDesign } from '../core/instances/types';
 import type { StoredProject, Content } from '../core/stored/storedProject';
 import { tidied } from '../core/bindings/data';
+import type { Connection } from './connection';
 import { NoHistory, readMark } from './governedHistory';
 import { checkFormat } from './jsonFiles';
 import { named } from '../core/stored/names';
@@ -33,14 +34,7 @@ export const NEW_TABLE = 'Software endpoints, signal bindings and configurations
 /** A save that needs a table which the database does not have yet. */
 class NoTable extends Error {}
 
-/** The part of a database driver that is used here. */
-export interface Connection {
-  /** One statement with its values, or several without any. Rejects with UnreachableError when the connection, and not the statement, is at fault. */
-  query(sql: string, values?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
-  close(): void;
-  /** It broke while nobody was using it. */
-  readonly lost: boolean;
-}
+export type { Connection };
 
 export interface PostgresOptions {
   /** Opens a connection. Asked again after one was lost. */

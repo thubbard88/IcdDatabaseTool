@@ -26,7 +26,6 @@ export const CIRCLES: Record<string, string[]> = {
   'core/stored/names.ts': ['core/stored/oldNames.ts'],
   'storage/instanceFiles.ts': ['storage/layout.ts'],
   'storage/integrationFiles.ts': ['storage/layout.ts'],
-  'storage/postgresGoverned.ts': ['storage/postgresRepository.ts'],
   'storage/recordFiles.ts': ['storage/layout.ts'],
   'storage/removedFiles.ts': ['storage/layout.ts'],
   'storage/softwareFiles.ts': ['storage/layout.ts'],
