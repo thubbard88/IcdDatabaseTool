@@ -6,7 +6,11 @@ import { AddSignal } from '../components/addSignal/AddSignal';
 import { ChangeRate } from '../components/changeRate/ChangeRate';
 import { CatalogueToolbar, GroupRows, SortHeader } from '../components/CatalogueControls';
 import { Unlisted } from '../components/inspector/parts';
-import { rowProps, useRows } from '../components/inspector/rows';
+import { focusRow, rowProps, useRows } from '../components/inspector/rows';
+import { EditSeveral } from '../components/bulk/EditSeveral';
+import { FIELDS } from '../lib/bulk/signals';
+import { Bar } from '../components/routing/EditBar';
+import { useDone } from '../components/useDone';
 import { NewSignal } from '../components/NewSignal';
 import { NamedViews } from '../components/NamedViews';
 import { SignalEditor } from '../components/logical/SignalEditor';
@@ -22,7 +26,7 @@ import { beginRate, CHANGE_RATE } from '../lib/changeRateSession';
 import { addSignal, isNumeric, nextSignalId } from '../../core/newSignal';
 import { NOT_STATED } from '../../core/origin';
 import { Go, navigate, select } from '../lib/router';
-import { plural } from '../../core/routing';
+import { plural, signalById } from '../../core/routing';
 import {
   DEFAULT_VIEW, arrange, catalogueRows, groupOrder, isIncomplete, scaling, signalTrace, whyFound,
   type CatalogueRow, type GroupKey, type Implementation, type SignalTrace, type SortKey, type StatusFilter, type View,
@@ -122,8 +126,35 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
   const senders = useMemo(() => new Map(rows.map((r) => [r.signal.id, [...new Set(carriedBy(project, r.signal).flatMap((c) => c.publishers))]])), [rows, project]);
   const places = useMemo(() => groups.flatMap((g) => g.rows.map((r) => [placeOf(g.title, r), r.signal.id] as const)), [groups]);
   const shown = useMemo(() => new Set(places.map(([, id]) => id)).size, [places]);
-  const { list, tab } = useRows({ screen: 'signals', selected, places, onSelect: useCallback((id: string | undefined) => select(id === undefined ? undefined : { signal: id }), []) });
+  /** The rows selected for one edit. They stay selected when a filter hides them, and the form then says so. */
+  const [picks, setPicks] = useState<ReadonlySet<string>>(NO_PICKS);
+  const [several, setSeveral] = useState(false);
+  const [said, setSaid] = useDone();
+  const severalButton = useRef<HTMLButtonElement>(null);
+  const { list, tab } = useRows({
+    screen: 'signals', selected, places, onSelect: useCallback((id: string | undefined) => select(id === undefined ? undefined : { signal: id }), []),
+    // While the form is open, a look at another row does not take its signals away.
+    picks, onPick: (next) => { if (next.size || !several) setPicks(next); },
+  });
+  // What was selected belongs to a project that is no longer open.
+  useEffect(() => () => { setPicks(NO_PICKS); setSeveral(false); }, [opening]);
+  const listed = useMemo(() => new Set(places.map(([, id]) => id)), [places]);
+  const hidden = useMemo(() => new Set(rows.flatMap((r) => (listed.has(r.signal.id) ? [] : [r.signal.id]))), [rows, listed]);
+  const chosen = useMemo(() => { const of = picks.size ? picks : new Set(selected === undefined ? [] : [selected]); return rows.flatMap((r) => (of.has(r.signal.id) ? [r.signal] : [])); }, [rows, picks, selected]);
+  const away = useMemo(() => chosen.filter((s) => hidden.has(s.id)).length, [chosen, hidden]);
+  /** Back to the row that the keyboard was on, or to the button where no row is selected. */
+  const back = (id = selected ?? chosen[0]?.id) => requestAnimationFrame(() => { if (id === undefined || !focusRow('signals', id, tab)) severalButton.current?.focus(); });
   const counts = useMemo(() => Object.fromEntries(STATUSES.map((x) => [x.value, countOf(rows, x.value)])), [rows]);
+  const closeSeveral = () => { setSeveral(false); back(); };
+  const changed = (text: string, after: Project) => {
+    // A signal that was replaced stays selected as the one that took its place.
+    const now = (id: string) => signalById(after, id)?.retiredBy ?? id;
+    setPicks(new Set([...picks].map(now)));
+    if (selected !== undefined && now(selected) !== selected) select({ signal: now(selected) });
+    setSeveral(false);
+    setSaid(text);
+    back(chosen.length ? now(selected ?? chosen[0].id) : undefined);
+  };
   const sortBy = (key: SortKey) => setView({ ...view, sort: key, descending: view.sort === key ? !view.descending : false });
 
   return (
@@ -170,7 +201,12 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
         >
           <ChipGroup label="Show" options={STATUSES.map((x) => ({ value: x.value, label: `${x.label} ${counts[x.value]}` }))} value={view.status} onChange={(status) => setView({ ...view, status })} />
           <NamedViews table="signals" now={view} standard={DEFAULT_VIEW} apply={setView} />
+          <Editing><button ref={severalButton} type="button" className="btn" aria-expanded={several} title="One value for the selected rows, or values pasted from a spreadsheet. Shift with a click or an arrow key selects several rows, Ctrl or Cmd one more." onClick={() => leaving(() => setSeveral(!several), 'many')}>Edit several...</button></Editing>
         </CatalogueToolbar>
+        <p aria-live="polite" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>{said}</p>
+        <div aria-live="polite" className={picks.size > 1 ? 'row' : 'sr-only'} style={{ fontSize: 13 }}>
+          {picks.size > 1 && <><span>{plural(picks.size, 'signal')} selected{away ? `, ${away} of them hidden by the filters` : ''}</span> <button type="button" className="btn" onClick={() => { setPicks(NO_PICKS); back(); }}>Clear the selection</button></>}
+        </div>
         {selected !== undefined && <Unlisted what="signal" selected={selected} places={places} known={rows.some((r) => r.signal.id === selected)} onShow={() => setView({ ...view, search: '', status: 'all' })} />}
         <div className="scroll-x" data-scroll="signals">
           <table className="t" style={{ minWidth: 1040 }} {...list}>
@@ -184,25 +220,36 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
                 <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No signals yet.' : <>No signals match. <button type="button" className="sig-link" onClick={() => setView({ ...view, search: '', status: 'all' })}>Clear the search and filter</button></>}</td></tr>
               )}
               {groups.map((g) => (
-                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const place = placeOf(g.title, r); return <SignalRow key={r.signal.id} row={r} project={project} design={design} senders={senders.get(r.signal.id)!} why={whyFound(r, view.search)} place={place} selected={r.signal.id === selected} tab={place === tab} />; })}</GroupRows>
+                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const place = placeOf(g.title, r); return <SignalRow key={r.signal.id} row={r} project={project} design={design} senders={senders.get(r.signal.id)!} why={whyFound(r, view.search)} place={place} selected={r.signal.id === selected} tab={place === tab} picked={picks.has(r.signal.id)} />; })}</GroupRows>
               ))}
             </tbody>
           </table>
         </div>
+        {several && <Bar label="Edit several signals" onEscape={closeSeveral}>
+          <EditSeveral
+            name="Edit several signals" title={chosen.length ? `${plural(chosen.length, 'signal')} selected` : 'Edit several signals'}
+            about="What the signals need, in every message that holds them. One that is committed is replaced by a new signal, as on its own page."
+            signals={chosen} fields={ALL_FIELDS} hidden={hidden} onClose={closeSeveral} onDone={changed}
+          />
+        </Bar>}
       </Panel>
     </Page>
   );
 }
 
+const NO_PICKS: ReadonlySet<string> = new Set();
+const ALL_FIELDS = FIELDS.map((x) => x.key);
+
 /** Senders named in one row. */
 const SENDERS = 3;
 
 /** Memoized, so that choosing a row draws two of them and not every one. */
-const SignalRow = memo(function SignalRow({ row: r, project, design, senders, why, place, selected, tab }: { row: CatalogueRow; project: Project; design: InstanceDesign; senders: string[]; why?: string; place: string; selected: boolean; tab: boolean }) {
+const SignalRow = memo(function SignalRow({ row: r, project, design, senders, why, place, selected, tab, picked }: { row: CatalogueRow; project: Project; design: InstanceDesign; senders: string[]; why?: string; place: string; selected: boolean; tab: boolean; picked: boolean }) {
   const s = r.signal;
   return (
-    <tr {...rowProps(s.id, place, selected, tab)}>
+    <tr {...rowProps(s.id, place, selected, tab, picked)}>
       <th scope="row">
+        {picked && <span className="sr-only">Selected. </span>}
         <button type="button" className={'sig-link' + (r.status === 'Retired' ? ' retired' : '')} onClick={() => navigate('signals', s.id)}>{s.name}</button>
         <div><Id>{s.id}</Id></div>
         {why && <div className="muted" style={{ overflowWrap: 'anywhere' }}>{why}</div>}

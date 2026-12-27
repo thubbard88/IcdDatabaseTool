@@ -16,8 +16,8 @@
 /* A row that can be chosen */
 .pick-row { cursor: pointer; scroll-margin-bottom: 8px; }
 .pick-row:hover > * { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.pick-row.selected > * { background: var(--selected); }
-.pick-row.selected > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.pick-row.selected > *, .pick-row.picked > * { background: var(--selected); }
+.pick-row.selected > :first-child, .pick-row.picked > :first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .pick-row:focus-visible { outline-offset: -2px; }
 
 .inspector-side { position: sticky; top: var(--bars, 80px); flex: none; }

@@ -45,6 +45,9 @@ const namesOf = (device: string) => pathRows(store.project, device).map((r) => r
 const cell = (i: number) => screen.getByRole('grid').querySelectorAll<HTMLElement>('tbody tr[data-row] [data-col="fsw"]')[i];
 const paste = (on: Element, text: string) => act(() => { fireEvent.paste(on, { clipboardData: { getData: () => text } }); });
 
+/** What was pasted onto cells is shown before it is written (issue 411). */
+const applyPaste = () => act(() => { fireEvent.click(screen.getByRole('button', { name: /^Paste into/ })); });
+
 describe('Name by a pattern', () => {
   it('names every listed path, with type and unit, in two clicks and one pattern', () => {
     const device = lru();
@@ -97,6 +100,8 @@ describe('the grid', () => {
     open(unnamed(), device);
     act(() => cell(0).focus());
     paste(cell(0), 'alpha\nbravo\ncharlie\n');
+    expect(store.project.mappings).toHaveLength(0);
+    applyPaste();
     expect(namesOf(device)).toEqual(expect.arrayContaining(['alpha', 'bravo', 'charlie']));
     expect(store.project.mappings).toHaveLength(3);
     act(() => { store.undo(); });
@@ -108,6 +113,7 @@ describe('the grid', () => {
     open(unnamed(), device);
     act(() => cell(0).focus());
     paste(cell(0), '\nbravo\n');
+    applyPaste();
     act(() => cell(0).focus());
     act(() => { fireEvent.keyDown(cell(0), { key: 'Enter' }); });
     const input = cell(0).querySelector('input')!;
@@ -318,6 +324,7 @@ describe('what Name by a pattern gives', () => {
     const device = lru();
     open(unnamed(), device);
     paste(cell(0), 'kept\n\n');
+    applyPaste();
     const [had] = store.project.mappings;
     act(() => { fireEvent.click(screen.getByRole('button', { name: 'Fill many...' })); });
     act(() => { fireEvent.click(screen.getByRole('button', { name: /^Apply/ })); });
@@ -325,8 +332,10 @@ describe('what Name by a pattern gives', () => {
     const count = screen.getByRole('grid').querySelectorAll('tbody tr[data-row]').length;
     const before = store.project;
     paste(cell(0), Array.from({ length: count + 3 }, (_, i) => `n${i}`).join('\n'));
+    expect(document.body.textContent).toContain('3 pasted lines without a row');
+    expect(store.project).toBe(before);
+    applyPaste();
     expect(document.body.textContent).toContain('in place of another');
-    expect(document.body.textContent).toContain('3 pasted names without a row');
     act(() => { store.undo(); });
     expect(store.project.mappings).toEqual(before.mappings);
   });

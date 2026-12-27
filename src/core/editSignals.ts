@@ -1,5 +1,7 @@
 import type { Project, Signal } from './model/types';
-import { changed, changeProblems, fixedFor, formOf, replaceSignals } from './editSignal';
+import { sortFindings } from './dispositions';
+import type { CheckReport } from './checks';
+import { attentionOf, changed, changeProblems, fixedFor, formOf, replaceSignals } from './editSignal';
 import { same } from './diff';
 import { definitionChanges } from './instances/sharedChange';
 import { releasedChange } from './instances/edit';
@@ -126,4 +128,21 @@ export function changeMany(p: Project, ids: string[], key: SharedKey, value: str
     return [way ? { ...row, way, ...(newId ? { newId } : {}) } : { ...row, why: 'It has this value already.' }];
   });
   return problem ? { project: p, rows, problem } : { project, rows };
+}
+
+/** What needs a look after such an edit: by replaced signal what was made for the old one, and once what the checks say that they did not say before. */
+export function attentionAfter([p, had]: [Project, CheckReport], [after, has]: [Project, CheckReport], ids: string[]): { name: string; lines: string[] }[] {
+  const pairs = ids.flatMap((id) => { const old = signalById(p, id), now = signalById(after, signalById(after, id)?.retiredBy ?? ''); return old && now && !old.retiredBy ? [{ old, now }] : []; });
+  const none = (r: CheckReport): CheckReport => ({ ...r, findings: [], unassessed: [] });
+  const own = pairs.map(({ old, now }) => ({ name: old.name, lines: attentionOf([p, none(had)], [after, none(has)], old, now) }));
+  // A problem that was there before is the same one under the new ID.
+  const was = new Map(pairs.map(({ old, now }) => [now.id, old.id]));
+  const line = (x: { item: string; text: string }) => `${x.item}: ${x.text}`.replace(/ICD-SIG-\d+/g, (id) => was.get(id) ?? id);
+  const known = new Set([...had.findings, ...had.unassessed].map(line));
+  const accepted = new Set(sortFindings(had, p.dispositions).accepted.map((a) => a.finding.id));
+  const lines = [
+    ...[...has.findings.filter((f) => f.level !== 'Info'), ...has.unassessed].filter((x) => !known.has(line(x))).map((x) => `${x.item}: ${x.text}`),
+    ...sortFindings(has, after.dispositions).stale.filter((s) => accepted.has(s.finding.id)).map((s) => `The accepted warning on ${s.finding.item} opens again.`),
+  ];
+  return [...own, { name: 'Checks', lines: [...new Set(lines)] }].filter((x) => x.lines.length);
 }
