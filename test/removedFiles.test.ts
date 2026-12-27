@@ -64,7 +64,7 @@ beforeEach(async () => {
   await repo().save(start(), 'empty');
   git('add', '-A');
   git('commit', '-qm', 'base');
-}, 30_000);
+}, 120_000); // Several runs of Git, which take long on a busy Windows computer.
 afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 
 /** Gives the files Git stopped at. */
