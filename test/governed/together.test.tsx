@@ -163,9 +163,10 @@ describe.skipIf(!hasReal)('an editor at work while others approve', () => {
     await idle();
     await looks();
     // One Save is enough since #388, and the bar says what came in.
-    expect(now.notice).toMatch(/^Saved\. Someone else stored changes meanwhile/);
+    expect(now.notice).toMatch(/^Saved\. .+ stored changes meanwhile: 1 signal\. They are in your project now\./);
     expect([now.dirty, texts()]).toEqual([false, ['mine', 'by bob']]);
     expect((await repository('eve').load())!.project.signals.slice(0, 2).map((x) => x.description)).toEqual(['mine', 'by bob']);
+    expect(await s.rows('eve', 'select icd_governed.verify($1)', [id])).toEqual([]);
     // The same value: that has to be settled first.
     edit('mine too', 1);
     const r = repository('bob');
