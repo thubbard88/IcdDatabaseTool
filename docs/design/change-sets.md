@@ -2,7 +2,7 @@
 
 Issue #388. A design, not built yet. Today a save hands over the whole project, and is refused when anything else was stored since. In a large project one save takes 1.7 s, and four people who save at once wait up to 8 s, although they edit different things.
 
-Decided by the owner: two people who edit different things both get their save through, without a second Save. The same thing asks, as today. The budgets are in [Budgets](#budgets).
+Decided by the owner: two people who edit different things both get their save through, without a second Save. The same thing asks, as today. Two people who each make something new with one name, or give one name to two things, are asked too (2026-12-27). That also holds for two new LRUs or buses with one name that are not equal. The budgets are in [Budgets](#budgets).
 
 This page adds to [session.md](session.md) (who owns which state), [storage-backends.md](storage-backends.md) and [commit-storage.md](commit-storage.md). What they say stays, where this page does not say otherwise.
 
@@ -133,14 +133,20 @@ It runs **in the host, under the lock**. The page runs the same merge only after
 | Removed, and edited by the other | **Asks**, about the whole record and what belongs to it | Asks |
 | Both removed it | Goes through | No question |
 | Two new records with one ID | Goes through, with a note. The one stored later gets another ID | A note for signals, none for LRUs and buses |
-| Two new or renamed records with one name | **Asks** (for the owner, see the end) | No question. For signals and renamed LRUs an error in Checks |
-| New LRU or bus with one name on both sides | As the row above, when they are not equal. Equal ones are one LRU | Taken for the same LRU, without a word |
+| Two new or renamed records with one name | **Asks** (decided 2026-12-27): whoever saves second knows best whether it is the same thing, and generated code cannot have both. A message counts also as one LRU sends it, "ADC-L.AirData" | No question. For signals and renamed LRUs an error in Checks |
+| New LRU or bus with one name on both sides | **Asks** when they are not equal (decided 2026-12-27). Equal ones are one LRU | Taken for the same LRU, without a word |
 | Each edit is good, together they are not: a reference that leads nowhere, "do not fit yet" | **Asks** | A note, and an error in Checks |
 | Another order of one list | Goes through, theirs counts | The same |
 | Edit, and a commit by the other | Goes through | No question |
 | Two drafts of a commit message | **Asks** | Asks |
 
+| One removed a revision, or released it, and the other released it with other content | **Asks** | A note |
+| One released a revision that the other edited | Goes through, with a note. The edits are in a new revision | A note |
+| A value, or a list of names, that has no place any more after what the other did | **Asks** | A note |
+
 The third column was tried with the code of today, in both directions.
+
+A fault that `mine` or `theirs` has by itself never holds up a save, whatever its words are after a new name or another ID. Only what the two saves cause together does. For that, `mergeNoted` in `core/commits.ts` gives each note a kind and says which part of it the two caused. `mergeProjects` gives the same words as before.
 
 "Asks" means: nothing is stored, and the page gets a `conflict` as today. Where there is something to choose, it shows Mine and Stored. Where there is not (one name twice, a reference that leads nowhere), it puts the two versions together as today, says what does not fit, and keeps the result as unsaved edits. The next Save starts from there, and stores it.
 
@@ -255,5 +261,4 @@ The limits are the budgets for GitHub. Until packages 4 to 6 are merged, the new
 
 ## For the owner
 
-1. **Two people each make something new with the same name, or rename to the same name.** It is not the same record, so by the decision both saves would go through, and Checks would show an error. *Advice: ask.* The one who saves second knows best whether it is the same thing, and generated code cannot have both.
-2. **Two people edit different fields of one record.** *Advice: goes through, with a note.* The other way, to ask, is safer where two fields belong together, such as the lowest and the highest value. Checks finds the clear cases of that.
+1. **Two people edit different fields of one record.** *Advice: goes through, with a note.* The other way, to ask, is safer where two fields belong together, such as the lowest and the highest value. Checks finds the clear cases of that.

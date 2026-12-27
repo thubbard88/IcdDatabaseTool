@@ -1,7 +1,7 @@
 import type { GivenApproval, Governed, GovernedAct, GovernedEvent, HeldRight, Refusal, Right, RightName } from './model/governed';
 import { blank, LIMITS, said, visible } from './stored/acts';
 import type { Project } from './model/types';
-import { release, type Candidate } from './baselines';
+import { acceptedLosses, release, type Candidate } from './baselines';
 import { standingText, type Standing } from './people';
 import { list } from './routing';
 import { sortFindings } from './dispositions';
@@ -104,7 +104,7 @@ export const WITHDRAW_ENDS = 'Accepting a warning, or taking that back, cancels 
 export function unsavedAccepted(p: Project, saved: Project): string | undefined {
   if (p.dispositions === saved.dispositions) return undefined;
   const kept = new Map((saved.dispositions ?? []).map((d) => [d.finding, d]));
-  const n = sortFindings(checksOf(p), p.dispositions).accepted.filter(({ decision: d }) => { const was = kept.get(d.finding); return !was || was.reason !== d.reason || was.evidence !== d.evidence; }).length;
+  const n = [...sortFindings(checksOf(p), p.dispositions).accepted.map((a) => a.decision), ...acceptedLosses(p)].filter((d) => { const was = kept.get(d.finding); return !was || was.reason !== d.reason || was.evidence !== d.evidence; }).length;
   return n ? `${n} accepted ${n === 1 ? 'warning is' : 'warnings are'} not saved. A release records only what is saved. To have ${n === 1 ? 'it' : 'them'} in it, save first. That cancels the approvals, which then have to be given again.` : undefined;
 }
 

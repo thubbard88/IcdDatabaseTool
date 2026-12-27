@@ -34,7 +34,7 @@ The output holds the names, texts and IDs of your project, and the reasons for a
 ### Check
 
 ```
-icd-workbench validate <folder> [--baseline <label>]
+icd-workbench validate <folder> [--baseline <label>] [--since <label>]
 icd-workbench timing <folder> [--baseline <label>]
 ```
 
@@ -43,6 +43,16 @@ icd-workbench timing <folder> [--baseline <label>]
 A **critical path** is the way of a signal that has an end-to-end limit to one LRU. Both commands give each a verdict, as Health does: `Verified`, `Failed`, `Estimated`, `Unassessed`. A path without a limit is `N/A`. A signal with a limit in a message that has no receiver is `Unassessed`.
 
 A baseline is checked with the warnings that were accepted when it was released.
+
+#### What was lost since a baseline
+
+A failure is also gone when its limit is gone. `--since 2.4` compares the version that is checked with baseline 2.4 and lists what is no longer covered: a limit that was removed or made easier, a receiver, a path or a software variable that is gone, a coarser resolution, and a delay that was judged before and is not any more. The screens **Changes** and **Baselines** list the same with the same keys. [Lost coverage](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/lost-coverage.md) says what counts as what.
+
+```
+icd-workbench validate icd --since 2.4 --fail-on error,unassessed,coverage
+```
+
+Without `coverage` or one of its rules in `--fail-on`, a loss changes no exit code. Without `--since` both are refused, since there is nothing to compare with. A loss that somebody accepted with a reason does not count, until a value before or after it changes. With `--baseline`, the decisions that the release holds come first, and then those of the working copy.
 
 ### Compare
 
@@ -310,7 +320,7 @@ A name that the command does not know, a misspelled rule too, ends it with exit 
 
 | Command | Names | Default |
 |---|---|---|
-| `validate` | `error`: an open error, or a critical path that fails. `warning`: an open warning, not one that was accepted. `unassessed`: a critical path that cannot be judged. `estimated`: one that is within its limit by estimate only. `open`: anything else that could not be assessed or is an estimate. `rule:<name>`: an open finding of one rule, such as `rule:lone-device`. `--help` lists the names | `error,unassessed` |
+| `validate` | `error`: an open error, or a critical path that fails. `warning`: an open warning, not one that was accepted. `unassessed`: a critical path that cannot be judged. `estimated`: one that is within its limit by estimate only. `open`: anything else that could not be assessed or is an estimate. `rule:<name>`: an open finding of one rule, such as `rule:lone-device`. `--help` lists the names. Only with `--since`: `coverage`, an open loss of coverage, and `rule:coverage-…` for one kind of it. `rule:coverage-retired` finds signals, LRUs and buses with a load limit that were taken out, which `coverage` does not | `error,unassessed` |
 | `timing` | `error`, `unassessed`, `estimated` | `error,unassessed` |
 | `diff` | `change`: any difference | `none` |
 | `impact` | `update`: an LRU has to be updated. `unknown`: the effect is not known | `none` |
@@ -360,6 +370,14 @@ Lists are in a fixed order: findings by level and then by key, everything else b
 | `paths` | Critical paths, and in `timing` all of them: `key`, `message`, `signal` and `receiver` with `id` and `name`, `critical`, `limitMs`, `state`, `verdict`, `reasons`, `routes`. `receiver` is null when there is none |
 | `routes` | Each way over a `bus`: `realization`, `frame` or `channel`, `state`. When it was timed also `delayMs`, `complete`, `marginMs`, and in words `delay` and `margin`. While `complete` is false, `delayMs` is only the part that is known, or null when there is no limit to it |
 | `summary` | `errors`, `warnings`, `accepted`, `reopened`, `unassessed`, and `paths` by verdict. In `timing`, `withoutLimit` counts the paths that have no limit |
+
+With `--since`, `validate` has `coverage` too:
+
+| Field | What it is |
+|---|---|
+| `since` | The baseline: `label`, `id`, `revision`, `checksum` |
+| `findings` | Each with `key`, `rule`, `kind` (`loss`, `retired`, `mended`), `status` (`open`, `accepted`, `reopened`, `retired`, `mended`), `item`, `text`, the values `before` and `after`, `signals` and `lrus` with `id` and `name`, the place to `open` in the workbench, `evidence`, and the `reason` why it was accepted |
+| `summary` | `open`, `accepted`, `retired`, `mended` |
 
 ### `diff` and `impact`
 

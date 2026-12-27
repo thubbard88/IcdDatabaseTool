@@ -6,6 +6,9 @@ import { localDay } from './day';
 
 /** Decisions to live with a warning: what they apply to, and what became of them. */
 
+/** Whether a decision is about something lost since an earlier version: see lostCoverage.ts. The checks alone cannot say whether that is still so. */
+export const isAboutCoverage = (finding: string): boolean => finding.startsWith('coverage-');
+
 /** A finding together with the decision someone once made about it. */
 export interface Decided {
   finding: Finding;
@@ -40,7 +43,7 @@ export function sortFindings(report: Pick<CheckReport, 'findings'>, dispositions
     if (decision) out.stale.push({ finding, decision });
   }
   const found = new Set(report.findings.map((f) => f.id));
-  out.resolved = [...decisions.values()].filter((d) => !found.has(d.finding));
+  out.resolved = [...decisions.values()].filter((d) => !found.has(d.finding) && !isAboutCoverage(d.finding));
   return out;
 }
 
