@@ -43,8 +43,15 @@ export type GovernedAct =
   /** `seen` is the number of the rules that were changed, so that nobody writes over a change they did not see. */
   | { kind: 'rules'; seen: number; required: string[]; selfApproval: boolean; reason: string };
 
+/** The release that the last event is asked for, so that a project that does not hold it gives none. */
+export type MarkedRelease = Pick<Baseline, 'label' | 'checksum'>;
+/** The last event of the audit history and its sum, as the server held them at the time `read`. */
+export interface AuditMark { project: string; number: number; sum: string; read: string }
+/** `missing`: why there is none, in words that can go to others with the files. `detail` can name servers and accounts, and is only shown. */
+export type AuditSaid = AuditMark | { missing: string; detail?: string };
+
 /** `before`: only what came before this number, for the next page of a list. */
-export type Question = { about: 'protection' } | { about: 'rights' } | { about: 'events'; before?: number } | { about: 'refusals'; before?: number };
+export type Question = { about: 'protection' } | { about: 'mark'; release: MarkedRelease } | { about: 'history' } | { about: 'rights' } | { about: 'events'; before?: number } | { about: 'refusals'; before?: number };
 
 /** `holds` is false when the account is not there any more, or is another one of the same name. */
 export interface HeldRight extends Right { account: string; holds: boolean }
@@ -82,6 +89,9 @@ export interface Answers {
   /** `problems`: why the server refuses approvals and releases at the moment. `altered`: what is not as it was recorded. Both empty when all is well. */
   protection: { problems: string[]; altered: string[] };
   rights: HeldRight[];
+  mark: AuditSaid;
+  /** All of it, as the file that the command line tool writes too. */
+  history: string;
   /** Newest first. `more`: there are older ones. */
   events: { list: GovernedEvent[]; more: boolean };
   refusals: { list: Refusal[]; more: boolean };

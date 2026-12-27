@@ -3,6 +3,7 @@ import { releaseIn } from '../../lib/prepareRelease';
 import { releaseGuide, writeFiles } from '../../lib/prepareReleaseSession';
 import { MANIFEST, outcomeOf, packageFolder, releaseFiles, type FileResult } from '../../../core/releaseFiles';
 import { chooseExportFolder } from '../../lib/saveFile';
+import { AUDIT_KEPT } from '../../../core/governed';
 import { useProject } from '../../model/store';
 import { leave } from '../guided/Guided';
 import type { AnyGuide } from '../../lib/guided/session';
@@ -13,24 +14,25 @@ const SAID: Record<FileResult['state'], [text: string, tone: string]> = { writte
 
 /** After confirming. The release is stored, and the files are made from what was stored. */
 export function Done() {
-  const { saved, source } = useProject();
+  const { saved, source, inquire } = useProject();
   const s = releaseGuide.use()!;
-  const { draft, results, filesTo: folder, writing } = s;
+  const { draft, results, filesTo: folder, writing, audit } = s;
   const b = releaseIn(saved, draft)!;
   const files = useMemo(() => releaseFiles(b, draft.mode, { codecs: draft.codecs, simulink: draft.simulink, simulation: draft.simulation }), [b, draft.mode, draft.codecs, draft.simulink, draft.simulation]);
   const wanted = files.some((f) => !draft.off.includes(f.key));
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
 
+  const write = () => void writeFiles(b, source.governed && (() => inquire({ about: 'mark', release: { label: b.label, checksum: b.checksum } })));
   // Once by itself. What fails is tried again only when that is asked for.
-  useEffect(() => { if (wanted && !results && !writing) void writeFiles(b); }, [b, wanted, results, writing]);
+  useEffect(() => { if (wanted && !results && !writing) write(); }, [b, wanted, results, writing]);
 
   const outcome = results && !writing ? outcomeOf(files, draft.off, results) : undefined;
   const elsewhere = async () => {
     const next = await chooseExportFolder();
     if (!next) return;
     // Another folder has none of the files yet. Without results they are all written again.
-    releaseGuide.patch({ filesTo: next, results: undefined });
+    releaseGuide.patch({ filesTo: next, results: undefined, audit: undefined });
   };
   const rows = [...files.map((f) => ({ key: f.key, title: f.title, path: f.path, off: draft.off.includes(f.key) })), { key: MANIFEST, title: 'List of the files', path: MANIFEST, off: false }];
   return (
@@ -57,9 +59,12 @@ export function Done() {
               </tbody>
             </table>
           </div>
+          {outcome && audit && results?.[MANIFEST] && 'sum' in results[MANIFEST] && ('missing' in audit
+            ? <p className="callout warn as-gap">The number of the audit history is missing in the list of the files, which says so. {audit.missing} {audit.detail} Export the audit history on the page Protection, and keep that file with these.</p>
+            : <p className="as-hint as-gap">The list of the files holds the number of the audit history: event {audit.number}. {AUDIT_KEPT}</p>)}
           {outcome && outcome.failed > 0 && (
             <div className="row as-gap">
-              <UntilChecked><button type="button" className="btn primary" onClick={() => void writeFiles(b)}>Try the failed files again</button></UntilChecked>
+              <UntilChecked><button type="button" className="btn primary" onClick={write}>Try the failed files again</button></UntilChecked>
               {folder && <UntilChecked><button type="button" className="btn" onClick={() => void elsewhere()}>Write all to another folder</button></UntilChecked>}
               <span className="as-hint">Both use {b.label} as it was released, whatever has been edited since.</span>
             </div>

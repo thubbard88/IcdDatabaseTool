@@ -161,7 +161,7 @@ One table of events for each project. Rows are added, never changed. An event ho
 
 `verify` works out all sums again and compares them with the events, the releases, the history and the committed design. It finds a changed, added or missing record, accepted warnings included, and rules or a list of releases that are not the recorded ones. **It does not find a change by someone who worked out all sums again** (tried). For that, the number and the sum of one event have to be kept elsewhere. Given those, `verify` finds it.
 
-So each export of the audit records holds the last number and sum (the control number). The manifest of an exported release does not hold them: that is not built. A copy in a Git repository, or with the customer, is outside the reach of the database administrator. The export can be checked without the database.
+So each export of the audit records holds the last number and sum, and so does the manifest of an exported release (`src/core/auditMark.ts`). It is read right before the manifest is written, in one query with the time of the server, and only from a project that holds this very release. Where it cannot be read, the export goes on and the manifest says so with the reason, which names no server and no account. `govern verify` takes such a manifest: it works out the sums up to that event itself, and asks the server for `verify` with that number and sum. A copy in a Git repository, or with the customer, is outside the reach of the database administrator. The export can be checked without the database.
 
 ### 2.7 When something is wrong, nothing goes
 
@@ -222,7 +222,7 @@ A folder has no server that can refuse anything. Names in it stay recorded names
 
 **Backup and restore** are for the administrator, for the whole database with its accounts. An account that works in a project cannot make a whole backup. The steps, and what to check after a restore, are in [Running it](../operations.md#a-database-with-governed-projects).
 
-**Export.** `govern history` writes the audit records to a JSON or CSV file, with the earlier records marked as not verified and the refusals, and `govern verify` checks such a file: [cli.md](../cli.md#export-the-audit-history-of-a-governed-project).
+**Export.** `govern history` writes the audit records to a JSON or CSV file, with the earlier records marked as not verified and the refusals, and `govern verify` checks such a file: [cli.md](../cli.md#export-the-audit-history-of-a-governed-project). The page Protection writes the same JSON file.
 
 **New forms of the tables** are put in by an administrator. The protection runs again in the same transaction, and the change is an event.
 
@@ -313,7 +313,7 @@ Each could be merged by itself.
 | 3 | **Built** (`src/core/stored/acts.ts`). **Records apart from the working copy.** The connector tells a new commit, approval, release or decision from an edit. The state of a release is worked out. Ordinary projects are stored as now | 2 |
 | 4 | **Built** (`src/storage/postgresProtection.ts`, `src/storage/protection/`, `src/storage/postgresGoverned.ts`). **The protection in the database**, from the prototype, as a script an administrator can read before running it. Its own version number. Tests on PostgreSQL 16, 17 and 18. The connector uses the functions | 3, decisions 1 to 4 |
 | 5 | **Built, with its screens** (`src/storage/postgresMoveOver.ts`, `src/core/model/governed.ts`, `src/core/governed.ts`). **Moving a project over**, rights, rules and events on screen, earlier approvals marked. A reason asked for when an approval or a decision is taken back. The screens keep to the last section | 4 |
-| 6 | **Built:** audit export and check in the command line tool, and backup and restore with their tests and guide. **Not built:** the export from a screen, and the last sum in the release manifest | 5 |
+| 6 | **Built:** audit export on the page Protection and in the command line tool, with its check there, the last number and sum in the release manifest, and backup and restore with their tests and guide | 5 |
 | 7 | **Not done.** **A review by someone else**, with the rights of an editor and the aim to approve ([guide](governed-review.md)). Then the texts of the product | 6, decision 5 |
 
 Beside this: a released revision of a shared message definition can be changed in the working copy with SQL. Commits and releases hold their own copy of it, and the workbench reports the changed checksum. The server does not hold such a revision fixed.
@@ -330,7 +330,7 @@ Beside this: a released revision of a shared message definition can be changed i
 
 **4. How strict is an approval?** Decided: Any new commit, any change to the accepted warnings and any change to the rules cancels all approvals, also when it seems not to matter. *What follows:* reviewers sometimes sign again for a small correction. In return, a release never holds something that a reviewer has not seen.
 
-**5. Is protection against users enough for now, with the database administrator trusted?** Decided: Yes, with a control number printed in each exported release that shows later changes to anyone who kept it (not built for releases: today only the export of the audit records holds it). The texts say "protected against changes by users", never "tamper-proof". *What follows:* a customer who does not trust their own administrator needs an outside service that keeps the control numbers. That can be added later without changing the records.
+**5. Is protection against users enough for now, with the database administrator trusted?** Decided: Yes, with a control number printed in each exported release that shows later changes to anyone who kept it (built: the last event number and its sum, in the manifest). The texts say "protected against changes by users", never "tamper-proof". *What follows:* a customer who does not trust their own administrator needs an outside service that keeps the control numbers. That can be added later without changing the records.
 
 Folders with Git stay without checked identities in all of these: a governed project needs the database.
 

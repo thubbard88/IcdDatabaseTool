@@ -1,3 +1,4 @@
+import type { AuditSaid, MarkedRelease } from '../core/model/governed';
 import { PROTECTION_FORMAT } from './postgresProtection';
 import type { Connection } from './postgresRepository';
 
@@ -32,25 +33,44 @@ const RECORDS = ['history', 'baselines', 'approval_records', 'dispositions'].map
   coalesce(data ->> 'design', data ->> 'checksum') as checksum, coalesce(data ->> 'message', data ->> 'reason') as reason, data ->> 'role' as role, data ->> 'label' as label, data ->> 'id' as id, ${seal} as seal
   from icd_workbench.${t} where project_id = $1`).join(' union all ');
 
-/** `known`: the number and the sum of an event that was exported before, or null for none. With it the server also looks at all its records. */
-export async function readHistory(c: Connection, name: string, known?: { number: number; sum: string } | null): Promise<StoredHistory> {
-  // One state of the database for all that is read, and nothing can be written.
-  await c.query('begin transaction isolation level repeatable read read only');
-  try {
-    const there = (await c.query(`select to_regclass('icd_governed.meta') is not null as there`)).rows[0].there;
-    const standing = there ? (await c.query('select icd_governed.standing($1) as s', [name])).rows[0].s as { project: number; format: number } | null : null;
-    if (!standing) throw new NoHistory();
-    if (standing.format > PROTECTION_FORMAT) throw new NoHistory(`This project is governed by rules in form ${standing.format}, made by a newer version of ICD Workbench. This version knows forms up to ${PROTECTION_FORMAT}. Update the command line tool.`);
-    const of = async <T>(sql: string, ...more: unknown[]) => (await c.query(sql, [standing.project, ...more])).rows as unknown as T[];
-    return {
-      project: standing.project,
-      events: await of<StoredEvent>(`select number::float8 as number, data::text as data, previous, sum,
-        case when action = 'decide' then encode(sha256(convert_to((data -> 'before')::text, 'UTF8')), 'hex') end as "beforeSeal" from icd_governed.events where project_id = $1 order by number`),
-      records: await of<StoredRecord>(RECORDS),
-      refused: await of<StoredRefusal>('select number::float8 as number, at as time, login as account, login_id::float8 as "accountId", signed_in as "signedIn", tried as action, why as reason from icd_governed.refused where project_id = $1 order by number'),
-      altered: known === undefined ? [] : (await of<{ x: string }>('select icd_governed.verify($1, $2, $3) as x', known?.number ?? null, known?.sum ?? null)).map((r) => r.x),
-    };
-  } finally {
-    await c.query('rollback').catch(() => {});
-  }
+/** The number of a governed project that this account may read. */
+async function projectOf(c: Connection, name: string): Promise<number> {
+  const there = (await c.query(`select to_regclass('icd_governed.meta') is not null as there`)).rows[0].there;
+  const standing = there ? (await c.query('select icd_governed.standing($1) as s', [name])).rows[0].s as { project: number; format: number } | null : null;
+  if (!standing) throw new NoHistory();
+  if (standing.format > PROTECTION_FORMAT) throw new NoHistory(`This project is governed by rules in form ${standing.format}, made by a newer version of ICD Workbench. This version knows forms up to ${PROTECTION_FORMAT}. Update ICD Workbench, or its command line tool.`);
+  return standing.project;
 }
+
+/** One state of the database for all that is read, and nothing can be written. */
+async function reading<T>(c: Connection, work: () => Promise<T>): Promise<T> {
+  await c.query('begin transaction isolation level repeatable read read only');
+  try { return await work(); } finally { await c.query('rollback').catch(() => {}); }
+}
+
+/** `known`: the number and the sum of an event that was exported before, or null for none. With it the server also looks at all its records. */
+export const readHistory = (c: Connection, name: string, known?: { number: number; sum: string } | null): Promise<StoredHistory> =>
+  reading(c, async () => historyOf(c, await projectOf(c, name), known));
+
+/** The same within a transaction of the caller, which has to hold one state of the database. */
+export async function historyOf(c: Connection, project: number, known?: { number: number; sum: string } | null): Promise<StoredHistory> {
+  const of = async <T>(sql: string, ...more: unknown[]) => (await c.query(sql, [project, ...more])).rows as unknown as T[];
+  return {
+    project,
+    events: await of<StoredEvent>(`select number::float8 as number, data::text as data, previous, sum,
+      case when action = 'decide' then encode(sha256(convert_to((data -> 'before')::text, 'UTF8')), 'hex') end as "beforeSeal" from icd_governed.events where project_id = $1 order by number`),
+    records: await of<StoredRecord>(RECORDS),
+    refused: await of<StoredRefusal>('select number::float8 as number, at as time, login as account, login_id::float8 as "accountId", signed_in as "signedIn", tried as action, why as reason from icd_governed.refused where project_id = $1 order by number'),
+    altered: known === undefined ? [] : (await of<{ x: string }>('select icd_governed.verify($1, $2, $3) as x', known?.number ?? null, known?.sum ?? null)).map((r) => r.x),
+  };
+}
+
+/** The last event as it is now, for the manifest of a release (issue 182). */
+export const readMark = (c: Connection, name: string, release: MarkedRelease): Promise<AuditSaid> => reading(c, async () => {
+  const [found] = (await c.query(`select e.number::float8 as number, e.sum, to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as read,
+      exists (select from icd_workbench.baselines b where b.project_id = $1 and b.data ->> 'label' = $2 and b.data ->> 'checksum' = $3) as held
+    from icd_governed.events e where e.project_id = $1 order by e.number desc limit 1`, [await projectOf(c, name), release.label, release.checksum ?? null])).rows as { number: number; sum: string; read: string; held: boolean }[];
+  if (!found) return { missing: 'The audit history in the database holds no event.' };
+  if (!found.held) return { missing: 'The governed project in the database does not hold this release.' };
+  return { project: name, number: found.number, sum: found.sum, read: found.read };
+});

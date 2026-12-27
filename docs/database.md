@@ -226,7 +226,7 @@ select p.name, f from icd_workbench.projects p join icd_governed.projects g on g
 
 ### Export the audit history
 
-Everybody with a right in a governed project can write its records to a file, with the [command line tool](cli.md#export-the-audit-history-of-a-governed-project). It reads the database and changes nothing. The administrator installs nothing for it.
+Everybody with a right in a governed project can write its records to a file, with the [command line tool](cli.md#export-the-audit-history-of-a-governed-project). It reads the database and changes nothing. The administrator installs nothing for it. **Export the audit history** on the page **Protection** writes the same JSON file.
 
 ```sh
 read -rs ICD_WORKBENCH_PASSWORD && export ICD_WORKBENCH_PASSWORD
@@ -235,7 +235,7 @@ icd-workbench govern history Demo --database postgresql://bob@db.example.org/icd
 icd-workbench govern verify demo-audit.json --database postgresql://bob@db.example.org/icd --control <number>
 ```
 
-**Keeping it.** Export at fixed times, and at each release. Keep the JSON file and its control number where the administrator of the database cannot change them: a signed message, the document system of your organisation, a Git repository of others, or your customer. Each export holds the whole history, so the newest one is enough to read. Older ones show whether anything was changed since.
+**Keeping it.** Export at fixed times, and at each release. Keep the JSON file and its control number where the administrator of the database cannot change them: a signed message, the document system of your organisation, a Git repository of others, or your customer. Each export holds the whole history, so the newest one is enough to read. Older ones show whether anything was changed since. The files of each release also hold the number and sum of the last event, so keep those outside the database too: [Hold the history against a release](cli.md#hold-the-history-against-a-release).
 
 **After a restore**, run `govern verify` with the last export. Events that the backup did not hold are listed as not in the database. On another server nobody has rights until the administrator has given them again, so nobody can export or compare before that.
 

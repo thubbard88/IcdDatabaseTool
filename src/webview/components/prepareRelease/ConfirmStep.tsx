@@ -10,7 +10,7 @@ import { CodecChoices } from '../WireCodecs';
 import { UntilChecked } from '../UntilChecked';
 import { UnsavedAccepted } from '../governed/UnsavedAccepted';
 import { AT_ONCE } from '../governed/Release';
-import { missingRoles } from '../../../core/governed';
+import { AUDIT_KEPT, missingRoles } from '../../../core/governed';
 import type { Governed } from '../../../core/model/governed';
 
 interface Props {
@@ -82,6 +82,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
               </tbody>
             </table>
           </div>
+          {governed && wanted.length > 0 && <p className="as-hint as-gap">The list of the files also gets the last number of the audit history. {AUDIT_KEPT}</p>}
           {wanted.some((f) => f.skip) && <p className="callout warn as-gap">A header, codec or MATLAB file is only written when it is ready for integration. With a skipped file the package does not count as complete. Leave the file out, or mend the design first.</p>}
         </Panel>
 

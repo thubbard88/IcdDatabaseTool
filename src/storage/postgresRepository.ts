@@ -1,7 +1,8 @@
-import type { Answer, GovernedAct, Question } from '../core/model/governed';
+import type { Answer, AuditSaid, GovernedAct, Question } from '../core/model/governed';
 import type { InstanceDesign } from '../core/instances/types';
 import type { StoredProject, Content } from '../core/stored/storedProject';
 import { tidied } from '../core/bindings/data';
+import { NoHistory, readMark } from './governedHistory';
 import { checkFormat } from './jsonFiles';
 import { named } from '../core/stored/names';
 import { holdsDiscretes, holdsPaths } from './newerForms';
@@ -54,6 +55,15 @@ export interface PostgresOptions {
 export class NotSetUpError extends Error {}
 /** The database does not let this account in. Trying again by itself could lock the account. */
 export class RefusedError extends UnreachableError {}
+
+/** Why the last event could not be read. What the files of a release say names no server and no account. */
+export function noMark(e: unknown): AuditSaid {
+  const detail = e instanceof Error ? e.message : String(e);
+  if (e instanceof NoHistory) return { missing: detail };
+  if (e instanceof RefusedError) return { missing: 'The database did not accept the connection.', detail };
+  if (e instanceof UnreachableError) return { missing: 'The database could not be reached.', detail };
+  return (e as { code?: string } | undefined)?.code === '42501' ? { missing: 'The account may not read the audit history.', detail } : { missing: 'The audit history could not be read from the database.', detail };
+}
 
 /**
  * Form of the records in a project, numbered as for the folder. There was no 3 here: that one splits files, and a
@@ -524,10 +534,12 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
   }
 
   ask(question: Question): Promise<Answer> {
+    // The export of a release goes on without it, so why there is none is an answer too.
+    if (question.about === 'mark') return this.run((c) => readMark(c, this.name, question.release)).catch(noMark).then((answer) => ({ about: 'mark', answer }));
     return this.run((c) => transaction(c, READ, async () => {
       const standing = await standingOf(c, this.name);
       if (!standing) throw new Error('This project is not governed, or it is not there any more.');
-      return answerTo(c, standing, question);
+      return answerTo(c, standing, question, this.name);
     })).catch((e) => { throw this.explain(e, 'read'); });
   }
 

@@ -63,7 +63,12 @@ A governed project keeps an event for each commit, approval, take-back, release,
 
 Not recorded: reading, and each single edit of the working copy. Revisions of descriptions and messages are part of the working copy, also released ones. Commits and releases hold their own copy of them.
 
-A governed project is **protected against changes by users**. The administrator of the database is trusted and can change everything. The page **Protection** shows a change after which the sums of the records were not all worked out again. Any other change shows only against a number that was kept outside the database: [export the audit history](database.md#export-the-audit-history) and keep the file elsewhere. The files of a release do not hold this number.
+A governed project is **protected against changes by users**. The administrator of the database is trusted and can change everything. The page **Protection** shows a change after which the sums of the records were not all worked out again. Any other change shows only against a number that was kept outside the database. Two files hold one:
+
+- **The files of a release.** The list `release-manifest.csv` names the last event and its sum, read from the server when the files were made. If that could not be read, the list says so and why. The files of a release from a folder or an ordinary database have no such number.
+- **An [export of the audit history](database.md#export-the-audit-history)**, which holds every event too.
+
+Keep them where the administrator cannot change them. [`govern verify`](cli.md#hold-the-history-against-a-release) then says whether the history in the database still leads to that event.
 
 In a folder, Git and its host can say who approved and can refuse a change to old records: [A project in Git](git.md).
 
@@ -85,7 +90,8 @@ In a folder, Git and its host can say who approved and can refuse a change to ol
 | Read only for who may not edit | 0.0.30 | `readOnlyAccess.test.ts` | Folders closed by a Windows access list |
 | Governed project: rights, approvals, release, screens | 0.0.30 | `governed/governed.test.ts`, `governed/connector.test.ts`, `governedPage.test.tsx` | Managed database services, sign-in by certificate or Kerberos |
 | Stricter look at accounts and at edits nobody is noted for | Not released yet | `governed/roles.test.ts` | |
-| Export and check of the audit history, in the command line tool | Not released yet | `governed/history.test.ts` | No screen for it |
+| Export of the audit history, and its check in the command line tool | Not released yet | `governed/history.test.ts`, `governedScreens.test.tsx` | No screen for the check |
+| The last audit number in the files of a release, and its check | Not released yet | `governed/releaseMark.test.ts`, `governedScreens.test.tsx` | |
 | Backup and restore of governed projects | Not released yet | `governed/restore.test.ts` | Managed services, an administrator who is not a superuser |
 
 The database tests run on PostgreSQL 16, 17 and 18.
@@ -95,4 +101,3 @@ The database tests run on PostgreSQL 16, 17 and 18.
 - **A release policy**: each project says what blocks a release, and screens, command line tool and server judge alike. [Design](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/release-policy.md). Nothing in the program uses it yet.
 - **An independent check before a governed release**, by a separate account that can do nothing else. Same design.
 - **Sign-in by certificate or Kerberos.** The connection to the database uses a password.
-- **The audit number in the files of a release**, and the export from a screen.

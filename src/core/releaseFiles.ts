@@ -7,7 +7,9 @@ import { defaultTemplate, type CodeLanguage } from './codeTemplates';
 import { filesFor, type CodecChoice, type CodecLanguage } from './codec/codecFiles';
 import { hasWireFrames } from './codec/wireFrames';
 import { hasDissector } from './codec/wireshark';
+import { auditRows } from './auditMark';
 import { toCsv } from './csv';
+import type { AuditSaid } from './model/governed';
 import { tryRender } from './jinja';
 import { withBusTypes } from './protocols';
 import type { FileKind } from './releasePolicy';
@@ -142,11 +144,11 @@ function workingRows(b: Baseline): string[][] {
   return workingRevisionsInUse(d).revisions.map((id) => { const r = (interfaceRevision(d, id) ?? definitionRevision(d, id))!; return ['# Warning', `Uses the working revision ${r.name} ${r.label}`, id]; });
 }
 
-/** What was released with what checksum, and what made it. The same choice of files gives the same text. */
-function manifest(b: Baseline, files: ReleaseFile[], off: string[], results: Results, options: ReleaseOptions): Uint8Array {
+/** What was released with what checksum, and what made it. The same choice of files gives the same text, but for the audit history of a governed project. */
+function manifest(b: Baseline, files: ReleaseFile[], off: string[], results: Results, options: ReleaseOptions, audit?: AuditSaid): Uint8Array {
   const skipped = files.filter((f) => !off.includes(f.key) && !there(results[f.key])).length;
   return bytes(toCsv([
-    ...identityRows(b), ...workingRows(b), ...provenanceRows(madeWith(options), skipped), ['file', 'result', 'sha256', 'reason'],
+    ...identityRows(b), ...workingRows(b), ...provenanceRows(madeWith(options), skipped), ...(audit ? auditRows(audit) : []), ['file', 'result', 'sha256', 'reason'],
     ...files.map((f) => {
       const r = results[f.key];
       if (off.includes(f.key)) return [f.path, 'left out', '', 'Not selected'];
@@ -158,10 +160,11 @@ function manifest(b: Baseline, files: ReleaseFile[], off: string[], results: Res
 /**
  * Writes the files that are wanted and not there yet, one after the other, and says after each how it went. A file that
  * fails holds up none of the others, except the list of all of them: that is only written once nothing has failed.
+ * `audit` is for a release of a governed project. It is asked right before the list is made, each time, and never fails.
  */
 export async function writeRelease(
   b: Baseline, files: ReleaseFile[], off: string[], before: Results, write: (path: string, content: Uint8Array, type: string) => Promise<SaveResult>, tell: (r: Results) => void,
-  options: ReleaseOptions,
+  options: ReleaseOptions, audit?: () => Promise<AuditSaid>,
 ): Promise<Results> {
   let results = { ...before };
   const put = (key: string, r: FileResult) => { results = { ...results, [key]: r }; tell(results); };
@@ -185,7 +188,10 @@ export async function writeRelease(
   }
   if (there(results[MANIFEST]) || !wanted.length) return results;
   if (wanted.some((f) => results[f.key]?.state === 'failed')) put(MANIFEST, { state: 'skipped', why: 'It is written last, once no other file fails.' });
-  else await save(MANIFEST, MANIFEST, 'text/csv', () => manifest(b, files, off, results, options));
+  else {
+    const said = await audit?.();
+    await save(MANIFEST, MANIFEST, 'text/csv', () => manifest(b, files, off, results, options, said));
+  }
   return results;
 }
 

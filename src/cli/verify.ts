@@ -1,6 +1,7 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { exportProblem, GENERATOR, identityRows } from '../core/baselines';
+import { readAudit } from '../core/auditMark';
 import { parseCsv } from '../core/csv';
 import { madeWith, MANIFEST_VERSION, otherwise, packageText, readOptions, readProvenance, type ReleaseOptions } from '../core/provenance';
 import { MANIFEST, releaseFiles } from '../core/releaseFiles';
@@ -23,13 +24,13 @@ interface Problem { key: string; level: 'Error' | 'Warning'; path: string | null
 
 const COLUMNS = ['file', 'result', 'sha256', 'reason'];
 
-function readManifest(text: string) {
+export function readManifest(text: string) {
   const rows = parseCsv(text);
   const at = rows.findIndex((r) => COLUMNS.every((c, i) => r[i] === c));
   if (at < 0) throw new Refusal(EXIT.invalid, `${MANIFEST} is not a list of release files: it has no row with ${COLUMNS.join(', ')}.`);
   const provenance = readProvenance(rows.slice(0, at));
   if (!(provenance.version <= MANIFEST_VERSION)) throw new Refusal(EXIT.invalid, `${MANIFEST} is of version ${provenance.version}, and this program knows up to ${MANIFEST_VERSION}. Use the version of ICD Workbench that made it, or a later one.`);
-  return { identity: new Map(rows.slice(0, at).map(([name, value = '']) => [name, value])), provenance, entries: rows.slice(at + 1).map(([p = '', result = '', sum = '', reason = '']): Entry => ({ path: p, result, sum, reason })) };
+  return { identity: new Map(rows.slice(0, at).map(([name, value = '']) => [name, value])), provenance, audit: readAudit(rows.slice(0, at)), entries: rows.slice(at + 1).map(([p = '', result = '', sum = '', reason = '']): Entry => ({ path: p, result, sum, reason })) };
 }
 
 /** Everything below a folder that is not a folder, with "/" between the parts. */
