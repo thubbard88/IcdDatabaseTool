@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { finder, tokensIn } from '../src/core/stored/findNames';
-import { markText, pairsOf, shared, unmarkText, type Names } from '../src/core/stored/names';
+import { markText, named, pairsOf, shared, stored, unmarkText, type Names } from '../src/core/stored/names';
+import { sampleProject } from '../src/webview/model/sample';
 
 /* Issue #405: names and IDs are found in a text in a time that goes with its length, and what is found is what these patterns say. */
 
@@ -67,4 +68,12 @@ describe('a text of any kind', () => {
       expect(unmarkText(n, 'to {ICD-DEV-0001}, {{ICD-DEV-0002}')).toBe(`to ${long}, {ICD-DEV-0002}`);
     });
   });
+});
+
+it('stops at a bus without a name before anything is remembered of the project that is in order', () => {
+  const p = named(sampleProject());
+  const [i, bus] = [p.buses.findIndex((b) => p.devices.some((d) => d.ports.some((x) => x.bus === b.name))), structuredClone(p.buses)];
+  const damaged = { ...p, buses: bus.map((b, k) => (k === i ? { ...b, name: undefined as unknown as string } : b)) };
+  expect(() => stored(damaged)).toThrow('has no name');
+  expect(stored(p).devices).toEqual(stored(named(structuredClone(sampleProject()))).devices);
 });

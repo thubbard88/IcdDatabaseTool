@@ -72,6 +72,8 @@ export function shared(devices: Pairs, buses: Pairs, codes: Map<string, string>)
   const had = known.get(key);
   if (had) return had;
   const both = [...devices.idOf.keys(), ...buses.idOf.keys()].filter((n) => n !== '' && !(devices.idOf.has(n) && buses.idOf.has(n)));
+  // A damaged record without a name stops the work here, before anything is remembered of the records that are in order.
+  if (both.some((n) => typeof n !== 'string')) throw new TypeError('An LRU or a bus has no name.');
   const names: Names = { devices, buses, codes, ...(both.length ? { words: finder(both) } : {}) };
   if (known.size >= KNOWN) known.delete(known.keys().next().value!);
   known.set(key, names);
