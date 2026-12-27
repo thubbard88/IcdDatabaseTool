@@ -30,13 +30,14 @@ const grants = (acl: string, kind: string, owner: string) => `(select coalesce(a
   select case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee)::text end as w, string_agg(a.privilege_type || case when a.is_grantable then ' (and may give it)' else '' end, ', ' order by a.privilege_type collate "C") as p
   from aclexplode(coalesce(${acl}, acldefault('${kind}', ${owner}))) a where a.grantee <> ${owner} group by 1) g)`;
 
-export async function catalogueOf(s: Server): Promise<Catalogue> {
+/** `as`: how the roles are called here. Roles belong to the whole server, where other tests have theirs at the same time. */
+export async function catalogueOf(s: Server, as = (role: string) => role): Promise<Catalogue> {
   const read = async <T>(sql: string) => (await s.sql(sql)).map((r) => r.x as T);
   return {
     roles: await read(`select json_build_object('name', r.rolname, 'can', array_remove(array[case when r.rolcanlogin then 'sign in' end, case when r.rolsuper then 'superuser' end, case when r.rolbypassrls then 'pass row security' end,
         case when r.rolcreaterole then 'create roles' end, case when r.rolcreatedb then 'create databases' end, case when r.rolreplication then 'replicate' end], null),
         'memberOf', (select coalesce(array_agg(g.rolname::text order by g.rolname), '{}') from pg_auth_members m join pg_roles g on g.oid = m.roleid where m.member = r.oid)) as x
-      from pg_roles r where r.rolname ~ '^icd_' order by r.rolname`),
+      from pg_roles r where r.rolname in (${['icd_members', 'icd_owner', 'icd_readers'].map((x) => `'${as(x)}'`).join(', ')}) order by r.rolname`),
     schemas: await read(`select json_build_object('name', n.nspname, 'owner', pg_get_userbyid(n.nspowner), 'grants', ${grants('n.nspacl', 'n', 'n.nspowner')}) as x from pg_namespace n where n.nspname in ${SPACES} order by n.nspname`),
     tables: await read(`select json_build_object('schema', n.nspname, 'name', c.relname, 'owner', pg_get_userbyid(c.relowner), 'kind', case c.relkind when 'r' then 'table' when 'v' then 'view' when 'S' then 'sequence' else c.relkind::text end,
         'rowSecurity', c.relrowsecurity, 'forced', c.relforcerowsecurity, 'options', coalesce(c.reloptions, '{}'), 'grants', ${grants('c.relacl', 'r', 'c.relowner')},

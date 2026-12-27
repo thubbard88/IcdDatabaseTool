@@ -87,7 +87,7 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
     const before = await held(s.server);
     const governed = ['meta', 'projects', 'rights', 'events', 'refused', 'contributors'].map((t) => `icd_governed.${t}`);
     // Each table of the protection there is, so that a new one is included.
-    expect((await catalogueOf(s.server)).tables.filter((t) => t.schema === 'icd_governed' && t.kind === 'table').map((t) => `icd_governed.${t.name}`).sort()).toEqual([...governed].sort());
+    expect((await catalogueOf(s.server, s.as)).tables.filter((t) => t.schema === 'icd_governed' && t.kind === 'table').map((t) => `icd_governed.${t.name}`).sort()).toEqual([...governed].sort());
     const refused = async () => (await s.server.sql('select x::text from icd_governed.refused x order by number')).length;
     const wasRefused = await refused();
     const some = 'position, data) select project_id, record, copy, position';
@@ -210,7 +210,7 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
       expect(await sound(other.id, who)).toEqual([[], ['This account may not read the project.']]);
       expect(await s.rows(who, 'select * from icd_governed.counting($1)', [other.id])).toEqual([]);
     }
-    const tables = (await catalogueOf(s.server)).tables.filter((t) => t.kind !== 'sequence' && t.name !== 'meta');
+    const tables = (await catalogueOf(s.server, s.as)).tables.filter((t) => t.kind !== 'sequence' && t.name !== 'meta');
     expect(tables.length).toBeGreaterThan(25);
     for (const t of tables) {
       const [name, id] = [`${t.schema}.${t.name}`, t.schema === 'icd_workbench' && t.name === 'projects' ? 'id' : 'project_id'];
@@ -268,7 +268,7 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
     const zoe = as('zoe');
     await s.server.sql(`create role ${zoe} login`);
     try {
-      const { functions, tables } = await catalogueOf(s.server);
+      const { functions, tables } = await catalogueOf(s.server, s.as);
       expect(functions.length).toBeGreaterThan(40);
       const may = async (who: string) => (await s.server.sql(`select distinct f.proname::text as f from pg_proc f where f.pronamespace = 'icd_governed'::regnamespace and has_function_privilege($1, f.oid, 'execute') order by 1`, [who])).map((r) => r.f);
       expect(await may(zoe)).toEqual(FOR_ALL);
@@ -289,7 +289,7 @@ describe.each(ENGINES)('an upgrade of the protection, on %s', (_name, inside) =>
   let id: number;
   const script = () => s.own(protectionUpdateScript());
   const run = async (on: Connection, sql: string) => { try { await on.query(sql); return 'done'; } catch (e) { await on.query('rollback'); return (e as Error).message; } };
-  const all = async () => [asText(await catalogueOf(s.server)), ...(await held(s.server, []))];
+  const all = async () => [asText(await catalogueOf(s.server, s.as)), ...(await held(s.server, []))];
   beforeAll(async () => {
     s = await setting({ embedded: inside, change: inForm(1) });
     admin = await s.server.connect();
@@ -382,7 +382,7 @@ describe.each(ENGINES)('an upgrade of the protection, on %s', (_name, inside) =>
     try {
       const list = statements(bare.own(protectionScript()));
       const last = list.length - 1;
-      const state = async () => [asText(await catalogueOf(bare.server)), ...(await held(bare.server))];
+      const state = async () => [asText(await catalogueOf(bare.server, bare.as)), ...(await held(bare.server))];
       const before = await state();
       // After the roles, after the comparison of the tables, in between, before protect(), and before the end.
       const marks = ['create schema icd_governed;', 'drop schema icd_expected cascade;', 'create function icd_governed.shapes()', 'create function icd_governed.release(', 'select icd_governed.protect();', 'commit;'].map((x) => list.findIndex((y) => y.includes(x)));
