@@ -139,12 +139,12 @@ function Screen() {
   return <OneInterface view={view} owner={owner} onRevision={() => {}} onGone={() => {}} arrive={false} />;
 }
 
-describe('Update supplier ICD', () => {
+describe('Upgrade LRUs on a description', () => {
   it('previews, takes the revision for the chosen LRU only, and one Undo takes it back whole', () => {
     const { p } = revised();
     render(<ProjectProvider initial={p}><Screen /></ProjectProvider>);
     const start = store.project;
-    fireEvent.click(screen.getByRole('button', { name: 'Update supplier ICD' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Upgrade LRUs' }));
     fireEvent.click(screen.getByRole('checkbox', { name: ADAHRS_NAMES[0] }));
     // What does not change has no block of its own (review point 11).
     const differs = within(screen.getByRole('region', { name: 'Changes from 1.0 to 1.1' }));

@@ -69,11 +69,11 @@ export function OneInterface({ view, owner, revision, onRevision, onGone, arrive
     <section className="stack" aria-label={r.name}>
       <div className="row">
         <h3 ref={heading} tabIndex={-1}>{r.name}</h3>
-        {others(newest.id) > 0 && <button type="button" className="btn" title="Compare the revisions, see what is touched, and choose which installed LRUs move" onClick={() => leave(() => { go(newest.id); setDoing({ what: 'upgrade', id: newest.id }); })}>Update supplier ICD</button>}
+        {others(newest.id) > 0 && <button type="button" className="btn" title="Compare the revisions, see what is touched, and choose which installed LRUs move" onClick={() => leave(() => { go(newest.id); setDoing({ what: 'upgrade', id: newest.id }); })}>Upgrade LRUs</button>}
         {comparable && <button type="button" className="btn" title="Reads the next workbook of the supplier, shows what differs, and makes a draft revision" onClick={() => leave(() => { go(newest.id); setDoing({ what: 'supplier', id: newest.id }); })}>Compare with a supplier workbook</button>}
         {guided && <Editing><button type="button" className="btn" title="A new revision of a message, the descriptions and the LRUs, as one edit" onClick={() => leave(() => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'descriptions', target: { interface: owner.id, revision: r.id } }, { interface: owner.id }))}>Change message step by step</button></Editing>}
       </div>
-      {others(newest.id) > 0 && comparable && <p className="muted">Update supplier ICD moves installed LRUs to revision {newest.label}. Compare with a supplier workbook reads the supplier’s next table.</p>}
+      {others(newest.id) > 0 && comparable && <p className="muted">Upgrade LRUs moves installed LRUs to revision {newest.label}. Compare with a supplier workbook reads the supplier’s next table.</p>}
       {guided && r.state === 'working' && (
         <Editing><p>{r.label} is not released, so Change message step by step changes its messages as they are. It makes a new revision only of what is released. To release it first, press Release revision {r.label}.</p></Editing>
       )}
