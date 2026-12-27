@@ -59,7 +59,7 @@ A project cannot keep the ID that a supplier gives a parameter (section 4). So r
 
 The deviation is found again by the sentence that the program would write, as the SDI is read from its note today. If somebody rewords it, the question comes again and nothing is lost.
 
-What has no place needs records, and an older program would drop them. The way is a name in `needs` of format 7 ([release-policy.md](release-policy.md), "One new data format"), for example `supplier-source`, once that is built. Until then the comparison can be saved as a CSV file, with sheet, row, ID of the supplier, old and new value, decision and reason for every row. It belongs beside the workbook, and the program does not read it.
+What has no place needs records, and an older program would drop them. The way is a name in `needs` of format 7 ([release-policy.md](release-policy.md), "One new data format"), `supplier-source`. The owner accepted this on 27 December 2026, and it comes once format 7 is there. Until then the comparison can be saved as a CSV file, with sheet, row, ID of the supplier, old and new value, decision and reason for every row. It belongs beside the workbook, and the program does not read it.
 
 A PDF is not read. For a table that was copied from one into a sheet, the page can be typed with the document number.
 
