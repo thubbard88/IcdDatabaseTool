@@ -275,13 +275,16 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       if (next) go(next);
     } else if (m.type === 'saved' && m.alone) {
       const next = copy.confirmedAlone(s, m.version, { ...m.alone, project: named(received(m.alone.project)) }, { ...m, stored: m.stored && named(received(m.stored)), onTop: undefined });
-      if (next) go(next);
+      if (!next) return;
+      over?.heard(m.session, m.no);
+      go(next);
     } else if (m.type === 'wanted' || !copy.isAwaited(s, m.version)) return;
     else if (m.type === 'saved') {
       const all = m.onTop && putTogether(s.saving!.project, m.onTop, m.lastChanged);
       // Nothing is used of what does not fit. The answer comes once more, whole, and the save waits for it.
       if (m.onTop && !all) return link!.postMessage({ type: 'wanted', session: s.session, version: m.version });
       setSource({ ...about.current, stored: true });
+      over?.heard(m.session, m.no);
       go(copy.confirmed(s, { ...m, stored: m.stored && named(received(m.stored)), onTop: m.onTop && { ...m.onTop, project: named(all!) } }, about.current));
     } else if (m.type === 'saveFailed') go(copy.failed(s, m.message, m.unsure, about.current));
     else if (m.project) go(copy.overtaken(s, { disk: named(received(m.project)), revision: m.revision }, about.current, m.why));

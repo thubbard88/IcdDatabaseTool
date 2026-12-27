@@ -21,7 +21,19 @@ export class HandOver {
   /** The last draft that was sent whole. */
   private wholeDraft?: { session: number; version: number; base: string };
 
-  constructor(private readonly post: (m: ToHost) => void) {}
+  /** The last save that the page has heard was stored. */
+  private told?: { session: number; no: number };
+
+  constructor(private readonly to: (m: ToHost) => void) {}
+
+  /** From now on every message says that the page knows of this save. */
+  heard(session: number, no: number | undefined): void {
+    if (no) this.told = { session, no };
+  }
+  /** Hands over a message that is ready, such as that nothing is unsaved. */
+  post(m: Told): void {
+    this.to(this.told?.session === m.session ? { ...m, heard: this.told.no } : m);
+  }
 
   /** `saved` is the project stored as `base`. Without it, the whole is sent. */
   send(message: Message, project: Project, saved?: Project): void {
@@ -31,7 +43,7 @@ export class HandOver {
     const set = saved && !unusable ? changeSetOf(toSend(saved), toSend(project), base) : undefined;
     if (!set && message.type === 'draft') this.wholeDraft = { session, version, base };
     const handed: HandedOver = set ? { set: setToText(set) } : { project: toSend(project) };
-    this.post({ ...message, ...handed } as ToHost);
+    this.post({ ...message, ...handed } as Told);
   }
 
   /** The host asks for the whole. `working` is what is unsaved now, if anything. Of what was left since, everything was sent. */

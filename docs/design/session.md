@@ -40,7 +40,7 @@ Issue #389. The page and its host each hold a part of an open project, and talk 
 
 The page sends one save at a time: `save` with `version`, `base` and what differs from the project stored as `base` (a *change set*, see below). Commit and release are a save with `act`. They are never an edit, so until they are stored only the edits are held. What is taken back while it is being saved is told to the host as an edit, as it is one once the save is done.
 
-Edits can also be stored without the page: **Save** in the question before another project opens, or after closing. That waits for the save of the page, and a save of the page waits for it. The page is told with `saved` and `alone`. What the page says before it has heard of that rests on the revision before, and the host puts it on the new one (`overDone`).
+Edits can also be stored without the page: **Save** in the question before another project opens, or after closing. That waits for the save of the page, and a save of the page waits for it. Each `saved` has a number, `no`, and the page says with each draft and save which one it has `heard` last: a page that rests on the revision from before that save does so on purpose then, as when others went back to it. The page is told with `saved` and `alone`. What the page says before it has heard of that rests on the revision before, and the host puts it on the new one (`overDone`).
 
 | Outcome | Message | Page | Host |
 |---|---|---|---|

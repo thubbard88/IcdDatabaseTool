@@ -36,8 +36,8 @@ export function failureOf(e: unknown): Failure {
 export interface Asked { session: number; version: number }
 
 /** `alone`: what was stored without the page having asked, and the revision it was made on. */
-export const savedMessage = (to: Asked, { revision, project, made, over }: Result, alone?: { base: string; project: Project }, onTop?: OnTop): Extract<ToWebview, { type: 'saved' }> =>
-  ({ type: 'saved', ...to, ...(alone ? { alone } : {}), revision, lastChanged: project.lastChanged, ...(onTop ? { onTop } : made ? { stored: project } : {}), ...(over.length ? { over } : {}) });
+export const savedMessage = (to: Asked, { revision, project, made, over }: Result, no?: number, alone?: { base: string; project: Project }, onTop?: OnTop): Extract<ToWebview, { type: 'saved' }> =>
+  ({ type: 'saved', ...to, ...(no ? { no } : {}), ...(alone ? { alone } : {}), revision, lastChanged: project.lastChanged, ...(onTop ? { onTop } : made ? { stored: project } : {}), ...(over.length ? { over } : {}) });
 
 /** What the page is told of others' edits under its own. `sent` is the name for what it sent, which is `given`. `whole`: a set did not do. */
 export function onTopOf(sent: string, given: Project, { project, onTop }: Result, whole = false): OnTop | undefined {

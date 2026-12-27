@@ -54,6 +54,7 @@ export class Page {
     if (m.type === 'saved') {
       const all = m.onTop && putTogether(this.state.saving!.project, m.onTop, m.lastChanged);
       if (m.onTop && !all) throw new Error('The page could not use what the host sent.');
+      this.over.heard(m.session, m.no);
       this.go(copy.confirmed(this.state, { ...m, stored: m.stored && named(received(m.stored)), onTop: m.onTop && { ...m.onTop, project: named(all!) } }, ABOUT));
       return 'saved';
     }

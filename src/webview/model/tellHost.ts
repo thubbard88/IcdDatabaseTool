@@ -13,7 +13,7 @@ export function useTellHost(link: ReturnType<typeof host>, over: HandOver | unde
   useEffect(() => {
     if (!link || session === undefined) return;
     const draft = { type: 'draft' as const, session, version: version!, base: base! };
-    if (unsaved) over!.send(draft, working!, stored ? saved : undefined); else link.postMessage(draft);
+    if (unsaved) over!.send(draft, working!, stored ? saved : undefined); else over!.post(draft);
     // `saved` is what `base` names, and is another one only with it.
   }, [link, over, session, version, base, working, unsaved]);
 

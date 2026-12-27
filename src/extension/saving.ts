@@ -34,6 +34,7 @@ export class Saving {
   /** What was stored last of each opening. The page hears of it later, and until then what it says rests on the revision before. */
   private readonly stored = new WeakMap<Session, readonly Done[]>();
 
+  private numbered = 0;
   /** The last answer that held others' edits, for a page that could not use it. */
   private readonly answered = new WeakMap<Session, { version: number; whole: () => ToWebview }>();
 
@@ -53,13 +54,15 @@ export class Saving {
   private done(s: Session): readonly Done[] {
     return this.stored.get(s) ?? [];
   }
-  private noteDone(s: Session, d: Done): void {
-    this.stored.set(s, [...this.done(s), d].slice(-DONE_KEPT));
+  /** Gives the number under which the page hears of it. */
+  private noteDone(s: Session, d: Done): number {
+    this.stored.set(s, [...this.done(s), { ...d, no: this.numbered += 1 }].slice(-DONE_KEPT));
+    return this.numbered;
   }
 
-  /** The page says which revision it rests on. */
-  rests(s: Session, base: string): void {
-    this.stored.set(s, unheard(this.done(s), base));
+  /** The page says which revision it rests on, and which save it has heard of last. */
+  rests(s: Session, { base, heard }: Pick<Message<'draft'>, 'base' | 'heard'>): void {
+    this.stored.set(s, unheard(this.done(s), base, heard));
   }
 
   /** What the page says of its edits, as it stands by now. Undefined when all of it is stored. */
@@ -116,7 +119,7 @@ export class Saving {
   async receive(s: Session, m: Omit<Message<'save'>, 'project' | 'set'>, given: Project): Promise<void> {
     const { desk } = this;
     const to: Asked = { session: m.session, version: m.version };
-    this.rests(s, m.base);
+    this.rests(s, m);
     if (m.act) return this.settle(this.act(s, m.act, to, m.base, given));
     this.edits.become((h) => offered(h, { session: s, version: m.version, base: m.base, project: given }));
     if (!s.repository) return desk.ui.post({ type: 'saveFailed', ...to, message: NO_FOLDER });
@@ -146,14 +149,14 @@ export class Saving {
       if (on.base !== base && this.done(s).some((x) => x.made)) result.made = true;
       const told = s.known.revision;
       const now = this.confirmed(s, given, result);
-      this.noteDone(s, doneWith(on, now, false));
+      const no = this.noteDone(s, doneWith(on, now, false));
       desk.rememberOurs(s, { project: result.project, revision: result.revision });
       this.edits.become((h) => saved(h, s, to.version, now));
       const later = await this.inOrder(s, base, told, result);
       if (desk.active !== s) return;
       desk.tell(s);
       desk.ui.show(result.project);
-      const answer = (whole: boolean) => savedMessage(to, result, undefined, now.sent === undefined ? undefined : onTopOf(now.sent, given, result, whole));
+      const answer = (whole: boolean) => savedMessage(to, result, no, undefined, now.sent === undefined ? undefined : onTopOf(now.sent, given, result, whole));
       if (now.sent) this.answered.set(s, { version: to.version, whole: () => answer(true) });
       desk.ui.post(answer(false));
       if (later) this.takeIn(s, later);
@@ -184,12 +187,12 @@ export class Saving {
       const result = await this.storing.store(s, d.project, d.base);
       const now = this.confirmed(s, d.project, result);
       desk.rememberOurs(s, { project: result.project, revision: result.revision });
-      this.noteDone(s, doneWith(d, now, true));
+      const no = this.noteDone(s, doneWith(d, now, true));
       this.edits.become((h) => savedAlone(h, d, now));
       if (desk.active === s) {
         // The page puts that under its edits as any change from outside, and finds that all of them are in it.
         if (now.sent || d.base.startsWith(SENT)) this.takeIn(s, { project: result.project, revision: result.revision });
-        else desk.ui.post(savedMessage({ session: s.id, version: d.version }, result, { base: d.base, project: d.project }));
+        else desk.ui.post(savedMessage({ session: s.id, version: d.version }, result, no, { base: d.base, project: d.project }));
         desk.ui.show(result.project);
       }
       return undefined;
@@ -219,12 +222,12 @@ export class Saving {
       const result = this.wentOver(s, base, on.base, await this.storing.store(s, on.project, on.base, { act: true }));
       desk.rememberOurs(s, { project: result.project, revision: result.revision });
       const now = { given, ...result };
-      this.noteDone(s, doneWith(on, now, false, (d) => onActed(d, now)));
+      const no = this.noteDone(s, doneWith(on, now, false, (d) => onActed(d, now)));
       this.edits.become((h) => settledOn(h, s, to.version, now));
       if (!desk.active || desk.active === s) desk.ui.show(result.project);
       if (desk.active !== s) return;
       desk.tell(s);
-      desk.ui.post(savedMessage(to, result));
+      desk.ui.post(savedMessage(to, result, no));
     } catch (e) {
       if (e instanceof UnreachableError) desk.tell(s, e);
       const f = failureOf(e);

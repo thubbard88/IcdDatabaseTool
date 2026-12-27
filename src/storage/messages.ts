@@ -52,9 +52,12 @@ export type HandedOver = { project: Sent; set?: undefined } | { set: string; pro
 export type ToHost =
   | { type: 'ready' }
   /** With `act` it holds a commit or a release (of the project, or of revisions) on top of the edits. Until it is stored there is none, so only the edits are kept meanwhile. */
-  | ({ type: 'save'; session: number; version: number; base: string; act?: Act } & HandedOver)
-  /** The working copy while it has unsaved edits, or neither project nor set once it is clean. Lets the host ask before they are lost. */
-  | ({ type: 'draft'; session: number; version: number; base: string } & (HandedOver | { project?: Sent; set?: undefined }))
+  | ({ type: 'save'; session: number; version: number; base: string; heard?: number; act?: Act } & HandedOver)
+  /**
+   * The working copy while it has unsaved edits, or neither project nor set once it is clean. Lets the host ask before they
+   * are lost. `heard`, here and with `save`, is the `no` of the last `saved` that the page took in.
+   */
+  | ({ type: 'draft'; session: number; version: number; base: string; heard?: number } & (HandedOver | { project?: Sent; set?: undefined }))
   /** The page that is open, with permanent IDs, to open the project there the next time. */
   | { type: 'place'; session: number; page: PageAddress }
   /** The name to record from now on, or without one: ask for it. Answered by `user`. */
@@ -115,8 +118,8 @@ export type ToWebview =
   | { type: 'checked'; session: number }
   /** Put back unsaved edits, made on the project just loaded. */
   | { type: 'restore'; session: number; project: Sent }
-  /** Stored, with the marks of who changed what that the host put on it. `stored` is what is stored when the server of a governed project made something else of it. `over`: revisions by others that it went on from, which can have reached the page during the save and are older than this. `alone`: the page did not ask, and this is what was stored, and the revision it was made on: a person chose Save when another project was to be opened. `onTop`: others' edits are in it as well. */
-  | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged']; stored?: Sent; over?: string[]; onTop?: OnTop; alone?: { base: string; project: Sent } }
+  /** Stored, with the marks of who changed what that the host put on it. `stored` is what is stored when the server of a governed project made something else of it. `over`: revisions by others that it went on from, which can have reached the page during the save and are older than this. `alone`: the page did not ask, and this is what was stored, and the revision it was made on: a person chose Save when another project was to be opened. `onTop`: others' edits are in it as well. `no`: a number that only grows, by which the page says what it has heard. */
+  | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged']; stored?: Sent; over?: string[]; onTop?: OnTop; no?: number; alone?: { base: string; project: Sent } }
   /**
    * The project that had no place was stored in `folder` as it was at `version`, and has its place there from now on. It is
    * the same opening, so what was edited since, the undo steps and what is being added stay.

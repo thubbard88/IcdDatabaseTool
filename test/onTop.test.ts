@@ -8,6 +8,7 @@ import { rename } from '../src/core/rename';
 import { settled } from '../src/core/stored/names';
 import { keptDesign, received, withDesign } from '../src/core/stored/records';
 import { SessionHost } from '../src/extension/session';
+import type { UnsavedEdits } from '../src/extension/unsavedEdits';
 import type { ToWebview } from '../src/storage/messages';
 import { putTogether } from '../src/webview/model/handOver';
 import { held, played, type Played } from './playedStorage';
@@ -173,5 +174,26 @@ describe('what is said of others', () => {
     const p = described('a')(START);
     const work = othersWork(p, commitChanges(p, pendingChanges(p).map(changeId), { message: 'why', author: 'Dana', date: '2026-01-02T03:04:05.000Z' }));
     expect([work.by, work.what]).toEqual([['Dana'], expect.stringContaining('1 commit')]);
+  });
+});
+
+describe('others who go back to the version from before a commit, while its answer is on the way', () => {
+  const rests = () => (h as unknown as { edits: UnsavedEdits }).edits.now.draft;
+  const committed = async () => {
+    const mine = described('mine')(START);
+    await save(1, commitChanges(mine, pendingChanges(mine).map(changeId), { message: 'why', author: 'Ann', date: '2026-01-02T03:04:05.000Z' }), 'v0', 'commit');
+    return last('saved').no!;
+  };
+  // Course 30754 of the played workbench. A folder gives the same content the same revision, so the page rests on v0 again.
+  it('do not get the commit back under later edits, once the page has heard of it', async () => {
+    const no = await committed();
+    const later = described('later', 2)(START);
+    await h.receive({ type: 'draft', session, version: 2, base: 'v0', heard: no, project: later });
+    expect([rests()!.base, rests()!.project.history.length, texts(rests()!.project)]).toEqual(['v0', START.history.length, ['was', 'was', 'later']]);
+  });
+  it('are not thought of before that: the edits go under what was committed', async () => {
+    await committed();
+    await draft(2, described('later', 2)(described('mine')(START)));
+    expect([rests()!.base, rests()!.project.history.length]).toEqual(['v1', START.history.length + 1]);
   });
 });

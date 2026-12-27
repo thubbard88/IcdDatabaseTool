@@ -497,7 +497,7 @@ export class SessionHost {
       const project = m.project || m.set !== undefined ? this.whole(s, m) : undefined;
       if (project === 'wanted') return;
       heard(s, version);
-      this.saving.rests(s, base);
+      this.saving.rests(s, m);
       const draft = project && this.saving.asOfNow({ session: s, version, base, project });
       if (draft || !project) this.edits.become((h) => (draft ? drafted(h, draft) : cleaned(h, s, version)));
     } else if (m.type === 'govern') {

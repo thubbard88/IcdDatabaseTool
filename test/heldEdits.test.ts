@@ -107,6 +107,9 @@ describe('what the page says before it has heard', () => {
     expect(unheard([there], 'v9')).toEqual([]);
     expect(unheard([there, back], 'v1')).toEqual([there, back]);
     expect(unheard([there, back], 'v0')).toEqual([]);
+    // Others went back to the revision from before the save, and the page that says so has heard of the save.
+    const numbered = [{ ...there, no: 3 }];
+    expect([unheard(numbered, 'v0', 2), unheard(numbered, 'v0', 3)]).toEqual([numbered, []]);
   });
 });
 
