@@ -6,7 +6,7 @@ ICD Workbench is a beta, for evaluation. It is not certified or qualified for an
 
 You need VS Code 1.85.0 or later. Node, npm and a copy of this repository are not needed.
 
-1. Open the [releases](https://github.com/thubbard88/IcdDatabaseTool/releases) and pick a version. Until the first one is there, [build the package yourself](../README.md#install-it).
+1. Open the [releases](https://github.com/thubbard88/IcdDatabaseTool/releases) and pick a version. Until the first one is there, [build the package yourself](https://github.com/thubbard88/IcdDatabaseTool#install-it).
 2. Under **Assets**, download `icd-workbench-<version>.vsix`.
 3. In VS Code, run **Extensions: Install from VSIX...** from the Command Palette and pick the file. Or, in a terminal: `code --install-extension icd-workbench-<version>.vsix`
 4. Click the **ICD Workbench** icon in the activity bar.
