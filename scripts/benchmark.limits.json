@@ -21,7 +21,7 @@
   "Folder: one save, page to page": 6500,
   "Folder: most memory of one host": 2300,
   "Folder: save one edit while 4 programs save at once": 30000,
-  "PostgreSQL: save one edit while 4 programs save at once": 16000,
+  "PostgreSQL: save one edit while 4 programs save at once": 8000,
   "Small folder: open": 600,
   "Small folder: save one edit": 1000,
   "Small folder: an edit told to the host": 200,

@@ -327,7 +327,7 @@ A folder of this size was much faster up to version 0.0.23, which kept everythin
 
 The open project took 27 MB of memory, and the program that measured used 3.8 GB at its highest.
 
-When several people save at the very same moment, one is let through and the others start again on what that one saved. No edit was lost, but the last of four can wait half a minute at this size, all in one process. For a folder the workbench gives up after 2 seconds with "Another program is saving to this folder"; the measurement waited longer.
+When several people save at the very same moment, one is let through and the others start again on what that one saved. No edit was lost, but the last of four can wait half a minute at this size, all in one process. That is so for commits and for whole saves. Edits go on top of what the others stored, and in a database only the records that changed are read and written (#388). For a folder the workbench gives up after 2 seconds with "Another program is saving to this folder"; the measurement waited longer.
 
 This is storage and calculation only. The time the screens need to draw, the network between a computer and its database, and projects larger than this were not measured.
 

@@ -156,13 +156,14 @@ describe.skipIf(!hasReal)('an editor at work while others approve', () => {
     expect([(await commits()).length, now.notice, now.dirty, texts()]).toEqual([1, undefined, false, ['mine', 'by bob']]);
   }, 60_000);
 
-  it('saves on top of what somebody else edited in the same moment, and asks only about the same value', async () => {
+  it('saves on top of what somebody edited in the same moment, and asks where both changed the same value', async () => {
     edit('mine');
     await bobSaves();
     pressSave();
     await idle();
     await looks();
-    expect(now.notice).toMatch(/^Saved\. .+ stored changes meanwhile: 1 signal\. They are in your project now\./);
+    // One Save is enough since #388, and the bar says what came in.
+    expect(now.notice).toMatch(/^Saved\. Someone else stored changes meanwhile/);
     expect([now.dirty, texts()]).toEqual([false, ['mine', 'by bob']]);
     expect((await repository('eve').load())!.project.signals.slice(0, 2).map((x) => x.description)).toEqual(['mine', 'by bob']);
     expect(await s.rows('eve', 'select icd_governed.verify($1)', [id])).toEqual([]);

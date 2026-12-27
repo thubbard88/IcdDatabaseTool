@@ -1,6 +1,6 @@
 # A save hands over what changed
 
-Issue #388. A design. Package 2 is built, see [Building it](#building-it); the rest is not. Before, a save handed over the whole project, and was refused when anything else had been stored since. In a large project one save took 1.7 s, and four people who saved at once waited up to 8 s, although they edited different things.
+Issue #388. A design. What is built is marked in [Building it](#building-it). Before, a save handed over the whole project, and was refused when anything else had been stored since. In a large project one save took 1.7 s, and four people who saved at once waited up to 8 s, although they edited different things.
 
 Decided by the owner: two people who edit different things both get their save through, without a second Save. The same thing asks, as today. Two people who each make something new with one name, or give one name to two things, are asked too (2026-12-27). That also holds for two new LRUs or buses with one name that are not equal. The budgets are in [Budgets](#budgets).
 
@@ -85,7 +85,7 @@ interface Changed<P> { stored: Stored<P>; over: boolean }   // over: others had 
 | Step | What happens |
 |---|---|
 | 1. Lock | `begin`, then the row in `projects` with `for update`, as today. The form is checked |
-| 2. Look | The stamp of each table: number of rows, sum of `xmin`. All as known: `seen` is true |
+| 2. Look | The stamp of each table: number of rows, sum of `xmin`, and a second sum that goes by its squares. All as known: nothing is read |
 | 3. Stored now | Of a table with another stamp: record, copy, position and `xmin` of all rows, then `data` only of rows that are new or have another `xmin` |
 | 4. `work` | Puts the edits on top |
 | 5. Write | Only rows that differ, each with `where xmin = ` the one that was read. A row that somebody changed by SQL is not found: roll back, and once more from step 1 |
@@ -229,7 +229,7 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 | 2 | **Page and host send change sets.** The host makes the whole project and saves as today. **Built** | `core/changeSet.ts`, `core/contentSum.ts`, `handOver.ts`, `storage/messages.ts`, `tellHost.ts`, `store.tsx`, `session.ts`, `saving.ts` | Random projects: set and base give the project back exactly, order too. Each wrong set is noticed. `wanted` for draft and save | Opus |
 | 3 | **No second Save.** `together`, `change` with `byWhole` for all storage, `saved` with `onTop`, the notices. **Built** | `core/together.ts`, `core/commits.ts` (kinds of notes), `repository.ts`, `storing.ts`, `heldEdits.ts`, `workingCopy.ts` | One test for each row of the table, both ways. The short way against `mergeProjects`. Two pages with one folder | Opus |
 | 4 | **The folder writes only what changed** | `jsonRepository.ts`, `jsonFiles.ts`, `manyFiles.ts` | The contract for `change`. A change by hand, by Git and by a whole save at each step. A break after each file | Opus |
-| 5 | **PostgreSQL writes only what changed** | `postgresRepository.ts`, `postgresGoverned.ts` | The contract. Two and four connections on the real server. SQL by hand between the steps. All governed tests as they are | Opus |
+| 5 | **PostgreSQL writes only what changed** | `postgresRepository.ts`, `postgresGoverned.ts` | The contract. Two and four connections on the real server. SQL by hand between the steps. All governed tests as they are. **Built** | Opus |
 | 6 | **Checks before a save look at what was touched** | `prepareSave.ts`, `storing.ts`, `storable.ts`, `checkWritable` in `jsonRepository.ts` | Against the check of everything, on random edits | Sonnet |
 | 7 | **From host to page by change sets**: `project` and `conflict` | `desk.ts`, `openProject.ts`, `source.ts`, `store.tsx` | The page has the base, has it no more, has another one | Sonnet |
 
@@ -250,6 +250,24 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 - **One variable for two values that an LRU receives, and one channel of a recorder in two signal bindings,** count as one name for two things. The pages of the bindings show the same as `written-twice` and `channel-twice`.
 - **A signal that was committed while somebody else changed its values** goes through, with a note, as its ID says two things then.
 - **A save on a folder looks once more whether it still has the lock**, before it writes and before it takes anything back.
+
+### What was built otherwise in package 5
+
+`src/storage/postgresHeld.ts` holds the rows that this host knows, finds out what others wrote since, and writes the rows that differ. `change` in `postgresRepository.ts` has the steps.
+
+- **The stamp has a second sum.** With the plain sum of `xmin`, one row can go down by one and another one up by one: when a transaction that began first ends last. Such a change would have been missed.
+- **Step 6 needs no list of the rows of this transaction.** Each write gives back the `xmin` of its rows, so the host works out what the stamps have to be, and compares all of them.
+- **Rows are read in one statement**, so that they are of one moment. `data` is sent for rows by transactions that are not known.
+- **`seen` goes by the content.** Where SQL wrote the same again, the rows are other ones and the project is still what was seen.
+- **An error of `work` counts only when it was asked about something that was stored.** With SQL by hand between steps 2 and 3 it may not have been. Then it starts over.
+- **It starts over up to 25 times**, and then it is a conflict. In a governed project that is each time somebody else got the lock first, at the first statement.
+- **A row that says the same in other words**, such as JSON with spaces from SQL by hand, is not written. A full save writes it. In a governed project this would make somebody an author who changed nothing.
+- **The numbers of transactions are of one server and one past.** After a restore, or on a copy that took over, another transaction can have the number of one that is known, and a save would write over its rows unseen. So the time when the server was started is among the stamps. With another one, all is read again.
+- **What is known is never wrong, only old**: it is what was stored at one moment. So a save whose confirmation was lost, a full save and an act of a governed project need not touch it.
+- **Opening reads all, and the watch only what is new.**
+- **A commit, a release and an approval still go through `save`**, which reads all, as they are tied to what was seen.
+
+Measured on the embedded engine, large project, storage alone: one edit 0.22 s in place of 0.48 s, and one on top of what somebody else stored 0.31 s in place of 0.98 s. The lock is held for 0.26 s of that. About 0.1 s of it are the checks of the whole project, which package 6 makes smaller. Four writers at once, on GitHub with a real server: median 1.6 s and 95 % within 4.7 s, in place of 10.2 s and 15.3 s. **That is not yet the budget of 4 s.** With one edit on top of another, on the embedded engine, the lock is held for 0.26 s, and only 0.07 s of that are SQL. The rest is the program: reading the project's shape, the merge, the marks, the checks before a save and the revision. The fourth of four waits for all of it four times. So the benchmark fails from 8 s on, which shows a fall back to whole saves, and package 6 has to bring it to 4 s.
 
 ### Proving that no edit is lost
 
