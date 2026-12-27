@@ -89,13 +89,13 @@ function Workflow() {
         switch (step) {
           case 1: return (
             <CandidateStep
-              {...{ base, draft, edit, you }} problems={shown} saved={saved} dirty={dirty} conflicts={conflicts} trouble={source.trouble?.message} revision={latest ? labelOf(base.history, latest) : 'Nothing committed yet'}
+              {...{ draft, edit, you }} base={base} recorded={recorded} problems={shown} saved={saved} dirty={dirty} conflicts={conflicts} trouble={source.trouble?.message} revision={latest ? labelOf(base.history, latest) : 'Nothing committed yet'}
               onTake={() => { edit((d) => takeCandidate(base, d)); releaseGuide.patch({ confirmed: {}, notes: [] }); }}
             />
           );
           case 2: return <AssessmentStep base={recorded} saved={saved} governed={governed} against={draft.against} unsaved={governed && <UnsavedAccepted project={base} saved={saved} />} />;
           case 3: return <ApprovalsStep base={recorded} saved={saved} go={go} />;
-          case 4: return review && <ConfirmStep {...{ base, draft, edit, review, files }} by={releasedBy(draft, around)} saved={saved} folder={s.filesTo} preview={!inFolder} governed={governed} onFolder={(folder) => releaseGuide.patch({ filesTo: folder })} />;
+          case 4: return review && <ConfirmStep {...{ base, recorded, draft, edit, review, files }} by={releasedBy(draft, around)} saved={saved} folder={s.filesTo} preview={!inFolder} governed={governed} onFolder={(folder) => releaseGuide.patch({ filesTo: folder })} />;
         }
       }}
     </Frame>

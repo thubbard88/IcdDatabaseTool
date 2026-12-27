@@ -4,7 +4,9 @@ import type { ToHost, ToWebview } from '../src/storage/messages';
 import { stored } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { approve } from '../src/core/approvals';
-import { candidateOf } from '../src/core/baselines';
+import { candidateOf, release } from '../src/core/baselines';
+import { acceptWarning } from '../src/core/dispositions';
+import { checksOf } from '../src/core/shared';
 import { commitChanges, pendingChanges } from '../src/core/changes';
 import { changeId } from '../src/core/diff';
 import { PREPARE_RELEASE, releaseGuide } from '../src/webview/lib/prepareReleaseSession';
@@ -254,6 +256,19 @@ describe('a release, step by step', () => {
     expect(title()).toBe('Choose what to release');
     expect(page()).toMatch(/Settle that in the bar at the top first/);
     expect(disk.size).toBe(0);
+  });
+
+  it('says first and last that the design is the one of the last baseline, when only a warning was accepted', async () => {
+    const p = releasable();
+    const once = release(p, candidateOf(p), '2.4', 'someone', NOW).project;
+    const [warning] = checksOf(once).findings.filter((f) => f.level === 'Warning' && !once.dispositions?.some((d) => d.finding === f.id));
+    await open(acceptWarning(once, warning, 'known', 'someone', NOW));
+    const said = 'The committed design is the same as in baseline 2.4. Only the accepted warnings differ.';
+    expect(page()).toContain(said);
+    type('Released by', 'someone');
+    toReview();
+    expect(page()).toContain(said);
+    expect(button('Release baseline 2.5 and save').disabled).toBe(false);
   });
 
   it('comes back from a finding to the step it was left at', async () => {

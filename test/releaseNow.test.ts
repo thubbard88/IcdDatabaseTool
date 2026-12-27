@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { blockedText, candidateOf, release } from '../src/core/baselines';
+import { blockedText, candidateOf, release, sameDesignText } from '../src/core/baselines';
+import { approve } from '../src/core/approvals';
+import { acceptWarning } from '../src/core/dispositions';
+import { checksOf } from '../src/core/shared';
 import { governedPolicy } from '../src/core/governed';
 import type { Governed } from '../src/core/model/governed';
 import type { Project } from '../src/core/model/types';
@@ -57,6 +60,19 @@ describe('what stands in the way of a release now', () => {
     const now = releaseNow(once, once, server({ rules }));
     expect(now.blockers.map((b) => b.kind)).toEqual(['same', 'recheck']);
     expect(blockedText(now.blockers)).toBe('Nothing has changed since 2.4');
+  });
+
+  it('says that the design is the one of the last release, and what else differs', () => {
+    const p = releasable();
+    expect(sameDesignText(p)).toBeUndefined();
+    const once = release(p, candidateOf(p), '2.4', 'someone', NOW).project;
+    expect(sameDesignText(once)).toBe('The committed design is the same as in baseline 2.4. Nothing else differs so far.');
+    const [warning] = checksOf(once).findings.filter((f) => f.level === 'Warning' && !once.dispositions?.some((d) => d.finding === f.id));
+    const accepted = acceptWarning(once, warning, 'known', 'someone', NOW);
+    expect(sameDesignText(accepted)).toBe('The committed design is the same as in baseline 2.4. Only the accepted warnings differ.');
+    const approved = approve(accepted, candidateOf(accepted), accepted.approvals[0], 'someone', NOW).project;
+    expect(sameDesignText(approved)).toBe('The committed design is the same as in baseline 2.4. Only the accepted warnings and the approvals differ.');
+    expect(releaseNow(approved).blockers).toEqual([]);
   });
 
   it('is what it always was without a policy', () => {

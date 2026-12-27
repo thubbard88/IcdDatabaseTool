@@ -20,7 +20,7 @@ import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { FILES } from '../lib/files';
 import { HINTS } from '../lib/hints';
 import { approvalsAt, NOT_VERIFIED } from '../../core/approvals';
-import { baselineDesign, candidateOf, blockedText, checkedText, labelProblem, release, type Candidate } from '../../core/baselines';
+import { baselineDesign, candidateOf, blockedText, checkedText, labelProblem, release, sameDesignText, type Candidate } from '../../core/baselines';
 import { checksOf, comparedOf, pendingCount } from '../../core/shared';
 import { isAboutCoverage, signedBy, sortFindings, tally } from '../../core/dispositions';
 import { cleanName, NOT_RECORDED } from '../../core/people';
@@ -66,6 +66,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const strict = blocksRelease(project, saved);
   const approvals = useMemo(() => approvalsAt(project), [project]);
   const [candidate, setCandidate] = useState<Candidate>();
+  const unchanged = useMemo(() => candidate && sameDesignText(governed ? { ...project, dispositions: recorded } : project), [candidate, project, recorded, !!governed]);
   const [label, setLabel] = useState(project.nextRelease);
   const you = useYourName();
   useUnapplied('baseline', 'Release', !!candidate && (label !== project.nextRelease || (!you.known && you.typed !== '')));
@@ -124,7 +125,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
               {candidate && governed && (
                 <div style={{ marginBottom: 14 }}>
                   <Release
-                    g={governed} candidate={candidate} why={barred ?? blockedText(blockers)}
+                    g={governed} candidate={candidate} unchanged={unchanged} why={barred ?? blockedText(blockers)}
                     onDone={(made) => { setCandidate(undefined); say(`Released ${made} from ${candidate.revision}.`); }} onCancel={() => setCandidate(undefined)}
                   />
                 </div>
@@ -135,6 +136,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                   onSubmit={(e) => { e.preventDefault(); confirm(); }}
                 >
                   <p>This freezes revision <span className="mono">{candidate.revision}</span>, checksum <span className="mono">{candidate.checksum.slice(0, 12)}</span>. Confirming saves the project at once, with every unsaved edit in it. A release cannot be undone, and its label cannot be changed or used again.</p>
+                  {unchanged && <p className="warn" style={{ marginTop: 6 }}>{unchanged}</p>}
                   {approvals.missing.length > 0 && !strict && <p className="warn" style={{ marginTop: 6 }}>Not approved for this content: {list(approvals.missing)}. You can still release. The release will say so.</p>}
                   <div className="row" style={{ alignItems: 'flex-end', marginTop: 10 }}>
                     <label className="field"><span>Label</span><input value={label} onChange={(e) => { setLabel(e.target.value); setProblem(''); }} /></label>

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { baselineDesign, candidateOf } from '../../../core/baselines';
+import { baselineDesign, candidateOf, sameDesignText } from '../../../core/baselines';
 import { comparedOf, pendingCount } from '../../../core/shared';
 import { clashWords, namesFrom } from '../../../core/changeLines';
 import { kindLabel, type ShownConflict } from '../../../core/changes';
@@ -24,6 +24,8 @@ const FIRST = 8;
 
 interface Props {
   base: Project;
+  /** The same with the accepted warnings that the release will hold. */
+  recorded?: Project;
   draft: ReleaseDraft;
   edit: (change: (d: ReleaseDraft) => ReleaseDraft) => void;
   problems: Problem[];
@@ -38,9 +40,10 @@ interface Props {
   onTake: () => void;
 }
 
-export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, conflicts, trouble, revision, onTake }: Props) {
+export function CandidateStep({ base, recorded = base, draft, edit, problems, you, saved, dirty, conflicts, trouble, revision, onTake }: Props) {
   const moved = movedText(base, draft);
   const now = useMemo(() => candidateOf(base), [base]);
+  const unchanged = useMemo(() => sameDesignText(recorded), [recorded]);
   const latest = base.history[0];
   const { governed } = useProject().source;
   const author = latest?.author && (governed ? `${latest.author} ${markOf(governed, 'commits', 0)}` : latest.author);
@@ -60,6 +63,7 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
               <button id={controlId('candidate')} type="button" className="btn" style={{ marginTop: 8 }} onClick={onTake}>Review {now.revision} from the start</button>
             </div>
           )}
+          {unchanged && !moved && !pending && <p className="callout warn" role="status" style={{ marginBottom: 12 }}>{unchanged}</p>}
           <KeyValue rows={[
             ['Revision', <span className="mono">{moved ? draft.candidate.revision : revision}</span>],
             ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{draft.candidate.checksum}</span>],

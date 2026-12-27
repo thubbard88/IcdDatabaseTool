@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
+import { sameDesignText } from '../../../core/baselines';
 import { filesOf, unsavedEdits, workingRevisions, type ReleaseDraft, type ReleaseReview } from '../../lib/prepareRelease';
 import { MANIFEST, packageFolder, type ReleaseFile } from '../../../core/releaseFiles';
 import { list, plural } from '../../../core/routing';
@@ -17,6 +18,8 @@ import type { Governed } from '../../../core/model/governed';
 
 interface Props {
   base: Project;
+  /** The same with the accepted warnings that the release will hold. */
+  recorded?: Project;
   draft: ReleaseDraft;
   edit: (change: (d: ReleaseDraft) => ReleaseDraft) => void;
   review: ReleaseReview;
@@ -30,11 +33,12 @@ interface Props {
   onFolder: (folder: ExportFolder) => void;
 }
 
-export function ConfirmStep({ base, draft, edit, review, files, by, saved, folder, preview, governed, onFolder }: Props) {
+export function ConfirmStep({ base, recorded = base, draft, edit, review, files, by, saved, folder, preview, governed, onFolder }: Props) {
   const b = review.baseline;
   const missing = governed ? missingRoles(governed) : [];
   const unsaved = useMemo(() => unsavedEdits(base, saved), [base, saved]);
   const working = useMemo(() => workingRevisions(base), [base]);
+  const unchanged = useMemo(() => sameDesignText(recorded), [recorded]);
   const others = unsaved.items.length + unsaved.other.length;
   if (!b || !files) return <div className="as-body"><Panel title="Nothing can be released yet"><p>What stands in the way is listed above. The files are shown here once it is settled.</p></Panel></div>;
   const v = b.validation!;
@@ -48,6 +52,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
     <div className="as-body">
       <div className="as-main">
         <Panel title={`Baseline ${b.label}`} note={governed ? 'Frozen once it is released' : 'Frozen for good once it is saved'}>
+          {unchanged && <p className="callout warn" role="status" style={{ marginBottom: 12 }}>{unchanged}</p>}
           <KeyValue rows={[
             ['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>],
             ['Released by', by], ['Checks', `${v.errors} errors, ${plural(v.warnings, 'open warning')}, ${v.accepted ?? 0} accepted, ${v.unassessed ?? 0} not assessed`],
