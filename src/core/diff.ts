@@ -109,12 +109,27 @@ const pathsOf = (c: Change): string[][] => {
 /** Whether two changes are about one value, or one about a part of the other's. */
 export const overlapping = (a: Change, b: Change): boolean => pathsOf(a).some((x) => pathsOf(b).some((y) => within(x, y) || within(y, x)));
 
+/** Where the elements of lists are, by key, for whoever looks up many in the same lists. Only as long as nobody changes these: it is made for one round of lookups and then dropped. */
+export class Places {
+  private known = new Map<readonly unknown[], { list: string; at?: Map<string, number> }>();
+  of(list: string, xs: readonly unknown[], key: string): number {
+    const known = this.known.get(xs);
+    // Of a list that is asked once, going through it as far as the element is all there is to do.
+    if (known?.list !== list) { this.known.set(xs, { list }); return xs.findIndex((x) => keyOf(list, x) === key); }
+    if (!known.at) {
+      known.at = new Map();
+      for (const [i, x] of xs.entries()) { const k = keyOf(list, x); if (k !== undefined && !known.at.has(k)) known.at.set(k, i); }
+    }
+    return known.at.get(key) ?? -1;
+  }
+}
+
 /**
  * Where an element of a list is. For a value in a variable that has its path by now, the key without one finds it too, as
  * long as that can be only one: a commit on another Git branch may have changed the variable before it had a path.
  */
-function placeOf(list: string, xs: readonly unknown[], key: string, inside: boolean): number {
-  const at = xs.findIndex((x) => keyOf(list, x) === key);
+function placeOf(list: string, xs: readonly unknown[], key: string, inside: boolean, places?: Places): number {
+  const at = places ? places.of(list, xs, key) : xs.findIndex((x) => keyOf(list, x) === key);
   if (at >= 0 || !inside || list !== 'mappings') return at;
   const { device, signalId, source, frame } = partsOfVariable(key);
   if (frame !== undefined) return -1;
@@ -286,11 +301,11 @@ export interface Conflict {
 }
 export const conflictId = (c: Conflict) => c.path.join('/');
 
-export function valueAt(node: unknown, path: string[], list = ''): unknown {
+export function valueAt(node: unknown, path: string[], list = '', places?: Places): unknown {
   if (path.length === 0) return node;
   const [head, ...rest] = path;
-  if (Array.isArray(node)) return valueAt(node[placeOf(list, node, head, rest.length > 0)], rest, head);
-  return isObj(node) ? valueAt(node[head], rest, head) : undefined;
+  if (Array.isArray(node)) return valueAt(node[placeOf(list, node, head, rest.length > 0, places)], rest, head, places);
+  return isObj(node) ? valueAt(node[head], rest, head, places) : undefined;
 }
 
 const within = (a: string[], b: string[]) => a.length <= b.length && a.every((x, i) => x === b[i]);
