@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copyProject } from '../src/storage/copyProject';
 import type { FileSet } from '../src/storage/jsonFiles';
-import { LAYOUT } from '../src/storage/layout';
 import { replaceFile, type RepositoryOptions } from '../src/storage/jsonRepository';
 import { named, stored } from '../src/core/stored/names';
 import { setUpTables } from '../src/storage/postgresRepository';
@@ -92,7 +91,7 @@ describe.each(VERSIONS)('a folder of version %s', (version) => {
     const r = repo();
     const { project, revision } = (await r.load())!;
     await r.save(edit(project), revision);
-    expect(JSON.parse(content()['project.json']).formatVersion).toBe(LAYOUT.before!.format);
+    expect(JSON.parse(content()['project.json']).formatVersion).toBe(5);
     const back = (await repo().load())!.project;
     expect(kept(back)).toEqual(kept(project));
     expect(back).toEqual(edit(project));
