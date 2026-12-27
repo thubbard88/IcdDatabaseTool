@@ -1,6 +1,8 @@
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { contentSum } from '../src/core/contentSum';
 import type { Project } from '../src/core/model/types';
+import { toSend } from '../src/core/stored/records';
 import { SessionHost } from '../src/extension/session';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { played, type Played } from './playedStorage';
@@ -37,6 +39,8 @@ const how = () => versions().map((m) => (m.set !== undefined ? 'set' : 'whole'))
 const wanted = () => asked.filter((m) => m.type === 'wanted').length;
 /** Somebody else stores this, and the watch finds it. */
 const others = async (change: (p: Project) => Project) => { place.put(change(place.stored()!.project)); act(() => place.tell()); await settled(); };
+/** As the extension sends it. */
+const asSent = (m: ToWebview): ToWebview => ('project' in m && m.project ? { ...m, project: toSend(m.project as Project) } as ToWebview : m);
 const otherBase = (m: ToWebview): ToWebview => (('set' in m && m.set !== undefined) ? { ...m, set: m.set.replace(/"base":"[^"]*"/, '"base":"another"') } : m);
 
 async function mount() {
@@ -55,7 +59,7 @@ beforeEach(() => {
   [running, told, asked, late, here, oldBuild] = [[], [], [], undefined, true, false];
   [onTheWay, holding] = [(m) => m, undefined];
   host = new SessionHost(() => place.open(), {
-    post: (m) => { told.push(m); if (late) late.push(m); else if (here) give(onTheWay(m)); },
+    post: (m) => { told.push(m); if (late) late.push(m); else if (here) give(onTheWay(asSent(m))); },
     ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {},
   }, { known: 'me', need: async () => 'me' });
   vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: (m: ToHost) => {
@@ -119,6 +123,26 @@ describe('what others stored, on a page that', () => {
     expect([was, how(), wanted(), texts(now.project), now.dirty]).toEqual([[['was', 'mine'], ['was', 'was']], ['whole', 'set', 'whole'], 1, ['theirs', 'mine'], true]);
   });
 
+  it('is given another order, and what this version does not know: it has the same as is stored', async () => {
+    await mount();
+    await others((p) => ({ ...p, signals: [...p.signals].reverse(), laterThing: { of: [1, 2] }, laterRecords: [{ id: 'x', n: 1 }, { id: 'y', n: 2 }] }) as Project);
+    await others((p) => ({ ...p, laterRecords: [{ id: 'y', n: 3 }, { id: 'x', n: 1 }], signals: p.signals.map((s, i) => (i ? s : { ...s, laterField: ['z'] })) }) as Project);
+    const [page, there] = [now.saved, place.stored()!.project].map((p) => toSend(p) as unknown as Record<string, unknown>);
+    expect([how(), wanted()]).toEqual([['whole', 'set', 'set'], 0]);
+    for (const k of ['signals', 'laterThing', 'laterRecords']) expect(page[k]).toEqual(there[k]);
+    expect(contentSum({ ...page, lastChanged: undefined })).toBe(contentSum({ ...there, lastChanged: undefined }));
+  });
+
+  it('can only read: a set shows what is stored, and the rights stay, also after the whole was asked for', async () => {
+    place.access = { edit: false, why: 'Only to read.' };
+    await mount();
+    await others(described('theirs'));
+    expect([how(), texts(now.project), now.dirty, now.source.readOnly]).toEqual([['whole', 'set'], ['theirs', 'was'], false, 'Only to read.']);
+    onTheWay = otherBase;
+    await others(described('next'));
+    expect([how().slice(2), texts(now.project), now.dirty, now.source.readOnly]).toEqual([['set', 'whole'], ['next', 'was'], false, 'Only to read.']);
+  });
+
   it('is of an older build: it gets the whole project', async () => {
     oldBuild = true;
     await mount();
@@ -163,7 +187,7 @@ describe('what others stored, on a page that', () => {
 });
 
 describe('the whole that a page asked for', () => {
-  /** What the page says waits, and what the host says of the next version gets lost. The one after it does not fit. */
+  /** What the page says waits here, so that something else can come first. */
   let held: ToHost[];
   const hold = () => { held = []; holding = (m) => { held.push(m); return true; }; };
   const letGo = async () => {
@@ -207,7 +231,7 @@ describe('the whole that a page asked for', () => {
     const picture = place.stored()!;
     place.put(described('theirs')(START));
     host = new SessionHost(() => place.open(), {
-      post: (m) => { told.push(m); if (here) give(onTheWay(m)); },
+      post: (m) => { told.push(m); if (here) give(onTheWay(asSent(m))); },
       ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {},
     }, { known: 'me', need: async () => 'me' }, undefined, undefined, undefined, { find: async () => structuredClone(picture), keep: () => {} });
     onTheWay = otherBase;
