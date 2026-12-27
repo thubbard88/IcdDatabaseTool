@@ -128,8 +128,8 @@ export function startSources(p: Project): Source[] {
   return columnsOf(p).flatMap((c) => {
     const n = namesOf(p, c);
     const count = n.names.length + n.several + n.noPath;
-    // Listed for whatever is stored, and counted as the page of the endpoint counts.
-    return count ? [{ id: c.target, name: c.name, count: variablesShown(p, c.target).count }] : [];
+    // Variables, as the page of the endpoint counts them, and each name that the copy will say it leaves out.
+    return count ? [{ id: c.target, name: c.name, count: variablesAmong(n.names) + n.several + n.noPath }] : [];
   });
 }
 
