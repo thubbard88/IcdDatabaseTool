@@ -9,6 +9,7 @@ import { heldOn, type Cells, type Held } from '../src/core/supplier/held';
 import type { Source } from '../src/core/supplier/source';
 import { makeDraft } from '../src/webview/lib/supplier/draft';
 import { changesToo, leftBehind } from '../src/webview/lib/supplier/ports';
+import { oneUnit } from '../src/webview/lib/descriptions/table/paste';
 import { likelySheet, readSheet } from '../src/webview/lib/supplier/read';
 import { giver } from './instances/fixtures';
 import { large } from './largeDescriptionFixture';
@@ -104,6 +105,13 @@ describe('A match that is not certain', () => {
 });
 
 describe('A value that is not what it looks like', () => {
+  it.each([['mW', 'MW'], ['mV', 'MV'], ['mHz', 'MHz'], ['Mbar', 'mbar'], ['ft', 'm'], ['g', 'G']])('keeps %s and %s apart', (a, b) => {
+    expect(oneUnit(a, b)).toBe(false);
+    expect(oneUnit(b, a)).toBe(false);
+  });
+  it.each([['KTS', 'kt'], ['Knots', 'kt'], ['DEG', 'deg'], ['Degrees', 'deg'], ['Feet', 'feet'], ['HZ', 'Hz'], ['Percent', '%'], ['deg C', '°C'], ['MW', 'MW']])('takes %s and %s for one', (a, b) => {
+    expect(oneUnit(a, b)).toBe(true);
+  });
   it('has no scale or offset taken in another unit, and says which they are', async () => {
     const { comparison } = await look(can, [CAN, probe(0, { unit: 'lb', scale: '1.1', offset: '5' })].join('\n'));
     const [x] = comparison.rows;

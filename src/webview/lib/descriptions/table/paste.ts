@@ -1,6 +1,7 @@
 import type { Project, Signal } from '../../../../core/model/types';
 import { csvRows } from '../../../../core/csv';
 import { isNumeric, plainName } from '../../../../core/newSignal';
+import { conversion, sameUnit } from '../../../../core/units';
 import { SDI_MEANS, SSM_MEANS, typeOfCell, type Cells, type Col, type Doubts, type TableRow } from './rows';
 
 /**
@@ -166,7 +167,15 @@ function rangeOf(text: string): { min: string; max: string; unit: string } | und
 }
 
 const SAME: Record<string, string> = { kts: 'kt', knot: 'kt', knots: 'kt', feet: 'ft', foot: 'ft', fpm: 'ft/min', '°': 'deg', degree: 'deg', degrees: 'deg', '°/s': 'deg/s', '°c': 'c', degc: 'c', 'deg c': 'c', celsius: 'c', sec: 's', percent: '%', volt: 'v', volts: 'v', lbs: 'lb', litre: 'l', litres: 'l' };
-export const plainUnit = (x: string) => { const u = x.trim().toLowerCase().replace(/\.$/, ''); return SAME[u] ?? u; };
+const plainUnit = (x: string) => { const u = x.trim().toLowerCase().replace(/\.$/, ''); return SAME[u] ?? u; };
+/** Whether a table and a signal mean one unit. Capitals can change it a billion times (mW and MW), so where nothing but they differ, only the units that the program knows are taken for one. */
+export function oneUnit(a: string, b: string): boolean {
+  const known = conversion(a, b);
+  if (!('problem' in known)) return sameUnit(a, b);
+  const [x, y] = [a.trim(), b.trim()];
+  if (known.problem === 'unit-incompatible' || (x !== y && x.toLowerCase() === y.toLowerCase() && !Object.hasOwn(SAME, x.toLowerCase()))) return false;
+  return plainUnit(x) === plainUnit(y);
+}
 
 /** The two bits of an SDI or SSM with what they mean. A spreadsheet drops the 0 of 01, and some tables count 0 to 3. */
 function codeText(part: 'sdi' | 'ssm', text: string, numeric: boolean): string {
@@ -225,7 +234,7 @@ export function lineOf(line: string[], read: Read, s: Signal | undefined, from: 
   if (!unit) unit = units.map(([, u]) => unitAfter(u)).find(Boolean) ?? '';
   put('unit', unit);
   const want = s ? s.unit ?? '' : unit;
-  const other = [...units.map(([k, u]) => [k, unitAfter(u)] as const).filter(([, u]) => u), ...(s && unit && !units.length ? [['unit', unit] as const] : [])].find(([, u]) => want && plainUnit(u) !== plainUnit(want));
+  const other = [...units.map(([k, u]) => [k, unitAfter(u)] as const).filter(([, u]) => u), ...(s && unit && !units.length ? [['unit', unit] as const] : [])].find(([, u]) => want && !oneUnit(u, want));
   if (other && isNumeric(s?.type ?? 'float')) {
     const text = `The table has ${other[1]}, the signal ${want}.`;
     if (out.scale) doubt('scale', text); else notes.push(text);

@@ -5,7 +5,7 @@ import { shown, type Grid } from '../../../core/sheets/grid';
 import type { FileRow, ReadRow } from '../../../core/supplier/compare';
 import type { Held } from '../../../core/supplier/held';
 import { takesWords } from '../descriptions/entry';
-import { countsFrom, hasBits, kinds, lineOf, NOTHING, plainUnit, readPaste, type Kind, type Read } from '../descriptions/table/paste';
+import { countsFrom, hasBits, kinds, lineOf, NOTHING, oneUnit, readPaste, type Kind, type Read } from '../descriptions/table/paste';
 import type { Cells as TableCells } from '../descriptions/table/rows';
 import { cellText } from '../sheets/labelSheet';
 
@@ -104,7 +104,7 @@ export function readSheet(grid: Grid, port: PortType, mapped: Record<number, Sup
         delete cells.offset;
       }
       if (s && isNumeric(s.type) && !s.unit && cells.unit) notes.push(`The sheet has the unit ${cells.unit}. The signal has none.`);
-      const unit = cells.unit && s && isNumeric(s.type) && s.unit && plainUnit(cells.unit) !== plainUnit(s.unit) ? cells.unit : undefined;
+      const unit = cells.unit && s && isNumeric(s.type) && s.unit && !oneUnit(cells.unit, s.unit) ? cells.unit : undefined;
       const inOther = unit ? (['scale', 'offset'] as const).filter((k) => cells[k]).map((k) => `${k} ${cells[k]}`) : [];
       if (inOther.length) notes.push(`Not compared, as it is in ${unit}: ${inOther.join(', ')}.`);
       const next: ReadRow = { cells, doubts: doubts as Record<string, string>, notes: unit ? notes.filter((x) => !x.startsWith('The table has')) : notes, ...(unit ? { unit } : {}) };
