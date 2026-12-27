@@ -245,8 +245,8 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 
 **Restore.**
 
-- **Approvals and releases are refused after every `pg_restore`**, until the administrator runs `protect()` again. Owners, rights, row security, policies, triggers and functions are the same, but the server writes the rights of two functions and the text of one view (`routing`) in another way, and the sum over the protection holds that text. To tell this from a real change, the guide has a sum over the functions alone, which stays the same.
-- On the same server: `verify` with the last exported sum tells whether events are missing since the backup. The administrator records the restore as an event.
+- **From form 3 on, the sum over the protection is the same after `pg_restore`**, so nobody has to run `protect()`. In form 1 and 2 it is another one each time, as the server writes the rights of two functions and the text of one view (`routing`) in another way. Approvals and releases are refused there until the administrator has looked and run it. The guide has a sum over the functions alone, which stays the same.
+- On the same server: `verify` with the last exported sum tells whether events are missing since the backup.
 - On another server the accounts have new numbers, so no right counts and nobody can open the project until the administrator has confirmed each account, or at least the project manager, who then gives the other rights again. That is meant so. A right needs the name and the number: somebody whose account got the old number of another gets nothing by it. Approvals from before do not count there.
 - **What was taken away after the backup is back**, rights and approvals too. The project manager compares.
 - `pg_restore` gives the rights last, after row security and triggers. So a restore that is under way, or stopped, opens nothing.

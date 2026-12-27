@@ -1,6 +1,4 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterAll, beforeAll, expect, describe, it } from 'vitest';
 import { copyProject } from '../../src/storage/copyProject';
 import { connect } from '../../src/storage/postgresDriver';
@@ -15,12 +13,10 @@ import { codeOf, PEOPLE, setting, type Setting, type Who } from './setting';
 /** Backup and restore of a database with governed projects, with the commands and statements of docs/operations.md. */
 
 const [, backUp, backUpAccounts, , restoreBeside, restoreWhole, restoreAccounts] = commandsOn('operations.md', 'sh');
-const [WRITE_DOWN, WHO, CONFIRM, LOOK, ...more] = commandsOn('operations.md', 'sql');
-const NOT_SET_UP = 'The protection is not as it was set up. An administrator has to look at it, and set it up again.';
+const [WRITE_DOWN, WHO, WAITS, CONFIRM, LOOK, ...more] = commandsOn('operations.md', 'sql');
 
 it('every statement on the page is run here', () => {
   expect(more).toEqual([]);
-  expect(readFileSync(join(__dirname, '../../docs/operations.md'), 'utf8')).toContain('That is always so after `pg_restore`');
 });
 
 describe.skipIf(!hasTools)('a governed project', () => {
@@ -80,7 +76,7 @@ describe.skipIf(!hasTools)('a governed project', () => {
     return through;
   };
   /** The statement of the page, for the accounts of this test. */
-  const confirm = (c: Connection, people: Who[]) => c.query(CONFIRM.replace(`'mia')`, `${people.map((x) => `'${s.as(x)}'`).join(', ')})`));
+  const confirm = (c: Connection, people: Who[]) => c.query(CONFIRM.replace('{"mia": "mia", "ann": "ann"}', JSON.stringify(Object.fromEntries(people.map((x) => [s.as(x), s.as(x)])))));
   const repo = (database: string, who: Who, path = project) => checked(postgresRepository(path, { user: s.as(who), connect: () => s.into(database, who) }));
 
   beforeAll(async () => {
@@ -130,13 +126,12 @@ describe.skipIf(!hasTools)('a governed project', () => {
       expect(await all(r.admin)).toEqual(was);
       expect(await attacks(r)).toEqual([]);
       const again = await rows(r.admin, WRITE_DOWN);
-      const [set, others] = [(x: typeof again) => x.filter((y) => y.name === 'the protection').map((y) => y.sum), (x: typeof again) => x.filter((y) => y.name !== 'the protection')];
-      expect([set(written), set(again)]).toEqual([['as it was set up'], ['CHANGED']]);
-      expect(others(written)).toHaveLength(3);
-      expect(others(again)).toEqual(others(written));
-      expect(await rows(r.admin, WHO)).toEqual([]);
-      expect([await r.list('eve', 'problems', p), await r.list('eve', 'verify', p)]).toEqual([[NOT_SET_UP], []]);
-      expect(await r.approve('rolf', 'Safety')).toMatchObject({ ok: false, why: expect.stringContaining(NOT_SET_UP) });
+      expect(written).toHaveLength(4);
+      expect(written.find((x) => x.name === 'the protection')!.sum).toBe('as it was set up');
+      // The sum over the protection too: nobody has to set it up again.
+      expect(again).toEqual(written);
+      expect([await rows(r.admin, WHO), await rows(r.admin, WAITS)]).toEqual([[], []]);
+      expect([await r.list('eve', 'problems', p), await r.list('eve', 'verify', p)]).toEqual([[], []]);
       expect(await repo(`${name}_restored`, 'eve').load()).toEqual(await repo(name, 'eve').load());
       // Somebody with a right in it alone sees it.
       expect([(await rows(r.at.eve, 'select id::int from icd_workbench.projects')).map((x) => x.id), (await rows(r.at.manager, 'select id::int from icd_workbench.projects order by 1')).map((x) => x.id)]).toEqual([[p], [p, other]]);
@@ -146,7 +141,7 @@ describe.skipIf(!hasTools)('a governed project', () => {
       const [last] = await s.server.sql('select events::int as n, last_sum as sum from icd_governed.projects where project_id = $1', [p]);
       expect([await r.list('eve', 'verify', p, last.n, last.sum), await s.rows('eve', 'select icd_governed.verify($1, $2, $3)', [p, last.n, last.sum])]).toEqual([[`Event ${last.n} is not the one that was exported.`], []]);
 
-      await r.admin.query(CONFIRM.replace(`'mia')`, `'')`));
+      await expect(confirm(r.admin, ['manager'])).rejects.toThrow('There is nothing to confirm');
       const event = written.find((x) => x.name === project)!;
       const look = LOOK.replaceAll('Demo', project).replace('14,', `${event.number},`).replace('the sum of event 14', String(event.sum)).split('\n');
       expect(look).toHaveLength(2);
@@ -155,8 +150,6 @@ describe.skipIf(!hasTools)('a governed project', () => {
       await ok(r.approve('rolf', 'Safety'));
       await ok(r.release('max', '2.5'));
       expect(await r.list('eve', 'verify', p)).toEqual([]);
-      const reasons = (await rows(r.admin, `select data ->> 'reason' as why from icd_governed.events where project_id = $1 and action = 'protected' order by number`, [p])).map((x) => x.why);
-      expect(reasons).toEqual([null, expect.stringContaining('Restored from the backup')]);
 
       // It is not put back as a governed one.
       await copyProject(repo(`${name}_restored`, 'ann'), repo(name, 'ann', 'copied'));
@@ -206,12 +199,16 @@ describe.skipIf(!hasTools)('a governed project', () => {
       expect(await r.call('manager', 'set_right', p, s.as('ann'), 'edit', '', true, 'x')).toMatchObject({ ok: false });
       expect((await rows(r.admin, WHO)).filter((x) => x.project === project).map((x) => [x.account, x.is_there])).toEqual(['ann', 'bob', 'eve', 'manager', 'max', 'rita', 'rolf'].map((x) => [s.as(x), true]));
 
-      await confirm(r.admin, ['manager', 'ann', 'rita']);
-      expect((await r.list('manager', 'problems', p)).sort()).toEqual(['bob', 'eve', 'max', 'rolf'].map((x) => `The account ${s.as(x)} is not the one the right was given to.`));
+      // Ann committed what is not released yet, and Bob edited since.
+      expect((await rows(r.admin, WAITS)).filter((x) => x.project === project).map((x) => x.waits_for)).toContainEqual(expect.stringContaining(`It has to name ${s.as('ann')}, ${s.as('bob')}, and the project manager.`));
+      await expect(confirm(r.admin, ['manager', 'ann', 'rita'])).rejects.toThrow(`not released yet: ${s.as('bob')}. Nothing was changed.`);
+      await confirm(r.admin, ['manager', 'ann', 'bob', 'rita']);
+      expect((await rows(r.admin, `select data ->> 'reason' as why from icd_governed.events where project_id = $1 and action = 'moved'`, [p])).map((x) => x.why)).toEqual([expect.stringContaining('Restored from the backup')]);
+      expect((await r.list('manager', 'problems', p)).sort()).toEqual(['eve', 'max', 'rolf'].map((x) => `The account ${s.as(x)} is not the one the right was given to.`));
       expect([await r.list('manager', 'verify', p), await r.list('manager', 'counting', p), await r.list('eve', 'may', p, 'read')]).toEqual([[], [], [false]]);
-      for (const [who, what, role] of [['bob', 'edit', ''], ['rolf', 'review', 'Safety'], ['max', 'release', ''], ['eve', 'read', '']]) await ok(r.call('manager', 'set_right', p, s.as(who), what, role, true, 'The same person as before.'));
+      for (const [who, what, role] of [['rolf', 'review', 'Safety'], ['max', 'release', ''], ['eve', 'read', '']]) await ok(r.call('manager', 'set_right', p, s.as(who), what, role, true, 'The same person as before.'));
       expect([await r.list('eve', 'problems', p), await rows(r.admin, WHO)]).toEqual([[], []]);
-      // The approval of before does not count any more. An author is still known by name.
+      // The approval of before does not count any more. An author is still known.
       expect(await r.release('max', '2.5')).toMatchObject({ ok: false, why: 'These approvals are missing: Systems, Safety.' });
       await ok(r.call('manager', 'set_right', p, s.as('ann'), 'review', 'Systems', true, 'test'));
       expect(await r.approve('ann', 'Systems')).toMatchObject({ ok: false, why: 'Nobody approves their own work in this project.' });

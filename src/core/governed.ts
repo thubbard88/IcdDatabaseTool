@@ -125,6 +125,7 @@ export function eventText(e: GovernedEvent, p?: Project): string {
   switch (e.action) {
     case 'governed': return `Governed the project, with ${e.manager ?? 'nobody'} as project manager.`;
     case 'settled': return `Noted ${list(e.accounts ?? [])} for edits that nobody was noted for.`;
+    case 'moved': return `Confirmed the accounts${e.accounts?.length ? `: ${list(e.accounts)}` : ' of the database'}.`;
     case 'protected': return 'Put the protection in place again.';
     case 'commit': return `Committed ${e.revision}.`;
     case 'approve': return `Gave the approval ${e.role} for ${e.revision}.`;

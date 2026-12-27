@@ -140,7 +140,7 @@ export async function answerTo(c: Connection, { project }: Standing, question: Q
       about: 'events',
       answer: await page<GovernedEvent>(`select json_strip_nulls(json_build_object('number', number, 'at', at, 'account', login, 'action', action, 'reason', data ->> 'reason', 'revision', data ->> 'revision',
         'checksum', case when action <> 'decide' then coalesce(data ->> 'checksum', data ->> 'after') end, 'role', nullif(data ->> 'role', ''), 'approval', data -> 'approval', 'label', data ->> 'label', 'about', data ->> 'about', 'to', data ->> 'to', 'right', data ->> 'right',
-        'given', data -> 'given', 'required', data -> 'required', 'selfApproval', data -> 'selfApproval', 'manager', data ->> 'manager', 'accounts', (select json_agg(a ->> 'login') from json_array_elements(data -> 'accounts') a)))::jsonb
+        'given', data -> 'given', 'required', data -> 'required', 'selfApproval', data -> 'selfApproval', 'manager', data ->> 'manager', 'accounts', (select json_agg(distinct case when action = 'moved' then format(case when a ->> 'to' is null then '%s is gone' else '%s is %s here' end, a ->> 'login', a ->> 'to') else a ->> 'login' end) from json_array_elements(data -> 'accounts') a)))::jsonb
         || case when action = 'decide' then jsonb_build_object('accepted', json_typeof(data -> 'after') = 'object') else '{}' end as x from ${GOVERNED}.events where project_id = $1`, question.before),
     };
     case 'refusals': return { about: 'refusals', answer: await page<Refusal>(`select json_build_object('number', number, 'at', at, 'account', login, 'tried', tried, 'why', why) as x from ${GOVERNED}.refused where project_id = $1`, question.before) };

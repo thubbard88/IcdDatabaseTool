@@ -136,7 +136,12 @@ export const CLOSED_1: Closed = (id, wanted) => `${id} <> all ((select icd_gover
 export const CLOSED_3: Closed = (id, wanted) => `not ${id} <@ (select icd_governed.shut(''${wanted}''))`;
 
 /** A step of protect(): row security, policies and triggers of every table, and views that read as whoever asks. */
-export const ROWS = (closed: Closed) => String.raw`  for t in select c.oid, c.relname as name, c.relnamespace::regnamespace as s from pg_catalog.pg_class c where c.relkind = 'r' and c.relnamespace in ('icd_workbench'::regnamespace, 'icd_governed'::regnamespace) loop
+/**
+ * From form 3 on: a view as the server writes it. It writes some views in another way once it has read back what it wrote, as after a restore, and then the
+ * same each time. So it reads that back here, and the sum over the protection is the same after a restore.
+ */
+export const VIEWS_3 = `    execute format('create or replace view icd_workbench.%I as %s', t.name, pg_get_viewdef(format('icd_workbench.%I', t.name)::regclass));\n`;
+export const ROWS = (closed: Closed, views = '') => String.raw`  for t in select c.oid, c.relname as name, c.relnamespace::regnamespace as s from pg_catalog.pg_class c where c.relkind = 'r' and c.relnamespace in ('icd_workbench'::regnamespace, 'icd_governed'::regnamespace) loop
     execute format('alter table %s.%I enable row level security, no force row level security', t.s, t.name);
     for g in select polname as name from pg_catalog.pg_policy where polrelid = t.oid loop execute format('drop policy %I on %s.%I', g.name, t.s, t.name); end loop;
     if t.name = 'meta' then
@@ -174,7 +179,7 @@ export const ROWS = (closed: Closed) => String.raw`  for t in select c.oid, c.re
   create or replace trigger keep_all before truncate on icd_governed.refused for each statement execute function icd_governed.keep();
   -- Without this a view reads as its owner, whom row security does not hold.
   for t in select c.relname as name from pg_catalog.pg_class c where c.relkind = 'v' and c.relnamespace = 'icd_workbench'::regnamespace loop
-    execute format('alter view icd_workbench.%I set (security_invoker = true)', t.name);
+${views}    execute format('alter view icd_workbench.%I set (security_invoker = true)', t.name);
   end loop;`;
 
 /** A row of a table with a collection of the design, and one of project_parts, as one number. `k`: the key of the project. */

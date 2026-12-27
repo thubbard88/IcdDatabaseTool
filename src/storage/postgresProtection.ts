@@ -3,8 +3,9 @@ import { EVENTS_TABLE, KEEP, RECORD, REFUSALS_KEPT, REFUSED_TABLE, SIGNED, SUMS,
 import { COMMIT, COMMIT_IS, COMMIT_WAITS, DECIDE, GOVERN, GOVERN_IS, GOVERN_SAYS_3, PROJECTS_TABLE, PUT_PART, STANDING, TAKE } from './protection/commits';
 import { INTEGRATION_READS_1, INTEGRATION_READS_2, NAMES, READABLE, SHAPE_DATA, SHAPES, SHAPES_ARE, TWICE, UNREADABLE, UNREADABLE_IS } from './protection/readable';
 import { ABOVE_3, GRANTS, GRANTS_3, MAY, OWNERS, RIGHTS_TABLE, ROLES, SET_POLICY, SET_RIGHT, SHUT_3 } from './protection/rolesAndRights';
-import { COMPARED, NOTHING_OF_OTHERS, PROBLEMS, PROBLEMS_3, SHAPE, SHAPE_ALSO_3, STRUCTURE } from './protection/schemaGuards';
-import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, TALLY, TALLY_FIRST, WORKING, WROTE, WROTE_COUNTS, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS } from './protection/workingCopy';
+import { COMPARED, NOTHING_OF_OTHERS, PROBLEMS, PROBLEMS_3, RIGHTS_3, SHAPE, SHAPE_ALSO_3, STRUCTURE } from './protection/schemaGuards';
+import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, TALLY, TALLY_FIRST, WORKING, WROTE, WROTE_COUNTS, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS, VIEWS_3 } from './protection/workingCopy';
+import { COMMIT_WAITS_MOVED, MOVED, SERVER_COLUMN, SERVER_FIRST } from './protection/movedAccounts';
 import { type Verb } from './protection/common';
 import { SHAPES_1 } from './postgresShapes1';
 
@@ -37,7 +38,7 @@ set local row_security = off;`;
 export const ENCODING = `set client_encoding = 'UTF8';`;
 
 /** Sets up what the pieces above need on the tables that are there. One function, in steps. */
-const PROTECT = (verb: Verb, closed: typeof CLOSED_1, grants = GRANTS()) => String.raw`-- Sets up owners, row security, triggers and rights on the tables that are there. It has to run again when a new form of them
+const PROTECT = (verb: Verb, closed: typeof CLOSED_1, grants = GRANTS(), views = '') => String.raw`-- Sets up owners, row security, triggers and rights on the tables that are there. It has to run again when a new form of them
 -- brings more: the workbench does that in the same transaction. Each governed project then gets an event.
 ${verb} function icd_governed.protect() returns void language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
@@ -51,7 +52,7 @@ ${NOTHING_OF_OTHERS}
 
 ${OWNERS}
 
-${ROWS(closed)}
+${ROWS(closed, views)}
 
 ${grants}
 
@@ -153,21 +154,27 @@ ${SHUT_3}
 
 ${ABOVE_3}
 
+${SERVER_COLUMN}
+
+${MOVED}
+
+${SERVER_FIRST}
+
 ${TALLY}
 
 ${TALLY_FIRST}
 
 ${WROTE('create or replace', WROTE_INTEGRATION_2, WROTE_COUNTS)}
 
-${COMMIT('create or replace', COMMIT_WAITS)}
+${COMMIT('create or replace', COMMIT_WAITS_MOVED + COMMIT_WAITS)}
 
-${SHAPE('create or replace', SHAPE_ALSO_3)}
+${SHAPE('create or replace', SHAPE_ALSO_3, RIGHTS_3)}
 
 ${PROBLEMS_3}
 
 ${GOVERN('create or replace', '4, 5, 6', GOVERN_SAYS_3)}
 
-${PROTECT('create or replace', CLOSED_3, GRANTS(GRANTS_3))}
+${PROTECT('create or replace', CLOSED_3, GRANTS(GRANTS_3), VIEWS_3)}
 
 update icd_governed.meta set format = 3;
 select icd_governed.protect();

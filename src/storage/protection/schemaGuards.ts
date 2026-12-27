@@ -1,4 +1,5 @@
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from '../postgresTables';
+import { STRANGERS } from './movedAccounts';
 import { GOVERNED, GRANTED, type Verb } from './common';
 
 /**
@@ -63,7 +64,7 @@ end $$;
 drop schema icd_expected cascade;`;
 
 /** One sum over all that the protection rests on. protect() keeps it. `more`: what a later form looks at beside it. */
-export const SHAPE = (verb: Verb, more = '') => String.raw`-- All that the protection rests on, as one sum: the tables, triggers, rules, policies and functions, and who may call them.
+export const SHAPE = (verb: Verb, more = '', rights = 'f.proacl') => String.raw`-- All that the protection rests on, as one sum: the tables, triggers, rules, policies and functions, and who may call them.
 ${verb} function icd_governed.shape() returns text
 language sql stable security definer set search_path = pg_catalog, pg_temp set quote_all_identifiers = off as $$
   with spaces as (select oid from pg_catalog.pg_namespace where nspname in ('icd_workbench', 'icd_governed')),
@@ -77,7 +78,7 @@ language sql stable security definer set search_path = pg_catalog, pg_temp set q
     union all select format('right %s to %s.%s of %s', a.privilege_type, c.relname, t.attname, a.grantee::regrole) from pg_catalog.pg_attribute t join pg_catalog.pg_class c on c.oid = t.attrelid cross join lateral aclexplode(t.attacl) a where c.relnamespace in (select oid from spaces) and a.privilege_type <> 'SELECT'
     union all select format('right %s to %s of %s', a.privilege_type, c.relname, a.grantee::regrole) from pg_catalog.pg_class c cross join lateral aclexplode(c.relacl) a where c.relnamespace in (select oid from spaces) and c.relkind = 'S' and a.grantee <> c.relowner
 ${more}    union all select format('function %s %s %s', pg_get_functiondef(f.oid), pg_get_userbyid(f.proowner),
-      (select string_agg(case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee)::text end || a.is_grantable, ',' order by case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee)::text end collate "C") from aclexplode(f.proacl) a))
+      (select string_agg(case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee)::text end || a.is_grantable, ',' order by case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee)::text end collate "C") from aclexplode(${rights}) a))
       from pg_catalog.pg_proc f where f.pronamespace in (select oid from spaces) and f.prokind = 'f')
   select icd_governed.sum_of(string_agg(x, chr(10) order by x collate "C")) from parts
 $$;`;
@@ -121,6 +122,8 @@ const ITS_OWN = [['nspowner', 'pg_namespace', `nspname = 'pg_catalog'`], ...['pr
 const WRITERS = `from pg_catalog.pg_class c cross join lateral aclexplode(c.relacl) a
       where (c.relnamespace = 'icd_governed'::regnamespace or c.relnamespace = 'icd_workbench'::regnamespace and c.relname = 'meta') and c.relkind = 'r' and a.grantee <> c.relowner and a.privilege_type <> 'SELECT'`;
 const WHOM = `case when a.grantee = 0 then 'public' else pg_get_userbyid(a.grantee)::text end`;
+/** From form 3 on: rights that are those by default are none that are written down after a restore, and the same. */
+export const RIGHTS_3 = `coalesce(f.proacl, acldefault('f', f.proowner))`;
 /** What the sum also covers from form 3 on. */
 export const SHAPE_ALSO_3 = `    -- Rights to a whole table of the protection.
     union all select format('right %s to %s of %s', a.privilege_type, c.oid::regclass, ${WHOM}) ${WRITERS}
@@ -152,6 +155,7 @@ ${SET_UP}
       -- It reads the tables as icd_owner. One that belongs to somebody else is named above.
       where case when exists (select from mine where relkind = 'r' and pg_get_userbyid(relowner) <> 'icd_owner') then false else icd_governed.unnoted(p) end
     union all select 'The number of the form of this project was set back, so that older versions could open it. An administrator of the database adds 1000 to it.' from icd_workbench.projects x join icd_governed.projects g on g.project_id = x.id where x.id = p and x.format < 1000
+${STRANGERS}
 ${GONE}
   select x from found
 $$;

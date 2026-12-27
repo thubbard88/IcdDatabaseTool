@@ -13,7 +13,7 @@ const FOR: Record<string, string> = {
   icd_readers: 'For whoever reads, approves, releases or manages. Reads the tables and calls the functions.',
   icd_members: 'For whoever edits. May also write to the tables of the workbench, where row security and wrote() say what goes.',
   // Tables
-  'table meta': 'The form of the protection, and the sum over it that protect() left.',
+  'table meta': 'The form of the protection, the sum over it that protect() left, and the server that the accounts were confirmed on.',
   'table projects': 'One row for each governed project: the last commit, the rules, and how many events there are.',
   'table rights': 'Who holds which right in which project, by the name and the number of the account.',
   'table events': 'What happened, with a sum over each event and the one before.',
@@ -24,6 +24,11 @@ const FOR: Record<string, string> = {
   // Functions
   above: 'Whether an account is above the rules: whether above_by() says anything.',
   above_by: 'By what an account is above the rules, itself or by a role that it may take on, in words.',
+  authors: 'The authors of what the next release would add, with the number that each account has now.',
+  confirm: 'Says which account from before a move is which one here.',
+  here: 'Which server this is.',
+  moved: 'Whether the database came from another server and nobody has confirmed the accounts since.',
+  strangers: 'The authors of whom an administrator has to say who they are.',
   approve: 'Gives an approval for the committed design.',
   are_roles: 'Whether a list of approvals can be a rule.',
   blank: 'Whether a text holds nothing that people see.',
@@ -114,7 +119,7 @@ export function objectsAsText(c: Catalogue): string {
   const caller = (f: FunctionInfo) => {
     if (f.returns === 'trigger') return 'triggers only';
     if (f.grants.some((g) => g.startsWith('public:'))) return 'everybody';
-    return f.grants.length ? f.grants.map((g) => `\`${g.split(':')[0]}\``).join(', ') : ['protect', 'govern', 'faults', 'settle'].includes(f.plain) ? 'the administrator' : 'the protection itself';
+    return f.grants.length ? f.grants.map((g) => `\`${g.split(':')[0]}\``).join(', ') : ['protect', 'govern', 'faults', 'settle', 'confirm'].includes(f.plain) ? 'the administrator' : 'the protection itself';
   };
   /** Tables that share a set of policies or triggers, in words. */
   const grouped = <T extends { table: string }>(all: T[], key: (x: T) => string) => {

@@ -55,7 +55,7 @@ export interface GovernedEvent {
   /** In UTC, of the server. */
   at: string;
   account: string;
-  action: 'governed' | 'protected' | 'settled' | 'commit' | 'approve' | 'revoke' | 'release' | 'decide' | 'policy' | 'right';
+  action: 'governed' | 'protected' | 'settled' | 'moved' | 'commit' | 'approve' | 'revoke' | 'release' | 'decide' | 'policy' | 'right';
   reason?: string;
   revision?: string;
   checksum?: string;
@@ -72,7 +72,7 @@ export interface GovernedEvent {
   required?: string[];
   selfApproval?: boolean;
   manager?: string;
-  /** Those whom an administrator named for edits that nobody was noted for. */
+  /** Those whom an administrator named for edits that nobody was noted for, or who is who after a move. */
   accounts?: string[];
 }
 export interface Refusal { number: number; at: string; account: string; tried: string; why: string }

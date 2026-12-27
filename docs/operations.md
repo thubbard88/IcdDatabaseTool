@@ -171,10 +171,8 @@ Then [back up](#a-database) the database and the accounts.
 
 #### After the restore
 
-Until step 3, nobody can approve or release: the workbench says that the protection is not as it was set up. That is always so after `pg_restore`, as the server then writes a few of the definitions in another way.
-
-1. Run the statement from above again, connected to the restored database. The line **its functions** has to be the same as before the backup. If it is not, stop: something in the protection was changed. The projects have the sums from when the backup was made. **the protection** says **CHANGED** until step 3.
-2. See whose rights do not count:
+1. Run the statement from above again, connected to the restored database. The lines **the protection** and **its functions** have to be as before the backup. If one is not, stop, and find out what is different before anything else. Do not set the protection up again to make the line go away: that would take what was changed for what is right. The projects have the sums from when the backup was made.
+2. See whose rights do not count, and what approvals and releases wait for:
 
 ```sql
 select p.name as project, r.login as account, r.what as may, r.role as approval, a.oid is not null as is_there
@@ -182,23 +180,21 @@ from icd_governed.rights r join icd_workbench.projects p on p.id = r.project_id 
 where a.oid is distinct from r.login_id order by 1, 2, 3, 4;
 ```
 
-   A right belongs to the name and the internal number of an account. On another server every account has another number, so there it lists all of them, and nobody sees a governed project. On the same server it lists accounts that were removed or made again since the backup. **Whoever only has the same name, or the same number, gets nothing.**
-
-3. Confirm the accounts, set up the protection again and record it. Name each account of which you know that it belongs to the same person as before, at least the project manager of each project. If step 2 listed nothing, name nobody: `in ('')`.
-
 ```sql
-begin;
-update icd_governed.rights r set login_id = a.oid from pg_catalog.pg_roles a
-  where a.rolname = r.login and r.login in ('mia');
-select icd_governed.protect();
-select (icd_governed.take(project_id)).events, icd_governed.record(project_id, 'protected', json_build_object('reason', 'Restored from the backup of 27 December 2026. Accounts confirmed: mia'))
-  from icd_governed.projects;
-commit;
+select p.name as project, f as waits_for from icd_workbench.projects p join icd_governed.projects g on g.project_id = p.id cross join lateral icd_governed.faults(p.id) f order by 1, 2;
 ```
 
-   Each governed project gets two events, the second with the reason.
+   A right belongs to the name and the internal number of an account. On another server every account has another number, so there the first lists all of them, and nobody sees a governed project. On the same server it lists accounts that were removed or made again since the backup. **Whoever only has the same name, or the same number, gets nothing.** If neither lists anything, go on with step 5.
 
-4. The project manager opens the project, then **Details**, **Protection, rights and events**. For each account that you did not name, they give its rights again, or take them away. Until then nobody can approve or release, and the page names the accounts.
+3. On another server, say who is who. Give each account by its name as it was, with the name that the same person has here. For somebody who has no account any more, write `null` without quotes:
+
+```sql
+select icd_governed.confirm('{"mia": "mia", "ann": "ann"}', 'Restored from the backup of 27 December 2026');
+```
+
+   Name at least the project manager of each project, and everybody whose work is not released yet: the second list of step 2 has their names, and the statement refuses while one is missing. Name only accounts of which you know whose they are. Whoever had another name before the move, or gets another one here, is named with both: `{"ann": "anna"}`. The authors of commits and edits follow, so nobody approves their own work under another name. Their rights count again, under the name that they have here. Each governed project gets an event with the names and the reason.
+
+4. The project manager opens the project, then **Details**, **Protection, rights and events**. For each account that you did not name, they give its rights again, or take the old ones away. Until then nobody can approve or release, and the page names the accounts.
 5. With the account of somebody who may read the project, not that of the administrator, look for faults. Put in the newest number and sum that you kept, also when they are from after the backup:
 
 ```sql
@@ -208,14 +204,16 @@ select icd_governed.verify(id, 14, 'the sum of event 14') from icd_workbench.pro
 
    Nothing is as it should be when either gives a line. **Event 14 is not the one that was exported** means that events up to that one were lost: what was committed, approved or released after the backup is gone.
 
+This is for form 3 of the protection. In a database of form 1 or 2, the line **the protection** says **CHANGED** after every `pg_restore`, as the server then writes a few of the definitions in another way. Compare **its functions**, and look at the rights yourself. Then [bring the protection up to date](database.md#bring-the-protection-up-to-date): the script stops there and asks for `select icd_governed.protect();` first. After that, go on with step 2.
+
 What to know:
 
 - **What was taken away after the backup is back**: rights, approvals, and the use of a label that a lost release had. The project manager compares the rights with what they should be.
 - **On another server, approvals from before no longer count** for the next release, also of accounts that you confirmed. They are given again. Releases, commits and events stay to the letter.
 - **While a restore runs** nobody can use the database. The rights are given at the very end, when everything that guards the records is there. So the same holds after a restore that stopped in the middle.
-- **In a database beside the one in use** the same accounts have the same rights. Leave out step 3 there, so that nobody releases in it, and remove it when you are done. A right to connect that you gave or took for `icd` does not come along: `createdb` makes a database that every account can connect to.
+- **In a database beside the one in use** the same accounts have the same rights, and could approve and release there. Let nobody else connect: `revoke connect on database icd_restored from public;`. Remove it when you are done. A right to connect that you gave or took for `icd` does not come along: `createdb` makes a database that every account can connect to.
 - **A governed project is not put back by itself.** **ICD Workbench: Copy Project** makes an ordinary copy of it. To go back, restore the whole database.
-- **A copy of all files of the server** (`pg_basebackup`) keeps the numbers of the accounts and the sum of the protection. There is nothing to confirm, but do step 5.
+- **A copy of all files of the server** (`pg_basebackup`) keeps the numbers of the accounts and the sum of the protection. There is nothing to confirm, but do step 5. After `pg_upgrade` the accounts have to be confirmed, as the server has another number of its own.
 
 ## Edits that are not saved
 

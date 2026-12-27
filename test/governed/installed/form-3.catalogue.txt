@@ -1,6 +1,6 @@
 The catalogs of the embedded engine after an installation. Its version changes with the package.
 
-form 3, shape a041b775c61feccf46e9f54916f13361ec7edc20bc3a37fed41eba2874771c74
+form 3, shape 36d4465b02dd6d16726c29ba4befb7903c97b7f8af99476fc8d997dbb046193b
 
 ## Roles
 
@@ -40,6 +40,7 @@ table icd_governed.meta: owner icd_owner; row security on; icd_readers: SELECT; 
   only_row boolean not null default true
   format integer not null
   shape text not null default ''::text
+  server text not null default ''::text
   CHECK (only_row)
   PRIMARY KEY (only_row)
   CREATE UNIQUE INDEX meta_pkey ON icd_governed.meta USING btree (only_row)
@@ -920,6 +921,9 @@ icd_governed.approve(p bigint, seen_commit integer, seen_checksum text, seen_pol
 icd_governed.are_roles(roles text[]) returns boolean
   sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 c8e022e76210a46e3b8efbebb5e27c61f1f797b644f08ef4149ca789d25548b3
+icd_governed.authors(p bigint) returns TABLE(login text, id bigint)
+  sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 cc8708ba9d62fcc7b44ae1c14d310e4f9538bd12220d452acab939b0907151b0
 icd_governed.blank(t text) returns boolean
   sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 83e1ac897f494d30ea4c812a502afa8a772a0e19bdc0d2ac35d511a7ca967f05
@@ -931,7 +935,10 @@ icd_governed.checksum(v json) returns text
   sha256 4a1e9e673631cef8cbb1846b53ae7592c1f1b08eaa3fb6cdfc65d0f143289638
 icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
   plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
-  sha256 592082445e3afd07bb4342271bed6dd9146d30f5a5474a0f0b18dceedadfbca8
+  sha256 461318eca416f336e88658a6bac9f90b961cdef769872752fb7ac15e503734f8
+icd_governed.confirm(accounts jsonb, reason text) returns void
+  plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 348fec82782fab710cc940306412bf22e776b3325365ef1716e3793defc7cd63
 icd_governed.counting(p bigint) returns TABLE(role text, number bigint, data json)
   sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
   sha256 31636f654fdb029d95f2285a539a811f5534d188977e25add0d53e25eeef9d61
@@ -943,19 +950,22 @@ icd_governed.enter(p bigint) returns icd_governed.projects
   sha256 14275705376b6f346a0c7b8ff8869c5630a24ce5f2215c4b884fa188220ab820
 icd_governed.faults(p bigint) returns SETOF text
   sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 768ef2c161a4bdfeb2e8e0750abc88fc6229138770cdef39fd76edee94f7b12e
+  sha256 b698664695dedb9707618dd0b30e8e453f15d1482299d2f1fefc99d9e6ba6ae4
 icd_governed.fits(v jsonb, s jsonb) returns boolean
   plpgsql, immutable, as the caller; no path of its own; owner icd_owner; nobody else
   sha256 73aa7845be0b7c97874745742242771cd5b578064015af261a62eed22b73a024
 icd_governed.govern(p bigint, manager name, roles text[], allow_self boolean, reason text) returns void
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 f4ddc81483e24389ae5cdaf4ce6056cab9162202f79582a56dd2de0c20ba8095
+icd_governed.here() returns text
+  sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 d84b5fc95b958cb09dbf908fb880bda17673dd380a0333f2609732dc0a172b44
 icd_governed.holds(p bigint, who name, who_id oid, wanted text, as_role text) returns boolean
   sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 f1f257f31ef51c18ae82ccb0d8cc47c0955547e072519053bd24997f5a287e74
 icd_governed.is_author(p bigint, who oid) returns boolean
   sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 ce60957cc0106c63eda7b434cdd1b49efb389d4f7b6fa31b0530c57e3a4d62f1
+  sha256 b1dde43a08367a869b8c348418f6f0cdcee533218975fca373f41c5a1781a486
 icd_governed.is_design(v json) returns boolean
   sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 b1ee8674d86e0c8e9c8d31dd08433fce70409f96ee9a230af8ef768412b1dcb4
@@ -971,12 +981,15 @@ icd_governed.mark(key uuid, held_in text, record text, copy integer, place doubl
 icd_governed.may(p bigint, wanted text, as_role text) returns boolean
   sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
   sha256 e0f40cdeca3ae1514a9a5471645b05d308c61d7b241d022a53f47bc6ff3f6a42
+icd_governed.moved() returns boolean
+  sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 4b87ec26227ac838fd90abe0ec400e0ce6af62d7b47c49789b8ded7e7440e6b5
 icd_governed.problems(p bigint) returns SETOF text
   sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
   sha256 51c1a7dee05d16d5787ca942506fda44b119a5c936431aa952a7d6483fdf2b0b
 icd_governed.protect() returns void
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 3693ab6d5c2007305b1e36632de4d1d9251f2c4925f1dc09740d7e11c679d3c9
+  sha256 ed53e7e20a0e89bcee2049ad9a1c4f876548b34db94474093aacf594df70ae3c
 icd_governed.put_part(p bigint, part text, v json) returns void
   sql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 877a91114003d2978799fd1b28374382a40c4a70a8b47c0b559fa0fc522829a9
@@ -1012,7 +1025,7 @@ icd_governed.settle(p bigint, accounts text[], reason text) returns void
   sha256 65af5bac5471c77a93ce489fef7200229274416b2f848f16ae1152f3c9439312
 icd_governed.shape() returns text
   sql, stable, as its owner; search_path=pg_catalog, pg_temp, quote_all_identifiers=off; owner icd_owner; nobody else
-  sha256 3445631270480dd875dab266b2a04abf2953ba38f5a7f0a65603f3f3215c7145
+  sha256 ea0c16cc0577fd64303fcd18b5a39ce65720336ae37372799530f48578490f4a
 icd_governed.shapes() returns jsonb
   sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 c21bd6b3a988aba5915c15e932cba27d3117e33cfcde1afac2386e2b4082ef40
@@ -1028,6 +1041,9 @@ icd_governed.sound(v json) returns boolean
 icd_governed.standing(project_name text) returns json
   sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; public: EXECUTE
   sha256 5d08aa1226658bf9c1cd81c85352c939b97407b178b05852182f117fc511d204
+icd_governed.strangers(p bigint) returns TABLE(login text, id bigint)
+  sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 b5491b320bf207c0aaee666d0fcd1b34f1391e5fbe4e0ee5d30350ddb925b55b
 icd_governed.structure(space text) returns SETOF text
   sql, stable, as its owner; search_path=pg_catalog, pg_temp, quote_all_identifiers=off; owner icd_owner; nobody else
   sha256 b1ebfea7f0a54764dcf4c5b41e31c2aa789e4d2edb35708cb837e40a2412857b

@@ -323,6 +323,28 @@ describe.each(ENGINES.flatMap(([engine, inside]) => [PROTECTION_FORMAT, ...EARLI
     expect([await problems(id), (await s.rows('eve', 'select icd_governed.verify($1) as x', [id])).map((r) => r.x)]).toEqual([[], []]);
   }, 60_000);
 
+  it('has the same sum over the protection after a restore, and another one after a change', async () => {
+    const shape = async () => (await s.server.sql('select icd_governed.shape() as x, shape from icd_governed.meta'))[0];
+    const { shape: kept } = await shape();
+    // What a restore leaves: each view made from what the server wrote, and no list of rights where they are those by default.
+    const views = await s.server.sql(`select c.oid::regclass::text as name, pg_get_viewdef(c.oid) as text from pg_class c where c.relkind = 'v' and c.relnamespace = 'icd_workbench'::regnamespace`);
+    for (const { name, text } of views) await s.server.sql(`create or replace view ${name} with (security_invoker = true) as ${text}`);
+    const [{ text }] = await s.server.sql(`select pg_get_functiondef('icd_governed.standing(text)'::regprocedure) as text`);
+    const again = `drop function icd_governed.standing(text); ${text}; alter function icd_governed.standing(text) owner to ${as('icd_owner')}`;
+    await s.server.sql(again);
+    expect((await s.server.sql(`select proacl from pg_proc where oid = 'icd_governed.standing(text)'::regprocedure`))[0].proacl).toBeNull();
+    expect((await shape()).x).toBe(kept);
+    expect(await problems()).toEqual([]);
+    for (const [change, back] of [[`grant execute on function icd_governed.faults(bigint) to ${as('icd_readers')}`, `revoke execute on function icd_governed.faults(bigint) from ${as('icd_readers')}`],
+      ['revoke execute on function icd_governed.standing(text) from public', 'grant execute on function icd_governed.standing(text) to public'],
+      ['alter view icd_workbench.routing rename column role to other', 'alter view icd_workbench.routing rename column other to role']]) {
+      await s.server.sql(change);
+      expect([change, (await shape()).x === kept]).toEqual([change, false]);
+      await s.server.sql(back);
+      expect([change, (await shape()).x === kept]).toEqual([change, true]);
+    }
+  });
+
   it('leaves no right from what things made later would get by themselves', async () => {
     const rights = async () => s.server.sql(`select c.oid::regclass::text as name, c.relacl::text as acl from pg_class c where c.relnamespace in ('icd_workbench'::regnamespace, 'icd_governed'::regnamespace) and c.relkind in ('r', 'v', 'S') order by 1`);
     const before = await rights();
@@ -389,6 +411,76 @@ describe.each(ENGINES.flatMap(([engine, inside]) => [PROTECTION_FORMAT, ...EARLI
     expect(await s.release(p, 'max', '1')).toMatchObject({ ok: true });
     expect((await s.rows('eve', 'select icd_governed.verify($1) as x', [p])).map((r) => r.x)).toEqual([]);
   });
+});
+
+describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who is who after a move, on $engine', ({ inside }) => {
+  it('has the author of a commit or an edit stay the author under a new number and a new name, or asks who it is', async () => {
+    const s = await setting({ embedded: inside });
+    const as = (who: string) => s.as(who);
+    const faults = async (project: number) => (await s.server.sql('select icd_governed.faults($1) as x', [project])).map((r) => r.x as string);
+    const problems = async (project: number) => (await s.rows('eve', 'select icd_governed.problems($1) as x', [project])).map((r) => r.x as string);
+    const { id } = await s.governed(releasable());
+    await s.usualRights(id);
+    const [ann, bob, anna, robert, manager] = ['ann', 'bob', 'anna', 'robert', 'manager'].map(as);
+    const waits = (x: string) => [expect.stringContaining(x)];
+    const confirm = (accounts: object, reason = 'Moved') => s.server.sql('select icd_governed.confirm($1, $2)', [JSON.stringify(accounts), reason]);
+    const authors = async () => (await s.server.sql('select id::int from icd_governed.authors($1) union select login_id::bigint::int from icd_governed.contributors where project_id = $1 order by 1', [id])).map((r) => r.id);
+    const number = async (name: string) => (await s.server.sql('select oid::bigint::int as id from pg_roles where rolname = $1', [name]))[0].id as number;
+    const own = async (name: string) => (await s.server.sql('select icd_governed.is_author($1, (select oid from pg_roles where rolname = $2)) as x', [id, name]))[0].x;
+    // On its server an account is known by its number. Nothing is asked.
+    expect(await s.commit(id, 'ann', 'm1')).toMatchObject({ ok: true });
+    expect(await s.attempt('bob', 'update icd_workbench.signals set position = position + 1 where project_id = $1', [id])).toBeGreaterThan(0);
+    await expect(confirm({ [ann]: ann })).rejects.toThrow('The accounts are known');
+    await s.server.sql(`create role ${anna} login; create role ${robert} login`);
+    try {
+      await s.server.sql(`alter role ${anna} rename to ${anna}_x; alter role ${ann} rename to ${anna}`);
+      expect([await faults(id), await own(anna)]).toEqual([[expect.stringContaining(`The account ${ann} is not the one`)], true]);
+      await s.server.sql(`alter role ${anna} rename to ${ann}; alter role ${anna}_x rename to ${anna}`);
+      expect(await faults(id)).toEqual([]);
+
+      // As on another server, where the accounts are others. Nobody commits, approves or releases until somebody says who they are.
+      const server = (await s.server.sql('select server from icd_governed.meta'))[0].server;
+      await s.server.sql(`update icd_governed.meta set server = 'another'`);
+      expect(await problems(id)).toEqual(waits('This database came from another server'));
+      expect(await s.commit(id, 'ann', 'm2')).toMatchObject({ ok: false, why: expect.stringContaining('came from another server') });
+      expect(await s.approve(id, 'rita', 'Systems')).toMatchObject({ ok: false, why: expect.stringContaining('came from another server') });
+      expect(await codeOf(s.at.manager.query('select icd_governed.confirm($1, $2)', ['{}', 'x']))).toBe('42501');
+      for (const [said, why] of [[{ [manager]: manager, [ann]: anna }, `who wrote what is not released yet: ${bob}`], [{ [ann]: anna, [bob]: 'nobody' }, 'There is no account nobody here'], [{ [ann]: anna, [bob]: null, other: null }, 'who this is: other'], [[], 'Give each account']] as const) await expect(confirm(said)).rejects.toThrow(why.replace('who wrote', 'as they wrote'));
+      await expect(confirm({ [ann]: anna, [bob]: robert }, '')).rejects.toThrow('Give a reason');
+      const all = Object.fromEntries((await s.server.sql('select distinct login::text as x from icd_governed.rights')).map((r) => [r.x, r.x]));
+      await confirm({ ...all, [ann]: anna, [bob]: robert });
+      expect((await s.server.sql('select server from icd_governed.meta'))[0].server).toBe(server);
+      expect([await faults(id), await authors()]).toEqual([[], [await number(anna), await number(robert)].sort((a, b) => a - b)]);
+      expect([await own(anna), await own(robert), await own(as('rita'))]).toEqual([true, false, false]);
+      expect(await s.events(id, 'moved')).toMatchObject([{ reason: 'Moved' }]);
+      // The rights went along to the new names, and nobody else has them.
+      expect((await s.server.sql(`select login::text as x from icd_governed.rights r join pg_roles a on a.rolname = r.login and a.oid = r.login_id where project_id = $1 and what = 'edit' order by 1`, [id])).map((r) => r.x)).toEqual([anna, robert].sort());
+      expect(await s.commit(id, 'ann', 'm2')).toMatchObject({ ok: false });
+      expect(await s.right(id, 'ann', 'edit')).toMatchObject({ ok: true });
+
+      // Once more, and each number follows from the one before. An edit in no commit yet goes along into the next one.
+      expect(await s.commit(id, 'ann', 'm2')).toMatchObject({ ok: true });
+      expect((await s.events(id, 'commit')).at(-1)!.authors.map((x: { login: string }) => x.login).sort()).toEqual([ann, robert]);
+      expect(await own(robert)).toBe(true);
+      await s.server.sql(`update icd_governed.meta set server = 'another'`);
+      const last = as('last');
+      await s.server.sql(`create role ${last}`);
+      await confirm({ [manager]: manager, [as('rita')]: as('rita'), [as('eve')]: as('eve'), [ann]: ann, [robert]: last });
+      expect([await own(last), await own(ann)]).toEqual([true, true]);
+      expect((await s.rows('eve', 'select icd_governed.verify($1) as x', [id])).map((r) => r.x)).toEqual([]);
+
+      // An account that is gone on the same server: whose work it was is asked too.
+      await s.server.sql(`update icd_governed.contributors set login = '${last}' where project_id = ${id}; delete from icd_governed.rights where login = '${last}'; drop role ${last}`);
+      expect(await problems(id)).toEqual(waits('written by an account that is gone'));
+      expect(await s.approve(id, 'rita', 'Systems')).toMatchObject({ ok: false, why: expect.stringContaining('an account that is gone') });
+      const [{ x: gone }] = await s.server.sql(`select string_agg(distinct login, ',') as x from icd_governed.strangers($1)`, [id]);
+      await expect(confirm({ [ann]: ann })).rejects.toThrow('Say who these accounts are here');
+      await confirm(Object.fromEntries((gone as string).split(',').map((x) => [x, null])));
+      expect(await problems(id)).toEqual([]);
+      expect(await s.approve(id, 'rita', 'Systems')).toMatchObject({ ok: true });
+      expect((await s.rows('eve', 'select icd_governed.verify($1) as x', [id])).map((r) => r.x)).toEqual([]);
+    } finally { await s.server.sql(`drop role if exists ${anna}, ${anna}_x, ${robert}, ${as('last')}`); await s.stop(); }
+  }, 60_000);
 });
 
 describe.each(ENGINES.flatMap(([engine, inside]) => EARLIER.map((from) => ({ engine, inside, from }))))('an update from form $from with a project whose number did not come from the server, on $engine', ({ inside, from }) => {
