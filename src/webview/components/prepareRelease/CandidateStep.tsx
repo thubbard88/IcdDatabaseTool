@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
-import { baselineDesign, candidateOf, sameDesignText } from '../../../core/baselines';
+import { baselineDesign, sameDesignText } from '../../../core/baselines';
 import { comparedOf, pendingCount } from '../../../core/shared';
 import { clashWords, namesFrom } from '../../../core/changeLines';
 import { kindLabel, type ShownConflict } from '../../../core/changes';
 import type { Problem } from '../../lib/guided/steps';
 import { moment } from '../../../core/people';
-import { movedText, unsavedEdits, type ReleaseDraft } from '../../lib/prepareRelease';
+import { committedView, movedText, unsavedEdits, type ReleaseDraft } from '../../lib/prepareRelease';
 import { Go } from '../../lib/router';
 import { markOf } from '../../../core/governed';
 import { RecordedWith } from '../governed/RecordedWith';
@@ -37,12 +37,10 @@ interface Props {
   trouble?: string;
   /** The latest commit, as it is called. */
   revision: string;
-  onTake: () => void;
 }
 
-export function CandidateStep({ base, recorded = base, draft, edit, problems, you, saved, dirty, conflicts, trouble, revision, onTake }: Props) {
+export function CandidateStep({ base, recorded = base, draft, edit, problems, you, saved, dirty, conflicts, trouble, revision }: Props) {
   const moved = movedText(base, draft);
-  const now = useMemo(() => candidateOf(base), [base]);
   const unchanged = useMemo(() => sameDesignText(recorded), [recorded]);
   const latest = base.history[0];
   const { governed } = useProject().source;
@@ -51,18 +49,13 @@ export function CandidateStep({ base, recorded = base, draft, edit, problems, yo
   const unsaved = useMemo(() => unsavedEdits(base, saved), [base, saved]);
   const pending = useMemo(() => pendingCount(base), [base]);
   const before = useMemo(() => (draft.against ? baselineDesign(base, draft.against) : undefined), [base, draft.against]);
-  const compared = useMemo(() => before && comparedOf(before, base), [before, base]);
+  const view = committedView(base);
+  const compared = useMemo(() => before && comparedOf(before, view), [before, view]);
   const nameErrors = problemOf(problems, 'by');
   return (
     <div className="as-body">
       <div className="as-main">
         <Panel title="Candidate" note="The latest commit. Only that can be released">
-          {moved && (
-            <div className="callout warn" role="alert" style={{ marginBottom: 12 }}>
-              <p>{moved}</p>
-              <button id={controlId('candidate')} type="button" className="btn" style={{ marginTop: 8 }} onClick={onTake}>Review {now.revision} from the start</button>
-            </div>
-          )}
           {unchanged && !moved && !pending && <p className="callout warn" role="status" style={{ marginBottom: 12 }}>{unchanged}</p>}
           <KeyValue rows={[
             ['Revision', <span className="mono">{moved ? draft.candidate.revision : revision}</span>],
@@ -91,7 +84,7 @@ export function CandidateStep({ base, recorded = base, draft, edit, problems, yo
             </>
           ) : <p style={{ fontSize: 13 }}>Nothing to settle.</p>}
           <h3 style={{ marginTop: 14 }}>Not committed</h3>
-          {pending ? <p className="error" style={{ fontSize: 13 }}>{plural(pending, 'change')}. <Go to="changes">Commit or discard on Changes</Go></p> : <p style={{ fontSize: 13 }}>Nothing. The working copy is what is committed.</p>}
+          {pending ? <p className="error" style={{ fontSize: 13 }}>{plural(pending, 'change')}. <Go id={controlId('pending')} to="changes">Commit or discard on Changes</Go></p> : <p style={{ fontSize: 13 }}>Nothing. The working copy is what is committed.</p>}
           {!governed && <>
           <h3 style={{ marginTop: 14 }}>Not saved</h3>
           {trouble && <p className="error" style={{ fontSize: 13 }}>Nothing can be saved at the moment, so nothing can be released for good. {trouble}</p>}
@@ -118,7 +111,7 @@ export function CandidateStep({ base, recorded = base, draft, edit, problems, yo
               {base.baselines.map((b) => { const kept = !!b.snapshot || !!baselineDesign(base, b.label); return <option key={b.label} value={b.label} disabled={!kept}>{b.label}{kept ? '' : ' (content not kept)'}</option>; })}
             </Pick>
           </div>
-          {compared ? <ComparedItems items={compared} nameOf={namesFrom(before!, base)} /> : <p className="muted">{base.baselines.length ? 'Choose a baseline to see what changed since.' : 'This is the first release, so there is nothing to compare with.'}</p>}
+          {compared ? <ComparedItems items={compared} nameOf={namesFrom(before!, view)} /> : <p className="muted">{base.baselines.length ? 'Choose a baseline to see what changed since.' : 'This is the first release, so there is nothing to compare with.'}</p>}
         </Panel>
       </div>
     </div>

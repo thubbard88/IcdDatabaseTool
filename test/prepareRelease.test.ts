@@ -5,7 +5,7 @@ import { approve } from '../src/core/approvals';
 import { candidateOf, release } from '../src/core/baselines';
 import { commitChanges, pendingChanges } from '../src/core/changes';
 import { changeId } from '../src/core/diff';
-import { applyRelease, confirmRelease, newRelease, problemsByStep, rebaseRelease, releaseStates, reviewRelease, takeCandidate, type Around, type Confirmed, type StepId } from '../src/webview/lib/prepareRelease';
+import { applyRelease, confirmRelease, movedText, newRelease, problemsByStep, rebaseRelease, releaseStates, reviewRelease, takeCandidate, type Around, type Confirmed, type StepId } from '../src/webview/lib/prepareRelease';
 import { MANIFEST, outcomeOf, releaseFiles, writeRelease, type Results } from '../src/core/releaseFiles';
 import { sha256 } from '../src/core/sha256';
 import type { Baseline, Project } from '../src/core/model/types';
@@ -60,7 +60,7 @@ describe('the review', () => {
     expect(candidateOf(q).revision).not.toBe(d.candidate.revision);
     const { draft, notes } = rebaseRelease(q, d);
     expect(draft.candidate).toEqual(d.candidate);
-    expect(notes[0]).toMatch(/This review is of r118, and the committed design is now r119/);
+    expect([notes, movedText(q, draft)]).toEqual([[], 'This review is of r118, and the committed design is now r119.']);
     const states = releaseStates(q, draft, so, problemsByStep(q, draft, at(p)));
     expect([1, 2, 3].map((i) => states[i as StepId].done)).toEqual([false, false, false]);
     expect(states[2].changed).toContain('the committed design');

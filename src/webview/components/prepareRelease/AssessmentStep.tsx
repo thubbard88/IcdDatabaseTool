@@ -12,14 +12,16 @@ import { HealthCounts } from '../../screens/Health';
 import { Lines } from '../Lines';
 import { Reasons } from '../policy/Reasons';
 import { blockedText } from '../../../core/baselines';
-import { releaseNow } from '../../../core/releaseNow';
+import { committedView, reviewedNow } from '../../lib/prepareRelease';
 import type { Governed } from '../../../core/model/governed';
 import { LostCoverage } from '../review/LostCoverage';
 import { Level, Panel } from '../ui';
 
 /** Health and Checks for the candidate. Both are worked out where they always are; this only brings them together. */
-export function AssessmentStep({ base, against, unsaved, saved = base, governed }: { base: Project; /** Label of the baseline to compare with, or ''. */ against: string; unsaved?: ReactNode; saved?: Project; governed?: Governed }) {
-  const { evaluation, blockers } = useMemo(() => releaseNow(base, saved, governed), [base, saved, governed]);
+export function AssessmentStep({ base: working, against, unsaved, saved = working, governed }: { base: Project; /** Label of the baseline to compare with, or ''. */ against: string; unsaved?: ReactNode; saved?: Project; governed?: Governed }) {
+  const { evaluation, blockers } = useMemo(() => reviewedNow(working, saved, governed), [working, saved, governed]);
+  // What is not committed is no part of what is looked at here.
+  const base = committedView(working);
   const report = checksOf(base);
   const health = useMemo(() => withBusTypes(base.busTypes, () => healthOf(base, report, deliveriesOf(base))), [base, report]);
   const sorted = useMemo(() => sortFindings(report, base.dispositions), [report, base.dispositions]);

@@ -10,7 +10,7 @@ import type { Target } from '../../../core/places';
 import { list } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import { Page, Panel } from '../ui';
-import { focusFirst } from './fields';
+import { controlId, focusFirst } from './fields';
 import { useSharedChange } from './SharedChange';
 import { Editing, useNoRelease, useReadOnly } from '../readOnly/Editing';
 import './guided.css';
@@ -87,6 +87,9 @@ function Waiting({ guide, for: other }: { guide: AnyGuide; for: AnyGuide }) {
   );
 }
 
+/** The one thing said above a step about how the project has moved on. `covers`: the fields of the problems that say the same. */
+export interface Notice { text: ReactNode; covers: string[]; /** What the button does. `field` is that of the problem it settles. */ act?: { label: string; field: string; go: () => void } }
+
 interface FrameProps<D, S extends number, H, X extends object> {
   guide: Guide<D, S, H, X>;
   states: Record<S, StepState>;
@@ -104,6 +107,8 @@ interface FrameProps<D, S extends number, H, X extends object> {
   howTo?: HelpPage;
   /** The step has a better way to go on, with a main button of its own. Then this is on the button that goes on here. */
   instead?: string;
+  /** What the project has become meanwhile, where the workflow follows it by itself. It takes the place of the question whether to check the draft again. */
+  notice?: Notice;
   /** On the button that ends it, and what is said beside it, where applying does more than edit the working copy. */
   applyLabel?: string;
   /** What applying does when it is stored at once, and not an edit. */
@@ -117,7 +122,7 @@ interface FrameProps<D, S extends number, H, X extends object> {
   children: (shown: Problem[], go: (to: S) => void, tries: number) => ReactNode;
 }
 
-export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, server, promise, besides, howTo, instead, children }: FrameProps<D, S, H, X>) {
+export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, server, promise, besides, howTo, instead, notice, children }: FrameProps<D, S, H, X>) {
   const { project, take, settle, current, saving, opening, source } = useProject();
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
@@ -200,8 +205,12 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
     else if (done) { applying.current = false; setRefused(`Nothing was applied. ${why || 'It would change a definition that is released. Make a new revision first.'}`); }
     else { applying.current = false; setRefused('The project changed just now. Nothing was applied. Check the draft against the project as it is.'); }
   };
+  /** Where a button takes itself away, the keyboard goes on at the title of the step. */
+  const toTitle = () => heading.current?.focus({ preventScroll: true });
+  const told = (x: Problem) => !!notice && x.field !== undefined && notice.covers.includes(x.field);
   const cancel = () => (modified ? setLeaving(true) : leave(any));
-  const shown = tried === step && step !== last ? problems[step] ?? [] : [];
+  const shown = tried === step && step !== last ? (problems[step] ?? []).filter((x) => !told(x)) : [];
+  const toMend = review?.blocking.filter((x) => !told(x.problem)) ?? [];
   const [title, lede] = setup ?? heads[step];
   const { changed } = states[step];
   const blockedAt = step === last ? steps.find((x) => x.id !== last && !states[x.id].done) : undefined;
@@ -220,7 +229,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
               <li key={id} className={x.holds || again ? 'again' : x.done ? 'done' : ''}>
                 <button type="button" aria-current={id === step ? 'step' : undefined} disabled={!can} onClick={() => go(id)}>
                   <span className="as-mark" aria-hidden="true">{x.holds || again ? '!' : x.done ? '✓' : i + 1}</span>
-                  <span>{label}<span className="as-state">{id === step ? 'You are here' : again ? 'Confirm again' : x.holds ?? (x.done ? 'Done' : 'To do')}</span></span>
+                  <span>{label}<span className="as-state">{id === step ? 'You are here' : x.changed.length ? 'Confirm again' : x.holds ?? (again ? 'Confirm again' : x.done ? 'Done' : 'To do')}</span></span>
                 </button>
               </li>
             );
@@ -237,24 +246,29 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
         <div className="callout warn" role="alert">
           <p>You already have a draft open{name ? `: ${name}` : ''}. Go on with it, or discard it and start a new one.</p>
           <div className="row" style={{ marginTop: 8 }}>
-            <button type="button" className="btn" onClick={() => any.patch({ asked: undefined })}>Go on with this draft</button>
-            <button type="button" className="btn danger" onClick={() => any.open(project, place, s.asked!, any.extras(s))}>Discard it and start new</button>
+            <button type="button" className="btn" onClick={() => { any.patch({ asked: undefined }); toTitle(); }}>Go on with this draft</button>
+            <button type="button" className="btn danger" onClick={() => { any.open(project, place, s.asked!, any.extras(s)); toTitle(); }}>Discard it and start new</button>
           </div>
         </div>
       )}
-      {stale && (
+      {notice ? (
+        <div className="callout warn" role={notice.act ? 'alert' : 'status'}>
+          <p>{notice.text}</p>
+          {notice.act && <button id={controlId(notice.act.field)} type="button" className="btn" style={{ marginTop: 8 }} onClick={() => { notice.act!.go(); toTitle(); }}>{notice.act.label}</button>}
+        </div>
+      ) : stale && (
         <div className="callout warn" role="alert">
           <p><strong>The project has changed since this draft was checked.</strong> Nothing you entered is lost. Check the draft against the project as it is now before you apply it.</p>
-          <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => guide.recheck(project, place)}>Check against the project now</button>
+          <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => { guide.recheck(project, place); toTitle(); }}>Check against the project now</button>
         </div>
       )}
-      {s.notes.length > 0 && <div className="callout" role="status">{s.notes.map((n) => <p key={n}>{n}</p>)}<button type="button" className="sig-link" onClick={() => any.patch({ notes: [] })}>Dismiss</button></div>}
-      {changed.length > 0 && !setup && <p className="callout warn" role="status">Since you finished this step, {list(changed.map((x) => x.replace(/\bdevice\b/g, 'LRU')))} changed. Your entries are kept. Look them over and continue.</p>}
+      {s.notes.length > 0 && <div className="callout" role="status">{s.notes.map((n) => <p key={n}>{n}</p>)}<button type="button" className="sig-link" onClick={() => { any.patch({ notes: [] }); toTitle(); }}>Dismiss</button></div>}
+      {changed.length > 0 && !setup && !notice && <p className="callout warn" role="status">Since you finished this step, {list(changed.map((x) => x.replace(/\bdevice\b/g, 'LRU')))} changed. Your entries are kept. Look them over and continue.</p>}
       {blockedAt && !review?.blocking.length && <p className="callout warn" role="status">Confirm step {blockedAt.id} again before you apply. <button type="button" className="sig-link" onClick={() => go(blockedAt.id)}>Go to step {blockedAt.id}</button></p>}
-      {review && review.blocking.length > 0 && (
+      {toMend.length > 0 && (
         <div className="callout error" role="alert">
           <strong>This has to be mended before it can be applied</strong>
-          <ul className="as-list">{review.blocking.map((x, i) => <li key={i}>{x.problem.text} <button type="button" className="sig-link" onClick={() => go(x.step)}>Go to step {x.step}</button></li>)}</ul>
+          <ul className="as-list">{toMend.map((x, i) => <li key={i}>{x.problem.text} <button type="button" className="sig-link" onClick={() => go(x.step)}>Go to step {x.step}</button></li>)}</ul>
         </div>
       )}
 

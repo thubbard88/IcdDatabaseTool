@@ -9,8 +9,7 @@ import { Panel } from '../ui';
 import '../narrowRows.css';
 import { Approvals } from '../governed/Approvals';
 import { missingRoles } from '../../../core/governed';
-import { releaseNow } from '../../../core/releaseNow';
-import { STEP_OF, type StepId } from '../../lib/prepareRelease';
+import { reviewedNow, STEP_OF, type StepId } from '../../lib/prepareRelease';
 import { SecondCheck } from '../governed/SecondCheck';
 import { useProject } from '../../model/store';
 import { localDay } from '../../../core/day';
@@ -23,7 +22,7 @@ export function ApprovalsStep({ base, saved, go }: { base: Project; saved: Proje
   const roles = strict ? rolesAsked(base, saved) : base.approvals;
   const lacking = useMemo(() => approvalsLacking(base, strict ? saved : base), [base, saved, strict]);
   const { governed } = useProject().source;
-  const { blockers } = useMemo(() => releaseNow(base, saved, governed), [base, saved, governed]);
+  const { blockers } = useMemo(() => reviewedNow(base, saved, governed), [base, saved, governed]);
   const said = (b: (typeof blockers)[number]) => (b.kind === 'recheck' && governed?.check?.says) || (governed && b.kind === 'approvals' ? `These approvals are missing: ${list(missingRoles(governed))}.` : b.text[0].toUpperCase() + b.text.slice(1));
   const stopping = !blockers.length ? <p className="ok">Nothing blocks it.</p> : (
     <ul className="as-list error">

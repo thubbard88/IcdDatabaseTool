@@ -6,6 +6,8 @@ import { run } from '../src/cli/run';
 import { COVERAGE_RULES, lostCoverage, type CoverageFinding } from '../src/core/lostCoverage';
 import { openedPaths } from '../src/core/bindings/fixPaths';
 import { baselineDesign } from '../src/core/baselines';
+import { commitChanges, pendingChanges } from '../src/core/changes';
+import { changeId } from '../src/core/diff';
 import { acceptWarning } from '../src/core/dispositions';
 import type { Project } from '../src/core/model/types';
 import { AssessmentStep } from '../src/webview/components/prepareRelease/AssessmentStep';
@@ -135,14 +137,16 @@ describe('the screen', () => {
   });
 
   it('is in the assessment before a release, to read only, and a decision asks for another look at that step', () => {
-    render(<ProjectProvider initial={less}><AssessmentStep base={less} against="1.0" /></ProjectProvider>);
+    // Only what is committed can be released, so only that is looked at.
+    const gone = commitChanges(less, pendingChanges(less).map(changeId), { message: 'Less', author: 'Reviewer', date: '2026-01-02T00:00:00Z' });
+    render(<ProjectProvider initial={gone}><AssessmentStep base={gone} against="1.0" /></ProjectProvider>);
     const list = screen.getByRole('list', { name: 'Lost coverage' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(4);
     expect(within(list).queryByRole('button')).toBeNull();
-    const draft = { ...newRelease(less), against: '1.0' };
-    const so = confirmRelease(less, draft, 2, confirmRelease(less, draft, 1, {}));
-    expect(releaseStates(less, draft, so, {})[2]).toMatchObject({ changed: [] });
-    const accepted = acceptWarning(less, lostCoverage(baselineDesign(less, '1.0')!, less)[0], 'Known', 'Reviewer', '2026-01-02T00:00:00Z');
+    const draft = { ...newRelease(gone), against: '1.0' };
+    const so = confirmRelease(gone, draft, 2, confirmRelease(gone, draft, 1, {}));
+    expect(releaseStates(gone, draft, so, {})[2]).toMatchObject({ changed: [] });
+    const accepted = acceptWarning(gone, lostCoverage(baselineDesign(gone, '1.0')!, gone)[0], 'Known', 'Reviewer', '2026-01-02T00:00:00Z');
     expect(releaseStates(accepted, draft, so, {})[2].changed).toEqual(['what was decided about lost coverage']);
   });
 });

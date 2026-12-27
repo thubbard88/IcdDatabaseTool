@@ -3,6 +3,7 @@ import { FILE_KINDS, policyIn, PRESETS, RULES, rulingSum, setReleasePolicy, type
 import { standingOf, standingText } from '../../../core/people';
 import { plural } from '../../../core/routing';
 import { approvalsThatEnd, changed, FILE_WORDS, fileList, levelWords, PRESET_WORDS, policyName, RULE_NAMES, RULE_WORDS, valuesWithout } from '../../lib/releasePolicy';
+import type { Target } from '../../../core/places';
 import { useProject } from '../../model/store';
 import { Editing } from '../readOnly/Editing';
 import { useUnapplied } from '../Unapplied';
@@ -147,11 +148,13 @@ function Chooser({ onClose }: { onClose: (said?: string) => void }) {
 }
 
 /** The button that opens the choice, and the choice. `label` says whether there is a policy to change. */
-export function ChoosePolicy({ label }: { label: string }) {
+export function ChoosePolicy({ label, target }: { label: string; /** The link that brought here. One to the policy opens the form. */ target?: Target }) {
   const [open, setOpen] = useState(false);
   const [said, setSaid] = useState('');
   const button = useRef<HTMLButtonElement>(null);
   const back = useRef(false);
+  // The form then takes the focus itself.
+  useEffect(() => { if (target?.show === 'policy') { setSaid(''); setOpen(true); } }, [target]);
   useEffect(() => { if (!open && back.current) { back.current = false; button.current?.focus(); } }, [open]);
   const { project, saved } = useProject();
   const unsaved = (project.releasePolicy !== undefined || saved.releasePolicy !== undefined) && rulingSum(project) !== rulingSum(saved);

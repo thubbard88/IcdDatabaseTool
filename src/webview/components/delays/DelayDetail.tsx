@@ -9,6 +9,7 @@ import { refOf } from '../../../core/timingSelection';
 import { AnalogDelayDetail } from '../analog/AnalogDelayDetail';
 import { ErrorCell, NotConfigured, Pair } from '../DelayTable';
 import { Status } from '../timing/Status';
+import { WayNote } from '../timing/WayNote';
 
 const PARTS: DelayPart[] = ['specified', 'access', 'frame', 'receive', 'method'];
 const ms1 = (n: number) => n.toFixed(1) + ' ms';
@@ -42,6 +43,7 @@ export function DelayDetail({ row, review }: { row: DelayRow; review?: Target })
         <Fact label="Status"><Status outcome={r} /></Fact>
         {rateStep(r.path).map(([label, text]) => <Fact key={label} label={label}><span className={r.path.slow ? 'error' : undefined}>{text}.</span></Fact>)}
         <Fact label="Time on the bus">{bound.status === 'bounded' ? 'A proven bound for a bus without errors: the place of every frame on it is known.' : `${bound.status === 'unknown' ? 'An estimate' : 'No limit'}. ${bound.reason}`}</Fact>
+        {r.byEstimate && <Fact label="To end the estimate"><WayNote result={r} /></Fact>}
         {r.missing.length > 0 && <Fact label="Missing"><span className="warn">{r.missing.join('. ')}.</span></Fact>}
       </Facts>
       <Facts title="Value error from sampling">

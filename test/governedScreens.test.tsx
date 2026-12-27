@@ -503,6 +503,24 @@ describe('release', () => {
     for (const box of within(screen.getByRole('table', { name: 'Files to make' })).queryAllByRole('checkbox')) fireEvent.click(box);
   };
 
+  it('ends the draft of the same label when it is released on Baselines', async () => {
+    releaser();
+    await open(async () => {
+      const { DraftBar } = await import('../src/webview/components/guided/DraftBar');
+      const Baselines = await baselines();
+      return () => <><DraftBar /><Baselines /></>;
+    });
+    const { releaseGuide } = await import('../src/webview/lib/prepareReleaseSession');
+    const label = held.project.nextRelease;
+    act(() => releaseGuide.open(now.project, { opening: now.opening, folder: now.source.folder }, { origin: { screen: 'baselines' } }));
+    act(() => releaseGuide.patch({ draft: { ...releaseGuide.current()!.draft, off: ['pins'] } }));
+    expect(screen.getByRole('region', { name: 'Release draft' }).textContent).toContain(label);
+    await press(`Release baseline ${label}`);
+    await press('Confirm release');
+    expect(held.project.baselines[0].label).toBe(label);
+    expect([screen.queryByRole('region', { name: 'Release draft' }), releaseGuide.current()]).toEqual([null, undefined]);
+  });
+
   it('goes through Prepare a release with the account, for somebody who cannot edit', async () => {
     releaser({ readOnly: 'You can read this project.' });
     await prepare();

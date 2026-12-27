@@ -12,7 +12,7 @@ import { stored } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { ApprovalsPanel } from '../src/webview/components/ApprovalsPanel';
 import { AssessmentStep } from '../src/webview/components/prepareRelease/AssessmentStep';
-import { filesOf, newRelease } from '../src/webview/lib/prepareRelease';
+import { filesOf, newRelease, notWritten } from '../src/webview/lib/prepareRelease';
 import { releaseGuide } from '../src/webview/lib/prepareReleaseSession';
 import { navigate, parseHash } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
@@ -240,28 +240,39 @@ describe('choosing a release policy', () => {
 });
 
 describe('the files that a policy asks for', () => {
-  it('are on, cannot be left out, and say why', () => {
+  it('are on, say why, and can be left out, as they can be written later', () => {
     show(setReleasePolicy(complete(), own({ files: ['pins', 'simulink'] })));
     toStep(4);
-    expect([box(/MATLAB files for Simulink/).checked, box(/MATLAB files for Simulink/).disabled]).toEqual([true, true]);
+    expect([box(/MATLAB files for Simulink/).checked, box(/MATLAB files for Simulink/).disabled]).toEqual([true, false]);
+    expect(page()).toContain('The release does not wait for them to be written');
     expect(page()).toContain('The release policy asks for it.');
     const files = screen.getByRole('table', { name: 'Files to make' });
     expect(files.textContent).toContain('icd_bus_CAN_A.m');
-    expect(files.textContent).toContain('On, because the release policy asks for it.');
     const pins = within(files).getAllByRole('checkbox', { name: /[Pp]in list/ })[0] as HTMLInputElement;
-    expect([pins.checked, pins.disabled]).toEqual([true, true]);
+    expect([pins.checked, pins.disabled]).toEqual([true, false]);
+    fireEvent.click(pins);
+    expect(pins.checked).toBe(false);
+    fireEvent.click(box(/MATLAB files for Simulink/));
+    expect(box(/MATLAB files for Simulink/).checked).toBe(false);
+    expect(files.textContent).not.toContain('icd_bus_CAN_A.m');
+    fireEvent.click(box(/MATLAB files for Simulink/));
+    expect(files.textContent).toContain('icd_bus_CAN_A.m');
   });
 
-  it('are made although the draft left them out', () => {
+  it('are chosen to begin with, and left out where the draft says so', () => {
     const p = complete();
     const made = release(setReleasePolicy(p, own()), candidateOf(p), '2.4', 'someone', NOW).project.baselines[0];
     // Only the list of files is looked at here, so the release does not have to pass with these.
     const b = { ...made, policy: { ...made.policy!, effective: { ...made.policy!.effective, files: ['pins', 'python-codecs'] as const } } } as unknown as typeof made;
     const all = filesOf(b, newRelease(p)).files.map((f) => f.key);
-    const got = filesOf(b, { ...newRelease(p), off: all });
-    expect(got.options.codecs?.python).toBe(true);
-    expect(got.off).toEqual(got.files.filter((f) => f.kind !== 'pins' && f.kind !== 'python-codecs').map((f) => f.key));
-    expect(got.files.some((f) => f.kind === 'python-codecs')).toBe(true);
+    const got = filesOf(b, newRelease(p));
+    expect([got.options.codecs?.python, got.off, got.files.some((f) => f.kind === 'python-codecs')]).toEqual([true, [], true]);
+    expect(filesOf(b, { ...newRelease(p), off: all }).off).toEqual(all);
+    const none = { ...newRelease(p), off: ['pins'], noCodecs: true as const };
+    expect(filesOf(b, none).files.some((f) => f.key.startsWith('codec:'))).toBe(false);
+    expect(notWritten(b, none, () => true)).toEqual([]);
+    // What was left out as a kind is named as well as what was left out as a file.
+    expect(notWritten(b, none, (key) => key !== 'pins' && !key.startsWith('codec:'))).toEqual(expect.arrayContaining(['Pin lists', expect.stringMatching(/^Python codec/)]));
     // Without a policy the draft is taken as it is.
     expect(filesOf({ ...made, policy: undefined }, { ...newRelease(p), off: all }).off).toEqual(all);
   });

@@ -1,5 +1,6 @@
 import { policyIn } from '../../core/releasePolicy';
 import { standingOf, standingText } from '../../core/people';
+import type { Target } from '../../core/places';
 import { useProject } from '../model/store';
 import { ChoosePolicy, PolicyHere } from './policy/ReleasePolicy';
 import { Editing } from './readOnly/Editing';
@@ -7,7 +8,7 @@ import { Editing } from './readOnly/Editing';
 type Rule = 'warn' | 'block';
 
 /** What a missing approval does to a release. Part of the project, so that it is the same for everyone. */
-export function ReleaseRule() {
+export function ReleaseRule({ target }: { target?: Target }) {
   const { project } = useProject();
   const found = policyIn(project);
   // With a policy the rule is one of its rules, and is changed with it. The button stays in its place, so that the focus
@@ -15,7 +16,7 @@ export function ReleaseRule() {
   return (
     <div className="stack" style={{ gap: 6 }}>
       {found ? <PolicyHere /> : <ApprovalRule />}
-      <ChoosePolicy label={!found ? 'Choose a release policy' : found.error !== undefined ? 'Choose a new release policy' : 'Change the release policy'} />
+      <ChoosePolicy label={!found ? 'Choose a release policy' : found.error !== undefined ? 'Choose a new release policy' : 'Change the release policy'} target={target} />
     </div>
   );
 }

@@ -8,7 +8,6 @@ import type { Project } from '../../../core/model/types';
 import type { FileKind } from '../../../core/releasePolicy';
 import { policyName } from '../../lib/releasePolicy';
 import { DEFAULT_CODEC } from '../../../core/codec/cCodec';
-import { controlId } from '../guided/fields';
 import { ChipGroup, KeyValue, Panel } from '../ui';
 import '../narrowRows.css';
 import { CodecChoices } from '../WireCodecs';
@@ -18,10 +17,8 @@ import { AT_ONCE } from '../governed/Release';
 import { AUDIT_KEPT, missingRoles } from '../../../core/governed';
 import type { Governed } from '../../../core/model/governed';
 
-/** The field of the folder for the files. */
-export const FOLDER = 'folder';
-/** `asked`: the release policy asks for some of the files, so they cannot be left out. */
-export const folderFirst = (asked: boolean) => (asked ? 'Choose a folder for the files first.' : 'Choose a folder for the files first, or select no files.');
+/** How files are made that were not written with the release. */
+export const LATER = <>any time later from the baseline, with <code>icd-workbench export</code></>;
 
 interface Props {
   base: Project;
@@ -52,6 +49,7 @@ export function ConfirmStep({ base, recorded = base, draft, edit, review, files,
   const { off, required, options } = filesOf(b, draft);
   const wanted = files.filter((f) => !off.includes(f.key));
   const needs = (...kinds: FileKind[]) => kinds.some((k) => required.includes(k));
+  const anyCodec = needs('c-codecs', 'python-codecs', 'wireshark');
   const asks = <span className="as-hint"> The release policy asks for it.</span>;
   const toggle = (key: string, on: boolean) => edit((d) => ({ ...d, off: on ? d.off.filter((k) => k !== key) : [...d.off, key] }));
   const below = packageFolder(b);
@@ -72,15 +70,16 @@ export function ConfirmStep({ base, recorded = base, draft, edit, review, files,
         </Panel>
 
         <Panel title="Files" note={`${wanted.length} of ${files.length} selected`}>
+          {required.length > 0 && <p style={{ fontSize: 13, marginBottom: 12 }}>The release policy asks that the release can give some of these files, and they are ticked. The release does not wait for them to be written: untick what you do not need now. The package counts as complete only with all of them. You can write them {LATER}.</p>}
           <div style={{ marginBottom: 12 }}><div className="as-hint" style={{ marginBottom: 6 }}>Values in the headers</div><ChipGroup label="Values in the headers" options={[{ value: 'values' as const, label: 'Engineering values' }, { value: 'raw' as const, label: 'Raw counts' }]} value={draft.mode} onChange={(mode) => edit((d) => ({ ...d, mode }))} /></div>
           <div className="row" style={{ marginBottom: 12, gap: '12px 28px', alignItems: 'flex-end' }}>
-            <label className="as-check"><input type="checkbox" checked={!!options.codecs} disabled={needs('c-codecs', 'python-codecs', 'wireshark')} onChange={(e) => { const codecs = e.target.checked ? DEFAULT_CODEC : undefined; edit((d) => ({ ...d, codecs })); }} /><span>Wire codecs in C, for CAN, CAN FD and ARINC 429{needs('c-codecs', 'python-codecs', 'wireshark') && asks}</span></label>
+            <label className="as-check"><input type="checkbox" checked={!!options.codecs} onChange={(e) => { const on = e.target.checked; edit(({ noCodecs: _, ...d }) => ({ ...d, codecs: on && !anyCodec ? DEFAULT_CODEC : undefined, ...(on || !anyCodec ? {} : { noCodecs: true }) })); }} /><span>Wire codecs in C, for CAN, CAN FD and ARINC 429{anyCodec && asks}</span></label>
             {options.codecs && <CodecChoices value={options.codecs} words onChange={(codecs) => edit((d) => ({ ...d, codecs: { ...options.codecs!, ...d.codecs, ...codecs } }))} />}
             {options.codecs && ([['python', 'Also in Python', 'python-codecs'], ['wireshark', 'Also Wireshark dissectors, for CAN and CAN FD', 'wireshark']] as const).map(([key, says, kind]) => (
-              <label key={key} className="as-check"><input type="checkbox" checked={!!options.codecs?.[key]} disabled={needs(kind)} onChange={(e) => { const on = e.target.checked; edit((d) => ({ ...d, codecs: { ...options.codecs!, ...d.codecs, [key]: on } })); }} /><span>{says}{needs(kind) && asks}</span></label>
+              <label key={key} className="as-check"><input type="checkbox" checked={!!options.codecs?.[key]} onChange={(e) => { const on = e.target.checked; edit((d) => ({ ...d, codecs: { ...options.codecs!, ...d.codecs, [key]: on } })); }} /><span>{says}{needs(kind) && asks}</span></label>
             ))}
-            <label className="as-check"><input type="checkbox" checked={!!options.simulink} disabled={needs('simulink')} onChange={(e) => { const simulink = e.target.checked || undefined; edit((d) => ({ ...d, simulink })); }} /><span>MATLAB files for Simulink, one for each bus and each LRU{needs('simulink') && asks}</span></label>
-            <label className="as-check"><input type="checkbox" checked={!!options.simulation} disabled={needs('simulation')} onChange={(e) => { const simulation = e.target.checked || undefined; edit((d) => ({ ...d, simulation })); }} /><span>Files for simulation, SIL and HIL: the whole system and each LRU{needs('simulation') && asks}</span></label>
+            <label className="as-check"><input type="checkbox" checked={!!options.simulink} onChange={(e) => { const simulink = e.target.checked || (needs('simulink') ? false : undefined); edit((d) => ({ ...d, simulink })); }} /><span>MATLAB files for Simulink, one for each bus and each LRU{needs('simulink') && asks}</span></label>
+            <label className="as-check"><input type="checkbox" checked={!!options.simulation} onChange={(e) => { const simulation = e.target.checked || (needs('simulation') ? false : undefined); edit((d) => ({ ...d, simulation })); }} /><span>Files for simulation, SIL and HIL: the whole system and each LRU{needs('simulation') && asks}</span></label>
           </div>
           <div className="nr">
             <table className="t" role="table" aria-label="Files to make">
@@ -90,7 +89,7 @@ export function ConfirmStep({ base, recorded = base, draft, edit, review, files,
                   const on = !off.includes(f.key);
                   return (
                     <tr role="row" key={f.key}>
-                      <th scope="row" role="rowheader"><label className="as-check"><input type="checkbox" checked={on} disabled={needs(f.kind)} onChange={(e) => toggle(f.key, e.target.checked)} /><span>{f.title}</span></label>{needs(f.kind) && <div className="as-hint">On, because the release policy asks for it.</div>}</th>
+                      <th scope="row" role="rowheader"><label className="as-check"><input type="checkbox" checked={on} onChange={(e) => toggle(f.key, e.target.checked)} /><span>{f.title}</span></label>{needs(f.kind) && <div className="as-hint">The release policy asks for it.</div>}</th>
                       <td role="cell" className="mono" style={{ overflowWrap: 'anywhere' }}>{f.path}</td>
                       <td role="cell">{!on ? <span className="muted">Left out</span> : f.skip ? <span className="warn">Will be skipped. {f.skip}</span> : 'Will be written'}</td>
                     </tr>
@@ -107,8 +106,8 @@ export function ConfirmStep({ base, recorded = base, draft, edit, review, files,
         <Panel title="Where the files go">
           {preview ? <p style={{ fontSize: 13 }}>Your browser downloads each file to its own place for downloads. The extension can write them to one folder.</p> : (
             <div className="row">
-              <UntilChecked><button id={controlId(FOLDER)} type="button" className="btn" aria-describedby="release-folder" onClick={() => void chooseExportFolder().then((f) => f && onFolder(f))}>{folder ? 'Choose another folder' : 'Choose a folder'}</button></UntilChecked>
-              <span id="release-folder" className={folder ? 'mono' : undefined} role="status" style={{ overflowWrap: 'anywhere', fontSize: 13 }}>{folder ? `${folder.path}/${below}/` : <span className={wanted.length ? 'warn' : 'muted'}>{wanted.length ? folderFirst(files.some((f) => needs(f.kind))) : 'Not needed without files'}</span>}</span>
+              <UntilChecked><button type="button" className="btn" aria-describedby="release-folder" onClick={() => void chooseExportFolder().then((f) => f && onFolder(f))}>{folder ? 'Choose another folder' : 'Choose a folder'}</button></UntilChecked>
+              <span id="release-folder" className={folder ? 'mono' : undefined} role="status" style={{ overflowWrap: 'anywhere', fontSize: 13 }}>{folder ? `${folder.path}/${below}/` : <span className="muted">{wanted.length ? 'You can also choose it after the release' : 'Not needed without files'}</span>}</span>
             </div>
           )}
           {!preview && <p className="as-hint as-gap">A file that is there already with other content is never replaced.</p>}
@@ -118,7 +117,7 @@ export function ConfirmStep({ base, recorded = base, draft, edit, review, files,
           <ol className="as-list">
             <li>Revision {b.revision} is frozen as {b.label}.</li>
             <li>{governed ? AT_ONCE : `The project is saved${others ? ', together with the unsaved edits listed in step 1' : ''}. From then on the release cannot be taken back.`}</li>
-            <li>{wanted.length ? 'The files are made from the stored baseline, one after the other. If one fails, you can try it again from the same baseline.' : 'No files are made.'}</li>
+            <li>{wanted.length && !preview && !folder ? 'After that you can choose a folder for the files. Without one, no file is written.' : wanted.length ? 'The files are made from the stored baseline, one after the other. If one fails, you can try it again from the same baseline.' : 'No files are made.'}</li>
           </ol>
         </Panel>
       </div>

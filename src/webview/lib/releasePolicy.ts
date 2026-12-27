@@ -1,13 +1,18 @@
 import { approvalStates } from '../../core/approvals';
 import type { Project } from '../../core/model/types';
+import { withoutOrder } from '../../core/provable';
 import { FILE_KINDS, PRESETS, RULES, type FileKind, type Level, type PolicyValues, type PresetName, type ReleasePolicy, type Rule } from '../../core/releasePolicy';
 
+import { list } from '../../core/routing';
+
 /** A release policy in plain words, and what another one would change. What a policy does is in core: nothing is judged here. */
+
+const either = (names: string[]) => list(names).replace(' and ', ' or ');
 
 export const PRESET_WORDS: Record<PresetName | 'own', [name: string, what: string]> = {
   development: ['Development', 'For early work. Everything is listed, and the policy blocks nothing more.'],
   integration: ['Integration', 'For work that others build from. Approvals, critical paths without a result, and needs for sources that are unknown block.'],
-  controlled: ['Controlled', 'For releases under configuration control. Estimated critical paths and open warnings block too.'],
+  controlled: ['Controlled', 'For releases under configuration control. Estimated critical paths and open warnings block too, an estimate also when it is accepted. ' + `On ${either(withoutOrder())} nothing can be entered that ends the estimate, unless the frame is alone on its bus. Such a path needs another connection, or Own rules.`],
   own: ['Own rules', 'Choose each rule.'],
 };
 
