@@ -75,6 +75,16 @@ describe('the change', () => {
     expect(pendingItems(p).map((i) => i.collection)).toEqual(['devices']);
     expect(sourceNeedOf(p, A, 'FRESH-1')!.id).toBe(ID);
   });
+  it.each(['SIG-A-7', 'IAS', 'ICD-SIG-20-611'])('is found in the history by its signal and its LRU, whatever their IDs look like: %s', (id) => {
+    const lru = { ...base.devices[0], id: 'LONE-1', uid: 'DEV-LEFT-2', code: 'LONE-1', ports: [], redundancy: undefined };
+    const p = settled({ ...base, signals: [...base.signals, { id, name: '[Standby Airspeed]', type: 'float' }], devices: [...base.devices, lru] } as Project);
+    const added = commit(put(p, { signalId: id, receiver: lru.uid }), 'Ann', '2026-05-02T00:00:00.000Z');
+    // Of one field only, and then the need is gone: the commit that brought it still says what it was about.
+    const eased = commit(put(added, { signalId: id, receiver: lru.uid, minimum: 1 }), 'Ben', '2026-05-03T00:00:00.000Z');
+    const gone = commit(out(eased, eased.sourceNeeds![0].id), 'Cat', '2026-05-04T00:00:00.000Z');
+    for (const query of [id, '[Standby Airspeed]', lru.uid, 'LONE-1']) expect(historyOf(gone, query).map((h) => h.author), query).toEqual(expect.arrayContaining(['Cat', 'Ben', 'Ann']));
+    expect(historyOf(gone, B).map((h) => h.author)).not.toContain('Ben');
+  });
   it('concerns the LRU that has the need', () => {
     const reader = base.messages.flatMap((m) => (m.signalIds.includes(A) ? Object.entries(base.roles[m.id]).filter(([, r]) => r === 'S').map(([d]) => d) : []))[0];
     const p = put(base, { receiver: reader });
@@ -156,12 +166,12 @@ describe('two people', () => {
     const got = merged(out(from), out(from, from.sourceNeeds![1].id), from);
     expect([got.conflicts, 'sourceNeeds' in got.merged]).toEqual([[], false]);
   });
-  it('who give one need two numbers are asked, and for different fields it is said', () => {
+  it('who change one need are asked which of the two holds, also where they changed different fields', () => {
     const from = settled(held);
     const own = from.sourceNeeds![0].own;
-    expect(merged(put(from, { minimum: 1, own }), put(from, { minimum: 3, own }), from).conflicts.map((c) => c.path.join('/'))).toEqual([`sourceNeeds/${ID}/minimum`]);
+    expect(merged(put(from, { minimum: 1, own }), put(from, { minimum: 3, own }), from).conflicts.map((c) => c.path.join('/'))).toEqual([`sourceNeeds/${ID}`]);
     const both = together(from, put(from, { minimum: 1, own }), put(from, { nominal: 4, own }));
-    expect(JSON.stringify(both)).toContain(`need for sources of ${nameOf(base, A)} at ${one.id}`);
+    expect('asks' in both && both.asks.map((c) => c.path.join('/'))).toEqual([`sourceNeeds/${ID}`]);
   });
   it('of whom one deletes the LRU and the other gives it a need leave none that leads nowhere', () => {
     const lone = settled({ ...base, devices: [...base.devices, { ...one, id: 'LONE-1', uid: 'ICD-DEV-777777', code: 'LONE-1', ports: [], redundancy: undefined }] } as Project);

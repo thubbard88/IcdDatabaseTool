@@ -4,9 +4,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { commitChanges, compareDesigns, pendingChanges } from '../src/core/changes';
-import { mergeProjects } from '../src/core/commits';
-import { changeId } from '../src/core/diff';
+import { commitChanges, compareDesigns, pendingChanges, withWords } from '../src/core/changes';
+import { historyProblems, mergeProjects } from '../src/core/commits';
+import { changeId, conflictId } from '../src/core/diff';
 import { projectWith } from '../src/core/editRecords';
 import { allRevisions } from '../src/core/instances/edit';
 import { instanceFindings } from '../src/core/instances/findings';
@@ -259,6 +259,42 @@ describe('Two people', () => {
     const clash = mergeProjects(draft, withSheets([{ ...own, rows: own.rows.slice(1) }]), withSheets([{ ...own, left: [{ ...own.left![0], reason: 'Other' }] }]));
     expect(clash.conflicts).toHaveLength(1);
     expect(clash.conflicts[0].path.slice(4)).toEqual(['supplierSheets', `CAN1|${own.sum}|${own.sheet}`]);
+  });
+
+  it('who take in two issues of one sheet are asked which of them holds, and keep one of the two', async () => {
+    const draft = put(start, (await first()).d);
+    const own = sheetsOf(designIn(draft))![0];
+    const withSheets = (sheets: SupplierSheet[], from = draft) => { const d = structuredClone(designIn(from)); d.interfaces[0].revisions.at(-1)!.supplierSheets = sheets; return put(from, d); };
+    // Another issue is another file, with another checksum. The first names every row, the second leaves two to issue D.
+    const e: SupplierSheet = { ...own, revision: 'E', sum: SUM('e') };
+    const g: SupplierSheet = { ...own, revision: 'G', sum: SUM('f'), rows: own.rows.slice(2), left: [{ ...own.left![0], reason: 'Other' }] };
+    const commit = (p: Project, author: string) => commitChanges(p, pendingChanges(p).map(changeId), { message: author, author, date: '2026-01-02T08:00:00.000Z' });
+    const said = (p: Project) => sheetsOf(designIn(p))!.map((s) => [s.port, s.sheet, s.revision, s.rows.length]);
+    // The same where issue E names not every row either, and where there is a sheet of another port or another name beside it.
+    for (const mine of [e, { ...e, rows: own.rows.slice(1) }]) for (const beside of [[], [{ ...own, port: 'CAN2' }, { ...own, sheet: 'Second' }]]) {
+      const base = beside.length ? withSheets([own, ...beside]) : draft;
+      const [a, b] = [withSheets(withSheet([own], mine).concat(beside), base), withSheets(withSheet([own], g).concat(beside), base)];
+      for (const [x, y] of [[a, b], [commit(a, 'Ann'), commit(b, 'Ben')]]) {
+        const asked = mergeProjects(base, x, y);
+        expect(asked.conflicts.map((c) => c.path.slice(4))).toEqual([['supplierSheets', `CAN1|${e.sum}|${own.sheet}`]]);
+        for (const [side, of] of [['local', x], ['disk', y]] as const) {
+          const { merged } = mergeProjects(base, x, y, { [conflictId(asked.conflicts[0])]: side });
+          expect(said(merged).sort()).toEqual(said(of).sort());
+          const one = (p: Project) => earlierOf(designIn(p).interfaces[0], designIn(p).interfaces[0].revisions.at(-1)!.id, 'CAN1');
+          expect([...one(merged).from].map(([k, v]) => [k, v.sheet.revision]).sort()).toEqual([...one(of).from].map(([k, v]) => [k, v.sheet.revision]).sort());
+          expect(historyProblems(merged)).toEqual([]);
+        }
+      }
+    }
+  });
+
+  it('see both issues in the question', async () => {
+    const draft = put(start, (await first()).d);
+    const own = sheetsOf(designIn(draft))![0];
+    const [a, b] = [['E', 'e', 49], ['G', 'f', 40]].map(([revision, sum, n]) => { const d = structuredClone(designIn(draft)); d.interfaces[0].revisions.at(-1)!.supplierSheets = [{ ...own, file: `ICD-FQ7-${revision}.csv`, revision: String(revision), sum: SUM(String(sum)), rows: own.rows.slice(0, Number(n)) }]; return put(draft, d); });
+    const { conflicts } = mergeProjects(draft, a, b);
+    const { said } = withWords(draft, conflicts[0], [a, b]);
+    expect(said.map((x) => [x.local, x.disk])).toEqual([[expect.stringContaining('ICD-FQ7-E.csv'), expect.stringContaining('ICD-FQ7-G.csv')]]);
   });
 
   it('who work on other things beside an import lose nothing', async () => {

@@ -180,9 +180,11 @@ function withIds(p: Project): (text: string) => string {
 function ofUnassessed(p: Project, { rules }: EffectivePolicy): Reason[] {
   const ids = withIds(p);
   const keyOf = (u: Unassessed) => `open:${ids(`${u.where}/${u.param ?? u.about ?? u.item}`)}/${checksum(ids(u.gap ?? u.text)).slice(0, 8)}`;
-  return checksOf(p).unassessed.map((u) => ({
-    key: keyOf(u), rule: 'open', effect: effectAt(rules.open), nature: 'unassessed', item: u.item, text: u.text, mend: 'Fill in what is missing.', place: placeOf({ screen: u.where, param: u.param }),
-  }));
+  return checksOf(p).unassessed.map((u): Reason => {
+    // A need for sources. Its ID is made of permanent IDs. A person can settle it, so it can block without locking the project for good.
+    const [rule, key, mend] = u.settle === undefined ? ['open' as const, keyOf(u), 'Fill in what is missing.'] : ['unassessed' as const, `unassessed:sources:${u.about}`, u.settle];
+    return { key, rule, effect: effectAt(rules[rule]), nature: 'unassessed', item: u.item, text: u.text, mend, place: placeOf({ screen: u.where, param: u.param }) };
+  });
 }
 
 /** What has to be asked for so that all required files are made. */

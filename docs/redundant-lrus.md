@@ -181,7 +181,7 @@ A receiver can say how many independent sources of a signal it needs, for exampl
 3. Enter **Sources while nothing is lost** and **Sources left after any one loss**. You can ask for a bus of its own for each source, and choose which losses to look at.
 4. Press **Add the need**. One Undo takes it back.
 
-The line of the need says **Met**, **Not met** or **Unknown**, and what is left after the worst loss. Press the number of losses to see each one, and what two or more sources depend on. **Unknown** is no pass. The list says why. A source that also receives the signal may only pass it on. If it makes the value itself, press the button that says so and enter the reason. The reason stays with the need.
+The line of the need says **Met**, **Not met** or **Unknown**, and what is left after the worst loss. Press the number of losses to see each one, and what two or more sources depend on. **Unknown** is no pass. A release policy that blocks critical paths without a result, such as **Integration** and **Controlled**, blocks the release until it is settled. The list says why. A source that also receives the signal may only pass it on. If it makes the value itself, press the button that says so and enter the reason. The reason stays with the need.
 
 This counts independent sources, as modelled. It does not know of power, cooling, place, common software or a wrong value. It is no safety analysis. The design is in [source-loss.md](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/source-loss.md).
 

@@ -16,7 +16,8 @@ import { screenLabel } from './places';
 import { withBusTypes } from './protocols';
 import { replacedBetween } from './replacedSignals';
 import { list, plural } from './routing';
-import { LOSS_KINDS, sourceLoss } from './sourceLoss';
+import { LOSS_KINDS, sourceLoss, type NeedResult } from './sourceLoss';
+import { unknownText } from './sourceWords';
 import { messageText } from './sources';
 import type { AnyDesign } from './stored/records';
 import { deliveriesOf } from './shared';
@@ -105,8 +106,8 @@ const needText = (n: SourceNeed) => {
   const kinds = LOSS_KINDS.filter((k) => (n.losses ?? LOSS_KINDS).includes(k)).map((k) => (k === 'lru' ? 'LRU' : k));
   return `${plural(n.nominal, 'source')}${n.separateBuses ? `, each by a bus of its own` : ''}, and ${kinds.length ? `${n.minimum} left after the loss of one ${kinds.length > 1 ? `${kinds.slice(0, -1).join(', ')} or ${kinds.at(-1)}` : kinds[0]}` : 'no loss looked at'}`;
 };
-/** Judged only when a need is told about. */
-const sourceStates = once((p: Project) => new Map(sourceLoss(p, p.sourceNeeds ?? []).map((r, i) => [p.sourceNeeds![i], r.state])));
+/** Judged only in a project with needs. */
+const sourceResults = once((p: Project) => new Map(sourceLoss(p, p.sourceNeeds ?? []).map((r, i): [SourceNeed, NeedResult] => [p.sourceNeeds![i], r])));
 
 const hasLimit = (s: Signal | undefined) => !!s && LIMITS.some((l) => isPositive(l.of(s)));
 
@@ -287,16 +288,28 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
       const after = has.get(`${s.id}/${seat(n.receiver)}`);
       if (after && !isJudged(after)) continue;
       const kinds = (x: SourceNeed) => LOSS_KINDS.filter((k) => (x.losses ?? LOSS_KINDS).includes(k));
+      const values = (x: SourceNeed) => [`${x.nominal}/${x.minimum}`, ...(x.separateBuses ? ['separate'] : []), kinds(x).join('+') || 'none'].join(' ');
       const own = (x: SourceNeed) => (x.own ?? []).map((o) => o.device);
       // What a person says of an LRU makes the need easier to meet, whatever the reason is.
       const stated = after ? own(after).filter((d) => !own(n).map(seat).includes(d)) : [];
       const looked = after ? kinds(after) : [];
       const easier = after && (after.nominal < n.nominal || (!!looked.length && !!kinds(n).length && after.minimum < n.minimum) || (!!n.separateBuses && !after.separateBuses) || kinds(n).some((k) => !looked.includes(k)) || !!stated.length);
-      if (after && !easier) continue;
       const [name, lru] = [signalNamed(n.signalId), lruNamed(n.receiver)];
-      const state = sourceStates(old).get(n) ?? 'unknown';
+      const state = sourceResults(old).get(n)?.state ?? 'unknown';
+      if (after && !easier) {
+        if (state === 'unknown' || sourceResults(p).get(after)?.state !== 'unknown') continue;
+        // Where more is asked now, it counts whether that is known of what was asked before.
+        const { own: _was, ...asked } = n;
+        const now = values(n) === values(after) ? sourceResults(p).get(after)! : sourceLoss(p, [{ ...asked, signalId: s.id, receiver: after.receiver, ...(after.own ? { own: after.own } : {}) }])[0];
+        if (now.state !== 'unknown' || now.problems.length) continue;
+        say('coverage-not-verified', `${n.signalId}/${n.receiver}/sources`, {
+          signals: [name], lrus: [lru], item: `${name.name} at ${lru.name}`, before: state, after: 'unknown',
+          text: `It is not known any more whether ${lru.name} has the independent sources of ${name.name} that it needs. ${[...new Set(now.unknown.map((u) => unknownText(p, s.name, u)))].join(' ')} Before, it was ${state}, as modelled.`,
+          evidence: `${values(n)}, ${state} -> unknown, ${now.unknown.map((u) => `${u.kind} ${uidOf(p, u.source)}`).sort().join('+')}`, target: openSignal(n.signalId),
+        });
+        continue;
+      }
       const [from, into] = [needText(n), after ? needText(after) : 'no need'];
-      const values = (x: SourceNeed) => [`${x.nominal}/${x.minimum}`, ...(x.separateBuses ? ['separate'] : []), kinds(x).join('+') || 'none'].join(' ');
       say(after ? 'coverage-limit-relaxed' : 'coverage-limit-removed', `${n.signalId}/${n.receiver}/sources`, {
         signals: [name], lrus: [lru], item: `${name.name} at ${lru.name}`, before: from, after: into,
         text: [
