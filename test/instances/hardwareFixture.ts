@@ -24,7 +24,7 @@ export function hardware(signalId: string): HardwareContent {
   return {
     connectors: [{
       id: J1, name: 'Main connector', configurable: ['pins.5.name'], ref: 'J1', type: 'DE-9', gender: 'pin',
-      pins: { 1: { name: 'CAN_H', port: 'CAN1', direction: 'Both' }, 2: { name: 'CAN_L', port: 'CAN1', direction: 'Both' }, 3: { name: 'ALT_P', port: 'AN1', direction: 'Out' }, 4: { name: 'ALT_N', port: 'AN1', direction: 'Out' }, 5: { name: '28V', use: 'Power', direction: 'In' } },
+      pins: { 1: { name: 'CAN_H', port: 'CAN1', direction: 'Both' }, 2: { name: 'CAN_L', port: 'CAN1', direction: 'Both' }, 3: { name: 'ALT_P', port: 'AN1', direction: 'Out' }, 4: { name: 'ALT_N', port: 'AN1', direction: 'Out' }, 5: { name: '28V', use: 'Power', direction: 'In' }, 6: { name: 'VALID', port: 'D1', direction: 'Out' } },
     }],
     discretes: [{
       id: VALID, name: 'Valid output', configurable: ['Maximum current'], port: 'D1', side: 'source',

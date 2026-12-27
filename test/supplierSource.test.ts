@@ -31,7 +31,7 @@ import { readSheet } from '../src/webview/lib/supplier/read';
 import { readFolder } from './folder';
 import { done, giver } from './instances/fixtures';
 import { checked, fromFiles, jsonRepository, toFiles } from './present';
-import { csvText, fuel, type Line } from './supplierFixture';
+import { csvText, fuel, takingAll, type Line } from './supplierFixture';
 
 /** What the project keeps of a supplier's workbook, and what the next comparison makes of it (issue 407). */
 
@@ -49,7 +49,7 @@ async function look(d: InstanceDesign, rows: Line[], x: Partial<Decisions> = {},
   const project = asProject(d);
   const held = heldOn(project, d, r, port);
   const read = readSheet(file.grids[0], port, {}, undefined, held)!;
-  const comparison = compare(project, port, held, read.rows, { ...noDecisions(), scope: 'full', ...x }, undefined, earlierOf(owner, r.id, port.id));
+  const comparison = takingAll((y) => compare(project, port, held, read.rows, y, undefined, earlierOf(owner, r.id, port.id)), { ...noDecisions(), scope: 'full', ...x });
   const source = { document: 'ICD-FQ7', revision: of.revision ?? 'D', file: 'ICD-FQ7.csv', sheet: of.sheet ?? 'ICD-FQ7', sum: of.sum ?? SUM(of.revision ?? 'D'), date: '2026-12-27' };
   const draft = () => { const y = makeDraft(d, { project, revisionId: r.id, type, port, held, comparison, output: held[0].output, bytes: '8', source }, giver(of.ids ?? 9000)); expect(y.problems).toEqual([]); return y.design; };
   return { held, comparison, draft, row: (name: string) => comparison.rows.find((y) => y.row.name === name)! };

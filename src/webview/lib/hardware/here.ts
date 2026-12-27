@@ -8,7 +8,9 @@ import { inTurn } from '../../../core/instances/sharedEdit';
 import type { HardwareUse, InterfaceRevision } from '../../../core/instances/types';
 import { interfaceRevision } from '../../../core/instances/values';
 import type { Project } from '../../../core/model/types';
+import type { Target } from '../../../core/places';
 import { list, plural } from '../../../core/routing';
+import { typedBefore } from '../router';
 import { refTo } from '../../../core/stored/names';
 import { designOfStored, keptToShow } from '../../../core/stored/records';
 
@@ -18,11 +20,13 @@ import { designOfStored, keptToShow } from '../../../core/stored/records';
  */
 
 /** Where a use is, by the names on the screen. */
-export type Spot = { kind: 'analog'; channel: string; side: Side; device: string } | { kind: 'discrete'; bus: string; side: Side; device: string } | { kind: 'connector'; device: string; ref: string };
+export type Spot = { kind: 'analog'; channel: string; side: Side; device: string } | { kind: 'discrete'; bus: string; side: Side; device: string; /** Discrete.id, of the one that is chosen on this link. */ shown?: string } | { kind: 'connector'; device: string; ref: string };
 
 export interface Here {
   /** As `usesOf` has it, in what is stored. */
   at: string;
+  /** The same by the names on the screen. */
+  spot: Spot;
   /** The name of the LRU. */
   device: string;
   use: HardwareUse;
@@ -80,7 +84,7 @@ function readHere(p: Project, x: Spot, found: { use: HardwareUse; at: string }):
   const owner = revision && d.interfaces.find((y) => y.revisions.includes(revision))?.id;
   const said = fieldsHere(d, found.at);
   return {
-    ...found, device: x.device, revision, owner, part: said?.part, modes: said?.modes ?? [], mode: said?.modes.find((m) => m.id === said.mode),
+    ...found, spot: x, device: x.device, revision, owner, part: said?.part, modes: said?.modes ?? [], mode: said?.modes.find((m) => m.id === said.mode),
     fields: said ? new Map(said.fields.map((f) => [f.field, f])) : NOTHING,
   };
 }
@@ -99,6 +103,17 @@ export function sharedText({ here, keys }: SharedField): string {
   const said = keys.flatMap((k) => { const f = here.fields.get(k); return f && f.shared !== undefined && f.shared !== null && f.shared !== '' ? [f.sharedText] : []; });
   return said.join(', ') || 'not stated';
 }
+/** The form of a value that was left to change the description, with what was typed in it. */
+export interface TypedValue { spot: Spot; form: string; text: Record<string, string>; who?: 'here' | 'all'; reason: string }
+export const formOf = ({ here, keys }: SharedField) => `${here.at} ${keys.join('|')}`;
+/** What was typed for a value before the reader went to its description, once they are back. */
+export function typedFor(x: SharedField | undefined): TypedValue | undefined {
+  const was = x && (typedBefore() as TypedValue | undefined);
+  return was?.form === (x && formOf(x)) ? was : undefined;
+}
+/** The address of what is on screen there, which the screens of analog links and discretes do not keep themselves. */
+export const placeOf = (x: Spot): { param?: string; target?: Target } => (x.kind === 'discrete' ? { param: x.shown ?? x.bus } : x.kind === 'analog' ? { target: { channel: x.channel } } : { param: x.device });
+
 export const revisionName = (h: Here) => (h.revision ? `${h.revision.name} ${h.revision.label}` : 'its description');
 export const mayDiffer = ({ here, keys }: SharedField): boolean => !!here.part && keys.some((k) => here.part!.configurable.includes(k));
 

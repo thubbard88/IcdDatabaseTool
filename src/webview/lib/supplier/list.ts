@@ -20,8 +20,8 @@ export function isIn(x: Entry, f: Filter, wrong: ReadonlySet<string>): boolean {
   if (x.gone) return f === 'gone' || (f === 'settle' && (!x.gone.earlier || wrong.has(x.gone.held.key))) || (f === 'kept' && x.gone.is === 'keep');
   const { state, question, differences, row, held } = x.row;
   // A row that was new stays where it was answered.
-  const left = x.row.left?.needed && x.row.left.earlier === undefined;
-  if (f === 'settle') return !!question || left || differences.some((d) => d.is === 'open' || (d.cannot && !d.earlier)) || wrong.has(row.key) || (!!held && wrong.has(held.key));
+  const left = x.row.fresh || (x.row.left?.needed && x.row.left.earlier === undefined);
+  if (f === 'settle') return !!question || left || state === 'new' || differences.some((d) => d.field !== 'deviation' && !d.earlier) || wrong.has(row.key) || (!!held && wrong.has(held.key));
   if (f === 'new' && left) return true;
   if (f === 'new' || f === 'same') return state === f || (f === 'same' && (state === 'repeat' || state === 'out'));
   if (f === 'noted') return x.row.read.notes.length > 0;

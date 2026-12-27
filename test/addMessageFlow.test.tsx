@@ -230,7 +230,7 @@ describe('what is missing', () => {
     expect(title()).toBe('Name the LRU and its hardware');
     expect(value('Name')).toBe('HMU-1');
     type('Name', name); type('What it is', 'Heater monitor'); type('Hardware it is', '+'); type('Type name', 'Heater monitor unit'); next();
-    press('Add port'); type('Port ID', 'CAN X'); type('Variants', 'CAN 2.0B'); type('Direction', 'Bidirectional'); type('Supported rates', '500 kbit/s'); next();
+    press('Add port'); type('Port ID', 'CAN X'); type('Variants', 'CAN 2.0B'); type('Direction', 'Bidirectional'); type('Supported rates, bit/s', '500 kbit/s'); next();
     type('Reads its inputs at, Hz', '50'); type('Wire CAN X to', 'CAN-B'); press('Continue to review');
     acceptErrors();
     press('Use it for the message');

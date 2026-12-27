@@ -67,7 +67,7 @@ interface HardwareUse {
 | Discrete | `fromWire`, `toWire` | `activeState`, `unpoweredSource`, if the wire states them |
 | Connector | `use` | `type`, `gender`. In `pins` the first three texts are empty. A contact the description lacks stays whole |
 
-The text `pins` of a discrete stays as written, since it names contacts of two LRUs. A check compares it with `contact`.
+The text `pins` of a discrete stays as written, since it names contacts of two LRUs. A check compares it with `contact`, and says when the connector of the LRU has no port at that contact.
 
 **Files.** `hardware` is in the revision file in `interfaces/`, and its checksum covers it. The rest is in `messages/`, `discretes.json` and `connectors.json`. No new file. In a database it is in the same JSON columns.
 
@@ -81,7 +81,7 @@ The text `pins` of a discrete stays as written, since it names contacts of two L
 
 ## 3. Deviations and the selective upgrade
 
-An own value needs a reason. It is shown as "set here", with the value of the description, and can be taken back. One that `configurable` does not list cannot be entered. If a new revision no longer allows it, it is kept, still counts, and is an error, as with frame IDs today.
+An own value needs a reason. It is shown as "set here", with the value of the description, and can be taken back. One that `configurable` does not list cannot be entered: the form links to the part (`part` and `field` in the address), where the field is on the list already, and what was typed waits in the history entry (`typedBefore` in `lib/router.tsx`). If a new revision no longer allows it, it is kept, still counts, and is an error, as with frame IDs today.
 
 **The upgrade shows**, for each LRU, every value that changes ("Reads ground below: 1.5 V becomes 1.2 V") and every own value that stays. LRUs that are not ticked keep their revision and all values. It flags:
 
@@ -96,7 +96,7 @@ An own value needs a reason. It is shown as "set here", with the value of the de
 
 Today the last flag exists for analog only. Discrete levels are compared in the form (`limitProblems` in `discreteEdit.ts`) and nowhere in Checks, so a revised threshold would pass in silence. That comparison has to become a rule.
 
-**As built** (`instances/upgradeHardware.ts`). A part, mode or wire that is gone is a choice that the upgrade needs: nothing is applied before each has an answer. One part with a single mode, or a single wire on both sides, is not asked again once the part is chosen. LRUs with own data are no finding. Checks also finds a part whose port is not wired to its link or goes the other way, and two connectors of one LRU that are the same part.
+**As built** (`instances/upgradeHardware.ts`). A part, mode or wire that is gone is a choice that the upgrade needs: nothing is applied before each has an answer. One part with a single mode, or a single wire on both sides, is not asked again once the part is chosen. LRUs with own data are no finding. For each discrete and analog end that changes, the review names the LRU at the other end and says whether the two fit, do not fit, or what is not stated (`instances/upgradeEnds.ts`). An own value stands there with its reason and with what the description said and says. Checks also finds a part whose port is not wired to its link or goes the other way, and two connectors of one LRU that are the same part.
 
 ## 4. From six LRUs to one description
 

@@ -117,8 +117,9 @@ export function labelOf(kind: PartKind, field: string): string {
   return whole && !pinOfField(field) ? `Pin ${whole[1]}` : fieldLabel(kind, field);
 }
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-/** A value on one line: "9 LSB (measured)", "0 to 5". `name` says what an ID in it is called. */
-export function valueText(kind: PartKind, field: string, value: unknown, name: (id: string) => string = (x) => x): string {
+const ELECTRICAL: Record<string, string> = { voltage: 'V', current: 'mA' };
+/** A value on one line: "9 LSB (measured)", "0 to 5". `name` says what an ID in it is called, and `quantity` what carries the value, so that an error says V or mA and not both. */
+export function valueText(kind: PartKind, field: string, value: unknown, name: (id: string) => string = (x) => x, quantity?: unknown): string {
   if (value === undefined || value === null || value === '') return 'not stated';
   const word = wordOf(kind, field);
   if (isObject(value)) {
@@ -129,7 +130,7 @@ export function valueText(kind: PartKind, field: string, value: unknown, name: (
     if (field === 'scaling') return `${String(v.engLow)} is ${String(v.elecLow)}, ${String(v.engHigh)} is ${String(v.elecHigh)}`;
     if (typeof v.value === 'number') {
       const unit = v.unit === undefined ? wordsAlong(word?.parts, ['value']).word?.unit : textOf(wordsAlong(word?.parts, ['unit']).word, v.unit);
-      return `${v.value}${unit ? ` ${unit}` : ''}${typeof v.basis === 'string' ? ` (${v.basis})` : ''}`;
+      return `${v.value}${unit ? ` ${unit.replace('V or mA', ELECTRICAL[String(quantity)] ?? 'V or mA')}` : ''}${typeof v.basis === 'string' ? ` (${v.basis})` : ''}`;
     }
   }
   return textOf(word, value, '', (_k, id) => name(id)).replace(/\n\s*/g, ', ');
@@ -176,7 +177,7 @@ export function fieldsHere(d: InstanceDesign, at: string): { part: Part; mode?: 
       const o = own.get(field);
       const [value, says] = [values.get(field), shared.get(field)];
       return {
-        field, label: fieldText(part, field), value, text: valueText(x.kind, field, value, name), shared: says, sharedText: valueText(x.kind, field, says, name), allowed: part.configurable.includes(field),
+        field, label: fieldText(part, field), value, text: valueText(x.kind, field, value, name, values.get('quantity')), shared: says, sharedText: valueText(x.kind, field, says, name, shared.get('quantity')), allowed: part.configurable.includes(field),
         ...(o ? { here: ownState(part, shared, o) } : {}),
       };
     }),
@@ -300,7 +301,7 @@ export function hardwareUsers(d: InstanceDesign, revisionId: string): HardwareUs
       const name = namesAt(d, h, x.device);
       return {
         device: x.device, name: called(x.device), at: x.at, title: x.title, ...(x.use!.mode === undefined ? {} : { mode: x.use!.mode }),
-        own: (x.use!.own ?? []).map((o) => ({ field: o.field, label: fieldText(part, o.field), text: valueText(x.kind, o.field, o.value, name), sharedText: valueText(x.kind, o.field, shared.get(o.field), name), ...ownState(part, shared, o) })),
+        own: (x.use!.own ?? []).map((o) => ({ field: o.field, label: fieldText(part, o.field), text: valueText(x.kind, o.field, o.value, name, shared.get('quantity')), sharedText: valueText(x.kind, o.field, shared.get(o.field), name, shared.get('quantity')), ...ownState(part, shared, o) })),
       };
     });
     return { part, users, modes: 'modes' in part ? part.modes.map((m) => ({ id: m.id, name: m.name, users: users.filter((u) => u.mode === m.id) })) : [] };

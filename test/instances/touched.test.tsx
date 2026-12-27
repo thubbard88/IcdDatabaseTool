@@ -146,7 +146,10 @@ describe('Update supplier ICD', () => {
     const start = store.project;
     fireEvent.click(screen.getByRole('button', { name: 'Update supplier ICD' }));
     fireEvent.click(screen.getByRole('checkbox', { name: ADAHRS_NAMES[0] }));
-    expect(within(screen.getByRole('region', { name: 'Changes from 1.0 to 1.1' })).getByText('Meaning: no change')).toBeTruthy();
+    // What does not change has no block of its own (review point 11).
+    const differs = within(screen.getByRole('region', { name: 'Changes from 1.0 to 1.1' }));
+    expect(differs.getByText('Only the packing of what is sent changes, not its meaning.')).toBeTruthy();
+    expect(differs.queryByText(/no change/)).toBeNull();
     const list = within(screen.getByRole('region', { name: 'Installed LRUs touched' }));
     expect(list.getByText('Installed LRUs touched: 5')).toBeTruthy();
     // Folded until it is asked for.

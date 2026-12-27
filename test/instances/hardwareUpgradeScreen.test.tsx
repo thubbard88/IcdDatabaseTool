@@ -49,7 +49,45 @@ describe('the review', () => {
     open(stronger, own);
     for (const x of ['ADC-L', 'ADC-C', 'ADC-R']) tick(x);
     expect(of('ADC-C and ADC-R').getByText('Valid output, Maximum current: 100 mA becomes 200 mA.')).toBeTruthy();
-    expect(of('ADC-L').getByText('[ADC 0 VALID], Maximum current: 150 mA stays, as it is set here. Stronger card')).toBeTruthy();
+    expect(of('ADC-L').getByText('[ADC 0 VALID], Maximum current: 150 mA stays, as it is set here. Reason: Stronger card. The description said 100 mA, and says 200 mA now.')).toBeTruthy();
+    // There is nothing to choose, so nothing is said of choices.
+    expect(screen.getByText(/values set here stay\. LRUs that are not ticked/)).toBeTruthy();
+  });
+
+  it('begins with the hardware, names who is at the other end and whether it still fits, and leaves out what does not change (review point 11)', () => {
+    const closed = (v: string) => (h: HardwareContent) => { h.discretes![0].modes[0].rows.push(['Voltage when closed', v]); };
+    open((h) => { closed('1 V')(h); stronger(h); });
+    const row = (name: string) => screen.getByRole('checkbox', { name }).closest('tr')!;
+    expect(row('ADC-C').textContent).toContain('FCC-1');
+    tick('ADC-L'); tick('ADC-C');
+    const changes = screen.getByRole('region', { name: 'Changes from 1.2 to 2.0' });
+    expect(within(changes).getAllByRole('heading', { level: 5 }).map((x) => x.textContent)).toEqual(['Hardware: 2']);
+    const ends = within(of('ADC-L and ADC-C').getByRole('list', { name: 'The other end at ADC-L and ADC-C' })).getAllByRole('listitem').map((x) => x.textContent);
+    expect(ends).toEqual([
+      '[ADC 1 VALID] of ADC-C goes to FCC-1. It is not known whether it fits. Not stated: "Reads open above" of FCC-1. Maximum current is not compared with the other end.',
+      '[ADC 0 VALID] of ADC-L goes to FCC-1. It fits. ADC-L gives 1 V when closed, and FCC-1 reads ground below 1.5 V. Maximum current is not compared with the other end.',
+    ]);
+    expect(screen.queryByText(/: no change$/)).toBeNull();
+    expect(screen.queryByText(/0 paths/)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Installed LRUs touched' })).toBeNull();
+  });
+
+  it('does not call an error new that was there before (review point 22)', async () => {
+    open(stronger);
+    tick('ADC-L');
+    const before = await screen.findByRole('heading', { name: 'Were there before, and read differently now' });
+    expect(before.parentElement!.textContent).toContain('Altitude_Analog is not an output of ADC-500 air data 2.0');
+    expect(screen.getByRole('heading', { name: 'New after this' }).parentElement!.textContent).not.toContain('is not an output of');
+    expect(screen.getByText(/^\d+ findings were there before and are not changed by this\.$/)).toBeTruthy();
+    // The count beside the button is of what is new.
+    expect(screen.queryByText(/errors? open after this|new errors?/)).toBeNull();
+  });
+
+  it('says that a level no longer fits, with its values once', () => {
+    open((h) => { h.discretes![0].modes[0].rows.push(['Voltage when closed', '1.8 V']); }, (d) => { (d.interfaces[0].revisions[0].hardware!.discretes![0].modes[0].rows).push(['Voltage when closed', '1 V']); });
+    tick('ADC-L');
+    expect(of('ADC-L').getByRole('list', { name: 'The other end at ADC-L' }).textContent).toBe('[ADC 0 VALID] of ADC-L goes to FCC-1. It no longer fits.');
+    expect(of('ADC-L').getByRole('list', { name: 'No longer fits at ADC-L' }).textContent).toContain('1.8 V');
   });
 
   it('says what of the harness and of the levels no longer fits, at the LRU that it is of', () => {

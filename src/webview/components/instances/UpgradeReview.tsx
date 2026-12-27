@@ -80,12 +80,12 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
         />
       )}
       {trial && <RevisionChanges design={design} from={chosen.flatMap((id) => design.devices.find((x) => x.id === id)?.interfaceRevision ?? [])} to={target} />}
-      {trial && !trial.problems.length && <Touched from={project} to={trial.project} also={chosen} />}
       {trial && <ReviewParts parts={trial.parts} picks={picks} onPicks={setPicks} />}
+      {trial && !trial.problems.length && <Touched from={project} to={trial.project} also={chosen} />}
       {trial && <ReceiversFirst behind={trial.behind} />}
       {trial && !trial.problems.length && <AffectedBy before={design} after={trial.design} title="What else this affects" />}
       <ReviewEnd
-        trial={trial} outcome={outcome} failed={failed} stays="Wiring, sources that still fit and values set here stay, unless you chose otherwise above."
+        trial={trial} outcome={outcome} failed={failed} stays={`Wiring, sources that still fit and values set here stay${trial?.choices.length ? ', unless you chose otherwise above' : ''}.`}
         apply={`Upgrade ${plural(chosen.length, 'LRU')}`} onApply={apply} onCancel={onCancel}
       />
     </section>

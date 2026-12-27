@@ -220,7 +220,7 @@ describe('an upgrade', () => {
     const { d } = next(s, (c) => ({ ...c, outputs: c.outputs.map((o) => ({ ...o, configurable: [] })) }));
     review(done(setValue(d, s.d.realizations[2].frames[0].id, 'address', { address: '0x190' })));
     const bar = () => screen.getByRole('button', { name: /^Upgrade \d LRUs$/ }).closest<HTMLElement>('.as-bar')!;
-    expect(within(bar()).getByText('1 error open after this')).toBeTruthy();
+    expect(within(bar()).getByText('1 new error')).toBeTruthy();
     expect(within(bar()).getByRole('button', { name: 'Cancel' })).toBeTruthy();
     // It comes after everything it could hide, and in the review itself, so that it leaves with it.
     expect(bar().nextElementSibling).toBeNull();
@@ -234,7 +234,7 @@ describe('an upgrade', () => {
     review(done(editDefinition(d, definition, (c) => { c.encodings[0].frames[0].rateHz = 3000; return c; }, s.newId)));
     expect(screen.queryByText('No new findings.')).toBeNull();
     for (const bus of ['CAN-A', 'CAN-B', 'CAN-C']) expect(screen.getByText(new RegExp(`${bus}: Load is .* over the 50% limit`))).toBeTruthy();
-    expect(screen.getByText(/errors open after this/)).toBeTruthy();
+    expect(screen.getByText(/new errors/)).toBeTruthy();
     press('Upgrade 3 LRUs');
     press('Upgrade LRUs to 1.2');
     press('Select all');
@@ -409,7 +409,9 @@ describe('interfaces', () => {
     press('Edit 1.2');
     tick('Rate and jitter');
     press('Preview changes');
-    expect(screen.getByText('This changes 3 installations, 3 messages on a bus and 6 subscriptions.')).toBeTruthy();
+    // Nothing that is sent differs, so no message is listed and none is counted (review point 10).
+    expect(screen.getByText('3 LRUs use this revision. No frame, bus load or source changes.')).toBeTruthy();
+    expect(screen.queryByRole('table', { name: 'What changes' })).toBeNull();
     expect(runs).toBe(0);
     press('Change all 3');
     expect(runs).toBe(1);

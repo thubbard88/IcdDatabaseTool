@@ -6,7 +6,7 @@ import type { SharedPin } from '../../../core/instances/types';
 import { deviceOf } from '../../../core/instances/values';
 import { list } from '../../../core/routing';
 import { analogGroups, EMPTY } from '../../lib/hardware/part';
-import { choicesOf, isChosen, needsReason, rowTitle, saidOf, sayOf, sayValue, typedProblem } from '../../lib/hardware/share';
+import { isChosen, needsReason, offeredOf, rowTitle, saidOf, sayOf, sayValue, typedProblem } from '../../lib/hardware/share';
 import type { InstanceView } from '../../lib/instances/view';
 import { FieldForm } from '../analog/FieldGroups';
 import { PinBoxes, TypeOptions } from './PartEditor';
@@ -32,7 +32,7 @@ const EACH = 'each';
 export function ShareRowCard({ view, group: g, row, x, onChange }: { view: InstanceView; group: ShareGroup; row: ShareRow; x: Sharing; onChange: (x: Sharing) => void }) {
   const said = saidOf(x, g.key, row.key);
   const joined = g.into !== undefined;
-  const choices = choicesOf(g, row);
+  const { choices, silent } = offeredOf(g, row);
   const chosen = said ? choices.findIndex((c) => isChosen(said, c.value)) : row.shared && !joined ? choices.findIndex((c) => isChosen({ value: row.shared!.value }, c.value)) : -1;
   const typed = !!said && Object.hasOwn(said, 'value') && chosen < 0;
   const [other, setOther] = useState(typed);
@@ -62,6 +62,7 @@ export function ShareRowCard({ view, group: g, row, x, onChange }: { view: Insta
             ...(row.canStay ? [{ value: EACH, label: 'Leave it with each LRU' }] : []),
           ]}
         >
+          {silent.length > 0 && <p className="muted">Not stated on {list(silent)}.</p>}
           {row.sameAmount && <p className="muted">These are the same amount, written in different ways. Choose the text.</p>}
           {row.ofWiring && <p className="muted">This is more of the wire in this aircraft than of the unit, so it may rather stay with each LRU.</p>}
           {value === OTHER && how && <Other view={view} group={g} row={row} title={title} how={how} said={said} onSay={(v) => say({ ...said, value: v })} onCancel={() => setOther(false)} />}

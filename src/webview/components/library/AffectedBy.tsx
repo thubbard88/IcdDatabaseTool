@@ -54,15 +54,17 @@ function Kinds({ affected: a }: { affected: Affected }) {
       ...([['new', r.added], ['changed', r.changed], ['gone', r.removed]] as const).flatMap(([word, ids]) => (ids.length ? [`${plural(ids.length, 'requirement')} ${word}: ${ids.slice(0, 5).join(', ')}${ids.length > 5 ? ` and ${ids.length - 5} more` : ''}`] : [])),
     ]],
   ];
+  const none = kinds.flatMap(([what, lines]) => (lines.length ? [] : [what]));
   return (
     <>
-      {kinds.map(([what, lines]) => (lines.length === 0 ? <p key={what} className="muted">{what}: no change</p> : (
+      {kinds.map(([what, lines]) => (lines.length > 0 && (
         <details key={what}>
           <summary>{what}: {lines.length}</summary>
           <ul className="edit-list">{lines.slice(0, MOST).map((x, i) => <li key={i}>{x}</li>)}</ul>
           {lines.length > MOST && <p className="muted">And {lines.length - MOST} more.</p>}
         </details>
       )))}
+      {none.length > 0 && <p className="muted">No change: {none.join(', ')}.</p>}
     </>
   );
 }

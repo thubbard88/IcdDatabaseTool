@@ -49,7 +49,7 @@ export function PortList({ ports }: { ports: PortType[] }) {
   return (
     <div className="scroll-x">
       <table className="t" aria-label="Ports" style={{ minWidth: 640 }}>
-        <thead><tr><th scope="col">Port</th><th scope="col">Protocol</th><th scope="col">Direction</th><th scope="col">Supported rates</th><th scope="col">Connector</th><th scope="col">Most messages</th></tr></thead>
+        <thead><tr><th scope="col">Port</th><th scope="col">Protocol</th><th scope="col">Direction</th><th scope="col">Supported rates, bit/s</th><th scope="col">Connector</th><th scope="col">Most messages</th></tr></thead>
         <tbody>
           {ports.map((x) => {
             const f = portFacts(x, hasRates(x.protocol));
@@ -110,7 +110,7 @@ function PortCard({ port: x, index, problems, onChange, onRepeat, onRemove }: { 
         <Pick field={portField(x.key, 'direction')} label="Direction" value={x.direction} onChange={(v) => onChange({ direction: v as PortForm['direction'] })} problems={problems}>
           <option value="">Not defined</option>{DIRECTIONS.map((y) => <option key={y}>{y}</option>)}
         </Pick>
-        {hasRates(x.protocol) && <Text field={portField(x.key, 'rates')} label="Supported rates" value={x.rates} onChange={(rates) => onChange({ rates })} hint="For example 250, 500 kbit/s"
+        {hasRates(x.protocol) && <Text field={portField(x.key, 'rates')} label="Supported rates, bit/s" value={x.rates} onChange={(rates) => onChange({ rates })} hint="For example 250, 500 kbit/s"
           problems={ratesProblem(x.rates) ? [{ field: portField(x.key, 'rates'), text: ratesProblem(x.rates)! }] : problems} />}
         {text('variant', 'Variants', 'For example CAN 2.0B')}
         {text('connectorPins', 'Connector and pins', 'For example J1 / 3-4')}

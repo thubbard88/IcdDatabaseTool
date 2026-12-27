@@ -41,7 +41,7 @@ export function readType(head: DeviceType, rows: Row[]): { type: DeviceType; pro
   return { type, problems: [...typeProblems(type), ...problems] };
 }
 
-const COLUMNS = ['Port ID', 'Protocol', 'Direction', 'Supported rates', 'Variant', 'Electrical', 'Connector pins', 'Most messages', 'Shared resource', 'Remove'];
+const COLUMNS = ['Port ID', 'Protocol', 'Direction', 'Supported rates, bit/s', 'Variant', 'Electrical', 'Connector pins', 'Most messages', 'Shared resource', 'Remove'];
 const example = (usual: string[]) => (usual[0] ? `e.g. ${usual[0]}` : 'Not defined');
 
 /** The table itself. Whoever holds the rows decides what becomes of them. */
@@ -76,7 +76,7 @@ export function PortTable({ rows, onRows, needs }: { rows: Row[]; onRows: (rows:
                     </select>
                     {needed('direction')}
                   </td>
-                  <td data-label="Supported rates">
+                  <td data-label="Supported rates, bit/s">
                     <input style={{ width: 170 }} aria-label={`Supported rates of ${name}`} {...need('rates')} list={usual.rates.length ? `${at}rates-usual` : undefined} placeholder={example(usual.rates)} value={r.rates} onChange={(e) => setRow(r.key, (x) => ({ ...x, rates: e.target.value }))} />
                     {choices('rates', usual.rates)}{needed('rates')}
                     {ratesProblem(r.rates) && <div className="warn port-need" role="alert">{ratesProblem(r.rates)}</div>}

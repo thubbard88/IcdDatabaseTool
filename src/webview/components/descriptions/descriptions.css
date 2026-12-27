@@ -13,7 +13,7 @@
 .desc-port .muted { font-size: 13px; font-weight: 400; }
 .desc-output { display: flex; flex-direction: column; gap: 6px; }
 .desc-step { font-size: 12px; }
-@media (max-width: 700px) { .desc-list { position: static; max-width: none; flex-basis: 100%; } .desc-list ul { max-height: 40vh; } }
+@media (max-width: 700px) { .desc-list { position: static; max-width: none; flex-basis: 100%; } .desc-list ul { max-height: 40vh; min-height: 0; } }
 
 .desc-ways { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .desc-ways li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
