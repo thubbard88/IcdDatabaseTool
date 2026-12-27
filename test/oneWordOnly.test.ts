@@ -93,6 +93,7 @@ const KEPT: [word: string, file: string, part: string | RegExp, why: string][] =
   ['device', 'src/webview/lib/askedActions.ts', ' device', 'Names of actions that the side bar asks for, not shown.'],
   ['input', 'src/webview/components/descriptions/Needs.tsx', 'input, select, textarea', ELEMENT],
   ['input', 'src/webview/components/governed/Act.tsx', 'input, select, textarea', ELEMENT],
+  ['input', 'src/webview/components/hardware/PartEditor.tsx', 'input, select', ELEMENT],
   ['input', 'src/webview/components/inspector/rows.ts', 'a, button, input', ELEMENT],
   ['input', 'src/webview/components/installLru/LrusStep.tsx', 'last-of-type input', ELEMENT],
   ['input', 'src/webview/components/installed/Receives.tsx', '"] input', ELEMENT],

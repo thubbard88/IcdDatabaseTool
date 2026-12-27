@@ -56,7 +56,9 @@ export function HardwareData({ view, revision: r, type, onRevisions, onRevision 
     setFailed(x.problems);
     if (!x.problems.length) done(`Removed ${p.name}. Undo brings it back.`);
   }, HARDWARE_EDIT, 'field');
-  const edit = (part: Part) => start({ revision: r.id, what: 'part', part, n: (now?.what === 'part' ? now.n : 0) + 1 });
+  const isOpen = (kind: PartKind, id: string) => now?.what === 'part' && now.part.kind === kind && now.part.id === id;
+  // The button that opened a form closes it.
+  const edit = (part: Part) => (isOpen(part.kind, part.id) ? leaving(close, HARDWARE_EDIT, 'field') : start({ revision: r.id, what: 'part', part, n: (now?.what === 'part' ? now.n : 0) + 1 }));
   return (
     <Panel title="Hardware data" note={`What each unit has the same, in ${r.label}: connectors, discretes and analog channels`}>
       <div className="stack">
@@ -65,7 +67,7 @@ export function HardwareData({ view, revision: r, type, onRevisions, onRevision 
           {!draft && <p>{r.label} is released, so its hardware data cannot be changed. Make a new revision under <button type="button" className="sig-link" onClick={onRevisions}>Revisions</button>, and change it there. Share hardware data makes one by itself where it needs one.</p>}
           <div className="row">
             {installed > 0 && <Editing><button type="button" className="btn" title="Puts what installed LRUs have the same into the description" aria-expanded={now?.what === 'share'} onClick={() => (now?.what === 'share' ? leaving(close, HARDWARE_EDIT) : start({ revision: r.id, what: 'share' }))}>Share hardware data</button></Editing>}
-            {draft && KINDS.map((k) => <Editing key={k.kind}><button type="button" className="btn" onClick={() => edit(newPart(k.kind))}>{k.add}</button></Editing>)}
+            {draft && KINDS.map((k) => <Editing key={k.kind}><button type="button" className="btn" aria-expanded={isOpen(k.kind, '')} onClick={() => edit(newPart(k.kind))}>{k.add}</button></Editing>)}
           </div>
           {ownData.length > 0 && now?.what !== 'share' && <p className="muted">{list(ownData.map((x) => x.name))} {ownData.length === 1 ? 'has its' : 'have their'} own data where the description has a part for it. That is no error.</p>}
           <Problems title="Nothing was changed" problems={failed} />
@@ -78,7 +80,7 @@ export function HardwareData({ view, revision: r, type, onRevisions, onRevision 
           return of.length > 0 && (
             <section key={kind} aria-label={title}>
               <h3 className="hw-kind">{title}</h3>
-              {of.map(({ part, users }) => <One key={part.id} part={part} users={users} open={parts.length <= OPEN} name={name} draft={draft && single} onEdit={() => edit(part)} onRemove={() => remove(part)} />)}
+              {of.map(({ part, users }) => <One key={part.id} part={part} users={users} open={parts.length <= OPEN} name={name} draft={draft && single} editing={isOpen(kind, part.id)} onEdit={() => edit(part)} onRemove={() => remove(part)} />)}
             </section>
           );
         })}
@@ -87,7 +89,7 @@ export function HardwareData({ view, revision: r, type, onRevisions, onRevision 
   );
 }
 
-function One({ part: p, users, open: first, name, draft, onEdit, onRemove }: { part: Part; users: PartUser[]; open: boolean; name: (id: string) => string; draft: boolean; onEdit: () => void; onRemove: () => void }) {
+function One({ part: p, users, open: first, name, draft, editing, onEdit, onRemove }: { part: Part; users: PartUser[]; open: boolean; name: (id: string) => string; draft: boolean; editing: boolean; onEdit: () => void; onRemove: () => void }) {
   const [open, setOpen] = useState(first);
   const own = users.reduce((n, u) => n + u.own.length, 0);
   const why = `hw-${p.id}-why`;
@@ -99,7 +101,7 @@ function One({ part: p, users, open: first, name, draft, onEdit, onRemove }: { p
         <div className="hw-body">
           {draft && (
             <div className="row">
-              <Editing><button type="button" className="btn" aria-label={`Edit ${p.name}`} onClick={onEdit}>Edit</button></Editing>
+              <Editing><button type="button" className="btn" aria-label={`Edit ${p.name}`} aria-expanded={editing} onClick={onEdit}>Edit</button></Editing>
               <Editing><button type="button" className="btn danger" aria-label={`Remove ${p.name}`} disabled={users.length > 0} aria-describedby={users.length ? why : undefined} onClick={onRemove}>Remove</button></Editing>
               {users.length > 0 && <span id={why} className="muted">It cannot be removed while LRUs use it.</span>}
             </div>

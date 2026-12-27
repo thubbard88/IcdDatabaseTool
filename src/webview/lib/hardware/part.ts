@@ -3,7 +3,7 @@ import { channelFields, endFields as fieldsOfEnd, put, type AnalogField, type Fi
 import { compareLimits, quantityOf, readLimit, RECEIVER, SOURCE } from '../../../core/discreteLevels';
 import { EXAMPLES } from '../../../core/discreteEdit';
 import { fieldsOfPart, partsOf, pinField, wireField, type Part, type PartKind, type Side } from '../../../core/instances/hardware';
-import type { HardwareContent, HardwarePart, SharedAnalog, SharedConnector, SharedDiscrete, SharedPin } from '../../../core/instances/types';
+import type { HardwareContent, HardwarePart, SharedAnalog, SharedPin } from '../../../core/instances/types';
 
 /**
  * One part of the hardware of a description while a person enters it (issue 408): what a new one begins with, what is
@@ -167,4 +167,3 @@ function analogProblems(p: AnalogPart, out: Record<string, string>): void {
     if (m.scaling && !m.scaling.signalId) say('signal', 'Choose the signal that the scaling is for.');
   });
 }
-export type { SharedConnector, SharedDiscrete };
