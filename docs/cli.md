@@ -118,7 +118,7 @@ It does not look at the rest of the design, at accepted warnings, or at which ap
 icd-workbench release check <folder> [--policy <file or preset>]
 ```
 
-Judges the folder by its [release policy](design/release-policy.md), the file `release-policy.json`, and says what blocks a release now. The judgement is the one that the workbench makes: the content as last committed, and beside it the approvals, uncommitted changes and whether anything changed since the last release. Signal bindings and the history change no result. A project without a policy is blocked by what blocks a release without one: errors, uncommitted changes, an empty design, a missing approval where the project blocks on it, and nothing changed.
+Judges the folder by its [release policy](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/release-policy.md), the file `release-policy.json`, and says what blocks a release now. The judgement is the one that the workbench makes: the content as last committed, and beside it the approvals, uncommitted changes and whether anything changed since the last release. Signal bindings and the history change no result. A project without a policy is blocked by what blocks a release without one: errors, uncommitted changes, an empty design, a missing approval where the project blocks on it, and nothing changed.
 
 That nothing changed since the last release does not fail this check, so that it can be required of pull requests that do not touch the ICD: it is listed as `Nothing to release`, and the release itself still refuses it.
 
@@ -166,7 +166,7 @@ Without a baseline it makes the checks report, the requirements and the latency 
 
 `simulation` makes the [file for simulation, SIL and HIL](simulation.md) of the whole system, or one for each LRU that `--lru` names. With `--baseline` they are the files that the release has.
 
-**A release made under a [release policy](design/release-policy.md)** holds the policy, and `export` judges it again with the options you give. A kind of file that the policy asks for and that has to be asked for, such as `simulink`, is switched on, and the manifest names the option. When a file that the policy asks for is skipped or left out, the package is incomplete: the command lists what is missing and ends with exit code 20, also with `--fail-on none`. A release without a policy, and the working copy without `--baseline`, are exported as ever.
+**A release made under a [release policy](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/release-policy.md)** holds the policy, and `export` judges it again with the options you give. A kind of file that the policy asks for and that has to be asked for, such as `simulink`, is switched on, and the manifest names the option. When a file that the policy asks for is skipped or left out, the package is incomplete: the command lists what is missing and ends with exit code 20, also with `--fail-on none`. A release without a policy, and the working copy without `--baseline`, are exported as ever.
 
 Without `--out` these commands only say what they would write, with checksums. A file that is there with other content stays, and the command ends with exit code 1, unless you add `--replace`.
 
@@ -234,7 +234,7 @@ Holds the files of an exported release against `release-manifest.csv`, and the m
 | `release-not-evaluated` | Error | The release has a policy, and does not hold what was found by it |
 | `release-not-checked` | Error | Its policy asks for a second check, and the release holds none |
 
-The last four are only for a release made under a [release policy](design/release-policy.md). The command also prints the policy, and who says that the checks passed. It works out the checksum of the policy again. It cannot see that a second check was made: it says what the release says.
+The last four are only for a release made under a [release policy](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/release-policy.md). The command also prints the policy, and who says that the checks passed. It works out the checksum of the policy again. It cannot see that a second check was made: it says what the release says.
 
 The files are made again from the baseline, with the options in the manifest, and compared. When the manifest names the very program that verifies, a difference is an error. When it names another one, the difference can come from that and is a warning. So verify with the version that exported the release, or add `--fail-on error,warning`.
 
