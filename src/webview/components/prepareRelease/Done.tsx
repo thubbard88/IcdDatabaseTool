@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { releaseIn } from '../../lib/prepareRelease';
+import { filesOf, releaseIn } from '../../lib/prepareRelease';
 import { releaseGuide, writeFiles } from '../../lib/prepareReleaseSession';
-import { MANIFEST, outcomeOf, packageFolder, releaseFiles, type FileResult } from '../../../core/releaseFiles';
+import { MANIFEST, outcomeOf, packageFolder, type FileResult } from '../../../core/releaseFiles';
 import { chooseExportFolder } from '../../lib/saveFile';
 import { AUDIT_KEPT } from '../../../core/governed';
 import { useProject } from '../../model/store';
 import { leave } from '../guided/Guided';
 import type { AnyGuide } from '../../lib/guided/session';
 import { KeyValue, Panel } from '../ui';
+import { policyName } from '../../lib/releasePolicy';
 import { UntilChecked } from '../UntilChecked';
 
 const SAID: Record<FileResult['state'], [text: string, tone: string]> = { written: ['Written', 'ok'], handed: ['Handed to the browser', 'warn'], skipped: ['Skipped', 'warn'], failed: ['Failed', 'error'] };
@@ -18,8 +19,8 @@ export function Done() {
   const s = releaseGuide.use()!;
   const { draft, results, filesTo: folder, writing, audit } = s;
   const b = releaseIn(saved, draft)!;
-  const files = useMemo(() => releaseFiles(b, draft.mode, { codecs: draft.codecs, simulink: draft.simulink, simulation: draft.simulation }), [b, draft.mode, draft.codecs, draft.simulink, draft.simulation]);
-  const wanted = files.some((f) => !draft.off.includes(f.key));
+  const { files, off } = useMemo(() => filesOf(b, draft), [b, draft]);
+  const wanted = files.some((f) => !off.includes(f.key));
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
 
@@ -27,14 +28,14 @@ export function Done() {
   // Once by itself. What fails is tried again only when that is asked for.
   useEffect(() => { if (wanted && !results && !writing) write(); }, [b, wanted, results, writing]);
 
-  const outcome = results && !writing ? outcomeOf(files, draft.off, results) : undefined;
+  const outcome = results && !writing ? outcomeOf(files, off, results) : undefined;
   const elsewhere = async () => {
     const next = await chooseExportFolder();
     if (!next) return;
     // Another folder has none of the files yet. Without results they are all written again.
     releaseGuide.patch({ filesTo: next, results: undefined, audit: undefined });
   };
-  const rows = [...files.map((f) => ({ key: f.key, title: f.title, path: f.path, off: draft.off.includes(f.key) })), { key: MANIFEST, title: 'List of the files', path: MANIFEST, off: false }];
+  const rows = [...files.map((f) => ({ key: f.key, title: f.title, path: f.path, off: off.includes(f.key) })), { key: MANIFEST, title: 'List of the files', path: MANIFEST, off: false }];
   return (
     <>
       <div className="page-head"><div>
@@ -42,7 +43,7 @@ export function Done() {
         <p className="lede">{source.governed ? 'A release cannot be withdrawn. A later release takes its place.' : 'It is saved and cannot be changed any more.'}</p>
       </div></div>
       <Panel title={`Baseline ${b.label}`}>
-        <KeyValue rows={[['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>]]} />
+        <KeyValue rows={[['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>], ...(b.policy ? [['Release policy', policyName({ preset: b.policy.effective.preset, number: b.policy.number })] as [string, string]] : [])]} />
       </Panel>
       {!wanted ? <p>No files were selected.</p> : (
         <Panel title="Files" note={folder && <span className="mono" style={{ overflowWrap: 'anywhere' }}>{folder.path}/{packageFolder(b)}/</span>}>

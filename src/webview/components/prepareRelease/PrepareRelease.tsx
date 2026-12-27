@@ -1,8 +1,7 @@
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { labelOf } from '../../../core/commits';
-import { applyRelease, problemsByStep, releasedBy, releaseIn, releaseStates, reviewRelease, stillReviewed, takeCandidate, type Around, type ReleaseDraft, type StepId } from '../../lib/prepareRelease';
+import { applyRelease, problemsByStep, releasedBy, releaseIn, releaseStates, filesOf, reviewRelease, stillReviewed, takeCandidate, type Around, type ReleaseDraft, type StepId } from '../../lib/prepareRelease';
 import { releaseGuide } from '../../lib/prepareReleaseSession';
-import { releaseFiles } from '../../../core/releaseFiles';
 import type { Target } from '../../../core/places';
 import { useProject } from '../../model/store';
 import { Frame, Guided } from '../guided/Guided';
@@ -52,10 +51,11 @@ function Workflow() {
   // In a governed project the server knows only the accepted warnings that are saved, and the release holds those.
   const recorded = useMemo(() => (governed ? { ...base, dispositions: saved.dispositions } : base), [base, saved.dispositions, !!governed]);
   const review = useMemo(() => (step === 4 ? reviewRelease(recorded, { ...draft, candidate, label, by, against }, around, opened) : undefined), [step, recorded, candidate, label, by, against, around]);
-  const files = useMemo(() => review?.baseline && releaseFiles(review.baseline, mode, { codecs, simulink, simulation }), [review, mode, codecs, simulink, simulation]);
+  const made = useMemo(() => review?.baseline && filesOf(review.baseline, { ...draft, mode, codecs, simulink, simulation }), [review, mode, codecs, simulink, simulation, draft.off]);
+  const files = made?.files;
   const edit = (change: (d: ReleaseDraft) => ReleaseDraft) => releaseGuide.edit(change);
   const inFolder = !source.preview;
-  const wanted = !!files?.some((f) => !draft.off.includes(f.key));
+  const wanted = !!files?.some((f) => !made!.off.includes(f.key));
 
   const latest = base.history[0];
   return (
@@ -91,7 +91,7 @@ function Workflow() {
               onTake={() => { edit((d) => takeCandidate(base, d)); releaseGuide.patch({ confirmed: {}, notes: [] }); }}
             />
           );
-          case 2: return <AssessmentStep base={recorded} against={draft.against} unsaved={governed && <UnsavedAccepted project={base} saved={saved} />} />;
+          case 2: return <AssessmentStep base={recorded} saved={saved} governed={!!governed} against={draft.against} unsaved={governed && <UnsavedAccepted project={base} saved={saved} />} />;
           case 3: return <ApprovalsStep base={base} saved={saved} />;
           case 4: return review && <ConfirmStep {...{ base, draft, edit, review, files }} by={releasedBy(draft, around)} saved={saved} folder={s.filesTo} preview={!inFolder} governed={governed} onFolder={(folder) => releaseGuide.patch({ filesTo: folder })} />;
         }
