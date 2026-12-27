@@ -11,7 +11,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import type { Project } from '../src/core/model/types';
-import { utf8 } from './sheetFixture';
+import { planCsv, utf8 } from './sheetFixture';
 
 /* Issue #184 through the whole app: from the button, over the preview, to one edit that Undo takes back; and the export. */
 
@@ -193,15 +193,63 @@ it('starts from the first screen of an empty project', () => {
 });
 
 describe('export', () => {
-  it('hands over the workbook of the working copy', async () => {
-    const got: Blob[] = [];
+  let got: Blob[];
+  beforeEach(() => {
+    got = [];
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (b: Blob) => { got.push(b); return 'blob:x'; }, revokeObjectURL: () => {} }));
-    open(sampleProject());
+  });
+  const preview = () => screen.findByRole('dialog', { name: /will not hold all of this project/ });
+  const inDialog = (box: HTMLElement, name: string | RegExp) => fireEvent.click(within(box).getByRole('button', { name }));
+
+  it('shows what would be lost before it writes, and then hands over the workbook and the CSV files', async () => {
+    const p = sampleProject();
+    open(p);
     press('Export workbook');
+    const box = await preview();
+    expect(got).toHaveLength(0);
+    expect(box.textContent).toContain('Commits, releases, approvals and accepted warnings');
+    expect(box.textContent).toContain('Into an empty project:');
+    expect(box.textContent).toContain('Updating this project: The project keeps it.');
+    expect(box.textContent).toContain('The project’s own files keep everything');
+    expect(box.textContent).toMatch(/Nothing of these:.*Flight software variables of discretes/);
+    inDialog(box, 'Export workbook');
     await screen.findByText(/^icd-working-copy-.*\.xlsx was/);
     expect(got).toHaveLength(1);
     expect(got[0].size).toBeGreaterThan(5000);
+    expect(screen.queryByRole('dialog')).toBeNull();
     press('Export CSV files');
+    inDialog(await preview(), 'Export CSV files');
     await screen.findByText(/^25 files handed to the browser/);
+    expect(now.project).toBe(p);
+  });
+
+  it('writes nothing and changes nothing on Cancel', async () => {
+    const p = sampleProject();
+    open(p);
+    press('Export workbook');
+    inDialog(await preview(), 'Cancel');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(got).toHaveLength(0);
+    expect(now.project).toBe(p);
+    expect(now.dirty).toBe(false);
+  });
+
+  it('saves the list by itself, and stays open', async () => {
+    open(sampleProject());
+    press('Export workbook');
+    const box = await preview();
+    inDialog(box, 'Save this list');
+    await within(box).findByText(/not-held\.csv was/);
+    expect(got).toHaveLength(1);
+    expect(await got[0].text()).toContain('Category,Record,ID');
+    expect(screen.getByRole('dialog')).toBe(box);
+  });
+
+  it('asks nothing when nothing would be lost', async () => {
+    open((await planCsv(emptyProject(), { Signals: 'Name,Type\nSpeed,Float' })).project);
+    press('Export workbook');
+    await screen.findByText(/^icd-working-copy-.*\.xlsx was/);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(got).toHaveLength(1);
   });
 });
