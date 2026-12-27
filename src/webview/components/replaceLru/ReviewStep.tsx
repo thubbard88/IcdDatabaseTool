@@ -62,7 +62,7 @@ export function ReviewStep({ draft, review: r, accepted, onAccept, onStep }: { b
             </div>
           ) : <p style={{ fontSize: 13 }}>No delay changes.</p>}
         </Panel>
-        <Panel title="Generated interfaces and requirements">
+        <Panel title="Generated descriptions and requirements">
           <ul className="as-list">
             <li>{r.headers.length ? `Different code would be generated for ${list(r.headers)}.` : r.headersOf ? `The generated code of its ${plural(r.headersOf, 'bus', 'buses')} stays the same.` : 'No code is generated for its buses.'}</li>
             <Requirements changes={r.requirements} />

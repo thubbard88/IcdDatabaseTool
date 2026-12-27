@@ -10,6 +10,7 @@ import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding } from '
 import { givenPortIds } from './fixPaths';
 import { pathsOfLru, pathsOfValue, placeRecords, type SignalPath, type ValuePaths } from './paths';
 import { nameWhere, pathText } from './pathText';
+import { signalNow } from './successor';
 import { convert, wrongUnit } from './resolve/convert';
 import { idOf } from './resolve/values';
 import { valueRows, type MappingField, type ValueRow } from './rows';
@@ -227,16 +228,19 @@ function readBindings(p: Project, device: string, { head, body, open }: ReturnTy
     const lru = cell('lru')?.trim() || device;
     const at = deviceById(p, lru);
     if (!at) return `${lru} is not an LRU of this project.`;
-    const signalId = cell('signal_id')!.trim();
+    const written = cell('signal_id')!.trim();
     const key = cell('target')!.trim();
     const target = targets.find((t) => t.key!.toLowerCase() === key.toLowerCase());
     const source = cell('source')?.trim() ?? '';
     const [frame, port, bus] = ['frame', 'port', 'bus'].map((x) => cell(x)?.trim() ?? '');
+    const offOf = (id: string): (SoftwareMapping | SignalBinding)[] => (!target ? [] : isBuiltIn(target.id)
+      ? offMappings.filter((m) => m.device === at.id && m.signalId === id)
+      : offBindings.filter((b) => b.target === target.id && b.device === idOf(at) && b.signalId === id));
+    // A file from before a signal was replaced: its name went to the new signal, and is not made a second time at the old one.
+    const signalId = valuesAt(at.id).has(written) || offOf(written).length ? written : signalNow(p, written);
     const all = valuesAt(at.id).get(signalId) ?? [];
     /** The names of this target for this signal at this LRU that are on no path. */
-    const off: (SoftwareMapping | SignalBinding)[] = !target ? [] : isBuiltIn(target.id)
-      ? offMappings.filter((m) => m.device === at.id && m.signalId === signalId)
-      : offBindings.filter((b) => b.target === target.id && b.device === idOf(at) && b.signalId === signalId);
+    const off = offOf(signalId);
     const signal = signalById(p, signalId);
     if (!signal) return signalId ? `${at.id} neither sends nor receives ${signalId}.` : 'No signal_id.';
     if (!target) return key ? `No endpoint has the key ${key}.` : 'No endpoint.';

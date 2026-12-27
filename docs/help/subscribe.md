@@ -11,31 +11,30 @@ AHRS-2 is installed, and port A429-RX2 of PFD-1 is on the bus A429-AHRS-2. See [
 ## Add the need
 
 1. Press **Aircraft**, then **Installed LRUs**, then PFD-1.
-2. Scroll down to **Receives**. Under **Needs**, press **Add a need**. The description PFD-9 opens, because a need belongs to the description. The program calls it an input here.
-3. Press **Add an input**.
-4. Press **Choose a message that is described already**.
-5. Type the name `Standby attitude`.
-6. In **Accepts**, choose PFD_EXPECTS_ATTITUDE, which is what the display is built to read. Do not choose AH4_ATTITUDE: a need says what the receiver accepts, not who sends.
-7. Tick port A429-RX2.
-8. Press **Add the input**.
-9. The page shows that PFD-1 and PFD-2 both change. Press **Change all 2**.
-10. Press **Back to PFD-1 › Receives** at the top.
+2. Scroll down to **Receives**. Under **Needs**, press **Add a need**. The description PFD-9 opens with the form of a new need, because a need belongs to the description.
+3. Press **Choose a message that is described already**.
+4. Type the name `Standby attitude`.
+5. In **Accepts**, choose PFD_EXPECTS_ATTITUDE, which is what the display is built to read. Do not choose AH4_ATTITUDE: a need says what the receiver accepts, not who sends.
+6. Tick port A429-RX2.
+7. Press **Add the need**.
+8. The page shows that PFD-1 and PFD-2 both change. Press **Change all 2**.
+9. Press **Back to PFD-1 › Receives** at the top.
 
 ## When no sender fits
 
-1. Beside Standby attitude, press **Assign**. The program says that no LRU publishes what it accepts, and names the closest sender, AHRS-2.
+1. Beside Standby attitude, press **Assign**. The program says that no source is free: AHRS-1 fits, but PFD-1 takes its message for Attitude already. It also names the closest sender, AHRS-2.
 2. Press **Show differences**.
 
 ![Six differences between AHRS-2 and what PFD-1 expects, all in the SSM](pictures/subscribe-differences.png)
 
 PFD-1 expects a meaning for each SSM code. The program filled in only code 11, normal operation. The table of the supplier does not give the others, so in a real project you ask the supplier. Here we enter them.
 
-3. Press **Open the sender**. The page Messages opens.
-4. Find the table **Sent as**. It can be above what you see first. In its row for label 324, press **Edit**.
+3. In the table of differences, press **Open the sender**. The page Messages opens at the table **Sent as**, on the **Edit** of label 324.
+4. Press **Edit**.
 5. In **SSM, bits 30–31**, replace what is there with `00 = Failure warning, 01 = No computed data, 10 = Functional test, 11 = Normal operation`.
-6. Press **Save** in the form, not the one at the top. The form shows what changes.
-7. Press **Change**.
-8. Find **Sent as** again, and do steps 4 to 7 for label 325.
+6. Press **Apply**. The form shows what changes.
+7. Press **Change**. The page stays at this row.
+8. For label 325, press **Edit** in its row, and do steps 5 to 7.
 
 ![The change of label 324: three SSM codes get a meaning](pictures/subscribe-change.png)
 
@@ -64,7 +63,7 @@ You should see no error in the bar.
 ## If it does not work
 
 - **The sender is "not on a bus" of the LRU.** The port is not wired. Choose the bus under **Wired to** on the page of the LRU.
-- **The sender arrives at another port.** The need names the port where it reads. Wire that port, or change the port of the need in the description.
+- **The sender arrives at another port.** The list of sources says which port that is. The need names the port where it reads. Wire that port, or change the port of the need in the description.
 - **The LRU has no description,** for example EIS_1. It has no needs. Under **Receives**, tick the message that it reads.
 
 Next page: [Name software variables](software-endpoints.md)

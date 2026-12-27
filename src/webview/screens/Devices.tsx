@@ -173,7 +173,7 @@ function DeviceDetail({ device, instances, port, target, said, onDone }: { devic
           : 'What it is connected to, its ports, what it sends and receives, its power, and the hardware and software it is defined against.'}`}>
           <Editing><button ref={renameButton} type="button" className="btn" aria-expanded={asking === 'rename'} onClick={() => ask('rename')}>Rename {id}</button>
           <button type="button" className="btn" title="Give it other hardware, and see what that does to every connection first" onClick={() => beginReplace(project, { opening, folder: source.folder }, device)}>Replace {id}</button>
-          <button type="button" className="btn" title="Make other LRUs of this kind installations of one interface with it" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices', param: device.uid ?? id }, device.uid)}>Combine {id} with others</button>
+          <button type="button" className="btn" title="Make other LRUs of this kind installations of one description with it" onClick={() => beginCombine(project, { opening, folder: source.folder }, { screen: 'devices', param: device.uid ?? id }, device.uid)}>Combine {id} with others</button>
           <button type="button" className="btn danger" aria-expanded={asking === 'delete'} onClick={() => ask('delete')}>Delete {id}</button></Editing>
         </PageHead>
         <Exchanges device={device} />

@@ -213,7 +213,7 @@ function work(d: InstanceDesign, x: Consolidation, newId: NewId, notes: Note[]):
     if (m.publisher === undefined || !deviceOf(d, m.publisher)) problems.push(`${label} has no publisher. Choose one first.`);
     else if (publishers.has(m.publisher)) problems.push(`${deviceName(d, m.publisher)} publishes two of these messages. Each LRU can publish one of them.`);
     else if (from === to) problems.push(`${label} shares the definition already.`);
-    else if (deviceOf(d, m.publisher)!.interfaceRevision !== undefined) problems.push(`The interface of ${deviceName(d, m.publisher)} says which definition ${label} has. Change the interface, or take it off first.`);
+    else if (deviceOf(d, m.publisher)!.interfaceRevision !== undefined) problems.push(`The description of ${deviceName(d, m.publisher)} says which definition ${label} has. Change the description, or take it off first.`);
     else share(m, from);
     publishers.add(m.publisher);
   }
@@ -235,21 +235,21 @@ function work(d: InstanceDesign, x: Consolidation, newId: NewId, notes: Note[]):
   return { differences, names, problems };
 }
 
-const OTHER_PERMITS = 'Another interface permits that, and the one that they are to share does not.';
+const OTHER_PERMITS = 'Another description permits that, and the one that they are to share does not.';
 /** The values that an LRU has of its own where it follows this definition already, as one whose interface was taken off. */
 export const ownValues = (d: InstanceDesign, m: PublishedMessage, permitted: Setting[]): Difference[] => d.realizations.filter((r) => r.messageId === m.id).flatMap((r) => r.frames.flatMap((f) => setHere(f).flatMap((s) => {
   const outcome = permitted.includes(s) ? 'set here' : 'in the way';
   return fieldsOf(s).filter((k) => f[k] !== undefined).map((k): Difference => ({
     message: m.id, record: f.id, what: k, own: f[k], shared: sharedFrame(d, r, f)?.[k], outcome,
-    text: outcome === 'set here' ? `${f.id} keeps its own ${k}.` : `${f.id} has its own ${s}. The interface that they are to share does not permit that.`,
+    text: outcome === 'set here' ? `${f.id} keeps its own ${k}.` : `${f.id} has its own ${s}. The description that they are to share does not permit that.`,
   }));
 })));
 
 /** What to do so that an LRU may set a value of its own, in words. */
 function whyNot(d: InstanceDesign, id: string, s: Setting, to: DefinitionRevision): string {
   const name = deviceName(d, id);
-  if (deviceOf(d, id)?.typeId === undefined) return `${name} has no LRU type, so no interface can permit it. Choose its hardware first.`;
-  return `No interface for the hardware of ${name} lets an LRU set the ${s} of ${to.name} ${to.label}. Make one, or permit it there.`;
+  if (deviceOf(d, id)?.typeId === undefined) return `${name} has no LRU type, so no description can permit it. Choose its hardware first.`;
+  return `No description for the hardware of ${name} lets an LRU set the ${s} of ${to.name} ${to.label}. Make one, or permit it there.`;
 }
 
 /** Everything that differs, and what would become of it. For the person to see before anything is done. */

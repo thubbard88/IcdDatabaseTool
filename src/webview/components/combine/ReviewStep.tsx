@@ -33,7 +33,7 @@ export function ReviewStep({ d, draft, review: r, accepted, onAccept, onStep }: 
           <RouteChanges changes={r.routes} />
           <p className="as-gap" style={{ fontSize: 13 }}>{r.delays.length ? `${plural(r.delays.length, 'delay')} would change.` : 'No delay changes.'}</p>
         </Panel>
-        <Panel title="Generated interfaces and requirements">
+        <Panel title="Generated descriptions and requirements">
           <ul className="as-list">
             <li>{r.headers.length ? `Different code would be generated for ${list(r.headers)}, because of the names.` : r.headersOf ? `The generated code of their ${plural(r.headersOf, 'bus', 'buses')} stays the same.` : 'No code is generated for their buses.'}</li>
             <Requirements changes={r.requirements} />

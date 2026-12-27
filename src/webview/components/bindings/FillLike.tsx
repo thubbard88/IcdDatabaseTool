@@ -5,6 +5,7 @@ import { rowText } from '../../lib/bindings/rows';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { useShown, what, type FillOf } from './fillParts';
+import { Name } from '../Name';
 
 /** Fill many, from a like LRU: what would be copied and what is left out, before anything changes. */
 export function CopyFrom({ column, device, onDone }: FillOf) {
@@ -35,7 +36,7 @@ export function CopyFrom({ column, device, onDone }: FillOf) {
             <label className="field">In the names, replace<input type="text" className="bd-in" value={find} placeholder="_L_" onChange={(e) => setFind(e.target.value)} /></label>
             <label className="field">with<input type="text" className="bd-in" value={replace} placeholder="_R_" onChange={(e) => setReplace(e.target.value)} /></label>
           </div>
-          <label className="row"><input type="checkbox" checked={otherSource} onChange={(e) => setOtherSource(e.target.checked)} /> Also copy where the same input has another source</label>
+          <label className="row"><input type="checkbox" checked={otherSource} onChange={(e) => setOtherSource(e.target.checked)} /> Also copy where the same need has another source</label>
           <p role="status" style={{ margin: 0 }}>
             {plan.made.length ? `${plural(plan.made.length, 'variable')} to make` : 'Nothing to copy'}{plan.left.length > 0 && `, ${plan.left.length} left out`}.
             {plan.without > 0 && ` ${plural(plan.without, 'other value')} of ${device} without a name: ${like} has nothing to give there.`} Nothing is changed yet.
@@ -62,7 +63,7 @@ export function CopyFrom({ column, device, onDone }: FillOf) {
                   {plan.made.map((x) => (
                     <tr key={x.row.key}>
                       <th scope="row">{rowText(x.row)}{x.where && <div className="muted">{x.where}</div>}</th>
-                      <td><span className="mono">{x.path}</span>{x.path !== x.was && <div className="muted">from {x.was}</div>}</td>
+                      <td><span className="mono"><Name of={x.path} /></span>{x.path !== x.was && <div className="muted">from {x.was}</div>}</td>
                       <td>{what(x)}</td>
                     </tr>
                   ))}

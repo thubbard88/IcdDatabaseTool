@@ -468,7 +468,7 @@ export function recordProblems(d: InstanceDesign): ReferenceProblem[] {
   brought('devices', 'LRU type', (d.deviceTypes ?? []).map((x) => ({ id: x.id, from: x.libraryIds ?? [] })));
   const origins = (xs: { revisions: { id: string; origin?: { id: string } }[] }[]) => xs.flatMap((x) => x.revisions.map((r) => ({ id: r.id, from: r.origin ? [r.origin.id] : [] })));
   brought('messages', 'definition revision', origins(d.definitions));
-  brought('devices', 'interface revision', origins(d.interfaces));
+  brought('devices', 'description revision', origins(d.interfaces));
   const messages = new Map(d.messages.map((m) => [m.id, m]));
   for (const x of d.realizations) {
     // Without the message or its encoding, that is what is reported.

@@ -87,7 +87,7 @@ export function PlacedDrawing({ g, b, frames, captions = [], lines, lit, sent, s
 
       {captions.map((c) => (
         <div key={`${c.subsystem} ${c.x} ${c.y}`} className="topo-head" style={{ ...at(c.x, c.y), height: 20, width: c.w }}>
-          <div className="one" title={c.name}><Go to="topology" target={{ subsystem: c.subsystem }} title={`Show ${c.name} and its neighbours`}>{c.name}</Go></div>
+          <div className="one" title={c.name}><Go to="topology" target={{ subsystem: c.subsystem }} title={`Show ${c.name} and its neighbours`}>{c.name}{c.more && ', continued'}</Go></div>
         </div>
       ))}
 

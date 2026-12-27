@@ -145,7 +145,7 @@ export function propose(files: ReadFile[]): Use[] {
     const fits = SHEETS.filter((s) => !s.since).map((s) => ({ s, use: readAs(grid, from, s.key, undefined, native) })).map(({ s, use }) => {
       const keys = [...Object.values(use.columns), ...openColumns([use], use, grid, native).map((c) => `open ${c.at}`)];
       const [has, needs] = [new Set(keys), s.columns.filter((c) => c.needed)];
-      return { use, all: needs.every((c) => has.has(c.key)), hits: keys.length };
+      return { use, all: needs.every((c) => has.has(c.key)) && !missingColumns(use).length, hits: keys.length };
     }).filter((x) => x.hits >= 2);
     const best = fits.sort((a, b) => Number(b.all) - Number(a.all) || b.hits - a.hits)[0];
     if (!best) return [none];

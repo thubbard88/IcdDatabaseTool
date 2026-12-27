@@ -36,7 +36,7 @@ describe('Add a description', () => {
   it('says for each way in what it brings and needs, and that nothing reads a PDF', () => {
     open(emptyProject(), 'descriptions');
     expect(described('Start with the part and its ports')).toMatch(/PDF or a paper ICD, which nothing reads automatically.*Add word.*Add frame/);
-    expect(described('Start with what it sends and needs')).toMatch(/brings the messages it sends and the inputs it needs/);
+    expect(described('Start with what it sends and needs')).toMatch(/brings the messages it sends and its needs/);
     expect(described('Import package')).toMatch(/Brings one released revision.*needs a library package \(\.icdlib\.json\)/);
     expect(described('Import spreadsheet')).toMatch(/Brings the rows.*needs an \.xlsx workbook or CSV files/);
     const dbc = screen.getByRole('link', { name: 'Import it under Connections' });
@@ -80,12 +80,12 @@ describe('a supplier package', () => {
     open(p, 'descriptions', undefined, { show: 'package' });
     await act(async () => { fireEvent.change(screen.getByLabelText('Library package to import'), { target: { files: [new File([text], 'a.icdlib.json')] } }); await new Promise((r) => setTimeout(r, 30)); });
     const form = screen.getByRole('region', { name: 'Import a library package' });
-    expect(form.textContent).toMatch(/Revision 1\.3 of ADC-500 air data, released 2026-12-24, made from 1\.2\. It sends 1 message and needs no input\./);
+    expect(form.textContent).toMatch(/Revision 1\.3 of ADC-500 air data, released 2026-12-24, made from 1\.2\. It sends 1 message and needs nothing\./);
     const on = within(form).getByRole('group', { name: 'What it depends on' });
     const groups = [...on.querySelectorAll('summary')].map((x) => x.textContent);
     expect(groups).toContain(`${pack!.content.signals.length} signals`);
     expect(groups).toContain('2 message definition revisions');
-    expect(groups).toContain('1 earlier revision of the interface');
+    expect(groups).toContain('1 earlier revision of the description');
     expect(groups.join()).not.toMatch(/not in the file/);
     expect([...on.querySelectorAll('li')]).toHaveLength(pack!.dependencies.length);
     expect(now.project).toBe(p);

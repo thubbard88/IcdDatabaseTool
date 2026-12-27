@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { expectedText } from '../../lib/expected/carriers';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { isOnlyExpected, senderText } from '../../lib/expected/carriers';
 import { limitProblems, limitsText } from '../../lib/expected/limits';
 import { portsFor, newInput } from '../../lib/instances/interfaceEdit';
 import { addInterface, editInterface } from '../../lib/instances/revisions';
@@ -8,6 +8,7 @@ import type { InstanceDesign, InterfaceInput, InterfaceRevision, NewId } from '.
 import { definitionRevision } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { applied, leaving } from '../../lib/openEdits';
+import { fromLink } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
 import type { DeviceType } from '../../model/types';
 import { InputForm, NoPort } from '../instances/InterfaceEditor';
@@ -28,7 +29,7 @@ type Edit = Parameters<InstanceView['run']>[0];
 type Doing = { what: 'form'; at?: string } | { what: 'expect'; port: string; message?: string; n: number } | { what: 'preview'; edit: Edit; said: string };
 
 /** What the unit must receive. A need stands before anything sends it: nothing here asks for a source. */
-export function Needs({ view, revision: r, type }: { view: InstanceView; /** Absent while only the part and its ports are described. */ revision?: InterfaceRevision; type?: DeviceType }) {
+export function Needs({ view, revision: r, type, asked }: { view: InstanceView; /** Absent while only the part and its ports are described. */ revision?: InterfaceRevision; type?: DeviceType; /** A link asks for the form of a new need. */ asked?: boolean }) {
   const { design: d } = view;
   const [doing, setDoing] = useState<Doing>();
   const [failed, setFailed] = useState<string[]>([]);
@@ -58,19 +59,35 @@ export function Needs({ view, revision: r, type }: { view: InstanceView; /** Abs
   // The only port that fits, or the first that nothing is expected at yet.
   const free = enterable.find((p) => !inputs.some((i) => i.ports.includes(p.id))) ?? enterable[0];
   const start = (): Doing => (free ? { what: 'expect', port: free.id, n: 0 } : { what: 'form' });
-  const named = (id: string) => { const x = definitionRevision(d, id); return x ? [`${x.name} ${x.label}`, expectedText(d, id) && 'nobody sends it yet'].filter(Boolean).join(', ') : `${id} (does not exist)`; };
+  const disabled = !working || (typeIds.length > 0 && !receiving.length);
+  // "Add a need" on the page of an LRU leads here. The form opens at once, and takes the focus when it is drawn.
+  const box = useRef<HTMLDivElement>(null);
+  const arriving = useRef(false);
+  useEffect(() => {
+    if (!asked || disabled || !fromLink()) return;
+    arriving.current = true;
+    setDoing(start());
+  }, [asked]);
+  useEffect(() => {
+    if (!arriving.current || !doing) return;
+    arriving.current = false;
+    const form = box.current?.querySelector('form');
+    form?.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true });
+    form?.scrollIntoView?.({ block: 'center' });
+  }, [doing]);
+  const named = (id: string) => { const x = definitionRevision(d, id); return x ? [`${x.name} ${x.label}`, isOnlyExpected(d, id) && senderText(d, id)].filter(Boolean).join(', ') : `${id} (does not exist)`; };
   return (
     <Panel
       title="Needs" note="What it must receive, and at which port. Who sends it comes with the aircraft."
-      actions={<Editing><button type="button" className="btn primary" disabled={!working || (typeIds.length > 0 && !receiving.length)} aria-expanded={adding} aria-describedby={working ? undefined : 'desc-needs-released'} onClick={() => open(adding ? undefined : start())}>Add an input</button></Editing>}
+      actions={<Editing><button type="button" className="btn primary" disabled={disabled} aria-expanded={adding} aria-describedby={working ? undefined : 'desc-needs-released'} onClick={() => open(adding ? undefined : start())}>Add a need</button></Editing>}
     >
-      <div className="stack">
+      <div ref={box} className="stack">
         <p aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
         {typeIds.length > 0 && !receiving.length && <NoPort design={d} typeIds={typeIds} />}
-        {r && !working && <p id="desc-needs-released" className="muted">Revision {r.label} is released, so its inputs are not changed. Make a new revision under Revisions.</p>}
+        {r && !working && <p id="desc-needs-released" className="muted">Revision {r.label} is released, so its needs are not changed. Make a new revision under Revisions.</p>}
         <div className="scroll-x">
           <table className="t" aria-label="Needs" style={{ minWidth: 640 }}>
-            <thead><tr><th scope="col">Input</th><th scope="col">Required or optional</th><th scope="col">Port</th><th scope="col">Message it takes</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
+            <thead><tr><th scope="col">Need</th><th scope="col">Required or optional</th><th scope="col">Port</th><th scope="col">Message it takes</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
             <tbody>
               {inputs.length === 0 && <tr><td colSpan={5} className="muted">It needs nothing yet.</td></tr>}
               {inputs.map((i) => (
@@ -81,8 +98,8 @@ export function Needs({ view, revision: r, type }: { view: InstanceView; /** Abs
                   <td>{list(i.accepts.map(named)) || <span className="warn">No message chosen yet</span>}{limitsText(d.signals, i) && <div className="muted">{limitsText(d.signals, i)}</div>}</td>
                   <td>{working && (
                     <Editing><div className="row">
-                      <button type="button" className="btn" aria-label={`Edit input ${i.name}`} onClick={() => open({ what: 'form', at: i.id })}>Edit</button>
-                      <button type="button" className="btn" aria-label={`Remove input ${i.name}`} onClick={() => leaving(() => { setSaid(''); apply((all) => all.filter((y) => y.id !== i.id), `Removed ${i.name}. Undo brings it back.`); }, NEED_EDIT)}>Remove</button>
+                      <button type="button" className="btn" aria-label={`Edit need ${i.name}`} onClick={() => open({ what: 'form', at: i.id })}>Edit</button>
+                      <button type="button" className="btn" aria-label={`Remove need ${i.name}`} onClick={() => leaving(() => { setSaid(''); apply((all) => all.filter((y) => y.id !== i.id), `Removed ${i.name}. Undo brings it back.`); }, NEED_EDIT)}>Remove</button>
                     </div></Editing>
                   )}</td>
                 </tr>
@@ -115,10 +132,10 @@ function NeedForm({ view, inputs, typeIds, at, onSubmit, onCancel }: { view: Ins
   const { design: d } = view;
   const [x, setX] = useState<InterfaceInput>(() => structuredClone(inputs.find((y) => y.id === at) ?? newInput()));
   const [tried, setTried] = useState(false);
-  const title = at ? 'Edit an input' : 'New input';
+  const title = at ? 'Edit a need' : 'New need';
   useUnapplied('description/need', title, useChanged(x));
   const name = x.name.trim();
-  const problems = !name ? ['Give the input a name.'] : limitProblems(x).length ? limitProblems(x) : inputs.some((y) => y.id !== at && y.name.trim().toLowerCase() === name.toLowerCase()) ? [`There is an input ${name} already.`] : [];
+  const problems = !name ? ['Give the need a name.'] : limitProblems(x).length ? limitProblems(x) : inputs.some((y) => y.id !== at && y.name.trim().toLowerCase() === name.toLowerCase()) ? [`There is a need ${name} already.`] : [];
   const submit = (e: FormEvent) => { e.preventDefault(); setTried(true); if (!problems.length) onSubmit({ ...x, name }); };
   return (
     <form className="callout stack" aria-label={title} noValidate onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}>
@@ -127,7 +144,7 @@ function NeedForm({ view, inputs, typeIds, at, onSubmit, onCancel }: { view: Ins
       {!x.accepts.length && <p className="muted">The message can be chosen later, once it is described.</p>}
       <Problems title="Nothing was changed" problems={tried ? problems : []} />
       <div className="row">
-        <Editing><button type="submit" className="btn primary">{at ? 'Change the input' : 'Add the input'}</button></Editing>
+        <Editing><button type="submit" className="btn primary">{at ? 'Change the need' : 'Add the need'}</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </div>
     </form>

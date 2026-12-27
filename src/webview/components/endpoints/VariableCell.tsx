@@ -9,6 +9,7 @@ import { nameText, type Waiting } from '../../lib/bindings/waiting';
 import type { Project } from '../../model/types';
 import { DraftInput } from '../bindings/DraftInput';
 import { boxAt } from '../bindings/useDrafts';
+import { Breaks } from '../Name';
 import { ClosestNames, missingFrom } from './ClosestNames';
 import { WaitingNames, type ActOnNames } from '../bindings/WaitingNames';
 import { Editing } from '../readOnly/Editing';
@@ -27,9 +28,6 @@ export function notHere(p: Project, target: string, device: string): string | un
   const at = standingAt(p, target, lru?.uid ?? device);
   return at === 'runs' || at === 'unused' ? undefined : `${device} ${NOT_HERE[at]}`;
 }
-
-/** A long name goes on to the next line after a dot or an underscore, and within a word only where that is not enough. */
-const Breaks = ({ of }: { of: string }) => of.split(/(?<=[._])/).map((x, i) => <Fragment key={i}>{i > 0 && <wbr />}{x}</Fragment>);
 
 /** Names that are on no path: which they are, and on demand the paths that each could be for. */
 function Waits({ project, waiting, onAct }: { project: Project; waiting: Waiting[]; onAct: ActOnNames }) {

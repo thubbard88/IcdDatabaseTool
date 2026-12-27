@@ -81,7 +81,7 @@ describe('a message that is the same on the wire', () => {
     expect(findings(p).every((f) => f.level === 'Error' && / does not accept .+; it accepts /.test(f.text))).toBe(true);
     expect(findings(p).length).toBeGreaterThan(0);
     const free = without(p, 'FCC-A');
-    expect(availability(free, 'FCC-A', message(free)).reasons[0].text).toMatch(/^No input of FCC-A accepts AirData 1\.0\. Its interface is/);
+    expect(availability(free, 'FCC-A', message(free)).reasons[0].text).toMatch(/^No need of FCC-A accepts AirData 1\.0\. Its description is/);
   });
   it('is told for each path by what differs there', () => {
     const p = without(expecting(twoPaths(), (c) => { c.encodings[0].frames[0].rateHz = 100; c.encodings[1].frames[0].address = '0x321'; }), 'FCC-A');
@@ -101,7 +101,7 @@ describe('a message that is the same on the wire', () => {
     expect(f.text).toContain('Scale 0.0625 kt per count, expected 0.125 kt per count.');
     expect(f.wire!.rows.filter((x) => !x.same)).toMatchObject([{ label: 'Scale', sent: '0.0625 kt per count', expected: '0.125 kt per count' }]);
     const free = without(p, 'FCC-A');
-    expect(availability(free, 'FCC-A', message(free)).reasons).toMatchObject([{ kind: 'revision', text: expect.stringMatching(/^No input of FCC-A accepts AirData 1\.0: it differs from what Air data/) }]);
+    expect(availability(free, 'FCC-A', message(free)).reasons).toMatchObject([{ kind: 'revision', text: expect.stringMatching(/^No need of FCC-A accepts AirData 1\.0: it differs from what Air data/) }]);
     show(p, 'devices', 'FCC-A', { show: 'receives' });
     const [table] = screen.getAllByRole('table', { name: /sent and expected$/ });
     expect(within(table).getAllByRole('row').slice(1).map((r) => [...r.children].map((c) => c.textContent))).toEqual([['[Calibrated Airspeed] · Scale', '0.0625 kt per count', '0.125 kt per count', 'Mismatch']]);
@@ -201,7 +201,7 @@ describe('an edit of what a sender sends and somebody else expects', () => {
     const set = (label: string, value: string) => fireEvent.change(within(form).getByLabelText(label), { target: { value } });
     set('Label, octal', '310'); set('Rate (Hz)', '50'); set('First data bit', '11'); set('Scale, per count', '1');
     set('Name of the new signal', 'Vertical Speed'); set('Minimum', '0'); set('Maximum', '100');
-    fireEvent.click(within(form).getByRole('button', { name: 'Save word' }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Apply' }));
     const ask = screen.getByRole('region', { name: 'Preview of the change' });
     expect(ask.textContent).toContain('Flight Control Computer expects AirData 1.0 as it is now. This edit changes that too.');
     fireEvent.click(within(ask).getByRole('button', { name: 'Give the sender its own copy' }));

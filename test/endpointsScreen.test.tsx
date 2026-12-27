@@ -40,7 +40,7 @@ describe('Software › Endpoints', () => {
     expect((screen.getByLabelText('Key of new endpoint 2') as HTMLInputElement).value).toBe('sil_whole_aircraft');
     expect((screen.getByLabelText('How new endpoint 2 runs') as HTMLSelectElement).value).toBe('target');
     const from = screen.getByLabelText('Start new endpoint 1 from') as HTMLSelectElement;
-    expect([...from.options].map((o) => o.textContent)).toEqual(['Empty', expect.stringMatching(/^The names of Flight software \(\d+\)$/), expect.stringMatching(/^The names of Simulation \(\d+\)$/)]);
+    expect([...from.options].map((o) => o.textContent)).toEqual(['Empty', expect.stringMatching(/^The names of Flight software \(\d+ variables?\)$/), expect.stringMatching(/^The names of Simulation \(\d+ variables?\)$/)]);
     fireEvent.change(from, { target: { value: 'ICD-TGT-0001' } });
     expect(screen.getByText(/\d+ variables are copied\./)).toBeTruthy();
     expect(now.targets).toBeUndefined();

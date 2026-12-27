@@ -32,7 +32,7 @@ export function Files() {
           <Way title="CAN database" detail="DBC file. Messages and signals of one CAN bus. You see every change before it is applied.">
             <Editing><button type="button" className="btn primary" onClick={() => beginImport(project, at, here)}>Import DBC</button></Editing>
           </Way>
-          <Way title="Interface package" detail="JSON file with one interface and all it needs, from another project or a supplier. You see every change before it is applied.">
+          <Way title="Description package" detail="JSON file with one description and all it needs, from another project or a supplier. You see every change before it is applied.">
             <Go to="descriptions" target={{ show: 'new' }} className="btn">Import it under Descriptions</Go>
           </Way>
           <Way title="Software variables of one LRU" detail="CSV file. You choose it on Signal bindings, and see every change before it is applied.">
@@ -63,7 +63,7 @@ export function Files() {
           <Way title="Simulation file" detail="JSON file for simulation, SIL and HIL, for the whole system or one LRU, from the working copy or a baseline.">
             <Go to="code" target={{ show: 'simulation' }} className="btn">Choose what it holds on Code</Go>
           </Way>
-          <Way title="Interface package" detail="JSON file with one interface and all it needs, for another project.">
+          <Way title="Description package" detail="JSON file with one description and all it needs, for another project.">
             <Go to="descriptions" target={{ tab: 'revisions' }} className="btn">Choose the description under Descriptions</Go>
           </Way>
           <Way title="Software variables of one LRU" detail="CSV file, which can be filled in and imported again.">
@@ -79,7 +79,7 @@ export function Files() {
             <Go to="endpoints" className="btn">Open Endpoints</Go>
           </Way>
           <Way title="All files of a release" detail="A new baseline, with pin lists, requirements, the latency report, and the C and C++ headers that are ready, in one folder. It adds the baseline to the project.">
-            <button type="button" className="btn" disabled={!!source.readOnly && !source.governed} title={source.governed ? undefined : source.readOnly} onClick={() => beginRelease(project, at, here)}>Prepare a release</button>
+            <button type="button" className="btn" disabled={!!source.readOnly && !source.governed} title={source.governed ? undefined : source.readOnly} onClick={() => beginRelease(project, at, here)}>Prepare a baseline release</button>
           </Way>
         </ul>
       </Panel>

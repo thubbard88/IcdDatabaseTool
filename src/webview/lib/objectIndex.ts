@@ -13,7 +13,7 @@ import type { Bus, Message, Project, Requirement, Signal } from '../model/types'
 
 /** Everything in a project that has a place in the workbench, for Find Object and the search box in the bar. Pure: knows nothing of the editor. */
 
-export type Kind = 'LRU' | 'Bus' | 'Message' | 'Signal' | 'Port' | 'Frame' | 'Discrete' | 'Requirement' | 'Definition' | 'Interface' | 'Variable' | 'Simulation signal';
+export type Kind = 'LRU' | 'Bus' | 'Message' | 'Signal' | 'Port' | 'Frame' | 'Discrete' | 'Requirement' | 'Definition' | 'Description' | 'Variable' | 'Simulation signal';
 
 /** Where the workbench shows a record. */
 export interface Place {
@@ -179,7 +179,7 @@ function build(p: Project): ObjectIndex {
     for (const d of p.devices) { const pin = pinOf(d); if (pin) pinned.set(pin, (pinned.get(pin) ?? 0) + 1); }
     const kinds: { kind: Kind; key: 'definition' | 'interface'; screen: string; node: string; all: Revised[]; uses: (id: string) => string }[] = [
       { kind: 'Definition', key: 'definition', screen: 'messages', node: 'definitions/def', all: shared!.definitions, uses: (id: string) => plural(shared!.instances.get(id)?.length ?? 0, 'instance') },
-      { kind: 'Interface', key: 'interface', screen: 'descriptions', node: 'interfaces/ifc', all: shared!.interfaces, uses: (id: string) => plural(pinned.get(id) ?? 0, 'LRU') },
+      { kind: 'Description', key: 'interface', screen: 'descriptions', node: 'interfaces/ifc', all: shared!.interfaces, uses: (id: string) => plural(pinned.get(id) ?? 0, 'LRU') },
     ];
     for (const { kind, key, screen, node, all, uses } of kinds) for (const x of all) {
       const at = `${node}:${x.id}`;

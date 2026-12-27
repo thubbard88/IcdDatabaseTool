@@ -414,7 +414,7 @@ function inputs(p: Project, d: ReplaceDraft, step: StepId): Record<string, strin
     ...(step >= 2 ? { 'the LRU type': d.typeId } : {}),
     // The ports of a new type are what step 2 is for, so only those of a type that exists can change under it.
     ...(step >= 3 || (step === 2 && known) ? { 'the ports of the new hardware': JSON.stringify(type?.ports) } : {}),
-    ...(old && interfaceFit(p, d.old, type) ? { 'the interface of the device': JSON.stringify(interfaceFit(p, d.old, type)) } : {}),
+    ...(old && interfaceFit(p, d.old, type) ? { 'the description of the device': JSON.stringify(interfaceFit(p, d.old, type)) } : {}),
     ...(step === 3 && old ? { 'the connections of the device': JSON.stringify(connectionsOf(p, old).map((c) => [c.key, c.end.type, c.end.role, c.sends, c.receives, busByName(p, c.bus)?.settings])) } : {}),
     ...(step === 4 && old ? { 'the values of the device': JSON.stringify([old.sampling, factRows(p, d).map((x) => x.was)]), 'the connections': JSON.stringify(d.map) } : {}),
   };

@@ -61,7 +61,7 @@ function Workflow() {
   return (
     <Frame
       guide={releaseGuide} states={states} problems={problems} head={HEAD} review={review} made={() => ({ id: label, edits: [] })}
-      act={governed ? undefined : 'release'} applyLabel={governed ? `Release ${label.trim()}` : `Release ${label.trim()} and save`}
+      act={governed ? undefined : 'release'} applyLabel={governed ? `Release baseline ${label.trim()}` : `Release baseline ${label.trim()} and save`}
       server={governed && {
         why: off ?? releaseBlocker(governed),
         send: (done) => {

@@ -561,7 +561,21 @@ try {
     });
     await until('the help beside the workbench', () => now.w.run(`[...document.querySelectorAll('.tabs-container')].filter((t) => t.textContent.includes('ICD Workbench') || t.textContent.includes('Preview')).length === 2`));
     await now.shot('8-help');
-    done('Help opens the first page from the package, with its pictures');
+    // Asked for again, it is the same preview in the same column, whatever has the focus, and never a tab over the workbench.
+    const columns = () => now.w.run(`[...document.querySelectorAll('.tabs-container')].map((c) => [...c.querySelectorAll('.tab')].map((x) => (x.textContent.includes('ICD Workbench') ? 'workbench' : x.textContent.includes('start.md') ? 'help' : x.textContent.trim())).join('+')).join(' | ')`);
+    for (const on of ['', 'ICD Workbench', 'start.md', '']) {
+      if (on) {
+        const { x, y } = await now.w.run(`(() => { const r = [...document.querySelectorAll('.tabs-container .tab')].find((t) => t.textContent.includes('${on}')).getBoundingClientRect(); return { x: r.x + 20, y: r.y + r.height / 2 }; })()`);
+        for (const type of ['mousePressed', 'mouseReleased']) await now.w.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+      }
+      await now.command('ICD Workbench: Help');
+      // A second one would come a moment later.
+      await wait(2000);
+      const seen = await columns();
+      if (seen !== 'workbench | help') throw new Error(`Help asked for again${on && ` from ${on}`} gives the columns ${seen}`);
+    }
+    await now.shot('8-help-again');
+    done('Help opens the first page from the package, with its pictures, and only once');
   }
 } catch (e) {
   console.log('FAIL ' + e.message);

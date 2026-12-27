@@ -128,7 +128,7 @@ export interface WorkingRevision {
   id: string;
   /** "AirData_Status 1.3" */
   name: string;
-  kind: 'Interface' | 'Message definition';
+  kind: 'Description' | 'Message definition';
   installations: number;
   /** Working revisions that this one names, which have to be released before it or with it. */
   needs: string[];
@@ -145,9 +145,9 @@ export function workingRevisions(p: Project): WorkingRevision[] {
   const all = used.map((id): WorkingRevision => {
     const own = interfaceRevision(d, id);
     const r = own ?? definitionRevision(d, id)!;
-    return { id, name: `${r.name} ${r.label}`, kind: own ? 'Interface' : 'Message definition', installations: reachOf(d, id).installations.length, needs: own ? working([...own.outputs.map((o) => o.definition), ...own.inputs.flatMap((i) => i.accepts)]) : [] };
+    return { id, name: `${r.name} ${r.label}`, kind: own ? 'Description' : 'Message definition', installations: reachOf(d, id).installations.length, needs: own ? working([...own.outputs.map((o) => o.definition), ...own.inputs.flatMap((i) => i.accepts)]) : [] };
   });
-  return [...all.filter((x) => x.kind === 'Interface'), ...all.filter((x) => x.kind !== 'Interface').sort((a, b) => b.installations - a.installations)];
+  return [...all.filter((x) => x.kind === 'Description'), ...all.filter((x) => x.kind !== 'Description').sort((a, b) => b.installations - a.installations)];
 }
 
 const STEP_OF: Record<Blocker['kind'], StepId> = { errors: 2, pending: 1, empty: 1, same: 1, approvals: 3 };

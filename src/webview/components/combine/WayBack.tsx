@@ -58,5 +58,5 @@ export function WayBack({ view: { design: d, run }, device, bare = false, said: 
       {said && <p role="status" ref={status} tabIndex={-1} className={said.ok ? 'ok' : 'error'} style={{ marginTop: 8, fontSize: 13 }}>{said.text}</p>}
     </>
   );
-  return bare ? body : <Panel title="Shared interface" className="combine">{body}</Panel>;
+  return bare ? body : <Panel title="Shared description" className="combine">{body}</Panel>;
 }

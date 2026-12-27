@@ -144,7 +144,7 @@ describe('a new revision that one LRU is upgraded to', () => {
     expect(ids.length).toBeGreaterThan(0);
     const { extra, reasons } = coupled(q, ids, 'discard');
     expect(extra.sort()).toEqual(only('devices', 'ADC-C').sort());
-    expect(reasons.join()).toContain(`ADC-C: Refers to interface revision ${sends}, which does not exist.`);
+    expect(reasons.join()).toContain(`ADC-C: Refers to description revision ${sends}, which does not exist.`);
     expect(discardChanges(q, ids)).toBe(q);
     const made = keptDesign(discardChanges(q, [...ids, ...extra]));
     expect(made.devices.find((x) => x.id === adc)!.interfaceRevision).toBe('ICD-IFC-0001-R1');

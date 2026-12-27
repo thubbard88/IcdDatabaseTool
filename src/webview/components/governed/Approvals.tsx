@@ -9,7 +9,7 @@ import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 import { ActButton, ActForm, useActOff, useSaid } from './Act';
 
-/** The approvals of a governed project, on Baselines and in Prepare a release. They are for the committed design, whatever is in the working copy. */
+/** The approvals of a governed project, on Baselines and in Prepare a baseline release. They are for the committed design, whatever is in the working copy. */
 export function Approvals({ g }: { g: Governed }) {
   const { project } = useProject();
   const off = useActOff();

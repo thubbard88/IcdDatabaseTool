@@ -28,10 +28,10 @@ A **description** says what one kind of LRU is: its part number, its ports, what
 2. Beside the port, press **Paste rows**.
 3. In the file, copy the row that begins with "Parameter" and the two rows below it, Pitch Angle and Roll Angle.
 4. Paste them into the large field.
-5. Above the value 15, choose **Data bits**. In this table the column "Bits" is the number of bits, and the program first reads it as bit positions.
+5. Look at the column **Bits in the word**. Both rows should say 14 to 28, sign 29.
 6. In **Name of the new message**, replace the name with `AH4_ATTITUDE`.
 7. In **Subsystem**, choose Navigation.
-8. Press **Save 2 signals**.
+8. Press **Apply 2 signals**.
 
 ![The pasted rows, with a choice above each column that says what it is](pictures/describe-paste-rows.png)
 
@@ -43,7 +43,7 @@ The AH-4 sends one word that is not in the file.
 2. Enter label `332`, rate `50`, first data bit `15` and scale `0.001`. Leave SDI and SSM empty.
 3. Enter the new signal `Lateral Acceleration`, unit `g`, minimum `-4`, maximum `4`.
 4. Open **Requirements (optional)**. Enter required rate `25`, required resolution `0.01`, specified delay `25` and end-to-end limit `100`.
-5. Press **Save word**.
+5. Press **Apply**.
 6. Press **Save** at the top.
 
 You should see three words, 0324, 0325 and 0332, and **Nothing missing**.
@@ -52,13 +52,14 @@ You should see three words, 0324, 0325 and 0332, and **Nothing missing**.
 
 ## Other ways in
 
+- **The whole file of the supplier:** press **Import spreadsheet** and choose it. The first step says where each column goes. Choose the port and press **Open in Paste rows**. **Continue without the words** reads the signals only.
 - **A workbook with LRUs, messages and signals:** press **Import spreadsheet**. See [Spreadsheets](../spreadsheet.md).
 - **A DBC file:** press **Aircraft**, **Connections**, then **Import DBC**. Its nodes become LRUs in the aircraft, not descriptions. See [DBC files](../dbc.md).
 
 ## If it does not work
 
-- **"A number ends at bit 28."** A column is read as the wrong thing. Look at the choice above "Bits" and "First bit".
-- **"Discard the edits?"** You leave a form that is not saved yet. Press **Keep editing**, and then the button that saves the form.
-- **The signal has no delay requirement later.** Enter the requirements before you commit. After a commit, a signal that others use is replaced and not edited.
+- **"A number ends at bit 28."** A column is read as the wrong thing. Look at the choices above the columns with the bits. Where the program is not sure, it asks you whether a column is a number of bits or a position.
+- **"Discard the edits?"** You leave a form that is not saved yet. Press **Keep editing**, and then **Apply**.
+- **The signal has no delay requirement later.** Enter the requirements before you commit. After a commit, a new signal takes the place of the old one. The form lists what goes to the new signal, also the names in software, before you apply it.
 
 Next page: [Install and connect](install-and-connect.md)

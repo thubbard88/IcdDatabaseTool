@@ -357,7 +357,7 @@ describe('filters and ports', () => {
     expect(panel.getByText(/FCC-A CAN1 can only transmit/)).toBeTruthy();
     fireEvent.click(panel.getAllByRole('link', { name: 'Port FCC-A CAN1' })[0]);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('FCC-A');
-    expect(within(screen.getByRole('table', { name: 'Interfaces of FCC-A' })).getByRole('rowheader', { name: /CAN1/ }).closest('tr')!.className).toBe('selected');
+    expect(within(screen.getByRole('table', { name: 'Ports of FCC-A' })).getByRole('rowheader', { name: /CAN1/ }).closest('tr')!.className).toBe('selected');
     expect(store.project.devices).toBe(q.devices);
   });
 });

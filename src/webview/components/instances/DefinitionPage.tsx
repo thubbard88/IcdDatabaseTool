@@ -57,6 +57,18 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
   const [open, setOpen] = useState<{ what: 'all' | 'one' | 'move' | 'frame'; id: string }>();
   const [said, setSaid] = useDone();
   const line = useRef<HTMLParagraphElement>(null);
+  /** What a change of one word says, under the table that it was made from. */
+  const [saidWord, setSaidWord] = useDone();
+  const what = useRef<HTMLDivElement>(null);
+  /** The name of the Edit button that a form of one word was opened by. It gets the focus again, in view, when the form goes. */
+  const back = useRef<string>(undefined);
+  useEffect(() => {
+    if (!back.current) return;
+    const edit = [...what.current?.querySelectorAll<HTMLElement>('[data-word]') ?? []].find((x) => x.getAttribute('aria-label') === back.current);
+    back.current = undefined;
+    edit?.focus({ preventScroll: true });
+    edit?.scrollIntoView?.({ block: 'center' });
+  });
   const asked = d.messages.find((m) => m.id === messageId)?.definition;
   const r = revisions.find((x) => x.id === (onRevision ? revisionId : picked)) ?? revisions.find((x) => x.id === asked) ?? revisions[revisions.length - 1];
   const missing = r && askedField(d, r, link, project);
@@ -74,7 +86,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
   // The revision on show if somebody can still move there, and otherwise the newest.
   const moveTo = all.some((m) => !byInterface(d, m) && m.definition !== r.id) ? r.id : revisions[revisions.length - 1].id;
   const guide = () => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'messages', target: { definition: definition.id, revision: r.id } }, { definition: definition.id, to: r.id });
-  const select = (id: string) => { if (id !== r.id) (onRevision ?? setPicked)(id); setOpen(undefined); setSaid(''); };
+  const select = (id: string) => { if (id !== r.id) (onRevision ?? setPicked)(id); setOpen(undefined); setSaid(''); setSaidWord(''); };
   const uses = (x: AnyRevision) => {
     const who = d.messages.filter((m) => m.definition === x.id).map((m) => nameOf(d, m));
     const interfaces = d.interfaces.flatMap((i) => i.revisions).filter((i) => i.outputs.some((o) => o.definition === x.id) || i.inputs.some((y) => y.accepts.includes(x.id))).map((i) => `${i.name} ${i.label}`);
@@ -86,6 +98,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
   const editing = open?.what === 'all' && open.id === r.id && r.state === 'working';
   const expected = expectedText(d, r.id);
   const packed = open?.what === 'frame' ? packedAt(project, r, open.id) : undefined;
+  const editName = () => what.current?.querySelector(`[data-word="${open?.id}"]`)?.getAttribute('aria-label') ?? undefined;
   return (
     <div className="stack definition-page">
       <div>
@@ -95,12 +108,9 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
       </div>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       {missing && !missing.box && <p ref={note} tabIndex={-1} className="callout warn" role="status">{missing.said}</p>}
-      <Panel title="Revisions" note={plural(revisions.length, 'revision')} actions={!adoptionOf(d, r.id) && upgradable(d).includes(definition) && <Editing><button type="button" className="btn" title="A new revision, the interfaces and the LRUs, as one edit" onClick={guide}>Upgrade step by step</button></Editing>}>
+      <Panel title="Revisions" note={plural(revisions.length, 'revision')} actions={!adoptionOf(d, r.id) && upgradable(d).includes(definition) && <Editing><button type="button" className="btn" title="A new revision, the descriptions and the LRUs, as one edit" onClick={guide}>Change message step by step</button></Editing>}>
         {!adoptionOf(d, r.id) && upgradable(d).includes(definition) && r.state === 'working' && (
-          <Editing><div className="row">
-            <p>{r.label} is not released, so Upgrade step by step changes it as it is. It makes a new revision only of what is released.</p>
-            <button type="button" className="btn" onClick={(e) => e.currentTarget.closest('section')?.querySelector<HTMLButtonElement>(`table [aria-label="Release ${r.label}"]`)?.click()}>First release {r.label}</button>
-          </div></Editing>
+          <Editing><p>{r.label} is not released, so Change message step by step changes it as it is. It makes a new revision only of what is released. To release it first, press Release revision {r.label}.</p></Editing>
         )}
         <Revisions view={view} owner={definition} selected={r.id} onSelect={(id) => leave(() => select(id))} onEdit={(id) => { if (!editing || id !== r.id) leave(() => { select(id); setOpen({ what: 'all', id }); }); }} onGone={onGone} uses={uses} />
       </Panel>
@@ -109,13 +119,17 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
         title={`What ${r.name} ${r.label} is`} note={<RevisionState revision={r} />}
         actions={r.state === 'working' && !editing && <Editing><button type="button" className="btn" onClick={() => leave(() => { setSaid(''); setOpen({ what: 'all', id: r.id }); })}>{installed.length > 1 ? `Edit for all ${installed.length}` : 'Edit'}</button></Editing>}
       >
+        <div ref={what}>
         {editing
           ? <DefinitionForm key={`${r.id} ${missing?.box ?? ''}`} view={view} revision={r} installations={installed.length} arrive={missing?.box && boxOf(...missing.box)} onClose={() => setOpen(undefined)} onDone={(text) => { setOpen(undefined); setSaid(text); line.current?.focus(); }} />
-          : <Content d={d} revision={r} onEdit={r.state === 'working' || r === revisions.at(-1) ? { can: (e) => !!portFor(project, r, e), open: (id) => leave(() => { setSaid(''); setOpen({ what: 'frame', id }); }) } : undefined} />}
-        {packed && <EditPacked key={open!.id} view={view} at={packed.at} name={packed.name} onClose={() => setOpen(undefined)} onDone={({ said: text, design }) => {
+          : <Content d={d} revision={r} onEdit={r.state === 'working' || r === revisions.at(-1) ? { can: (e) => !!portFor(project, r, e), open: (id) => leave(() => { setSaid(''); setSaidWord(''); setOpen({ what: 'frame', id }); }) } : undefined} />}
+        </div>
+        <p aria-live="polite" className={saidWord ? 'ok' : 'sr-only'}>{saidWord}</p>
+        {packed && <EditPacked key={open!.id} view={view} at={packed.at} name={packed.name} onClose={() => { back.current = editName(); setOpen(undefined); }} onDone={({ said: text, design }) => {
+          back.current = editName();
           const now = design.definitions.find((x) => x.id === definition.id)!.revisions.at(-1)!;
           if (r.state === 'released') select(now.id);
-          setOpen(undefined); setSaid(r.state === 'released' ? `${text} It is in the new revision ${now.label}, which no LRU sends yet.` : text); line.current?.focus();
+          setOpen(undefined); setSaidWord(r.state === 'released' ? `${text} It is in the new revision ${now.label}, which no LRU sends yet.` : text);
         }} />}
       </Panel>
       <Panel
@@ -123,7 +137,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
         actions={revisions.length > 1 && all.some((m) => !byInterface(d, m)) && <Editing><button type="button" className="btn" aria-expanded={open?.what === 'move'} onClick={() => leave(() => { setSaid(''); setOpen(open?.what === 'move' ? undefined : { what: 'move', id: r.id }); })}>Move to another revision</button></Editing>}
       >
         {open?.what === 'move' && <MoveReview view={view} definition={definition} to={moveTo} onCancel={() => setOpen(undefined)} onDone={(text, id) => { select(id); setOpen(undefined); setSaid(text); line.current?.focus(); }} />}
-        {behind.length > 0 && <p className="muted">{list(behind.map((m) => nameOf(d, m)))} can send a newer revision, by a revision of {behind.length === 1 ? 'its interface. Upgrade it' : 'their interfaces. Upgrade them'} on <Go to="devices">Installed LRUs</Go>.</p>}
+        {behind.length > 0 && <p className="muted">{list(behind.map((m) => nameOf(d, m)))} can send a newer revision, by a revision of {behind.length === 1 ? 'its description. Upgrade it' : 'their descriptions. Upgrade them'} on <Go to="devices">Installed LRUs</Go>.</p>}
         {!installed.length ? <p className="muted">{expected ? `${capital(expected)}.` : 'No LRU sends this revision.'}</p> : (
           <Installations project={view.project} d={d} revision={r} installed={installed} selected={messageId} open={open?.what === 'one' ? open.id : undefined} onInstance={onInstance} onSet={(id) => leave(() => { setSaid(''); setOpen(open?.what === 'one' && open.id === id ? undefined : { what: 'one', id }); })} />
         )}
@@ -185,7 +199,7 @@ function Content({ d, revision: r, onEdit }: { d: InstanceDesign; revision: Defi
                     <td>{f.rateHz} Hz</td>
                     <td>{f.payloadBytes === undefined ? '—' : plural(f.payloadBytes, 'byte')}</td>
                     <td>{f.layout ? 'Defined' : <span className="warn">Not defined</span>}</td>
-                    {onEdit && <td>{onEdit.can(e) && <Editing><button type="button" className="btn inst-small" aria-label={`Edit ${frameName(bus, f) || frameAddress(bus, f) || f.id} of ${e.name ?? bus?.protocol ?? e.id}`} onClick={() => onEdit.open(f.id)}>Edit</button></Editing>}</td>}
+                    {onEdit && <td>{onEdit.can(e) && <Editing><button type="button" className="btn inst-small" data-word={f.id} aria-label={`Edit ${frameName(bus, f) || frameAddress(bus, f) || f.id} of ${e.name ?? bus?.protocol ?? e.id}`} onClick={() => onEdit.open(f.id)}>Edit</button></Editing>}</td>}
                   </tr>
                 ));
               })}

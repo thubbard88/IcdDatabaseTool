@@ -296,7 +296,7 @@ export function sidebarTree(stored: Project | undefined, extras: Extras = {}): N
   const devices = section('devices', 'LRUs', p.devices.length, () => p.devices.map(deviceDraft), 'device');
   const buses = section('buses', 'Buses', p.buses.length, () => p.buses.map(busDraft), 'bus');
   const definitions = shared ? [section('definitions', 'Message definitions', shared.definitions.length, () => shared.definitions.map(definitionDraft), 'definition')] : [];
-  const interfaces = shared ? [section('interfaces', 'Interfaces', shared.interfaces.length, () => shared.interfaces.map(interfaceDraft), 'interface')] : [];
+  const interfaces = shared ? [section('interfaces', 'Descriptions', shared.interfaces.length, () => shared.interfaces.map(interfaceDraft), 'interface')] : [];
   const total = found && (found.total.errors || found.total.warnings) ? found.total : undefined;
 
   return [

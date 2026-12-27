@@ -1,6 +1,9 @@
-import { definitionRevision, interfaceRevision } from '../instances/values';
+import { definitionRevision, deviceName, interfaceRevision } from '../instances/values';
 import type { InstanceDesign, InterfaceInput, InterfaceOutput, InterfaceRevision } from '../instances/types';
 import { readNumber, type Problems } from '../newSignal';
+import { once } from '../once';
+import { list } from '../routing';
+import { acceptsMessage, lookupOf } from './source';
 import { titled } from './title';
 
 /**
@@ -21,12 +24,37 @@ export function isOnlyExpected(d: Shelf, revision: string): boolean {
   const interfaces = d.interfaces.flatMap((x) => x.revisions);
   return interfaces.some((r) => r.inputs.some((i) => i.accepts.some((id) => all.has(id)))) && !interfaces.some((r) => r.outputs.some((o) => all.has(o.definition))) && !d.messages.some((m) => all.has(m.definition));
 }
+/** What an LRU sends that fits a definition field by field, although it is another one. */
+export interface SentAs { sender: string; message: string }
+const fitting = once((d: InstanceDesign) => ({ look: lookupOf(d), known: new Map<string, SentAs[]>() }));
+/** Who sends the same on the wire as this revision, by the rule by which an input that names it takes a source. */
+export function sentAs(d: InstanceDesign, revision: string): SentAs[] {
+  const { look, known } = fitting(d);
+  const had = known.get(revision);
+  if (had) return had;
+  const wanted = new Set(look.revision(revision)?.signalIds);
+  // Each input that names it is asked about this one alone: what else it reads says nothing of this message.
+  const inputs = d.interfaces.flatMap((x) => x.revisions).flatMap((r) => r.inputs).filter((i) => i.accepts.includes(revision)).map((i) => ({ ...i, accepts: [revision] }));
+  const out = d.messages.flatMap((m): SentAs[] => {
+    const own = look.revision(m.definition);
+    if (m.publisher === undefined || !own?.signalIds.some((id) => wanted.has(id)) || !inputs.some((i) => acceptsMessage(d, i, undefined, m.id, look))) return [];
+    return [{ sender: deviceName(d, m.publisher), message: own.name }];
+  });
+  known.set(revision, out);
+  return out;
+}
+/** "AHRS-1 sends what fits, as AH3_ATTITUDE" or "nobody sends it yet". */
+export function senderText(d: InstanceDesign, revision: string): string {
+  const all = sentAs(d, revision);
+  if (!all.length) return 'nobody sends it yet';
+  return [...new Set(all.map((x) => x.message))].map((message) => { const by = [...new Set(all.filter((x) => x.message === message).map((x) => x.sender))]; return `${list(by)} ${by.length === 1 ? 'sends' : 'send'} what fits, as ${message}`; }).join('; ');
+}
 /** "expected by Radio altimeter, nobody sends it yet". Undefined for a message that somebody sends, or that nobody expects. */
-export function expectedText(d: Shelf & Pick<InstanceDesign, 'deviceTypes'>, revision: string): string | undefined {
+export function expectedText(d: InstanceDesign, revision: string): string | undefined {
   if (!isOnlyExpected(d, revision)) return undefined;
   const all = new Set(d.definitions.find((x) => x.revisions.some((r) => r.id === revision))!.revisions.map((r) => r.id));
   const by = [...new Set(d.interfaces.filter((x) => x.revisions.some((r) => r.inputs.some((i) => i.accepts.some((id) => all.has(id))))).map((x) => titled(d, x.revisions.at(-1)!)))];
-  return `expected by ${by.join(' and ')}, nobody sends it yet`;
+  return `expected by ${by.join(' and ')}, ${senderText(d, revision)}`;
 }
 
 /** One that another description expects as well is not added to from here. */
@@ -45,7 +73,7 @@ export function expectsProblems(d: InstanceDesign, place: At, out: Problems): vo
   const x = place.expects;
   if (!x) return;
   const name = x.name.trim().toLowerCase();
-  if (name && place.revisionId && interfaceRevision(d, place.revisionId)?.inputs.some((i) => i.name.trim().toLowerCase() === name)) out.inputName = `There is an input ${x.name.trim()} already.`;
+  if (name && place.revisionId && interfaceRevision(d, place.revisionId)?.inputs.some((i) => i.name.trim().toLowerCase() === name)) out.inputName = `There is a need ${x.name.trim()} already.`;
   for (const [key, field] of [['minRate', 'minRate'], ['timeout', 'timeout']] as const) if (x[key].trim() && !((readNumber(x[key]) ?? 0) > 0)) out[field] = 'Enter a number above zero.';
 }
 /** The input that a new message is expected at. */

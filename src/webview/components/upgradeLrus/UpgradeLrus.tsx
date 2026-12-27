@@ -23,8 +23,8 @@ import { KeyValue, Panel } from '../ui';
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
   1: ['Say what changes', 'One message, for all LRUs that send it. A released revision stays as it is, and the change goes into a new one.'],
-  2: ['Let the interfaces send and accept it', 'What is proposed fits. Receivers accept the new revision besides the old one, so they can move first.'],
-  3: ['Choose the LRUs', 'Those that you tick move to the new revision of their interface. The others stay as they are.'],
+  2: ['Let the descriptions send and accept it', 'What is proposed fits. Receivers accept the new revision besides the old one, so they can move first.'],
+  3: ['Choose the LRUs', 'Those that you tick move to the new revision of their description. The others stay as they are.'],
   4: ['Review and apply', 'What changes for each LRU, on each bus and in the findings.'],
 };
 
@@ -155,8 +155,8 @@ function InterfacesStep({ plan, edit, problems }: StepProps) {
         );
       })}
       {ready.length > 0 && <p>{list(ready)} {ready.length === 1 ? 'is' : 'are'} ready as {ready.length === 1 ? 'it is' : 'they are'}.</p>}
-      {!parties.length && <p>No interface has to change, and no LRU has to move.</p>}
-      {free.length > 0 && <p className="callout">{list(free)} {free.length === 1 ? 'sends it and has' : 'send it and have'} no interface, so {free.length === 1 ? 'it is' : 'they are'} not part of this. Afterwards, use Move to another revision on the page of the message.</p>}
+      {!parties.length && <p>No description has to change, and no LRU has to move.</p>}
+      {free.length > 0 && <p className="callout">{list(free)} {free.length === 1 ? 'sends it and has' : 'send it and have'} no description, so {free.length === 1 ? 'it is' : 'they are'} not part of this. Afterwards, use Move to another revision on the page of the message.</p>}
     </div>
   );
 }
@@ -186,7 +186,7 @@ function LrusStep({ plan, draft, edit, problems }: StepProps) {
             {movable.map((id) => (
               <div key={id}>
                 <Check field={`lru-${id}`} checked={draft.on.includes(id)} onChange={(on) => tick(id, on)} problems={problems}>{deviceName(d, id)} <span className="muted">on {interfaceRevision(d, d.devices.find((x) => x.id === id)?.interfaceRevision)?.label}</span></Check>
-                <span className="muted">Affects {plural(reach.get(id)?.receivers ?? 0, 'receiver')}, {plural(reach.get(id)?.names ?? 0, 'name')}</span>
+                <span className="muted">Affects {plural(reach.get(id)?.receivers ?? 0, 'receiver')}. {plural(reach.get(id)?.names ?? 0, 'name')} at {deviceName(d, id)} itself.</span>
               </div>
             ))}
           </div>
@@ -250,7 +250,7 @@ function Done() {
       <Panel title="What was done"><KeyValue rows={[['Sent by', list(senders.map((m) => messageLabel(d, m))) || 'Nobody yet'], ['State', r.state === 'working' ? 'Working' : 'Released']]} /></Panel>
       {working.length > 0 && (
         <Panel title="Release comes later">
-          <p>Nothing was released. When all is well in Checks, release the revisions of the interfaces. That releases the message as well, and is final.</p>
+          <p>Nothing was released. When all is well in Checks, release the revisions of the descriptions. That releases the message as well, and is final.</p>
           <div className="row as-gap">{working.map(({ owner: x, revision: y }) => <button key={y.id} type="button" className="btn" onClick={() => open(() => navigate('descriptions', undefined, { interface: x.id, revision: y.id }))}>Open {y.name} {y.label}</button>)}</div>
         </Panel>
       )}

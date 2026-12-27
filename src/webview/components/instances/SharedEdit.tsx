@@ -9,7 +9,7 @@ import { useOutcome } from '../../model/analysis';
 import { projectWith } from '../../lib/editRecords';
 import type { Project } from '../../model/types';
 import { alsoExpected, describedIn, forSenderOnly } from '../../lib/expected/ownCopy';
-import { followText, receiversAfter, wireChanges } from '../../lib/expected/wireChanges';
+import { followText, receiversAfter, replacedSignals, wireChanges } from '../../lib/expected/wireChanges';
 import { AlsoExpected, OWN_COPY } from './AlsoExpected';
 import { Findings } from './Findings';
 import { Touched } from './Touched';
@@ -22,6 +22,7 @@ export function SharedReach({ before, after, revisionIds, notes = [], outcome, p
   const p = useMemo(() => sharedPreview(before, after, revisionIds), [before, after, revisionIds]);
   const wire = useMemo(() => wireChanges(before, after), [before, after]);
   const shared = useMemo(() => describedIn(before, after), [before, after]);
+  const replaced = useMemo(() => replacedSignals(before, after).size, [before, after]);
   const receivers = useMemo(() => receiversAfter(before, after), [before, after]);
   const busName = (id: string) => after.buses.find((b) => b.id === id)?.name ?? id;
   return (
@@ -36,6 +37,7 @@ export function SharedReach({ before, after, revisionIds, notes = [], outcome, p
           </table>
         </div>
       )}
+      {replaced > 0 && !receivers.refuse.length && <p>The new {replaced === 1 ? 'signal takes' : 'signals take'} the place of the old {replaced === 1 ? 'one' : 'ones'} at the sender and in what the receivers expect, so no receiver loses {replaced === 1 ? 'it' : 'them'}.</p>}
       {receivers.refuse.map((x) => <p key={x} className="warn">{x}</p>)}
       {receivers.follow.length > 0 && <p>{followText(receivers.follow)}</p>}
       {p.rows.length > 0 && (

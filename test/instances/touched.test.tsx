@@ -99,7 +99,7 @@ describe('what an upgrade touches', () => {
   it('names the subscriptions that would no longer be available, by the rule that decides it', () => {
     const { p, own } = revised({ accepted: false });
     const fcc = touchedBy(p, take(p, own, 'ADAHRS-L'), [idOf(p, 'ADAHRS-L')]).find((x) => x.name === 'FCC-A')!;
-    expect(fcc.unavailable).toEqual([expect.stringContaining('No input of FCC-A accepts AirData 1.1')]);
+    expect(fcc.unavailable).toEqual([expect.stringContaining('No need of FCC-A accepts AirData 1.1')]);
   });
 
   it('names the bindings that would be set aside', () => {
@@ -126,8 +126,8 @@ describe('two revisions side by side', () => {
     const { revisions, meaning, packing } = compareRevisions(d, a, b);
     expect(revisions).toEqual(['AirData 1.0 becomes AirData 1.1.']);
     expect(meaning).toEqual([]);
-    expect(packing).toContain('AirData, ARINC 429, word 206: rate 50 Hz becomes 25 Hz.');
-    expect(packing).toContain('AirData, ARINC 429, word 270: [Pitot Heat On] has no bits any more.');
+    expect(packing).toContain('AirData, ARINC 429, label 206: rate 50 Hz becomes 25 Hz.');
+    expect(packing).toContain('AirData, ARINC 429, label 270: [Pitot Heat On] has no bits any more.');
   });
 });
 

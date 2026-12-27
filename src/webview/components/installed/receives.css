@@ -13,7 +13,8 @@
 .rcv-table .btn.rcv-signals { white-space: normal; text-align: left; border: 0; background: transparent; padding: 2px 0; min-height: 0; font-weight: 400; font-size: 13px; align-items: flex-start; }
 .rcv-acts { flex-wrap: nowrap; justify-content: flex-end; gap: 6px; }
 .rcv-acts .btn { min-height: 28px; padding: 3px 10px; }
-.rcv-table select { max-width: 100%; }
+/* The longest of its options would else make the table wider than its card. */
+.rcv-table select { width: 0; min-width: 100%; max-width: 100%; }
 @container (max-width: 699px) {
   .rcv-table > table, .rcv-table > table > tbody { display: block; }
   .rcv-table > table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

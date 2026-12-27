@@ -374,8 +374,8 @@ function revisionReason(p: Project, m: Message, d: Device, path?: string): Reaso
   if (!definition || !own || own.inputs.some((i) => verdictIn(p, i, d, m.id).accepted)) return [];
   const revision = records(p).revisions.get(definition);
   const wire = wireAt(p, d.id, m.id, undefined, path);
-  const not = `No input of ${d.id} accepts ${revision ? `${revision.name} ${revision.label}` : m.name}`;
-  const its = `${not}. Its interface is ${own.name} ${own.label}`;
+  const not = `No need of ${d.id} accepts ${revision ? `${revision.name} ${revision.label}` : m.name}`;
+  const its = `${not}. Its description is ${own.name} ${own.label}`;
   if (differs(wire)) return [{ kind: 'revision', text: wire.rows.some(isMismatch) ? `${not}: ${differsFrom(wire)}` : `${its}, and ${differsFrom(wire)}`, at: wire.expected, wire }];
   return [{ kind: 'revision', text: `${its}.`, at: { screen: 'descriptions', target: { interface: owner!.id, revision: own.id, tab: 'needs' } } }];
 }

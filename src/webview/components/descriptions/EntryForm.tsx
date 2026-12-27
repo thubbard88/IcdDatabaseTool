@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { unedited } from '../../lib/savedAs';
 import { reachedBy, type Packed } from '../../lib/descriptions/repack';
 import { created, type MessagePick, type Place, type WordDraft } from '../../lib/descriptions/entry';
 import type { FrameDraft } from '../../lib/descriptions/frameEntry';
@@ -27,7 +28,7 @@ export interface Kept { word?: Partial<WordDraft>; /** Whether that word held a 
 /** The same fields put to another use: another title, another button, and another edit for what is typed. */
 export interface EntryAs<T> {
   title?: string; note?: string;
-  /** The text of the save button. With it there is no "Save and add another". */
+  /** The text of the button that applies. With it there is no "Apply and add another". */
   save?: string;
   enter?: (d: InstanceDesign, newId: NewId, typed: T) => { problems: FieldProblems; result: Edited };
 }
@@ -36,7 +37,7 @@ export interface EntryProps {
   view: InstanceView; place: Place;
   /** InterfaceOutput.id to begin with: the message of the one before. */
   message?: string;
-  /** What the form before had that the next one keeps (Save and add another). */
+  /** What the form before had that the next one keeps (Apply and add another). */
   keep?: Kept;
   /** What a duplicate or a change begins with, and what is said of it. */
   copy?: { word?: Partial<WordDraft>; frame?: Partial<FrameDraft>; note?: string };
@@ -77,7 +78,7 @@ export function firstMessage({ view: { design: d, project }, place, message, wit
  */
 export function EntryForm({ view, place, copy, edits, onAdded, onClose, within, head, foot, title: sends, note: said, what, pick, onPick, typed, check, edit: make, about, footnote, save, keep, children }: EntryProps & {
   title: string; note: string;
-  /** Text of the save button in place of "Save word". */
+  /** Text of the button in place of "Apply". */
   save?: string;
   /** "label 206", "frame 0x18F" */
   what: string;
@@ -113,7 +114,7 @@ export function EntryForm({ view, place, copy, edits, onAdded, onClose, within, 
   const installed = d.devices.some((y) => y.interfaceRevision !== undefined && y.interfaceRevision === place.revisionId);
   /** The revision whose change is looked over first. */
   const reached = !complete ? undefined : edits ? reachedBy(d, tryOut.result.design, edits) : installed || alsoExpected(d, tryOut.result.design).length ? place.revisionId : undefined;
-  /** The boxes that are wrong, as the line at Save names them. */
+  /** The boxes that are wrong, as the line at Apply names them. */
   const [open, setOpen] = useState<{ name: string; box: HTMLElement }[]>([]);
   useLayoutEffect(() => {
     const boxes = tried ? [...(form.current?.querySelectorAll<HTMLElement>('[aria-invalid="true"]') ?? [])] : [];
@@ -140,7 +141,7 @@ export function EntryForm({ view, place, copy, edits, onAdded, onClose, within, 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (edits && !changed) return onClose();
-    // Enter in a box is Save.
+    // Enter in a box is Apply.
     const another = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'another';
     setTried((n) => n + 1);
     if (Object.keys(tryOut.problems).length || tryOut.result.problems.length) return;
@@ -164,16 +165,16 @@ export function EntryForm({ view, place, copy, edits, onAdded, onClose, within, 
         <p className="muted">Nothing is put on a bus.{footnote}</p>
       </div>}
       {/* A change of the project takes it back too: the edit was made for the signals that were there. */}
-      {preview?.of === now && preview.at === project && reached !== undefined && <SharedEdit view={view} revisionId={reached} edit={preview.edit} onCancel={() => setPreview(undefined)} onApplied={(result) => done(result, preview.another)} />}
+      {preview?.of === now && unedited(preview.at, project) && reached !== undefined && <SharedEdit view={view} revisionId={reached} edit={preview.edit} onCancel={() => setPreview(undefined)} onApplied={(result) => done(result, preview.another)} />}
       <Problems title="Nothing was changed" problems={failed?.of === now ? failed.why : []} />
       {(open.length > 0 || other) && (
         <p className="error" role="status">
-          Not saved. {other || <>To mend: {open.map((x, i) => <Fragment key={i}>{i > 0 && ', '}<button type="button" className="sig-link" onClick={() => x.box.focus()}>{x.name}</button></Fragment>)}</>}
+          Not applied. {other || <>To mend: {open.map((x, i) => <Fragment key={i}>{i > 0 && ', '}<button type="button" className="sig-link" onClick={() => x.box.focus()}>{x.name}</button></Fragment>)}</>}
         </p>
       )}
       <div className="row">
-        <Editing><button type="submit" className="btn primary" disabled={within?.blocked}>{within?.save ?? save ?? `Save ${place.expects ? 'input' : about}`}</button>
-        {!within && !save && <button type="submit" className="btn" value="another">Save and add another</button>}</Editing>
+        <Editing><button type="submit" className="btn primary" disabled={within?.blocked}>{within?.save ?? save ?? 'Apply'}</button>
+        {!within && !save && <button type="submit" className="btn" value="another">Apply and add another</button>}</Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>
     </form>

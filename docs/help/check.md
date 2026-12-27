@@ -40,10 +40,10 @@ The same page compares rate, resolution and range with what is required.
 ![The delay now, over the limit, and with the trial value, under it](pictures/check-candidate.png)
 
 4. Press **Preview changes**. The page shows what else PFD-1 reads at this rate.
-5. Press **Apply**.
+5. Press **Apply**. On **Timing** you should see that the delay is now 76.1 ms, and 23.9 ms are left.
 6. Press **Back to Checks** at the top.
 
-You should see 0 open errors. The delay is now 76.1 ms, and 23.9 ms are left.
+You should see 0 open errors. **End to end** shows the same 76.1 ms.
 
 In a real project, first ask the maker of the display if it can read at 20 Hz. An error stops a release. A warning does not, but somebody should look at it.
 
@@ -61,7 +61,7 @@ The warning leaves the open list. The reason is kept, and it is recorded in a re
 
 - **The result is "Unassessed".** Something is missing, so nobody can tell. This is not a pass. The page names what is missing, with a link to the place where you enter it. Most signals of the sample are like this: they have no specified delay and no end-to-end limit.
 - **An error does not go away.** Open the row again and read the problem. For a missing source, look first if the port is wired.
-- **"3 of 14 signals are not mapped to software."** This warning means the flight software. See [Name software variables](software-endpoints.md).
+- **"3 of 14 signals are not mapped to Flight software."** This warning is about Flight software only, also when SIL is full. Press **Open** to fill it. See [Name software variables](software-endpoints.md).
 
 [Analyses](../analysis.md) says how each number is calculated.
 

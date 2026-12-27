@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { applyImport, importProblems, importStates, planOf, reviewImport, type SheetDraft, type StepId } from '../../lib/sheets/draft';
+import { labelSheetsOf } from '../../lib/sheets/labelSheet';
+import { applyImport, filesOf, importProblems, importStates, planOf, reviewImport, type SheetDraft, type StepId } from '../../lib/sheets/draft';
 import { UNITS } from '../../lib/sheets/cells';
 import type { Plan } from '../../lib/sheets/plan';
 import { sheetGuide } from '../../lib/sheets/session';
@@ -16,6 +17,7 @@ import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { Panel } from '../ui';
 import { ColumnsStep } from './ColumnsStep';
 import { FilesStep } from './FilesStep';
+import { WITHOUT_WORDS } from './LabelSheets';
 import { LeftOutRows, ReadAs } from './ReadAs';
 
 export interface StepProps {
@@ -33,7 +35,7 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
 };
 const CONFLICTS: Record<string, string> = {
   twice: 'One record in several rows that differ', name: 'The same ID with another name', other: 'The same name with another ID', several: 'A name that several records have', gone: 'IDs that were used before',
-  fixed: 'Signals with a fixed definition', unit: 'Another unit', publisher: 'Another publisher', source: 'Another source for an input',
+  fixed: 'Signals with a fixed definition', unit: 'Another unit', publisher: 'Another publisher', source: 'Another source for a need',
 };
 const NONE_LEFT = 'Every cell of the file was understood and has a place.';
 
@@ -47,9 +49,11 @@ function Workflow({ session: s }: { session: Session<SheetDraft, StepId> }) {
   const { base, draft, step, confirmed, accepted, seen } = s;
   const problems = useMemo(() => importProblems(base, draft), [base, draft]);
   const states = useMemo(() => importStates(base, draft, confirmed, problems), [base, draft, confirmed, problems]);
+  // Paste rows takes such a table whole, so going on here is the second choice.
+  const instead = useMemo(() => { const files = step === 1 ? filesOf(draft) : undefined; return files && labelSheetsOf(files).length ? WITHOUT_WORDS : undefined; }, [step, draft]);
   const review = useMemo(() => (step === 4 ? reviewImport(base, draft) : undefined), [step, base, draft]);
   return (
-    <Frame guide={sheetGuide} states={states} problems={problems} head={HEAD} review={review} apply={(live) => applyImport(live === seen, base, draft, accepted)} made={() => ({ id: '', edits: [] })}>
+    <Frame guide={sheetGuide} instead={instead} states={states} problems={problems} head={HEAD} review={review} apply={(live) => applyImport(live === seen, base, draft, accepted)} made={() => ({ id: '', edits: [] })}>
       {(shown, go) => {
         const props = { base, draft, edit: sheetGuide.edit, problems: shown };
         switch (step) {

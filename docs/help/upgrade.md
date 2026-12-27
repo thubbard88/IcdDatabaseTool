@@ -19,7 +19,7 @@ You should see 1.0, used by ADU-R, and 1.1, used by ADU-L.
 
 ## Move an LRU to a revision that exists
 
-1. In the row 1.1, press **Upgrade LRUs**.
+1. In the row 1.1, press **Upgrade LRUs to 1.1**.
 2. Tick ADU-R.
 3. Read the list. The rate of label 213 goes from 4 Hz to 8 Hz, and FCC-A, FCC-B and PFD-2 read it.
 4. Press **Upgrade 1 LRU**.
@@ -30,8 +30,8 @@ You should see "ADU-R is now on ADU-7 Air Data Unit 1.1."
 
 ## Release the revision
 
-1. In the row 1.1, press **Release**.
-2. In the form below, press **Release 1.1**. This is final, and it saves the project.
+1. In the row 1.1, press **Release revision 1.1**.
+2. In the form below, press **Confirm release**. This is final, and it saves the project.
 
 This releases the description, not the aircraft. A baseline of the aircraft is made in [Commit and release](commit-and-release.md).
 
@@ -39,10 +39,10 @@ This releases the description, not the aircraft. A baseline of the aircraft is m
 
 Now the supplier sends label 213 at 16 Hz.
 
-1. Press **Upgrade step by step**.
+1. Press **Change message step by step**.
 2. In **Message**, choose ADU_AIR_DATA_429.
 3. At label 213, change the rate from 8 to `16`.
-4. Press **Continue**. The page lists the descriptions that use this message. It calls them interfaces.
+4. Press **Continue**. The page lists the descriptions that use this message.
 5. Press **Continue**. No LRU is ticked yet.
 6. Tick ADU-R. ADU-L stays on 1.1.
 7. Press **Continue to review**.
@@ -54,11 +54,11 @@ You should see that ADU-R is on 1.2 and ADU-L is on 1.1.
 
 ![The review: ADU-R goes from 1.1 to 1.2, and label 213 from 8 Hz to 16 Hz](pictures/upgrade-review.png)
 
-Try a new revision on one LRU first. When it works, move the others with **Upgrade LRUs**.
+Try a new revision on one LRU first. When it works, move the others with **Upgrade LRUs to 1.2**.
 
 ## If it does not work
 
-- **The step by step way changes 1.1 and makes no 1.2.** Revision 1.1 is not released. A new revision is made only of what is released.
+- **Change message step by step changes 1.1 and makes no 1.2.** Revision 1.1 is not released. A new revision is made only of what is released.
 - **A warning says that the LRUs of ADU are not the same.** ADU-L and ADU-R are a redundant pair on two revisions. Upgrade the other one, or accept the warning with a reason.
 - **A receiver no longer fits.** The new revision sends something that the receiver does not accept. The review names it. See "When no sender fits" in [Subscribe to signals](subscribe.md).
 

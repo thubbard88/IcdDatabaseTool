@@ -359,7 +359,7 @@ describe('approvals', () => {
     expect([acts.length, now.notice]).toEqual([2, undefined]);
   });
 
-  it('are the same in Prepare a release', async () => {
+  it('are the same in Prepare a baseline release', async () => {
     is.rights = review('Systems');
     await open(async () => {
       const { ApprovalsStep } = await import('../src/webview/components/prepareRelease/ApprovalsStep');
@@ -388,10 +388,10 @@ describe('release', () => {
     releaser({ readOnly: 'You can read this project.' });
     await open(baselines);
     const label = held.project.nextRelease;
-    expect(button('Prepare a release')).toBeTruthy();
+    expect(button('Prepare a baseline release')).toBeTruthy();
     expect(page()).not.toContain('Nothing can be released here');
-    button(`Release ${label}`).focus();
-    await press(`Release ${label}`);
+    button(`Release baseline ${label}`).focus();
+    await press(`Release baseline ${label}`);
     const form = screen.getByRole('form', { name: 'Release' });
     expect(form.textContent).toContain('This takes effect at once and cannot be withdrawn. A later release takes its place.');
     expect(form.textContent).toContain(`It is recorded with the account ${ME}.`);
@@ -416,7 +416,7 @@ describe('release', () => {
     const accept = () => act(() => void now.update((p) => acceptWarning(p, warning, 'meant', ME, THEN)));
     await open(baselines);
     accept();
-    await press(`Release ${held.project.nextRelease}`);
+    await press(`Release baseline ${held.project.nextRelease}`);
     await press('Confirm release');
     cleanup();
     releaser();
@@ -426,7 +426,7 @@ describe('release', () => {
     const again = screen.queryByRole('button', { name: 'Check against the project now' });
     if (again) fireEvent.click(again);
     await toLast();
-    await press(`Release ${held.project.nextRelease}`);
+    await press(`Release baseline ${held.project.nextRelease}`);
     expect(acts.map((a) => a.kind === 'release' && [a.release.validation!.accepted, a.release.validation!.decisions])).toEqual([[0, []], [0, []]]);
   });
 
@@ -459,7 +459,7 @@ describe('release', () => {
   it('is off with the reason: the right, then the approvals, then what blocks any release', async () => {
     releaser({ rights: [] });
     await open(baselines);
-    const name = `Release ${held.project.nextRelease}`;
+    const name = `Release baseline ${held.project.nextRelease}`;
     expect(why(name)).toBe(`The account "${ME}" may not release. Ask a project manager for the right.`);
     cleanup();
     releaser({ approvals: [] });
@@ -502,7 +502,7 @@ describe('release', () => {
     await toLast();
     expect(page()).toContain('This takes effect at once and cannot be withdrawn.');
     expect(page()).not.toContain('The project is saved');
-    const name = `Release ${held.project.nextRelease}`;
+    const name = `Release baseline ${held.project.nextRelease}`;
     button(name).focus();
     refusal = 'Somebody else released just now.';
     await press(name);
@@ -517,7 +517,7 @@ describe('release', () => {
   it('asks before a typed reason or label is left behind', async () => {
     releaser();
     await open(baselines);
-    await press(`Release ${held.project.nextRelease}`);
+    await press(`Release baseline ${held.project.nextRelease}`);
     type('Label', '7.0');
     const { hasOpenEdits } = await import('../src/webview/lib/openEdits');
     expect(hasOpenEdits()).toBeTruthy();
@@ -529,7 +529,7 @@ describe('release', () => {
     releaser({ rights: [] });
     await prepare();
     await toLast();
-    const name = `Release ${held.project.nextRelease}`;
+    const name = `Release baseline ${held.project.nextRelease}`;
     expect([off(name), page().includes('may not release')]).toEqual([true, true]);
     await press(name);
     expect(acts).toEqual([]);
@@ -538,7 +538,7 @@ describe('release', () => {
   it('leaves an ordinary project as it was', async () => {
     is.governed = false;
     await open(baselines);
-    await press(`Release ${held.project.nextRelease}`);
+    await press(`Release baseline ${held.project.nextRelease}`);
     expect(screen.getByLabelText('Released by')).toBeTruthy();
     expect(page()).toContain('Confirming saves the project at once');
     expect(screen.getByRole('button', { name: 'Confirm release' }).getAttribute('aria-disabled')).toBeNull();
@@ -802,7 +802,7 @@ describe('the page Protection', () => {
     expect(heading()).toBe('Protection');
     walk();
     await follow(screen.getByRole('link', { name: 'Back to Baselines' }) as HTMLAnchorElement);
-    await press('Prepare a release');
+    await press('Prepare a baseline release');
     walk();
     expect(seen.size).toBeGreaterThan(3);
     for (const to of seen) {

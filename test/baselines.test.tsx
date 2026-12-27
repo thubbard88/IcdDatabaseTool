@@ -66,7 +66,7 @@ describe('release', () => {
 describe('Baselines screen', () => {
   it('releases through the form', () => {
     render(<ProjectProvider initial={releasable()}><Baselines /></ProjectProvider>);
-    fireEvent.click(screen.getByRole('button', { name: 'Release 2.4' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Release baseline 2.4' }));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm release' }));
     expect(screen.getByRole('alert').textContent).toMatch(/who is releasing/);
     fireEvent.change(screen.getByLabelText('Released by'), { target: { value: 'someone' } });
@@ -77,6 +77,6 @@ describe('Baselines screen', () => {
     render(<ProjectProvider><Baselines /></ProjectProvider>);
     // Approvals can be recorded, but not while there are uncommitted changes.
     for (const b of screen.getAllByRole('button', { name: /^Record .*approval$/ })) expect((b as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('button', { name: 'Release 2.4' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Release baseline 2.4' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

@@ -53,8 +53,8 @@ const NAMES: Record<Setting, string> = { rate: 'rate', address: 'address', layou
 export function reachProblem(x: FrameReach | undefined, only: boolean, setting: Setting): string | undefined {
   if (!x || meantFor(x, only)) return undefined;
   const what = NAMES[setting];
-  if (x.set) return `${x.lru} has set its own ${what}, which its interface does not permit. Take that back first.`;
-  if (only) return `The interface of ${x.lru} does not let it set its own ${what}.`;
+  if (x.set) return `${x.lru} has set its own ${what}, which its description does not permit. Take that back first.`;
+  if (only) return `The description of ${x.lru} does not let it set its own ${what}.`;
   return `${x.definition} is released and cannot be changed. ${x.permitted ? `Change it for ${x.lru} only, or make` : 'Make'} a new revision of the message.`;
 }
 /** "3 installations, 3 transmissions and 6 subscriptions" */

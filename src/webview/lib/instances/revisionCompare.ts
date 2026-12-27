@@ -30,8 +30,8 @@ function frames(out: Compared, d: InstanceDesign, name: string, a: Encoding, b: 
   const signal = (id: string) => d.signals.find((s) => s.id === id)?.name ?? id;
   const { gone, added, both } = matched(a.frames, b.frames);
   const called = (f: Encoding['frames'][number]) => f.label ?? f.address ?? f.id;
-  // One word of ARINC 429 is 32 bits counted from 1, which nothing else is.
-  const unit = (f: Encoding['frames'][number]) => (f.layout?.origin === 1 && f.layout.total === 32 ? 'word' : 'frame');
+  // One word of ARINC 429 is 32 bits counted from 1, which nothing else is. It is known by its label.
+  const unit = (f: Encoding['frames'][number]) => (f.layout?.origin !== 1 || f.layout.total !== 32 ? 'frame' : f.label ?? f.address ? 'label' : 'word');
   for (const f of gone) out.packing.push(`${name}: ${unit(f)} ${called(f)} is gone.`);
   for (const f of added) out.packing.push(`${name}: a new ${unit(f)} ${called(f)}.`);
   for (const [x, y] of both) {

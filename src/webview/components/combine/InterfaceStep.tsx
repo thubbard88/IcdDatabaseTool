@@ -12,7 +12,7 @@ export function InterfaceStep({ d, draft, plan, edit, problems }: StepProps) {
   if (pin) {
     return (
       <Panel title={`${pin.name} ${pin.label}`} note={pin.state === 'released' ? 'Released' : 'Working'}>
-        <p>{model} has this interface already, and the others get the same. What an LRU may set for itself is decided there. It only gains what the others need.</p>
+        <p>{model} has this description already, and the others get the same. What an LRU may set for itself is decided there. It only gains what the others need.</p>
       </Panel>
     );
   }
@@ -30,7 +30,7 @@ export function InterfaceStep({ d, draft, plan, edit, problems }: StepProps) {
   const [slots, inputs] = [slotsOf(d, draft), inputSlotsOf(d, draft)];
   return (
     <div className="as-body">
-      <Panel title="Interface" note="Made from what the first LRU sends and reads">
+      <Panel title="Description" note="Made from what the first LRU sends and reads">
         <div className="as-form">
           <Text field="name" label="Name" value={draft.name} placeholder="ADC-500 air data" onChange={(name) => edit((x) => ({ ...x, name }))} problems={problems} />
           <Text field="label" label="Label of its first revision" value={draft.label} onChange={(label) => edit((x) => ({ ...x, label }))} problems={problems} hint="It stays a working revision until you release it." />

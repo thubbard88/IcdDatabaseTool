@@ -78,11 +78,11 @@ describe('a project without interfaces', () => {
     act(() => navigate('descriptions', undefined, { type: type.id, tab: 'sends' }));
     edited(() => {
       press('Say what it sends and needs');
-      const form = screen.getByRole('form', { name: 'New interface' });
+      const form = screen.getByRole('form', { name: 'New description' });
       fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'Air data' } });
       press('Add output');
       set('Message of output 1', now.view.design.definitions[0].revisions[0].id);
-      press('Make interface');
+      press('Make description');
     }, () => {
       const [made] = now.view.design.interfaces;
       expect(made.revisions[0]).toMatchObject({ name: 'Air data', typeIds: [type.id], state: 'working' });
@@ -130,7 +130,7 @@ describe('edits of shared records on LRUs', () => {
   it('release an interface with its definitions, and make a new revision', () => {
     const s = threeAdcs({ released: false });
     description(project(s.d), { interface: s.d.interfaces[0].id });
-    press('Release 1.2');
+    press('Release revision 1.2');
     const by = screen.getByLabelText('Released by') as HTMLInputElement;
     if (!by.readOnly) set('Released by', 'A. Reviewer');
     fireEvent.submit(by.closest('form')!);

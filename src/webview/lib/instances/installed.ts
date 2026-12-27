@@ -1,12 +1,13 @@
 import type { Bus } from '../../model/types';
 import { asBus } from '../eligibility';
 import { addressProblem, addressWords, valueOf } from '../protocols';
+import { acceptsMessage } from '../expected/source';
 import { edit } from './edit';
 import { isOnItsBus } from './inputPorts';
 import { moveFrames } from './settle';
 import { subscriptionProblems } from './subscriptions';
 import type { Edited, InstanceDesign, InstalledDevice, InterfaceInput, InterfaceOutput, NewId, PublishedMessage, Subscription, Transmission } from './types';
-import { definitionRevision, deviceOf, effective, inputsOf, interfaceRevision, messageLabel, messageOf, outputOf, type Effective, addressIn } from './values';
+import { definitionRevision, deviceName, deviceOf, effective, inputsOf, interfaceRevision, messageLabel, messageOf, outputOf, type Effective, addressIn } from './values';
 
 /** What one installed LRU sends and needs, and the edits that its page offers beside those of the other files. */
 
@@ -53,6 +54,20 @@ export const sourcesFor = (d: InstanceDesign, device: string, input: string, ins
   const all = d.messages.filter((m) => m.publisher !== undefined && m.id !== now?.messageId && !subscriptionProblems(d, { messageId: m.id, device, input }, instead).length);
   const near = new Set(all.filter((m) => isReached(d, device, input, m.id)));
   return [...near, ...all.filter((m) => !near.has(m))];
+};
+/** Why a sender of what an input accepts is not offered for it: a message is subscribed to once, so for one input of an LRU. */
+export const takenSources = (d: InstanceDesign, device: string, input: string, instead?: string): string[] => {
+  const to = inputsOf(d, device).find((i) => i.id === input);
+  const unit = deviceOf(d, device);
+  const others = d.subscriptions.filter((s) => s.device === device && s.id !== instead);
+  const now = d.subscriptions.find((s) => s.id === instead)?.messageId;
+  if (!to || !unit) return [];
+  return others.flatMap((s) => {
+    const m = messageOf(d, s.messageId);
+    if (!m || m.publisher === undefined || m.id === now || !acceptsMessage(d, to, unit, m.id)) return [];
+    const by = inputsOf(d, device).find((i) => i.id === s.input);
+    return [`${messageLabel(d, m)} fits, but ${deviceName(d, device)} takes it ${by ? `for ${by.name} ` : ''}already. An LRU takes a message once.`];
+  });
 };
 /** Whether a message is on a bus where an input of an LRU can take it. */
 export const isReached = (d: InstanceDesign, device: string, input: string | undefined, messageId: string): boolean => {
@@ -130,7 +145,7 @@ export const setEncoding = (d: InstanceDesign, realizationId: string, encodingId
   const to = m && definitionRevision(next, m.definition);
   if (!r || !m || !to) return [`There is no frame ${realizationId}.`];
   if (!to.encodings.some((e) => e.id === encodingId)) return [`${to.name} ${to.label} has no encoding ${encodingId}.`];
-  if (outputOf(next, m)?.encodings.includes(encodingId) === false) return ['The interface does not offer this encoding.'];
+  if (outputOf(next, m)?.encodings.includes(encodingId) === false) return ['The description does not offer this encoding.'];
   r.encodingId = encodingId;
   moveFrames(next, r, to, newId, notes);
 });

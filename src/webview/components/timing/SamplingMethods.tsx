@@ -63,7 +63,7 @@ export function SamplingMethods() {
             {box('en', 'Error factor, average', 150)}
             {box('ew', 'Error factor, largest', 150)}
             {box('summary', 'What it does', 260)}
-            <button type="submit" className="btn primary">{editing ? 'Save' : 'Add'}</button>
+            <button type="submit" className="btn primary">{editing ? 'Apply' : 'Add'}</button>
             <button type="button" className="btn" onClick={close}>Cancel</button>
           </div>
           {tried && problem && <p className="error" role="alert" style={{ marginTop: 8, fontSize: 13 }}>{problem}</p>}

@@ -44,8 +44,8 @@ it('lists what is left for a new revision, receivers first, and each step goes o
   expect(steps(start)).toBeNull();
   expect(steps(made)).toEqual([
     edit,
-    'Receivers: Let the interface of FCC-1, FCC-2, FCC-3 and FCC-4 accept 1.3 besides what it accepts now. Make a new revision of FCC-700 air data 1.0, and edit it.',
-    'Senders: Let the interface of ADC-L, ADC-C and ADC-R send 1.3. Make a new revision of ADC-500 air data 1.2, and edit it.',
+    'Receivers: Let the description of FCC-1, FCC-2, FCC-3 and FCC-4 accept 1.3 besides what it accepts now. Make a new revision of FCC-700 air data 1.0, and edit it.',
+    'Senders: Let the description of ADC-L, ADC-C and ADC-R send 1.3. Make a new revision of ADC-500 air data 1.2, and edit it.',
   ]);
   expect(steps(run(made, revise(fcc.id, '1.1')))![1]).toContain('Edit FCC-700 air data 1.1.');
   expect(steps(sends)).toEqual([
@@ -66,8 +66,8 @@ it('says of LRUs that they can be upgraded only while a revision of their interf
   expect(others).toHaveLength(2);
   expect(said(start, 0)).toBeUndefined();
   expect(said(made, 0)).toBeUndefined();
-  expect(said(received, 0)).toBe('ADC-L, ADC-C and ADC-R can send a newer revision, by a revision of their interfaces. Upgrade them on Installed LRUs.');
-  expect(said(one, 0)).toBe('ADC-C and ADC-R can send a newer revision, by a revision of their interfaces. Upgrade them on Installed LRUs.');
+  expect(said(received, 0)).toBe('ADC-L, ADC-C and ADC-R can send a newer revision, by a revision of their descriptions. Upgrade them on Installed LRUs.');
+  expect(said(one, 0)).toBe('ADC-C and ADC-R can send a newer revision, by a revision of their descriptions. Upgrade them on Installed LRUs.');
   expect(said(one, 1)).toBeUndefined();
   expect(said(all, 1)).toBeUndefined();
 });
@@ -99,7 +99,7 @@ it('warns before senders move while a receiver does not accept the revision, and
   expect(warning()).toContain('FCC-1 and FCC-2 would get');
   expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Upgrade 1 LRU' })).toBeTruthy();
   at(run(made, revise(adc.id, '1.3'), (d, n) => editInterface(d, last(d, adc.id), (c) => { c.outputs[0].definition = last(d, owner.id); return c; }, n)));
-  expect(warning()).toContain('no revision of this interface accepts it yet. Make one from FCC-700 air data 1.0.');
+  expect(warning()).toContain('no revision of this description accepts it yet. Make one from FCC-700 air data 1.0.');
   at(received);
   expect(warning()).toBeUndefined();
   open(sends, 'devices', undefined, { interface: fcc.id });

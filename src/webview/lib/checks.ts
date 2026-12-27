@@ -10,6 +10,7 @@ import { builtHeader, codegenBuses, frameNames, sameInCode, sameInCodeText } fro
 import { codeNameFaults, enumClashes } from './codeNameChecks';
 import { historySteps, longHistory, type HistoryProblem } from './commits';
 import { countsPaths, coverage, pathCover } from './coverage';
+import { allTargets, BUILT_IN_TARGETS } from './bindings/data';
 import { placeRecords } from './bindings/paths';
 import { bindingsInUse } from './bindings/follow';
 import { signalBindingsOf } from './bindings/bound';
@@ -605,15 +606,16 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     }));
   }
 
-  // Software mapping: flagged once a device has started mapping.
+  // Software mapping: flagged once a device has started mapping. These are the variables of Flight software, by its name.
+  const flightSoftware = allTargets(p).find((t) => t.id === BUILT_IN_TARGETS[0].id)!.name;
   for (const d of p.devices) {
     const c = coverage(p, d.id);
     if (c.mapped > 0 && c.mapped < c.total) {
       findings.push(finding('unmapped', d.id, {
         // "Signals" while each has one path, as it has always said.
-        item: d.id, level: 'Warning', text: `${c.total - c.mapped} of ${c.total} ${countsPaths(p, d.id) ? 'paths' : 'signals'} are not mapped to software.`, where: 'software', devices: [d.id],
+        item: d.id, level: 'Warning', text: `${c.total - c.mapped} of ${c.total} ${countsPaths(p, d.id) ? 'paths' : 'signals'} are not mapped to ${flightSoftware}.`, where: 'software', devices: [d.id],
         evidence: pathCover(p, d.id).filter((x) => !x.mapping).map((x) => x.signalId).sort().join(', '),
-        targets: [{ label: d.id, action: 'Open', screen: 'software', param: d.id }],
+        targets: [{ label: d.id, action: 'Open', screen: 'software', param: d.id, target: { show: 'fill' } }],
       }));
     }
   }
@@ -631,7 +633,7 @@ function checksIn(p: Project, required: Deliveries): CheckReport {
     const found = shown.filter((x) => !x.unassessed).map(({ rule: name, about, ...x }) => finding(name, about, x));
     findings.push(...found);
     unassessed.push(...shown.filter((x) => x.unassessed).map((x) => ({ item: x.item, about: x.about, text: x.text, where: x.where, param: x.targets[0]?.param })));
-    if (found.every((f) => f.level === 'Info')) passing.push('Definitions, interfaces and installed LRUs agree');
+    if (found.every((f) => f.level === 'Info')) passing.push('Definitions, descriptions and installed LRUs agree');
   }
 
   // An ID that is not what a receiver expects is one finding, and not another one for the name in code that follows from it.

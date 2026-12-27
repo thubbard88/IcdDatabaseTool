@@ -13,7 +13,7 @@ export function LrusStep({ d, draft, edit, problems }: StepProps) {
     <div className="as-body">
       <Panel title="Start from">
         <div className="as-form">
-          <Pick field="model" label="LRU that the others are to be like" value={draft.model} onChange={(id) => edit((x) => withModel(x, id))} problems={problems} hint="The interface is made from what it sends and reads. Take the one that has the most.">
+          <Pick field="model" label="LRU that the others are to be like" value={draft.model} onChange={(id) => edit((x) => withModel(x, id))} problems={problems} hint="The description is made from what it sends and reads. Take the one that has the most.">
             <option value="">Choose an LRU</option>
             {d.devices.map((x) => { const pin = interfaceRevision(d, x.interfaceRevision); return <option key={x.id} value={x.id}>{deviceName(d, x.id)}{pin ? `, has ${pin.name} ${pin.label}` : ''}</option>; })}
           </Pick>

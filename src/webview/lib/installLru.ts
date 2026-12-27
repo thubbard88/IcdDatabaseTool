@@ -37,7 +37,7 @@ import { typedProblem } from './typedSetting';
  */
 
 export type StepId = 1 | 2 | 3 | 4;
-export const STEPS: Step<StepId>[] = [{ id: 1, label: 'Interface and LRUs' }, { id: 2, label: 'Wiring' }, { id: 3, label: 'Sends and reads' }, { id: 4, label: 'Review' }];
+export const STEPS: Step<StepId>[] = [{ id: 1, label: 'Description and LRUs' }, { id: 2, label: 'Wiring' }, { id: 3, label: 'Sends and reads' }, { id: 4, label: 'Review' }];
 
 /** What one LRU does with one output. */
 export interface SendForm {
@@ -688,8 +688,8 @@ export const lruField = (x: LruForm, part: string) => `lru-${x.id}-${part}`;
 function headProblems(at: Setup, x: InstallDraft): Problem[] {
   const out: Problem[] = [];
   const add = (field: string, text: string | undefined) => void (text && out.push({ field, text }));
-  if (!x.revision) add('revision', 'Choose the interface.');
-  else if (!at.own) add('revision', 'That interface is no longer in the project. Choose another.');
+  if (!x.revision) add('revision', 'Choose the description.');
+  else if (!at.own) add('revision', 'That description is no longer in the project. Choose another.');
   else if (!at.type || !at.own.typeIds.includes(at.type.id)) add('typeId', 'Choose the hardware it runs on.');
   if (x.subsystem && !at.p.subsystems.some((s) => s.id === x.subsystem)) add('subsystem', 'That subsystem is no longer in the project. Choose another.');
   const names = new Map<string, number>();
@@ -740,7 +740,7 @@ export function installProblems(p: Project, x: InstallDraft): Record<1 | 2 | 3, 
 function inputs(p: Project, x: InstallDraft, step: StepId): Record<string, string> {
   const own = interfaceRevision(keptDesign(p), x.revision);
   return {
-    ...(step >= 2 ? { 'the interface': JSON.stringify(own), 'the hardware': x.typeId, 'the list of LRUs': x.lrus.map((l) => l.id).join() } : {}),
+    ...(step >= 2 ? { 'the description': JSON.stringify(own), 'the hardware': x.typeId, 'the list of LRUs': x.lrus.map((l) => l.id).join() } : {}),
     ...(step >= 3 ? { 'the wiring': JSON.stringify([x.lrus.map((l) => l.wires), ...(x.staged?.length ? [stagedEdits(x)] : [])]) } : {}),
   };
 }

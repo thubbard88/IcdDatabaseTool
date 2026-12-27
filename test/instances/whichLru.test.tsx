@@ -137,7 +137,7 @@ describe('a link to a message', () => {
   // The row names the LRU as well, but a link is also read by itself in a list of links.
   it.each([
     ['of a bus', example, 'buses', 'CAN-A', 'th[scope=row] > a', ['ADC-L.AirData_Status']],
-    ['of an LRU without an interface', copies, 'devices', 'FCC-A', 'th[scope=row] > div > a', ['ADC-1.AirData_Status', 'ADC-3.AirData_Status']],
+    ['of an LRU without a description', copies, 'devices', 'FCC-A', 'th[scope=row] > div > a', ['ADC-1.AirData_Status', 'ADC-3.AirData_Status']],
     ['of a signal', example, 'signals', 'ICD-SIG-0611', '.sig-impl a', ['ADC-C.AirData_Status', 'ADC-L.AirData_Status', 'ADC-R.AirData_Status']],
   ] as const)('names its LRU on the page %s', (_, p, at, param, links, names) => {
     open(p, at, param);
@@ -194,7 +194,7 @@ describe('the frame ID of a released message', () => {
     open(example, 'messages', example.messages[0].id);
     type('0x123');
     const box = within(screen.getByRole('dialog'));
-    expect(box.getByText('The interface of ADC-L lets it have its own frame ID. The other LRUs then stay as they are.')).toBeTruthy();
+    expect(box.getByText('The description of ADC-L lets it have its own frame ID. The other LRUs then stay as they are.')).toBeTruthy();
     expect(box.getByRole('button', { name: 'Make revision 1.3 with this change' })).toBeTruthy();
     // It is set on the page of the LRU (issue 307), so the dialog leads there and sets nothing.
     fireEvent.click(box.getByRole('link', { name: 'Set it on ADC-L' }));

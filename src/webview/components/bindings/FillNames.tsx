@@ -1,4 +1,4 @@
-import { memo, useCallback, useDeferredValue, useMemo, useRef, useState, type ClipboardEvent } from 'react';
+import { Fragment, memo, useCallback, useDeferredValue, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { columnsOf } from '../../lib/bindings/columns';
 import { conversionText, inDesign, spotsOf } from '../../lib/bindings/fill';
 import { byText, filled, fillResult, wordToAdd, type Choices, type Edits, type NameSource, type Planned } from '../../lib/bindings/fillMany';
@@ -12,6 +12,7 @@ import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
 import { useUnapplied } from '../Unapplied';
 import { FILLING, useShown, type FillOf } from './fillParts';
+import { Name } from '../Name';
 
 /**
  * Fill many, with names from a pattern, a pasted column or another endpoint: one table of what would be written, a tick
@@ -97,6 +98,8 @@ export function FillNames({ column, device, from, listed, onDone }: FillOf & { f
   const alreadyDiscretes = result?.plan.alreadyDiscretes ?? 0;
   const noneDiscretes = result?.plan.noneDiscretes ?? 0;
   const counted = (n: number, more: number) => [n && plural(n, 'path'), more && plural(more, 'discrete')].filter(Boolean).join(' and ');
+  // Checks counts signals alone, so a discrete among them is said.
+  const madeDiscretes = ready.reduce((n, x) => n + x.spots.filter((y) => !y.on).length, 0);
   const without = over + (result?.plan.over ?? 0);
   const replaced = ready.filter((x) => x.was).length;
   const visible = all ? rows : [...rows.slice(0, SHOWN), ...rows.slice(SHOWN).filter((x) => refused.has(x.key) || x.was).slice(0, SHOWN)];
@@ -135,7 +138,7 @@ export function FillNames({ column, device, from, listed, onDone }: FillOf & { f
       </div>
       {problem && <p role="alert" className="error" style={{ margin: 0 }}>{problem}</p>}
       <p role="status" style={{ margin: 0 }}>
-        <strong>{plural(ready.length, 'variable')} to make.</strong>
+        <strong>{plural(ready.length, 'variable')} to make{madeDiscretes > 0 && `: ${counted(ready.reduce((n, x) => n + x.spots.length, 0) - madeDiscretes, madeDiscretes)}`}.</strong>
         {already + alreadyDiscretes > 0 && ` ${counted(already, alreadyDiscretes)} ${already + alreadyDiscretes === 1 ? 'has' : 'have'} one already.`}
         {replaced > 0 && ` ${replaced} of them ${replaced === 1 ? 'takes' : 'take'} the place of a name.`}
         {refused.size > 0 && ` ${plural(refused.size, 'name')} refused.`}
@@ -191,7 +194,7 @@ const Line = memo(function Line({ x, why, on, hasType, hasUnit, set, tick, paste
     <tr>
       <td className="bd-tick"><input type="checkbox" aria-label={`Make ${called}`} checked={on} onChange={(e) => tick(x.key, e.target.checked)} /></td>
       <th scope="row">{rowText(spot.row)}</th>
-      <td className="mono" data-label="By">{by}</td>
+      <td className="mono" data-label="By">{x.spots.map((s, i) => <Fragment key={i}>{i > 0 && ', '}<Name of={byText(s)} /></Fragment>)}</td>
       <td data-label="Variable">
         {input('path', 'Name')}
         {x.was && <div className="muted">Now {x.was}</div>}

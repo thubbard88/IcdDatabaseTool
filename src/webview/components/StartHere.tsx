@@ -101,7 +101,7 @@ export function StartHere({ route }: { route: Route }) {
             <button type="button" className="btn" onClick={load(redundantExample)}>Load the example with redundant LRUs</button>
           </div>
           </Editing>
-          <p className="secondary">The example is an invented air data system with its own history and baselines. The one with redundant LRUs is smaller: three air data computers share one description and one message, and four flight control computers each take their air data from one or two of them. FCC-1 and FCC-4 leave their second input unused, on purpose. Undo removes an example, and nothing is stored until you save.</p>
+          <p className="secondary">The example is an invented air data system with its own history and baselines. The one with redundant LRUs is smaller: three air data computers share one description and one message, and four flight control computers each take their air data from one or two of them. FCC-1 and FCC-4 leave their second need unused, on purpose. Undo removes an example, and nothing is stored until you save.</p>
         </>
       )}
       {empty && <button type="button" className="btn" aria-expanded={!closed} onClick={() => setClosed(!closed)}>{closed ? 'Ways to start' : 'Hide the ways to start'}</button>}

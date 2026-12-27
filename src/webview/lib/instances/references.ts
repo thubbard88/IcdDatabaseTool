@@ -142,7 +142,7 @@ export const REFERENCES: Described<InstanceDesign> = {
     // An input that the interface of now does not have is no fault: the ID is kept for when it does again.
     strapped: { input: 'text', address: 'text' },
     sampling: { method: { to: 'sampling method', among: (x) => x.methods } },
-    interfaceRevision: { to: 'interface revision', among: (x) => x.interfaces },
+    interfaceRevision: { to: 'description revision', among: (x) => x.interfaces },
     ports: { id: 'own', name: 'text', aside: 'text', bus, portId: { to: 'port of the LRU type', among: (x, [d]) => { const t = x.types.get((d as { typeId?: string }).typeId ?? ''); return t && ids(t.ports); } } },
   },
   buses: { id: 'own', name: 'text', code: 'text', kept: 'text', protocol, kind: 'text', settings: 'text', color: 'text', fill: 'text' },

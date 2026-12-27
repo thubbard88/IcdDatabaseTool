@@ -13,14 +13,16 @@ const read = (page: string) => readFileSync(path.join(DIR, page), 'utf8');
 
 /** A button that the program puts together, for example with a number or a name in it: the fixed texts that it is made of. */
 const PUT_TOGETHER: Record<string, string[]> = {
-  'Save word': ['Save', 'word'],
-  'Save 2 signals': ['Save', 'signal'],
+  'Apply 2 signals': ['Apply', 'signal'],
   'Change all 2': ['Change all'],
   'Apply 3 variables': ['Apply', 'variable'],
   'Apply 2 variables': ['Apply', 'variable'],
   '+ Integration bench': ['+', 'Integration bench'],
   'Upgrade 1 LRU': ['Upgrade', 'LRU'],
-  'Release 1.1': ['Release'],
+  'Release baseline 1.1': ['Release baseline'],
+  'Release revision 1.1': ['Release revision'],
+  'Upgrade LRUs to 1.1': ['Upgrade LRUs to'],
+  'Upgrade LRUs to 1.2': ['Upgrade LRUs to'],
   'Back to PFD-1 › Receives': ['Back to', 'Receives'],
   'Back to Checks': ['Back to', 'Checks'],
   'Back to End to end': ['Back to', 'End to end'],

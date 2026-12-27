@@ -10,7 +10,6 @@ You need the description from [Describe an LRU](describe-an-lru.md), and it must
 
 ## Install the unit
 
-The guide that opens calls the description an interface. It is the same thing.
 
 1. Press **Descriptions**, then AH-4 Standby Attitude Unit.
 2. Press **Install it**.

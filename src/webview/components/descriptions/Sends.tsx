@@ -25,6 +25,7 @@ import { takesWords } from '../../lib/descriptions/entry';
 import { takesFrames } from '../../lib/descriptions/frameEntry';
 import { MissingLinks } from './Complete';
 import { Editing } from '../readOnly/Editing';
+import { takeRows } from '../../lib/sheets/labelSheet';
 import { fromOtherPorts } from '../../lib/descriptions/table/rows';
 import type { InstanceView } from '../../lib/instances/view';
 import { leaving } from '../../lib/openEdits';
@@ -259,13 +260,15 @@ export function Sends({ view, revision, type, place, sent, onAdd, onEdit, onRevi
   const change = useCallback((row: FrameRow, packing: Packing) => { setRefused(''); latest.current.onEdit!(row.port, row.name, { output: row.output, encoding: packing.encoding.id, frame: row.frame.id }); }, []);
   const [refused, setRefused] = useState('');
   /** The table that is open: of a port, or of what the signals require. */
-  const [table, setTable] = useState<{ port: string; paste: boolean; n: number } | 'requirements'>();
+  const [table, setTable] = useState<{ port: string; paste: boolean; n: number; text?: string } | 'requirements'>();
   const [tabled, setTabled] = useDone();
   const opener = useRef<HTMLElement>(null);
   const openTable = (next: NonNullable<typeof table>) => {
     const from = document.activeElement as HTMLElement;
     leaving(() => { opener.current = from; setTabled(''); onTable(); setTable(next); }, ENTRY_EDIT);
   };
+  // Rows of a file that the import sent here.
+  useEffect(() => { const got = onAdd && revision?.state !== 'released' ? takeRows(type?.id) : undefined; if (got) setTable({ port: got.port, paste: true, n: Date.now(), text: got.text }); }, []);
   const closeTable = () => { setTable(undefined); opener.current?.focus(); };
   const tableDone = (said: string) => { setTabled(said); closeTable(); };
   const add = (port: string) => leaving(() => { setTable(undefined); onAdd!(port); }, ENTRY_EDIT);
@@ -364,7 +367,7 @@ export function Sends({ view, revision, type, place, sent, onAdd, onEdit, onRevi
                   </Editing>}
                 </h3>
                 {tabledHere && !released && (
-                  <PortTable key={(table as { n: number }).n} view={view} place={{ type: type!, port, ...(revision ? { revisionId: revision.id } : {}) }} paste={(table as { paste: boolean }).paste} onClose={closeTable} onDone={tableDone} />
+                  <PortTable key={(table as { n: number }).n} view={view} place={{ type: type!, port, ...(revision ? { revisionId: revision.id } : {}) }} paste={(table as { paste: boolean }).paste} start={(table as { text?: string }).text} onClose={closeTable} onDone={tableDone} />
                 )}
                 {open && (mine.length ? mine.map(message) : <p className="muted">Nothing is sent through it.</p>)}
               </section>

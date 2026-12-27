@@ -797,7 +797,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       else if (shared.length) {
         const using = new Set(shared.map((x) => x.before.id));
         const senders = is.messages.filter((x) => using.has(x.definition)).map((x) => (x.publisher === undefined ? 'nobody yet' : q.devices.find((d) => d.uid === x.publisher)?.id ?? x.publisher));
-        decide('shared', '', m.line, m.name, `The file changes ${list(shared.map((x) => nameOf(x.before)))}, which ${senders.length > 1 ? `${list(senders)} send` : 'an interface or another revision goes by'}.`,
+        decide('shared', '', m.line, m.name, `The file changes ${list(shared.map((x) => nameOf(x.before)))}, which ${senders.length > 1 ? `${list(senders)} send` : 'a description or another revision goes by'}.`,
           [{ value: 'all', label: senders.length > 1 ? `Change it for all ${senders.length} of them` : 'Change it' }]);
       }
     }

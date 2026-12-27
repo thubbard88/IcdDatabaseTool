@@ -147,7 +147,7 @@ export function editProblem(p: Project, e: StagedEdit): string | undefined {
       const id = e.port.id.trim();
       if (!id) return `Give the new port of ${type.name} a name.`;
       if (type.ports.some((x) => x.id.toLowerCase() === id.toLowerCase())) return `${type.name} has a port ${id} already. Give the new one another name.`;
-      return e.inputs?.every((x) => inputAt(p, x)) ?? true ? undefined : `An input that was to arrive at the new port ${id} of ${type.name} is gone or released.`;
+      return e.inputs?.every((x) => inputAt(p, x)) ?? true ? undefined : `A need that was to arrive at the new port ${id} of ${type.name} is gone or released.`;
     }
     case 'sampling':
       if (!deviceById(p, e.device)) return `${e.device} is not in this project.`;

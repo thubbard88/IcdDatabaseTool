@@ -1,3 +1,4 @@
+import { unedited } from '../lib/savedAs';
 import { BindingEffect } from '../components/bindings/BindingEffect';
 import { Go } from '../lib/router';
 import { useDeferredValue, useMemo, useState } from 'react';
@@ -54,7 +55,7 @@ export function Changes({ param }: ScreenProps) {
   const [wrong, setError] = useState('');
   const [asked, setAsking] = useState<{ how: 'commit' | 'discard'; coupling: Coupling; of: typeof project }>();
   // What has to go together was worked out for these changes. After another edit, or Undo, it may be something else.
-  const asking = asked?.of === reviewed ? asked : undefined;
+  const asking = asked && unedited(asked.of, reviewed) ? asked : undefined;
   // It goes with a word, or a press of Commit would seem to have done something.
   const overtaken = asked && !asking ? `${asked.how === 'commit' ? 'Nothing was committed.' : 'Nothing was discarded.'} The project changed while the question was open. Look at it as it is, and try again.` : '';
   const error = wrong || overtaken;

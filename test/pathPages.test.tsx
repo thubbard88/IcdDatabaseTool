@@ -43,7 +43,7 @@ describe('coverage and the checks', () => {
     // More paths than the signals that were counted before any name said a path.
     expect(c.total).toBeGreaterThan(coverage(sample(), FCC).total);
     const [unmapped] = findings(p, 'unmapped');
-    expect(unmapped.text).toBe(`${c.total - c.mapped} of ${c.total} paths are not mapped to software.`);
+    expect(unmapped.text).toBe(`${c.total - c.mapped} of ${c.total} paths are not mapped to Flight software.`);
   });
 
   it('counts a name from before for both paths, as the exports do, and warns that it is not assigned', () => {

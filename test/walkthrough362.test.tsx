@@ -45,14 +45,14 @@ describe('saving an incomplete word', () => {
     show(saved(described()), 'descriptions', undefined, { type: ADAHRS, tab: 'sends' });
     fireEvent.click(screen.getAllByRole('button', { name: /^Add word/ })[0]);
     const form = within(screen.getByRole('form', { name: /^Add a word on/ }));
-    fireEvent.click(form.getByRole('button', { name: 'Save word' }));
-    const line = form.getByText(/^Not saved\./);
+    fireEvent.click(form.getByRole('button', { name: 'Apply' }));
+    const line = form.getByText(/^Not applied\./);
     expect(line.textContent).toContain('Label, octal');
     expect(document.activeElement).toBe(form.getByLabelText('Label, octal'));
     fireEvent.click(within(line).getByRole('button', { name: 'First data bit' }));
     expect(document.activeElement).toBe(form.getByLabelText('First data bit'));
     fireEvent.change(form.getByLabelText('Label, octal'), { target: { value: '201' } });
-    expect(form.getByText(/^Not saved\./).textContent).not.toContain('Label, octal');
+    expect(form.getByText(/^Not applied\./).textContent).not.toContain('Label, octal');
   });
 
   // Not in rounds: a person would mend some boxes, press again and find more.
@@ -63,8 +63,8 @@ describe('saving an incomplete word', () => {
     show(saved(described()), 'descriptions', undefined, { type: ADAHRS, tab: 'sends' });
     fireEvent.click(screen.getAllByRole('button', { name: add })[0]);
     const form = within(screen.getByRole('form', { name }));
-    fireEvent.click(form.getByRole('button', { name: `Save ${what}` }));
-    const line = form.getByText(/^Not saved\./).textContent;
+    fireEvent.click(form.getByRole('button', { name: 'Apply' }));
+    const line = form.getByText(/^Not applied\./).textContent;
     for (const box of boxes) expect(line).toContain(box);
   });
 });
@@ -180,7 +180,7 @@ describe('before something is opened or entered', () => {
   it('releases a message from its own page as well', () => {
     const p = installed();
     show(saved(p), 'messages', undefined, { definition: design(p).definitions[0].id });
-    press('First release 1.0');
+    press('Release revision 1.0');
     expect(screen.getByRole('form', { name: 'Release AirData 1.0' })).toBeTruthy();
   });
 
@@ -191,9 +191,9 @@ describe('before something is opened or entered', () => {
     expect((screen.getByLabelText('Connect to') as HTMLSelectElement).value).toBe('A429-TX3');
   });
 
-  it('says at the button that a working revision is not released, with Release there', () => {
+  it('says at the button that a working revision is not released, with Release in its row', () => {
     show(saved(installed()), 'descriptions', undefined, { type: ADAHRS, tab: 'revisions' });
-    press('First release 1.0');
+    press('Release revision 1.0');
     expect(screen.getByRole('form', { name: 'Release ADAHRS interface 1.0' })).toBeTruthy();
   });
 

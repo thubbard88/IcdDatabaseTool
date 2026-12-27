@@ -104,7 +104,7 @@ afterEach(async () => {
 /** From the second file on nothing can be written, so the save can neither go on nor be put back. */
 const breaks = () => { let writes = 0; onWrite = () => { if (++writes > 1) { chmodSync(dir, 0o555); throw new Error('disk gone'); } }; };
 const commit = (message = 'why') => { type(/Change message, required/, message); press(/^Commit \d+ changes?$/); };
-const release = () => { press('Release 2.4'); press('Confirm release'); };
+const release = () => { press('Release baseline 2.4'); press('Confirm release'); };
 
 const AWAY = 'The server did not answer in time.';
 const away = () => act(() => void window.dispatchEvent(new MessageEvent('message', { data: { type: 'storage', session: now.session, trouble: { offline: true, message: AWAY } } })));
@@ -341,7 +341,7 @@ describe('Confirm release', () => {
     act(() => now.undo());
     act(() => now.discard());
     expect(label(now.project)).toBe('r118 2.4');
-    expect(button('Release 2.5').disabled).toBe(true);
+    expect(button('Release baseline 2.5').disabled).toBe(true);
     expect(main()).toContain('Nothing has changed since 2.4');
     expect(main()).not.toContain('Ready to release');
   });
@@ -359,7 +359,7 @@ describe('Confirm release', () => {
 
   it('is not made of content that changed under it', async () => {
     await mount('baselines');
-    press('Release 2.4');
+    press('Release baseline 2.4');
     await other(describeSignal('theirs'));
     press('Confirm release');
     await settled();
@@ -372,7 +372,7 @@ describe('Confirm release', () => {
   it('confirms no release while storage cannot be reached, also one whose question was open', async () => {
     await mount('baselines');
     await settled();
-    press('Release 2.4');
+    press('Release baseline 2.4');
     away();
     expect(button('Confirm release').disabled).toBe(true);
     expect(main()).toContain(AWAY);
@@ -403,7 +403,7 @@ describe('Release of a revision', () => {
   const faster = () => view.run((d, newId) => editDefinition(d, d.definitions[0].revisions[0].id, (c) => { c.encodings[0].frames[0].rateHz = 100; return c; }, newId));
   const openInterface = async () => { await mount('devices', { interface: s.d.interfaces[0].id }); };
   const releaseIt = () => {
-    press('Release 1.2');
+    press('Release revision 1.2');
     const by = screen.getByLabelText('Released by') as HTMLInputElement;
     if (!by.readOnly) fireEvent.change(by, { target: { value: 'A. Reviewer' } });
     fireEvent.submit(by.closest('form')!);
@@ -421,7 +421,7 @@ describe('Release of a revision', () => {
   it('cannot be confirmed while storage cannot be reached', async () => {
     await openInterface();
     await settled();
-    press('Release 1.2');
+    press('Release revision 1.2');
     away();
     const form = screen.getByRole('form', { name: /^Release ADC-500/ });
     expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
@@ -431,7 +431,7 @@ describe('Release of a revision', () => {
   it('is saved at once with the edits and the definitions it names, and Undo and Discard do not reach it', async () => {
     await openInterface();
     act(() => void now.update(describeSignal('mine')));
-    press('Release 1.2');
+    press('Release revision 1.2');
     expect(main()).toContain('Confirming saves the project at once, with every unsaved edit in it. A release cannot be undone.');
     press('Cancel');
     releaseIt();

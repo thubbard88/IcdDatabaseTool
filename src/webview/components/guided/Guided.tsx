@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { unedited } from '../../lib/savedAs';
 import type { HelpPage } from '../../lib/help';
 import { HowTo } from '../HowTo';
 import { callerOf, handBack, isElsewhere, useDrafts, waitsFor, type AnyGuide, type Guide, type Made, type Session, type Start } from '../../lib/guided/session';
@@ -100,6 +101,8 @@ interface FrameProps<D, S extends number, H, X extends object> {
   setup?: [title: string, lede: string];
   /** The how-to page of this workflow, linked under the title of each step. */
   howTo?: HelpPage;
+  /** The step has a better way to go on, with a main button of its own. Then this is on the button that goes on here. */
+  instead?: string;
   /** On the button that ends it, and what is said beside it, where applying does more than edit the working copy. */
   applyLabel?: string;
   /** What applying does when it is stored at once, and not an edit. */
@@ -113,7 +116,7 @@ interface FrameProps<D, S extends number, H, X extends object> {
   children: (shown: Problem[], go: (to: S) => void, tries: number) => ReactNode;
 }
 
-export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, server, promise, besides, howTo, children }: FrameProps<D, S, H, X>) {
+export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, server, promise, besides, howTo, instead, children }: FrameProps<D, S, H, X>) {
   const { project, take, settle, current, saving, opening, source } = useProject();
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
@@ -121,7 +124,8 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
   const { base, draft, step } = s;
   const steps = guide.stepsOf(draft);
   const place = { opening, folder: source.folder };
-  const stale = any.isStale(s, project, place);
+  useLayoutEffect(() => guide.followSave(project), [guide, project]);
+  const stale = any.isStale(s, project, place) && !unedited(s.seen, project);
   const noRelease = useNoRelease();
   const held = server ? server.why : act === 'release' ? noRelease : undefined;
   const last = lastStep(steps);
@@ -281,7 +285,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
           <Changing>{!setup && (step === last
             // Where the server is asked it stays reachable while off, so that the focus is still on it when a refusal comes.
             ? <button type="button" className="btn primary" disabled={!ready || (!server && ((!!act && saving) || !!held))} aria-disabled={server && held ? true : undefined} title={held} onClick={finish}>{(act || server) && saving ? 'Saving…' : caller ? `Use it for the ${caller.rules.noun}` : applyLabel}</button>
-            : <button type="button" className="btn primary" onClick={next}>{step === before ? 'Continue to review' : 'Continue'}</button>)}</Changing>
+            : <button type="button" className={instead ? 'btn' : 'btn primary'} onClick={next}>{instead ?? (step === before ? 'Continue to review' : 'Continue')}</button>)}</Changing>
         </div>
       )}
     </>
@@ -290,8 +294,9 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
 
 /** What follows once a draft is applied: what was made, where to go with it, and the way to take it back. */
 export function Applied<D, S extends number, H, X extends object>({ guide, title, undo: undoText, actions, onClose, children }: { guide: Guide<D, S, H, X>; title: string; undo: string; actions: ReactNode; /** Where the origin is not the place to go back to any more. */ onClose?: () => void; children: ReactNode }) {
-  const { project, undo, dirty } = useProject();
-  const same = project === guide.current()?.applied?.project;
+  const { project, undo, dirty, edits } = useProject();
+  // A save is no edit. It takes the undo steps with it, so then there is nothing to offer.
+  const same = unedited(project, guide.current()?.applied?.project);
   const readOnly = useReadOnly();
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
@@ -301,7 +306,7 @@ export function Applied<D, S extends number, H, X extends object>({ guide, title
       {children}
       <div className="row">
         {actions}
-        <Editing><button type="button" className="btn" disabled={!same} onClick={undo}>{undoText}</button></Editing>
+        {(!same || edits > 0) && <Editing><button type="button" className="btn" disabled={!same} onClick={undo}>{undoText}</button></Editing>}
         <button type="button" className="btn" onClick={onClose ?? (() => leave(guide as unknown as AnyGuide))}>Close</button>
       </div>
       {readOnly && <p className="as-hint">{readOnly}</p>}

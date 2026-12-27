@@ -94,7 +94,7 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
       )}
       {target?.port !== undefined && !ends.some((e) => e.name === target.port) && <p className="callout warn" role="status">{device.id} has no port {target.port}.</p>}
       <Editing><div className="scroll-x">
-        <table className="t ports" aria-label={`Interfaces of ${device.id}`} style={{ minWidth: 500 }}>
+        <table className="t ports" aria-label={`Ports of ${device.id}`} style={{ minWidth: 500 }}>
           <thead>
             <tr>
               <th scope="col">Port</th><th scope="col">Protocol, direction, rates</th>

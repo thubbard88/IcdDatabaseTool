@@ -66,7 +66,7 @@ export function settle(d: InstanceDesign, device: InstalledDevice, newId: NewId,
   const reads = d.subscriptions.filter((s) => s.device === device.id);
   for (const s of reads) {
     const m = messageOf(d, s.messageId);
-    if (m && !inputsOf(d, s.device).some((i) => i.id === s.input)) notes.push({ kind: 'input gone', device: device.id, record: s.id, text: `${name} reads ${messageLabel(d, m)}, but ${own.name} ${own.label} has no input for it.` });
+    if (m && !inputsOf(d, s.device).some((i) => i.id === s.input)) notes.push({ kind: 'input gone', device: device.id, record: s.id, text: `${name} reads ${messageLabel(d, m)}, but ${own.name} ${own.label} has no need for it.` });
   }
   noteReaders(d, d.subscriptions.filter((s) => reads.includes(s) || published.some((m) => m.id === s.messageId)), notes);
 }

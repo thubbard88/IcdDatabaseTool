@@ -202,7 +202,7 @@ describe('replacing', () => {
   it('does not report what was wrong before, and says when an accepted warning opens again', () => {
     let p = clean();
     const mild = replacementOf(p, 'ICD-SIG-0621', form(p, 'ICD-SIG-0621', { latencyMs: '900' }))!;
-    expect(mild.attention.join('\n')).not.toContain('not mapped to software');
+    expect(mild.attention.join('\n')).not.toContain('not mapped to');
     const unmapped = runChecks(p).findings.find((f) => f.rule === 'unmapped')!;
     p = acceptWarning(p, unmapped, 'Later', 'Taylor', '2026-01-01');
     expect(replacementOf(p, 'ICD-SIG-0621', form(p, 'ICD-SIG-0621', { latencyMs: '900' }))!.attention.join('\n')).toMatch(/accepted warning on FCC-A opens again/);

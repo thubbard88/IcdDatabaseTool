@@ -55,7 +55,7 @@ export function exportPackage(d: InstanceDesign, revisionId: string, from: Libra
   const failed = (): Exported => ({ problems: [...problems], text: '', file: '' });
   const own = d.interfaces.find((x) => x.revisions.some((r) => r.id === revisionId));
   const main = own?.revisions.find((r) => r.id === revisionId);
-  if (!own || !main) { problems.add(`There is no interface revision ${revisionId}.`); return failed(); }
+  if (!own || !main) { problems.add(`There is no description revision ${revisionId}.`); return failed(); }
   if (main.state !== 'released') { problems.add(`${main.name} ${main.label} is not released. Only a released revision can be exported, because its content is final.`); return failed(); }
 
   const revisionName = (r: AnyRevision) => r.origin?.id ?? `${from.namespace}/${r.id}`;
