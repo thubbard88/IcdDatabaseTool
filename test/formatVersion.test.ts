@@ -184,12 +184,12 @@ describe('the format version', () => {
     expect(json('project.json').formatVersion).toBe(5);
   });
 
-  const newer = () => change('project.json', (v) => { v.formatVersion = 7; v.newThing = 1; });
+  const newer = () => change('project.json', (v) => { v.formatVersion = 8; v.newThing = 1; });
 
   it('stops a newer folder from being opened, naming both versions', async () => {
     newer();
     const before = everything();
-    await expect(repo().load()).rejects.toThrow(/format 7.*up to 6/);
+    await expect(repo().load()).rejects.toThrow(/format 8.*up to 7/);
     expect(differing(before)).toEqual([]);
   });
 
@@ -207,9 +207,9 @@ describe('the format version', () => {
     const st = (await r.load())!;
     newer();
     const before = everything();
-    for (const base of [st.revision, EMPTY]) await expect(r.save(editSignal(st.project), base)).rejects.toThrow(/format 7/);
+    for (const base of [st.revision, EMPTY]) await expect(r.save(editSignal(st.project), base)).rejects.toThrow(/format 8/);
     // Not even when what is stored is otherwise the same.
-    await expect(r.save(st.project, st.revision)).rejects.toThrow(/format 7/);
+    await expect(r.save(st.project, st.revision)).rejects.toThrow(/format 8/);
     expect(differing(before)).toEqual([]);
   });
 
@@ -218,20 +218,20 @@ describe('the format version', () => {
     newer();
     write('.icd-journal.json', { direction: 'forward', files: { 'signals.json': { before: was, after: '[]' } } });
     const before = everything();
-    await expect(repo().load()).rejects.toThrow(/format 7/);
-    await expect(repo().save(sampleProject(), EMPTY)).rejects.toThrow(/format 7/);
+    await expect(repo().load()).rejects.toThrow(/format 8/);
+    await expect(repo().save(sampleProject(), EMPTY)).rejects.toThrow(/format 8/);
     expect(differing(before)).toEqual([]);
   });
 
   it.each([
-    ['says so', (): Json => ({ format: 7, direction: 'forward', files: { 'signals.json': { before: text('signals.json'), after: '[]' } } })],
-    ['holds a newer project.json', (): Json => ({ direction: 'forward', files: { 'project.json': { before: text('project.json'), after: text('project.json').replace('"formatVersion": 5', '"formatVersion": 7') } } })],
-    ['has files unknown here', (): Json => ({ format: 7, direction: 'forward', files: { 'power.json': { before: null, after: '[]' } } })],
+    ['says so', (): Json => ({ format: 8, direction: 'forward', files: { 'signals.json': { before: text('signals.json'), after: '[]' } } })],
+    ['holds a newer project.json', (): Json => ({ direction: 'forward', files: { 'project.json': { before: text('project.json'), after: text('project.json').replace('"formatVersion": 5', '"formatVersion": 8') } } })],
+    ['has files unknown here', (): Json => ({ format: 8, direction: 'forward', files: { 'power.json': { before: null, after: '[]' } } })],
   ])('stops recovery of an interrupted save by a newer version, when its journal %s', async (_what, journal) => {
     write('.icd-journal.json', journal());
     const before = everything();
-    await expect(repo().load()).rejects.toThrow(/format 7/);
-    await expect(repo().save(editSignal(sampleProject()), EMPTY)).rejects.toThrow(/format 7/);
+    await expect(repo().load()).rejects.toThrow(/format 8/);
+    await expect(repo().save(editSignal(sampleProject()), EMPTY)).rejects.toThrow(/format 8/);
     expect(differing(before)).toEqual([]);
   });
 
@@ -259,13 +259,13 @@ describe('the format version', () => {
     newer();
     const before = everything();
     await h.receive({ type: 'save', session, version: 1, base: revision, project });
-    expect(posts[posts.length - 1]).toMatchObject({ type: 'saveFailed', message: expect.stringMatching(/format 7/) });
+    expect(posts[posts.length - 1]).toMatchObject({ type: 'saveFailed', message: expect.stringMatching(/format 8/) });
     expect(h.unsaved).toBe(true);
     await h.closed();
-    expect(errors[0]).toMatch(/not saved.*format 7/);
+    expect(errors[0]).toMatch(/not saved.*format 8/);
     expect(reopened).toBe(1);
     await h.start({ kind: 'folder', path: dir });
-    expect(posts[posts.length - 1]).toMatchObject({ type: 'error', message: expect.stringMatching(/format 7/) });
+    expect(posts[posts.length - 1]).toMatchObject({ type: 'error', message: expect.stringMatching(/format 8/) });
     expect(differing(before)).toEqual([]);
   });
 });

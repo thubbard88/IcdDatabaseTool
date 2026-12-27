@@ -1,6 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { exportProblem, GENERATOR, identityRows } from '../core/baselines';
+import { exportProblem, GENERATOR, identityRows, POLICY_ROWS, policyRows } from '../core/baselines';
 import { readAudit } from '../core/auditMark';
 import { parseCsv } from '../core/csv';
 import { madeWith, MANIFEST_VERSION, otherwise, packageText, readOptions, readProvenance, type ReleaseOptions } from '../core/provenance';
@@ -66,7 +66,9 @@ export async function verify(folder: string, o: Opened, label: string | undefine
   else if (label !== undefined && b.label !== label) say('release-baseline', 'Error', null, `The manifest is of baseline ${b.label}, not of ${label}.`);
   const altered = b && exportProblem(b);
   if (altered) say('release-baseline-altered', 'Error', null, altered);
-  for (const [name, value] of b ? identityRows(b) : []) {
+  // A row about a policy that the baseline does not have is as wrong as one that says something else.
+  const byPolicy = b ? policyRows(b) : [];
+  for (const [name, value] of b ? [...identityRows(b), ...POLICY_ROWS.map((row) => [row, byPolicy.find((r) => r[0] === row)?.[1] ?? ''])] : []) {
     if ((identity.get(String(name)) ?? '') !== String(value)) say('release-identity', 'Error', String(name).replace('# ', ''), `The manifest says ${identity.get(String(name)) || 'nothing'}, and the baseline ${value || 'nothing'}.`);
   }
 

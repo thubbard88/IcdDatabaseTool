@@ -95,8 +95,9 @@ export const protectionUpdateScript = (check = false): string => `${ENCODING}
 -- Brings the protection of governed projects in this database to form ${PROTECTION_FORMAT}.
 -- Form 2 takes flight software variables of discretes, and lists of names of software endpoints. Form 3 looks at more of what an account can
 -- have before something is approved or released: also at roles that it may take on, at rights to settings, and at rights to the tables of the
--- protection. It also has a commit wait while the working copy holds edits that nobody is noted for. The forms that are missing are put in
--- one after the other.
+-- protection. It also has a commit wait while the working copy holds edits that nobody is noted for. Form 4 can hold
+-- a project to a release policy, and take the report of an account that only checks. A project without a policy goes on as before.
+-- The forms that are missing are put in one after the other.
 -- Made by ICD Workbench. Read it, back up the database, ask everybody to save, and then run it as an administrator of the database.
 -- It is one transaction. It looks first, and when anything is not as it has to be it stops with the reason and changes nothing.
 -- It changes no record, rule, approval or right in a project. Each governed project gets an event for each form that is put in. A right to
