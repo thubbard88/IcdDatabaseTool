@@ -17,6 +17,7 @@ import { sourceUnits } from './instances/oneSource';
 import { newIdFor } from './instances/present';
 import type { InstanceDesign, NewId, Note } from './instances/types';
 import { withFreeIds } from './newIds';
+import { withFreeSignalIds } from './newSignalIds';
 import { withFreeParts } from './newParts';
 import { list } from './routing';
 import { checksum, type Written } from './sha256';
@@ -467,14 +468,15 @@ function integrationBeside(merged: StoredProject, before: Project, ours: Project
 function combined(before: Project, ours: Project, theirs: Project, choose: Record<string, 'local' | 'disk'>): Omit<ProjectMerge, 'merged'> & { merged: StoredProject; told: string[] } {
   const [base, given, disk] = [before, ours, theirs].map(kept);
   const free = withFreeIds(base, given, disk);
-  const parts = withFreeParts(base, free.project, disk);
+  const signals = withFreeSignalIds(base, free.project, disk);
+  const parts = withFreeParts(base, signals.project, disk);
   // Its commits are still those that led to its own design, so they are followed before anything is turned.
   const { turn, notes: turned } = beside(base, parts.project, disk, partIds(base, parts.project, disk));
   const [working, committedNow] = [turn(parts.project, base), turn(parts.project.committed, base.committed)];
   const local = working === parts.project && committedNow === parts.project.committed ? parts.project : { ...working, committed: committedNow };
   const work = mergeWhole(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose, [...releasedBeside(base, local, disk), ...listsOfNames(base, disk)], sourceUnits(base, local, disk));
   const marks = disk.lastChanged ? { lastChanged: disk.lastChanged } : {};
-  const notes = [...free.notes, ...parts.notes, ...turned];
+  const notes = [...free.notes, ...signals.notes, ...parts.notes, ...turned];
   const stored = new Set(disk.history.map(identityOf));
   const known = new Set(base.history.map(identityOf));
   const gone = missingFrom(base.history, disk.history);

@@ -2,6 +2,9 @@
 
 ## Not released yet
 
+- **When one person removes a message and another edits it, the answer brings back the whole message.** Before, only its definition came back, and nothing said so. Now what it is sent on, its sender, its receivers and its names in software come back too, and what cannot, because something else was removed as well, is listed. Keeping the removal removes all of it. The same holds for descriptions, buses, signals and software endpoints. After a Git merge the workbench names what is still removed, and [A project in Git](docs/git.md) says how to bring it back (#388).
+- **Two new signals, or two new messages, that got the same ID are both kept.** The one saved later gets another ID, with all that points to it, and a note says so. An ID that was committed or released never changes (#388).
+- **Putting your edits together with those of somebody else is faster** in a large project: about half a second instead of a second and a half for 10,000 signals (#388).
 - **Paste rows reads a column “Bits” right.** A number of bits, such as 15, is no longer taken for a position. Where the program is not sure, it asks. The preview shows the bits of every row (#385).
 - **A supplier’s table of ARINC 429 labels comes in whole.** **Import spreadsheet** says at the first step where each column goes and what is left out, and **Open in Paste rows** is the main button. **Continue without the words** says what it leaves out (#385).
 - **A new delay on a committed signal keeps its names.** The new signal takes over the names of all software endpoints and recorders, unless its type, unit or values differ. The form lists what goes along and what does not before you apply it, and one Undo takes all of it back. The connection plan of an older baseline stays as it was. The preview says which row is the old signal and which is the new, and offers no copy that the receivers would refuse (#385).
