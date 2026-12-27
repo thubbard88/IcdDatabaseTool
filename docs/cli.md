@@ -2,7 +2,7 @@
 
 `icd-workbench` checks and exports the data of an ICD Workbench project without an editor, for example on a build server. It gives the results of the workbench: the checks, delays, requirements, headers and release files come from the same functions.
 
-It is one JavaScript file that needs Node 22 or later and nothing else. There is no published package yet. Build it from a checkout of ICD Workbench:
+It is one JavaScript file that needs Node 22 or later and nothing else. The driver for PostgreSQL is inside it, with its licences beside it in the package. There is no published package yet. Build it from a checkout of ICD Workbench:
 
 ```sh
 npm ci
@@ -20,10 +20,10 @@ The results are those of an evaluation tool. Verify them independently before yo
 
 - No command writes to the data folder. It takes no lock, and brings an older folder up to date in memory only.
 - When a save to the folder was interrupted, the tool says so and stops with exit code 30. Open the folder in the workbench, which finishes the save. A save that is under way is waited for, about two seconds.
-- `generate`, `export`, `simulation`, `connections`, `names export`, `govern` and `govern update` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
+- `generate`, `export`, `simulation`, `connections`, `names export`, `govern`, `govern update` and `govern history` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
 - A folder that is missing, damaged, half merged or written by a newer version is refused. Nothing is guessed.
 
-It reads folders only. A project in a PostgreSQL database has to be copied to a folder first, with **ICD Workbench: Copy Project**. Reading a database is planned to go through the same storage interface. It needs a way to pass the password that keeps it out of logs.
+The commands that take a `<folder>` read folders only. A project in a PostgreSQL database has to be copied to a folder first, with **ICD Workbench: Copy Project**. Only [`govern history` and `govern verify`](#export-the-audit-history-of-a-governed-project) connect to a database, and they only read it.
 
 The output holds the names, texts and IDs of your project, and the reasons for accepted warnings, but not who accepted them. The files of `export` are those of the workbench, and do hold such names.
 
@@ -221,7 +221,7 @@ This works for releases exported with a version that writes the source commit. A
 icd-workbench govern --project <name> --manager <account> --approval <name>... [--self-approval] --reason <text> [--check] --out <file.sql> [--replace]
 ```
 
-Writes the script with which an administrator of a PostgreSQL database makes a project in it governed: protected against changes by users, not against the administrator of the database. It takes no data folder. **The tool connects to nothing and changes nothing itself.** It needs no password. The administrator reads the file and runs it:
+Writes the script with which an administrator of a PostgreSQL database makes a project in it governed: protected against changes by users, not against the administrator of the database. It takes no data folder. **This command connects to nothing and changes nothing itself.** It needs no password. The administrator reads the file and runs it:
 
 ```sh
 psql -X -v ON_ERROR_STOP=1 -d <database> -f govern.sql
@@ -246,9 +246,52 @@ With `--json`: `project`, `manager`, `approvals`, `selfApproval`, `check` and `f
 icd-workbench govern update [--check] --out <file.sql> [--replace]
 ```
 
-Writes the script with which an administrator brings the protection in a database that has governed projects already to the form that this version knows. It is needed once, before a governed project can hold a flight software variable of a discrete, or a list of names of a software endpoint. The tool connects to nothing. The script is one transaction, changes no record, right, rule or approval, and is run as the one above. With `--check` it only tries. Afterwards versions that know only the form before no longer open the governed projects of this database. See [Bring the protection up to date](database.md#bring-the-protection-up-to-date).
+Writes the script with which an administrator brings the protection in a database that has governed projects already to the form that this version knows. It is needed once, before a governed project can hold a flight software variable of a discrete, or a list of names of a software endpoint. This command connects to nothing. The script is one transaction, changes no record, right, rule or approval, and is run as the one above. With `--check` it only tries. Afterwards versions that know only the form before no longer open the governed projects of this database. See [Bring the protection up to date](database.md#bring-the-protection-up-to-date).
 
 With `--json`: `check` and `files`.
+
+### Export the audit history of a governed project
+
+```
+icd-workbench govern history <project> --database <url> --out <file> [--format json|csv] [--from <event>] [--to <event>] [--ca <file>] [--replace]
+icd-workbench govern verify <file> [--database <url>] [--control <number>] [--ca <file>]
+```
+
+`govern history` writes what was recorded about one [governed project](database.md#make-a-project-governed) to a file. `govern verify` says whether such a file is unchanged, and whether it still agrees with the database. Both only read the database, in one read only transaction, with the rights the account has there. Every account with a right in the project can run them. Another account is refused, and no file is written.
+
+- `--database` is `postgresql://account@server:port/database`. **The password is never written there.** It comes from the environment variable `ICD_WORKBENCH_PASSWORD`. Set it in a way that keeps it out of your shell history and of build logs.
+- The connection is encrypted unless the server is this computer. `--ca` names a file with the root certificate of your organisation.
+- `<project>` is the name of the project in the database.
+- `--format csv` is for reading in a spreadsheet. A text that a spreadsheet would run as a formula gets an apostrophe in front. JSON, the default, is exact and holds every field.
+- `--from` and `--to` are numbers of events, both included. A file with a range holds events only: no records from before the project was governed, and no refused attempts.
+
+#### What is in the file
+
+The file holds no time of the export and no name of who made it. Two exports of the same history are the same, byte for byte.
+
+| Part | What it holds |
+|---|---|
+| `earlier` | The commits, releases, approvals and accepted warnings that the project held when it was governed, however they got there. **They are not verified**: the names in them are recorded names (`recordedName`), and `account` is empty. `seal` is the sum of the stored record then, and `asSealed` is false when the record is not that any more |
+| `events` | What the server recorded, in the order of its numbers: the account, the time of the server in UTC, the action, the IDs, checksums before and after where there are any, the reason, and the sums. For a commit the reason is its message. For an accepted warning `before` and `after` are checksums of what was said. `record` is the stored text of the event, with every field |
+| `refused` | Attempts that the server refused, by their own numbers. They are in no sum, and one can be missing: see [the design](design/governed-projects.md#25-the-records) |
+
+The JSON file is one object: `format` (`icd-workbench-audit`), `formatVersion` (1), `project`, `range`, `last` (number and sum of the last event in the file), the three parts with one entry on each line, and `control`. The CSV file has one row for each entry and a last row with the control number. `formatVersion` goes up when a field is removed, renamed or changes its meaning.
+
+#### What the check shows, and what not
+
+The **control number** is a checksum (SHA-256) over the file. `govern history` prints it. Keep it apart from the file, and give it to `govern verify --control`.
+
+| `govern verify` | Shows |
+|---|---|
+| The file alone | That it fits its control number, and in JSON that each event fits its sum and follows the one before. **Whoever changes a file can work all of these out again** |
+| With `--control` | That the file is the one the number was printed for, when the number was kept out of reach of whoever could change the file |
+| With `--database` | Entries that are in only one of the two, entries that differ, how many entries the database holds that are newer, and what the server itself finds changed in its records. Newer entries are no fault |
+
+A governed project is protected against changes by users. **The administrator of the database is trusted.** They can change the records and work out all sums again, and then the database agrees with itself. Only a file or a control number that was kept where they cannot change it shows that: the check then finds entries that are different or missing. A file says nothing about what happened before it was made, so export regularly.
+
+With `--fail-on`: `changed` (the control number), `altered` (sums that do not fit, in the file or the database), `missing` and `different`. All of them by default.
+
+With `--json`, `govern history` gives `project`, `format`, `range`, `control`, `last`, `entries` and `files`. `govern verify` gives `project`, `range`, `control`, `last`, `unchanged`, `database` (null without `--database`) and `findings`.
 
 ## Exit codes
 
@@ -275,6 +318,7 @@ With `--json`: `check` and `files`.
 | `export` | `skipped`: a file was not made because it is not ready | `none` |
 | `records` | `error`, `warning`: an approval is gone or was changed | `error` |
 | `release verify` | `error`, `warning`, `omitted`: a file was skipped or left out | `error` |
+| `govern verify` | `changed`, `altered`, `missing`, `different` | `changed,altered,missing,different` |
 
 `unassessed`, `estimated`, `open` and the `unknown` of `impact` lead to 21, everything else to 20. When both apply, it is 20.
 
