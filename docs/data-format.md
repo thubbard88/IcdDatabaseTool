@@ -1627,7 +1627,7 @@ One file for each release, written once and never changed. The name is made from
 
 ### Checked
 
-The second check that a release of a governed project rests on. The server writes it.
+The second check that a release of a governed project rests on. The server writes it. In a folder, or in a release from before the project was governed, it is only what somebody wrote, and the program says that it is not verified.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|

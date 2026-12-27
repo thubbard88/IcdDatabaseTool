@@ -4,7 +4,7 @@ import { filesOf, releaseIn } from '../../lib/prepareRelease';
 import { releaseGuide, writeFiles } from '../../lib/prepareReleaseSession';
 import { MANIFEST, outcomeOf, packageFolder, type FileResult } from '../../../core/releaseFiles';
 import { chooseExportFolder } from '../../lib/saveFile';
-import { AUDIT_KEPT } from '../../../core/governed';
+import { AUDIT_KEPT, serverSays } from '../../../core/governed';
 import { useProject } from '../../model/store';
 import { leave } from '../guided/Guided';
 import type { AnyGuide } from '../../lib/guided/session';
@@ -44,7 +44,7 @@ export function Done() {
         <p className="lede">{source.governed ? 'A release cannot be withdrawn. A later release takes its place.' : 'It is saved and cannot be changed any more.'}</p>
       </div></div>
       <Panel title={`Baseline ${b.label}`}>
-        <KeyValue rows={[['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>], ...(b.policy ? [['Release policy', policyName({ preset: b.policy.effective.preset, number: b.policy.number })] as [string, string], ['Checks', checkedText(b, !!source.governed)] as [string, string]] : [])]} />
+        <KeyValue rows={[['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>], ...(b.policy ? [['Release policy', policyName({ preset: b.policy.effective.preset, number: b.policy.number })] as [string, string], ['Checks', checkedText(b, source.governed && serverSays(source.governed, b))] as [string, string]] : [])]} />
       </Panel>
       {!wanted ? <p>No files were selected.</p> : (
         <Panel title="Files" note={folder && <span className="mono" style={{ overflowWrap: 'anywhere' }}>{folder.path}/{packageFolder(b)}/</span>}>

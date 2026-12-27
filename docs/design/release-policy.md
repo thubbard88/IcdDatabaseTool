@@ -277,11 +277,13 @@ The server works out the result itself: passed when no reason in the report has 
 
 | Release | Text |
 |---|---|
-| With evidence | "Checked again by the account *checker* with checker 0.0.40, *time*", with a link to the report |
+| The event of the release names a check | "Checked again by the account *checker* with checker 0.0.40, *time*", with a link to the report |
 | Governed, without | "Checks as reported by the releasing account. Not checked again" |
-| Ordinary, or from before | "Checks as reported by the workbench that released it" |
+| From before the project was governed | "Checks as written before the project was governed, not verified" |
+| The release names a check, and no server was asked, as for a folder | "As the release says, not verified: *checker*, checker 0.0.40, *time*" |
+| Ordinary | "Checks as reported by the workbench that released it" |
 
-Nothing is written into older releases. The mark follows from what they do not have.
+Nothing is written into older releases. In a governed project the audit history decides, by the label of the release, and not what the release says of itself. The list of the files is made with the same answer of the server, also by `export --database`. Without a database the command line tool cannot know it, and says so.
 
 ### What it shows, and whom one still has to trust
 

@@ -219,9 +219,11 @@ export async function exportFiles(o: Opened, label: string | undefined, options:
   }
   files.sort((a, b) => compare(a.path, b.path));
   const none = audit && 'missing' in audit ? audit : undefined;
+  // What it recorded of the release is in the manifest, as who checked it.
+  const mark = audit && 'number' in audit ? { project: audit.project, number: audit.number, sum: audit.sum, read: audit.read } : audit;
   const count = (state: Made['state']) => files.filter((f) => f.state === state).length;
   return {
-    data: { folder, files, ...(ask ? { audit: audit ?? null } : {}), ...(lacking ? { complete: !lacking.length, missing: lacking.map(({ key, item, text }) => ({ key, item, text })) } : {}), summary: { made: files.filter((f) => f.sha256).length, skipped: count('skipped'), leftOut: count('left out'), failed: count('failed') } },
+    data: { folder, files, ...(ask ? { audit: mark ?? null } : {}), ...(lacking ? { complete: !lacking.length, missing: lacking.map(({ key, item, text }) => ({ key, item, text })) } : {}), summary: { made: files.filter((f) => f.sha256).length, skipped: count('skipped'), leftOut: count('left out'), failed: count('failed') } },
     text: [...section(folder ? `Files in ${folder}` : 'Files', fileLines(files)), ...section('Audit history', !audit ? [] : 'missing' in audit ? [['The number is missing, and the manifest says so.', audit.missing, audit.detail].filter(Boolean).join(' ')] : [`The manifest holds event ${audit.number}, sum ${audit.sum}. Keep the files outside the database.`]), ...section('The package is not complete. The release policy asks for', (lacking ?? []).flatMap((m) => [m.key, `  ${m.item}: ${m.text}`])), ...unwritten(out), '', `${plural(files.filter((f) => f.sha256).length, 'file')} made, ${count('skipped')} skipped, ${count('left out')} left out, ${count('failed')} failed.`],
     counts: { skipped: count('skipped'), 'no-audit': none ? 1 : 0 },
     fault: count('failed') > 0,

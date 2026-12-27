@@ -1,6 +1,6 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { checkedText, exportProblem, GENERATOR, identityRows, POLICY_ROWS, policyRows } from '../core/baselines';
+import { checkedByAny, checkedText, exportProblem, GENERATOR, identityRows, POLICY_ROWS, policyRows } from '../core/baselines';
 import { readAudit } from '../core/auditMark';
 import { parseCsv } from '../core/csv';
 import { madeWith, MANIFEST_VERSION, otherwise, packageText, readOptions, readProvenance, type ReleaseOptions } from '../core/provenance';
@@ -62,7 +62,9 @@ export async function verify(folder: string, o: Opened, label: string | undefine
   // A row about a policy that the baseline does not have is as wrong as one that says something else.
   const byPolicy = b ? policyRows(b) : [];
   for (const [name, value] of b ? [...identityRows(b), ...POLICY_ROWS.map((row) => [row, byPolicy.find((r) => r[0] === row)?.[1] ?? ''])] : []) {
-    if ((identity.get(String(name)) ?? '') !== String(value)) say('release-identity', 'Error', String(name).replace('# ', ''), `The manifest says ${identity.get(String(name)) || 'nothing'}, and the baseline ${value || 'nothing'}.`);
+    // Whether a server was asked who checked it is not known here.
+    const fits = name === POLICY_ROWS[1] ? checkedByAny(b!) : [String(value)];
+    if (!fits.includes(identity.get(String(name)) ?? '')) say('release-identity', 'Error', String(name).replace('# ', ''), `The manifest says ${identity.get(String(name)) || 'nothing'}, and the baseline ${value || 'nothing'}.`);
   }
 
   // An older manifest does not say what the structs hold, so either kind is accepted.
@@ -133,7 +135,7 @@ export async function verify(folder: string, o: Opened, label: string | undefine
     data: { release: { baseline: id, label: b?.label ?? null, revision: identity.get('# Revision') ?? null, checksum: identity.get('# Checksum') ?? null, manifestVersion: provenance.version, generator: provenance.made?.generator ?? null, commit: provenance.made?.commit ?? null, templates: provenance.made?.templates ?? null, options: provenance.made?.options ?? null, complete: !skipped, ...(policy ? { policy: { number: policy.number, preset: policy.effective.preset, checksum: policy.checksum }, evaluation: b.evaluation?.result ?? null, checked: b.checked ?? null } : {}) }, findings: problems, files, summary: { errors: count('Error'), warnings: count('Warning'), files: files.length - omitted.length, omitted: omitted.length } },
     text: [
       '', provenance.made ? `Made by ${provenance.made.generator}, commit ${provenance.made.commit}.` : 'The manifest is from before it said what made the files.',
-      ...(policy ? [`Release policy: ${policy.effective.preset}, number ${policy.number}, sha256 ${policy.checksum}`, `${checkedText(b)}${b.checked ? ', as the release says' : ''}.`] : []),
+      ...(policy ? [`Release policy: ${policy.effective.preset}, number ${policy.number}, sha256 ${policy.checksum}`, `${checkedText(b)}.`] : []),
       ...section('Errors', lines('Error')), ...section('Warnings', lines('Warning')), ...section('Not in the release', omitted.map((f) => `${f.path}: ${f.listed}. ${f.reason ?? ''}`.trim())),
       '', `${plural(files.length - omitted.length, 'file')} in the manifest, ${omitted.length} omitted. ${plural(count('Error'), 'error')}, ${plural(count('Warning'), 'warning')}.`,
       'This compares checksums. It does not show who made the files.',

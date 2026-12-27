@@ -3,7 +3,7 @@ import type { Evaluation, Reason } from './model/evaluation';
 import type { Standing as BesideContent } from './releaseEvaluation';
 import { LEVELS, POLICY_FORM, presetOf, PRESETS, readReleasePolicy, RULES, type PolicyValues, type PresetName, type Recheck, type ReleasePolicy, type Rule } from './releasePolicy';
 import { blank, LIMITS, said, visible } from './stored/acts';
-import type { Project } from './model/types';
+import type { Baseline, Project } from './model/types';
 import { acceptedLosses, release, type Candidate } from './baselines';
 import { standingText, type Standing } from './people';
 import { list } from './routing';
@@ -50,6 +50,9 @@ const lacks = (g: Governed, to: string) => `The account "${g.account}" may not $
 
 /** Whether the server put the account and the time into a commit or a release, by its place in the list, newest first. */
 export const madeByAccount = (g: Governed, kind: 'commits' | 'releases', index: number): boolean => index < g[kind];
+
+/** What the server recorded of the second check of a release. A release that it did not make is from before the project was governed. */
+export const serverSays = ({ released = {} }: Governed, { label }: Pick<Baseline, 'label'>): { check: number | null } | null => (Object.hasOwn(released, label) ? { check: released[label] } : null);
 
 /** Beside the author of a commit or of a release, by its place in the list. */
 export const markOf = (g: Governed, kind: 'commits' | 'releases', index: number): string => (madeByAccount(g, kind, index) ? ACCOUNT : RECORDED);

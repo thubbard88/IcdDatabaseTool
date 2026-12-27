@@ -234,7 +234,7 @@ Holds the files of an exported release against `release-manifest.csv`, and the m
 | `release-not-evaluated` | Error | The release has a policy, and does not hold what was found by it |
 | `release-not-checked` | Error | Its policy asks for a second check, and the release holds none |
 
-The last four are only for a release made under a [release policy](design/release-policy.md). The command also prints the policy, and who says that the checks passed. It works out the checksum of the policy again. It cannot see that a second check was made: it says what the release says.
+The last four are only for a release made under a [release policy](design/release-policy.md). The command also prints the policy, and who says that the checks passed. It works out the checksum of the policy again. It cannot see that a second check was made: it says what the release says, and that this is not verified. A manifest that was made with the database can say more, and that is no error.
 
 The files are made again from the baseline, with the options in the manifest, and compared. When the manifest names the very program that verifies, a difference is an error. When it names another one, the difference can come from that and is a warning. So verify with the version that exported the release, or add `--fail-on error,warning`.
 
@@ -253,7 +253,7 @@ Checksums show that files belong together. They do not show who made them. Someb
 | `# Option` | Each option of `export` that applies, with its value |
 | `# Package` | `complete`, or how many files were skipped |
 | `# Policy` | Only for a release made under a release policy, as the next one: the preset, number and checksum of the policy |
-| `# Checked by` | Who says how the checks stood: the workbench or account that released it, or the account that checked it again |
+| `# Checked by` | Who says how the checks stood: the workbench or account that released it, or the account that checked it again. That account stands there alone only where the server of the governed project has the check in its records. Otherwise the row says that it is not verified |
 | `# Audit project` | Only for a [governed project](approvals.md#what-is-recorded-and-where-that-ends), as the next two: its name in the database |
 | `# Audit event` | The number of the last event of its audit history, and the sum of that event. Or `missing`, and why |
 | `# Audit read` | When the server was asked, by its clock, in UTC |

@@ -9,7 +9,7 @@ import { PrepareRelease } from '../components/prepareRelease/PrepareRelease';
 import { NameField, useYourName } from '../components/YourName';
 import { Files } from '../components/files/Files';
 import { Hint } from '../components/Hint';
-import { markOf, missingRoles, PROTECTION, releaseBlocker } from '../../core/governed';
+import { markOf, missingRoles, PROTECTION, releaseBlocker, serverSays } from '../../core/governed';
 import { Protection } from '../components/governed/Protection';
 import { ActButton, useActOff, useSaid } from '../components/governed/Act';
 import { Release } from '../components/governed/Release';
@@ -217,7 +217,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                       <div className="muted">Released by: {b.actor || NOT_RECORDED}{source.governed && b.actor ? ` ${markOf(source.governed, 'releases', i)}` : ''}</div>
                       {b.validation && <div className="muted">{b.validation.errors} errors, {b.validation.warnings} {b.validation.accepted === undefined ? 'warnings' : `open warnings, ${b.validation.accepted} accepted`}, {b.validation.unassessed ?? 0} not assessed</div>}
                       {b.policy && <div className="muted">Release policy: {policyName({ preset: b.policy.effective.preset, number: b.policy.number })}</div>}
-                      {(b.policy || b.checked) && <div className="muted">{checkedText(b, !!governed)}</div>}
+                      {(b.policy || b.checked) && <div className="muted">{checkedText(b, governed && serverSays(governed, b))}</div>}
                       {([['Accepted warnings', (d) => !isAboutCoverage(d.finding)], ['Accepted losses of coverage', (d) => isAboutCoverage(d.finding)]] as [string, (d: Disposition) => boolean][]).map(([title, which]) => {
                         const decisions = b.validation?.decisions?.filter(which);
                         return !!decisions?.length && (

@@ -174,7 +174,7 @@ function workingRows(b: Baseline): string[][] {
 function manifest(b: Baseline, files: ReleaseFile[], off: string[], results: Results, options: ReleaseOptions, audit?: AuditSaid): Uint8Array {
   const skipped = files.filter((f) => !off.includes(f.key) && !there(results[f.key])).length;
   return bytes(toCsv([
-    ...identityRows(b), ...policyRows(b), ...workingRows(b), ...provenanceRows(madeWith(options), skipped), ...(audit ? auditRows(audit) : []), ['file', 'result', 'sha256', 'reason'],
+    ...identityRows(b), ...policyRows(b, audit && !('missing' in audit) ? audit.release : undefined), ...workingRows(b), ...provenanceRows(madeWith(options), skipped), ...(audit ? auditRows(audit) : []), ['file', 'result', 'sha256', 'reason'],
     ...files.map((f) => {
       const r = results[f.key];
       if (off.includes(f.key)) return [f.path, 'left out', '', 'Not selected'];
