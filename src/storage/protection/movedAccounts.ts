@@ -6,21 +6,22 @@ import { LIMITS, said } from '../../core/stored/acts';
  * From form 3 on nothing here concludes that from a name or a number alone: on another server either can belong to somebody else.
  */
 
-/** Two people can have had one number, or one name, after each other. Each of them is noted. */
-export const CONTRIBUTORS_BY_PAIR = 'alter table icd_governed.contributors drop constraint contributors_pkey, add primary key (project_id, login_id, login);';
+/** Two people can have had one number, or one name, after each other. Each of them is noted, and by which event the last edit came after. */
+export const CONTRIBUTORS_BY_PAIR = 'alter table icd_governed.contributors add column noted bigint not null default 0, drop constraint contributors_pkey, add primary key (project_id, login_id, login);';
 
 export const MOVED = String.raw`-- The authors of what the next release would add, the newest commit in any case, as they were recorded, and the accounts that an administrator named
--- for them. With "edits" also those of edits that no commit holds yet. "since" is the event that named the account, or 0. Only a later answer leads on from
--- there: somebody can come back to a name and a number that was answered for before.
+-- for them. With "edits" also those of edits that no commit holds yet. "since" is the event that recorded or named the account, or for edits the last one
+-- before them. Only a later answer leads on from there: the name and the number can have been answered for before, and can be those of somebody else since.
 create function icd_governed.authors(p bigint, edits boolean) returns table (login text, id bigint, since bigint) language sql stable set search_path = pg_catalog, pg_temp as $$
   with recursive named as materialized (select e.number, x ->> 'login' as login, (x ->> 'loginId')::bigint as id, x ->> 'to' as new_login, (x ->> 'toId')::bigint as new_id
     from icd_governed.events e cross join lateral json_array_elements(e.data -> 'accounts') x where e.project_id = p and e.action = 'confirmed' and x ->> 'toId' is not null),
   found (login, id, since) as (
-    (select x ->> 'login', (x ->> 'loginId')::bigint, 0::bigint
+    (select x ->> 'login', (x ->> 'loginId')::bigint, coalesce((select (n ->> 'event')::bigint
+        from json_array_elements(case when json_typeof(e.data -> 'noted') = 'array' then e.data -> 'noted' else '[]' end) n where n ->> 'login' = x ->> 'login' and n ->> 'loginId' = x ->> 'loginId'), e.number)
       from icd_governed.events e join icd_governed.projects s on s.project_id = e.project_id cross join lateral json_array_elements(e.data -> 'authors') x
       where e.project_id = p and e.action = 'commit' and ((e.data ->> 'commit')::integer = s.commit_no
         or (e.data ->> 'commit')::integer > coalesce((select max((r.data ->> 'commit')::integer) from icd_governed.events r where r.project_id = p and r.action = 'release'), 0))
-    union select c.login::text, c.login_id::bigint, 0::bigint from icd_governed.contributors c where edits and c.project_id = p)
+    union select c.login::text, c.login_id::bigint, c.noted from icd_governed.contributors c where edits and c.project_id = p)
     union select n.new_login, n.new_id, n.number from found f join named n on n.login = f.login and n.id = f.id and n.number > f.since)
   select f.login, f.id, f.since from found f
 $$;
@@ -88,8 +89,14 @@ begin
   end loop;
 end $$;`;
 
-/** Lines of faults(), one for each author. Whoever may approve their own work needs nobody to know. */
-export const STRANGERS = `    union all select format('It is not known who %s with the number %s is here, an author of what is not released yet. %s, and %s. An administrator of the database says whose account it is: select * from icd_governed.confirm(%L, ''why''); For somebody who has no account any more: %L.',
+/** What a commit records of those whose edits it may hold beside whoever commits: after which event the last one came. An answer given since then stays one. */
+export const COMMIT_NOTES = {
+  is: '  noted json;\n',
+  first: `    select json_agg(json_build_object('login', c.login, 'loginId', c.login_id::bigint, 'event', c.noted) order by c.login_id, c.login) into noted from icd_governed.contributors c where c.project_id = p and not exists (select from pg_catalog.pg_roles a where a.rolname = session_user and a.rolname = c.login and a.oid = c.login_id);\n`,
+  then: `'noted', noted, `,
+};
+/** Lines of faults(), one for each author. It gives no finished answer: the name and the number that are here prove nothing. Whoever may approve their own work needs nobody to know. */
+export const STRANGERS = `    union all select format('It is not known who %s with the number %s is here, an author of what is not released yet. %s, and %s. An administrator of the database says whose account it is: select * from icd_governed.confirm(%L, ''why''); Find out first who it was.',
         x.login, x.id, case when n.oid is null then format('Nobody here has the name %s', x.login) else format('The name %s has the number %s here', n.rolname, n.oid) end, case when i.oid is null then format('nobody the number %s', x.id) else format('the number %s belongs to %s', i.oid, i.rolname) end,
-        json_build_array(json_build_object('name', x.login, 'number', x.id, 'is', 'name here')), json_build_array(json_build_object('name', x.login, 'number', x.id, 'is', null, 'others', array_remove(array[n.rolname::text, i.rolname::text], null))))
+        json_build_array(json_build_object('name', x.login, 'number', x.id, 'is', '...')))
       from icd_governed.projects s cross join lateral icd_governed.strangers(p, false) x left join pg_catalog.pg_roles n on n.rolname::text = x.login left join pg_catalog.pg_roles i on i.oid::bigint = x.id where s.project_id = p and not s.self_approval`;

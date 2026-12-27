@@ -197,7 +197,8 @@ export const WROTE_COUNTS = {
   first: `  its_key uuid;
   more numeric := 0;
 `,
-  last: `      -- What the design in the working copy adds up to goes along with each change that is seen here, and with no other. See unnoted().
+  last: `      update icd_governed.contributors c set noted = s.events from icd_governed.projects s where s.project_id = p and c.project_id = p and c.login = session_user and c.login_id = (select oid from pg_catalog.pg_roles where rolname = session_user);
+      -- What the design in the working copy adds up to goes along with each change that is seen here, and with no other. See unnoted().
       select t.key into its_key from icd_governed.tally t where t.project_id = p;
       more := 0;
       if tg_table_name = 'project_parts' then
@@ -263,8 +264,8 @@ begin
   if bad is not null then raise exception 'There is no account %. Nothing was changed.', bad; end if;
   bad := icd_governed.unreadable(p);
   if bad is not null then raise exception 'ICD Workbench could not read %. Mend or remove it first. Nothing was changed.', bad; end if;
-  insert into icd_governed.contributors (project_id, login_id, login) select p, a.oid, a.rolname from pg_catalog.pg_roles a where a.rolname = any (accounts)
-    on conflict (project_id, login_id, login) do update set login = excluded.login;
+  insert into icd_governed.contributors (project_id, login_id, login, noted) select p, a.oid, a.rolname, s.events from pg_catalog.pg_roles a where a.rolname = any (accounts)
+    on conflict (project_id, login_id, login) do update set noted = excluded.noted;
   insert into icd_governed.tally (project_id) values (p) on conflict (project_id) do nothing;
   update icd_governed.tally set held = icd_governed.tallied(p) where project_id = p;
   perform icd_governed.record(p, 'settled', (select json_build_object('reason', reason, 'commit', s.commit_no, 'accounts', json_agg(json_build_object('login', a.rolname, 'loginId', a.oid::bigint) order by a.rolname)) from pg_catalog.pg_roles a where a.rolname = any (accounts)));

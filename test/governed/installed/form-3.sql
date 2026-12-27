@@ -94,20 +94,21 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select icd_governed.above_by(who) is not null
 $$;
 
-alter table icd_governed.contributors drop constraint contributors_pkey, add primary key (project_id, login_id, login);
+alter table icd_governed.contributors add column noted bigint not null default 0, drop constraint contributors_pkey, add primary key (project_id, login_id, login);
 
 -- The authors of what the next release would add, the newest commit in any case, as they were recorded, and the accounts that an administrator named
--- for them. With "edits" also those of edits that no commit holds yet. "since" is the event that named the account, or 0. Only a later answer leads on from
--- there: somebody can come back to a name and a number that was answered for before.
+-- for them. With "edits" also those of edits that no commit holds yet. "since" is the event that recorded or named the account, or for edits the last one
+-- before them. Only a later answer leads on from there: the name and the number can have been answered for before, and can be those of somebody else since.
 create function icd_governed.authors(p bigint, edits boolean) returns table (login text, id bigint, since bigint) language sql stable set search_path = pg_catalog, pg_temp as $$
   with recursive named as materialized (select e.number, x ->> 'login' as login, (x ->> 'loginId')::bigint as id, x ->> 'to' as new_login, (x ->> 'toId')::bigint as new_id
     from icd_governed.events e cross join lateral json_array_elements(e.data -> 'accounts') x where e.project_id = p and e.action = 'confirmed' and x ->> 'toId' is not null),
   found (login, id, since) as (
-    (select x ->> 'login', (x ->> 'loginId')::bigint, 0::bigint
+    (select x ->> 'login', (x ->> 'loginId')::bigint, coalesce((select (n ->> 'event')::bigint
+        from json_array_elements(case when json_typeof(e.data -> 'noted') = 'array' then e.data -> 'noted' else '[]' end) n where n ->> 'login' = x ->> 'login' and n ->> 'loginId' = x ->> 'loginId'), e.number)
       from icd_governed.events e join icd_governed.projects s on s.project_id = e.project_id cross join lateral json_array_elements(e.data -> 'authors') x
       where e.project_id = p and e.action = 'commit' and ((e.data ->> 'commit')::integer = s.commit_no
         or (e.data ->> 'commit')::integer > coalesce((select max((r.data ->> 'commit')::integer) from icd_governed.events r where r.project_id = p and r.action = 'release'), 0))
-    union select c.login::text, c.login_id::bigint, 0::bigint from icd_governed.contributors c where edits and c.project_id = p)
+    union select c.login::text, c.login_id::bigint, c.noted from icd_governed.contributors c where edits and c.project_id = p)
     union select n.new_login, n.new_id, n.number from found f join named n on n.login = f.login and n.id = f.id and n.number > f.since)
   select f.login, f.id, f.since from found f
 $$;
@@ -226,8 +227,8 @@ begin
   if bad is not null then raise exception 'There is no account %. Nothing was changed.', bad; end if;
   bad := icd_governed.unreadable(p);
   if bad is not null then raise exception 'ICD Workbench could not read %. Mend or remove it first. Nothing was changed.', bad; end if;
-  insert into icd_governed.contributors (project_id, login_id, login) select p, a.oid, a.rolname from pg_catalog.pg_roles a where a.rolname = any (accounts)
-    on conflict (project_id, login_id, login) do update set login = excluded.login;
+  insert into icd_governed.contributors (project_id, login_id, login, noted) select p, a.oid, a.rolname, s.events from pg_catalog.pg_roles a where a.rolname = any (accounts)
+    on conflict (project_id, login_id, login) do update set noted = excluded.noted;
   insert into icd_governed.tally (project_id) values (p) on conflict (project_id) do nothing;
   update icd_governed.tally set held = icd_governed.tallied(p) where project_id = p;
   perform icd_governed.record(p, 'settled', (select json_build_object('reason', reason, 'commit', s.commit_no, 'accounts', json_agg(json_build_object('login', a.rolname, 'loginId', a.oid::bigint) order by a.rolname)) from pg_catalog.pg_roles a where a.rolname = any (accounts)));
@@ -296,6 +297,7 @@ begin
     if tg_argv[0] = 'author' then
       insert into icd_governed.contributors (project_id, login_id, login) select p, oid, rolname from pg_catalog.pg_roles where rolname = session_user
         on conflict (project_id, login_id, login) do update set login = excluded.login;
+      update icd_governed.contributors c set noted = s.events from icd_governed.projects s where s.project_id = p and c.project_id = p and c.login = session_user and c.login_id = (select oid from pg_catalog.pg_roles where rolname = session_user);
       -- What the design in the working copy adds up to goes along with each change that is seen here, and with no other. See unnoted().
       select t.key into its_key from icd_governed.tally t where t.project_id = p;
       more := 0;
@@ -320,6 +322,7 @@ declare
   now_sum text;
   was json;
   who json;
+  noted json;
   shape jsonb := icd_governed.shapes() -> 'parts' -> 'history' -> 'list';
 begin
   if not icd_governed.may(p, 'read') then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
@@ -355,13 +358,14 @@ begin
     perform icd_governed.put_part(p, 'committed', content);
     select json_agg(json_build_object('login', login, 'loginId', id) order by id) into who from (select login::text, login_id::bigint as id from icd_governed.contributors where project_id = p
       union select rolname::text, oid::bigint from pg_catalog.pg_roles where rolname = session_user) c;
+    select json_agg(json_build_object('login', c.login, 'loginId', c.login_id::bigint, 'event', c.noted) order by c.login_id, c.login) into noted from icd_governed.contributors c where c.project_id = p and not exists (select from pg_catalog.pg_roles a where a.rolname = session_user and a.rolname = c.login and a.oid = c.login_id);
     -- Whoever wrote something that this commit leaves out is an author of a later one. Nobody can add to them meanwhile: see wrote().
     if exists (select from icd_governed.contributors where project_id = p) and icd_governed.checksum(icd_governed.working(p)) = now_sum then
       delete from icd_governed.contributors where project_id = p;
     end if;
     update icd_governed.projects set commit_no = commit_no + 1, revision = history_record ->> 'rev', checksum = now_sum where project_id = p;
     return json_build_object('ok', true, 'event', icd_governed.record(p, 'commit', json_build_object('commit', s.commit_no + 1, 'id', history_record ->> 'id',
-      'revision', history_record ->> 'rev', 'before', s.checksum, 'after', now_sum, 'authors', who, 'seal', icd_governed.sum_of(history_record::text))));
+      'revision', history_record ->> 'rev', 'before', s.checksum, 'after', now_sum, 'authors', who, 'noted', noted, 'seal', icd_governed.sum_of(history_record::text))));
   exception when sqlstate 'ICD01' then return icd_governed.refused_act(p, 'commit', sqlerrm);
   end;
 end $$;
@@ -437,9 +441,9 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
       -- It reads the tables as icd_owner. One that belongs to somebody else is named above.
       where case when exists (select from mine where relkind = 'r' and pg_get_userbyid(relowner) <> 'icd_owner') then false else icd_governed.unnoted(p) end
     union all select 'The number of the form of this project was set back, so that older versions could open it. An administrator of the database adds 1000 to it.' from icd_workbench.projects x join icd_governed.projects g on g.project_id = x.id where x.id = p and x.format < 1000
-    union all select format('It is not known who %s with the number %s is here, an author of what is not released yet. %s, and %s. An administrator of the database says whose account it is: select * from icd_governed.confirm(%L, ''why''); For somebody who has no account any more: %L.',
+    union all select format('It is not known who %s with the number %s is here, an author of what is not released yet. %s, and %s. An administrator of the database says whose account it is: select * from icd_governed.confirm(%L, ''why''); Find out first who it was.',
         x.login, x.id, case when n.oid is null then format('Nobody here has the name %s', x.login) else format('The name %s has the number %s here', n.rolname, n.oid) end, case when i.oid is null then format('nobody the number %s', x.id) else format('the number %s belongs to %s', i.oid, i.rolname) end,
-        json_build_array(json_build_object('name', x.login, 'number', x.id, 'is', 'name here')), json_build_array(json_build_object('name', x.login, 'number', x.id, 'is', null, 'others', array_remove(array[n.rolname::text, i.rolname::text], null))))
+        json_build_array(json_build_object('name', x.login, 'number', x.id, 'is', '...')))
       from icd_governed.projects s cross join lateral icd_governed.strangers(p, false) x left join pg_catalog.pg_roles n on n.rolname::text = x.login left join pg_catalog.pg_roles i on i.oid::bigint = x.id where s.project_id = p and not s.self_approval
     union all select distinct format('The account %s is not the one the right was given to.', r.login) from icd_governed.rights r
       where r.project_id = p and not exists (select from pg_catalog.pg_roles a where a.rolname = r.login and a.oid = r.login_id))

@@ -191,7 +191,7 @@ select p.name as project, f as waits_for from icd_workbench.projects p join icd_
 ```sql
 begin;
 create temporary table given on commit drop as
-  select r.project_id, n.was, n.here, a.oid::bigint as number, r.what, r.role
+  select r.project_id, n.was, r.login_id::bigint as was_number, n.here, a.oid::bigint as number, r.what, r.role
   from json_each_text('{"mia": "mia"}') n (was, here) left join icd_governed.rights r on r.login = n.was left join pg_catalog.pg_roles a on a.rolname = n.here
   where (r.login, r.login_id) is distinct from (a.rolname, a.oid) or a.oid is null;
 select p.name as project, g.was, g.here, g.number, g.what as may, g.role as approval from given g left join icd_workbench.projects p on p.id = g.project_id order by 1, 2, 5, 6;
@@ -208,6 +208,10 @@ begin
   perform from icd_governed.projects where project_id in (select project_id from given) order by project_id for update;
   delete from icd_governed.rights r using given d where r.project_id = d.project_id and r.login = d.was and r.what = d.what and r.role = d.role;
   for g in select * from given order by project_id, here, what, role loop
+    if g.was <> g.here then
+      perform icd_governed.take(g.project_id);
+      perform icd_governed.record(g.project_id, 'right', json_build_object('to', g.was, 'toId', g.was_number, 'right', g.what, 'role', g.role, 'given', false, 'reason', 'Restored from the backup of 27 December 2026'));
+    end if;
     insert into icd_governed.rights (project_id, login, login_id, what, role) values (g.project_id, g.here, g.number::oid, g.what, g.role)
       on conflict (project_id, login, what, role) do update set login_id = excluded.login_id;
     perform icd_governed.take(g.project_id);
@@ -217,7 +221,7 @@ end $$;
 commit;
 ```
 
-   When a name is not there, this refuses, and nothing is changed. Each right that it gives is an event in its project, and other projects get none. Then the project manager opens the project, **Details**, **Protection, rights and events**. For each other account they give its rights again, or take the old ones away. Until then nobody can approve or release, and the page names the accounts.
+   When a name is not there, this refuses, and nothing is changed. Each right that it gives is an event in its project, and so is the end of one under an old name. Other projects get none. Then the project manager opens the project, **Details**, **Protection, rights and events**. For each other account they give its rights again, or take the old ones away. Until then nobody can approve or release, and the page names the accounts.
 
 4. Say whose accounts the authors have. Nobody approves their own work, and the server knows whoever wrote what is not released yet by a name together with a number. Where no account here has both, approvals and releases of that project wait. Saving, committing and reading go on. The second list of step 2 has a line for each such author. It also says who has that name here, and who has that number. **That is a help and no answer**: on another server either can belong to somebody else. Find out who it was, and give the name that this person has here:
 
@@ -225,7 +229,7 @@ commit;
 select * from icd_governed.confirm('[{"name": "ann", "number": 16390, "is": "anna"}]', 'Restored from the backup of 27 December 2026');
 ```
 
-   Two people can have had one name after each other. Then there are two lines with two numbers, and each gets its own answer. For somebody who has no account any more, write `null` without quotes, and name the accounts here that have the name or the number, as those of other people: `{"name": "ann", "number": 16390, "is": null, "others": ["zoe"]}`. The statement refuses while one is missing, and says which. You see the authors before and after, and each project concerned gets an event with the answers and the reason. No right is changed.
+   Two people can have had one name after each other. Then there are two lines with two numbers, and each gets its own answer. An answer holds for what was written before it. When the same name and number are recorded again later, it is asked again, as they can be those of somebody else. For somebody who has no account any more, write `null` without quotes, and name the accounts here that have the name or the number, as those of other people: `{"name": "ann", "number": 16390, "is": null, "others": ["zoe"]}`. The statement refuses while one is missing, and says which. You see the authors before and after, and each project concerned gets an event with the answers and the reason. No right is changed.
 
    An answer can be given again when it was wrong. That is one more event. The account that was named first goes on counting as an author until the next release. When nobody is left who may approve, the project manager gives that right to one more person.
 
