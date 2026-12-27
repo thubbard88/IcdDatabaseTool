@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { ApprovalsPanel } from '../components/ApprovalsPanel';
 import { ComparedItems } from '../components/ComparedItems';
+import { namesFrom } from '../lib/changeLines';
 import { ImportSheets } from '../components/sheets/ImportSheets';
 import { PrepareRelease } from '../components/prepareRelease/PrepareRelease';
 import { NameField, useYourName } from '../components/YourName';
@@ -188,7 +189,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
             <div ref={compare} tabIndex={-1}>
             <Panel title={against ? `Compare · ${against} to working copy` : 'Compare with the working copy'} actions={param !== undefined && project.baseline && param !== project.baseline ? <Go to="baselines" target={{ show: 'compare' }}>Compare with {project.baseline}</Go> : undefined}>
               {lost ? <p className="callout warn" role="status">{param} is not a baseline in this project.</p> : !against ? <p className="muted">There is no baseline to compare with yet.</p> : !compared ? <p className="muted">The content of {against} was not recorded, so it cannot be compared.</p> : (
-                <ComparedItems items={compared} />
+                <ComparedItems items={compared} nameOf={namesFrom(before!, project)} />
               )}
             </Panel>
             </div>

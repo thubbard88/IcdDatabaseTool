@@ -139,6 +139,16 @@ export function Software({ param, target }: ScreenProps) {
     setChosen(at);
     setToShow(at);
   }, [route, device, paramDevice, focusSignal, target, rows, arrived, setArrived, setFilter, setChosen, hidden, setHidden]);
+  // From the warning about Flight software: Fill many opens at its column.
+  const asksFill = target?.show === 'fill';
+  useEffect(() => {
+    if (!asksFill || device !== paramDevice || arrived === route) return;
+    setArrived(route);
+    setFilter(ALL);
+    setHidden(hidden.filter((x) => x !== FLIGHT_SOFTWARE.key));
+    setFilling(device);
+    requestAnimationFrame(() => { fillButton.current?.scrollIntoView?.({ block: 'start' }); fillButton.current?.focus(); });
+  }, [route, asksFill, device, paramDevice, arrived, setArrived, setFilter, hidden, setHidden]);
   /** To where what was found is mended. */
   const resolveIt = (d: Diagnostic) => {
     const where = leadOf(project, d);
@@ -258,10 +268,10 @@ export function Software({ param, target }: ScreenProps) {
         )}
         {rows.length > 0 && filling === device && (
           <FillMany
-            key={device}
+            key={`${device} ${asksFill}`}
             device={device}
             // An endpoint of one's own comes first: flight software is often named already.
-            endpoint={all.find((c) => c.apart && !isObserver(project, c.target))?.target ?? FLIGHT_SOFTWARE.target}
+            endpoint={(!asksFill && all.find((c) => c.apart && !isObserver(project, c.target))?.target) || FLIGHT_SOFTWARE.target}
             listed={listed.flatMap((r) => (isNoPath(r) ? [] : [r.key]))}
             onClose={(said) => { setFilling(undefined); setStatus(said ?? ''); fillButton.current?.focus(); }}
           />

@@ -92,7 +92,7 @@ describe('what one LRU of a fleet upgrade reaches', () => {
     const source = (name: string) => d.subscriptions.find((s) => s.device === uid(plain, name) && s.messageId === d.messages.find((m) => m.publisher === uid(plain, 'ADAHRS-L'))!.id)!.id;
     const p = { ...cut, signalBindings: bindings(['FCC-D', 'FCC-A'].map((n) => ({ device: uid(plain, n), signalId: CAS, subscriptionId: source(n) }))) };
     const [left, centre] = reach(p, own, ADAHRS_NAMES);
-    expect(left).toEqual({ receivers: FCC_NAMES, bindings: 2 });
+    expect(left).toEqual({ receivers: FCC_NAMES, bindings: 2, lrus: 2 });
     expect(centre.bindings).toBe(0);
   });
 
@@ -111,6 +111,6 @@ describe('what one LRU of a fleet upgrade reaches', () => {
     const { p: plain, own } = revised(1, (c) => ({ ...c, inputs: c.inputs.map((i) => ({ ...i, ports: i.ports.filter((x) => x !== 'CAN1') })) }));
     const p = { ...plain, signalBindings: bindings(everyPath(plain)) };
     const got = reach(p, own, FCC_NAMES);
-    expect(got).toEqual([{ receivers: [], bindings: 6 }, { receivers: [], bindings: 0 }, { receivers: [], bindings: 0 }, { receivers: [], bindings: 0 }]);
+    expect(got).toEqual([{ receivers: [], bindings: 6, lrus: 1 }, { receivers: [], bindings: 0, lrus: 0 }, { receivers: [], bindings: 0, lrus: 0 }, { receivers: [], bindings: 0, lrus: 0 }]);
   });
 });

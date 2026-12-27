@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { unedited } from '../../lib/savedAs';
 import { reachedBy, type Packed } from '../../lib/descriptions/repack';
 import { created, type MessagePick, type Place, type WordDraft } from '../../lib/descriptions/entry';
 import type { FrameDraft } from '../../lib/descriptions/frameEntry';
@@ -164,7 +165,7 @@ export function EntryForm({ view, place, copy, edits, onAdded, onClose, within, 
         <p className="muted">Nothing is put on a bus.{footnote}</p>
       </div>}
       {/* A change of the project takes it back too: the edit was made for the signals that were there. */}
-      {preview?.of === now && preview.at === project && reached !== undefined && <SharedEdit view={view} revisionId={reached} edit={preview.edit} onCancel={() => setPreview(undefined)} onApplied={(result) => done(result, preview.another)} />}
+      {preview?.of === now && unedited(preview.at, project) && reached !== undefined && <SharedEdit view={view} revisionId={reached} edit={preview.edit} onCancel={() => setPreview(undefined)} onApplied={(result) => done(result, preview.another)} />}
       <Problems title="Nothing was changed" problems={failed?.of === now ? failed.why : []} />
       {(open.length > 0 || other) && (
         <p className="error" role="status">

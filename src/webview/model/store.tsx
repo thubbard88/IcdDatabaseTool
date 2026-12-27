@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { savedAs } from '../lib/savedAs';
 import { noRelease } from '../lib/noRelease';
 import { endApplied, guideAt, keptText, placeDrafts, restoreDrafts, useDrafts, type Place } from '../lib/guided';
 import { Analyst } from '../lib/analyst';
@@ -441,6 +442,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
         const onServer = (p: Project) => (m.stored ? overServer(stored, from, p) : p);
         const rebased = (p: Project) => (settling ? onTopOf(stored, onServer(p)) : withMarks(onServer(p), m.lastChanged));
         const later = at >= 0 ? s.past.slice(at + 1).map(rebased) : [];
+        if (!settling) savedAs(stored, from);
         const next: State = {
           ...s, saving: undefined, waiting: undefined, failed: undefined, base: m.revision, saved: stored, opened: undefined,
           ...(s.working === from ? { working: stored, past: [] } : { working: rebased(s.working), past: [stored, ...later] }),
@@ -583,6 +585,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     }
     if (!link) {
       const saved = user ? withMarks(s.working, markChanges(keptToShow(s.saved), keptToShow(s.working), user, new Date().toISOString()).lastChanged) : s.working;
+      savedAs(saved, s.working);
       put({ ...s, saved, opened: undefined, working: saved, past: [], failed: undefined });
       return;
     }

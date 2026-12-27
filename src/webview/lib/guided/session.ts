@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { unedited } from '../savedAs';
 import { emptyProject } from '../../model/empty';
 import type { Project } from '../../model/types';
 import type { ScreenId } from '../checks';
@@ -178,6 +179,11 @@ export function createGuide<D, S extends number, H = undefined, X extends object
       const base = baseFor(s.caller, live);
       const { draft, notes } = rules.rebase(base, s.draft);
       set({ ...s, draft, notes, base, seen: live, opening: at.opening, accepted: undefined, applied: undefined });
+    },
+    /** A save is no edit: the draft that was checked against what was saved is checked still. */
+    followSave(live: Project): void {
+      const s = current();
+      if (s && !s.applied && s.seen !== live && unedited(s.seen, live)) set({ ...s, seen: live, base: baseFor(s.caller, live) });
     },
     markApplied: (project: Project) => { const s = current(); if (s) set({ ...s, applied: { project, id: rules.idOf(s.draft) } }); },
 

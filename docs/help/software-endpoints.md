@@ -60,6 +60,6 @@ You should see "Ready." after step 3. A warning about the serial link SER-LGCU c
 
 - **"Not ready."** A signal has no name in the endpoint of one LRU. The line names the signal and the LRU. Press **Resolve** beside it.
 - **An endpoint has names, but the configuration does not use them.** No LRU runs it there. Press **Edit configurations** and set what each LRU runs as.
-- **Checks still says that signals are not mapped to software.** It means the flight software. Fill that column in the same way as SIL.
+- **Checks still says that signals are not mapped to Flight software.** Press **Open** in that warning. **Fill many** opens at Flight software.
 
 Next page: [Check](check.md)

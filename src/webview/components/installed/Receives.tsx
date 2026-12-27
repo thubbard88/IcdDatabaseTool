@@ -30,6 +30,7 @@ import './receives.css';
 import { signalNames } from '../../lib/signalNames';
 import { Editing } from '../readOnly/Editing';
 import { useDone } from '../useDone';
+import { Name } from '../Name';
 
 interface Props { view: InstanceView; project: Project; /** InstalledDevice.id */ device: string }
 
@@ -206,12 +207,12 @@ function Stored({ view, project, device }: Props) {
                         <tr role="row" data-place={row.key} className={blocked ? 'rcv-blocked' : undefined}>
                           <td role="cell" data-label="Use"><Editing><input type="checkbox" checked={row.subscribed} disabled={blocked} aria-label={`Subscribe to ${label}`} aria-describedby={why} onChange={(e) => toggle(row, e.target.checked)} /></Editing></td>
                           <th role="rowheader" scope="row">
-                            <Go to="messages" param={row.message.id}>{row.name}</Go>
+                            <Go to="messages" param={row.message.id}><Name of={row.name} /></Go>
                             <div><button type="button" className="btn fold rcv-signals" aria-expanded={unfolded} aria-label={`Signals of ${label}`} aria-describedby={`${why}-s`} onClick={() => setOpen(unfolded ? open.filter((k) => k !== row.key) : [...open, row.key])}><span id={`${why}-s`}>{signalNames(project, row.message.signalIds) || 'No signals'}</span></button></div>
                           </th>
-                          <td role="cell" data-label="From">{row.from.length ? row.from.map((x, i) => <Fragment key={x}>{i === 0 ? '' : i === row.from.length - 1 ? ' and ' : ', '}<span className="whole">{x}</span></Fragment>) : <span className="muted">No LRU</span>}</td>
+                          <td role="cell" data-label="From">{row.from.length ? row.from.map((x, i) => <Fragment key={x}>{i === 0 ? '' : i === row.from.length - 1 ? ' and ' : ', '}<Name of={x} /></Fragment>) : <span className="muted">No LRU</span>}</td>
                           <td role="cell" data-label={`Path to ${name}`}>
-                            {row.bus ? <>{[row.ports.join(' and '), row.bus, text!.frames].filter(Boolean).join(' · ')}<div className="muted">{text!.rate}</div></> : <span className="muted">On no bus</span>}
+                            {row.bus ? <>{row.ports.map((x, i) => <Fragment key={x}>{i > 0 && ' and '}<Name of={x} /></Fragment>)}{row.ports.length > 0 && ' · '}<Name of={row.bus} />{text!.frames && ` · ${text!.frames}`}<div className="muted">{text!.rate}</div></> : <span className="muted">On no bus</span>}
                             {row.silent.length > 0 && <div className="warn">Nothing arrives this way from {list(row.silent)}</div>}
                             {row.subscribed && <div><Go to="endtoend" param={name} target={pathTarget(project, name, row)} aria-label={`End to end: ${label}`}>End to end</Go></div>}
                           </td>

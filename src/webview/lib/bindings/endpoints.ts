@@ -3,7 +3,7 @@ import { once } from '../once';
 import { list } from '../routing';
 import { signalBindingsOf } from './bound';
 import { columnsOf, type Column } from './columns';
-import { endpointCounts } from './counts';
+import { endpointCounts, variablesAmong } from './counts';
 import { allTargets, BUILT_IN_TARGETS, isBuiltIn, ofDiscretes } from './data';
 import { discreteGone, namesInDesign } from './discretes';
 import { addBindings, addTarget, isObserver, OBSERVED, type Edited } from './edit';
@@ -123,12 +123,13 @@ function namesOf(p: Project, c: Column): Names {
 }
 
 export interface Source { id: string; name: string; count: number }
-/** The endpoints that have names to start from, each with how many. */
+/** The endpoints that have names to start from, each with how many variables. */
 export function startSources(p: Project): Source[] {
   return columnsOf(p).flatMap((c) => {
     const n = namesOf(p, c);
     const count = n.names.length + n.several + n.noPath;
-    return count ? [{ id: c.target, name: c.name, count }] : [];
+    // Variables, as the page of the endpoint counts them, and each name that the copy will say it leaves out.
+    return count ? [{ id: c.target, name: c.name, count: variablesAmong(n.names) + n.several + n.noPath }] : [];
   });
 }
 
@@ -156,7 +157,7 @@ export function copyPlan(p: Project, from: string, how: How): CopyPlan {
     if (first) called(x).forEach((name) => had.add(name));
     return first;
   });
-  return { ...all, names, twice: all.names.length - names.length };
+  return { ...all, names, twice: variablesAmong(all.names) - variablesAmong(names) };
 }
 
 /** All of them, with the names they start from, in one edit, so that one Undo takes them back. The design is not changed. */

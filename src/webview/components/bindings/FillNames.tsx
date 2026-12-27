@@ -1,4 +1,4 @@
-import { memo, useCallback, useDeferredValue, useMemo, useRef, useState, type ClipboardEvent } from 'react';
+import { Fragment, memo, useCallback, useDeferredValue, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { columnsOf } from '../../lib/bindings/columns';
 import { conversionText, inDesign, spotsOf } from '../../lib/bindings/fill';
 import { byText, filled, fillResult, wordToAdd, type Choices, type Edits, type NameSource, type Planned } from '../../lib/bindings/fillMany';
@@ -12,6 +12,7 @@ import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
 import { useUnapplied } from '../Unapplied';
 import { FILLING, useShown, type FillOf } from './fillParts';
+import { Name } from '../Name';
 
 /**
  * Fill many, with names from a pattern, a pasted column or another endpoint: one table of what would be written, a tick
@@ -191,7 +192,7 @@ const Line = memo(function Line({ x, why, on, hasType, hasUnit, set, tick, paste
     <tr>
       <td className="bd-tick"><input type="checkbox" aria-label={`Make ${called}`} checked={on} onChange={(e) => tick(x.key, e.target.checked)} /></td>
       <th scope="row">{rowText(spot.row)}</th>
-      <td className="mono" data-label="By">{by}</td>
+      <td className="mono" data-label="By">{x.spots.map((s, i) => <Fragment key={i}>{i > 0 && ', '}<Name of={byText(s)} /></Fragment>)}</td>
       <td data-label="Variable">
         {input('path', 'Name')}
         {x.was && <div className="muted">Now {x.was}</div>}

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { baselineDesign, candidateOf } from '../../lib/baselines';
 import { comparedOf, pendingCount } from '../../lib/shared';
-import { clashWords } from '../../lib/changeLines';
+import { clashWords, namesFrom } from '../../lib/changeLines';
 import { kindLabel, type ShownConflict } from '../../lib/changes';
 import type { Problem } from '../../lib/guided/steps';
 import { moment } from '../../lib/people';
@@ -114,7 +114,7 @@ export function CandidateStep({ base, draft, edit, problems, you, saved, dirty, 
               {base.baselines.map((b) => { const kept = !!b.snapshot || !!baselineDesign(base, b.label); return <option key={b.label} value={b.label} disabled={!kept}>{b.label}{kept ? '' : ' (content not kept)'}</option>; })}
             </Pick>
           </div>
-          {compared ? <ComparedItems items={compared} /> : <p className="muted">{base.baselines.length ? 'Choose a baseline to see what changed since.' : 'This is the first release, so there is nothing to compare with.'}</p>}
+          {compared ? <ComparedItems items={compared} nameOf={namesFrom(before!, base)} /> : <p className="muted">{base.baselines.length ? 'Choose a baseline to see what changed since.' : 'This is the first release, so there is nothing to compare with.'}</p>}
         </Panel>
       </div>
     </div>

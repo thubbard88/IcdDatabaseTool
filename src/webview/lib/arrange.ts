@@ -12,7 +12,7 @@ import { BAR_H, boundsOf, busSummary, CANVAS_PAD, CARD_H, CARD_W, CROSS_GAP, dro
  */
 
 /** The name of a subsystem, over or under the first of its LRUs in a row. */
-export interface Caption { subsystem: string; name: string; x: number; y: number; w: number }
+export interface Caption { subsystem: string; name: string; /** The name stands higher up already: one row cannot hold them all. */ more?: boolean; x: number; y: number; w: number }
 export interface Arranged { g: TopologyGeometry; frames: RedundancyFrame[]; captions: Caption[] }
 
 const CAPTION_H = 20;
@@ -49,17 +49,24 @@ function unitsOf(p: Project): Unit[] {
 }
 
 const widthOf = (row: Unit[]) => row.reduce((n, u) => n + u.w, 0) + (row.length - 1) * BETWEEN;
-function filled(units: Unit[], width: number): Unit[][] {
+/** What is not split over rows: the LRUs of a subsystem that one row can hold, so that its name stands once. */
+function blocksOf(units: Unit[], width: number): Unit[][] {
+  const runs: Unit[][] = [];
+  for (const u of units) { const last = runs.at(-1); if (u.subsystem && last?.[0].subsystem === u.subsystem) last.push(u); else runs.push([u]); }
+  return runs.flatMap((run) => (widthOf(run) <= width ? [run] : run.map((u) => [u])));
+}
+function filled(blocks: Unit[][], width: number): Unit[][] {
   const rows: Unit[][] = [];
-  for (const u of units) { const last = rows.at(-1); if (last && widthOf([...last, u]) <= width) last.push(u); else rows.push([u]); }
+  for (const block of blocks) { const last = rows.at(-1); if (last && widthOf([...last, ...block]) <= width) last.push(...block); else rows.push([...block]); }
   return rows;
 }
 /** As few rows as the width allows, all of about one length. */
 function rowsIn(units: Unit[], width: number): Unit[][] {
-  const most = filled(units, width).length;
-  let [low, high] = [Math.max(...units.map((u) => u.w)), Math.max(width, ...units.map((u) => u.w))];
-  while (high - low > 8) { const mid = (low + high) / 2; if (filled(units, mid).length <= most) high = mid; else low = mid; }
-  return filled(units, high);
+  const blocks = blocksOf(units, width);
+  const most = filled(blocks, width).length;
+  let [low, high] = [Math.max(...blocks.map(widthOf)), Math.max(width, ...blocks.map(widthOf))];
+  while (high - low > 8) { const mid = (low + high) / 2; if (filled(blocks, mid).length <= most) high = mid; else low = mid; }
+  return filled(blocks, high);
 }
 
 /** Takes the free place that is nearest to the wanted one, so that no line lies on another. */
@@ -234,6 +241,8 @@ export function arranged(p: Project, room = 0): Arranged {
       if (u.subsystem && row[k - 1]?.subsystem !== u.subsystem) captions.push({ subsystem: u.subsystem, name: names.get(u.subsystem)!, x, y: n ? y + CARD_H + out : y - out - CAPTION_H, w: u.w });
     });
   }));
+  const named = new Set<string>();
+  for (const c of [...captions].sort((a, b) => a.y - b.y || a.x - b.x)) { if (named.has(c.subsystem)) c.more = true; named.add(c.subsystem); }
   const bounds = boundsOf(cards, boxes, drawn, captions.map((c) => ({ bus: '', color: '', text: '', x: c.x, y: c.y, w: c.w })));
   return { g: { cards, boxes, lines: drawn, labels: [], entries: topology(p).entries, bounds }, frames, captions };
 }

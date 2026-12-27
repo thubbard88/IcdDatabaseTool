@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { Handover, ToHost, ToWebview } from '../storage/messages';
 import { fromText } from '../webview/lib/delta';
+import { showHelp } from './helpTab';
 import { markRun, type Mark } from './alive';
 import { JsonRepository } from '../storage/jsonRepository';
 import { watchPattern } from '../storage/layout';
@@ -19,7 +20,7 @@ import type { ProjectRepository } from '../storage/repository';
 import { askForDatabase, connectTo, databaseLocation, type Questions, type Surroundings } from './database';
 import { dataFolder } from './dataFolder';
 import { copySample, earlierCopy, SAMPLE } from './sample';
-import { isHelpPage, type HelpPage } from '../webview/lib/help';
+import { HELP_PAGES, isHelpPage, type HelpPage } from '../webview/lib/help';
 import { Find, type Shown } from './find';
 import { pick } from './picker';
 import type { Place } from '../webview/lib/objectIndex';
@@ -231,8 +232,9 @@ export function activate(context: vscode.ExtensionContext): void {
   /** A how-to page of the package, as Markdown is shown: its links and pictures are beside it. */
   const openHelp = async (page: HelpPage) => {
     try {
-      // Beside the workbench, so that a step can be read where it is done.
-      await vscode.commands.executeCommand(panel ? 'markdown.showPreviewToSide' : 'markdown.showPreview', vscode.Uri.joinPath(context.extensionUri, 'docs', 'help', page));
+      const uri = vscode.Uri.joinPath(context.extensionUri, 'docs', 'help', page);
+      // The page is for the last one: what stands before it only moves the focus.
+      for (const command of showHelp(vscode.window.tabGroups.all, HELP_PAGES, !!panel)) await vscode.commands.executeCommand(command, uri);
     } catch (e) {
       complain(e);
     }
