@@ -6,9 +6,10 @@ import { cryptoRandom, NUMBERS, numbers } from '../src/webview/lib/newNumbers';
 import { NONE, SHEETS } from '../src/webview/lib/sheets/columns';
 import { readFile } from '../src/webview/lib/sheets/files';
 import { newImport, withFiles, withUses } from '../src/webview/lib/sheets/draft';
-import { infoOf, missingColumns, openUnits, propose, readAs, sourcesOf, unread } from '../src/webview/lib/sheets/mapping';
+import { infoOf, missingColumns, openColumns, openUnits, propose, readAs, sourcesOf, unread, withColumn } from '../src/webview/lib/sheets/mapping';
 import { rowsOf } from '../src/webview/lib/sheets/rows';
 import { csvFiles, sheetsOf, template, xlsxFile } from '../src/webview/lib/sheets/workbook';
+import { NOT_SUBSCRIBED, withoutUnavailable } from '../src/webview/lib/subscribeGuard';
 import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { designOf } from '../src/storage/migrate';
@@ -38,10 +39,12 @@ describe('out and back', () => {
   it.each(['workbook', 'CSV files'])('brings every supported field into an empty project from a %s', async (kind) => {
     const files = kind === 'workbook' ? await book(p) : await Promise.all(csvFiles(sheetsOf(p)).map((f) => readFile(f.name, utf8(f.bytes as string))));
     const got = plan(emptyProject(), files);
-    expect(states(got)).toEqual({ new: got.rows.length });
-    expect(got).toMatchObject({ conflicts: [], notes: [], faults: [] });
+    // Nine LRUs receive a message that the example does not define wholly. Those subscriptions are not made anew (#307).
+    expect(states(got)).toEqual({ new: got.rows.length - 9, out: 9 });
+    expect(got).toMatchObject({ conflicts: [], faults: [] });
+    expect([got.notes.length, ...new Set(got.notes.map((n) => n.what))]).toEqual([9, NOT_SUBSCRIBED]);
     // Transmissions with an ID that is not of the form the project gives get a new one, and their frames with them. Routing has publishers first.
-    const [a, b] = [rowsOf(p), rowsOf(got.project)];
+    const [a, b] = [rowsOf(withoutUnavailable(emptyProject(), p).project), rowsOf(got.project)];
     const renamed = new Map(p.realizations.flatMap((r, i) => [[r.id, got.project.realizations[i].id], ...r.frames.map((f, j) => [f.id, got.project.realizations[i].frames[j].id])] as [string, string][]));
     const changed = [...renamed].filter(([x, y]) => x !== y).map(([x]) => x);
     expect(changed.every((x) => !/^ICD-PHY-\d+(-F\d+)?$/.test(x))).toBe(true);
@@ -113,12 +116,12 @@ describe('what a cell says', () => {
   });
 
   it('reads units in a cell or a heading, and never assumes one', async () => {
-    const files = await csvOf({ Signals: 'Name,Type,Rate\nA,Float,50 ms\nB,Float,20 Hz\nC,Float,20' });
+    const files = await csvOf({ Signals: 'Name,Type,Required rate\nA,Float,50 ms\nB,Float,20 Hz\nC,Float,20' });
     const [use] = propose(files);
     expect(openUnits(use, files[0].grids[0]).map((c) => c.key)).toEqual(['rateHz']);
     const got = plan(emptyProject(), files, {}, [{ ...use, units: { rateHz: 'ms' } }]);
     expect(got.project.signals.map((s) => s.rateHz)).toEqual([20, 20, 50]);
-    const named = await csvOf({ Signals: 'Name,Type,Rate [ms]\nA,Float,50' });
+    const named = await csvOf({ Signals: 'Name,Type,Required rate [ms]\nA,Float,50' });
     expect(openUnits(propose(named)[0], named[0].grids[0])).toEqual([]);
     expect(plan(emptyProject(), named).project.signals[0].rateHz).toBe(20);
   });
@@ -260,7 +263,11 @@ describe('a legacy workbook', () => {
     expect(propose([f]).map((u) => [u.to, u.heading])).toEqual([['signals', 4], ['members', 4], ['fields', 4], ['', 1]]);
     expect(uses.flatMap(missingColumns)).toEqual([]);
     const { grid, from } = sourcesOf([f])[0];
-    expect(openUnits(readAs(grid, from, 'signals'), grid).map((c) => c.key)).toEqual(['rateHz']);
+    // Its period could be what is required or what is sent, so a person says which. Then what its numbers are in.
+    const signals = readAs(grid, from, 'signals');
+    const [open] = openColumns(propose([f]), signals, grid, false);
+    expect([open.heading, openUnits(signals, grid)]).toEqual(['Refresh Period', []]);
+    expect(openUnits(withColumn(signals, grid, open.at, 'rateHz'), grid).map((c) => c.key)).toEqual(['rateHz']);
     expect(unread([f], uses).map((n) => n.what)).toEqual(expect.arrayContaining(['Columns that are not read', 'Rows above the headings', 'Sheets that are not read']));
   });
 
@@ -304,7 +311,7 @@ describe('a large file', () => {
   it('imports 10,000 signals in 500 messages in reasonable time', async () => {
     // As in the product. Counting up from one number, as tests do, goes past all given before for each new one.
     Object.assign(NUMBERS, numbers(cryptoRandom));
-    const signals = ['Name,Description,Type,Unit,Minimum,Maximum,Rate'];
+    const signals = ['Name,Description,Type,Unit,Minimum,Maximum,Resolution,Rate'];
     const messages = ['Name,Subsystem'];
     const members = ['Message,Signal'];
     const routing = ['Message,LRU,Role'];
@@ -317,7 +324,7 @@ describe('a large file', () => {
       sent.push(`MSG_${m},FD-${m % 10}`);
       frames.push(`MSG_${m},FD-${m % 10},0x${(m + 16).toString(16)},10 Hz,64`);
       for (let i = 0; i < 20; i++) {
-        signals.push(`Signal ${m} ${i},A value,Float,V,0,100,10 Hz`);
+        signals.push(`Signal ${m} ${i},A value,Float,V,0,100,0.01,10 Hz`);
         members.push(`MSG_${m},Signal ${m} ${i}`);
         fields.push(`MSG_${m},FD-${m % 10},0x${(m + 16).toString(16)},Signal ${m} ${i},${i * 16},16,uint16,0.01`);
       }
@@ -331,7 +338,8 @@ describe('a large file', () => {
     const took = performance.now() - t;
     console.log(`10,000 signals into an empty project: ${Math.round(took)} ms`);
     expect(got.faults).toEqual([]);
-    expect(got.notes.slice(0, 5)).toEqual([]);
+    // The files wire nothing, so no receiver can be made, and each is told (#311).
+    expect(got.notes.map((n) => n.what)).toEqual(Array(500).fill(NOT_SUBSCRIBED));
     expect(got.project.signals).toHaveLength(10_000);
     expect(got.project.realizations.flatMap((r) => r.frames.flatMap((f) => f.layout!.fields))).toHaveLength(10_000);
     const t2 = performance.now();

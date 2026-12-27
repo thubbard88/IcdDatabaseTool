@@ -65,7 +65,7 @@ describe('the variables of a signal', () => {
     expect(uses.map((u) => u.mapping?.variable)).toEqual(['adc_in.cas_can', 'adc_in.cas_429']);
     expect(signalTrace(p, CAS)!.problems.join()).not.toContain('Not mapped to software in FCC-A');
     const half = withCas(variable({ ...one, variable: 'a' }));
-    expect(signalTrace(half, CAS)!.problems).toContain('Not mapped to software in FCC-A by CAN-A at CAN2.');
+    expect(signalTrace(half, CAS)!.problems).toContain('Not mapped to software in FCC-A on CAN-A at CAN2.');
   });
 
   it('fills the missing name of one path at that path', () => {
@@ -99,7 +99,7 @@ describe('what an edit touches', () => {
     const now: Project = { ...base, signals: base.signals.map((s) => (s.id === CAS ? { ...s, rateHz: 1 } : s)) };
     const impact = impactOf(now, compareDesigns(base, now), base, now);
     const row = impact.rows.find((r) => r.device === FCC && r.signalId === CAS)!;
-    expect(row.variable).toBe('adc_in.cas_can by CAN-A at CAN1, adc_in.cas_429 by CAN-A at CAN2');
+    expect(row.variable).toBe('adc_in.cas_can on CAN-A at CAN1, adc_in.cas_429 on CAN-A at CAN2');
     expect(impact.requirements).toEqual(expect.arrayContaining(['SRS-1', 'SRS-2']));
   });
 });

@@ -114,7 +114,7 @@ function observePath(o: Observing, t: Target, v: Value, path: SignalPath, b: Sig
 
   const no = noSource();
   if (no || !live) return cannot('observer-no-source', no!);
-  say('tap-not-shown', 'not-checked', `is taken from ${path.bus}, and the ICD does not show that ${t.name} is wired there. If it should, add the recorder to Routing as a receiver.`);
+  say('tap-not-shown', 'not-checked', `is taken from ${path.bus}, and the ICD does not show that ${t.name} is wired there. If it should, make the recorder a receiver of it, on its Receives page.`);
   if (!b.path.trim()) return;
   faster();
   out.push({ ...common, point, transmission: path.transmission, bus: busId(p, path.bus), ...channel });

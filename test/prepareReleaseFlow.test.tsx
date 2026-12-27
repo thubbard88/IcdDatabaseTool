@@ -272,8 +272,8 @@ describe('a release, step by step', () => {
     await open(p);
     type('Released by', 'someone');
     toReview();
-    press('Cancel draft');
-    press('Discard the draft');
+    press('Discard draft');
+    press('Discard draft');
     expect([now.project === p, now.edits, releaseGuide.current()]).toEqual([true, 0, undefined]);
     expect(title()).toBe('Baselines');
   });

@@ -1,3 +1,4 @@
+import { NOT_SUBSCRIBED } from '../src/webview/lib/subscribeGuard';
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { bindingsToCsv, BINDING_HEADER, readCsv } from '../src/webview/lib/bindings/csv';
@@ -223,7 +224,10 @@ describe('the whole sample, out and into an empty project', () => {
     const same = plan(p, files);
     expect(same.project).toBe(p);
     const got = plan(emptyProject(), files);
-    expect(got.rows.filter((r) => r.state !== 'new')).toEqual([]);
+    // The sample has receivers of messages that are not available. No new ones are made, and each row says so (#311).
+    const told = new Set(got.notes.filter((x) => x.what === NOT_SUBSCRIBED).map((x) => x.place));
+    expect(told.size).toBeGreaterThan(0);
+    expect(got.rows.filter((r) => r.state !== 'new' && !(r.state === 'out' && told.has(r.place)))).toEqual([]);
     const onPath = (m: ReturnType<typeof brief>[number]) => ({ ...m, frameId: '' });
     // A name from before is written on the one path it is read on, and one that nothing carries gets the mark.
     const after = brief(got.project);

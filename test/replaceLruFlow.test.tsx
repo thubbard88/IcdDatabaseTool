@@ -103,7 +103,7 @@ describe('replacing the hardware of an LRU', () => {
     const p = project();
     open(p);
     choose(); place();
-    press('Cancel draft'); press('Discard the draft');
+    press('Discard draft'); press('Discard draft');
     expect([now.project === p, now.edits, replaceGuide.current()]).toEqual([true, 0, undefined]);
     expect(title()).toBe('ADC-1');
   });

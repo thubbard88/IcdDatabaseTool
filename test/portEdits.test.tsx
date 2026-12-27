@@ -55,7 +55,7 @@ describe('the ports of an LRU without a type', () => {
   it('says where a bus is made when there is none', () => {
     open('EICAS', { ...emptyProject(), devices: [{ ...sampleProject().devices.find((d) => d.id === 'EICAS')!, ports: [] }] });
     press('Add port');
-    expect(screen.getByText(/there is none yet/).textContent).toContain('Buses');
+    expect(screen.getByText(/there is none yet/).textContent).toContain('Connections');
   });
 
   it('renames a port, not to the name of another, and Escape closes the form', () => {

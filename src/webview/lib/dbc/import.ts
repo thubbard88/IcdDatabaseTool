@@ -22,6 +22,7 @@ import { definitionKey, messageText } from '../sources';
 import { dataBitRate } from '../protocols/canFd';
 import { rateText } from '../protocols/read';
 import { busByName, deviceById, list, messageById, plural, publishersOf, realizationsOn, roleOf, signalById } from '../routing';
+import { newUnavailable, NOT_SUBSCRIBED, refusal, withoutUnavailable, type LeftOut } from '../subscribeGuard';
 import { idSource } from '../usedIds';
 import { dbcBits, dbcPlace, emptyLayout, wireBits, placeIn, sameBits, spansBytes } from './bits';
 import { alike, apart, entriesOf, enumText, enumValue, framesOn, ident, nodesOn, OWN_ID, safeText, type Entry, type FrameEntry } from './names';
@@ -58,6 +59,21 @@ export interface Row {
   state: RowState;
   details: Detail[];
 }
+/** A receiver that the file names for a message, and what becomes of it. */
+export interface Receiver {
+  /** To leave it out, among Choices.without. */
+  key: string;
+  line: number;
+  message: string;
+  /** The LRU, or the node where it is not one. */
+  lru: string;
+  /** What the file calls it, where that is another name. */
+  node?: string;
+  /** `add`: it becomes a receiver. `off`: it could, and the person said not. */
+  state: 'add' | 'off' | 'has' | 'no';
+  /** Why not. */
+  why?: string;
+}
 export interface Plan {
   /** The project as it would be. The same object when nothing changes. */
   project: Project;
@@ -67,11 +83,12 @@ export interface Plan {
   notes: Note[];
   /** Messages on the bus that the file does not have. */
   kept: string[];
+  receivers: Receiver[];
 }
 export interface Choices {
   /** Option by Conflict.key. */
   answers: Record<string, string>;
-  /** Row.key of what the person leaves out. */
+  /** Row.key of what the person leaves out, and Receiver.key. */
   without: string[];
   /** Subsystem.id for new messages, or NEW_SUBSYSTEM for one called `newSubsystem`. */
   subsystem: string;
@@ -229,7 +246,7 @@ function arrange(m: DbcMessage, was: Layout | undefined, matches: (Match & { fin
   const total = m.bytes * 8 / (was?.unit === 'byte' ? 8 : 1);
   if (was && !changed.length && !gone.length && was.total === total) return { layout: was };
   const packed = changed.find((x) => Array.isArray(x.entry?.field.code)) ?? gone.find((e) => Array.isArray(e.field.code));
-  if (packed) return { why: `${'field' in packed ? packed.field.name : packed.entry!.field.name} is packed with others into one field. Change it in Messages.` };
+  if (packed) return { why: `${'field' in packed ? packed.field.name : packed.entry!.field.name} is packed with others into one field, which is not moved or resized on screen. Change it with a spreadsheet, under Baselines.` };
 
   let layout: Layout = was ? { ...was, total } : emptyLayout(m.bytes, true);
   if (!was || changed.some(({ sg }) => !placeIn(layout, dbcBits(sg)))) {
@@ -278,9 +295,14 @@ function contradicts(a: DefinitionRevision, b: DefinitionRevision, encodingId: s
   return own(a) !== own(b);
 }
 
+const notSubscribed = (line: number, x: LeftOut): Note => ({ line, what: NOT_SUBSCRIBED, text: refusal(x) });
+
 export function planImport(base: Project, busName: string, dbc: Dbc, choices: Choices): Plan {
   const bus = busByName(base, busName);
-  const plan: Plan = { project: base, rows: [], conflicts: [], notes: [...dbc.notes], kept: [] };
+  const plan: Plan = { project: base, rows: [], conflicts: [], notes: [...dbc.notes], kept: [], receivers: [] };
+  /** By Receiver.key. */
+  const receipts = new Map<string, Receiver>();
+  const receipt = (row: Row, node: string, lru: string, state: Receiver['state'], why?: string) => { const key = receiverKey(row, node); receipts.set(key, { key, line: row.line, message: row.name, lru, ...(lru === node ? {} : { node }), state, ...(why ? { why } : {}) }); };
   if (!bus) return plan;
   plan.notes.push(...unusedAttributes(dbc), ...busNotes(bus, dbc));
   const ids = { devices: idSource(base, 'devices'), signals: idSource(base, 'signals'), messages: idSource(base, 'messages'), realizations: idSource(base, 'realizations') };
@@ -297,8 +319,13 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
   const called = nodesOn(base, bus);
   /** Device.id by the name in the file. */
   const devices = new Map<string, string>();
+  /** Two nodes that are one LRU are one receiver. */
+  const receiverKey = (row: Row, node: string) => `receive:${row.key}:${devices.get(node) ?? `node ${node}`}`;
+  /** The nodes that receive a message, each LRU once. */
+  const receiversOf = (m: DbcMessage) => { const of = (r: string) => devices.get(r) ?? `node ${r}`; const all = m.signals.flatMap((s) => s.receivers); return all.filter((r, i) => all.findIndex((x) => of(x) === of(r)) === i); };
   /** Nodes that wait for an answer. What they send and receive waits with them. */
   const undecided = new Set<string>();
+  const ours = dbc.nodes.some((n) => !!attribute(dbc, 'node', n, OWN_ID.node)?.value);
   for (const n of dbc.nodes) {
     const key = `node:${n.name}`;
     const row: Row = { key, kind: 'node', line: n.line, name: n.name, state: 'same', details: [] };
@@ -306,8 +333,9 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
     const say = (text: string, line = n.line) => void row.details.push({ line, text });
     if (choices.without.includes(key)) { row.state = 'out'; say('You left it out. Messages it sends or receives do not name it.'); continue; }
     const own = attribute(dbc, 'node', n, OWN_ID.node)?.value;
-    const known = base.devices.filter((d) => (called.get(d.id) ?? ident(d.id)).toLowerCase() === n.name.toLowerCase() || alike(d.id, n.name));
-    const exact = known.find((d) => d.uid !== undefined && d.uid === own) ?? known.find((d) => called.get(d.id) === n.name) ?? known.find((d) => d.id === n.name) ?? (known.length === 1 ? known[0] : undefined);
+    // The name that an export gives to an LRU counts only in a file of ours: elsewhere FCC_1 can be FCC-1 or FCC_1.
+    const known = base.devices.filter((d) => (ours && called.get(d.id)?.toLowerCase() === n.name.toLowerCase()) || alike(d.id, n.name));
+    const exact = known.find((d) => d.uid !== undefined && d.uid === own) ?? (ours ? known.find((d) => called.get(d.id) === n.name) : undefined) ?? known.find((d) => d.id === n.name) ?? (known.length === 1 ? known[0] : undefined);
     let device = exact?.id;
     if (!device && known.length) {
       device = ask({ key: `device:${n.name}`, kind: 'device', line: n.line, item: n.name, text: `${list(known.map((d) => d.id))} could all be the node ${n.name}.`, options: known.map((d) => ({ value: d.id, label: `It is ${d.id}` })) });
@@ -616,7 +644,7 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       if (mine.has(e)) continue;
       const bits = bitsOf(frame!.layout, e);
       const hit = bits?.some((b) => wanted.has(b));
-      if (bits === undefined) out ??= `The byte order of its layout in the project is not recorded, so where the bits of ${e.field.name} are is not known. Set it in Messages first.`;
+      if (bits === undefined) out ??= `The byte order of its layout in the project is not recorded, so where the bits of ${e.field.name} are is not known. Set the byte order with a spreadsheet first, under Baselines.`;
       else if (hit) {
         const other = m.signals.find((sg) => dbcBits(sg).some((b) => bits.includes(b)))!;
         if (decide('overlap', e.name, other.line, other.name, `${other.name}, ${place(other)}, needs the place of ${e.field.name}, which is in the project and not in the file.`, [{ value: 'take', label: `Take ${e.field.name} out of the frame` }]) === 'take') { gone.push(e); say(other.line, `${e.field.name} loses its place in the frame. ${e.signal ? 'It stays in the message.' : ''}`.trim()); }
@@ -729,9 +757,32 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
       q = publish(unsubscribe(q, publishers.map((device) => ({ messageId: mid, device }))), [{ messageId: mid, device: publisher }]);
       say(m.line, `${publisher} publishes it.${publishers.length ? ` ${list(publishers)} no longer ${publishers.length === 1 ? 'does' : 'do'}.` : ''}`);
     }
-    const receivers = receiving.flatMap((r) => devices.get(r) ?? []);
+    const receivers = [...new Set(receiving.flatMap((r) => devices.get(r) ?? []))];
+    const each = receiversOf(m);
     const joining = receivers.filter((device) => roleOf(q, mid, device) === '');
-    if (joining.length) { q = subscribe(q, joining.map((device) => ({ messageId: mid, device }))); say(m.line, `${list(joining)} ${joining.length === 1 ? 'receives' : 'receive'} it.`); }
+    for (const r of each) {
+      const device = devices.get(r);
+      if (!device) receipt(row, r, r, 'no', dbc.nodes.some((n) => n.name === r) ? 'Its node is not taken over.' : 'It is not in the list of nodes.');
+      else if (roleOf(q, mid, device) === 'P') receipt(row, r, device, 'no', 'It publishes the message, and an LRU has one role in a message.');
+      else if (roleOf(q, mid, device) === 'S') receipt(row, r, device, 'has');
+    }
+    if (joining.length) {
+      const join = (devices: string[]) => subscribe(q, devices.map((device) => ({ messageId: mid, device })));
+      const left = newUnavailable(q, join(joining));
+      const joined: string[] = [];
+      for (const r of each) {
+        const device = devices.get(r);
+        if (!device || !joining.includes(device)) continue;
+        const why = left.find((x) => x.device === device)?.why;
+        const off = choices.without.includes(receiverKey(row, r));
+        receipt(row, r, device, why ? 'no' : off ? 'off' : 'add', why);
+        if (!why && !off) joined.push(device);
+        else if (!why) say(m.line, `${device} is named as a receiver and is not made one, as you chose.`);
+      }
+      if (joined.length) q = join(joined);
+      if (joined.length) say(m.line, `${list(joined)} ${joined.length === 1 ? 'receives' : 'receive'} it.`);
+      notes.push(...left.map((x) => notSubscribed(m.line, x)));
+    }
     for (const d of receivers) if (roleOf(q, mid, d) === 'P') say(m.line, `${d} is also a receiver of it in the file. An LRU here has one role in a message.`);
     if (!publisher && !publishers.length) say(m.line, 'The file names no sender that is taken over, so its publisher stays open.');
 
@@ -761,7 +812,23 @@ export function planImport(base: Project, busName: string, dbc: Dbc, choices: Ch
 
   // Nor is a table asked about whose messages are all left out for another reason.
   plan.conflicts = plan.conflicts.filter((c) => c.choice || !tableOf.get(c.key)?.every((m) => rowOf.get(m)!.state === 'out'));
-  plan.project = q;
+  // A message further down can change what one above it was judged by.
+  const { project, left } = withoutUnavailable(base, q);
+  // The subsystem that was chosen for the new messages is that of the new LRUs too (issue 381). Those that exist keep theirs.
+  const had = new Set(base.devices.map((d) => d.id));
+  plan.project = subsystem && project.subsystems.some((s) => s.id === subsystem) && project.devices.some((d) => !had.has(d.id))
+    ? { ...project, devices: project.devices.map((d) => (had.has(d.id) ? d : { ...d, subsystemId: subsystem })) }
+    : project;
+  plan.notes.push(...left.map((x) => notSubscribed(plan.rows.find((r) => r.kind === 'message' && r.name === x.name)?.line ?? 1, x)));
+  plan.receivers = dbc.messages.flatMap((m) => {
+    const row = rowOf.get(m)!;
+    return receiversOf(m).map((r): Receiver => {
+      const lru = devices.get(r) ?? r;
+      const why = row.state === 'out' ? 'The message is left out.' : row.state === 'conflict' ? 'The message waits for your decision.' : left.find((x) => x.name === row.name && x.device === lru)?.why;
+      if (why) receipt(row, r, lru, 'no', why);
+      return receipts.get(receiverKey(row, r))!;
+    });
+  });
   plan.notes.sort((a, b) => a.line - b.line);
   plan.kept = frames.filter((x) => !claimed.has(x.f.id)).map((x) => `${messageById(base, x.r.messageId)?.name ?? x.r.messageId}${x.id === undefined ? '' : `, ${hex(x.id)}`}`);
   return plan;

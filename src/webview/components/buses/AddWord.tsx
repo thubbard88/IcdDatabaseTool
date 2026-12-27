@@ -9,6 +9,7 @@ import type { Bus } from '../../model/types';
 import { useEdit } from '../instances/SharedGate';
 import { useChanged, useUnapplied } from '../Unapplied';
 import './wordSchedule.css';
+import { Editing } from '../readOnly/Editing';
 
 /** One more word on a bus, for a message that there is. `onNew` leads to a message that there is not. */
 export function AddWord({ bus, rule, onNew, onAdded, onClose }: { bus: Bus; rule: ScheduleRule; onNew: () => void; onAdded: (at: { realization: string; frame: string }) => void; onClose: () => void }) {
@@ -48,7 +49,7 @@ export function AddWord({ bus, rule, onNew, onAdded, onClose }: { bus: Bus; rule
   return (
     <form ref={box} className="ws-add" onSubmit={submit} noValidate aria-label={rule.add}>
       <h3>{rule.add}</h3>
-      <div className="row" style={{ alignItems: 'flex-start', gap: '12px 16px' }}>
+      <Editing><div className="row" style={{ alignItems: 'flex-start', gap: '12px 16px' }}>
         <label className="field">
           <span>Logical message</span>
           <select autoFocus data-part="message" value={messageId} onChange={(e) => { setMessageId(e.target.value); setSignalIds([]); }} {...about('message')}>
@@ -70,7 +71,7 @@ export function AddWord({ bus, rule, onNew, onAdded, onClose }: { bus: Bus; rule
         </label>
       </div>
       {m && (
-        <fieldset>
+        <fieldset className="ws-signals">
           <legend>Signals in this {rule.unit}</legend>
           {m.signalIds.map((s, i) => (
             <label key={s}>
@@ -80,13 +81,13 @@ export function AddWord({ bus, rule, onNew, onAdded, onClose }: { bus: Bus; rule
           ))}
           {say('signals')}
         </fieldset>
-      )}
+      )}</Editing>
       {m && !publishersOf(p, m).length && <p className="warn">Nobody publishes {m.name} yet, so the word has no transmitter.</p>}
       {note && <p className="warn" role="status">{note}</p>}
       <div className="row">
-        <button type="submit" className="btn primary">Add {rule.unit}</button>
+        <Editing><button type="submit" className="btn primary">Add {rule.unit}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
-        <button type="button" className="btn" onClick={onNew}>For a new message, step by step</button>
+        <Editing><button type="button" className="btn" onClick={onNew}>For a new message, step by step</button></Editing>
       </div>
     </form>
   );

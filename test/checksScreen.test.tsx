@@ -10,10 +10,10 @@ const rows = () => within(screen.getAllByRole('table')[0]).getAllByRole('row').l
 describe('Checks screen', () => {
   it('shows counts on the filter chips and all rows', () => {
     setup();
-    expect(screen.getByRole('button', { name: 'All 15' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByRole('button', { name: 'All 20' }).getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByRole('button', { name: 'Errors 3' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Warnings 11' })).toBeTruthy();
-    expect(rows()).toBe(15);
+    expect(screen.getByRole('button', { name: 'Warnings 16' })).toBeTruthy();
+    expect(rows()).toBe(20);
     expect(screen.getByText('27 rules')).toBeTruthy();
   });
 
@@ -21,11 +21,11 @@ describe('Checks screen', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: 'Errors 3' }));
     expect(screen.getByRole('button', { name: 'Errors 3' }).getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByRole('button', { name: 'All 15' }).getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByRole('button', { name: 'All 20' }).getAttribute('aria-pressed')).toBe('false');
     expect(rows()).toBe(3);
-    fireEvent.click(screen.getByRole('button', { name: 'Warnings 11' }));
-    expect(rows()).toBe(11);
-    expect(screen.queryByText('FCC_ModeCmd')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Warnings 16' }));
+    expect(rows()).toBe(16);
+    expect(screen.queryByText('EICAS is a receiver of it, but is on no bus that carries this message.')).toBeNull();
   });
 
   it('accepts a warning with a reason and moves it', () => {
@@ -36,8 +36,8 @@ describe('Checks screen', () => {
     expect((screen.getByRole('button', { name: 'Accept' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Accepted by'), { target: { value: 'reviewer' } });
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
-    expect(screen.getByRole('button', { name: 'All 14' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Warnings 10' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'All 19' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Warnings 15' })).toBeTruthy();
     expect(screen.getByText(/Second LRU later/)).toBeTruthy();
   });
 });

@@ -26,7 +26,14 @@ const answers = (file: string) => {
   const was = sameOrder(JSON.parse(anyVersion(inWords(mended(readFileSync(file, 'utf8')))))) as Record<string, unknown>;
   return { ...was, software: mendedSoftware(was.software as [string, string[]][]) };
 };
-const answersNow = (p: ReturnType<typeof openFormat1>) => sameOrder(JSON.parse(anyVersion(JSON.stringify(formatAnswers(p))))) as Record<string, unknown>;
+const answersNow = (p: ReturnType<typeof openFormat1>) => withoutIncomplete(sameOrder(JSON.parse(anyVersion(JSON.stringify(formatAnswers(p))))) as Record<string, unknown>);
+/** A subscription to a message that is not defined is reported since #307, which no recorded answer has. All else of the checks is compared. */
+const INCOMPLETE = 'subscription-unavailable';
+const withoutIncomplete = (all: Record<string, unknown>): Record<string, unknown> => {
+  const checks = all.checks as { findings: { id: string; rule: string; text: string }[]; open: string[]; csv: string[]; passing: string[] };
+  const mine = checks.findings.filter((f) => f.rule === INCOMPLETE);
+  return { ...all, checks: { ...checks, findings: checks.findings.filter((f) => f.rule !== INCOMPLETE), open: checks.open.filter((id) => !id.startsWith(`${INCOMPLETE}:`)), csv: checks.csv.filter((line) => !mine.some((f) => line.includes(f.text.replaceAll('"', '""')))), passing: checks.passing.filter((x) => x !== 'Every subscribed message is defined') } };
+};
 
 /** The error in the value came from an assumption that no real signal meets (#105). No folder in format 1 says how fast a signal can change, so none has an error now. The time between two values is now a usual and a longest one (#180), and no delay here rests on it. */
 const withoutError = (answers: Record<string, unknown>) => ({

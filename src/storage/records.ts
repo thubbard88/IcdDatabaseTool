@@ -204,7 +204,7 @@ export function asRead<D extends Design>(d: D): D {
   const { records: _own, ...rest } = d;
   return {
     ...rest,
-    devices: d.devices.map(({ interfaceRevision: _i, redundancy: _r, ...x }) => ({ ...x, ports: x.ports.map(({ id: _id, ...port }) => port) })),
+    devices: d.devices.map(({ interfaceRevision: _i, redundancy: _r, strapped: _s, ...x }) => ({ ...x, ports: x.ports.map(({ id: _id, ...port }) => port) })),
     mappings: d.mappings.map(({ subscriptionId: _s, frameId: _f, port: _p, unassigned: _u, ...m }) => m),
   } as unknown as D;
 }

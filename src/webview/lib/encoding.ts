@@ -1,14 +1,13 @@
 import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Project, Signal } from '../model/types';
-import { codeEntries } from './frames';
 import { payloadLimit } from './framing';
+import { codeEntries, codeSpan, rangeOfCodes, representable, UNIT } from './onWire';
 import { payloadProblem, payloadRule, valueOf } from './protocols';
 import { signalById } from './routing';
 
-export { payloadLimit };
+export { codeSpan, payloadLimit, rangeOfCodes, representable };
 
 /** Whether frames, layouts and encodings can hold what they are said to. */
 
-const UNIT: Record<Layout['unit'], number> = { bit: 1, byte: 8 };
 export const layoutBits = (l: Layout) => l.total * UNIT[l.unit];
 
 /** What is wrong with a frame's size and the bounds of its fields. */
@@ -39,9 +38,6 @@ export function boundsProblems(bus: Bus, f: Frame): string[] {
   return out;
 }
 
-/** Bits a code entry reads, from zero. */
-export const codeSpan = (l: Layout, f: LayoutField, c: CodeField) => ({ start: c.startBit ?? f.start * UNIT[l.unit], width: c.bitLength ?? f.len * UNIT[l.unit] });
-
 export interface Assessment {
   status: 'fits' | 'fails' | 'unassessed';
   /** Why it fails, with required and achievable values; or why it could not be judged. */
@@ -49,30 +45,6 @@ export interface Assessment {
 }
 
 const show = (n: number) => String(Number(n.toPrecision(9))).replace('-', '−');
-
-/** Engineering values and step an integer or float encoding can hold. */
-export function representable(c: CodeField, width: number): { min: number; max: number; step: (at: number) => number } | undefined {
-  const scale = c.scale ?? 1;
-  const offset = c.offset ?? 0;
-  const int = /^([ui])(8|16|32|64)$/.exec(c.raw);
-  if (int) {
-    const bits = Math.min(width, Number(int[2]));
-    const lo = int[1] === 'i' ? -(2 ** (bits - 1)) : 0;
-    const hi = int[1] === 'i' ? 2 ** (bits - 1) - 1 : 2 ** bits - 1;
-    const ends = [lo * scale + offset, hi * scale + offset];
-    return { min: Math.min(...ends), max: Math.max(...ends), step: () => Math.abs(scale) };
-  }
-  const mantissa = c.raw === 'float' && width === 32 ? 23 : c.raw === 'double' && width === 64 ? 52 : undefined;
-  if (mantissa === undefined) return undefined;
-  const top = (mantissa === 23 ? 3.4028234663852886e38 : Number.MAX_VALUE) * Math.abs(scale);
-  return {
-    min: -top, max: top,
-    // Spacing of floats at the raw value that stands for this engineering value.
-    step: (at) => { const raw = Math.abs((at - offset) / scale); return raw === 0 ? 0 : 2 ** (Math.floor(Math.log2(raw)) - mantissa) * Math.abs(scale); },
-  };
-}
-
-export const rangeOfCodes = (r: CodeRange) => (r.from === r.to ? String(r.from) : `${r.from} to ${r.to}`);
 
 /** First and last raw count that stand for the signal's functional range. */
 export function validCounts(s: Signal, c: CodeField): CodeRange | undefined {
@@ -145,14 +117,20 @@ export function assess(s: Signal, l: Layout, f: LayoutField, c: CodeField | unde
   return missing.length ? { status: 'unassessed', reasons: missing } : { status: 'fits', reasons: [] };
 }
 
+/** The figures of an encoding whose only fault is that its step is coarser than required. */
+export function coarseStep(got: Assessment): { required: string; step: string } | undefined {
+  const [, required, step] = (got.reasons.length === 1 && /^it needs steps of (.+) but each count is (.+)$/.exec(got.reasons[0])) || [];
+  return required ? { required, step: step! } : undefined;
+}
+
 /** Every signal in the layout of a frame, with how its encoding holds it. */
-export function assessFrame(p: Project, f: Frame): { field: LayoutField; signal: Signal; got: Assessment }[] {
+export function assessFrame(p: Project, f: Frame, needs: (s: Signal) => Signal = (s) => s): { field: LayoutField; signal: Signal; got: Assessment }[] {
   const { layout } = f;
   return layout?.fields.flatMap((field) => {
     const entries = codeEntries(field);
     return (entries.length ? entries : [undefined]).flatMap((c) => {
       const signal = signalById(p, c?.signalId ?? field.signalId ?? '');
-      return signal ? [{ field, signal, got: assess(signal, layout, field, c) }] : [];
+      return signal ? [{ field, signal, got: assess(needs(signal), layout, field, c) }] : [];
     });
   }) ?? [];
 }

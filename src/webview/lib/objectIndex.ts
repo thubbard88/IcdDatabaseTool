@@ -179,7 +179,7 @@ function build(p: Project): ObjectIndex {
     for (const d of p.devices) { const pin = pinOf(d); if (pin) pinned.set(pin, (pinned.get(pin) ?? 0) + 1); }
     const kinds: { kind: Kind; key: 'definition' | 'interface'; screen: string; node: string; all: Revised[]; uses: (id: string) => string }[] = [
       { kind: 'Definition', key: 'definition', screen: 'messages', node: 'definitions/def', all: shared!.definitions, uses: (id: string) => plural(shared!.instances.get(id)?.length ?? 0, 'instance') },
-      { kind: 'Interface', key: 'interface', screen: 'devices', node: 'interfaces/ifc', all: shared!.interfaces, uses: (id: string) => plural(pinned.get(id) ?? 0, 'LRU') },
+      { kind: 'Interface', key: 'interface', screen: 'descriptions', node: 'interfaces/ifc', all: shared!.interfaces, uses: (id: string) => plural(pinned.get(id) ?? 0, 'LRU') },
     ];
     for (const { kind, key, screen, node, all, uses } of kinds) for (const x of all) {
       const at = `${node}:${x.id}`;

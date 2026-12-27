@@ -1,8 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { LAYERS, linesFor } from '../src/webview/lib/philosophy';
+import { STEPS } from '../src/webview/lib/steps';
+import { navigate } from '../src/webview/lib/router';
+import { emptyProject } from '../src/webview/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import { ProjectProvider } from '../src/webview/model/store';
+import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { Shell } from '../src/webview/App';
 import type { Project } from '../src/webview/model/types';
 
@@ -36,17 +39,38 @@ describe('Philosophy', () => {
   it('explains several LRUs of one kind in four words and one drawing', () => {
     open();
     const panel = screen.getByRole('heading', { name: 'Several LRUs of one kind' }).closest('section, .panel') as HTMLElement;
-    expect(within(panel).getAllByRole('rowheader').map((x) => x.textContent)).toEqual(['Message definition', 'Interface', 'Installation', 'Source', 'Subscription']);
+    expect(within(panel).getAllByRole('rowheader').map((x) => x.textContent)).toEqual(['Message definition', 'LRU description', 'Installed LRU', 'Source', 'Subscription']);
     expect(within(panel).getByRole('img').getAttribute('aria-label')).toContain('FCC-2 takes Air data 1 from ADC-L and Air data 2 from ADC-C');
   });
   it('does not let a shared bus pass for a subscription', () => {
     open();
-    const yes = screen.getByText('Yes · Reuse the existing path').parentElement!;
-    expect(yes.textContent).toContain('Sharing a bus does not make an LRU a receiver.');
+    expect(screen.getByRole('list', { name: 'The four steps' }).textContent).toContain('Sharing a bus does not make an LRU a receiver.');
+  });
+  it('names the four steps in the words of the screens, in order', () => {
+    open();
+    const steps = within(screen.getByRole('list', { name: 'The four steps' })).getAllByRole('listitem');
+    expect(steps.map((x) => within(x).getByRole('heading', { level: 3 }).textContent)).toEqual(Object.values(STEPS).map((name, i) => `${i + 1} ${name}`));
+  });
+  it.each([['an empty project', emptyProject], ['a project with LRUs', sampleProject]])('says where to start in %s, and its links only open screens', (_, project) => {
+    let store!: ReturnType<typeof useProject>;
+    const Spy = () => { store = useProject(); return null; };
+    render(<ProjectProvider initial={project()}><Shell /><Spy /></ProjectProvider>);
+    const panel = () => screen.getByRole('heading', { name: 'Where do I start?' }).closest('section, .panel') as HTMLElement;
+    expect(panel().textContent).toContain(project === emptyProject ? 'Start with step 1: Describe an LRU.' : 'A new kind of LRU starts at step 1');
+    const count = within(panel()).getAllByRole('link').length;
+    expect(count).toBeGreaterThan(6);
+    for (let i = 0; i < count; i++) {
+      act(() => navigate('philosophy'));
+      const link = within(panel()).getAllByRole('link')[i];
+      const to = link.getAttribute('href')!;
+      fireEvent.click(link);
+      expect(window.location.hash).toBe(to);
+    }
+    expect([store.dirty, store.edits]).toEqual([false, 0]);
   });
   it('says where to start when there are no signals', () => {
     const p = sampleProject();
     open({ ...p, signals: [], messages: [], realizations: [], mappings: [], roles: {} });
-    expect(screen.getByRole('link', { name: 'define the first signal' })).toBeTruthy();
+    expect(screen.getByText(/This project has no signals yet/).textContent).toContain('Describe an LRU');
   });
 });

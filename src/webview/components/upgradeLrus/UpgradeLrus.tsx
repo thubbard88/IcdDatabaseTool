@@ -5,6 +5,8 @@ import type { Problem } from '../../lib/guided/steps';
 import { fieldsOfEncoding } from '../../lib/instances/definitionFields';
 import { byInterface } from '../../lib/instances/move';
 import { at as fieldAt } from '../../lib/instances/sharedEdit';
+import { reachOfEach, type Reach } from '../../lib/instances/touched';
+import { projectWith } from '../../lib/editRecords';
 import { deviceName, interfaceRevision, messageLabel } from '../../lib/instances/values';
 import { navigate, type Target } from '../../lib/router';
 import { list, plural } from '../../lib/routing';
@@ -14,13 +16,15 @@ import { useProject } from '../../model/store';
 import { Check, Pick, Text } from '../guided/fields';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
+import { SelectAll } from '../instances/ChooseLrus';
 import { partsOf, ReviewParts } from '../instances/ReviewParts';
+import { Touched } from '../instances/Touched';
 import { KeyValue, Panel } from '../ui';
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
   1: ['Say what changes', 'One message, for all LRUs that send it. A released revision stays as it is, and the change goes into a new one.'],
   2: ['Let the interfaces send and accept it', 'What is proposed fits. Receivers accept the new revision besides the old one, so they can move first.'],
-  3: ['Choose the LRUs', 'Those that are ticked move to the new revision of their interface.'],
+  3: ['Choose the LRUs', 'Those that you tick move to the new revision of their interface. The others stay as they are.'],
   4: ['Review and apply', 'What changes for each LRU, on each bus and in the findings.'],
 };
 
@@ -162,20 +166,36 @@ const partsIn = (plan: Plan) => partsOf(plan.before, { design: plan.after, probl
 function LrusStep({ plan, draft, edit, problems }: StepProps) {
   const { before: d, definition, target, parties, along, behind } = plan;
   if (!definition || !target) return <NoMessage />;
-  const tick = (id: string, on: boolean) => edit((x) => ({ ...x, off: on ? x.off.filter((y) => y !== id) : [...x.off, id] }));
+  const tick = (id: string, on: boolean) => edit((x) => ({ ...x, on: on ? [...x.on, id] : x.on.filter((y) => y !== id) }));
+  const all = parties.flatMap((x) => x.movable);
+  const chosen = all.filter((id) => draft.on.includes(id)).length;
+  // A ticked LRU as the review will count it. One that is not ticked, as it would be with all of them.
+  const reach = useMemo(() => {
+    const movable = plan.parties.flatMap((x) => x.movable);
+    const ticked = movable.filter((id) => draft.on.includes(id));
+    const of = (after: Plan['after'], ids: string[]) => (ids.length ? reachOfEach(plan.p, projectWith(plan.p, after), ids) : new Map<string, Reach>());
+    const rest = movable.filter((id) => !draft.on.includes(id));
+    return new Map([...of(plan.after, ticked), ...(rest.length ? of(planOf(plan.p, { ...draft, on: movable }).after, rest) : [])]);
+  }, [plan, draft]);
   return (
     <div className="as-body">
+      {all.length > 0 && <div className="row"><SelectAll every={chosen === all.length} onChange={(on) => edit((x) => ({ ...x, on: on ? all : [] }))} /><span aria-live="polite">{chosen} of {plural(all.length, 'LRU')} selected</span></div>}
       {parties.filter((x) => x.movable.length).map(({ owner, sends, receives, from, way, movable, options }) => (
         <Panel key={owner.id} title={sends && receives ? 'Senders and receivers' : sends ? 'Senders' : 'Receivers'} note={`To ${from.name} ${way.to ? options.find((r) => r.id === way.to)!.label : way.label}`}>
           <div className="row">
-            {movable.map((id) => <Check key={id} field={`lru-${id}`} checked={!draft.off.includes(id)} onChange={(on) => tick(id, on)} problems={problems}>{deviceName(d, id)} <span className="muted">on {interfaceRevision(d, d.devices.find((x) => x.id === id)?.interfaceRevision)?.label}</span></Check>)}
+            {movable.map((id) => (
+              <div key={id}>
+                <Check field={`lru-${id}`} checked={draft.on.includes(id)} onChange={(on) => tick(id, on)} problems={problems}>{deviceName(d, id)} <span className="muted">on {interfaceRevision(d, d.devices.find((x) => x.id === id)?.interfaceRevision)?.label}</span></Check>
+                <span className="muted">Affects {plural(reach.get(id)?.receivers ?? 0, 'receiver')}, {plural(reach.get(id)?.names ?? 0, 'name')}</span>
+              </div>
+            ))}
           </div>
         </Panel>
       ))}
-      {!parties.some((x) => x.movable.length) && <p>No LRU has to move.</p>}
+      {!all.length && <p>No LRU has to move.</p>}
       {along.length > 0 && <p className="callout warn" role="status">{list(along.map((id) => deviceName(d, id)))} {along.length === 1 ? 'stays' : 'stay'} on {along.length === 1 ? 'its' : 'their'} revision and {along.length === 1 ? 'changes' : 'change'} with it.</p>}
       {behind.length > 0 && <p className="callout warn" role="status">{list(behind.flatMap((x) => x.lrus))} would get {target.name} {target.label} and {behind.flatMap((x) => x.lrus).length === 1 ? 'does' : 'do'} not accept it. Tick {behind.flatMap((x) => x.lrus).length === 1 ? 'it' : 'them'} too.</p>}
-      <Panel title="What changes"><ReviewParts parts={partsIn(plan)} picks={draft.picks} onPicks={(picks) => edit((x) => ({ ...x, picks }))} /></Panel>
+      <Panel title="What changes">{chosen || !all.length ? <ReviewParts parts={partsIn(plan)} picks={draft.picks} onPicks={(picks) => edit((x) => ({ ...x, picks }))} /> : <p>No LRU is selected yet.</p>}</Panel>
     </div>
   );
 }
@@ -199,6 +219,7 @@ function Review({ draft, review: r, accepted, onAccept, onStep }: { draft: Upgra
             ]} />
           </Panel>
         )}
+        {r.candidate !== p && <Touched from={p} to={r.candidate} also={moved} />}
         <Panel title="What changes"><ReviewParts parts={partsIn(r.plan).map((x) => ({ ...x, choices: [] }))} picks={{}} onPicks={() => undefined} /></Panel>
         <Panel title="Bus load">{loads.length ? <KeyValue rows={loads} /> : <p>No bus load changes.</p>}</Panel>
         <FindingsPanel review={r} accepted={accepted} onAccept={onAccept} onStep={onStep} />
@@ -230,7 +251,7 @@ function Done() {
       {working.length > 0 && (
         <Panel title="Release comes later">
           <p>Nothing was released. When all is well in Checks, release the revisions of the interfaces. That releases the message as well, and is final.</p>
-          <div className="row as-gap">{working.map(({ owner: x, revision: y }) => <button key={y.id} type="button" className="btn" onClick={() => open(() => navigate('devices', undefined, { interface: x.id, revision: y.id }))}>Open {y.name} {y.label}</button>)}</div>
+          <div className="row as-gap">{working.map(({ owner: x, revision: y }) => <button key={y.id} type="button" className="btn" onClick={() => open(() => navigate('descriptions', undefined, { interface: x.id, revision: y.id }))}>Open {y.name} {y.label}</button>)}</div>
         </Panel>
       )}
     </Applied>

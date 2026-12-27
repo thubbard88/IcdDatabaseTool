@@ -6,6 +6,7 @@ import { deviceById, devicesWith, realizationsOf, roleOf } from './lookup';
 import { once } from './once';
 import { endpointsOf, fitting, joins, listenersOn, sendersOn, type Endpoint } from './ports';
 import { busTypesInUse } from './protocols';
+import { verdictIn } from './expected/source';
 
 /**
  * Which connections there are: the one place that puts together who publishes a
@@ -115,7 +116,7 @@ function inputsFor(p: Project, messageId: string, d: Device): InterfaceInput[] |
   if (!inputs) return undefined;
   const mine = sources.get(d.uid ?? d.id) ?? [];
   const here = mine.filter((s) => s.messageId === messageId);
-  const accepting = () => { const definition = definitions.get(messageId); return inputs.filter((i) => definition !== undefined && i.accepts.includes(definition)); };
+  const accepting = () => inputs.filter((i) => definitions.has(messageId) && verdictIn(p, i, d, messageId).accepted);
   const free = (xs: InterfaceInput[]) => { const open = xs.filter((i) => !inputIsTaken(mine.filter((s) => s.input === i.id))); return open.length ? open : xs; };
   const found = here.length ? inputs.filter((i) => here.some((s) => s.input === i.id)) : free(accepting());
   return found.length ? found : undefined;

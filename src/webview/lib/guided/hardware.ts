@@ -1,8 +1,11 @@
 import { settled } from '../../../storage/names';
 import type { Device, DeviceType, PortType, Project, Signal } from '../../model/types';
-import { addBus, busNameProblem, isBusProtocol, setBusSetting, settingProblem } from '../busEdit';
+import { addBus, busNameProblem, isBusProtocol, setBusSetting } from '../busEdit';
 import { addDevice } from '../deviceEdit';
+import { editRecords } from '../editRecords';
 import { subsystemProblem } from '../editMessage';
+import { editInterface } from '../instances/revisions';
+import { portFacts, withPort } from '../newPort';
 import { isPositive } from '../inputFaults';
 import { deleteType, installType, ratesText, saveType, typeImpact, typeProblems, wirePort } from '../interfaces';
 import { endpointsOf, portLabel, typeOf, wiringFaults, type Endpoint } from '../ports';
@@ -14,12 +17,26 @@ import { samplingMethods, setDeviceSampling } from '../sampling';
 import { plainName } from '../newSignal';
 import { CARD_W } from '../topology';
 import { nextId, usedIds } from '../usedIds';
+import { typedProblem } from '../typedSetting';
 
 /**
  * Hardware defined in a guided workflow. Each edit is staged in the
  * draft and applied, in order, to a copy of the project. An edit that no longer
  * fits is left out and said so; nothing is ever rewired to make room for it.
  */
+
+/** InterfaceRevision.id, and InterfaceInput.id in it. */
+export interface InputAt { revision: string; input: string }
+const inputAt = (p: Project, { revision, input }: InputAt) => {
+  const of = p.records?.interfaces.flatMap((x) => x.revisions).find((r) => r.id === revision && r.state !== 'released');
+  const found = of?.inputs.find((i) => i.id === input);
+  return of && found && { of, input: found };
+};
+/** "Air data C of FCC-700 interface 1.0 arrives there too." */
+export const inputsText = (p: Project, all: InputAt[] = []): string => {
+  const names = all.flatMap((x) => { const at = inputAt(p, x); return at ? [`${at.input.name} of ${at.of.name} ${at.of.label}`] : []; });
+  return names.length ? `${list(names)} ${names.length === 1 ? 'arrives' : 'arrive'} there too.` : '';
+};
 
 export type StagedEdit =
   /** `accepted` is typeEvidence, needed when installations already use the type. */
@@ -30,6 +47,11 @@ export type StagedEdit =
   /** `uid` is the permanent ID it was promised. */
   | { kind: 'device'; id: string; title: string; typeId: string; uid?: string; subsystemId?: string; hardwarePart?: string }
   | { kind: 'install'; device: string; typeId: string }
+  /**
+   * A port that the hardware gets as none is free. `forBus` is what it was wanted for: Bus.id, and the LRUs, as the draft
+   * names them. `inputs` name the ports that they arrive at, in a revision that is not released, and name this one too.
+   */
+  | { kind: 'port'; typeId: string; port: PortType; forBus?: { id: string; devices: string[] }; inputs?: InputAt[] }
   | { kind: 'sampling'; device: string; rateHz?: number; method: string }
   /** `uid` is the permanent ID it was promised. A setting that is `NOT_SET` is stored as not known. */
   | { kind: 'bus'; name: string; protocol: string; settings: Record<string, string>; uid?: string }
@@ -82,7 +104,7 @@ export function pinFaults(p: Project, e: Endpoint): string[] {
 
 /** Why a port cannot be wired to a bus, whether or not it is wired already. */
 export function wireProblem(p: Project, e: Endpoint, bus: string): string | undefined {
-  if (e.missing) return `${portLabel(e)} refers to a port its LRU type does not have. Repair that on the LRUs screen first.`;
+  if (e.missing) return `${portLabel(e)} refers to a port its LRU type does not have. Repair that on Installed LRUs first.`;
   if (e.bus && e.bus !== bus) return `${portLabel(e)} is already wired to ${e.bus}. This workflow does not rewire a port that is in use.`;
   return [...wiringFaults(p, e, bus), ...pinFaults(p, e)][0];
 }
@@ -119,6 +141,14 @@ export function editProblem(p: Project, e: StagedEdit): string | undefined {
     case 'install':
       if (!deviceById(p, e.device)) return `${e.device} is not in this project.`;
       return (p.deviceTypes ?? []).some((t) => t.id === e.typeId) ? undefined : 'Choose an LRU type.';
+    case 'port': {
+      const type = p.deviceTypes?.find((t) => t.id === e.typeId);
+      if (!type) return 'The hardware that was to get a new port is no longer in the project.';
+      const id = e.port.id.trim();
+      if (!id) return `Give the new port of ${type.name} a name.`;
+      if (type.ports.some((x) => x.id.toLowerCase() === id.toLowerCase())) return `${type.name} has a port ${id} already. Give the new one another name.`;
+      return e.inputs?.every((x) => inputAt(p, x)) ?? true ? undefined : `An input that was to arrive at the new port ${id} of ${type.name} is gone or released.`;
+    }
     case 'sampling':
       if (!deviceById(p, e.device)) return `${e.device} is not in this project.`;
       if (e.rateHz !== undefined && !isPositive(e.rateHz)) return 'The read rate must be above zero.';
@@ -128,11 +158,11 @@ export function editProblem(p: Project, e: StagedEdit): string | undefined {
       if (wrong) return wrong;
       if (!isBusProtocol(e.protocol)) return `${e.protocol} is not a protocol a bus can be made with here.`;
       const bus = busByName(addBus(p, e.name, e.protocol), e.name.trim())!;
-      return Object.entries(e.settings).map(([label, value]) => (value === NOT_SET ? undefined : settingProblem(bus, label, value))).find(Boolean);
+      return Object.entries(e.settings).map(([label, value]) => (value === NOT_SET ? undefined : typedProblem(bus, label, value))).find(Boolean);
     }
     case 'busSetting': {
       const bus = busByName(p, e.bus);
-      return bus ? settingProblem(bus, e.label, e.value) : `${e.bus} is not in this project.`;
+      return bus ? typedProblem(bus, e.label, e.value) : `${e.bus} is not in this project.`;
     }
     case 'wire': {
       const end = portOf(p, e.device, e.port);
@@ -160,6 +190,11 @@ export function applyEdit(p: Project, e: StagedEdit): Project {
       if (e.uid) return settled(addDevice(p, e.id, e.title, e.typeId, { uid: e.uid, ...(e.subsystemId ? { subsystemId: e.subsystemId } : {}), ...(e.hardwarePart ? { hardwarePart: e.hardwarePart } : {}) }));
       return installType(settled({ ...p, devices: [...p.devices, { id: e.id.trim(), uid: nextId(p, 'devices'), title: e.title.trim(), ports: [], diagram: place(p) }] }), e.id.trim(), e.typeId);
     case 'install': return installType(p, e.device, e.typeId);
+    case 'port': {
+      const id = e.port.id.trim();
+      const q = saveType(p, withPort(p.deviceTypes!.find((t) => t.id === e.typeId)!, { ...e.port, id }));
+      return (e.inputs ?? []).reduce((x, { revision, input }) => editRecords(x, (d, newId) => editInterface(d, revision, (c) => ({ ...c, inputs: c.inputs.map((i) => (i.id === input ? { ...i, ports: [...i.ports, id] } : i)) }), newId)).project, q);
+    }
     case 'sampling': return setDeviceSampling(p, e.device, { method: e.method, rateHz: e.rateHz ?? null });
     case 'bus': return Object.entries(e.settings).reduce((q, [label, value]) => setBusSetting(q, e.name.trim(), label, value), addBus(p, e.name, e.protocol, e.uid));
     case 'busSetting': {
@@ -250,6 +285,7 @@ export function editText(p: Project, e: StagedEdit): string {
     case 'signal': return `Signal ${e.signal.name}`;
     case 'device': return `Install ${e.id} as ${typeName(e.typeId)}`;
     case 'install': return `${e.device} is of the type ${typeName(e.typeId)}`;
+    case 'port': return `New port ${e.port.id.trim()} on ${typeName(e.typeId)}, the hardware of ${list(p.devices.filter((d) => d.typeId === e.typeId).map((d) => d.id))}: ${portFacts(e.port)}${e.inputs?.length ? `. ${inputsText(p, e.inputs)}` : ''}`;
     case 'sampling': return `${e.device} reads ${e.rateHz ? `at ${e.rateHz} Hz` : 'at a rate not set'}`;
     case 'bus': {
       const rate = e.settings[valueOf(defaultsOf(e.protocol))?.rateLabel ?? ''];

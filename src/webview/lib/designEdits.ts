@@ -3,7 +3,7 @@ import { carriedOver, namesFor, recordsBehind, referring } from '../../storage/r
 import type { Frame, Message, Project, Realization, Role } from '../model/types';
 import { carried } from './bindings/follow';
 import { addMessage, addTransmission, messagesRead, realizationsRead, removeMessage as withoutMessage, removeTransmissions, setMessage, setRows, setTransmission } from './instances/present';
-import type { Records } from './instances/types';
+import type { DefinitionRevision, Records } from './instances/types';
 
 /**
  * The one door for edits of roles, messages and what they are sent on. Nothing
@@ -131,6 +131,24 @@ export const editDefinition = (p: Project, at: Which<Message>, change: (m: Messa
   const mine = picks(at);
   return through(p, (d) => p.messages.reduce((x, m, i) => (mine(m) ? setMessage(x, i, change(m)) : x), d));
 };
+
+/** Changes what the messages say that can still be changed, also those that a description has and no installed LRU sends. A released one stays as it is. */
+export const editDescribed = (p: Project, change: (r: DefinitionRevision) => DefinitionRevision): Project => through(p, (d) => {
+  const definitions = d.definitions.map((x) => {
+    const revisions = x.revisions.map((r) => (r.state === 'released' ? r : change(r)));
+    return revisions.every((r, i) => r === x.revisions[i]) ? x : { ...x, revisions };
+  });
+  return definitions.every((x, i) => x === d.definitions[i]) ? d : { ...d, definitions };
+});
+
+/** Takes messages that nobody has a role in and that are on no bus from the LRUs. What they are stays as a definition, for a description to take. */
+export function shelve(p: Project, ids: ReadonlySet<string>): Project {
+  const mine = (x: { messageId: string }) => ids.has(x.messageId);
+  const roles = Object.keys(p.roles).some((id) => ids.has(id)) ? Object.fromEntries(Object.entries(p.roles).filter(([id]) => !ids.has(id))) : undefined;
+  return through(p, (d) => ({ ...d, messages: d.messages.filter((m) => !ids.has(m.id)), ...(d.unplaced?.some(mine) ? { unplaced: d.unplaced.filter((u) => !mine(u)) } : {}) }), roles);
+}
+/** The other way: messages of definitions that are there. */
+export const unshelve = (p: Project, messages: { id: string; definition: string }[]): Project => through(p, (d) => ({ ...d, messages: [...d.messages, ...messages] }));
 
 /** Removes a message with its roles. What it is sent on has to go first. */
 export function removeMessage(p: Project, id: string): Project {

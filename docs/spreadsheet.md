@@ -2,12 +2,12 @@
 
 An ICD can leave the workbench as an Excel workbook or as CSV files, be changed in a spreadsheet program, and come back. A workbook that never came from here can be read too, with its own sheets and headings.
 
-**Import and export**, a button on Baselines, Signals, Messages, LRUs and Buses, opens the page with **Import spreadsheet** and the exports. The import is also in the Command Palette, and on the first screen of an empty project.
+**Import and export**, a button on Baselines, Signals, Messages, Installed LRUs and Connections, opens the page with **Import spreadsheet** and the exports. The import is also in the Command Palette, on the first screen of an empty project, and under **Add a description** on Descriptions.
 
 Two rules hold throughout:
 
 - **Nothing is made up.** A cell that is missing or cannot be read is listed with its sheet, row and column. The value stays as the project has it, or stays open.
-- **Nothing happens before you apply it.** The import shows every row first: new, changed, in conflict, left out or without a change. Applying is all or nothing, and one Undo takes it back. Commits and baselines are not touched.
+- **Nothing happens before you apply it.** The import shows every row first: new, changed, in conflict, left out or without a change. Before you apply, it says once more which sheet and column is read as what, which rows are left out and why, and what is not taken over. Applying is all or nothing, and one Undo takes it back. Commits and baselines are not touched.
 
 Files to look at:
 
@@ -75,6 +75,10 @@ These wait for your decision. The same answer can be given to all of one kind.
 
 The layout of a frame is taken as a whole or not at all. If one of its fields overlaps another, goes past the end or names a signal that is not there, the layout stays as it was, and the fields are listed with the reason. The byte order and the way bits are numbered are never assumed: if the file does not say, they stay open.
 
+An LRU is made a receiver only of a message that is available to it: completely defined (every signal with its type, range, resolution and rate, and with its bits in a frame that has an ID; where the signal states no resolution or rate, the scale and the rate of its frame answer that), accepted by its interface, and reaching it over ports that are wired and fit. A row of Routing that would make any other is left out, and says why. A receiver that the project has already stays.
+
+A message of which the file does not say who sends it, and that no LRU receives and no bus carries, is kept as a message definition with its signals. It is no message of an LRU yet, so Checks has no error about it. The preview lists it under **Messages that no LRU sends yet**. The description that sends it takes it: choose it under **Message it belongs to**, in **Add word**, **Add frame** or **Paste rows**. Once a description has it, reading the same file again leaves the rows about it out and says so, and makes no second one.
+
 An import does not move a transmission to another bus, and does not change the protocol of a bus that is there.
 
 ## Shared definitions and interfaces
@@ -91,7 +95,7 @@ Where a revision is asked for, write its ID, or its name and label, such as `Air
 
 **To make a new revision in a file**, add a row to Message definitions with the same Name, another Revision, and in **Based on** the one it comes from. If the file has no signals and frames for it, they are copied. No LRU sends it until Messages says so.
 
-**A working revision that the project has stays working**, also when the file says that it is released. Its content is taken like any other. To release is what a person does in the workbench: at the message definition on Messages, or under Interfaces on LRUs, with their name.
+**A working revision that the project has stays working**, also when the file says that it is released. Its content is taken like any other. To release is what a person does in the workbench: at the message definition on Messages, or under Interfaces, with their name.
 
 **A revision that the project does not have yet can come in as released**, if its content is the one that was released. The file has a checksum for it. The import says how many come in as released, and which. If the content was changed or there is no checksum, the revision comes in as working, and the import says so. A checksum finds changes. It does not prove who made the file, and the name under **Released by** is only what the file says.
 
@@ -105,6 +109,9 @@ The second step shows every sheet, what it would be read as, and what each colum
 
 - **One table that holds several things**, such as signals with their message, frame ID and start bit, can be read several times: once as Signals, once as Message signals, once as Frame fields and so on. **Read this sheet as something else too** adds a reading.
 - **What the table does not say**, such as the bus that all of it is on, can be given once for every row under **The same for every row**.
+- **A required figure is not guessed.** A supplier writes “Update rate”, “Resolution” and “Accuracy” for what a unit does. On a sheet that the workbench did not write, a rate or a resolution is read as the sent rate or the resolution of the encoding where the same table is read as Frames or Frame fields. Otherwise the column waits until you say what it is, or **Skip this column**. A heading with “Required” in it is read as what the aircraft requires.
+- **Columns** shows for each column an example value, where it goes and what that means. The project has no place for the file and column that a sent figure came from.
+- **Units** are compared where a heading names one: a resolution in m/s is not taken for a signal in kt, and the preview says so. Nothing is converted.
 - **What is not read** is listed: columns, sheets, rows above the headings, merged cells.
 
 ## Limits
@@ -137,9 +144,9 @@ One row is one signal. What each signal is, apart from any bus.
 | Minimum |  | Lowest value, in the unit. | Number |
 | Maximum |  | Highest value, in the unit. | Number |
 | Range |  | The range in words. Made from the minimum and maximum when both are given and this is not. | Text |
-| Resolution |  | Smallest step, in the unit. | Text |
-| Accuracy |  | Largest error allowed at the receiver, plus or minus, in the unit. | Number |
-| Update rate (Hz) |  | How often a receiver needs a new value. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
+| Resolution |  | Required by the aircraft: the smallest step it needs, in the unit. | Text |
+| Accuracy |  | Required by the aircraft: the largest error allowed at the receiver, plus or minus, in the unit. | Number |
+| Update rate (Hz) |  | Required by the aircraft: how often a receiver needs a new value. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
 | Sent on change |  | Yes when it is sent when it changes and not at a rate. | Yes or No |
 | Specified delay (ms) |  | Longest time the publishing LRU takes to put a new value in its message. | Number. A unit in the cell is read: ms; s; µs |
 | End-to-end limit (ms) |  | Longest time from a new value in the publisher to its use in a receiver. | Number. A unit in the cell is read: ms; s; µs |
@@ -212,7 +219,7 @@ One row is one bus. Every bus and point-to-point link, discrete and analog ones 
 
 ### Bus settings
 
-One row is one setting. What the Buses screen shows of each bus, one setting to a row.
+One row is one setting. What Connections shows of each bus, one setting to a row.
 
 | Column | | What it is | What to write |
 |---|---|---|---|
@@ -339,7 +346,7 @@ One row is one frame. Every frame, word or datagram as it is on the bus.
 | Bus |  | The bus it is sent on. | Text |
 | ID on the bus |  | As a C number, 0x18F or 399. On ARINC 429 the octal label. | Text |
 | Short name |  | Tells the frames of one transmission apart. | Text |
-| Rate (Hz) | needed | How often it is sent. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
+| Rate (Hz) | needed | Sent: how often it is sent. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
 | Payload (bytes) |  | Size of what it carries. | Whole number |
 | Jitter (ms) |  | How late it can be queued after its period starts. | Number. A unit in the cell is read: ms; s; µs |
 | Priority |  | Order on a CAN bus, lowest first, while there is no ID. | Whole number |
@@ -378,7 +385,7 @@ One row is one field. Where each value is in its frame. Several rows with one st
 | Start | needed | First position, counted as the frame says. | Whole number |
 | Length | needed | How many positions it takes. | Whole number |
 | Raw type |  | Type of the raw number. | One of: u8; u16; u32; u64; i8; i16; i32; i64; float; double |
-| Scale |  | Engineering value of one raw count. | Number |
+| Scale |  | Sent: the resolution of the encoding, the engineering value of one raw count. | Number |
 | Offset |  | Engineering value of raw zero. | Number |
 | Unit in code |  | The unit as generated code writes it. | Text |
 | Name in code |  | Name in generated code. | Text |
@@ -594,7 +601,7 @@ Version 2. One row is one frame of a message definition. How each revision is pu
 | Definition frame ID |  | Permanent ID of the frame, such as ICD-DEF-0001-E1-F1. Leave it empty for a new one. | Text |
 | ID on the bus |  | As a C number, 0x18F or 399. On ARINC 429 the octal label. | Text |
 | Short name |  | Tells the frames of one transmission apart. | Text |
-| Rate (Hz) | needed | How often it is sent. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
+| Rate (Hz) | needed | Sent: how often it is sent. | Number. A unit in the cell is read: Hz; kHz; MHz; ms, as a period; s, as a period |
 | Payload (bytes) |  | Size of what it carries. | Whole number |
 | Jitter (ms) |  | How late it can be queued after its period starts. | Number. A unit in the cell is read: ms; s; µs |
 | Priority |  | Order on a CAN bus, lowest first, while there is no ID. | Whole number |
@@ -630,7 +637,7 @@ Version 2. One row is one field. Where each value is in a frame of a message def
 | Start | needed | First position, counted as the frame says. | Whole number |
 | Length | needed | How many positions it takes. | Whole number |
 | Raw type |  | Type of the raw number. | One of: u8; u16; u32; u64; i8; i16; i32; i64; float; double |
-| Scale |  | Engineering value of one raw count. | Number |
+| Scale |  | Sent: the resolution of the encoding, the engineering value of one raw count. | Number |
 | Offset |  | Engineering value of raw zero. | Number |
 | Unit in code |  | The unit as generated code writes it. | Text |
 | Name in code |  | Name in generated code. | Text |
@@ -705,9 +712,10 @@ Version 2. One row is one path. Which transmission a receiver takes, and at whic
 ## What a spreadsheet does not hold
 
 - Definitions of bus types, connector types and sampling methods that the project made itself. A file may use those the project it is read into has.
-- Places on the connectivity diagram, colours, and how a layout is drawn. A message definition that several LRUs send does come with its drawing and colours.
+- Places on Topology, colours, and how a layout is drawn. A message definition that several LRUs send does come with its drawing and colours.
 - What generated requirement IDs call an LRU or a bus.
 - A layout from an earlier version that belongs to no frame.
+- What a unit needs by its own description (slowest rate, time-out, enough resolution), the ID that it is strapped to, and why the ports of released hardware were changed. A project that has them keeps them.
 - Which library package a record came from. A project that has it already keeps it.
 - Commits, releases, approvals, accepted warnings and who changed what.
 

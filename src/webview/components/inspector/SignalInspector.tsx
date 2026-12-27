@@ -105,9 +105,9 @@ function needs(s: Signal): Fact[] {
     { label: 'Permanent ID', value: <span className="mono">{s.id}</span> },
     { label: 'Type', value: s.type },
     ...(numeric ? [{ label: 'Unit', value: s.unit, absent: 'None stated' }] : []),
-    { label: 'Functional range', value: rangeText(s) },
-    ...(numeric ? [{ label: 'Resolution', value: of('resolution') }, { label: 'Accuracy', value: of('accuracy') }] : []),
-    { label: 'Rate', value: rateText(s) },
+    { label: 'Required range', value: rangeText(s) },
+    ...(numeric ? [{ label: 'Required resolution', value: of('resolution') }, { label: 'Accuracy', value: of('accuracy') }] : []),
+    { label: 'Required rate', value: rateText(s) },
     { label: 'Specified delay', value: of('latency') },
     { label: 'End-to-end limit', value: of('endToEnd'), optional: true },
     ...(numeric ? [{ label: 'Fastest change', value: <FastestChange signal={s} /> }] : []),
@@ -209,8 +209,8 @@ function Place({ signal: s, chosen, shown, receiver, onHold }: { signal: Signal;
             : <Go to="analog" param={r.bus} target={{ realization: r.id, channel: channel!.id }}>Open the analog channel</Go>}
           <Go to={busScreen(p, r.bus)} param={r.bus}>Open {r.bus}</Go>
         </div>
-        {changing && f && !changing.need && <Editing><SentEditor signal={s} realization={r} frame={f} at={d.at} onClose={close} onApplied={close} onNeed={(need) => setChanging({ need })} /></Editing>}
-        {changing?.need && <Editing><SignalChange signal={s} carried={changing.need} onClose={close} onDone={(to) => { close(); if (to !== s.id) selectSignal({ signal: to }); }} /></Editing>}
+        {changing && f && !changing.need && <SentEditor signal={s} realization={r} frame={f} at={d.at} onClose={close} onApplied={close} onNeed={(need) => setChanging({ need })} />}
+        {changing?.need && <SignalChange signal={s} carried={changing.need} onClose={close} onDone={(to) => { close(); if (to !== s.id) selectSignal({ signal: to }); }} />}
       </Section>
       {shown && !r.example && <Arrival signal={s} chosen={chosen} receiver={receiver} />}
     </>

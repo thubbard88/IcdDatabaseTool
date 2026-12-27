@@ -772,6 +772,33 @@ describe('the page Protection', () => {
     expect(screen.getByRole('list', { name: 'Refused' }).textContent).toContain('Tried to approve. Not allowed.');
   });
 
+  it('is reached from the menu Release, and each link of the governed pages leads to a page that exists', async () => {
+    await open(async () => (await import('../src/webview/App')).Shell);
+    const { GROUPS, SCREENS } = await import('../src/webview/lib/screens');
+    const { parseHash } = await import('../src/webview/lib/router');
+    const heading = () => document.querySelector('.work h1')!.textContent;
+    const follow = async (a: HTMLAnchorElement) => { await act(async () => { window.location.hash = a.getAttribute('href')!; window.dispatchEvent(new HashChangeEvent('hashchange')); }); await settled(); };
+    const seen = new Set<string>();
+    const walk = () => {
+      for (const to of [...document.querySelectorAll<HTMLAnchorElement>('.work a[href^="#/"]')].map((a) => a.getAttribute('href')!)) seen.add(to);
+    };
+    await follow(screen.getAllByRole('link', { name: 'Release' })[0] as HTMLAnchorElement);
+    await follow(screen.getAllByRole('link', { name: 'Baselines' })[0] as HTMLAnchorElement);
+    expect(screen.getByRole('heading', { name: 'Approvals' })).toBeTruthy();
+    walk();
+    await follow(screen.getByRole('link', { name: 'Rules for approvals' }) as HTMLAnchorElement);
+    expect(heading()).toBe('Protection');
+    walk();
+    await follow(screen.getByRole('link', { name: 'Back to Baselines' }) as HTMLAnchorElement);
+    await press('Prepare a release');
+    walk();
+    expect(seen.size).toBeGreaterThan(3);
+    for (const to of seen) {
+      expect(SCREENS.map((x) => x.id), to).toContain(to.slice(2).split(/[/?]/)[0]);
+      expect(GROUPS.some((g) => g.screens.some((x) => x.id === parseHash(to).screen)), to).toBe(true);
+    }
+  });
+
   it('is linked from the bar, and is no page of an ordinary project', async () => {
     await open(saveBar);
     await press('Details');

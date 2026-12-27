@@ -1,6 +1,6 @@
 import type { CodeField, Frame, Layout, LayoutField, Project, Signal } from '../model/types';
 import { runChecks, type CheckReport } from './checks';
-import { editDefinition, editEncoding, editTransmission, type OwnPart } from './designEdits';
+import { editDefinition, editDescribed, editEncoding, editTransmission, type OwnPart } from './designEdits';
 import { same } from './diff';
 import { sortFindings } from './dispositions';
 import { labelWithUnit } from './fieldWords';
@@ -164,7 +164,11 @@ function redirected(p: Project, from: string, to: string): Project {
     (l) => ({ ...l, fields: l.fields.map((f) => swapField(f, from, to)) }), (f) => (f.signalIds?.includes(from) ? { ...f, signalIds: ids(f.signalIds) } : f),
     (r) => (r.channels ? { ...r, channels: r.channels.map((c) => (c.signalId === from ? { ...c, signalId: to } : c)) } : r),
   );
-  return { ...q, mappings: p.mappings.map((m) => (m.signalId === from ? { ...m, signalId: to } : m)) };
+  const all = editDescribed(q, (r) => (!r.signalIds.includes(from) ? r : {
+    ...r, signalIds: ids(r.signalIds),
+    encodings: r.encodings.map((e) => ({ ...e, frames: e.frames.map((f) => ({ ...f, ...(f.signalIds ? { signalIds: ids(f.signalIds) } : {}), ...(f.layout ? { layout: { ...f.layout, fields: f.layout.fields.map((x) => swapField(x, from, to)) } } : {}) })) })),
+  }));
+  return { ...all, mappings: p.mappings.map((m) => (m.signalId === from ? { ...m, signalId: to } : m)) };
 }
 
 const specOf = (s: Signal) => Object.fromEntries(SPEC.flatMap((k) => (s[k] === undefined || s[k] === '' || s[k] === false ? [] : [[k, s[k]]])));

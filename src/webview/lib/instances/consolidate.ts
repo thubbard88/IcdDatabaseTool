@@ -265,7 +265,7 @@ export const separate = (d: InstanceDesign, messageId: string, newId: NewId): Ed
   const m = messageOf(next, messageId);
   const from = m && definitionRevision(next, m.definition);
   if (!m || !from) return [`There is no message ${messageId} with a definition.`];
-  if (m.output !== undefined || deviceOf(next, m.publisher)?.interfaceRevision !== undefined) return [`The interface of ${deviceName(next, m.publisher ?? '')} says which definition ${messageLabel(next, m)} has. Take the interface off first.`];
+  if (m.output !== undefined || deviceOf(next, m.publisher)?.interfaceRevision !== undefined) return [`The description of ${deviceName(next, m.publisher ?? '')} says which definition ${messageLabel(next, m)} has. Take the description off first.`];
   if (!next.messages.some((x) => x !== m && x.definition === from.id) && revisionUses(next, from.id).length === 1) return [`${messageLabel(next, m)} has a definition of its own already.`];
   const before = canonical(toMessages(next));
 

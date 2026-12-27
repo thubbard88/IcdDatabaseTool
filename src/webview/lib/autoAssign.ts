@@ -539,7 +539,7 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
   const open = candidates.filter((b) => !kept.includes(b));
 
   if (subs.length === 0) {
-    return { ...out, empty: `${m.name} has no receivers, so there is no bus to choose. Add receivers in the routing matrix first.` };
+    return { ...out, empty: `${m.name} has no receivers, so there is no bus to choose. Choose its receivers on Receives of each LRU first.` };
   }
 
   // Greedy cover: the bus reaching most of what is left, ties to the less loaded bus, then by name.

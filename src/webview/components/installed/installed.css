@@ -1,0 +1,2 @@
+/* The page of one installed LRU: what it is pinned to. */
+.pinned { display: flex; flex-direction: column; gap: 6px; margin-bottom: 4px; font-size: 13px; }

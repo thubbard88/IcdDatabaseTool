@@ -126,6 +126,8 @@ export interface Row extends Figures {
   signal: string;
   signalId: string;
   requiredHz?: number;
+  /** Nobody has stated a rate, which is not the same as a signal sent on change, which needs none. */
+  rateNotStated?: boolean;
   /** Decides the smallest finite margin of its receiver, alone or tied. Where no path there has a limit, the slowest delay. */
   limiting: boolean;
   candidate?: Figures;
@@ -312,7 +314,7 @@ function allRows(p: Project, delays: DelayRow[], after: { p: Project; results: M
     const base = {
       ...figuresFor(p, r), key: `P${String(i + 1).padStart(digits, '0')}`, id, limiting: false, receiver: r.receiver, publisher: list(publishers) || 'No publisher',
       message: message.name, messageId: message.id, realizationId: realization.id, bus: bus.name, protocol: bus.protocol,
-      signal: signal.name, signalId, requiredHz: signal.onChange ? undefined : signal.rateHz,
+      signal: signal.name, signalId, requiredHz: signal.onChange ? undefined : signal.rateHz, ...(!signal.onChange && signal.rateHz === undefined ? { rateNotStated: true } : {}),
       ...(next ? { candidate: figuresFor(after!.p, next) } : {}), ...(subscription ? { subscription } : {}),
     };
     if (isAnalogDelay(r)) return { ...base, frameId: r.channel.id, frame: r.channel.id };

@@ -145,7 +145,7 @@ function detailRow(r: Row, explained: Map<string, string>): TableRow {
       [{ text: r.key, bold: true }, ...(r.limiting ? [small('Limiting', INK.text)] : []), ...(note ? [{ text: note, size: 7.5, to: note }] : [])],
       [{ text: r.signal, bold: true }, small(r.signalId)],
       [{ text: `${r.publisher} to ${r.receiver}` }, { text: `${r.bus}, ${r.analog ? 'analog' : r.frame}` }, small(`${r.message}, ${r.messageId}`), small(r.frameId.startsWith(r.realizationId) ? r.frameId : `${r.realizationId}, ${r.frameId}`)],
-      [sent(r), small(r.requiredHz === undefined ? 'none required' : `needs ${short(r.requiredHz)}`)],
+      [sent(r), small(r.rateNotStated ? 'none stated' : r.requiredHz === undefined ? 'none required' : `needs ${short(r.requiredHz)}`)],
       delayOf(r, 'nominal'), delayOf(r, 'worst'), r.limitMs === undefined ? 'None' : short(r.limitMs),
       { text: marginOf(r), bold: true, color: tone(r) },
       [{ text: resultText(r) }, ...(r.slow ? [small(r.slow, INK.bad)] : []), ...r.reasons.map((x) => small(x, INK.text))],

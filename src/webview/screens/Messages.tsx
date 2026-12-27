@@ -4,10 +4,12 @@ import type { ScreenProps } from '../App';
 import { focusHere } from '../components/useArrival';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment, type Proposal, type ProposedRealization } from '../lib/autoAssign';
 import { transmit } from '../lib/designEdits';
+import { expectedText } from '../lib/expected/carriers';
 import { fillNote } from '../lib/fillNote';
 import { frameItems, itemSignals, resolveSelection, type FrameItem, type Wanted } from '../lib/frameSelection';
 import { findMessages } from '../lib/messageSearch';
 import { useForgetOther } from '../lib/review';
+import { LruLinks } from '../components/catalogue/LruLinks';
 import { byLink, Go, href, navigate, currentRoute, type Target } from '../lib/router';
 import { selectSignal } from '../lib/selection';
 import { busByName, carrierBuses, list, messageById, plural, publishersOf, realizationsOf, roleOf, signalById } from '../lib/routing';
@@ -15,6 +17,7 @@ import { delayText, outcomeTone } from '../lib/timing';
 import { FieldInspector } from '../components/frame/FieldInspector';
 import { FrameSettings } from '../components/frame/FrameSettings';
 import { FrameHeader, FrameView } from '../components/frame/FrameView';
+import { jumpTo } from '../lib/jump';
 import { FrameAddress } from '../components/FrameAddress';
 import { RequirementLinks } from '../components/RequirementLinks';
 import { RemoveRealization, type Removing } from '../components/RemoveRealization';
@@ -24,10 +27,10 @@ import { SignalValues } from '../components/values/SignalValues';
 import { SignalTable } from '../components/values/SignalTable';
 import { AddMessage } from '../components/addMessage/AddMessage';
 import { ADD_MESSAGE } from '../lib/addMessageSession';
-import { SendDefinition } from '../components/sendDefinition/SendDefinition';
+import { SendPage } from '../components/between/SendPage';
 import { UpgradeLrus } from '../components/upgradeLrus/UpgradeLrus';
 import { UPGRADE_LRUS } from '../lib/upgradeLrusSession';
-import { SEND_DEFINITION } from '../lib/sendDefinitionSession';
+import { SEND_MESSAGE } from '../lib/between/choices';
 import { MessageTools, type SharedAs } from '../components/logical/MessageTools';
 import { pendingOf } from '../lib/shared';
 import { ChannelTable } from '../components/analog/ChannelTable';
@@ -52,6 +55,7 @@ import './messages/messages.css';
 import { useChanged, useUnapplied } from '../components/Unapplied';
 import { leaving } from '../lib/openEdits';
 import { Editing } from '../components/readOnly/Editing';
+import { useDone } from '../components/useDone';
 
 const addressOf = (t?: Target) => href('messages', undefined, t);
 const hz = (n: number) => `${n} Hz`;
@@ -81,6 +85,7 @@ function Sidebar({ view, selected, onPick }: { view: InstanceView; /** Entry.id 
   const box = useRef<HTMLInputElement>(null);
   const searching = search.trim() !== '';
   const nameOf = (x: Entry) => { const m = x.definition ? undefined : messageById(p, x.id); return m ? calledWithSource(p, m) : x.name; };
+  const expectedOf = (x: Entry) => { const revision = view.design.definitions.find((y) => y.id === x.definition)?.revisions[0]; return revision && expectedText(view.design, revision.id); };
   const all = useMemo(() => entriesOf(p.messages, view.design), [p.messages, view.design]);
   const hits = new Set(searching ? findMessages(p, search).map((m) => m.id) : []);
   const words = search.toLowerCase().split(/\s+/).filter(Boolean);
@@ -123,7 +128,7 @@ function Sidebar({ view, selected, onPick }: { view: InstanceView; /** Entry.id 
             {open &&
               msgs.map((m) => (
                 <button key={m.id} type="button" className="msg-tree leaf" aria-current={m.id === selected ? 'true' : undefined} onClick={() => onPick(m)}>
-                  {nameOf(m)}{m.definition && <span className="muted"> · {plural(m.messages.length, 'LRU')}</span>}
+                  {nameOf(m)}{m.definition && <span className="muted"> · {expectedOf(m) ?? plural(m.messages.length, 'LRU')}</span>}
                 </button>
               ))}
           </div>
@@ -250,10 +255,10 @@ function AutoAssignPanel({ message, onApplied, onClose }: { message: Message; on
     <section className="msg-auto" aria-labelledby="msg-auto-title">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h3 id="msg-auto-title">Auto-assign preview · {calledWithSource(p, message)}</h3>
-        <label className="msg-check">
+        <Editing><label className="msg-check">
           <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
           Replace the frames already on these buses
-        </label>
+        </label></Editing>
       </div>
       <p className="secondary" style={{ fontSize: 13 }}>
         Nothing changes until you apply. Buses are chosen so every receiver is reached with as few as possible; fields are sized from each signal’s range and
@@ -288,9 +293,9 @@ function AutoAssignPanel({ message, onApplied, onClose }: { message: Message; on
         <ProposedCard key={pr.realization.id + pr.realization.bus} pr={pr} />
       ))}
       <div className="row">
-        <button type="button" className="btn primary" disabled={proposal.realizations.length === 0} onClick={apply}>
+        <Editing><button type="button" className="btn primary" disabled={proposal.realizations.length === 0} onClick={apply}>
           Apply
-        </button>
+        </button></Editing>
         <button type="button" className="btn" onClick={onClose}>
           Discard
         </button>
@@ -350,7 +355,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
             : `${calledWithSource(p, message)} is already on every bus ${pubs[0]} transmits on.`}
         </p>
       ) : (
-        <div className="row" style={{ alignItems: 'flex-end' }}>
+        <Editing><div className="row" style={{ alignItems: 'flex-end' }}>
           <label className="field">
             <span>Bus</span>
             <select value={bus} onChange={(e) => setBus(e.target.value)}>
@@ -383,7 +388,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
           <button type="submit" className="btn primary" disabled={!valid}>
             Create
           </button>
-        </div>
+        </div></Editing>
       )}
       {encodingId && problem && <p className="warn" role="status">{problem}</p>}
       <Problems title="Nothing was changed" problems={failed} />
@@ -405,7 +410,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
   const { project: p } = useProject();
   const realizations = realizationsOf(p, message.id, true);
   const [panel, setPanel] = useState<'auto' | 'add'>();
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useDone();
   // A choice made here goes into the address, for Back and for the properties beside the page. What an address cannot name, such as
   // spare bits, is held here until another link arrives. It is checked against the project on every draw, so it cannot outlive what it names.
   const [picked, setPicked] = useState<{ from?: Target; to: string; wanted: Wanted }>();
@@ -455,6 +460,13 @@ function PhysicalLayer({ message, target, onChange, shown }: {
     focusHere(el);
     el?.scrollIntoView?.({ block: 'center' });
   });
+  // A link to one box of a frame goes on to it.
+  useEffect(() => {
+    if (!target?.box || !byLink()) return;
+    const el = box.current?.querySelector<HTMLElement>(`[data-box="${target.box}:${target.frame}"]`);
+    el?.scrollIntoView?.({ block: 'center' });
+    return focusHere(el);
+  }, [target]);
 
   const said = useRef<HTMLParagraphElement>(null);
   const forgetOther = useForgetOther();
@@ -465,7 +477,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
     }, 'realization');
   };
   return (
-    <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <section id="msg-layout" tabIndex={-1} className="panel jumped" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <StudioTabs
         active="messages" message={message} onLeave={(to) => { if (to === 'checks') forgetOther(finding); }}
         at={{ ...here, ...(item && 'field' in item ? { field: item.key } : {}), signal, receiver, finding }}
@@ -490,7 +502,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
       <p ref={said} tabIndex={-1} role="status" className={status ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>
         {status}
       </p>
-      <Editing>{panel === 'auto' && (
+      {panel === 'auto' && (
         <AutoAssignPanel
           message={message}
           onClose={() => {
@@ -503,8 +515,8 @@ function PhysicalLayer({ message, target, onChange, shown }: {
             setStatus(`Applied: ${list(ids)}.`);
           }}
         />
-      )}</Editing>
-      <Editing>{panel === 'add' && (
+      )}
+      {panel === 'add' && (
         <AddRealizationForm
           message={message}
           onClose={() => setPanel(undefined)}
@@ -514,7 +526,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
             setStatus(`Added ${id}.`);
           }}
         />
-      )}</Editing>
+      )}
       <div ref={box} style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
       {missing && (
         <div className="callout warn frame-missing" role="alert" tabIndex={-1}>
@@ -545,7 +557,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
               <div className="mono secondary" style={{ flex: '1 1 260px', minWidth: 0, overflowWrap: 'anywhere' }}>{realizationTitle(p, real)}</div>
               <Editing><button type="button" className="msg-btn" onClick={(e) => askRemove({ realization: real.id }, e.currentTarget)}>Take off {real.bus}{(real.frames.length || real.channels?.length || 0) > 1 ? ` (${real.frames.length || real.channels!.length} ${frameWord(bus)}s)` : ''}</button></Editing>
             </div>
-            {note && <div className={note.ok ? 'ok' : 'error'} style={{ fontSize: 13 }}>{note.text}</div>}
+            {note && <div className={!note.ok ? 'error' : note.open ? 'warn' : 'ok'} style={{ fontSize: 13 }}>{note.text}</div>}
           </div>
           {removing?.realization === real.id && (
             <RemoveRealization
@@ -565,7 +577,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
           {bus && carriesChannels(bus) ? <ChannelTable project={p} realizations={[real]} /> : <div className="scroll-x">
             <table className="t" aria-label={`${capital(frameWord(bus))}s on ${real.bus}`} style={{ minWidth: 640 }}>
               <thead>
-                <tr><th scope="col">{addressWords(bus).isName ? addressWords(bus).title : capital(frameWord(bus))}</th><th scope="col">ID on the bus</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th>{real.frames.length > 1 && <th scope="col"><span className="sr-only">Remove</span></th>}</tr>
+                <tr><th scope="col">{addressWords(bus).isName ? addressWords(bus).title : capital(frameWord(bus))}</th><th scope="col">Frame ID</th><th scope="col">Rate</th><th scope="col">Payload</th><th scope="col">Signals</th><th scope="col">Layout</th>{real.frames.length > 1 && <th scope="col"><span className="sr-only">Remove</span></th>}</tr>
               </thead>
               <tbody>
                 {real.frames.map((f) => {
@@ -596,7 +608,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
               <FrameHeader message={message} realization={real} frame={frame} />
               <FrameSettings key={frame.id} realization={real} frame={frame} />
               {carried?.ambiguous && <p className="warn" style={{ fontSize: 13 }}>The data does not say which signals this frame carries.</p>}
-              <FrameView
+              <div id="msg-bits" tabIndex={-1} className="jumped"><FrameView
                 frame={frame} items={items} selected={item?.key} onSelect={(x) => want(wantItem(x))} note={real.note}
                 inspector={
                   <FieldInspector
@@ -605,7 +617,7 @@ function PhysicalLayer({ message, target, onChange, shown }: {
                     onReceiver={(id) => item && want({ ...wantItem(item), signal, receiver: id })}
                   />
                 }
-              />
+              /></div>
             </>
           )}
         </>
@@ -624,25 +636,25 @@ function placeIn(p: Project, m: Message, on: Realization | undefined, id: string
   return here.length === 1 ? here[0] : all.length === 1 ? all[0] : { ...(here.length ? { realization: on!.id } : {}), signal: id };
 }
 
+/** Who sends and receives the message, each with the way to where that is changed. */
 function PubSub({ message }: { message: Message }) {
   const { project: p } = useProject();
+  const { design } = useInstances();
   const rows = (['P', 'S'] as const).flatMap((role) => p.devices.filter((d) => roleOf(p, message.id, d.id) === role).map((d) => ({ role, device: d.id })));
   return (
-    <section className="panel">
+    <section className="panel jumped" id="msg-receivers" tabIndex={-1}>
       <h2 style={{ marginBottom: 12 }}>Publishers and receivers</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
         {rows.length === 0 && <div className="muted">No publisher or receiver assigned.</div>}
         {rows.map(({ role, device }) => (
           <div key={device} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <span className={'mono msg-role ' + (role === 'P' ? 'pub' : 'sub')} title={role === 'P' ? undefined : 'receives'}>{role === 'P' ? 'PUB' : <><span aria-hidden="true">R</span><span className="sr-only">receives</span></>}</span>
-            <span style={{ flex: 1 }}>{device}</span>
+            <span style={{ flex: 1 }}><LruLinks project={p} design={design} name={device} from={calledWithSource(p, message)} /></span>
             <span className="mono muted">{carrierBuses(p, message.id, device).join(', ') || 'No bus'}</span>
           </div>
         ))}
       </div>
-      <div style={{ marginTop: 14, fontSize: 13 }}>
-        <Go to="routing" param={message.id}>Edit in routing matrix</Go>
-      </div>
+      <p className="muted" style={{ marginTop: 14, fontSize: 13 }}>A receiver is chosen on Receives of the LRU. The publisher, and a receiver that Receives cannot list, on <Go to="routing" param={message.id}>Routing</Go>.</p>
     </section>
   );
 }
@@ -730,7 +742,7 @@ function Editor({ message, target, shared }: { message: Message; target?: Target
 }
 
 export function Messages(props: ScreenProps) {
-  if (props.param === SEND_DEFINITION) return <SendDefinition target={props.target} />;
+  if (props.param === SEND_MESSAGE) return <SendPage target={props.target} />;
   if (props.param === UPGRADE_LRUS) return <UpgradeLrus target={props.target} />;
   return props.param === ADD_MESSAGE ? <AddMessage target={props.target} /> : <MessageScreen {...props} />;
 }
@@ -778,15 +790,22 @@ function MessageScreen({ param, target }: ScreenProps) {
       <Sidebar view={view} selected={definition?.id ?? message?.id} onPick={(x) => (x.definition ? navigate('messages', undefined, { definition: x.definition }) : open(x.id))} />
       <main ref={main} className="msg-main">
         <MessageTools message={message} shared={shared} />
+        {/* Above the definition too, which pushes the frames of the message far down. */}
+        {message && (
+          <nav aria-label="On this page" className="row" style={{ fontSize: 13 }}>
+            <button type="button" className="jump" onClick={() => jumpTo('msg-bits', 'msg-layout')}>Bits and layout</button>
+            <button type="button" className="jump" onClick={() => jumpTo('msg-receivers')}>Receivers</button>
+          </nav>
+        )}
         {definition && (
           <DefinitionPage
-            key={definition.id} view={view} definition={definition} messageId={message?.id} onInstance={(id) => { due.current = true; open(id); }} onGone={() => navigate('messages')}
+            key={definition.id} view={view} definition={definition} messageId={message?.id} asked={wanted === undefined ? undefined : target} onInstance={(id) => { due.current = true; open(id); }} onGone={() => navigate('messages')}
             revisionId={wanted === undefined ? undefined : target?.revision} onRevision={(revision) => navigate('messages', undefined, { definition: definition.id, revision })}
           />
         )}
         {message ? <Editor key={message.id} message={message} target={chosen === from ? target : undefined} shared={shared} />
           : definition ? null
-          : project.messages.length === 0 && wanted === undefined ? <p className="muted">No messages in this project yet.</p>
+          : project.messages.length === 0 && wanted === undefined ? <><h1 style={{ margin: '4px 0 6px' }}>Messages</h1><p className="muted">No messages in this project yet.</p></>
           : <p className="callout warn" role="alert">{wanted ?? (named || asked)} is no longer in this project. Choose a message from the project tree.</p>}
       </main>
     </div>

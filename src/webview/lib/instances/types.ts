@@ -87,6 +87,14 @@ export interface InterfaceInput {
   accepts: string[];
   required: boolean;
   ports: string[];
+  /** Limits of this unit, by its document. Each takes the place of what the aircraft requires, at this receiver only. */
+  minRateHz?: number;
+  /** The unit takes the value as lost when nothing came for this long. */
+  timeoutMs?: number;
+  /** The coarsest step of a signal that is enough for this unit, in the unit of the signal. */
+  resolution?: { signalId: string; value: number }[];
+  /** What each installed unit has of its own: the ID that it is strapped to. */
+  configurable?: 'address'[];
 }
 export interface InterfaceContent {
   name: string;

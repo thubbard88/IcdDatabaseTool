@@ -154,7 +154,7 @@ describe('the task commands', () => {
     await t.find.replaceLru();
     expect(t.opened).toEqual([{ screen: 'devices', param: REPLACE_LRU, target: { show: 'new', device: p.devices.find((d) => d.id === 'ADC-1')!.uid } }]);
     expect(t.lists[0].rows.find((r) => r.label === 'ADC-1')!.description).toBe('no LRU type · 2 connections');
-    const none = desk(emptyProject(), { press: 'Open LRUs' });
+    const none = desk(emptyProject(), { press: 'Open Installed LRUs' });
     await none.find.replaceLru();
     expect(none.opened).toEqual([{ screen: 'devices' }]);
   });

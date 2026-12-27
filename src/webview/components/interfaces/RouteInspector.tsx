@@ -3,6 +3,7 @@ import { timedPaths, type AnalogDelay } from '../../lib/analogDelay';
 import { isAnalogDelay } from '../../lib/delayView';
 import { worstFirst, type ReceiverDelay } from '../../lib/endToEndDelay';
 import { setRolesAt } from '../../lib/instances/roles';
+import { receiverOnPage } from '../../lib/editPlaces';
 import { evaluateRoute, previewConnection, requiredOf, STATUS_MEANING, type Connection, type RoutePath } from '../../lib/interfaces';
 import { causeOf, type RouteCause } from '../../lib/routeCause';
 import { portLabel, rateText, type Endpoint } from '../../lib/ports';
@@ -71,7 +72,7 @@ export function RouteInspector({ at, notes, editable, locked, onSelect }: {
         ? <Subscription key={`${message.id}/${at.device}`} messageId={message.id} receiver={at.device!} editable={editable} locked={locked} />
         : (
           <>
-            {at.device && role === '' && <p className="secondary" style={small}>{at.device} has no role in this message. Set one in the matrix, under Edit.</p>}
+            {at.device && role === '' && <p className="secondary" style={small}>{at.device} has no role in this message.{!editable && ' Set one in the matrix, under Edit.'}</p>}
             <Sending project={project} at={at} onSelect={onSelect} />
           </>
         )}
@@ -221,7 +222,8 @@ function Subscription({ messageId, receiver, editable, locked }: { messageId: st
 function Cause({ cause, messageId, receiver, editable, locked }: { cause: RouteCause; messageId: string; receiver: string; editable: boolean; locked: string }) {
   const readOnly = useReadOnly();
   const { project } = useProject();
-  const { run } = useInstances();
+  const { design, run } = useInstances();
+  const onPage = receiverOnPage(project, design, messageId, receiver);
   const [asking, setAsking] = useState(false);
   const [why, setWhy] = useState<string>();
   const button = useRef<HTMLButtonElement>(null);
@@ -236,8 +238,12 @@ function Cause({ cause, messageId, receiver, editable, locked }: { cause: RouteC
       {cause.full && <p style={{ marginTop: 6 }}>{cause.full.type.name}, its LRU type, has no free port for {list(cause.full.buses)}. <Go to="devices" param={receiver} target={{ type: cause.full.type.id }}>Edit the ports in type {cause.full.type.name}</Go></p>}
       <div className="row" style={{ marginTop: 8 }}>
         {cause.attach.map(({ bus, port }) => <Go key={bus} className="btn" to="buses" param={bus} target={{ device: receiver, port }}>Attach {receiver} to {bus}</Go>)}
-        <button ref={button} type="button" className="btn" disabled={!editable || !!readOnly} title={readOnly} aria-expanded={asking} onClick={() => { setWhy(undefined); setAsking(!asking); }}>Remove this subscription</button>
-        {!editable && <span className="muted">{locked}</span>}
+        {onPage ? <Go className="btn" to="devices" param={receiver} target={{ show: 'receives' }} comeBack={{ label: `the route to ${receiver}` }}>Remove it on {receiver} › Receives</Go> : (
+          <>
+            <button ref={button} type="button" className="btn" disabled={!editable || !!readOnly} title={readOnly} aria-expanded={asking} onClick={() => { setWhy(undefined); setAsking(!asking); }}>Remove this subscription</button>
+            {!editable && <span className="muted">{locked}</span>}
+          </>
+        )}
       </div>
       {why && <p className="error" role="alert" style={{ marginTop: 6 }}>{why}</p>}
       {asking && editable && <ConfirmRole project={project} cell={{ messageId, device: receiver }} role="" onApply={remove} onCancel={cancel} />}

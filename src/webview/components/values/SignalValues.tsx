@@ -11,6 +11,7 @@ import { SignalChange, wayText } from '../logical/SignalChange';
 import { SentEditor } from './SentEditor';
 import { ValueRows } from './ValueRows';
 import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 type Changing = { what: 'need'; carried?: Partial<SignalForm> } | { what: 'sent'; key: string };
 
@@ -18,7 +19,7 @@ type Changing = { what: 'need'; carried?: Partial<SignalForm> } | { what: 'sent'
 export function SignalValues({ messageId, signal: s, note = '', onClose, onReplaced }: { messageId: string; signal: Signal; /** What has just happened to it. */ note?: string; onClose: () => void; /** The need moved to a new signal. */ onReplaced: (id: string) => void }) {
   const { project: p } = useProject();
   const [changing, setChanging] = useState<Changing>();
-  const [said, setSaid] = useState(note);
+  const [said, setSaid] = useDone(note);
   const line = useRef<HTMLParagraphElement>(null);
   const box = useRef<HTMLElement>(null);
   const asker = useRef<HTMLElement | null>(null);
@@ -75,11 +76,11 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
                     : <Go to="analog" param={d.realization.bus} target={{ realization: d.realization.id, channel: d.channel!.id }} className="btn">Change the analog channel</Go>}
                 </div>
                 {open && d.frame && (
-                  <Editing><SentEditor
+                  <SentEditor
                     signal={s} realization={d.realization} frame={d.frame} at={d.at} onClose={close}
                     onApplied={() => { setChanging(undefined); tell(`Applied on ${d.at}. What ${s.name} needs is unchanged.`); }}
                     onNeed={(carried) => start({ what: 'need', carried })}
-                  /></Editing>
+                  />
                 )}
               </div>
             );
@@ -87,14 +88,14 @@ export function SignalValues({ messageId, signal: s, note = '', onClose, onRepla
         </div>
       </div>
       {changing?.what === 'need' && !s.retiredBy && (
-        <Editing><SignalChange
+        <SignalChange
           key={JSON.stringify(changing.carried ?? {})} signal={s} carried={changing.carried} onClose={close}
           onDone={(id) => {
             setChanging(undefined);
             if (id === s.id) tell(`Changed what ${s.name} needs. What each bus sends is unchanged, and is compared with it here.`);
             else onReplaced(id);
           }}
-        /></Editing>
+        />
       )}
     </section>
   );

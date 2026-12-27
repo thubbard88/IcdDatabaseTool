@@ -18,6 +18,7 @@ import { HINTS } from '../lib/hints';
 import { ADD_SIGNAL, beginDraft, currentDraft } from '../lib/addSignalSession';
 import { beginRate, CHANGE_RATE } from '../lib/changeRateSession';
 import { addSignal, isNumeric, nextSignalId } from '../lib/newSignal';
+import { NOT_STATED } from '../lib/origin';
 import { Go, navigate, select } from '../lib/router';
 import { plural } from '../lib/routing';
 import {
@@ -42,7 +43,10 @@ import { DelayOutcome } from '../components/timing/Status';
 import { signalRequirements } from '../lib/requirements';
 import { endToEnd, type Stage, type StageState } from '../lib/endToEnd';
 import { leaving } from '../lib/openEdits';
-import type { Signal } from '../model/types';
+import type { Project, Signal } from '../model/types';
+import { LruLinks } from '../components/catalogue/LruLinks';
+import type { InstanceDesign } from '../lib/instances/types';
+import { useInstances } from '../model/instances';
 import './signals/signals.css';
 import { useChanged, useUnapplied } from '../components/Unapplied';
 import { Editing } from '../components/readOnly/Editing';
@@ -62,7 +66,7 @@ const GROUPS: { value: GroupKey; label: string }[] = [
 const COLUMNS: { key: SortKey; label: string; width: string }[] = [
   { key: 'name', label: 'Signal', width: '21%' },
   { key: 'type', label: 'Type', width: '8%' },
-  { key: 'rate', label: 'Rate', width: '7%' },
+  { key: 'rate', label: 'Required rate', width: '7%' },
   { key: 'latency', label: 'Specified delay', width: '7%' },
   { key: 'usedBy', label: 'Used by', width: '15%' },
   { key: 'buses', label: 'On bus', width: '12%' },
@@ -111,6 +115,9 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
   const unnamed = useMemo(() => missingMappings(project), [project]);
   const held = useMemo(() => heldBack(project), [project]);
   const groups = useMemo(() => arrange(rows, view, groupOrder(project, view.group)), [rows, view, project]);
+  const { design } = useInstances();
+  /** The LRUs that send each signal. */
+  const senders = useMemo(() => new Map(rows.map((r) => [r.signal.id, [...new Set(carriedBy(project, r.signal).flatMap((c) => c.publishers))]])), [rows, project]);
   const places = useMemo(() => groups.flatMap((g) => g.rows.map((r) => [placeOf(g.title, r), r.signal.id] as const)), [groups]);
   const shown = useMemo(() => new Set(places.map(([, id]) => id)).size, [places]);
   const { list, tab } = useRows({ screen: 'signals', selected, places, onSelect: useCallback((id: string | undefined) => select(id === undefined ? undefined : { signal: id }), []) });
@@ -142,7 +149,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
         </div>
       </div>
       {held && <p className="callout warn">{held}</p>}
-      <Editing>{adding && (
+      {adding && (
         <NewSignal
           project={project}
           onCancel={() => { setAdding(false); addButton.current?.focus(); }}
@@ -153,7 +160,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
             navigate('signals', id);
           }}
         />
-      )}</Editing>
+      )}
       <Panel title="Signals" note={shown === rows.length ? plural(rows.length, 'signal') : `${shown} of ${plural(rows.length, 'signal')}`}>
         <CatalogueToolbar
           search={view.search} placeholder="Name, ID, unit, message, LRU, bus or software variable" onSearch={(search) => setView({ ...view, search })}
@@ -174,7 +181,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
                 <tr><td colSpan={COLUMNS.length} className="muted">{rows.length === 0 ? 'No signals yet.' : <>No signals match. <button type="button" className="sig-link" onClick={() => setView({ ...view, search: '', status: 'all' })}>Clear the search and filter</button></>}</td></tr>
               )}
               {groups.map((g) => (
-                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const place = placeOf(g.title, r); return <SignalRow key={r.signal.id} row={r} why={whyFound(r, view.search)} place={place} selected={r.signal.id === selected} tab={place === tab} />; })}</GroupRows>
+                <GroupRows key={g.title || 'all'} title={g.title} count={g.rows.length} span={COLUMNS.length}>{g.rows.map((r) => { const place = placeOf(g.title, r); return <SignalRow key={r.signal.id} row={r} project={project} design={design} senders={senders.get(r.signal.id)!} why={whyFound(r, view.search)} place={place} selected={r.signal.id === selected} tab={place === tab} />; })}</GroupRows>
               ))}
             </tbody>
           </table>
@@ -184,8 +191,11 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
   );
 }
 
+/** Senders named in one row. */
+const SENDERS = 3;
+
 /** Memoized, so that choosing a row draws two of them and not every one. */
-const SignalRow = memo(function SignalRow({ row: r, why, place, selected, tab }: { row: CatalogueRow; why?: string; place: string; selected: boolean; tab: boolean }) {
+const SignalRow = memo(function SignalRow({ row: r, project, design, senders, why, place, selected, tab }: { row: CatalogueRow; project: Project; design: InstanceDesign; senders: string[]; why?: string; place: string; selected: boolean; tab: boolean }) {
   const s = r.signal;
   return (
     <tr {...rowProps(s.id, place, selected, tab)}>
@@ -200,6 +210,8 @@ const SignalRow = memo(function SignalRow({ row: r, why, place, selected, tab }:
       <td>
         {r.status === 'Retired' ? <span className="warn">Retired, see {s.retiredBy!.replace(/^ICD-SIG-/, '')}</span>
           : r.messages.length ? r.usedBy.join(', ') : <span className="muted">Not used</span>}
+        {r.status !== 'Retired' && senders.slice(0, SENDERS).map((name) => <div key={name} className="muted">Sent by <LruLinks project={project} design={design} name={name} from="Signal catalogue" /></div>)}
+        {senders.length > SENDERS && <div className="muted">and {senders.length - SENDERS} more</div>}
       </td>
       <td>{r.buses.length ? r.buses.join(', ') : <span className="muted">—</span>}</td>
       <td><ChainMarks stages={r.chain} /></td>
@@ -232,8 +244,9 @@ function ChainMarks({ stages }: { stages: Stage[] }) {
 function EndToEnd({ stages }: { stages: Stage[] }) {
   if (stages.every((x) => x.state === 'na')) return null;
   const done = stages.filter((x) => x.state === 'complete').length;
-  return (
-    <Panel title="Completeness" note={done === stages.length ? 'Complete' : `${done} of ${stages.length} stages complete`}>
+  const gaps = stages.reduce((n, x) => n + x.gaps.length, 0);
+  const all = (
+    <>
       <ol className="sig-stages">
         {stages.map((x) => (
           <li key={x.key} className={'sig-stage ' + x.state}>
@@ -250,9 +263,18 @@ function EndToEnd({ stages }: { stages: Stage[] }) {
       <p className="muted" style={{ marginTop: 10, fontSize: 13 }}>
         Software variables and simulation signals are set per LRU, so two LRUs that handle this signal each have their own. Signal bindings, below, links to where each is set.
       </p>
+    </>
+  );
+  // A long list is one line until it is asked for.
+  return (
+    <Panel title="Completeness" note={done === stages.length ? 'Complete' : `${done} of ${stages.length} stages complete`}>
+      {gaps > LONG ? <details><summary>Show {gaps} gaps</summary>{all}</details> : all}
     </Panel>
   );
 }
+
+/** Gaps listed before the card folds. */
+const LONG = 6;
 
 function SignalDetail({ trace }: { trace: SignalTrace }) {
   const { project, opening, source } = useProject();
@@ -283,10 +305,10 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
           </div>
           <div className="row" style={{ gap: 28 }}>
             <Stat label="Type" value={s.unit ? `${s.type} · ${s.unit}` : s.type} />
-            <Stat label="Functional range" value={s.range ?? 'Not set'} tone={s.range ? undefined : 'warn'} />
-            <Stat label="Resolution" value={s.resolution ?? '—'} />
+            <Stat label="Required range" value={s.range ?? 'Not set'} tone={s.range ? undefined : 'warn'} />
+            <Stat label="Required resolution" value={s.resolution ?? (isNumeric(s.type) ? NOT_STATED : '—')} />
             {s.accuracy !== undefined && <Stat label="Accuracy" value={`±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`} />}
-            <Stat label="Update rate" value={rate(s) ?? '—'} />
+            <Stat label="Required rate" value={rate(s) ?? NOT_STATED} />
             <Stat label="Specified delay" value={num(s.latencyMs, 'ms') ?? '—'} />
             <Stat label="End-to-end limit" value={num(s.endToEndMs, 'ms') ?? '—'} />
             <Stat label="Status" value={trace.status} tone={tone} />
@@ -310,7 +332,6 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
       <Columns
         main={
           <>
-            <EndToEnd stages={endToEnd(project, trace)} />
             {sources.length > 0 && <SignalSources signal={s} sources={sources} />}
             <Description signal={s} />
             {s.enumValues && (
@@ -340,6 +361,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 {examples.map((i) => <ImplementationCard key={i.realization.id} impl={i} signal={s} />)}
               </Panel>
             )}
+            <EndToEnd stages={endToEnd(project, trace)} />
             <SignalBindings trace={trace} />
             {delays.length > 0 && (
               <Panel title="End-to-end delay" note="To each receiving LRU">
@@ -363,10 +385,10 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
                 ['ID', <span className="mono">{s.id}</span>],
                 ['Type', s.type],
                 ['Unit', s.unit ?? '—'],
-                ['Functional range', s.range],
-                ['Resolution', s.resolution ?? '—'],
+                ['Required range', s.range],
+                ['Required resolution', s.resolution ?? (isNumeric(s.type) ? NOT_STATED : '—')],
                 ['Accuracy', s.accuracy === undefined ? '—' : `±${s.accuracy}${s.unit ? ` ${s.unit}` : ''}`],
-                ['Update rate', rate(s) ?? '—'],
+                ['Required rate', rate(s) ?? NOT_STATED],
                 ['Specified delay', num(s.latencyMs, 'ms') ?? '—'],
                 ['End-to-end limit', num(s.endToEndMs, 'ms') ?? 'Not set'],
                 ['Bandwidth', num(s.bandwidthHz, 'Hz') ?? '—'],
@@ -422,19 +444,18 @@ function Description({ signal }: { signal: Signal }) {
   };
 
   return (
-    <Editing>
     <Panel
       title="Description"
       note={editing ? undefined : 'What the signal is'}
-      actions={editing ? undefined : <button type="button" className="btn" onClick={() => setDraft(signal.description ?? '')}>{signal.description ? 'Edit' : 'Add a description'}</button>}
+      actions={editing ? undefined : <Editing><button type="button" className="btn" onClick={() => setDraft(signal.description ?? '')}>{signal.description ? 'Edit' : 'Add a description'}</button></Editing>}
     >
       {!editing && (signal.description ? <RichText source={signal.description} /> : <p className="warn">Not set</p>)}
       {editing && (
         <div className="stack">
-          <label className="field">
+          <Editing><label className="field">
             <span>Description of {signal.name}</span>
             <textarea className="mono" rows={8} value={draft} autoFocus spellCheck onChange={(e) => setDraft(e.target.value)} aria-describedby="sig-desc-help" />
-          </label>
+          </label></Editing>
           <p id="sig-desc-help" className="muted" style={{ fontSize: 13 }}>
             Plain text with LaTeX. Use <span className="mono">$q_c$</span> for maths in a sentence and <span className="mono">$$V = \sqrt{'{x}'}$$</span> for an equation on its own line. Leave a blank line between paragraphs. Editing the description does not create a new signal.
           </p>
@@ -445,13 +466,12 @@ function Description({ signal }: { signal: Signal }) {
             </div>
           </div>
           <div className="row">
-            <button type="button" className="btn primary" onClick={save}>Apply</button>
+            <Editing><button type="button" className="btn primary" onClick={save}>Apply</button></Editing>
             <button type="button" className="btn" onClick={() => setDraft(undefined)}>Cancel</button>
           </div>
         </div>
       )}
     </Panel>
-    </Editing>
   );
 }
 

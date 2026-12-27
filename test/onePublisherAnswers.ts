@@ -38,9 +38,12 @@ function report(p: Project) {
   return { csv: lines(reportCsv(built.report)).map(anyVersion), pdf: readPdf(reportPdf(built.report)).texts.map((t) => anyVersion(t.text)) };
 }
 
+/** The frame gets an ID on the bus that is chosen, as no LRU receives a message without one since #307. */
+const defined = (d: ReturnType<typeof complete>) => ({ ...d, assignments: { ...d.assignments, 'CAN-A': { ...d.assignments['CAN-A'], address: '0x190' } } });
 function addedSignal() {
   const p = hardware();
-  const { candidate, check, blocking, unmapped, delays } = reviewOf(p, complete(p));
+  const { candidate, check, unmapped, delays } = reviewOf(p, defined(complete(p)));
+  const { blocking } = reviewOf(p, complete(p));
   return { roles: candidate.roles, routes: check.routes.map((r) => [r.receiver, r.result, r.chosen, r.reasons]), blocking, unmapped, delays: delays.map((d) => [d.receiver, d.bus, d.result?.worstMs]) };
 }
 

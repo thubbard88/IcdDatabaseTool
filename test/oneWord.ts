@@ -17,6 +17,12 @@ const SAID: [RegExp, string][] = [
   [/(?<!\/)\bRefers to device\b/g, 'Refers to LRU'],
   [/(?<!\/)\bMore than one device has\b/g, 'More than one LRU has'],
   [/,"Devices",/g, ',"LRUs",'],
+  // The screen Connectors is a part of Connections (issue 307).
+  [/ on Connectors\./g, ' on Connections.'],
+  // Buses and Connectors are one screen, in the CSV of Checks (issue 307).
+  [/"(Buses|Connectors)"(?=,"[^"]*","[^"]*","[^"]*","[a-z-]+:)/g, '"Connections"'],
+  // The screen is called Installed LRUs (issue 307).
+  [/,"LRUs",/g, ',"Installed LRUs",'],
   [/\b(\d+) device(s?)\b/g, '$1 LRU$2'],
   [/\bOnly one device is attached\b/g, 'Only one LRU is attached'],
   [/\bno device subscribes\b/g, 'no LRU is a receiver of it'],

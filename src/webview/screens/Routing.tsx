@@ -12,11 +12,16 @@ import { SourceBar } from '../components/routing/SourceBar';
 import { ChipGroup, Page, PageHead } from '../components/ui';
 import { beginMessage } from '../lib/addMessageSession';
 import { connectionsOf } from '../lib/connections';
+import { planRoles, roleAt } from '../lib/bulkRoles';
+import { setOnPage } from '../lib/editPlaces';
+import { WhereChanged } from '../components/catalogue/WhereChanged';
 import { membersOf, type Family } from '../lib/instances/families';
-import { publishOwn, roleProblems, setRolesAt, stepFor, type Step } from '../lib/instances/roles';
+import type { InstanceDesign } from '../lib/instances/types';
+import { inputsOf } from '../lib/instances/values';
+import { publishOwn, setRolesAt, stepFor, type Step } from '../lib/instances/roles';
 import { evaluateRoute, explainIssue, type RouteEvaluation } from '../lib/interfaces';
 import { cellKey, consequences, roleLabel, type RoleCellId } from '../lib/roleEdit';
-import { enterPanel, NARROW } from '../lib/panel';
+import { enterPanel, NARROW, useTight } from '../lib/panel';
 import { openTarget, type Inspected } from '../lib/routeTarget';
 import { arrivalAt } from '../lib/routeCause';
 import { byLink, cameBack, Go, select as selectRoute } from '../lib/router';
@@ -28,9 +33,11 @@ import { useView } from '../lib/useView';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import type { Device, Message, Project, Role } from '../model/types';
+import { refusal, whyNot } from '../lib/subscribeGuard';
+import { UnresolvedNeeds } from '../components/installed/Unresolved';
 import { Editing, useReadOnly } from '../components/readOnly/Editing';
 
-const LEDE = 'Who publishes each message, who is a receiver of it, and whether it is delivered. Select a cell for its route.';
+const LEDE = 'Who publishes each message, who is a receiver of it, and whether it is delivered. Select a cell for its route. Receivers of several LRUs can be set under Edit.';
 
 type Mode = 'review' | 'edit';
 const MODES: { value: Mode; label: string }[] = [{ value: 'review', label: 'View' }, { value: 'edit', label: 'Edit' }];
@@ -41,15 +48,18 @@ const FIRST = 20;
 const keyOf = (at: Inspected | undefined) => (at ? cellKey({ messageId: at.messageId, device: at.device ?? '' }) : '');
 
 /** Says what a role just set does and does not do, with the way to the drawing and to the ports. */
-function AfterRole({ project: p, messageId, device, name }: { project: Project; messageId: string; device: string; name?: string }) {
+function AfterRole({ project: p, design, messageId, device, name }: { project: Project; design: InstanceDesign; messageId: string; device: string; name?: string }) {
   const m = messageById(p, messageId);
   if (!m || !deviceById(p, device)) return null;
   const role = roleOf(p, messageId, device);
   if (!role) return <p className="callout">{device} has no role in {name ?? m.name} now.</p>;
   const buses = carrierBuses(p, messageId, device);
+  const uid = deviceById(p, device)!.uid;
+  const read = design.subscriptions.find((s) => s.device === uid && s.messageId === messageId)?.input;
+  const input = uid && read ? inputsOf(design, uid).find((i) => i.id === read)?.name : undefined;
   return (
     <p className={`callout${buses.length ? '' : ' warn'}`}>
-      {device} {role === 'P' ? 'now publishes' : 'is now a receiver of'} {name ?? m.name}.{' '}
+      {device} {role === 'P' ? 'now publishes' : 'is now a receiver of'} {name ?? m.name}{input && `, for ${input}`}.{' '}
       {buses.length ? `${role === 'P' ? 'It can send it' : 'It receives it'} on ${list(buses)}.` : `It is pending: no wiring carries it ${role === 'P' ? 'from' : 'to'} ${device} yet, because a role wires nothing.`}{' '}
       <Go to="topology" param={m.id} target={role === 'P' ? { publisher: device } : { receiver: device }}>Show on Topology</Go>
       {!buses.length && <> · <Go to="devices" param={device}>Wire the ports of {device}</Go></>}
@@ -97,13 +107,15 @@ export function Routing({ param, target }: ScreenProps) {
   const editing = mode === 'edit' && !readOnly;
   const members = useMemo(() => membersOf(design), [design]);
   const called = useCallback((m: Message) => calledWithSource(project, m), [project]);
-  const recordAt = (c: RoleCellId) => ({ messageId: c.messageId, device: deviceById(project, c.device)?.uid ?? c.device });
+  const recordAt = (c: RoleCellId & { input?: string }) => roleAt(project, c);
   /** The view with nothing in the way of a message, the heading of its definition included. */
   const showing = (v: MatrixView, messageId?: string): MatrixView => ({ ...unfiltered(v), folded: v.folded.filter((id) => id !== members.get(messageId ?? '')?.family.id) });
   // The properties beside the matrix apply nothing in View either.
   const [told, tellEditing] = useView(EDITING, false);
   useEffect(() => { if (told !== editing) tellEditing(editing); }, [told, editing, tellEditing]);
   const large = isLarge(project);
+  const tight = useTight();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [allIssues, setAllIssues] = useState(false);
   const grid = useRef<MatrixHandle>(null);
 
@@ -227,7 +239,10 @@ export function Routing({ param, target }: ScreenProps) {
   };
   const choose = (cell: RoleCellId, role: Role) => {
     if (roleOf(project, cell.messageId, cell.device) === role) return back(cell);
-    const step = stepFor(design, recordAt(cell), role);
+    const moved = setOnPage(project, design, cell.messageId, cell.device, role);
+    const barred = !moved && role === 'S' ? whyNot(project, cell.messageId, cell.device) : undefined;
+    const step: Step = moved ? { kind: 'refused', why: moved }
+      : barred === undefined ? stepFor(design, recordAt(cell), role) : { kind: 'refused', why: refusal({ device: cell.device, name: nameOf(cell.messageId), why: barred }) };
     if (step.kind !== 'set') {
       setChoosing(undefined);
       return setAsking({ cell, role, step });
@@ -291,7 +306,7 @@ export function Routing({ param, target }: ScreenProps) {
   };
 
   const nameOf = (id: string) => { const m = messageById(project, id); return m ? called(m) : id; };
-  const problems = useMemo(() => design && ((cells: RoleCellId[], role: Role) => roleProblems(design, cells.map(recordAt), role)), [design, project]);
+  const plan = useCallback((cells: RoleCellId[], role: Role, inputs: Record<string, string>) => planRoles(project, design, cells, role, inputs), [project, design]);
   /** How many LRUs a device reads the message of this one from as well. */
   const sourcesAt = (m: Message, device: string) => members.get(m.id)?.family.messages.filter((id) => roleOf(project, id, device) === 'S').length;
   type FamilyEntry = Extract<MatrixEntry, { family: unknown }>;
@@ -338,6 +353,26 @@ export function Routing({ param, target }: ScreenProps) {
     </label>
   );
 
+  const filtersSet = [bus, protocol, subsystem, device, openOnly, withRole].filter(Boolean).length;
+  const filters = (
+    <>
+      {choice('Bus', 'bus', 'All buses', project.buses.map((b) => ({ value: b.name })))}
+      {choice('Protocol', 'protocol', 'All protocols', protocols.map((value) => ({ value })))}
+      {choice('Subsystem', 'subsystem', 'All subsystems', project.subsystems.map((x) => ({ value: x.id, label: x.name })))}
+      {choice('LRU', 'device', 'All LRUs', project.devices.map((d) => ({ value: d.id })))}
+      <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
+        <input type="checkbox" checked={openOnly} onChange={(e) => set({ openOnly: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
+        Only messages with open checks
+      </label>
+      <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
+        <input type="checkbox" checked={withRole} onChange={(e) => set({ withRole: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
+        Only LRUs with a role in these messages
+      </label>
+      <button type="button" className="btn" aria-pressed={transposed} onClick={() => set({ transposed: !transposed })}>LRUs as rows</button>
+      <button type="button" className="btn" aria-pressed={detailed} title="Buses and delivery in words in each cell" onClick={() => set({ detailed: !detailed })}>Larger cells</button>
+    </>
+  );
+
   return (
     <Page>
       <PageHead title="Routing: who sends and who receives" lede={LEDE}>
@@ -347,7 +382,7 @@ export function Routing({ param, target }: ScreenProps) {
 
       {target?.finding && <p style={{ fontSize: 13 }}><Go to="checks" target={{ finding: target.finding }}>Back to the finding</Go></p>}
       {/* Empty, it takes no room. It has to be there before it says something, to be read out. */}
-      <div role="status" className={done?.holds(project) || (!done && changed) ? undefined : 'sr-only'}>{done ? done.holds(project) && <p className="callout">{done.text}</p> : changed && <AfterRole project={project} {...changed} name={nameOf(changed.messageId)} />}</div>
+      <div role="status" className={done?.holds(project) || (!done && changed) ? undefined : 'sr-only'}>{done ? done.holds(project) && <p className="callout">{done.text}</p> : changed && <AfterRole project={project} design={design} {...changed} name={nameOf(changed.messageId)} />}</div>
       {!at && notes.map((n) => <p key={n} className="callout warn" role="status">{n}</p>)}
 
       <section className="panel" style={{ padding: '12px 18px 14px' }}>
@@ -368,20 +403,12 @@ export function Routing({ param, target }: ScreenProps) {
               <span>Search LRUs</span>
               <input type="search" value={view.deviceSearch} placeholder="Name, title, type, bus or message" onChange={(e) => set({ deviceSearch: e.target.value })} />
             </label>
-            {choice('Bus', 'bus', 'All buses', project.buses.map((b) => ({ value: b.name })))}
-            {choice('Protocol', 'protocol', 'All protocols', protocols.map((value) => ({ value })))}
-            {choice('Subsystem', 'subsystem', 'All subsystems', project.subsystems.map((x) => ({ value: x.id, label: x.name })))}
-            {choice('LRU', 'device', 'All LRUs', project.devices.map((d) => ({ value: d.id })))}
-            <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
-              <input type="checkbox" checked={openOnly} onChange={(e) => set({ openOnly: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
-              Only messages with open checks
-            </label>
-            <label className="row" style={{ minHeight: 36, fontSize: 13, flexWrap: 'nowrap' }}>
-              <input type="checkbox" checked={withRole} onChange={(e) => set({ withRole: e.target.checked })} style={{ flex: 'none', width: 16, height: 16 }} />
-              Only LRUs with a role in these messages
-            </label>
-            <button type="button" className="btn" aria-pressed={transposed} onClick={() => set({ transposed: !transposed })}>LRUs as rows</button>
-            <button type="button" className="btn" aria-pressed={detailed} title="Buses and delivery in words in each cell" onClick={() => set({ detailed: !detailed })}>Larger cells</button>
+            {tight ? (
+              <details className="matrix-filters" open={filtersOpen} onToggle={(e) => setFiltersOpen(e.currentTarget.open)}>
+                <summary>Filters{filtersSet > 0 && ` · ${filtersSet} set`}</summary>
+                <div className="sig-toolbar">{filters}</div>
+              </details>
+            ) : filters}
           </CatalogueToolbar>
           <p className="muted" style={{ fontSize: 13, marginBottom: 8 }}>
             <span aria-live="polite">{counted(messages.length, project.messages.length, 'message')}, {counted(devices.length, project.devices.length, 'LRU')}.</span>
@@ -405,7 +432,7 @@ export function Routing({ param, target }: ScreenProps) {
             <BulkRoles
               project={project} cells={picked.shown} hidden={picked.hidden} withHidden={withHidden?.view === viewKey && withHidden.picks === picks}
               onWithHidden={(on) => setWithHidden(on ? { view: viewKey, picks } : undefined)} onCancel={() => { dropEdit(); if (at) reach(at); }}
-              problems={problems} nameOf={(x) => nameOf(x.messageId)}
+              plan={plan} nameOf={(x) => nameOf(x.messageId)}
               onApply={(change, role) => {
                 dropEdit();
                 setChanged(undefined);
@@ -420,7 +447,11 @@ export function Routing({ param, target }: ScreenProps) {
         </div>
       </section>
 
+      {at && messageById(project, at.messageId) && <WhereChanged project={project} design={design} messageId={at.messageId} device={at.device} name={nameOf(at.messageId)} />}
+
       {at?.device && roleOf(project, at.messageId, at.device) === 'S' && <ChosenPaths key={cellKey({ messageId: at.messageId, device: at.device })} messageId={at.messageId} name={nameOf(at.messageId)} receiver={at.device} editing={editing} />}
+
+      <UnresolvedNeeds />
 
       <section className="panel" aria-labelledby="routing-checks">
         <h2 id="routing-checks" style={{ marginBottom: 4 }}>Consistency checks</h2>

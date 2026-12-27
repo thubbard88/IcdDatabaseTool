@@ -143,7 +143,7 @@ const COLLECTIONS: Record<string, Check> = {
   samplingMethods: list(obj({ id: key, label: str, summary: str, delay: span, error: obj({ order: num, nominal: num, worst: num }) })),
   deviceTypes: list(obj({ id: key, name: str, ports: list(obj({ id: key, protocol: key },
     { variant: str, direction: oneOf('Transmit', 'Receive', 'Bidirectional'), rates: list(num), electrical: str, connectorPins: str, capacity: num, resource: str })) },
-    { manufacturer: str, partNumber: str, revision: str, libraryIds: list(key) })),
+    { manufacturer: str, partNumber: str, revision: str, libraryIds: list(key), portChanges: list(obj({ text: str, reason: str })) })),
   busTypes: list(obj({ name: key, base: key, settings: list(obj({ name: key }, { unit: str, value: str, description: str })), color: str, fill: str },
     { description: str, maxPayloadBytes: num, overheadBits: num, bitsPerByte: num, address: obj({ kind: oneOf('number', 'text', 'none') }, { noun: str, max: num }) })),
   // Another scheme would give other IDs. Better not to open than to give out wrong ones.
@@ -219,15 +219,17 @@ const revised = (revision: Check) => check({ revised: revision.shape }, (v, path
   for (const k of Object.keys(v)) if (k !== 'id' && k !== 'revisions') fail(out, `${path}.${k}`, 'nothing, as this belongs to a revision', v[k]);
 });
 const ends = (required: Record<string, Check>, optional: Record<string, Check> = {}) => obj({ id: key, required: bool, ports: list(str), ...required }, optional);
+/** What an input can say of the limits of the unit. All of it may be left out. */
+const limits = { minRateHz: num, timeoutMs: num, resolution: list(obj({ signalId: key, value: num })), configurable: list(oneOf('address')) };
 const frameValues = { label: str, address: str, payloadBytes: num, rateHz: num, signalIds: list(str), layout, priority: num, jitterMs: num, code: obj({}, { name: str, bytes: num, icdId: str }) };
 const RECORD_COLLECTIONS: Record<string, Check> = {
   definitions: list(revised(obj({ ...head, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })),
     encodings: list(obj({ id: key, frames: list(both(frame, obj({ id: key }))) }, { name: str })) }, { ...headMore, description: str, status: str }))),
-  interfaces: list(revised(obj({ ...head, name: str, typeIds: list(str), outputs: list(ends({ definition: key, encodings: list(str), configurable: list(oneOf('address', 'rate', 'layout')) })), inputs: list(ends({ name: str, accepts: list(str) })) },
+  interfaces: list(revised(obj({ ...head, name: str, typeIds: list(str), outputs: list(ends({ definition: key, encodings: list(str), configurable: list(oneOf('address', 'rate', 'layout')) })), inputs: list(ends({ name: str, accepts: list(str) }, limits)) },
     { ...headMore, description: str }))),
   messages: list(obj({ id: key, definition: key }, { publisher: key, output: key, code: str, publishersToSettle: list(key) })),
   subscriptions: list(obj({ id: key, messageId: key, device: key }, { input: key, bindings: list(obj({ realizationId: key, port: key })) })),
-  devices: both(COLLECTIONS.devices, list(obj({ ports: list(obj({ id: key }, { aside: record(any) })) }, { interfaceRevision: key, redundancy: obj({ group: str, channel: str }), aside: record(any) }))),
+  devices: both(COLLECTIONS.devices, list(obj({ ports: list(obj({ id: key }, { aside: record(any) })) }, { interfaceRevision: key, redundancy: obj({ group: str, channel: str }), strapped: list(obj({ input: key, address: str })), aside: record(any) }))),
   // A frame has every value itself only where it is not one of a shared definition.
   realizations: list(obj({ id: key, messageId: str, bus: str, title: str, frames: list(either({ has: 'of' }, obj({ id: key, of: key }, frameValues), both(frame, obj({ id: key })))) },
     { port: key, encodingId: key, aside: record(any), example: bool, rateNote: str, note: str, unassignedLayout: layout, channels: list(analogChannel) })),
@@ -252,7 +254,7 @@ const framed = check(frame.shape, (v, path, out) => { frame(v, path, out); if (i
 const libraryPackage = obj({
   kind: str, format: num, hash: str, package: obj({ interface: key, name: str, version: str, supplier: str }, { source: str }), dependencies: list(obj({ id: key, name: str })),
   content: obj({
-    interfaces: packed({ typeIds: list(str), outputs: list(ends({ definition: key, encodings: list(str), configurable: list(oneOf('address', 'rate', 'layout')) })), inputs: list(ends({ name: str, accepts: list(str) })) }),
+    interfaces: packed({ typeIds: list(str), outputs: list(ends({ definition: key, encodings: list(str), configurable: list(oneOf('address', 'rate', 'layout')) })), inputs: list(ends({ name: str, accepts: list(str) }, limits)) }),
     definitions: packed({ subsystem: str, signalIds: list(str), encodings: list(obj({ id: key, frames: list(framed) }, { name: str })) }, { requirements: list(obj({ id: str, title: str }, { url: str })) }),
     signals: COLLECTIONS.signals, deviceTypes: COLLECTIONS.deviceTypes, busTypes: COLLECTIONS.busTypes,
   }),
@@ -445,6 +447,7 @@ export function recordProblems(d: InstanceDesign): ReferenceProblem[] {
       if (revisions.has(o.definition)) for (const id of o.encodings) need(encodings, id, 'encoding', o.id, 'devices');
     }
     for (const i of r.inputs) for (const id of i.accepts) need(revisions, id, 'definition revision', i.id, 'devices');
+    for (const i of r.inputs) for (const x of i.resolution ?? []) need(signals, x.signalId, 'signal', i.id, 'devices');
     for (const x of [...r.outputs, ...r.inputs]) for (const id of x.ports) need(ports, id, 'port type', x.id, 'devices');
   }
   // Two people who import one package on two branches: Git puts both records side by side where the IDs differ.

@@ -7,6 +7,8 @@ import { changeSource, subscribe, unsubscribe } from './subscriptions';
 import type { Project } from '../../model/types';
 import type { Edited, InstanceDesign, NewId } from './types';
 import { definitionRevision, deviceName, deviceOf, effectiveFrame, inputsOf, interfaceRevision, messageLabel, messageOf, notPermitted, outputOf } from './values';
+import { refusal, whyNot } from '../subscribeGuard';
+import { acceptsMessage } from '../expected/source';
 
 /** Moving installations to another revision of their interface, with what a person decides on the way, as one edit. */
 
@@ -35,8 +37,14 @@ function openChoices(before: InstanceDesign, d: InstanceDesign, devices: string[
   // By the rule of the delivery itself. Made only where there is something to choose.
   let made: Project | undefined;
   const arrival = (device: string, input: string, messageId: string) => arrivalAt(made ??= asProject(d), messageId, deviceName(d, device), inputsOf(d, device).find((i) => i.id === input));
+  /** A message that is not available stays in the list, with the reason, and is refused when it is chosen. */
+  const barred = (device: string, messageId: string) => whyNot(made ??= asProject(d), messageId, deviceName(d, device));
+  const sourced = (edit: (x: InstanceDesign) => Edited, x: InstanceDesign, device: string, messageId: string): Edited => {
+    const why = barred(device, messageId);
+    return why === undefined ? edit(x) : { design: x, problems: [refusal({ device: deviceName(d, device), name: messageLabel(d, messageOf(d, messageId)!), why })], notes: [] };
+  };
   const sources = (device: string, input: string, instead?: string) => {
-    const all = sourcesFor(d, device, input, instead).filter((m) => old.has(m.id)).map((m) => { const x = arrival(device, input, m.id); return { value: m.id, label: sourceText(sourceLabel(d, m), x), why: x.why }; });
+    const all = sourcesFor(d, device, input, instead).filter((m) => old.has(m.id)).map((m) => { const [x, not] = [arrival(device, input, m.id), barred(device, m.id)]; return { value: m.id, label: not === undefined ? sourceText(sourceLabel(d, m), x) : `${sourceLabel(d, m)}: cannot be chosen. ${not}`, why: not ?? x.why }; });
     return [...all.filter((x) => !x.why), ...all.filter((x) => x.why)].map(({ value, label }) => ({ value, label }));
   };
   const off = { value: OFF, label: 'Take it off' };
@@ -51,16 +59,16 @@ function openChoices(before: InstanceDesign, d: InstanceDesign, devices: string[
       if (input?.required && !read.length) {
         out.push({
           key: `needs:${device}:${input.id}`, device, text: `${name} needs ${input.name}, and no source is assigned.`, otherwise: 'Assign it later',
-          options: sources(device, input.id), step: (x, to) => subscribe(x, { messageId: to, device, input: input.id }),
+          options: sources(device, input.id), step: (x, to) => sourced((y) => subscribe(y, { messageId: to, device, input: input.id }), x, device, to),
         });
       }
       for (const s of read) {
         const m = messageOf(d, s.messageId);
-        if (!m || input?.accepts.includes(m.definition)) continue;
+        if (!m || (input && acceptsMessage(d, input, deviceOf(d, device), m.id))) continue;
         if (input) {
           out.push({
             key: `source:${s.id}`, device, text: `${input.name} of ${name} does not accept ${sourceLabel(d, m)}.`, otherwise: keep,
-            options: [...sources(device, input.id, s.id), off], step: (x, to) => (to === OFF ? unsubscribe(x, s.id) : changeSource(x, s.id, to)),
+            options: [...sources(device, input.id, s.id), off], step: (x, to) => (to === OFF ? unsubscribe(x, s.id) : sourced((y) => changeSource(y, s.id, to), x, device, to)),
           });
         } else {
           out.push({

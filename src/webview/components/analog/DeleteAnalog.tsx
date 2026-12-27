@@ -2,6 +2,7 @@ import { channelsOf } from '../../lib/analogPolicy';
 import { list, plural, signalById } from '../../lib/routing';
 import type { Project } from '../../model/types';
 import { Panel } from '../ui';
+import { Editing } from '../readOnly/Editing';
 
 /** Says what deleting an analog channel, or with none its link, takes with it. Asked the same way as on Discretes. */
 export function DeleteAnalog({ project: p, bus, channel, onDelete, onCancel }: { project: Project; bus: string; channel?: string; onDelete: () => void; onCancel: () => void }) {
@@ -19,7 +20,7 @@ export function DeleteAnalog({ project: p, bus, channel, onDelete, onCancel }: {
           <li>The signals, messages and roles on Routing stay.</li>
         </ul>
         <div className="row" style={{ marginTop: 12 }}>
-          <button type="button" className="btn danger" onClick={onDelete}>Delete</button>
+          <Editing><button type="button" className="btn danger" onClick={onDelete}>Delete</button></Editing>
           <button type="button" className="btn" onClick={onCancel} autoFocus>Cancel</button>
         </div>
       </div>

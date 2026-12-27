@@ -48,7 +48,7 @@ beforeEach(() => { installGuide.end(); lruGuide.end(); vi.spyOn(window, 'scrollT
 afterEach(() => { cleanup(); installGuide.end(); lruGuide.end(); vi.restoreAllMocks(); });
 
 describe('installing ADC-S on CAN-A in the example', () => {
-  it('says why FCC-1 would not get it, wires the port on request, and the review has no error', () => {
+  it('wires the free port of FCC-1 when it is ticked, says why without it, and the review has no error', () => {
     const p = redundantExample();
     open(p, INSTALL_LRU);
     toTraffic();
@@ -57,8 +57,10 @@ describe('installing ADC-S on CAN-A in the example', () => {
     expect(box().closest('details')).toBeNull();
     expect(screen.queryByRole('checkbox', { name: TICK })).toBeNull();
     fireEvent.click(box());
+    const tick = screen.getByRole('checkbox', { name: TICK }) as HTMLInputElement;
+    expect(tick.checked).toBe(true);
+    fireEvent.click(tick);
     expect(readers().getByText(/FCC-1 takes it for Air data 2 at CAN2 only, and it would arrive at CAN1, on CAN-A\. Wire CAN2 of FCC-1 to CAN-A\./)).toBeTruthy();
-    const tick = screen.getByRole('checkbox', { name: TICK });
     fireEvent.click(tick);
     // The same element, so that the keyboard stays where it is.
     expect(screen.getByRole('checkbox', { name: TICK })).toBe(tick);
@@ -77,19 +79,19 @@ describe('installing ADC-S on CAN-A in the example', () => {
     expect(now.project).toBe(p);
   });
 
-  it('wires nothing for a reader that is taken out again, or when ADC-S goes to another bus', () => {
+  it('wires nothing for a reader that is taken out again, and follows ADC-S to another bus', () => {
     const p = redundantExample();
     open(p, INSTALL_LRU);
     toTraffic();
     fireEvent.click(readers().getByRole('checkbox', { name: /^FCC-1, Air data 2/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: TICK }));
     const x = installGuide.current()!.draft;
     const port = (d: InstallDraft) => keptDesign(reviewInstall(p, d).candidate).devices.find((y) => y.name === 'FCC-1')!.ports.find((q) => q.portId === 'CAN2')!.bus;
     const can = (name: string) => p.buses.find((b) => b.name === name)!.id;
     expect(port(x)).toBe(can('CAN-A'));
     const output = Object.keys(x.lrus[0].sends)[0];
     expect(port({ ...x, lrus: [{ ...x.lrus[0], sends: { [output]: { ...x.lrus[0].sends[output], readers: [] } } }] })).toBe('');
-    expect(port({ ...x, lrus: [{ ...x.lrus[0], wires: { CAN1: can('CAN-B') } }] })).toBe('');
+    // The port follows the receiver to the bus that ADC-S is on.
+    expect(port({ ...x, lrus: [{ ...x.lrus[0], wires: { CAN1: can('CAN-B') } }] })).toBe(can('CAN-B'));
   });
 
   it('leaves out a port that somebody wired in the meantime, and says so', () => {
@@ -97,6 +99,8 @@ describe('installing ADC-S on CAN-A in the example', () => {
     open(p, INSTALL_LRU);
     toTraffic();
     fireEvent.click(readers().getByRole('checkbox', { name: /^FCC-1, Air data 2/ }));
+    // Unticked and ticked again, so that the draft holds the wire itself.
+    fireEvent.click(screen.getByRole('checkbox', { name: TICK }));
     fireEvent.click(screen.getByRole('checkbox', { name: TICK }));
     const d = keptDesign(p);
     act(() => now.update(() => made(p, (y) => wire(y, idOf(p, 'FCC-1'), d.devices.find((z) => z.name === 'FCC-1')!.ports.find((q) => q.portId === 'CAN2')!.id, p.buses.find((b) => b.name === 'CAN-C')!.id))));
@@ -122,10 +126,9 @@ describe('Change source', () => {
     expect(options('Source for Air data 1').map((o) => o.textContent)).toEqual([
       'Choose…', 'ADC-S.AirData_Status 1.2, on CAN-A: can be delivered', 'ADC-C.AirData_Status 1.2, on CAN-B: not on a bus of FCC-1', 'ADC-R.AirData_Status 1.2, on CAN-C: not on a bus of FCC-1',
     ]);
-    pick('Source for Air data 1', 'ADC-C');
-    expect(screen.getByText(/^It cannot be delivered: not on a bus of FCC-1\./)).toBeTruthy();
-    pick('Source for Air data 1', 'ADC-S');
-    expect(screen.queryByText(/^It cannot be delivered/)).toBeNull();
+    // What does not arrive cannot be chosen, and why is said under the list (#311).
+    expect(options('Source for Air data 1').map((o) => (o as HTMLOptionElement).disabled)).toEqual([false, false, true, true]);
+    expect(screen.getByText(/^ADC-C\.AirData_Status 1\.2 cannot be chosen\. FCC-1/)).toBeTruthy();
   });
 });
 

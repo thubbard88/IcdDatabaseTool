@@ -1,5 +1,6 @@
 import { blankPort, hasRates, NEW_TYPE, portField, portLike, typeOfDraft, withCopy, type PortForm, type StepId } from '../../lib/addLru';
 import { lruGuide } from '../../lib/addLruSession';
+import { ratesProblem } from '../../lib/interfaces';
 import { isKnownProtocol, protocolNames } from '../../lib/protocols';
 import { navigate } from '../../lib/router';
 import { useProject } from '../../model/store';
@@ -33,10 +34,10 @@ function KnownPorts({ base, draft, edit, go }: StepProps & { go: (step: StepId) 
           <p>A port that is missing or wrong here is part of the type{others.length ? <>, which <strong>{someOf(others)}</strong> {others.length === 1 ? 'uses' : 'use'} too</> : ''}. Adding this LRU does not change the type.</p>
           <div className="row">
             <button type="button" className="btn" onClick={() => { edit((d) => withCopy(d, type)); go(1); }}>Define a new type from this one</button>
-            {stored && <button type="button" className="btn" onClick={() => navigate('devices', undefined, { type: type.id })}>Change the type itself</button>}
+            {stored && <button type="button" className="btn" onClick={() => navigate('descriptions', undefined, { type: type.id })}>Change the type itself</button>}
           </div>
-          <p className="as-hint">A new type starts with these ports and needs its own revision or part number. {stored && 'Changing the type is an edit of its own on the LRUs screen, which shows first what it does to every LRU that uses it. This draft is kept meanwhile.'}</p>
-          {lruGuide.current()?.caller && stored && <p className="as-hint">Edits on the LRUs screen are made to the project at once, also when the draft is given up later.</p>}
+          <p className="as-hint">A new type starts with these ports and needs its own revision or part number. {stored && 'Changing the type is an edit of its own under Descriptions, which shows first what it does to every LRU that uses it. This draft is kept meanwhile.'}</p>
+          {lruGuide.current()?.caller && stored && <p className="as-hint">Edits under Descriptions are made to the project at once, also when the draft is given up later.</p>}
         </div>
       </Panel>
     </div>
@@ -109,7 +110,8 @@ function PortCard({ port: x, index, problems, onChange, onRepeat, onRemove }: { 
         <Pick field={portField(x.key, 'direction')} label="Direction" value={x.direction} onChange={(v) => onChange({ direction: v as PortForm['direction'] })} problems={problems}>
           <option value="">Not defined</option>{DIRECTIONS.map((y) => <option key={y}>{y}</option>)}
         </Pick>
-        {hasRates(x.protocol) && text('rates', 'Supported rates', 'For example 250, 500 kbit/s')}
+        {hasRates(x.protocol) && <Text field={portField(x.key, 'rates')} label="Supported rates" value={x.rates} onChange={(rates) => onChange({ rates })} hint="For example 250, 500 kbit/s"
+          problems={ratesProblem(x.rates) ? [{ field: portField(x.key, 'rates'), text: ratesProblem(x.rates)! }] : problems} />}
         {text('variant', 'Variants', 'For example CAN 2.0B')}
         {text('connectorPins', 'Connector and pins', 'For example J1 / 3-4')}
       </div>

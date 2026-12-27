@@ -6,6 +6,7 @@ import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { applied } from '../../lib/openEdits';
+import { Editing } from '../readOnly/Editing';
 
 /** Asks for the name of a new device and what hardware it is. */
 export function NewDevice({ onCreated, onCancel }: { onCreated: (id: string) => void; onCancel: () => void }) {
@@ -40,7 +41,7 @@ export function NewDevice({ onCreated, onCancel }: { onCreated: (id: string) => 
         }}
         onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}
       >
-        <div className="row" style={{ alignItems: 'flex-start', gap: 14 }}>
+        <Editing><div className="row" style={{ alignItems: 'flex-start', gap: 14 }}>
           <div className="field" style={{ flex: '1 1 180px' }}>
             <label className="field">
               <span>Name</span>
@@ -59,14 +60,14 @@ export function NewDevice({ onCreated, onCancel }: { onCreated: (id: string) => 
               {types.map((t) => <option key={t.id} value={t.id}>{t.name}{t.revision ? `, revision ${t.revision}` : ''}</option>)}
             </select>
           </label>
-        </div>
+        </div></Editing>
         <p className="secondary" style={{ fontSize: 13 }}>
           {type ? `It gets the ${plural(type.ports.length, 'port')} of ${type.name}, none of them wired yet.`
             : types.length ? 'Without a type it starts with no ports, and what it can connect to is unknown.'
-              : 'There are no LRU types yet. It starts with no ports. Add them by attaching the LRU to a bus, then define a type from them.'}
+              : 'No part is described yet, so it starts with no ports. Better describe the LRU first, under Descriptions, and install it from there.'}
         </p>
         <div className="row">
-          <button type="submit" className="btn primary">Create LRU</button>
+          <Editing><button type="submit" className="btn primary">Create LRU</button></Editing>
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         </div>
       </form>

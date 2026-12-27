@@ -8,6 +8,8 @@ import { resolve, type Resolved } from './resolve';
  */
 const known = once((_: Project) => new Map<string, Resolved>());
 
+export const isResolved = (p: Project, configurationId: string): boolean => known(p).has(configurationId);
+
 export function resolvedFor(p: Project, configurationId: string): Resolved {
   const all = known(p);
   let own = all.get(configurationId);

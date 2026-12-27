@@ -111,12 +111,13 @@ describe('the matrix of a large project', () => {
   });
 
   it('changes a role and keeps the focus there', () => {
-    open(big);
+    // A publisher is what the matrix still sets (issue 307): Message_1 is given none first.
+    open({ ...big, roles: { ...big.roles, 'ICD-MSG-0001': {} } });
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.click(button('ACE-1 no role Message_1'));
-    fireEvent.click(button('Receive'));
-    expect(store.project.roles['ICD-MSG-0001']['ACE-1']).toBe('S');
-    expect(focused()).toMatch(/^ACE-1 receives Message_1, pending: no wiring carries it/);
+    fireEvent.click(button('Publish'));
+    expect(store.project.roles['ICD-MSG-0001']['ACE-1']).toBe('P');
+    expect(focused()).toMatch(/^ACE-1 publishes Message_1/);
   });
 
   it('opens a link on the cell, whatever is filtered', () => {

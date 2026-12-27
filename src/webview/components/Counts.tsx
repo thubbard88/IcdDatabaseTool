@@ -18,8 +18,8 @@ export function Counts() {
   const checks = open && `${plural(open.errors, 'open error')}, ${plural(open.warnings, 'open warning')}`;
   return (
     <div className={old ? 'counts old' : 'counts'} role="group" aria-label="Open problems">
-      <Go to="health" title={failed === undefined ? `Health.${old}` : `Health: ${failed} failed.${old}`} aria-label={failed === undefined ? 'Health, being worked out' : `Health: ${failed} failed`}>
-        {screenLabel('health')} <b className={failed ? 'error' : undefined}>{failed ?? '…'}</b>
+      <Go to="health" title={failed === undefined ? `Health.${old}` : `Health: ${failed} items failed. One fault can fail several items, so this is no second count of errors.${old}`} aria-label={failed === undefined ? 'Health, being worked out' : `Health: ${failed} items failed`}>
+        {screenLabel('health')} <b className={failed ? 'error' : undefined}>{failed ?? '…'}{failed !== undefined && <span className="long"> {failed === 1 ? 'item' : 'items'}</span>}</b>
       </Go>
       <Go to="checks" title={checks ? `Checks: ${checks}.${old}` : `Checks.${old}`} aria-label={checks ? `Checks: ${checks}` : 'Checks, being worked out'}>
         {screenLabel('checks')} {open ? <><b className={open.errors ? 'error' : undefined}>{open.errors}<span className="long"> {open.errors === 1 ? 'error' : 'errors'}</span></b><span className="between" aria-hidden="true"> · </span><b className={open.warnings ? 'warn' : undefined}>{open.warnings}<span className="long"> {open.warnings === 1 ? 'warning' : 'warnings'}</span></b></> : '…'}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { codeSpan } from '../../lib/encoding';
 import { encodingOf, entryOf, rangeText, rateText, unlistedValues } from '../../lib/fieldDetails';
+import { neededOn } from '../../lib/expected/limits';
 import { itemName, itemSignals, timingChoice, type FrameItem } from '../../lib/frameSelection';
 import { position } from '../../lib/layout';
 import { Go, navigate } from '../../lib/router';
@@ -74,7 +75,7 @@ function Facts({ realization, layout, frame, item, signal: s, missing }: { reali
       </>
     );
   }
-  const e = layout && 'field' in item ? encodingOf(layout, item, s, busByName(p, realization.bus)) : {};
+  const e = layout && 'field' in item ? encodingOf(layout, item, s, busByName(p, realization.bus), s && neededOn(p, realization)(s)) : {};
   // A field packing several signals has an encoding for each, so none is shown until one is chosen.
   const several = itemSignals(item).length > 1 && !s;
   const rows: [string, ReactNode | undefined][] = [...place];
@@ -84,7 +85,7 @@ function Facts({ realization, layout, frame, item, signal: s, missing }: { reali
   if (e.codes) rows.push(['Codes with no value', e.codes]);
   if (e.holds) rows.push(['Can hold', e.holds]);
   if (s) {
-    rows.push(['Functional range', rangeText(s)]);
+    rows.push(['Required range', rangeText(s)]);
     if (s.type === 'float' || s.type === 'uint') rows.push(['Required resolution', s.resolution && s.resolution + (s.unit ? ' ' + s.unit : '')]);
     rows.push(['Required rate', rateText(s)]);
   }

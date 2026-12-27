@@ -42,7 +42,7 @@ function specification(s: Signal): [boolean, string][] {
   const spec: [boolean, string][] = [[!!s.description?.trim(), 'No description of what the signal is.']];
   if (s.type === 'float' || s.type === 'uint') spec.push([!!s.range, 'No functional range.'], [!!s.resolution, 'No required resolution.']);
   if (s.type === 'enum') spec.push([!!s.enumValues?.length, 'No enum values.']);
-  spec.push([s.onChange === true || s.rateHz !== undefined, 'No update rate.'], [s.latencyMs !== undefined, 'No specified delay.']);
+  spec.push([s.onChange === true || s.rateHz !== undefined, 'No required rate.'], [s.latencyMs !== undefined, 'No specified delay.']);
   return spec;
 }
 export const definitionGaps = (s: Signal) => specification(s).filter(([ok]) => !ok).map(([, text]) => text);
@@ -68,7 +68,10 @@ export function endToEnd(p: Project, trace: SignalTrace): Stage[] {
         [pubs === 1, pubs === 0 ? `${messageText(p, m)} has no publishing LRU.` : `${messageText(p, m)} has ${pubs} publishing LRUs; it needs exactly one.`],
         [subscribersOf(p, m).length > 0, `${messageText(p, m)} has no receiver.`],
       ];
-    }), { screen: 'routing', label: 'Open Routing' });
+    }),
+    // Receives of an LRU is where a receiver of a sent message is chosen. Publishers are settled on Routing.
+    messages.every((m) => publishersOf(p, m).length === 1) && messages.length
+      ? { screen: 'devices', label: 'Open Installed LRUs' } : { screen: 'routing', label: 'Open Routing' });
 
   const at = (i: Implementation) => { const from = publishedBy(p, i.message) ?? i.source; return i.bus.name + (from === undefined ? '' : ` from ${from}`); };
   const real = trace.implementations.filter((i) => !i.realization.example);

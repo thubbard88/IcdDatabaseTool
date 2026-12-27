@@ -5,14 +5,14 @@ import { busLoad } from '../src/webview/lib/busLoad';
 import { busByName } from '../src/webview/lib/routing';
 import { ProjectProvider } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import { Buses } from '../src/webview/screens/Buses';
+import { Connections } from '../src/webview/screens/Connections';
 
 afterEach(cleanup);
 
 const renderAt = (param?: string) =>
   render(
     <ProjectProvider>
-      <Buses param={param} />
+      <Connections param={param} />
     </ProjectProvider>,
   );
 

@@ -13,6 +13,7 @@ import { isVerdict, VERDICT, VERDICTS, type Verdict } from '../lib/verdict';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
 import './health.css';
+import { Editing } from '../components/readOnly/Editing';
 
 /** Items of a list shown at once. */
 const STEP = 100;
@@ -160,7 +161,7 @@ function ItemList({ row, verdict, opening }: { row: HealthRow; verdict?: Verdict
                     </ul>
                   </td>
                   <td>{x.evidence}</td>
-                  <td onClickCapture={() => leave(x)}><Go to={x.link.screen} param={x.link.param} target={x.link.target} data-health={`item:${x.key}`} aria-label={`${x.link.label}: ${x.name}${x.detail ? `, ${x.detail}` : ''}`}>{x.link.label}</Go>{x.unresolved && <div style={{ marginTop: 6 }}><button type="button" className="btn" aria-label={`Resolve step by step: ${x.name}, ${x.detail}`} onClick={() => resolve(x)}>Resolve step by step</button></div>}</td>
+                  <td onClickCapture={() => leave(x)}><Go to={x.link.screen} param={x.link.param} target={x.link.target} data-health={`item:${x.key}`} aria-label={`${x.link.label}: ${x.name}${x.detail ? `, ${x.detail}` : ''}`}>{x.link.label}</Go>{x.unresolved && <div style={{ marginTop: 6 }}><Editing><button type="button" className="btn" aria-label={`Resolve step by step: ${x.name}, ${x.detail}`} onClick={() => resolve(x)}>Resolve step by step</button></Editing></div>}</td>
                 </tr>
               ))}
             </tbody>

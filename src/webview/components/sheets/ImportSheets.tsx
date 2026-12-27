@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
 import { applyImport, importProblems, importStates, planOf, reviewImport, type SheetDraft, type StepId } from '../../lib/sheets/draft';
+import { UNITS } from '../../lib/sheets/cells';
 import type { Plan } from '../../lib/sheets/plan';
 import { sheetGuide } from '../../lib/sheets/session';
 import type { Session } from '../../lib/guided/session';
 import type { Problem } from '../../lib/guided/steps';
 import { plural } from '../../lib/routing';
+import { ROWS_LEFT_OUT } from '../../lib/sheets/planner';
 import { navigate, type Target } from '../../lib/router';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
@@ -14,6 +16,7 @@ import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { Panel } from '../ui';
 import { ColumnsStep } from './ColumnsStep';
 import { FilesStep } from './FilesStep';
+import { LeftOutRows, ReadAs } from './ReadAs';
 
 export interface StepProps {
   base: Project;
@@ -58,7 +61,10 @@ function Workflow({ session: s }: { session: Session<SheetDraft, StepId> }) {
               <div className="as-main">
                 <PreviewCounts rows={review.plan.rows} />
                 <ComeReleased released={review.plan.released} />
-                <PreviewNotes notes={review.plan.notes} none={NONE_LEFT} />
+                <NoSender unsent={review.plan.unsent} />
+                <ReadAs draft={draft} />
+                <LeftOutRows rows={review.plan.rows} />
+                <PreviewNotes notes={review.plan.notes.filter((n) => n.what !== ROWS_LEFT_OUT)} none={review.plan.rows.some((r) => r.state === 'out') ? 'No cell, column or sheet beside the rows above.' : NONE_LEFT} />
                 <FindingsPanel review={review} accepted={accepted} onAccept={(x) => sheetGuide.patch({ accepted: x })} onStep={go} />
               </div>
               <aside className="as-side" aria-label="About the change"><EditsPanel of={review} /><OneEdit /></aside>
@@ -77,11 +83,31 @@ function CompareStep({ base, draft, edit, problems }: StepProps) {
     <div className="as-main">
       <PreviewCounts rows={plan.rows} />
       <ComeReleased released={plan.released} />
+      <NoSender unsent={plan.unsent} />
+      <Speeds speeds={plan.speeds} onChoose={(key, value) => edit((d) => { const { [key]: _was, ...rest } = d.answers; return { ...d, answers: value ? { ...rest, [key]: value } : rest }; })} />
       <PreviewConflicts conflicts={plan.conflicts} kinds={CONFLICTS} problems={problems} onAnswer={(keys, value) => edit((d) => ({ ...d, answers: { ...d.answers, ...Object.fromEntries(keys.map((k) => [k, value])) } }))} />
       <PreviewNotes notes={plan.notes} none={NONE_LEFT} />
       <PreviewRows title="Rows of the file" rows={plan.rows} without={draft.without} onTake={(key, on) => edit((d) => ({ ...d, without: on ? d.without.filter((k) => k !== key) : [...d.without, key] }))} />
       <PreviewKept kept={plan.kept} />
     </div>
+  );
+}
+
+/** A speed with no unit is never guessed. The rest of the import goes on either way. */
+function Speeds({ speeds, onChoose }: { speeds: Plan['speeds']; onChoose: (key: string, unit: string) => void }) {
+  if (!speeds.length) return null;
+  return (
+    <Panel title="Speeds with no unit" note={speeds.every((x) => x.value) ? 'All chosen' : 'Not known until chosen'}>
+      {speeds.map((x) => (
+        <label key={x.key} className="field as-gap" style={{ overflowWrap: 'anywhere' }}>
+          <span>Bus speeds on {x.place}: {x.speeds.slice(0, 5).join(', ')}{x.speeds.length > 5 && ` and ${x.speeds.length - 5} more`}</span>
+          <select value={x.value ?? ''} onChange={(e) => onChoose(x.key, e.target.value)}>
+            <option value="">Leave them unknown</option>
+            {UNITS.speed.map((u) => <option key={u.value} value={u.value}>They are in {u.label}</option>)}
+          </select>
+        </label>
+      ))}
+    </Panel>
   );
 }
 
@@ -96,6 +122,19 @@ function ComeReleased({ released }: { released: Plan['released'] }) {
     </Panel>
   );
 }
+
+/** Said before Apply, as such a message is on no screen of an LRU until a description takes it. */
+function NoSender({ unsent }: { unsent: Plan['unsent'] }) {
+  if (!unsent.length) return null;
+  const one = unsent.length === 1;
+  return (
+    <Panel title="Messages that no LRU sends yet" note={String(unsent.length)}>
+      <p>The file does not say who sends {one ? 'this message' : 'these messages'}. {one ? 'It is' : 'They are'} kept with {one ? 'its' : 'their'} signals as {one ? 'a message definition' : 'message definitions'}, and {one ? 'is' : 'are'} not an error in Checks. To use {one ? 'it' : 'one'}, open the description that sends it and choose it under <strong>Message it belongs to</strong>, in <strong>Add word</strong> or <strong>Add frame</strong>.</p>
+      <ul className="as-list">{unsent.slice(0, MANY).map((x, i) => <li key={i} style={{ overflowWrap: 'anywhere' }}>{x.name}, {plural(x.signals, 'signal')}</li>)}{unsent.length > MANY && <li>And {unsent.length - MANY} more.</li>}</ul>
+    </Panel>
+  );
+}
+const MANY = 200;
 
 function Done() {
   const { project, opening, source } = useProject();

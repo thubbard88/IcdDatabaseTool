@@ -11,6 +11,7 @@ import type { Project } from '../model/types';
 import { Panel } from './ui';
 import './discreteEditor.css';
 import { useChanged, useUnapplied } from './Unapplied';
+import { Editing } from './readOnly/Editing';
 
 const ENDS = { from: 'Source', to: 'Receiver' } as const;
 
@@ -131,7 +132,7 @@ export function DiscreteEditor({ project: stored, id: editing, onSave, onCancel 
         ref={ref} className="discrete-form" aria-label={title} noValidate onSubmit={submit}
         onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onCancel(); }}
       >
-        <div className="discrete-form-grid">
+        <Editing><div className="discrete-form-grid">
           {text('name', 'Name', form.name, (name) => set({ name }), { help: 'For example [Channel B Healthy]. Brackets are added for you.' })}
         </div>
         <fieldset>
@@ -161,10 +162,10 @@ export function DiscreteEditor({ project: stored, id: editing, onSave, onCancel 
         <div>
           <div className="discrete-form-ends">{electrical('source')}{electrical('receiver')}</div>
           <p className="muted discrete-form-note" style={{ marginTop: 10 }}>These belong to the link and apply to every discrete on it.{own ? (sharing ? ` A change here also applies to ${plural(sharing, 'other discrete')} on ${link}.` : '') : link && link !== NEW ? ` What ${link} already has is not changed here.` : ''}</p>
-        </div>
+        </div></Editing>
         {missing.length > 0 && <p className="callout discrete-form-note">{editing ? 'Not set yet' : 'You can create it without these, and they will show as not set'}: {list(missing)}.</p>}
         <div className="row">
-          <button type="submit" className="btn primary">{editing ? 'Apply' : 'Create'}</button>
+          <Editing><button type="submit" className="btn primary">{editing ? 'Apply' : 'Create'}</button></Editing>
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
           <span role="status" className="error discrete-form-note">{Object.keys(problems).length > 0 ? `Not ${editing ? 'changed' : 'created'} yet. Fix the marked fields first.` : ''}</span>
         </div>
@@ -195,7 +196,7 @@ export function DeleteDiscrete({ project, bus, id, onDelete, onCancel }: { proje
           </>
         )}
         <div className="row" style={{ marginTop: 12 }}>
-          {!blocked && <button type="button" className="btn danger" onClick={onDelete}>Delete</button>}
+          {!blocked && <Editing><button type="button" className="btn danger" onClick={onDelete}>Delete</button></Editing>}
           <button type="button" className="btn" onClick={onCancel} autoFocus>{blocked ? 'Close' : 'Cancel'}</button>
         </div>
       </div>

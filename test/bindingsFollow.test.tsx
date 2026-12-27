@@ -192,9 +192,12 @@ describe('replacing an LRU', () => {
   });
 });
 
+/** A source can be chosen only where it arrives (#311), and Air data 1 takes it at CAN1 only. */
+const wired = (p: Project): Project => ({ ...p, devices: p.devices.map((d) => (d.id === 'FCC-1' ? { ...d, ports: d.ports.map((x) => (x.name === 'CAN1' ? { ...x, bus: 'CAN-C' } : x)) } : d)) });
+
 describe('giving an input another source', () => {
   it('sets the names aside, says so before it is done, and moves none by itself', () => {
-    const p = bound(redundantExample(), ['FCC-1', 'FCC-2']);
+    const p = wired(bound(redundantExample(), ['FCC-1', 'FCC-2']));
     const mine = () => bindings().filter((b) => b.device === uid(now.project, 'FCC-1')).map((b) => `${b.path} ${b.subscriptionId}`);
     open(p, 'devices', 'FCC-1');
     const before = mine();
@@ -207,8 +210,8 @@ describe('giving an input another source', () => {
     press('Use this source');
     expect(mine()).toEqual(before);
     const aside = setAside(now.project);
-    // The first source on offer has no bus to this LRU, so there is no path to move to yet.
-    expect(aside.map((x) => [x.reason, x.to.length])).toEqual(before.map(() => ['source-gone', 0]));
+    // The new source arrives, so there is a path to move to. Nothing is moved without being asked.
+    expect(aside.map((x) => [x.reason, x.to.length])).toEqual(before.map(() => ['source-gone', 1]));
     act(() => now.undo());
     expect(setAside(now.project)).toEqual([]);
   });

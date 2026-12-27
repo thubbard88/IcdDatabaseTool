@@ -32,7 +32,7 @@ export function openText({ name, place }: Loose, target: string): string {
   return [
     choices.length ? `${name} of ${target} is not assigned to a path, and could be for ${choices.join(' or ')}.` : `${name} of ${target} is not assigned to a path, and no frame or channel brings the signal there.`,
     ...missing.map((x) => `It may be for ${whereText(x)}, which does not work: ${x.reason}`),
-    choices.length ? 'Assign it.' : missing.length ? 'Correct the wiring.' : 'Put the signal in a frame, in Routing.',
+    choices.length ? 'Assign it.' : missing.length ? 'Correct the wiring.' : 'Put the signal in a frame, in Messages.',
   ].join(' ');
 }
 

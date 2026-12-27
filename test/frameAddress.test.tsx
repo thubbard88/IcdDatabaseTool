@@ -39,7 +39,7 @@ function Spy() {
 }
 function open(p: Project) {
   render(<ProjectProvider initial={p}><Spy /><Messages param={newest(p).messageId} target={{ realization: newest(p).id }} /></ProjectProvider>);
-  return screen.getByRole('textbox', { name: new RegExp(`ID on the bus of .*${frameOf(p).id}`) }) as HTMLInputElement;
+  return screen.getByRole('textbox', { name: new RegExp(`Frame ID of .*${frameOf(p).id}`) }) as HTMLInputElement;
 }
 const type = (box: HTMLInputElement, value: string) => {
   fireEvent.change(box, { target: { value } });
@@ -128,7 +128,7 @@ describe('labels saved before', () => {
     expect(others).toEqual([]);
     expect(found.level).toBe('Error');
     expect(found.text).toMatch(text);
-    expect(found.text).toMatch(/Type the right label, in octal, in ID on the bus\.$/);
+    expect(found.text).toMatch(/Type the right label, in octal, in Frame ID\.$/);
     // Nothing states a label that is in doubt, and the header leaves the frame out.
     expect(frameLabel(bus, f)).toBeUndefined();
     expect(frameAddress(bus, f)).toBeUndefined();

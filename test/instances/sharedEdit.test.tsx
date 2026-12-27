@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DefinitionPage } from '../../src/webview/components/instances/DefinitionPage';
+import { InstallationValues } from '../../src/webview/components/instances/InstallationValues';
+import { useState } from 'react';
 import { toInstances } from '../../src/webview/lib/instances/form';
 import { release } from '../../src/webview/lib/instances/revisions';
 import { isShared } from '../../src/webview/lib/instances/sharedChange';
@@ -22,7 +24,15 @@ function Host({ d, messageId }: { d: InstanceDesign; messageId?: string }) {
   const local = useLocalView(d);
   // Each run is one step that Undo takes back.
   view = { ...local, run: (edit) => { const x = local.run(edit); if (!x.problems.length) steps.push(x.design); return x; } };
-  return <DefinitionPage view={view} definition={view.design.definitions[0]} messageId={messageId} />;
+  // The values of one LRU are set on its page (issue 307), with the same form. The buttons stand in for that page.
+  const [own, setOwn] = useState<string>();
+  return (
+    <>
+      <DefinitionPage view={view} definition={view.design.definitions[0]} messageId={messageId} />
+      {view.design.messages.map((m) => <button key={m.id} type="button" onClick={() => setOwn(m.id)}>Values of {view.design.devices.find((x) => x.id === m.publisher)?.name} on its page</button>)}
+      {own && <InstallationValues view={view} messageId={own} onClose={() => setOwn(undefined)} />}
+    </>
+  );
 }
 const open = (d: InstanceDesign, messageId?: string) => { steps = []; return render(<ProjectProvider initial={sampleProject()}><Host d={d} messageId={messageId} /></ProjectProvider>); };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
@@ -33,7 +43,7 @@ const working = () => threeAdcs({ released: false });
 function withOwn() {
   const s = working();
   open(s.d);
-  press('Set ID or rate for ADC-L only');
+  press('Values of ADC-L on its page');
   type('Frame ID', '0x190');
   fireEvent.click(within(screen.getByRole('form', { name: 'Set for ADC-L' })).getByRole('button', { name: 'Set for ADC-L' }));
   return s;
@@ -73,6 +83,7 @@ describe('an edit for all', () => {
   });
   it('keeps an ID that one LRU has set', () => {
     withOwn();
+    press('Close');
     press('Edit for all 3');
     type('Frame ID', '0x18E');
     press('Preview the change');
@@ -102,6 +113,16 @@ describe('an edit for all', () => {
 });
 
 describe('a value set for one LRU', () => {
+  it('is set on the page of the LRU, and the definition page only leads there', () => {
+    open(working().d);
+    expect(screen.getByRole('link', { name: 'Set ID or rate on ADC-L' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Set ID or rate for/ })).toBeNull();
+  });
+  it('cannot be begun where nothing can be set, and the button says why', () => {
+    open(threeAdcs({ released: false, configurable: [] }).d);
+    expect((screen.getByRole('button', { name: 'Set ID or rate for ADC-L only' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getAllByText('Its description does not permit this.')).toHaveLength(3);
+  });
   it('changes that one, says where each value is from, and has a way back', () => {
     withOwn();
     expect(cells('Installations').map((r) => r[3])).toEqual(['0x190 set here', '0x18F from 1.2', '0x18F from 1.2']);
@@ -115,7 +136,7 @@ describe('a value set for one LRU', () => {
     const s = threeAdcs({ released: false, shared: true });
     s.d.realizations[1].frames[0].address = '0x190';
     open(s.d);
-    press('Set ID or rate for ADC-L only');
+    press('Values of ADC-L on its page');
     type('Frame ID', '0x190');
     expect(screen.getByText(/^0x190 of ADC-L.AirData_Status is already used on CAN-A, by ADC-C.AirData_Status/)).toBeTruthy();
     type('Frame ID', '0x192');
@@ -124,14 +145,14 @@ describe('a value set for one LRU', () => {
   });
   it('shows the load of its bus before and after another rate', () => {
     open(threeAdcs({ released: false, configurable: ['rate'] }).d);
-    press('Set ID or rate for ADC-C only');
+    press('Values of ADC-C on its page');
     type('Rate (Hz)', '100');
     expect(screen.getByText('The load of CAN-B goes from 1.4% to 2.7%.')).toBeTruthy();
     expect(screen.queryByText(/The load of CAN-A/)).toBeNull();
   });
   it('is not offered where the interface does not permit it', () => {
     open(working().d);
-    press('Set ID or rate for ADC-L only');
+    press('Values of ADC-L on its page');
     const form = within(screen.getByRole('form', { name: 'Set for ADC-L' }));
     expect(form.getByRole('group', { name: 'AirData_Status on CAN-A' })).toBeTruthy();
     expect(form.queryByLabelText('Rate (Hz)')).toBeNull();

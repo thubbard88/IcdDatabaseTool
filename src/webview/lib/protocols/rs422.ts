@@ -49,6 +49,7 @@ export const rs422: CompleteEntry = {
   kind: (bus) => (bus.bitRate ? `RS-422, ${bus.bitRate} baud` : 'RS-422'),
   conflict: undefined,
   address: numberAddress('frame ID', '0x0001'),
+  framing: true,
   payload: { limit: () => none('RS-422 is a stream of bytes and sets no largest frame.') },
   wire: (bus, f) => {
     const each = { bytes: f.payloadBytes ?? 0, bits: byteTime(bus) };

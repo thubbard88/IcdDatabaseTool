@@ -147,6 +147,8 @@ export interface DeviceType {
   ports: PortType[];
   /** What library packages call it. */
   libraryIds?: string[];
+  /** Why its ports were changed while a released specification was in use on it. */
+  portChanges?: { text: string; reason: string }[];
 }
 
 export interface Port {
@@ -186,6 +188,8 @@ export interface Device {
   interfaceRevision?: string;
   /** Which of several alike it is. For people only. */
   redundancy?: { group: string; channel: string };
+  /** The frame ID that this unit is strapped to. `input` is an InterfaceInput.id whose input says that each unit has its own. */
+  strapped?: { input: string; address: string }[];
   supplier?: string;
   hardwarePart?: string;
   softwarePart?: string;

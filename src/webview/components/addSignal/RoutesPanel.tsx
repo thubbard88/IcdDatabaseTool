@@ -33,13 +33,16 @@ export function RoutesPanel({ publisher, check, hardware, problems, caller, onCh
   const { project, opening, source } = useProject();
   const choose = (r: ReceiverRoute, bus: string, on: boolean) => onChoose(r.receiver, on ? [...new Set([...r.chosen, bus])] : r.chosen.filter((b) => b !== bus));
   const open = check.routes.filter((r) => r.result !== 'Compatible').length;
+  const barred = check.routes.filter((r) => r.barred !== undefined).length;
+  const note = [open ? `${check.routes.length - open} of ${check.routes.length} compatible` : barred ? 'Every route is compatible' : 'All compatible, nothing to set up', ...(barred ? [`${barred} cannot be ${barred === 1 ? 'a receiver' : 'receivers'}`] : [])].join(', ');
   return (
-    <Panel title={`From ${publisher} to each receiver`} note={open ? `${check.routes.length - open} of ${check.routes.length} compatible` : 'All compatible, nothing to set up'}>
+    <Panel title={`From ${publisher} to each receiver`} note={note}>
       {check.routes.map((r) => {
         const errors = r.result === 'Compatible' ? problemOf(problems, `route-${r.receiver}`) : [];
         return (
           <section key={r.receiver} className="as-route" aria-label={`Route to ${r.receiver}`} id={controlId(`route-${r.receiver}`)} tabIndex={-1}>
-            <div className="as-route-head"><h3>{publisher} to {r.receiver}</h3><span className={`badge ${TONE[r.result]}`}>{r.result}</span></div>
+            <div className="as-route-head"><h3>{publisher} to {r.receiver}</h3><span className={`badge ${TONE[r.result]}`}>{r.result}</span>{r.barred !== undefined && <span className="badge error">Cannot be a receiver</span>}</div>
+            {r.barred !== undefined && <p className="as-error">{r.barred} The rest can go on. {r.receiver} is then left out.</p>}
             {r.options.length > 0 && (
               <fieldset>
                 <legend>Send it on</legend>

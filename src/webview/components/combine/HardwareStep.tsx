@@ -31,7 +31,7 @@ export function HardwareStep({ d, draft, edit, problems }: StepProps) {
             ))}
           </div>
         )}
-        {type === NEW_TYPE && <p className="as-hint as-gap">It gets the ports of {model}. Direction and rates are not known from the wiring, and stay open until you enter them under LRU types.</p>}
+        {type === NEW_TYPE && <p className="as-hint as-gap">It gets the ports of {model}. Direction and rates are not known from the wiring, and stay open until you enter them under Descriptions.</p>}
       </Panel>
       {waiting.map((device) => (
         <Panel key={device.id} title={`Ports of ${deviceName(d, device.id)}`}>

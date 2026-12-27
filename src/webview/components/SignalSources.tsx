@@ -16,11 +16,11 @@ export function SignalSources({ signal, sources }: { signal: Signal; sources: Ca
               const buses = [...new Set([...places.map((x) => x.realization), ...without].filter((r) => !r.example).map((r) => r.bus))];
               return (
                 <tr key={m.id}>
-                  <th scope="row">{publishers.length ? publishers.map((d) => <div key={d}><Go to="devices" param={d}>{d}</Go></div>) : <span className="error">No publisher</span>}</th>
-                  <td><Go to="messages" param={m.id}>{m.name}</Go><div><Id>{m.id}</Id></div><div className="muted">{buses.length ? `on ${list(buses)}` : <span className="warn">Not on a bus</span>}</div></td>
+                  <th scope="row">{publishers.length ? publishers.map((d) => <div key={d}><Go to="devices" param={d} className="whole">{d}</Go></div>) : <span className="error">No publisher</span>}</th>
+                  <td><Go to="messages" param={m.id}>{m.name}</Go><div><Id>{m.id}</Id></div><div className="muted whole">{buses.length ? `on ${list(buses)}` : <span className="warn">Not on a bus</span>}</div></td>
                   <td>
                     {subscribers.length === 0 && <span className="warn">No receiver</span>}
-                    {subscribers.map((d) => <div key={d}><Go to="devices" param={d}>{d}</Go>{lost.includes(d) && <> <span className="error">not delivered</span></>}</div>)}
+                    <div className="sig-receivers">{subscribers.map((d) => <div key={d}><Go to="devices" param={d} className="whole">{d}</Go>{lost.includes(d) && <> <span className="error">not delivered</span></>}</div>)}</div>
                   </td>
                 </tr>
               );

@@ -124,7 +124,7 @@ describe('from Health', () => {
     press(/^Next: .* to RX-2 on CAN-A, late/);
     expect(title()).toBe('Find out why');
     expect(fixGuide.current()!.draft.ref).toEqual(LATE);
-    press('Cancel draft');
+    press('Discard draft');
     expect(place()).toMatchObject({ screen: 'health', param: 'latency', target: { verdict: 'Failed' } });
   });
 
@@ -163,7 +163,7 @@ describe('the draft', () => {
     press(START); toReview();
     press('Back'); press('Back');
     expect(value(READS)).toBe('100');
-    press('Cancel draft'); press('Discard the draft');
+    press('Discard draft'); press('Discard draft');
     expect(place()).toMatchObject({ screen: 'timing', param: CAS, target: LATE });
     expect(now.project).toBe(p);
   });

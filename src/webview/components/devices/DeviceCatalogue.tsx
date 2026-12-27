@@ -1,7 +1,7 @@
-import { memo, useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { Fragment, memo, useCallback, useDeferredValue, useMemo } from 'react';
 import type { Finding } from '../../lib/checks';
-import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows, passes, type DeviceFilter, type DeviceGroup, type DeviceRow, type DeviceSort, type DeviceView } from '../../lib/deviceCatalogue';
-import { Go, select, type Target } from '../../lib/router';
+import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows, groupBy, passes, type DeviceFilter, type DeviceGroup, type DeviceRow, type DeviceSort, type DeviceView } from '../../lib/deviceCatalogue';
+import { Go, select } from '../../lib/router';
 import { deviceById, plural } from '../../lib/routing';
 import { calledWithSource } from '../../lib/sources';
 import { AnalysisNote, useAnalysis } from '../../model/analysis';
@@ -10,11 +10,9 @@ import type { Message } from '../../model/types';
 import { CatalogueToolbar, GroupRows, SortHeader } from '../CatalogueControls';
 import { Unlisted } from '../inspector/parts';
 import { rowProps, useRows } from '../inspector/rows';
-import { TypePanel, type TypeDraft } from '../interfaces/TypePanel';
 import { ChipGroup, Panel } from '../ui';
-import { useArrival } from '../useArrival';
 
-const GROUPS: { value: DeviceGroup; label: string }[] = [{ value: 'none', label: 'No grouping' }, { value: 'type', label: 'LRU type' }, { value: 'bus', label: 'Bus' }];
+const GROUPS: { value: DeviceGroup; label: string }[] = [{ value: 'subsystem', label: 'Subsystem' }, { value: 'none', label: 'No grouping' }, { value: 'type', label: 'LRU type' }, { value: 'bus', label: 'Bus' }];
 const FILTERS: { value: DeviceFilter; label: string }[] = [
   { value: 'all', label: 'All' }, { value: 'problems', label: 'With problems' }, { value: 'unsampled', label: 'No sampling rate' }, { value: 'unconnected', label: 'Not connected' },
 ];
@@ -31,25 +29,22 @@ const COLUMNS: { key: DeviceSort; label: string; width: string }[] = [
 /** Buses named in a row. The rest are counted, so that one device does not take half the screen. */
 const NAMED = 4;
 
-/** Every device in one table, with the LRU types behind a button of the page. */
-export function DeviceCatalogue({ view, onView, showTypes, typeId, arrived, selected: name }: {
-  view: DeviceView; onView: (v: DeviceView) => void; showTypes: boolean;
-  /** Type that opens for editing. */
-  typeId?: string;
-  /** The link that asked for the LRU types. */
-  arrived?: Target;
+/** Every device in one table. */
+export function DeviceCatalogue({ view, onView, selected: name }: {
+  view: DeviceView; onView: (v: DeviceView) => void;
   /** Name or permanent ID of the one whose properties are shown. */
   selected?: string;
 }) {
   const { project } = useProject();
-  const types = useArrival<HTMLDivElement>(arrived, !!arrived);
   const { results } = useAnalysis();
-  const [draft, setDraft] = useState<TypeDraft | undefined>(() => { const type = project.deviceTypes?.find((t) => t.id === typeId); return type && { type }; });
   const rows = useMemo(() => deviceRows(project, results?.report.findings ?? []), [project, results]);
   // Typing stays quick with a long list: the box follows the keys and the list catches up.
   const search = useDeferredValue(view.search);
-  const { filter, group, sort, descending } = view;
-  const groups = useMemo(() => arrangeDevices(rows, { search, filter, group, sort, descending }, project.buses.map((b) => b.name)), [rows, search, filter, group, sort, descending, project]);
+  const { filter, sort, descending } = view;
+  const group = groupBy(rows, view.group);
+  // Offered only where it would group something.
+  const groupable = groupBy(rows, 'subsystem') === 'subsystem';
+  const groups = useMemo(() => arrangeDevices(rows, { search, filter, group, sort, descending }, project.buses.map((b) => b.name), project.subsystems.map((s) => s.name)), [rows, search, filter, group, sort, descending, project]);
   const shown = useMemo(() => new Set(groups.flatMap((g) => g.rows)).size, [groups]);
   const filters = useMemo(() => FILTERS.map((f) => ({ value: f.value, label: f.value === 'problems' && !results ? f.label : `${f.label} ${rows.filter((r) => passes(r, f.value)).length}` })), [rows, results]);
   const selected = name && idOf(deviceById(project, name)?.uid, name);
@@ -60,12 +55,11 @@ export function DeviceCatalogue({ view, onView, showTypes, typeId, arrived, sele
 
   return (
     <>
-      {showTypes && <div ref={types} tabIndex={-1}><TypePanel draft={draft} onDraft={setDraft} /></div>}
       <AnalysisNote />
       <Panel title="LRUs" note={<span aria-live="polite">{shown === rows.length ? plural(rows.length, 'LRU') : `${shown} of ${plural(rows.length, 'LRU')}`}</span>}>
         <CatalogueToolbar
           search={view.search} placeholder="Name, title, subsystem, type, part number, bus, message or ID" onSearch={(x) => onView({ ...view, search: x })}
-          groups={GROUPS} group={group} onGroup={(x) => onView({ ...view, group: x })}
+          groups={groupable ? GROUPS : GROUPS.slice(1)} group={group} onGroup={(x) => onView({ ...view, group: x })}
         >
           <ChipGroup label="Show" options={filters} value={filter} onChange={(x) => onView({ ...view, filter: x })} />
         </CatalogueToolbar>
@@ -73,7 +67,7 @@ export function DeviceCatalogue({ view, onView, showTypes, typeId, arrived, sele
         <div className="scroll-x" data-scroll="devices">
           <table className="t" aria-label="LRUs" style={{ minWidth: 960 }} {...list}>
             <thead>
-              <tr>{COLUMNS.map((c) => <SortHeader key={c.key} label={c.label} width={c.width} active={sort === c.key} descending={descending} onSort={() => sortBy(c.key)} />)}</tr>
+              <tr>{COLUMNS.map((c) => <SortHeader key={c.key} label={c.key === 'type' && rows.some((r) => r.description) ? 'Description, LRU type' : c.label} width={c.width} active={sort === c.key} descending={descending} onSort={() => sortBy(c.key)} />)}</tr>
             </thead>
             <tbody>
               {groups.length === 0 && (
@@ -99,8 +93,8 @@ const Row = memo(function Row({ row: r, id, place, selected, tab, known }: { row
   return (
     <tr {...rowProps(id, place, selected, tab)}>
       <th scope="row"><Go to="devices" param={d.id}>{d.id}</Go><div className="muted" style={{ fontWeight: 400 }}>{d.title}</div></th>
-      <td>{r.type ?? <span className="muted">—</span>}{r.partNumber && <div className="mono muted">{r.partNumber}</div>}</td>
-      <td>{r.buses.length ? <span title={rest > 0 ? r.buses.join(', ') : undefined}>{r.buses.slice(0, NAMED).join(', ')}{rest > 0 && <span className="muted"> and {rest} more</span>}</span> : <span className="warn">Not connected</span>}</td>
+      <td>{r.description && <div>{r.description}</div>}{r.type ? <span className={r.description ? 'muted' : undefined}>{r.type}</span> : !r.description && <span className="muted">—</span>}{r.partNumber && <div className="mono muted">{r.partNumber}</div>}</td>
+      <td>{r.buses.length ? <span title={rest > 0 ? r.buses.join(', ') : undefined}>{r.buses.slice(0, NAMED).map((b, i) => <Fragment key={b}>{i ? ', ' : ''}<span className="whole">{b}</span></Fragment>)}{rest > 0 && <span className="muted"> and {rest} more</span>}</span> : <span className="warn">Not connected</span>}</td>
       <td><Count of={r.sends} /></td>
       <td><Count of={r.receives} /></td>
       <td>{d.sampling?.rateHz ? `${d.sampling.rateHz} Hz` : r.unsampled ? <span className="warn">Not set</span> : <span className="muted" title="It receives nothing">—</span>}</td>

@@ -60,7 +60,7 @@ describe('sorting findings by decision', () => {
     expect(s.accepted).toEqual([]);
     expect(s.stale[0].decision.reason).toBe('Second build maps the rest');
     expect(s.open.map((f) => f.id)).toContain('unmapped:FCC-A');
-    expect(tally(s)).toMatchObject({ warnings: 11, reopened: 1, accepted: 0 });
+    expect(tally(s)).toMatchObject({ warnings: 16, reopened: 1, accepted: 0 });
     expect(sorted({ ...mapped, mappings: p.mappings }).accepted).toHaveLength(1);
   });
 
@@ -161,7 +161,7 @@ describe('on screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
     fireEvent.click(screen.getByRole('button', { name: /^Discard \d+ unsaved edit/ }));
     expect(acceptedHere()).toBe('');
-    expect(screen.getByRole('button', { name: 'Warnings 11' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Warnings 16' })).toBeTruthy();
   });
 
   it('offers no way to accept an error, and withdraws an accepted warning', () => {
@@ -169,10 +169,10 @@ describe('on screen', () => {
     render(<ProjectProvider initial={sampleProject()}><Shell /></ProjectProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Errors 3' }));
     expect(screen.queryByRole('button', { name: /Accept warning/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'All 15' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All 20' }));
     acceptLone();
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw the decision on RS422-M1' }));
-    expect(screen.getByRole('button', { name: 'Warnings 11' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Warnings 16' })).toBeTruthy();
   });
 
   it('shows the earlier reason on a reopened warning', () => {
@@ -180,7 +180,7 @@ describe('on screen', () => {
     let edit: (f: (p: Project) => Project) => void = () => {};
     const Grab = () => { edit = useProject().update; return null; };
     render(<ProjectProvider initial={accept(sampleProject(), 'unmapped:FCC-A', 'Second build')}><Grab /><Shell /></ProjectProvider>);
-    expect(screen.getByRole('button', { name: 'Warnings 10' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Warnings 15' })).toBeTruthy();
     act(() => edit((p) => ({ ...p, mappings: p.mappings.slice(1) })));
     const row = screen.getByRole('button', { name: 'Accept warning for FCC-A' }).closest('tr')!;
     expect(row.textContent).toMatch(/Reopened.*Second build \(someone, 2026-05-06\)/);

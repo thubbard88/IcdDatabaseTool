@@ -1,11 +1,12 @@
 import type { Bus } from '../../model/types';
-import { addressWords } from '../protocols';
+import { asBus } from '../eligibility';
+import { addressProblem, addressWords, valueOf } from '../protocols';
 import { edit } from './edit';
 import { isOnItsBus } from './inputPorts';
 import { moveFrames } from './settle';
 import { subscriptionProblems } from './subscriptions';
 import type { Edited, InstanceDesign, InstalledDevice, InterfaceInput, InterfaceOutput, NewId, PublishedMessage, Subscription, Transmission } from './types';
-import { definitionRevision, deviceOf, effective, inputsOf, interfaceRevision, messageLabel, messageOf, outputOf, type Effective } from './values';
+import { definitionRevision, deviceOf, effective, inputsOf, interfaceRevision, messageLabel, messageOf, outputOf, type Effective, addressIn } from './values';
 
 /** What one installed LRU sends and needs, and the edits that its page offers beside those of the other files. */
 
@@ -81,10 +82,10 @@ export function shownOf(d: InstanceDesign, r: Transmission, key: 'address' | 'ra
   return out;
 }
 
-/** "Frame ID", or for transmissions on buses of several kinds "ID on the bus". */
+/** What the bus calls it, "Frame ID" or "Label", or for transmissions on buses of several kinds "ID". */
 export function addressTitle(buses: (Bus | undefined)[]): string {
   const words = new Set(buses.flatMap((b) => (b ? [addressWords(b).title] : [])));
-  return words.size === 1 ? [...words][0] : 'ID on the bus';
+  return words.size === 1 ? [...words][0] : 'ID';
 }
 
 /** Says which input reads what an LRU subscribes to already. */
@@ -94,6 +95,20 @@ export const setInput = (d: InstanceDesign, id: string, input: string): Edited =
   const problems = subscriptionProblems(next, { messageId: s.messageId, device: s.device, input }, id);
   s.input = input;
   return problems;
+});
+
+/** A label is the same for every unit, so only a bus with IDs is asked. */
+const strappedBus = (d: InstanceDesign, device: InstalledDevice | undefined) => d.buses.find((b) => device?.ports.some((p) => p.bus === b.id) && !addressWords(b).isName && addressProblem(b, '0').status !== 'none') ?? asBus('CAN');
+/** The ID that one LRU is strapped to at an input, where each has its own. Empty takes it back. */
+export const setStrapped = (d: InstanceDesign, id: string, input: string, address: string): Edited => edit(d, (next) => {
+  const device = deviceOf(next, id);
+  if (!device) return [`There is no LRU ${id}.`];
+  const text = address.trim();
+  const wrong = text ? valueOf(addressProblem(strappedBus(next, device), text)) : undefined;
+  if (wrong) return [wrong];
+  const rest = (device.strapped ?? []).filter((x) => x.input !== input);
+  const all = text ? [...rest, { input, address: text }] : rest;
+  if (all.length) device.strapped = all; else delete device.strapped;
 });
 
 /** The redundancy group and channel of an LRU. Labels only: nothing is worked out from them. */
@@ -120,8 +135,14 @@ export const setEncoding = (d: InstanceDesign, realizationId: string, encodingId
   moveFrames(next, r, to, newId, notes);
 });
 
-/** What a source is called in a list to choose from. */
-export const sourceLabel = (d: InstanceDesign, m: PublishedMessage) => `${messageLabel(d, m)} ${definitionRevision(d, m.definition)?.label ?? ''}`.trim();
+/** Whether another message is called the same, so that their names alone do not tell two sources apart. */
+export const sharesName = (d: InstanceDesign, m: PublishedMessage): boolean => d.messages.some((x) => x.id !== m.id && messageLabel(d, x) === messageLabel(d, m));
+/** What a source is called in a list to choose from. With the ID or label where another has the same name. */
+export const sourceLabel = (d: InstanceDesign, m: PublishedMessage): string => {
+  const said = `${messageLabel(d, m)} ${definitionRevision(d, m.definition)?.label ?? ''}`.trim();
+  const address = sharesName(d, m) ? addressIn(d, m.definition, m.id) : undefined;
+  return address ? `${said}, ${address}` : said;
+};
 export function encodingLabel(d: InstanceDesign, definition: string, id: string): string {
   const encodings = definitionRevision(d, definition)?.encodings ?? [];
   const at = encodings.findIndex((e) => e.id === id);

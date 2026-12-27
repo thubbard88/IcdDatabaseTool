@@ -99,3 +99,9 @@ export function analogEndFaults(e: AnalogEnd): InputFault[] {
     ...filter,
   ];
 }
+
+/** What an input of an interface states of the unit itself. */
+export const inputLimitFaults = (i: { name: string; minRateHz?: number; timeoutMs?: number; resolution?: { signalId: string; value: number }[] }): InputFault[] => [
+  ...check('minRateHz', `slowest rate of ${i.name}`, i.minRateHz, 'above zero', 'Hz'), ...check('timeoutMs', `time-out of ${i.name}`, i.timeoutMs, 'above zero', 'ms'),
+  ...(i.resolution ?? []).flatMap((x) => check(`resolution/${x.signalId}`, `step of a signal at ${i.name}`, x.value, 'above zero')),
+];

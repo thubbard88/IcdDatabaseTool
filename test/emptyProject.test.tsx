@@ -7,6 +7,7 @@ import { currentDraft, editDraft, endDraft, signalGuide } from '../src/webview/l
 import { ADD_BUS } from '../src/webview/lib/addBusSession';
 import { pathRows } from '../src/webview/lib/bindings/rows';
 import { coverage } from '../src/webview/lib/coverage';
+import { STEPS } from '../src/webview/lib/steps';
 import { emptyProject } from '../src/webview/model/empty';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
@@ -68,28 +69,40 @@ describe('an empty project', () => {
     unmount();
     for (const id of ['discretes', 'connectors', 'topology', 'routing', 'software']) {
       const { unmount: close } = open(`#/${id}`, emptyProject());
-      expect(within(start()!).getByRole('link', { name: 'LRUs' }).getAttribute('href')).toBe('#/devices');
+      expect(within(start()!).getByRole('link', { name: 'Installed LRUs' }).getAttribute('href')).toBe('#/devices');
       close();
     }
   });
 
   it('says where messages are made, on Messages and on Routing', () => {
     const { unmount } = open('#/messages', emptyProject());
-    expect(start()!.textContent).toMatch(/Create one here with Add message/);
+    expect(start()!.textContent).toMatch(/create one here with Add message/);
     expect(screen.getByRole('button', { name: 'Quick add: basics only' })).toBeTruthy();
     unmount();
     open('#/routing', emptyProject());
-    expect(within(start()!).getByRole('link', { name: 'Messages' })).toBeTruthy();
+    expect(within(start()!).getByRole('link', { name: 'Describe an LRU' })).toBeTruthy();
     // With a device there, only the messages are missing.
     act(() => store.update((p) => ({ ...p, devices: sampleProject().devices })));
-    expect(start()!.textContent).toMatch(/Create messages on Messages\.$/);
+    expect(start()!.textContent).toMatch(/Messages are entered with the LRU that sends them: Describe an LRU\.$/);
+  });
+
+  it('offers to describe an LRU first, and names the four steps', () => {
+    open('#/philosophy', emptyProject());
+    expect(within(start()!).getAllByRole('button').slice(0, 3).map((b) => b.textContent)).toEqual(['Describe an LRU', 'Use an existing description', 'Start with a signal']);
+    expect(within(within(start()!).getByRole('list', { name: 'The four steps' })).getAllByRole('listitem').map((x) => x.textContent)).toEqual(Object.values(STEPS));
+  });
+
+  it.each([['Describe an LRU', 'Start with the part and its ports'], ['Use an existing description', 'Import package']])('%s leads to Descriptions with "%s" open, and edits nothing', (action, way) => {
+    open('#/philosophy', emptyProject());
+    fireEvent.click(within(start()!).getByRole('button', { name: action }));
+    expect(screen.getByRole('heading', { name: way })).toBeTruthy();
+    expect(start()).toBeNull();
+    expect([store.dirty, store.edits]).toEqual([false, 0]);
   });
 
   it('begins with a signal from the first page, and keeps out of the way of the steps and of the draft', () => {
     open('#/philosophy', emptyProject());
-    const [first] = within(start()!).getAllByRole('button');
-    expect(first.textContent).toBe('Start with a signal');
-    fireEvent.click(first);
+    fireEvent.click(within(start()!).getByRole('button', { name: 'Start with a signal' }));
     expect(window.location.hash).toBe('#/signals/add-signal');
     expect(screen.getByRole('heading', { level: 1, name: 'Define the signal' })).toBeTruthy();
     expect(start()).toBeNull();

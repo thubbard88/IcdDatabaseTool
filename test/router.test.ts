@@ -25,7 +25,7 @@ describe('parseHash', () => {
     expect(parseHash('/checks')).toEqual({ screen: 'checks', param: undefined });
   });
   it('recognises every screen', () => {
-    expect(SCREENS).toHaveLength(18);
+    expect(SCREENS).toHaveLength(20);
     for (const s of SCREENS) expect(parseHash('#/' + s.id).screen).toBe(s.id);
   });
 });

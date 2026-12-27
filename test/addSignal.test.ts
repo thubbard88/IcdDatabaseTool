@@ -438,6 +438,8 @@ describe('review', () => {
 describe('new and existing findings', () => {
   describe('what is not judged', () => {
     const unread = (p: Project, ...ids: string[]): Project => ({ ...p, devices: p.devices.map((d) => { const { sampling: _, ...rest } = d; return ids.includes(d.id) ? rest : d; }) });
+    /** With an ID on CAN-A, which is the bus that is chosen: without one nobody receives the message (#307). */
+    const onA = (d: Draft): Draft => ({ ...d, assignments: { ...d.assignments, 'CAN-A': { ...d.assignments['CAN-A'], address: '0x190' } } });
     const viaA = (p: Project, d = logical(p)) => {
       const made = withProposals(p, { ...d, routes: { 'FCC-A': ['CAN-A'], 'FCC-B': ['CAN-A'] } });
       return { ...made, assignments: { 'CAN-A': { ...made.assignments['CAN-A'], address: '0x190' } } };
@@ -445,7 +447,7 @@ describe('new and existing findings', () => {
     it('is not new when its text only names the new signal too', () => {
       const p = unread(hardware(), 'FCC-A');
       const about = (q: Project) => runChecks(q).unassessed.find((u) => u.where === 'devices' && u.item === 'FCC-A')!.text;
-      const r = reviewOf(p, complete(p));
+      const r = reviewOf(p, onA(complete(p)));
       expect(about(p)).toMatch(/The delay of .* is incomplete/);
       expect(about(p)).not.toContain('Probe Heater Current');
       expect(about(r.candidate)).toContain('[Probe Heater Current]');
@@ -465,7 +467,7 @@ describe('new and existing findings', () => {
       const h = unread(hardware(), 'FCC-B');
       // Nothing else is sent to FCC-B, so only the new signal waits for its read rate.
       const p = { ...h, roles: Object.fromEntries(Object.entries(h.roles).map(([m, row]) => [m, { ...row, 'FCC-B': row['FCC-B'] === 'S' ? '' as const : row['FCC-B'] }])) };
-      expect(reviewOf(p, complete(p)).unassessed.filter((u) => u.where === 'devices').map((u) => u.item)).toEqual(['FCC-B']);
+      expect(reviewOf(p, onA(complete(p))).unassessed.filter((u) => u.where === 'devices').map((u) => u.item)).toEqual(['FCC-B']);
     });
     it('is new when another signal joins one that was open', () => {
       const open = (...covers: string[]) => [{ item: 'Air on CAN-A', where: 'timing' as const, text: `${covers.length} by estimate`, gap: 'R1 estimate', covers }];

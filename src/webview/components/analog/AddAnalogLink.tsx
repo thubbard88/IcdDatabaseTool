@@ -5,6 +5,7 @@ import { linkable, linkProblem, type NewLink } from '../../lib/analogEdit';
 import { messageById, publishersOf, subscribersOf } from '../../lib/routing';
 import { Panel } from '../ui';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 const KINDS = ['converter', 'direct'] as const;
 
@@ -23,7 +24,7 @@ export function AddAnalogLink({ project: p, onCreate, onCancel }: { project: Pro
   return (
     <Panel title="Add an analog link">
       <form onSubmit={submit} noValidate className="stack">
-        <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
+        <Editing><div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px' }}>
           <label className="field"><span>Message</span>
             <select autoFocus value={x.messageId} onChange={(e) => { const next = messageById(p, e.target.value); setX({ ...x, messageId: e.target.value, receivers: next ? subscribersOf(p, next).map((device) => ({ device, kind: 'converter' })) : [] }); }}>
               <option value="">Choose a message</option>
@@ -48,10 +49,10 @@ export function AddAnalogLink({ project: p, onCreate, onCancel }: { project: Pro
               );
             })}
           </fieldset>
-        )}
+        )}</Editing>
         <p className="muted" style={{ fontSize: 13 }}>Lists messages with one publisher and a signal of type float or uint. Each of those signals gets a channel.</p>
         {tried && problem && <p className="error" role="alert">{problem}</p>}
-        <div className="row"><button type="submit" className="btn primary">Create link</button><button type="button" className="btn" onClick={onCancel}>Cancel</button></div>
+        <div className="row"><Editing><button type="submit" className="btn primary">Create link</button></Editing><button type="button" className="btn" onClick={onCancel}>Cancel</button></div>
       </form>
     </Panel>
   );

@@ -7,7 +7,7 @@ import { leftOutOf, variablesAt, type LeftOut } from '../bindings/pathVariables'
 import type { SignalPath } from '../bindings/paths';
 import { byteOrderOf } from '../byteOrder';
 import { enumClash, enumEntries, namedEnum, sameEnum } from '../codeEnums';
-import { busIdent, frameCodeName, generateHeader, type Definition } from '../codegen';
+import { busIdent, frameCodeName, frameNames, generateHeader, type Definition } from '../codegen';
 import { codeSpan } from '../encoding';
 import { codeEntries } from '../frames';
 import { messageById, rolesOf, signalById } from '../lookup';
@@ -105,10 +105,10 @@ export function collect(p: Project, source: string): Part[] {
     }
   };
 
-  const frame = (part: Part, r: Realization, f: Frame) => {
+  const frame = (part: Part, r: Realization, f: Frame, names: ReturnType<typeof frameNames>) => {
     const { bus } = part;
     const layout = f.layout!;
-    const base = `${busIdent(bus.name)}_${frameCodeName(r, f, part.message?.name ?? r.messageId)}`;
+    const base = `${busIdent(bus.name)}_${names.get(f.id)?.name ?? frameCodeName(r, f, part.message?.name ?? r.messageId)}`;
     const about = `${part.title} on ${bus.name} (${f.id}). ${source}.`;
     const values: BusObject = { name: base, text: `Engineering values of ${about}`, elements: [] };
     const raw: BusObject = { name: `${base}_raw`, text: `Raw counts of ${about} The place of each on the wire is not part of this object.`, elements: [] };
@@ -174,6 +174,7 @@ export function collect(p: Project, source: string): Part[] {
     const realizations = p.realizations.filter((r) => r.bus === bus.name && !r.example);
     if (!realizations.length) continue;
     const header = generateHeader(p, bus.name, 'c', 'values');
+    const names = frameNames(p, bus.name);
     const definitions = new Map<string, Definition[]>();
     for (const d of header.definitions) definitions.set(d.realizationId, [...(definitions.get(d.realizationId) ?? []), d]);
     for (const r of realizations) {
@@ -198,7 +199,7 @@ export function collect(p: Project, source: string): Part[] {
         const about = mine.filter((d) => d.frameId === f.id);
         const part = start(f.id, about[0]?.title ?? (message ? messageText(p, message) : r.messageId), about);
         part.frame = f;
-        if (!part.notes.length) { frame(part, r, f); checkNames(part); }
+        if (!part.notes.length) { frame(part, r, f, names); checkNames(part); }
       }
     }
   }

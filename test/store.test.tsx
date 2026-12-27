@@ -338,7 +338,7 @@ describe('store inside the extension', () => {
     render(<ProjectProvider><Shell /></ProjectProvider>);
     fromHost({ type: 'project', project: sampleProject(), folder: '/data/icd' });
     fromHost({ type: 'navigate', screen: 'buses', param: 'A429-TX3' });
-    expect(screen.getByRole('link', { name: 'Buses', current: 'page' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Connections', current: 'page' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: /A429-TX3/ })).toBeTruthy();
     fromHost({ type: 'navigate', screen: 'messages', param: 'ICD-MSG-0142', target: { realization: 'ICD-PHY-0302' } });
     expect(screen.getAllByRole('link', { name: 'Messages', current: 'page' })[0]).toBeTruthy();

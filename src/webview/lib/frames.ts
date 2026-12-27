@@ -1,12 +1,15 @@
-import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
+import { neededOn, ownWords } from './expected/limits';
+import type { Bus, Frame, Project, Realization, Signal } from '../model/types';
 import { channelsOf } from './analogPolicy';
 import { setFrame } from './designEdits';
 import { rateEnough } from './endToEndDelay';
+import { frameAddress, frameLabel, layoutSignals, wordOn } from './onWire';
 import { addressChange, addressesClash, addressProblem as problemOn, addressWords, carriesChannels, carriesFrames, frameId, payloadRule, scheduleRule, valueOf, type ScheduleId } from './protocols';
 import { extendedBus } from './protocols/can';
 import { numberAddress } from './protocols/read';
 import { busByName, list, messageById, signalById } from './routing';
 
+export { codeEntries, frameAddress, frameLabel, frameName, layoutSignals, placeOf, wordOn } from './onWire';
 export { parseLabel } from './protocols/arinc429';
 export { MAX_STANDARD_ID } from './protocols/can';
 export { parseAddress } from './protocols/read';
@@ -20,11 +23,6 @@ export interface Membership {
   ambiguous?: boolean;
 }
 
-export const layoutSignals = (l: Layout | undefined): string[] =>
-  [...new Set(l?.fields.flatMap((f) => [f.signalId, ...codeEntries(f).map((c) => c.signalId)].filter((x): x is string => !!x)) ?? [])];
-
-export const codeEntries = (f: LayoutField): CodeField[] => (f.code === undefined ? [] : Array.isArray(f.code) ? f.code : [f.code]);
-
 /** Explicit membership first; an only frame carries the whole message; otherwise what its layout shows. */
 export function frameSignals(p: Project, r: Realization, f: Frame): Membership {
   if (f.signalIds) return { signalIds: f.signalIds };
@@ -32,41 +30,14 @@ export function frameSignals(p: Project, r: Realization, f: Frame): Membership {
   return f.layout ? { signalIds: layoutSignals(f.layout) } : { signalIds: [], ambiguous: true };
 }
 
-/** Where one signal sits in a layout, and its entry in generated code. */
-export function placeOf(l: Layout | undefined, signalId: string): { field: LayoutField; code?: CodeField } | undefined {
-  for (const field of l?.fields ?? []) {
-    const entries = codeEntries(field);
-    const own = entries.find((c) => c.signalId === signalId);
-    if (own) return { field, code: own };
-    if (field.signalId === signalId) return { field, code: entries.find((c) => c.signalId === undefined) };
-  }
-  return undefined;
-}
-
-/** What to call a frame: its ARINC 429 label, or its short name. Undefined when it has none, or the label is in doubt. */
-export const frameLabel = (bus: Bus | undefined, f: Frame): string | undefined => frameId(bus, f).name;
-
 /** What one frame is called on a bus: a word on ARINC 429, a channel on an analog link. */
 export const frameWord = (bus: Pick<Bus, 'protocol'> | undefined): string => (!bus ? 'frame' : carriesChannels(bus) ? 'channel' : valueOf(scheduleRule(bus.protocol))?.unit ?? 'frame');
-
-/** "label 206", "Frame 2", or "" for an only frame with no name. */
-export function frameName(bus: Bus | undefined, f: Frame): string {
-  const label = frameLabel(bus, f);
-  const words = addressWords(bus);
-  return label ? (words.isName ? `${words.noun} ${label}` : label) : '';
-}
-
-/** The address as text. An A429 label is its own address, written as a C octal literal: 0206. */
-export const frameAddress = (bus: Bus | undefined, f: Frame): string | undefined => frameId(bus, f).text;
 
 /** Why a stored label cannot be relied on. Only ARINC 429 frames can have this. */
 export const labelDoubt = (bus: Bus | undefined, f: Frame): string | undefined => frameId(bus, f).doubt;
 
 /** Why a frame cannot be sent under the ID it has, or undefined when it can. */
 export const frameProblem = (bus: Bus | undefined, f: Frame): string | undefined => labelDoubt(bus, f) ?? addressProblem(bus, frameAddress(bus, f));
-
-/** A frame as the word schedule of its bus reads it. Nothing for a protocol that lists no words. */
-export const wordOn = (bus: Bus, f: Frame): ScheduleId | undefined => valueOf(scheduleRule(bus.protocol))?.idOf(f);
 
 /**
  * The other source, where one of two words records SDI 00 and the other something else. 00 can mean all receivers, or a
@@ -129,6 +100,8 @@ export interface RateNote {
   text: string;
   /** False when a signal is sent slower than it needs. */
   ok: boolean;
+  /** True when a signal states no rate that it needs, so that nobody can tell. */
+  open?: true;
 }
 
 /** How the transmitted rates compare with what the signals need, from the data as it is now. */
@@ -136,19 +109,23 @@ export function rateNote(p: Project, r: Realization): RateNote | undefined {
   if (r.example) return r.rateNote ? { text: r.rateNote, ok: true } : undefined;
   const slow: string[] = [];
   const fast: string[] = [];
+  const unrequired = new Set<string>();
   let compared = 0;
+  const needs = neededOn(p, r);
   for (const f of r.frames) {
-    for (const s of frameSignals(p, r, f).signalIds.map((id) => signalById(p, id)).filter((x): x is Signal => !!x)) {
+    for (const { s, by } of frameSignals(p, r, f).signalIds.map((id) => signalById(p, id)).filter((x): x is Signal => !!x).map(needs).map((x) => ({ s: x.signal, by: x.rateBy }))) {
+      if (!s.onChange && s.rateHz === undefined) unrequired.add(s.name);
       if (s.onChange || !s.rateHz) continue;
       compared += 1;
-      if (f.rateHz < s.rateHz) slow.push(`${s.name} is sent at ${hz(f.rateHz)} but needs ${hz(s.rateHz)}`);
+      if (f.rateHz < s.rateHz) slow.push(`${s.name} is sent at ${hz(f.rateHz)}, slower than the ${hz(s.rateHz)} ${by.length ? ownWords(by) : 'it needs'}`);
       else {
         const enough = rateEnough(s, s.rateHz);
         if (f.rateHz > enough) fast.push(`${s.name} ${Number((f.rateHz / enough).toPrecision(3))}×`);
       }
     }
   }
-  if (slow.length) return { ok: false, text: `${slow.join('; ')}.` };
-  if (!compared) return undefined;
-  return { ok: true, text: `Meets the update rate of ${compared === 1 ? 'its signal' : `all ${compared} periodic signals`}.${fast.length ? ` Sent faster than required: ${list(fast)}.` : ''} The specified delay is checked on Checks and Timing.` };
+  const open = unrequired.size ? `No required rate is stated for ${list([...unrequired])}, so ${unrequired.size === 1 ? 'its rate is' : 'their rates are'} not compared.` : '';
+  if (slow.length) return { ok: false, text: [`${slow.join('; ')}.`, open].filter(Boolean).join(' ') };
+  if (!compared) return open ? { ok: true, open: true, text: open } : undefined;
+  return { ok: true, ...(open ? { open: true } : {}), text: `${open ? `${open} Meets the update rate of ${compared === 1 ? 'the other signal' : `the ${compared} others`}` : `Meets the update rate of ${compared === 1 ? 'its signal' : `all ${compared} periodic signals`}`}.${fast.length ? ` Sent faster than required: ${list(fast)}.` : ''} The specified delay is checked on Checks and Timing.` };
 }

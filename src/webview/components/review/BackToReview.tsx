@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { sortFindings } from '../../lib/dispositions';
 import { outcomeOf, useReview, type Outcome } from '../../lib/review';
-import { navigate, type Route } from '../../lib/router';
+import { navigate, travel, useReturn, type Route } from '../../lib/router';
 import { missingParts, type MissingPart } from '../../lib/targets';
 import { AnalysisNote, useAnalysis } from '../../model/analysis';
 import { useProject } from '../../model/store';
@@ -10,9 +10,12 @@ import { Page, PageHead } from '../ui';
 /** Goes to the list and, if the way here was not through it, says which finding to show there. */
 function useBack(finding: string): () => void {
   const [review, change] = useReview();
+  const back = useReturn();
   return () => {
     if (review.opened?.finding !== finding) change({ opened: { finding, item: finding, order: [] } });
-    navigate('checks');
+    // The list as it was left, where the way here started on it.
+    if (back?.route.screen === 'checks') travel(back.to);
+    else navigate('checks');
   };
 }
 

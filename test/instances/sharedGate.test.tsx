@@ -56,7 +56,7 @@ describe('an edit of a definition that others share', () => {
   it('is not made when it was not meant', () => {
     const p = open(threeAdcs({ released: false }).d);
     edit(faster);
-    press('Do not change');
+    press('Back');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect([store.project, store.edits]).toEqual([p, 0]);
   });

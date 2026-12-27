@@ -161,7 +161,7 @@ describe('sampling on screen', () => {
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Boxcar average' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     expect(screen.getByText('Added by this project')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('link', { name: 'LRUs' })[0]);
+    fireEvent.click(screen.getAllByRole('link', { name: 'Installed LRUs' })[0]);
     fireEvent.click(screen.getByRole('link', { name: 'FCC-A' }));
     expect(within(screen.getByLabelText('Sampling method')).getByRole('option', { name: 'Boxcar average' })).toBeTruthy();
   });

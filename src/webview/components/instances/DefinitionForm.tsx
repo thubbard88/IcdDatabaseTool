@@ -6,9 +6,10 @@ import type { InstanceView } from '../../lib/instances/view';
 import '../frame/frameSettings.css';
 import { SharedEdit } from './SharedEdit';
 import { useChanged, useUnapplied } from '../Unapplied';
+import { Editing } from '../readOnly/Editing';
 
 /** What a working definition says of the message and its frames, for every LRU that sends it. Nothing changes before the preview is confirmed. */
-export function DefinitionForm({ view, revision: r, installations: n, onDone, onClose }: { view: InstanceView; revision: DefinitionRevision; installations: number; onDone: (text: string) => void; onClose: () => void }) {
+export function DefinitionForm({ view, revision: r, installations: n, arrive, onDone, onClose }: { view: InstanceView; revision: DefinitionRevision; installations: number; /** The key of the box that a link was about. */ arrive?: string; onDone: (text: string) => void; onClose: () => void }) {
   const d = view.design;
   const uid = useId();
   const [typed, setTyped] = useState<DefinitionText>(() => definitionText(d, r));
@@ -23,7 +24,7 @@ export function DefinitionForm({ view, revision: r, installations: n, onDone, on
     <div className="field frame-setting">
       <label className="field">
         <span>{label}</span>
-        <input type="text" autoComplete="off" autoFocus={first} value={value} aria-invalid={!!plan.problems[key]} aria-describedby={plan.problems[key] ? uid + key : undefined} onChange={(e) => set(e.target.value)} />
+        <input type="text" autoComplete="off" autoFocus={arrive ? key === arrive : first} value={value} aria-invalid={!!plan.problems[key]} aria-describedby={plan.problems[key] ? uid + key : undefined} onChange={(e) => set(e.target.value)} />
       </label>
       {plan.problems[key] && <span id={uid + key} className="error">{plan.problems[key]}</span>}
     </div>
@@ -32,7 +33,7 @@ export function DefinitionForm({ view, revision: r, installations: n, onDone, on
     <form className="callout stack" aria-label={`Edit ${r.name} ${r.label}`} noValidate onSubmit={go} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) onClose(); }}>
       <h3>{n > 1 ? `Edit for all ${n}` : `Edit ${r.name} ${r.label}`}</h3>
       {n > 1 && <p className="secondary">Every LRU that sends {r.name} {r.label} gets these values, but for those it has set itself.</p>}
-      <div className="frame-setting-row">{field('name', 'Name', typed.name, (name) => setTyped({ ...typed, name }), true)}</div>
+      <Editing><div className="frame-setting-row">{field('name', 'Name', typed.name, (name) => setTyped({ ...typed, name }), true)}</div>
       <label className="field"><span>Description</span><textarea rows={3} value={typed.description} onChange={(e) => setTyped({ ...typed, description: e.target.value })} /></label>
       {r.encodings.map((e, i) => {
         const { title, bus, frames } = fieldsOfEncoding(d, e, i, typed.frames);
@@ -47,9 +48,9 @@ export function DefinitionForm({ view, revision: r, installations: n, onDone, on
             {!bus && <p className="muted">No LRU sends it this way yet. Its size and jitter can be set once one does.</p>}
           </div>
         );
-      })}
+      })}</Editing>
       <div className="row">
-        <button type="submit" className="btn primary" disabled={!plan.differs || wrong}>Preview the change</button>
+        <Editing><button type="submit" className="btn primary" disabled={!plan.differs || wrong}>Preview the change</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
         <span role="status" className="muted">{wrong ? 'Fix the marked fields first.' : plan.differs ? 'Not applied yet.' : ''}</span>
       </div>

@@ -102,7 +102,7 @@ describe('Signals, Quick add', () => {
     expect(store.edits).toBe(1);
     expect(screen.getByRole('heading', { level: 1, name: '[Total Air Temp]' })).toBeTruthy();
     expect(screen.getByText('No required resolution.')).toBeTruthy();
-    expect(screen.getByText('No update rate.')).toBeTruthy();
+    expect(screen.getByText('No required rate.')).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Signal catalogue' }));
     expect(screen.getByRole('button', { name: '[Total Air Temp]' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^Undo/ }));

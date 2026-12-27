@@ -18,7 +18,7 @@ export function SettingsStep({ base, draft, edit, problems }: StepProps) {
             </Pick>
             <Text field="name" label="Name" value={draft.name} onChange={(name) => edit((d) => ({ ...d, name, named: name.trim() !== '' }))} problems={problems} hint="It can be renamed later" />
           </div>
-          <p className="as-hint as-gap">Another kind of bus is defined under Bus types on <Go to="buses">Buses</Go>. This draft is kept meanwhile.</p>
+          <p className="as-hint as-gap">Another kind of bus is defined under Bus types on <Go to="buses">Connections</Go>. This draft is kept meanwhile.</p>
         </Panel>
         <Panel title={`Settings of ${draft.protocol}`} note="The usual values, to be confirmed">
           <div className="as-form">
@@ -32,7 +32,7 @@ export function SettingsStep({ base, draft, edit, problems }: StepProps) {
       <aside className="as-side" aria-label="About the settings">
         <Panel title="What each setting does">
           <div className="stack">{settings.map((s) => <details key={s.label}><summary>{s.label}</summary><p style={{ fontSize: 13 }}>{s.help.text}</p><p className="as-hint">{s.help.changes}</p></details>)}</div>
-          <p className="as-hint as-gap">{nameOfBus(draft) || 'The bus'} will be <span className="mono">{draft.id}</span>. It is marked provisional until you clear that on Buses.</p>
+          <p className="as-hint as-gap">{nameOfBus(draft) || 'The bus'} will be <span className="mono">{draft.id}</span>. It is marked provisional until you clear that on Connections.</p>
         </Panel>
       </aside>
     </div>

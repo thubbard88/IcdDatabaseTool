@@ -4,16 +4,21 @@ import { definitionChanges, intoNewRevisions, intoWorking, inWork, labelFor, new
 import { reachOf } from '../../lib/instances/preview';
 import { deviceName } from '../../lib/instances/values';
 import type { Edited, InstanceDesign, NewId } from '../../lib/instances/types';
-import { navigate } from '../../lib/router';
+import { Go, navigate } from '../../lib/router';
 import { list } from '../../lib/routing';
 import { editRecords } from '../../lib/editRecords';
 import { useOutcome } from '../../model/analysis';
 import { Ctx, useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Problems } from './Revisions';
+import { alsoExpected, forSenderOnly } from '../../lib/expected/ownCopy';
+import { receiversAfter } from '../../lib/expected/wireChanges';
+import { trialIds } from '../../lib/instances/sharedEdit';
+import { AlsoExpected, OWN_COPY } from './AlsoExpected';
 import { changeAll, SharedReach } from './SharedEdit';
 import './instances.css';
 import { appliedAlone } from '../../lib/openEdits';
+import { Editing } from '../readOnly/Editing';
 
 /** Between the project that the screens read and the records behind it. */
 export interface RecordsOf {
@@ -23,7 +28,7 @@ export interface RecordsOf {
 }
 type Change = (p: Project) => Project;
 /** The same edit for one LRU, where its interface lets it have a value of its own. `what` is that value: "frame ID". */
-export interface OwnEdit { lru: string; what: string; change: Change }
+export interface OwnEdit { lru: string; what: string; change: Change; /** The page of the LRU sets it, so it is not set here. */ onPage?: boolean }
 /** Carries out an edit, and `then` once it is made: at once, or when it was confirmed. True when it was made at once. `own` is offered beside a new revision. */
 type Edit = (change: Change, then?: () => void, own?: OwnEdit) => boolean;
 
@@ -112,6 +117,17 @@ function Asking({ gated, held, records, update, onRevised, onClose }: { gated: E
     if (update((p) => (p === held.from ? held.to : held.change(p))) !== false) after.current = held.then;
     onClose();
   };
+  const expected = useMemo(() => (refused ? [] : alsoExpected(held.before, held.after)), [held, refused]);
+  const refuse = useMemo(() => (expected.length ? receiversAfter(held.before, forSenderOnly(() => ({ design: held.after, problems: [], notes: [] }))(held.before, trialIds()).design).refuse : []), [held, expected]);
+  const copyForSender = () => {
+    // On top of the edit, so that all that it does besides stays.
+    const change: Change = (p) => {
+      const to = p === held.from ? held.to : held.change(p);
+      return records.edit(p, forSenderOnly(() => ({ design: records.read(to), problems: [], notes: [] }))).project;
+    };
+    if (update(change) !== false) after.current = held.then;
+    onClose();
+  };
   const setOwn = (own: OwnEdit) => {
     if (update(own.change) !== false) after.current = held.then;
     onClose();
@@ -163,17 +179,19 @@ function Asking({ gated, held, records, update, onRevised, onClose }: { gated: E
               </>
             )
             : <p>Nothing was changed. What the edit changes in {names} can go into {changes.length === 1 ? 'a new revision' : 'new revisions'}: {list(changes.map((x) => `${x.before.name} ${labelFor(x)}`))}. Nothing else of the edit is made, and no LRU uses {changes.length === 1 ? 'the new revision' : 'the new revisions'} until it is moved there.{newer.length > 0 && ` ${changes.length === 1 ? 'It' : 'They'} would not have what is new in ${list(newer)}.`}</p>
-          : <SharedReach before={held.before} after={held.after} revisionIds={ids} outcome={outcome} />}
+          : <><AlsoExpected cases={expected} refuse={refuse} /><SharedReach before={held.before} after={held.after} revisionIds={ids} outcome={outcome} projects={{ from: held.from, to: held.to }} /></>}
         {refused && working.map((x) => x?.why && <p key={x.revision.id}>{x.revision.label} is in work, but cannot take the change: {x.why}. To have both in {x.revision.label}, upgrade an LRU to it, and make the change at the message of that LRU.</p>)}
         {refused && held.own && <p>The interface of {held.own.lru} lets it have its own {held.own.what}. The other LRUs then stay as they are.</p>}
         <Problems title="Nothing was changed" problems={failed} />
         <div className="row">
-          {ready && <button type="button" className="btn primary" onClick={changeWorking}>{has ? `Open ${inThere}` : `Change ${inThere}, which ${working.length === 1 ? 'is' : 'are'} in work`}</button>}
+          <Editing>{ready && <button type="button" className="btn primary" onClick={changeWorking}>{has ? `Open ${inThere}` : `Change ${inThere}, which ${working.length === 1 ? 'is' : 'are'} in work`}</button>}
           {refused
             ? <button type="button" className={ready ? 'btn' : 'btn primary'} onClick={revise}>{changes.length === 1 ? `Make revision ${labelFor(changes[0])} with this change` : 'Make new revisions with this change'}</button>
-            : <button type="button" className="btn primary" disabled={outcome.state === 'pending'} onClick={apply}>{changeAll(held.after, ids)}</button>}
-          {refused && held.own && <button type="button" className="btn" onClick={() => setOwn(held.own!)}>Set for {held.own.lru}</button>}
-          <button type="button" className="btn" onClick={onClose}>{refused ? 'Close' : 'Do not change'}</button>
+            : <>{expected.length > 0 && <button type="button" className="btn primary" onClick={copyForSender}>{OWN_COPY}</button>}<button type="button" className={expected.length ? 'btn' : 'btn primary'} disabled={outcome.state === 'pending'} onClick={apply}>{changeAll(held.after, ids)}</button></>}</Editing>
+          {refused && held.own && (held.own.onPage
+            ? <Go className="btn" to="devices" param={held.own.lru} target={{ show: 'published' }} comeBack={{ label: 'the message' }} onClick={onClose}>Set it on {held.own.lru}</Go>
+            : <Editing><button type="button" className="btn" onClick={() => setOwn(held.own!)}>Set for {held.own.lru}</button></Editing>)}
+          <button type="button" className="btn" onClick={onClose}>{refused ? 'Close' : 'Back'}</button>
         </div>
       </div>
     </dialog>

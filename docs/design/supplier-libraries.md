@@ -33,6 +33,7 @@ A JSON file, `ADC-500-air-data-1.2.icdlib.json`:
 - **Left out** are LRUs, wiring, messages as sent, subscriptions, software variables, and the reference of a retired signal to its successor.
 - **No people.** A package goes to other companies. It says when a revision was released and by which supplier, and leaves out by whom, and the owner of a signal. After an import the supplier is shown as the one who released it.
 - **Requirements** that messages and signals name, with their IDs, titles and links, are left out unless a box in the export form is ticked. The same revision with the same choice gives the same file. A package with them and one without are no conflict: what the project has stays. If both name requirements and these differ, that is a conflict, as for any other content of a released revision.
+- **The required rate, resolution, accuracy and end-to-end limit of a signal** in a package are those of the supplier's project. A new signal gets them only when **Take them for new signals as what the aircraft requires** is ticked. A signal that the project has, by library ID or by name, keeps its own. A difference in them is no conflict: the preview counts such signals and names both figures. What the unit sends stays on the frames of its definitions, and what it needs on its inputs, each with the supplier it came from. A signal has no other place for a figure that somebody states, so without the tick it is only in the file, and a package made again from this project does not have it.
 
 A subsystem is only a folder of a project, so the file has its name and not its ID.
 
@@ -77,6 +78,8 @@ Every record of the file is in one state. Any of the last three stops the import
 - Of an **LRU type** the ports have to agree in what decides routing: protocol, variant, direction, rates, capacity, shared resource. More ports in the project are no conflict.
 - **A label that is taken** by a revision of the project's own gets the supplier's name added. `origin` keeps the label of the library.
 - **A signal that replaces another** arrives beside the old one, which LRUs on the old revision still use. It is not retired by an import, and Checks does not report the two for having one name.
+
+**The preview** first names the interface revision, its release date, the revisions it was made from, and how many messages it sends and inputs it needs. Then it lists what the revision depends on, by name: message definitions, signals, LRU types, bus types and earlier revisions. An import needs no bus and no installed LRU, and makes neither.
 
 **The preview** also says what would change if the LRUs that use an older revision moved to the new one: routes, bus loads, delays, software variables, and generated headers and requirements. The upgrade review shows the same for the LRUs that are ticked.
 

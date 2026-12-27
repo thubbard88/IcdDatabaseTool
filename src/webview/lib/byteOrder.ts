@@ -1,42 +1,15 @@
-import type { Bus, CodeField, Layout, LayoutField } from '../model/types';
-import { codeSpan } from './encoding';
-import { codeEntries } from './frames';
-import { wholeWords } from './protocols';
+import type { Bus, Layout } from '../model/types';
+import { byteOrderOf, codeEntries, type ByteOrder } from './onWire';
 import { list } from './routing';
 import type { Implementation } from './signalCatalogue';
+
+export { byteOrderOf, type ByteOrder };
 
 /**
  * The byte order of a value that spans bytes, in the words each view needs.
  * Only what the layout records is stated: nothing here fills in a usual order
  * for a bus.
  */
-
-export type ByteOrder =
-  | { state: 'known'; order: 'little' | 'big'; /** Set when the place also depends on it. */ numbering?: 'lsb0' | 'msb0'; firstBit: number }
-  /** No order; an order but not how bits are numbered; or two that contradict each other. */
-  | { state: 'no-order' | 'no-numbering' | 'conflict' };
-
-/**
- * Undefined when there is nothing to state: the value is inside one byte, or
- * the bus sends whole words, as ARINC 429 does.
- *
- * A value that fills whole bytes needs only their order. Any other also needs
- * to know which end of a byte bit 0 is at. Its bits then run on from one byte
- * to the next only if both go the same way: little-endian from the least
- * significant bit, or big-endian from the most significant.
- */
-export function byteOrderOf(bus: Bus | undefined, l: Layout, f: LayoutField, c?: CodeField): ByteOrder | undefined {
-  if (wholeWords(bus)) return undefined;
-  const { start, width } = codeSpan(l, f, c ?? { name: '', value: '', raw: '' });
-  // Bounds that make no sense are reported by their own rule.
-  if (!Number.isInteger(start) || !Number.isInteger(width) || width <= 0) return undefined;
-  if (Math.floor(start / 8) === Math.floor((start + width - 1) / 8)) return undefined;
-  if (!l.byteOrder) return { state: 'no-order' };
-  if (start % 8 === 0 && width % 8 === 0) return { state: 'known', order: l.byteOrder, firstBit: l.origin };
-  if (!l.bitNumbering) return { state: 'no-numbering' };
-  if ((l.byteOrder === 'little') !== (l.bitNumbering === 'lsb0')) return { state: 'conflict' };
-  return { state: 'known', order: l.byteOrder, numbering: l.bitNumbering, firstBit: l.origin };
-}
 
 /** For the field inspector. `text` is undefined when no order is recorded. */
 export function orderDetail(o: ByteOrder | undefined): { text?: string } | undefined {

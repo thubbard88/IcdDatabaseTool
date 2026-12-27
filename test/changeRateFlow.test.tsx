@@ -152,8 +152,8 @@ describe('from a signal', () => {
     expect(value('Frame rate, Hz')).toBe('100');
     press('Back');
     expect(value('Rate, Hz')).toBe('100');
-    press('Cancel draft');
-    press('Discard the draft');
+    press('Discard draft');
+    press('Discard draft');
     expect(place()).toMatchObject({ screen: 'signals', param: CAS });
     expect(now.project).toBe(p);
     expect(rateGuide.current()).toBeUndefined();

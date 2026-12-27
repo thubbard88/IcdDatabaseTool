@@ -84,6 +84,7 @@ export const ethernet: CompleteEntry = {
     limit: (bus) => { const most = take(bus, 'MTU', mtu)!; return known({ bytes: most - headerBytes(bus), why: `one UDP datagram at an MTU of ${most}` }); },
     rests: ['Transport', 'MTU'],
   },
+  framing: true,
   wire: (bus, f) => {
     const tags = take(bus, 'VLAN', vlan);
     if (tags === undefined || take(bus, 'Transport', transport) === undefined) return unassessed(`${tags === undefined ? 'VLAN' : 'Transport'} of ${bus.name} cannot be read.`);

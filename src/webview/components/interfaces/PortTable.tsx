@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { usualFor, type PortNeed } from '../../lib/guided/hardware';
-import { parseRates, ratesText, typeProblems } from '../../lib/interfaces';
+import { parseRates, ratesProblem, ratesText, typeProblems } from '../../lib/interfaces';
 import { isKnownProtocol, protocolNames } from '../../lib/protocols';
 import type { DeviceType, PortType } from '../../model/types';
 
@@ -30,7 +30,7 @@ export function readType(head: DeviceType, rows: Row[]): { type: DeviceType; pro
   const problems: string[] = [];
   const ports = rows.map(({ port, rates, capacity }) => {
     const parsed = parseRates(rates);
-    if (!parsed) problems.push(`${port.id || 'A port'}: rates not understood. Write them like 125, 250, 500 kbit/s or High, low.`);
+    if (!parsed) problems.push(`${port.id || 'A port'}: ${ratesProblem(rates)}`);
     const most = capacity.trim() ? Number(capacity) : undefined;
     if (most !== undefined && !(Number.isInteger(most) && most > 0)) problems.push(`${port.id || 'A port'}: most messages must be a whole number above zero.`);
     const { rates: _r, capacity: _c, ...rest } = port;
@@ -79,6 +79,7 @@ export function PortTable({ rows, onRows, needs }: { rows: Row[]; onRows: (rows:
                   <td data-label="Supported rates">
                     <input style={{ width: 170 }} aria-label={`Supported rates of ${name}`} {...need('rates')} list={usual.rates.length ? `${at}rates-usual` : undefined} placeholder={example(usual.rates)} value={r.rates} onChange={(e) => setRow(r.key, (x) => ({ ...x, rates: e.target.value }))} />
                     {choices('rates', usual.rates)}{needed('rates')}
+                    {ratesProblem(r.rates) && <div className="warn port-need" role="alert">{ratesProblem(r.rates)}</div>}
                   </td>
                   <td data-label="Variant">
                     <input style={{ width: 225 }} aria-label={`Variant of ${name}`} {...need('variant')} list={usual.variants.length ? `${at}variant-usual` : undefined} placeholder={example(usual.variants)} value={r.port.variant ?? ''} onChange={(e) => setPort(r.key, { variant: e.target.value })} />

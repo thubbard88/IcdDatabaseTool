@@ -8,6 +8,7 @@ import { Findings } from './Findings';
 import { Problems } from './Revisions';
 import '../guided/guided.css';
 import './installation.css';
+import { Editing } from '../readOnly/Editing';
 
 /** What a review of LRUs that move to another revision has, whether an interface moves them or a message. */
 
@@ -84,7 +85,7 @@ export function ReviewEnd({ trial, outcome, failed, stays, apply, onApply, onCan
       )}
       <Problems title="This cannot be done" problems={failed.length ? failed : trial?.problems ?? []} />
       <div className="as-bar">
-        <button type="button" className="btn primary" disabled={!fits || waits} onClick={onApply}>{apply}</button>
+        <Editing><button type="button" className="btn primary" disabled={!fits || waits} onClick={onApply}>{apply}</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         {errors > 0 && <span className="error">{plural(errors, 'error')} open after this</span>}
       </div>

@@ -9,7 +9,8 @@ export type Got =
   | { value: Value; text: string }
   /** The file says that there is none. */
   | { none: true; text: string }
-  | { bad: string; text: string };
+  /** `figure`: a number with a unit after it, in a column that names none. */
+  | { bad: string; text: string; figure?: { n: number; unit: string } };
 
 export interface UnitOf { value: string; label: string; read: (n: number) => number; words: RegExp }
 const times = (k: number) => (n: number) => Number((n * k).toPrecision(12));
@@ -101,7 +102,7 @@ export function readCell(c: Column, cell: GridCell | undefined, unit?: string): 
       const x = typeof cell!.value === 'number' ? { n: cell!.value, rest: '' } : cell!.kind === 'yesno' ? undefined : numberIn(plain);
       if (typeof cell!.value !== 'number' && /\d,\d/.test(plain)) return bad('a comma in a number can mean two things. Write it with a point and without commas');
       if (!x) return bad('it is not a number');
-      if (!c.measure || c.measure === 'address') return percent ? bad('the file holds a percentage there') : x.rest ? bad(`${x.rest} after the number is not expected`) : checked(x.n);
+      if (!c.measure || c.measure === 'address') return percent ? bad('the file holds a percentage there') : x.rest ? { ...bad(`${x.rest} after the number is not expected`), figure: { n: x.n, unit: x.rest } } as Got : checked(x.n);
       if (percent) return c.measure === 'percent' ? checked(times(100)(x.n)) : bad('the file holds a percentage there');
       const is = x.rest ? unitNamed(c, x.rest) : unit;
       if (!is) return bad(x.rest ? `the unit ${x.rest} is not known here` : 'it has no unit');

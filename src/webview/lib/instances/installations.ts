@@ -5,6 +5,7 @@ import { codeFor, publish, settle } from './settle';
 import type { Edited, InstanceDesign, InstalledDevice, NewId, Note, Setting } from './types';
 import { configurable, definitionRevision, deviceName, deviceOf, fieldsOf, inputsOf, interfaceRevision, messageLabel, messageOf, outputOf, type SettingValues } from './values';
 import { inputIsTaken } from './decisions';
+import { acceptsMessage } from '../expected/source';
 
 /** The edits of one installation: putting an LRU in, pinning it, what it sends, where it is wired, and taking it out. */
 
@@ -77,7 +78,7 @@ export const pinInterface = (d: InstanceDesign, id: string, revisionId: string, 
   const reads = next.subscriptions.filter((s) => s.device === id && !own.inputs.some((i) => i.id === s.input));
   const waysOf = (messageId: string) => {
     const m = messageOf(next, messageId);
-    return own.inputs.filter((i) => m && i.accepts.includes(m.definition) && !inputIsTaken(next.subscriptions.filter((s) => s.device === id && s.input === i.id)));
+    return own.inputs.filter((i) => m && acceptsMessage(next, i, device, m.id) && !inputIsTaken(next.subscriptions.filter((s) => s.device === id && s.input === i.id)));
   };
   const ways = new Map(reads.map((s) => [s.id, waysOf(s.messageId)]));
   for (const s of reads) {

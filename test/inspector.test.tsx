@@ -77,7 +77,7 @@ describe('the properties of a signal', () => {
     expect(row(CAS).getAttribute('aria-current')).toBe('true');
     expect(main().getByRole('heading', { level: 1, name: 'Signal catalogue' })).toBeTruthy();
     const facts = Object.fromEntries([...document.querySelector('.inspector .facts')!.children].map((x) => [x.querySelector('dt')!.textContent!.trim(), x.querySelector('dd')!.textContent]));
-    expect(facts).toMatchObject({ 'Permanent ID': CAS, Unit: 'kt', 'Functional range': '0 to 512 kt', Accuracy: 'Not set', Rate: '50 Hz', 'Specified delay': '20 ms', 'End-to-end limit': '40 ms' });
+    expect(facts).toMatchObject({ 'Permanent ID': CAS, Unit: 'kt', 'Required range': '0 to 512 kt', Accuracy: 'Not set', 'Required rate': '50 Hz', 'Specified delay': '20 ms', 'End-to-end limit': '40 ms' });
     expect(shown().getByRole('link', { name: 'Open the signal page' }).getAttribute('href')).toBe(`#/signals/${CAS}`);
     expect((await shown().findByRole('list', { name: 'Findings about this signal' })).textContent).toMatch(/1\.3 ms past/);
   });

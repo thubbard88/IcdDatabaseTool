@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { analogPaths } from '../src/webview/lib/analogDelay';
@@ -119,7 +119,7 @@ describe('screens', () => {
     navigate('devices');
     render(<ProjectProvider initial={sampleProject()}><Shell /></ProjectProvider>);
     fireEvent.click(screen.getByRole('link', { name: 'FCC-B' }));
-    fireEvent.click(screen.getByRole('link', { name: 'LRU catalogue' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Place in the workbench' })).getByRole('link', { name: 'Installed LRUs' }));
     fireEvent.click(screen.getByRole('link', { name: 'ADC-1' }));
     expect(runChecks).toHaveBeenCalledTimes(1);
   });

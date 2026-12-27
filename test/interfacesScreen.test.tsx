@@ -85,15 +85,14 @@ describe('routing inspector', () => {
     expect(screen.getByText('Assign the message to A429-A.')).toBeTruthy();
   });
 
-  it('roles stay editable with no hardware, and set nothing but the role', () => {
+  it('makes no receiver where there is no hardware, and says why (#311)', () => {
     const p = { ...sampleProject(), devices: sampleProject().devices.map((d) => ({ ...d, ports: [] })) };
     open(p, 'routing');
     press('Edit');
-    press('EICAS no role AirData_Rates');
+    press('DCU no role AirData_Status');
     press('Receive');
-    expect(button('EICAS receives AirData_Rates, pending: no wiring carries it. Unknown')).toBeTruthy();
-    expect(store.project.roles['ICD-MSG-0143'].EICAS).toBe('S');
-    expect({ ...store.project, roles: p.roles }).toEqual(p);
+    expect(screen.getByRole('group', { name: 'The role was not set' }).textContent).toContain('DCU cannot be a receiver of AirData_Status.');
+    expect(store.project).toEqual(p);
   });
 });
 
@@ -174,7 +173,7 @@ describe('interfaces on LRUs', () => {
   it('says when the LRU does not exist, and leads to the others', () => {
     open(sampleProject(), 'devices', 'GONE');
     expect(screen.getByText(/GONE is not an LRU in this project/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('link', { name: 'LRU catalogue' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Place in the workbench' })).getByRole('link', { name: 'Installed LRUs' }));
     fireEvent.click(screen.getByRole('link', { name: 'DCU' }));
     expect(screen.getByText('DCU · ports')).toBeTruthy();
   });

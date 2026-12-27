@@ -69,7 +69,7 @@ describe('a protocol the registry does not know, or knows only by name', () => {
   };
   /** Those with a plain answer, which is one that claims nothing. */
   const PLAIN: [name: string, ask: () => unknown, answer: unknown][] = [
-    ['orderOpen', () => registry.orderOpen(bus), true], ['screenOf', () => registry.screenOf('Made up'), 'buses'], ['singleTransmitter', () => registry.singleTransmitter('Made up'), false],
+    ['orderOpen', () => registry.orderOpen(bus), true], ['screenOf', () => registry.screenOf('Made up'), 'buses'], ['singleTransmitter', () => registry.singleTransmitter('Made up'), false], ['hasFraming', () => registry.hasFraming('Made up'), false],
     ['carriesFrames', () => registry.carriesFrames(bus), true], ['carriesChannels', () => registry.carriesChannels(bus), false], ['carriesLevels', () => registry.carriesLevels(bus), false],
     ['kindText', () => registry.kindText(bus), 'Made up'], ['settingHelp', () => registry.settingHelp('Made up', 'Speed'), undefined], ['settingProblem', () => registry.settingProblem(bus, 'Speed', 'x'), undefined], ['withSetting', () => registry.withSetting(bus, 'Load limit', '40%').loadLimitPct, 40],
     ['notAssessed', () => registry.notAssessed(bus), expect.stringMatching(/Made up/)], ['limitUnread', () => registry.limitUnread(bus), []],

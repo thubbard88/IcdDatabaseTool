@@ -4,11 +4,12 @@ import { dbcGuide } from '../../lib/dbc/session';
 import type { Session } from '../../lib/guided/session';
 import type { Problem } from '../../lib/guided/steps';
 import { navigate, type Target } from '../../lib/router';
+import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../model/types';
 import { Applied, Frame, Guided } from '../guided/Guided';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
-import { CompareStep, Counts, LeftOut } from './CompareStep';
+import { CompareStep, Counts, LeftOut, Receivers } from './CompareStep';
 import { FileStep } from './FileStep';
 
 export interface StepProps {
@@ -35,10 +36,12 @@ function Workflow({ session: s }: { session: Session<DbcDraft, StepId, string> }
   const problems = useMemo(() => importProblems(base, draft), [base, draft]);
   const states = useMemo(() => importStates(base, draft, confirmed, problems), [base, draft, confirmed, problems]);
   const review = useMemo(() => (step === 3 ? reviewImport(base, draft) : undefined), [step, base, draft]);
+  const receivers = review?.plan?.receivers.filter((r) => r.state === 'add').length ?? 0;
   return (
     <Frame
       guide={dbcGuide} states={states} problems={problems} head={HEAD} review={review}
       apply={(live) => applyImport(live === seen, base, draft, accepted)} made={() => ({ id: '', edits: [] })}
+      applyLabel={receivers ? `Apply to working copy, with ${plural(receivers, 'new receiver')}` : undefined}
     >
       {(shown, go) => {
         const props = { base, draft, edit: dbcGuide.edit, problems: shown };
@@ -49,6 +52,7 @@ function Workflow({ session: s }: { session: Session<DbcDraft, StepId, string> }
             <div className="as-body two">
               <div className="as-main">
                 <Counts plan={review.plan} />
+                <Receivers plan={review.plan} />
                 <LeftOut plan={review.plan} />
                 <FindingsPanel review={review} accepted={accepted} onAccept={(x) => dbcGuide.patch({ accepted: x })} onStep={go} />
               </div>

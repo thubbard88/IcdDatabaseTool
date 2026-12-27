@@ -6,7 +6,7 @@ import { signalById } from './routing';
 /** Setting one needed value on several signals at once. Each follows its own rule: edited in place, or replaced once it is committed. */
 
 export type SharedKey = 'rateHz' | 'latencyMs' | 'endToEndMs';
-export const SHARED: { key: SharedKey; label: string; unit: string }[] = [{ key: 'rateHz', label: 'Update rate', unit: 'Hz' }, { key: 'latencyMs', label: 'Specified delay', unit: 'ms' }, { key: 'endToEndMs', label: 'End-to-end limit', unit: 'ms' }];
+export const SHARED: { key: SharedKey; label: string; unit: string }[] = [{ key: 'rateHz', label: 'Required rate', unit: 'Hz' }, { key: 'latencyMs', label: 'Specified delay', unit: 'ms' }, { key: 'endToEndMs', label: 'End-to-end limit', unit: 'ms' }];
 
 export interface ManyRow {
   id: string;

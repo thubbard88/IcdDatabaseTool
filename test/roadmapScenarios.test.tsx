@@ -161,7 +161,7 @@ describe('a change of rate', () => {
     const first = disk.project;
     await preview();
     const before = now.project;
-    press('Cancel draft'); press('Discard the draft');
+    press('Discard draft'); press('Discard draft');
     expect([now.project === before, now.dirty, now.edits, disk.saves]).toEqual([true, false, 0, 0]);
     expect(parseHash(window.location.hash)).toMatchObject({ screen: 'timing', param: REF.signal, target: { ...REF, tab: 'bus' } });
     cleanup();

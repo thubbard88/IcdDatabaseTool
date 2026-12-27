@@ -27,7 +27,7 @@ const KINDS: Partial<Record<Route['screen'], Renamable[]>> = {
 };
 
 /** The parts of a target that can be a name. */
-const DEVICES = ['publisher', 'receiver', 'device'] as const;
+const DEVICES = ['publisher', 'receiver', 'device', 'near'] as const;
 const NAMED = [...DEVICES, 'bus'] as const;
 
 /** The route with the names that things have now. The same route when nothing in it changes. */

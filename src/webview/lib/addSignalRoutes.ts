@@ -7,6 +7,7 @@ import { joinsFor } from './connections';
 import { endpointsOf, gaps, portLabel, typeOf, variantAsked, type Endpoint } from './ports';
 import { carriesFrames } from './protocols';
 import { deviceById, list, messageById, realizationsOf, severalPublishers } from './routing';
+import { barredReceivers, refusal } from './subscribeGuard';
 
 /**
  * Step 3: can the publisher reach each receiver over a bus? This is about the
@@ -56,6 +57,8 @@ export interface ReceiverRoute {
   reasons: string[];
   rejected: Rejection[];
   setup?: SetupTarget;
+  /** Why it cannot be a receiver, whatever the route. The review leaves it out for the same reason. */
+  barred?: string;
 }
 
 /** Things about an LRU that nobody has defined. */
@@ -148,15 +151,18 @@ export interface RouteCheck {
   staged: { index: number; text: string }[];
 }
 
-export function checkRoutes(base: Project, d: Routed): RouteCheck {
+/** `before` is the project without the draft, where `base` has a part of it already: only a receiver that is new can be refused. */
+export function checkRoutes(base: Project, d: Routed, before = base): RouteCheck {
   const { project: hardware, problems } = withStaged(base, d.staged);
   const project = withLogical(hardware, d);
   const found = allReceivers(base, d).map((r) => evaluate(project, d, r));
   const proposal = propose(found, d.prefer);
+  const barred = new Map(barredReceivers(before, project).map((x) => [x.device, refusal(x)]));
   const routes = found.map((r): ReceiverRoute => {
     const own = d.routes[r.receiver];
     const chosen = own ? own.filter((b) => r.options.some((o) => o.bus === b)) : proposal[r.receiver] ? [proposal[r.receiver]] : [];
-    return { ...r, chosen };
+    const no = barred.get(r.receiver);
+    return { ...r, chosen, ...(no === undefined ? {} : { barred: no }) };
   });
   const wanted = new Set(routes.flatMap((r) => r.chosen));
   return { project, routes, buses: project.buses.map((b) => b.name).filter((b) => wanted.has(b)), staged: problems };

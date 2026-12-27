@@ -52,6 +52,7 @@ function everything(): InstanceDesign {
   }
   d.signals[0].retiredBy = d.signals[1].id;
   d.signals[1].replaces = d.signals[0].id;
+  d.interfaces[0].revisions[0].inputs[0].resolution = [{ signalId: d.signals[0].id, value: 1 }];
   const [subscription] = d.subscriptions;
   subscription.bindings = [{ realizationId: d.realizations.find((r) => r.messageId === subscription.messageId)!.id, port: d.devices.find((x) => x.id === subscription.device)!.ports[0].id }];
   d.mappings.push({ device: subscription.device, signalId: d.signals[0].id, variable: 'air.speed', type: 'real', requirement: '', subscriptionId: subscription.id });

@@ -1,0 +1,11 @@
+.choose { position: fixed; z-index: 1000; display: flex; flex-direction: column; max-width: min(560px, calc(100vw - 16px)); background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 8px 24px var(--shadow); color: var(--text); font-size: 13px; text-align: left; }
+.choose ul { list-style: none; margin: 0; padding: 4px; overflow-y: auto; min-height: 0; }
+.choose li { padding: 6px 10px; border-radius: 4px; overflow-wrap: anywhere; cursor: default; }
+.choose li.now { font-weight: 600; color: var(--strong); }
+.choose li[aria-selected='true'] { background: var(--selected); outline: 1px solid var(--accent); outline-offset: -1px; }
+.choose li[aria-disabled='true'] { opacity: .55; }
+.choose .choose-group { color: var(--muted); font-size: 12px; padding-top: 10px; }
+.choose-typed { display: flex; justify-content: space-between; gap: 16px; padding: 8px 14px; border-bottom: 1px solid var(--line); }
+.choose-typed b { white-space: pre; }
+.choose p { margin: 0; padding: 10px 14px; }
+.choose .choose-said { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }

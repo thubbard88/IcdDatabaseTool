@@ -119,24 +119,22 @@ describe('choosing which buses to draw', () => {
     expect(change.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(change);
     expect(change.getAttribute('aria-expanded')).toBe('true');
-    // Showing only some keeps it open, with nothing to fold it by. Showing all again moves nothing away.
+    // It folds whatever is chosen, and the line then says what that is.
     fireEvent.click(screen.getByRole('button', { name: 'Hide all' }));
-    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'All ARINC 429' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide filter' }));
     expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('1 of 7 buses shown, 2 LRUs. Only ARINC 429.');
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(screen.getByRole('status').textContent).toBe('7 of 7 buses shown, 7 LRUs');
   });
 
-  it('does not fold while one of its checkboxes is changed', () => {
+  it('folds also while undelivered messages are not shown', () => {
     render(<ProjectProvider initial={sampleProject()}><Topology /></ProjectProvider>);
     fireEvent.click(screen.getByRole('button', { name: 'Change' }));
-    for (const name of [/^Hide LRUs/, /^Show messages that no wiring delivers/]) {
-      fireEvent.click(screen.getByRole('checkbox', { name }));
-      expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
-      // Set back, so that it may be folded again.
-      fireEvent.click(screen.getByRole('checkbox', { name }));
-      expect(screen.getByRole('button', { name: 'Change' })).toBeTruthy();
-    }
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Show messages that no wiring delivers/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide filter' }));
+    expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('has a checkbox per bus that removes it from the diagram', () => {
@@ -148,15 +146,14 @@ describe('choosing which buses to draw', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /^CAN-A/ }));
     expect(lines('CAN-A')).toBe(0);
     expect(lines('ETH-AV1')).toBe(2);
-    expect(screen.getByRole('status').textContent).toBe('6 of 7 buses shown, 7 LRUs');
+    expect(screen.getByRole('status').textContent).toBe('6 of 7 buses shown, 7 LRUs. Without CAN-A.');
     fireEvent.click(screen.getByRole('button', { name: 'Hide all' }));
     expect(container.querySelectorAll('path[data-bus]').length).toBe(0);
     fireEvent.click(screen.getByRole('checkbox', { name: 'All Ethernet' }));
     expect(lines('ETH-AV1')).toBe(2);
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Hide LRUs/ }));
-    expect(screen.getByRole('status').textContent).toBe('1 of 7 buses shown, 2 LRUs');
+    // An LRU on none of the buses shown is not drawn, without asking for that.
+    expect(screen.getByRole('status').textContent).toBe('1 of 7 buses shown, 2 LRUs. Only Ethernet.');
     fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
     expect(lines('CAN-A')).toBe(4);
-    fireEvent.click(screen.getByRole('checkbox', { name: /^Hide LRUs/ }));
   });
 });

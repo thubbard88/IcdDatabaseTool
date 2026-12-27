@@ -70,7 +70,7 @@ describe('the introduction of a screen', () => {
     render(<App />);
     expect(more().getAttribute('aria-expanded')).toBe('true');
     openScreen('Timing');
-    openScreen('Buses');
+    openScreen('Connections');
     expect(more().getAttribute('aria-expanded')).toBe('false');
   });
 });

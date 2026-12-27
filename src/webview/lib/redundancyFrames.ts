@@ -17,6 +17,15 @@ export interface RedundancyFrame {
   y: number;
   w: number;
   h: number;
+  /** Its name is at the bottom, as the lines to its LRUs come from above. */
+  foot?: boolean;
+}
+
+/** The redundancy groups of these LRUs, with the names of their members in this order. */
+export function redundancyOf(devices: Device[]): { group: string; members: string[] }[] {
+  const out = new Map<string, string[]>();
+  for (const d of devices) if (d.redundancy) out.set(d.redundancy.group, [...(out.get(d.redundancy.group) ?? []), d.id]);
+  return [...out].map(([group, members]) => ({ group, members }));
 }
 
 export const GAP = 24;

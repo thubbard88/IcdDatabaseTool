@@ -6,6 +6,7 @@ import { fixPaths, openedPaths, pathsWritten } from '../lib/bindings/fixPaths';
 import type { ScreenId } from '../lib/checks';
 import { mergeProjects, missingFrom } from '../lib/commits';
 import { releasedChange, releasingChange } from '../lib/instances/edit';
+import { subscribeRefused } from '../lib/subscribeGuard';
 import { withWords, type ShownConflict } from '../lib/changes';
 import { conflictId, diff } from '../lib/diff';
 import { NUMBERS } from '../lib/newNumbers';
@@ -526,7 +527,9 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (working === s.working) return true;
     if (locked.current) { setNotice(locked.current); refused?.(locked.current); return false; }
     const settles = s.unchecked && (working.history !== s.working.history || working.baselines !== s.working.baselines);
-    const why = settles ? 'The folder is still being checked. Commit or release once that is done.' : releasedChange(s.saved.records, s.working.records, working.records) ?? whileReleasing(s, working);
+    // The example comes into an empty project with a committed design of its own. That opens a project, and subscribes nobody.
+    const loads = isEmptyProject(s.working) && working.committed !== s.working.committed;
+    const why = settles ? 'The folder is still being checked. Commit or release once that is done.' : releasedChange(s.saved.records, s.working.records, working.records) ?? whileReleasing(s, working) ?? (loads ? undefined : subscribeRefused(s.working, working));
     if (why) { setNotice(why); refused?.(why); return false; }
     // Typing on in the same box extends the current undo step rather than adding one per keystroke.
     const past = sameBox && s.past.length > 0 ? s.past : [...s.past, s.working].slice(-UNDO_LIMIT);
@@ -601,6 +604,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (s.working !== seen) return stop('The project changed just now. Look at it as it is, and try again.');
     const made = edited(s.working, change);
     if (made === s.working) return stop('What was chosen cannot go by itself.');
+    const barred = subscribeRefused(s.working, made);
+    if (barred) return stop(barred);
     const problems = numberProblems(made);
     if (problems.length) return stop(refusal(problems));
     setNotice(undefined);

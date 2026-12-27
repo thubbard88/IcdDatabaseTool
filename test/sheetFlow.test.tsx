@@ -26,7 +26,7 @@ const choose = async (...files: [string, Uint8Array][]) => {
 };
 const alerts = () => screen.queryAllByRole('alert').map((x) => x.textContent).join(' ');
 const accept = () => { const box = screen.queryByRole('checkbox', { name: /^Apply with th/ }); if (box) fireEvent.click(box); };
-const SIGNALS = utf8('Name,Type,Unit,Rate\nPump speed,Float,rpm,50\nPump speed,Float,1/min,50\nPump on,Boolean,,\nOdd,BCD,,');
+const SIGNALS = utf8('Name,Type,Unit,Required rate\nPump speed,Float,rpm,50\nPump speed,Float,1/min,50\nPump on,Boolean,,\nOdd,BCD,,');
 
 beforeEach(() => { sheetGuide.end(); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); sheetGuide.end(); vi.restoreAllMocks(); });
@@ -46,7 +46,7 @@ describe('import', () => {
     expect(title()).toBe('Say what the sheets and columns are');
     press('Continue');
     expect(alerts()).toContain('say what the numbers of');
-    fireEvent.change(screen.getByLabelText('Numbers of column D, Rate are'), { target: { value: 'ms' } });
+    fireEvent.change(screen.getByLabelText('Numbers of column D, Required rate are'), { target: { value: 'ms' } });
     press('Continue');
 
     expect(title()).toBe('Compare it with the project');
@@ -79,8 +79,8 @@ describe('import', () => {
     expect(title()).toBe('Compare it with the project');
     press('Continue to review');
     expect(title()).toBe('Review and apply');
-    press('Cancel draft');
-    press('Discard the draft');
+    press('Discard draft');
+    press('Discard draft');
     expect(sheetGuide.current()).toBeUndefined();
     expect(now.project).toBe(p);
     expect(now.dirty).toBe(false);
@@ -92,7 +92,7 @@ describe('import', () => {
     press('Import spreadsheet');
     await choose(['Signals.csv', SIGNALS]);
     press('Continue');
-    fireEvent.change(screen.getByLabelText('Numbers of column D, Rate are'), { target: { value: 'ms' } });
+    fireEvent.change(screen.getByLabelText('Numbers of column D, Required rate are'), { target: { value: 'ms' } });
     const kept = keptText(p)!;
     expect(kept).not.toContain('Pump speed');
     const { sum } = sheetGuide.current()!.draft.files[0];

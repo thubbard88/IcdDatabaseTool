@@ -34,8 +34,8 @@ export interface UpgradeDraft {
   typed: Record<string, string>;
   /** By InterfaceDefinition.id, where it is not what is proposed. */
   ways: Record<string, Partial<Way>>;
-  /** LRUs that are not ticked. */
-  off: string[];
+  /** LRUs that are ticked. Nobody moves without being chosen. */
+  on: string[];
   picks: Picks;
   /** The revisions there were when the draft was checked, to notice one that was made on Messages for it. */
   known: string[];
@@ -59,7 +59,7 @@ export const targetsOf = (d: InstanceDesign, x: MessageDefinition) => {
 
 function draftOf(d: InstanceDesign, definition: string, to?: string): UpgradeDraft {
   const x = upgradable(d).find((y) => y.id === definition);
-  const base = { definition: x?.id ?? '', to: '', label: '', typed: {}, ways: {}, off: [], picks: {}, known: x?.revisions.map((r) => r.id) ?? [] };
+  const base = { definition: x?.id ?? '', to: '', label: '', typed: {}, ways: {}, on: [], picks: {}, known: x?.revisions.map((r) => r.id) ?? [] };
   if (!x) return base;
   const targets = targetsOf(d, x);
   return { ...base, to: (targets.find((r) => r.id === to) ?? targets.at(-1))?.id ?? '', label: nextLabel(x.revisions, inUse(d, x).label) };
@@ -208,7 +208,7 @@ export function planOf(p: Project, x: UpgradeDraft, d: InstanceDesign = keptDesi
     goals.set(owner.id, to);
   }
   for (const { owner, movable } of plan.parties) {
-    const go = movable.filter((id) => !x.off.includes(id));
+    const go = movable.filter((id) => x.on.includes(id));
     if (!go.length) continue;
     if (run(3, (y) => { const done = upgradeWith(y, go, goals.get(owner.id)!, x.picks, newId); plan.choices.push(...done.choices); return done; })) plan.moved.push(...go);
   }
@@ -288,6 +288,12 @@ export function isUpgraded(live: Project, x: UpgradeDraft): boolean {
   return !!r && d.devices.some((y) => { const own = interfaceRevision(d, deviceOf(d, y.id)?.interfaceRevision); return own?.outputs.some((o) => o.definition === r.id) || own?.inputs.some((i) => i.accepts.includes(r.id)); });
 }
 
+/** A draft kept by a version that ticked every LRU by itself. Nobody has chosen those, so none is ticked now. */
+export function mendUpgrade(x: UpgradeDraft): void {
+  x.on ??= [];
+  delete (x as { off?: unknown }).off;
+}
+
 /** Moves a draft to another version of the project. A revision that was made on Messages in the meantime is the one it waited for. */
 export function rebaseUpgrade(p: Project, x: UpgradeDraft): { draft: UpgradeDraft; notes: string[] } {
   const d = keptDesign(p);
@@ -301,5 +307,5 @@ export function rebaseUpgrade(p: Project, x: UpgradeDraft): { draft: UpgradeDraf
   if (!to && definition.revisions.some((r) => r.label === label.trim())) { label = nextLabel(definition.revisions, inUse(d, definition).label); notes.push(`The label ${x.label} was taken in the meantime. The new revision is now ${label}.`); }
   const there = new Set(d.devices.map((y) => y.id));
   const { waits: _was, ...rest } = x;
-  return { draft: { ...rest, ...(waits ? { waits } : {}), to, label, off: x.off.filter((id) => there.has(id)), known: definition.revisions.map((r) => r.id) }, notes };
+  return { draft: { ...rest, ...(waits ? { waits } : {}), to, label, on: x.on.filter((id) => there.has(id)), known: definition.revisions.map((r) => r.id) }, notes };
 }

@@ -1,3 +1,4 @@
+import { devicesWith } from '../src/webview/lib/lookup';
 import { describe, expect, it } from 'vitest';
 import { named } from '../src/storage/names';
 import {
@@ -164,9 +165,10 @@ describe('a receiver that cannot be reached', () => {
     const r = reviewMessage(p, open);
     expect(r.mapping).toMatchObject({ state: 'partial', carried: 4, verdict: 'Failed' });
     expect(mappingText(r.mapping)).toBe('Mapping incomplete');
-    // It is an error that has to be accepted, and it stays one.
-    expect(applyMessage(true, p, open)).toMatchObject({ ok: false, why: 'unaccepted' });
-    expect(mappingOf(reopened(apply(p, open)), d.id).verdict).toBe('Failed');
+    // Nobody is made a receiver that the message cannot reach, and the review says so (#311).
+    expect(r.left).toMatchObject([{ device: 'FCC-B', messageId: d.id }]);
+    expect(applyMessage(true, p, open)).toMatchObject({ ok: true });
+    expect(devicesWith(reopened(apply(p, open)), d.id, 'S').map((x) => x.id)).not.toContain('FCC-B');
   });
   it('can be all of them: the message is then a logical draft, without a frame', () => {
     const q = hardware({ without: ['ADC-1', 'FCC-A', 'FCC-B'] });

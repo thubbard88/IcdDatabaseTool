@@ -39,7 +39,7 @@ const byHand = run(made, revise(fcc, '1.1'), accept, revise(adc, '1.3'), send, m
 const project = (d: InstanceDesign) => withDesign(p, d);
 const errors = (x: Project) => checksOf(x).findings.filter((f) => f.level === 'Error').map((f) => f.text);
 
-const draft = (x: Project, part: Partial<UpgradeDraft> = {}): UpgradeDraft => ({ ...newUpgrade(x), ...part });
+const draft = (x: Project, part: Partial<UpgradeDraft> = {}): UpgradeDraft => ({ ...newUpgrade(x), on: keptDesign(x).devices.map((y) => y.id), ...part });
 const texts = (x: Project, d: UpgradeDraft) => { const all = upgradeProblems(d, planOf(x, d)); return [all[1], all[2], all[3]].map((y) => y.map((z) => z.text)); };
 
 let now: ReturnType<typeof useProject>;
@@ -65,9 +65,29 @@ describe('the redundant example from 50 to 100 Hz', () => {
     press('Continue');
     const boxes = screen.getAllByRole('checkbox').map((x) => x.closest('label')!.textContent);
     expect(boxes).toEqual(['FCC-1 on 1.0', 'FCC-2 on 1.0', 'FCC-3 on 1.0', 'FCC-4 on 1.0', 'ADC-L on 1.2', 'ADC-C on 1.2', 'ADC-R on 1.2']);
+    // Nobody moves without being chosen, and the review does not open before.
+    expect(screen.getAllByRole<HTMLInputElement>('checkbox').filter((x) => x.checked)).toEqual([]);
+    expect(screen.getByText('0 of 7 LRUs selected')).toBeTruthy();
+    // Beside each LRU, what it affects, before the review (#381).
+    const beside = () => screen.getAllByText(/^Affects \d+ receivers?, \d+ names?$/).map((x) => x.textContent!);
+    expect(beside()).toHaveLength(7);
+    expect(beside()).toContain('Affects 2 receivers, 0 names');
+    expect(beside()).toContain('Affects 0 receivers, 6 names');
     press('Continue to review');
+    expect(screen.getAllByText('Tick at least one LRU.').length).toBeGreaterThan(0);
+    press('Select all');
+    expect(screen.getByText('7 of 7 LRUs selected')).toBeTruthy();
+    const told = screen.getAllByRole('checkbox').map((x) => { const row = x.closest('label')!; return [row.textContent!.split(' on ')[0], /(\d+) names?$/.exec(row.parentElement!.nextElementSibling!.textContent!)![1]]; });
+    press('Continue to review');
+    // The numbers of the review agree.
+    const touched = screen.getByRole('region', { name: 'Installed LRUs touched' });
+    for (const [name, names] of told) {
+      const summary = [...touched.querySelectorAll('summary')].find((x) => x.querySelector('strong')!.textContent === name)!;
+      expect(/(\d+) names?/.exec(summary.textContent!)?.[1] ?? '0', name).toBe(names);
+    }
     expect(screen.queryByRole('checkbox', { name: /^Apply with/ })).toBeNull();
     expect(screen.getAllByText(/% becomes .*%/).length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByRole('region', { name: 'Installed LRUs touched' }).textContent).toContain('FCC-1');
     expect(now.project).toBe(p);
     press('Apply to working copy');
     expect(screen.getByRole('heading', { name: 'AirData_Status 1.3 is in the working copy' })).toBeTruthy();
@@ -132,7 +152,7 @@ describe('a draft that already goes to a new revision', () => {
     open(project(made), 'messages', undefined, { definition: owner.id });
     fireEvent.click(screen.getAllByRole('button', { name: 'Upgrade step by step' })[0]);
     press('Change signals or layout on Messages');
-    const box = screen.getByLabelText(/^ID on the bus of/) as HTMLInputElement;
+    const box = screen.getByLabelText(/^Frame ID of/) as HTMLInputElement;
     fireEvent.change(box, { target: { value: '0x199' } });
     fireEvent.blur(box);
     press('Change 1.3, which is in work');
@@ -155,6 +175,28 @@ describe('a draft that already goes to a new revision', () => {
     upgradeGuide.end();
     expect(upgradeGuide.restore(kept, p, at)).toBe(true);
     expect(upgradeGuide.current()!.draft.typed).toEqual({ [rate]: '100' });
+  });
+});
+
+describe('one LRU of several', () => {
+  it('moves alone, and the others stay as they are', () => {
+    const x = draft(project(made), { on: [named(start, 'FCC-1')] });
+    const r = reviewUpgrade(project(made), x);
+    expect([r.blocking, r.plan.moved]).toEqual([[], [named(start, 'FCC-1')]]);
+    const [was, is] = [made, keptDesign(r.candidate)].map((d) => d.devices.filter((y) => y.name !== 'FCC-1'));
+    expect(is).toEqual(was);
+    expect(keptDesign(r.candidate).subscriptions).toEqual(made.subscriptions);
+  });
+  it('is not chosen by a draft from before, which held those that were not ticked', () => {
+    const at = { opening: {}, folder: '/a' };
+    upgradeGuide.open(p, at, { origin: { screen: 'messages' } });
+    upgradeGuide.edit((x) => ({ ...x, typed: { [rate]: '100' } }));
+    const kept = JSON.parse(JSON.stringify(upgradeGuide.kept(upgradeGuide.current()!)));
+    upgradeGuide.end();
+    for (const x of [kept.draft, kept.initial]) { delete x.on; x.off = []; }
+    expect(upgradeGuide.restore(kept, p, at)).toBe(true);
+    expect(upgradeGuide.current()!.draft).toMatchObject({ on: [], typed: { [rate]: '100' } });
+    expect(upgradeGuide.current()!.draft).not.toHaveProperty('off');
   });
 });
 
@@ -190,17 +232,17 @@ describe('what is missing or wrong', () => {
     expect(texts(p, draft(p, { typed: { [rate]: '0' } }))[0]).toEqual(['Enter a rate above zero.']);
     expect(texts(p, draft(p, { typed: { [rate]: '100' }, label: '1.2' }))[0]).toEqual(['There is a revision 1.2 already. Choose another label.']);
     expect(texts(p, draft(p, { typed: { [rate]: '100' }, ways: { [adc]: { label: '1.2' } } }))[1]).toEqual(['ADC-500 air data: There is a revision 1.2 already. Choose another label.']);
-    expect(texts(p, draft(p, { typed: { [rate]: '100' }, off: start.devices.map((x) => x.id) }))).toEqual([[], [], ['Tick at least one LRU.']]);
+    expect(texts(p, draft(p, { typed: { [rate]: '100' }, on: [] }))).toEqual([[], [], ['Tick at least one LRU.']]);
     expect(texts(project(byHand), draft(project(byHand)))[0]).toEqual(['Every LRU with an interface is on 1.3 already. Choose another revision, or change a value.']);
     expect(texts(p, draft(p, { typed: { [rate]: '100' } }))).toEqual([[], [], []]);
   });
   it('names receivers that are not ticked, and holds the errors back until they are accepted', () => {
-    const x = draft(p, { typed: { [rate]: '100' }, off: lrus(start, fcc) });
+    const x = draft(p, { typed: { [rate]: '100' }, on: lrus(start, adc) });
     const r = reviewUpgrade(p, x);
     expect(r.plan.behind.flatMap((y) => y.lrus)).toEqual(['FCC-1', 'FCC-2', 'FCC-3', 'FCC-4']);
     expect(r.evidence).toBeTruthy();
     // Receivers alone can go ahead.
-    expect(reviewUpgrade(p, { ...x, off: lrus(start, adc) }).evidence).toBeUndefined();
+    expect(reviewUpgrade(p, { ...x, on: lrus(start, fcc) }).evidence).toBeUndefined();
   });
   it('leaves LRUs without an interface out, and says so', () => {
     const d = structuredClone(start);

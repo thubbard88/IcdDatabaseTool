@@ -7,7 +7,7 @@ import { topology } from '../src/webview/lib/topology';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
-import { Buses } from '../src/webview/screens/Buses';
+import { Connections } from '../src/webview/screens/Connections';
 import { fromFiles, toFiles } from './present';
 
 describe('bus editing', () => {
@@ -82,7 +82,7 @@ describe('Buses screen editing', () => {
     return null;
   }
   beforeEach(() => {
-    render(<ProjectProvider><Spy /><Buses /></ProjectProvider>);
+    render(<ProjectProvider><Spy /><Connections /></ProjectProvider>);
   });
 
   it('adds a bus, edits its speed, attaches and detaches an LRU, and deletes it', () => {

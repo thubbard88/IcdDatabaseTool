@@ -7,6 +7,7 @@ import { devicesWith } from './lookup';
 import { connectorFor } from './pins';
 import { busVariant, commonRates, endpointsOf, gaps, portLabel, protocolOf, rateText, receives, sends, typeOf, variantsDiffer, wiringFaults, type Endpoint, portsDiffer, sharedProtocols, variantAsked } from './ports';
 import { busProtocols, carriesChannels, carriesLevels, defaultsOf, portFits, portRule, protocolNames, valueOf, withBusTypes } from './protocols';
+import { askUnit, lostUnit } from './protocols/read';
 import { busByName, carrierBuses, deviceById, list, messageById, realizationsOf, roleOf, type RoutingIssue } from './routing';
 import { messageText } from './sources';
 import { keepRemoved, nextId } from './usedIds';
@@ -412,6 +413,33 @@ export function installType(p: Project, device: string, typeId: string | undefin
   });
 }
 
+/** Ports whose direction or protocol a change turns, and the released specifications that rest on this hardware. */
+export interface ReleasedPorts { revisions: string[]; changes: string[] }
+export function releasedPorts(p: Project, type: DeviceType): ReleasedPorts | undefined {
+  const before = p.deviceTypes?.find((t) => t.id === type.id);
+  const revisions = (p.records?.interfaces ?? []).flatMap((x) => x.revisions).filter((r) => r.state === 'released' && r.typeIds.includes(type.id)).map((r) => `${r.name} ${r.label}`);
+  if (!before || !revisions.length) return undefined;
+  const changes = before.ports.flatMap((x) => {
+    const now = type.ports.find((y) => y.id === x.id);
+    if (!now) return [];
+    const said = (d: PortType['direction']) => d?.toLowerCase() ?? 'no direction stated';
+    return [...(now.protocol === x.protocol ? [] : [`${x.id} from ${x.protocol} to ${now.protocol}`]), ...(now.direction === x.direction ? [] : [`${x.id} from ${said(x.direction)} to ${said(now.direction)}`])];
+  });
+  return changes.length ? { revisions, changes } : undefined;
+}
+/** The type with the reason beside the change. */
+export const withReason = (type: DeviceType, x: ReleasedPorts, reason: string): DeviceType =>
+  ({ ...type, portChanges: [...(type.portChanges ?? []), { text: `${x.changes.join(', ')}, with ${x.revisions.join(' and ')} released`, reason: reason.trim() }] });
+/** The next revision of the hardware: "B" after "A", "3" after "2". The one before stays, and the LRUs of it too. */
+export function nextHardware(p: Project, type: DeviceType): DeviceType {
+  const old = p.deviceTypes?.find((t) => t.id === type.id)?.revision?.trim() ?? '';
+  const typed = type.revision?.trim() ?? '';
+  const last = old.at(-1) ?? '';
+  const next = /\d+$/.test(old) ? old.replace(/\d+$/, (n) => String(Number(n) + 1)) : /^[A-Ya-y]$/.test(old) ? String.fromCharCode(last.charCodeAt(0) + 1) : old ? `${old}.1` : 'B';
+  const { libraryIds: _l, portChanges: _c, ...rest } = type;
+  return { ...rest, id: nextTypeId(p), revision: typed && typed !== old ? typed : next };
+}
+
 export interface TypeImpact {
   project: Project;
   removed: string[];
@@ -466,6 +494,8 @@ export function parseRates(text: string): number[] | undefined {
     if (named) { out.push(named); continue; }
     const m = /^(\d+(?:\.\d+)?)\s*([a-zA-Z/]*)$/.exec(part);
     if (!m) return undefined;
+    // "250" with no unit after it: kbit/s and bit/s are a thousand apart.
+    if (!m[2] && !unit && lostUnit(m[1])) return undefined;
     if (m[2]) {
       if (!/^[kMG]?(bit\/s|bits\/s|bps|baud|b\/s)$/i.test(m[2])) return undefined;
       unit = m[2];
@@ -475,6 +505,13 @@ export function parseRates(text: string): number[] | undefined {
     out.push(rate);
   }
   return unique(out).sort((a, b) => a - b);
+}
+
+/** Why typed rates cannot be read, said at the field while it is typed in. */
+export function ratesProblem(text: string): string | undefined {
+  if (parseRates(text)) return undefined;
+  const bare = text.split(/,|;/).map((x) => x.trim()).find(lostUnit);
+  return bare ? askUnit(bare) : 'Rates not understood. Write them like 125, 250, 500 kbit/s or High, low.';
 }
 
 export const ratesText = (rates: number[] | undefined) => (rates ?? []).map(rateText).join(', ');

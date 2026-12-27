@@ -17,6 +17,7 @@ import { TargetBinding, UNITS } from './TargetBinding';
 import { Editing } from '../readOnly/Editing';
 import { boxAt } from './useDrafts';
 import { WaitingNames, type ActOnNames } from './WaitingNames';
+import { PathMaker } from './PathMaker';
 
 interface Props {
   project: Project;
@@ -124,8 +125,7 @@ function PathOf({ project: p, row }: { project: Project; row: PathRow }) {
         <p>No path yet: nothing carries this signal {row.role === 'Sends' ? 'from' : 'to'} {row.device}. A name is for a path, so none can be entered before there is one.</p>
         {row.noPath?.missing.map((m) => <p key={`${m.frameId} ${m.port}`} className="muted">{[m.portName, m.bus].filter(Boolean).join(' · ')} would be one, but for a fault in the wiring. {m.reason}</p>)}
         <div className="row">
-          <Go to="routing" param={row.messages[0].id}>Open Routing</Go>
-          {!!row.noPath?.missing.length && <Go to="devices" param={row.device}>Open {row.device}</Go>}
+          <PathMaker row={row} />
         </div>
       </section>
     );
@@ -139,11 +139,15 @@ function PathOf({ project: p, row }: { project: Project; row: PathRow }) {
   return (
     <section className="stack" aria-label="Path">
       <h3>Path</h3>
-      <p className="muted bd-says">Where {row.device} {row.role === 'Sends' ? 'sends' : 'receives'} this signal. The route is changed on Routing, and the place in the frame in its layout.</p>
+      <p className="muted bd-says">Where {row.device} {row.role === 'Sends' ? 'sends' : 'receives'} this signal.{' '}
+        {row.path.channel ? 'The channel is changed on Analog I/O.'
+          : row.role === 'Sends' ? 'The buses it is sent on and the place in the frame are changed on Messages.'
+            : 'Which paths count is chosen on Routing, and the place in the frame is changed on Messages.'}</p>
       <KeyValue rows={rows} />
       <div className="row">
         <Go to="routing" param={row.path.messageId} target={{ ...at, [row.role === 'Sends' ? 'publisher' : 'receiver']: row.device }}>Route</Go>
         <Go to="messages" param={row.path.messageId} target={{ ...at, ...(row.path.channel ? {} : { frame: row.path.frameId }), signal: row.signal.id }}>Layout</Go>
+        {row.path.channel && <Go to="analog" param={row.path.bus}>Analog I/O</Go>}
       </div>
     </section>
   );

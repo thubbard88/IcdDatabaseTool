@@ -102,6 +102,15 @@ export const rateEnough = (s: Pick<Signal, 'latencyMs'>, rateHz: number): number
 /** The rate that a specified delay asks for, rounded up: "50 Hz". */
 export const rateForDelay = (specifiedMs: number) => `${Number((Math.ceil(100000 / specifiedMs - 1e-6) / 100).toFixed(2))} Hz`;
 
+/** Said as soon as a delay is typed that a frame carrying the signal cannot meet. Empty where there is nothing to say. */
+export function waitWarning(typed: string, frames: { rateHz: number; bus?: string }[]): string {
+  const ms = Number(typed.trim());
+  const slowest = frames.filter((f) => tooSlow(ms, f.rateHz)).sort((a, b) => a.rateHz - b.rateHz)[0];
+  if (!slowest) return '';
+  const period = Number((1000 / slowest.rateHz).toPrecision(5));
+  return `${slowest.rateHz} Hz${slowest.bus ? ` on ${slowest.bus}` : ''} means up to ${period} ms. Enter ${period} ms or more, or send faster.`;
+}
+
 /** The two numbers behind tooSlow(), in words. */
 export const slowText = (specifiedMs: number, rateHz: number) => `A value can wait ${Number((1000 / rateHz).toPrecision(5))} ms, one period at ${rateHz} Hz, before it is sent. That is longer than the specified delay of ${specifiedMs} ms, which needs ${rateForDelay(specifiedMs)} or faster.`;
 

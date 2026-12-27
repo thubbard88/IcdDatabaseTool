@@ -5,12 +5,14 @@ import { addressWords } from '../../lib/protocols';
 import { list, plural } from '../../lib/routing';
 import type { Bus } from '../../model/types';
 import { Panel } from '../ui';
+import { Editing } from '../readOnly/Editing';
+import { useDone } from '../useDone';
 
 /** LRUs of one kind on one bus send under the address of their definition, and a receiver cannot tell them apart. Offers each but the first one of its own. */
 export function SharedAddresses({ bus, instances }: { bus: Bus; instances: InstanceView }) {
   const { design } = instances;
   const shared = useMemo(() => sharedAddresses(design, bus.id), [design, bus.id]);
-  const [said, setSaid] = useState('');
+  const [said, setSaid] = useDone();
   const [problems, setProblems] = useState<string[]>([]);
   const { title, noun } = addressWords(bus);
   const changes = shared.flatMap((x) => x.changes).filter((c) => c.to !== undefined);
@@ -35,7 +37,7 @@ export function SharedAddresses({ bus, instances }: { bus: Bus; instances: Insta
         </table>
       </div>
       {problems.map((x) => <p key={x} className="error" role="alert" style={{ marginTop: 8, fontSize: 13 }}>{x}</p>)}
-      {changes.length > 0 && <div className="row" style={{ marginTop: 12 }}><button type="button" className="btn primary" onClick={apply}>Set {plural(changes.length, noun)}</button><span className="muted" style={{ fontSize: 13 }}>Only for {changes.length === 1 ? 'this LRU' : 'these LRUs'}. The definition stays as it is.</span></div>}
+      {changes.length > 0 && <div className="row" style={{ marginTop: 12 }}><Editing><button type="button" className="btn primary" onClick={apply}>Set {plural(changes.length, noun)}</button></Editing><span className="muted" style={{ fontSize: 13 }}>Only for {changes.length === 1 ? 'this LRU' : 'these LRUs'}. The definition stays as it is.</span></div>}
     </Panel>
   );
 }
