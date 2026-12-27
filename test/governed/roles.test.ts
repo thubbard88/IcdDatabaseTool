@@ -548,7 +548,8 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
     expect(await s.commit(id, 'bob', 'c2')).toMatchObject({ ok: true });
     await anew(['ann'], ['anna', 'zoe']);
     expect(await right('ann', 'edit', '', false)).toMatchObject({ ok: true });
-    expect((await faults()).sort()).toEqual([first, second].sort((a, b) => a - b).map((n) => expect.stringContaining(`${s.as('ann')} with the number ${n} is here`)));
+    // In the order of the texts: 101155 before 99708.
+    expect((await faults()).sort()).toEqual([first, second].map(String).sort().map((n) => expect.stringContaining(`${s.as('ann')} with the number ${n} is here`)));
     await say('ann', first, 'anna');
     expect(await faults()).toEqual([expect.stringContaining(`${s.as('ann')} with the number ${second} is here`)]);
     expect(await right('zoe', 'review', 'Safety')).toMatchObject({ ok: true });
