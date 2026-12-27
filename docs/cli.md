@@ -100,6 +100,29 @@ What it allows:
 
 It does not look at the rest of the design, at accepted warnings, or at which approvals are needed. It does not show who made a change. `validate` says whether the commits still explain the design. [A project in Git](git.md) says what else a team has to set up.
 
+### Check whether it can be released
+
+```
+icd-workbench release check <folder> [--policy <file or preset>]
+```
+
+Judges the folder by its [release policy](design/release-policy.md), the file `release-policy.json`, and says what blocks a release now. The judgement is the one that the workbench makes: the content as last committed, and beside it the approvals, uncommitted changes and whether anything changed since the last release. Signal bindings and the history change no result. A project without a policy is blocked by what blocks a release without one: errors, uncommitted changes, an empty design, a missing approval where the project blocks on it, and nothing changed.
+
+Each reason has a key, and one of four effects:
+
+| Effect | What it means |
+|---|---|
+| `blocks` | No release until it is settled |
+| `accepted` | Somebody accepted it with a reason, and the policy allows that |
+| `reported` | Listed, and does not block |
+| `optional` | A file that is not made and that the policy does not ask for |
+
+The exit code is 20 when something known to be wrong blocks, 21 when only what is not assessed blocks, 0 when nothing blocks. A policy that cannot be read ends with 30, whether it is the one of the project or a given one.
+
+**`--policy` can only make the check stricter.** It takes `development`, `integration`, `controlled`, or a file that holds a policy as `release-policy.json` does. Of each rule the stricter level counts, and the files of both are asked for. In a project without a policy the given one counts. The names of the approvals are those of the checked folder. There is no setting and no environment variable that changes the policy. To try a weaker one, use a copy of the project without one.
+
+With `--json`: `policy` (`number`, `preset`, `checksum` of the rules that were judged by, or null without a policy; the number is 0 for a preset in a project without one), `sources` (`project`: `number` and `preset` of its own policy; `given`: `from` what `--policy` named, `number` and `preset`; each null when there is none), `candidate` (`revision`, `checksum`), `base` (`label`, `checksum`, or null when there is no release to compare with), `result` (`passes` or `blocked`), `reasons`, each with `key`, `rule`, `effect`, `nature` (`failing` or `unassessed`), `item`, `text`, `mend` and, where there is one, the `place` in the workbench (`screen`, `param`, `target`, whose fields, such as `show`, `box` and `field`, depend on the screen), and `summary` with the number of reasons by effect.
+
 ### Write files
 
 ```
@@ -333,9 +356,9 @@ With `--json` it gives `release` (`baseline`, `revision`, `checksum`), `project`
 | Code | `outcome` | Meaning |
 |---|---|---|
 | 0 | `ok` | Nothing that `--fail-on` names was found |
-| 20 | `failing` | Something is wrong: a check fails, a critical path is over its limit, a header or a connection plan is not ready, a release file was changed, a commit or a release is gone, an exported audit history was changed, or it or the manifest of a release does not agree with the database |
-| 21 | `not assessed` | Nothing is known to be wrong, but critical paths cannot be judged, or whether the audit history matches a release cannot be told |
-| 30 | `invalid` | The project, baseline, release, database or exported audit history cannot be read or used |
+| 20 | `failing` | Something is wrong: a check fails, something known to be wrong blocks a release, a critical path is over its limit, a header or a connection plan is not ready, a release file was changed, a commit or a release is gone, an exported audit history was changed, or it or the manifest of a release does not agree with the database |
+| 21 | `not assessed` | Nothing is known to be wrong, but critical paths cannot be judged, only what is not assessed blocks a release, or whether the audit history matches a release cannot be told |
+| 30 | `invalid` | The project, release policy, baseline, release, database or exported audit history cannot be read or used |
 | 2 | `usage` | The command is not written correctly, or names a baseline, bus or configuration that is not there |
 | 1 | `fault` | The tool itself failed, or could not write a file. Node ends with 1 too when it cannot run the tool |
 
@@ -355,6 +378,7 @@ A name that the command does not know, a misspelled rule too, ends it with exit 
 | `export` | `skipped`: a file was not made because it is not ready. `no-audit`: the number of the audit history was asked for and is missing | `none` |
 | `records` | `error`, `warning`: an approval is gone or was changed | `error` |
 | `release verify` | `error`, `warning`, `omitted`: a file was skipped or left out | `error` |
+| `release check` | `failing`: something known to be wrong blocks. `unassessed`: something that is not assessed blocks | `failing,unassessed` |
 | `govern verify` | `changed`, `altered`, `missing`, `different`, `untold` | `changed,altered,missing,different,untold` |
 
 `unassessed`, `estimated`, `open`, `untold` and the `unknown` of `impact` lead to 21, everything else to 20. When both apply, it is 20.
@@ -527,6 +551,33 @@ To hold a build to a release, verify it and generate from the baseline and not f
       - run: node tools/icd-workbench.js release verify releases/icd-release-2.4-r118 --project icd --baseline 2.4
       - run: node tools/icd-workbench.js generate icd --baseline 2.4 --lang c --out "$RUNNER_TEMP/headers"
 ```
+
+### A release policy that a pull request cannot weaken
+
+`release check` with the policy and the tool of the base branch:
+
+```yaml
+name: ICD release
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: head, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { path: base, ref: '${{ github.event.pull_request.base.sha }}', persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Nothing blocks a release
+        run: node base/tools/icd-workbench.js release check head/icd --policy base/icd/release-policy.json
+```
+
+A pull request that weakens `release-policy.json`, or removes it, is still held to the one of the base branch. The file has to be on the base branch already, else the job ends with exit code 30. Give `release-policy.json`, `project.json`, which names the approvals, and `.github/` owners of their own.
+
+The job passes only when the branch could be released as it is. So everything has to be committed in the workbench, the approvals that the policy asks for have to be recorded, and something has to have changed since the last release. A pull request that changes nothing in the ICD right after a release fails for that last reason. Require the job only where a release is meant, such as on a release branch.
 
 ## TeamCity
 
