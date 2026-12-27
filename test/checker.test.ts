@@ -3,6 +3,7 @@ import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { version } from '../package.json';
+import { apart } from '../src/checker/apart';
 import { KNOWN_FORM, NotChecked, read, type Reading } from '../src/checker/server';
 import { reportOn, type Report } from '../src/checker/report';
 import { EXIT, run, type World } from '../src/checker/run';
@@ -229,6 +230,61 @@ describe('the lines and the exit codes', () => {
     s.connection.query = async (sql, values) => { if (sql.includes('dispositions') && values![0] === 1) throw new TypeError('x is undefined'); return query(sql, values); };
     const r = await json(s);
     expect([r.code, r.projects.map((x: { outcome: string }) => x.outcome), r.projects[0].why]).toEqual([EXIT.fault, ['not checked', 'passes'], 'This is a fault in the checker: x is undefined']);
+  });
+});
+
+describe('the time that a project may take', () => {
+  /** Stands for the program: it never comes to an end with the second project, needs too much memory with the third, and falls over with the fourth. */
+  const thread = () => {
+    const file = join(scratch(), 'thread.cjs');
+    writeFileSync(file, `const { parentPort, workerData: { reading } } = require('node:worker_threads');
+      if (reading.project === 2) for (;;);
+      if (reading.project === 3) { const all = []; for (;;) all.push(new Array(1e6).fill({})); }
+      if (reading.project === 4) process.exit(0);
+      if (process.env.PGPASSWORD) throw new Error('It was given the password.');
+      parentPort.postMessage(reading.project === 5 ? { fault: 'x is undefined' } : reading.project === 6 ? { not: 'It cannot be read.' } : { made: undefined });`);
+    return apart(file);
+  };
+  const demo = releasable();
+  const go = async (names: string[], limit: string) => JSON.parse((await run([...ARGS, '--json', '--time-limit', limit], world(server(Object.fromEntries(names.map((n) => [n, [demo]]))), { judge: thread() }))).stdout) as { outcome: string; projects: { project: string; outcome: string; why?: string }[] };
+
+  it('is limited for each, and the others are still checked', async () => {
+    const { outcome, projects } = await go(['One', 'Endless', 'Large', 'Gone', 'Faulty', 'Unread'], '3');
+    expect(projects.map((x) => [x.project, x.outcome, x.why])).toEqual([
+      ['One', 'not asked for', undefined], ['Endless', 'not checked', expect.stringContaining('The check took longer than 3 seconds, so it was ended.')], ['Large', 'not checked', expect.any(String)],
+      ['Gone', 'not checked', 'This is a fault in the checker: The thread of the check ended without an answer.'],
+      ['Faulty', 'not checked', 'This is a fault in the checker: x is undefined'], ['Unread', 'not checked', 'It cannot be read.'],
+    ]);
+    expect(outcome).toBe('fault');
+  }, 60_000);
+
+  it('ends with the code for a project that was not checked', async () => {
+    expect(await go(['One', 'Endless'], '1')).toMatchObject({ outcome: 'not checked' });
+    for (const limit of ['0', '-1', '1.5', 'x', '', '86401']) expect((await check(server({}), `--time-limit=${limit}`)).code, limit).toBe(EXIT.usage);
+  }, 60_000);
+});
+
+describe('what a name holds', () => {
+  const ODD = 'a\u001b[2J\u007f\u009b2J\u202eb\u2066c\u200f\u2028\u{e0041}\n';
+  it('is an escape in the JSON where it does not show, and the same when it is read', async () => {
+    const r = await check(server({ [ODD]: [releasable()] }), '--json');
+    expect(r.stdout.replaceAll('\n', '')).not.toMatch(/[\p{Cc}\p{Cf}\u2028\u2029]/u);
+    expect(r.stdout).toContain('a\\u001b[2J\\u007f\\u009b2J\\u202eb\\u2066c\\u200f\\u2028\\udb40\\udc41\\n');
+    expect(JSON.parse(r.stdout).projects[0].project).toBe(ODD);
+  });
+
+  it('can be of any length, and is not repeated whole', async () => {
+    const long = `L${'.x'.repeat(100_000)}`;
+    const cut = long.slice(0, 2_000);
+    const change = (parts: Record<string, any>) => { for (const x of [...parts.committed.devices, ...parts.committed.buses]) x.name = `${x.name}${long}`; };
+    const s = server({ [long]: [sampleWithFaults(), { policy: policyOf('controlled'), change }], Shape: [releasable(), { change: (x) => { x.committed.signals = long; } }], Answer: [releasable(), { answer: { ok: false, why: long } }] });
+    const lines = await check(s);
+    expect([lines.code, lines.stdout.length < 5_000, lines.stdout.includes(cut)]).toEqual([EXIT.notChecked, true, false]);
+    const [{ report }] = s.reports();
+    expect(report.reasons.length).toBeGreaterThan(5);
+    for (const r of report.reasons) expect([r.item, r.text, r.mend].every((x) => x.length <= 1000), r.key.slice(0, 80)).toBe(true);
+    const { projects } = await json(s);
+    expect(projects.map((x: { why?: string }) => (x.why ?? '').length <= 1000)).toEqual([true, true, true]);
   });
 });
 

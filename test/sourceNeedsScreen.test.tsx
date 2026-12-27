@@ -67,6 +67,12 @@ describe('by keyboard, one act and one Undo', () => {
     expect(region().textContent).toContain('This is no safety analysis.');
     // The other receivers have a line each.
     expect(button('Add a need for FCC-3')).toBeTruthy();
+    // Its form opens under that line, not below the whole list.
+    press('Add a need for FCC-1');
+    const line = button('Add a need for FCC-1').closest('li')!;
+    expect(within(line).getByRole('form', { name: /Need for sources/ })).toBeTruthy();
+    fireEvent.keyDown(within(line).getByRole('form'), { key: 'Escape' });
+    expect(screen.queryByRole('form', { name: /Need for sources/ })).toBeNull();
 
     press('Change the need for FCC-2');
     expect(document.activeElement).toBe(screen.getByLabelText(NOMINAL));

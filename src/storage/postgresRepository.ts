@@ -1,17 +1,17 @@
-import type { Answer, AuditSaid, GovernedAct, Question } from '../core/model/governed';
+import type { Answer, AuditSaid, Governed, GovernedAct, Question } from '../core/model/governed';
 import type { Baseline } from '../core/model/types';
 import type { InstanceDesign } from '../core/instances/types';
 import type { StoredProject, Content } from '../core/stored/storedProject';
 import { tidied } from '../core/bindings/data';
 import type { Connection } from './connection';
-import { NoHistory, readMark } from './governedHistory';
+import { NoHistory, readMark, releasedOf } from './governedHistory';
 import { checkFormat } from './jsonFiles';
 import { named } from '../core/stored/names';
 import { holdsDiscretes, holdsPaths, needsOf, needWords, NEEDS_FROM, KNOWN_NEEDS, readNeeds, type Need } from './newerForms';
 import { same } from '../core/diff';
 import { opened } from '../core/stored/records';
 import { deepText, LIMITS, RECORD_PARTS, said, tell, tooDeep, tooLong, workingCopy } from '../core/stored/acts';
-import { ActRefused, answerTo, asGoverned, carryOut, editsIn, governedOf, isGoverned, NO_RIGHT, numbersOf, perform, standingOf, type Standing } from './postgresGoverned';
+import { ActRefused, answerTo, asGoverned, carryOut, editsIn, governedOf as governedBy, isGoverned, NO_RIGHT, numbersOf, perform, standingOf, type Standing as Stands } from './postgresGoverned';
 import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrationChanges, toIntegrationRows, type IntegrationRow } from './postgresIntegration';
 import { editsFor, knownAfter, knownNow, Overtaken, sameStamps, SERVER, stampsNow, stampText, unstorableIn, withListsOf, writeEdits, type Known, type TableEdit } from './postgresHeld';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, summedOf, toParts, toRows, unknownIn, unstorable, type Part, type Row, type Rows, type Summed } from './postgresRows';
@@ -205,9 +205,17 @@ const HEAD = `select p.id, p.format, p.xmin::text as xmin, ${SERVER} as server, 
 /** Only a project whose form is known, so that no other is ever locked: the number, and each name. */
 const IS_KNOWN = `and p.format % ${GOVERNED_FROM} <= ${FORMAT_NEEDS} and not exists (select 1 from ${SCHEMA}.project_parts n, json_array_elements_text(case json_typeof(n.value) when 'array' then n.value else '[""]' end) as x where n.project_id = p.id and n.name = '${NEEDS}' and x = any ($2::text[]) is not true)`;
 
+/** How it stands, with what the server recorded of its releases. */
+interface Standing extends Stands { released: Record<string, number | null> }
+async function wholeStanding(c: Connection, name: string): Promise<Standing | undefined> {
+  const standing = await standingOf(c, name);
+  return standing && { ...standing, released: standing.releases ? await releasedOf(c, standing.project) : {} };
+}
+const governedOf = (s: Standing): Governed => ({ ...governedBy(s), released: s.released });
+
 /** The project itself, without what is in it. */
 async function headOf(c: Connection, name: string, lock = ''): Promise<Head | undefined> {
-  const standing = await standingOf(c, name);
+  const standing = await wholeStanding(c, name);
   // Only who may edit can lock the row. The functions of a governed project lock it by themselves.
   const locked = lock && !(standing && !standing.mayEdit) ? (await c.query(`${HEAD} ${IS_KNOWN} ${lock} of p`, [name, KNOWN_NEEDS])).rows[0] : undefined;
   const project = (locked ?? (await c.query(HEAD, [name])).rows[0]) as { id: string; format: number; xmin: string; server: string; needs: string | null } | undefined;
@@ -250,7 +258,7 @@ function revisionSeen(seen: Seen): string {
   return seen.sum.revision;
 }
 /** A right that is taken away changes no row of the project, but it is an event. */
-const stampWith = (stamps: Record<string, string>, standing: Standing | undefined) => (standing ? `${stampText(stamps)}:${standing.events}` : stampText(stamps));
+const stampWith = (stamps: Record<string, string>, standing: Stands | undefined) => (standing ? `${stampText(stamps)}:${standing.events}` : stampText(stamps));
 
 async function read(c: Connection, name: string, tables: number, lock = ''): Promise<Held | undefined> {
   const project = await headOf(c, name, lock);
@@ -348,7 +356,7 @@ const WRITTEN = ['projects', 'project_parts', ...TABLE_NAMES, 'integration_recor
 async function accessOn(c: Connection, user: string, project: string): Promise<Access> {
   const { server_reads, edit } = (await c.query(RIGHTS, [SCHEMA, WRITTEN])).rows[0] as { server_reads: boolean; edit: boolean | null };
   if (server_reads) return { edit: false, why: 'The database lets this account only read at the moment, for example because the server is a standby copy. Connect to a server that takes changes, or ask whoever runs the database.' };
-  const standing = await standingOf(c, project);
+  const standing = await wholeStanding(c, project);
   const governed = standing && { governed: governedOf(standing) };
   if (standing && !standing.mayEdit) return { edit: false, why: `You can read this project. Editing needs the right to edit. Ask the project manager to give it to the account "${user}".`, ...governed };
   if (edit === false) return { edit: false, why: `You can read this project. Editing needs the right to edit. Ask whoever runs the database to give it to the account "${user}".`, ...governed };

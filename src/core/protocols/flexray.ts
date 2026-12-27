@@ -1,7 +1,7 @@
 import type { Frame } from '../model/types';
 import type { BusBound } from '../busBound';
 import { limitHelp, LOAD } from './help';
-import { bitLayout, bytesText, parseBitRate, parseMs, rateText, take } from './read';
+import { bitLayout, bytesText, hasLines, parseBitRate, parseMs, rateText, take } from './read';
 import { known, unassessed, type BusView, type CompleteEntry, type Reader } from './types';
 
 /**
@@ -31,7 +31,7 @@ interface Schedule { bitRate: number; cycleMs: number; slots: number; slotMs: nu
 export const flexrayBits = (words: number, startBits: number) => startBits + 1 + 80 + 20 * words + 2;
 
 function parseWords(text: string): number | undefined {
-  const m = /^\s*(\d+)\s*(words?|bytes?)?\s*$/i.exec(text);
+  const m = /^\s*(\d+)\s*(?:(words?|bytes?)\s*)?$/i.exec(text);
   if (!m) return undefined;
   const n = Number(m[1]) / (/^byte/i.test(m[2] ?? '') ? 2 : 1);
   return Number.isInteger(n) && n <= MAX_WORDS ? n : undefined;
@@ -41,7 +41,7 @@ function parseSlots(text: string): number | undefined {
   return n >= 2 && n <= MAX_SLOTS ? n : undefined;
 }
 function parseChannels(text: string): Channel[] | undefined {
-  const t = text.trim().toUpperCase().replace(/\s*(AND|,|\+|&)\s*/, '');
+  const t = text.trim().toUpperCase().replace(/(?<!\s)\s*(AND|,|\+|&)\s*/, '');
   return t === 'A' ? ['A'] : t === 'B' ? ['B'] : t === 'AB' ? ['A', 'B'] : undefined;
 }
 function parseCycle(text: string): number | undefined {
@@ -92,8 +92,8 @@ export interface SlotAddress { slot: number; base: number; repetition: number; c
 
 /** "12, 3/8, A": slot 12, in cycle 3 and every 8th after it, on channel A. All three parts are needed. */
 export function parseSlotAddress(text: string | undefined): SlotAddress | undefined {
-  const m = /^\s*([1-9]\d*)\s*,\s*(\d+)\s*\/\s*(\d+)\s*,\s*(.+)$/.exec(text ?? '');
-  const channels = m ? parseChannels(m[4]) : undefined;
+  const m = /^\s*([1-9]\d*)\s*,\s*(\d+)\s*\/\s*(\d+)\s*,\s*([^]*)$/.exec(text ?? '');
+  const channels = m && !hasLines(m[4]) ? parseChannels(m[4]) : undefined;
   if (!m || !channels) return undefined;
   return { slot: Number(m[1]), base: Number(m[2]), repetition: Number(m[3]), channels };
 }

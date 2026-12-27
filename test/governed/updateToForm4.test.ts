@@ -4,6 +4,7 @@ import { checksum } from '../../src/core/sha256';
 import { FORM } from '../../src/core/stored/names';
 import { protectionUpdateScript } from '../../src/storage/postgresMoveOver';
 import { protectionForms, PROTECTION_FORMAT } from '../../src/storage/postgresProtection';
+import { sampleProject } from '../../src/webview/model/sample';
 import { checked, postgresRepository } from '../present';
 import { fuel } from '../supplierFixture';
 import { checking, policyWith } from './checking';
@@ -40,7 +41,10 @@ describe.each([1, 2, 3])('the update from form %i', (form) => {
     const before = [await stored(s, a.id), await stored(s, b.id), await stored(s, c.id)];
     expect((await update(s)).said).toBe('done');
     expect([await stored(s, a.id), await stored(s, b.id), await stored(s, c.id)]).toEqual([{ ...before[0], needs: null }, { ...before[1], format: 7, needs: ['sources'] }, before[2]]);
-    if (form < 3) for (const x of [a, b, c]) if ((await lines(s, 'problems', x.id)).length) await s.settle(x.id);
+    // One waits that already holds a part which comes with form 4.
+    expect((await lines(s, 'problems', b.id)).join()).toMatch(/nobody is noted|settle/);
+    expect(await lines(s, 'problems', a.id)).toEqual([]);
+    for (const x of [a, b, c]) if ((await lines(s, 'problems', x.id)).length) await s.settle(x.id);
     for (const x of [a, b, c]) expect([await opens(s, x.name), await lines(s, 'problems', x.id), await lines(s, 'verify', x.id)]).toEqual(['opens', [], []]);
     // A release policy adds its name to what is known, and the project goes on opening.
     expect(await checking(s).setPolicy(b.id, policyWith())).toMatchObject({ ok: true });
@@ -71,9 +75,9 @@ describe.each([1, 2, 3])('the update from form %i', (form) => {
 });
 
 describe('the update from form 3', () => {
-  it('works the sums over the working copies out anew, and only those that were right', () => from(3, async (s) => {
+  it('leaves the sums over the working copies as they are, those that are right and those that are not', () => from(3, async (s) => {
     const [a, b, c] = [await make(s), await make(s), await make(s)];
-    await part(s, a.id, 'sourceNeeds', NEED);
+    await s.at.ann.query('update icd_workbench.signals set position = position + 1 where project_id = $1', [a.id]);
     // Changed while the protection did not run, so nobody is noted for it.
     await s.server.sql('alter table icd_workbench.signals disable trigger user');
     await s.server.sql('update icd_workbench.signals set position = position + 1 where project_id = $1', [b.id]);
@@ -85,6 +89,49 @@ describe('the update from form 3', () => {
     // Edits count on from there.
     await s.at.ann.query('update icd_workbench.signals set position = position + 1 where project_id = $1', [a.id]);
     expect(await unnoted()).toEqual([false, true, false]);
+  }), 60_000);
+
+  it('has a project wait that already holds a part which comes to the design with form 4, in the working copy or in what is committed, until it is settled', () => from(3, async (s) => {
+    const [a, b, c] = [await make(s), await make(s), await make(s)];
+    await part(s, a.id, 'sourceNeeds', NEED);
+    expect(await commit(s, b.id, { sourceNeeds: NEED }, 'sourceNeeds')).toMatchObject({ ok: true });
+    // Somebody is noted in each, for another edit.
+    for (const x of [a, b, c]) await s.at.bob.query('update icd_workbench.signals set position = position + 1 where project_id = $1', [x.id]);
+    expect((await update(s)).said).toBe('done');
+    for (const [x, sources] of [[a, NEED], [b, NEED], [c, undefined]] as const) {
+      const waits = x !== c;
+      expect([x === c, (await lines(s, 'problems', x.id)).length]).toEqual([!waits, waits ? 1 : 0]);
+      const again = () => commit(s, x.id, { sourceNeeds: sources }, 'next');
+      if (waits) {
+        expect(await again()).toMatchObject({ ok: false, why: expect.stringContaining('edits that nobody is noted for') });
+        await s.settle(x.id, ['rita']);
+      }
+      expect(await again()).toMatchObject({ ok: true });
+      const { authors } = (await s.events(x.id, 'commit')).at(-1) as { authors: { login: string }[] };
+      expect(authors.map((y) => y.login).sort()).toEqual(['ann', 'bob', ...(waits ? ['rita'] : [])].map((y) => s.as(y)).sort());
+    }
+  }), 60_000);
+
+  it('names shared hardware in what a project needs, and stops where the hardware cannot be read', () => from(3, async (s) => {
+    const sample = async () => { const made = await s.governed(sampleProject()); await s.usualRights(made.id); return made; };
+    const [a, b, c] = [await sample(), await sample(), await make(s)];
+    const link = (id: number, use: unknown) => s.at.ann.query(`update icd_workbench.discrete_links set data = jsonb_set(data::jsonb, '{receiverUse}', $2::jsonb)::json where ctid = (select min(ctid) from icd_workbench.discrete_links where project_id = $1)`, [id, JSON.stringify(use)]);
+    const described = (id: number, hardware: unknown) => s.at.ann.query(`update icd_workbench.interface_revisions set data = jsonb_set(data::jsonb, '{revision,hardware}', $2::jsonb)::json where ctid = (select min(ctid) from icd_workbench.interface_revisions where project_id = $1)`, [id, JSON.stringify(hardware)]);
+    await link(a.id, { of: 'ICD-IFC-1-H1' });
+    await link(b.id, { of: 5 });
+    await described(c.id, { connectors: 'x' });
+    const { said } = await update(s);
+    expect(said).not.toContain(a.name);
+    expect(said).toMatch(new RegExp(`"${b.name}": the row "[^"]+" of the table discrete_links`));
+    expect(said).toMatch(new RegExp(`"${c.name}": the row "[^"]+" of the table interface_revisions`));
+    await link(b.id, { of: 'ICD-IFC-1-H1' });
+    await described(c.id, { discretes: [] });
+    expect((await update(s)).said).toBe('done');
+    for (const x of [a, b, c]) {
+      expect(await stored(s, x.id)).toMatchObject({ format: 7, needs: ['shared-hardware'] });
+      expect(await opens(s, x.name)).toBe('opens');
+      expect(await lines(s, 'problems', x.id)).toEqual([]);
+    }
   }), 60_000);
 });
 

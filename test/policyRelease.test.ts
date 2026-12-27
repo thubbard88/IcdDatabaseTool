@@ -185,19 +185,35 @@ describe('a release by a policy', () => {
       expect(text).toContain('# Checked by,Checks as reported by the workbench that released it');
       const wrong = async (x: Project) => ((await verify(folder, { folder: '', project: x, revision: '', notes: [] }, undefined)).data as unknown as { findings: { key: string }[] }).findings.map((f) => f.key).filter((k) => k.startsWith('release-identity'));
       expect(await wrong(done)).toEqual([]);
+      // The files say what was known where they were made, and the folder alone does not tell which of it is so.
+      const checked = { name: 'checker', date: NOW, version: '0.0.40', sha256: 'a'.repeat(64), event: 7 };
+      const second = withRelease({ checked });
+      for (const release of [undefined, null, { check: 7 }]) {
+        await writeRelease(second.baselines[0], files, [], {}, write, () => {}, { mode: 'values' }, async () => ({ project: 'P', number: 9, sum: 'b'.repeat(64), read: NOW, release }));
+        expect(readFileSync(join(folder, MANIFEST), 'utf8')).toContain(String(policyRows(second.baselines[0], release)[1][1]));
+        expect(await wrong(second)).toEqual([]);
+        expect(await wrong(withRelease({ checked: { ...checked, name: 'other' } }))).toEqual(release === null ? [] : ['release-identity:Checked by']);
+      }
+      await writeRelease(b, files, [], {}, write, () => {}, { mode: 'values' });
       expect(await wrong(withRelease({ policy: { ...b.policy!, number: 2 } }))).toEqual(['release-identity:Policy']);
       expect(await wrong(withRelease({ policy: undefined }))).toEqual(['release-identity:Checked by', 'release-identity:Policy']);
     } finally { rmSync(folder, { recursive: true, force: true }); }
   });
   it('says who checked it', () => {
     const checked = { name: 'checker', date: NOW, version: '0.0.40', sha256: 'a'.repeat(64), event: 7 };
-    expect(checkedText({ ...b, checked })).toBe(`Checked again by the account checker with checker 0.0.40, ${NOW}`);
-    expect(policyRows({ ...b, checked })[1]).toEqual(['# Checked by', `checker, checker 0.0.40, ${NOW}`]);
+    // Only the record of the server counts, and not what the release says of itself.
+    expect(checkedText({ ...b, checked }, { check: 7 })).toBe(`Checked again by the account checker with checker 0.0.40, ${NOW}`);
+    expect(policyRows({ ...b, checked }, { check: 7 })[1]).toEqual(['# Checked by', `checker, checker 0.0.40, ${NOW}`]);
+    for (const [server, says] of [[undefined, `As the release says, not verified: checker, checker 0.0.40, ${NOW}`], [null, 'Checks as written before the project was governed, not verified'],
+      [{ check: null }, 'Checks as reported by the releasing account. Not checked again'], [{ check: 8 }, 'Checks as reported by the releasing account. Not checked again']] as const) {
+      expect(checkedText({ ...b, checked }, server)).toBe(says);
+      expect(policyRows({ ...b, checked }, server)[1]).toEqual(['# Checked by', says]);
+    }
     expect(checkedText({ ...b, policy: { ...b.policy!, effective: { ...b.policy!.effective, selfApproval: false } } })).toBe('Checks as reported by the releasing account. Not checked again');
     // As the server writes a release of a governed project that asked for no second check.
     expect(named(fromFiles(toFiles(withRelease({ checked: null })))).baselines[0].checked).toBeNull();
     expect(checkedText({ ...b, checked: null })).toBe('Checks as reported by the workbench that released it');
-    expect(checkedText(earlier[0], true)).toBe('Checks as reported by the releasing account. Not checked again');
+    expect(checkedText(earlier[0], { check: null })).toBe('Checks as reported by the releasing account. Not checked again');
     expect(policyRows(earlier[0])).toEqual([]);
   });
   it('can be copied to a place that holds nothing, with those from before the policy', () => {

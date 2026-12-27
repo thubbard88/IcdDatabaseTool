@@ -1,7 +1,7 @@
 import { deepText, LIMITS, said } from '../../core/stored/acts';
 import { FORM } from '../../core/stored/names';
 import { REFUSED, type Verb } from './common';
-import { NAMES_IN } from './needs';
+import { NAMES_IN, NEEDS_ALSO } from './needs';
 
 /**
  * How does a project stand, and what moves it on? Every act looks at the right, locks the project with enter(), looks at the right again
@@ -58,14 +58,18 @@ export const COMMIT_WAITS = `      when icd_governed.unnoted(p) then 'The projec
 /** From form 4 on a number is written as the program writes it. The sum is over the text, so with another spelling the program would find another one. */
 export const SPELLED = String.raw`-- The first number in a value that is not written as the workbench writes it, such as 2.0 for 2, or null. What stands between quotes is left out.
 create function icd_governed.misspelled(v json) returns text language sql immutable set search_path = pg_catalog, pg_temp set extra_float_digits = 1 as $$
-  with written as (select distinct m[1] as w from regexp_matches(regexp_replace(v::text, '"(?:[^"\\]|\\.)*"', '""', 'g'), '-?[0-9][-+.0-9Ee]*', 'g') m),
+  with whole as materialized (select v::text as t),
+  -- Only what could be another spelling: with an exponent, a zero at the end, as -0, very small, or longer than 15 digits.
+  written as (select distinct m[1] as w from whole, regexp_matches(t, '(?:^|[,:[])\s*(-0|-?[0-9.]+[Ee][-+0-9]+|-?[0-9]+\.[0-9]*0|-?0\.000000[0-9]+|-?[0-9][0-9.]{15,})(?=[]},\s]|$)', 'g') m),
   -- What is so small that it would be read as 0 has no other way to be written.
   read as (select w, case when w::numeric = 0 or abs(w::numeric) >= 4.94065645841246e-324 then w::float8 end as f from written),
   -- Without an exponent between 1e-6 and 1e21, and with one beyond that, without a zero in front of it.
   meant as (select w, case when f = 0 then '0' when abs(f) >= 1e-6 and abs(f) < 1e21 then f::text::numeric::text else replace(f::text, 'e-0', 'e-') end as m,
-    case when abs(f) >= 1e21 then '^-?[1-9](\.[0-9]*[1-9])?e\+[1-9][0-9]*$' when abs(f) < 1e-6 and f <> 0 then '^-?[1-9](\.[0-9]*[1-9])?e-[1-9][0-9]*$' else '^-?(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$' end as form from read)
+    case when abs(f) >= 1e21 then '^-?[1-9](\.[0-9]*[1-9])?e\+[1-9][0-9]*$' when abs(f) < 1e-6 and f <> 0 then '^-?[1-9](\.[0-9]*[1-9])?e-[1-9][0-9]*$' else '^-?(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$' end as form from read),
   -- Halfway between two numbers the program can do with fewer digits than the server.
-  select w from meant where w is distinct from m and not coalesce(w ~ form and length(regexp_replace(regexp_replace(w, 'e.*|[-.]', '', 'g'), '^0+|0+$', '', 'g')) < length(regexp_replace(regexp_replace(m, 'e.*|[-.]', '', 'g'), '^0+|0+$', '', 'g')), false)
+  other as materialized (select w from meant where w is distinct from m and not coalesce(w ~ form and length(regexp_replace(regexp_replace(w, 'e.*|[-.]', '', 'g'), '^0+|0+$', '', 'g')) < length(regexp_replace(regexp_replace(m, 'e.*|[-.]', '', 'g'), '^0+|0+$', '', 'g')), false))
+  -- Taking out what stands between quotes takes the longest, so that is done only where such a number was found.
+  select w from other where w = any ((select array(select m[1] from whole, regexp_matches(regexp_replace(t, '"(?:[^"\\]|\\.)*"', '""', 'g'), '-?[0-9][-+.0-9Ee]*', 'g') m))::text[])
   order by w limit 1
 $$;`;
 export const COMMIT_SPELLED = `      when icd_governed.misspelled(content) is not null then format('The design holds the number %s. ICD Workbench writes it in another way, and would find another checksum.', left(icd_governed.misspelled(content), 40))\n`;
@@ -172,7 +176,7 @@ export const GOVERN_SAYS_3 = {
 /** From form 4 on a project can have a release policy already. It holds from the first event on, or the project is not taken. */
 export const GOVERN_SAYS_4 = {
   ...GOVERN_SAYS_3,
-  is: '  rules json;\n',
+  is: '  rules json;\n  held json;\n',
   rules: `  if exists (select from icd_governed.checkers c where c.login = manager) then raise exception 'The account % is a checker, and a checker can have no other right. Name another project manager. Nothing was changed.', manager; end if;
   select n into bad from icd_workbench.project_parts x cross join lateral ${NAMES_IN('x.value')} n where x.project_id = p and x.name = 'needs' and icd_governed.has_need(p, n) is null limit 1;
   if bad is not null then raise exception 'The project says that it needs "%", made by a newer version of ICD Workbench. The protection of this database does not know what that is. Nothing was changed.', bad; end if;
@@ -184,7 +188,8 @@ export const GOVERN_SAYS_4 = {
     rules := icd_governed.policy_record(rules, 1);
   end if;
 `,
-  kept: `  if rules is null then delete from icd_workbench.project_parts where project_id = p and name = 'releasePolicy'; else perform icd_governed.hold_policy(p, rules); end if;\n`,
+  kept: `  if rules is null then delete from icd_workbench.project_parts where project_id = p and name = 'releasePolicy'; else perform icd_governed.hold_policy(p, rules); end if;
+${NEEDS_ALSO}`,
   event: ['icd_governed.joined(', `, case when rules is not null then json_build_object('releasePolicy', rules) end)`],
   last: `${GOVERN_SAYS_3.last}  if rules is not null then update icd_governed.projects set release_policy = rules, policy_sum = icd_governed.checksum(icd_governed.effective_policy(rules, roles, allow_self)) where project_id = p; end if;\n`,
 };

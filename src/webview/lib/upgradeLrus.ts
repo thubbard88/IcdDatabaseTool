@@ -210,7 +210,11 @@ export function planOf(p: Project, x: UpgradeDraft, d: InstanceDesign = keptDesi
   for (const { owner, movable } of plan.parties) {
     const go = movable.filter((id) => x.on.includes(id));
     if (!go.length) continue;
-    if (run(3, (y) => { const done = upgradeWith(y, go, goals.get(owner.id)!, x.picks, newId); plan.choices.push(...done.choices); return done; })) plan.moved.push(...go);
+    const done = upgradeWith(now, go, goals.get(owner.id)!, x.picks, newId);
+    plan.choices.push(...done.choices);
+    if (run(3, () => done)) plan.moved.push(...go);
+    // Something has to be chosen first. The step shows the rest of the move beside it, and is still refused.
+    else if (done.trial) { now = done.trial; plan.moved.push(...go); }
   }
   plan.along = [...new Set([
     ...plan.parties.filter((y) => !y.fits && y.way.to).flatMap((y) => d.devices.filter((z) => z.interfaceRevision === y.way.to).map((z) => z.id)),

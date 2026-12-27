@@ -3,11 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { editRecords } from '../../src/core/editRecords';
 import type { Project } from '../../src/core/model/types';
 import { designOfStored, kept } from '../../src/core/stored/records';
-import { KNOWN_NEEDS } from '../../src/storage/newerForms';
+import { KNOWN_NEEDS, needsOf } from '../../src/storage/newerForms';
 import { NEEDS_TAKEN } from '../../src/storage/protection/needs';
 import { PROTECTION_FORMAT, protectionForms } from '../../src/storage/postgresProtection';
 import { checked, postgresRepository } from '../present';
 import { hasReal } from '../postgresServer';
+import { sampleProject } from '../../src/webview/model/sample';
+import { threeAdcs } from '../instances/fixtures';
+import { sharedHardware } from '../instances/hardwareFixture';
 import { fuel } from '../supplierFixture';
 import { setting, type Setting, type Who } from './setting';
 
@@ -15,7 +18,8 @@ import { setting, type Setting, type Who } from './setting';
 const sheet = { port: 'CAN1', document: 'ICD-FQ7', revision: 'D', file: 'a.csv', sheet: 'a', sum: '0', date: '2026-12-27', rows: ['F/S\t4\tFQ-1'], left: [{ row: 9, name: 'Spare', says: '', reason: 'Not fitted' }] };
 const withSheet = (p: Project): Project => editRecords(p, (d) => { const design = structuredClone(d); design.interfaces[0].revisions[0].supplierSheets = [sheet]; return { design, problems: [], notes: [] }; }).project;
 const withSources = (p: Project): Project => editRecords(p, (d) => ({ design: { ...structuredClone(d), sourceNeeds: [{ id: 'ICD-SRC-0001', signalId: d.signals[0].id, receiver: d.devices[0].id, nominal: 2, minimum: 1 }] }, problems: [], notes: [] })).project;
-const CASES: [name: string, add: (p: Project) => Project, words: RegExp][] = [['supplier-source', withSheet, /which row of a supplier’s workbook/], ['sources', withSources, /how many independent sources an LRU needs/]];
+const withHardware = (p: Project): Project => editRecords(p, (d) => { const design = structuredClone(d); design.interfaces[0].revisions[0].hardware = { connectors: [] }; return { design, problems: [], notes: [] }; }).project;
+const CASES: [name: string, add: (p: Project) => Project, words: RegExp][] = [['supplier-source', withSheet, /which row of a supplier’s workbook/], ['sources', withSources, /how many independent sources an LRU needs/], ['shared-hardware', withHardware, /hardware that a description says for several LRUs/]];
 const ENGINES = [['the embedded engine', true], ...(hasReal ? [['a real server', false] as const] : [])] as const;
 
 const openIn = (s: Setting, name: string, who: Who) => checked(postgresRepository(name, { connect: async () => ({ ...s.at[who], close: () => {}, lost: false, query: (sql, values) => s.at[who].query(sql, values) }), user: s.as(who), pollMs: 10 }));
@@ -88,6 +92,58 @@ describe.each(ENGINES)('what a governed project needs, on %s', (_engine, inside)
       ]) expect([steps, await run(id, ...steps)]).toEqual([steps, said]);
       expect(await stored(s, id)).toEqual(before);
       expect(await run(id, needs('sources', 'supplier-source'), SOURCES, SHEET, FORM)).toBe('done');
+    });
+
+    it('finds hardware that several LRUs share in each table that can say it, and in a commit', async () => {
+      const { id } = await s.governed(sampleProject());
+      await s.usualRights(id);
+      const one = (table: string, more = '') => `(select min(k) from (select ctid as k from icd_workbench.${table} where project_id = $P${more}) x)`;
+      const use = `'{"of":"ICD-IFC-1-H1"}'`;
+      const steps = {
+        connectors: `update icd_workbench.connectors set data = jsonb_set(data::jsonb, '{use}', ${use})::json where ctid = ${one('connectors')}`,
+        'the end of a link': `update icd_workbench.discrete_links set data = jsonb_set(data::jsonb, '{receiverUse}', ${use})::json where ctid = ${one('discrete_links')}`,
+        'a wire': `update icd_workbench.discrete_links set data = jsonb_set(data::jsonb, '{discretes,0,toWire}', '"ICD-IFC-1-H1-W1"')::json where ctid = ${one('discrete_links')}`,
+        'a source': `update icd_workbench.realizations set data = jsonb_set(data::jsonb, '{channels,0,source,use}', ${use})::json where ctid = ${one('realizations', ` and data -> 'channels' -> 0 is not null`)}`,
+        'a receiver': `update icd_workbench.realizations set data = jsonb_set(data::jsonb, '{channels,0,receivers,0,use}', ${use})::json where ctid = ${one('realizations', ` and data -> 'channels' -> 0 is not null`)}`,
+      };
+      for (const [what, step] of Object.entries(steps)) expect([what, await run(id, step)]).toEqual([what, UNSAID('shared-hardware')]);
+      expect(await run(id, needs('shared-hardware'), FORM)).toBe(NOTHING('shared-hardware'));
+      const asks = async (design: object | null, changes: unknown[] | null) => (await s.server.sql('select icd_governed.asks($1::jsonb, $2::jsonb) as a', [design && JSON.stringify(design), changes && JSON.stringify(changes)]))[0].a;
+      const { d } = sharedHardware();
+      // The server finds it where the program does.
+      const plain = { ...threeAdcs().d, committed: {}, history: [], baselines: [] };
+      for (const k of ['interfaces', 'realizations', 'discreteLinks', 'connectors'] as const) expect([k, await asks({ [k]: d[k] }, null)]).toEqual([k, ['shared-hardware']]);
+      expect(await asks(threeAdcs().d, [])).toEqual([]);
+      for (const c of [
+        { path: ['connectors', 'x', 'use', 'mode'], after: 'a' }, { path: ['connectors', 'x', 'pins', 'use'], after: ['a'] }, { path: ['connectors', 'x'], after: d.connectors[0] }, { path: ['connectors'], after: d.connectors },
+        { path: ['realizations', 'x', 'channels', 'a', 'source', 'use', 'mode'], before: 'a' }, { path: ['realizations', 'x'], before: d.realizations.at(-1) }, { path: ['realizations', 'x', 'title'], after: 'use' },
+        { path: ['discreteLinks', 'x', 'discretes', 'y', 'fromWire'], after: 'a' }, { path: ['discreteLinks', 'x'], after: d.discreteLinks[0] }, { path: ['interfaces', 'x', 'revisions', 'y', 'hardware'], after: {} },
+        { path: ['interfaces', 'x'], after: d.interfaces[0] }, { path: ['interfaces', 'x', 'revisions', 'y', 'name'], after: 'a' }, { path: ['signals', 'x', 'use'], after: 'a' },
+      ]) expect([c.path, await asks(null, [c])]).toEqual([c.path, [...needsOf({ ...plain, history: [{ changes: [c] }] })]]);
+      expect(await run(id, needs('shared-hardware'), ...Object.values(steps), FORM)).toBe('done');
+    });
+
+    it('has a project say what it holds from the moment it is governed, and refuses one with hardware that cannot be read', async () => {
+      const { id, name } = await s.project(fuel(2).p);
+      const hardware = (v: unknown) => s.server.sql(`update icd_workbench.interface_revisions set data = jsonb_set(data::jsonb, '{revision,hardware}', $2::jsonb)::json where ctid = (select min(ctid) from icd_workbench.interface_revisions where project_id = $1)`, [id, JSON.stringify(v)]);
+      const govern = () => s.server.sql(`select icd_governed.govern($1, $2, array['Systems', 'Safety'], false, 'test')`, [id, s.as('manager')]).then(() => 'done', (e) => (e as Error).message);
+      await hardware({ connectors: [{ id: 5 }] });
+      expect(await govern()).toMatch(/^ICD Workbench could not read the row "[^"]+" of the table interface_revisions\. Mend or remove it first\. Nothing was changed\.$/);
+      await hardware({ connectors: [] });
+      expect(await govern()).toBe('done');
+      expect(await stored(s, id)).toEqual({ format: 1007, needs: ['shared-hardware'] });
+      await s.usualRights(id);
+      expect((await openIn(s, name, 'ann').load())!.project.signals.length).toBeGreaterThan(0);
+      expect(await s.rows('eve', 'select icd_governed.problems($1)', [id])).toEqual([]);
+      const before = await stored(s, id);
+      expect(await run(id, `update icd_workbench.interface_revisions set data = jsonb_set(data::jsonb, '{revision,hardware}', '{"discretes":[]}')::json where project_id = $P`)).toBe('done');
+      expect(await stored(s, id)).toEqual(before);
+      // The names that a project has stay, and nothing is added to one that holds nothing of them.
+      const has = await s.project({ ...withSources(fuel(2).p) });
+      await s.server.sql(`delete from icd_workbench.project_parts where project_id = $1 and name = 'sourceNeeds'`, [has.id]);
+      await s.server.sql(`select icd_governed.govern($1, $2, array['Systems'], false, 'test')`, [has.id, s.as('manager')]);
+      expect(await stored(s, has.id)).toEqual({ format: 1007, needs: ['sources'] });
+      expect(await stored(s, (await make()).id)).toMatchObject({ needs: null });
     });
 
     it('refuses to take a name away, and one that is not known', async () => {

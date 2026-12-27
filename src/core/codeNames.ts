@@ -57,7 +57,7 @@ export function nameFault(name: string, use: NameUse = 'symbol'): NameFault | un
 
 /** A name close to this one that can be used. Only ever offered, never put in its place. */
 export function usableName(name: string): string | undefined {
-  const plain = name.trim().replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
+  const plain = name.trim().replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|(?<!_)_+$/g, '');
   if (!plain) return undefined;
   if (/^[0-9]/.test(plain)) return `N${plain}`;
   return nameFault(plain) ? `${plain}_` : plain;

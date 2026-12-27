@@ -3,6 +3,8 @@ import { withWords, type ShownConflict } from '../../core/changes';
 import { mergeProjects, missingFrom } from '../../core/commits';
 import { conflictId, diff } from '../../core/diff';
 import { DOES_NOT_FIT, shownTogether, stillAsked, type Unfit } from '../../core/together';
+import { hardwareLost, withWiring } from '../../core/designEdits';
+import { EditRefused } from '../../core/instances/refused';
 import { releasedChange, releasingChange } from '../../core/instances/edit';
 import { LOOK_IN, NOT_DONE, onlyWrittenDown, onTopOf, overServer, UNSURE, withoutUsed, withWrittenDown, type Act } from '../../core/lasting';
 import { isEmptyProject } from '../../core/model/empty';
@@ -232,7 +234,7 @@ export function resolved(s: State, choices: Record<string, 'local' | 'disk'>): S
 /** The one gate of every edit: IDs for what was made without, and the path of before for a name that the edit would take to another. */
 const edited = (p: Project, change: (p: Project) => Project): Project => withBusTypes(p.busTypes, () => {
   const next = change(p);
-  return next === p ? settled(p) : fixPaths(settled(next), p);
+  return next === p ? settled(p) : fixPaths(settled(withWiring(next)), p);
 });
 
 /** Why `next` cannot take the place of the working copy while a release is being stored. */
@@ -243,13 +245,14 @@ const UNDO_LIMIT = 200;
 
 /** Carries out an edit, or says why not. `typingOn`: in the box of the edit before, whose step of Undo it extends. */
 export function edit(s: State, change: (p: Project) => Project, { readOnly }: About, typingOn = false): { state: State } | { refused: string } {
-  const working = edited(s.working, change);
+  let working: Project;
+  try { working = edited(s.working, change); } catch (e) { if (e instanceof EditRefused) return { refused: e.message }; throw e; }
   if (working === s.working) return { state: s };
   if (readOnly) return { refused: readOnly };
   const settles = s.unchecked && (working.history !== s.working.history || working.baselines !== s.working.baselines);
   // The example comes into an empty project with a committed design of its own. That opens a project, and subscribes nobody.
   const loads = isEmptyProject(s.working) && working.committed !== s.working.committed;
-  const why = settles ? 'The folder is still being checked. Commit or release once that is done.' : releasedChange(s.saved.records, s.working.records, working.records) ?? whileReleasing(s, working) ?? (loads ? undefined : subscribeRefused(s.working, working));
+  const why = settles ? 'The folder is still being checked. Commit or release once that is done.' : releasedChange(s.saved.records, s.working.records, working.records) ?? whileReleasing(s, working) ?? hardwareLost(s.working, working) ?? (loads ? undefined : subscribeRefused(s.working, working));
   if (why) return { refused: why };
   // Typing on in the same box extends the current undo step rather than adding one per keystroke.
   const past = typingOn && s.past.length > 0 ? s.past : [...s.past, s.working].slice(-UNDO_LIMIT);

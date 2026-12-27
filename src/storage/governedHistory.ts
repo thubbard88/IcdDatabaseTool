@@ -65,12 +65,19 @@ export async function historyOf(c: Connection, project: number, known?: { number
   };
 }
 
+const RELEASED = `from icd_governed.events e where e.project_id = $1 and e.data ->> 'action' = 'release'`;
+/** The releases that the server made, by label, each with the event of its second check or null. In the transaction of the caller. */
+export const releasedOf = async (c: Connection, project: number): Promise<Record<string, number | null>> =>
+  Object.fromEntries((await c.query(`select e.data ->> 'label' as label, (e.data ->> 'check')::float8 as "check" ${RELEASED} order by e.number`, [project])).rows.map((r) => [r.label as string, r.check as number | null]));
+
 /** The last event as it is now, for the manifest of a release (issue 182). */
 export const readMark = (c: Connection, name: string, release: MarkedRelease): Promise<AuditSaid> => reading(c, async () => {
+  const project = await projectOf(c, name);
   const [found] = (await c.query(`select e.number::float8 as number, e.sum, to_char(clock_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as read,
       exists (select from icd_workbench.baselines b where b.project_id = $1 and b.data ->> 'label' = $2 and b.data ->> 'checksum' = $3) as held
-    from icd_governed.events e where e.project_id = $1 order by e.number desc limit 1`, [await projectOf(c, name), release.label, release.checksum ?? null])).rows as { number: number; sum: string; read: string; held: boolean }[];
+    from icd_governed.events e where e.project_id = $1 order by e.number desc limit 1`, [project, release.label, release.checksum ?? null])).rows as { number: number; sum: string; read: string; held: boolean }[];
   if (!found) return { missing: 'The audit history in the database holds no event.' };
   if (!found.held) return { missing: 'The governed project in the database does not hold this release.' };
-  return { project: name, number: found.number, sum: found.sum, read: found.read };
+  const [made] = (await c.query(`select (e.data ->> 'check')::float8 as "check" ${RELEASED} and e.data ->> 'label' = $2 and e.data ->> 'checksum' = $3`, [project, release.label, release.checksum ?? null])).rows as { check: number | null }[];
+  return { project: name, number: found.number, sum: found.sum, read: found.read, release: made ? { check: made.check } : null };
 });

@@ -933,7 +933,7 @@ One signal on one pair of wires, from one source to one or more receivers. Elect
 | `scaling.engHigh` | number | yes | Second value |
 | `scaling.elecLow` | number | yes | What is on the wire at `engLow` |
 | `scaling.elecHigh` | number | yes | What is on the wire at `engHigh` |
-| `source` | an [analog source end](#analog-source-end) | yes | The end that drives the wires |
+| `source` | an [analog source end](#analog-source-end) | yes | The end that drives the wires. With a [use](#hardware-use) the description says its values, and those of `quantity` and, where it has one, `scaling`, which are not in the channel then |
 | `receivers` | list of [analog receiver ends](#analog-receiver-end) | yes | The ends that read them |
 | `cable` | object | no | The cable between them |
 | `cable.description` | text | no | Type of cable |
@@ -943,13 +943,14 @@ One signal on one pair of wires, from one source to one or more receivers. Elect
 
 ### Analog end
 
-What a source and a receiver have in common.
+What a source and a receiver have in common. An end with `use` has only `device`, `description` and `use`: its description says the rest. See [hardware use](#hardware-use).
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `device` | text | yes | ID of the device |
 | `port` | text | no | Name of its port on the link |
 | `description` | text | no | Plain text |
+| `use` | [hardware use](#hardware-use) | no | The description of the device says what this end is |
 | `kind` | `converter` or `direct` | yes | `converter` is a D/A output on a source and an A/D input on a receiver. `direct` has none: a transducer, or an analog load |
 | `converter` | an [analog converter](#analog-converter) | no | Bits and coding, for a `converter` |
 | `wiring` | `single-ended` or `differential` | yes | How it is wired. The same at every end |
@@ -1233,6 +1234,7 @@ What every LRU of one kind sends and receives, defined once. A device names the 
 | `typeIds` | list of text | yes | IDs of the [device types](#device-type) it runs on |
 | `outputs` | list of [outputs](#interface-output) | yes | What it sends |
 | `inputs` | list of [inputs](#interface-input) | yes | What it receives |
+| `hardware` | [hardware](#hardware) | no | What each unit has the same: connectors, discretes and analog ends. Only with exactly one device type. Needs [version 7](#version-7) |
 | `supplierSheets` | list of [supplier sheets](#supplier-sheet) | no | Which sheets of a supplier this revision was made from. Only a folder of [version 7](#version-7) has it. A revision that is made from this one does not repeat it: `basedOn` leads there. It is in the checksum of the revision, and not in a library package |
 
 ### Supplier sheet
@@ -1286,6 +1288,92 @@ What every LRU of one kind sends and receives, defined once. A device names the 
 | `configurable` | list of text | no | `address`: each installed unit is strapped to an ID of its own, so the one in the definition is not what it expects. See `strapped` of a [device](#devices) |
 
 A definition that an input accepts and no output offers is what the unit **expects**. Nobody has to send it yet, and nothing marks it: it is worked out. A message of another definition fits the input too when it is the same on the wire: ID or label, SDI, SSM, length, rate (or faster), and for each expected signal its bits, sign, scale, offset, byte order and codes. The codes of an SSM are compared by what they mean, such as “valid” and “normal operation” in a BNR word. A meaning that is missing, ambiguous or not known is unassessed, and then the two are not the same. What is expected has to say where each signal is, or nothing can be the same.
+
+### Hardware
+
+What each unit of a description has the same.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `connectors` | list of [described connectors](#described-connector) | no | Its connectors |
+| `discretes` | list of [described discretes](#described-discrete) | no | Its discrete outputs and inputs |
+| `analog` | list of [described analog ends](#described-analog-end) | no | Its analog outputs and inputs |
+
+### Described connector
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-IFC-0001-H1`. The same in every revision that has it |
+| `name` | text | yes | For people |
+| `configurable` | list of text | yes | The fields that an LRU may set for itself, by the names under [hardware use](#hardware-use) |
+| `ref` | text | yes | What the connector is usually called on the device: `J1` |
+| `type` | text | yes | ID of a connector type |
+| `gender` | `pin` or `socket` | yes | Contacts on the device side |
+| `pins` | object by pin label | yes | What each contact is for |
+| `pins.name` | text | yes | Signal name |
+| `pins.direction` | text | yes | Direction |
+| `pins.port` | text, not empty | no | ID of the [port type](#port-type) it belongs to. The bus follows from the port of each LRU |
+| `pins.use` | text | no | A word such as Power, where it belongs to no port |
+
+### Described discrete
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-IFC-0001-H2` |
+| `name` | text | yes | For people |
+| `configurable` | list of text | yes | As for a connector |
+| `port` | text, not empty | yes | ID of the port type |
+| `side` | `source` or `receiver` | yes | Whether it drives the wire or reads it |
+| `modes` | list of objects | yes | The ways it can be set up. At least one |
+| `modes.id` | text, not empty | yes | `ICD-IFC-0001-H2-M1` |
+| `modes.name` | text | yes | For people |
+| `modes.rows` | list of pairs of text | yes | Label and value, as `source` or `receiver` of a [discrete link](#discrete-link) |
+| `wires` | list of [described wires](#described-wire) | yes | Its wires |
+
+### Described wire
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-IFC-0001-H2-W1` |
+| `name` | text | yes | For people |
+| `activeState` | `Ground` or `Open` | no | State that means true. That of the source counts |
+| `unpowered` | `Ground` or `Open` | no | State when the device has no power |
+| `contact` | object | no | Where it is on the device |
+| `contact.connector` | text, not empty | yes | ID of the described connector. Required inside `contact` |
+| `contact.pin` | text | yes | The contact. Required inside `contact` |
+
+### Described analog end
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-IFC-0001-H3` |
+| `name` | text | yes | For people |
+| `configurable` | list of text | yes | As for a connector |
+| `port` | text, not empty | yes | ID of the port type |
+| `side` | `source` or `receiver` | yes | Whether it drives the wires or reads them |
+| `modes` | list of objects | yes | The ways it can be set up. At least one |
+| `modes.id` | text, not empty | yes | `ICD-IFC-0001-H3-M1` |
+| `modes.name` | text | yes | For people |
+| `modes.quantity` | `voltage` or `current` | yes | As in an [analog channel](#analog-channel) |
+| `modes.end` | object | yes | The fields of an [analog source end](#analog-source-end) or an [analog receiver end](#analog-receiver-end), without `device`, `port` and `description`. `pins.connector` is the ID of the described connector |
+| `modes.scaling` | object | no | The `scaling` of a channel, with `signalId`: it counts only for that signal. Only at a source |
+
+### Hardware use
+
+What one device has of the hardware of its description. The whole values are not stored with the device: they are worked out from the description, and from what is set here.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `of` | text, not empty | yes | ID of the described connector, discrete or analog end, in the revision that the device names |
+| `mode` | text, not empty | no | ID of the mode. A connector has none |
+| `own` | list of objects | no | What this device has different |
+| `own.field` | text, not empty | yes | The field. It has to be in `configurable` |
+| `own.value` | anything | yes | The value, as the field has it. `null` where it is not stated here |
+| `own.reason` | text | yes | Why. Not empty |
+
+Fields are named so: `type`, `gender` and `pins.5.name` (or `port`, `use`, `direction`) of a connector; the label of a row, and `W1.activeState` or `W1.unpowered` for a wire, of a discrete; `quantity`, `scaling` and the fields of an end, such as `range`, `errors.offset` or `filter.cutoffHz`, of an analog end.
+
+A use whose part is not in the revision, and an own value that is not allowed, has no reason or cannot stand in its field, open and are errors in Checks. Scripts and queries see what is stored: read the description as well where a record has a use.
 
 ## `unplaced.json`
 
@@ -1446,6 +1534,8 @@ A list with an entry per link of single wires between two devices.
 | `discretes` | list of [discretes](#discrete) | yes | One for each wire |
 | `source` | list of pairs of text | yes | Label and value for the driving end. An empty value is not set yet |
 | `receiver` | list of pairs of text | yes | The same for the reading end |
+| `sourceUse` | [hardware use](#hardware-use) | no | The description of the driving device says `source`, and the list here is empty |
+| `receiverUse` | [hardware use](#hardware-use) | no | The same for the reading end |
 
 ### Discrete
 
@@ -1459,6 +1549,8 @@ A list with an entry per link of single wires between two devices.
 | `pins` | text | yes | "J4-1 to J4-1" |
 | `trueLabel` | text | yes | What true means |
 | `falseLabel` | text | yes | What false means |
+| `fromWire` | text, not empty | no | ID of the [described wire](#described-wire) of the driving device. What that says of `activeState` and `unpoweredSource` is not here then |
+| `toWire` | text, not empty | no | ID of the described wire of the reading device |
 
 ## `connectors.json`
 
@@ -1494,6 +1586,7 @@ A list with an entry per link of single wires between two devices.
 | `type` | text | yes | ID of a connector type, built in or from `connectorTypes` |
 | `gender` | `pin` or `socket` | yes | Contacts on the device side |
 | `pins` | object by pin label | yes | Each pin is a list of exactly five texts: signal name, interface (the ID of a bus, or a word such as Power), direction, wire, where it goes |
+| `use` | [hardware use](#hardware-use) | no | The description says what the connector is. `type` and `gender` are not here then, and the first three texts of each pin that it has are empty |
 
 ### Connector type
 
@@ -1627,7 +1720,7 @@ One file for each release, written once and never changed. The name is made from
 
 ### Checked
 
-The second check that a release of a governed project rests on. The server writes it.
+The second check that a release of a governed project rests on. The server writes it. In a folder, or in a release from before the project was governed, it is only what somebody wrote, and the program says that it is not verified.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -1743,6 +1836,7 @@ From this version on the number says little, and names say what matters. `projec
 | Name | Stands for |
 |---|---|
 | `release-policy` | The project has a [release policy](#release-policyjson) |
+| `shared-hardware` | A description says what its [hardware](#hardware) is, or an LRU [uses](#hardware-use) that. It counts in the design, in what is committed, in a commit and in a release |
 | `supplier-source` | A description keeps which row of a supplier's workbook its values are from: a [supplier sheet](#supplier-sheet), also in a commit or a release |
 | `sources` | The design, a commit or a release says [how many independent sources](#sourceneeds) an LRU needs |
 

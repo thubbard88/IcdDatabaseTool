@@ -1,7 +1,6 @@
 import { once } from '../../core/once';
 import { deviceOf, roleOf } from '../../core/lookup';
 import { sourceLoss, type NeedResult, type SourceState } from '../../core/sourceLoss';
-import { STATE_WORDS } from '../../core/sourceWords';
 import type { LossKind, Project, Signal } from '../../core/model/types';
 
 /** Every need of a project judged, by its ID. Worked out once for each version of the project. */
@@ -24,4 +23,5 @@ export const KIND_WORDS: Record<LossKind, string> = { lru: 'an LRU', bus: 'a bus
 
 export const TONE: Record<SourceState, string> = { met: 'ok', 'not met': 'error', unknown: 'warn' };
 /** A state as a badge says it. */
-export const badge = (s: SourceState): string => STATE_WORDS[s][0].toUpperCase() + STATE_WORDS[s].slice(1);
+const BADGES: Record<SourceState, string> = { met: 'Met', 'not met': 'Not met', unknown: 'Unknown' };
+export const badge = (s: SourceState): string => BADGES[s];

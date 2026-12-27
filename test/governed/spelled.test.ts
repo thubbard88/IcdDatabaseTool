@@ -31,6 +31,10 @@ describe.each(ENGINES)('how a number is written, on %s', (_, inside) => {
     for (const x of ['2.0', 'say \\"2.0\\", or 1e5', '\\\\', ': 2.0, [2.0']) expect([x, await odd(`{"${x}":"${x}","b":2}`)]).toEqual([x, null]);
   });
 
+  it('is found beside others that are written as the program does, and beside one between quotes', async () => {
+    for (const [text, bad] of [['[2.0,3.0]', '2.0'], ['[ 1e-7 , 0.30000000000000004,\n 3.0 ]', '3.0'], ['{"a":"b, 1e5, c","d":[1e-7,1e+21,100]}', null], ['{"a":"b, 2.0, c","d":2.0}', '2.0'], ['{"a":": 1e5,","b":7.0}', '7.0'], ['7.0', '7.0'], ['{"a":0.00000012}', '0.00000012'], ['{"a":0.0000012}', null], ['{"a":1000000000000000000000}', '1000000000000000000000']] as const) expect([text, await odd(text)]).toEqual([text, bad]);
+  });
+
   it('is so in the sample project', async () => {
     const t = performance.now();
     expect(await odd(JSON.stringify(sampleProject().committed))).toBeNull();

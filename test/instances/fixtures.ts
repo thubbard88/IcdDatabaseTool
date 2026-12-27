@@ -18,7 +18,7 @@ export const sampleDesign = (): Design => designOf(storedSample());
 export function giver(from = 5000): NewId {
   let n = from;
   const PREFIX: Partial<Record<Parameters<NewId>[0], string>> = { device: 'ICD-DEV-', message: 'ICD-MSG-', realization: 'ICD-PHY-', definition: 'ICD-DEF-', interface: 'ICD-IFC-' };
-  const PART: Partial<Record<Parameters<NewId>[0], string>> = { revision: 'R', output: 'O', input: 'I', encoding: 'E', encodingFrame: 'F', frame: 'F' };
+  const PART: Partial<Record<Parameters<NewId>[0], string>> = { revision: 'R', output: 'O', input: 'I', encoding: 'E', encodingFrame: 'F', frame: 'F', hardware: 'H', hardwareMode: 'M', hardwareWire: 'W' };
   return (kind, within) => (PREFIX[kind] ? `${PREFIX[kind]}${++n}` : `${within}-${PART[kind]}${++n}`);
 }
 export function done(x: Edited): InstanceDesign {

@@ -2,6 +2,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { version } from '../../package.json';
 import { run } from '../../src/checker/run';
+import { checkedText } from '../../src/core/baselines';
+import { serverSays } from '../../src/core/governed';
 import { judgeContent, subjectOf } from '../../src/core/releaseEvaluation';
 import { effectivePolicy, presetPolicy, PRESETS, type ReleasePolicy } from '../../src/core/releasePolicy';
 import type { Connection } from '../../src/storage/connection';
@@ -68,6 +70,24 @@ describe.each(ENGINES)('the checker on %s', (_, inside) => {
     // What the next one no longer covers is held against this release, so the old report is out of date.
     expect((await c.standing(name)).recheck.says).toContain('The last release changed since');
     expect((await checker(name)).line).toMatchObject({ outcome: 'passes', report: { base: { label: '9' } } });
+  });
+
+  it('is named by a release only where the server recorded its check', async () => {
+    // Written while the project was an ordinary one.
+    const written = { name: s.as('checker'), date: '2026-05-06T07:08:09.000Z', ...ME, event: 12 };
+    const p = releasable();
+    const { id, name } = await s.governed({ ...p, baselines: p.baselines.map((b, i) => (i ? b : { ...b, checked: written })) });
+    await s.usualRights(id);
+    for (const a of [await s.right(id, 'checker', 'check'), await s.commit(id, 'ann', 'r2'), await c.setPolicy(id, RECHECK)]) if (!a.ok) throw new Error(a.why);
+    await c.approveAll(id);
+    await checker(name);
+    expect(await c.release(id, '9')).toMatchObject({ ok: true });
+    const at = s.at.eve;
+    const repository = checked(postgresRepository(name, { connect: async () => ({ query: (sql, values) => at.query(sql, values), close: () => {}, lost: false }), user: s.as('eve') }));
+    const { project: { baselines: [now, before] }, governed } = (await repository.load())!;
+    expect(before.checked).toEqual(written);
+    expect(checkedText(now, serverSays(governed!, now))).toMatch(/^Checked again by the account /);
+    expect(checkedText(before, serverSays(governed!, before))).toBe('Checks as written before the project was governed, not verified');
   });
 
   it('finds what the workbench finds in the same project', async () => {

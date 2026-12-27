@@ -41,6 +41,8 @@ export interface Governed {
   /** How many of the newest commits and releases were made since it is governed, and so hold an account and a time of the server. Those before hold recorded names. */
   commits: number;
   releases: number;
+  /** What the server recorded of each release since it is governed, by its label: the event of its second check, or null where it had none. */
+  released?: Record<string, number | null>;
   /** Newest first. Without those that were taken back, which the events have. */
   approvals: GivenApproval[];
   /** The protection in the database is of form 1, which takes no list of names and no flight software variable of a discrete. */
@@ -70,7 +72,7 @@ export type GovernedAct =
 /** The release that the last event is asked for, so that a project that does not hold it gives none. */
 export type MarkedRelease = Pick<Baseline, 'label' | 'checksum'>;
 /** The last event of the audit history and its sum, as the server held them at the time `read`. */
-export interface AuditMark { project: string; number: number; sum: string; read: string }
+export interface AuditMark { project: string; number: number; sum: string; read: string; /** What it recorded of the release that was asked for. Not in the manifest as such, and so not known of one that is read back. */ release?: { check: number | null } | null }
 /** `missing`: why there is none, in words that can go to others with the files. `detail` can name servers and accounts, and is only shown. */
 export type AuditSaid = AuditMark | { missing: string; detail?: string };
 

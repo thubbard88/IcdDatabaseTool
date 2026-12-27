@@ -11,7 +11,7 @@ const protocolId = (protocol: string) => protocol.replace(/[^A-Za-z0-9]/g, '').r
 
 /** The next name after one that is there: "A429 RX2" after "A429 RX1". */
 function nextPort(taken: string[], like: string): string {
-  const [, start, end] = /^(.*?)(\d*)$/s.exec(like)!;
+  const [, start, end] = /^(.*?)((?<!\d)\d*)$/s.exec(like)!;
   let n = end ? Number(end) + 1 : 2;
   while (taken.some((x) => x.toLowerCase() === `${start}${n}`.toLowerCase())) n++;
   return `${start}${n}`;

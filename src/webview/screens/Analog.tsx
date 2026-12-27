@@ -8,6 +8,8 @@ import { BudgetPanel, FilterPanel, ReadingPanel, TransferPanel } from '../compon
 import { DeleteAnalog } from '../components/analog/DeleteAnalog';
 import { ChannelTable } from '../components/analog/ChannelTable';
 import { FieldForm, FieldGroups, NotStated, type Editing } from '../components/analog/FieldGroups';
+import { PartHead } from '../components/hardware/PartHead';
+import { useSetShared } from '../components/hardware/useSetShared';
 import { Hint } from '../components/Hint';
 import { Rename } from '../components/Rename';
 import { ChipGroup, Level, Panel } from '../components/ui';
@@ -28,6 +30,8 @@ import { useProject } from '../model/store';
 import type { AnalogChannel, Bus, Project, Realization } from '../../core/model/types';
 import { calledWithSource } from '../../core/sources';
 import { leaving } from '../lib/openEdits';
+import { channelShared, endShared } from '../lib/hardware/analogShared';
+import { hereOf } from '../lib/hardware/here';
 import { Editing as MayEdit } from '../components/readOnly/Editing';
 
 /** Starts afresh for each link followed and each data folder opened. */
@@ -161,13 +165,19 @@ const ACCURACY: AnalogField = { key: 'accuracy', label: 'Accuracy', help: 'Large
 
 function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, field, deleting, onDelete, onRemove }: { onRemove: () => void; project: Project; bus: Bus; realization: Realization; channel: AnalogChannel; receiver?: string; field?: string; deleting: boolean; onDelete: (e: MouseEvent<HTMLElement>) => void }) {
   const { update } = useProject();
+  const setShared = useSetShared();
+  const from = useMemo(() => hereOf(p, { kind: 'analog', channel: c.id, side: 'source', device: c.source.device }), [p, c]);
+  const into = useMemo(() => new Map(c.receivers.map((e) => [e.device, hereOf(p, { kind: 'analog', channel: c.id, side: 'receiver', device: e.device })])), [p, c]);
   const signal = signalById(p, c.signalId);
   const message = messageById(p, r.messageId);
   const [open, setOpen] = useState<string | undefined>(field);
   const [chosen, setChosen] = useState(receiver);
   /** Another field takes the place of the one that is open. */
   const show = (field: string) => { if (field !== open) leaving(() => setOpen(field), 'field'); };
-  const editing: Editing = { open, onOpen: (field) => (field ? show(field) : setOpen(undefined)), onSet: (side, key, value) => update((q) => setAnalogField(q, c.id, side, key, value)) };
+  const editing: Editing = { open, onOpen: (field) => (field ? show(field) : setOpen(undefined)), onSet: (side, key, value, of) => {
+    if (of) return setShared(of.shared, (q, say) => setAnalogField(q, c.id, side, key, value, say), of.say);
+    update((q) => setAnalogField(q, c.id, side, key, value));
+  } };
   const end = c.receivers.find((x) => x.device === chosen) ?? c.receivers[0];
   const ports = (device: string) => (deviceById(p, device)?.ports ?? []).filter((x) => x.bus === bus.name).map((x) => x.name);
   const findings = useMemo(() => [...analogChecks(p).findings, ...analogChains(p)].filter((f) => f.id.slice(f.id.indexOf(':') + 1).split('/')[0] === c.id), [p, c.id]);
@@ -192,20 +202,22 @@ function ChannelDetail({ project: p, bus, realization: r, channel: c, receiver, 
         <div className="an-ends">
           <div>
             <h3>Source: <Go to="devices" param={c.source.device}>{c.source.device}</Go></h3><p className="muted">{endKind('source', c.source)}</p>
-            <FieldGroups side="source" name={c.source.device} node={c.source} groups={endFields('source', c, c.source, ports(c.source.device))} editing={editing} closed={CLOSED} />
+            {from && <PartHead key={from.at} here={from} label={`the source of ${signal?.name ?? c.id}`} />}
+            <FieldGroups side="source" name={c.source.device} node={c.source} groups={endFields('source', c, c.source, ports(c.source.device))} editing={editing} closed={CLOSED} sharedOf={(f) => endShared(from, f)} />
           </div>
           <div>
             <h3>Link: {bus.name}</h3><p className="muted">Between the ends</p>
-            <FieldGroups side="channel" name={signal?.name ?? c.id} node={c} groups={channelFields(c, signal?.unit ?? '')} editing={editing} />
+            <FieldGroups side="channel" name={signal?.name ?? c.id} node={c} groups={channelFields(c, signal?.unit ?? '')} editing={editing} sharedOf={(f) => channelShared(from, c, f)} />
             <span className="with-hint" style={{ marginTop: 8 }}><label style={{ display: 'flex', gap: 8, fontSize: 13 }}><input type="checkbox" checked={!!bus.draft} onChange={(e) => update((q) => setBusDraft(q, bus.name, e.target.checked))} /> Provisional link</label><Hint of={HINTS.draft} /></span>
           </div>
-          {c.receivers.map((e) => (
+          {c.receivers.map((e) => { const here = into.get(e.device); return (
             <div key={e.device}>
               <h3>Receiver: <Go to="devices" param={e.device}>{e.device}</Go></h3><p className="muted">{endKind('receiver', e)}</p>
-              <FieldGroups side={receiverSide(e.device)} name={e.device} node={e} groups={endFields('receiver', c, e, ports(e.device))} editing={editing} closed={CLOSED} />
+              {here && <PartHead key={here.at} here={here} label={`${signal?.name ?? c.id} received`} />}
+              <FieldGroups side={receiverSide(e.device)} name={e.device} node={e} groups={endFields('receiver', c, e, ports(e.device))} editing={editing} closed={CLOSED} sharedOf={(f) => endShared(here, f)} />
               <button type="button" className="btn danger" style={{ marginTop: 8 }} onClick={() => { onRemove(); update((q) => removeReceiver(q, c.id, e.device)); }}>Remove {e.device} from this channel</button>
             </div>
-          ))}
+          ); })}
         </div>
         {free.map((device) => (
           <div key={device} className="row" style={{ marginTop: 12 }}>

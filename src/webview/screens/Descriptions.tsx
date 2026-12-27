@@ -7,6 +7,7 @@ import { NEED_EDIT } from '../components/descriptions/Needs';
 import { ENTRY_EDIT } from '../components/descriptions/EntryForm';
 import '../components/descriptions/descriptions.css';
 import { InterfaceEditor, NEW_INTERFACE } from '../components/instances/InterfaceEditor';
+import { HARDWARE_EDIT } from '../components/hardware/PartEditor';
 import { Ways, WAY_LABEL, type Way } from '../components/descriptions/Ways';
 import { TypeEditor } from '../components/interfaces/TypePanel';
 import { ImportPackage } from '../components/library/ImportPackage';
@@ -48,13 +49,13 @@ export function Descriptions({ target }: ScreenProps) {
   const page = useArrival<HTMLDivElement>(target, fromLink() && (section === 'revisions' ? !x?.owner : named || !!wayIn(target)));
   const open = (t: Target | undefined, text = '') => { setSaid(text); setAdding(undefined); select(t); if (text) line.current?.focus(); };
   // A choice from the list starts at the overview. A link that names an interface alone leads to its revisions.
-  const choose = (t: Target) => leaving(() => open({ ...t, tab: 'overview' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT);
+  const choose = (t: Target) => leaving(() => open({ ...t, tab: 'overview' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT, HARDWARE_EDIT);
   const form = useRef<HTMLDivElement>(null);
   /** The way whose form is open. The others are not offered beside it: its Cancel closes it, and "Add a description" offers them all again. */
   const way = adding === 'choose' ? undefined : adding;
   // The button that was pressed for this way is gone, so the form takes the focus.
   useEffect(() => { if (way && !form.current?.contains(document.activeElement)) form.current?.querySelector<HTMLElement>('input, select, textarea, button')?.focus(); }, [way]);
-  const add = (what: Adding | undefined) => leaving(() => setAdding(what), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT);
+  const add = (what: Adding | undefined) => leaving(() => setAdding(what), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT, HARDWARE_EDIT);
   return (
     <Page>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
@@ -73,7 +74,7 @@ export function Descriptions({ target }: ScreenProps) {
                 <div className="stack">
                   {!way && <Ways
                     onForm={add}
-                    onSheets={() => leaving(() => beginSheets(view.project, { opening, folder: source.folder }, { screen: 'descriptions' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT)}
+                    onSheets={() => leaving(() => beginSheets(view.project, { opening, folder: source.folder }, { screen: 'descriptions' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT, HARDWARE_EDIT)}
                   />}
                   <div ref={form} className="stack">
                   {way === 'type' && <TypeEditor draft={{ type: { id: nextTypeId(view.project), name: '', ports: [] } }} onClose={() => setAdding(undefined)} onApplied={(id) => open({ type: id, tab: 'ports' })} />}

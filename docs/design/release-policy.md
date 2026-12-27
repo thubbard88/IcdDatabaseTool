@@ -1,6 +1,6 @@
 # One release policy, and a second check before a governed release
 
-Issues #403 and #405. **A design, built in part.** In the program, with tests: the record of a policy, the evaluator, the stored form, the release of an ordinary project, its screens, `release check` on the command line, form 4 of the server's protection, the program `icd-checker`, and the connection of the workbench to form 4 (packages 1 to 9 of section 5). Not there yet: the screens for governed projects, their guides, and the review (packages 10 to 12). So "does" and "is" below say what the design asks for. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
+Issues #403 and #405. **A design, built in part.** In the program, with tests: the record of a policy, the evaluator, the stored form, the release of an ordinary project, its screens, `release check` on the command line, form 4 of the server's protection, the program `icd-checker`, the connection of the workbench to form 4, the screens of governed projects and their guides (packages 1 to 11 of section 5). Not there yet: the review (package 12). So "does" and "is" below say what the design asks for. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
 
 **In short.** A project can have one *release policy*: a small record that says what blocks a release. One function in the core judges a candidate by it. The screen, the command line tool, the save and the checker of #405 all call that function. A project without a policy does exactly what it does today. In a governed project the policy belongs to the rules on the server. It can also ask that an account of its own, which can do nothing else, has checked the committed design before anybody releases it.
 
@@ -281,11 +281,13 @@ The server works out the result itself: passed when no reason in the report has 
 
 | Release | Text |
 |---|---|
-| With evidence | "Checked again by the account *checker* with checker 0.0.40, *time*", with a link to the report |
+| The event of the release names a check | "Checked again by the account *checker* with checker 0.0.40, *time*", with a link to the report |
 | Governed, without | "Checks as reported by the releasing account. Not checked again" |
-| Ordinary, or from before | "Checks as reported by the workbench that released it" |
+| From before the project was governed | "Checks as written before the project was governed, not verified" |
+| The release names a check, and no server was asked, as for a folder | "As the release says, not verified: *checker*, checker 0.0.40, *time*" |
+| Ordinary | "Checks as reported by the workbench that released it" |
 
-Nothing is written into older releases. The mark follows from what they do not have.
+Nothing is written into older releases. In a governed project the audit history decides, by the label of the release, and not what the release says of itself. The list of the files is made with the same answer of the server, also by `export --database`. Without a database the command line tool cannot know it, and says so.
 
 ### What it shows, and whom one still has to trust
 
@@ -317,17 +319,17 @@ Form 4 has:
 | New tables | `checkers`, `evidence`. Rows of `evidence` only added, as with `events` |
 | New functions | `name_checker` for the administrator. `to_check`, `record_check`, `fitting_evidence` |
 | Looked at in every project | Who can take on the account of somebody with a right there. A commit is refused when it spells a number in another way than the program, such as 2.0, as its checksum would be another one |
-| At the update | The list `needs` of each governed project is made from what is in it. The sums over the working copies are worked out anew where they were right. The update stops where a project could not be read afterwards, and names it |
-| New names | `needs` takes `sources` (#406) and `supplier-source` (#407) from a save, and `release-policy` by `set_policy` |
+| At the update | The list `needs` of each governed project is made from what is in it. The sums over the working copies stay. A project that already holds a part which comes to the design with form 4 (`sourceNeeds`) loses its sum, so its commits wait until `settle()` names whose that is. The workbench writes that part only from form 4 on. The update stops where a project could not be read afterwards, and names it |
+| New names | `needs` takes `sources` (#406), `supplier-source` (#407) and `shared-hardware` (#408) from a save, and `release-policy` by `set_policy` |
 | Checks of its own | The policy strictly by its keys and values, in SQL. A test tries the same odd policies on both sides |
 
 `set_policy` gets new arguments, so the old one is dropped in the same step. One of them is the number of the rules that the caller looked at. It is required, so that of two project managers at the same moment the second one is told. An older program is shut out by the number of the form anyway. A governed project without a policy goes on exactly as before the update. New fields alone need no form of their own: the server takes a field that it does not know, within its limits. A new name in `needs` does.
 
-**The names in `needs` are in the SQL of the form** (`storage/protection/needs.ts`). Form 4 knows `release-policy`, `sources` and `supplier-source`. The server cannot leave it to the program which names there are. With a name that stands for nothing, one account could shut everybody out. Without the name, an earlier version would open the project, and drop at its next save what it does not know. So the server knows what each name stands for, and holds the two to each other when a transaction ends, as a save writes them one after the other:
+**The names in `needs` are in the SQL of the form** (`storage/protection/needs.ts`). Form 4 knows `release-policy`, `sources`, `supplier-source` and `shared-hardware`. The server cannot leave it to the program which names there are. With a name that stands for nothing, one account could shut everybody out. Without the name, an earlier version would open the project, and drop at its next save what it does not know. So the server knows what each name stands for, and holds the two to each other when a transaction ends, as a save writes them one after the other:
 
 - A save adds a name when the project holds what it stands for: in the working copy, in what is committed, in a release or in a commit. What needs a name is not stored without it, nor committed.
 - No name is taken away, also when what it stands for is gone. One stays too when that was there only for a moment within a transaction. This shuts nobody out, as the program knows the name.
-- A project is not governed while it has a name that the form does not know.
+- A project is not governed while it has a name that the form does not know. A name that is missing for what it holds is added then.
 - A name that the form does not know is refused, as made by a newer version of ICD Workbench.
 - `release-policy` comes with `set_policy`, as only the server writes a policy.
 - A database with form 1, 2 or 3 takes none of them. The program says so before it writes anything, and that the administrator brings the protection up to date.

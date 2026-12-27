@@ -490,7 +490,7 @@ export function parseRates(text: string): number[] | undefined {
   const out: number[] = [];
   let unit = '';
   for (const part of parts.reverse()) {
-    const named = rateNames()[part.toLowerCase().replace(/\s*speed$/, '')];
+    const named = rateNames()[part.toLowerCase().replace(/(?<!\s)\s*speed$/, '')];
     if (named) { out.push(named); continue; }
     const m = /^(\d+(?:\.\d+)?)\s*([a-zA-Z/]*)$/.exec(part);
     if (!m) return undefined;

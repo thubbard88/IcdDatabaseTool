@@ -21,9 +21,11 @@ export const quantityOf = (label: string): Quantity | undefined => QUANTITY.get(
 /** In A, V or s. Undefined when it cannot be read. */
 export function readLimit(label: string, text: string): number | undefined {
   const q = QUANTITY.get(label);
-  const m = /^[<>≤≥]?\s*(\d+(?:\.\d+)?)\s*(\S+)$/.exec(text.trim());
-  const scale = q && m ? UNITS[q][m[2]] : undefined;
-  return m && scale !== undefined ? Number(m[1]) * scale : undefined;
+  // With a space before the unit, or in one piece, so that a long text is read once and not from each digit again.
+  const m = /^[<>≤≥]?\s*(?:(\d+(?:\.\d+)?)\s+(\S+)|(?=\S+$)(\d+(?:\.\d+)?)(\S+))$/.exec(text.trim());
+  const [value, unit] = m ? [m[1] ?? m[3], m[2] ?? m[4]] : [];
+  const scale = q && unit !== undefined ? UNITS[q][unit] : undefined;
+  return scale !== undefined ? Number(value) * scale : undefined;
 }
 
 const PAIRS = [

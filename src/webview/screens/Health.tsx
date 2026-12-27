@@ -4,6 +4,7 @@ import { Compare } from '../components/health/Compare';
 import { VerdictWord } from '../components/VerdictWord';
 import { Page, PageHead, Panel } from '../components/ui';
 import { blockedText, blockersOf } from '../../core/baselines';
+import { checkAside } from '../../core/governed';
 import { labelOf } from '../../core/commits';
 import { type Health as Counted, type HealthItem, type HealthRow } from '../../core/health';
 import { beginFix } from '../lib/fixLatencySession';
@@ -30,7 +31,10 @@ export function Health({ param, target }: ScreenProps) {
   const { project, saved, dirty, source, opening } = useProject();
   const { state, results } = useAnalysis();
   const health = useMemo(() => results && healthNow(results.project), [results]);
-  const blockers = useMemo(() => results && blockersOf(results.project, saved), [results, saved]);
+  const { governed } = source;
+  const blockers = useMemo(() => results && blockersOf(results.project, saved, { recheck: checkAside(governed) }), [results, saved, !!governed?.check]);
+  // What the server has against a release besides, in its own words.
+  const unchecked = governed?.check?.says;
 
   const row = health?.rows.find((r) => r.id === param);
   const verdict = isVerdict(target?.verdict) ? target.verdict : undefined;
@@ -63,7 +67,7 @@ export function Health({ param, target }: ScreenProps) {
           {blockers && (
             <div className="stat">
               <span className="label">Release</span>
-              <span className={`value ${blockers.length ? 'error' : 'ok'}`}>{blockers.length ? blockedText(blockers) : 'Nothing blocks it'}</span>
+              <span className={`value ${blockers.length || unchecked ? 'error' : 'ok'}`}>{blockers.length ? blockedText(blockers) : unchecked || 'Nothing blocks it'}</span>
               <Go to="baselines">Open Baselines</Go>
             </div>
           )}

@@ -1,6 +1,7 @@
 import type { PortType } from '../model/types';
 import { portFits } from '../protocols';
 import { edit } from './edit';
+import { keepHardware } from './hardware';
 import type { Edited, InstalledPort, InstanceDesign, InterfaceInput, InterfaceOutput, NewId, Setting } from './types';
 import { definitionRevision, deviceName, deviceOf, messageLabel, messageOf } from './values';
 
@@ -115,6 +116,8 @@ export const dropInterface = (d: InstanceDesign, id: string): Edited => edit(d, 
   const device = deviceOf(next, id);
   if (!device) return noDevice(id);
   if (device.interfaceRevision === undefined) return [`${deviceName(next, id)} has no description.`];
+  // What its description says of its hardware it says itself from now on.
+  keepHardware(next, new Set([id]));
   delete device.interfaceRevision;
   for (const m of next.messages) if (m.publisher === id) delete m.output;
   for (const s of next.subscriptions) if (s.device === id) delete s.input;

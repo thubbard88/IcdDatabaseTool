@@ -7,10 +7,10 @@ import { cleanName, standingOf } from '../../core/people';
 import { leaving } from '../lib/openEdits';
 import { useProject } from '../model/store';
 import type { ApprovalRecord, Project } from '../../core/model/types';
-import { policyIn } from '../../core/releasePolicy';
-import { PolicyShown } from './policy/ReleasePolicy';
 import { ReleaseRule } from './ReleaseRule';
 import { Approvals } from './governed/Approvals';
+import { GovernedPolicy } from './governed/Policy';
+import { SecondCheck } from './governed/SecondCheck';
 import { Panel } from './ui';
 import { useChanged, useUnapplied } from './Unapplied';
 import { localDay } from '../../core/day';
@@ -26,11 +26,10 @@ const givenBy = (p: Project, saved: Project, r: ApprovalRecord) => <>{r.name ? <
 
 /** Who has approved the design as it is now, and who approved something it no longer is. */
 export function ApprovalsPanel() {
-  const { project, source: { governed } } = useProject();
+  const { governed } = useProject().source;
   if (!governed) return <RecordedApprovals />;
-  const policy = policyIn(project);
-  // In a governed project the policy is a rule of the server. Here it is only shown.
-  return <>{policy && <Panel title="Release policy"><PolicyShown value={policy} /></Panel>}<Approvals g={governed} /></>;
+  // In a governed project the policy is a rule of the server, so it is changed there and at once.
+  return <><GovernedPolicy g={governed} /><SecondCheck g={governed} /><Approvals g={governed} /></>;
 }
 
 function RecordedApprovals() {

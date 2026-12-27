@@ -89,6 +89,16 @@ const wellFormed = (what: string, key: string, value: unknown): void => {
   if (bad) throw new NotChecked(`${what} cannot be read${bad.path ? ` at ${bad.path}` : ''}: expected ${bad.expected}, found ${bad.actual}.`);
 };
 
+/** Refuses data of another shape than this version knows. Apart from the reading, as the work on what a project holds has a limit of time. */
+export function needShape({ design, dispositions, last }: Reading): void {
+  wellFormed('The committed design', 'committed', design);
+  wellFormed('The list of accepted warnings', 'dispositions', dispositions);
+  if (last) wellFormed('The last release', 'baselines', [last]);
+}
+
+/** What the server is asked for is given up after a while, so that a project that somebody else holds does not keep the others waiting. The driver itself gives up the whole connection after 60 seconds. */
+export const WAITS = "set statement_timeout = '50s'; set lock_timeout = '10s'";
+
 export function read(c: Connection, name: string): Promise<Reading> {
   return oneView(c, async () => {
     const s = await standingOf(c, name);
@@ -100,11 +110,8 @@ export function read(c: Connection, name: string): Promise<Reading> {
     // First, as what is not known here could not be read, or would be read wrongly.
     readNeeds(parts.get('needs') ?? undefined, format, 'The part "needs" of the project');
     const design = parts.get('committed') as InstanceDesign;
-    wellFormed('The committed design', 'committed', design);
     const dispositions = (await all('select data from icd_workbench.dispositions where project_id = $1 order by position, record, copy')).map((r) => r.data as Disposition);
-    wellFormed('The list of accepted warnings', 'dispositions', dispositions);
     const last = (await all('select data from icd_workbench.baselines where project_id = $1 order by position, record collate "C", copy limit 1'))[0]?.data as Baseline | undefined;
-    if (last) wellFormed('The last release', 'baselines', [last]);
     const newest = (await all("select data ->> 'rev' as rev from icd_workbench.history where project_id = $1 order by position, record, copy limit 1"))[0];
     return {
       project: s.project, commit: s.commit, policyNumber: s.policy, decisions: s.decisions, revision: (newest?.rev as string | undefined) ?? 'r0', design, dispositions, last,

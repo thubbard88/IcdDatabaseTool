@@ -3,7 +3,7 @@ import type { Evaluation, Reason } from './model/evaluation';
 import type { Standing as BesideContent } from './releaseEvaluation';
 import { LEVELS, POLICY_FORM, presetOf, PRESETS, readReleasePolicy, RULES, type PolicyValues, type PresetName, type Recheck, type ReleasePolicy, type Rule } from './releasePolicy';
 import { blank, LIMITS, said, visible } from './stored/acts';
-import type { Project } from './model/types';
+import type { Baseline, Project } from './model/types';
 import { acceptedLosses, release, type Candidate } from './baselines';
 import { standingText, type Standing } from './people';
 import { list } from './routing';
@@ -51,6 +51,9 @@ const lacks = (g: Governed, to: string) => `The account "${g.account}" may not $
 /** Whether the server put the account and the time into a commit or a release, by its place in the list, newest first. */
 export const madeByAccount = (g: Governed, kind: 'commits' | 'releases', index: number): boolean => index < g[kind];
 
+/** What the server recorded of the second check of a release. A release that it did not make is from before the project was governed. */
+export const serverSays = ({ released = {} }: Governed, { label }: Pick<Baseline, 'label'>): { check: number | null } | null => (Object.hasOwn(released, label) ? { check: released[label] } : null);
+
 /** Beside the author of a commit or of a release, by its place in the list. */
 export const markOf = (g: Governed, kind: 'commits' | 'releases', index: number): string => (madeByAccount(g, kind, index) ? ACCOUNT : RECORDED);
 /** `standingText`, with what the name in it is worth where the project is governed. */
@@ -70,6 +73,12 @@ export function revokeBlocker(g: Governed, a: GivenApproval): string | undefined
   if (a.event === undefined) return 'It is from before the project was governed, and stays as it was.';
   return has(g, 'manage') || (a.name === g.account && has(g, 'review', a.role)) ? undefined : 'An approval is taken back by whoever gave it, or by a project manager.';
 }
+
+/**
+ * For `blockersOf`, where `releaseBlocker` stands beside the list and says how the second check stands in the words of the
+ * server: what blocks apart from that. Otherwise "1 point of the release policy" would take the place of those words.
+ */
+export const checkAside = (g: Governed | undefined): BesideContent['recheck'] => (g?.check ? { fits: true } : undefined);
 
 /** Beside the blockers that every project has, see `blockersOf`. */
 export function releaseBlocker(g: Governed): string | undefined {

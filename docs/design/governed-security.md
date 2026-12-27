@@ -133,9 +133,9 @@ Each line names the account, the role that holds the right, each step by which t
 - **`tally` holds a sum over the design in the working copy of each project**, over the rows of its collections, the parts that a commit holds, and the name of the project. `wrote()` adds what arrived and takes off what went, at each statement, so only edits that it saw are in the sum. Each row counts as 128 bits of its SHA-256 together with a random key. No user can read the table, so nobody can look for an edit that leaves the sum as it is.
 - **`unnoted()` works the sum out anew.** Where it is another one, `commit()` refuses and `faults()` says so. A later edit with triggers does not mend it, as only the difference is added.
 - **`settle()` names the accounts that may have made the edits.** They become contributors, so the next commit has them among its authors. It takes the sum as it is now, and adds the event `settled` with the accounts, the reason and who ran it. It refuses when there is nothing to settle.
-- **An update starts from what is there.** Where the design in the working copy is not the committed one and nobody is noted, the project has no sum, and waits to be settled. Otherwise it is taken as it is.
+- **An update starts from what is there.** Where the design in the working copy is not the committed one and nobody is noted, the project has no sum, and waits to be settled. Otherwise it is taken as it is. The update to form 4 also has a project wait that already holds `sourceNeeds`, which comes to the design with that form.
 - `govern()` takes the working copy as it is too. Whoever commits first afterwards is the author of what was not committed.
-- A later form that adds something to the design, or changes stored records, has to work the sums out anew in the same transaction, and only where they were right before. Form 4 does so, as `sourceNeeds` came to the design.
+- A later form that changes stored records has to work the sums out anew in the same transaction, and only where they were right before. One that adds a part to the design, as form 4 adds `sourceNeeds`, takes the sum from each project that already holds the part.
 
 **What it does not find:** what was committed before the update. Edits before it where somebody else was noted. An edit that was taken back to the letter. Which edit it is, and whose. Edits of labels, marks, software endpoints, bindings and configurations, which no commit holds and which make nobody an author. And anything by an administrator who works the sum out as well.
 
@@ -272,7 +272,7 @@ Owner of all 81 functions, of all tables and views, and of both schemas: `icd_ow
 | `fits` | Whether a value has a shape. | the protection itself | caller | `shapes` | `readable.ts` |
 | `fitting_evidence` | The newest second check of the project as it is now, where it counts. | `icd_readers` | owner | `checks`, `may` | `evidence.ts` |
 | `govern` | Makes a project governed, and seals the earlier records. | the administrator | caller | `above`, `above_by`, `are_roles`, `blank`, `checkers`, `checksum`, `effective_policy`, `has_need`, `hold_policy`, `is_design`, `joined`, `policy_error`, `policy_record`, `policy_refused`, `projects`, `put_part`, `record`, `rights`, `shapes`, `sum_of`, `tallied`, `tally`, `unreadable` → `approval_records`, `baselines`, `dispositions`, `history`, `project_parts`, `projects` | `commits.ts` |
-| `has_need` | Whether a project holds what a name in its needs stands for. | the protection itself | caller | `recorded` → `interface_revisions`, `project_parts` | `needs.ts` |
+| `has_need` | Whether a project holds what a name in its needs stands for. | the protection itself | caller | `recorded` → `connectors`, `discrete_links`, `interface_revisions`, `project_parts`, `realizations` | `needs.ts` |
 | `hold_policy` | Writes the release policy where the workbench reads it. | the protection itself | caller | `has_need`, `put_part` → `project_parts`, `projects` | `rolesAndRights.ts` |
 | `holds` | Whether an account, by name and number, has a right. | the protection itself | owner | `rights` | `rolesAndRights.ts` |
 | `is_author` | Whether an account wrote any of what the next release would add. | the protection itself | caller | `authors` | `approvals.ts` |
@@ -291,7 +291,7 @@ Owner of all 81 functions, of all tables and views, and of both schemas: `icd_ow
 | `policy_record` | A release policy as it is kept, with the number of the rules. | the protection itself | caller | `shapes` | `policy.ts` |
 | `policy_refused` | What a governed project does not take in a release policy. | the protection itself | caller |   | `rolesAndRights.ts` |
 | `problems` | The same as faults(), for an account with a right in the project. | `icd_readers` | owner | `faults`, `may` | `schemaGuards.ts` |
-| `protect` | Sets up owners, row security, policies, triggers and rights, and keeps the sum over them. | the administrator | caller | `approve`, `checkers`, `commit`, `counting`, `decide`, `events`, `evidence`, `fitting_evidence`, `keep`, `may`, `meta`, `needed`, `problems`, `projects`, `record`, `record_check`, `refused`, `release`, `revoke_approval`, `saved`, `set_policy`, `set_right`, `shape`, `shapes`, `shut`, `standing`, `take`, `tally`, `to_check`, `verify`, `wrote` → each table, `interface_revisions`, `meta`, `project_parts`, `projects` | `postgresProtection.ts` |
+| `protect` | Sets up owners, row security, policies, triggers and rights, and keeps the sum over them. | the administrator | caller | `approve`, `checkers`, `commit`, `counting`, `decide`, `events`, `evidence`, `fitting_evidence`, `keep`, `may`, `meta`, `needed`, `problems`, `projects`, `record`, `record_check`, `refused`, `release`, `revoke_approval`, `saved`, `set_policy`, `set_right`, `shape`, `shapes`, `shut`, `standing`, `take`, `tally`, `to_check`, `verify`, `wrote` → `connectors`, `discrete_links`, each table, `interface_revisions`, `meta`, `project_parts`, `projects`, `realizations` | `postgresProtection.ts` |
 | `put_part` | Writes a part of a project that is closed to users. | the protection itself | caller | → `project_parts` | `commits.ts` |
 | `readable` | Whether a value can be kept and has a shape. | the protection itself | caller | `fits` | `readable.ts` |
 | `recheck_says` | Why the second check does not let a project be released. | the protection itself | caller | `blocking`, `checkers`, `checks`, `events`, `evidence`, `fitting_evidence`, `holds`, `is_checker`, `projects`, `rights` → `projects` | `evidence.ts` |
@@ -346,6 +346,7 @@ Owner of all 81 functions, of all tables and views, and of both schemas: `icd_ow
 | `keep` | Records are not changed or removed. | `keep()` | `icd_governed.events`, `icd_governed.evidence`, `icd_governed.refused`, `approval_records`, `baselines`, `history` |
 | `keep_all` | No table is emptied. | `keep()` | 28 tables |
 | `needs_named` | When a user changed the names of what a project needs. | `needed()` | `project_parts` |
+| `needs_shared_hardware` | When a user wrote hardware that several LRUs share, or that an LRU has it from there. | `needed('shared-hardware')` | `connectors`, `discrete_links`, `interface_revisions`, `realizations` |
 | `needs_sources` | When a user wrote how many sources an LRU needs. | `needed('sources')` | `project_parts` |
 | `needs_supplier_source` | When a user wrote the record of a sheet of a supplier. | `needed('supplier-source')` | `interface_revisions` |
 | `saved` | The row of the project itself. | `saved()` | `projects` |

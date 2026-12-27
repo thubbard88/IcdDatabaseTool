@@ -2,6 +2,7 @@ import { useNamesAfterEdit } from '../components/bindings/BindingEffect';
 import { useRef, useState, type MouseEvent } from 'react';
 import type { ScreenProps } from '../App';
 import { DeleteDiscrete, DiscreteEditor } from '../components/DiscreteEditor';
+import { DiscreteEnd } from '../components/hardware/DiscreteEnd';
 import { Rename } from '../components/Rename';
 import { Columns, Id, KeyValue, Panel } from '../components/ui';
 import { HINTS } from '../lib/hints';
@@ -11,6 +12,7 @@ import { rename } from '../../core/rename';
 import { Go } from '../lib/router';
 import { list } from '../../core/routing';
 import { leaving } from '../lib/openEdits';
+import { attempt } from '../lib/hardware/here';
 import { useProject } from '../model/store';
 import type { Project } from '../../core/model/types';
 import { Editing } from '../components/readOnly/Editing';
@@ -41,17 +43,25 @@ export function Discretes({ param }: ScreenProps) {
   };
   const close = () => { setOpen(undefined); (opener.current?.isConnected ? opener.current : addButton.current)?.focus(); };
   const [names, watchNames] = useNamesAfterEdit(project);
+  /** Why the last edit was not made, such as a value that the description of an LRU says. */
+  const [refused, setRefused] = useState<{ text: string; project: Project }>();
   /** One edit, and what is said about it for as long as it is the last one. */
-  const apply = (change: (p: Project) => Project, text: string, missing: string[] = []) => {
-    const next = change(project);
-    if (next === project) return;
+  const apply = (change: (p: Project) => Project, text: string, missing: string[] = []): boolean => {
+    const tried = attempt(project, change);
+    setRefused('why' in tried ? { text: tried.why, project } : undefined);
+    if ('why' in tried) return false;
+    const { next } = tried;
+    if (next === project) return true;
     watchNames();
     update((p) => (p === project ? next : change(p)));
     setDone({ text, missing, project: next });
+    return true;
   };
   const save = (form: DiscreteForm) => {
     const id = form.own?.id ?? nextDiscreteId(project);
-    apply((p) => saveDiscrete(p, form), `${form.own ? 'Changed' : 'Added'} ${id}.`, notSet(without(project, form.own?.id), form));
+    const made = apply((p) => saveDiscrete(p, form), `${form.own ? 'Changed' : 'Added'} ${id}.`, notSet(without(project, form.own?.id), form));
+    // What was typed stays in the form.
+    if (!made) return;
     setSelId(id);
     close();
   };
@@ -91,6 +101,7 @@ export function Discretes({ param }: ScreenProps) {
       <p role="status" className={said ? `callout ${said.missing.length ? 'warn' : ''}` : 'sr-only'}>
         {said && `${said.text}${said.missing.length ? ` Not set: ${list(said.missing)}.` : ''}`}
       </p>
+      {refused?.project === project && <p role="alert" className="callout warn">Not changed. {refused.text}</p>}
       {names}
       <Columns
         main={
@@ -119,7 +130,7 @@ export function Discretes({ param }: ScreenProps) {
                               <button
                                 type="button"
                                 aria-pressed={on}
-                                onClick={() => setSelId(d.id)}
+                                onClick={() => (link?.bus === l.bus ? setSelId(d.id) : leaving(() => setSelId(d.id), 'field', 'hardwareUse'))}
                                 style={{ background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', fontWeight: 500, textAlign: 'left' }}
                               >
                                 {d.name}
@@ -178,8 +189,8 @@ export function Discretes({ param }: ScreenProps) {
         aside={
           link && (
             <>
-              <Panel title={<>Source · <Go to="devices" param={link.from}>{link.from}</Go></>}><KeyValue rows={link.source} /></Panel>
-              <Panel title={<>Receiver · <Go to="devices" param={link.to}>{link.to}</Go></>}><KeyValue rows={link.receiver} /></Panel>
+              <Panel title={<>Source · <Go to="devices" param={link.from}>{link.from}</Go></>}>{link.sourceUse ? <DiscreteEnd key={`${link.bus}/source`} link={link} side="source" /> : <KeyValue rows={link.source} />}</Panel>
+              <Panel title={<>Receiver · <Go to="devices" param={link.to}>{link.to}</Go></>}>{link.receiverUse ? <DiscreteEnd key={`${link.bus}/receiver`} link={link} side="receiver" /> : <KeyValue rows={link.receiver} />}</Panel>
               <Panel title="Used by">
                 <KeyValue rows={[[`${link.from} software`, undefined], [`${link.to} software`, undefined]]} />
               </Panel>

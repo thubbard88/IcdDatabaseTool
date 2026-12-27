@@ -1,3 +1,5 @@
+import { refTo } from '../stored/names';
+import { hardwareKept } from './hardware';
 import { newIdFor } from './present';
 import { moveFrames } from './settle';
 import type { InstanceDesign, InterfaceRevision, Note } from './types';
@@ -31,7 +33,11 @@ export function mended(d: InstanceDesign, notes: Note[] = []): InstanceDesign {
  * takes it off clears what names its outputs and inputs, and that is done here for what came from the other. Checks has
  * nothing to say of it, as an LRU without a description has neither. What was so in one of `before` is left alone.
  */
-export function withoutDescription(d: InstanceDesign, before: InstanceDesign[], notes: Note[] = []): InstanceDesign {
+export function withoutDescription(given: InstanceDesign, before: InstanceDesign[], notes: Note[] = []): InstanceDesign {
+  const d = hardwareKept(given, before, (x) => {
+    const device = given.devices.find((y) => refTo(y.id) === x.device)?.id ?? x.device;
+    notes.push({ kind: 'value lost', device, record: x.item, text: `${x.item} of ${device} has the values of its description as its own now, because the LRU does not have that hardware in its description any more.` });
+  });
   const pins = new Map<string, InterfaceRevision | null>();
   const revisions = new Map(d.interfaces.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
   for (const x of d.devices) if (x.interfaceRevision === undefined) pins.set(x.id, null); else { const r = revisions.get(x.interfaceRevision); if (r) pins.set(x.id, r); }

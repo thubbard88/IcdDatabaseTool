@@ -9,10 +9,11 @@ import { PrepareRelease } from '../components/prepareRelease/PrepareRelease';
 import { NameField, useYourName } from '../components/YourName';
 import { Files } from '../components/files/Files';
 import { Hint } from '../components/Hint';
-import { markOf, missingRoles, PROTECTION, releaseBlocker } from '../../core/governed';
+import { checkAside, madeByAccount, markOf, missingRoles, PROTECTION, releaseBlocker, serverSays } from '../../core/governed';
 import { Protection } from '../components/governed/Protection';
 import { ActButton, useActOff, useSaid } from '../components/governed/Act';
 import { Release } from '../components/governed/Release';
+import { Report } from '../components/governed/SecondCheck';
 import { LostCoverage } from '../components/review/LostCoverage';
 import { useArrival } from '../components/useArrival';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
@@ -57,7 +58,8 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   const pending = useMemo(() => pendingCount(project), [project]);
   const { governed } = source;
   // Where the project is governed, the server says which approvals are missing, not the records in the file.
-  const blockers = useMemo(() => blockersOf(project, saved).filter((b) => !governed || b.kind !== 'approvals'), [project, saved, !!governed]);
+  // How the second check stands is said by `barred`, in the words of the server.
+  const blockers = useMemo(() => blockersOf(project, saved, { recheck: checkAside(governed) }).filter((b) => !governed || b.kind !== 'approvals'), [project, saved, !!governed, !!governed?.check]);
   const barred = governed && releaseBlocker(governed);
   const off = useActOff();
   const [say, releasedLine] = useSaid();
@@ -217,7 +219,8 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                       <div className="muted">Released by: {b.actor || NOT_RECORDED}{source.governed && b.actor ? ` ${markOf(source.governed, 'releases', i)}` : ''}</div>
                       {b.validation && <div className="muted">{b.validation.errors} errors, {b.validation.warnings} {b.validation.accepted === undefined ? 'warnings' : `open warnings, ${b.validation.accepted} accepted`}, {b.validation.unassessed ?? 0} not assessed</div>}
                       {b.policy && <div className="muted">Release policy: {policyName({ preset: b.policy.effective.preset, number: b.policy.number })}</div>}
-                      {(b.policy || b.checked) && <div className="muted">{checkedText(b, !!governed)}</div>}
+                      {(b.policy || b.checked || (governed && madeByAccount(governed, 'releases', i))) && <div className="muted">{checkedText(b, governed && serverSays(governed, b))}</div>}
+                      {governed && b.checked && serverSays(governed, b)?.check === b.checked.event && <Report g={governed} event={b.checked.event} />}
                       {([['Accepted warnings', (d) => !isAboutCoverage(d.finding)], ['Accepted losses of coverage', (d) => isAboutCoverage(d.finding)]] as [string, (d: Disposition) => boolean][]).map(([title, which]) => {
                         const decisions = b.validation?.decisions?.filter(which);
                         return !!decisions?.length && (

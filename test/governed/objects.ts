@@ -117,6 +117,7 @@ const FOR: Record<string, string> = {
   'trigger wrote_change': 'After rows were changed by a user.',
   'trigger wrote_gone': 'After rows were removed by a user.',
   'trigger needs_named': 'When a user changed the names of what a project needs.',
+  'trigger needs_shared_hardware': 'When a user wrote hardware that several LRUs share, or that an LRU has it from there.',
   'trigger needs_sources': 'When a user wrote how many sources an LRU needs.',
   'trigger needs_supplier_source': 'When a user wrote the record of a sheet of a supplier.',
 };

@@ -1,5 +1,7 @@
 import { readFileSync, writeSync } from 'node:fs';
+import { isMainThread } from 'node:worker_threads';
 import { sha256 } from '../core/sha256';
+import { answer, apart } from './apart';
 import { run } from './run';
 
 /** Written to the end before the program stops, also into a pipe that takes it slowly. */
@@ -14,8 +16,9 @@ function say(to: 1 | 2, text: string): void {
   }
 }
 
-// This very file, as it was started: the policy of a project names it by this sum.
-void run(process.argv.slice(2), { env: process.env, sha256: sha256(readFileSync(__filename)) }).then(({ code, stdout, stderr }) => {
+// This very file, as it was started: the policy of a project names it by this sum. It is also the thread that works on one project.
+if (!isMainThread) answer();
+else void run(process.argv.slice(2), { env: process.env, sha256: sha256(readFileSync(__filename)), judge: apart(__filename) }).then(({ code, stdout, stderr }) => {
   process.exitCode = code;
   try {
     if (stderr) say(2, stderr);
