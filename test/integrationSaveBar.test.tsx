@@ -6,6 +6,7 @@ import { stored } from '../src/core/stored/names';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { pendingChanges } from '../src/core/changes';
+import { wholeOf } from './handedOver';
 
 let posted: ToHost[];
 type Now = { project: Project; saved: Project; dirty: boolean; edits: number; update: (change: (p: Project) => Project) => void; undo: () => void };
@@ -24,7 +25,7 @@ async function mount(more: object = {}) {
   render(<store.ProjectProvider><Spy /><SaveBar /></store.ProjectProvider>);
   const project = { ...fixture.withIntegration(stored(sampleProject())), ...more };
   post({ type: 'project', reason: 'load', session: 1, revision: 'r1', project: kept(project), folder: '/w/icd', name: 'icd', kind: 'folder', user: 'Ann' });
-  return { fixture, edit };
+  return { fixture, edit, project };
 }
 const sentence = () => screen.queryByRole('button', { name: /not saved$/ });
 
@@ -59,11 +60,11 @@ describe('integration data in the save bar', () => {
   });
 
   it('sends it with Save', async () => {
-    const { fixture, edit } = await mount();
+    const { fixture, edit, project } = await mount();
     act(() => now.update((p) => fixture.made(edit.addConfiguration(p, { name: 'SIL', default: 'off', lrus: {} })).project));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     const sent = posted.find((m) => m.type === 'save') as Extract<ToHost, { type: 'save' }>;
-    expect(sent.project.configurations!.map((c) => c.name)).toContain('SIL');
+    expect(wholeOf(sent, project).configurations!.map((c) => c.name)).toContain('SIL');
     post({ type: 'saved', session: 1, version: sent.version, revision: 'r2' });
     expect(sentence()).toBeNull();
     expect(now.dirty).toBe(false);

@@ -9,6 +9,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { stored as inStoredForm } from '../src/core/stored/names';
 import { received } from '../src/core/stored/records';
+import { wholeOf } from './handedOver';
 
 /** Two people commit; the second one sees it happen on screen. */
 
@@ -50,7 +51,7 @@ const notice = () => screen.getAllByRole('alert').map((x) => x.textContent).join
 describe('a commit after someone else saved theirs', () => {
   it('is not made of what nobody has looked at: both are kept, it says so, and the next one is made on theirs', async () => {
     const first = await commitAsB((p) => words(p, 'B words', 2));
-    expect([first.act, first.project.history[0].rev]).toEqual(['commit', 'r119']);
+    expect([first.act, wholeOf(first, base).history[0].rev]).toEqual(['commit', 'r119']);
     post({ type: 'conflict', session: 1, version: first.version, revision: 'd1', project: theirs });
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(notice()).toMatch(/Nothing was committed\. The stored files changed meanwhile\..*Those changes were added to yours/);
@@ -58,8 +59,8 @@ describe('a commit after someone else saved theirs', () => {
     expect(screen.queryByRole('button', { name: 'r120' })).toBeNull();
     const second = press(/^Commit 1 change$/);
     expect(second.base).toBe('d1');
-    expect(second.project.history.slice(0, 2).map((h) => [h.rev, h.author])).toEqual([['r120', 'B'], ['r119', 'A']]);
-    expect(historyProblems(received(second.project))).toEqual([]);
+    expect(wholeOf(second, theirs).history.slice(0, 2).map((h) => [h.rev, h.author])).toEqual([['r120', 'B'], ['r119', 'A']]);
+    expect(historyProblems(received(wholeOf(second, theirs)))).toEqual([]);
   });
 
   it('asks about the value both changed, and commits nothing before that is settled', async () => {
@@ -74,7 +75,7 @@ describe('a commit after someone else saved theirs', () => {
     expect(within(ask).getAllByRole('radiogroup')).toHaveLength(1);
     fireEvent.click(within(ask).getByRole('radio', { name: 'Mine' }));
     fireEvent.click(within(ask).getByRole('button', { name: 'Combine' }));
-    expect(press(/^Commit 1 change$/).project.history.slice(0, 2).map((h) => h.author)).toEqual(['B', 'A']);
+    expect(wholeOf(press(/^Commit 1 change$/), theirs).history.slice(0, 2).map((h) => h.author)).toEqual(['B', 'A']);
   });
 
   it('says so when the stored history has lost a commit', async () => {

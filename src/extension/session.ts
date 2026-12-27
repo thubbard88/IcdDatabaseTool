@@ -2,14 +2,16 @@ import { copyProject, type Copied } from '../storage/copyProject';
 import type { Handover, PageAddress, ToHost } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
 import { withDelta, type Delta } from '../core/delta';
-import { received, type Sent } from '../core/stored/records';
+import { sumsAhead } from '../core/contentSum';
+import { NOT_DONE } from '../core/lasting';
+import { received, toSend, type Sent } from '../core/stored/records';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
 import { emptyProject } from '../core/model/empty';
 import type { Project } from '../core/model/types';
 import { Desk, type Pictured, type Ui } from './desk';
 import { cleaned, dealtWith, drafted, firstPlace, goingBack, heardLater, leftOf, movedOn, pageClosed, pageStarted, pendingOf, putBack, takenUp, toKeep, waiting, type Draft } from './heldEdits';
 import { placeIn } from './lastPlace';
-import { alsoKnown, isShown, NOTHING_KNOWN, samePage, wentTo, type Session } from './openProject';
+import { alsoKnown, handedOver, isShown, NOTHING_KNOWN, samePage, wentTo, type Session } from './openProject';
 import { askAboutLeft, sameContent } from './leftEdits';
 import { Saving } from './saving';
 import { Storing, type Names } from './storing';
@@ -35,11 +37,17 @@ export interface PlaceKeeper {
 
 const NOTHING = emptyProject();
 const FILES_NAMED = 3;
+/** After a project was shown, until the sums of its records are worked out. */
+const QUIET_MS = 1000;
 /** How many openings that were left are remembered, for what their pages said before they heard of it. */
 const LEFT_KEPT = 5;
 
-/** The page has told of its edits up to this version. */
-const heard = (s: Session, version: number) => { s.heard = Math.max(s.heard ?? 0, version); };
+/** The page has told of its edits up to this version. Not all of them are held then when it told of them only with a commit, which is held nowhere. */
+const heard = (s: Session, version: number, commits = false) => {
+  s.heard = Math.max(s.heard ?? 0, version);
+  if (commits) s.wantedAct = undefined;
+  else if (version >= (s.wanted ?? 0)) s.wanted = undefined;
+};
 
 export class SessionHost {
   private readonly edits: UnsavedEdits;
@@ -82,7 +90,7 @@ export class SessionHost {
   }
   /** Also while it is asked about the edits of a workbench that was closed. */
   get unsaved(): boolean {
-    return !!toKeep(this.edits.now);
+    return !!toKeep(this.edits.now) || this.active?.wanted !== undefined;
   }
   /** What the open workbench shows, unsaved edits included. Undefined while it is closed, still loading, or could not read its data. The same object until it changes. */
   get shown(): { at?: Location; project: Project } | undefined {
@@ -163,6 +171,9 @@ export class SessionHost {
 
   /** Shows a project for the first time. With edits to put back: the version they were made on, then the edits, then anything that has changed since. */
   private present(s: Session, stored: Stored | undefined) {
+    // Not while the page is being filled.
+    const shown = stored?.project;
+    if (shown) setTimeout(() => { if (this.active === s) sumsAhead(toSend(shown), (goOn) => void setTimeout(goOn)); }, QUIET_MS);
     const back = this.edits.now.restoring;
     this.edits.become(takenUp);
     const base = back?.session.known.versions.get(back.base);
@@ -192,6 +203,7 @@ export class SessionHost {
   /** The webview has started. Opens the project, or puts back edits from a workbench that was closed. They wait until then, and nothing else opens before they are dealt with. */
   start(at: Location | undefined): Promise<void> {
     this.edits.become(pageStarted);
+    this.missed();
     this.owed = true;
     this.active?.watching?.dispose();
     this.active = undefined;
@@ -479,10 +491,14 @@ export class SessionHost {
       if (keep) this.places?.set(s.at, keep);
     } else if (m.type === 'draft') {
       if (!s || s.id !== m.session) return this.late(m);
-      const { version, base, project } = m;
+      const { version, base } = m;
+      // Twice, or behind a later one: what came later has all of it.
+      if (version < (s.heard ?? 0)) return;
+      const project = m.project || m.set !== undefined ? this.whole(s, m) : undefined;
+      if (project === 'wanted') return;
       heard(s, version);
       this.saving.rests(s, base);
-      const draft = project && this.saving.asOfNow({ session: s, version, base, project: received(project) });
+      const draft = project && this.saving.asOfNow({ session: s, version, base, project });
       if (draft || !project) this.edits.become((h) => (draft ? drafted(h, draft) : cleaned(h, s, version)));
     } else if (m.type === 'govern') {
       if (!s || s.id !== m.session) return this.ui.post({ type: 'governed', session: m.session, id: m.id, why: 'Another project was opened before this was done, so nothing was done.' });
@@ -497,8 +513,38 @@ export class SessionHost {
         // A commit is held nowhere. The edits it was made on were told before it.
         return m.act ? undefined : this.late(m);
       }
-      heard(s, m.version);
-      return this.saving.receive(s, m);
+      const project = this.whole(s, m);
+      if (project === 'wanted') return;
+      heard(s, m.version, !!m.act);
+      return this.saving.receive(s, m, project);
+    }
+  }
+
+  /** The project that the page handed over. Where what it sent does not fit, nothing of that is used, and the whole is asked for: then it is as if the message were still on its way. */
+  private whole(s: Session, m: Extract<ToHost, { type: 'draft' | 'save' }>): Project | 'wanted' {
+    const got = handedOver(s.known, m);
+    if ('project' in got) return got.project;
+    // Never the fault of the person, so it is only written down.
+    console.warn(`ICD Workbench: the changes of version ${m.version} were not used, as ${got.misfit}. The whole project is asked for.`);
+    // Of a commit it is said nowhere that it is held.
+    if (m.type === 'save' && m.act) s.wantedAct = m.act;
+    else s.wanted = m.version;
+    this.ui.post({ type: 'wanted', session: s.id, version: m.version, of: m.type });
+    return 'wanted';
+  }
+
+  /** The page has gone, or starts again, and still owed the whole of its last edits. */
+  private missed() {
+    // Of one that was left the page has been told.
+    const { active } = this;
+    if (active?.wantedAct) {
+      this.ui.error(`${NOT_DONE[active.wantedAct]}${active.label ? ` It was for ${active.label}.` : ''} The workbench was closed before all of it had arrived.`);
+      active.wantedAct = undefined;
+    }
+    for (const s of [this.active, ...this.past]) {
+      if (s?.wanted === undefined) continue;
+      s.wanted = undefined;
+      this.ui.error(`Your last edits${s.label ? ` of ${s.label}` : ''} did not arrive whole before the workbench was closed, so they are not among those that were kept. Look at what you changed last.`);
     }
   }
 
@@ -507,12 +553,19 @@ export class SessionHost {
    * They join those that are still held. Otherwise they are kept as those of a window that ended are, and asked about when
    * the project is opened again.
    */
-  private async late({ session, version, base, project: sent }: { session: number; version: number; base: string; project?: Sent }): Promise<void> {
+  private async late(m: Extract<ToHost, { type: 'draft' | 'save' }>): Promise<void> {
+    const { session, version, base } = m;
     const s = this.past.find((x) => x.id === session);
-    if (!s || !sent || version <= (s.heard ?? 0)) return;
+    if (!s || (!m.project && m.set === undefined)) return;
+    // A commit can have told of this version, while the edits themselves are still owed.
+    const heardOf = s.heard ?? 0;
+    if (version < heardOf || (version === heardOf && s.wanted === undefined)) return;
+    // The page sends its last edits whole when it hears that their project was left.
+    const got = handedOver(s.known, m);
+    if ('misfit' in got) { s.wanted = version; return; }
+    const { project } = got;
     const first = !s.aside;
     heard(s, version);
-    const project = received(sent);
     if (leftOf(this.edits.now, s)) return this.edits.become((h) => heardLater(h, { session: s, version, base, project }));
     const stored = s.known.versions.get(s.known.revision);
     if (stored && sameContent(stored, project)) return;
@@ -552,6 +605,7 @@ export class SessionHost {
     const any = !!this.pending;
     this.switches += 1;
     this.starting = undefined;
+    this.missed();
     this.active?.watching?.dispose();
     this.active = undefined;
     this.edits.become(pageClosed);

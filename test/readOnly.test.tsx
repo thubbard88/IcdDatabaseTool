@@ -15,6 +15,7 @@ import { reviseFrom } from '../src/core/instances/revisions';
 import type { Edited, InstanceDesign, NewId } from '../src/core/instances/types';
 import { FILES } from '../src/webview/lib/files';
 import { twoPaths } from './lruFirstFixture';
+import { wholeOf } from './handedOver';
 
 /** The screens of a project that can be read and not edited, and of one whose right comes and goes. */
 
@@ -364,7 +365,7 @@ describe('a right that is taken away', () => {
     rights();
     expect(document.querySelector('.read-only-bar')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(posted.filter((m) => m.type === 'save')).toMatchObject([{ project: { nextRelease: 'kept' } }]);
+    expect(posted.filter((m) => m.type === 'save').map((m) => wholeOf(m, project).nextRelease)).toEqual(['kept']);
   });
 
   it('keeps what is typed in the form of a guide', async () => {

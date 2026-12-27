@@ -1,0 +1,50 @@
+import { changeSetOf, setToText } from '../../core/changeSet';
+import { toSend } from '../../core/stored/records';
+import type { Project } from '../../core/model/types';
+import type { HandedOver, ToHost } from '../../storage/messages';
+
+/**
+ * What the page hands over of its edits: what differs from the stored version they were made on, and where that does not
+ * do, the whole project. Knows what the host could not use. The host answers such a set with `wanted`, and gets the same
+ * again, whole.
+ */
+
+type Told = Extract<ToHost, { type: 'draft' | 'save' }>;
+type Message = Pick<Told, 'type' | 'session' | 'version' | 'base'> & Pick<Extract<ToHost, { type: 'save' }>, 'act'>;
+
+export class HandOver {
+  /** The host does not have the version of this name that the page has. */
+  private unusable?: { session: number; base: string };
+  /** The save that was sent last. */
+  private last?: { message: Message; project: Project };
+  /** The last draft that was sent whole. */
+  private wholeDraft?: { session: number; version: number; base: string };
+
+  constructor(private readonly post: (m: ToHost) => void) {}
+
+  /** `saved` is the project stored as `base`. Without it, the whole is sent. */
+  send(message: Message, project: Project, saved?: Project): void {
+    if (message.type === 'save') this.last = { message, project };
+    const { session, version, base } = message;
+    const unusable = this.unusable?.session === session && this.unusable.base === base;
+    const set = saved && !unusable ? changeSetOf(toSend(saved), toSend(project), base) : undefined;
+    if (!set && message.type === 'draft') this.wholeDraft = { session, version, base };
+    const handed: HandedOver = set ? { set: setToText(set) } : { project: toSend(project) };
+    this.post({ ...message, ...handed } as ToHost);
+  }
+
+  /** The host asks for the whole. `working` is what is unsaved now, if anything. Of what was left since, everything was sent. */
+  wanted(of: Told['type'], session: number, version: number, now: { session: number; version: number; base: string; working?: Project }, waits: boolean): void {
+    if (session !== now.session) return;
+    this.unusable = { session, base: now.base };
+    const { last, wholeDraft: whole } = this;
+    if (of === 'save') {
+      if (waits && last?.message.session === session && last.message.version === version) this.send(last.message, last.project);
+      return;
+    }
+    // The answer to a question before this one.
+    if (whole?.session === session && whole.base === now.base && whole.version >= version) return;
+    const draft = { type: 'draft' as const, session, version: now.version, base: now.base };
+    if (now.working) this.send(draft, now.working); else this.post(draft);
+  }
+}

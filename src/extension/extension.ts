@@ -11,6 +11,7 @@ import { JsonRepository } from '../storage/jsonRepository';
 import { watchPattern } from '../storage/layout';
 import { checked } from '../storage/checked';
 import { inMemory } from '../storage/inMemory';
+import { sameObjects } from '../storage/sameObjects';
 import { toSend } from '../core/stored/records';
 import type { StoredProject } from '../core/stored/storedProject';
 import { labelOf, sameLocation, type DatabaseLocation, type Location } from '../storage/location';
@@ -161,7 +162,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const around = surroundings(context.secrets);
   /** Everything the extension reads or writes goes through here, and so through the checks. */
-  const openRepository = (at: Location) => inMemory(checked(backend(at, around)));
+  const openRepository = (at: Location) => { const { open, close } = sameObjects(); return inMemory(checked(backend(at, around)), open, close); };
   const complain = (e: unknown) => void vscode.window.showErrorMessage(noLinks(`ICD Workbench: ${(e as Error).message}`));
 
   // The host works with projects as they are in memory. Between it and the workbench they go as they are kept.

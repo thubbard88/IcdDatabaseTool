@@ -19,8 +19,8 @@ import { subscribeRefused } from '../../core/subscribeGuard';
  * others store meanwhile. Pure: a state and what happened go in, the next state and what is to be done about it come out.
  * Nothing here knows React or the host; store.tsx keeps the state and carries out the effects, in their order.
  *
- * A save hands over the whole project. When it hands over only what changed (issue #388), `startSave` is where that is made,
- * from `saved` and `working`, and `confirmed` is where the answer is put under the edits made since.
+ * A save hands over what differs between `saved` and what is to be stored: see handOver.ts. `confirmed` is where the answer
+ * is put under the edits made since.
  */
 
 export type GovernDone = (how: { ok: true } | { ok: false; why: string }) => boolean | void;
@@ -218,12 +218,15 @@ export function edit(s: State, change: (p: Project) => Project, { readOnly }: Ab
   return { state: { ...s, working, past, version: s.version + 1 } };
 }
 
-/** A step that is taken back cannot be made again while nothing can be edited. */
-export function undo(s: State, { readOnly }: About): { state: State } | { refused: string } | undefined {
-  if (!s.past.length || readOnly) return undefined;
+/** Takes back the last edit. Not while nothing can be edited, as it could not be made again. */
+export function undo(s: State, about: About): Step | { refused: string } | undefined {
+  if (!s.past.length || about.readOnly) return undefined;
   const working = s.past[s.past.length - 1];
   const why = whileReleasing(s, working);
-  return why ? { refused: why } : { state: { ...s, working, past: s.past.slice(0, -1), version: s.version + 1 } };
+  if (why) return { refused: why };
+  const state = { ...s, working, past: s.past.slice(0, -1), version: s.version + 1 };
+  // With what was in conflict taken back there is nothing left to choose, and the stored version comes in.
+  return s.conflict && !clashes(state).length ? takeIn({ ...state, conflict: undefined }, s.conflict, about) : step(state);
 }
 
 export function discard(s: State): Step | undefined {
