@@ -219,8 +219,9 @@ describe('until the folder has been read', () => {
     const saving = host.receive({ type: 'save', session: 1, version: 1, base: 'revision' in first ? first.revision : '', project: toSend(describeSignal(0, 'mine')(store.project)) });
     go();
     await saving;
-    expect(posts.at(-1)).toMatchObject({ type: 'conflict' });
-    expect((await jsonRepository(dir).load())!.project.signals.slice(0, 2).map((s) => s.description)).toEqual([committed.signals[0].description, 'theirs']);
+    // It goes on top of what was read (#388).
+    expect(posts.at(-1)).toMatchObject({ type: 'saved', onTop: { others: { what: '1 signal' } } });
+    expect((await jsonRepository(dir).load())!.project.signals.slice(0, 2).map((s) => s.description)).toEqual(['mine', 'theirs']);
   });
 
   it('stays unchecked while the folder cannot be read, and goes on once it is mended', async () => {
