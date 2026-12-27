@@ -40,7 +40,7 @@ export function UpgradeReview({ view, interfaceId, devices, to, onDone, onCancel
   const all = movable.map((x) => x.id).join(' ');
   const everyone = useCallback(() => {
     const done = upgradeWith(design, all ? all.split(' ') : [], target, {}, trialIds());
-    return done.problems.length ? undefined : done.design;
+    return done.trial ?? (done.problems.length ? undefined : done.design);
   }, [design, all, target]);
   const chosen = movable.filter((x) => ticked.has(x.id)).map((x) => x.id);
   const key = chosen.join(' ');

@@ -162,7 +162,7 @@ function InterfacesStep({ plan, edit, problems }: StepProps) {
   );
 }
 
-const partsIn = (plan: Plan) => partsOf(plan.before, { design: plan.after, problems: [], notes: plan.notes, choices: plan.choices }, [...plan.moved, ...plan.along]).filter((x) => x.changes.length || x.lost.length || x.choices.length);
+const partsIn = (plan: Plan) => partsOf(plan.before, { design: plan.after, problems: [], notes: plan.notes, choices: plan.choices }, [...plan.moved, ...plan.along]).filter((x) => x.changes.length || x.lost.length || x.misfits.length || x.choices.length);
 
 function LrusStep({ plan, draft, edit, problems }: StepProps) {
   const { before: d, definition, target, parties, along, behind } = plan;

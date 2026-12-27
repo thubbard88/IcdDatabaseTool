@@ -9,6 +9,7 @@ import type { Edited, InstanceDesign, NewId } from './types';
 import { definitionRevision, deviceName, deviceOf, effectiveFrame, inputsOf, interfaceRevision, messageLabel, messageOf, notPermitted, outputOf } from './values';
 import { refusal, whyNot } from '../subscribeGuard';
 import { acceptsMessage } from '../expected/source';
+import { hardwareChanges, hardwareNotes, lostHardware, ownChoices } from './upgradeHardware';
 
 /** Moving installations to another revision of their interface, with what a person decides on the way, as one edit. */
 
@@ -20,6 +21,8 @@ export interface Choice {
   text: string;
   /** What happens when nothing is chosen. */
   otherwise: string;
+  /** The upgrade cannot be done before something is chosen. */
+  required?: true;
   options: { value: string; label: string }[];
 }
 /** What was chosen, by Choice.key. */
@@ -104,17 +107,22 @@ function openChoices(before: InstanceDesign, d: InstanceDesign, devices: string[
 
 export interface Upgraded extends Edited {
   choices: Choice[];
+  /** While a required choice is open: what the upgrade does otherwise, for the review to show. What is open stays with its LRU in it. */
+  trial?: InstanceDesign;
 }
 /** The same function reviews and applies, so that what is applied is what was shown. */
 export function upgradeWith(d: InstanceDesign, devices: string[], revisionId: string, picks: Picks, newId: NewId): Upgraded {
-  const moved = upgrade(d, devices, revisionId, newId);
+  const lost = lostHardware(d, devices, revisionId, picks);
+  const moved = upgrade(d, devices, revisionId, newId, lost.prepare);
   if (moved.problems.length) return { ...moved, choices: [] };
-  const found = openChoices(d, moved.design, devices);
+  const found: OpenChoice[] = [...openChoices(d, moved.design, devices), ...ownChoices(moved.design, devices)];
   const chosen = found.filter((c) => c.options.some((o) => o.value === picks[c.key]));
   const settled = inTurn(chosen.map((c) => (x, give) => c.step(x, picks[c.key], give)))(moved.design, newId);
-  const choices = found.map(({ step: _step, ...c }) => c);
+  const choices: Choice[] = [...lost.choices, ...found.map(({ step: _step, ...c }) => c)];
   // One refused choice refuses the whole upgrade.
-  return settled.problems.length ? { design: d, problems: settled.problems, notes: [], choices } : { ...settled, notes: [...moved.notes, ...settled.notes], choices };
+  if (settled.problems.length) return { design: d, problems: settled.problems, notes: [], choices };
+  if (lost.open.length) return { design: d, problems: lost.open.map((c) => `${c.text} Choose what becomes of it.`), notes: [], choices, trial: settled.design };
+  return { ...settled, notes: [...moved.notes, ...settled.notes, ...hardwareNotes(d, settled.design, devices)], choices };
 }
 
 interface Change {
@@ -185,6 +193,7 @@ function changesIn(before: InstanceDesign, after: InstanceDesign, device: string
       }
     }
   }
+  out.push(...hardwareChanges(before, after, device));
   const reads = (d: InstanceDesign) => new Map(d.subscriptions.filter((s) => s.device === device).map((s) => { const m = messageOf(d, s.messageId); return [s.id, m ? messageLabel(d, m) : s.messageId]; }));
   const [read, readsNow] = [reads(before), reads(after)];
   for (const [id, name] of read) if (!readsNow.has(id)) add(`No longer reads ${name}.`);

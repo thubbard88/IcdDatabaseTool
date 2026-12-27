@@ -1,23 +1,25 @@
 import type { StoredProject } from './stored/storedProject';
 import { revisionSum, type AnyRevision } from './instances/edit';
-import type { InstanceDesign } from './instances/types';
+import { partsOf } from './instances/hardware';
+import type { InstanceDesign, InterfaceContent } from './instances/types';
 import { list } from './routing';
 import { canonical, checksum } from './sha256';
 
 /**
- * Parts are numbered within their record: the revisions, encodings, frames, inputs and outputs of a definition or an
+ * Parts are numbered within their record: the revisions, encodings, frames, inputs, outputs and hardware of a definition or an
  * interface, and the frames of a transmission. So two people who each add one to the same record give it the same ID.
  * When their work is combined, ours gets the next free one, everywhere it is written, and both are kept. One that is stored
  * already under the ID that it got then, as the answer to that save never came, gets that ID, and is there once.
  */
-const PART = /(?<![\w-])ICD-(?:(?:DEF|IFC)-[\w.]+(?:-[REOIF]\d+)+|PHY-[\w.]+-F\d+)(?![\w-])/g;
+const PART = /(?<![\w-])ICD-(?:(?:DEF|IFC)-[\w.]+(?:-[REOIFHMW]\d+)+|PHY-[\w.]+-F\d+)(?![\w-])/g;
 const idsIn = (text: string) => new Set([...text.matchAll(PART)].map((m) => m[0]));
 
+const hardware = ({ hardware: h }: InterfaceContent): { id: string }[] => partsOf(h).flatMap((x) => [x, ...('modes' in x ? x.modes : []), ...('wires' in x ? x.wires : [])]);
 /** Each part by its ID. One that is in several revisions can say several things. */
 function eachPart(designs: InstanceDesign[], add: (x: { id: string }) => void): void {
   for (const d of designs) {
     for (const r of d.definitions.flatMap((x) => x.revisions)) { add(r); for (const e of r.encodings) { add(e); e.frames.forEach(add); } }
-    for (const r of d.interfaces.flatMap((x) => x.revisions)) { add(r); r.outputs.forEach(add); r.inputs.forEach(add); }
+    for (const r of d.interfaces.flatMap((x) => x.revisions)) { add(r); r.outputs.forEach(add); r.inputs.forEach(add); hardware(r).forEach(add); }
     for (const r of d.realizations) r.frames.forEach(add);
   }
 }

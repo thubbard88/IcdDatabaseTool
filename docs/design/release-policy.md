@@ -312,12 +312,12 @@ Form 4 has:
 | Changed | `projects` gets `release_policy` and its checksum. `rights` takes `check`. New `set_policy`, `set_right`, `release`, `standing`, `problems`, `verify`, `saved` (1007). `releasePolicy` is a closed part |
 | New tables | `checkers`, `evidence`. Rows of `evidence` only added, as with `events` |
 | New functions | `name_checker` for the administrator. `to_check`, `record_check`, `fitting_evidence` |
-| New names | `needs` takes `sources` (#406) and `supplier-source` (#407) from a save, and `release-policy` by `set_policy` |
+| New names | `needs` takes `sources` (#406), `supplier-source` (#407) and `shared-hardware` (#408) from a save, and `release-policy` by `set_policy` |
 | Checks of its own | The policy strictly by its keys and values, in SQL. A test tries the same odd policies on both sides |
 
 `set_policy` gets new arguments, so the old one is dropped in the same step. An older program is shut out by the number of the form anyway. A governed project without a policy goes on exactly as before the update. New fields alone need no form of their own: the server takes a field that it does not know, within its limits. A new name in `needs` does.
 
-**The names in `needs` are in the SQL of the form** (`storage/protection/needs.ts`). Form 4 knows `release-policy`, `sources` and `supplier-source`. The server cannot leave it to the program which names there are. With a name that stands for nothing, one account could shut everybody out. Without the name, an earlier version would open the project, and drop at its next save what it does not know. So the server knows what each name stands for, and holds the two to each other when a transaction ends, as a save writes them one after the other:
+**The names in `needs` are in the SQL of the form** (`storage/protection/needs.ts`). Form 4 knows `release-policy`, `sources`, `supplier-source` and `shared-hardware`. The server cannot leave it to the program which names there are. With a name that stands for nothing, one account could shut everybody out. Without the name, an earlier version would open the project, and drop at its next save what it does not know. So the server knows what each name stands for, and holds the two to each other when a transaction ends, as a save writes them one after the other:
 
 - A save adds a name when the project holds what it stands for: in the working copy, in what is committed, in a release or in a commit. What needs a name is not stored without it, nor committed.
 - No name is taken away, also when what it stands for is gone.

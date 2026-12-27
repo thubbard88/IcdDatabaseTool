@@ -1,6 +1,6 @@
 The catalogs of the embedded engine after an installation. Its version changes with the package.
 
-form 4, shape 951bf993a9fe13f7426bd9b3979e9f23d21d4d91fa60e76f86bbdfe2fc3c2aee
+form 4, shape f9fc0853a0e38e4a5caedab0693d8d78ea30fa36e9af4b436997da120bee19d1
 
 ## Roles
 
@@ -193,6 +193,7 @@ table icd_workbench.connectors: owner icd_owner; row security on; icd_members: D
   gender text made: (data ->> 'gender'::text)
   PRIMARY KEY (project_id, record, copy)
   FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  TRIGGER DEFERRABLE INITIALLY DEFERRED
   CREATE UNIQUE INDEX connectors_pkey ON icd_workbench.connectors USING btree (project_id, record, copy)
 table icd_workbench.definition_revisions: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
   project_id bigint not null
@@ -254,6 +255,7 @@ table icd_workbench.discrete_links: owner icd_owner; row security on; icd_member
   to_device text made: (data ->> 'to'::text)
   PRIMARY KEY (project_id, record, copy)
   FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  TRIGGER DEFERRABLE INITIALLY DEFERRED
   CREATE UNIQUE INDEX discrete_links_pkey ON icd_workbench.discrete_links USING btree (project_id, record, copy)
 table icd_workbench.dispositions: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
   project_id bigint not null
@@ -306,6 +308,7 @@ table icd_workbench.interface_revisions: owner icd_owner; row security on; icd_m
   description text made: ((data -> 'revision'::text) ->> 'description'::text)
   PRIMARY KEY (project_id, record, copy)
   FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  TRIGGER DEFERRABLE INITIALLY DEFERRED
   TRIGGER DEFERRABLE INITIALLY DEFERRED
   CREATE UNIQUE INDEX interface_revisions_pkey ON icd_workbench.interface_revisions USING btree (project_id, record, copy)
 table icd_workbench.last_changed: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
@@ -382,6 +385,7 @@ table icd_workbench.realizations: owner icd_owner; row security on; icd_members:
   bus text made: (data ->> 'bus'::text)
   title text made: (data ->> 'title'::text)
   example boolean made: ((data ->> 'example'::text))::boolean
+  TRIGGER DEFERRABLE INITIALLY DEFERRED
   PRIMARY KEY (project_id, record, copy)
   FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
   CREATE UNIQUE INDEX realizations_pkey ON icd_workbench.realizations USING btree (project_id, record, copy)
@@ -781,6 +785,8 @@ icd_workbench.connector_types wrote_new, on
   CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.connector_types REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
 icd_workbench.connectors keep_all, on
   CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.connectors FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.connectors needs_shared_hardware, on
+  CREATE CONSTRAINT TRIGGER needs_shared_hardware AFTER INSERT OR UPDATE ON icd_workbench.connectors DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER <> 'icd_owner'::name) AND ((new.data -> 'use'::text) IS NOT NULL))) EXECUTE FUNCTION icd_governed.needed('shared-hardware')
 icd_workbench.connectors wrote_change, on
   CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.connectors REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
 icd_workbench.connectors wrote_gone, on
@@ -813,6 +819,8 @@ icd_workbench.devices wrote_new, on
   CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.devices REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
 icd_workbench.discrete_links keep_all, on
   CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.discrete_links FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.discrete_links needs_shared_hardware, on
+  CREATE CONSTRAINT TRIGGER needs_shared_hardware AFTER INSERT OR UPDATE ON icd_workbench.discrete_links DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER <> 'icd_owner'::name) AND jsonb_path_exists((new.data)::jsonb, '$?(((exists (@."sourceUse") || exists (@."receiverUse")) || exists (@."discretes"[*]."fromWire")) || exists (@."discretes"[*]."toWire"))'::jsonpath))) EXECUTE FUNCTION icd_governed.needed('shared-hardware')
 icd_workbench.discrete_links wrote_change, on
   CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.discrete_links REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
 icd_workbench.discrete_links wrote_gone, on
@@ -847,6 +855,8 @@ icd_workbench.integration_records wrote_new, on
   CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.integration_records REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('edit')
 icd_workbench.interface_revisions keep_all, on
   CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.interface_revisions FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.interface_revisions needs_shared_hardware, on
+  CREATE CONSTRAINT TRIGGER needs_shared_hardware AFTER INSERT OR UPDATE ON icd_workbench.interface_revisions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER <> 'icd_owner'::name) AND (((new.data -> 'revision'::text) -> 'hardware'::text) IS NOT NULL))) EXECUTE FUNCTION icd_governed.needed('shared-hardware')
 icd_workbench.interface_revisions needs_supplier_source, on
   CREATE CONSTRAINT TRIGGER needs_supplier_source AFTER INSERT OR UPDATE ON icd_workbench.interface_revisions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER <> 'icd_owner'::name) AND (((new.data -> 'revision'::text) -> 'supplierSheets'::text) IS NOT NULL))) EXECUTE FUNCTION icd_governed.needed('supplier-source')
 icd_workbench.interface_revisions wrote_change, on
@@ -897,6 +907,8 @@ icd_workbench.projects saved, on
   CREATE TRIGGER saved BEFORE UPDATE ON icd_workbench.projects FOR EACH ROW EXECUTE FUNCTION icd_governed.saved()
 icd_workbench.realizations keep_all, on
   CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.realizations FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.realizations needs_shared_hardware, on
+  CREATE CONSTRAINT TRIGGER needs_shared_hardware AFTER INSERT OR UPDATE ON icd_workbench.realizations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER <> 'icd_owner'::name) AND jsonb_path_exists((new.data)::jsonb, '$."channels"[*]?(exists (@."source"."use") || exists (@."receivers"[*]."use"))'::jsonpath))) EXECUTE FUNCTION icd_governed.needed('shared-hardware')
 icd_workbench.realizations wrote_change, on
   CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.realizations REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
 icd_workbench.realizations wrote_gone, on
@@ -960,7 +972,7 @@ icd_governed.are_roles(roles text[]) returns boolean
   sha256 c8e022e76210a46e3b8efbebb5e27c61f1f797b644f08ef4149ca789d25548b3
 icd_governed.asks(design jsonb, changes jsonb) returns text[]
   sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 fa19be2a71c232e6c2bd7562bee33358a5c2bcb0b52971c1c7b01f5356c2f385
+  sha256 e9b3be8e764d37a221c88368da02cfc9aec5a7e57eb6dcc43d4a467d7d71fd69
 icd_governed.authors(p bigint, edits boolean) returns TABLE(login text, id bigint, first bigint, last bigint)
   sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 0e19e26c245624560d97313602926cb10952a2d59095ad2fd6b0ba2304b43cb3
@@ -1017,7 +1029,7 @@ icd_governed.govern(p bigint, manager name, roles text[], allow_self boolean, re
   sha256 4dbaffbe7484e9b502c5218e435c80101fef32274b3531680a47c065dd114f55
 icd_governed.has_need(p bigint, need text) returns boolean
   sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 9fa89f9a7a6cf6400bd3823a56122d53311c4a6e4b3c5f8e22b5c48faf431096
+  sha256 04cc0d32eb9de90b4288d79c46bcfe70ae642f3706383c5af27a97e46c80acda
 icd_governed.hold_policy(p bigint, v json) returns void
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 e56e9a9c103a685cfc7117f49f0be82cc8ed7a1dddbd9a6b67eb12ecba895444
@@ -1071,7 +1083,7 @@ icd_governed.problems(p bigint) returns SETOF text
   sha256 51c1a7dee05d16d5787ca942506fda44b119a5c936431aa952a7d6483fdf2b0b
 icd_governed.protect() returns void
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 57aff5025114b54ebd17d382c5be188ec291be76514d73be7a617de67d0618a1
+  sha256 aeec63a6122cc641231e58eaaad42bfbdd60b1978a8935eed98ed49d6533de2a
 icd_governed.put_part(p bigint, part text, v json) returns void
   sql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 877a91114003d2978799fd1b28374382a40c4a70a8b47c0b559fa0fc522829a9
@@ -1122,7 +1134,7 @@ icd_governed.shape() returns text
   sha256 fb4c5ba0fcd657c24fad1d96a4b0bfeb8424183cdfc33972f6c9bae2abec66da
 icd_governed.shapes() returns jsonb
   sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 d68f6509ad5121aef6698b8ed9aa602c18267a8626390bdd53cd211ad146d821
+  sha256 7ece58c83ebfcf4dd03183fb0615584d0c5fd44358e8f4133241cac032008073
 icd_governed.shut(wanted text) returns int8multirange
   sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; public: EXECUTE
   sha256 d9ba9aeb07a838db61baf31c7da343f56fba69b9b5c0a8d0941b92d32382cbd4

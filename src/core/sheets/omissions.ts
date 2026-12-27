@@ -47,6 +47,7 @@ export const CATEGORIES = {
   endpoints: category('Software endpoints, signal bindings and configurations', 'The sheets have no place for them. Only the variables of Flight software are on the sheet Software.', 'They are missing.'),
   discreteVariables: category('Flight software variables of discretes', 'The sheet Software is for signals. The CSV of Signal bindings has these.', 'They are missing.'),
   unitNeeds: category('Needs of units, strapped IDs and reasons for port changes', 'The sheets have no place for what a unit needs by its own description, for the ID that it is strapped to, or for why the ports of released hardware were changed.', 'They are missing.'),
+  hardware: category('Hardware that a description says once', 'The sheets show the whole values of each LRU. They have no place for the hardware of a description, or for which part of it an LRU uses and why it differs.', 'Each LRU has the whole values as its own. No description says them.'),
   sources: category('How many independent sources an LRU needs', 'The sheets have no place for it.', 'It is missing.'),
   provenance: category('Where records came from', 'The sheets do not say which library package a record came from.', 'The records come without it.'),
   review: category('Commits, releases, approvals and accepted warnings', 'A spreadsheet holds one state of the ICD and no history.', 'There is no history. Nothing is committed, released or approved.'),
@@ -73,7 +74,7 @@ function lostFrom(a: unknown, b: unknown, path = ''): string[] {
     const byId = new Map(b.filter(isObj).map((x) => [x.id, x]));
     return a.flatMap((x) => {
       if (isObj(x)) return lostFrom(x, typeof x.id === 'string' ? byId.get(x.id) : best(x, b), path);
-      return b.includes(x) || b.some((y) => Array.isArray(y) && !lostFrom(x, y).length) ? [] : [path];
+      return blank(x) || b.includes(x) || b.some((y) => Array.isArray(y) && !lostFrom(x, y).length) ? [] : [path];
     });
   }
   if (isObj(a)) return isObj(b) ? Object.entries(a).flatMap(([k, x]) => lostFrom(x, b[k], path ? `${path}.${k}` : k)) : [path];
@@ -164,6 +165,8 @@ const TYPE_LISTS = new Set(['busTypes', 'connectorTypes', 'samplingMethods']);
 const ENDPOINTS = new Set(['targets', 'signalBindings', 'configurations', 'symbolLists']);
 const HISTORY = new Set(['history', 'baselines', 'approvals', 'approvalRecords', 'dispositions', 'removedIds']);
 const HISTORY_VALUES = new Set(['baselineLabel', 'baseline', 'nextRelease', 'commitDraft', 'missingApprovals', 'releasePolicy', 'selfApproval']);
+/** Where shared hardware stands in what is stored (issue 408). */
+const HARDWARE_IN = new Set(['interfaces', 'connectors', 'discreteLinks', 'realizations']);
 const DRAWN = /(^|\.)(diagram|collapsed|color|fill)(\.|$)|layout\.(perRow|major|reversed|colLeft|colRight|tickNote|origin)$/;
 
 const mentions = (v: unknown, ids: ReadonlySet<string>): boolean => (typeof v === 'string' ? ids.has(v) : Array.isArray(v) ? v.some((x) => mentions(x, ids)) : isObj(v) && Object.values(v).some((x) => mentions(x, ids)));
@@ -172,6 +175,7 @@ const mentions = (v: unknown, ids: ReadonlySet<string>): boolean => (typeof v ==
 function ofValue(e: Entry, path: string, c: Context): CategoryId {
   const value = e.value as Obj;
   if (e.in === 'project') return e.id === 'library' ? 'provenance' : e.id === 'requirementIds' ? 'requirementNames' : HISTORY_VALUES.has(e.id) ? 'review' : 'other';
+  if (HARDWARE_IN.has(e.in) && /(^|\.)(hardware|use|sourceUse|receiverUse|fromWire|toWire)(\.|$)/.test(path)) return 'hardware';
   if (/(^|\.)(libraryIds|origin|supplierSheets)(\.|$)/.test(path)) return 'provenance';
   if ((e.in === 'devices' || e.in === 'buses') && path === 'code') return 'requirementNames';
   if (e.in === 'realizations' && path.startsWith('unassignedLayout')) return 'oldLayouts';

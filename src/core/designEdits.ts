@@ -1,9 +1,12 @@
-import { oneByOne, refTo } from './stored/names';
+import { alike, oneByOne, refTo } from './stored/names';
 import { carriedOver, namesFor, recordsBehind, referring } from './stored/records';
-import type { Connector, DiscreteLink, Frame, Message, Project, Realization, Role } from './model/types';
+import type { AnalogChannel, Connector, DiscreteLink, Frame, Message, Project, Realization, Role } from './model/types';
 import { carried } from './bindings/follow';
+import { connectorsKept, connectorsRead, discreteLinksKept, discreteLinksRead, hardwareOf, lostBetween, ownEverything, realizationKept, realizationsWhole, usesHardware, withInstalled, type Hardware, type WholeDesign } from './instances/hardware';
+import { heldAgainst, ownTaken, useChanged, type Say } from './instances/hardwareWrite';
+import { EditRefused } from './instances/refused';
 import { addMessage, addTransmission, messagesRead, realizationsRead, removeMessage as withoutMessage, removeTransmissions, setMessage, setRows, setTransmission } from './instances/present';
-import type { DefinitionRevision, Records } from './instances/types';
+import type { DefinitionRevision, HardwareUse, Records } from './instances/types';
 
 /**
  * The one door for edits of roles, messages and what they are sent on, and of
@@ -54,10 +57,89 @@ function through(p: Project, work: (d: Records, by: ReturnType<typeof oneByOne>)
   const change: Partial<Plain> = {};
   const defined = next.definitions !== old.definitions || next.messages !== old.messages;
   if (defined) change.messages = carriedOver(p.messages, messagesRead(old), messagesRead(next), 'a message');
-  if (defined || next.realizations !== old.realizations) change.realizations = carriedOver(p.realizations, realizationsRead(old).map(by.named.realization), realizationsRead(next).map(by.named.realization), 'a message on a bus');
+  if (defined || next.realizations !== old.realizations) change.realizations = carriedOver(p.realizations, onBuses(p, old, by), onBuses(p, next, by), 'a message on a bus');
   if (rows) change.roles = rows;
   return { ...put(p, change), records: next };
 }
+
+/** What the descriptions say of the hardware, for the LRUs and connectors of a project on screen. */
+const hardwareAt = (p: Project, d: Pick<Records, 'interfaces'>): Hardware => hardwareOf({ interfaces: d.interfaces, devices: p.devices, connectors: p.connectors });
+const onBuses = (p: Project, d: Records, by: ReturnType<typeof oneByOne>): Realization[] => realizationsWhole(hardwareAt(p, d), realizationsRead(d).map(by.named.realization) as Realization[]);
+
+/**
+ * The project with what hardware records have from the wiring of their LRU as it is now, such as the bus at a contact. LRUs are
+ * edited without them. The same object where nothing of a description is used.
+ */
+export const withWiring = (p: Project): Project => (p.records ? withInstalled(hardwareAt(p, p.records), p) : p);
+
+/** Why an edit of a project cannot be taken: hardware of an LRU is a part of a description that the LRU would not have any more. */
+export function hardwareLost(p: Project, next: Project): string | undefined {
+  const uses = (x: Project) => ({ interfaces: x.records?.interfaces ?? [], devices: x.devices, connectors: x.connectors, realizations: x.realizations, discreteLinks: x.discreteLinks });
+  return next.records === p.records && next.devices === p.devices ? undefined : lostBetween(uses(p), uses(next), (x) => x)[0];
+}
+
+type Hard = { realizations?: Realization[]; discreteLinks?: DiscreteLink[]; connectors?: Connector[] };
+/**
+ * What an import of a spreadsheet makes of one record that it gives another value: the record with what the LRU sets for
+ * itself put where it is kept, or why the change cannot be taken (`ownTaken`).
+ */
+export function importedRecord<T extends Connector | DiscreteLink | AnalogChannel>(p: Project, collection: keyof WholeDesign, was: T | undefined, next: T): { is: T } | { problem: string } {
+  const of = (x: T | undefined): WholeDesign => ({ realizations: [], discreteLinks: [], connectors: [], ...(x ? { [collection]: [collection === 'realizations' ? { id: '', channels: [x] } : x] } : {}) });
+  if (!p.records || (!usesHardware(of(was)) && !usesHardware(of(next)))) return { is: next };
+  try {
+    const h = hardwareAt(p, p.records);
+    const is = was ? ownTaken(h, collection, was, next) : next;
+    heldAgainst(h, p.records.interfaces, of(was), of(is));
+    return { is };
+  } catch (e) { if (e instanceof EditRefused) return { problem: e.message }; throw e; }
+}
+
+/**
+ * Carries out an edit of hardware records, given whole. A shared value that it changes is refused unless `say` tells whom
+ * for. Where nothing of a description is used, the records are put into the project as they are.
+ */
+function hard(given: Project, change: (p: Project) => Hard, say?: Say): Project {
+  const p = withWiring(given);
+  const next = change(p);
+  const before: WholeDesign = p;
+  const after = { realizations: p.realizations, discreteLinks: p.discreteLinks, connectors: p.connectors, ...next };
+  if (!p.records || (!usesHardware(before) && !usesHardware(after))) {
+    const { realizations, ...wires } = next;
+    const q = realizations ? turned(p, realizations.map((r, i) => (r === p.realizations[i] ? undefined : r))) : p;
+    return Object.keys(wires).length ? { ...q, ...(wires as Partial<Pick<Project, 'discreteLinks' | 'connectors'>>) } : q;
+  }
+  const held = heldAgainst(hardwareAt(p, p.records), p.records.interfaces, before, after, say);
+  return reread(p, held.after, held.interfaces);
+}
+/** Hardware records with uses, read again by these descriptions. */
+function reread(p: Project, after: WholeDesign, interfaces: Records['interfaces']): Project {
+  const [was, by] = [hardwareAt(p, p.records!), oneByOne(namesFor(p))];
+  const connectors = connectorsKept(was, after.connectors);
+  const links = discreteLinksKept(was, after.discreteLinks);
+  const bare = after.realizations.map((r, i) => (r === p.realizations[i] ? undefined : realizationKept(was, r) as Realization));
+  const now = hardwareOf({ interfaces, devices: p.devices, connectors });
+  const q = { ...p, connectors: asGiven(after.connectors, connectorsRead(now, connectors)), discreteLinks: asGiven(after.discreteLinks, discreteLinksRead(now, links)), records: interfaces === p.records!.interfaces ? p.records : { ...p.records!, interfaces } } as Project;
+  // What the transmissions read as follows the connectors and the descriptions, so that is no edit of one.
+  const held = { ...q, realizations: carriedOver(p.realizations, onBuses(p, p.records!, by), onBuses(q, q.records!, by), 'a message on a bus') } as Project;
+  return turned(held, bare);
+}
+/** The same objects for what reads as it was given. */
+const asGiven = <T extends object>(given: T[], read: T[]): T[] => { const next = read.map((x, i) => (alike(x, given[i]) ? given[i] : x)); return next.every((x, i) => x === given[i]) ? given : next; };
+/** Transmissions in the place of those that are there, but where there is none given. */
+const turned = (p: Project, to: (Realization | undefined)[]): Project =>
+  through(p, (d, by) => to.reduce<Records>((x, r, i) => (r ? setTransmission(x, i, by.stored.realization(r)) : x), d));
+
+/** Changes one use as such: the mode it is in, or what is set here. `place` is where `usesOf` has it. */
+export const editHardwareUse = (p: Project, place: string, change: (u: HardwareUse) => HardwareUse): Project => {
+  const q = withWiring(p);
+  return q.records ? reread(q, useChanged(hardwareAt(q, q.records), q, place, change), q.records.interfaces) : p;
+};
+/** Gives LRUs what the descriptions say of their hardware as values of their own, so that they can do without the description. */
+export const withOwnHardware = (p: Project, which: (device: string) => boolean): Project => {
+  const q = withWiring(p);
+  const own: WholeDesign = ownEverything(q, which);
+  return own === q || !q.records ? p : reread(q, own, q.records.interfaces);
+};
 
 // ---------------------------------------------------------------------------
 // Who publishes and who receives
@@ -160,10 +242,14 @@ export function removeMessage(p: Project, id: string): Project {
 // What it is sent on
 
 /** Sends a message on a bus, in the frames or on the channels it comes with. */
-export const transmit = (p: Project, r: Realization): Project => through(p, (d, by) => addTransmission(d, by.stored.realization(r)));
+export const transmit = (p: Project, r: Realization): Project => {
+  const uses = p.records && usesHardware({ realizations: [r], discreteLinks: [], connectors: [] });
+  const h = uses ? hardwareAt(p, p.records!) : undefined;
+  if (h) heldAgainst(h, p.records!.interfaces, { ...p, realizations: [] }, { ...p, realizations: [r] });
+  return through(p, (d, by) => addTransmission(d, by.stored.realization(h ? realizationKept(h, r) as Realization : r)));
+};
 
-const changeEach = (p: Project, change: (r: Realization) => Realization): Project =>
-  through(p, (d, by) => p.realizations.reduce((x, r, i) => { const next = change(r); return next === r ? x : setTransmission(x, i, by.stored.realization(next)); }, d));
+const changeEach = (p: Project, change: (r: Realization) => Realization, say?: Say): Project => hard(p, (q) => ({ realizations: q.realizations.map(change) }), say);
 
 /** Stops sending what is meant. The caller keeps a note of the IDs. */
 export const stopTransmitting = (p: Project, at: Which<Realization>): Project => {
@@ -179,13 +265,13 @@ export const replaceTransmission = (p: Project, at: Which<Realization>, _reach: 
 
 /** What belongs to one transmission and is never shared: its bus, title, notes and analog channels. */
 export type OwnPart = Omit<Realization, 'frames'>;
-export const editTransmission = (p: Project, at: Which<Realization>, change: (r: OwnPart) => OwnPart): Project => {
+export const editTransmission = (p: Project, at: Which<Realization>, change: (r: OwnPart) => OwnPart, say?: Say): Project => {
   const mine = picks(at);
   return changeEach(p, (r) => {
     if (!mine(r)) return r;
     const next = change(r);
     return next === r ? r : { ...next, frames: r.frames };
-  });
+  }, say);
 };
 
 /** Changes the frames a message is sent in: how many there are, what each carries and where. */
@@ -200,21 +286,18 @@ export const setFrame = (p: Project, frameId: string, reach: Reach, change: Part
     (f.id === frameId ? (Object.fromEntries(Object.entries({ ...f, ...change }).filter(([, v]) => v !== undefined)) as unknown as Frame) : f)));
 
 // ---------------------------------------------------------------------------
-// Discrete links and connectors (issue 408). They are stored as they are read, so these only put them into the project.
-
-type Wires = { discreteLinks?: DiscreteLink[]; connectors?: Connector[] };
-const wire = (p: Project, change: Wires): Project => ({ ...p, ...(change as Partial<Pick<Project, keyof Wires>>) });
+// Discrete links and connectors (issue 408). Each may be a part of a description: see `hard`. `say` is whom a shared value is changed for.
 
 /** The link in the place of `old`, or at the end when it is a new one. */
-export const putDiscreteLink = (p: Project, old: DiscreteLink | undefined, link: DiscreteLink): Project =>
-  wire(p, { discreteLinks: old ? p.discreteLinks.map((l) => (l === old ? link : l)) : [...p.discreteLinks, link] });
-export const editDiscreteLinks = (p: Project, change: (l: DiscreteLink) => DiscreteLink): Project => wire(p, { discreteLinks: p.discreteLinks.map(change) });
-export const removeDiscreteLinks = (p: Project, gone: (l: DiscreteLink) => boolean): Project => wire(p, { discreteLinks: p.discreteLinks.filter((l) => !gone(l)) });
+export const putDiscreteLink = (p: Project, old: DiscreteLink | undefined, link: DiscreteLink, say?: Say): Project =>
+  hard(p, (q) => ({ discreteLinks: old ? q.discreteLinks.map((l) => (l === old ? link : l)) : [...q.discreteLinks, link] }), say);
+export const editDiscreteLinks = (p: Project, change: (l: DiscreteLink) => DiscreteLink, say?: Say): Project => hard(p, (q) => ({ discreteLinks: q.discreteLinks.map(change) }), say);
+export const removeDiscreteLinks = (p: Project, gone: (l: DiscreteLink) => boolean): Project => hard(p, (q) => ({ discreteLinks: q.discreteLinks.filter((l) => !gone(l)) }));
 /** The whole list, as an import of a spreadsheet works it out. */
-export const setDiscreteLinks = (p: Project, discreteLinks: DiscreteLink[]): Project => wire(p, { discreteLinks });
+export const setDiscreteLinks = (p: Project, discreteLinks: DiscreteLink[], say?: Say): Project => hard(p, () => ({ discreteLinks }), say);
 
-export const addConnectors = (p: Project, added: Connector[]): Project => wire(p, { connectors: [...p.connectors, ...added] });
-export const editConnectors = (p: Project, change: (c: Connector) => Connector): Project => wire(p, { connectors: p.connectors.map(change) });
-export const removeConnectors = (p: Project, gone: (c: Connector) => boolean): Project => wire(p, { connectors: p.connectors.filter((c) => !gone(c)) });
+export const addConnectors = (p: Project, added: Connector[]): Project => hard(p, (q) => ({ connectors: [...q.connectors, ...added] }));
+export const editConnectors = (p: Project, change: (c: Connector) => Connector, say?: Say): Project => hard(p, (q) => ({ connectors: q.connectors.map(change) }), say);
+export const removeConnectors = (p: Project, gone: (c: Connector) => boolean): Project => hard(p, (q) => ({ connectors: q.connectors.filter((c) => !gone(c)) }));
 /** The whole list, as an import of a spreadsheet works it out. */
-export const setConnectors = (p: Project, connectors: Connector[]): Project => wire(p, { connectors });
+export const setConnectors = (p: Project, connectors: Connector[], say?: Say): Project => hard(p, () => ({ connectors }), say);
