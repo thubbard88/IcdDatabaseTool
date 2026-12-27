@@ -11,7 +11,10 @@ import { cellText } from '../sheets/labelSheet';
 
 /** A sheet of a supplier as rows to compare. It is read as Paste rows reads it, and has two more columns: the ID and the text of the supplier. */
 
-export type SupplierKind = Kind | 'supplierId' | 'doc';
+export type SupplierKind = Kind | 'supplierId' | 'doc' | 'page';
+/** Columns that the reader of Paste rows does not know. */
+const OWN: readonly SupplierKind[] = ['supplierId', 'doc', 'page'];
+const isOwn = (k: SupplierKind | undefined): k is 'supplierId' | 'doc' | 'page' => !!k && OWN.includes(k);
 /** A new signal has a type and a range too. */
 export type ReadCells = TableCells;
 
@@ -31,12 +34,13 @@ export interface SheetRead {
 
 export const supplierKinds = (words: boolean): [SupplierKind, string][] => {
   const [skip, name, ...rest] = kinds(words);
-  return [skip, name, ['supplierId', 'ID of the supplier'], ['doc', 'Text about the signal'], ...rest];
+  return [skip, name, ['supplierId', 'ID of the supplier'], ['doc', 'Text about the signal'], ['page', 'Page of the document'], ...rest];
 };
 
 const DOC = /description|comment|remark|^notes?$|documentation|^definition$/i;
 const OWN_ID = /^(supplier|vendor|parameter|param|signal|item|data|unique|permanent|icd)[\s_-]*(id|identifier|no\.?|number|ref(erence)?|code)$|^(uid|ref(erence)?)$/i;
 const ANY_ID = /^(id|identifier)$/i;
+const PAGE = /^(page|pg\.?)([\s_-]*(no\.?|number))?$/i;
 const LABEL = /label|^lbl\b/i;
 const FRAME_ID = /^(can|message|msg|frame)[\s_-]*(id|identifier)/i;
 /** As many rows as a title and its legend take. */
@@ -47,7 +51,8 @@ function ownColumns(heading: string[], words: boolean): Record<number, SupplierK
   const placed = texts.some((x) => (words ? LABEL : FRAME_ID).test(x));
   const id = [texts.findIndex((x) => OWN_ID.test(x)), placed ? texts.findIndex((x) => ANY_ID.test(x)) : -1].find((i) => i >= 0);
   const doc = texts.findIndex((x, i) => i !== id && DOC.test(x) && !/bit/i.test(x));
-  return { ...(id === undefined ? {} : { [id]: 'supplierId' as const }), ...(doc < 0 ? {} : { [doc]: 'doc' as const }) };
+  const page = texts.findIndex((x) => PAGE.test(x));
+  return { ...(page < 0 ? {} : { [page]: 'page' as const }), ...(id === undefined ? {} : { [id]: 'supplierId' as const }), ...(doc < 0 ? {} : { [doc]: 'doc' as const }) };
 }
 
 /** Undefined where no row of the sheet can be its headings. `mapped`: what a person chose for a column, by its number. `held`: the signals of the port, which show where the bits count from. */
@@ -58,8 +63,8 @@ export function readSheet(grid: Grid, port: PortType, mapped: Record<number, Sup
   const lineAt = (cells: Grid['rows'][number]['cells'], out: ReadonlySet<number>) => Array.from({ length: wide }, (_, i) => (out.has(i) ? '' : cellText(cells[i]))).join('\t');
   const read = (at: number, rows: Grid['rows'], kindsOf: Record<number, SupplierKind>): Read => {
     // The columns of the supplier are not for that reader, which would take them for something else.
-    const aside = new Set(Object.entries(kindsOf).filter(([, k]) => k === 'supplierId' || k === 'doc').map(([i]) => Number(i)));
-    const chosen = Object.fromEntries(Object.entries(kindsOf).map(([i, k]) => [i, k === 'supplierId' || k === 'doc' ? 'skip' : k])) as Record<number, Kind>;
+    const aside = new Set(Object.entries(kindsOf).filter(([, k]) => isOwn(k)).map(([i]) => Number(i)));
+    const chosen = Object.fromEntries(Object.entries(kindsOf).map(([i, k]) => [i, isOwn(k) ? 'skip' : k])) as Record<number, Kind>;
     return readPaste([grid.rows[at], ...rows].map((r) => lineAt(r.cells, aside)).join('\n'), words, chosen);
   };
   const usable = (x: Read) => !!x.heading && x.columns.includes('name') && x.columns.some((k) => ['label', 'address', 'hexId', 'decId'].includes(k));
@@ -77,11 +82,11 @@ export function readSheet(grid: Grid, port: PortType, mapped: Record<number, Sup
   // The headings stand again where the table goes on over a page.
   const body = grid.rows.slice(at + 1).filter((r) => Array.from({ length: wide }, (_, i) => shown(r.cells[i]).trim()).join('\n') !== again);
   // A row of which only a column that stands aside says something is a remark or a heading, and no signal. The other reader would leave it out, and all rows below would get the cells of the next one.
-  const aside = (i: number) => kindsOf[i] === 'doc' || kindsOf[i] === 'supplierId';
+  const aside = (i: number) => isOwn(kindsOf[i]);
   const mine = body.filter((r) => r.cells.some((c, i) => !aside(i) && shown(c).trim()));
   const got = read(at, mine, kindsOf);
-  const columns: SupplierKind[] = Array.from({ length: wide }, (_, i) => (kindsOf[i] === 'supplierId' || kindsOf[i] === 'doc' ? kindsOf[i] : got.columns[i] ?? 'skip'));
-  const [name, id, doc, order] = (['name', 'supplierId', 'doc', 'order'] as const).map((k) => columns.indexOf(k));
+  const columns: SupplierKind[] = Array.from({ length: wide }, (_, i) => (isOwn(kindsOf[i]) ? kindsOf[i] : got.columns[i] ?? 'skip'));
+  const [name, id, doc, order, page] = (['name', 'supplierId', 'doc', 'order', 'page'] as const).map((k) => columns.indexOf(k));
   const from = counts ?? countedAs(mine.map((r, i) => ({ name: shown(r.cells[name]), line: got.rows[i] })), got, held) ?? countsFrom(got);
   const rows = mine.flatMap((r, i): FileRow[] => {
     const line = [...got.rows[i]];
@@ -111,7 +116,7 @@ export function readSheet(grid: Grid, port: PortType, mapped: Record<number, Sup
       seen.set(key, next);
       return next;
     };
-    return [{ key: String(r.n), n: r.n, id: said(id), name: said(name), doc: said(doc), ...(/motorola|big|msb/i.test(byteOrder) ? { order: 'big' as const } : /intel|little|lsb/i.test(byteOrder) ? { order: 'little' as const } : {}), read: readAs }];
+    return [{ key: String(r.n), n: r.n, ...(said(page) ? { page: said(page) } : {}), id: said(id), name: said(name), doc: said(doc), ...(/motorola|big|msb/i.test(byteOrder) ? { order: 'big' as const } : /intel|little|lsb/i.test(byteOrder) ? { order: 'little' as const } : {}), read: readAs }];
   });
   const placed = columns.flatMap((k, i) => (['supplierId', 'label', 'address', 'hexId', 'decId'].includes(k) ? [i] : []));
   const nameless = body.filter((r) => !shown(r.cells[name]).trim() && r.cells.filter((c) => shown(c).trim()).length > 1 && placed.some((i) => shown(r.cells[i]).trim())).map((r) => r.n);

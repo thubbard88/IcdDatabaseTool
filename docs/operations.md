@@ -223,6 +223,8 @@ commit;
 
    When a name is not there, this refuses, and nothing is changed. Each right that it gives is an event in its project, and so is the end of one under an old name. Other projects get none. Then the project manager opens the project, **Details**, **Protection, rights and events**. For each other account they give its rights again, or take the old ones away. Until then nobody can approve or release, and the page names the accounts.
 
+   An account that checks projects for a second time needs one more step, as it is named for the whole database: `select icd_governed.name_checker('checker', true, 'Restored');`. Do it before the project manager gives it the right to check again. Its checks from before no longer count on another server, so let it run again.
+
 4. Say whose accounts the authors have. Nobody approves their own work, and the server knows whoever wrote what is not released yet by a name together with a number. Where no account here has both, approvals and releases of that project wait. Saving, committing and reading go on. The second list of step 2 has a line for each such author. It also says who has that name here, and who has that number. **That is a help and no answer**: on another server either can belong to somebody else. Find out who it was, and give the name that this person has here:
 
 ```sql
@@ -242,12 +244,12 @@ select icd_governed.verify(id, 14, 'the sum of event 14') from icd_workbench.pro
 
    Nothing is as it should be when either gives a line. **Event 14 is not the one that was exported** means that events up to that one were lost: what was committed, approved or released after the backup is gone.
 
-This is for form 3 of the protection. In a database of form 1 or 2, the line **the protection** says **CHANGED** after every `pg_restore`, as the server then writes a few of the definitions in another way. Compare **its functions**, and look at the rights yourself. Then [bring the protection up to date](database.md#bring-the-protection-up-to-date): the script stops there and asks for `select icd_governed.protect();` first. After that, go on with step 2.
+This is for form 3 of the protection and later. In a database of form 1 or 2, the line **the protection** says **CHANGED** after every `pg_restore`, as the server then writes a few of the definitions in another way. Compare **its functions**, and look at the rights yourself. Then [bring the protection up to date](database.md#bring-the-protection-up-to-date): the script stops there and asks for `select icd_governed.protect();` first. After that, go on with step 2.
 
 What to know:
 
 - **What was taken away after the backup is back**: rights, approvals, and the use of a label that a lost release had. The project manager compares the rights with what they should be.
-- **On another server, approvals from before no longer count** for the next release, also of accounts whose rights were confirmed. They are given again. Releases, commits and events stay to the letter.
+- **On another server, approvals and second checks from before no longer count** for the next release, also of accounts whose rights were confirmed. They are given again. Releases, commits and events stay to the letter.
 - **While a restore runs** nobody can use the database. The rights are given at the very end, when everything that guards the records is there. So the same holds after a restore that stopped in the middle.
 - **In a database beside the one in use** the same accounts have the same rights, and could approve and release there. Let nobody else connect: `revoke connect on database icd_restored from public;`. Remove it when you are done. A right to connect that you gave or took for `icd` does not come along: `createdb` makes a database that every account can connect to.
 - **A governed project is not put back by itself.** **ICD Workbench: Copy Project** makes an ordinary copy of it. To go back, restore the whole database.

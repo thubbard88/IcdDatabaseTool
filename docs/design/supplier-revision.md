@@ -17,8 +17,9 @@ The first rule that finds a signal of this port decides. The review shows for ea
 | 1 | with the same ID: the permanent ID of the signal, or its ID in a library package | the program |
 | 2 | that the same supplier ID had in the workbook before, if that file is chosen too | the program |
 | 3 | with the same name. The name that the supplier uses for the field counts as well as the name of the signal | the program |
-| 4 | at the same label or ID and the same bits, under another name | **a person**: renamed, or another signal |
-| 5 | none of these: new | the program, and shown as new |
+| 4 | whose ID the project knows from an earlier import, under another name | **a person**: the same, or another signal |
+| 5 | at the same label or ID and the same bits, under another name | **a person**: renamed, or another signal |
+| 6 | none of these: new | the program, and shown as new |
 
 These also wait for a person: an ID and a name that lead to two signals, two rows that differ and lead to one signal, and a name that is at several places of the port or is that of two signals. So do these, where the place (label or ID, and bits) is another one too:
 
@@ -29,7 +30,7 @@ These also wait for a person: an ID and a name that lead to two signals, two row
 
 Where an ID led to a signal of another name, the row can still be given another answer. Two rows that say the same count as one. The order of the rows never counts. Until all is settled, nothing can be applied.
 
-A project cannot keep the ID that a supplier gives a parameter (section 4). So rule 2 needs the earlier file, and without it a parameter that got another name *and* another place shows as one new and one missing signal. The person can say that the new row is the missing signal.
+The project keeps the ID that a supplier gives a parameter (section 4). A parameter that got another name, or another name and another place, is then found by its ID and proposed: a person says whether it is the same. For a workbook that was taken in earlier, rule 2 needs that file. Without either, such a parameter shows as one new and one missing signal, and the person can say that the new row is the missing signal.
 
 ## 3. What a difference does
 
@@ -54,17 +55,44 @@ A project cannot keep the ID that a supplier gives a parameter (section 4). So r
 | Name that the supplier uses | yes | name of the field in the layout |
 | Text of the supplier | yes | note of the field, after `Supplier:` |
 | Local deviation: value of the supplier, value kept, reason | yes, as a sentence | note of the field, after `Supplier states` or `Supplier does not list it` |
-| ID that the supplier gives a parameter | **no place** | only in the file |
-| Sheet and row, or page, of each value | **no place** | only in the file |
-| Reason for leaving out a new row | **no place** | |
+| ID that the supplier gives a parameter | yes | record of the sheet, below |
+| Sheet and row, or page, of each value | yes | record of the sheet |
+| Reason for leaving out a new row | yes | record of the sheet |
 
-`origin` of a revision looks like a place and is none: it is for library packages, and exports go by its ID. `libraryIds` of a signal is none either, for the same reason. The row is not written into notes: with every reordered file each word would differ.
+`origin` of a revision looks like a place and is none: it is for library packages, and exports go by its ID. `libraryIds` of a signal is none either, for the same reason.
 
 The deviation is found again by the sentence that the program would write, as the SDI is read from its note today. If somebody rewords it, the question comes again and nothing is lost.
 
-What has no place needs records, and an older program would drop them. The way is a name in `needs` of format 7 ([release-policy.md](release-policy.md), "One new data format"), `supplier-source`. The owner accepted this on 27 December 2026, and it comes once format 7 is there. Until then the comparison can be saved as a CSV file, with sheet, row, ID of the supplier, old and new value, decision and reason for every row. It belongs beside the workbook, and the program does not read it.
+### The record of the sheet
 
-A PDF is not read. For a table that was copied from one into a sheet, the page can be typed with the document number.
+`supplierSheets` of the interface revision that the import made: one entry for each sheet that was taken in for a port.
+
+```json
+{ "port": "CAN1", "document": "ICD-FQ7", "revision": "D", "file": "ICD-FQ7-D.xlsx", "sheet": "CAN1", "sum": "SHA-256", "date": "2026-12-27",
+  "rows": ["ICD-DEF-0142-E1-F1/ICD-SIG-0611\t12\tFQ-10001"],
+  "left": [{ "row": 40, "id": "FQ-10040", "name": "Spare 3", "says": "label 201, rate 5", "reason": "Not fitted" }] }
+```
+
+- **A row is one text**: the frame and the signal by their permanent IDs, the row of the sheet, the ID of the supplier, and the page where the sheet has a column for it. Tabs part them. The list is sorted by the IDs, so another order of the sheet moves no line, and 10,000 rows are 10,000 short lines that are read as they are. They are only taken apart when a description or a comparison is on the screen.
+- **Rows that were found and equal are there too**: the next workbook needs their ID.
+- **It is in the checksum of the revision**, as all of a revision but its state is. What was released says where its values are from, and nobody can change that later without a word from Checks. A revision without the record has the checksum it had.
+- **A later revision does not copy it.** It is made from this one (`basedOn`), and the program looks there: the nearest revision that names a field counts. So the record says which import a value is from, also after somebody changed the field by hand, and ten revisions do not hold it ten times. A further sheet that goes into the same draft is a further entry, and takes over the rows that it names.
+- **An upgrade** changes nothing: the record belongs to the description, and an LRU has none.
+- **A library package** does not have it. It is how this project read a workbook, with file names and remarks that are not for others. So a package stays the same with and without it, and one that comes back is no conflict.
+- **A deletion**: with a draft its record goes. A field or signal that is taken out of a later revision leaves the line in the earlier one, where it is still true. A line leads to nothing that has to exist, so it blocks nothing and is no broken reference.
+- **A renamed field or signal** keeps its line, as names are not in it.
+- **Two people** who take in sheets for two ports of one draft keep both entries. The same sheet in two versions is one question, about the whole entry: rows of one and reasons of the other are what nobody read.
+- **An older program** would drop it at the next save. So a project that has one needs `supplier-source` ([release-policy.md](release-policy.md), "One new data format"). It is there only once a workbook was taken in with this version. Every other project stays the same to the byte.
+- **A governed project** takes the record from [form 4 of its protection](release-policy.md#form-4-of-the-protection) on. Before that the save is refused as a whole, and says that the administrator brings the protection up to date.
+
+**The next comparison** uses it as a proposal:
+
+- A row with the known ID and another name is asked about: is it the same signal? Only a person says yes. With the same name too it is found by the name, as before. A known ID that is only a number asks nothing if the signal is in the sheet under its own name.
+- A new row is left out with a reason. The next workbook leaves it out by itself while ID, name and all cells say the same, wherever the row is. If one differs, it is asked about like any new row. If the project has the signal by now, it is compared.
+
+The comparison can still be saved as a CSV file, with old and new value and the decision for every row. The program does not read it.
+
+A PDF is not read. A table that was copied from one into a sheet can have a column `Page`, which is kept with the row.
 
 ## 5. Applying
 
@@ -86,7 +114,7 @@ Before Apply, the review tries the edit and then the move of every LRU of this d
 
 ## 7. Where it is in the code
 
-- `src/core/supplier/`: matching and differences as data. It gets rows that are read already.
+- `src/core/supplier/`: matching and differences as data. It gets rows that are read already. `kept.ts` is the record of section 4.
 - `src/core/instances/revisions.ts`, `reviseTogether`: the draft as one edit.
 - `src/webview/lib/supplier/`: from cells to rows, the frames by the rules of the forms, and the list with its filters.
 - `src/webview/components/supplier/`: the review.

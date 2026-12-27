@@ -1,4 +1,4 @@
-import { baselineProject, exportProblem } from '../baselines';
+import { baselineProject, exportProblem } from '../released';
 import { toCsv, csvRows } from '../csv';
 import { emptyProject } from '../model/empty';
 import type { Baseline, Project } from '../model/types';
@@ -172,7 +172,7 @@ const mentions = (v: unknown, ids: ReadonlySet<string>): boolean => (typeof v ==
 function ofValue(e: Entry, path: string, c: Context): CategoryId {
   const value = e.value as Obj;
   if (e.in === 'project') return e.id === 'library' ? 'provenance' : e.id === 'requirementIds' ? 'requirementNames' : HISTORY_VALUES.has(e.id) ? 'review' : 'other';
-  if (/(^|\.)(libraryIds|origin)(\.|$)/.test(path)) return 'provenance';
+  if (/(^|\.)(libraryIds|origin|supplierSheets)(\.|$)/.test(path)) return 'provenance';
   if ((e.in === 'devices' || e.in === 'buses') && path === 'code') return 'requirementNames';
   if (e.in === 'realizations' && path.startsWith('unassignedLayout')) return 'oldLayouts';
   if (/inputs\.(minRateHz|timeoutMs|resolution|configurable)|^strapped|^portChanges/.test(path)) return 'unitNeeds';

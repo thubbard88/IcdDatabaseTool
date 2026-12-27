@@ -1,4 +1,4 @@
-import { baselineDesign, exportProblem } from './baselines';
+import { baselineDesign, exportProblem } from './released';
 import { cellsOf, rowsOfLru } from './bindings/cells';
 import { columnOfTarget } from './bindings/columns';
 import { BUILT_IN_TARGETS, INTEGRATION_KEYS } from './bindings/data';

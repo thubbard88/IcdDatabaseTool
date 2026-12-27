@@ -1,6 +1,6 @@
 # One release policy, and a second check before a governed release
 
-Issues #403 and #405. **A design. A user of the program has none of it yet:** the record of a policy and the evaluator (packages 1 and 2 of section 5) are in `src/core`, with tests, and a folder and an ordinary project in a database can hold a policy (package 3). No screen, command, release or server uses it. The independent check is not built. So "does" and "is" below say what the design asks for. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
+Issues #403 and #405. **A design, built in part.** The record of a policy, the evaluator, the stored form and the release of an ordinary project (packages 1, 2, 3 and 5 of section 5) are in the program, and so is what the server of governed projects does (package 7, in `src/storage/protection`), with tests. No screen offers a policy yet. The program that checks is not built. So "does" and "is" below say what the design asks for. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
 
 **In short.** A project can have one *release policy*: a small record that says what blocks a release. One function in the core judges a candidate by it. The screen, the command line tool, the save and the checker of #405 all call that function. A project without a policy does exactly what it does today. In a governed project the policy belongs to the rules on the server. It can also ask that an account of its own, which can do nothing else, has checked the committed design before anybody releases it.
 
@@ -109,6 +109,7 @@ An older program would ignore the policy and release against it, so it has to st
 | `release-policy` | a release policy | #403 |
 | `sources` | how many sources a receiver needs | #406 |
 | `shared-hardware` | electrical properties on a description | #408 |
+| `supplier-source` | where the values from a supplier's workbook are from | #407 |
 
 - **A program refuses a name it does not know**, as it refuses a higher number, before it writes anything or takes a lock: `This project holds shared-hardware, made by a newer version of ICD Workbench.` So each issue can be merged and published alone, and no version 8 or 9 is needed.
 - Versions up to 0.0.30 know numbers up to 6, refuse 7, and leave the folder alone. The save that is the first to write a name asks, as today. Other projects stay in 5 or 6 to the byte.
@@ -131,7 +132,7 @@ interface Subject {
 judgeContent(s: Subject): Reason[]                      // the same on every computer
 judgeStanding(s: Standing, policy): Reason[]           // approvals, uncommitted changes, label, evidence, an altered checksum
 evaluation(subject, reasons, revision, { number, effective }): Evaluation
-evaluateRelease(project, saved, { number, effective } | undefined): Evaluation   // all of it for a project in memory
+evaluateRelease(project, saved, ruling?): Evaluation   // all of it for a project in memory. Without `ruling`, by the policy of the project
 ```
 
 **`judgeContent` sees only the subject.** It makes a project from the design, as `baselineVersion` in `cli/project.ts` does (that part moves to the core as `candidateProject`), and runs `runChecks`, `healthOf` and `releaseFiles` on it. No signal bindings, no history. So the workbench, the tool and the checker get the same reasons to the letter. A warning that rests only on data outside the ICD, or on the history, stays on the Checks screen. The evaluation cannot name it, as it does not see it.
@@ -176,6 +177,10 @@ interface Evaluation {
 | Save in the host | `prepareSave` judges a new release again, by the policy that is stored. A save that brings a new policy and a release is refused |
 | Command line | `icd-workbench release check <folder> [--policy <file or preset>] [--json]`. Exit code 20 when a `failing` reason blocks, 21 when only `unassessed` ones do, 30 for a policy that cannot be read, 0 otherwise. `validate` and `--fail-on` stay |
 | Governed release | The checker of section 4, or the workbench of who releases |
+
+**What is not saved does not count.** While the policy on screen, or the list of approvals asked for, is not the stored one, `policy:unsaved` blocks. So nobody eases a rule and releases in one step.
+
+**What the save looks at again.** The host judges the content that a new release holds, the approvals, the label and the checksums, and compares its reasons with those in the release. It does not judge a project that was never stored, as a copy brings releases that went by earlier policies.
 
 **A release holds** `policy` (number, checksum and the effective policy in full), `evaluation`, and `checked` (section 4). The manifest gets `# Policy` and `# Checked by`. An older program ignores such rows, so its version stays 2. `release verify` works out the checksum again and says what a release has not.
 
@@ -307,9 +312,24 @@ Form 4 has:
 | Changed | `projects` gets `release_policy` and its checksum. `rights` takes `check`. New `set_policy`, `set_right`, `release`, `standing`, `problems`, `verify`, `saved` (1007). `releasePolicy` is a closed part |
 | New tables | `checkers`, `evidence`. Rows of `evidence` only added, as with `events` |
 | New functions | `name_checker` for the administrator. `to_check`, `record_check`, `fitting_evidence` |
+| New names | `needs` takes `sources` (#406) and `supplier-source` (#407) from a save, and `release-policy` by `set_policy` |
 | Checks of its own | The policy strictly by its keys and values, in SQL. A test tries the same odd policies on both sides |
 
-`set_policy` gets new arguments, so the old one is dropped in the same step. An older program is shut out by the number of the form anyway. A governed project without a policy goes on exactly as before the update. New fields of #406 and #408 need no form of their own: the server takes a field that it does not know, within its limits.
+`set_policy` gets new arguments, so the old one is dropped in the same step. An older program is shut out by the number of the form anyway. A governed project without a policy goes on exactly as before the update. New fields alone need no form of their own: the server takes a field that it does not know, within its limits. A new name in `needs` does.
+
+**The names in `needs` are in the SQL of the form** (`storage/protection/needs.ts`). Form 4 knows `release-policy`, `sources` and `supplier-source`. The server cannot leave it to the program which names there are. With a name that stands for nothing, one account could shut everybody out. Without the name, an earlier version would open the project, and drop at its next save what it does not know. So the server knows what each name stands for, and holds the two to each other when a transaction ends, as a save writes them one after the other:
+
+- A save adds a name when the project holds what it stands for: in the working copy, in what is committed, in a release or in a commit. What needs a name is not stored without it, nor committed.
+- No name is taken away, also when what it stands for is gone.
+- A name that the form does not know is refused, as made by a newer version of ICD Workbench.
+- `release-policy` comes with `set_policy`, as only the server writes a policy.
+- A database with form 1, 2 or 3 takes none of them. The program says so before it writes anything, and that the administrator brings the protection up to date.
+
+Whoever adds something with a name of its own, as #408 does:
+
+1. Give the name its entry in `NEEDS` (`storage/newerForms.ts`), and in `NEEDS_TAKEN` and `HELD` (`storage/protection/needs.ts`). The compiler asks for the last two.
+2. Add it to `CASES` in `test/governed/needs.test.ts`, and record form 4 once more: `npx vitest run test/governed/installed.test.ts test/governed/security.test.ts -u`. The files of forms 1 to 3 stay as they are.
+3. This holds until a version with form 4 is published. From then on form 4 stays to the letter too, and a new name or shape needs a form 5.
 
 ## 5. Building it
 

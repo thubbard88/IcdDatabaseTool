@@ -1,4 +1,6 @@
 import type { InstanceDesign, Records } from '../instances/types';
+import type { EffectivePolicy } from '../releasePolicy';
+import type { Evaluation } from './evaluation';
 /**
  * The ICD data model. Three layers, as in the requirements:
  * devices (LRUs and their ports), the logical layer (signals grouped into
@@ -684,8 +686,27 @@ export interface Baseline {
   validation?: { errors: number; warnings: number; unassessed?: number; accepted?: number; reopened?: number; decisions?: Disposition[] };
   /** Approvals that counted for this content, and roles asked for that had none. Absent on releases made before this was kept. */
   approvals?: { given: ApprovalRecord[]; missing: string[] };
+  /** The release policy it was judged by, in full. Absent on a release of a project without one, as are the next two. */
+  policy?: { number: number; /** Of `effective`. */ checksum: string; effective: EffectivePolicy };
+  /** What was found by that policy, as the workbench that released it reported it, or as the checker did where `checked` is there. */
+  evaluation?: Evaluation;
+  /** The second check by an account of its own (issue 405). Only on a release of a governed project, and `null` on one that asked for none. */
+  checked?: Checked | null;
   /** Absent on baselines recorded before snapshots were kept; those cannot be exported. */
   snapshot?: Design | InstanceDesign;
+}
+
+/** The evidence that a governed release rests on, as the server writes it: section 4 of docs/design/release-policy.md. */
+export interface Checked {
+  /** The account that checked it. */
+  name: string;
+  /** When, in UTC. */
+  date: string;
+  /** The checker, as it said of itself: its version and the checksum of its file. */
+  version: string;
+  sha256: string;
+  /** The number of the event that holds the evidence. */
+  event: number;
 }
 
 /** A warning someone decided to live with. Applies only while the evidence is what they saw. */
@@ -711,6 +732,8 @@ export interface ApprovalRecord {
   revision: string;
   /** Checksum of the committed design it was given for. */
   checksum: string;
+  /** Checksum of the effective release policy it was given under. Absent in a project without one. */
+  policy?: string;
 }
 
 /** Who last saved a change to a record. A recorded name, not proof of who someone is. See core/people.ts. */

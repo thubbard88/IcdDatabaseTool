@@ -52,7 +52,8 @@ const RULES = ['base', 'maxPayloadBytes', 'overheadBits', 'bitsPerByte', 'addres
 const differ = <T extends object>(table: Table, a: T, b: T, keys: readonly (keyof T)[]) => keys.filter((k) => !same(a[k], b[k])).map((k) => quoted(table, String(k)));
 const contentOf = (r: AnyRevision): Record<string, unknown> => {
   const { id: _i, label: _l, state: _s, released: _r, basedOn: _b, origin: _o, ...x } = r;
-  const { subsystemId: _folder, aside: _aside, ...content } = x as Record<string, unknown>;
+  // How this project read a workbook is not in a package.
+  const { subsystemId: _folder, aside: _aside, supplierSheets: _sheets, ...content } = x as Record<string, unknown>;
   return content;
 };
 

@@ -341,9 +341,9 @@ describe.skipIf(!hasReal)('a governed project', () => {
     expect(await events('refused')).toEqual([]);
   });
 
-  it('closes the parts of a project that hold records, and no others', async () => {
+  it('closes the parts of a project that hold records or its rules, and no others', async () => {
     const [{ x }] = await s.server.sql(`select pg_get_expr(polqual, polrelid) as x from pg_policy where polname = 'changed' and polrelid = 'icd_workbench.project_parts'::regclass`);
-    expect([...(x as string).matchAll(/'(\w+)'::text/g)].map((m) => m[1]).filter((n) => n !== 'none' && n !== 'edit').sort()).toEqual([...RECORD_PARTS].sort());
+    expect([...(x as string).matchAll(/'(\w+)'::text/g)].map((m) => m[1]).filter((n) => n !== 'none' && n !== 'edit').sort()).toEqual([...new Set([...RECORD_PARTS, 'releasePolicy'])].sort());
   });
 
   it('makes a release in the form of the workbench, and has the form this version knows', async () => {

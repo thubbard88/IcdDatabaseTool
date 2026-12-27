@@ -40,6 +40,18 @@ export const holdsPaths = (content: object): boolean => holds(content, PATHS);
 /** Whether any flight software variable is one of a discrete (#338). */
 export const holdsDiscretes = (content: object): boolean => holds(content, DISCRETES);
 
+/** A field of its own in the revisions of descriptions or messages. */
+function ofRevisions(part: string, field: string): Newer {
+  const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null;
+  const inRevision = (r: unknown) => isObj(r) && r[field] !== undefined;
+  const inRevisions = (v: unknown) => Array.isArray(v) && v.some(inRevision);
+  const inOwner = (x: unknown) => isObj(x) && inRevisions(x.revisions);
+  const inPart = (v: unknown) => Array.isArray(v) && v.some(inOwner);
+  /** By how deep the change is: the list, a record, its revisions, one of them. */
+  const at = [inPart, inOwner, inRevisions, inRevision];
+  return { parts: [part], inPart, inChange: (c) => (c.path.length > at.length ? c.path[at.length] === field : [c.before, c.after].some(at[c.path.length - 1])) };
+}
+
 /** From this form on a project says by name what is in it that earlier versions do not know: `needs`. */
 export const NEEDS_FROM = 7;
 
@@ -51,6 +63,8 @@ export const NEEDS_FROM = 7;
 const NEEDS = {
   // It is no part of the design, so neither a commit nor the content of a release holds one.
   'release-policy': { parts: ['releasePolicy'], inPart: () => true, what: 'a release policy', harm: 'would not know it and release against it' },
+  // Everywhere a description is: in the design, in what is committed, in a release, and in a commit as a whole or as one field.
+  'supplier-source': { ...ofRevisions('interfaces', 'supplierSheets'), what: 'which row of a supplier’s workbook each value is from', harm: 'would drop that at their next save' },
   // In the design, so in what is committed and released too. A commit can take the last one out, and still names it.
   sources: { parts: ['sourceNeeds'], inPart: () => true, inChange: () => true, what: 'how many independent sources an LRU needs', harm: 'would leave that out, and not check it' },
 } satisfies Record<string, Newer & { /** For the question before the first save. */ what: string; /** What an earlier version would do. */ harm: string }>;

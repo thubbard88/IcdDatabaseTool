@@ -1,5 +1,5 @@
 import type { Project, SignalBinding } from '../model/types';
-import { inFileName } from '../baselines';
+import { inFileName } from '../released';
 import { csvRows } from '../csv';
 import { signalById } from '../lookup';
 import { once } from '../once';

@@ -1,4 +1,4 @@
-import { GENERATOR } from './baselines';
+import { GENERATOR } from './released';
 import type { StructMode } from './codegen';
 import type { CodecChoice } from './codec/codecFiles';
 import { BUILTIN_TEMPLATES, PAYLOAD_TEMPLATES } from './codeTemplates';

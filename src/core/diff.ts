@@ -52,6 +52,7 @@ export function keyOf(list: string, el: unknown): string | undefined {
     case 'dispositions': case 'decisions': return text('finding');
     case 'approvalRecords': case 'given': return text('role', 'checksum');
     case 'fields': return text('tag');
+    case 'supplierSheets': return text('port', 'sum', 'sheet');
     // The receiver ends of an analog channel.
     case 'receivers': return text('device');
     // The LRUs of which a need for sources says that they make the value themselves.

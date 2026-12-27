@@ -7,6 +7,7 @@ import type { FrameDraft } from '../../lib/descriptions/frameEntry';
 import { useView } from '../../lib/useView';
 import { RowLeft } from '../ReturnBar';
 import type { EntryProps } from './EntryForm';
+import { earlierOf, fromWords, type Earlier } from '../../../core/supplier/kept';
 import { lackingOn, portsOf, type Packing, type Sent } from '../../../core/descriptions/packings';
 import { asBus, type Missing } from '../../../core/eligibility';
 import { frameAddress, frameName, frameWord, placeOf } from '../../../core/frames';
@@ -44,9 +45,10 @@ type Duplicate = (row: FrameRow, packing: Packing, signalId?: string) => void;
 /** Opens the form of a word or frame that is there. */
 type Edit = (row: FrameRow, packing: Packing) => void;
 
-const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplicate, onEdit, released, inWords, named }: {
+const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplicate, onEdit, released, inWords, named, from }: {
   row: FrameRow; packing: Packing; project: Project; folded: boolean; onFold: (key: string) => void;
   onDuplicate?: Duplicate; onEdit?: Edit; released: boolean; inWords: boolean; /** Some frame of the table has a name, so names have a column. */ named: boolean;
+  /** Which row of a supplier's sheet each signal is from. */ from?: Earlier['from'];
 }) {
   const f = row.frame;
   const bus = packing.protocols.length === 1 ? asBus(packing.protocols[0]) : undefined;
@@ -68,12 +70,14 @@ const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplica
         {!folded && ids.map((id) => {
           const s = signalById(project, id);
           const place = placeOf(f.layout, id);
+          const source = from?.get(`${f.id}/${id}`);
           const step = s && isNumeric(s.type) ? specifiedStep(s, f, true) : undefined;
           return (
             <div key={id}>
               <Go to="signals" param={id}>{s?.name ?? id}</Go>{' '}
               {place && f.layout ? <span className="muted">{position(f.layout, place.field)}</span> : <span className="warn">no bits</span>}
               {step?.text !== undefined && <span className="desc-step"> <SourcedValue figure={step} label="step" /></span>}
+              {source && <div className="muted" style={{ overflowWrap: 'anywhere' }}>{fromWords(source)}</div>}
             </div>
           );
         })}
@@ -94,7 +98,7 @@ const Row = memo(function Row({ row, packing, project, folded, onFold, onDuplica
 });
 
 /** What is packed, as rows of frames or words. */
-function Frames({ packing, rows, folds, onDuplicate, onEdit, released }: { packing: Packing; rows: FrameRow[]; folds: Folds; onDuplicate?: Duplicate; onEdit?: Edit; released: boolean }) {
+function Frames({ packing, rows, folds, onDuplicate, onEdit, released, from }: { from?: Earlier['from']; packing: Packing; rows: FrameRow[]; folds: Folds; onDuplicate?: Duplicate; onEdit?: Edit; released: boolean }) {
   const { project } = useProject();
   const protocol = packing.protocols.length === 1 ? packing.protocols[0] : undefined;
   const bus = protocol === undefined ? undefined : asBus(protocol);
@@ -112,7 +116,7 @@ function Frames({ packing, rows, folds, onDuplicate, onEdit, released }: { packi
           <th scope="col">Rate</th>{sized && <th scope="col">Payload</th>}<th scope="col">Signals and bits</th><th scope="col">Other bits</th>{onDuplicate && <th scope="col"><span className="sr-only">Edit or copy</span></th>}
         </tr></thead>
         <tbody>
-          {rows.map((row) => <Row key={row.key} row={row} packing={packing} project={project} folded={folds.has(row.key)} onFold={folds.turn} onDuplicate={onDuplicate} onEdit={onEdit} released={released} inWords={unit === 'word'} named={named} />)}
+          {rows.map((row) => <Row key={row.key} row={row} packing={packing} project={project} folded={folds.has(row.key)} onFold={folds.turn} onDuplicate={onDuplicate} onEdit={onEdit} released={released} inWords={unit === 'word'} named={named} from={from} />)}
         </tbody>
       </table>
     </div>
@@ -302,10 +306,12 @@ export function Sends({ view, revision, type, place, sent, onAdd, onEdit, onRevi
   const said = !narrowed ? `${total} ${total === 1 ? one : many}.`
     : `Showing ${count} of ${total} ${total === 1 ? one : many}. ${count < total ? 'The search and filters hide the others.' : 'Nothing is hidden.'}`;
 
+  const owner = revision && d.interfaces.find((x) => x.revisions.some((r) => r.id === revision.id));
   const message = (b: Block) => {
     const { sent: s, port } = b;
     const lacking: Missing[] = port ? lackingOn(project, s, port) : [];
     const entered = !!onAdd && !!port && (takesWords(port) || takesFrames(port));
+    const from = owner && port ? earlierOf(owner, revision!.id, port.id).from : undefined;
     return (
       <div key={s.output.id} className="desc-output">
         <h3>{s.message && port && !takesWords(port) && !takesFrames(port) ? <Go to="messages" target={{ definition: ownerOf(project.records?.definitions, s.message.id), revision: s.message.id }}>{s.message.name} {s.message.label}</Go> : s.message ? <>{s.message.name} {s.message.label}</> : <span className="error">{s.output.definition} (does not exist)</span>}{!s.output.required && <span className="muted"> optional</span>}</h3>
@@ -313,7 +319,7 @@ export function Sends({ view, revision, type, place, sent, onAdd, onEdit, onRevi
         {b.packings.filter((x) => !narrowed || x.rows.length).map((x) => (
           <div key={x.packing.encoding.id}>
             {x.packing.protocols.length !== 1 && <p className="muted">No record says for which protocol {x.packing.encoding.name ?? x.packing.encoding.id} is.</p>}
-            <Frames packing={x.packing} rows={x.rows} folds={folds} onDuplicate={entered ? duplicate : undefined} onEdit={onEdit && change} released={released} />
+            <Frames packing={x.packing} rows={x.rows} folds={folds} onDuplicate={entered ? duplicate : undefined} onEdit={onEdit && change} released={released} from={from} />
           </div>
         ))}
         {!b.packings.length && port && s.message && (port.protocol && lacking.length ? <p className="warn">No frame yet for this port: <MissingLinks missing={lacking} /></p> : <p className="muted">Its channel and scaling come with the installed LRU.</p>)}
