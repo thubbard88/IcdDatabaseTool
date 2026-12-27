@@ -45,7 +45,7 @@ interface Going { key: string; name: string; signal: Signal; cells: Cells; addre
 interface Place { definition: string; encoding: string; output: string; frame: Frame; held: Held[] }
 
 const SHARED: Column[] = ['sdi', 'ssm', 'rate'];
-const PICK: MessagePick = { output: '', name: 'Draft', subsystem: 'draft', newSubsystem: '' };
+const PICK: MessagePick = { output: '', name: 'bench', subsystem: 'bench', newSubsystem: '' };
 const existing = (id: string): SignalPick => ({ id, form: emptyForm(), values: '' });
 const taken = (differences: Difference[]): Cells => Object.fromEntries(differences.filter((x) => x.is === 'take').map((x) => [x.field, x.after]));
 const bitsOf = (x: string | undefined) => /^\s*([01]{2})\b/.exec(x ?? '')?.[1];
@@ -59,9 +59,9 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
   const rowOf = new Map<string, RowResult>();
   for (const r of c.rows) if (r.held && ['changed', 'kept', 'same'].includes(r.state)) rowOf.set(r.held.key, r);
   const goneOf = new Map<string, Gone>(c.gone.map((g) => [g.held.key, g]));
-  const small = (signals: Signal[]): Project => ({ ...emptyProject(), ...(p.busTypes ? { busTypes: p.busTypes } : {}), signals, subsystems: [{ id: 'draft', name: 'Draft' }] });
+  const small = (signals: Signal[]): Project => ({ ...emptyProject(), ...(p.busTypes ? { busTypes: p.busTypes } : {}), signals, subsystems: [{ id: 'bench', name: 'bench' }] });
 
-  const NO_DESIGN = { signals: [], subsystems: [{ id: 'draft', name: 'Draft' }], deviceTypes: [x.type], definitions: [], interfaces: [], messages: [], devices: [], buses: [], realizations: [], subscriptions: [], mappings: [] } as unknown as InstanceDesign;
+  const NO_DESIGN = { signals: [], subsystems: [{ id: 'bench', name: 'bench' }], deviceTypes: [x.type], definitions: [], interfaces: [], messages: [], devices: [], buses: [], realizations: [], subscriptions: [], mappings: [] } as unknown as InstanceDesign;
 
   // Every word or frame of the port, with the signals that the comparison knows in it.
   const places = new Map<string, Place>();
@@ -254,7 +254,8 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
         const width = y.width ?? r.width;
         const kind = /^([iu])\d+$/.exec(r.raw)?.[1];
         const size = [8, 16, 32, 64].find((n) => n >= Number(width));
-        return { ...r, start: y.start ?? r.start, width, scale: y.scale ?? r.scale, offset: y.offset ?? r.offset, raw: y.width !== undefined && kind && size ? `${kind}${size}` as FrameRow['raw'] : r.raw };
+        // A field that states no scale counts in ones. Left empty, the form would take the resolution that is required.
+        return { ...r, start: y.start ?? r.start, width, scale: y.scale ?? (r.scale || (isNumeric(h.signal.type) ? '1' : '')), offset: y.offset ?? r.offset, raw: y.width !== undefined && kind && size ? `${kind}${size}` as FrameRow['raw'] : r.raw };
       }),
       ...join.map(rowFor),
     ];

@@ -28,7 +28,7 @@ A project cannot keep the ID that a supplier gives a parameter (section 4). So r
 
 - **Partial sheet or full replacement** is asked, and nothing is chosen at first. A partial sheet says nothing about what it does not list. In a full replacement each signal that is not listed is a *possible removal*, and a person says for each, or for all, whether it goes or stays.
 - **Rename.** The signal belongs to the aircraft and keeps its name. The field in the word gets the supplier's name. The next workbook finds it by that name.
-- **Encoding and rate**: label or ID, SDI, SSM, bits, scale, offset, rate. Taken into the draft by the rules of the forms for one word or frame, unless a person keeps the value of the project.
+- **Encoding and rate**: label or ID, SDI, SSM, bits, scale, offset, rate. Taken into the draft by the rules of the forms for one word or frame, unless a person keeps the value of the project. So a scale that cannot hold the required range is refused here as it is there.
 - **Documentation**: the text of the supplier goes to the note of the field.
 - **What the aircraft requires** is never written: range, resolution, rate, accuracy and unit of a signal that exists. Where the file states another range, the row says so. Another unit has to be settled, as no figure is converted. The range of a *new* signal comes from the file, as in Paste rows. A rate and a resolution never become a requirement.
 - **Local deviation.** Whoever keeps a value against the workbook gives a reason. The same workbook then finds the deviation and does not ask again. If the supplier states another value, it asks.
@@ -52,21 +52,21 @@ The deviation is found again by the sentence that the program would write, as th
 
 What has no place needs records, and an older program would drop them. The way is a name in `needs` of format 7 ([release-policy.md](release-policy.md), "One new data format"), for example `supplier-source`, once that is built. Until then the comparison can be saved as a CSV file, with sheet, row, ID of the supplier, old and new value, decision and reason for every row. It belongs beside the workbook, and the program does not read it.
 
-A sheet from a PDF has no row numbers of the supplier. The page can be given with the document number. A PDF itself is not read.
+A PDF is not read. For a table that was copied from one into a sheet, the page can be typed with the document number.
 
 ## 5. Applying
 
 One edit makes a new revision of the description from the chosen one, and a new revision of each message that differs, and of no other. Parts keep their IDs, so an upgrade keeps wiring and values set on an LRU.
 
 - A **draft** that no LRU uses takes the change itself, and no further revision is made.
-- A **working revision that an LRU uses** can be compared, but not changed from here: the change would reach that LRU before anybody chose it. It is released first, or a released one is taken as the start.
+- A **working revision that an LRU uses** can be compared, but not changed from here: the change would reach that LRU before anybody chose it. It is released first. The comparison is always with the newest revision.
 - **The same import again** finds no difference and offers nothing to apply, whether or not LRUs were upgraded in between.
 
 Before Apply, the review tries the edit and then the move of every LRU of this description on a copy. It shows the LRUs, routes, receivers, bus loads, delays and names in software that this would reach, with the lists of the upgrade.
 
 ## 6. The path
 
-1. **Import spreadsheet**, choose the file. For a table of labels the first step offers **Compare with a description** beside **Open in Paste rows**. Or: **Descriptions**, the description, **Revisions**, **Compare with a supplier workbook**.
+1. **Import spreadsheet**, choose the file. For a table of labels the first step offers **Compare with the description** beside **Open in Paste rows**. Or: **Descriptions**, the description, **Revisions**, **Compare with a supplier workbook**.
 2. Choose sheet and port, partial or full, document number and revision. Check the columns.
 3. Settle what waits. Look through the differences: chips filter them, and a page holds 100 rows.
 4. **Make draft revision**. One Undo takes it back.
@@ -76,7 +76,7 @@ Before Apply, the review tries the edit and then the move of every LRU of this d
 
 - `src/core/supplier/`: matching and differences as data. It gets rows that are read already.
 - `src/core/instances/revisions.ts`, `reviseTogether`: the draft as one edit.
-- `src/webview/lib/supplier/`: from cells to rows, and the frames by the rules of the forms.
+- `src/webview/lib/supplier/`: from cells to rows, the frames by the rules of the forms, and the list with its filters.
 - `src/webview/components/supplier/`: the review.
 
 The command line tool has no import, and gets none by this.

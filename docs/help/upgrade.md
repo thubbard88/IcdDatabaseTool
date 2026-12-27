@@ -56,6 +56,15 @@ You should see that ADU-R is on 1.2 and ADU-L is on 1.1.
 
 Try a new revision on one LRU first. When it works, move the others with **Upgrade LRUs to 1.2**.
 
+## When the supplier sends a new workbook
+
+1. On **Revisions**, press **Compare with a supplier workbook**, then **Choose the workbook**.
+2. Choose the port, and whether the sheet lists all that the port sends.
+3. Go through **To settle**. A new name at the same place is only a rename if you say so. To keep a value of the project, give a reason.
+4. Press **Make draft revision**, then **Upgrade LRUs to** the draft.
+
+[Spreadsheets](../spreadsheet.md) says how rows are matched and what is kept.
+
 ## If it does not work
 
 - **Change message step by step changes 1.1 and makes no 1.2.** Revision 1.1 is not released. A new revision is made only of what is released.

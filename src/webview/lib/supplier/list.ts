@@ -17,13 +17,16 @@ export const entriesOf = (c: Comparison): Entry[] => [...c.gone.map((gone): Entr
 /** What a list is of stays true once it is answered, so that a row does not go from under the hand that answers it. */
 export function isIn(x: Entry, f: Filter, wrong: ReadonlySet<string>): boolean {
   if (f === 'all') return true;
-  if (x.gone) return f === 'gone' || (f === 'settle' && !x.gone.earlier) || (f === 'kept' && x.gone.is === 'keep');
+  if (x.gone) return f === 'gone' || (f === 'settle' && (!x.gone.earlier || wrong.has(x.gone.held.key))) || (f === 'kept' && x.gone.is === 'keep');
   const { state, question, differences, row, held } = x.row;
-  if (f === 'settle') return !!question || differences.some((d) => d.cannot && !d.earlier) || wrong.has(row.key) || (!!held && wrong.has(held.key));
+  if (f === 'settle') return !!question || differences.some((d) => d.is === 'open' || (d.cannot && !d.earlier)) || wrong.has(row.key) || (!!held && wrong.has(held.key));
   if (f === 'new' || f === 'same') return state === f || (f === 'same' && (state === 'repeat' || state === 'out'));
   if (f === 'kept') return differences.some((d) => d.is === 'keep');
   return f !== 'gone' && differences.some((d) => kindOf(d.field) === f && d.field !== 'deviation' && !d.earlier);
 }
+
+/** Whether a person still has to say something of it. */
+export const isOpen = (x: Entry, wrong: ReadonlySet<string>): boolean => (x.gone ? x.gone.is === 'open' || wrong.has(x.gone.held.key) : x.row.state === 'open' || wrong.has(x.row.row.key) || (!!x.row.held && wrong.has(x.row.held.key)));
 
 export function find(entries: Entry[], text: string): Entry[] {
   const wanted = plainName(text);

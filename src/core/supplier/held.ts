@@ -1,6 +1,6 @@
 import { dbcPlace, wireBits } from '../dbc/bits';
 import { asBus, encodingProtocols } from '../eligibility';
-import { codeSpan, frameAddress, isNumeric, placeOf, wordOn } from '../onWire';
+import { codeSpan, frameAddress, frameLabel, isNumeric, placeOf, wordOn } from '../onWire';
 import { addressNormal, packingStyle } from '../protocols';
 import { signalById } from '../routing';
 import type { Bus, Frame, PortType, Project, Signal } from '../model/types';
@@ -65,7 +65,7 @@ export const withPoints = (detail: string, points: string[]): string => [...deta
 function wordCells(bus: Bus, f: Frame, s: Signal): Cells {
   const said = (tag: string) => { const text = f.layout?.fields.find((x) => x.tag === tag)?.detail.split(APART).slice(1).join(APART) ?? ''; return /^[01]{2}\s*=/.test(text) ? text : ''; };
   const at = placeOf(f.layout, s.id);
-  const out: Cells = { label: frameAddress(bus, f) ?? '', sdi: said('SDI'), ssm: said('SSM'), rate: f.rateHz ? String(f.rateHz) : '' };
+  const out: Cells = { label: frameLabel(bus, f) ?? frameAddress(bus, f) ?? '', sdi: said('SDI'), ssm: said('SSM'), rate: f.rateHz ? String(f.rateHz) : '' };
   if (!at) return out;
   const { start, width } = codeSpan(f.layout!, at.field, at.code ?? { name: '', value: '', raw: '' });
   // A number ends at bit 28 with its sign in bit 29, whether or not the layout draws the sign by itself.

@@ -2,7 +2,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { plural } from '../../../core/routing';
 import { differenceKey, FIELD, HOW, NEW, OUT, type Comparison, type Decisions, type Difference, type Gone, type RowResult } from '../../../core/supplier/compare';
 import { pagesOf } from '../../lib/pages';
-import { BY_VALUE, entriesOf, FILTER, FILTERS, find, isIn, stateOf, type Entry, type Filter } from '../../lib/supplier/list';
+import { BY_VALUE, entriesOf, FILTER, FILTERS, find, isIn, isOpen, stateOf, type Entry, type Filter } from '../../lib/supplier/list';
 import type { Wrong } from '../../lib/supplier/draft';
 import { Paged } from '../Paged';
 import { Editing } from '../readOnly/Editing';
@@ -22,6 +22,7 @@ export function DifferenceList({ comparison, wrong, decide }: { comparison: Comp
   const said = useMemo(() => { const by = new Map<string, string[]>(); for (const w of wrong) by.set(w.key, [...(by.get(w.key) ?? []), w.text]); return by; }, [wrong]);
   const entries = useMemo(() => entriesOf(comparison), [comparison]);
   const lists = useMemo(() => { const bad = new Set(said.keys()); return Object.fromEntries(FILTERS.map((f) => [f, entries.filter((x) => isIn(x, f, bad))])) as Record<Filter, Entry[]>; }, [entries, said]);
+  const left = useMemo(() => lists.settle.filter((x) => isOpen(x, new Set(said.keys()))).length, [lists, said]);
   // What waits for an answer comes first, then what differs.
   const filter = chosen && (lists[chosen].length || chosen === 'all') ? chosen : FILTERS.find((f) => lists[f].length) ?? 'all';
   const shown = useMemo(() => find(lists[filter], text), [lists, filter, text]);
@@ -29,7 +30,7 @@ export function DifferenceList({ comparison, wrong, decide }: { comparison: Comp
   const at = Math.min(page, pages.length - 1);
   return (
     <div className="stack">
-      <ChipGroup label="Show" value={filter} onChange={(f) => { setChosen(f); setPage(0); }} options={FILTERS.filter((f) => f === 'all' || lists[f].length).map((f) => ({ value: f, label: `${FILTER[f]} ${lists[f].length}${f === 'settle' && comparison.open ? `, ${comparison.open} open` : ''}` }))} />
+      <ChipGroup label="Show" value={filter} onChange={(f) => { setChosen(f); setPage(0); }} options={FILTERS.filter((f) => f === 'all' || lists[f].length).map((f) => ({ value: f, label: f !== 'settle' ? `${FILTER[f]} ${lists[f].length}` : left ? `${FILTER[f]} ${left}${left < lists[f].length ? ` of ${lists[f].length}` : ''}` : `Settled ${lists[f].length}` }))} />
       <label className="field" style={{ maxWidth: 420 }}><span>Search by name, ID or label</span><input type="search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} /></label>
       <Editing><Together key={filter} filter={filter} entries={shown} decide={decide} /></Editing>
       {!shown.length && <p role="status">{text.trim() ? 'No row has this name, ID or label here.' : 'Nothing.'}</p>}
@@ -96,7 +97,7 @@ function FileRowOf({ of: r, wrong, decide }: { of: RowResult; wrong: string[]; d
   const x: Entry = { key: '', row: r };
   const state = stateOf(x);
   const other = held && held.signal.name.replace(/^\[|\]$/g, '') !== row.name ? held.signal.name : uses ? `uses ${uses.name} of the project` : '';
-  const at = [read.cells.label ? `label ${read.cells.label}` : read.cells.address ? `ID ${read.cells.address}` : '', row.id].filter(Boolean).join(', ');
+  const at = [read.cells.label ? `label ${read.cells.label}` : read.cells.address ? `ID ${read.cells.address}` : '', row.id && `supplier ID ${row.id}`].filter(Boolean).join(', ');
   const options = question?.options ?? (maybe || (r.state === 'out' && !question) ? [{ value: NEW, label: 'It is a new signal' }, ...(maybe ?? []), { value: OUT, label: 'Leave this row out' }] : undefined);
   const now = r.state === 'out' ? OUT : how === 'person' ? held!.key : r.state === 'new' ? NEW : '';
   return (

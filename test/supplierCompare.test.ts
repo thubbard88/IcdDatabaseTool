@@ -23,7 +23,7 @@ const states = (c: ReturnType<typeof by>) => c.rows.map((x) => x.state);
 describe('What a description sends through a port', () => {
   it('has each signal with its place, in the words of a table', () => {
     expect(held).toHaveLength(10);
-    expect(held[3]).toMatchObject({ called: 'Sensor 3 of group 0', cells: { label: '0004', first: '11', scale: '0.5', rate: '20', sdi: '00 = all receivers' }, doc: '', deviations: [] });
+    expect(held[3]).toMatchObject({ called: 'Sensor 3 of group 0', cells: { label: '004', first: '11', scale: '0.5', rate: '20', sdi: '00 = all receivers' }, doc: '', deviations: [] });
     expect(heldOn(p, d, r, can)[0].cells).toEqual({ address: '0x180', start: '0', width: '16', scale: '0.5', offset: '0', rate: '10' });
   });
 });

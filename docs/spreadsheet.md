@@ -115,6 +115,29 @@ The second step shows every sheet, what it would be read as, and what each colum
 - **A supplier’s table of ARINC 429 labels**, one row for each parameter with its label, range, rate and bits, goes through **Paste rows** on the description of the unit. The first step says so, shows where each column goes and what is left out, and asks for the port that sends the labels. **Open in Paste rows** then opens the table with the rows in it. The update rate and the resolution are taken as what is sent, not as what the aircraft requires. The accuracy that a supplier states has no place in the project. If the aircraft requires one, enter it at the signal.
 - **What is not read** is listed: columns, sheets, rows above the headings, merged cells.
 
+## The next workbook of a supplier
+
+When a description is there already, compare the new workbook with it: **Descriptions › Revisions › Compare with a supplier workbook**. For a table of ARINC 429 labels, the first step of the import has **Compare with the description** too. One sheet is compared with what one port sends, on ARINC 429, CAN or CAN FD. For another port, do it again: it goes into the same draft.
+
+**How a row finds its signal**, in this order. The review says which rule it was.
+
+1. By its ID, if it is the ID of the signal in the project or in a library package.
+2. By the ID of the supplier in the workbook before, if you choose that file as well.
+3. By its name: that of the signal, or that of its field in the message, which is the name of the supplier.
+4. Another name at the same label or ID and the same bits is only proposed. You say whether it is a rename.
+
+Two rows that differ about one signal, or an ID and a name that lead to two signals, wait for your answer too. The order of the rows does not matter.
+
+**Partial or full.** A partial sheet says nothing about the signals that it does not list. For a full replacement you say for each of them whether it goes, or stays with a reason.
+
+**What is taken**: label or ID, SDI, SSM, bits, scale, offset and rate, a new name for the field, and the text of the supplier in the note of the field. A signal keeps its name and what the aircraft requires of it: range, rate, resolution, accuracy and unit. If the sheet has another range, the row says so. If it has another unit, keep the unit of the project with a reason, or define another signal. A scale that cannot hold the range that the aircraft requires is refused, as it is in the form of a word.
+
+**What is kept of the source.** The description of the new revision names the document, its revision, the file, the sheet, the SHA-256 of the file and the day. A value that you keep against the supplier stands with your reason in the note of the field, and the same workbook does not ask about it again. The project has no place for the row and the ID of the supplier. **Save the comparison…** writes them to a CSV file with every decision, for beside the workbook.
+
+**Make draft revision** makes a new revision of the description and of the messages that differ, as one edit. Released revisions and installed LRUs stay as they are. Then press **Upgrade LRUs to** the draft and tick the LRUs that move.
+
+Byte order is not changed by this. A new signal in a Motorola frame is entered with **Add frame**.
+
 ## Limits
 
 A file can have up to 40 MB, 200 sheets, 500,000 rows and 400 columns, and unpack to 400 MB. Beyond that it is refused, also when it states a smaller size than it has. Workbooks with a password and the old `.xls` format are not read: save them as `.xlsx` first. Pictures, comments, colours and hidden states are not read.

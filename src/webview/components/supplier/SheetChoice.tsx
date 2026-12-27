@@ -50,10 +50,10 @@ export function SheetChoice({ file, read, choice, scope, ports, outputs, before,
           {!port && <option value="">Choose a port</option>}
           {ports.map((x) => <option key={x.id} value={x.id}>{x.id}, {x.protocol}</option>)}
         </Pick>
-        <Pick field="supplier.scope" label="What the sheet lists" problems={[]} value={scope ?? ''} onChange={(x) => onScope((x || undefined) as Scope | undefined)}>
+        <Pick field="supplier.scope" label="What the sheet lists" hint="Full: all that the port sends. Partial: some of it, and the rest stays." problems={[]} value={scope ?? ''} onChange={(x) => onScope((x || undefined) as Scope | undefined)}>
           <option value="">Choose</option>
-          <option value="full">All that the port sends (full replacement)</option>
-          <option value="partial">Only a part of it (partial sheet)</option>
+          <option value="full">Full replacement</option>
+          <option value="partial">Partial sheet</option>
         </Pick>
         <Text field="supplier.document" label="Document number of the supplier" problems={[]} value={choice.document} onChange={(document) => onChoice({ document })} />
         <Text field="supplier.revision" label="Revision of the document" problems={[]} value={choice.revision} onChange={(revision) => onChoice({ revision })} />

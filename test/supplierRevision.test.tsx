@@ -99,7 +99,7 @@ describe('A revised workbook of a supplier', () => {
     await enter();
     expect(row(/Probe 1 of tank 3/).textContent).toContain('0.5 → 1');
     // What a move of the two LRUs would touch is said before anything is applied.
-    await screen.findByRole('heading', { name: 'If all of FQU-1, FQU-2 moved to the draft' });
+    await screen.findByRole('heading', { name: 'If FQU-1 and FQU-2 moved to the draft' });
     await waitFor(() => expect(screen.getByText(/^Routes: 2/)).toBeTruthy(), { timeout: 20_000 });
     expect(screen.getByText(/^Flight software variables: /)).toBeTruthy();
     await waitFor(() => expect(apply()).toHaveProperty('disabled', false), { timeout: 20_000 });

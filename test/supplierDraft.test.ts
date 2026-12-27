@@ -12,6 +12,8 @@ import { giver } from './instances/fixtures';
 import { readFile } from '../src/core/sheets/files';
 import { designOfStored, keptToShow } from '../src/core/stored/records';
 import { large } from './largeDescriptionFixture';
+import { puffin } from './puffin';
+import { portsToCompare } from '../src/webview/lib/supplier/ports';
 import { fuel, sheetFile, type Line } from './supplierFixture';
 
 /** From a sheet to the draft revision, and back to the same sheet (issue 407). */
@@ -156,9 +158,40 @@ describe('Words of ARINC 429', () => {
     expect(made.problems).toEqual([]);
     const next = against(made.design);
     expect(next.mine).toHaveLength(12);
-    expect(next.mine.find((h) => h.key === held[1].key)!.cells.label).toBe('0301');
+    expect(next.mine.find((h) => h.key === held[1].key)!.cells.label).toBe('301');
     expect(next.mine.find((h) => h.key === held[2].key)).toMatchObject({ source: '01', doc: 'Left at 1 kt for one LSB' });
     expect(new Set(next.mine.slice(-2).map((h) => h.frame)).size).toBe(1);
     expect(next.c).toMatchObject({ open: 0, differs: false });
+  });
+});
+
+describe('The sample aircraft', () => {
+  it('equals a sheet of what it sends, and takes another rate on every port', async () => {
+    const p = await puffin();
+    let compared = 0;
+    for (const x of designOfStored(keptToShow(p)).interfaces) {
+      const d = structuredClone(designOfStored(keptToShow(p)));
+      // Released, and with no LRU, so that each can be revised here.
+      for (const r of [...d.definitions, ...d.interfaces].flatMap((o): { state: string }[] => o.revisions)) r.state = 'released';
+      const r = d.interfaces.find((o) => o.id === x.id)!.revisions.at(-1)!;
+      const { type, ports } = portsToCompare(p, d, r);
+      for (const port of ports) {
+        const held = heldOn(p, d, r, port);
+        const cols = ['label', 'address', 'sdi', 'first', 'last', 'start', 'width', 'scale', 'offset', 'rate'] as const;
+        const words = held[0].cells.label !== undefined;
+        const heads: Record<string, string> = { label: 'Label', address: 'CAN ID', sdi: 'SDI', first: 'First bit', last: 'Last bit', start: 'Start bit', width: 'Length (bits)', scale: 'Scale', offset: 'Offset', rate: 'Rate (Hz)' };
+        const sheet = async (rate?: string) => readFile('x.csv', new TextEncoder().encode([['Signal', ...cols.filter((c) => (words ? ['label', 'sdi', 'first', 'last', 'scale', 'rate'] : ['address', 'start', 'width', 'scale', 'offset', 'rate']).includes(c)).map((c) => heads[c])], ...held.map((h) => [h.signal.name, ...cols.filter((c) => (words ? ['label', 'sdi', 'first', 'last', 'scale', 'rate'] : ['address', 'start', 'width', 'scale', 'offset', 'rate']).includes(c)).map((c) => (c === 'rate' && rate) || (h.cells[c] ?? ''))])].map((l) => l.map((t) => `"${t}"`).join(',')).join('\n')));
+        const against = async (rate?: string) => compare(p, port, held, readSheet((await sheet(rate)).grids[0], port, {}, words ? 1 : 0)!.rows, { ...noDecisions(), scope: 'full' });
+        expect(await against(), `${r.name} ${port.id}`).toMatchObject({ open: 0, differs: false });
+        const comparison = await against('100');
+        const made = makeDraft(d, { project: p, revisionId: r.id, type: type!, port, held, comparison, output: held[0].output, bytes: '8', source }, giver(9000));
+        expect(made.problems, `${r.name} ${port.id}`).toEqual([]);
+        const after = heldOn(p, made.design, made.design.interfaces.find((o) => o.id === x.id)!.revisions.at(-1)!, port);
+        expect(after.map((h) => ({ ...h, definition: '', cells: { ...h.cells, rate: '' } }))).toEqual(held.map((h) => ({ ...h, definition: '', cells: { ...h.cells, rate: '' } })));
+        expect(new Set(after.map((h) => h.cells.rate))).toEqual(new Set(['100']));
+        compared += 1;
+      }
+    }
+    expect(compared).toBeGreaterThan(4);
   });
 });

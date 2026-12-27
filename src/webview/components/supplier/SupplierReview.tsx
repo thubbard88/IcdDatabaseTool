@@ -3,7 +3,7 @@ import { projectWith } from '../../../core/editRecords';
 import { trialIds } from '../../../core/instances/sharedEdit';
 import type { InterfaceDefinition } from '../../../core/instances/types';
 import { definitionRevision, deviceName, interfaceRevision } from '../../../core/instances/values';
-import { plural } from '../../../core/routing';
+import { list, plural } from '../../../core/routing';
 import { readFile, type ReadFile } from '../../../core/sheets/files';
 import { compare, idsBefore, noDecisions, type Decisions } from '../../../core/supplier/compare';
 import { heldOn } from '../../../core/supplier/held';
@@ -33,6 +33,8 @@ import '../instances/installation.css';
 
 const today = (): string => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-'); };
 const NONE = noDecisions();
+/** LRUs named in a heading. The rest are counted. */
+const NAMED = 6;
 
 /** The next workbook of a supplier against what a description sends: what differs, what it would touch, and then the draft revision as one edit. */
 export function SupplierReview({ view, owner, brought, onDone, onCancel }: { view: InstanceView; owner: InterfaceDefinition; brought?: Brought; /** The draft revision. */ onDone: (revision: string, said: string) => void; onCancel: () => void }) {
@@ -129,7 +131,7 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
       {comparison && read && file && grid && (
         <>
           <p role="status">{plural(read.rows.length, 'row')} in the sheet, {plural(held.length, 'signal')} on {port!.id}.{decided.scope === 'partial' && comparison.unlisted > 0 && ` ${plural(comparison.unlisted, 'signal')} ${comparison.unlisted === 1 ? 'is' : 'are'} not in the sheet and ${comparison.unlisted === 1 ? 'stays' : 'stay'}.`}</p>
-          {again ? <p role="status" className="ok">Nothing differs, and {r.label} names this sheet already. There is nothing to apply.</p> : null}
+          {again ? <p role="status" className="ok">Nothing differs, and {r.label} names this sheet already. There is nothing to apply.</p> : ready && !comparison.differs ? <p role="status">Nothing differs. A draft would only name this document.</p> : null}
           <DifferenceList comparison={comparison} wrong={trial?.wrong ?? []} decide={setDecided} />
           <p className="muted">What the aircraft requires of a signal stays as it is: its range, rate, resolution, accuracy and unit. The project has no place for the row and the ID of the supplier, so save the comparison beside the workbook. <UntilChecked><button type="button" className="btn" onClick={() => saveFile(`${file.name.replace(/\.[^.]*$/, '')}-comparison.csv`, comparisonCsv(comparison, { ...source!, port: port!.id }))}>Save the comparison…</button></UntilChecked></p>
         </>
@@ -139,7 +141,7 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
       {trial?.project && (
         <>
           <Findings of={outcome} />
-          {trial.move?.design ? <AffectedBy before={trial.design} after={trial.move.design} title={`If all of ${trial.move.devices.map((id) => deviceName(design, id)).join(', ')} moved to the draft`} />
+          {trial.move?.design ? <AffectedBy before={trial.design} after={trial.move.design} title={`If ${list(trial.move.devices.length > NAMED ? [...trial.move.devices.slice(0, NAMED).map((id) => deviceName(design, id)), `${trial.move.devices.length - NAMED} more`] : trial.move.devices.map((id) => deviceName(design, id)))} moved to the draft`} />
             : <p className="muted">{trial.move?.problems.length ? `The LRUs could not move to the draft as they are: ${trial.move.problems.join(' ')}` : 'No LRU is installed from this description.'}</p>}
           <p className="muted">Released revisions and installed LRUs stay as they are. You choose afterwards which LRUs move to the draft.</p>
         </>
