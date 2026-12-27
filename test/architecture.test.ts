@@ -14,6 +14,7 @@ const MAY: Record<string, string[]> = {
   core: [],
   storage: ['core', 'node:', 'pg/'],
   cli: ['core', 'storage', 'node:'],
+  checker: ['core', 'storage', 'node:'],
   extension: ['core', 'storage', 'node:', 'vscode'],
   webview: ['core', 'react', 'react-dom', 'katex', '@fontsource/'],
 };
@@ -22,6 +23,7 @@ const MAY: Record<string, string[]> = {
 const EXCEPTIONS: [from: string, to: string, why: string][] = [
   ['core/baselines.ts', 'package.json', 'The version of the program, which a baseline keeps.'],
   ['cli/run.ts', 'package.json', 'The version of the program, for --version.'],
+  ['checker/run.ts', 'package.json', 'The version of the program, which its report names.'],
   ['cli/assess.ts', 'extension/explorerFindings.ts', 'The records that a finding is about. It needs nothing of VS Code, and can go to the core.'],
   ['extension/extension.ts', 'webview/lib/help.ts', 'The names of the help pages.'],
   ['extension/lastPlace.ts', 'webview/lib/screens.ts', 'The screens and their groups, for the page that was open last.'],
@@ -112,15 +114,31 @@ describe('the borders between the folders of src', () => {
   });
 });
 
+/** What the program leads to when it runs, types left out. */
+const reached = (starts: string[]): Set<string> => {
+  const seen = new Set<string>();
+  const go = (file: string) => { if (seen.has(file)) return; seen.add(file); for (const i of ALL) if (i.from === file && !i.typeOnly) go(i.to); };
+  starts.forEach((f) => { expect(FILES).toContain(f); go(f); });
+  return seen;
+};
+
+/** Issue #405: the second check is a program of its own. docs/design/release-policy.md, section 4. */
+describe('the checker', () => {
+  it('holds nothing that saves a project or sets up the protection', () => {
+    expect([...reached(['checker/main.ts'])].filter((f) => f.startsWith('storage/')).sort()).toEqual(['storage/checked.ts', 'storage/location.ts', 'storage/newerForms.ts', 'storage/postgresDriver.ts', 'storage/repository.ts']);
+  });
+
+  it('is part of no other program', () => {
+    expect(ALL.filter((i) => folderOf(i.to) === 'checker' && folderOf(i.from) !== 'checker')).toEqual([]);
+  });
+});
+
 /** Issue #389: what can become of an open project, a save and unsaved edits is worked out in these, without a page, an editor or a file. docs/design/session.md. */
 const TRANSITIONS = ['extension/heldEdits.ts', 'extension/openProject.ts', 'extension/outcome.ts', 'webview/model/workingCopy.ts', 'webview/model/source.ts', 'webview/model/said.ts'];
 
 describe('the modules that hold only transitions', () => {
   it('lead to nothing that draws, asks, reads or writes', () => {
-    const seen = new Set<string>();
-    const go = (file: string) => { if (seen.has(file)) return; seen.add(file); for (const i of ALL) if (i.from === file && !i.typeOnly) go(i.to); };
-    TRANSITIONS.forEach((f) => { expect(FILES).toContain(f); go(f); });
-    expect([...seen].filter((f) => !FILES.includes(f)).sort()).toEqual(['node:util']);
+    expect([...reached(TRANSITIONS)].filter((f) => !FILES.includes(f)).sort()).toEqual(['node:util']);
   });
 });
 
