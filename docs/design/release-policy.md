@@ -1,6 +1,6 @@
 # One release policy, and a second check before a governed release
 
-Issues #403 and #405. A design, not built yet. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
+Issues #403 and #405. **A design. A user of the program has none of it yet:** the record of a policy and the evaluator (packages 1 and 2 of section 5) are in `src/core`, with tests, and no screen, command, save or server uses the policy. The independent check is not built. So "does" and "is" below say what the design asks for. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
 
 **In short.** A project can have one *release policy*: a small record that says what blocks a release. One function in the core judges a candidate by it. The screen, the command line tool, the save and the checker of #405 all call that function. A project without a policy does exactly what it does today. In a governed project the policy belongs to the rules on the server. It can also ask that an account of its own, which can do nothing else, has checked the committed design before anybody releases it.
 

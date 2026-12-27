@@ -9,7 +9,9 @@ JSON files in a folder are the default, and nothing changes for you if you stay 
 | Versions outside the workbench | Git, with readable differences | None. The workbench's own commits and baselines are kept in both |
 | Questions across records | Scripts that read JSON | SQL |
 
-The tests run on PostgreSQL 17. Version 12 is the oldest that has everything the tables need, but nothing older than 17 has been tried.
+The tests run on PostgreSQL 16, 17 and 18. Version 12 is the oldest that has everything the tables need, but nothing older than 16 has been tried.
+
+[Who may approve and release](approvals.md) says what a database project records, and what a [governed project](#make-a-project-governed) adds.
 
 ## Set up the database
 
@@ -43,7 +45,7 @@ grant insert, update, delete on all tables in schema icd_workbench to icd_editor
 revoke insert, update, delete on icd_workbench.meta from icd_editors;
 ```
 
-Someone who may only read can open a project and look at everything. The workbench asks the server what the account may do. Without the right to edit, the project opens to read only: search, exports and reports work, editing is off, and there is no **Save**, **Commit** or release. A right that is taken away while the project is open is noticed within seconds. Unsaved edits are kept, and can be saved once the right is back. A lost connection, or a password that is refused, turns off only approving and releasing until the database is back. A folder that cannot be written opens to read only too. On Windows this is not noticed for a folder that is closed by its access list: it opens for editing, the save fails, and the edits are kept.
+Someone who may only read can open a project and look at everything. The workbench asks the server what the account may do. Without the right to edit, the project opens to read only: search, exports and reports work, editing is off, and there is no **Save**, **Commit** or release. In a governed project an account with the right to approve or release can still do that. A right that is taken away while the project is open is noticed within seconds. Unsaved edits are kept, and can be saved once the right is back. A lost connection, or a password that is refused, turns off only approving and releasing until the database is back. A folder that cannot be written opens to read only too. On Windows this is not noticed for a folder that is closed by its access list: it opens for editing, the save fails, and the edits are kept.
 
 These rights are for the whole database. When two groups must not see each other's projects, use two databases. A [governed project](#make-a-project-governed) has rights of its own on top, and needs other roles than `icd_editors`.
 
@@ -81,7 +83,7 @@ No connection is made from a workspace you have not marked as trusted.
 
 ## Make a project governed
 
-In a governed project the server checks who commits, approves and releases, by the account each person signs in with, and nobody but the administrator of the database can change what was recorded. It needs PostgreSQL 16 or newer, and accounts that sign in with a password: a session that the server lets in unchecked (`trust` in `pg_hba.conf`) has no rights in it. A project is not made an ordinary one again. **ICD Workbench: Copy Project** makes an ordinary copy.
+In a governed project the server checks who commits, approves and releases, by the account each person signs in with. It is protected against changes by users: the administrator of the database is trusted and can change everything. [Who may approve and release](approvals.md) says how approvals work, what is recorded, and that nobody outside has reviewed it yet. It needs PostgreSQL 16 or newer, and accounts that sign in with a password: a session that the server lets in unchecked (`trust` in `pg_hba.conf`) has no rights in it. A project is not made an ordinary one again. **ICD Workbench: Copy Project** makes an ordinary copy.
 
 The steps are for the administrator of the database, unless they name somebody else.
 
@@ -318,7 +320,7 @@ update icd_workbench.projects set name = 'New name' where name = 'Old name';
 delete from icd_workbench.projects where name = 'New name';
 ```
 
-The second removes the project for good, with its commits and baselines.
+The second removes the project for good, with its commits and baselines. Users can neither rename nor remove a [governed project](#make-a-project-governed).
 
 ## Versions
 

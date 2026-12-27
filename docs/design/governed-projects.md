@@ -1,17 +1,17 @@
 # Governed projects: who may approve and release, and records that stay
 
-The security design for issues #181 (reviewers whose identity is checked, separate rights to edit and to approve) and #182 (releases and audit history protected against changes). **No screen shows any of it yet.** Steps 3 and 4 are built, and of step 5 all but the screens: the rules on the server are the script that [postgresProtection.ts](../../src/storage/postgresProtection.ts) puts together from `src/storage/protection/`, the connector uses its functions, and [test/governed](../../test/governed/governed.test.ts) tries both on a real server. The command `icd-workbench govern` writes the script that makes a project governed. The last section says what the screens need.
+The security design for issues #181 (reviewers whose identity is checked, separate rights to edit and to approve) and #182 (releases and audit history protected against changes). **It is built, with its screens, since version 0.0.30.** What a user can do with it, what is planned, and what nobody has reviewed, is in [Who may approve and release](../approvals.md). The steps for an administrator are in [Make a project governed](../database.md#make-a-project-governed). This page says why it is built this way.
 
 **In short.** A project in a PostgreSQL database can be made *governed*. Everyone then has rights in that project by the account they sign in with, and the server checks them. Editors go on writing the working copy as now. Commits, approvals, releases, accepted warnings, rules and rights can only be changed through functions on the server, which check who is calling, write down what happened, and never change what was written before. A project in a folder cannot have this: there, protected branches in Git do part of it.
 
-- [governed-security.md](governed-security.md) has every object in the database, each rule with its module and its test, and what an upgrade refuses.
+- [governed-security.md](governed-security.md) has every object in the database, each rule with its module and its test, and what an upgrade refuses. The rules are the script that [postgresProtection.ts](../../src/storage/postgresProtection.ts) puts together from `src/storage/protection/`.
 - Section 8 holds the decisions of the owner, of 2026-12-24.
 - Section 6 maps every acceptance line of both issues to a test.
-- Section 7 has the steps.
+- Section 7 has the steps, and which are done.
 
 ## 1. What is protected, and against whom
 
-### What is true today
+### In a project that is not governed
 
 - A name on a commit, approval or release is text from a setting. Anyone can enter any name.
 - An editor of a database project has the right to write every table, as a save writes them all. With SQL, an editor can write an approval, alter a release or remove the whole project.
@@ -57,11 +57,11 @@ The security design for issues #181 (reviewers whose identity is checked, separa
 
 A server program between the workbench and the database would give the same and the sign-on of the organisation, but somebody would have to run one more service.
 
-### 2.2 What the present form of storage makes impossible
+### 2.2 What the storage had to change for this
 
-Checked against format 4 (`origin/work/format-4`).
+The first column is how an ordinary project is stored.
 
-| Now | Why it does not work here | What has to change |
+| In an ordinary project | Why it does not work here | What has to change |
 |---|---|---|
 | A save compares the whole project with the tables and writes what differs, `history`, `baselines` and `approval_records` included | An editor needs the right to write them to save anything | A save leaves these parts out in a governed project. New commits, approvals and releases go to functions |
 | A release sets `state` of the earlier ones to "Superseded" | A released record would have to be changed | The newest release is the released one. `state` in an older row is not read. Nothing is written to it |
@@ -81,7 +81,7 @@ What can stay: rows, the format of each record, loading, looking for changes, th
 
 Two layers:
 
-1. **The database account** can sign in, and is in one of two groups. `icd_readers` may read the tables and call the functions, which is enough to approve, release and manage. `icd_members` may also write, and is for editors only: it can change and remove projects that are not governed. The guide will say so.
+1. **The database account** can sign in, and is in one of two groups. `icd_readers` may read the tables and call the functions, which is enough to approve, release and manage. `icd_members` may also write, and is for editors only: it can change and remove projects that are not governed.
 2. **A right in a project**, one row each: `read`, `edit`, `review` for one named approval, `release`, `manage`. Any of them includes reading. One account can have several.
 
 - The account is `session_user`, which is who signed in. No setting and no `set role` changes it.
@@ -129,7 +129,7 @@ and while it is not revoked.
 - The checksum is the one the workbench shows and prints. The server works it out itself from what is stored, and compares it with what the reviewer saw. For a design of 2.5 MB that takes 0.3 s.
 - **Self-approval.** The authors of a commit are who made it, and every account whose edits may be in it. An account that wrote to the working copy stays an author of each commit until one holds all that is in the working copy, so that nobody approves an edit of theirs that an earlier commit left out. That can also name somebody whose edit is not in the commit. Nobody who is an author of a commit since the last release can approve, unless the rules of the project allow it. Authors are kept by name together with the number. After a new name, an account made anew or a move to another server, approvals wait until an administrator has said whose account it is.
 - **An edit under way holds up a commit**, and one that began before the last commit, rule or right fails and starts over.
-- **Whoever accepts a warning may approve.** The events show both, with the same account. The owner is asked whether that should be refused.
+- **Whoever accepts a warning may approve.** That is allowed, and the events show both, with the same account.
 - **Names and times come from the server** in a commit, an accepted warning and a release, whatever the caller says. The accepted warnings in a release are copied from the records.
 - **A release takes its content from the database**, not from the caller. It needs every approval, a label that was never used and that people can read (capitals, spaces and other forms of the same letters make no difference, and characters that cannot be seen are refused; letters of two alphabets that look alike are not found out), and a design that still has its checksum.
 - A next release adds a row. The one before stays as it is, to the letter.
@@ -144,7 +144,7 @@ and while it is not revoked.
 - **A list of names** is written by whoever may edit, as a signal binding is: it is in no commit, ends no approval and makes nobody an author. The server takes no unknown field in it, and at most 20,000,000 characters. The number of the integration data goes up to 3 with the first list. It goes down again only when no list is left, to 2, or to 1 where no signal binding says where it belongs. The row that holds it cannot be removed.
 - **What the server made of a save comes back with it.** The account and the time that it put into a commit are not a change by somebody else, so the edits after it and the steps of Undo stay.
 - **One save, all or nothing.** The connector writes the edits and calls the functions in one transaction. When the server refuses one of them, nothing of that save is stored: the edits stay unsaved in the workbench, with the reason. The refusal is recorded when it was the first act of the save. When an earlier act of the same save went through, the refusal is undone with it.
-- Approving, releasing, and taking back an approval or an accepted warning take effect at once, not with the next **Save**. A save that takes one back is refused, as a reason is needed. A release cannot be withdrawn any more, only followed by another. The screens have to say so.
+- Approving, releasing, and taking back an approval or an accepted warning take effect at once, not with the next **Save**. A save that takes one back is refused, as a reason is needed. A release cannot be withdrawn any more, only followed by another. The screens say so.
 
 ### 2.5 The records
 
@@ -154,14 +154,14 @@ One table of events for each project. Rows are added, never changed. An event ho
 - **Refused attempts** are in a table beside the events (`icd_governed.refused`), as writing an event needs the lock of the project. They have a number, the time, the account, what was tried and why it was refused. Nobody but the owner can change them, and there is no sum over them: `verify` does not notice one that an administrator removed. Of one account at most 60 within a minute are written down, and the last of them says so: more would bury those of others. What is asked is answered the same.
 - Not recorded: reading, and each edit of the working copy. For those there are the commit and its changes.
 - An account without any right in a project leaves nothing in its events, and cannot hold it up.
-- **A refused attempt can stay out.** The refusal is part of a transaction, and a person with SQL can undo the transaction (tried). A direct write to a table that is refused leaves nothing in the events either. The second goes to the log of the server, which names the account when `log_line_prefix` holds `%u` (tried). And an update or a removal of rows that row security closes is no error in PostgreSQL: it changes nothing, says "0 rows", and is written down nowhere. The guide will say so.
+- **A refused attempt can stay out.** The refusal is part of a transaction, and a person with SQL can undo the transaction (tried). A direct write to a table that is refused leaves nothing in the events either. The second goes to the log of the server, which names the account when `log_line_prefix` holds `%u` (tried). And an update or a removal of rows that row security closes is no error in PostgreSQL: it changes nothing, says "0 rows", and is written down nowhere.
 - Accounts in the events are personal data. They stay when a person leaves. How long a project's records are kept is up to the organisation: the workbench never removes any.
 
 ### 2.6 Noticing a change by an administrator
 
 `verify` works out all sums again and compares them with the events, the releases, the history and the committed design. It finds a changed, added or missing record, accepted warnings included, and rules or a list of releases that are not the recorded ones. **It does not find a change by someone who worked out all sums again** (tried). For that, the number and the sum of one event have to be kept elsewhere. Given those, `verify` finds it.
 
-So the last number and sum go into the manifest of each exported release and into each export of the audit records. A copy in a Git repository, or with the customer, is outside the reach of the database administrator. The export can be checked without the database.
+So each export of the audit records holds the last number and sum (the control number). The manifest of an exported release does not hold them: that is not built. A copy in a Git repository, or with the customer, is outside the reach of the database administrator. The export can be checked without the database.
 
 ### 2.7 When something is wrong, nothing goes
 
@@ -192,30 +192,9 @@ So the last number and sum go into the manifest of each exported release and int
 - **A call that ends in an error leaves no refusal**, like one that was undone: a text with the character NUL, something that is no JSON, or JSON too deep for the server itself. The transaction of the caller is over then, so it holds nobody up.
 - **The extension carries out what its page asks for**, a release included, and does not ask again. The page runs only scripts of the extension, and shows names and reasons as text. In a notification of the editor, `[text](command:…)` would be a link that runs a command. The extension takes such links apart in every notification, whoever wrote the text.
 
-### 2.9 Screens
-
-- What a person may not do is off, with the reason beside it: "You can read this project. Editing needs the right to edit."
-- An approval shows the account and that the server checked it. One from before is shown as a recorded name that does not count.
-- The state of protection, the rights and the events have a page. It says "protected against changes by users, not by the database administrator".
-
 ## 3. Folders and Git
 
-A folder has no server that can refuse anything. Names in it stay recorded names, and the workbench will not call them verified. A hosted Git repository can take over part of it. For GitHub, others have the like:
-
-| Set up | What it gives |
-|---|---|
-| Only merge by pull request into `main`, with approvals from the owners of the files (`CODEOWNERS`), for instance the safety group for the whole data folder | The host knows who approved, by their account. Separate groups can be asked |
-| Dismiss approvals when something new is pushed | An approval is for what was looked at |
-| Approval of the newest push by somebody else than who pushed | No approval of one's own last push. Only of the last one |
-| Signed commits | Who made each commit, by their key. Not that anyone reviewed it |
-| No force pushes, no removal of the branch. The same for release tags | History stays |
-| No exceptions for administrators of the repository | They can still change the setting. The host logs that, on some plans |
-| A required check on the build server that commits and releases are only added | Nobody alters `history/` or `baselines/` by a merge that looks harmless |
-| A signed tag for each release, with its checksum in the text | Ties the release of the workbench to the Git commit |
-
-The team sets up the repository, the groups, the keys and who may tag. The check does not exist yet: step 1.
-
-**What remains open.** The reviewer approves a difference between files and not a checksum in the workbench. Approvals on the Baselines screen are still notes. A copy of the folder outside the host has no protection. The administrators of the host, and the host, are trusted like a database administrator. None of these settings was tried for this design.
+A folder has no server that can refuse anything. Names in it stay recorded names, and the workbench does not call them verified. A hosted Git repository can take over part of it: [A project in Git](../git.md) has the settings, what they give and what remains open. `icd-workbench records` is the check that commits and releases were only added. None of those settings was tried with a team.
 
 ## 4. Projects that exist
 
@@ -237,21 +216,13 @@ The team sets up the repository, the groups, the keys and who may tag. The check
 
 - Every earlier commit, approval and release stays to the letter, and is sealed: a later change shows in `verify`. Sealing says "it was like this on that day", not that it was right.
 - **Earlier approvals never count**, and are marked as not verified. No name is matched to an account. For the first release every approval is given again.
-- Who made the design up to then is not known, so the server cannot see self-approval in the first review. The guide will say so.
+- Who made the design up to then is not known. Whoever commits first afterwards is noted as the author of what was not committed yet.
 
 **Out again.** A governed project is not made ordinary again. **Copy Project** makes an ordinary copy, in which every approval is a recorded name. The audit records go beside it as an export, and not into the copy as if they were checked there.
 
-**Backup.** By the administrator, for the whole database, with the accounts (`pg_dumpall --roles-only`). The steps are in [operations.md](../operations.md#a-database-with-governed-projects). An ordinary account cannot make a backup: `pg_dump` stops at the numbers and rows it may not see, also when it is told to leave out rows (`--enable-row-security`). It leaves a file that is not whole.
+**Backup and restore** are for the administrator, for the whole database with its accounts. An account that works in a project cannot make a whole backup. The steps, and what to check after a restore, are in [Running it](../operations.md#a-database-with-governed-projects).
 
-**Restore.**
-
-- **From form 3 on, the sum over the protection is the same after `pg_restore`**, so nobody has to run `protect()`. In form 1 and 2 it is another one each time, as the server writes the rights of two functions and the text of one view (`routing`) in another way. Approvals and releases are refused there until the administrator has looked and run it. The guide has a sum over the functions alone, which stays the same.
-- On the same server: `verify` with the last exported sum tells whether events are missing since the backup.
-- On another server the accounts have new numbers, so no right counts and nobody can open the project until the administrator has confirmed the project manager, also under another name, who then gives the other rights again. That is meant so. A right needs the name and the number: somebody whose account got the old number of another gets nothing by it. Approvals from before do not count there.
-- **What was taken away after the backup is back**, rights and approvals too. The project manager compares.
-- `pg_restore` gives the rights last, after row security and triggers. So a restore that is under way, or stopped, opens nothing.
-
-**Export.** JSON, one event on each line, with its sum, and CSV for reading. By any reader, from the command line tool (`govern history`), which can check such a file by itself and against the database (`govern verify`, see [cli.md](../cli.md#export-the-audit-history-of-a-governed-project)). The file also lists the earlier records, marked as not verified, and the refusals.
+**Export.** `govern history` writes the audit records to a JSON or CSV file, with the earlier records marked as not verified and the refusals, and `govern verify` checks such a file: [cli.md](../cli.md#export-the-audit-history-of-a-governed-project).
 
 **New forms of the tables** are put in by an administrator. The protection runs again in the same transaction, and the change is an event.
 
@@ -282,7 +253,7 @@ Shown, with the functions and with SQL of the person's own:
 - An ordinary project beside a governed one is stored to the byte as in a database without the protection.
 - The other statements marked "tried" above.
 
-`attacks.test.ts` holds what a review of step 4 found, and its relatives, each once possible and now refused: approving an edit that a commit left out, things a former owner left on the tables, changes from a transaction that began before the project was governed, records nobody could open, names of other people, labels that look alike, a last project manager who cannot sign in. `shapes.test.ts` changes single values in a project some thousands of times, and the server and the workbench have to give the same answer.
+`attacks.test.ts` holds what a review of step 4 asked about, and its relatives, each of them refused: approving an edit that a commit left out, things a former owner left on the tables, changes from a transaction that began before the project was governed, records nobody could open, names of other people, labels that look alike, a last project manager who cannot sign in. `shapes.test.ts` changes single values in a project some thousands of times, and the server and the workbench have to give the same answer.
 
 Faults were put into the script and the connector, one at a time. Of 55 before the review, tests caught 52. Of 46 in what the review changed, tests caught all, five of them only after a test was added or made sharper. What was left of the first round:
 
@@ -296,9 +267,9 @@ All tables and catalogs are named in full in the functions. Functions, operators
 
 Time for 720 signals, server on the same computer and busy with other tests: a save of one change 0.1 s and a save with a commit 1.1 s, against 0.05 s and 0.2 s in an ordinary project. Approve 0.07 s, release 0.3 s, verify 0.2 s.
 
-**Backup and restore** were tried on 2026-12-27 with PostgreSQL 16.16 and 18.7 on macOS, on each and from 16.16 to 18.7, with form 2 of the protection. The ways were: `pg_dump` and `pg_restore` with `pg_dumpall --roles-only`, beside the database in use, in its place and on another server; a whole server with `pg_dumpall`; and `pg_basebackup`, from a server to one of the same version. After each, every row and the numbers of new rows were as before, and the attempts of each account to change a record failed. After `pg_restore` all that the catalogs say of the two schemas was compared too, and was the same. `verify` found nothing for whoever has a right. The attempts also failed while a restore was under way: they were made after every twelve of its 430 steps, and after each single right that it gives at the end, and in a database whose restore was killed. The tests of `test/governed` hold on databases that went through a restore, but for those that begin with a database without the protection, where there is nothing to restore. `restore.test.ts` repeats the commands of the guide in CI.
+**Backup and restore** were tried with PostgreSQL 16 and 18. [Running it](../operations.md#a-database-with-governed-projects) says which ways, and `restore.test.ts` repeats its commands in CI.
 
-**Not tried:** A managed service, for backup and restore as well: only an administrator with fewer rights on a server of our own. The sign-in on the embedded engine, which has none. Nobody outside has reviewed the rules. That should happen before the word "protected" appears in the product.
+**Not tried:** A managed service, for backup and restore as well: only an administrator with fewer rights on a server of our own. The sign-in on the embedded engine, which has none. Nobody outside has reviewed the rules, though the screens already say "protected". [The review](governed-review.md) is still to be done.
 
 ## 6. Acceptance lines
 
@@ -333,19 +304,19 @@ The number is the step. Lines of steps 3 and 4 name their tests in `test/governe
 
 ## 7. Steps
 
-Each can be merged by itself. Until step 5 nobody sees a governed project.
+Each could be merged by itself.
 
 | | What | Needs |
 |---|---|---|
-| 1 | **Folders and Git.** The guide of section 3, and a command that checks that commits and releases were only added since another state. Names on screen are called recorded names | Nothing |
-| 2 | **Read-only.** The connector says what the account may do. The screens go by it. Useful at once with the readers of today | Format 4 on `main` |
-| 3 | **Built, and used from step 4 on** (`src/core/stored/acts.ts`). **Records apart from the working copy.** The connector tells a new commit, approval, release or decision from an edit. The state of a release is worked out. Ordinary projects are stored as now | 2 |
-| 4 | **Built, and used from step 5 on** (`src/storage/postgresProtection.ts`, `src/storage/protection/`, `src/storage/postgresGoverned.ts`). **The protection in the database**, from the prototype, as a script an administrator can read before running it. Its own version number. Tests on PostgreSQL 16, 17 and 18. The connector uses the functions | 3, decisions 1 to 4 |
-| 5 | **Built but for the screens** (`src/storage/postgresMoveOver.ts`, `src/core/model/governed.ts`, `src/core/governed.ts`). **Moving a project over**, rights, rules and events on screen, earlier approvals marked. A reason asked for when an approval or a decision is taken back. The screens follow the last section | 4 |
-| 6 | **Audit export and check** in the workbench and the command line tool. The last sum in the release manifest. **Built:** backup and restore with their tests, and the guide | 5 |
-| 7 | **A review by someone else**, with the rights of an editor and the aim to approve ([guide](governed-review.md)). Then the texts of the product | 6, decision 5 |
+| 1 | **Built.** **Folders and Git.** The guide of section 3, and a command that checks that commits and releases were only added since another state. Names on screen are called recorded names | Nothing |
+| 2 | **Built.** **Read-only.** The connector says what the account may do. The screens go by it. Useful at once with the readers of today | Format 4 on `main` |
+| 3 | **Built** (`src/core/stored/acts.ts`). **Records apart from the working copy.** The connector tells a new commit, approval, release or decision from an edit. The state of a release is worked out. Ordinary projects are stored as now | 2 |
+| 4 | **Built** (`src/storage/postgresProtection.ts`, `src/storage/protection/`, `src/storage/postgresGoverned.ts`). **The protection in the database**, from the prototype, as a script an administrator can read before running it. Its own version number. Tests on PostgreSQL 16, 17 and 18. The connector uses the functions | 3, decisions 1 to 4 |
+| 5 | **Built, with its screens** (`src/storage/postgresMoveOver.ts`, `src/core/model/governed.ts`, `src/core/governed.ts`). **Moving a project over**, rights, rules and events on screen, earlier approvals marked. A reason asked for when an approval or a decision is taken back. The screens keep to the last section | 4 |
+| 6 | **Built:** audit export and check in the command line tool, and backup and restore with their tests and guide. **Not built:** the export from a screen, and the last sum in the release manifest | 5 |
+| 7 | **Not done.** **A review by someone else**, with the rights of an editor and the aim to approve ([guide](governed-review.md)). Then the texts of the product | 6, decision 5 |
 
-Beside this: a released revision of a shared message definition can be changed in the working copy with SQL. Commits and releases hold their own copy of it, and the workbench reports the changed checksum. Closing it on the server fits after step 4.
+Beside this: a released revision of a shared message definition can be changed in the working copy with SQL. Commits and releases hold their own copy of it, and the workbench reports the changed checksum. The server does not hold such a revision fixed.
 
 ## 8. Decisions of the owner
 
@@ -359,112 +330,17 @@ Beside this: a released revision of a shared message definition can be changed i
 
 **4. How strict is an approval?** Decided: Any new commit, any change to the accepted warnings and any change to the rules cancels all approvals, also when it seems not to matter. *What follows:* reviewers sometimes sign again for a small correction. In return, a release never holds something that a reviewer has not seen.
 
-**5. Is protection against users enough for now, with the database administrator trusted?** Decided: Yes, with a control number printed in each exported release that shows later changes to anyone who kept it. The texts say "protected against changes by users", never "tamper-proof". *What follows:* a customer who does not trust their own administrator needs an outside service that keeps the control numbers. That can be added later without changing the records.
+**5. Is protection against users enough for now, with the database administrator trusted?** Decided: Yes, with a control number printed in each exported release that shows later changes to anyone who kept it (not built for releases: today only the export of the audit records holds it). The texts say "protected against changes by users", never "tamper-proof". *What follows:* a customer who does not trust their own administrator needs an outside service that keeps the control numbers. That can be added later without changing the records.
 
 Folders with Git stay without checked identities in all of these: a governed project needs the database.
 
 ## For the screens of step 5
 
-All of it is there and tested but for the screens. `test/governedPage.test.tsx` shows each call at work.
+The screens are built, in `src/webview/components/governed/`, and `test/governedPage.test.tsx` and `test/governedScreens.test.tsx` try them. Their texts are in [governed.ts](../../src/core/governed.ts). A change to them keeps to these rules:
 
-### What there is
-
-`useProject()` gives:
-
-| | What it is |
-|---|---|
-| `source.governed` | Undefined in a folder and in an ordinary project: **then every screen stays exactly as it is now.** Otherwise a `Governed` (`src/core/model/governed.ts`): `account`, `rights` of this account, `rules`, `approvals`, and how many `commits` and `releases` were made since. It follows by itself what others do, within about five seconds |
-| `govern(act, done)` | Has the server do one thing at once. `done` is told once: `{ ok: true }`, or `{ ok: false, why }`, where `why` is the whole text to show |
-| `inquire(question)` | A promise of the answer to `protection`, `rights`, `events` or `refusals`. It rejects with the reason as `message` |
-| `saving` | Also true while `govern` waits |
-| `source.readOnly` | As now: why nothing can be edited. **It says nothing about approving, releasing or managing** |
-
-Rules that hold everywhere:
-
-- `govern` is no edit. Never use `update` or `settle` for an approval, a release, a right, a rule, or for taking back an approval or an accepted warning in a governed project. A save that takes one back is refused.
-- **Do not put these controls inside `<Editing>` or `<Releasing>`.** Both go off with `source.readOnly`, and a reviewer usually cannot edit. A button goes off with the texts of `src/core/governed.ts`, which are named below and shown as its `title` and beside it.
-- Every control that calls `govern` is also off while `saving` ("The save is under way."), with `source.unchecked`, with `blocked` ("Settle the conflicts first."), and while `source.trouble?.offline` (the text of `noRelease`).
-- While `govern` waits, the bar says **Saving…** as for a save. A commit can take a third of a second on a large project, and longer over a slow connection.
-- On `{ ok: false }` show `why` with `role="alert"` where the button is, and keep what was typed. The server can refuse what was on, for one thing because somebody wrote the change themselves. That is not known before.
-- A reason goes into a text box "Reason", with "It is recorded with your account and stays for good." below. Its button is off while `reasonProblem(text)` gives a text.
-- What is unsaved stays unsaved through all of this. Say nothing about it.
-- **An approval, a release, a right or a rule of somebody else is no change of the design.** The page takes it in without a word, with every step of Undo (`onlyWrittenDown` in `lasting.ts`), and a save or commit that it overtook goes on by itself, on the revision that is stored now (`Storing` in `extension/storing.ts`). The server checks the commit as before, and ends the approval. An act of the server is not repeated in this way: an approval is for what was on screen.
-- A commit, a release or a save that was not made stays named in the bar until the next try, also when more comes in.
-- Rights and rules say "changed here" while the server is away, and the page Protection asks again by itself once it is back.
-
-### Names, on every screen
-
-| Where | What to show |
-|---|---|
-| The bar and its details (`SaveBar.tsx`) | After "Your name on changes: …" also "Signed in as `account`". Title: "Commits, approvals, releases and accepted warnings are recorded with this account. Other changes get the name you gave, which nobody checks." |
-| Author of a commit (`Changes.tsx`, `CandidateStep.tsx`) | `madeByAccount(governed, 'commits', index)`: the name with `ACCOUNT` after it. Otherwise with `RECORDED` |
-| "Released by" (`Baselines.tsx`) | The same with `'releases'` |
-| "Last saved by" (`standingText`), wherever it is shown | It is a typed name also in a governed project. Put `RECORDED` after it |
-| Who accepted a warning (`signedBy`: `FindingList`, `Decisions`, `Inspector`) | No mark. The events say who it was |
-| Fields that ask for a name ("Approved by", "Released by", "Accepted by") | Leave them out. Say "It is recorded with the account `account`." |
-
-### Approvals, on Baselines (`ApprovalsPanel.tsx`) and in Prepare a baseline release (`ApprovalsStep.tsx`)
-
-Use `governed.approvals` and `governed.rules`, not `approvalStates`. That one shows nothing as given while somebody has uncommitted changes, and here an approval is for the committed design whatever is in the working copy.
-
-| Control | Call | Off |
-|---|---|---|
-| One line for each of `rules.required`. Given when an approval has `counts` and this role: "Approved by *name* `ACCOUNT`, *date*". Otherwise "Missing, blocks the release" | | |
-| Below it, those of the role that do not count: with `verified` "*name* approved *revision*. It no longer counts.", without it "*name* `BEFORE`" | | |
-| **Approve** opens a question: "This approves *role* for revision *r*, checksum *first 12*, as it is committed. It takes effect at once. Changes that are not committed are no part of it." and **Confirm approval** | `govern({ kind: 'approve', role })` | `approveBlocker(governed, project, role)` |
-| **Take back** at each approval that counts, with a reason | `govern({ kind: 'revoke', event, reason })` | `revokeBlocker(governed, approval)` |
-| "When an approval is missing" (`ReleaseRule.tsx`), **Stop asking**, **Ask for another approval** | Leave out. In their place: "This project is governed: a release needs every approval. The project manager sets which ones." with a link to the rules | |
-
-Beside the list: "Any new commit, change to the accepted warnings or change to the rules cancels these approvals." and `selfApprovalText(rules.selfApproval)`. After it went through say "Approved.", or "Taken back."
-
-### Release, on Baselines and in Prepare a baseline release
-
-| Control | Call | Off |
-|---|---|---|
-| **Confirm release** | `releaseAct({ ...project, dispositions: saved.dispositions }, candidate, label, governed, new Date().toISOString())` gives `{ error }` to show, or `{ act }` for `govern(act, done)`. The accepted warnings are the saved ones: the server refuses a release that names one it does not have | `releaseBlocker(governed)`, then what blocks any release: `blockedText(blockersOf(project, saved))` and `labelProblem` |
-
-The question says: "This takes effect at once and cannot be withdrawn. A later release takes its place." When the person who releases also approved, or set the rules that hold, that is allowed: show no warning, the events have it.
-
-### Accepted warnings, on Checks
-
-| Control | Call | Off |
-|---|---|---|
-| **Accept** | As now: an edit, stored with the next **Save**. Until then a release does not record it: `unsavedAccepted` says so on Baselines and in Prepare a baseline release. Add `WITHDRAW_ENDS` below the reason | As now |
-| **Withdraw**, for one that is in `saved.dispositions`: with a reason | `govern({ kind: 'withdraw', finding, reason })`, and `WITHDRAW_ENDS` above the button | `withdrawBlocker(governed)` |
-| The same for one that is only in `project.dispositions` | `update((p) => withdrawDecision(p, finding))`, as now, without a reason: nothing was recorded yet | As now |
-
-### A page "Protection"
-
-A part of Baselines, linked from the approvals, the rules and the details in the bar. It is there only with `source.governed`. Everybody who can open the project sees all of it. First on it: `PROTECTED`. Below it `UPDATE_DUE`, one line, where `governed.updateDue` says that the database has an older form of the protection.
-
-**State.** `inquire({ about: 'protection' })` when the page opens and with a button **Look again**. It works out every sum, which takes a moment: "Looking at the records…".
-
-| Answer | Text |
-|---|---|
-| Both lists empty | "The protection is in place, and every record is as it was recorded." |
-| `problems` | "The database is not set up safely, so nothing can be approved or released. Tell the administrator of the database:" and the list |
-| `altered` | "Something is not as it was recorded. Tell the project manager and the administrator of the database:" and the list |
-| It rejects | "The state of the protection could not be found out." and the reason |
-
-**Rights.** `inquire({ about: 'rights' })` when the page opens and after each change. One line for each account, with `rightText` for each of its rights, `RIGHTS[…].may` as explanation, and `heldText` in warning colour where it gives something. Your own account is marked "(you)".
-
-| Control | Call | Off |
-|---|---|---|
-| **Give a right**: account (typed exactly as it signs in), right (the five of `RIGHTS`), for Approve one of `rules.required`, reason | `govern({ kind: 'right', account, right, role, give: true, reason }, done)`. `role` only with Approve | `manageBlocker(governed)`; no account; `reasonProblem` |
-| **Take away** at each right, with a reason | The same with `give: false` | `manageBlocker(governed)` |
-
-Below: "The account also needs a role in the database: icd_members to edit, icd_readers for everything else. The administrator of the database gives it." Taking away a right to approve says before: `TAKE_AWAY_ENDS`. Taking away one's own Project manager right says: "You can then no longer change rights or rules."
-
-**Rules.** `governed.rules`: the approvals, and "People may approve their own work", yes or no.
-
-| Control | Call | Off |
-|---|---|---|
-| **Change the rules**: the list of approvals, the check box, a reason, and `RULES_END` above **Confirm** | `govern({ kind: 'rules', seen: rules.number, required, selfApproval, reason }, done)`, with `seen` taken when the form was opened | `manageBlocker(governed)`; `rolesProblem(required)`; `reasonProblem`; nothing changed |
-
-An approval by a new name also needs somebody with the right to give it. Say so when the list has one that nobody in `rights` has.
-
-**Events.** `inquire({ about: 'events' })`, newest first: number, `localMinute(at)`, account, `eventText(event)`, and "Reason: …" where there is one. With `more` a button **Show earlier** asks with `before` as the number of the last line. A second tab **Refused** does the same with `refusals` and `refusalText`, and says "Attempts that were refused. A refusal can be missing here: somebody with SQL can undo it." Ask again when the page opens and with **Look again**, not all the time.
-
-### Texts to keep to
-
-"Protected against changes by users", and never a word that says nobody can change the records. "Project manager", "account", "take back" for an approval, "rules", "receiver", "LRU". No screen says that an approval is a signature.
+- Without `source.governed`, so in a folder and in an ordinary project, every screen is as before.
+- An approval, a release, a right, a rule and a taking back go through `govern`, never through `update`. They take effect at once.
+- Their controls are not inside `<Editing>` or `<Releasing>`: a reviewer usually cannot edit. What an account may not do is off, with the reason beside it.
+- What is unsaved stays unsaved through all of them. An act of somebody else takes no step of Undo.
+- A name that the server checked is told apart from a typed one.
+- The words are "protected against changes by users". No screen says that nobody can change the records, or that an approval is a signature.

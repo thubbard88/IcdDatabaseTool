@@ -63,7 +63,7 @@ git push origin icd-2.4
 
 `git verify-tag icd-2.4` says later who signed it.
 
-Approvals on the Baselines screen can still be used as notes. Where proof is needed, the review in the pull request is what counts.
+Approvals on the Baselines screen can still be used as [notes](approvals.md#approve). Where proof is needed, the review in the pull request is what counts.
 
 ## One branch removed a message, and the other edited it
 
@@ -112,4 +112,4 @@ Keep the lines of both, with a comma between them, remove the three lines of Git
 - **The check compares two states.** It says nothing about what was in `main` before it was set up, and nothing about changes to signals, messages and other data, which are what people review.
 - **Copies** of the folder outside the repository are not protected.
 
-For a project in a database there is nothing like this yet. Names there are recorded names too.
+This page is about a folder. A project in a PostgreSQL database can be [governed](approvals.md): there the server checks who approves and releases.
