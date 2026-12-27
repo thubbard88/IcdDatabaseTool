@@ -24,9 +24,10 @@ function placeOf(url: string): DatabaseLocation {
   const wrong = () => new Refusal(EXIT.usage, `Name the database as postgresql://account@server:port/database, without a password. The password comes from the environment variable ${PASSWORD}.`);
   let u: URL;
   try { u = new URL(url); } catch { throw wrong(); }
-  const name = decodeURIComponent(u.pathname.slice(1));
+  let [name, user] = ['', ''];
+  try { [name, user] = [u.pathname.slice(1), u.username].map(decodeURIComponent); } catch { throw wrong(); }
   if (!/^postgres(ql)?:$/.test(u.protocol) || !u.hostname || !u.username || u.password || !name || u.search || u.hash) throw wrong();
-  return { kind: 'postgres', host: u.hostname.replace(/^\[|\]$/g, ''), port: Number(u.port || 5432), database: name, user: decodeURIComponent(u.username), project: '' };
+  return { kind: 'postgres', host: u.hostname.replace(/^\[|\]$/g, ''), port: Number(u.port || 5432), database: name, user, project: '' };
 }
 
 async function withDatabase<T>(url: string, ca: string | undefined, work: (c: Connection) => Promise<T>): Promise<T> {
@@ -39,8 +40,9 @@ async function withDatabase<T>(url: string, ca: string | undefined, work: (c: Co
     c = await database.connect(at, password, trusted);
     return await work(c);
   } catch (e) {
+    // First, as it is also an UnreachableError. What it advises is for the workbench.
+    if (e instanceof RefusedError) throw new Refusal(EXIT.invalid, e.message.replace(/ Run "ICD Workbench: Connect to Database" to enter it again\./, ` Look at ${PASSWORD}.`).replace(/in the setting icdWorkbench\.postgresCertificate\./, 'with --ca.'));
     if (e instanceof NoHistory || e instanceof UnreachableError) throw new Refusal(EXIT.invalid, e.message);
-    if (e instanceof RefusedError) throw new Refusal(EXIT.invalid, e.message.replace(/ Run "ICD Workbench: Connect to Database" to enter it again\./, ` Look at ${PASSWORD}.`));
     if ((e as { code?: string }).code === '42501') throw new Refusal(EXIT.invalid, `The database does not let "${at.user}" read the records. Its administrator gives the account the role icd_readers or icd_members.`);
     throw e;
   } finally {
@@ -56,11 +58,12 @@ export async function history(asked: Asked, out: Output, file: string): Promise<
   const bytes = new TextEncoder().encode(text);
   const state = await out.put(basename(file), bytes);
   const made = { key: 'history', path: basename(file), state, sha256: sha256(bytes), bytes: bytes.length, reason: null };
-  const control = readExport(text).control;
+  const { control, altered } = readExport(text);
   const counts = { events: audit.events.length, earlier: audit.earlier.length, refused: audit.refused.length };
   return {
-    data: { project: asked.project, format: asked.format, range: asked.range, control, last: audit.last, entries: counts, files: [made] },
+    data: { project: asked.project, format: asked.format, range: asked.range, control, last: audit.last, entries: counts, files: [made], findings: altered },
     text: [
+      ...section('The records in the database do not fit together', altered),
       ...section('Files', [`${made.path}: ${state}, sha256 ${made.sha256}`]),
       ...section('History', [
         `${plural(counts.events, 'event')}, ${plural(counts.earlier, 'record')} from before the project was governed, ${plural(counts.refused, 'refused attempt')}.`,
@@ -74,7 +77,10 @@ export async function history(asked: Asked, out: Output, file: string): Promise<
 }
 
 export async function verifyHistory(file: string, asked: { database?: string; ca?: string; control?: string }): Promise<Result> {
-  const read = await readFile(file, 'utf8').catch(() => { throw new Refusal(EXIT.invalid, `The file ${file} cannot be read.`); });
+  const bytes = await readFile(file).catch(() => { throw new Refusal(EXIT.invalid, `The file ${file} cannot be read.`); });
+  let read;
+  // A byte that is no text would otherwise be read as the sign that stands for any such byte.
+  try { read = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); } catch { throw new Refusal(EXIT.invalid, new NotAnExport().message); }
   let exported;
   try { exported = readExport(read); } catch (e) { throw e instanceof NotAnExport ? new Refusal(EXIT.invalid, e.message) : e; }
   const { form, project, range, last, control } = exported;
@@ -98,12 +104,13 @@ export async function verifyHistory(file: string, asked: { database?: string; ca
   return {
     data: { project, range, control, last, unchanged: !changed.length, database: against ? { missingFromDatabase: against.inDatabase, missingFromFile: against.inFile, different: against.different, newer: against.newer } : null, findings: [...changed, ...altered, ...missing, ...different] },
     text: [
+      ...section('The file', [`Project ${JSON.stringify(project)}, ${range ? `only events from ${range.from ?? 1}${range.to === null ? '' : ` to ${range.to}`}, without earlier records and refused attempts` : 'the whole history'}${last ? `. Last event: ${last.number}` : ''}.`]),
       ...section('Findings', [...changed, ...altered, ...missing, ...different]),
       ...section('What it shows', [
         ...(changed.length ? [] : [asked.control === undefined ? 'The file fits its control number. Whoever changes a file can work the number out again: give the one you kept with --control.' : 'The file is the one with the control number you gave.']),
-        ...(form === 'json' && !altered.length ? ['The events in the file fit their sums.'] : []),
+        ...(form === 'json' && !altered.length ? ['The events in the file fit their sums. The message of a commit is in no sum of an event.'] : []),
         ...(form === 'csv' ? ['A CSV file has no sums of single events to check by itself. The JSON export has.'] : []),
-        ...(against ? [`${fine ? 'The database agrees with the file. ' : ''}The database holds ${plural(against.newer, 'newer entry', 'newer entries')}.`] : ['It was not compared with the database. Name it with --database.']),
+        ...(against ? [`${fine ? 'The database agrees with the file. ' : ''}The database holds ${plural(against.newer, 'newer entry', 'newer entries')}.${against.newer && asked.control === undefined ? ' A file whose end was cut off looks like an older one. Only the control number you kept tells them apart.' : ''}`] : ['It was not compared with the database. Name it with --database.']),
       ]),
       '', 'A governed project is protected against changes by users. The administrator of the database is trusted, and can change its records and all sums. Only a copy kept out of their reach shows that.',
     ],

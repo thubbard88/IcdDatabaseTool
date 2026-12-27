@@ -1,4 +1,4 @@
-import { sha256 } from '../core/sha256';
+import { PROTECTION_FORMAT } from './postgresProtection';
 import type { Connection } from './postgresRepository';
 
 /**
@@ -6,7 +6,8 @@ import type { Connection } from './postgresRepository';
  * the protection lets every reader of the project select. See "Export the audit history" in docs/database.md.
  */
 
-export interface StoredEvent { number: number; data: string; previous: string; sum: string }
+/** `beforeSeal`: the sum of what an accepted warning was before the event, null for other events. */
+export interface StoredEvent { number: number; data: string; previous: string; sum: string; beforeSeal: string | null }
 /** A record that the project held when it was governed, as it is now. */
 export interface StoredRecord { t: string; record: string; copy: number; name: string | null; time: string | null; revision: string | null; checksum: string | null; reason: string | null; role: string | null; label: string | null; id: string | null; seal: string }
 export interface StoredRefusal { number: number; time: string; account: string; accountId: number; signedIn: string | null; action: string; reason: string }
@@ -22,7 +23,7 @@ export interface StoredHistory {
 
 /** No right to read it, or no governed project of this name. The server answers the two alike. */
 export class NoHistory extends Error {
-  constructor() { super('There is no such project for this account, or it is not governed. The audit history is for the accounts that have a right in the project.'); }
+  constructor(message = 'There is no such project for this account, or it is not governed. The audit history is for the accounts that have a right in the project.') { super(message); }
 }
 
 const seal = `encode(sha256(convert_to(data::text, 'UTF8')), 'hex')`;
@@ -37,12 +38,14 @@ export async function readHistory(c: Connection, name: string, known?: { number:
   await c.query('begin transaction isolation level repeatable read read only');
   try {
     const there = (await c.query(`select to_regclass('icd_governed.meta') is not null as there`)).rows[0].there;
-    const standing = there ? (await c.query('select icd_governed.standing($1) as s', [name])).rows[0].s as { project: number } | null : null;
+    const standing = there ? (await c.query('select icd_governed.standing($1) as s', [name])).rows[0].s as { project: number; format: number } | null : null;
     if (!standing) throw new NoHistory();
+    if (standing.format > PROTECTION_FORMAT) throw new NoHistory(`This project is governed by rules in form ${standing.format}, made by a newer version of ICD Workbench. This version knows forms up to ${PROTECTION_FORMAT}. Update the command line tool.`);
     const of = async <T>(sql: string, ...more: unknown[]) => (await c.query(sql, [standing.project, ...more])).rows as unknown as T[];
     return {
       project: standing.project,
-      events: await of<StoredEvent>('select number::float8 as number, data::text as data, previous, sum from icd_governed.events where project_id = $1 order by number'),
+      events: await of<StoredEvent>(`select number::float8 as number, data::text as data, previous, sum,
+        case when action = 'decide' then encode(sha256(convert_to((data -> 'before')::text, 'UTF8')), 'hex') end as "beforeSeal" from icd_governed.events where project_id = $1 order by number`),
       records: await of<StoredRecord>(RECORDS),
       refused: await of<StoredRefusal>('select number::float8 as number, at as time, login as account, login_id::float8 as "accountId", signed_in as "signedIn", tried as action, why as reason from icd_governed.refused where project_id = $1 order by number'),
       altered: known === undefined ? [] : (await of<{ x: string }>('select icd_governed.verify($1, $2, $3) as x', known?.number ?? null, known?.sum ?? null)).map((r) => r.x),
@@ -51,6 +54,3 @@ export async function readHistory(c: Connection, name: string, known?: { number:
     await c.query('rollback').catch(() => {});
   }
 }
-
-/** The sum of an event, as the server works it out. */
-export const eventSum = (e: { previous: string; data: string }) => sha256(e.previous + e.data);
