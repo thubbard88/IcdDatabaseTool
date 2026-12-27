@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **"With problems" on Installed LRUs** lists the LRUs that have findings of their own. One warning about many LRUs no longer lists them all.
 - **A finding for too few independent sources says the ways out** and has a link to the need.
 - **Remove source** takes the place of **Take off** beside a source, and an open need says to choose a source with **Assign**.
 - **A new signal and a new port start at "Choose".** The type of a signal and the protocol of a port are no longer filled in for you, and the form says which one is missing.

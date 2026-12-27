@@ -64,7 +64,8 @@ export function deviceRows(p: Project, findings: Finding[]): DeviceRow[] {
     row.mapped = c.mapped;
   }
   for (const f of findings) {
-    if (f.level === 'Info') continue;
+    // One finding that sums up many LRUs is not a finding of each: it would put them all under "With problems" (review point 33).
+    if (f.level === 'Info' || (f.id.endsWith(':all') && f.devices.length > 1)) continue;
     for (const device of new Set(f.devices)) rows.get(device)?.[f.level === 'Error' ? 'errors' : 'warnings'].push(f);
   }
   for (const row of rows.values()) {
