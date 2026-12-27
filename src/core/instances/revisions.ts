@@ -2,6 +2,8 @@ import { signalProblems } from './findings';
 import { settle, moveFrames } from './settle';
 import { allRevisions, edit, revisionSum, type AnyRevision } from './edit';
 import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, InterfaceContent, InterfaceRevision, NewId, RevisionHead } from './types';
+import { nextLabel } from './labels';
+import { list } from '../routing';
 import { definitionRevision, interfaceRevision, setHere } from './values';
 
 /** The edits of shared records: definitions, interfaces and their revisions. */
@@ -176,3 +178,60 @@ export const removeRevision = (d: InstanceDesign, revisionId: string): Edited =>
   next.definitions = next.definitions.filter((x) => x.revisions.length);
   next.interfaces = next.interfaces.filter((x) => x.revisions.length);
 });
+
+/** What a new revision of an interface says that the one before does not. */
+export interface RevisedContent {
+  /** By DefinitionRevision.id: its new content, or undefined where the interface no longer sends it. */
+  definitions: Map<string, (content: DefinitionContent) => DefinitionContent | undefined>;
+  /** The interface, once its outputs name the new messages. */
+  content: (x: InterfaceContent) => InterfaceContent;
+  /** Signals that the messages are the first to carry. */
+  signals: InstanceDesign['signals'];
+}
+/**
+ * A new revision of an interface with the messages that change, as one edit. A released revision gets a new one after it.
+ * A working one takes the change itself, and only while nobody else has it: an LRU never gets it unasked.
+ */
+export function reviseTogether(d: InstanceDesign, interfaceId: string, x: RevisedContent, newId: NewId): Edited & { revision?: string } {
+  let revision: string | undefined;
+  const done = edit(d, (next) => {
+    const home = next.interfaces.find((o) => o.revisions.some((r) => r.id === interfaceId));
+    const from = home?.revisions.find((r) => r.id === interfaceId);
+    if (!home || !from) return missing(interfaceId);
+    const pinned = next.devices.filter((o) => o.interfaceRevision === interfaceId).map((o) => o.name ?? o.id);
+    if (from.state === 'working' && pinned.length) return [`${from.name} ${from.label} is a working revision that ${list(pinned)} ${pinned.length === 1 ? 'uses' : 'use'}, so ${pinned.length === 1 ? 'it' : 'they'} would change at once. Release it first.`];
+    const problems: string[] = [];
+    next.signals.push(...x.signals);
+    const named = new Map<string, string | undefined>();
+    const owners = new Map(next.definitions.flatMap((o) => o.revisions.map((r) => [r.id, o] as const)));
+    for (const [id, change] of x.definitions) {
+      const owner = owners.get(id);
+      const old = owner?.revisions.find((r) => r.id === id);
+      if (!owner || !old) { problems.push(...missing(id)); continue; }
+      const content = change(contentOf(old));
+      if (!content) { named.set(id, undefined); continue; }
+      problems.push(...numberEncodings(content, owner.id, new Set(owner.revisions.flatMap(encodingParts)), newId));
+      if (old.state === 'released') {
+        const made: DefinitionRevision = { ...content, id: newId('revision', owner.id), label: nextLabel(owner.revisions, old.label), state: 'working', basedOn: old.id };
+        owner.revisions.push(made);
+        named.set(id, made.id);
+        continue;
+      }
+      const others = [...next.interfaces.flatMap((o) => o.revisions).filter((r) => r.id !== interfaceId && (r.outputs.some((o) => o.definition === id) || r.inputs.some((i) => i.accepts.includes(id)))).map((r) => `${r.name} ${r.label}`), ...next.messages.filter((m) => m.definition === id).map((m) => m.id)];
+      if (others.length) problems.push(`${old.name} ${old.label} is a working revision that ${list([...new Set(others)].slice(0, 5))} ${others.length === 1 ? 'has' : 'have'} too. Release it first.`);
+      owner.revisions[owner.revisions.indexOf(old)] = { ...content, id, label: old.label, state: 'working', ...(old.basedOn === undefined ? {} : { basedOn: old.basedOn }) };
+    }
+    const own = contentOf(from);
+    const content = x.content({ ...own, outputs: own.outputs.flatMap((o) => { if (!named.has(o.definition)) return [o]; const to = named.get(o.definition); return to ? [{ ...o, definition: to }] : []; }) });
+    problems.push(...numberPins(content, home.id, new Set(home.revisions.flatMap(pinParts)), newId), ...interfaceProblems(next, content));
+    if (from.state === 'released') {
+      revision = newId('revision', home.id);
+      home.revisions.push({ ...content, id: revision, label: nextLabel(home.revisions, from.label), state: 'working', basedOn: from.id });
+    } else {
+      revision = from.id;
+      home.revisions[home.revisions.indexOf(from)] = { ...content, id: from.id, label: from.label, state: 'working', ...(from.basedOn === undefined ? {} : { basedOn: from.basedOn }) };
+    }
+    return problems;
+  });
+  return done.problems.length || revision === undefined ? done : { ...done, revision };
+}

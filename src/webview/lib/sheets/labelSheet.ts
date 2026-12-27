@@ -27,7 +27,8 @@ export interface LabelSheet {
   text: string;
 }
 
-const text = (c: GridCell | undefined): string => {
+/** A cell as it is pasted. */
+export const cellText = (c: GridCell | undefined): string => {
   // A number that the file shows as a date is no figure of this table.
   const x = c?.kind === 'date' ? 'a date' : c?.percent && typeof c.value === 'number' ? `${Number((c.value * 100).toPrecision(12))}%` : shown(c);
   return /["\t\r\n]/.test(x) ? `"${x.replace(/[\t\r\n]+/g, ' ').replaceAll('"', '""')}"` : x;
@@ -44,7 +45,7 @@ function inGrid(grid: Grid, place: string): LabelSheet | undefined {
     const again = headings.join('\n');
     const rows = grid.rows.filter((r) => r === at || (r.n > at.n && r.cells.map((c) => shown(c).trim()).join('\n') !== again));
     const wide = Math.max(...rows.map((r) => r.cells.length));
-    const table = rows.map((r) => Array.from({ length: wide }, (_, i) => text(r.cells[i])).join('\t')).join('\n');
+    const table = rows.map((r) => Array.from({ length: wide }, (_, i) => cellText(r.cells[i])).join('\t')).join('\n');
     const read = readPaste(table, true);
     const label = read.columns.indexOf('label');
     if (!read.heading || label < 0 || !read.columns.includes('name') || read.columns.filter((k) => FIGURES.includes(k)).length < 2) continue;
