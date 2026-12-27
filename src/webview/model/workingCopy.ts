@@ -19,8 +19,8 @@ import { subscribeRefused } from '../../core/subscribeGuard';
  * others store meanwhile. Pure: a state and what happened go in, the next state and what is to be done about it come out.
  * Nothing here knows React or the host; store.tsx keeps the state and carries out the effects, in their order.
  *
- * A save hands over the whole project. When it hands over only what changed (issue #388), `startSave` is where that is made,
- * from `saved` and `working`, and `confirmed` is where the answer is put under the edits made since.
+ * A save hands over what differs between `saved` and what is to be stored: see handOver.ts. `confirmed` is where the answer
+ * is put under the edits made since.
  */
 
 export type GovernDone = (how: { ok: true } | { ok: false; why: string }) => boolean | void;

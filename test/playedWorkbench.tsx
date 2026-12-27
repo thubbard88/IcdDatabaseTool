@@ -6,10 +6,13 @@ import { conflictId } from '../src/core/diff';
 import type { Project } from '../src/core/model/types';
 import type { Found, Unsaved } from '../src/extension/keptEdits';
 import { Places } from '../src/extension/places';
+import { sameContent } from '../src/extension/leftEdits';
+import type { UnsavedEdits } from '../src/extension/unsavedEdits';
 import { SessionHost } from '../src/extension/session';
 import { sameLocation, type Location } from '../src/storage/location';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../src/storage/repository';
+import { HandOver } from '../src/webview/model/handOver';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { releasable } from './releaseFixture';
 
@@ -19,6 +22,9 @@ import { releasable } from './releaseFixture';
  *
  * Each edit writes a word of its own into the description of one of four signals. A word lives until the person writes over it,
  * takes it back, gives it up in an answer, or somebody else changes it where it is stored. One that lives has to be somewhere.
+ *
+ * In most courses some of what the page sends is damaged on its way, or a draft comes once more later (issue #388). Whatever
+ * the host makes of a message has to be what the page had, or it asks for the whole.
  */
 
 const SLOTS = 4;
@@ -39,16 +45,41 @@ function dice(seed: number) {
 let link: ((m: ToHost) => void) | undefined;
 (globalThis as Record<string, unknown>).acquireVsCodeApi = () => ({ postMessage: (m: ToHost) => link?.(m) });
 
+/** What the page hands over at the moment, whole. */
+let handing: Project | undefined;
+const { send } = HandOver.prototype;
+HandOver.prototype.send = function (this: HandOver, message, project, saved) {
+  handing = project;
+  try { send.call(this, message, project, saved); } finally { handing = undefined; }
+};
+
+/** The text of a change set with a fault in it. */
+function damaged(text: string, next: () => number): string {
+  const set = JSON.parse(text) as { v: number; base: string; whole: number; records: { at: string[]; was?: number; v?: unknown }[] };
+  const what = Math.floor(next() * 6);
+  const [first] = set.records;
+  if (what === 0) set.v = 2;
+  else if (what === 1) set.base = 'v0' === set.base ? 'v1' : 'v0';
+  else if (what === 2 || !first) set.whole += 1;
+  else if (what === 3) { if (first.was === undefined) first.v = 'damaged'; else first.was += 1; }
+  else if (what === 4) set.records.shift();
+  else return text.slice(0, -5);
+  return JSON.stringify(set);
+}
+
 interface Kept { of: string; edits: Unsaved; late?: string }
 interface Gate { what: string; run: number; go: (how: 'done' | 'failed' | 'lost') => void }
 interface Asked { message: string; choices: string[]; run: number; answer: (choice: string | undefined) => void }
 /** `states`: all it ever held. As in a folder, a revision tells what is there, so it comes back with an earlier state. */
 interface Place { project?: Project; states: string[]; number: number; watchers: Set<{ look: () => void }>; readOnly: boolean }
 
-export interface Course { problems: string[]; log: string[]; steps: number }
+export interface Course { problems: string[]; log: string[]; steps: number; /** How the edits went to the host, and how often it asked for the whole. */ sets: number; wholes: number; wanted: number }
 
 export async function played(seed: number, length = 40): Promise<Course> {
   const next = dice(seed);
+  /** Of its own, so that the rest of a course is as it was without faults, up to the first one. */
+  const fault = dice(seed ^ 0x5f3759df);
+  const faulty = fault() < 0.7;
   const chance = (p: number) => next() < p;
   const one = <T,>(xs: T[]): T => xs[Math.floor(next() * xs.length)];
   const log: string[] = [];
@@ -68,11 +99,17 @@ export async function played(seed: number, length = 40): Promise<Course> {
   let sets: Kept[] = [];
   let toPage: ToWebview[] = [];
   let toHost: ToHost[] = [];
+  /** What the page had when it sent a message, and what it had for those that the host could not use and has not had again. */
+  const meantBy = new WeakMap<ToHost, Project>();
+  let unused: { session: number; version: number; meant: Project }[] = [];
+  const sent = { sets: 0, wholes: 0, wanted: 0 };
   let now: ReturnType<typeof useProject> | undefined;
   let page: { unmount: () => void } | undefined;
   let home: Location | undefined = at(chance(0.1) ? NOWHERE : '/a');
   let giving = false;
   const failures: unknown[] = [];
+  /** The host has asked for the whole of the message that it was just given. */
+  let asking = false;
   const pictures = chance(0.3) ? new Map<string, Stored>() : undefined;
 
   const tick = async () => { for (let i = 0; i < 3; i++) await new Promise((done) => soon(done)); };
@@ -169,11 +206,12 @@ export async function played(seed: number, length = 40): Promise<Course> {
       },
     };
     const host = new SessionHost((l) => repository(l, mine), {
-      post: (m) => { if (m.type === 'project' && alive()) opening = m.session; if (alive() && page) toPage.push(structuredClone(m)); },
+      post: (m) => { if (m.type === 'wanted' && alive()) { sent.wanted += 1; asking = true; } if (m.type === 'project' && alive()) opening = m.session; if (alive() && page) toPage.push(structuredClone(m)); },
       ask: (message, _detail, ...choices) => new Promise((answer) => { if (alive()) { log.push(`   asked: ${message} [${choices.join(', ')}]`); questions.push({ message, choices, run: mine, answer }); } }),
       error: (m) => {
         if (!alive()) return;
         log.push(`   said: ${m}`);
+        if (/did not arrive whole/.test(m)) { kill(unused.flatMap((x) => wordsOf(x.meant))); unused = []; }
         if (/changes were not saved/.test(m) && !lost && own && wordsOf(own.edits.project).join() === wordsOf(places[own.of]?.project).join()) wrong('it was said that the changes were not saved, and they are');
       },
       show: () => {}, reopen: () => { if (alive()) open(); },
@@ -185,20 +223,42 @@ export async function played(seed: number, length = 40): Promise<Course> {
     return { host, moves, keeping: () => own };
   };
   let made = make();
+  const held = () => (made.host as unknown as { edits: UnsavedEdits }).edits;
 
   function open() {
     if (page) return;
     now = undefined;
     const Spy = () => { now = useProject(); return null; };
-    link = (m) => toHost.push(structuredClone(m));
+    link = (m) => {
+      const copy = structuredClone(m);
+      if (handing) { meantBy.set(copy, handing); sent[(m as { set?: string }).set === undefined ? 'wholes' : 'sets'] += 1; }
+      toHost.push(copy);
+    };
     act(() => { page = render(<ProjectProvider><Spy /></ProjectProvider>); });
   }
   const shut = () => { act(() => page?.unmount()); [page, now, toPage] = [undefined, undefined, []]; };
   const started = (work: Promise<unknown>) => void work.catch((e: unknown) => failures.push(e));
   const hand = () => {
     const m = toHost.shift()!;
-    if (m.type === 'ready') started(made.host.start(home));
-    else started(made.host.receive(m));
+    if (m.type === 'ready') return started(made.host.start(home));
+    const meant = meantBy.get(m);
+    asking = false;
+    let broken = false;
+    if (faulty && !calm && m.type === 'draft' && meant && fault() < 0.05) { log.push('   it comes once more later'); const again = { ...m }; meantBy.set(again, meant); toHost.push(again); }
+    if (faulty && !calm && 'set' in m && m.set !== undefined && fault() < 0.2) { m.set = damaged(m.set, fault); broken = true; log.push('   damaged on its way'); }
+    started(made.host.receive(m));
+    if (!meant || !(m.type === 'draft' || m.type === 'save')) return;
+    // A commit is held nowhere: its edits were told before it.
+    const commits = m.type === 'save' && !!m.act;
+    if (asking) log.push('   the host asks for the whole');
+    // Of a project that was left nothing is asked: the page sends the whole by itself.
+    if (asking || broken) { if (!commits) unused.push({ session: m.session, version: m.version, meant }); return; }
+    const had = () => { unused = unused.filter((x) => x.session !== m.session || x.version > m.version); };
+    if (m.project && !commits) had();
+    const { draft } = held().now;
+    if (commits || draft?.session.id !== m.session || draft.version !== m.version) return;
+    had();
+    if (draft.base === m.base && !sameContent(draft.project, meant)) wrong('the host made something else of the edits than the page has');
   };
   const give = () => {
     const m = toPage.shift()!;
@@ -251,12 +311,12 @@ export async function played(seed: number, length = 40): Promise<Course> {
   const crash = () => {
     log.push('crash');
     // What the page has not told anybody goes with it.
-    kill(toHost.flatMap((m) => ('project' in m ? wordsOf(m.project as unknown as Project) : [])).filter((w) => !sets.some((x) => wordsOf(x.edits.project).includes(w))));
+    kill([...toHost.flatMap((m) => meantBy.get(m) ?? []), ...unused.map((x) => x.meant)].flatMap(wordsOf).filter((w) => !sets.some((x) => wordsOf(x.edits.project).includes(w))));
     run += 1;
     lost = true;
     for (const p of Object.values(places)) p.watchers.clear();
     const storing = gates.filter((g) => g.what.startsWith('storing'));
-    [gates, questions, toHost] = [[], [], []];
+    [gates, questions, toHost, unused] = [[], [], [], []];
     shut();
     for (const g of storing) g.go('done');
     made = make();
@@ -326,10 +386,13 @@ export async function played(seed: number, length = 40): Promise<Course> {
   if (now) {
     const stored = wordsOf(places[here()]?.project).join();
     // Changed and put back by others during one save, it can be shown as it was in between until the next change.
-    if (!now.dirty && !back && here() !== NOWHERE && shown.join() !== stored) wrong(`shown as saved: ${shown.join()}, stored: ${stored}`);
+    // After Undo under a conflict it asks on, with nothing of the person's own left.
+    if (!now.dirty && !now.blocked && !back && here() !== NOWHERE && shown.join() !== stored) wrong(`shown as saved: ${shown.join()}, stored: ${stored}`);
     if (now.dirty && !made.host.unsaved && shown.join() === stored) wrong('shown as unsaved, and it is stored');
     const kept = shown.every((w) => !living.has(w) || stored.includes(w) || sets.some((x) => wordsOf(x.edits.project).includes(w)));
     if (now.dirty ? !made.host.unsaved && !kept : made.host.unsaved) wrong(now.dirty ? 'the host does not know of the edits on the page' : 'the host holds edits that the page has not');
+    const { draft } = held().now;
+    if (now.dirty && draft && !sameContent(draft.project, now.project)) wrong('the host holds other edits than the page');
     if (!sameLocation(made.host.location, at(here()))) wrong('the page and the host show another project');
   }
   for (const [message, how] of commits) {
@@ -346,5 +409,5 @@ export async function played(seed: number, length = 40): Promise<Course> {
   run += 1;
   link = undefined;
   cleanup();
-  return { problems: [...problems], log, steps: length };
+  return { problems: [...problems], log, steps: length, ...sent };
 }

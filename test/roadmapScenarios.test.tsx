@@ -17,6 +17,8 @@ import { analogProject } from './analogFixture';
 import { hardware } from './addSignalFixture';
 import { CAN, shared } from './rateFixture';
 import { REF } from './timingFixture';
+import { received, type Sent } from '../src/core/stored/records';
+import { wholeOf } from './handedOver';
 
 /* Issue #142: what the screens say together, each scenario from the first press to the last. */
 
@@ -137,7 +139,7 @@ describe('a change of rate', () => {
     link = {
       postMessage: (m) => queueMicrotask(() => act(() => {
         if (m.type === 'ready') say({ type: 'project', reason: 'load', session: 1, revision: `v${disk.revision}`, project: JSON.parse(disk.project) as Project, folder: '/data/icd', user: 'someone' });
-        if (m.type === 'save') { disk.project = JSON.stringify(m.project); disk.saves++; say({ type: 'saved', session: 1, version: m.version, revision: `v${++disk.revision}` }); }
+        if (m.type === 'save') { disk.project = JSON.stringify(wholeOf(m, received(JSON.parse(disk.project) as Sent))); disk.saves++; say({ type: 'saved', session: 1, version: m.version, revision: `v${++disk.revision}` }); }
       })),
     };
     return disk;

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
+import { wholeOf } from './handedOver';
 
 /** Stands in for the extension host. */
 const posted: ToHost[] = [];
@@ -94,7 +95,7 @@ describe('store inside the extension', () => {
     click('save');
     expect(saves()).toHaveLength(1);
     const sent = saves()[0];
-    expect(sent.type === 'save' && sent.project.baselineLabel).toBe('x!!');
+    expect(sent.type === 'save' && wholeOf(sent, { ...sampleProject(), baselineLabel: 'x' }).baselineLabel).toBe('x!!');
     expect(screen.getByTestId('dirty').textContent).toBe('true');
     confirm();
     expect(screen.getByTestId('dirty').textContent).toBe('false');
@@ -141,17 +142,17 @@ describe('store inside the extension', () => {
     const last = () => drafts()[drafts().length - 1];
     click('edit');
     act(() => { vi.advanceTimersByTime(1000); });
-    expect(last()).toMatchObject({ type: 'draft', project: { baselineLabel: 'x!' } });
+    expect(wholeOf(last(), { ...sampleProject(), baselineLabel: 'x' }).baselineLabel).toBe('x!');
     click('save');
-    expect(last()).toMatchObject({ project: { baselineLabel: 'x!' } });
+    expect(wholeOf(last(), { ...sampleProject(), baselineLabel: 'x' }).baselineLabel).toBe('x!');
     confirm();
     expect(last()).toMatchObject({ type: 'draft', base: 's1' });
-    expect(last()).not.toHaveProperty('project');
+    expect([last().project, last().set]).toEqual([undefined, undefined]);
     click('edit');
     act(() => { vi.advanceTimersByTime(1000); });
     click('discard');
     act(() => { vi.advanceTimersByTime(1000); });
-    expect(last()).not.toHaveProperty('project');
+    expect([last().project, last().set]).toEqual([undefined, undefined]);
   });
 
   it('puts back unsaved edits from a closed panel, still unsaved', async () => {
@@ -280,7 +281,8 @@ describe('store inside the extension', () => {
     expect(screen.getByTestId('next').textContent).toBe('9.9');
     expect(screen.getByTestId('notice').textContent).toMatch(/added to yours/);
     click('save');
-    expect(saves()[0]).toMatchObject({ base: 'r2', project: { baselineLabel: 'x!', nextRelease: '9.9' } });
+    expect(saves()[0]).toMatchObject({ base: 'r2' });
+    expect(wholeOf(saves()[0], { ...sampleProject(), baselineLabel: 'x', nextRelease: '9.9' })).toMatchObject({ baselineLabel: 'x!', nextRelease: '9.9' });
     confirm('r3');
     click('edit');
     click('undo');
@@ -300,7 +302,8 @@ describe('store inside the extension', () => {
     click('keep mine');
     expect(label()).toBe('x!');
     click('save');
-    expect(saves()[1]).toMatchObject({ base: 'r2', project: { baselineLabel: 'x!', baseline: '7', nextRelease: sampleProject().nextRelease + '+' } });
+    expect(saves()[1]).toMatchObject({ base: 'r2' });
+    expect(wholeOf(saves()[1], { ...sampleProject(), baselineLabel: 'theirs', baseline: '7' })).toMatchObject({ baselineLabel: 'x!', baseline: '7', nextRelease: sampleProject().nextRelease + '+' });
   });
 
   it('opens the form the side bar menu asks for: Add, Edit and Delete, each on its own screen', async () => {
