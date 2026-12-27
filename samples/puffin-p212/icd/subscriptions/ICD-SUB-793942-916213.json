@@ -1,0 +1,14 @@
+{
+  "place": 23,
+  "subscription": {
+    "id": "ICD-SUB-793942-916213",
+    "messageId": "ICD-MSG-793942",
+    "device": "ICD-DEV-916213",
+    "input": "ICD-IFC-992726-I1"
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:33:07.005Z",
+    "content": "ee20ab051ad2"
+  }
+}

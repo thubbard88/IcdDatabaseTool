@@ -1,0 +1,3 @@
+{ "signalBindings": [
+{ "id": "ICD-BND-822013", "device": "ICD-DEV-973594", "signalId": "ICD-SIG-884074", "frameId": "ICD-PHY-523598-F1", "path": "ac.lgcu_1.lgcu_1.wheel_speed", "type": "float32", "unit": "kt", "changed": { "by": "Example data", "at": "2026-12-26T22:39:04.178Z", "content": "f25e2a2d270e" } }
+] }

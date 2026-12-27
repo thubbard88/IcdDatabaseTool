@@ -1,0 +1,35 @@
+{
+  "place": 3,
+  "device": {
+    "id": "ICD-DEV-218058",
+    "name": "AHRS-1",
+    "title": "Attitude and heading reference, bought from Borealis Instruments",
+    "subsystemId": "navigation",
+    "diagram": {
+      "x": 160,
+      "y": 1140
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "A429-TX1",
+        "bus": "ICD-BUS-708863",
+        "portId": "A429-TX1"
+      },
+      {
+        "id": "P2",
+        "name": "A429-TX2",
+        "bus": "",
+        "portId": "A429-TX2"
+      }
+    ],
+    "code": "AHRS-1",
+    "interfaceRevision": "ICD-IFC-193125-R1",
+    "typeId": "ICD-LRU-295750"
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:18:11.567Z",
+    "content": "5bb2bf7260ae"
+  }
+}

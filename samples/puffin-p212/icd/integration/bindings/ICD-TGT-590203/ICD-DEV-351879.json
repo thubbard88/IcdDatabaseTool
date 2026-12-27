@@ -1,0 +1,7 @@
+{ "signalBindings": [
+{ "id": "ICD-BND-158876", "device": "ICD-DEV-351879", "discreteId": "ICD-DSC-778159", "path": "sil.epdu_1.generator_fail", "changed": { "by": "Example data", "at": "2026-12-26T22:45:53.292Z", "content": "a05a65f949a9" } },
+{ "id": "ICD-BND-218867", "device": "ICD-DEV-351879", "signalId": "ICD-SIG-573733", "frameId": "ICD-PHY-843382-F1", "path": "sil.epdu_1.epdu_1.generator_current_left", "type": "float32", "unit": "A", "changed": { "by": "Example data", "at": "2026-12-26T22:36:03.743Z", "content": "59c37633a585" } },
+{ "id": "ICD-BND-413504", "device": "ICD-DEV-351879", "signalId": "ICD-SIG-435185", "frameId": "ICD-PHY-843382-F1", "path": "sil.epdu_1.epdu_1.generator_current_right", "type": "float32", "unit": "A", "changed": { "by": "Example data", "at": "2026-12-26T22:36:03.743Z", "content": "8782297e2010" } },
+{ "id": "ICD-BND-610297", "device": "ICD-DEV-351879", "signalId": "ICD-SIG-728443", "frameId": "ICD-PHY-843382-F1", "path": "sil.epdu_1.epdu_1.bus_voltage", "type": "float32", "unit": "V", "changed": { "by": "Example data", "at": "2026-12-26T22:36:03.743Z", "content": "31dc708cae83" } },
+{ "id": "ICD-BND-901178", "device": "ICD-DEV-351879", "signalId": "ICD-SIG-576759", "frameId": "ICD-PHY-843382-F1", "path": "sil.epdu_1.epdu_1.battery_temperature", "type": "float32", "unit": "degC", "changed": { "by": "Example data", "at": "2026-12-26T22:36:03.743Z", "content": "a3963ef060dc" } }
+] }

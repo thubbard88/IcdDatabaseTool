@@ -1,0 +1,43 @@
+{
+  "place": 9,
+  "message": {
+    "id": "ICD-MSG-426251",
+    "definition": "ICD-DEF-350382-R1",
+    "publisher": "ICD-DEV-159047",
+    "output": "ICD-IFC-992726-O1",
+    "code": "PFD_1"
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:19:24.788Z",
+    "content": "c340b6e501fd"
+  },
+  "realizations": [
+    {
+      "place": 8,
+      "realization": {
+        "id": "ICD-PHY-565320",
+        "title": "",
+        "messageId": "ICD-MSG-426251",
+        "port": "P4",
+        "bus": "ICD-BUS-157932",
+        "frames": [
+          {
+            "id": "ICD-PHY-565320-F1",
+            "of": "ICD-DEF-350382-E1-F1"
+          },
+          {
+            "id": "ICD-PHY-565320-F2",
+            "of": "ICD-DEF-350382-E1-F2"
+          }
+        ],
+        "encodingId": "ICD-DEF-350382-E1"
+      },
+      "changed": {
+        "by": "Example data",
+        "at": "2026-12-26T22:19:24.788Z",
+        "content": "da2abf49dc0c"
+      }
+    }
+  ]
+}

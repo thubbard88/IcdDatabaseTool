@@ -14,6 +14,9 @@ const NEEDED = [
   'extension/package.json', 'extension/readme.md', 'extension/LICENSE.txt', 'extension/THIRD-PARTY-NOTICES.md', 'extension/dist/extension.js',
   'extension/dist/webview/assets/index.js', 'extension/dist/webview/assets/index.css',
   ...manifest.contributes.viewsContainers.activitybar.map((c) => 'extension/' + c.icon),
+  // The sample aircraft and the how-to pages: every file of them.
+  ...['samples/puffin-p212', 'docs/help'].filter((d) => fs.existsSync(path.join(root, d))).flatMap((d) => fs.readdirSync(path.join(root, d), { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile()).map((e) => 'extension/' + path.relative(root, path.join(e.parentPath, e.name)).split(path.sep).join('/'))),
 ];
 const ALLOWED = [/^extension\/changelog\.md$/, /^extension\/media\/[^/]+\.svg$/, /^extension\/dist\/webview\/index\.html$/, /^extension\/dist\/webview\/assets\/[^/]+\.(js|css|woff2)$/];
 

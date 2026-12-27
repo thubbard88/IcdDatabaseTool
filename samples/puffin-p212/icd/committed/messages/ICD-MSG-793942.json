@@ -1,0 +1,41 @@
+{
+  "place": 3,
+  "message": {
+    "id": "ICD-MSG-793942",
+    "definition": "ICD-DEF-377397-R1",
+    "publisher": "ICD-DEV-346919",
+    "output": "ICD-IFC-671311-O1",
+    "code": "ADU_R"
+  },
+  "realizations": [
+    {
+      "place": 3,
+      "realization": {
+        "id": "ICD-PHY-275585",
+        "title": "",
+        "messageId": "ICD-MSG-793942",
+        "port": "P1",
+        "bus": "ICD-BUS-970554",
+        "frames": [
+          {
+            "id": "ICD-PHY-275585-F1",
+            "of": "ICD-DEF-377397-E1-F1"
+          },
+          {
+            "id": "ICD-PHY-275585-F2",
+            "of": "ICD-DEF-377397-E1-F2"
+          },
+          {
+            "id": "ICD-PHY-275585-F3",
+            "of": "ICD-DEF-377397-E1-F3"
+          },
+          {
+            "id": "ICD-PHY-275585-F4",
+            "of": "ICD-DEF-377397-E1-F4"
+          }
+        ],
+        "encodingId": "ICD-DEF-377397-E1"
+      }
+    }
+  ]
+}

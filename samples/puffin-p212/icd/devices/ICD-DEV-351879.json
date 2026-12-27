@@ -1,0 +1,34 @@
+{
+  "place": 8,
+  "device": {
+    "id": "ICD-DEV-351879",
+    "name": "EPDU-1",
+    "title": "Electrical power distribution unit",
+    "subsystemId": "electrical",
+    "diagram": {
+      "x": 160,
+      "y": 2276
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "CAN1",
+        "bus": "ICD-BUS-983653",
+        "portId": "CAN1"
+      },
+      {
+        "id": "P2",
+        "name": "DISC OUT",
+        "bus": "ICD-BUS-260292"
+      }
+    ],
+    "code": "EPDU-1",
+    "interfaceRevision": "ICD-IFC-586761-R1",
+    "typeId": "ICD-LRU-607711"
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:25:17.858Z",
+    "content": "b6cdfb1c472f"
+  }
+}

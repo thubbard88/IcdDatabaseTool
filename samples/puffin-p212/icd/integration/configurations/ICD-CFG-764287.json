@@ -1,0 +1,17 @@
+{
+  "id": "ICD-CFG-764287",
+  "name": "HIL bench",
+  "default": "ICD-TGT-505528",
+  "lrus": {
+    "ICD-DEV-473691": "hardware",
+    "ICD-DEV-667679": "hardware",
+    "ICD-DEV-159047": "off",
+    "ICD-DEV-916213": "off",
+    "ICD-DEV-753514": "off"
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:42:48.763Z",
+    "content": "1a39180a8194"
+  }
+}

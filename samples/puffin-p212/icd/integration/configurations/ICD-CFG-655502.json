@@ -1,0 +1,14 @@
+{
+  "id": "ICD-CFG-655502",
+  "name": "Desktop SIL",
+  "default": "ICD-TGT-590203",
+  "lrus": {},
+  "observers": [
+    "ICD-TGT-558102"
+  ],
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:42:48.763Z",
+    "content": "45c22300fdcf"
+  }
+}

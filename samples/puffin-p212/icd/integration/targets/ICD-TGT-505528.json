@@ -1,0 +1,13 @@
+{
+  "id": "ICD-TGT-505528",
+  "key": "hil",
+  "name": "HIL",
+  "kind": "software",
+  "names": "target",
+  "place": 5,
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:33:07.005Z",
+    "content": "5c83cd85049c"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "place": 4,
+  "order": 1,
+  "of": "ICD-IFC-992726",
+  "revision": {
+    "id": "ICD-IFC-992726-R1",
+    "name": "PFD-9 Primary Flight Display",
+    "label": "1.0",
+    "state": "working",
+    "typeIds": [
+      "ICD-LRU-101170"
+    ],
+    "inputs": [
+      {
+        "id": "ICD-IFC-992726-I1",
+        "name": "Air data",
+        "ports": [
+          "A429-RX1"
+        ],
+        "accepts": [
+          "ICD-DEF-520289-R1"
+        ],
+        "required": true
+      },
+      {
+        "id": "ICD-IFC-992726-I2",
+        "name": "Attitude",
+        "ports": [
+          "A429-RX3"
+        ],
+        "accepts": [
+          "ICD-DEF-908499-R1"
+        ],
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "id": "ICD-IFC-992726-O1",
+        "definition": "ICD-DEF-350382-R1",
+        "ports": [
+          "A429-TX1"
+        ],
+        "configurable": [],
+        "encodings": [
+          "ICD-DEF-350382-E1"
+        ],
+        "required": true
+      }
+    ]
+  }
+}

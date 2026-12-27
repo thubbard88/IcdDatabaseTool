@@ -1,0 +1,13 @@
+{
+  "id": "ICD-TGT-558102",
+  "key": "ftr",
+  "name": "Flight test recorder",
+  "kind": "observer",
+  "names": "target",
+  "place": 7,
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:33:07.005Z",
+    "content": "884e7a2fcd4f"
+  }
+}

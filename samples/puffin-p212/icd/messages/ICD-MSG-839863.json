@@ -1,0 +1,36 @@
+{
+  "place": 15,
+  "message": {
+    "id": "ICD-MSG-839863",
+    "definition": "ICD-DEF-839863-R1",
+    "publisher": "ICD-DEV-973594"
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:24:31.423Z",
+    "content": "6b9329b762ee"
+  },
+  "realizations": [
+    {
+      "place": 14,
+      "realization": {
+        "id": "ICD-PHY-523598",
+        "title": "{ICD-BUS-420017} · frame ID 0x10 · 2 bytes · transmitted at 10 Hz · ICD-PHY-523598",
+        "messageId": "ICD-MSG-839863",
+        "bus": "ICD-BUS-420017",
+        "frames": [
+          {
+            "id": "ICD-PHY-523598-F1",
+            "of": "ICD-DEF-839863-E523598-F1"
+          }
+        ],
+        "encodingId": "ICD-DEF-839863-E523598"
+      },
+      "changed": {
+        "by": "Example data",
+        "at": "2026-12-26T22:24:31.423Z",
+        "content": "ae87bcc8efac"
+      }
+    }
+  ]
+}

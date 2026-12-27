@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { HowTo } from '../components/HowTo';
 import type { ScreenProps } from '../App';
 import { DescriptionList } from '../components/descriptions/DescriptionList';
 import { DescriptionPage, SECTIONS } from '../components/descriptions/DescriptionPage';
@@ -65,7 +66,7 @@ export function Descriptions({ target }: ScreenProps) {
         <div ref={page} tabIndex={-1} className="desc-main">
           {adding || !all.length ? (
             <div className="stack">
-              {!all.length && <div><StepOf step={1} /><h1>LRU descriptions</h1><p className="lede">What the specification of each LRU says, entered before anything is connected. No bus and no other LRU is needed.</p></div>}
+              {!all.length && <div><StepOf step={1} /><h1>LRU descriptions</h1><p className="lede">What the specification of each LRU says, entered before anything is connected. No bus and no other LRU is needed. <HowTo /></p></div>}
               {named && !all.length && <Gone target={target!} />}
               <Panel title={way ? WAY_LABEL[way] : 'Add a description'} note={way ? undefined : 'What each way brings and needs'}>
                 <div className="stack">

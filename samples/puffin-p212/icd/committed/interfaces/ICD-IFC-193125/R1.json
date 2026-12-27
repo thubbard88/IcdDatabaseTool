@@ -1,0 +1,29 @@
+{
+  "place": 3,
+  "order": 1,
+  "of": "ICD-IFC-193125",
+  "revision": {
+    "id": "ICD-IFC-193125-R1",
+    "name": "AH-3 Attitude Heading Reference",
+    "label": "1.0",
+    "state": "working",
+    "typeIds": [
+      "ICD-LRU-295750"
+    ],
+    "inputs": [],
+    "outputs": [
+      {
+        "id": "ICD-IFC-193125-O1",
+        "definition": "ICD-DEF-750978-R1",
+        "ports": [
+          "A429-TX1"
+        ],
+        "configurable": [],
+        "encodings": [
+          "ICD-DEF-750978-E1"
+        ],
+        "required": true
+      }
+    ]
+  }
+}

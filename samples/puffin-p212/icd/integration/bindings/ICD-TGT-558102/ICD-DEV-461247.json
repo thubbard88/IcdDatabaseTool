@@ -1,0 +1,7 @@
+{ "signalBindings": [
+{ "id": "ICD-BND-213360", "device": "ICD-DEV-461247", "signalId": "ICD-SIG-290698", "frameId": "ICD-PHY-375345-F1", "path": "FTR_ADUL_ALT", "type": "float32", "point": "wire", "sample": "update", "changed": { "by": "Example data", "at": "2026-12-26T22:41:29.244Z", "content": "7cc015c198bb" } },
+{ "id": "ICD-BND-239847", "device": "ICD-DEV-461247", "signalId": "ICD-SIG-290698", "frameId": "ICD-PHY-977224-F2", "path": "FTR_ADUL_ALT_429", "type": "float32", "point": "wire", "sample": "update", "changed": { "by": "Example data", "at": "2026-12-26T22:41:29.244Z", "content": "df304e51d921" } },
+{ "id": "ICD-BND-730467", "device": "ICD-DEV-461247", "signalId": "ICD-SIG-601160", "frameId": "ICD-PHY-375345-F1", "path": "FTR_ADUL_CAS", "type": "float32", "point": "wire", "sample": "update", "changed": { "by": "Example data", "at": "2026-12-26T22:41:29.244Z", "content": "abc5b1ac3798" } },
+{ "id": "ICD-BND-850310", "device": "ICD-DEV-461247", "signalId": "ICD-SIG-601160", "frameId": "ICD-PHY-977224-F1", "path": "FTR_ADUL_CAS_429", "type": "float32", "point": "wire", "sample": "update", "changed": { "by": "Example data", "at": "2026-12-26T22:41:29.244Z", "content": "1614b3133146" } },
+{ "id": "ICD-BND-932364", "device": "ICD-DEV-461247", "signalId": "ICD-SIG-597796", "frameId": "ICD-PHY-977224-F3", "path": "FTR_ADUL_VS", "type": "float32", "point": "wire", "sample": "update", "changed": { "by": "Example data", "at": "2026-12-26T22:41:29.244Z", "content": "04a1d3c8397d" } }
+] }

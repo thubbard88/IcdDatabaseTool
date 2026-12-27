@@ -1,0 +1,6 @@
+{ "signalBindings": [
+{ "id": "ICD-BND-281986", "device": "ICD-DEV-973594", "discreteId": "ICD-DSC-496532", "path": "sil.lgcu_1.wow_a", "changed": { "by": "Example data", "at": "2026-12-26T22:45:53.292Z", "content": "8478f2713da2" } },
+{ "id": "ICD-BND-463401", "device": "ICD-DEV-973594", "discreteId": "ICD-DSC-978872", "path": "sil.lgcu_1.wow_b", "changed": { "by": "Example data", "at": "2026-12-26T22:45:53.292Z", "content": "9da5712330a9" } },
+{ "id": "ICD-BND-483360", "device": "ICD-DEV-973594", "signalId": "ICD-SIG-884074", "frameId": "ICD-PHY-523598-F1", "path": "sil.lgcu_1.lgcu_1.wheel_speed", "type": "float32", "unit": "kt", "changed": { "by": "Example data", "at": "2026-12-26T22:36:03.743Z", "content": "748c7ee6ed5a" } },
+{ "id": "ICD-BND-593267", "device": "ICD-DEV-973594", "discreteId": "ICD-DSC-131695", "path": "sil.lgcu_1.gear_down_locked", "changed": { "by": "Example data", "at": "2026-12-26T22:45:53.292Z", "content": "ea7e739a2b8b" } }
+] }
