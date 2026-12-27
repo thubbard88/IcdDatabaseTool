@@ -390,6 +390,7 @@ describe('what the screens say', () => {
     expect(eventText({ ...e, action: 'right', to: 'bob', right: 'review', role: 'Safety', given: true })).toBe('Gave the right Approve: Safety to bob.');
     expect(eventText({ ...e, action: 'right', to: 'bob', right: 'edit', given: false })).toBe('Took the right Edit from bob.');
     expect(eventText({ ...e, action: 'settled', accounts: ['ann', 'bob'] })).toBe('Noted ann and bob for edits that nobody was noted for.');
+    expect(eventText({ ...e, action: 'confirmed', accounts: ['ann as anna', 'bob has no account'] })).toBe('Said as whom authors count: ann as anna and bob has no account.');
     expect(eventText({ ...e, action: 'policy', required: ['A', 'B'], selfApproval: false })).toBe('Set the rules: A and B to approve. Nobody can approve changes they wrote themselves.');
     expect(eventText({ ...e, action: 'decide', about: 'rule/x', accepted: false })).toBe('Took back that the warning rule/x is accepted.');
   });

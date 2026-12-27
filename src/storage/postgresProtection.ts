@@ -5,7 +5,7 @@ import { INTEGRATION_READS_1, INTEGRATION_READS_2, NAMES, READABLE, SHAPE_DATA, 
 import { ABOVE_3, GRANTS, GRANTS_3, MAY, OWNERS, RIGHTS_TABLE, ROLES, SET_POLICY, SET_RIGHT, SHUT_3 } from './protection/rolesAndRights';
 import { COMPARED, NOTHING_OF_OTHERS, PROBLEMS, PROBLEMS_3, RIGHTS_3, SHAPE, SHAPE_ALSO_3, STRUCTURE } from './protection/schemaGuards';
 import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, TALLY, TALLY_FIRST, WORKING, WROTE, WROTE_COUNTS, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS, VIEWS_3 } from './protection/workingCopy';
-import { COMMIT_WAITS_MOVED, MOVED, SERVER_COLUMN, SERVER_FIRST } from './protection/movedAccounts';
+import { COMMIT_OWNER, MOVED } from './protection/movedAccounts';
 import { type Verb } from './protection/common';
 import { SHAPES_1 } from './postgresShapes1';
 
@@ -154,11 +154,7 @@ ${SHUT_3}
 
 ${ABOVE_3}
 
-${SERVER_COLUMN}
-
 ${MOVED}
-
-${SERVER_FIRST}
 
 ${TALLY}
 
@@ -166,7 +162,7 @@ ${TALLY_FIRST}
 
 ${WROTE('create or replace', WROTE_INTEGRATION_2, WROTE_COUNTS)}
 
-${COMMIT('create or replace', COMMIT_WAITS_MOVED + COMMIT_WAITS)}
+${COMMIT('create or replace', COMMIT_WAITS, COMMIT_OWNER)}
 
 ${SHAPE('create or replace', SHAPE_ALSO_3, RIGHTS_3)}
 

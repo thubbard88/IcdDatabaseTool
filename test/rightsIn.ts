@@ -1,7 +1,7 @@
 import type { Server } from './postgresServer';
 
 /** What form 3 of the protection brings, for nobody but the protection itself. */
-const NEW_IN_3 = /^icd_governed\.(tally$|(above_by|faults|way|mark|tallied|unnoted|settle|here|moved|authors|strangers|confirm)\()/;
+const NEW_IN_3 = /^icd_governed\.(tally$|(above_by|faults|way|mark|tallied|unnoted|settle|recorded|authors|strangers|confirm)\()/;
 /**
  * The same without what form 3 of the protection makes in another way for the same rights: how a policy asks for the projects that are
  * closed, and what is new and belongs to its owner alone. A right of anybody else to one of these stays, so that it is seen. What is left is

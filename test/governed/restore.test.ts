@@ -13,7 +13,7 @@ import { codeOf, PEOPLE, setting, type Setting, type Who } from './setting';
 /** Backup and restore of a database with governed projects, with the commands and statements of docs/operations.md. */
 
 const [, backUp, backUpAccounts, , restoreBeside, restoreWhole, restoreAccounts] = commandsOn('operations.md', 'sh');
-const [WRITE_DOWN, WHO, WAITS, CONFIRM, LOOK, ...more] = commandsOn('operations.md', 'sql');
+const [WRITE_DOWN, WHO, WAITS, CONFIRM, SAY, LOOK, ...more] = commandsOn('operations.md', 'sql');
 
 it('every statement on the page is run here', () => {
   expect(more).toEqual([]);
@@ -75,8 +75,10 @@ describe.skipIf(!hasTools)('a governed project', () => {
     }
     return through;
   };
-  /** The statement of the page, for the accounts of this test. */
-  const confirm = (c: Connection, people: Who[]) => c.query(CONFIRM.replace('{"mia": "mia", "ann": "ann"}', JSON.stringify(Object.fromEntries(people.map((x) => [s.as(x), s.as(x)])))));
+  /** The statements of the page, for the accounts of this test. */
+  const confirm = (c: Connection, people: Who[]) => c.query(CONFIRM.replace(`'mia')`, `${people.map((x) => `'${s.as(x)}'`).join(', ')})`));
+  const say = async (c: Connection, people: Partial<Record<Who, string | null>>) => rows(c, SAY.replace('{"ann": "anna"}', JSON.stringify(Object.fromEntries(Object.entries(people).map(([k, v]) => [s.as(k), v && s.as(v)])))));
+  const waiting = async (c: Connection) => (await rows(c, WAITS)).filter((x) => x.project === project).map((x) => x.waits_for);
   const repo = (database: string, who: Who, path = project) => checked(postgresRepository(path, { user: s.as(who), connect: () => s.into(database, who) }));
 
   beforeAll(async () => {
@@ -141,7 +143,7 @@ describe.skipIf(!hasTools)('a governed project', () => {
       const [last] = await s.server.sql('select events::int as n, last_sum as sum from icd_governed.projects where project_id = $1', [p]);
       expect([await r.list('eve', 'verify', p, last.n, last.sum), await s.rows('eve', 'select icd_governed.verify($1, $2, $3)', [p, last.n, last.sum])]).toEqual([[`Event ${last.n} is not the one that was exported.`], []]);
 
-      await expect(confirm(r.admin, ['manager'])).rejects.toThrow('There is nothing to confirm');
+      await expect(say(r.admin, { ann: 'ann' })).rejects.toThrow('No project waits to know who this is');
       const event = written.find((x) => x.name === project)!;
       const look = LOOK.replaceAll('Demo', project).replace('14,', `${event.number},`).replace('the sum of event 14', String(event.sum)).split('\n');
       expect(look).toHaveLength(2);
@@ -199,14 +201,15 @@ describe.skipIf(!hasTools)('a governed project', () => {
       expect(await r.call('manager', 'set_right', p, s.as('ann'), 'edit', '', true, 'x')).toMatchObject({ ok: false });
       expect((await rows(r.admin, WHO)).filter((x) => x.project === project).map((x) => [x.account, x.is_there])).toEqual(['ann', 'bob', 'eve', 'manager', 'max', 'rita', 'rolf'].map((x) => [s.as(x), true]));
 
-      // Ann committed what is not released yet, and Bob edited since.
-      expect((await rows(r.admin, WAITS)).filter((x) => x.project === project).map((x) => x.waits_for)).toContainEqual(expect.stringContaining(`It has to name ${s.as('ann')}, ${s.as('bob')}, and the project manager.`));
-      await expect(confirm(r.admin, ['manager', 'ann', 'rita'])).rejects.toThrow(`not released yet: ${s.as('bob')}. Nothing was changed.`);
-      await confirm(r.admin, ['manager', 'ann', 'bob', 'rita']);
-      expect((await rows(r.admin, `select data ->> 'reason' as why from icd_governed.events where project_id = $1 and action = 'moved'`, [p])).map((x) => x.why)).toEqual([expect.stringContaining('Restored from the backup')]);
-      expect((await r.list('manager', 'problems', p)).sort()).toEqual(['eve', 'max', 'rolf'].map((x) => `The account ${s.as(x)} is not the one the right was given to.`));
+      await confirm(r.admin, ['manager', 'ann', 'rita']);
+      expect((await rows(r.admin, `select data ->> 'reason' as why from icd_governed.events where project_id = $1 and action = 'protected' order by number desc limit 1`, [p]))[0].why).toContain('Restored from the backup');
+      // Ann committed what is not released yet, and Bob edited since. Whoever has the name counts, and another account of the same person only when it is named.
+      expect(await waiting(r.admin)).toContainEqual(expect.stringContaining(`released yet are here: ${s.as('ann')}.`));
+      await expect(say(r.admin, { ann: null })).rejects.toThrow(`${s.as('ann')} (for ${s.as('ann')})`);
+      expect(await say(r.admin, { ann: 'ann', bob: 'bob' })).toEqual([{ project, authors_before: [s.as('ann'), s.as('bob')].sort().join(', '), authors_after: [s.as('ann'), s.as('bob')].sort().join(', ') }]);
+      expect((await r.list('manager', 'problems', p)).sort()).toEqual(['bob', 'eve', 'max', 'rolf'].map((x) => `The account ${s.as(x)} is not the one the right was given to.`));
       expect([await r.list('manager', 'verify', p), await r.list('manager', 'counting', p), await r.list('eve', 'may', p, 'read')]).toEqual([[], [], [false]]);
-      for (const [who, what, role] of [['rolf', 'review', 'Safety'], ['max', 'release', ''], ['eve', 'read', '']]) await ok(r.call('manager', 'set_right', p, s.as(who), what, role, true, 'The same person as before.'));
+      for (const [who, what, role] of [['bob', 'edit', ''], ['rolf', 'review', 'Safety'], ['max', 'release', ''], ['eve', 'read', '']]) await ok(r.call('manager', 'set_right', p, s.as(who), what, role, true, 'The same person as before.'));
       expect([await r.list('eve', 'problems', p), await rows(r.admin, WHO)]).toEqual([[], []]);
       // The approval of before does not count any more. An author is still known.
       expect(await r.release('max', '2.5')).toMatchObject({ ok: false, why: 'These approvals are missing: Systems, Safety.' });

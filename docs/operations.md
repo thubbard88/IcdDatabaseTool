@@ -184,17 +184,29 @@ where a.oid is distinct from r.login_id order by 1, 2, 3, 4;
 select p.name as project, f as waits_for from icd_workbench.projects p join icd_governed.projects g on g.project_id = p.id cross join lateral icd_governed.faults(p.id) f order by 1, 2;
 ```
 
-   A right belongs to the name and the internal number of an account. On another server every account has another number, so there the first lists all of them, and nobody sees a governed project. On the same server it lists accounts that were removed or made again since the backup. **Whoever only has the same name, or the same number, gets nothing.** If neither lists anything, go on with step 5.
+   A right belongs to the name and the internal number of an account. On another server every account has another number, so there the first lists all of them, and nobody sees a governed project. On the same server it lists accounts that were removed or made again since the backup. **Whoever only has the same name, or the same number, gets nothing.** If neither lists anything, go on with step 5. Do step 3 only when the first lists something, and step 4 only when the second names authors.
 
-3. On another server, say who is who. Give each account by its name as it was, with the name that the same person has here. For somebody who has no account any more, write `null` without quotes:
+3. Confirm the rights of the project managers, and record it. Name only accounts of which you know that they belong to the same person as before:
 
 ```sql
-select icd_governed.confirm('{"mia": "mia", "ann": "ann"}', 'Restored from the backup of 27 December 2026');
+begin;
+update icd_governed.rights r set login_id = a.oid from pg_catalog.pg_roles a
+  where a.rolname = r.login and r.login in ('mia');
+select (icd_governed.take(project_id)).events, icd_governed.record(project_id, 'protected', json_build_object('reason', 'Restored from the backup of 27 December 2026. Accounts confirmed: mia'))
+  from icd_governed.projects;
+commit;
 ```
 
-   Name at least the project manager of each project, and everybody whose work is not released yet: the second list of step 2 has their names, and the statement refuses while one is missing. Name only accounts of which you know whose they are. Whoever had another name before the move, or gets another one here, is named with both: `{"ann": "anna"}`. The authors of commits and edits follow, so nobody approves their own work under another name. Their rights count again, under the name that they have here. Each governed project gets an event with the names and the reason.
+   Then the project manager opens the project, **Details**, **Protection, rights and events**. For each other account they give its rights again, or take the old ones away. Until then nobody can approve or release, and the page names the accounts.
 
-4. The project manager opens the project, then **Details**, **Protection, rights and events**. For each account that you did not name, they give its rights again, or take the old ones away. Until then nobody can approve or release, and the page names the accounts.
+4. Say who the authors are. The server knows whoever wrote what is not released yet by a name and a number, and nobody approves their own work. Where it cannot be known who that is here, approvals and releases wait, and the second list of step 2 has the names. Saving, committing and reading go on. Give each of them with the name that the same person has here:
+
+```sql
+select * from icd_governed.confirm('{"ann": "anna"}', 'Restored from the backup of 27 December 2026');
+```
+
+   For somebody who has no account any more, write `null` without quotes: `{"ann": null}`. That is refused while an account has the name or the number: it counts as an author, so name it, or the account that the person has now. The statement only adds authors. Whoever has the recorded name or number goes on counting until the next release, also when that is somebody else. It changes no right. You see the authors before and after, and each project gets an event with the names and the reason.
+
 5. With the account of somebody who may read the project, not that of the administrator, look for faults. Put in the newest number and sum that you kept, also when they are from after the backup:
 
 ```sql
@@ -209,11 +221,11 @@ This is for form 3 of the protection. In a database of form 1 or 2, the line **t
 What to know:
 
 - **What was taken away after the backup is back**: rights, approvals, and the use of a label that a lost release had. The project manager compares the rights with what they should be.
-- **On another server, approvals from before no longer count** for the next release, also of accounts that you confirmed. They are given again. Releases, commits and events stay to the letter.
+- **On another server, approvals from before no longer count** for the next release, also of accounts whose rights were confirmed. They are given again. Releases, commits and events stay to the letter.
 - **While a restore runs** nobody can use the database. The rights are given at the very end, when everything that guards the records is there. So the same holds after a restore that stopped in the middle.
 - **In a database beside the one in use** the same accounts have the same rights, and could approve and release there. Let nobody else connect: `revoke connect on database icd_restored from public;`. Remove it when you are done. A right to connect that you gave or took for `icd` does not come along: `createdb` makes a database that every account can connect to.
 - **A governed project is not put back by itself.** **ICD Workbench: Copy Project** makes an ordinary copy of it. To go back, restore the whole database.
-- **A copy of all files of the server** (`pg_basebackup`) keeps the numbers of the accounts and the sum of the protection. There is nothing to confirm, but do step 5. After `pg_upgrade` the accounts have to be confirmed, as the server has another number of its own.
+- **A copy of all files of the server** (`pg_basebackup`) keeps the numbers of the accounts and the sum of the protection. There is nothing to confirm, but do step 5.
 
 ## Edits that are not saved
 

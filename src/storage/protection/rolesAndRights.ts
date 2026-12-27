@@ -107,10 +107,11 @@ const LEADS_PAST: Record<string, string> = {
   pg_read_all_data: 'can read every table, also where the server keeps passwords',
 };
 /**
- * Settings that switch off the triggers, open the tables of the server, or say what code it loads or runs, on PostgreSQL 16 to 18. Others that
+ * Settings that switch off the triggers, open the tables of the server, or say what code it loads or runs, on PostgreSQL 16 to 18, also as Debian builds it
+ * (extension_destdir). Others that
  * an administrator allows somebody to set do not matter here: test/governed/roles.test.ts goes through all that a server has.
  */
-export const SETTINGS = ['session_replication_role', 'allow_system_table_mods', 'session_preload_libraries', 'dynamic_library_path', 'extension_control_path', 'output_plugin_libraries',
+export const SETTINGS = ['session_replication_role', 'allow_system_table_mods', 'session_preload_libraries', 'dynamic_library_path', 'extension_control_path', 'extension_destdir', 'output_plugin_libraries',
   'plperl.on_plperl_init', 'plperl.on_plperlu_init', 'pltcl.start_proc', 'pltclu.start_proc'];
 /** Where the server keeps passwords, and values out of every table for its planner. */
 const KEPT_BY_SERVER = ['pg_authid', 'pg_shadow', 'pg_statistic', 'pg_statistic_ext_data'];
