@@ -149,7 +149,7 @@ describe('sharing', () => {
     expect(done.design.discreteLinks[5].receiverUse!.own).toEqual([{ field: 'Reads ground below', value: '1.3 V', reason: 'Older part' }]);
     expect(done.review!.lrus.map((x) => [x.name, x.changes, x.keeps])).toEqual([
       ['ADC-L', [], []], ['ADC-C', ['D2, Reads ground below: 1.2 V becomes 1.5 V.'], []], ['ADC-R', [], ['D2, Reads ground below: 1.3 V stays, and the description says 1.5 V. Older part']],
-      ['ADC-4', [], ['AN1, Errors › Offset: 0.05 V or mA (measured) stays, and the description says 0.01 V or mA (datasheet). Measured on this unit']],
+      ['ADC-4', [], ['AN1, Errors › Offset: 0.05 V (measured) stays, and the description says 0.01 V (datasheet). Measured on this unit']],
     ]);
     expect(hardwareFindings(done.design)).toEqual([]);
   });

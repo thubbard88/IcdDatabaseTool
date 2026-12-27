@@ -37,7 +37,7 @@ function Values({ part: p, name, open }: { part: Exclude<Part, { kind: 'connecto
   const wires = new Set(p.kind === 'discrete' ? p.wires.flatMap((w) => ['activeState', 'unpowered'].map((f) => `${w.id.slice(w.id.lastIndexOf('-') + 1)}.${f}`)) : []);
   const fields = [...new Set([...modes.flatMap((m) => [...m.values.keys()]), ...p.configurable])].filter((f) => !wires.has(f));
   const signal = p.kind === 'analog' ? p.modes.flatMap((m) => (m.scaling ? [m.scaling.signalId] : [])) : [];
-  if (!fields.length) return <p className="muted">It says no value yet.</p>;
+  if (!fields.length) return <p className="muted">No value is entered yet.</p>;
   return (
     <div className="scroll-x">
       <table className="t" aria-label={`Values of ${p.name}`} style={{ minWidth: 420 }}>
@@ -46,7 +46,7 @@ function Values({ part: p, name, open }: { part: Exclude<Part, { kind: 'connecto
           {fields.map((f) => (
             <tr key={f}>
               <th scope="row">{fieldText(p, f)}{f === 'scaling' && signal.length > 0 && <div className="muted">for {list([...new Set(signal)].map(name))}</div>}</th>
-              {modes.map((m) => <td key={m.id}>{said(valueText(p.kind, f, m.values.get(f), name))}</td>)}
+              {modes.map((m) => <td key={m.id}>{said(valueText(p.kind, f, m.values.get(f), name, m.values.get('quantity')))}</td>)}
               <td>{open(f)}</td>
             </tr>
           ))}
@@ -68,7 +68,7 @@ function Contacts({ part: p, name }: { part: Extract<Part, { kind: 'connector' }
             <tbody>{contacts.map(([c, x]) => <tr key={c}><th scope="row">{c}</th><td>{x.name || none}</td><td>{x.port ?? x.use ?? none}</td><td>{x.direction || none}</td></tr>)}</tbody>
           </table>
         </div>
-      ) : <p className="muted">It says nothing of its pins yet.</p>}
+      ) : <p className="muted">No pin is entered yet.</p>}
     </>
   );
 }

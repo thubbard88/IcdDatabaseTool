@@ -6,7 +6,7 @@ import { editInterface } from '../../../core/instances/revisions';
 import type { InterfaceRevision } from '../../../core/instances/types';
 import type { DeviceType } from '../../../core/model/types';
 import { list, plural } from '../../../core/routing';
-import { newPart, partWords, withoutPart } from '../../lib/hardware/part';
+import { besideName, newPart, withoutPart } from '../../lib/hardware/part';
 import type { InstanceView } from '../../lib/instances/view';
 import { leaving } from '../../lib/openEdits';
 import { Problems } from '../instances/Revisions';
@@ -60,7 +60,7 @@ export function HardwareData({ view, revision: r, type, onRevisions, onRevision 
   // The button that opened a form closes it.
   const edit = (part: Part) => (isOpen(part.kind, part.id) ? leaving(close, HARDWARE_EDIT, 'field') : start({ revision: r.id, what: 'part', part, n: (now?.what === 'part' ? now.n : 0) + 1 }));
   return (
-    <Panel title="Hardware data" note={`What each unit has the same, in ${r.label}: connectors, discretes and analog channels`}>
+    <Panel title="Hardware data" note={`What all units have in common, in ${r.label}: connectors, discretes and analog channels`}>
       <div className="stack">
         <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
         {!single ? <p>{r.name} {r.label} is for {plural(r.typeIds.length, 'LRU type')}. Only a description for exactly one LRU type can say what its hardware is.</p> : <>
@@ -69,12 +69,12 @@ export function HardwareData({ view, revision: r, type, onRevisions, onRevision 
             {installed > 0 && <Editing><button type="button" className="btn" title="Puts what installed LRUs have the same into the description" aria-expanded={now?.what === 'share'} onClick={() => (now?.what === 'share' ? leaving(close, HARDWARE_EDIT) : start({ revision: r.id, what: 'share' }))}>Share hardware data</button></Editing>}
             {draft && KINDS.map((k) => <Editing key={k.kind}><button type="button" className="btn" aria-expanded={isOpen(k.kind, '')} onClick={() => edit(newPart(k.kind))}>{k.add}</button></Editing>)}
           </div>
-          {ownData.length > 0 && now?.what !== 'share' && <p className="muted">{list(ownData.map((x) => x.name))} {ownData.length === 1 ? 'has its' : 'have their'} own data where the description has a part for it. That is no error.</p>}
+          {ownData.length > 0 && now?.what !== 'share' && <p className="muted">{list(ownData.map((x) => x.name))} {ownData.length === 1 ? 'does' : 'do'} not use all of it, and {ownData.length === 1 ? 'has' : 'have'} own entries instead. That is allowed.</p>}
           <Problems title="Nothing was changed" problems={failed} />
           {now?.what === 'share' && <ShareHardware view={view} revision={r} onCancel={close} onDone={(id, text) => { done(text); if (id !== r.id) onRevision(id); }} />}
           {now?.what === 'part' && <PartEditor key={now.n} view={view} revision={r} type={type} part={now.part} onDone={done} onCancel={close} />}
         </>}
-        {!parts.length && <p className="muted">It says nothing of its hardware yet. Each LRU has the values that were entered for it.</p>}
+        {!parts.length && <p className="muted">No hardware data is entered here yet. Each LRU has the values that were entered for it.</p>}
         {KINDS.map(({ kind, title }) => {
           const of = parts.filter((x) => x.part.kind === kind);
           return of.length > 0 && (
@@ -95,7 +95,7 @@ function One({ part: p, users, open: first, name, draft, editing, onEdit, onRemo
   const why = `hw-${p.id}-why`;
   return (
     <details className="hw-part" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary><strong>{p.name}</strong> <span className="muted">{partWords(p)}, {usedBy(users)}{own > 0 && `, ${plural(own, 'own value')}`}</span></summary>
+      <summary><strong>{p.name}</strong> <span className="muted">{besideName(p)}{usedBy(users)}{own > 0 && `, ${plural(own, 'own value')}`}</span></summary>
       {/* Drawn only when it is unfolded: a connector can have 128 pins. */}
       {open && (
         <div className="hw-body">

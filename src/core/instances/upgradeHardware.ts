@@ -176,9 +176,9 @@ export function hardwareChanges(before: InstanceDesign, after: InstanceDesign, d
       const [v, w] = [was.get(field), is.get(field)];
       if (same(v ?? '', w ?? '')) continue;
       const discrete = y.kind === 'discrete' ? (y.record as StoredLink).discretes.find((z) => field === `${z.id}.activeState` || field === `${z.id}.unpowered`)?.name : undefined;
-      add(labelOf(y.kind, field), (name) => `${valueText(y.kind, field, v, name)} becomes ${valueText(y.kind, field, w, name)}.`, discrete);
+      add(labelOf(y.kind, field), (name) => `${valueText(y.kind, field, v, name, was.get('quantity'))} becomes ${valueText(y.kind, field, w, name, is.get('quantity'))}.`, discrete);
     }
-    if (moved && part) for (const o of y.use!.own ?? []) add(labelOf(y.kind, o.field), (name) => `${valueText(y.kind, o.field, o.value, name)} stays, as it is set here. ${o.reason}`);
+    if (moved && part) for (const o of y.use!.own ?? []) add(labelOf(y.kind, o.field), (name) => `${valueText(y.kind, o.field, o.value, name, is.get('quantity'))} stays, as it is set here. ${o.reason}`);
   }
   return out;
 }

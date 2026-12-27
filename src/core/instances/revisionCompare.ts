@@ -97,7 +97,7 @@ function hardwareLines(d: InstanceDesign, a: InterfaceRevision, b: InterfaceRevi
     const turns = (what: string, p: string, q: string) => { if (p !== q) say(`${what} ${p} becomes ${q}.`); };
     if (x.name !== y.name) out.push(`${x.name} is renamed to ${y.name}.`);
     const values = (from: ReturnType<typeof fieldsOfPart>, to: typeof from, where: string) => {
-      for (const f of new Set([...(from?.keys() ?? []), ...(to?.keys() ?? [])])) if (!pinOfField(f) && !(y.kind === 'discrete' && WIRE_FIELD.test(f)) && canonical(from?.get(f) ?? '') !== canonical(to?.get(f) ?? '')) turns(`${where}${fieldText(y, f)}`, valueText(x.kind, f, from?.get(f), had), valueText(y.kind, f, to?.get(f), has));
+      for (const f of new Set([...(from?.keys() ?? []), ...(to?.keys() ?? [])])) if (!pinOfField(f) && !(y.kind === 'discrete' && WIRE_FIELD.test(f)) && canonical(from?.get(f) ?? '') !== canonical(to?.get(f) ?? '')) turns(`${where}${fieldText(y, f)}`, valueText(x.kind, f, from?.get(f), had, from?.get('quantity')), valueText(y.kind, f, to?.get(f), has, to?.get('quantity')));
     };
     if (x.kind === 'connector' && y.kind === 'connector') {
       turns('it is called', x.ref, y.ref);

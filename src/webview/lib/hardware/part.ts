@@ -18,6 +18,11 @@ type AnalogMode = SharedAnalog['modes'][number];
 /** "connector", "discrete output at D1". */
 export const partWords = (p: { kind: PartKind; side?: Side; port?: string }): string =>
   (p.kind === 'connector' ? 'connector' : `${p.kind} ${p.side === 'source' ? 'output' : 'input'}${p.port ? ` at ${p.port}` : ''}`);
+/** What stands beside the name of a part, without what the name says already: "Main connector" is not followed by "connector", nor "D1" by "at D1". */
+export function besideName(p: { name: string; kind: PartKind; side?: Side; port?: string }): string {
+  const words = partWords({ ...p, port: p.name === p.port ? undefined : p.port });
+  return p.name.toLowerCase().endsWith(words) ? '' : `${words}, `;
+}
 export const PROTOCOL = { discrete: 'Discrete', analog: 'Analog' } as const;
 export const FIRST_MODE = 'Usual';
 
