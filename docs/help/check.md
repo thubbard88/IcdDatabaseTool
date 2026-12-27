@@ -61,7 +61,7 @@ The warning leaves the open list. The reason is kept, and it is recorded in a re
 
 - **The result is "Unassessed".** Something is missing, so nobody can tell. This is not a pass. The page names what is missing, with a link to the place where you enter it. Most signals of the sample are like this: they have no specified delay and no end-to-end limit.
 - **An error does not go away.** Open the row again and read the problem. For a missing source, look first if the port is wired.
-- **"3 of 14 signals are not mapped to software."** This warning means the flight software. See [Name software variables](software-endpoints.md).
+- **"3 of 14 signals are not mapped to Flight software."** This warning is about Flight software only, also when SIL is full. Press **Open** to fill it. See [Name software variables](software-endpoints.md).
 
 [Analyses](../analysis.md) says how each number is calculated.
 

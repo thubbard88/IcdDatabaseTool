@@ -50,7 +50,7 @@ describe('sample project', () => {
     expect(f.devices).toEqual(['ADC-1', 'FCC-B', 'EICAS', 'DCU', 'SPT-L', 'PTA']);
   });
   it('FCC-A: 11 of 16 signals not mapped', () => {
-    expect(find(report, 'FCC-A')[0]).toMatchObject({ level: 'Warning', where: 'software', text: '11 of 16 signals are not mapped to software.' });
+    expect(find(report, 'FCC-A')[0]).toMatchObject({ level: 'Warning', where: 'software', text: '11 of 16 signals are not mapped to Flight software.' });
   });
   // Not the rate of every periodic signal: EICAS is only on A429-TX3, where no label carries [Air Data Valid].
   it('rules pass, for buses and for analog links', () => {
