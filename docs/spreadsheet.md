@@ -139,7 +139,7 @@ Two rows that differ about one signal, or an ID and a name that lead to two sign
 
 **A row that you leave out** needs a reason. The next workbook leaves it out by itself while the row says the same, wherever it stands in the sheet. If anything in it differs, it comes back as new.
 
-The first save of a project with such a draft asks, as earlier versions of the workbench cannot open the project after it. A project without one stays as it is.
+The first save of a project with such a draft asks, as earlier versions of the workbench cannot open the project after it. A project without one stays as it is. A [governed project](database.md#make-a-project-governed) does not take such a draft yet: the save is refused, and nothing is written.
 
 **Make draft revision** makes a new revision of the description and of the messages that differ, as one edit. Released revisions and installed LRUs stay as they are. Then press **Upgrade LRUs to** the draft and tick the LRUs that move. If another port sends the same message, it changes there too, and the review says so.
 
