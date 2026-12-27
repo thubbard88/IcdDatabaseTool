@@ -334,10 +334,14 @@ Each package can be merged alone. The tests named come first.
 
 **The test over all of it** (`releaseAgreement.test.ts`, begun in package 4): one candidate, three presets, and the same keys and result from the core, the tool, the screen and the checker.
 
-## 6. For the owner
+## 6. Decided by the owner
 
-1. **The table of presets.** *Advice: as above.* The hard line is `estimated: block` in `controlled`: a project with one estimated critical path cannot be released until it is measured or bounded, whoever accepts it.
-2. **Does the administrator of the database name the checker, and not the project manager?** *Advice: yes.* It is one more step for the IT department. Without it, a project manager alone could make evidence, and nobody would see it.
-3. **No release while the checker is away, but by changing the policy?** *Advice: yes.* A button for emergencies would be used, and the change of the policy does the same in the open.
-4. **What is a required binding?** *Advice: flight software variables only, and only at an LRU that has some*, as the check `unmapped` does. An LRU without any is listed and does not block. Names for simulation, SIL, HIL and recorders are beside the ICD and in no checksum, so a release cannot vouch for them.
-5. **Does a change of the policy also cancel the approvals in projects that are not governed?** *Advice: yes, once they have a policy*, so that the rule is the same everywhere.
+On 27 December 2026 the owner accepted the advice on all five points:
+
+1. **The table of presets** is as above. `estimated` is `block` in `controlled`: a project with one estimated critical path cannot be released until it is measured or bounded, whoever accepts it.
+2. **The administrator of the database names the checker**, and not the project manager.
+3. **No release while the checker is away**, but by changing the policy, which is recorded. There is no button for emergencies.
+4. **A required binding** is a flight software variable, and only at an LRU that has some, as in the check `unmapped`. An LRU without any is listed and does not block. Names for simulation, SIL, HIL and recorders are beside the ICD and in no checksum, so a release cannot vouch for them.
+5. **A change of the policy also cancels the approvals in projects that are not governed**, once they have a policy.
+
+Still open: whether taking out a whole signal, LRU or bus that has a limit needs a reason in `controlled`. Until that is answered it is only reported, as section 2 says.
