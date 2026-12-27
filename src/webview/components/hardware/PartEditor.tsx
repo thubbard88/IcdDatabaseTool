@@ -15,10 +15,10 @@ import type { InstanceView } from '../../lib/instances/view';
 import { applied, leaving } from '../../lib/openEdits';
 import { Field } from '../descriptions/Field';
 import { Problems } from '../instances/Revisions';
-import { SharedEdit } from '../instances/SharedEdit';
+import { changeAll, SharedEdit } from '../instances/SharedEdit';
 import { Editing } from '../readOnly/Editing';
 import { ChipGroup } from '../ui';
-import { useChanged, useUnapplied } from '../Unapplied';
+import { useUnapplied } from '../Unapplied';
 import { AnalogMode } from './AnalogMode';
 import './hardware.css';
 
@@ -48,7 +48,9 @@ export function PartEditor({ view, revision: r, type, part: first, allow, onDone
   const box = useRef<HTMLDivElement>(null);
   const isNew = !first.id;
   const title = isNew ? `Add ${first.kind === 'connector' ? 'a connector' : first.kind === 'discrete' ? 'a discrete end' : 'an analog end'}` : `Edit ${first.name}`;
-  useUnapplied('description/hardware', title, useChanged(p), onCancel);
+  // What came with the link is not stored either, so it is compared with the part as it is stored.
+  const [stored] = useState(() => JSON.stringify(first));
+  useUnapplied('description/hardware', title, JSON.stringify(p) !== stored, onCancel);
   useEffect(() => {
     const to = box.current?.querySelector<HTMLElement>(allow ? '[data-allow]' : 'input, select');
     if (allow) to?.scrollIntoView?.({ block: 'center' });
@@ -108,7 +110,7 @@ export function PartEditor({ view, revision: r, type, part: first, allow, onDone
             </fieldset>
           )}
           {p.kind === 'discrete' && <Wires view={view} part={p} connectors={connectors} problems={problems} onChange={change} />}
-          <Open part={p} asked={asked} arrived={!!allow} connectors={connectors.map((c) => c.ref)} onChange={change} />
+          <Open part={p} asked={asked} arrived={!!allow} then={hardwareUsers(d, r.id).parts.some((x) => x.part.id === p.id && x.users.length) ? `, then ${changeAll(d, [r.id])}. Then` : ', then'} connectors={connectors.map((c) => c.ref)} onChange={change} />
         </Editing>
         <Problems title="Nothing was changed" problems={failed} />
         {Object.keys(problems).length > 0 && <p role="status" className="error">Not applied yet. Mend what is marked: {[...new Set(Object.values(problems))].join(' ')}</p>}
@@ -280,7 +282,7 @@ function Wires({ view, part: p, connectors, problems, onChange }: Props<'discret
 }
 
 /** Which fields an LRU may set for itself. Few are chosen of many, so those that are not chosen are in a list to choose from. */
-function Open({ part: p, asked, arrived, connectors, onChange }: { part: Part; asked: string[]; /** A link led to this list. */ arrived: boolean; connectors: string[]; onChange: (p: Part) => void }) {
+function Open({ part: p, asked, arrived, then, connectors, onChange }: { part: Part; asked: string[]; /** A link led to this list. */ arrived: boolean; /** What follows Apply before the way back. */ then: string; connectors: string[]; onChange: (p: Part) => void }) {
   const chooser = useRef<HTMLSelectElement>(null);
   const more = openable(p, connectors).filter((f) => !p.configurable.includes(f));
   const added = asked.filter((f) => p.configurable.includes(f)).map((f) => fieldText(p, f));
@@ -288,7 +290,7 @@ function Open({ part: p, asked, arrived, connectors, onChange }: { part: Part; a
     <fieldset className="hw-set">
       <legend>Each LRU may set its own</legend>
       <p className="muted">An LRU can have another value only of a field that is here, and has to say why.</p>
-      {arrived && <p data-allow tabIndex={-1} className={added.length ? 'warn' : 'muted'}>{added.length ? `${list(added)} ${added.length === 1 ? 'is' : 'are'} added here and not stored yet. Choose Apply, then go back.` : 'Choose here what each LRU may set.'}</p>}
+      {arrived && <p data-allow tabIndex={-1} className={added.length ? 'warn' : 'muted'}>{added.length ? `${list(added)} ${added.length === 1 ? 'is' : 'are'} added here and not stored yet. Choose Apply${then} go back.` : 'Choose here what each LRU may set.'}</p>}
       <div className="row">
         {p.configurable.map((f) => (
           <span key={f} className="row inst-accepts">{fieldText(p, f)}<button type="button" className="btn inst-small" aria-label={`No LRU may set ${fieldText(p, f)}`} onClick={() => { onChange({ ...p, configurable: p.configurable.filter((x) => x !== f) }); chooser.current?.focus(); }}>Remove</button></span>

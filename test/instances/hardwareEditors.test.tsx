@@ -141,7 +141,7 @@ describe('a value of the description', () => {
     fireEvent.click(main().getAllByRole('link', { name: 'ADC-500 air data 1.2' }).at(-1)!);
     expect(question()).toBeNull();
     expect(currentRoute()).toMatchObject({ screen: 'descriptions', target: { tab: 'ports' } });
-    expect(document.activeElement!.textContent).toBe(`${text} is added here and not stored yet. Choose Apply, then go back.`);
+    expect(document.activeElement!.textContent).toBe(`${text} is added here and not stored yet. Choose Apply, then Change all 3. Then go back.`);
     press('Apply');
     await waitFor(() => expect(button('Change all 3').disabled).toBe(false));
     press('Change all 3');
@@ -167,6 +167,24 @@ describe('a value of the description', () => {
     press('[ADC 0 VALID]');
     press('[ADC 1 VALID]');
     expect(main().queryByRole('form', { name: /^Output/ })).toBeNull();
+  });
+
+  it('is not lost without a word on the way back (review 2, point C)', async () => {
+    open(DISCRETE);
+    press('[ADC 1 VALID]');
+    press('Switch to ground: change output of ADC-C');
+    fireEvent.change(form('Output of ADC-C').getByLabelText('Output'), { target: { value: 'Relay' } });
+    fireEvent.click(main().getAllByRole('link', { name: 'ADC-500 air data 1.2' }).at(-1)!);
+    const back = () => fireEvent.click(screen.getByRole('button', { name: 'Back to Discretes' }));
+    back();
+    fireEvent.click(within(question()!).getByRole('button', { name: 'Keep editing' }));
+    // The same while the change is shown and not made.
+    press('Apply');
+    await waitFor(() => expect(button('Change all 3').disabled).toBe(false));
+    back();
+    fireEvent.click(within(question()!).getByRole('button', { name: 'Discard the edits' }));
+    expect(currentRoute()).toMatchObject({ screen: 'discretes' });
+    expect(store.edits).toBe(0);
   });
 
   it('opens the pin again whose value was being changed', async () => {
