@@ -94,7 +94,11 @@ describe('the screen', () => {
 
   it('accepts one with a reason, and takes it back', async () => {
     render(<ProjectProvider initial={less}><Baselines /></ProjectProvider>);
-    fireEvent.click(screen.getByRole('button', { name: 'Accept with a reason: GPS velocity, 100 ms → no limit' }));
+    const ask = screen.getByRole('button', { name: 'Accept with a reason: GPS velocity, 100 ms → no limit' });
+    ask.focus();
+    fireEvent.click(ask);
+    // The button goes, and the keyboard is in the first field of the form.
+    expect(document.activeElement).toBe(screen.getByLabelText('Reason for accepting GPS velocity'));
     fireEvent.change(screen.getByLabelText('Reason for accepting GPS velocity'), { target: { value: 'Shown on the ground only' } });
     fireEvent.change(screen.getByLabelText('Accepted by'), { target: { value: 'Reviewer' } });
     fireEvent.click(screen.getByRole('button', { name: 'Accept' }));

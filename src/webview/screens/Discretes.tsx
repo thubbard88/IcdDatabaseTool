@@ -167,7 +167,7 @@ export function Discretes({ param }: ScreenProps) {
                         <th scope="col" style={{ width: '34%' }}>Condition</th>
                         <th scope="col" style={{ width: '18%' }}>Wire</th>
                         <th scope="col" style={{ width: '20%' }}>{link.to} reads</th>
-                        <th scope="col" style={{ width: '28%' }}>Safe?</th>
+                        <th scope="col" style={{ width: '28%' }}>Acceptable?</th>
                       </tr>
                     </thead>
                     <tbody>

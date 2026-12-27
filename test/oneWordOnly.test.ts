@@ -35,10 +35,6 @@ const GONE: [word: string, found: RegExp, instead: string][] = [
   ['output of an LRU', /\b(no|an|this|the) outputs?\b(?! (buffer|limit|of this model|impedance|filter))|\boutputs? of (a|the|its) description\b/i, 'what an LRU sends'],
 ];
 
-/** The words given up with review point 9, and the files that another branch changes at the same time. Take this out once they use them. */
-const LATER = new Set(['publisher', 'listener', 'subscription', 'needed value', 'output of an LRU']);
-const NOT_YET = /^src\/(webview\/(components\/(descriptions|hardware|supplier|upgradeLrus|prepareRelease|governed|policy|discreteEditor|analog)|components\/instances\/(InterfaceEditor|Interfaces|Revisions|Upgrade\w*|Touched)|components\/DiscreteEditor|screens\/(Descriptions|Changes|Baselines))|core\/instances\/(interfaceEdit|revisions))/;
-
 /** Whole files that are not for reading on a screen, or whose words are a format. */
 const FILES: [path: RegExp, why: string][] = [
   [/^src\/core\/report\//, 'The latency report: scripts may read the CSV, and the PDF defines its words.'],
@@ -69,6 +65,8 @@ const KEPT: [word: string, file: string, part: string | RegExp, why: string][] =
   ['output of an LRU', 'src/core/analogEdit.ts', 'the output can drive', ELECTRIC],
   ['output of an LRU', 'src/core/discreteEdit.ts', 'the output does', ELECTRIC],
   ['output of an LRU', 'src/core/fieldWords.ts', 'An output', ELECTRIC],
+  ['output of an LRU', 'src/webview/components/analog/AnalogPanels.tsx', 'the output can drive', ELECTRIC],
+  ['output of an LRU', 'src/webview/components/hardware/PartEditor.tsx', 'An output', ELECTRIC],
   ['output of an LRU', 'src/core/sampling.ts', 'so the output runs', CALCULATION],
   ['publisher', 'src/core/simulation/gaps.ts', /publisher|publishes/, 'A text of the simulation export, a file that other programs read.'],
   ['subscription', 'src/core/softwareCsv.ts', 'column subscription', 'The name of a column of the file.'],
@@ -210,7 +208,7 @@ it('uses one word for each thing', () => {
     ...titles.map((t): [string, string] => ['package.json', t]),
   ];
   const used = new Set<number>();
-  const wrong = all.flatMap(([file, text]) => GONE.filter(([word, found]) => found.test(text) && !(LATER.has(word) && NOT_YET.test(file))).flatMap(([word, , instead]) => {
+  const wrong = all.flatMap(([file, text]) => GONE.filter(([word, found]) => found.test(text)).flatMap(([word, , instead]) => {
     const at = KEPT.findIndex(([of, path, part]) => of === word && (!path || path === file) && (typeof part === 'string' ? text.includes(part) : part.test(text)));
     if (at >= 0) { used.add(at); return []; }
     return [`${file}: "${text}" says ${word}; say ${instead}`];

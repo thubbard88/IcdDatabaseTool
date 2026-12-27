@@ -3,8 +3,8 @@ import type { ScreenProps } from '../App';
 import { Compare } from '../components/health/Compare';
 import { VerdictWord } from '../components/VerdictWord';
 import { Page, PageHead, Panel } from '../components/ui';
-import { blockedText, blockersOf } from '../../core/baselines';
-import { checkAside } from '../../core/governed';
+import { blockedText } from '../../core/blockers';
+import { releaseNow } from '../../core/releaseNow';
 import { labelOf } from '../../core/commits';
 import { type Health as Counted, type HealthItem, type HealthRow } from '../../core/health';
 import { beginFix } from '../lib/fixLatencySession';
@@ -32,9 +32,8 @@ export function Health({ param, target }: ScreenProps) {
   const { state, results } = useAnalysis();
   const health = useMemo(() => results && healthNow(results.project), [results]);
   const { governed } = source;
-  const blockers = useMemo(() => results && blockersOf(results.project, saved, { recheck: checkAside(governed) }), [results, saved, !!governed?.check]);
-  // What the server has against a release besides, in its own words.
-  const unchecked = governed?.check?.says;
+  // Counted and worded as on Baselines and in a prepared release.
+  const blockers = useMemo(() => results && releaseNow(results.project, saved, governed).blockers, [results, saved, governed]);
 
   const row = health?.rows.find((r) => r.id === param);
   const verdict = isVerdict(target?.verdict) ? target.verdict : undefined;
@@ -67,7 +66,7 @@ export function Health({ param, target }: ScreenProps) {
           {blockers && (
             <div className="stat">
               <span className="label">Release</span>
-              <span className={`value ${blockers.length || unchecked ? 'error' : 'ok'}`}>{blockers.length ? blockedText(blockers) : unchecked || 'Nothing blocks it'}</span>
+              <span className={`value ${blockers.length ? 'error' : 'ok'}`}>{blockedText(blockers) ?? 'Nothing blocks it'}</span>
               <Go to="baselines">Open Baselines</Go>
             </div>
           )}

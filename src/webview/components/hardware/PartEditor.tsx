@@ -174,7 +174,7 @@ export function PinBoxes({ label, pin, ports, onChange, wrap }: { label: string;
         </select>, 'Port or use')}
       {wrap(
         <select aria-label={`Direction of ${label}`} value={pin.direction} onChange={(e) => onChange({ ...pin, direction: e.target.value })}>
-          <option value="">Not set</option>
+          <option value="">Not stated</option>
           {[...new Set([...DIRECTIONS, ...(pin.direction ? [pin.direction] : [])])].map((x) => <option key={x} value={x}>{x}</option>)}
         </select>, 'Direction')}
     </>
