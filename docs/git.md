@@ -83,7 +83,7 @@ git add -A
 
 A definition that other LRUs send as well has more than one message, each with its own file. Definitions that are named by a description stay when their last message goes. An LRU, a bus or a signal is one record, and Git stops at it. What pointed to it, such as the bus of a port, was emptied by the other branch: enter it again, or take that file from the branch that edited as well.
 
-On one shared folder or a database there is nothing to settle by hand: the workbench asks once, and the answer brings back all of it or removes all of it.
+On one shared folder or a database there is nothing to settle by hand: the workbench asks once. The question says what comes back or goes, and the answer brings back all of it or removes all of it.
 
 ## Software endpoints and signal bindings
 

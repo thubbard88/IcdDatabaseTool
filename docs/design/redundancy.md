@@ -61,7 +61,7 @@ The last one is the reason for the main rule: **a delivery belongs to one instan
 
 ### New numbers when two people work on branches
 
-Today a new record gets the highest number plus one. Two people on two branches then both make an `ICD-DEV-0090`, for two different LRUs. **No way of splitting files helps against that.** Both files have one name, and every reference to it is ambiguous. In one shared folder `newIds.ts` moves one of the two, and `newSignalIds.ts` does the same for signals and messages (#388), but Git cannot.
+Today a new record gets the highest number plus one. Two people on two branches then both make an `ICD-DEV-0090`, for two different LRUs. **No way of splitting files helps against that.** Both files have one name, and every reference to it is ambiguous. In one shared folder `newIds.ts` moves one of the two, and `newSignalIds.ts` does the same for signals, messages, descriptions and LRU types (#388), but Git cannot.
 
 **Decided:** every new record gets a free random number of six digits, such as `ICD-DEV-482137`. That holds for signals and buses too. IDs that exist stay. The numbers are built with format 3 (#53). If two people each add 10 records of one kind, the chance that a number is given twice is about 1 in 9,000. With 100 each it is about 1 in 90. If it happens, Git reports it for devices, instances and definitions, because it is one file. For the others the check for repeated IDs does.
 
@@ -531,7 +531,7 @@ The list comes from searching the code for every use of roles, publishers, subsc
 | `storage/jsonFiles.ts`, `jsonRepository.ts`, `checked.ts`, `storable.ts`, `validate.ts`, `names.ts`, `migrate.ts`, `oldNames.ts` | Folders of records, format, shapes, references, names |
 | `storage/postgresTables.ts`, `postgresRows.ts`, `postgresRepository.ts`, `copyProject.ts`° | Tables and views |
 | `core/diff.ts`, `changes.ts`, `commits.ts`, `baselines.ts`, `approvals.ts`° | New collections, keys, `Rewind`, `sumsOf`. Differences of a shared definition say which LRUs they are for (`changeWords.ts`) |
-| `core/usedIds.ts`, `newIds.ts`, `rename.ts`, `currentName.ts`, `people.ts`, `storage/peopleFile.ts`° | New kinds of ID, new numbers, marks and names. `newIds.ts` moves devices and buses, `newSignalIds.ts` signals and messages |
+| `core/usedIds.ts`, `newIds.ts`, `rename.ts`, `currentName.ts`, `people.ts`, `storage/peopleFile.ts`° | New kinds of ID, new numbers, marks and names. `newIds.ts` moves devices and buses, `newSignalIds.ts` signals, messages, descriptions and LRU types |
 
 **Readers of `roles`**, which ask the functions instead: `extension/sidebarTree.ts`, `screens/Routing.tsx`, `screens/Signals.tsx`, and in `lib/` `addMessage`, `addSignal`, `addSignalReview`, `deviceCatalogue`, `deviceEdit`, `editMessage`, `fixLatency`, `flows`, `impact`, `lookup`, `ports`, `requirements`, `roleEdit`, `routing`, `signalCatalogue`, `suggestMappings`, `timingCandidate`, `usedIds`.
 

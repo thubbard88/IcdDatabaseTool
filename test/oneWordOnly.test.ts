@@ -134,6 +134,7 @@ const KEPT: [word: string, file: string, part: string | RegExp, why: string][] =
   ['input', 'src/core/stored/validate.ts', 'input of ', CODE],
   ['input', 'src/core/codec/python.ts', 'help hex id input', CODE],
   ['input', 'src/core/between/plan.ts', 'input gone', CODE],
+  ['input', 'src/core/instances/mend.ts', 'input gone', CODE],
   ['input', 'src/core/instances/settle.ts', 'input gone', CODE],
   ['input', 'src/core/instances/findings.ts', '/no input', CODE],
   ['input', 'src/core/simulation/gaps.ts', 'an input that reads nothing', 'A text of the simulation export, a file that other programs read.'],

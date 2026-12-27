@@ -167,7 +167,7 @@ Nobody's work is overwritten without their knowing.
 1. Ann and Bob both have the project open. Ann saves.
 2. Bob's workbench looks for changes every five seconds. If Bob has no unsaved edits, it shows Ann's version. If he has, the two are combined.
 3. If Bob saves before that, the save is refused, nothing is written, and the two are combined in the same way.
-4. Where they changed different things, Bob is told, and saves again. Where both changed the same value, Bob sees both side by side and chooses. Commits of both are kept.
+4. Where they changed different things, Bob is told, and saves again. Where both changed the same value, Bob sees both side by side and chooses. Commits of both are kept. Where Bob's commit now holds something else than he committed, or something refers to a record that Ann removed, a note names it.
 
 The same holds for [software endpoints, signal bindings and configurations](data-format.md#integration): two people who change different bindings only save again, and where both changed one binding, it is named and Bob chooses.
 
