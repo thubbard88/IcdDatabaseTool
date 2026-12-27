@@ -1,4 +1,5 @@
 import type { Project } from '../../../core/model/types';
+import type { Released } from '../../../core/editSignals';
 import { definitionChanges } from '../../../core/instances/sharedChange';
 import { reachOf } from '../../../core/instances/preview';
 import { deviceName } from '../../../core/instances/values';
@@ -11,6 +12,8 @@ export interface PlanCell {
   column: string;
   before: string;
   after: string;
+  /** Behind both values, so that nobody has to guess it. */
+  unit?: string;
   /** Why the value cannot be taken. */
   problem?: string;
 }
@@ -25,20 +28,22 @@ export interface PlanRow {
   /** A filter hides it. */
   hidden?: boolean;
 }
-export interface SharedRevision { name: string; lrus: string[] }
+export interface SharedRevision { id: string; name: string; lrus: string[] }
 export interface Plan {
   /** After the edit. The same as before while anything is invalid or nothing changes. */
   project: Project;
   rows: PlanRow[];
   /** What of the entry has no place, so that nothing is dropped without a word. */
   notes: string[];
+  /** Released messages that hold some of the signals, with where the change can go instead. */
+  released?: Released;
 }
 
 export type RowState = 'invalid' | 'readOnly' | 'change' | 'same';
 export const stateOf = (r: PlanRow): RowState => (r.readOnly ? 'readOnly' : r.cells.some((c) => c.problem) ? 'invalid' : r.cells.some((c) => c.after !== c.before) ? 'change' : 'same');
-const ORDER: RowState[] = ['invalid', 'readOnly', 'change', 'same'];
+const ORDER: RowState[] = ['invalid', 'change', 'readOnly', 'same'];
 
-/** The rows as the preview lists them, with what stops the edit first, and how many there are of each. */
+/** The rows as the preview lists them, with what stops the edit first and then what is written, and how many there are of each. */
 export function sorted(rows: PlanRow[]): { rows: PlanRow[]; count: Record<RowState, number>; keys: Record<RowState, string[]> } {
   const by: Record<RowState, PlanRow[]> = { invalid: [], readOnly: [], change: [], same: [] };
   for (const r of rows) by[stateOf(r)].push(r);
@@ -50,5 +55,5 @@ export function sorted(rows: PlanRow[]): { rows: PlanRow[]; count: Record<RowSta
 export function sharedRevisions(before: Project, after: Project): SharedRevision[] {
   if (before === after) return [];
   const was = designOfStored(keptToShow(before));
-  return definitionChanges(was, designOfStored(keptToShow(after))).shared.map(({ before: r }) => ({ name: `${r.name} ${r.label}`, lrus: reachOf(was, r.id).installations.map((id) => deviceName(was, id)) }));
+  return definitionChanges(was, designOfStored(keptToShow(after))).shared.map(({ before: r }) => ({ id: r.id, name: `${r.name} ${r.label}`, lrus: reachOf(was, r.id).installations.map((id) => deviceName(was, id)) }));
 }

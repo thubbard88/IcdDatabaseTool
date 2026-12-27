@@ -1,13 +1,17 @@
 import type { Project, Signal } from './model/types';
 import { sortFindings } from './dispositions';
 import type { CheckReport } from './checks';
-import { attentionOf, changed, changeProblems, fixedFor, formOf, replaceSignals } from './editSignal';
+import { attentionOf, changed, changeProblems, fixedFor, formOf, replaceSignals, successorsOf, withSuccessors } from './editSignal';
+import { editRecords } from './editRecords';
 import { same } from './diff';
-import { definitionChanges } from './instances/sharedChange';
+import { definitionChanges, intoNewRevisions, intoWorking, inWork, type DefinitionChange } from './instances/sharedChange';
+import { nextLabel } from './instances/labels';
+import type { InstanceDesign } from './instances/types';
+import { idSource } from './usedIds';
 import { releasedChange } from './instances/edit';
 import { isNumeric, type Problems, type SignalForm } from './newSignal';
 import { signalById } from './routing';
-import { recordsBehind } from './stored/records';
+import { designOfStored, keptToShow, recordsBehind } from './stored/records';
 
 /**
  * Changing values of several signals as one edit (issue 411). Each follows the rule of its own page: edited in place, or
@@ -32,15 +36,61 @@ export interface SignalOutcome {
   newId?: string;
   /** Why the signal cannot be changed, whatever the values are. */
   closed?: string;
+  /** The revisions that have the new signal, "AirData_Status 1.3". The old one stays in use elsewhere. */
+  into?: string[];
   /** What is wrong with the values, by column. */
   problems?: Problems;
+}
+
+/** Where the change of a signal that a released message has can go: into the revision that is in work, or into a new one. */
+export type Into = 'work' | 'new';
+export interface Released {
+  /** The released revisions, "AirData_Status 1.2". */
+  names: string[];
+  /** The signals that they hold. */
+  ids: string[];
+  /** The revisions in work that can take it. Absent where one of them has none. */
+  work?: string[];
+  /** The new revisions. */
+  fresh: string[];
+}
+const called = (r: { name: string; label: string }) => `${r.name} ${r.label}`;
+
+/** What the released revisions would be with these signals replaced: each that is sent, and the newest one where none is. */
+function intoReleased(p: Project, forms: ReadonlyMap<string, SignalForm>): { released: Released; changes: DefinitionChange[]; from: InstanceDesign; to: Map<string, string> } {
+  const design = designOfStored(keptToShow(p));
+  const made = successorsOf(p, forms, idSource(p, 'signals'));
+  const to = new Map(made.map((s) => [s.replaces!, s.id]));
+  const sent = new Set(design.messages.map((m) => m.definition));
+  const changes = design.definitions.flatMap((definition): DefinitionChange[] => {
+    const held = definition.revisions.filter((r) => r.state === 'released' && r.signalIds.some((id) => to.has(id)));
+    const inUse = held.filter((r) => sent.has(r.id));
+    const last = definition.revisions.at(-1)!;
+    return (inUse.length ? inUse : held.filter((r) => r === last)).map((before) => ({ definition, before, after: withSuccessors(before, to) }));
+  });
+  const work = changes.map(inWork);
+  // Two revisions of one message get two labels.
+  const given = new Map<string, { label: string }[]>();
+  const fresh = changes.map(({ definition, before }) => {
+    const label = nextLabel([...definition.revisions, ...(given.get(definition.id) ?? [])], before.label);
+    given.set(definition.id, [...(given.get(definition.id) ?? []), { label }]);
+    return called({ name: before.name, label });
+  });
+  return {
+    changes, to, from: { ...design, signals: [...design.signals, ...made] },
+    released: {
+      names: changes.map((x) => called(x.before)), ids: [...forms.keys()].filter((id) => changes.some((x) => x.before.signalIds.includes(id))), fresh,
+      ...(changes.length && work.every((x) => x?.content) ? { work: work.map((x) => called(x!.revision)) } : {}),
+    },
+  };
 }
 
 /**
  * Works out the change without making it. A signal that is closed or has a problem is left as it is; the caller decides
  * whether the others may still be changed. `project` is the same one when nothing changes.
+ * `into` puts what released messages hold into other revisions of them, in the same edit. Nothing else gets those signals.
  */
-export function changeSignals(p: Project, edits: ReadonlyMap<string, SignalCells>, { refuseReleased = true } = {}): { project: Project; outcomes: Map<string, SignalOutcome> } {
+export function changeSignals(p: Project, edits: ReadonlyMap<string, SignalCells>, { refuseReleased = true, into }: { refuseReleased?: boolean; into?: Into } = {}): { project: Project; outcomes: Map<string, SignalOutcome>; released?: Released } {
   const outcomes = new Map<string, SignalOutcome>();
   const inPlace = new Map<string, Signal>();
   const replaced = new Map<string, SignalForm>();
@@ -62,21 +112,23 @@ export function changeSignals(p: Project, edits: ReadonlyMap<string, SignalCells
 
   const base = inPlace.size ? { ...p, signals: p.signals.map((s) => inPlace.get(s.id) ?? s) } : p;
   const before = recordsBehind(base);
+  const held = new Map<string, SignalForm>();
   const close = (id: string, why: string) => { replaced.delete(id); outcomes.set(id, { closed: why }); };
-  const released = (r: { name: string; label: string }) => `${r.name} ${r.label} is released and has this signal. Make a new revision of it first.`;
+  const hold = (id: string, r: { name: string; label: string }) => { const form = replaced.get(id); if (form) held.set(id, form); close(id, released(r)); };
+  const released = (r: { name: string; label: string }) => `${called(r)} is released and has this signal. Make a new revision of it first.`;
   // A released message names the signal, and cannot name another. Its newest revision counts also where no LRU has it.
   if (refuseReleased && replaced.size) {
     for (const { revisions } of before.definitions) {
       const last = revisions.at(-1)!;
-      if (last.state === 'released') for (const id of last.signalIds) if (replaced.has(id)) close(id, released(last));
+      if (last.state === 'released') for (const id of last.signalIds) if (replaced.has(id)) hold(id, last);
     }
   }
   let project = replaceSignals(base, replaced);
   while (refuseReleased && replaced.size) {
     const after = recordsBehind(project);
-    const held = definitionChanges(before, after).released.flatMap(({ before: r }) => r.signalIds.filter((id) => replaced.has(id)).map((id) => [id, r] as const));
-    for (const [id, r] of held) close(id, released(r));
-    if (!held.length) {
+    const stop = definitionChanges(before, after).released.flatMap(({ before: r }) => r.signalIds.filter((id) => replaced.has(id)).map((id) => [id, r] as const));
+    for (const [id, r] of stop) hold(id, r);
+    if (!stop.length) {
       const no = releasedChange(before, before, after);
       if (!no) break;
       for (const id of [...replaced.keys()]) close(id, no);
@@ -84,7 +136,18 @@ export function changeSignals(p: Project, edits: ReadonlyMap<string, SignalCells
     project = replaceSignals(base, replaced);
   }
   for (const id of replaced.keys()) outcomes.set(id, { way: 'replace', newId: signalById(project, id)!.retiredBy });
-  return { project, outcomes };
+  if (!held.size) return { project, outcomes };
+
+  const { released: offered, changes, from, to } = intoReleased(project, held);
+  if (!offered.ids.length) return { project, outcomes };
+  if (into && (into === 'new' || offered.work)) {
+    const done = editRecords(project, (into === 'new' ? intoNewRevisions : intoWorking)(changes, from));
+    const { problems } = done.result;
+    if (!problems.length) project = done.project;
+    const now = into === 'new' ? offered.fresh : offered.work!;
+    for (const id of offered.ids) outcomes.set(id, problems.length ? { closed: problems[0] } : { way: 'replace', newId: to.get(id), into: changes.flatMap((x, i) => (x.before.signalIds.includes(id) ? [now[i]] : [])) });
+  }
+  return { project, outcomes, released: offered };
 }
 
 export type SharedKey = 'rateHz' | 'latencyMs' | 'endToEndMs';

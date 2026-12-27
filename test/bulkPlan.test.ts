@@ -7,16 +7,19 @@ import { named } from '../src/core/stored/names';
 import { opened } from '../src/core/stored/records';
 import { emptyProject } from '../src/core/model/empty';
 import type { StoredProject } from '../src/core/stored/storedProject';
-import { block } from '../src/webview/lib/bulk/names';
+import { FLIGHT_SOFTWARE } from '../src/core/bindings/columns';
+import { pathRows } from '../src/core/bindings/rows';
+import { block, planNames } from '../src/webview/lib/bulk/names';
 import { sharedRevisions, sorted, stateOf } from '../src/webview/lib/bulk/plan';
 import { pastedSignals, planSignals, readFigure, readSignals, type SignalEntry } from '../src/webview/lib/bulk/signals';
 import { sampleProject } from '../src/webview/model/sample';
-import { threeAdcs } from './instances/fixtures';
+import { reviseFrom } from '../src/core/instances/revisions';
+import { done, threeAdcs } from './instances/fixtures';
 import { big } from './manySignals';
 
 /* What an edit of many rows would do, before it is made (issue 411). */
 
-const plan = (p: Project, text: string, ...more: [Parameters<typeof readSignals>[2]?]) => { const t = readSignals(p, text, ...more); return planSignals(p, pastedSignals(p, t), t.heads); };
+const plan = (p: Project, text: string, ...more: [Parameters<typeof readSignals>[2]?]) => { const t = readSignals(p, text, ...more); return planSignals(p, pastedSignals(p, t), { heads: t.heads }); };
 const all = (p: Project, cells: SignalEntry['cells'], ids = p.signals.map((s) => s.id)) => planSignals(p, ids.map((id) => ({ key: id, id, name: signalById(p, id)!.name, cells })));
 const problems = (x: ReturnType<typeof plan>) => x.rows.flatMap((r) => r.cells.flatMap((c) => c.problem ?? []));
 const small = () => big({ signals: 20, lrus: 4, buses: 1 });
@@ -61,6 +64,40 @@ describe('a table of signals', () => {
     expect(plan(p, 'Signal\tUnit\nSignal 1\tkts').rows.map(stateOf)).toEqual(['same']);
     expect(problems(plan(p, 'Signal\tMax\nSignal 1\t5', { 0: 'skip' }))).toEqual([expect.stringContaining('No column says')]);
   });
+  it('loses no line for a quotation mark in a text, and no cell for an empty one at the end', () => {
+    const p = small();
+    const x = plan(p, 'Signal\tDescription\nSignal 1\tA 5" pipe\nSignal 2\t\nSignal 3\tA 6" pipe\nSignal 4\t\nSignal 5\t');
+    expect(problems(x)).toEqual([]);
+    expect(x.rows.map(stateOf)).toEqual(['change', 'same', 'change', 'same', 'same']);
+    expect([0, 2].map((i) => x.project.signals[i].description)).toEqual(['A 5" pipe', 'A 6" pipe']);
+  });
+  it('refuses a line in which an empty cell may have moved the others', () => {
+    const p = small();
+    // Two blanks part the cells, so the empty minimum of Signal 2 is not seen, and 400 stands under it.
+    const x = plan(p, 'Signal  Min  Max\nSignal 1  5  500\nSignal 2  400\nSignal 3  6  500');
+    expect(problems(x)).toEqual([expect.stringContaining('more or fewer cells')]);
+    expect(x.project).toBe(p);
+  });
+  it('says of a column beyond the headings that it is not used', () => {
+    const p = small();
+    const t = readSignals(p, 'Signal\tMax\nSignal 1\t500\t7\t8');
+    expect(t.columns).toEqual(['name', 'max', 'skip', 'skip']);
+    expect(plan(p, 'Signal\tMax\nSignal 1\t500\t7\t8').project.signals[0]).toMatchObject({ min: 0, max: 500 });
+  });
+  it('shows a figure as it is stored, with a decimal comma read and an empty cell left', () => {
+    const p = small();
+    const x = plan(p, 'Signal\tMax\tDelay\nSignal 1\t500,5\t\nSignal 2\t12345678901234567890\t2.50');
+    expect(problems(x)).toEqual([]);
+    expect(x.rows[0].cells.map((c) => [c.before, c.after, c.unit])).toEqual([['450', '500.5', 'kt'], ['', '', 'ms']]);
+    expect(x.rows[1].cells.map((c) => c.after)).toEqual(x.project.signals.slice(1, 2).flatMap((s) => [String(s.max), String(s.latencyMs)]));
+  });
+  it('shows a range in words that figures take the place of', () => {
+    const q = small();
+    const { min: _a, max: _b, ...s } = q.signals[0];
+    const p = { ...q, signals: [{ ...s, range: 'See note 4' }, ...q.signals.slice(1)] };
+    const x = plan(p, 'Signal\tMin\tMax\nSignal 1\t0\t9');
+    expect(x.rows[0].cells.at(-1)).toMatchObject({ column: 'Range', before: 'See note 4', after: '0 to 9' });
+  });
   it('refuses a minimum above the maximum', () => {
     const p = small();
     const x = all(p, { min: '900' }, [p.signals[0].id]);
@@ -77,6 +114,7 @@ describe('committed, released and retired signals', () => {
     const fresh = ids.flatMap((id) => signalById(x.project, id)?.retiredBy ?? []);
     expect(fresh.length).toBeGreaterThan(3);
     expect(new Set(fresh).size).toBe(fresh.length);
+    expect(x.notes).toEqual([expect.stringContaining(`${fresh.length} signals are committed. A new signal takes the place of each`)]);
     for (const id of fresh) expect(signalById(x.project, id)!.latencyMs).toBe(7);
     // Nothing still sends an old one.
     const old = new Set(ids.filter((id) => signalById(x.project, id)!.retiredBy));
@@ -93,6 +131,43 @@ describe('committed, released and retired signals', () => {
     expect(signalById(x.project, held)).toBe(signalById(p, held));
     expect(signalById(x.project, free.id)!.latencyMs).toBe(7);
   });
+  it('puts what a released message holds into a new revision when that is chosen, and changes the others too', () => {
+    const released = holding(threeAdcs().d);
+    const held = released.signals[0].id;
+    const free = { ...released.signals[0], id: 'ICD-SIG-900001', name: '[Free]' };
+    const p = { ...released, signals: [...released.signals, free] };
+    const entries = [held, free.id].map((id) => ({ key: id, id, name: signalById(p, id)!.name, cells: { latencyMs: '7' } }));
+    const left = planSignals(p, entries);
+    expect(left.released).toMatchObject({ names: ['AirData_Status 1.2'], ids: [held], fresh: ['AirData_Status 1.3'] });
+    expect(left.released!.work).toBeUndefined();
+    const x = planSignals(p, entries, { into: 'new' });
+    expect(x.rows.map(stateOf)).toEqual(['change', 'change']);
+    const [old, made] = x.project.records!.definitions[0].revisions;
+    expect(old).toEqual(p.records!.definitions[0].revisions[0]);
+    const now = made.signalIds.find((id) => !old.signalIds.includes(id))!;
+    expect(x.rows[0].note).toBe(`${now} is made for AirData_Status 1.3`);
+    expect(made).toMatchObject({ label: '1.3', state: 'working', basedOn: old.id });
+    expect(signalById(x.project, now)!.latencyMs).toBe(7);
+    expect(signalById(x.project, held)!.retiredBy).toBeUndefined();
+    expect(signalById(x.project, free.id)!.latencyMs).toBe(7);
+    // Once it is in work, that revision can take the next change.
+    const next = planSignals(x.project, [{ key: held, id: held, name: 'x', cells: { latencyMs: '9' } }]);
+    expect(next.released!.fresh).toEqual(['AirData_Status 1.4']);
+  });
+  it('changes the revision that is in work when that is chosen', () => {
+    const s = threeAdcs();
+    const d = done(reviseFrom(s.d, s.definition, '1.3', s.newId));
+    const p = holding(d);
+    const held = p.signals[0].id;
+    const entries = [{ key: held, id: held, name: 'x', cells: { latencyMs: '7' } }];
+    expect(planSignals(p, entries).released).toMatchObject({ work: ['AirData_Status 1.3'], fresh: ['AirData_Status 1.4'] });
+    const x = planSignals(p, entries, { into: 'work' });
+    const [old, work, none] = x.project.records!.definitions[0].revisions;
+    expect(none).toBeUndefined();
+    expect(old).toEqual(p.records!.definitions[0].revisions[0]);
+    expect(work.signalIds).not.toContain(held);
+    expect(work.signalIds).toHaveLength(old.signalIds.length);
+  });
   it('names the shared revision and the LRUs that have it', () => {
     const p = holding(threeAdcs({ released: false }).d);
     const x = all(p, { latencyMs: '7' }, [p.signals[0].id]);
@@ -101,10 +176,20 @@ describe('committed, released and retired signals', () => {
   });
 });
 
+it('keeps each name in its own row when a row is gone by the time it is written', () => {
+  const p = sampleProject();
+  const rows = p.devices.map((d) => pathRows(p, d.id).filter((r) => !r.noPath)).find((r) => r.length > 2)!.slice(0, 3);
+  const x = planNames(p, [rows[0], undefined, rows[2]], [FLIGHT_SOFTWARE], [['a1'], ['b1'], ['c1']], (r) => r.key);
+  expect(x.project).toBe(p);
+  expect(x.rows.map((r) => [r.key, r.cells[0].after, r.cells[0].problem])).toEqual([[rows[0].key, 'a1', undefined], ['line 2', 'b1', 'This row is not there any more.'], [rows[2].key, 'c1', undefined]]);
+});
+
 it('reads a block of cells as a spreadsheet copies it', () => {
   expect(block('a\tb\r\n\r\n"c\nd"\t\r\n')).toEqual([['a', 'b'], [''], ['c\nd', '']]);
   expect(block('x"y\nz')).toEqual([['x"y'], ['z']]);
-  expect(block('')).toEqual([[]]);
+  expect(block('')).toEqual([['']]);
+  // A mark within a text is none of the spreadsheet's, and joins no lines.
+  expect(block('5" pipe\ta\n6" pipe\tb')).toEqual([['5" pipe', 'a'], ['6" pipe', 'b']]);
 });
 
 it('stays quick with 10,000 signals', () => {

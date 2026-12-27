@@ -36,7 +36,7 @@ You should see "No signal is open in Desktop SIL".
 
 ![Three new names for PFD-1, made from a pattern](pictures/software-fill-many.png)
 
-Names from a spreadsheet can be pasted too. Select the first cell on **Signal bindings** and paste. You see the old and new names, and **Paste into** writes them.
+Names from a spreadsheet can be pasted too. Select the first cell on **Signal bindings** and paste one column. Valid names for empty cells are written at once. Otherwise you see the old and new names first, and **Paste into** writes them.
 
 ## Add an endpoint
 

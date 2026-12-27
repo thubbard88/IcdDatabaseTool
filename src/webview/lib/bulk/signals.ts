@@ -1,10 +1,10 @@
 import type { Project, Signal } from '../../../core/model/types';
-import { changeSignals, stored, without, type SignalCells, type SignalKey } from '../../../core/editSignals';
+import { changeSignals, stored, without, type Into, type SignalCells, type SignalKey } from '../../../core/editSignals';
 import { plainName } from '../../../core/newSignal';
-import { signalById } from '../../../core/routing';
+import { list, signalById } from '../../../core/routing';
 import { sheetOf, type Column } from '../../../core/sheets/columns';
 import { wordy } from '../../../core/sheets/cells';
-import { figure, NOTHING, oneUnit, split } from '../descriptions/table/paste';
+import { cut, figure, NOTHING, oneUnit, UNEVEN, unevenOf } from '../descriptions/table/paste';
 import type { Plan, PlanCell, PlanRow } from './plan';
 
 /** The plan for values of many signals: one value for all of them, or a table from a spreadsheet. */
@@ -14,6 +14,7 @@ export const FIELDS: { key: SignalKey; label: string; unit?: string }[] = [
   { key: 'min', label: 'Minimum' }, { key: 'max', label: 'Maximum' }, { key: 'resolution', label: 'Resolution' }, { key: 'accuracy', label: 'Accuracy' },
   { key: 'unit', label: 'Unit' }, { key: 'description', label: 'Description' },
 ];
+const keyOf = (c: PlanCell) => FIELDS.find((x) => x.label === c.column)?.key;
 const fieldOf = (key: SignalKey) => FIELDS.find((x) => x.key === key)!;
 
 /**
@@ -52,7 +53,7 @@ export interface SignalEntry {
 const INAPPLICABLE: Record<string, string> = { 'On change': 'It is sent on change, so it has no rate.', 'Not a number': 'Its values are not numbers, so it has none.' };
 
 /** `heads`: the unit in the heading of a column. Nothing is changed while any row is invalid. */
-export function planSignals(p: Project, entries: SignalEntry[], heads: Partial<Record<SignalKey, string>> = {}, hidden?: ReadonlySet<string>, notes: string[] = []): Plan {
+export function planSignals(p: Project, entries: SignalEntry[], { heads = {}, hidden, notes = [], into }: { heads?: Partial<Record<SignalKey, string>>; hidden?: ReadonlySet<string>; notes?: string[]; /** Where the change of a signal goes that a released message has. */ into?: Into } = {}): Plan {
   const edits = new Map<string, SignalCells>();
   const read = entries.map((e): { row: PlanRow; id?: string } => {
     const s = e.id === undefined ? undefined : signalById(p, e.id);
@@ -69,7 +70,7 @@ export function planSignals(p: Project, entries: SignalEntry[], heads: Partial<R
       const before = stored(s, k);
       const got = readValue(s, k, text, unit, heads[k]);
       const no = without(s, k);
-      const cell: PlanCell = { column: fieldOf(k).label, before, after: before };
+      const cell: PlanCell = { column: fieldOf(k).label, before, after: before, ...(k === 'unit' || k === 'description' ? {} : { unit: fieldOf(k).unit ?? unit }) };
       if (got && 'value' in got && !no) {
         // 0.50 and 0.5 are one value.
         const alike = got.value === before || (k !== 'description' && k !== 'unit' && before !== '' && Number(got.value) === Number(before));
@@ -80,20 +81,28 @@ export function planSignals(p: Project, entries: SignalEntry[], heads: Partial<R
     if (!row.cells.some((c) => c.problem)) edits.set(s.id, take);
     return { row, id: s.id };
   });
-  const { project, outcomes } = changeSignals(p, edits);
+  const { project, outcomes, released } = changeSignals(p, edits, { into });
   const rows = read.map(({ row, id }): PlanRow => {
     const o = id === undefined || !edits.has(id) ? undefined : outcomes.get(id);
     if (!o) return row;
     if (o.closed) return { ...row, readOnly: o.closed };
     if (o.problems) {
       const left = { ...o.problems };
-      const cells = row.cells.map((c) => { const k = FIELDS.find((x) => x.label === c.column)!.key; const problem = left[k]; delete left[k]; return problem ? { ...c, problem } : c; });
+      const cells = row.cells.map((c) => { const k = keyOf(c)!; const problem = left[k]; delete left[k]; return problem ? { ...c, problem } : c; });
       const [k, other] = Object.entries(left)[0] ?? [];
       return { ...row, cells: other ? [...cells, { column: FIELDS.find((x) => x.key === k)?.label ?? '', before: '', after: '', problem: other }] : cells };
     }
-    return o.way === 'replace' ? { ...row, note: `Committed, so ${o.newId} replaces it` } : o.way === 'edit' ? { ...row, note: 'Edited in place' } : row;
+    if (!o.way) return row;
+    const [was, now] = [signalById(p, id!)!, signalById(project, o.newId ?? id!)!];
+    // As it is stored: 500.0 is 500.
+    const cells = row.cells.map((c) => { const k = keyOf(c); return c.after === c.before || !k ? c : { ...c, after: stored(now, k) }; });
+    // A range in words has no box of its own, and goes when figures take its place.
+    if (was.range && was.range !== now.range && was.min === undefined && was.max === undefined) cells.push({ column: 'Range', before: was.range, after: now.range ?? '' });
+    return { ...row, cells, note: o.into ? `${o.newId} is made for ${list(o.into)}` : o.way === 'replace' ? `Committed, so ${o.newId} replaces it` : 'Edited in place' };
   });
-  return { project: rows.some((r) => !r.readOnly && r.cells.some((c) => c.problem)) ? p : project, rows, notes };
+  const retired = rows.filter((r, i) => { const o = outcomes.get(read[i].id ?? ''); return !r.readOnly && o?.way === 'replace' && !o.into; }).length;
+  if (retired) notes = [...notes, `${retired === 1 ? '1 signal is' : `${retired} signals are`} committed. A new signal takes the place of ${retired === 1 ? 'it' : 'each'}, and the old one is retired.`];
+  return { ...(released ? { released } : {}), project: rows.some((r) => !r.readOnly && r.cells.some((c) => c.problem)) ? p : project, rows, notes };
 }
 
 export type PasteColumn = SignalKey | 'id' | 'name' | 'skip';
@@ -105,6 +114,8 @@ export interface PastedTable {
   /** The unit in the heading of a column. */
   heads: Partial<Record<SignalKey, string>>;
   rows: string[][];
+  /** Lines with more or fewer cells than the others, where only blanks part them: a value may be under the wrong heading. */
+  uneven: ReadonlySet<number>;
 }
 
 const parted = (h: string) => { const m = /^(.*?)\s*[([]([^)\]]*)[)\]]\s*$/.exec(h.trim()); return m?.[1] ? { name: m[1], unit: m[2].trim() } : { name: h.trim(), unit: '' }; };
@@ -123,8 +134,8 @@ const byName = (p: Project) => {
 
 /** What was pasted, with what each column is: by its heading, else the first column that names signals. `mapped` is what a person chose instead. */
 export function readSignals(p: Project, text: string, mapped: Record<number, PasteColumn> = {}): PastedTable {
-  const all = split(text);
-  if (!all.length) return { columns: [], heads: {}, rows: [] };
+  const { rows: all, loose } = cut(text);
+  if (!all.length) return { columns: [], heads: {}, rows: [], uneven: new Set() };
   const names = byName(p);
   const known = (x = '') => !!signalById(p, x.trim()) || names.has(plainName(x).toLowerCase());
   const named = all[0].map((h) => NAMES.get(word(parted(h).name)));
@@ -142,7 +153,7 @@ export function readSignals(p: Project, text: string, mapped: Record<number, Pas
   const chosen = new Set(Object.values(mapped));
   const columns = guessed.map((k, i) => mapped[i] ?? (chosen.has(k) ? 'skip' : k));
   const heads = Object.fromEntries(columns.flatMap((k, i) => { const u = heading && k !== 'skip' && k !== 'id' && k !== 'name' ? parted(heading[i] ?? '').unit : ''; return u ? [[k, u]] : []; }));
-  return { ...(heading ? { heading } : {}), columns, heads, rows };
+  return { ...(heading ? { heading } : {}), columns, heads, rows, uneven: new Set(loose ? unevenOf(rows, heading) : []) };
 }
 
 /** One entry for each pasted row. `within` limits it to some signals, with what to say of another. */
@@ -158,6 +169,7 @@ export function pastedSignals(p: Project, t: PastedTable, within?: { ids: Readon
     const s = saidId ? signalById(p, saidId) : hits.length === 1 ? hits[0] : undefined;
     const entry = { key: `line ${i + 1}`, name: s?.name ?? (saidId || saidName || `Row ${i + 1}`), cells: Object.fromEntries(used.map(([k, c]) => [k, r[c] ?? ''])) };
     const no = (problem: string) => ({ ...entry, problem });
+    if (t.uneven.has(i)) return no(UNEVEN);
     if (id < 0 && name < 0) return no('No column says which signal the row is for.');
     if (!s) return no(hits.length > 1 ? 'Several signals have this name. Paste the column with their IDs too.' : saidId || saidName ? 'No signal has this ID or name.' : 'The row names no signal.');
     if (saidId && saidName && plainName(s.name).toLowerCase() !== plainName(saidName).toLowerCase()) return no(`${saidId} is ${s.name}, and the row says ${saidName}.`);

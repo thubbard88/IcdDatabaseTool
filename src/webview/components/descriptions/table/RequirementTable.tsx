@@ -10,8 +10,7 @@ import { Editing } from '../../readOnly/Editing';
 import { useUnapplied } from '../../Unapplied';
 import { ENTRY_EDIT } from '../EntryForm';
 import { readFigure } from '../../../lib/bulk/signals';
-import { sharedRevisions } from '../../../lib/bulk/plan';
-import { list } from '../../../../core/routing';
+import { SharedRevisions } from '../../bulk/SharedRevisions';
 import { Grid, type GridColumn } from './Grid';
 
 const UNIT: Partial<Record<ReqKey, string>> = { rateHz: 'Hz', latencyMs: 'ms', endToEndMs: 'ms' };
@@ -31,18 +30,19 @@ const WIDTH: Record<ReqKey, number> = { rateHz: 6, resolution: 8, latencyMs: 6, 
 
 /** What the signals of a description require, all in one table. Apply is one edit. */
 export function RequirementTable({ signalIds, unlisted = 0, onClose, onDone }: { signalIds: string[]; /** Of these, how many the search or a filter hides on the page. */ unlisted?: number; onClose: () => void; onDone: (said: string) => void }) {
-  const { project, update } = useProject();
+  // The shared revisions are named above Apply, so the question about them does not come once more.
+  const { project, take } = useProject();
   const [typed, setTyped] = useState<Record<string, ReqCells>>({});
   // A signal that is replaced on Apply takes its place in the description, so the rows are read as they are now.
   const signals = signalIds.map((id) => signalById(project, id)).filter((s): s is Signal => !!s && !s.retiredBy);
   const { read, other } = useMemo(() => inUnits(typed, (id) => signalById(project, id)), [project, typed]);
   const change = useMemo(() => changeRequirements(project, read), [project, read]);
   const bad = new Set([...Object.keys(change.problems), ...Object.keys(other)]).size;
-  const shared = useMemo(() => sharedRevisions(project, change.project), [project, change]);
   useUnapplied(ENTRY_EDIT, 'Requirements', change.changed.length + bad > 0, onClose);
   const columns: GridColumn<ReqKey>[] = REQUIREMENTS.map((x) => ({ ...x, width: WIDTH[x.key], wrap: x.key === 'description' }));
   const apply = () => {
-    if (!update((p) => changeRequirements(p, read).project)) return;
+    let shown = false;
+    if (!take((p) => { shown = p === project; return shown ? change.project : p; }) || !shown) return;
     applied(ENTRY_EDIT);
     onDone(`Changed ${plural(change.changed.length, 'signal')}. Undo takes it back.`);
   };
@@ -62,7 +62,7 @@ export function RequirementTable({ signalIds, unlisted = 0, onClose, onDone }: {
         />
       </Editing>
       {unlisted > 0 && <p className="warn">The search or a filter hides {unlisted} of these {signals.length} signals on the page. All are listed here.</p>}
-      {shared.length > 0 && <p className="callout warn">This changes {plural(shared.length, 'shared revision')}: {shared.map((x) => `${x.name}, which ${list(x.lrus)} ${x.lrus.length === 1 ? 'has' : 'have'}`).join('; ')}.</p>}
+      <SharedRevisions before={project} after={change.project} />
       {change.replaced.length > 0 && <div className="callout warn">
         <p>{change.replaced.length === 1 ? '1 signal is' : `${change.replaced.length} signals are`} committed, so a new signal takes the place of each, as on its own page. Messages, receivers, names in software and requirements go to the new one, as listed here. The old one is retired. Old commits and baselines keep it.</p>
         <BindingEffect before={project} after={change.project} />

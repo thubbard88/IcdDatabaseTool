@@ -6,6 +6,11 @@ import { signalById } from '../src/core/routing';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
+import { emptyProject } from '../src/core/model/empty';
+import { named } from '../src/core/stored/names';
+import { opened } from '../src/core/stored/records';
+import type { StoredProject } from '../src/core/stored/storedProject';
+import { threeAdcs } from './instances/fixtures';
 import { big } from './manySignals';
 
 /* Editing many rows at once, by keyboard alone (issue 411). */
@@ -41,8 +46,8 @@ describe('the signal catalogue', () => {
     type(/^New value/, '500 kt');
     act(() => { fireEvent.submit(at().closest('form') ?? screen.getByRole('form', { name: 'Edit several signals' })); });
     expect(at().textContent).toBe('Preview: 3 signals');
-    expect(preview().getAllByRole('cell', { name: '450' })).toHaveLength(3);
-    expect(preview().getAllByRole('cell', { name: '500' })).toHaveLength(3);
+    expect(preview().getAllByRole('cell', { name: '450 kt' })).toHaveLength(3);
+    expect(preview().getAllByRole('cell', { name: '500 kt' })).toHaveLength(3);
     expect(store.edits).toBe(0);
     push('Change 3 signals');
     expect(store.edits).toBe(1);
@@ -130,4 +135,82 @@ it('takes a pasted table on the page of a message, and only for the signals it h
   push('Leave this row out');
   push('Change 1 signal');
   expect([store.project.signals[0].max, store.project.signals[19].max, store.edits]).toEqual([500, 450, 1]);
+});
+
+describe('messages that several LRUs send', () => {
+  const holding = (d: object) => { const { history: _h, baselines: _b, committed: _c, ...rest } = emptyProject(); return named(opened({ ...rest, ...d, history: [], baselines: [], committed: { ...d, requirementIds: rest.requirementIds } } as unknown as StoredProject)); };
+  const delays = (p: Project) => {
+    act(() => navigate('messages', p.messages[0].id));
+    render(<ProjectProvider initial={p}><Grab /><Shell /></ProjectProvider>);
+    push('Set rate or delay of several signals');
+    type('What to change', 'latencyMs');
+    type(/^New value/, '7');
+    push('Review the change');
+  };
+
+  it('are confirmed once, in the preview, which names the shared revision', () => {
+    const p = holding(threeAdcs({ released: false }).d);
+    delays(p);
+    expect(preview().getByText(/This changes 1 shared revision, for every LRU/)).toBeTruthy();
+    expect(preview().getByText(/ADC-L, ADC-C and ADC-R/)).toBeTruthy();
+    push(/^Change \d+ signals?$/);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(store.edits).toBe(1);
+    expect(store.project.messages[0].signalIds.every((id) => signalById(store.project, id)!.latencyMs === 7)).toBe(true);
+    act(() => { store.undo(); });
+    expect(store.project).toBe(p);
+  });
+
+  it('get a new revision when they are released, chosen in the preview and never by itself', () => {
+    const p = holding(threeAdcs().d);
+    delays(p);
+    expect(button(/^Change 0 signals/).disabled).toBe(true);
+    push('Make AirData_Status 1.3');
+    expect(preview().getByText(/No LRU uses the new revision until it is moved there/)).toBeTruthy();
+    push(/^Change [1-9]\d* signals?$/);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(store.edits).toBe(1);
+    expect(store.project.records!.definitions[0].revisions.map((r) => [r.label, r.state])).toEqual([['1.2', 'released'], ['1.3', 'working']]);
+    expect(store.project.messages[0].signalIds).toEqual(p.messages[0].signalIds);
+    act(() => { store.undo(); });
+    expect(store.project).toBe(p);
+  });
+});
+
+it('says so when somebody else changes the project before Apply, and writes what it then shows', () => {
+  open(small());
+  firstThree();
+  const [id] = rows().map((r) => r.dataset.record!);
+  push('Edit several...');
+  type('What to change', 'max');
+  type(/^New value/, '500');
+  push('Review the change');
+  act(() => { store.update((p) => ({ ...p, signals: p.signals.map((s) => (s.id === id ? { ...s, max: 470, range: '0 to 470' } : s)) })); });
+  expect(preview().getByText(/The project was changed while this was open/)).toBeTruthy();
+  expect(preview().getByRole('cell', { name: '470 kt' })).toBeTruthy();
+});
+
+it('stays with its signal when another row is looked at while the form is open', () => {
+  open(small());
+  act(() => rows()[0].focus());
+  key(' ');
+  const [first] = rows().map((r) => r.dataset.record!);
+  push('Edit several...');
+  type('What to change', 'max');
+  type(/^New value/, '500');
+  act(() => { fireEvent.click(rows()[4]); });
+  push('Review the change');
+  push('Change 1 signal');
+  expect(store.project.signals.filter((s) => s.max === 500).map((s) => s.id)).toEqual([first]);
+});
+
+it('reads a value from one column only, the one that was chosen last', () => {
+  open(small());
+  push('Edit several...');
+  type('Paste rows from a spreadsheet', 'Signal\tMaximum\tNew\nSignal 1\t500\t600');
+  type('Column 3, New', 'max');
+  expect((screen.getByLabelText('Column 2, Maximum') as HTMLSelectElement).value).toBe('skip');
+  push('Review the change');
+  push('Change 1 signal');
+  expect(store.project.signals[0].max).toBe(600);
 });

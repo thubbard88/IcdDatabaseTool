@@ -7,6 +7,7 @@ import { sortFindings } from './dispositions';
 import { labelWithUnit } from './fieldWords';
 import { codeEntries, frameName, placeOf } from './frames';
 import { bracketed, formProblems, isNumeric, nextSignalId, signalOf, type Problems, type SignalForm } from './newSignal';
+import type { DefinitionRevision } from './instances/types';
 import { signalRequirements } from './requirements';
 import { perSecond } from './sampling';
 import type { Place } from './places';
@@ -167,6 +168,11 @@ const swapFrame = <F extends Pick<Frame, 'signalIds' | 'layout'>>(f: F, to: Succ
   ...f, ...(f.signalIds ? { signalIds: f.signalIds.map((x) => to.get(x) ?? x) } : {}), ...(f.layout ? { layout: { ...f.layout, fields: f.layout.fields.map((x) => swapField(x, to)) } } : {}),
 });
 
+/** A revision of a message with the new signals in place of the old ones. */
+export const withSuccessors = (r: DefinitionRevision, to: Successors): DefinitionRevision => ({
+  ...r, signalIds: r.signalIds.map((x) => to.get(x) ?? x), encodings: r.encodings.map((e) => ({ ...e, frames: e.frames.map((f) => swapFrame(f, to)) })),
+});
+
 /** Every reference to these signals, except the lineage between signals, now leads to the one that takes the place of each. */
 function redirected(p: Project, to: Successors): Project {
   const ids = (xs: string[]) => xs.map((x) => to.get(x) ?? x);
@@ -180,9 +186,7 @@ function redirected(p: Project, to: Successors): Project {
     ...r, ...(r.unassignedLayout ? { unassignedLayout: { ...r.unassignedLayout, fields: r.unassignedLayout.fields.map((x) => swapField(x, to)) } } : {}),
     ...(r.channels ? { channels: r.channels.map((c) => (has(c.signalId) ? { ...c, signalId: to.get(c.signalId!)! } : c)) } : {}),
   }));
-  const all = editDescribed(q, (r) => (!r.signalIds.some(has) ? r : {
-    ...r, signalIds: ids(r.signalIds), encodings: r.encodings.map((e) => ({ ...e, frames: e.frames.map((f) => swapFrame(f, to)) })),
-  }));
+  const all = editDescribed(q, (r) => (r.signalIds.some(has) ? withSuccessors(r, to) : r));
   return { ...all, mappings: p.mappings.map((m) => (has(m.signalId) ? { ...m, signalId: to.get(m.signalId!)! } : m)) };
 }
 
@@ -209,20 +213,18 @@ export function replaceSignal(p: Project, id: string, form: SignalForm, given?: 
   return replaceProblem(p, id, form) ? p : replaceSignals(p, new Map([[id, form]]), () => given ?? nextSignalId(p));
 }
 
+/** The signals that would take the place of these, each with what its form says. */
+export const successorsOf = (p: Project, forms: ReadonlyMap<string, SignalForm>, newId: () => string): Signal[] => [...forms].map(([id, form]) => {
+  const { replaces: _earlier, retiredBy: _none, libraryIds: _library, ...next } = changed(p, signalById(p, id)!, form);
+  return { ...next, id: newId(), replaces: id };
+});
+
 /** The same for many signals in one go. The caller has made sure that each of them can be replaced. `newId` gives an ID that nothing ever had. */
 export function replaceSignals(p: Project, forms: ReadonlyMap<string, SignalForm>, newId: () => string = idSource(p, 'signals')): Project {
   if (!forms.size) return p;
-  const to = new Map<string, string>();
-  const fits = new Map<string, string>();
-  const made: Signal[] = [];
-  for (const [id, form] of forms) {
-    const old = signalById(p, id)!;
-    const fresh = newId();
-    const { replaces: _earlier, retiredBy: _none, libraryIds: _library, ...next } = changed(p, old, form);
-    to.set(id, fresh);
-    if (!unfitFor(old, next)) fits.set(id, fresh);
-    made.push({ ...next, id: fresh, replaces: id });
-  }
+  const made = successorsOf(p, forms, newId);
+  const to = new Map(made.map((s) => [s.replaces!, s.id]));
+  const fits = new Map(made.flatMap((s) => (unfitFor(signalById(p, s.replaces!)!, s) ? [] : [[s.replaces!, s.id] as const])));
   const q = renamedBindings(redirected(p, to), fits);
   return { ...q, signals: [...q.signals.map((s) => { const by = to.get(s.id); return by && s === signalById(p, s.id) ? { ...s, retiredBy: by } : s; }), ...made] };
 }

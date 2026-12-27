@@ -145,11 +145,15 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
   /** Back to the row that the keyboard was on, or to the button where no row is selected. */
   const back = (id = selected ?? chosen[0]?.id) => requestAnimationFrame(() => { if (id === undefined || !focusRow('signals', id, tab)) severalButton.current?.focus(); });
   const counts = useMemo(() => Object.fromEntries(STATUSES.map((x) => [x.value, countOf(rows, x.value)])), [rows]);
-  const closeSeveral = () => { setSeveral(false); back(); };
+  /** What the form is about stays the same while it is open, also when another row is looked at. */
+  const openSeveral = () => { if (!picks.size && selected !== undefined) setPicks(new Set([selected])); setSeveral(true); };
+  /** One row is no selection of several: the next one that is looked at takes its place. */
+  const settle = (now: ReadonlySet<string>) => setPicks(now.size > 1 ? now : NO_PICKS);
+  const closeSeveral = () => { settle(picks); setSeveral(false); back(); };
   const changed = (text: string, after: Project) => {
     // A signal that was replaced stays selected as the one that took its place.
     const now = (id: string) => signalById(after, id)?.retiredBy ?? id;
-    setPicks(new Set([...picks].map(now)));
+    settle(new Set([...picks].map(now)));
     if (selected !== undefined && now(selected) !== selected) select({ signal: now(selected) });
     setSeveral(false);
     setSaid(text);
@@ -201,7 +205,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
         >
           <ChipGroup label="Show" options={STATUSES.map((x) => ({ value: x.value, label: `${x.label} ${counts[x.value]}` }))} value={view.status} onChange={(status) => setView({ ...view, status })} />
           <NamedViews table="signals" now={view} standard={DEFAULT_VIEW} apply={setView} />
-          <Editing><button ref={severalButton} type="button" className="btn" aria-expanded={several} title="One value for the selected rows, or values pasted from a spreadsheet. Shift with a click or an arrow key selects several rows, Ctrl or Cmd one more." onClick={() => leaving(() => setSeveral(!several), 'many')}>Edit several...</button></Editing>
+          <Editing><button ref={severalButton} type="button" className="btn" aria-expanded={several} title="One value for the selected rows, or values pasted from a spreadsheet. Shift with a click or an arrow key selects several rows, Ctrl or Cmd one more." onClick={() => leaving(() => (several ? closeSeveral() : openSeveral()), 'many')}>Edit several...</button></Editing>
         </CatalogueToolbar>
         <p aria-live="polite" className={said ? 'ok' : 'sr-only'} style={{ fontSize: 13 }}>{said}</p>
         <div aria-live="polite" className={picks.size > 1 ? 'row' : 'sr-only'} style={{ fontSize: 13 }}>

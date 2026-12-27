@@ -33,6 +33,15 @@ function tenOnCan(): Project {
   return projectWith(p, got.result.design);
 }
 
+/** Two LRUs of the description, so that they share its message. */
+function sentByTwo(d: ReturnType<typeof designOfStored>) {
+  return ['A', 'B'].reduce((x, channel) => {
+    const got = install(x, { name: `FC-${channel}`, title: 'Fuel computer', typeId: TYPE.id, interfaceRevision: x.interfaces[0].revisions.at(-1)!.id, diagram: { x: 0, y: 0 } }, (kind, within) => `${within ? `${within}-` : 'ICD-'}${kind}-${++made}`);
+    expect(got.problems).toEqual([]);
+    return got.design;
+  }, d);
+}
+
 let store: ReturnType<typeof useProject>;
 function Spy() { store = useProject(); return null; }
 let clicks = 0;
@@ -230,6 +239,19 @@ describe('what must be read is kept and shown (#370)', () => {
     expect(store.edits).toBe(edits + 1);
     expect(store.project.signals[0]).toMatchObject({ latencyMs: 20, endToEndMs: 100 });
     expect(store.project.signals[1].latencyMs).toBeUndefined();
+  }, 60_000);
+
+  it('names a shared revision above Apply, which is then the one confirmation (issue 411)', () => {
+    const p = tenOnCan();
+    const committed = { ...p, committed: { ...p.committed, signals: p.signals } };
+    open(projectWith(committed, sentByTwo(designOfStored(kept(committed)))));
+    press('Edit requirements');
+    const { edits } = store;
+    type(`Specified delay (ms) of [${NAMES[0]}]`, '20');
+    expect(document.body.textContent).toMatch(/This changes 1 shared revision, for every LRU that has it/);
+    press('Apply to 1 signal');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(store.edits).toBe(edits + 1);
   }, 60_000);
 
   it('shows how to fill down before rows are selected', () => {
