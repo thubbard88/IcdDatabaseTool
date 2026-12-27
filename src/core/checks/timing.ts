@@ -140,7 +140,7 @@ export const latency = rule({
         findings.push(finding('latency', about, {
           item, level: 'Error', where: 'timing', targets: compare(late),
           actual: `${fmt(worst)} ms over${unset.length ? ' or more' : ''}`, expected: limits.map((x) => `${x} ms`).join(', '),
-          text: `${plural(late.length, 'signal')}${onlyTo(late, (r) => r.late)} can arrive ${fmt(worst)} ms past ${limits.length === 1 ? `their ${limits[0]} ms end-to-end limit` : 'their end-to-end limits'}${late.some((x) => x.byEstimate) ? ', by estimate' : ''}.${unset.length ? ` The sampling of ${list(unset)} is not fully configured and can only add to this.` : ''}`,
+          text: `${plural(late.length, 'signal')}${onlyTo(late, (r) => r.late)} can arrive ${fmt(worst)} ms past ${limits.length === 1 ? `${late.length === 1 ? 'its' : 'their'} ${limits[0]} ms end-to-end limit` : 'their end-to-end limits'}${late.some((x) => x.byEstimate) ? ', by estimate' : ''}.${unset.length ? ` The sampling of ${list(unset)} is not fully configured and can only add to this.` : ''}`,
           devices: devicesOf(late),
         }));
       }

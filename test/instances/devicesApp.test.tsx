@@ -189,7 +189,7 @@ describe('edits of one installed LRU', () => {
     edited(first, () => expect(reads()).toEqual(['S', undefined]));
     first();
     edited(() => { press('Change source of Configuration'); assign(1); }, () => expect(reads()).toEqual([undefined, 'S']));
-    edited(() => press('Take CFG-1.Aircraft_Configuration off'), () => expect(reads()).toEqual([undefined, undefined]));
+    edited(() => press('Remove source CFG-1.Aircraft_Configuration'), () => expect(reads()).toEqual([undefined, undefined]));
   });
   it('set its redundancy group', () => {
     const s = threeAdcs();

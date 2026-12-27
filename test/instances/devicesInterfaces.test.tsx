@@ -120,7 +120,7 @@ describe('one installed LRU', () => {
     set('Source for Configuration', s.sources[0]);
     press('Use this source');
     expect(mine()).toEqual([[s.sources[0], s.inputs[0]]]);
-    press('Take CFG-1.Aircraft_Configuration off');
+    press('Remove source CFG-1.Aircraft_Configuration');
     expect(mine()).toEqual([]);
   });
   it('shows on which bus a source arrives', () => {

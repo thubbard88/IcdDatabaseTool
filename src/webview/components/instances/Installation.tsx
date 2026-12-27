@@ -331,7 +331,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
         <tr role="row">
           {first}
           <td role="cell" data-label="Source">{input?.required ? <span className="error">No source yet</span> : <span className="muted">Not used</span>}</td>
-          <td role="cell" data-label="State">{input?.required ? <><span className="badge warn">Unresolved</span><div className="muted">Stays here and in Routing. It receives nothing for it yet.</div></> : <span className="muted">No source</span>}</td>
+          <td role="cell" data-label="State">{input?.required ? <><span className="badge warn">Unresolved</span><div className="muted">Choose a source with Assign.</div></> : <span className="muted">No source</span>}</td>
           <td role="cell"><Editing><button ref={button} type="button" className="btn" aria-label={`Assign ${label}`} aria-expanded={choosing === ''} onClick={() => start('')}>Assign</button></Editing></td>
         </tr>
       )}
@@ -372,7 +372,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
               <div className="row rcv-acts"><Editing>
                 {input && <button ref={button} type="button" className="btn" aria-label={`Change source of ${label}`} aria-expanded={choosing === s.id} onClick={() => start(s.id)}>Change source</button>}
                 {!input && inputsFor(design, s).map((to) => <button key={to.id} type="button" className="btn" onClick={() => run((d) => setInput(d, s.id, to.id), `${to.name} now reads ${source}.`)}>Read it at {to.name}</button>)}
-                <button type="button" className="btn" aria-label={`Take ${source} off`} onClick={() => run((d) => unsubscribe(d, s.id), `${name} no longer reads ${source}.`)}>Take off</button>
+                <button type="button" className="btn" aria-label={`Remove source ${source}`} onClick={() => run((d) => unsubscribe(d, s.id), `${name} no longer reads ${source}.`)}>Remove source</button>
               </Editing></div>
             </td>
           </tr>
