@@ -165,6 +165,30 @@ describe('Words of ARINC 429', () => {
   });
 });
 
+describe('A second port', () => {
+  it('goes into the draft that the first has made, and both files are named', async () => {
+    const p = large(2);
+    let d = designOfStored(keptToShow(p));
+    const released = structuredClone(d);
+    for (const r of [...released.definitions, ...released.interfaces].flatMap((o): { state: string }[] => o.revisions)) r.state = 'released';
+    d = released;
+    const type = d.deviceTypes![0];
+    for (const [i, port] of type.ports.slice(0, 2).entries()) {
+      const q = asProject(d);
+      const r = d.interfaces[0].revisions.at(-1)!;
+      const held = heldOn(q, d, r, port);
+      const file = await readFile('w.csv', new TextEncoder().encode(`Label,Parameter,Rate (Hz)\n001,Sensor 0 of group ${i},50`));
+      const comparison = compare(q, port, held, readSheet(file.grids[0], port)!.rows, { ...noDecisions(), scope: 'partial' });
+      const made = makeDraft(d, { project: q, revisionId: r.id, type, port, held, comparison, output: held[0].output, bytes: '8', source }, giver(9000 + i * 100));
+      expect(made.problems).toEqual([]);
+      d = made.design;
+    }
+    expect(d.interfaces[0].revisions.map((r) => r.label)).toEqual(['1.0', '1.1']);
+    expect(type.ports.slice(0, 2).map((port) => sourceOf(d.interfaces[0].revisions[1].description, port.id)?.sum)).toEqual([source.sum, source.sum]);
+    expect(d.definitions.map((x) => x.revisions.length)).toEqual([2, 2, 1]);
+  });
+});
+
 describe('The sample aircraft', () => {
   it('equals a sheet of what it sends, and takes another rate on every port', async () => {
     const p = await puffin();
