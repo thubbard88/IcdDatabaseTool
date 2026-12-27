@@ -37,7 +37,7 @@ describe('the built checker', () => {
 
   it('is the same file from another folder, with the packages elsewhere and other line ends', () => {
     const copy = scratch();
-    for (const x of ['src', 'scripts', 'docs', 'package.json', 'tsconfig.json', 'LICENSE', 'THIRD-PARTY-NOTICES.md']) cpSync(resolve(x), join(copy, x), { recursive: true });
+    for (const x of ['src', 'scripts', 'docs/checker.md', 'package.json', 'tsconfig.json', 'LICENSE', 'THIRD-PARTY-NOTICES.md']) cpSync(resolve(x), join(copy, x), { recursive: true });
     symlinkSync(resolve('node_modules'), join(copy, 'node_modules'), 'junction');
     for (const f of readdirSync(join(copy, 'src/checker')).filter((n) => n.endsWith('.ts'))) writeFileSync(join(copy, 'src/checker', f), readFileSync(join(copy, 'src/checker', f), 'utf8').replaceAll('\n', '\r\n'));
     const out = join(copy, 'out');

@@ -3,7 +3,7 @@ import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { version } from '../package.json';
-import { NotChecked, read, type Reading } from '../src/checker/server';
+import { KNOWN_FORM, NotChecked, read, type Reading } from '../src/checker/server';
 import { reportOn, type Report } from '../src/checker/report';
 import { EXIT, run, type World } from '../src/checker/run';
 import { open } from '../src/cli/project';
@@ -220,7 +220,7 @@ describe('the lines and the exit codes', () => {
       expect(await check(s)).toMatchObject({ code: EXIT.notChecked, stdout: '', stderr: expect.stringContaining(says) });
       expect(s.reports()).toEqual([]);
     }
-    expect(PROTECTION_FORMAT).toBeLessThanOrEqual(4);
+    expect(KNOWN_FORM).toBe(PROTECTION_FORMAT);
   });
 
   it('calls a fault of its own a fault, and still checks the others', async () => {
