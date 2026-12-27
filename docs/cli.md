@@ -273,7 +273,7 @@ The file holds no time of the export and no name of who made it. Two exports of 
 |---|---|
 | `earlier` | The commits, releases, approvals and accepted warnings that the project held when it was governed, however they got there. **They are not verified**: the names in them are recorded names (`recordedName`), and `account` is empty. `seal` is the sum of the stored record then, and `asSealed` is false when the record is not that any more |
 | `events` | What the server recorded, in the order of its numbers: the account, the time of the server in UTC, the action, the IDs, checksums before and after where there are any, the reason, and the sums. For a commit the reason is its message. For an accepted warning `before` and `after` are checksums of what was said. `record` is the stored text of the event, with every field |
-| `refused` | Attempts that the server refused, by their own numbers. They are in no sum, and one can be missing: see [the design](design/governed-projects.md#25-the-records) |
+| `refused` | Attempts that the server refused, by their own numbers. They are in no sum, and one can be missing: see [the design](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/governed-projects.md#25-the-records) |
 
 The JSON file is one object: `format` (`icd-workbench-audit`), `formatVersion` (1), `project`, `range`, `last` (number and sum of the last event in the file), the three parts with one entry on each line, and `control`. The CSV file has one row for each entry and a last row with the control number. `formatVersion` goes up when a field is removed, renamed or changes its meaning.
 
