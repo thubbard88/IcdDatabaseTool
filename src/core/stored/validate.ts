@@ -233,11 +233,12 @@ const ends = (required: Record<string, Check>, optional: Record<string, Check> =
 /** What an input can say of the limits of the unit. All of it may be left out. */
 const limits = { minRateHz: num, timeoutMs: num, resolution: list(obj({ signalId: key, value: num })), configurable: list(oneOf('address')) };
 const frameValues = { label: str, address: str, payloadBytes: num, rateHz: num, signalIds: list(str), layout, priority: num, jitterMs: num, code: obj({}, { name: str, bytes: num, icdId: str }) };
+const supplierSheets = list(obj({ port: key, document: str, revision: str, file: str, sheet: str, sum: str, date: str, rows: list(str) }, { left: list(obj({ row: num, name: str, says: str, reason: str }, { id: str, page: str })) }));
 const RECORD_COLLECTIONS: Record<string, Check> = {
   definitions: list(revised(obj({ ...head, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })),
     encodings: list(obj({ id: key, frames: list(both(frame, obj({ id: key }))) }, { name: str })) }, { ...headMore, description: str, status: str }))),
   interfaces: list(revised(obj({ ...head, name: str, typeIds: list(str), outputs: list(ends({ definition: key, encodings: list(str), configurable: list(oneOf('address', 'rate', 'layout')) })), inputs: list(ends({ name: str, accepts: list(str) }, limits)) },
-    { ...headMore, description: str }))),
+    { ...headMore, description: str, supplierSheets }))),
   messages: list(obj({ id: key, definition: key }, { publisher: key, output: key, code: str, publishersToSettle: list(key) })),
   subscriptions: list(obj({ id: key, messageId: key, device: key }, { input: key, bindings: list(obj({ realizationId: key, port: key })) })),
   devices: both(COLLECTIONS.devices, list(obj({ ports: list(obj({ id: key }, { aside: record(any) })) }, { interfaceRevision: key, redundancy: obj({ group: str, channel: str }), strapped: list(obj({ input: key, address: str })), aside: record(any) }))),

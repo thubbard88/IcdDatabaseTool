@@ -171,7 +171,7 @@ In brackets is the way by which the account comes to the role, step by step, wit
 | May read pg_authid, or another table where the server keeps passwords or values | `revoke all on pg_catalog.pg_authid from ann;` also where the right is to single columns |
 | May call a function that reaches files on the server | `revoke all on function pg_catalog.pg_read_file(text) from ann;` with the function as the list names it |
 | It is not known who ann with the number 16390 is here | Say whose account it is: [After the restore](operations.md#after-the-restore), step 4. It comes after a move to another server, and when an account got another name or was removed whose work is not released yet |
-| It checks here, and a checker can do nothing else | Take away what the line names: `revoke icd_members from checker;` or the other right, which the project manager takes back |
+| It checks here, and a checker can do nothing else | Take away the role or the right that the line names. A right in a project is taken back by its project manager |
 | It may check here, and is not named as a checker | `select icd_governed.name_checker('checker', true, 'why');` where it is one. Otherwise the project manager takes the right away |
 | The working copy holds edits that nobody is noted for | See [below](#edits-that-nobody-is-noted-for) |
 
@@ -354,13 +354,13 @@ A flight software variable can have a [`unit`](data-format.md#software-mapping).
 
 A flight software variable can be one of a [discrete](data-format.md#software-mapping). The tables do not change for it: in `software_mappings` its `signal_id`, `type` and `requirement` are null, and the discrete is `data ->> 'discreteId'`. Queries of your own that join on `signal_id` leave it out.
 
-- The first save of a project with one asks first. On **Convert and save** the number of this one project goes to 6, and versions 0.0.30 and earlier refuse it from then on, and leave it alone. On no, nothing is written. Every other project stays at its number.
+- The first save of a project with one of them asks first. On **Convert and save** the number of this one project goes to 6, and versions 0.0.30 and earlier refuse it from then on, and leave it alone. On no, nothing is written. Every other project stays at its number.
 - The number does not go back.
 - In a governed project the server has to take such a variable too. A database that was set up for governed projects by version 0.0.30 refuses it: nothing is written, and the message asks for the administrator, who [brings the protection up to date](#bring-the-protection-up-to-date).
 
 ### What a project needs
 
-From number 7 on, a project says by name what is in it that earlier versions do not know. The names are the value `needs` in `project_parts`, the same as [`needs` in a folder](data-format.md#version-7). Today there is one: `release-policy`, for a project with a [release policy](data-format.md#release-policyjson), which is the value `releasePolicy` in `project_parts`. The tables do not change for it.
+From number 7 on, a project says by name what is in it that earlier versions do not know. The names are the value `needs` in `project_parts`, the same as [`needs` in a folder](data-format.md#version-7). Today there are two. `release-policy` is for a project with a [release policy](data-format.md#release-policyjson), which is the value `releasePolicy` in `project_parts`. `supplier-source` is for one with a [supplier sheet](data-format.md#supplier-sheet) in a description. The tables do not change for them.
 
 - The first save of a project with one asks first. On **Convert and save** the number of this one project goes to 7, and versions 0.0.30 and earlier refuse it from then on, and leave it alone. On no, nothing is written. Every other project stays at its number.
 - A version that does not know one of the names says so and leaves the project alone. It does not lock the project for that either.

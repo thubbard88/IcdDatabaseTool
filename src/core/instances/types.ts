@@ -104,7 +104,34 @@ export interface InterfaceContent {
   outputs: InterfaceOutput[];
   inputs: InterfaceInput[];
 }
-export type InterfaceRevision = RevisionHead & InterfaceContent;
+/** A new row of a supplier's sheet that a person left out. */
+export interface LeftRow {
+  /** Row of the sheet, and the page of the document where the sheet has a column for it. */
+  row: number; page?: string;
+  /** ID of the supplier. */
+  id?: string;
+  name: string;
+  /** All else that the row said, as a text to compare with. */
+  says: string;
+  reason: string;
+}
+/** One sheet of a supplier that a revision was made from. See docs/design/supplier-revision.md, section 4. */
+export interface SupplierSheet {
+  /** PortType.id */
+  port: string;
+  /** Number of the supplier's document, and its revision. Empty where nobody typed them. */
+  document: string; revision: string;
+  file: string; sheet: string;
+  /** SHA-256 of the file. */
+  sum: string;
+  /** "2026-12-27" */
+  date: string;
+  /** "EncodingFrame.id/Signal.id", row, ID of the supplier and page, parted by tabs and sorted: core/supplier/kept.ts. They lead to nothing that has to exist. */
+  rows: string[];
+  left?: LeftRow[];
+}
+/** `supplierSheets` is of the import that made this revision. One that is made from it has none: `basedOn` leads there. */
+export type InterfaceRevision = RevisionHead & InterfaceContent & { supplierSheets?: SupplierSheet[] };
 export interface InterfaceDefinition {
   id: string;
   revisions: InterfaceRevision[];

@@ -1,6 +1,6 @@
 The catalogs of the embedded engine after an installation. Its version changes with the package.
 
-form 4, shape 8d040027bee76b7d3ae444dc43cd8fbfefe78a91342fdc0c3601bd249b805769
+form 4, shape 135e8051324eed553ad960827f2ef596dd31e7aa8b1be8e78a8cd03047446a01
 
 ## Roles
 
@@ -1101,7 +1101,7 @@ icd_governed.shape() returns text
   sha256 fb4c5ba0fcd657c24fad1d96a4b0bfeb8424183cdfc33972f6c9bae2abec66da
 icd_governed.shapes() returns jsonb
   sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 422f43294acb1f1643594fefe1830c8f90f77255cb2a355df8031c11b3735b96
+  sha256 f5ecee53e59586ba55d3dbbc1a65d158e1aedcbb4677a4d1516339e15bebbef8
 icd_governed.shut(wanted text) returns int8multirange
   sql, stable, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; public: EXECUTE
   sha256 d9ba9aeb07a838db61baf31c7da343f56fba69b9b5c0a8d0941b92d32382cbd4

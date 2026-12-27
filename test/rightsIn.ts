@@ -20,7 +20,7 @@ export const asBefore = (lines: string[]): string[] => lines
     if (attname !== undefined || whom === undefined) return true;
     return !(whom === owner ? NEW.test(name) || TO_READERS.test(name) : /^icd_readers(_|$)/.test(whom) && ['SELECT', 'EXECUTE'].includes(what) && TO_READERS.test(name));
   })
-  .map((x) => x.replace(", 'releasePolicy'::text", ''))
+  .map((x) => x.replaceAll(", 'releasePolicy'::text", ''))
   .map((x) => AS_CALLED.reduce((y, [now, then]) => y.replace(now, then), x))
   .map((x) => x.replace(/\((\w+) <> ALL \(\( SELECT icd_governed\.shut\('(\w+)'::text\) AS shut\)(?:::bigint\[\])?\)\)|\(NOT \((\w+) <@ \( SELECT icd_governed\.shut\('(\w+)'::text\) AS shut\)\)\)/g, (_, a, b, c, d) => `<${a ?? c} open for ${b ?? d}>`)).sort();
 

@@ -18,6 +18,7 @@ const ON_NO_FORM = [
   'Folded in the project tree', 'Date', 'Units in a row', 'Heavier line every', 'Highest unit on the left', 'Heading on the left', 'Heading on the right', 'Note on the scale', 'In code', 'Kept from another version', 'Output of the description',
   'Ending of names in code', 'Publishers to settle', 'Layout set aside', 'Shared frame', 'Name in requirement IDs', 'Place on the diagram', 'Across', 'Down', 'Drawn as', 'Colour of the area', 'How requirement IDs are made', 'Numbered by order until', 'Names in requirement IDs',
   'Steps that are enough for it', 'Strapped IDs', 'Message on a bus', 'IDs in libraries', 'Came from', 'ID in the library', 'Label there', 'Source document', 'Hash of the package',
+  'ID of the supplier', 'Read on', 'Rows taken in', 'SHA-256 of the file', 'Sheets of the supplier',
 ];
 
 it('calls a field what the form calls it that it is edited in, or the sheet where there is no form', () => {
