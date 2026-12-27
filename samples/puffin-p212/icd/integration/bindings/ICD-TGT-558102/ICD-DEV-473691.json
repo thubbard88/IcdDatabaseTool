@@ -1,0 +1,3 @@
+{ "signalBindings": [
+{ "id": "ICD-BND-338524", "device": "ICD-DEV-473691", "signalId": "ICD-SIG-546382", "frameId": "ICD-PHY-634987-F1", "path": "FTR_FCCA_AP_ENGAGED", "type": "boolean", "point": "wire", "sample": "update", "changed": { "by": "Example data", "at": "2026-12-26T23:01:35.754Z", "content": "972fa126e409" } }
+] }

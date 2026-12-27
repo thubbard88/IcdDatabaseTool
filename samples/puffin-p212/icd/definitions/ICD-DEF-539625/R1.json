@@ -1,0 +1,142 @@
+{
+  "place": 10,
+  "order": 1,
+  "of": "ICD-DEF-539625",
+  "revision": {
+    "id": "ICD-DEF-539625-R1",
+    "name": "ENG_R_DATA",
+    "label": "1",
+    "state": "working",
+    "subsystemId": "propulsion",
+    "signalIds": [
+      "ICD-SIG-791698",
+      "ICD-SIG-755933",
+      "ICD-SIG-898782",
+      "ICD-SIG-131045",
+      "ICD-SIG-182588"
+    ],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-539625-E851989",
+        "frames": [
+          {
+            "id": "ICD-DEF-539625-E851989-F1",
+            "signalIds": [
+              "ICD-SIG-791698",
+              "ICD-SIG-755933",
+              "ICD-SIG-898782",
+              "ICD-SIG-131045",
+              "ICD-SIG-182588"
+            ],
+            "address": "0x102",
+            "rateHz": 20,
+            "payloadBytes": 8,
+            "layout": {
+              "unit": "bit",
+              "total": 64,
+              "perRow": 8,
+              "major": 8,
+              "reversed": true,
+              "origin": 0,
+              "colLeft": "bit 7",
+              "colRight": "bit 0",
+              "tickNote": "One row per byte, thin lines between bits.",
+              "fields": [
+                {
+                  "tag": "ERDT",
+                  "name": "[ENG_R_DATA Torque]",
+                  "start": 0,
+                  "len": 16,
+                  "color": "#6cb0ff",
+                  "signalId": "ICD-SIG-791698",
+                  "detail": "bits 0–15 · unsigned · 0.01 %/LSB · offset 0 %",
+                  "code": {
+                    "name": "Torque",
+                    "unit": "%",
+                    "value": "float",
+                    "raw": "u16",
+                    "scale": 0.01
+                  }
+                },
+                {
+                  "tag": "ERDP",
+                  "name": "[ENG_R_DATA Prop_Speed]",
+                  "start": 16,
+                  "len": 16,
+                  "color": "#f2a654",
+                  "signalId": "ICD-SIG-755933",
+                  "detail": "bits 16–31 · unsigned · 0.1 rpm/LSB · offset 0 rpm",
+                  "code": {
+                    "name": "Prop_Speed",
+                    "unit": "rpm",
+                    "value": "float",
+                    "raw": "u16",
+                    "scale": 0.1
+                  }
+                },
+                {
+                  "tag": "ERDI",
+                  "name": "[ENG_R_DATA ITT]",
+                  "start": 32,
+                  "len": 12,
+                  "color": "#7dd3a8",
+                  "signalId": "ICD-SIG-898782",
+                  "detail": "bits 32–43 · unsigned · 0.5 degC/LSB · offset 0 degC",
+                  "code": {
+                    "name": "ITT",
+                    "unit": "degC",
+                    "value": "float",
+                    "raw": "u16",
+                    "scale": 0.5
+                  }
+                },
+                {
+                  "tag": "ERDF",
+                  "name": "[ENG_R_DATA Fuel_Flow]",
+                  "start": 44,
+                  "len": 12,
+                  "color": "#d7a6f5",
+                  "signalId": "ICD-SIG-131045",
+                  "detail": "bits 44–55 · unsigned · 0.5 lb/h/LSB · offset 0 lb/h",
+                  "code": {
+                    "name": "Fuel_Flow",
+                    "unit": "lb/h",
+                    "value": "float",
+                    "raw": "u16",
+                    "scale": 0.5
+                  }
+                },
+                {
+                  "tag": "ERDO",
+                  "name": "[ENG_R_DATA Oil_Pressure]",
+                  "start": 56,
+                  "len": 8,
+                  "color": "#f28b8b",
+                  "signalId": "ICD-SIG-182588",
+                  "detail": "bits 56–63 · unsigned · 1 psi/LSB · offset 0 psi",
+                  "code": {
+                    "name": "Oil_Pressure",
+                    "unit": "psi",
+                    "value": "u8",
+                    "raw": "u8"
+                  }
+                }
+              ],
+              "bitNumbering": "lsb0",
+              "byteOrder": "little"
+            },
+            "code": {
+              "bytes": 8
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:20:51.551Z",
+    "content": "6e3ae90a75d5"
+  }
+}

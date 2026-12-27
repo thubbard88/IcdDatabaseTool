@@ -1,0 +1,334 @@
+[
+  {
+    "name": "A429-ADU-L",
+    "id": "ICD-BUS-901027",
+    "protocol": "ARINC 429",
+    "kind": "ARINC 429, high speed",
+    "bitRate": 100000,
+    "loadLimitPct": 80,
+    "settings": [
+      [
+        "Speed",
+        "High, 100 kbit/s"
+      ],
+      [
+        "Parity",
+        "Odd"
+      ],
+      [
+        "Minimum word gap",
+        "4 bit times"
+      ],
+      [
+        "Load limit",
+        "80%"
+      ]
+    ],
+    "draft": true,
+    "color": "#f2a654",
+    "fill": "#3a2f20",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 372,
+      "w": 912
+    },
+    "code": "A429-ADU-L"
+  },
+  {
+    "name": "CAN-A",
+    "id": "ICD-BUS-983653",
+    "protocol": "CAN",
+    "kind": "CAN, 500 kbit/s",
+    "bitRate": 500000,
+    "loadLimitPct": 50,
+    "settings": [
+      [
+        "Bit rate",
+        "500 kbit/s"
+      ],
+      [
+        "Identifier length",
+        "11-bit"
+      ],
+      [
+        "Variant",
+        "Classic CAN 2.0"
+      ],
+      [
+        "Sample point",
+        "87.5%"
+      ],
+      [
+        "Termination",
+        "120 Ω, both ends"
+      ],
+      [
+        "Load limit",
+        "50%"
+      ]
+    ],
+    "draft": true,
+    "color": "#6cb0ff",
+    "fill": "#243a55",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 484,
+      "w": 912
+    },
+    "code": "CAN-A"
+  },
+  {
+    "name": "A429-ADU-R",
+    "id": "ICD-BUS-970554",
+    "protocol": "ARINC 429",
+    "kind": "ARINC 429, high speed",
+    "bitRate": 100000,
+    "loadLimitPct": 80,
+    "settings": [
+      [
+        "Speed",
+        "High, 100 kbit/s"
+      ],
+      [
+        "Parity",
+        "Odd"
+      ],
+      [
+        "Minimum word gap",
+        "4 bit times"
+      ],
+      [
+        "Load limit",
+        "80%"
+      ]
+    ],
+    "draft": true,
+    "color": "#f2a654",
+    "fill": "#3a2f20",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 596,
+      "w": 912
+    },
+    "code": "A429-ADU-R"
+  },
+  {
+    "name": "A429-AHRS-1",
+    "id": "ICD-BUS-708863",
+    "protocol": "ARINC 429",
+    "kind": "ARINC 429, high speed",
+    "bitRate": 100000,
+    "loadLimitPct": 80,
+    "settings": [
+      [
+        "Speed",
+        "High, 100 kbit/s"
+      ],
+      [
+        "Parity",
+        "Odd"
+      ],
+      [
+        "Minimum word gap",
+        "4 bit times"
+      ],
+      [
+        "Load limit",
+        "80%"
+      ]
+    ],
+    "draft": true,
+    "color": "#f2a654",
+    "fill": "#3a2f20",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 1028,
+      "w": 264
+    },
+    "code": "A429-AHRS-1"
+  },
+  {
+    "name": "SER-LGCU",
+    "id": "ICD-BUS-420017",
+    "protocol": "RS-422",
+    "kind": "RS-422, 115200 baud",
+    "bitRate": 115200,
+    "loadLimitPct": 70,
+    "settings": [
+      [
+        "Baud rate",
+        "115200"
+      ],
+      [
+        "Data bits",
+        "8"
+      ],
+      [
+        "Parity",
+        "None"
+      ],
+      [
+        "Stop bits",
+        "1"
+      ],
+      [
+        "Duplex",
+        "Full, point to point"
+      ],
+      [
+        "Load limit",
+        "70%"
+      ]
+    ],
+    "draft": true,
+    "color": "#b8c0cc",
+    "fill": "#2a2d34",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 1300,
+      "w": 264
+    },
+    "code": "SER-LGCU"
+  },
+  {
+    "name": "A429-PFD-1",
+    "id": "ICD-BUS-157932",
+    "protocol": "ARINC 429",
+    "kind": "ARINC 429, low speed",
+    "bitRate": 12500,
+    "loadLimitPct": 80,
+    "settings": [
+      [
+        "Speed",
+        "Low, 12.5 kbit/s"
+      ],
+      [
+        "Parity",
+        "Odd"
+      ],
+      [
+        "Minimum word gap",
+        "4 bit times"
+      ],
+      [
+        "Load limit",
+        "80%"
+      ]
+    ],
+    "draft": true,
+    "color": "#f2a654",
+    "fill": "#3a2f20",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 1732,
+      "w": 264
+    },
+    "code": "A429-PFD-1"
+  },
+  {
+    "name": "A429-PFD-2",
+    "id": "ICD-BUS-556357",
+    "protocol": "ARINC 429",
+    "kind": "ARINC 429, low speed",
+    "bitRate": 12500,
+    "loadLimitPct": 80,
+    "settings": [
+      [
+        "Speed",
+        "Low, 12.5 kbit/s"
+      ],
+      [
+        "Parity",
+        "Odd"
+      ],
+      [
+        "Minimum word gap",
+        "4 bit times"
+      ],
+      [
+        "Load limit",
+        "80%"
+      ]
+    ],
+    "draft": true,
+    "color": "#f2a654",
+    "fill": "#3a2f20",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 1844,
+      "w": 264
+    },
+    "code": "A429-PFD-2"
+  },
+  {
+    "name": "DISC-A",
+    "id": "ICD-BUS-204140",
+    "protocol": "Discrete",
+    "kind": "Discrete, open / ground",
+    "color": "#d7a6f5",
+    "fill": "#1f2126",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 3076,
+      "w": 264
+    },
+    "settings": [],
+    "code": "DISC-A"
+  },
+  {
+    "name": "DISC-B",
+    "id": "ICD-BUS-804745",
+    "protocol": "Discrete",
+    "kind": "Discrete, open / ground",
+    "color": "#d7a6f5",
+    "fill": "#1f2126",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 3188,
+      "w": 264
+    },
+    "settings": [],
+    "code": "DISC-B"
+  },
+  {
+    "name": "DISC-C",
+    "id": "ICD-BUS-670549",
+    "protocol": "Discrete",
+    "kind": "Discrete, open / ground",
+    "color": "#d7a6f5",
+    "fill": "#1f2126",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 3300,
+      "w": 264
+    },
+    "settings": [],
+    "code": "DISC-C"
+  },
+  {
+    "name": "DISC-D",
+    "id": "ICD-BUS-260292",
+    "protocol": "Discrete",
+    "kind": "Discrete, open / ground",
+    "color": "#d7a6f5",
+    "fill": "#1f2126",
+    "diagram": {
+      "kind": "bar",
+      "x": 128,
+      "y": 3412,
+      "w": 264
+    },
+    "settings": [],
+    "code": "DISC-D"
+  }
+]

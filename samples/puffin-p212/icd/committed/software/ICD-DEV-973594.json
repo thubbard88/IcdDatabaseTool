@@ -1,0 +1,3 @@
+{ "mappings": [
+{ "place": 153, "mapping": { "device": "ICD-DEV-973594", "signalId": "ICD-SIG-884074", "frameId": "ICD-PHY-523598-F1", "variable": "lgcu_1.wheel_speed", "type": "float32", "unit": "kt", "requirement": "" } }
+] }

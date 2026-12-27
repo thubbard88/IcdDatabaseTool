@@ -1,0 +1,34 @@
+{
+  "place": 5,
+  "order": 1,
+  "of": "ICD-IFC-586761",
+  "revision": {
+    "id": "ICD-IFC-586761-R1",
+    "name": "EPDU-2 Electrical Power Distribution Unit",
+    "label": "1.0",
+    "state": "working",
+    "typeIds": [
+      "ICD-LRU-607711"
+    ],
+    "inputs": [],
+    "outputs": [
+      {
+        "id": "ICD-IFC-586761-O1",
+        "definition": "ICD-DEF-191154-R1",
+        "ports": [
+          "CAN1"
+        ],
+        "configurable": [],
+        "encodings": [
+          "ICD-DEF-191154-E1"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:14:41.592Z",
+    "content": "3af7be3ef429"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "place": 14,
+  "subscription": {
+    "id": "ICD-SUB-539625-667679",
+    "messageId": "ICD-MSG-539625",
+    "device": "ICD-DEV-667679",
+    "input": "ICD-IFC-940550-I4"
+  }
+}

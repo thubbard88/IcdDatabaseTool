@@ -1,0 +1,7 @@
+{ "mappings": [
+{ "place": 19, "mapping": { "device": "ICD-DEV-218058", "signalId": "ICD-SIG-144189", "frameId": "ICD-PHY-306598-F3", "variable": "ahrs_1.magnetic_heading", "type": "float32", "unit": "deg", "requirement": "" }, "changed": { "by": "Example data", "at": "2026-12-26T22:37:40.205Z", "content": "e2d5ca2dc3af" } },
+{ "place": 18, "mapping": { "device": "ICD-DEV-218058", "signalId": "ICD-SIG-339038", "frameId": "ICD-PHY-306598-F2", "variable": "ahrs_1.roll_angle", "type": "float32", "unit": "deg", "requirement": "" }, "changed": { "by": "Example data", "at": "2026-12-26T22:37:40.205Z", "content": "0c3d791895ec" } },
+{ "place": 17, "mapping": { "device": "ICD-DEV-218058", "signalId": "ICD-SIG-418922", "frameId": "ICD-PHY-306598-F1", "variable": "ahrs_1.pitch_angle", "type": "float32", "unit": "deg", "requirement": "" }, "changed": { "by": "Example data", "at": "2026-12-26T22:37:40.205Z", "content": "bfdc31f33235" } },
+{ "place": 21, "mapping": { "device": "ICD-DEV-218058", "signalId": "ICD-SIG-495679", "frameId": "ICD-PHY-306598-F5", "variable": "ahrs_1.normal_acceleration", "type": "float32", "unit": "g", "requirement": "" }, "changed": { "by": "Example data", "at": "2026-12-26T22:37:40.205Z", "content": "770a9c49b552" } },
+{ "place": 20, "mapping": { "device": "ICD-DEV-218058", "signalId": "ICD-SIG-643095", "frameId": "ICD-PHY-306598-F4", "variable": "ahrs_1.pitch_rate", "type": "float32", "unit": "deg/s", "requirement": "" }, "changed": { "by": "Example data", "at": "2026-12-26T22:37:40.205Z", "content": "c4a647f89afa" } }
+] }

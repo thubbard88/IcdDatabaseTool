@@ -1,0 +1,7 @@
+{ "signalBindings": [
+{ "id": "ICD-BND-337288", "device": "ICD-DEV-218058", "signalId": "ICD-SIG-418922", "frameId": "ICD-PHY-306598-F1", "path": "hil.ahrs_1.ahrs_1.pitch_angle", "type": "float32", "unit": "deg", "changed": { "by": "Example data", "at": "2026-12-26T22:48:58.808Z", "content": "15e0f0260d1f" } },
+{ "id": "ICD-BND-543952", "device": "ICD-DEV-218058", "signalId": "ICD-SIG-643095", "frameId": "ICD-PHY-306598-F4", "path": "hil.ahrs_1.ahrs_1.pitch_rate", "type": "float32", "unit": "deg/s", "changed": { "by": "Example data", "at": "2026-12-26T22:48:58.808Z", "content": "51b702c35127" } },
+{ "id": "ICD-BND-637490", "device": "ICD-DEV-218058", "signalId": "ICD-SIG-144189", "frameId": "ICD-PHY-306598-F3", "path": "hil.ahrs_1.ahrs_1.magnetic_heading", "type": "float32", "unit": "deg", "changed": { "by": "Example data", "at": "2026-12-26T22:48:58.808Z", "content": "68f3dc50d7be" } },
+{ "id": "ICD-BND-698717", "device": "ICD-DEV-218058", "signalId": "ICD-SIG-495679", "frameId": "ICD-PHY-306598-F5", "path": "hil.ahrs_1.ahrs_1.normal_acceleration", "type": "float32", "unit": "g", "changed": { "by": "Example data", "at": "2026-12-26T22:48:58.808Z", "content": "03ace37317f5" } },
+{ "id": "ICD-BND-922346", "device": "ICD-DEV-218058", "signalId": "ICD-SIG-339038", "frameId": "ICD-PHY-306598-F2", "path": "hil.ahrs_1.ahrs_1.roll_angle", "type": "float32", "unit": "deg", "changed": { "by": "Example data", "at": "2026-12-26T22:48:58.808Z", "content": "7bd5601cb7bd" } }
+] }

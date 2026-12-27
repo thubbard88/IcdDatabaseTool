@@ -1,0 +1,7 @@
+Borealis Instruments AH-3 AHRS, output labels, document BI-AH3-ICD issue 2 (made-up example data)
+Parameter,Label,Units,Min,Max,Update rate,Resolution,Accuracy,First bit,Bits,Sign
+Pitch Angle,324,deg,-90,90,50 Hz,0.01,0.1,14,15,two's complement
+Roll Angle,325,deg,-180,180,50 Hz,0.01,0.1,14,15,two's complement
+Magnetic Heading,320,deg,0,360,20 Hz,0.05,1.0,15,14,positive
+Pitch Rate,326,deg/s,-128,128,50 Hz,0.015,0.05,14,15,two's complement
+Normal Acceleration,333,g,-4,4,50 Hz,0.001,0.005,15,14,two's complement

@@ -1,0 +1,31 @@
+{
+  "place": 11,
+  "device": {
+    "id": "ICD-DEV-753514",
+    "name": "EIS_1",
+    "title": "Engine indication display",
+    "subsystemId": "displays",
+    "diagram": {
+      "x": 160,
+      "y": 2756
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "CAN-A",
+        "bus": "ICD-BUS-983653"
+      },
+      {
+        "id": "P2",
+        "name": "DISC IN",
+        "bus": "ICD-BUS-260292"
+      }
+    ],
+    "code": "EIS_1"
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:57:14.411Z",
+    "content": "c5f5d2741253"
+  }
+}

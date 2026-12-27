@@ -1,0 +1,36 @@
+{
+  "place": 13,
+  "message": {
+    "id": "ICD-MSG-539625",
+    "definition": "ICD-DEF-539625-R1",
+    "publisher": "ICD-DEV-196317"
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:20:51.551Z",
+    "content": "f32883177abd"
+  },
+  "realizations": [
+    {
+      "place": 12,
+      "realization": {
+        "id": "ICD-PHY-851989",
+        "title": "{ICD-BUS-983653} · frame ID 0x102 · DLC 8 · transmitted at 20 Hz · ICD-PHY-851989",
+        "messageId": "ICD-MSG-539625",
+        "bus": "ICD-BUS-983653",
+        "frames": [
+          {
+            "id": "ICD-PHY-851989-F1",
+            "of": "ICD-DEF-539625-E851989-F1"
+          }
+        ],
+        "encodingId": "ICD-DEF-539625-E851989"
+      },
+      "changed": {
+        "by": "Example data",
+        "at": "2026-12-26T22:20:51.551Z",
+        "content": "1f6b9bbc8ce5"
+      }
+    }
+  ]
+}

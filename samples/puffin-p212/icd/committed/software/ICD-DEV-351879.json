@@ -1,0 +1,6 @@
+{ "mappings": [
+{ "place": 102, "mapping": { "device": "ICD-DEV-351879", "signalId": "ICD-SIG-435185", "frameId": "ICD-PHY-843382-F1", "variable": "epdu_1.generator_current_right", "type": "float32", "unit": "A", "requirement": "" } },
+{ "place": 101, "mapping": { "device": "ICD-DEV-351879", "signalId": "ICD-SIG-573733", "frameId": "ICD-PHY-843382-F1", "variable": "epdu_1.generator_current_left", "type": "float32", "unit": "A", "requirement": "" } },
+{ "place": 103, "mapping": { "device": "ICD-DEV-351879", "signalId": "ICD-SIG-576759", "frameId": "ICD-PHY-843382-F1", "variable": "epdu_1.battery_temperature", "type": "float32", "unit": "degC", "requirement": "" } },
+{ "place": 100, "mapping": { "device": "ICD-DEV-351879", "signalId": "ICD-SIG-728443", "frameId": "ICD-PHY-843382-F1", "variable": "epdu_1.bus_voltage", "type": "float32", "unit": "V", "requirement": "" } }
+] }

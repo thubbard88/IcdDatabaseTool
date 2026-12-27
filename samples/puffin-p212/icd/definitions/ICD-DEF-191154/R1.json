@@ -1,0 +1,126 @@
+{
+  "place": 8,
+  "order": 1,
+  "of": "ICD-DEF-191154",
+  "revision": {
+    "id": "ICD-DEF-191154-R1",
+    "name": "EPDU_STATUS",
+    "label": "1.0",
+    "state": "working",
+    "subsystemId": "electrical",
+    "signalIds": [
+      "ICD-SIG-728443",
+      "ICD-SIG-573733",
+      "ICD-SIG-435185",
+      "ICD-SIG-576759"
+    ],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-191154-E1",
+        "name": "CAN",
+        "frames": [
+          {
+            "id": "ICD-DEF-191154-E1-F1",
+            "signalIds": [
+              "ICD-SIG-728443",
+              "ICD-SIG-573733",
+              "ICD-SIG-435185",
+              "ICD-SIG-576759"
+            ],
+            "address": "0x300",
+            "rateHz": 10,
+            "payloadBytes": 8,
+            "layout": {
+              "unit": "bit",
+              "total": 64,
+              "perRow": 8,
+              "major": 8,
+              "reversed": true,
+              "origin": 0,
+              "colLeft": "bit 7",
+              "colRight": "bit 0",
+              "tickNote": "One row per byte, thin lines between bits.",
+              "fields": [
+                {
+                  "tag": "BV",
+                  "name": "[Bus Voltage]",
+                  "start": 0,
+                  "len": 16,
+                  "color": "#6cb0ff",
+                  "signalId": "ICD-SIG-728443",
+                  "detail": "bits 0–15 · unsigned · 0.001 V/LSB · offset 0 V",
+                  "code": {
+                    "name": "bus_voltage",
+                    "unit": "V",
+                    "value": "float",
+                    "raw": "u16",
+                    "scale": 0.001
+                  }
+                },
+                {
+                  "tag": "GCL",
+                  "name": "[Generator Current Left]",
+                  "start": 16,
+                  "len": 16,
+                  "color": "#f2a654",
+                  "signalId": "ICD-SIG-573733",
+                  "detail": "bits 16–31 · unsigned · 0.01 A/LSB · offset 0 A",
+                  "code": {
+                    "name": "generator_current_left",
+                    "unit": "A",
+                    "value": "float",
+                    "raw": "u16",
+                    "scale": 0.01
+                  }
+                },
+                {
+                  "tag": "GCR",
+                  "name": "[Generator Current Right]",
+                  "start": 32,
+                  "len": 16,
+                  "color": "#7dd3a8",
+                  "signalId": "ICD-SIG-435185",
+                  "detail": "bits 32–47 · unsigned · 0.01 A/LSB · offset 0 A",
+                  "code": {
+                    "name": "generator_current_right",
+                    "unit": "A",
+                    "value": "float",
+                    "raw": "u16",
+                    "scale": 0.01
+                  }
+                },
+                {
+                  "tag": "BT",
+                  "name": "[Battery Temperature]",
+                  "start": 48,
+                  "len": 8,
+                  "color": "#d7a6f5",
+                  "signalId": "ICD-SIG-576759",
+                  "detail": "bits 48–55 · unsigned · 1 degC/LSB · offset −40 degC",
+                  "code": {
+                    "name": "battery_temperature",
+                    "unit": "degC",
+                    "value": "float",
+                    "raw": "u8",
+                    "offset": -40
+                  }
+                }
+              ],
+              "bitNumbering": "lsb0",
+              "byteOrder": "little"
+            },
+            "code": {
+              "bytes": 8
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:14:41.592Z",
+    "content": "8017138b0b12"
+  }
+}
