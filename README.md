@@ -221,7 +221,7 @@ If a `.icd-journal-unused-<time>.txt` stays behind, a save was interrupted and t
 ### More than one person
 
 - **Database.** Works like the same folder, below, and changes by others show within seconds.
-- **Same folder.** If someone else saved first, their work and yours are combined, and you are asked only about values you both changed. All commits are kept: theirs keep their labels, yours go on top and take the next free one (your r120 becomes r121).
+- **Same folder.** If someone else saved first, their work and yours are combined and stored together, and you are asked only about what you both changed or what does not fit together. All commits are kept: theirs keep their labels, yours go on top and take the next free one (your r120 becomes r121).
 - **Git branches.** Each works in a clone, on a branch, and Git combines the files. See below.
 
 ### Working on Git branches

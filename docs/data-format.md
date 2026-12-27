@@ -142,7 +142,7 @@ Do not change anything in `history/`, `baselines/` or `committed/`, or a file in
 |---|---|
 | `.icd-lock` | There while something is being saved |
 | `.icd-journal.json` | The old and new text of the files being saved, and the format version of the new text, or 5 when [integration data](#interrupted-saves-of-integration-data) is among them. If a save is interrupted, it is finished from this the next time the folder is opened |
-| `.icd-tmp-<uuid>` | A file on its way to being renamed into place |
+| `.icd-tmp-<uuid>` | A file on its way to being renamed into place. One that a killed program left is removed by the next save, once it is ten minutes old |
 | `.icd-lock-<uuid>` | A lock that was left behind, on its way out |
 | `.icd-journal-unused-<time>.txt` | What an interrupted save held, when it could not be finished because the files had changed since. The workbench names it in a warning. Delete it when nothing in it is needed |
 

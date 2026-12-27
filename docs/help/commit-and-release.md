@@ -59,6 +59,8 @@ See [Spreadsheets](../spreadsheet.md) and [DBC files](../dbc.md) for what is in 
 
 - **Nothing is committed.** Read the line at the button: the change message or the author is empty. If the button is grey, no item is ticked.
 - **The button for the release is grey.** Changes wait for a commit, or an error is open. The table on the page says which, with a link to it.
-- **"Someone else changed the same values."** Another person saved while you worked. For each value, choose **Mine** or **Stored**. All other changes, yours and theirs, are kept.
+- **"Saved. Ben stored changes meanwhile."** You edited different things, so both are stored. You do not have to save again. **See what changed** leads to the other edits.
+- **"Someone else changed the same values."** Another person saved while you worked. For each value, choose **Mine** or **Stored**, and save again. All other changes, yours and theirs, are kept.
+- **A commit or a release stops** when somebody else saved meanwhile, as you have not seen their edits. Look at them, and try again.
 
 Next page: [Upgrade an LRU](upgrade.md)

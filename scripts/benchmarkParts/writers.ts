@@ -63,4 +63,7 @@ export function lostEdits(project: Project, writers: number, rounds: number): st
   return lost;
 }
 
+/** Second Saves that nobody should need. One that was refused as the folder was busy for too long is not counted: that is a matter of speed. */
+export const savedAgain = (all: Saved[]): number => all.reduce((n, x) => n + x.tries - 1 - x.busy, 0);
+
 export const triesText = (all: Saved[]) => { const again = all.reduce((n, x) => n + x.tries - 1, 0); return `${all.length} saves, ${again ? `${again} more times Save had to be pressed, ${all.reduce((n, x) => n + x.busy, 0)} of them as another one was saving` : 'and nobody had to save a second time'}`; };

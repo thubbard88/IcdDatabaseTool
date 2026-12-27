@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { describe } from '../scripts/benchmarkParts/project';
-import { lostEdits, triesText, writer } from '../scripts/benchmarkParts/writers';
+import { lostEdits, savedAgain, triesText, writer } from '../scripts/benchmarkParts/writers';
 import { EMPTY, type ProjectRepository } from '../src/storage/repository';
 import { manyDevices } from './largeProject';
 import { checked, jsonRepository } from './present';
@@ -43,6 +43,7 @@ test('a refusal as another program is saving counts as a try, and any other erro
   const done = await save(0);
   expect(done).toMatchObject({ tries: 3, busy: 2 });
   expect(triesText([done])).toBe('1 saves, 2 more times Save had to be pressed, 2 of them as another one was saving');
+  expect([savedAgain([done]), savedAgain([done, { tries: 2, busy: 0, ms: 1 }])]).toEqual([0, 1]);
   errors.push(new Error('disk full'));
   await expect(save(1)).rejects.toThrow('disk full');
 });
