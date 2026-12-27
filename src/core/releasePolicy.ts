@@ -29,7 +29,10 @@ export type FileKind = (typeof FILE_KINDS)[number];
 
 export interface PolicyValues { rules: Rules; files: FileKind[] }
 
-/** The table of presets, here and nowhere else. The owner has not confirmed it yet. */
+/**
+ * The table of presets, here and nowhere else. The owner has not confirmed it yet. Once a version with it is published, other values
+ * need a new form, and this table stays for reading records of this one.
+ */
 export const PRESETS = {
   development: {
     rules: { approvals: 'report', receivers: 'report', bindings: 'report', unassessed: 'report', estimated: 'report', open: 'report', coverage: 'report', warnings: 'report' },

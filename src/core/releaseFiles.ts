@@ -10,13 +10,14 @@ import { hasDissector } from './codec/wireshark';
 import { toCsv } from './csv';
 import { tryRender } from './jinja';
 import { withBusTypes } from './protocols';
+import type { FileKind } from './releasePolicy';
 import { reportCsv } from './report/reportCsv';
 import { buildReport, reportFileName, type ReportInput } from './report/reportModel';
 import { reportPdf } from './report/reportPdf';
 import { NO_FILTER } from './report/scope';
 import { madeWith, provenanceRows, type ReleaseOptions } from './provenance';
 import { projectRequirements, requirementsCsv } from './requirements';
-import { plural } from './routing';
+import { busByName, deviceById, plural } from './routing';
 import { workingRevisionsInUse } from './instances/decisions';
 import { usesInstances } from './instances/shown';
 import { definitionRevision, interfaceRevision } from './instances/values';
@@ -34,6 +35,10 @@ export type SaveResult = { outcome: 'saved' | 'cancelled' | 'started' } | { outc
 
 export interface ReleaseFile {
   key: string;
+  /** What a release policy calls it. */
+  kind: FileKind;
+  /** The permanent ID of the bus or LRU that it is of. `key` and `path` have the name, which can change. */
+  about?: string;
   /** Below the folder of the package. */
   path: string;
   title: string;
@@ -59,6 +64,8 @@ export interface AlsoMake {
   simulation?: boolean;
 }
 
+const CODEC_KIND: Record<CodecLanguage, FileKind> = { c: 'c-codecs', python: 'python-codecs', wireshark: 'wireshark' };
+
 export function releaseFiles(b: Baseline, mode: StructMode, { codecs, simulink, simulation }: AlsoMake = {}): ReleaseFile[] {
   // With nothing else in it, nothing of the working copy can get into a file. Being superseded later changes no file either.
   const of: Baseline = { ...b, state: 'Released' };
@@ -66,6 +73,8 @@ export function releaseFiles(b: Baseline, mode: StructMode, { codecs, simulink, 
   const p = baselineProject(whole, of);
   if (!p) return [];
   const csv = 'text/csv';
+  const idOfBus = (name: string) => busByName(p, name)?.id ?? name;
+  const idOfLru = (name: string) => deviceById(p, name)?.uid ?? name;
   const input: ReportInput = {
     project: whole, source: { kind: 'baseline', label: b.label }, scope: { kind: 'project' }, filter: NO_FILTER, breakdown: 'limiting', now: new Date(b.date ?? 0), timeZone: 'UTC',
   };
@@ -78,8 +87,9 @@ export function releaseFiles(b: Baseline, mode: StructMode, { codecs, simulink, 
     if (!c.files.length && !why.length) return [];
     // Without any frame there are no files, but what was asked for and not made still has to be seen.
     const files = c.files.length ? c.files : [{ name: `icd_${busNamespace(bus)}_${{ c: 'codec.c', python: 'codec.py', wireshark: 'wireshark.lua' }[language]}`, title: `${{ c: 'Wire codec', python: 'Python codec', wireshark: 'Wireshark dissector' }[language]}, ${bus}`, type: 'text/plain', text: '' }];
+    const [kind, about] = [CODEC_KIND[language], idOfBus(bus)];
     const skip = c.ready ? {} : { skip: `Not ready for integration. ${why.slice(0, 3).join(' ')}${why.length > 3 ? ` And ${why.length - 3} more, see Code.` : ''}` };
-    return files.map((f) => ({ key: `codec:${f.name}`, path: `codecs/${f.name}`, title: f.title, type: f.type, ...skip, make: () => bytes(f.text) }));
+    return files.map((f) => ({ key: `codec:${f.name}`, kind, about, path: `codecs/${f.name}`, title: f.title, type: f.type, ...skip, make: () => bytes(f.text) }));
   };
   const header = (bus: string, lang: CodeLanguage): ReleaseFile | undefined => {
     const h = generateHeader(p, bus, lang, mode, { source });
@@ -89,7 +99,7 @@ export function releaseFiles(b: Baseline, mode: StructMode, { codecs, simulink, 
     const wrong = parts.filter((d) => d.state !== 'included');
     const why = [...h.problems, ...wrong.slice(0, 3).map((d) => `${d.title}: ${d.notes.join(' ')}`), ...(wrong.length > 3 ? [`And ${wrong.length - 3} more, see Code.`] : [])];
     return {
-      key: `${lang}:${bus}`, path: `headers/${headerFileName(bus, lang)}`, title: `${lang === 'c' ? 'C' : 'C++'} header, ${bus}`, type: 'text/plain',
+      key: `${lang}:${bus}`, kind: lang === 'c' ? 'c-headers' : 'cpp-headers', about: idOfBus(bus), path: `headers/${headerFileName(bus, lang)}`, title: `${lang === 'c' ? 'C' : 'C++'} header, ${bus}`, type: 'text/plain',
       ...(h.ready ? {} : { skip: `Not ready for integration. ${why.join(' ')}`.trim() }),
       make: () => {
         const r = tryRender(defaultTemplate(lang).text, { ...h.context });
@@ -99,17 +109,17 @@ export function releaseFiles(b: Baseline, mode: StructMode, { codecs, simulink, 
     };
   };
   return withBusTypes(p.busTypes, () => [
-    { key: 'pins', path: pinFileName(b.label), title: 'Pin lists', type: csv, make: () => bytes(pinCsv(b)) },
-    { key: 'requirements', path: `generated-requirements-${inFileName(b.label)}.csv`, title: 'Generated requirements', type: csv, make: () => withBusTypes(p.busTypes, () => bytes(requirementsCsv(p, projectRequirements(p), identityRows(b)))) },
-    { key: 'latency-pdf', path: reportName('pdf'), title: 'Latency report, PDF', type: 'application/pdf', make: () => reportPdf(report()) },
-    { key: 'latency-csv', path: reportName('csv'), title: 'Latency report, CSV', type: csv, make: () => bytes(reportCsv(report())) },
+    { key: 'pins', kind: 'pins', path: pinFileName(b.label), title: 'Pin lists', type: csv, make: () => bytes(pinCsv(b)) },
+    { key: 'requirements', kind: 'requirements', path: `generated-requirements-${inFileName(b.label)}.csv`, title: 'Generated requirements', type: csv, make: () => withBusTypes(p.busTypes, () => bytes(requirementsCsv(p, projectRequirements(p), identityRows(b)))) },
+    { key: 'latency-pdf', kind: 'latency', path: reportName('pdf'), title: 'Latency report, PDF', type: 'application/pdf', make: () => reportPdf(report()) },
+    { key: 'latency-csv', kind: 'latency', path: reportName('csv'), title: 'Latency report, CSV', type: csv, make: () => bytes(reportCsv(report())) },
     ...codegenBuses(p).flatMap((bus) => (['c', 'cpp'] as const).flatMap((lang) => header(bus.name, lang) ?? [])),
     ...(codecs ? codegenBuses(p).filter(hasWireFrames).flatMap((bus) => [
       ...codec(bus.name, 'c', codecs), ...(codecs.python ? codec(bus.name, 'python', codecs) : []), ...(codecs.wireshark && hasDissector(bus) ? codec(bus.name, 'wireshark', codecs) : []),
     ]) : []),
-    ...(simulation ? simulationFiles(p, of) : []).map((f): ReleaseFile => ({ key: f.key, path: `simulation/${f.name}`, title: f.title, type: 'application/json', make: () => bytes(f.make()) })),
+    ...(simulation ? simulationFiles(p, of) : []).map((f): ReleaseFile => ({ key: f.key, kind: 'simulation', ...(f.lru === undefined ? {} : { about: idOfLru(f.lru) }), path: `simulation/${f.name}`, title: f.title, type: 'application/json', make: () => bytes(f.make()) })),
     ...(simulink ? simulinkFiles(p, of) : []).map((f): ReleaseFile => ({
-      key: f.key, path: `simulink/${f.name}.m`, title: f.title, type: 'text/plain', ...(f.ready ? {} : { skip: whyNotReady(f) }),
+      key: f.key, kind: 'simulink', about: f.kind === 'bus' ? idOfBus(f.of) : idOfLru(f.of), path: `simulink/${f.name}.m`, title: f.title, type: 'text/plain', ...(f.ready ? {} : { skip: whyNotReady(f) }),
       make: () => { if (!f.make) throw new Error(whyNotReady(f)); return bytes(f.make()); },
     })),
   ]);
