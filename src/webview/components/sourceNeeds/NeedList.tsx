@@ -3,7 +3,8 @@ import type { SourceNeed } from '../../../core/model/types';
 import { AS_MODELLED, COUNTS_SOURCES } from '../../../core/sourceWords';
 import { Editing } from '../readOnly/Editing';
 import { useDone } from '../useDone';
-import { NeedForm, type Asked } from './NeedForm';
+import { leaving } from '../../lib/openEdits';
+import { NeedForm, needKey, type Asked } from './NeedForm';
 import { NeedLine } from './NeedLine';
 import './sourceNeeds.css';
 
@@ -24,12 +25,20 @@ export interface Line {
  */
 export function NeedList({ label, lines, add, frame, title }: { label: string; lines: Line[]; add?: Asked; frame?: boolean; title?: ReactNode }) {
   const [asked, setAsked] = useState<Asked>();
+  // Counts the forms asked for, so that each begins empty.
+  const [turn, setTurn] = useState(0);
   const [said, setSaid] = useDone();
   const status = useRef<HTMLParagraphElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const has = lines.some((l) => l.need);
   const say = (text: string) => { setSaid(text); setTimeout(() => status.current?.focus(), 0); };
-  const ask = (next: Asked) => { opener.current = document.activeElement as HTMLElement; setSaid(''); setAsked(next); };
+  const ask = (next: Asked) => {
+    const button = document.activeElement as HTMLElement;
+    const go = () => { opener.current = button; setSaid(''); setAsked(next); setTurn((n) => n + 1); };
+    // Another one takes the place of the form that is open.
+    if (asked) leaving(go, needKey(asked));
+    else go();
+  };
   const close = () => { setAsked(undefined); setTimeout(() => (opener.current?.isConnected ? opener.current : status.current)?.focus(), 0); };
   if (!has && !add && !said) return null;
 
@@ -48,7 +57,7 @@ export function NeedList({ label, lines, add, frame, title }: { label: string; l
         </ul>
       )}
       {add && !asked && <Editing><div><button type="button" className={has ? 'btn' : 'btn quiet'} onClick={() => ask(add)}>Add a need for sources</button></div></Editing>}
-      {asked && <NeedForm key={`${asked.signalId} ${asked.receiver}`} asked={asked} onCancel={close} onDone={(entered) => { setAsked(undefined); if (entered) say('The need was added. Undo takes it back.'); else close(); }} />}
+      {asked && <NeedForm key={turn} asked={asked} onCancel={close} onDone={(entered) => { setAsked(undefined); if (entered) say('The need was added. Undo takes it back.'); else close(); }} />}
       <p ref={status} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
     </div>
   );
