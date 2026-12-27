@@ -9,6 +9,8 @@ describe('readDiscrete', () => {
     expect(r.map((x) => x.wire)).toEqual(['Ground', 'Open', 'Open', 'Open', 'Ground']);
     expect(r.map((x) => x.label)).toEqual(['Healthy', 'Not healthy', 'Not healthy', 'Not healthy', 'Healthy']);
     expect(r.map((x) => x.safe)).toEqual([true, true, true, true, false]);
+    // The normal state is no fault, so nothing is judged there.
+    expect(r[0].verdict).toBe('');
     expect(r[3].verdict).toBe('Yes, same as a failure');
     expect(r[4].verdict).toBe('No, needs another check');
   });
