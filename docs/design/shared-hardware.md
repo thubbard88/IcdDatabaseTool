@@ -67,7 +67,7 @@ interface HardwareUse {
 | Discrete | `fromWire`, `toWire` | `activeState`, `unpoweredSource`, if the wire states them |
 | Connector | `use` | `type`, `gender`. In `pins` the first three texts are empty. A contact the description lacks stays whole |
 
-The text `pins` of a discrete stays as written, since it names contacts of two LRUs. A check compares it with `contact`.
+The text `pins` of a discrete stays as written, since it names contacts of two LRUs. A check compares it with `contact`, and says when the connector of the LRU has no port at that contact.
 
 **Files.** `hardware` is in the revision file in `interfaces/`, and its checksum covers it. The rest is in `messages/`, `discretes.json` and `connectors.json`. No new file. In a database it is in the same JSON columns.
 

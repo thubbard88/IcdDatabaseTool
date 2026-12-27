@@ -127,6 +127,8 @@ export function hardwareFindings(d: InstanceDesign): HardwareFinding[] {
         const words = x.pins.split(/[^A-Za-z0-9]+/);
         const said = [ref, contact.pin].every((w) => w.split(/[^A-Za-z0-9]+/).every((y) => words.includes(y)));
         if ((x.pins.trim() && !said) || (pin?.[1] && pin[1] !== l.bus)) say('hardware', 'Warning', x.id, `${x.id}/${idOf(device)}/contact`, `${x.name} is on contact ${contact.pin} of ${ref} by the description of ${nameOf(device)}, ${pin?.[1] && pin[1] !== l.bus ? 'and that contact is for something else' : `and its pins say "${x.pins}"`}.`, device);
+        // Not where the connector is not entered yet, or the port is not wired to it: that is said by itself.
+        else if (c && !pin?.[1] && unit.port(unit.part(use!.of, 'discrete')!.port).bus === l.bus) say('hardware', 'Warning', x.id, `${x.id}/${idOf(device)}/contact`, `${x.name} is on contact ${contact.pin} of ${ref} by the description of ${nameOf(device)}, and ${pin?.[0] ? `${ref} has "${pin[0]}" there without a port` : `${ref} has nothing there`}. State the port of the contact.`, device);
       }
     }
   }

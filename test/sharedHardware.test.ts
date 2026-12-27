@@ -228,7 +228,8 @@ describe('the form of a discrete', () => {
   });
   it('removes it, and the contact stays what the description says', () => {
     const q = removeDiscrete(p, 'DISC-1', one);
-    expect(q.connectors[0].pins[6]?.slice(0, 3)).toEqual(p.connectors[0].pins[6]?.slice(0, 3));
+    // The port of the contact is wired to nothing now.
+    expect(q.connectors[0].pins[6]?.slice(0, 3)).toEqual(['VALID', '', 'Out']);
     expect(lost(design(q))).toEqual([]);
   });
 });
