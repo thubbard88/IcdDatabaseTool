@@ -1,7 +1,7 @@
 import { deviceOf, messageById, signalById } from '../core/lookup';
 import { plural } from '../core/routing';
 import { sourceLoss, type Loss, type LossResult, type NeedResult, type SourceState, type Standing } from '../core/sourceLoss';
-import { AS_MODELLED, leftText, lossText, needText, nominalText, problemText, STATE_WORDS, unknownText } from '../core/sourceWords';
+import { AS_MODELLED, leftText, needText, nominalText, ownText, problemText, sharedText, STATE_WORDS, unknownText } from '../core/sourceWords';
 import { busRef, deviceRef, type Version } from './project';
 import { section, type Classes, type Result } from './result';
 
@@ -45,12 +45,12 @@ export function sources({ p }: Version): Result {
     `${signalName(needs[i].signalId)} at ${lruName(needs[i].receiver)}: ${STATE_WORDS[r.state]}`,
     ...[
       needText(needs[i]),
-      ...(needs[i].own ?? []).map((x) => `${lruName(x.device)} makes the value itself, as a person states: ${x.reason}`),
+      ...(needs[i].own ?? []).map((x) => ownText(lruName(x.device), x.reason)),
       ...(r.problems.length ? r.problems.map((x) => problemText(needs[i], x)) : [
         `${nominalText(r)} ${STATE_WORDS[r.nominal.state]}.`,
         ...(r.undelivered.length ? [`Nothing brings it from ${r.undelivered.join(', ')}.`] : []),
         ...r.losses.map((x) => `${leftText(r, x)}: ${STATE_WORDS[x.state]}. ${left(x)}`.trimEnd()),
-        ...r.shared.map((x) => `Shared: ${lossText(x.loss)} hits ${[...x.lost, ...x.doubtful.filter((s) => !r.nominal.doubtful.includes(s))].join(', ')}.`),
+        ...r.shared.map((x) => sharedText(r, x)),
         ...r.unknown.map((u) => unknownText(p, signalName(needs[i].signalId), u)),
       ]),
     ].map((l) => `  ${l}`),
