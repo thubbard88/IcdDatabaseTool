@@ -41,7 +41,7 @@ Every field is always written. There are no defaults that a later version could 
 | `approvals` | An approval that is asked for and not given | `report`, `block` |
 | `receivers` | Findings `routing-no-subscriber`, `routing-no-sender`, `routing-no-reach`, `not-carried`, `subscription-unavailable` | all three |
 | `bindings` | Flight software variables: `unmapped`, and `names-not-assigned` for names in the design | all three |
-| `unassessed` | A critical path without a result: it cannot be judged, or it does not arrive | `report`, `block` |
+| `unassessed` | A critical path without a result: it cannot be judged, or it does not arrive. Also a need for independent sources of which it is not known whether it is met (#406) | `report`, `block` |
 | `estimated` | A critical path within its limit by estimate only | `report`, `block` |
 | `open` | Anything else that is not assessed or is an estimate | `report`, `block` |
 | `coverage` | A loss of coverage against the last release (#402) | `report`, `settle` |
@@ -73,7 +73,7 @@ Every field is always written. There are no defaults that a later version could 
 - A policy is a copy of the values. `preset` is only a name: `own` once a value differs. A record that names a preset and has other values is refused. `recheck` does not count for that.
 - `own` with the values of a preset is accepted. A later version may add a preset that happens to have the values of somebody's own policy, and that policy must stay readable.
 - **A change of the table of presets needs a new `form`.** The old table is kept for reading records of the old form. Otherwise a project that chose the preset before could not be read, as its values would no longer be those of the name.
-- `open` stays at `report` in all three, because nobody can accept such an entry. With `block` a project could be locked for good.
+- `open` stays at `report` in all three, because nobody can accept such an entry. With `block` a project could be locked for good. A need for sources that is unknown is not among them: a person settles it with a written reason, so it is under `unassessed`.
 
 ### Version, checksum, unknown keys
 
@@ -158,6 +158,7 @@ interface Evaluation {
 - `result` is `blocked` when one reason has `blocks`. Nothing else decides it.
 - **Omissions.** A skipped file of a required kind is `files:<kind>:<bus or LRU>` with `blocks`. Files of one kind for one bus, such as the two of a codec, are one reason. Of any other kind it is the same key with `optional`. Before a release the files are judged with the usual options. `export` judges again with those it was given: a required file that is skipped or left out makes the package incomplete, with exit code 20. A required kind that has to be asked for, such as `simulink`, is switched on.
 - **A critical path that does not arrive** has no result either: no frame or channel carries it, nobody sends it, or no bus joins the two. It is `unassessed:path:…`, one reason for each path, with the nature `failing`. The finding about it, such as `not-carried`, stays under `receivers`, as it can also be about signals without a limit. To accept it does not lift the reason of the path. So with `integration` and `controlled` no critical path goes out without a result.
+- **A need for independent sources that is unknown** is `unassessed:sources:<ID of the need>`, with the nature `unassessed`. What to do says how to settle it. One that is not met is an error.
 - **An estimate** is a critical path with the verdict `Estimated`. A message without a receiver whose signal has a limit counts as `Unassessed`, as `validate` has it.
 - **The first release** has no base, so `coverage` gives no reason. That is said as one line, "Nothing to compare with", and not as a pass. In the evaluation `base` is then `null`.
 - **A last release that did not keep its content**, from an old version, gives `coverage:not-compared` with `reported`: nobody could mend that. The history may know what was in it, but the history is in no checksum, so it is not asked.
@@ -173,7 +174,7 @@ interface Evaluation {
 
 | | How |
 |---|---|
-| Workbench | `blockersOf` asks it when there is a policy. **Prepare a baseline release** shows the reasons in step 2 with **Open** at each. Kept for each version by `once` |
+| Workbench | `blockersOf` asks it when there is a policy. Every screen counts with `releaseNow` in src/core/releaseNow.ts, so that **Baselines** and each step say one number: points of the policy, missing approvals and the second check are counted apart. **Prepare a baseline release** lists the reasons once, in step 2, with **Mend** and **Accept in Checks** where both can be done. A step in which something blocks says so and never "Done", and each kind of blocker leads to its own step. The content is judged once for each version |
 | Save in the host | `prepareSave` judges a new release again, by the policy that is stored. A save that brings a new policy and a release is refused |
 | Command line | `icd-workbench release check <folder> [--policy <file or preset>] [--json]`. Exit code 20 when a `failing` reason blocks, 21 when only `unassessed` ones do, 30 for a policy that cannot be read, 0 otherwise. `validate` and `--fail-on` stay |
 | Governed release | The checker of section 4, or the workbench of who releases |

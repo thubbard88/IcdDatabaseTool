@@ -6,7 +6,7 @@ import { groupOf, SCREENS, type ScreenGroup } from './screens';
 
 /** Hash routing: #/screen, #/screen/param or #/screen/param?frame=...&signal=.... Works in a webview and in a browser. */
 
-const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'box', 'packing', 'publisher', 'receiver', 'device', 'bus', 'subsystem', 'near', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
+const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'box', 'packing', 'publisher', 'receiver', 'device', 'bus', 'subsystem', 'near', 'definition', 'interface', 'revision', 'part', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 
 export interface Route {
   screen: ScreenId;
@@ -67,6 +67,10 @@ export interface ComeBack {
   label: string;
   /** The row the repair is about, by a key of the screen's own, which `useCameFrom` gives back. */
   row?: string;
+  /** The record on screen, where the screen has it chosen without the address saying so. */
+  record?: Pick<Route, 'param' | 'target'>;
+  /** What stands in the open form and is not applied, for `typedBefore` to give back. */
+  typed?: unknown;
 }
 
 /** One place in the history: an address, and how the reader left it. */
@@ -78,6 +82,8 @@ interface Entry {
   from?: string;
   /** The entry to go back to from here, when this page was reached to mend something for it. */
   back?: { key: number; label: string };
+  /** What stood in a form there. */
+  typed?: unknown;
   /** What useView held for its screen, by key. */
   views?: Map<string, unknown>;
   spot?: Spot;
@@ -216,7 +222,12 @@ export function navigate(screen: ScreenId, param?: string, target?: Target, link
   leaving(() => {
     leave();
     if (comeBack) {
-      entries[at] = { ...entries[at], from: comeBack.row };
+      if (comeBack.record) {
+        current = routeOf(current.screen, comeBack.record.param, comeBack.record.target);
+        entries[at] = { ...entries[at], route: current };
+        writeHash('replaceState');
+      }
+      entries[at] = { ...entries[at], from: comeBack.row, typed: comeBack.typed };
       add(next, { key: entries[at].key, label: comeBack.label });
     } else add(next);
     if (link) followed = next;
@@ -320,6 +331,11 @@ function forgetFrom(): void {
 export function useCameFrom(): [string | undefined, () => void] {
   return [useSyncExternalStore(subscribe, cameFrom), forgetFrom];
 }
+
+/** What was typed in a form of the open page before a link to mend something was followed from it. Only once the reader is back. */
+export const typedBefore = (): unknown => (returned === current ? entries[at].typed : undefined);
+/** The form has it again, so that it is not opened a second time. */
+export function forgetTyped(): void { entries[at] = { ...entries[at], typed: undefined }; }
 
 /** Whether the open page was come back to. It is then shown as it was left, and not as if a link had just been followed. */
 export const cameBack = () => returned === current;

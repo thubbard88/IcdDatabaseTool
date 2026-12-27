@@ -224,4 +224,16 @@ describe('the draft commit message', () => {
     expect(now.project.history[0].message).toBe('Half a thought');
     expect([now.edits, now.dirty]).toEqual([0, false]);
   });
+
+  it('says what was recorded and withdrawn, with the focus on it, and no longer after Undo', () => {
+    render(<ProjectProvider initial={start()}><Spy /><Baselines /></ProjectProvider>);
+    click(`Record ${ROLE}`);
+    fireEvent.change(screen.getByLabelText('Approved by'), { target: { value: 'R. Viewer' } });
+    click('Record approval');
+    expect(document.activeElement!.textContent).toBe(`Recorded: ${ROLE}, by R. Viewer.`);
+    click(`Withdraw ${ROLE}`);
+    expect(document.activeElement!.textContent).toBe(`Withdrawn: ${ROLE}.`);
+    act(() => now.undo());
+    expect(screen.queryByText(`Withdrawn: ${ROLE}.`)).toBeNull();
+  });
 });

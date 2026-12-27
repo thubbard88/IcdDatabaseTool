@@ -12,7 +12,7 @@ Issue #402. A delay that is over its limit is an error. Remove the limit, and th
 | `coverage-limit-relaxed` | The same limit is easier now | The same |
 | `coverage-receiver-lost` | An LRU is no longer a receiver, or nothing brings it the signal or discrete any more | `<messages>/<LRU>` or `<discrete>/<LRU>` |
 | `coverage-path-lost` | One of several paths, or what kept two of them apart: a bus or a sender of its own. The signal still arrives | `<LRU>/<message on a bus>` |
-| `coverage-not-verified` | A delay that was proven, also one that failed, is within the limit by estimate only. Or a judged one cannot be judged | `<signal>/<LRU>` |
+| `coverage-not-verified` | A delay that was proven, also one that failed, is within the limit by estimate only. Or a judged one cannot be judged. Also a need for independent sources that was judged, and of which it is not known now whether it is met | `<signal>/<LRU>`, `<signal>/<LRU>/sources` |
 | `coverage-coarser` | The resolution on a bus is coarser, or not known any more | `<signal>/<message on a bus>` |
 | `coverage-binding-lost` | Software has no variable or simulation name for the value any more | `<signal>/<LRU>/software` or `/simulation` |
 | `coverage-retired` | Nothing by itself: the signal, the LRU or a bus with a load limit was taken out | `<signal>`, `<LRU>` or `<bus>` |
@@ -22,7 +22,7 @@ Issue #402. A delay that is over its limit is an error. Remove the limit, and th
 - **A signal that was replaced** by one with another specification is the same signal here, under the ID that it had in the earlier version.
 - **A record that was taken out and made anew** with the same name is the same one here: a signal, an LRU that was exchanged, a bus, a discrete. So the new one does not hide what it lacks. This goes only by a name that one record has on both sides. A new one with another name is not recognised, and the old one is listed as taken out.
 - **What an LRU needs by its own description** is compared at the message that brings the signal now, if that is another one.
-- **A need for independent sources** is easier with fewer sources, fewer left after a loss, no buses of their own, fewer kinds of loss, or one more LRU that is said to make the value itself. The text says whether it was met before.
+- **A need for independent sources** is easier with fewer sources, fewer left after a loss, no buses of their own, fewer kinds of loss, or one more LRU that is said to make the value itself. The text says whether it was met before. Where the need is the same or harder, and what it asked before is unknown now, that is `coverage-not-verified`.
 - **A limit in another unit** is converted, and compared. Where the units cannot be converted, it is listed as relaxed, and the text says that nobody can tell. A unit that is not stated counts as the same.
 - **A signal that never had a limit** stays "N/A", and is never a loss of a limit or a proof.
 - **Another transmission takes the place** of one that is gone unless two paths that had a bus or a sender each now share one. The same holds for a transmission that was moved to another bus. Two paths on one bus are not two paths on two.

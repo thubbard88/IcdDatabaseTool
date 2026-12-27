@@ -99,7 +99,7 @@ LRUs without a description are not part of it. The same by hand:
 
 You can also begin with the edit. Change a signal, the layout or a rate where you always do. If the definition is released, nothing is changed, and **Make revision 1.3 with this change** puts the edit into a new revision. If 1.3 is in work by then, **Change 1.3, which is in work** comes first and changes nothing else in it. A new revision beside it would be made from 1.2, without what is new in 1.3. This is also the way to change signals and layout, which the form in step 2 does not have.
 
-What an upgrade keeps: wiring, CAN IDs and hardware values that are set for one LRU, who reads whom, and all IDs. If the new revision has other hardware, the review lists the values that change, and under **No longer fits** the contacts and levels that do not go together any more. If a part, a mode or a wire is gone, choose what becomes of it first.
+What an upgrade keeps: wiring, CAN IDs and hardware values that are set for one LRU, who reads whom, and all IDs. If the new revision has other hardware, the review lists the values that change, names the LRU at the other end with whether it still fits, and lists under **No longer fits** the contacts and levels that do not go together any more. If a part, a mode or a wire is gone, choose what becomes of it first.
 
 ## Change it for one
 
@@ -122,7 +122,7 @@ Take six LRUs of one kind, ADC-1 to ADC-6. Each has connector J1, an enable inpu
 1. On **Descriptions**, open the description, go to **Physical ports** and press **Share hardware data**. It is under **Hardware data**.
 2. Tick the six LRUs. None is ticked at first. Where an LRU has several records at one port, or none, say under **Which belongs to which** which are the same. A name never decides.
 3. Answer what is open. What is the same in all six is proposed as shared. Where they differ, nothing is chosen. Say ADC-5 reads ground below 1.3 V and the others 1.5 V. Choose 1.5 V. Then ADC-5 takes it, or keeps 1.3 V with a reason, such as "Older part".
-4. Press **Look at the result**. It lists what changes for each LRU. No value changes that nobody chose.
+4. Press **Check my answers**. It lists what changes for each LRU. No value changes that nobody chose.
 5. Press **Share for 6 LRUs**. It is one step for **Undo**. On a released revision this makes a new one and moves the LRUs that you ticked. Approvals end, as the design has changed.
 
 An LRU that you did not tick keeps its data. That is no error.
@@ -133,7 +133,7 @@ Make a new revision of the description, change the threshold there, and press **
 
 ### A change for one LRU
 
-Where the description allows it, edit the value where you always do, on Discretes, Analog I/O or Connections. Choose **All LRUs that have it from the description** or **Only** and its name. A value for one LRU needs a reason and shows as "set here". **Take back** undoes it. **Keep as own data** gives an LRU all values of a part for itself, without changing one.
+Where the description allows it, edit the value where you always do, on Discretes, Analog I/O or Connections. Choose **All LRUs that have it from the description** or **Only** and its name. A value for one LRU needs a reason and shows as "set here". **Take back** undoes it. Where the description does not allow it, open the link in the form. The field is on the list **Each LRU may set its own** there. Choose **Apply**, then the button **Back to** at the top. What you typed is still there. **Keep as own data** gives an LRU all values of a part for itself, without changing one.
 
 Spreadsheets, pin lists and reports show the whole values of each LRU. An import does not write a shared value into one LRU: see [Spreadsheets](spreadsheet.md#hardware-that-a-description-says-once).
 
@@ -181,7 +181,7 @@ A receiver can say how many independent sources of a signal it needs, for exampl
 3. Enter **Sources while nothing is lost** and **Sources left after any one loss**. You can ask for a bus of its own for each source, and choose which losses to look at.
 4. Press **Add the need**. One Undo takes it back.
 
-The line of the need says **Met**, **Not met** or **Unknown**, and what is left after the worst loss. Press the number of losses to see each one, and what two or more sources depend on. **Unknown** is no pass. The list says why. A source that also receives the signal may only pass it on. If it makes the value itself, press the button that says so and enter the reason. The reason stays with the need.
+The line of the need says **Met**, **Not met** or **Unknown**, and what is left after the worst loss. Press the number of losses to see each one, and what two or more sources depend on. **Unknown** is no pass. A release policy that blocks critical paths without a result, such as **Integration** and **Controlled**, blocks the release until it is settled. The list says why. A source that also receives the signal may only pass it on. If it makes the value itself, press the button that says so and enter the reason. The reason stays with the need.
 
 This counts independent sources, as modelled. It does not know of power, cooling, place, common software or a wrong value. It is no safety analysis. The design is in [source-loss.md](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/source-loss.md).
 

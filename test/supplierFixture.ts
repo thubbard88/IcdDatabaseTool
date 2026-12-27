@@ -5,6 +5,8 @@ import { addDefinition, addInterface, releaseAll } from '../src/core/instances/r
 import { subscribe } from '../src/core/instances/subscriptions';
 import type { InstanceDesign } from '../src/core/instances/types';
 import { emptyProject } from '../src/core/model/empty';
+import type { Comparison, Decisions } from '../src/core/supplier/compare';
+import { takeAll } from '../src/webview/lib/supplier/settle';
 import type { DeviceType, Frame, Project, Signal } from '../src/core/model/types';
 import { readFile } from '../src/core/sheets/files';
 import { designOfStored, keptToShow } from '../src/core/stored/records';
@@ -65,3 +67,6 @@ const HEAD = 'Parameter ID,Signal name,CAN ID,Start bit,Length (bits),Scale,Offs
 /** The workbook of the supplier, with a title above the table. */
 export const csvText = (lines: Line[]): string => ['Fuel unit FQ-7 interface control document', '', HEAD, ...lines.map((x) => [x.id, x.name, x.can, x.start, x.length, x.scale, x.offset, x.unit, x.min, x.max, x.rate, x.text].join(','))].join('\n');
 export const sheetFile = (lines: Line[], name = 'ICD-FQ7.csv') => readFile(name, new TextEncoder().encode(csvText(lines)));
+
+/** The comparison once a person has taken the supplier's value for all that is left, and said that each new row is a new signal. */
+export const takingAll = (at: (x: Decisions) => Comparison, said: Decisions): Comparison => at(takeAll(said, at(said)));

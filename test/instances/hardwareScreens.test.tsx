@@ -42,7 +42,7 @@ const radio = (name: string | RegExp, at: At) => at.getByRole<HTMLInputElement>(
 const marked = () => panel().queryAllByRole<HTMLInputElement>('radio').filter((x) => x.checked);
 const level = (d: InstanceDesign, i: number, label: string, value: string) => { const l = d.discreteLinks.find((x) => x.bus === `ICD-BUS-022${i}`)!; l.receiver = l.receiver.map((r) => (r[0] === label ? [label, value] : r)); };
 const hw = (d = design) => d.interfaces[0].revisions.at(-1)!.hardware!;
-const look = () => panel().getByRole<HTMLButtonElement>('button', { name: 'Look at the result' });
+const look = () => panel().getByRole<HTMLButtonElement>('button', { name: 'Check my answers' });
 const question = () => screen.queryByRole('alertdialog', { name: 'Discard the edits?' });
 const applyAfter = async (name: string | RegExp) => { const b = await panel().findByRole<HTMLButtonElement>('button', { name }); await vi.waitFor(() => expect(b.disabled).toBe(false), 10_000); fireEvent.click(b); };
 
@@ -64,7 +64,9 @@ describe('the hardware of a description', () => {
     const out = unfold(/^Altitude output/);
     expect(within(out.getByRole('table', { name: 'Values of Altitude output' })).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Property', '10 V', '5 V', 'Each LRU may set its own']);
     expect(out.getByText(/In the mode 5 V/).textContent).toBe('In the mode 5 V: no LRU');
-    const j1 = unfold(/^Main connector/);
+    // The unit is that of the mode, and the name of a part is said once (review point 24).
+    expect(out.getByRole('table', { name: 'Values of Altitude output' }).textContent).not.toContain('V or mA');
+    const j1 = unfold(/^Main connector used by 3 LRUs$/);
     expect(within(j1.getByRole('table', { name: 'Pins of Main connector' })).getAllByRole('row')[5].textContent).toBe('528VPowerIn');
     // It is used, so it stays, and it says so.
     const remove = j1.getByRole<HTMLButtonElement>('button', { name: 'Remove Main connector' });
@@ -119,6 +121,8 @@ describe('entering a part', () => {
     press('Add a discrete end');
     const x = form('Add a discrete end');
     type('Port', 'D2', x);
+    // An empty box says what name it leads to (review point 31).
+    expect(x.getAllByText('Left empty, it is called D2, as the port.')).toHaveLength(2);
     // The port can only receive.
     expect(x.getByText('A receiver')).toBeTruthy();
     expect(x.queryByLabelText('Without power it is')).toBeNull();
@@ -184,6 +188,8 @@ describe('entering a part', () => {
     press('Apply', x);
     const preview = region('Preview of the change');
     expect(preview.getByRole('heading', { name: 'What changes in Valid output' }).parentElement!.textContent).toContain('Valid output: Maximum current 100 mA becomes 80 mA.');
+    expect(preview.getByText('3 LRUs use this revision. No frame, bus load or source changes.')).toBeTruthy();
+    expect(preview.queryByRole('table', { name: 'What changes' })).toBeNull();
     expect(store.edits).toBe(before);
     await applyAfter('Change all 3');
     expect(hw().discretes![0].modes[0].rows).toContainEqual(['Maximum current', '80 mA']);
@@ -224,7 +230,9 @@ describe('sharing', () => {
     expect((panel().getByText(/^The same in all: 2 parts/).parentElement as HTMLDetailsElement).open).toBe(false);
 
     const j1 = region('J1');
-    expect(j1.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['not stated ADC-L, ADC-R, ADC-4, ADC-5 and ADC-6', 'SPARE ADC-C', 'Another value', 'Leave it with each LRU']);
+    expect(j1.getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual(['SPARE ADC-C', 'Another value', 'Leave it with each LRU']);
+    // "Not stated" as the shared value would do what the last answer does (review point 25).
+    expect(j1.getByText('Not stated on ADC-L, ADC-R, ADC-4, ADC-5 and ADC-6.')).toBeTruthy();
     fireEvent.click(radio('Leave it with each LRU', j1));
     const d2 = region('D2');
     fireEvent.click(radio(/^1.5 V/, d2));
@@ -251,7 +259,7 @@ describe('sharing', () => {
     expect(store.edits).toBe(before + 1);
     expect(wholeDiffers(wholeHardware(design), wholeHardware(s.d))).toEqual(['ICD-BUS-0223']);
     expect(hardwareUsers(design, s.revision).parts.map((p) => p.users.length)).toEqual([6, 6, 6, 6]);
-    expect(panel().getByText(/share 4 parts of 1.2 now/)).toBe(document.activeElement);
+    expect(panel().getByText(/use 4 parts of 1.2 now/)).toBe(document.activeElement);
     act(() => store.undo());
     expect(design.interfaces).toEqual(s.d.interfaces);
     expect(design.discreteLinks).toEqual(s.d.discreteLinks);
@@ -265,7 +273,7 @@ describe('sharing', () => {
     press('Share hardware data');
     press('Select all');
     expect(panel().queryByRole('region', { name: 'To answer' })).toBeNull();
-    press('Look at the result');
+    press('Check my answers');
     await applyAfter('Share for 6 LRUs');
     expect(hardwareUsers(design, design.interfaces[0].revisions[0].id).parts).toHaveLength(4);
   });
@@ -311,7 +319,7 @@ describe('sharing', () => {
     show(ownHardware({ count: 3, edit: (d) => { delete (d.connectors[1] as { pins: Record<string, unknown> }).pins[9]; } }).d);
     press('Share hardware data');
     press('Select all');
-    const d2 = unfold(/^D2 discrete input at D2/, unfold(/^The same in all: 4 parts/));
+    const d2 = unfold(/^D2 discrete input,/, unfold(/^The same in all: 4 parts/));
     press('Change Debounce of D2', d2);
     const card = region('D2');
     fireEvent.click(radio('Leave it with each LRU', card));
@@ -345,7 +353,7 @@ describe('sharing', () => {
     expect(region('The result').getByText(/is released, so 2.0 is made from it/)).toBeTruthy();
     await applyAfter('Share for 2 LRUs');
     expect(design.interfaces[0].revisions.map((r) => [r.label, !!r.hardware])).toEqual([['1.2', false], ['2.0', true]]);
-    expect(panel().getByText(/What each unit has the same, in 2.0/)).toBeTruthy();
+    expect(panel().getByText(/What all units have in common, in 2.0/)).toBeTruthy();
     expect(panel().getByText(/2.0 is a new revision/)).toBeTruthy();
   });
 
@@ -353,7 +361,7 @@ describe('sharing', () => {
     const s = ownHardware({ count: 3, edit: (d) => { delete (d.connectors[1] as { pins: Record<string, unknown> }).pins[9]; } });
     const d = done(shareHardware(s.d, { revision: s.revision, devices: s.adcs.slice(0, 2) }, s.newId));
     show(d);
-    expect(panel().getByText(/ADC-R has its own data where the description has a part for it. That is no error/)).toBeTruthy();
+    expect(panel().getByText(/ADC-R does not use all of it, and has own entries instead. That is allowed/)).toBeTruthy();
     press('Share hardware data');
     expect(panel().getAllByRole('checkbox')).toHaveLength(1);
     tick(/^ADC-R/);

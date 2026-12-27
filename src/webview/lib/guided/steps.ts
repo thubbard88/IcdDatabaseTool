@@ -23,6 +23,8 @@ export interface StepState {
   open: boolean;
   /** What changed since the step was finished. */
   changed: string[];
+  /** What in it still holds the whole thing up, said in the place of "Done". The steps after it can be looked at all the same. */
+  holds?: string;
 }
 
 /** The last step is the review, which is never finished: it ends the draft. */

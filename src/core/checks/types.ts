@@ -55,6 +55,8 @@ export interface Unassessed {
   gap?: string;
   /** Names of the signals, or IDs of the frames, that the text lists or counts. */
   covers?: string[];
+  /** How a person can settle it. A release policy counts such an entry with the critical paths without a result, as nothing is locked for good by it. */
+  settle?: string;
 }
 
 export interface CheckReport {

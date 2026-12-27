@@ -189,8 +189,8 @@ export function Discretes({ param }: ScreenProps) {
         aside={
           link && (
             <>
-              <Panel title={<>Source · <Go to="devices" param={link.from}>{link.from}</Go></>}>{link.sourceUse ? <DiscreteEnd key={`${link.bus}/source`} link={link} side="source" /> : <KeyValue rows={link.source} />}</Panel>
-              <Panel title={<>Receiver · <Go to="devices" param={link.to}>{link.to}</Go></>}>{link.receiverUse ? <DiscreteEnd key={`${link.bus}/receiver`} link={link} side="receiver" /> : <KeyValue rows={link.receiver} />}</Panel>
+              <Panel title={<>Source · <Go to="devices" param={link.from}>{link.from}</Go></>}>{link.sourceUse ? <DiscreteEnd key={`${link.bus}/source`} link={link} shown={sel?.id} side="source" /> : <KeyValue rows={link.source} />}</Panel>
+              <Panel title={<>Receiver · <Go to="devices" param={link.to}>{link.to}</Go></>}>{link.receiverUse ? <DiscreteEnd key={`${link.bus}/receiver`} link={link} shown={sel?.id} side="receiver" /> : <KeyValue rows={link.receiver} />}</Panel>
               <Panel title="Used by">
                 <KeyValue rows={[[`${link.from} software`, undefined], [`${link.to} software`, undefined]]} />
               </Panel>

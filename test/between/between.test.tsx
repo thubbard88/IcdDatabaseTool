@@ -74,7 +74,7 @@ describe('J1: an LRU receives a new message on a port that only sends', () => {
     // The subsystem is the only one, so nothing is asked.
     expect(follows()[0]).toBe('FCC-A sends RA_Test 1.0 on CAN-B, through CAN2.');
     expect(follows()).toContain('[Radio Altimeter Test Command] is a new signal.');
-    await waitFor(() => expect(within(form()).getByText('Open after this')).toBeTruthy());
+    await waitFor(() => expect(within(form()).getByText('New after this')).toBeTruthy());
     click('Apply', form());
     expect(clicks).toBe(4);
     expect(screen.getByText('FCC-A sends RA_Test 1.0 to RA-1 on CAN-B. Undo takes it back.')).toBeTruthy();

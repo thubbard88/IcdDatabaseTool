@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { InstanceDesign, Note } from '../../../core/instances/types';
+import { otherEnds, type OtherEnd } from '../../../core/instances/upgradeEnds';
 import { changesTogether, type Choice, type Picks, type Upgraded } from '../../../core/instances/upgrade';
 import { deviceName } from '../../../core/instances/values';
 import { list, plural } from '../../../core/routing';
@@ -9,6 +10,9 @@ import { Problems } from './Revisions';
 import '../guided/guided.css';
 import './installation.css';
 import { Editing } from '../readOnly/Editing';
+
+/** Other ends that are listed. The rest are counted. */
+const ENDS = 30;
 
 /** What a review of LRUs that move to another revision has, whether an interface moves them or a message. */
 
@@ -21,6 +25,8 @@ export interface Part {
   lost: Note[];
   /** What no longer fits once it has moved: the harness, or the levels at the other end. */
   misfits: Note[];
+  /** The LRUs at the other end of what changes, and whether they still fit. Those that do not come first. */
+  ends: OtherEnd[];
   choices: Choice[];
 }
 
@@ -38,18 +44,22 @@ export function useReviewBox() {
 export function partsOf(before: InstanceDesign, done: Upgraded, devices: string[]): Part[] {
   const lost = done.notes.filter((n) => n.kind === 'value lost');
   const misfits = done.notes.filter((n) => n.kind === 'contact' || n.kind === 'levels');
+  const ends = otherEnds(before, done.trial ?? done.design, devices);
+  const weight = (x: OtherEnd) => (x.fits === false ? 0 : x.fits === undefined ? 1 : 2);
   const apart = new Set([...done.choices, ...lost, ...misfits].map((x) => x.device));
   return changesTogether(before, done.trial ?? done.design, devices, apart).map(({ devices: all, changes }) => ({
     id: all[0], name: list(all.map((x) => deviceName(before, x))), changes, lost: lost.filter((n) => n.device === all[0]), misfits: misfits.filter((n) => n.device === all[0]), choices: done.choices.filter((c) => c.device === all[0]),
+    ends: ends.filter((x) => all.includes(x.device)).sort((a, b) => weight(a) - weight(b)),
   }));
 }
 
 /** What changes, once for all LRUs that it is the same for, with what each has to choose. */
 export function ReviewParts({ parts, picks, onPicks }: { parts: Part[]; picks: Picks; onPicks: (x: Picks) => void }) {
-  return parts.map(({ id, name, changes, lost, misfits, choices }) => (
+  return parts.map(({ id, name, changes, lost, misfits, ends, choices }) => (
     <section key={id} aria-label={name} className="inst-each">
       <h4>{name}</h4>
       {changes.length > 0 && <ul className="edit-list">{changes.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+      {ends.length > 0 && <ul className="edit-list" aria-label={`The other end at ${name}`}>{ends.slice(0, ENDS).map((x) => <li key={x.text} className={x.fits ? undefined : 'warn'}>{x.text}</li>)}{ends.length > ENDS && <li className="muted">And {ends.length - ENDS} more{ends[ENDS].fits ? ' that fit' : ''}.</li>}</ul>}
       {lost.map((n) => <p key={n.record} className="warn">{n.text}</p>)}
       {misfits.length > 0 && <><p className="warn">No longer fits:</p><ul className="edit-list" aria-label={`No longer fits at ${name}`}>{misfits.map((n, i) => <li key={i} className="warn">{n.text}</li>)}</ul></>}
       {choices.map((c) => (
@@ -94,7 +104,7 @@ export function ReviewEnd({ trial, outcome, failed, stays, apply, onApply, onCan
       <div className="as-bar">
         <Editing><button type="button" className="btn primary" disabled={!fits || waits} onClick={onApply}>{apply}</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
-        {errors > 0 && <span className="error">{plural(errors, 'error')} open after this</span>}
+        {errors > 0 && <span className="error">{plural(errors, 'new error')}</span>}
       </div>
     </>
   );

@@ -1,7 +1,7 @@
 import type { ShareGroup, ShareRow, Sharing } from '../../../core/instances/shareHardware';
 import { deviceName } from '../../../core/instances/values';
 import { plural } from '../../../core/routing';
-import { FIRST_MODE, partWords } from '../../lib/hardware/part';
+import { besideName, FIRST_MODE } from '../../lib/hardware/part';
 import { asksOfPart, isAsked, otherRefs, rowTitle, sayPart } from '../../lib/hardware/share';
 import type { InstanceView } from '../../lib/instances/view';
 import { Field } from '../descriptions/Field';
@@ -15,7 +15,7 @@ export function ShareGroupCard({ view, ...all }: GroupProps & { view: InstanceVi
   const { group: g, x, onChange } = all;
   return (
     <section className="hw-group" aria-label={g.name}>
-      <h4>{g.name} <span className="muted">{partWords(g)}</span></h4>
+      <h4>{g.name} <span className="muted">{besideName(g).replace(/, $/, '')}</span></h4>
       {asksOfPart(x, g) && <WhichPart view={view} group={g} x={x} onChange={onChange} />}
       {g.rows.filter((r) => isShown(all, r)).map((r) => <ShareRowCard key={r.key} view={view} group={g} row={r} x={x} onChange={onChange} />)}
       <SameValues {...all} />
@@ -94,7 +94,7 @@ export function SameValues({ head, ...all }: GroupProps & { head?: boolean }) {
   const rows = g.rows.filter((r) => !isShown(all, r));
   return (
     <details className="hw-more">
-      <summary>{head ? <><strong>{g.name}</strong> <span className="muted">{partWords(g)}, {plural(rows.length, 'value')}</span></> : `The same in all: ${plural(rows.length, 'value')}. Name and modes`}</summary>
+      <summary>{head ? <><strong>{g.name}</strong> <span className="muted">{besideName(g)}{plural(rows.length, 'value')}</span></> : `The same in all: ${plural(rows.length, 'value')}. Name and modes`}</summary>
       <div className="hw-body">
         <div className="row" style={{ alignItems: 'flex-end' }}>
           {!joined && <label className="field"><span>Name in the description</span><input type="text" autoComplete="off" placeholder={g.name} value={said.name ?? ''} onChange={(e) => onChange(sayPart(x, g.key, { name: e.target.value }))} /></label>}

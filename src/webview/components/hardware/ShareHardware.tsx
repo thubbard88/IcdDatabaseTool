@@ -57,7 +57,7 @@ export function ShareHardware({ view, revision: r, onDone, onCancel }: { view: I
     const run = view.run((e: InstanceDesign, newId: NewId) => { const y = shareHardware(e, x, newId); review = y.review; return y; });
     if (run.problems.length || !review) return setFailed(run.problems);
     applied(HARDWARE_EDIT);
-    onDone(review.revision.id, `${list(review.lrus.map((y) => y.name))} ${review.lrus.length === 1 ? 'shares' : 'share'} ${plural(shares.length, 'part')} of ${review.revision.label} now.${review.revision.made ? ` ${review.revision.label} is a new revision.` : ''} Undo takes it back.`);
+    onDone(review.revision.id, `${list(review.lrus.map((y) => y.name))} ${review.lrus.length === 1 ? 'uses' : 'use'} ${plural(shares.length, 'part')} of ${review.revision.label} now.${review.revision.made ? ` ${review.revision.label} is a new revision.` : ''} Undo takes it back.`);
   };
   const back = () => { setLooking(false); setFailed([]); };
   // The button that led to the result gets the focus back.
@@ -68,14 +68,14 @@ export function ShareHardware({ view, revision: r, onDone, onCancel }: { view: I
       <h3 ref={head} tabIndex={-1}>{title}</h3>
       {problems.length > 0 ? <><Problems title="This cannot be done" problems={problems} /><div><button type="button" className="btn" onClick={onCancel}>Close</button></div></> : <>
         <div hidden={looking}><div className="stack">
-          <p>What the LRUs have the same goes into the description. Wires, signals and far ends stay with each LRU.</p>
+          <p>What is the same on all chosen LRUs goes into the description. Wires, signals and far ends stay with each LRU.</p>
           <Editing>
             <fieldset className="inst-set">
               <legend>Which LRUs share</legend>
               {able.map((y) => (
                 <label key={y.id} className="inst-tick">
                   <input type="checkbox" checked={x.devices.includes(y.id)} onChange={(e) => change({ ...x, devices: able.map((z) => z.id).filter((id) => (id === y.id ? e.target.checked : x.devices.includes(id))) })} />
-                  <span>{y.name} <span className="muted">{y.own} of its own{y.shared > 0 && `, ${y.shared} shared`}</span></span>
+                  <span>{y.name} <span className="muted">{plural(y.own, 'own entry', 'own entries')}{y.shared > 0 && `, ${y.shared} shared`}</span></span>
                 </label>
               ))}
               {!able.length && <span className="muted">No LRU on {r.label} has a connector, a discrete or an analog channel of its own.</span>}
@@ -105,7 +105,7 @@ export function ShareHardware({ view, revision: r, onDone, onCancel }: { view: I
             {makes && <label className="field" style={{ maxWidth: 260 }}><span>Label of the new revision</span><input type="text" autoComplete="off" placeholder={owner && nextLabel(owner.revisions, r.label)} value={x.label ?? ''} onChange={(e) => change({ ...x, label: e.target.value })} /></label>}
           </Editing>}
           <div className="as-bar">
-            <Editing><button ref={look} type="button" className="btn primary" disabled={!plan || open.length > 0 || !shares.length} aria-describedby="hw-share-open" onClick={() => leaving(() => setLooking(true), 'field')}>Look at the result</button></Editing>
+            <Editing><button ref={look} type="button" className="btn primary" disabled={!plan || open.length > 0 || !shares.length} aria-describedby="hw-share-open" onClick={() => leaving(() => setLooking(true), 'field')}>Check my answers</button></Editing>
             <button type="button" className="btn" onClick={onCancel}>Cancel</button>
             <span id="hw-share-open" role="status">{!plan ? 'Choose the LRUs first.' : open.length ? `${plural(open.length, 'answer')} missing` : shares.length ? 'Nothing is missing.' : 'Nothing would be shared yet.'}</span>
           </div>

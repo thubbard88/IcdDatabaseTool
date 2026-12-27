@@ -264,7 +264,7 @@ describe('moving an LRU without an interface', () => {
     const review = within(screen.getByRole('region', { name: 'Move to another revision of AirData_Status' }));
     expect(review.queryByText('No new findings.')).toBeNull();
     expect(review.getByText(/CAN-B: Load is .* over the 50% limit/)).toBeTruthy();
-    expect(review.getByText(/errors open after this/)).toBeTruthy();
+    expect(review.getByText(/new errors/)).toBeTruthy();
   });
   it('is not offered where an interface says which revision it is', () => {
     const s = threeAdcs();

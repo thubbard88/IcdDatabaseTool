@@ -91,9 +91,16 @@ export const sharedText = (r: NeedResult, x: LossResult): string =>
 /** Why it is not known, for the signal that goes by `name`. The project gives the names of frames and messages. */
 export function unknownText(p: Project, name: string, u: Unknown): string {
   if (u.kind === 'forwards') return `${u.source} receives ${name} from ${list(u.from)} as well, so it may only pass it on. If it makes the value itself, say so with a reason in the need.`;
-  if (u.kind === 'frame') return `No frame of ${list(u.realizations.map((id) => { const r = realizationById(p, id); return r ? realizationText(p, r) : id; }))} says that it holds ${name}.`;
-  return `Several LRUs send ${list(u.messages.map((id) => { const m = messageById(p, id); return m ? messageText(p, m) : id; }))}, so nobody can tell which of them sends it.`;
+  if (u.kind === 'frame') return `No frame of ${list(u.realizations.map((id) => { const r = realizationById(p, id); return r ? realizationText(p, r) : id; }))} says that it holds ${name}. Say in the frames which one does.`;
+  return `Several LRUs send ${list(u.messages.map((id) => { const m = messageById(p, id); return m ? messageText(p, m) : id; }))}, so nobody can tell which of them sends it. Leave one of them as the sender.`;
 }
+
+const SETTLE: Record<Unknown['kind'], string> = {
+  forwards: 'Open the need on the page of the signal, under Sources, and say with a reason which of these LRUs make the value themselves.',
+  frame: 'Say in the frames which one holds the signal.', publishers: 'Leave one LRU as the sender of each message.',
+};
+/** What a person does about a need of which it is not known whether it is met. */
+export const settleText = (unknown: Unknown[]): string => [...(['forwards', 'frame', 'publishers'] as const).filter((k) => unknown.some((u) => u.kind === k)).map((k) => SETTLE[k]), 'Or change the connections.'].join(' ');
 
 /** Why a need cannot be judged. */
 export function problemText(n: Pick<SourceNeed, 'signalId' | 'receiver' | 'nominal' | 'minimum'>, problem: NeedProblem): string {

@@ -51,7 +51,6 @@ function Lru({ lru, start }: { lru: TouchedLru; start: boolean }) {
             )}
           />
           <Lines title="Signal bindings and software variables" all={lru.bindings} line={(x, i) => <li key={i} className={x.aside ? 'warn' : undefined}>{x.text}{x.aside ? ': would be set aside.' : ': stays.'}</li>} />
-          {!lru.paths.length && !lru.bindings.length && !lru.unavailable.length && <p className="muted">No path, name or subscription of it differs.</p>}
         </div>
       )}
     </details>
@@ -61,7 +60,8 @@ function Lru({ lru, start }: { lru: TouchedLru; start: boolean }) {
 /** The installed LRUs an edit touches, unfolded one at a time. `from` and `to` are the project before and after the very edit. */
 export function Touched({ from, to, also }: { from: Project; to: Project; also?: string[] }) {
   const key = also?.join(' ') ?? '';
-  const all = useMemo(() => touchedBy(from, to, key ? key.split(' ') : []), [from, to, key]);
+  // One that is only among those that move, and of which nothing differs here, has nothing to read.
+  const all = useMemo(() => touchedBy(from, to, key ? key.split(' ') : []).filter((x) => x.paths.length || x.bindings.length || x.unavailable.length), [from, to, key]);
   const [every, setEvery] = useState(false);
   if (!all.length) return null;
   return (
@@ -86,14 +86,16 @@ export function RevisionChanges({ design, from, to }: { design: InstanceDesign; 
       <section key={id} className="touched" aria-label={`Changes from ${old.label} to ${target.label}`}>
         <h4>From {old.label} to {target.label}</h4>
         {revisions.length > 0 && <ul className="edit-list">{revisions.slice(0, LINES).map((x) => <li key={x}>{x}</li>)}</ul>}
-        {([['Meaning', meaning], ['Packing', packing], ...(hardware.length ? [['Hardware', hardware] as const] : [])] as const).map(([title, lines]) => (lines.length ? (
+        {([['Hardware', hardware], ['Meaning', meaning], ['Packing', packing]] as const).map(([title, lines]) => (lines.length > 0 && (
           <div key={title}>
             <h5>{title}: {lines.length}</h5>
             <ul className="edit-list">{lines.slice(0, LINES).map((x, i) => <li key={i}>{x}</li>)}</ul>
             {lines.length > LINES && <p className="muted">And {lines.length - LINES} more.</p>}
           </div>
-        ) : <p key={title} className="muted">{title}: no change</p>))}
-        <p className="muted">A signal's unit, range, resolution and needed rate belong to the signal, not to a revision.</p>
+        )))}
+        {packing.length > 0 && !meaning.length && <p>Only the packing of what is sent changes, not its meaning.</p>}
+        {!revisions.length && !meaning.length && !packing.length && !hardware.length && <p>The two say the same.</p>}
+        {(meaning.length > 0 || packing.length > 0) && <p className="muted">A signal's unit, range, resolution and required rate belong to the signal, not to a revision.</p>}
       </section>
     );
   });

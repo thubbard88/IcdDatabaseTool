@@ -29,7 +29,7 @@ export function ReviewStep({ base, draft, review: r, accepted, onAccept, onStep 
         <Panel title="Ports" note={`${wired} wired, ${r.ports.length - wired} free`}>
           <div className="scroll-x">
             <table className="t" aria-label="Port inventory" style={{ minWidth: 700 }}>
-              <thead><tr><th scope="col">Port</th><th scope="col">Protocol</th><th scope="col">Direction</th><th scope="col">Supported rates</th><th scope="col">Connector</th><th scope="col">Most messages</th><th scope="col">Wired to</th></tr></thead>
+              <thead><tr><th scope="col">Port</th><th scope="col">Protocol</th><th scope="col">Direction</th><th scope="col">Supported rates, bit/s</th><th scope="col">Connector</th><th scope="col">Most messages</th><th scope="col">Wired to</th></tr></thead>
               <tbody>
                 {r.ports.map(({ port, bus, open }) => {
                   const f = portFacts(port, hasRates(port.protocol));

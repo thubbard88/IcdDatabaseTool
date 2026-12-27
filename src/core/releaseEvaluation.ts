@@ -180,9 +180,11 @@ function withIds(p: Project): (text: string) => string {
 function ofUnassessed(p: Project, { rules }: EffectivePolicy): Reason[] {
   const ids = withIds(p);
   const keyOf = (u: Unassessed) => `open:${ids(`${u.where}/${u.param ?? u.about ?? u.item}`)}/${checksum(ids(u.gap ?? u.text)).slice(0, 8)}`;
-  return checksOf(p).unassessed.map((u) => ({
-    key: keyOf(u), rule: 'open', effect: effectAt(rules.open), nature: 'unassessed', item: u.item, text: u.text, mend: 'Fill in what is missing.', place: placeOf({ screen: u.where, param: u.param }),
-  }));
+  return checksOf(p).unassessed.map((u): Reason => {
+    // A need for sources. Its ID is made of permanent IDs. A person can settle it, so it can block without locking the project for good.
+    const [rule, key, mend] = u.settle === undefined ? ['open' as const, keyOf(u), 'Fill in what is missing.'] : ['unassessed' as const, `unassessed:sources:${u.about}`, u.settle];
+    return { key, rule, effect: effectAt(rules[rule]), nature: 'unassessed', item: u.item, text: u.text, mend, place: placeOf({ screen: u.where, param: u.param }) };
+  });
 }
 
 /** What has to be asked for so that all required files are made. */
@@ -285,7 +287,7 @@ export function standingOf(p: Project, { approvals }: Pick<EffectivePolicy, 'app
   };
 }
 
-const RULE_OF_BLOCKER: Record<Blocker['kind'], Reason['rule']> = { errors: 'errors', approvals: 'approvals', policy: 'policy', pending: 'standing', empty: 'standing', same: 'standing' };
+const RULE_OF_BLOCKER: Record<Blocker['kind'], Reason['rule']> = { errors: 'errors', approvals: 'approvals', policy: 'policy', recheck: 'recheck', pending: 'standing', empty: 'standing', same: 'standing' };
 
 /** What is released goes by rules that are stored: with others in the same save, anybody could go round them. */
 const UNSAVED: Reason = {
@@ -340,7 +342,8 @@ export function blockersIn(e: Evaluation): Blocker[] {
   const [errors, lacking] = [of((r) => r.rule === 'errors'), of((r) => r.rule === 'approvals')];
   const [pending, empty, same_] = ['pending', 'empty', 'same'].map((k) => keyed(`standing:${k}`));
   const said = ['policy:unreadable', 'policy:unsaved', 'standing:altered'].filter(keyed).map((k) => COUNTED[k](1));
-  const others = of((r) => !['errors', 'approvals', 'standing', 'policy'].includes(r.rule));
+  const others = of((r) => !['errors', 'approvals', 'standing', 'policy', 'recheck'].includes(r.rule));
+  const recheck: Blocker[] = of((r) => r.rule === 'recheck').length ? [{ kind: 'recheck', text: 'a second check that has not passed' }] : [];
   const policy = [...said, ...(others.length ? [`${plural(others.length, 'point')} of the release policy`] : [])];
   const all: Blocker[] = [
     ...(errors.length ? [{ kind: 'errors' as const, text: COUNTED.errors(errors.length) }] : []),
@@ -348,7 +351,7 @@ export function blockersIn(e: Evaluation): Blocker[] {
     ...(lacking.length ? [{ kind: 'approvals' as const, text: `${plural(lacking.length, 'missing approval')} (${list(lacking.map((r) => r.item))})` }] : []),
     ...(policy.length ? [{ kind: 'policy' as const, text: list(policy) }] : []),
   ];
-  return all.length || !same_ ? all : [{ kind: 'same', text: `n${same_.text.slice(1, -1)}` }];
+  return [...(all.length || !same_ ? all : [{ kind: 'same' as const, text: `n${same_.text.slice(1, -1)}` }]), ...recheck];
 }
 
 /**

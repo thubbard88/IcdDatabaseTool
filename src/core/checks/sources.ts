@@ -2,7 +2,7 @@ import { deviceById, deviceOf, signalById } from '../lookup';
 import type { Project, SourceNeed } from '../model/types';
 import { busByName, list } from '../routing';
 import type { Loss, NeedResult } from '../sourceLoss';
-import { AS_MODELLED, byFewest, leftText, lossName, nothingLostText, problemText, unknownText } from '../sourceWords';
+import { AS_MODELLED, byFewest, leftText, lossName, nothingLostText, problemText, settleText, unknownText } from '../sourceWords';
 import { finding, rule } from './rule';
 import type { Finding, FindingTarget, Unassessed } from './types';
 
@@ -65,7 +65,8 @@ function notKnown(p: Project, x: NeedResult, n: SourceNeed, receiver: string): U
   return {
     item: `${s.name} at ${receiver}`, about: n.id, where: 'signals', param: s.id,
     text: `It is not known whether ${receiver} has the sources that it needs. ${[...new Set(x.unknown.map((u) => unknownText(p, s.name, u)))].join(' ')} ${AS_MODELLED}`,
-    gap: 'sources that may not be independent',
+    // Two LRUs can need one signal: each is an entry of its own.
+    gap: `${n.id} sources that may not be independent`, settle: settleText(x.unknown),
   };
 }
 

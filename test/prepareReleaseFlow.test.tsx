@@ -4,7 +4,10 @@ import type { ToHost, ToWebview } from '../src/storage/messages';
 import { stored } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { approve } from '../src/core/approvals';
-import { candidateOf } from '../src/core/baselines';
+import { candidateOf, release } from '../src/core/baselines';
+import { acceptWarning } from '../src/core/dispositions';
+import { PRESETS, setReleasePolicy } from '../src/core/releasePolicy';
+import { checksOf } from '../src/core/shared';
 import { commitChanges, pendingChanges } from '../src/core/changes';
 import { changeId } from '../src/core/diff';
 import { PREPARE_RELEASE, releaseGuide } from '../src/webview/lib/prepareReleaseSession';
@@ -171,6 +174,17 @@ describe('a release, step by step', () => {
     await waitFor(() => expect(disk.size).toBeGreaterThan(3));
   });
 
+  it.each([['leaves the choice of files', false, 'Choose a folder for the files first, or select no files.'], ['asks for a file by its policy', true, 'Choose a folder for the files first.']])('leads to the folder for the files when none is chosen, and %s', async (_, asks, text) => {
+    const p = complete();
+    hosted(asks ? setReleasePolicy(p, { rules: PRESETS.development.rules, files: ['pins'] }) : p);
+    await open();
+    toReview();
+    press('Release baseline 2.4 and save');
+    expect(screen.getByRole('alert').textContent).toBe(text);
+    expect(document.activeElement).toBe(button('Choose a folder'));
+    expect(document.getElementById('release-folder')!.textContent).toBe(text);
+  });
+
   it('says what failed, and tries that again from the same baseline although the project has moved on', async () => {
     const { disk } = hosted(releasable(), { fails: ['icd-pins-2.4.csv'] });
     await open();
@@ -208,6 +222,19 @@ describe('a release, step by step', () => {
     expect(page()).toContain('Nothing blocks it.');
     press('Continue to review');
     expect(button('Release baseline 2.4 and save').disabled).toBe(false);
+  });
+
+  it('says when a missing approval would block and none is asked for, and leads to where one is', async () => {
+    await open(setReleasePolicy({ ...releasable(), approvals: [] }, { rules: { ...PRESETS.development.rules, approvals: 'block' }, files: [] }));
+    type('Released by', 'someone');
+    press('Continue');
+    press('Continue');
+    expect(title()).toBe('Check the approvals');
+    expect(page()).toContain('The release policy blocks a release while an approval is missing, but no approval is asked for.');
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    fireEvent.click(screen.getByRole('link', { name: 'Ask for an approval' }));
+    expect(title()).toBe('Baselines');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Ask for another approval' }));
   });
 
   it('stops when the design changes during the review, and reviews another revision only when told to', async () => {
@@ -254,6 +281,19 @@ describe('a release, step by step', () => {
     expect(title()).toBe('Choose what to release');
     expect(page()).toMatch(/Settle that in the bar at the top first/);
     expect(disk.size).toBe(0);
+  });
+
+  it('says first and last that the design is the one of the last baseline, when only a warning was accepted', async () => {
+    const p = releasable();
+    const once = release(p, candidateOf(p), '2.4', 'someone', NOW).project;
+    const [warning] = checksOf(once).findings.filter((f) => f.level === 'Warning' && !once.dispositions?.some((d) => d.finding === f.id));
+    await open(acceptWarning(once, warning, 'known', 'someone', NOW));
+    const said = 'The committed design is the same as in baseline 2.4. Only the accepted warnings differ.';
+    expect(page()).toContain(said);
+    type('Released by', 'someone');
+    toReview();
+    expect(page()).toContain(said);
+    expect(button('Release baseline 2.5 and save').disabled).toBe(false);
   });
 
   it('comes back from a finding to the step it was left at', async () => {

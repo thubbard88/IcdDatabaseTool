@@ -75,6 +75,14 @@ describe('Checks', () => {
     expect(found((d) => { d.deviceTypes![0].ports.find((x) => x.id === 'AN1')!.direction = 'Receive'; })).toEqual(expect.arrayContaining([expect.stringMatching(/is Altitude output, an output, and its port ALT can only receive\.$/)]));
     expect(found((d) => { d.deviceTypes!.find((x) => x.id === 'ICD-LRU-0700')!.ports[0].direction = 'Transmit'; })).toEqual([expect.stringMatching(/is Valid input, an input, and its port DISC0 can only transmit\.$/)]);
   });
+  it('finds a wire on a contact that the connector says nothing of, so that two pages do not disagree in silence (review point 32)', () => {
+    const text = (i: number, lru: string, why: string) => `[ADC ${i} VALID] is on contact 6 of J1 by the description of ${lru}, and ${why}. State the port of the contact.`;
+    const main = (d: InstanceDesign) => d.interfaces[0].revisions[0].hardware!.connectors![0];
+    expect(found((d) => { delete main(d).pins[6]; })).toEqual([['ADC-L'], ['ADC-C'], ['ADC-R']].map(([lru], i) => text(i, lru, 'J1 has nothing there')));
+    expect(found((d) => { main(d).pins[6] = { name: 'SPARE', direction: '' }; })[0]).toBe(text(0, 'ADC-L', 'J1 has "SPARE" there without a port'));
+    // A connector that is not entered yet is no contradiction.
+    expect(found((d) => { d.connectors = []; })).toEqual([]);
+  });
   it('finds two connectors of an LRU that are the same one', () => {
     expect(found((d) => { d.connectors.push({ ...copy(d.connectors[0]), ref: 'J2', pins: {} }); })).toEqual(['J1 and J2 at ADC-L are both J1 of its description.']);
   });

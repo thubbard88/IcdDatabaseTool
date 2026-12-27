@@ -7,6 +7,7 @@ import { changeSource, subscribe, unsubscribe } from './subscriptions';
 import type { Project } from '../model/types';
 import type { Edited, InstanceDesign, NewId } from './types';
 import { definitionRevision, deviceName, deviceOf, effectiveFrame, inputsOf, interfaceRevision, messageLabel, messageOf, notPermitted, outputOf } from './values';
+import { bitsAlone, newFrameText, renamedIn } from './revisionCompare';
 import { refusal, whyNot } from '../subscribeGuard';
 import { acceptsMessage } from '../expected/source';
 import { hardwareChanges, hardwareNotes, lostHardware, ownChoices } from './upgradeHardware';
@@ -125,6 +126,9 @@ export function upgradeWith(d: InstanceDesign, devices: string[], revisionId: st
   return { ...settled, notes: [...moved.notes, ...settled.notes, ...hardwareNotes(d, settled.design, devices)], choices };
 }
 
+/** Signals of one frame that are named when they have another name. More are counted, as the revision lists each. */
+const RENAMED = 3;
+
 interface Change {
   text: string;
   /** Said without the realization and the bus, which every LRU has of its own. */
@@ -163,7 +167,7 @@ function changesIn(before: InstanceDesign, after: InstanceDesign, device: string
     if (!was) { add(`Sends ${name} from now on. It is on no bus yet.`); continue; }
     if (was.definition !== m.definition) add(`${then?.name ?? was.definition} ${then?.label ?? ''} becomes ${name} ${now?.label ?? ''}.`);
     if (then && now) {
-      const only = (ids: string[], others: string[]) => ids.filter((x) => !others.includes(x)).map((x) => `[${after.signals.find((s) => s.id === x)?.name ?? x}]`).join(', ');
+      const only = (ids: string[], others: string[]) => ids.filter((x) => !others.includes(x)).map((x) => { const name = after.signals.find((s) => s.id === x)?.name ?? x; return name.startsWith('[') ? name : `[${name}]`; }).join(', ');
       const [more, less] = [only(now.signalIds, then.signalIds), only(then.signalIds, now.signalIds)];
       if (more) add(`${name} also carries ${more}.`);
       if (less) add(`${name} no longer carries ${less}.`);
@@ -181,7 +185,7 @@ function changesIn(before: InstanceDesign, after: InstanceDesign, device: string
         const had = old.frames.find((x) => x.id === f.id);
         const prev = had && effectiveFrame(before, old, had);
         const say = (text: string) => add(`${r.frames.length > 1 && had ? `${where}, ${f.id}` : where}: ${text}`, `${sent.length > 1 || r.frames.length > 1 ? `${name}, ${f.of ?? f.id}` : name}: ${text}`);
-        if (!had) say(`a new frame${next ? `, ${[next.label, next.address, `${next.rateHz} Hz`].filter(Boolean).join(', ')}` : ''}.`);
+        if (!had) say(`a new ${next ? [newFrameText(next), ...(next.rateHz === undefined ? [] : [`${next.rateHz} Hz`])].join(', ') : 'frame'}.`);
         if (!next || !prev) continue;
         const compare = (what: string, x: unknown, y: unknown, unit = '') => { if (x !== y) say(`${what} ${x === undefined ? 'not set' : `${x}${unit}`} becomes ${y === undefined ? 'not set' : `${y}${unit}`}.`); };
         compare('ID', prev.address, next.address);
@@ -189,7 +193,10 @@ function changesIn(before: InstanceDesign, after: InstanceDesign, device: string
         compare('payload', prev.payloadBytes, next.payloadBytes, ' bytes');
         compare('priority', prev.priority, next.priority);
         compare('jitter', prev.jitterMs, next.jitterMs, ' ms');
-        if (canonical(prev.layout ?? null) !== canonical(next.layout ?? null)) say('another layout.');
+        const renamed = renamedIn(after, prev.layout, next.layout);
+        if (renamed.length > RENAMED) say(`${renamed.length} signals are renamed in the description.`);
+        else for (const x of renamed) say(`${x.signal} is renamed ${x.now} in the description.`);
+        if (canonical(bitsAlone(prev.layout) ?? null) !== canonical(bitsAlone(next.layout) ?? null)) say('another layout.');
       }
     }
   }

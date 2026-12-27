@@ -26,7 +26,7 @@ const next = () => press('Continue');
 const acceptErrors = () => { const box = screen.queryByRole('checkbox', { name: /^Apply with th/ }); if (box) fireEvent.click(box); };
 
 const describeIt = () => { type('What it is', 'Heater monitor'); type('Subsystem, optional', 'air'); type('Hardware it is', '+'); type('Type name', 'Heater monitor unit'); type('Part number, if known', 'HM-10'); };
-const listPorts = () => { press('Add port'); type('Port ID', 'CAN X'); type('Protocol', 'CAN'); type('Variants', 'CAN 2.0B'); type('Direction', 'Receive'); type('Supported rates', '500 kbit/s'); };
+const listPorts = () => { press('Add port'); type('Port ID', 'CAN X'); type('Protocol', 'CAN'); type('Variants', 'CAN 2.0B'); type('Direction', 'Receive'); type('Supported rates, bit/s', '500 kbit/s'); };
 const toReview = () => {
   press('Add LRU');
   type('Name', 'HMU-1'); describeIt(); next();

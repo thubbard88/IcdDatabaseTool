@@ -51,12 +51,12 @@ export const discreteLevels = rule({
   },
 });
 
-/** Which values are missing, so that not all levels of the link are compared. */
-function notKnown(l: DiscreteLink, open: Compared[]): string {
+/** Which values are missing, so that not all levels of the link are compared: "the voltage when closed of ADC-L". */
+export function missingLevels(l: DiscreteLink, open: Compared[]): string[] {
   const values = new Map(open.flatMap((c) => [[c.low, c.a], [c.high, c.b]] as const));
-  const missing = [...values].flatMap(([label, text]) => {
+  return [...values].flatMap(([label, text]) => {
     const who = label === 'Voltage when closed' ? `the voltage when closed of ${l.from}` : `"${label}" of ${l.to}`;
     return !text ? [who] : readLimit(label, text) === undefined ? [`${who} ("${text}" cannot be read)`] : [];
   });
-  return `${LEVELS_OPEN}. Not stated: ${missing.join(', ')}.`;
 }
+const notKnown = (l: DiscreteLink, open: Compared[]) => `${LEVELS_OPEN}. Not stated: ${missingLevels(l, open).join(', ')}.`;

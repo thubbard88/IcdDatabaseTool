@@ -76,7 +76,7 @@ describe('an edit for all', () => {
     const preview = (rate: string) => { press('Edit for all 3'); type('Rate (Hz)', rate); press('Preview the change'); };
     const under = (heading: string) => screen.getByRole('heading', { name: heading }).parentElement!.textContent;
     preview('3000');
-    expect(under('Open after this')).toMatch(/CAN-A: Load is .* over the 50% limit/);
+    expect(under('New after this')).toMatch(/CAN-A: Load is .* over the 50% limit/);
     press('Change all 3');
     preview('50');
     expect(under('Settled by this')).toMatch(/CAN-A: Load is .* over the 50% limit/);

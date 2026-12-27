@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { releaseAll } from '../../../core/instances/revisions';
 import { workingRevisions } from '../../lib/prepareRelease';
 import { releaseGuide } from '../../lib/prepareReleaseSession';
@@ -24,6 +24,9 @@ export function WorkingRevisions({ base, you }: { base: Project; you: ReturnType
   const held = useNoRelease();
   const [problems, setProblems] = useState<string[]>([]);
   const [released, setReleased] = useState<string[]>([]);
+  // The button is off or gone after it, so what was done has the focus.
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (released.length) line.current?.focus(); }, [released]);
   if (!all.length && !released.length) return null;
   const known = new Set(all.map((x) => x.id));
   // What an interface names goes with it: it cannot be released before that.
@@ -46,7 +49,7 @@ export function WorkingRevisions({ base, you }: { base: Project; you: ReturnType
   };
   return (
     <Panel title="Working revisions in use" note={all.length ? plural(all.length, 'revision') : 'None'}>
-      {released.length > 0 && <p className="callout" role="status">Released {released.length > FIRST ? plural(released.length, 'revision') : list(released)}, and saved. That changes the design, so commit it on Changes and then review the new commit from the start.</p>}
+      {released.length > 0 && <p ref={line} tabIndex={-1} className="callout" role="status">Released {released.length > FIRST ? plural(released.length, 'revision') : list(released)}, and saved. That changes the design, so commit it on Changes and then review the new commit from the start.</p>}
       {all.length > 0 && <>
         <p className="warn" style={{ fontSize: 13 }}>LRUs use these, and they can still change. The baseline keeps an exact copy, so it can be released with them. Releasing them first makes their content final. It saves the project at once, with every unsaved edit in it, and cannot be undone.</p>
         <ul className="as-list" style={{ paddingLeft: 0, listStyle: 'none' }}>
