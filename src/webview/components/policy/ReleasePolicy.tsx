@@ -123,7 +123,6 @@ function Chooser({ onClose }: { onClose: (said?: string) => void }) {
           setChoice(value);
         }}
       />
-      {found && <p className="muted" style={{ fontSize: 13 }}>A release policy cannot be taken away again. Development blocks nothing more than no policy does.</p>}
       {values && (
         <>
           {!found?.error && <p role="status" style={{ fontSize: 13 }}>{others ? `${others === 1 ? '1 line differs' : `${others} lines differ`} from what holds now.` : 'No rule differs from what holds now.'}</p>}
@@ -136,8 +135,9 @@ function Chooser({ onClose }: { onClose: (said?: string) => void }) {
           A change of the release policy cancels the approvals.{end > 0 ? ` ${plural(end, 'approval')} given for the design as it is now will no longer count.` : ''}
         </p>
       )}
+      <p id="policy-stays" className={found ? 'muted' : 'warn'} style={{ fontSize: 13 }}>{found ? 'A release policy cannot be taken away again.' : 'Once a release policy is saved, you can change it, but not take it away again.'} Development blocks nothing more than no policy does.</p>
       <div className="row">
-        <button type="submit" className="btn primary" disabled={!changes}>Use this policy</button>
+        <button type="submit" className="btn primary" aria-describedby="policy-stays" disabled={!changes}>Use this policy</button>
         <button type="button" className="btn" onClick={() => onClose()}>Cancel</button>
         {chosen !== undefined && !changes && <span className="muted" style={{ fontSize: 13 }}>The project has this policy already.</span>}
       </div>

@@ -155,6 +155,8 @@ describe('choosing a release policy', () => {
     press('Choose a release policy');
     expect(document.activeElement).toBe(radio(/^No release policy/));
     expect(button('Use this policy').disabled).toBe(true);
+    // Before anything is chosen.
+    expect(document.getElementById(button('Use this policy').getAttribute('aria-describedby')!)!.textContent).toContain('you can change it, but not take it away again');
     fireEvent.click(radio(/^Integration/));
     const row = within(rules()).getByRole('row', { name: /^An approval that is asked for/ });
     expect(row.textContent).toContain('Blocks the release');
