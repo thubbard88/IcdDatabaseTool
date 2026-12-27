@@ -3,10 +3,11 @@ import { assertStorable, isOptional, isShared, PROJECT_KEYS, ProjectFileError, r
 import { INTEGRATION } from './integrationFiles';
 import { doubledKey, unmerged } from './jsonText';
 import { likeStored } from './keyOrder';
-import { allPlaces, CHANGES_FILE, formatFor, isFile, isFolder, isRecords, LAYOUT, layoutOf, prefixOf, PROJECT_FILE, type Held, type Layout, type Obj, type Place, type RecordsPlace } from './layout';
+import { allPlaces, CHANGES_FILE, formFor, hasFilesOf, isFile, isFolder, isRecords, LAYOUT, layoutOf, POLICY_FILE, prefixOf, PROJECT_FILE, type Form, type Held, type Layout, type Obj, type Place, type RecordsPlace } from './layout';
 import { designOf } from '../core/stored/migrate';
 import { INTEGRATION_KEYS } from '../core/bindings/data';
 import { markKeys, PEOPLE_FILE, readPeople, writePeople } from './peopleFile';
+import { holdsDiscretes, needWords, NEEDS_FROM, readNeeds } from './newerForms';
 import { plainText } from './recordFiles';
 import { backAgain, stillRemoved, REMOVED } from './removedFiles';
 import type { StoredProject } from '../core/stored/storedProject';
@@ -44,10 +45,14 @@ export const FILES: Record<string, string[]> = Object.fromEntries(LAYOUT.places.
  * 3: a file for each commit and each release, and the committed design split like the working files. The records are as in 2.
  * 4: what a message is stands once, in a definition, and each LRU that sends it has an instance. A file for each of these records and for each device.
  * 5: a file of flight software variables for each LRU, and a variable can state a unit of its own, its physical path, or that it has none. A version that does not know the unit would take the variable to be in the ICD unit, and one that does not know paths would take two variables for one.
- * 6: a flight software variable can be one of a discrete, with `discreteId` in place of the signal. Earlier versions need a signal in each and would not open the folder, without saying why. The files are those of 5, and a folder without such a variable stays in 5 (`formatFor`).
+ * 6: a flight software variable can be one of a discrete, with `discreteId` in place of the signal. Earlier versions need a signal in each and would not open the folder, without saying why. The files are those of 5, and a folder without such a variable stays in 5 (`formFor`).
+ * 7: `needs` says by name what is in the folder that earlier versions do not know, such as a release policy (newerForms.ts). What comes next is another name and no other number. A folder that needs none stays in 5 or 6.
  */
 export const FORMAT = LAYOUT.format;
 const FORMAT_KEY = 'formatVersion';
+const NEEDS_KEY = 'needs';
+/** The beginning of project.json. */
+export const formKeys = ({ format, needs }: Form): Obj => ({ [FORMAT_KEY]: format, ...(format < NEEDS_FROM ? {} : { [NEEDS_KEY]: needs }) });
 /** Integration data keeps its marks in its own files, and a folder without any has no place for it in people.json. */
 export const OWN_MARKS: ReadonlySet<string> = new Set([...INTEGRATION_KEYS, 'integrationNewer']);
 
@@ -136,22 +141,23 @@ export function toFiles(given: StoredProject | Project, layout: Layout = LAYOUT,
       if (p.index) index[p.index] = made.index;
     } else if (p.file === PEOPLE_FILE) {
       out[p.file] = writePeople(marks, markKeys(project, (shared ? STORED_KEYS : PROJECT_KEYS).filter((k) => !OWN_MARKS.has(k)), inFiles));
-    } else if (p.file !== PROJECT_FILE) {
+    } else if (p.file !== PROJECT_FILE && !isAbsent(p, from)) {
       const extra = p.file === `committed/${PROJECT_FILE}` ? more : {};
       out[p.file] = write(p.keys.length === 1 ? from[p.keys[0]] : { ...pick(from, p.keys), ...extra });
     }
   }
   const main = layout.places.filter(isFile).find((p) => p.file === PROJECT_FILE)!;
-  out[PROJECT_FILE] = write({ [FORMAT_KEY]: formatFor(project, layout, storedFormat(stored, layout)), ...pick(project, main.keys), ...index });
+  out[PROJECT_FILE] = write({ ...formKeys(formFor(project, layout, storedForm(stored, layout))), ...pick(project, main.keys), ...index });
   return out;
 }
-/** The number in the project.json of these files, 0 without one. What cannot be read is told by whoever reads it. */
-export function storedFormat(stored: FileSet, layout: Layout): number {
+/** Whether a file is left out, as the project does not have the one thing that it is for. people.json is always there. */
+export const isAbsent = (p: { keys: readonly string[] }, from: Obj): boolean => p.keys.length === 1 && from[p.keys[0]] === undefined && isOptional(p.keys[0]);
+/** The form that the project.json of these files says, 0 without one. What cannot be read is told by whoever reads it. */
+export function storedForm(stored: FileSet, layout: Layout): Form {
   try {
-    return (stored[PROJECT_FILE] !== undefined && checkFileFormat(PROJECT_FILE, stored[PROJECT_FILE], layout.format)) || 0;
-  } catch {
-    return 0;
-  }
+    if (stored[PROJECT_FILE] !== undefined) return formIn(stored[PROJECT_FILE], layout.format);
+  } catch { /* As without one. */ }
+  return { format: 0, needs: [] };
 }
 export const pick = (from: Obj, keys: readonly string[]): Obj => Object.fromEntries(keys.map((k) => [k, from[k]]));
 
@@ -178,10 +184,16 @@ export function checkFormat(version: unknown, where = `${PROJECT_FILE} at ${FORM
 /** Checks the version of one file's text. Only project.json carries it. Gives that version. */
 export function checkFileFormat(name: string, text: string, newest = FORMAT): number | undefined {
   if (name !== PROJECT_FILE) return undefined;
-  const value = parse(name, text);
-  if (!isObj(value) || !(FORMAT_KEY in value)) return 1;
-  checkFormat(value[FORMAT_KEY], undefined, newest);
-  return value[FORMAT_KEY] as number;
+  return formIn(text, newest).format;
+}
+/** The form that a text of project.json says. Throws unless all of it is known here: the number, and each name in the list. */
+function formIn(text: string, newest: number): Form {
+  const value = parse(PROJECT_FILE, text);
+  if (!isObj(value)) return { format: 1, needs: [] };
+  if (FORMAT_KEY in value) checkFormat(value[FORMAT_KEY], undefined, newest);
+  const format = FORMAT_KEY in value ? value[FORMAT_KEY] as number : 1;
+  // Whoever asks for any number at all only wants to know which one it is.
+  return { format, needs: newest === Infinity ? [] : readNeeds(value[NEEDS_KEY], format, `${PROJECT_FILE} at ${NEEDS_KEY}`) };
 }
 /** The number that these files say. */
 export const formatOf = (files: FileSet): number | undefined => (files[PROJECT_FILE] === undefined ? undefined : checkFileFormat(PROJECT_FILE, files[PROJECT_FILE], Infinity));
@@ -225,7 +237,7 @@ export function extrasOf(files: FileSet, newest: Layout = LAYOUT, values: Readon
   for (const p of places) {
     if (!isFile(p) || p.committed || p.keys.length === 1 || files[p.file] === undefined) continue;
     const value = parse(p.file, files[p.file]);
-    const own = p.file === PROJECT_FILE ? [FORMAT_KEY, ...indexes, ...p.keys] : p.keys;
+    const own = p.file === PROJECT_FILE ? [FORMAT_KEY, NEEDS_KEY, ...indexes, ...p.keys] : p.keys;
     if (isObj(value)) out[p.file] = Object.fromEntries(Object.entries(value).filter(([k]) => !own.includes(k)));
   }
   return out;
@@ -371,7 +383,7 @@ export function readFiles(files: FileSet, newest: Layout = LAYOUT, parsed: Reado
   const halfway = Object.keys(files).filter((name) => name !== PEOPLE_FILE && unmerged(files[name]) && isOwn(name, newest) && !frozen.has(name)).sort((a, b) => Number(a.includes('/')) - Number(b.includes('/')));
   if (halfway.length) {
     const hint = halfway.includes(CHANGES_FILE) ? ` In ${CHANGES_FILE} keep every commit record, each one whole.`
-      : halfway.some((n) => n.startsWith('committed/')) ? ' A file in "committed" holds the design as last committed: settle it the same way as the file of that name beside the folder.' : '';
+      : halfway.some((n) => n.startsWith('committed/')) ? ' A file in "committed" holds the design as last committed: settle it the same way as the file of that name beside the folder.' : halfway.includes(POLICY_FILE) ? ` In ${POLICY_FILE} take one of the two policies as a whole: a mix of both is one that nobody chose.` : '';
     throw new ProjectFileError(`${halfway.join(', ')} ${halfway.length === 1 ? 'holds' : 'hold'} a Git merge that is not finished: both versions are there, between lines that start with <<<<<<< and >>>>>>>. Settle each place in an editor, then open the folder again.${hint}`);
   }
   // Before the rest: files in a newer form may fail every other check, and that is not what is wrong with them.
@@ -484,14 +496,20 @@ export const fromFiles = (files: FileSet, newest: Layout = LAYOUT): StoredProjec
 
 export const sameFiles = (a: FileSet, b: FileSet) => a === b || (Object.keys(a).every((name) => a[name] === b[name]) && Object.keys(b).every((name) => a[name] !== undefined || b[name] === undefined));
 
+/** The form that has a place for a variable of a discrete. */
+const DISCRETES_FROM = 6;
 /** What the save of this project does to a folder in this form, beside storing the project. Nothing when it stays in its form. */
 export function conversionOf(projectText: string, layout: Layout = LAYOUT, project: object = {}): string | undefined {
-  const from = checkFileFormat(PROJECT_FILE, projectText, layout.format)!;
-  const to = formatFor(project, layout, from);
-  if (from >= to) return undefined;
-  if (from === layout.before?.format) {
-    return `This project now holds a flight software variable of a discrete. The folder is in format ${from}, which has no place for one, and this save brings it to format ${to}. Nothing in the project is lost or changed by it.\n\nEarlier versions can no longer open the folder, so everybody on the project has to update.`;
+  const stored = formIn(projectText, layout.format);
+  const next = formFor(project, layout, stored);
+  const [from, to] = [stored.format, next.format];
+  const added = next.needs.filter((n) => !stored.needs.includes(n)).map((n) => needWords(n).what);
+  if (from >= to && !added.length) return undefined;
+  if (hasFilesOf(layout, from)) {
+    const what = [...(from < DISCRETES_FROM && holdsDiscretes(project) ? ['a flight software variable of a discrete'] : []), ...added];
+    const step = from < to ? `The folder is in format ${from}, which has no place for ${what.length > 1 ? 'them' : 'one'}, and this save brings it to format ${to}.` : 'This save writes that down in the folder.';
+    return `This project now holds ${what.join(' and ')}. ${step} Nothing in the project is lost or changed by it.\n\nEarlier versions can no longer open the folder, so everybody on the project has to update.`;
   }
   const manyFiles = from < 4;
-  return `The folder is in format ${from}, from an earlier version of ICD Workbench, and this save brings it to format ${to}. Nothing in the project is lost or changed by it. ${manyFiles ? 'Each commit, release, LRU and message then has a file of its own, so that the work of two people merges in Git. What a message is, and the LRU that publishes it, are kept apart. ' : ''}The flight software variables of each LRU ${manyFiles ? '' : 'then '}have a file of their own, so that two people can add variables to different LRUs and merge in Git, and a variable can state its unit.\n\nEarlier versions can no longer open the folder, so everybody on the project has to update. If there are Git branches still to be merged, merge them first, then save.${manyFiles ? ' This one save takes longer than others: some seconds with 200 messages, and about a minute or more for a very large project.' : ''}`;
+  return `The folder is in format ${from}, from an earlier version of ICD Workbench, and this save brings it to format ${to}${added.length ? `, as the project now holds ${added.join(' and ')}` : ''}. Nothing in the project is lost or changed by it. ${manyFiles ? 'Each commit, release, LRU and message then has a file of its own, so that the work of two people merges in Git. What a message is, and the LRU that publishes it, are kept apart. ' : ''}The flight software variables of each LRU ${manyFiles ? '' : 'then '}have a file of their own, so that two people can add variables to different LRUs and merge in Git, and a variable can state its unit.\n\nEarlier versions can no longer open the folder, so everybody on the project has to update. If there are Git branches still to be merged, merge them first, then save.${manyFiles ? ' This one save takes longer than others: some seconds with 200 messages, and about a minute or more for a very large project.' : ''}`;
 }

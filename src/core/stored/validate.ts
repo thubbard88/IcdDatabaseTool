@@ -103,7 +103,7 @@ const analogChannel = obj({
 
 const disposition = obj({ finding: key, item: str, text: str, evidence: str, reason: str, reviewer: str, date: str });
 
-const approval = obj({ role: key, name: str, date: str, revision: str, checksum: str });
+const approval = obj({ role: key, name: str, date: str, revision: str, checksum: str }, { policy: str });
 
 /** A permanent ID goes with the name beside it. In an older folder a value of that name can be anything. */
 const namedDevice = either({ like: { id: '^ICD-DEV-[0-9]+$' } }, either({ has: 'name' }, obj({ name: key }, { code: str }), any), any);
@@ -210,6 +210,8 @@ const validation = obj({ errors: num, warnings: num }, { unassessed: num, accept
 export const VALIDATION = validation.shape;
 const releaseOf = (snapshot: Check) => obj({ label: key, state: oneOf('Released', 'Superseded') }, {
   format: num, date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation, approvals: obj({ given: list(approval), missing: list(str) }), snapshot,
+  // What a policy or an evaluation holds is asked by whoever reads it, so that an odd one does not keep the project closed.
+  policy: obj({ number: num, checksum: str, effective: any }), evaluation: obj({ result: oneOf('passes', 'blocked'), reasons: list(any) }), checked: either({ has: 'name' }, obj({ name: str, date: str, version: str, sha256: str, event: num }), any),
 });
 /** A release keeps the form it was made in. */
 const [inInstances, before] = [releaseOf(check('any', (v, path, out) => instanceDesign(v, path, out))), releaseOf(design)];

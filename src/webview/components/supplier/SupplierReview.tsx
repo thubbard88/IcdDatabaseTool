@@ -84,8 +84,8 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
   const ready = !!decided.scope && !!comparison && !comparison.open && anything && !wait;
   const { bytes } = choice;
   // Without the document number, so that typing it does not lay out all words again.
-  const order = useMemo((): DraftOrder | undefined => (ready && type && port && file && grid ? { project, revisionId: r.id, type, port, held, comparison: comparison!, output, bytes, source: { document: '', revision: '', file: file.name, sheet: grid.name, sum: file.sum, date: day } } : undefined),
-    [ready, type, port, file, grid, project, r, held, comparison, output, bytes, day]);
+  const order = useMemo((): DraftOrder | undefined => (ready && type && port && file && grid ? { project, revisionId: r.id, type, port, held, comparison: comparison!, output, bytes, accepted: decided.short, source: { document: '', revision: '', file: file.name, sheet: grid.name, sum: file.sum, date: day } } : undefined),
+    [ready, type, port, file, grid, project, r, held, comparison, output, bytes, decided.short, day]);
   const trial = useMemo(() => {
     if (!order) return undefined;
     const made = makeDraft(design, order, trialIds());
@@ -94,7 +94,7 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
   }, [order, design, project]);
   const outcome = useOutcome(project, trial?.project);
 
-  const changed = Object.keys(decided.answers).length + Object.keys(decided.keep).length + Object.keys(decided.gone).length > 0;
+  const changed = Object.keys(decided.answers).length + Object.keys(decided.keep).length + Object.keys(decided.gone).length + Object.keys(decided.short).length > 0;
   useUnapplied(INTERFACE_EDIT, `the comparison with ${file?.name ?? 'a workbook'}`, changed, onCancel);
 
   const open = async (f: File, use: (x: ReadFile) => void, fail: (why: string) => void) => {
@@ -140,7 +140,7 @@ export function SupplierReview({ view, owner, brought, onDone, onCancel }: { vie
           {again ? <p role="status" className="ok">Nothing differs, and {r.label} names this sheet already. There is nothing to apply.</p> : ready && !comparison.differs ? <p role="status">Nothing differs. A draft would only name this document.</p> : null}
           {also.length > 0 && <p className="warn">{list(also)} {also.length === 1 ? 'sends' : 'send'} the same messages. What you take from the sheet changes there too.</p>}
           {apart.length > 0 && <p className="warn">{list(apart.length > NAMED ? [...apart.slice(0, NAMED), `${apart.length - NAMED} more`] : apart)}: only {apart.length === 1 ? 'this signal gets' : 'these signals get'} another {port!.protocol === 'ARINC 429' ? 'label' : 'ID'}. The others of the same {port!.protocol === 'ARINC 429' ? 'word' : 'frame'} are not in the sheet and stay where they are.</p>}
-          <DifferenceList comparison={comparison} wrong={trial?.wrong ?? []} decide={setDecided} />
+          <DifferenceList comparison={comparison} wrong={trial?.wrong ?? []} short={trial?.short ?? []} taken={decided.short} decide={setDecided} />
           <p className="muted">What the aircraft requires of a signal stays as it is: its range, rate, resolution, accuracy and unit. The project has no place for the row and the ID of the supplier, so save the comparison beside the workbook. <UntilChecked><button type="button" className="btn" onClick={() => saveFile(`${file.name.replace(/\.[^.]*$/, '')}-comparison.csv`, comparisonCsv(comparison, { ...source!, port: port!.id }))}>Save the comparison…</button></UntilChecked></p>
         </>
       )}

@@ -1,8 +1,10 @@
-import type { Bus } from '../model/types';
+import { asBus, encodingProtocols } from '../eligibility';
+import type { InstanceDesign } from '../instances/types';
+import type { Bus, Frame, Project } from '../model/types';
 import { orderGaps } from '../byteOrder';
-import { assessFrame, boundsProblems, coarseStep } from '../encoding';
+import { assess, assessFrame, boundsProblems, coarseStep, rangeShort } from '../encoding';
 import { neededOn, ownWords } from '../expected/limits';
-import { addressTwins, beside00, frameAddress, frameProblem, labelDoubt, parseAddress, wordOn } from '../frames';
+import { addressTwins, beside00, codeEntries, frameAddress, frameName, frameProblem, labelDoubt, parseAddress, wordOn } from '../frames';
 import { carriesFrames, limitUnread } from '../framing';
 import { overlaps } from '../layout';
 import { addressProblem, addressWords, delayRule, payloadLimit, valueOf, type ScheduleId } from '../protocols';
@@ -40,8 +42,8 @@ export const payload = rule({
 });
 
 export const encoding = rule({
-  id: 'encoding', says: 'Every field assessed holds its signal’s full range and resolution', needs: ['frames'],
-  check: ({ p, frames }) => {
+  id: 'encoding', says: 'Every field assessed holds its signal’s full range and resolution', needs: ['frames', 'design'],
+  check: ({ p, frames, design }) => {
     const findings: Finding[] = [];
     const unassessed: Unassessed[] = [];
     let judged = 0;
@@ -63,9 +65,51 @@ export const encoding = rule({
         if (got.status === 'fails') findings.push(finding('encoding', `${f.id}/${field.tag}/${s.id}`, { item: `${s.name} on ${r.bus}`, level: 'Error', text: coarse ? `${messageById(p, r.messageId)?.name ?? item} carries ${s.name} in steps of ${coarse.step}; required is ${coarse.required}${by.length ? `, a step ${ownWords(by)}.` : `.${readBy(p, r)}`}` : unfit, evidence: unfit, where: 'messages', devices: [], targets: [toFrame(p, r, f, field.tag, s.id)] }));
       }
     }
+    if (design) findings.push(...shortOffBus(p, design));
     return { findings, unassessed, holds: !findings.length && judged > 0 };
   },
 });
+
+/**
+ * The newest revision of each description, for the messages that are on no bus: a draft that no LRU uses yet, above all. Only the
+ * range is judged here. A scale that does not hold it can come from a supplier's workbook, and has to be seen before an LRU gets it.
+ */
+function shortOffBus(p: Project, d: InstanceDesign): Finding[] {
+  const sent = new Set(d.realizations.map((r) => r.messageId));
+  const onBus = new Set(d.messages.filter((m) => sent.has(m.id)).map((m) => m.definition));
+  const revisions = new Map(d.definitions.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
+  const signals = new Map(p.signals.filter((s) => !s.retiredBy).map((s) => [s.id, s]));
+  const out = new Map<string, Finding>();
+  for (const owner of d.interfaces) {
+    const own = owner.revisions.at(-1);
+    for (const o of own?.outputs ?? []) {
+      const m = revisions.get(o.definition);
+      if (!m || onBus.has(m.id)) continue;
+      for (const e of m.encodings) {
+        if (!o.encodings.includes(e.id)) continue;
+        const bus = asBus(encodingProtocols(p, m, e)[0] ?? '');
+        for (const f of e.frames as Frame[]) for (const field of f.layout?.fields ?? []) {
+          const entries = codeEntries(field);
+          for (const c of entries) {
+            const s = signals.get(c.signalId ?? field.signalId ?? '');
+            if (!s || !rangeShort(s, f.layout!, field, c)) continue;
+            // The range alone: what else is wrong with it is told once it is on a bus.
+            const { resolution: _resolution, ...range } = s;
+            const why = assess(range, f.layout!, field, c).reasons.filter((x) => x.startsWith('it needs ')).join('; ');
+            const word = frameName(bus, f);
+            const item = `${s.name} in ${own!.name} ${own!.label}`;
+            const id = `${m.id}/${f.id}/${field.tag}/${s.id}`;
+            out.set(id, finding('encoding', id, {
+              item, level: 'Error', text: `${m.name} ${m.label}${word ? `, ${word}` : ''}: The field does not hold it: ${why}. No bus carries this message yet.`, where: 'descriptions', devices: [],
+              targets: [{ label: item, action: 'Open', screen: 'descriptions', target: { interface: owner.id, revision: own!.id, tab: 'revisions' } }],
+            }));
+          }
+        }
+      }
+    }
+  }
+  return [...out.values()];
+}
 
 export const unassignedLayout = rule({
   id: 'unassigned-layout',

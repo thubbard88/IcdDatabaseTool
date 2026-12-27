@@ -2,6 +2,7 @@ import { requiredDeliveries, type Deliveries } from '../deliveries';
 import { neededOn, type Needed } from '../expected/limits';
 import { frameName, frameSignals, type Membership } from '../frames';
 import { shownFindings, usesInstances, type ShownFinding } from '../instances/shown';
+import type { InstanceDesign } from '../instances/types';
 import { explainIssue } from '../interfaces';
 import type { Bus, Frame, Project, Realization } from '../model/types';
 import { withBusTypes } from '../protocols';
@@ -40,6 +41,8 @@ export interface Analysis {
   readonly routing: readonly RoutingIssue[];
   /** Findings about definitions, descriptions and installed LRUs. None in a project from before these. */
   readonly instances: readonly ShownFinding[];
+  /** The definitions, descriptions and installed LRUs themselves. Undefined in a project from before these. */
+  readonly design: InstanceDesign | undefined;
 }
 
 function framesOf(p: Project): FrameAt[] {
@@ -74,6 +77,7 @@ export function analyse(p: Project, deliveries?: Deliveries): Analysis {
     get required() { return get('required', () => deliveries ?? requiredDeliveries(p)); },
     get routing() { return get('routing', () => routingIssues(p).map((i) => explainIssue(p, i))); },
     // Without records it is a copy to calculate with, or as from before there were any.
-    get instances() { return get('instances', () => (p.records && usesInstances(p.records) ? shownFindings(p, designOfStored(keptToShow(p))) : [])); },
+    get instances() { return get('instances', () => (this.design ? shownFindings(p, this.design) : [])); },
+    get design() { return get('design', () => (p.records && usesInstances(p.records) ? designOfStored(keptToShow(p)) : undefined)); },
   };
 }

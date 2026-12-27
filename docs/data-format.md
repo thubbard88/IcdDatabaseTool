@@ -7,6 +7,7 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 | File | Holds |
 |---|---|
 | [`project.json`](#projectjson) | an object: format version, labels, review decisions, and definitions that apply to the whole project |
+| [`release-policy.json`](#release-policyjson) | an object: what blocks a release. No part of the design. Absent in a project without one |
 | [`signals.json`](#signalsjson) | a list of signals |
 | [`subsystems.json`](#subsystemsjson) | a list of the folders that messages are sorted into |
 | [`definitions/`](#definitions) | one file for each revision of a message definition: what a message is, its signals, frames and layouts |
@@ -287,12 +288,13 @@ A save that touches `integration/symbols/` writes 6 for the same reason: version
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `formatVersion` | number | yes | Version of the stored form. See [Format version](#format-version). A folder without it is in format 1 |
+| `needs` | list of text | no | What is in the folder that earlier versions do not know, by name. Only in version 7, and there always. See [Version 7](#version-7) |
 | `baselineLabel` | text | yes | Shown in the header: "Baseline 2.3 + working copy" |
 | `baseline` | text | yes | Label of the latest baseline |
 | `nextRelease` | text | yes | Label proposed for the next one |
 | `approvals` | list of text | yes | Approvals to get before a release, each a role: "Systems approval" |
 | `approvalRecords` | list of [approval records](#approval-record) | no | Approvals that were given, also for earlier content. Leave the writing to the Baselines screen |
-| `missingApprovals` | `warn` or `block` | no | What a missing approval does to a release, for everyone on the project. Without it, `warn`. Set on the Baselines screen. Versions up to 0.0.17 do not know it, and do not block |
+| `missingApprovals` | `warn` or `block` | no | What a missing approval does to a release, for everyone on the project. Without it, `warn`. Set on the Baselines screen. Versions up to 0.0.17 do not know it, and do not block. With a [release policy](#release-policyjson) it is written along with the rule `approvals` there |
 | `library` | a [library source](#library-source) | no | Who this project is as a supplier of library packages. Written by the workbench at the first export |
 | `commitDraft` | text | yes | Change message being written on the Changes screen |
 | `samplingMethods` | list of [sampling methods](#sampling-method) | no | Methods this project adds to the built-in ones: `zoh`, `foh`, `interp`, `predictive-foh`, `nearest` |
@@ -462,7 +464,7 @@ A kind of bus the workbench has no rules for, defined by the project. A bus or p
 
 ### Approval record
 
-Who approved what. A note in a file that others can edit, not a signature. It counts only while nothing is uncommitted and `checksum` is that of the committed design. One record for each role and checksum.
+Who approved what. A note in a file that others can edit, not a signature. It counts only while nothing is uncommitted and `checksum` is that of the committed design. In a project with a [release policy](#release-policyjson) it also has to name that policy, so any change of the policy ends it. One record for each role and checksum.
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
@@ -471,6 +473,7 @@ Who approved what. A note in a file that others can edit, not a signature. It co
 | `date` | text | yes | ISO 8601 date and time it was recorded |
 | `revision` | text | yes | `rev` of the latest commit at that time. That commit can get another label later, so go by `checksum` |
 | `checksum` | text | yes | SHA-256 of the committed design that was approved |
+| `policy` | text | no | SHA-256 of the effective release policy it was given under: the policy without its `number`, and with the approvals asked for. Absent in a project without a policy |
 
 ### Disposition
 
@@ -483,6 +486,39 @@ Who approved what. A note in a file that others can edit, not a signature. It co
 | `reason` | text | yes | Why it is acceptable |
 | `reviewer` | text | yes | Who decided |
 | `date` | text | yes | ISO 8601 date and time |
+
+## `release-policy.json`
+
+What blocks a release of this project. The file is absent in a project without a policy, and such a project does what it always did. It is no part of the design: it is in no checksum, no commit and no release, and not on the Changes screen. It has a file of its own so that a Git server can ask certain people for a review of it, for example with `CODEOWNERS`.
+
+```json
+{
+  "form": 1,
+  "number": 3,
+  "preset": "integration",
+  "rules": {
+    "approvals": "block", "receivers": "settle", "bindings": "report",
+    "unassessed": "block", "estimated": "report", "open": "report",
+    "coverage": "settle", "retired": "report", "warnings": "report"
+  },
+  "files": ["c-headers", "cpp-headers"],
+  "recheck": null
+}
+```
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `form` | number | yes | The form of this record: 1 |
+| `number` | number | yes | Goes up by one with each change |
+| `preset` | `development`, `integration`, `controlled` or `own` | yes | The set of values that it was made from. Only a name: what counts are the values below. `own` when a value differs from every set |
+| `rules` | an object | yes | For each rule how strict it is: `report`, `settle` or `block`. All of them are always there |
+| `files` | list of text | yes | The kinds of file that a release has to give |
+| `recheck` | an object or `null` | yes | The checker that a governed release asks for: `version` and `sha256`. `null` for none |
+
+- **A release goes by the policy as it is saved.** A release and a change of the policy, or of the approvals asked for, cannot be stored in one save. A policy that cannot be read blocks a release and nothing else.
+- A policy with a key or a value that this version does not know, or in a higher `form`, does not stop the project from opening. It counts as a policy that cannot be read, never as none. A save keeps the file to the letter.
+- While there is a policy, `missingApprovals` in `project.json` follows it: `warn` for `report`, and `block` for `block`. A folder in which the two differ is read as the policy says, and the next save writes it.
+- When two people change the policy at the same time, one of the two is chosen as a whole. The workbench asks which. Do the same when Git stops in this file: rules of one and of the other make a policy that nobody chose. The workbench does not open a folder with a merge left unfinished in it.
 
 ## `signals.json`
 
@@ -1521,7 +1557,25 @@ One file for each release, written once and never changed. The name is made from
 | `approvals` | object | no | Who had approved the released design. Absent on releases from before this was kept |
 | `approvals.given` | list of [approval records](#approval-record) | yes | Approvals that counted, copied. Required inside `approvals` |
 | `approvals.missing` | list of text | yes | Roles asked for that had not approved. Required inside `approvals` |
+| `policy` | object | no | The [release policy](#release-policyjson) it was released by. Absent on a release without one, as are `evaluation` and `checked` |
+| `policy.number` | number | yes | The `number` of the policy at that time. Required inside `policy` |
+| `policy.checksum` | text | yes | SHA-256 of `policy.effective`. Required inside `policy` |
+| `policy.effective` | object | yes | What it was judged by: the fields of the policy without `number`, with `approvals`, the names asked for, and `selfApproval`, `null` in a project that is not governed. Required inside `policy` |
+| `evaluation` | object | no | What was found by that policy: `policy`, `candidate`, `base` (the release before), `result` and `reasons`, each with a `key` that stays the same when something is renamed |
+| `checked` | [second check](#checked) or `null` | no | The second check of a governed release. `null` where none was asked for |
 | `snapshot` | object | no | The released design, by collection. With `format` 4 it holds `definitions`, `interfaces`, `devices`, `messages`, `subscriptions`, `realizations` and `unplaced`, each a list of the records alone, and the lists of the other files. An older one is a [design](#design). Without it, nothing can be exported |
+
+### Checked
+
+The second check that a release of a governed project rests on. The server writes it.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `name` | text | yes | The account that checked it |
+| `date` | text | yes | ISO 8601 date and time of the check |
+| `version` | text | yes | Version of the checker, as it said of itself |
+| `sha256` | text | yes | SHA-256 of the file of the checker, as it said of itself |
+| `event` | number | yes | The number of the check in the audit history |
 
 ## `committed/`
 
@@ -1602,7 +1656,7 @@ A script need not write this file. When it changes a record, `content` no longer
 
 ## Format version
 
-`formatVersion`, at the top of `project.json`, is a whole number. This form is version **5**, or **6** where a flight software variable is one of a discrete. A folder without the number was written before it was recorded and counts as version 1. Opening an older folder does not write to it. The next save writes it in this form, number included.
+`formatVersion`, at the top of `project.json`, is a whole number. This form is version **5**, or **6** where a flight software variable is one of a discrete, or **7** where the folder has something that is named in `needs`. A folder without the number was written before it was recorded and counts as version 1. Opening an older folder does not write to it. The next save writes it in this form, number included.
 
 A folder with a higher number than the extension knows is not opened, and nothing in it is written: no save, no recovery of an interrupted save, no lock file. The same goes for a number that makes no sense, and for a save that a newer version left unfinished.
 
@@ -1616,6 +1670,27 @@ It stays the same for an added value that can be ignored. It also stays the same
 `minRateHz`, `timeoutMs`, `resolution` and `configurable` of an [interface input](#interface-input), `strapped` of a device and `portChanges` of an LRU type were added this way. A version that does not know them opens the folder, keeps them when it saves, and does not judge by them. It refuses a library package that has them, as a package holds nothing unknown.
 
 Version 0.0.15 and earlier do not look at the number. They open a folder of version 1 or 2 if its shape suits them, and drop `formatVersion` and every other top-level value they do not know when they save. They do not open a folder of version 3 or later, because `changes.json` is missing.
+
+### Version 7
+
+From this version on the number says little, and names say what matters. `project.json` begins with both:
+
+```json
+{ "formatVersion": 7, "needs": ["release-policy"] }
+```
+
+| Name | Stands for |
+|---|---|
+| `release-policy` | The project has a [release policy](#release-policyjson) |
+
+- **Only a folder that holds something from this table goes to version 7.** Every other folder stays in version 5 or 6, byte for byte, and earlier versions go on opening it. The other files are those of version 5.
+- A version that does not know one of the names does not open the folder, and says the name: "This project holds ..., made by a newer version of ICD Workbench." It writes nothing, and it leaves an interrupted save and the lock file alone.
+- The save that is the first to write a name asks. On no, nothing is written and the edits stay in the window. A second person who saves after it is not asked again.
+- The list never gets shorter, and the number does not go back, also when the policy is taken out again.
+- Versions 0.0.24 to 0.0.30 refuse a folder of version 7 because of its number, and leave it alone. So everybody who works on the project has to update.
+- Nothing else changes. Commits, releases and approvals are not written again. `format` in a commit or release stays 4.
+- When Git merges a branch that has a policy with one that has none, `project.json` can conflict in its first lines: take the higher number and all names of both sides. A `release-policy.json` beside a `project.json` of version 5 or 6 is read all the same, and the next save brings the folder to version 7.
+- In a [database](database.md#what-a-project-needs) the same goes for the number of the one project, and `needs` is a value in `project_parts`.
 
 ### Version 6
 

@@ -46,8 +46,10 @@ export interface Decisions {
   keep: Record<string, string | null>;
   /** By Held.key: what becomes of a signal that a full replacement does not list. */
   gone: Record<string, { how: 'remove' | 'keep'; reason: string }>;
+  /** By FileRow.key: the scale of this row is taken although it does not hold the required range. Never set for many rows at once. */
+  short: Record<string, true>;
 }
-export const noDecisions = (): Decisions => ({ answers: {}, keep: {}, gone: {} });
+export const noDecisions = (): Decisions => ({ answers: {}, keep: {}, gone: {}, short: {} });
 export const NEW = 'new';
 export const OUT = 'out';
 

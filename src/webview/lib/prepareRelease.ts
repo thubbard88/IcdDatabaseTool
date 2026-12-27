@@ -152,10 +152,10 @@ export function workingRevisions(p: Project): WorkingRevision[] {
   return [...all.filter((x) => x.kind === 'Description'), ...all.filter((x) => x.kind !== 'Description').sort((a, b) => b.installations - a.installations)];
 }
 
-const STEP_OF: Record<Blocker['kind'], StepId> = { errors: 2, pending: 1, empty: 1, same: 1, approvals: 3 };
+const STEP_OF: Record<Blocker['kind'], StepId> = { errors: 2, pending: 1, empty: 1, same: 1, approvals: 3, policy: 2 };
 const SAY: Record<Blocker['kind'], (text: string) => string> = {
   errors: (t) => `${t} open. An error always blocks a release.`, pending: (t) => `${t}.`, empty: (t) => `There is ${t}.`, same: (t) => `${t}.`,
-  approvals: (t) => `${t}. This project blocks a release while one is missing.`,
+  approvals: (t) => `${t}. This project blocks a release while one is missing.`, policy: (t) => `Blocked by ${t}.`,
 };
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 
@@ -183,7 +183,7 @@ export const releaseIn = (p: Project, d: ReleaseDraft): Baseline | undefined =>
 
 const OTHER: Record<string, string> = {
   history: 'commits', baselines: 'releases', approvals: 'the list of approvals asked for', approvalRecords: 'approvals given', dispositions: 'accepted warnings',
-  missingApprovals: 'the rule on missing approvals', commitDraft: 'the commit message being written', library: 'the name this project exports libraries under',
+  missingApprovals: 'the rule on missing approvals', releasePolicy: 'the release policy', commitDraft: 'the commit message being written', library: 'the name this project exports libraries under',
   targets: 'software endpoints', signalBindings: 'signal bindings', configurations: 'configurations', symbolLists: 'lists of names',
 };
 /** What a save would store: records of the design, and what else of the project is edited. */

@@ -35,10 +35,10 @@ type Marked = StoredProject | Project;
 const listsAlike = (from: Marked, like: Marked): Marked =>
   Object.fromEntries(Object.entries(like).map(([k, v]) => [k, (from as unknown as Record<string, unknown>)[k] ?? (Array.isArray(v) ? [] : undefined)])) as unknown as Marked;
 
-/** The records that differ, as paths: ['signals', 'ICD-SIG-0611'], or ['nextRelease'] for a single value. */
+/** The records that differ, as paths: ['signals', 'ICD-SIG-0611'], or ['nextRelease'] for a single value. A release policy is one, whatever is in it. */
 export function changedRecords(before: Marked, after: Marked): string[][] {
   // A list that is absent holds nothing, so what is added to it is still told record by record.
-  const paths = diff(listsAlike(before, { ...before, ...after } as Marked), listsAlike(after, { ...before, ...after } as Marked)).map((c) => c.path.slice(0, 2)).filter(([k]) => !NOT_MARKED.has(k));
+  const paths = diff(listsAlike(before, { ...before, ...after } as Marked), listsAlike(after, { ...before, ...after } as Marked)).map((c) => c.path.slice(0, c.path[0] === 'releasePolicy' ? 1 : 2)).filter(([k]) => !NOT_MARKED.has(k));
   const all = [...new Map(paths.map((p) => [p.join('/'), p])).values()];
   // An ID is only noted as used when its record goes, and that record has a mark of its own.
   const records = all.filter(([k]) => k !== 'removedIds');
@@ -150,7 +150,7 @@ export function unnamedProblem(before: Signed, after: Signed): string | undefine
   const bad: [string, string | undefined][] = [
     ...added(before.history, after.history, (r) => r.id).map((r): [string, string | undefined] => [`Commit ${r.rev}`, r.author]),
     ...added(before.baselines, after.baselines, (b) => b.id).map((b): [string, string | undefined] => [`Release ${b.label}`, b.actor]),
-    ...added(before.approvalRecords, after.approvalRecords, (a) => `${a.role}|${a.checksum}`).map((a): [string, string | undefined] => [`The record of ${a.role}`, a.name]),
+    ...added(before.approvalRecords, after.approvalRecords, (a) => `${a.role}|${a.checksum}${a.policy ? `|${a.policy}` : ''}`).map((a): [string, string | undefined] => [`The record of ${a.role}`, a.name]),
     ...added(before.dispositions, after.dispositions, (d) => `${d.finding}|${d.date}`).map((d): [string, string | undefined] => [`The accepted warning on ${d.item}`, d.reviewer]),
   ];
   for (const [what, name] of bad) {

@@ -3,7 +3,7 @@ import { plural } from '../../../core/routing';
 import { differenceKey, FIELD, HOW, NEW, OUT, type Comparison, type Decisions, type Difference, type Gone, type RowResult } from '../../../core/supplier/compare';
 import { pagesOf } from '../../lib/pages';
 import { BY_VALUE, entriesOf, FILTER, FILTERS, find, isIn, isOpen, stateOf, type Entry, type Filter } from '../../lib/supplier/list';
-import type { Wrong } from '../../lib/supplier/draft';
+import type { Short, Wrong } from '../../lib/supplier/draft';
 import { Paged } from '../Paged';
 import { Editing } from '../readOnly/Editing';
 import { ChipGroup } from '../ui';
@@ -14,14 +14,15 @@ const TONE: Record<string, string> = { 'To settle': 'warn', 'Not listed': 'warn'
 export type Decide = (change: (x: Decisions) => Decisions) => void;
 
 /** All that the sheet says otherwise, with the answers of the person. */
-export function DifferenceList({ comparison, wrong, decide }: { comparison: Comparison; wrong: Wrong[]; decide: Decide }) {
+export function DifferenceList({ comparison, wrong, short, taken, decide }: { comparison: Comparison; wrong: Wrong[]; short: Short[]; taken: Decisions['short']; decide: Decide }) {
   const [chosen, setChosen] = useState<Filter>();
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState('');
   const text = useDeferredValue(search);
   const said = useMemo(() => { const by = new Map<string, string[]>(); for (const w of wrong) by.set(w.key, [...(by.get(w.key) ?? []), w.text]); return by; }, [wrong]);
   const entries = useMemo(() => entriesOf(comparison), [comparison]);
-  const lists = useMemo(() => { const bad = new Set(said.keys()); return Object.fromEntries(FILTERS.map((f) => [f, entries.filter((x) => isIn(x, f, bad))])) as Record<Filter, Entry[]>; }, [entries, said]);
+  const shortOf = useMemo(() => new Map(short.map((x) => [x.key, x])), [short]);
+  const lists = useMemo(() => { const bad = new Set([...said.keys(), ...shortOf.keys()]); return Object.fromEntries(FILTERS.map((f) => [f, entries.filter((x) => isIn(x, f, bad))])) as Record<Filter, Entry[]>; }, [entries, said, shortOf]);
   const left = useMemo(() => lists.settle.filter((x) => isOpen(x, new Set(said.keys()))).length, [lists, said]);
   // What waits for an answer comes first, then what differs.
   const filter = chosen && (lists[chosen].length || chosen === 'all') ? chosen : FILTERS.find((f) => lists[f].length) ?? 'all';
@@ -40,7 +41,7 @@ export function DifferenceList({ comparison, wrong, decide }: { comparison: Comp
             <table className="t" role="table" aria-label="The sheet and the project">
               <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader">Signal</th><th scope="col" role="columnheader">Matched</th><th scope="col" role="columnheader">In the project, and in the sheet</th></tr></thead>
               <tbody role="rowgroup">
-                {pages[at].flatMap((s) => shown.slice(s.from, s.to)).map((x) => (x.gone ? <GoneRow key={x.key} gone={x.gone} wrong={said.get(x.gone.held.key)} decide={decide} /> : <FileRowOf key={x.key} of={x.row} wrong={[...(said.get(x.row.row.key) ?? []), ...(x.row.held ? said.get(x.row.held.key) ?? [] : [])]} decide={decide} />))}
+                {pages[at].flatMap((s) => shown.slice(s.from, s.to)).map((x) => (x.gone ? <GoneRow key={x.key} gone={x.gone} wrong={said.get(x.gone.held.key)} decide={decide} /> : <FileRowOf key={x.key} of={x.row} short={shortOf.get(x.row.row.key)} taken={!!taken[x.row.row.key]} wrong={[...(said.get(x.row.row.key) ?? []), ...(x.row.held ? said.get(x.row.held.key) ?? [] : [])]} decide={decide} />))}
               </tbody>
             </table>
           </div>
@@ -92,7 +93,7 @@ function Reason({ label, value, onChange }: { label: string; value: string; onCh
 const Cell = ({ text }: { text: string }) => <span style={{ overflowWrap: 'anywhere' }}>{text || 'nothing'}</span>;
 const Wrongs = ({ of }: { of?: string[] }) => <>{of?.map((x) => <p key={x} className="error" style={{ margin: 0 }}>{x}</p>)}</>;
 
-function FileRowOf({ of: r, wrong, decide }: { of: RowResult; wrong: string[]; decide: Decide }) {
+function FileRowOf({ of: r, wrong, short, taken, decide }: { of: RowResult; wrong: string[]; short?: Short; taken: boolean; decide: Decide }) {
   const { row, held, uses, how, question, maybe, instead, differences, read } = r;
   const x: Entry = { key: '', row: r };
   const state = stateOf(x);
@@ -116,10 +117,22 @@ function FileRowOf({ of: r, wrong, decide }: { of: RowResult; wrong: string[]; d
           </label></Editing>
         )}
         {differences.map((d) => <OneDifference key={d.field + d.before} of={d} row={r} decide={decide} />)}
+        {short && <ShortScale of={short} row={row} taken={taken} decide={decide} />}
         {read.notes.map((n) => <p key={n} className="muted" style={{ margin: 0 }}>{n}</p>)}
         <Wrongs of={wrong} />
       </td>
     </tr>
+  );
+}
+
+/** A scale that does not hold the required range. It is taken by a tick at this row, and never with others. */
+function ShortScale({ of: x, row: { key, n, name }, taken, decide }: { of: Short; row: RowResult['row']; taken: boolean; decide: Decide }) {
+  const take = (on: boolean) => decide((d) => { const { [key]: _was, ...rest } = d.short; return { ...d, short: on ? { ...rest, [key]: true } : rest }; });
+  return (
+    <div className="stack">
+      <p className="warn" style={{ margin: 0 }}>The supplier’s scale reaches {x.reaches}. Required: {x.required}. If you take it, Checks shows an error, and the project cannot be released until this is settled.</p>
+      <Editing><label className="as-check"><input type="checkbox" aria-label={`Take the scale of row ${n}, ${name}, into the draft although it falls short`} checked={taken} onChange={(e) => take(e.target.checked)} /><span>Take it into the draft all the same</span></label></Editing>
+    </div>
   );
 }
 

@@ -2,17 +2,23 @@ import { namesOf, shownValue, stored as inStoredForm } from '../core/stored/name
 import { designOfStored, kept, keptDesign } from '../core/stored/records';
 import { asksAbout, newlyDangling, nowhere } from '../core/instances/references';
 import { markChanges, unnamedProblem, withMarks } from '../core/people';
+import { emptyProject } from '../core/model/empty';
+import { refusedByPolicy } from '../core/releaseEvaluation';
+import { alongPolicy, hasPolicy } from '../core/releasePolicy';
 import { releaseRefusal } from '../core/releaseRule';
 import type { Project } from '../core/model/types';
 
 /**
  * What the extension host does to every project on its way to storage, whatever
  * the webview sent: refuses a commit, release or decision without a name, and
- * a release the project does not allow, and marks who changed what.
+ * a release the project does not allow, and marks who changed what. With a release
+ * policy a new release is judged again here, by the policy that is stored. `before`
+ * is undefined for a project that was never stored: what it was released by then
+ * cannot be asked, and a copy with its releases has to be possible.
  */
-export function prepareSave(before: Project, after: Project, by: string, at: string): { project: Project } | { refused: string } {
-  const [stored, next] = [inStoredForm(before), inStoredForm(after)];
-  const refused = unnamedProblem(stored, next) ?? releaseRefusal(stored, next);
+export function prepareSave(before: Project | undefined, after: Project, by: string, at: string): { project: Project } | { refused: string } {
+  const [stored, next] = [inStoredForm(before ?? emptyProject()), alongPolicy(inStoredForm(after))];
+  const refused = unnamedProblem(stored, next) ?? (hasPolicy(stored) || hasPolicy(next) ? before && refusedByPolicy(stored, next) : releaseRefusal(stored, next));
   return refused ? { refused } : { project: withMarks(next, markChanges(kept(stored), kept(next), by, at).lastChanged) };
 }
 

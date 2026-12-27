@@ -65,7 +65,7 @@ The number is `formatVersion` in `project.json`. [The data format](data-format.m
 
 | Version of ICD Workbench | Writes | Opens | A newer format |
 |---|---|---|---|
-| 0.0.31 and later | 5, or 6 where a flight software variable is one of a discrete | 1 to 6 | Is refused and left alone |
+| 0.0.31 and later | 5, or 6 where a flight software variable is one of a discrete, or 7 where the project has something that is named in [`needs`](data-format.md#version-7) | 1 to 7 | Is refused and left alone |
 | 0.0.29 and 0.0.30 | 5 | 1 to 5 | Is refused and left alone |
 | 0.0.24 to 0.0.28 | 4 | 1 to 4 | Is refused and left alone |
 | 0.0.19 to 0.0.23 | 2 | 1 and 2 | Is refused and left alone |
