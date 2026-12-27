@@ -244,6 +244,25 @@ describe('Save in the question before another project is opened', () => {
     expect([now.source.folder, now.dirty, texts(now.project), texts(now.saved)]).toEqual(['/a', false, ['mine', 'more'], ['mine', 'more']]);
   });
 
+  it('does not answer a commit of the same edits, which then fails', async () => {
+    await mount();
+    edit(described('mine'));
+    const slow = held();
+    let [moving, read] = [undefined as Promise<boolean> | undefined, 0];
+    places['/b'].reading = () => { if (++read > 1) throw new Error('gone'); };
+    places['/a'].before = slow.wait;
+    answer = () => 'Save';
+    act(() => { moving = host.switchTo(at('/b')); });
+    await slow.reached;
+    const said: { ok: boolean }[] = [];
+    act(() => now.settle({ act: 'commit', seen: now.project, change: (p) => ({ ...p, nextRelease: 'x' }), done: (how) => said.push(how) }));
+    places['/a'].before = () => { if (places['/a'].saves) throw new Error('disk full'); };
+    slow.go();
+    await act(async () => { await moving; });
+    await settled();
+    expect([said, places['/a'].stored()!.project.nextRelease, stored()]).toEqual([[{ ok: false, why: 'Nothing was committed. disk full' }], START.nextRelease, ['mine', 'was']]);
+  });
+
   it('with an edit since: only that one is unsaved, and it is stored by the next save without a question', async () => {
     await mount();
     edit(described('mine'));
