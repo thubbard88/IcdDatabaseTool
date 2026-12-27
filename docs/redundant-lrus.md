@@ -99,7 +99,7 @@ LRUs without a description are not part of it. The same by hand:
 
 You can also begin with the edit. Change a signal, the layout or a rate where you always do. If the definition is released, nothing is changed, and **Make revision 1.3 with this change** puts the edit into a new revision. If 1.3 is in work by then, **Change 1.3, which is in work** comes first and changes nothing else in it. A new revision beside it would be made from 1.2, without what is new in 1.3. This is also the way to change signals and layout, which the form in step 2 does not have.
 
-What an upgrade keeps: wiring, CAN IDs and hardware values that are set for one LRU, who reads whom, and all IDs. If the new revision has other hardware, the review lists the values that change, and under **No longer fits** the contacts and levels that do not go together any more. If a part, a mode or a wire is gone, choose what becomes of it first.
+What an upgrade keeps: wiring, CAN IDs and hardware values that are set for one LRU, who reads whom, and all IDs. If the new revision has other hardware, the review lists the values that change, names the LRU at the other end with whether it still fits, and lists under **No longer fits** the contacts and levels that do not go together any more. If a part, a mode or a wire is gone, choose what becomes of it first.
 
 ## Change it for one
 

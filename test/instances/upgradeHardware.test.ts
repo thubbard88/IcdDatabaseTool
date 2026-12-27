@@ -12,6 +12,7 @@ import { compareRevisions } from '../../src/core/instances/revisionCompare';
 import { editInterface, releaseAll, reviseFrom } from '../../src/core/instances/revisions';
 import { shareHardware, type Sharing } from '../../src/core/instances/shareHardware';
 import type { Edited, HardwareContent, InstanceDesign, NewId } from '../../src/core/instances/types';
+import { otherEnds } from '../../src/core/instances/upgradeEnds';
 import { changesOf, changesTogether, upgradeWith, type Picks } from '../../src/core/instances/upgrade';
 import type { Project } from '../../src/core/model/types';
 import { designOfStored, kept } from '../../src/core/stored/records';
@@ -89,7 +90,7 @@ describe('the case of the issue', () => {
     const now = readFolder(dir);
     expect(Object.keys(now).filter((f) => now[f] !== files[f] && f !== 'people.json')).toEqual(two.map((id) => `devices/${id}.json`).sort());
     expect(changesOf(before, after, two[0])).toEqual(['Description 1.3 becomes 2.0.', `[ADC 0 ENABLE], ${BELOW}: 1.5 V becomes 1.3 V.`]);
-    expect(changesOf(before, after, two[1])).toEqual(['Description 1.3 becomes 2.0.', `[ADC 3 ENABLE], ${BELOW}: 1.2 V stays, as it is set here. Older card`]);
+    expect(changesOf(before, after, two[1])).toEqual(['Description 1.3 becomes 2.0.', `[ADC 3 ENABLE], ${BELOW}: 1.2 V stays, as it is set here. Reason: Older card. The description said 1.5 V, and says 1.3 V now.`]);
     expect(hardwareFindings(after)).toEqual([]);
   });
 });
@@ -104,6 +105,17 @@ describe('what an upgrade shows', () => {
     expect(together).toHaveLength(1);
     expect(together[0].changes).toEqual(['Description 1.2 becomes 2.0.', expect.stringMatching(/^Altitude output, Range at the pins: .* becomes 0 to 12\.$/), 'Valid output, Maximum current: 100 mA becomes 200 mA.', 'Main connector, Pin 5 › Signal name: 28V becomes 28V_IN.']);
     expect(recordsOf(r.design, s.adcs[2])).toBe(recordsOf(s.d, s.adcs[2]));
+  });
+
+  it('names the receiver of an analog output that changes, and what of the channel does not fit', () => {
+    const s = next((h) => { h.analog![0].modes[0].end.range = { low: 0, high: 12 }; });
+    const r = go(s, {}, [s.adcs[0]]);
+    const [end, ...more] = otherEnds(s.d, r.design, [s.adcs[0]]);
+    expect(more).toEqual([]);
+    expect(end).toMatchObject({ device: s.adcs[0], fits: false });
+    expect(end.text).toMatch(/ of ADC-L goes to FCC-1\. It did not fit before either\. .*FCC-1/);
+    // An LRU that does not move has no other end to tell of.
+    expect(otherEnds(s.d, r.design, [s.adcs[1]])).toEqual([]);
   });
 
   it('lets one own value go that is not allowed any more, or that the description now says too', () => {

@@ -95,7 +95,7 @@ An own value needs a reason. It is shown as "set here", with the value of the de
 
 Today the last flag exists for analog only. Discrete levels are compared in the form (`limitProblems` in `discreteEdit.ts`) and nowhere in Checks, so a revised threshold would pass in silence. That comparison has to become a rule.
 
-**As built** (`instances/upgradeHardware.ts`). A part, mode or wire that is gone is a choice that the upgrade needs: nothing is applied before each has an answer. One part with a single mode, or a single wire on both sides, is not asked again once the part is chosen. LRUs with own data are no finding. Checks also finds a part whose port is not wired to its link or goes the other way, and two connectors of one LRU that are the same part.
+**As built** (`instances/upgradeHardware.ts`). A part, mode or wire that is gone is a choice that the upgrade needs: nothing is applied before each has an answer. One part with a single mode, or a single wire on both sides, is not asked again once the part is chosen. LRUs with own data are no finding. For each discrete and analog end that changes, the review names the LRU at the other end and says whether the two fit, do not fit, or what is not stated (`instances/upgradeEnds.ts`). An own value stands there with its reason and with what the description said and says. Checks also finds a part whose port is not wired to its link or goes the other way, and two connectors of one LRU that are the same part.
 
 ## 4. From six LRUs to one description
 
