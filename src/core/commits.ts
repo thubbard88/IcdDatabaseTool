@@ -525,6 +525,16 @@ export function mergeNoted(before: Project, ours: Project, theirs: Project, choo
   return { merged, conflicts, notes: [...notes, ...noted('new code', codes.notes), ...told.map((n) => ({ ...n, text: say(n.text) }))], own: made.own };
 }
 
+/**
+ * The release policy and the rule that is written along with it are one value where both people touched them: rules of one
+ * and of the other make a policy that nobody chose.
+ */
+function policyUnit(base: StoredProject, ...both: StoredProject[]): string[][][] {
+  const parts = ['releasePolicy', 'missingApprovals'] as const;
+  const touched = both.every((p) => parts.some((k) => !same(p[k], base[k])));
+  return touched && [base, ...both].some((p) => p.releasePolicy !== undefined) ? [parts.map((k) => [k])] : [];
+}
+
 /** Each list of names is one value: half of the names of one build and half of another are those of none. */
 const listsOfNames = (...of: Pick<Project, 'symbolLists'>[]): string[][] => of.flatMap((p) => p.symbolLists ?? []).map((x) => ['symbolLists', x.id]);
 
@@ -553,7 +563,7 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
   const { turn, notes: turned } = beside(base, parts.project, disk, partIds(base, parts.project, disk));
   const [working, committedNow] = [turn(parts.project, base), turn(parts.project.committed, base.committed)];
   const local = working === parts.project && committedNow === parts.project.committed ? parts.project : { ...working, committed: committedNow };
-  const work = mergeWhole(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose, [...releasedBeside(base, local, disk), ...listsOfNames(base, disk)], sourceUnits(base, local, disk));
+  const work = mergeWhole(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose, [...releasedBeside(base, local, disk), ...listsOfNames(base, disk)], [...sourceUnits(base, local, disk), ...policyUnit(base, local, disk)]);
   const marks = disk.lastChanged ? { lastChanged: disk.lastChanged } : {};
   const own = parts.project;
   const notes: MergeNote[] = [...noted('new checksum', free.notes), ...noted('new ID', free.moved).map((n) => ({ ...n, unsaid: true as const })), ...noted('new ID', signals.notes), ...noted('new checksum', parts.notes), ...turned];

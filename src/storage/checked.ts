@@ -1,6 +1,7 @@
 import type { GovernedAct, Question } from '../core/model/governed';
 import type { Project } from '../core/model/types';
 import { migrate } from '../core/stored/migrate';
+import { alongPolicy } from '../core/releasePolicy';
 import { TwoFormsError } from '../core/stored/names';
 import { inOrder } from '../core/stored/order';
 import { converted } from '../core/stored/records';
@@ -26,15 +27,20 @@ const PARTS: Record<Exclude<keyof Project, 'records'>, 'required' | 'optional'> 
   history: 'required', baselines: 'required',
   committed: 'optional', samplingMethods: 'optional', deviceTypes: 'optional', busTypes: 'optional', requirementIds: 'optional', dispositions: 'optional', removedIds: 'optional', approvalRecords: 'optional',
   targets: 'optional', signalBindings: 'optional', configurations: 'optional', symbolLists: 'optional', integrationNewer: 'optional',
-  lastChanged: 'optional', missingApprovals: 'optional', library: 'optional', oldNames: 'optional',
+  lastChanged: 'optional', missingApprovals: 'optional', releasePolicy: 'optional', library: 'optional', oldNames: 'optional',
 };
 export const PROJECT_KEYS = Object.keys(PARTS) as (keyof typeof PARTS)[];
-/** The parts of a project in format 4. */
-export const STORED_KEYS: string[] = [...PROJECT_KEYS.filter((k) => k !== 'roles' && !INSTANCE_KEYS.includes(k)), ...INSTANCE_KEYS];
+/**
+ * The parts of a project in format 4 that have a shape. A release policy has none here: one that cannot be read does not
+ * stop the project from opening, and core/releasePolicy.ts says what is wrong with it.
+ */
+export const STORED_KEYS: string[] = [...PROJECT_KEYS.filter((k) => k !== 'roles' && k !== 'releasePolicy' && !INSTANCE_KEYS.includes(k)), ...INSTANCE_KEYS];
+/** All parts of a project in format 4 that this version knows. */
+export const KNOWN_KEYS: string[] = [...STORED_KEYS, 'releasePolicy'];
 export const isOptional = (key: string) => key === 'unplaced' || PARTS[key as keyof typeof PARTS] === 'optional';
 /** Whether these values are in format 4, whatever is wrong with them otherwise. */
 export const isShared = (values: object): boolean => 'definitions' in values;
-const keysOf = (values: object): string[] => (isShared(values) ? STORED_KEYS : PROJECT_KEYS);
+const keysOf = (values: object): string[] => (isShared(values) ? KNOWN_KEYS : PROJECT_KEYS);
 
 const MAX_SHOWN = 5;
 
@@ -75,7 +81,7 @@ function projectOf(raw: unknown, where: (key: string, path: string) => string): 
   if (isShared(values)) {
     const p = held as unknown as StoredProject;
     // The first two are always there, so that two people adding to them at once are merged record by record.
-    return { ...p, removedIds: p.removedIds ?? {}, approvalRecords: p.approvalRecords ?? [], history: inOrder(p.history) };
+    return alongPolicy({ ...p, removedIds: p.removedIds ?? {}, approvalRecords: p.approvalRecords ?? [], history: inOrder(p.history) });
   }
   try {
     return converted(migrate(held));
@@ -111,11 +117,11 @@ export function checked(repository: ProjectRepository<StoredProject>): ProjectRe
     },
     async save(project, base, unknown, progress, made) {
       assertStorable(project);
-      return repository.save(project, base, unknown, progress, made && ((stored) => made(accept(stored)))).catch(conflict);
+      return repository.save(alongPolicy(project), base, unknown, progress, made && ((stored) => made(accept(stored)))).catch(conflict);
     },
     ...(repository.change && {
       change: async (work: Work<StoredProject>, options: ChangeOptions<StoredProject>) => {
-        const done = await repository.change!((stored, seen) => { const next = work(seen ? stored : accept(stored), seen); assertStorable(next); return next; }, options).catch(conflict);
+        const done = await repository.change!((stored, seen) => { const next = work(seen ? stored : accept(stored), seen); assertStorable(next); return alongPolicy(next); }, options).catch(conflict);
         return { ...done, stored: accept(done.stored) };
       },
     }),
