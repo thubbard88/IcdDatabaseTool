@@ -247,7 +247,7 @@ describe('the release policy of a governed project in the workbench', () => {
     const state = async () => { const { governed } = await w.load('max'); const x = checkState(governed)!; if (x.state !== 'passed' && !missingRoles(governed).length) expect(releaseBlocker(governed)).toBe(x.text); return x; };
     const refused = async (why: string) => {
       const { project, governed } = await w.load('max');
-      expect(releaseAct(project, candidateOf(project), '9.1', governed, NOW)).toEqual({ error: expect.stringContaining('1 point of the release policy') });
+      expect(releaseAct(project, candidateOf(project), '9.1', governed, NOW)).toEqual({ error: 'Not released: a second check that has not passed.' });
       const e = evaluateRelease(project, project, undefined, { recheck: checkStanding(governed) });
       expect(e.reasons.find((r) => r.key === 'recheck:evidence')!.text).toBe(why);
       expect((await failure(w.acts('max', { kind: 'release', release: { label: '9.1', validation: { errors: 0, warnings: 0 }, generator: 'x', evaluation: e } }))).message).toContain(why);

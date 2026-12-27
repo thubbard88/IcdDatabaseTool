@@ -51,7 +51,7 @@ const newChannel = (p: Project) => last(p.realizations).channels![0];
 
 const newSignal = (p: Project, message: object) => {
   const d = newDraft(p);
-  const s = { ...d.signal, name: 'Probe Heater Current', unit: 'A', min: '0', max: '25', resolution: '0.1', rateHz: '20', latencyMs: '80' };
+  const s = { ...d.signal, name: 'Probe Heater Current', type: 'float', unit: 'A', min: '0', max: '25', resolution: '0.1', rateHz: '20', latencyMs: '80' };
   return { ...d, signal: s, message: { ...d.message, ...message } };
 };
 const FRESH = { mode: 'new', name: 'Probe_Health', subsystem: 'air', publisher: 'ADC-1', receivers: ['FCC-A', 'FCC-B'] };
