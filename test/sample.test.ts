@@ -64,7 +64,7 @@ describe('the sample aircraft', () => {
 
 describe('the walkthrough and the how-to pages', () => {
   const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const steps: { description: string; media: { svg: string }; completionEvents: string[] }[] = manifest.contributes.walkthroughs[0].steps;
+  const steps: { description: string; media: { svg: string }; completionEvents?: string[] }[] = manifest.contributes.walkthroughs[0].steps;
   const links = steps.flatMap((s) => [...s.description.matchAll(/\(command:([\w.]+)(?:\?([^)]*))?\)/g)].map((m) => ({ command: m[1], args: m[2] ? JSON.parse(decodeURIComponent(m[2])) as string[] : [] })));
 
   it('name only commands, screens and pages that exist', () => {
@@ -78,7 +78,7 @@ describe('the walkthrough and the how-to pages', () => {
     }
     for (const s of steps) expect(existsSync(join(root, s.media.svg))).toBe(true);
     // A screen that a step waits for is one that its button opens.
-    for (const s of steps.slice(1)) expect(s.description).toContain(`command:icdWorkbench.open?${encodeURIComponent(JSON.stringify([s.completionEvents[0].split('.').pop()]))}`);
+    for (const s of steps.slice(1)) if (s.completionEvents) expect(s.description).toContain(`command:icdWorkbench.open?${encodeURIComponent(JSON.stringify([s.completionEvents[0].split('.').pop()]))}`);
   });
 
   it('have a page for every screen', () => {

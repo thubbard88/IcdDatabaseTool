@@ -28,7 +28,7 @@ const PUT_TOGETHER: Record<string, string[]> = {
   'Change how PFD-1 reads': ['Change how', 'reads'],
 };
 /** The command comes with the part of #384 that puts the sample in the package. When it is there, take this line and its test out. */
-const NOT_YET = ['ICD Workbench: Open the Sample Aircraft…'];
+const NOT_YET: string[] = [];
 
 /** What the program can show: its strings, the text in its JSX and the fixed parts of its templates. Comments do not count. */
 function textsOfTheProgram(): Set<string> {

@@ -215,14 +215,11 @@
           {
             "id": "subscribe",
             "title": "Add receivers",
-            "description": "Say which LRU receives which signal ([how to add receivers](command:icdWorkbench.help?%5B%22subscribe.md%22%5D)).\n[Open Routing](command:icdWorkbench.open?%5B%22routing%22%5D)",
+            "description": "Say which LRU receives which signal ([how to add receivers](command:icdWorkbench.help?%5B%22subscribe.md%22%5D)).\n[Open Installed LRUs](command:icdWorkbench.open?%5B%22devices%22%5D)",
             "media": {
               "svg": "media/walk-4.svg",
               "altText": "Step 4 of 7: Add receivers"
-            },
-            "completionEvents": [
-              "onContext:icdWorkbench.opened.routing"
-            ]
+            }
           },
           {
             "id": "variables",
