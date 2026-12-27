@@ -2,17 +2,15 @@ import { copyProject, type Copied } from '../storage/copyProject';
 import type { Handover, PageAddress, ToHost } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
 import { withDelta, type Delta } from '../core/delta';
-import { keptToShow, received, type Sent } from '../core/stored/records';
+import { received, type Sent } from '../core/stored/records';
 import { ConflictError, EMPTY, UnreachableError, type ProjectRepository, type Stored } from '../storage/repository';
-import { diff } from '../core/diff';
-import { withMarks } from '../core/people';
 import { emptyProject } from '../core/model/empty';
 import type { Project } from '../core/model/types';
 import { Desk, type Pictured, type Ui } from './desk';
 import { cleaned, dealtWith, drafted, firstPlace, goingBack, movedOn, pageClosed, pageStarted, pendingOf, putBack, takenUp, waiting, type Draft } from './heldEdits';
 import { placeIn } from './lastPlace';
 import { alsoKnown, isShown, NOTHING_KNOWN, samePage, wentTo, type Session } from './openProject';
-import { restoreQuestion, timeText } from './keptWords';
+import { askAboutLeft, sameContent } from './leftEdits';
 import { Saving } from './saving';
 import { Storing, type Names } from './storing';
 import { UnsavedEdits, type EditKeeper } from './unsavedEdits';
@@ -37,9 +35,6 @@ export interface PlaceKeeper {
 
 const NOTHING = emptyProject();
 const FILES_NAMED = 3;
-
-/** The same project, whoever is recorded as having changed it. */
-const sameContent = (a: Project, b: Project) => diff(withMarks(keptToShow(a), undefined), withMarks(keptToShow(b), undefined)).length === 0;
 
 export class SessionHost {
   private readonly edits: UnsavedEdits;
@@ -114,7 +109,7 @@ export class SessionHost {
     if (!isShown(s)) {
       const asking = !!s.first;
       s.first = stored;
-      if (!asking) void this.putBack(s, stored, () => this.active !== s).then(() => { if (this.active === s) this.present(s, s.first); });
+      if (!asking) void this.askAboutLeft(s, stored, () => this.active !== s).then(() => { if (this.active === s) this.present(s, s.first); });
       return;
     }
     this.desk.rememberOurs(s, stored);
@@ -169,39 +164,11 @@ export class SessionHost {
     this.giveSignalDraft(s);
   }
 
-  /**
-   * Asks about edits that a window left when it ended, before the project is shown for the first time. Those to be put back
-   * go the way of edits from a workbench that was closed. Without an answer they stay, and are asked about again.
-   */
-  private async putBack(s: Session, stored: Stored | undefined, overtaken: () => boolean): Promise<void> {
+  /** Asks about edits that a window left, and lets those to be put back wait for that. Not while there are others that would be lost. */
+  private async askAboutLeft(s: Session, stored: Stored | undefined, overtaken: () => boolean): Promise<void> {
     if (!this.keeper || this.pending) return;
-    try {
-      for (const f of await this.keeper.find(s.at)) {
-        if (overtaken()) return;
-        if (!f.edits) {
-          this.ui.error(`Edits of ${s.label ?? 'a project with no folder'} from ${timeText(f.time)} were not saved, and cannot be put back. ${f.problem}`);
-          continue;
-        }
-        const { edits } = f;
-        // They were saved, and the window ended before that was noted.
-        if (stored && sameContent(stored.project, edits.project)) {
-          await this.keeper.drop(f);
-          continue;
-        }
-        const { message, detail } = restoreQuestion({ ...f, edits }, s.label, (stored?.revision ?? EMPTY) !== edits.base);
-        const choice = await this.ui.ask(message, detail, 'Restore', 'Discard');
-        if (overtaken()) return;
-        if (choice === 'Discard') await this.keeper.drop(f);
-        else if (choice !== 'Restore') return;
-        else if (await this.keeper.adopt(f)) {
-          const session = { ...s, known: alsoKnown(NOTHING_KNOWN, edits.base, edits.stored) };
-          this.edits.become((h) => waiting(h, { session, version: 0, base: edits.base, project: edits.project }));
-          return;
-        } else this.ui.error('Another window has taken these edits.');
-      }
-    } catch (e) {
-      this.ui.error(`Edits that were kept could not be looked at. They stay where they are. ${(e as Error).message}`);
-    }
+    const back = await askAboutLeft(this.keeper, this.ui, s, stored, overtaken);
+    if (back) this.edits.become((h) => waiting(h, back));
   }
 
   /** The webview has started. Opens the project, or puts back edits from a workbench that was closed. They wait until then, and nothing else opens before they are dealt with. */
@@ -244,7 +211,7 @@ export class SessionHost {
       return;
     }
     if (repository?.access && !overtaken()) await this.desk.lookAtAccess(s);
-    if (!overtaken()) await this.putBack(s, stored, overtaken);
+    if (!overtaken()) await this.askAboutLeft(s, stored, overtaken);
     if (!overtaken()) this.activate(s, stored);
   }
 
@@ -364,7 +331,7 @@ export class SessionHost {
       return false;
     }
     this.edits.become(movedOn);
-    await this.putBack(s!, stored, overtaken);
+    await this.askAboutLeft(s!, stored, overtaken);
     if (overtaken()) return false;
     this.activate(s!, stored);
     return true;
