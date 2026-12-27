@@ -29,7 +29,9 @@ export function deviceNameProblem(p: Project, name: string): string | undefined 
   const bad = nameTextProblem(n, 'devices');
   if (bad) return bad;
   const same = p.devices.find((d) => d.id.toLowerCase() === n.toLowerCase());
-  return same && `An LRU named ${same.id} already exists.`;
+  if (same) return `An LRU named ${same.id} already exists.`;
+  const bus = p.buses.find((b) => b.name.toLowerCase() === n.toLowerCase());
+  return bus && `A bus is named ${bus.name}. Give the LRU another name, so that a text that names one of them is clear.`;
 }
 
 /** The first free place on the connectivity diagram: in line with the devices there, or else on a row under everything. */

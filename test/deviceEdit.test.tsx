@@ -5,6 +5,7 @@ import { designOf } from '../src/core/stored/migrate';
 import { referenceProblems } from '../src/core/stored/validate';
 import { fieldOf, pendingItems } from '../src/core/changes';
 import { addDevice, deviceNameProblem, deviceUses, removeDevice, setDevicePower } from '../src/core/deviceEdit';
+import { addBus, busNameProblem } from '../src/core/busEdit';
 import { emptyForm, NEW, removeDiscrete, saveDiscrete, withDevice } from '../src/core/discreteEdit';
 import { endpointsOf } from '../src/core/ports';
 import { BAR_H, CARD_H, CARD_W } from '../src/core/topology';
@@ -155,4 +156,12 @@ describe('deleting an LRU', () => {
     expect(now.project.devices.some((d) => d.id === 'SPARE')).toBe(true);
     expect(screen.queryByText(/Deleted SPARE/)).toBeNull();
   });
+});
+
+it('does not give a new LRU the name of a bus, nor a new bus the name of an LRU', () => {
+  const p = sampleProject();
+  expect(deviceNameProblem(p, 'can-a')).toMatch(/^A bus is named CAN-A\. Give the LRU another name/);
+  expect(addDevice(p, 'CAN-A', 'An LRU')).toBe(p);
+  expect(busNameProblem(p, 'adc-1')).toMatch(/^An LRU is named ADC-1\. Give the bus another name/);
+  expect(addBus(p, 'ADC-1', 'CAN 2.0B')).toBe(p);
 });

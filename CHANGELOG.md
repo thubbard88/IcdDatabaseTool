@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **A new LRU cannot have the name of a bus, nor a new bus the name of an LRU.** Before, neither could be renamed after that, and a text on a connector did not say which of the two it meant.
 - **Health** says what stands in the way of a release in the same words as **Baselines**.
 - Going back to an older revision is **Move LRUs to** it. The list of LRUs says **Revision now**, and Discretes asks whether a reading is **Acceptable?**.
 - Where an LRU type is shown, one sentence says what it is and what the description is. The pages of a description say **description** where they said specification.
