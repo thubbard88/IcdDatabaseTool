@@ -2,7 +2,7 @@ import type { Bus, Design, Device, Message, Project, Realization, Signal } from 
 import { connectionsOf, isSent, pathsNamed, pathsTo, portNamed, receiversOf, sentBy, wrongPort } from './connections';
 import { wrongPortText } from './instances/inputPorts';
 import { busByName, deviceById, devicesWith, messageById, realizationsOf, roleOf, signalById } from './lookup';
-import { screenOf } from './protocols';
+import { screenOf } from '../../core/protocols';
 import { endpointsOf, listenersOn, sendersOn, wiringFaults } from './ports';
 
 /** Lookups and publish/subscribe logic shared by most screens. */

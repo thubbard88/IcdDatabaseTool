@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { proposeAssignment } from '../src/webview/lib/autoAssign';
 import { setBusSetting } from '../src/webview/lib/busEdit';
-import * as registry from '../src/webview/lib/protocols';
-import type { Answer, BusView } from '../src/webview/lib/protocols';
-import { migrateCanFd } from '../src/webview/lib/protocols/migrateCanFd';
+import * as registry from '../src/core/protocols';
+import type { Answer, BusView } from '../src/core/protocols';
+import { migrateCanFd } from '../src/core/protocols/migrateCanFd';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Frame, Project } from '../src/core/model/types';
 import { inWords } from './formatAnswers';

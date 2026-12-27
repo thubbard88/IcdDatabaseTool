@@ -6,7 +6,7 @@ import { frameName, frameSignals } from '../frames';
 import { notAssessed } from '../framing';
 import { invalidInput, limitFaults } from '../inputFaults';
 import { evaluateRoute } from '../interfaces';
-import { carriesChannels } from '../protocols';
+import { carriesChannels } from '../../../core/protocols';
 import { busByName, busesOf, list, publishersOf, realizationsOf, routingIssues, signalById, subscribersOf, type RoutingIssue } from '../routing';
 import { untimedReason } from '../timing';
 

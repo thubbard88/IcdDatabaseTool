@@ -1,4 +1,4 @@
-import type { Layout } from '../../../core/model/types';
+import type { Layout } from '../model/types';
 import { duplexHelp, limitHelp, LOAD, speedHelp } from './help';
 import { kbit, numberAddress, oneRate, orderNotRecorded, quantity, rateText, speed, take, within } from './read';
 import { known, unassessed, type BusView, type CompleteEntry, type Reader } from './types';

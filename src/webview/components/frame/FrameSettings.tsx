@@ -3,7 +3,7 @@ import { limitUnread, payloadLimit } from '../../lib/framing';
 import { byPriority, draftOf, editFrame, effectOf, priorityMeaning, type FrameDraft, type FrameEffect } from '../../lib/frameSettings';
 import { setFrame } from '../../lib/designEdits';
 import { frameAddress } from '../../lib/frames';
-import { addressWords, payloadRule, valueOf } from '../../lib/protocols';
+import { addressWords, payloadRule, valueOf } from '../../../core/protocols';
 import { busByName, list } from '../../lib/routing';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';

@@ -8,7 +8,7 @@ import { partOf, type DelayPart } from '../delayModel';
 import { analogKey, arrange, delayRows, filterRows, groupOrder, isAnalogDelay, isFiltered, searchRows, type DelayRow } from '../delayView';
 import { receiverDelays, slowText, type DelayStatus, type ReceiverDelay } from '../endToEndDelay';
 import { frameAddress, frameName } from '../frames';
-import { addressWords, carriesChannels, withBusTypes } from '../protocols';
+import { addressWords, carriesChannels, withBusTypes } from '../../../core/protocols';
 import { hasSeveralSources } from '../interfaceNames';
 import { subscriptionOf } from '../sources';
 import { busByName, deviceById, list, plural, signalById } from '../routing';

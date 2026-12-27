@@ -5,7 +5,7 @@ import { isFor } from '../../lib/guided';
 import type { StagedEdit } from '../../lib/guided/hardware';
 import { aPort } from '../../lib/newPort';
 import { directionOf, type Endpoint } from '../../lib/ports';
-import { rateText } from '../../lib/protocols/read';
+import { rateText } from '../../../core/protocols/read';
 import { list, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Project } from '../../../core/model/types';

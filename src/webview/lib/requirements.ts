@@ -8,7 +8,7 @@ import { orderClause } from './byteOrder';
 import { forReading } from './designEdits';
 import { withRecordsOf } from './connections';
 import { codeSpan } from './encoding';
-import { addressWords } from './protocols';
+import { addressWords } from '../../core/protocols';
 import { frameName, frameSignals, placeOf } from './frames';
 import { channelsOf } from './analogPolicy';
 import { position } from './layout';

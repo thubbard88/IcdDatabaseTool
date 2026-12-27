@@ -4,7 +4,7 @@ import { connectorFor } from '../../lib/pins';
 import { busVariant, directionOf, endpointsOf, gaps, protocolOf, typeOf, wiringFaults, type Endpoint } from '../../lib/ports';
 import { Go, type Target } from '../../lib/router';
 import { busByName, busScreen, list, plural, trafficOn } from '../../lib/routing';
-import { carriesFrames, portFits } from '../../lib/protocols';
+import { carriesFrames, portFits } from '../../../core/protocols';
 import { leaving } from '../../lib/openEdits';
 import { useNamesAfterEdit } from '../bindings/BindingEffect';
 import { useProject } from '../../model/store';

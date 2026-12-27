@@ -15,7 +15,7 @@ import type { InstanceDesign, InterfaceRevision } from '../../lib/instances/type
 import { position } from '../../lib/layout';
 import { isNumeric } from '../../lib/newSignal';
 import { requiredFigure, sharedFigure, specifiedSignalFigure, specifiedStep } from '../../lib/origin';
-import { addressWords, payloadRule, valueOf } from '../../lib/protocols';
+import { addressWords, payloadRule, valueOf } from '../../../core/protocols';
 import { Go } from '../../lib/router';
 import { list, plural, signalById } from '../../lib/routing';
 import { useProject } from '../../model/store';

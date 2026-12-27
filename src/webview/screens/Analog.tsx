@@ -20,7 +20,7 @@ import {
 } from '../lib/analogEdit';
 import { setBusDraft } from '../lib/busEdit';
 import { channelsOf } from '../lib/analogPolicy';
-import { carriesChannels } from '../lib/protocols';
+import { carriesChannels } from '../../core/protocols';
 import { rename } from '../lib/rename';
 import { Go, navigate } from '../lib/router';
 import { deviceById, messageById, plural, signalById } from '../lib/routing';

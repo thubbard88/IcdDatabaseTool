@@ -12,7 +12,7 @@ import { readFile } from '../../src/webview/lib/sheets/files';
 import { SHEETS } from '../../src/webview/lib/sheets/columns';
 import { infoOf } from '../../src/webview/lib/sheets/mapping';
 import { heldOf } from '../../src/webview/lib/sheets/held';
-import { carriesFrames } from '../../src/webview/lib/protocols';
+import { carriesFrames } from '../../src/core/protocols';
 import type { Plan } from '../../src/webview/lib/sheets/plan';
 import { rowsOf } from '../../src/webview/lib/sheets/rows';
 import { csvFiles, sheetsOf, template, xlsxFile } from '../../src/webview/lib/sheets/workbook';

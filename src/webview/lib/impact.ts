@@ -9,7 +9,7 @@ import { pathsTo, sentBy } from './connections';
 import { frameName } from './frames';
 import type { InstanceDesign } from './instances/types';
 import { once } from './once';
-import { carriesChannels, withBusTypes } from './protocols';
+import { carriesChannels, withBusTypes } from '../../core/protocols';
 import { deviceById, publishersOf, subscribersOf } from './routing';
 import { checksum } from './sha256';
 import { signalTrace, onWords } from './signalCatalogue';

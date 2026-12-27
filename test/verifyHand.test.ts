@@ -4,7 +4,7 @@ import { analogDelay } from '../src/webview/lib/analogDelay';
 import { analogItems } from '../src/webview/lib/analog';
 import { addBus, setBusSetting } from '../src/webview/lib/busEdit';
 import { busLoad } from '../src/webview/lib/busLoad';
-import { flexrayBits, leastSlotMs } from '../src/webview/lib/protocols/flexray';
+import { flexrayBits, leastSlotMs } from '../src/core/protocols/flexray';
 import { busCycleMs } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Frame, Project } from '../src/core/model/types';

@@ -5,7 +5,7 @@ import { isSent, receiversOf } from './connections';
 import { against, hasDelay, receiverDelay, spare, tooSlow, type Outcome, type ReceiverDelay } from './endToEndDelay';
 import { frameSignals } from './frames';
 import { invalidInput, limitFaults } from './inputFaults';
-import { carriesFrames, delayRule, notAssessed, sendMs, valueOf, wireParts, withBusTypes, type WirePart } from './protocols';
+import { carriesFrames, delayRule, notAssessed, sendMs, valueOf, wireParts, withBusTypes, type WirePart } from '../../core/protocols';
 import { busByName, messageById, signalById } from './routing';
 import { sourceOf } from './sources';
 

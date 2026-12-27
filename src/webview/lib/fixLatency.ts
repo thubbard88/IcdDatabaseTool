@@ -15,7 +15,7 @@ import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps
 import { faultSentence, invalidInput, isPositive, limitFaults } from './inputFaults';
 import { budgetOf, missingInputs, type BudgetInput } from './latencyBudget';
 import { readNumber } from './newSignal';
-import { addressWords, delayRule, valueOf, withBusTypes } from './protocols';
+import { addressWords, delayRule, valueOf, withBusTypes } from '../../core/protocols';
 import { busByName, list, messageById, plural, realizationsOn, roleOf, signalById } from './routing';
 import { DEFAULT_METHOD, methodChoice, methodLabel, samplingMethods, setDeviceSampling } from './sampling';
 import { deliveriesOf } from './shared';

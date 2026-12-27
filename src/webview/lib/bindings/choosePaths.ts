@@ -4,7 +4,7 @@ import { editRecords } from '../editRecords';
 import { bindPaths } from '../instances/subscriptions';
 import type { ReceiverBinding } from '../instances/types';
 import { deviceById } from '../lookup';
-import { withBusTypes } from '../protocols';
+import { withBusTypes } from '../../../core/protocols';
 import { subscriptionOf } from '../sources';
 import { recordsBehind } from '../../../storage/records';
 import { portWithId } from './fixPaths';

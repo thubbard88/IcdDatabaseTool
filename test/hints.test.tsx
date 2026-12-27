@@ -9,7 +9,7 @@ import { generateHeader } from '../src/webview/lib/codegen';
 import { boundsProblems } from '../src/webview/lib/encoding';
 import { frameProblem } from '../src/webview/lib/frames';
 import { HINTS, settingHint } from '../src/webview/lib/hints';
-import { defaultsOf, protocolNames, settingHelp, valueOf, withBusTypes, type Affects } from '../src/webview/lib/protocols';
+import { defaultsOf, protocolNames, settingHelp, valueOf, withBusTypes, type Affects } from '../src/core/protocols';
 import { saveBusType } from '../src/webview/lib/busTypes';
 import { busByName } from '../src/webview/lib/routing';
 import { sampleProject } from '../src/webview/model/sample';

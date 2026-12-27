@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { busBounds } from '../src/webview/lib/busBound';
 import { addBus, setBusSetting } from '../src/webview/lib/busEdit';
 import { receiverDelays } from '../src/webview/lib/endToEndDelay';
-import { sendMs } from '../src/webview/lib/protocols';
+import { sendMs } from '../src/core/protocols';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { timingPaths } from '../src/webview/lib/timing';
 import { sampleProject } from '../src/webview/model/sample';

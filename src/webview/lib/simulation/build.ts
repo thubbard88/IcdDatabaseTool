@@ -10,7 +10,7 @@ import { delayFaults, isPositive } from '../inputFaults';
 import type { DefinitionRevision, InterfaceRevision, Records } from '../instances/types';
 import { deviceById, devicesWith, messagesAt, realizationsOf, signalById } from '../lookup';
 import { directionOf, endpointsOf, protocolOf, typeOf, type Endpoint } from '../ports';
-import { carriesChannels, carriesFrames, payloadProblem, payloadRule, sendMs, valueOf, withBusTypes } from '../protocols';
+import { carriesChannels, carriesFrames, payloadProblem, payloadRule, sendMs, valueOf, withBusTypes } from '../../../core/protocols';
 import { busByName, plural, realizationsOn } from '../routing';
 import { methodChoice } from '../sampling';
 import { once } from '../once';

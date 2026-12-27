@@ -3,7 +3,7 @@ import { framesSent, frameGap, invalidInputs } from './busLoad';
 import { sendersOf } from './connections';
 import { addressProblem, frameAddress, parseAddress } from './frames';
 import { invalidInput, isPositive } from './inputFaults';
-import { delayRule, notAssessed, payloadLimit, sendMs, valueOf, wireParts, withBusTypes } from './protocols';
+import { delayRule, notAssessed, payloadLimit, sendMs, valueOf, wireParts, withBusTypes } from '../../core/protocols';
 import { list, messageById, realizationsOn } from './routing';
 
 /**

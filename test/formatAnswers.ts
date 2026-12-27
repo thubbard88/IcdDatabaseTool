@@ -15,7 +15,7 @@ import { flowsOf } from '../src/webview/lib/flows';
 import { impactOf } from '../src/webview/lib/impact';
 import { renderTemplate } from '../src/webview/lib/jinja';
 import { standingOf, standingText } from '../src/webview/lib/people';
-import { withBusTypes } from '../src/webview/lib/protocols';
+import { withBusTypes } from '../src/core/protocols';
 import { reportCsv } from '../src/webview/lib/report/reportCsv';
 import { buildReport } from '../src/webview/lib/report/reportModel';
 import { projectRequirements, requirementsCsv } from '../src/webview/lib/requirements';

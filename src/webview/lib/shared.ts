@@ -7,7 +7,7 @@ import { runChecks, type CheckReport } from './checks';
 import { requiredDeliveries, type Deliveries } from './deliveries';
 import { healthOf, type Health } from './health';
 import { once } from './once';
-import { withBusTypes } from './protocols';
+import { withBusTypes } from '../../core/protocols';
 import { joinReplaced } from './replacedSignals';
 import { projectRequirements, type SignalRequirement } from './requirements';
 import { timingPaths, untimed, type TimingPath } from './timing';

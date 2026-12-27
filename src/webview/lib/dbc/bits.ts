@@ -1,5 +1,5 @@
 import type { Layout } from '../../../core/model/types';
-import { bitLayout } from '../protocols/read';
+import { bitLayout } from '../../../core/protocols/read';
 import type { DbcSignal } from './parse';
 
 /**

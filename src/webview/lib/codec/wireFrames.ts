@@ -4,9 +4,9 @@ import { namedEnum } from '../codeEnums';
 import { generateHeader, isBasicType, type Definition } from '../codegen';
 import { codeSpan, layoutBits, validCounts } from '../encoding';
 import { codeEntries, frameAddress } from '../frames';
-import { payloadLimit, payloadProblem, withBusTypes } from '../protocols';
-import { extendedFrame } from '../protocols/can';
-import { parseAddress, textOf } from '../protocols/read';
+import { payloadLimit, payloadProblem, withBusTypes } from '../../../core/protocols';
+import { extendedFrame } from '../../../core/protocols/can';
+import { parseAddress, textOf } from '../../../core/protocols/read';
 import { busByName, signalById } from '../routing';
 
 /**

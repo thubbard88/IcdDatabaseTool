@@ -9,7 +9,7 @@ import { connectorLibrary, findType } from './connectorTypes';
 import { analogEndFaults, bandwidthFaults, isPositive, limitFaults } from './inputFaults';
 import { messagesWith } from './lookup';
 import { realizationText } from './sources';
-import { carriesChannels } from './protocols';
+import { carriesChannels } from '../../core/protocols';
 import { busByName, list, messageById, plural, publishersOf, signalById, subscribersOf } from './routing';
 
 /** The rules for analog links. Each case is a pass, a finding, or not assessed for want of a figure. */

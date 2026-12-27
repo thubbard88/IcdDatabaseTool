@@ -5,7 +5,7 @@ import type { FrameAssignment, Note, PublishedMessage, Transmission } from '../i
 import { moveFrames } from '../instances/settle';
 import { plainName } from '../newSignal';
 import { frameAddress } from '../frames';
-import { addressNormal, addressProblem } from '../protocols';
+import { addressNormal, addressProblem } from '../../../core/protocols';
 import { list } from '../routing';
 import { columnOf, sheetOf, type SheetKey } from './columns';
 import { heldOf, heldText, revisionName, type Held } from './held';

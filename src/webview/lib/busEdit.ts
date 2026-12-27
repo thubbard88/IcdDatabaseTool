@@ -1,14 +1,14 @@
 import { settled } from '../../storage/names';
 import type { Bus, Port, Project } from '../../core/model/types';
 import { editTransmission, stopTransmitting } from './designEdits';
-import { busProtocols, defaultsOf, kindText, valueOf, withSetting } from './protocols';
+import { busProtocols, defaultsOf, kindText, valueOf, withSetting } from '../../core/protocols';
 import { endpointsOf, transmitterFault, transmittersOn, wiringFaults, type Endpoint } from './ports';
 import { nameTextProblem } from './rename';
 import { CARD_H, CARD_W } from './topology';
 import { keepRemoved, nextId, usedIds } from './usedIds';
 
-export { settingProblem } from './protocols';
-export { parseBitRate, parsePercent } from './protocols/read';
+export { settingProblem } from '../../core/protocols';
+export { parseBitRate, parsePercent } from '../../core/protocols/read';
 
 /** Creating and editing buses, and attaching devices to them. All functions return a new project. */
 

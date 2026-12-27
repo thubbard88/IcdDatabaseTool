@@ -1,7 +1,7 @@
 import { named } from '../../storage/names';
 import { frameAddress, frameName } from './frames';
 import { endpointsOf } from './ports';
-import { screenOf, withBusTypes } from './protocols';
+import { screenOf, withBusTypes } from '../../core/protocols';
 import { formerIds } from './requirementIds';
 import { plural } from './routing';
 import { aboutSignal, signalNumber, signalRequirements } from './requirements';

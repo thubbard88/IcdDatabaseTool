@@ -15,8 +15,8 @@ import { standingsIn, type Standing } from './people';
 import { overlaps } from './layout';
 import { retiredInUse } from './routing';
 import { keepRemoved } from './usedIds';
-import { withBusTypes } from './protocols';
-import { migrateCanFd } from './protocols/migrateCanFd';
+import { withBusTypes } from '../../core/protocols';
+import { migrateCanFd } from '../../core/protocols/migrateCanFd';
 
 /**
  * Pending changes are the difference between the design as last committed and

@@ -6,7 +6,7 @@ import { instanceCodes } from './codeInstances';
 import { busNameProblem, frameCodeName, isBasicType } from './codegen';
 import { faultText, nameFault, type NameUse } from './codeNames';
 import { codeEntries } from './frames';
-import { carriesChannels } from './protocols';
+import { carriesChannels } from '../../core/protocols';
 import { busByName, messageById, signalById } from './routing';
 
 /** Names already in the project that the header generator refuses. */

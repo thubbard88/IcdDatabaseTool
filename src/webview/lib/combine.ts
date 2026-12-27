@@ -12,7 +12,7 @@ import { removeRevision } from './instances/revisions';
 import { nameSources } from './instances/subscriptions';
 import type { Edited, InstalledDevice, InstalledPort, InstanceDesign, InterfaceRevision, NewId, Note, PublishedMessage, Setting, Subscription, Transmission } from './instances/types';
 import { definitionRevision, deviceName, deviceOf, effectiveFrame, fieldsOf, interfaceRevision, messageLabel, messageOf, setHere, SETTINGS } from './instances/values';
-import { portFits } from './protocols';
+import { portFits } from '../../core/protocols';
 import { list, plural } from './routing';
 import { canonical } from './sha256';
 

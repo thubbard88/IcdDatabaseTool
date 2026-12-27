@@ -1,5 +1,5 @@
 import type { PortType } from '../../../core/model/types';
-import { portFits } from '../protocols';
+import { portFits } from '../../../core/protocols';
 import { edit } from './edit';
 import type { Edited, InstalledPort, InstanceDesign, InterfaceInput, InterfaceOutput, NewId, Setting } from './types';
 import { definitionRevision, deviceName, deviceOf, messageLabel, messageOf } from './values';

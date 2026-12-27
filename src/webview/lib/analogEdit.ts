@@ -5,7 +5,7 @@ import { channelsOf } from './analogPolicy';
 import { attachDevice, busNameProblem, detachDevice, diagramFor } from './busEdit';
 import { nameAdvice } from './codeNames';
 import { editTransmission, stopTransmitting, transmit } from './designEdits';
-import { carriesChannels } from './protocols';
+import { carriesChannels } from '../../core/protocols';
 import { busByName, messageById, publishersOf, severalPublishers, signalById, subscribersOf } from './routing';
 import { channelIds, keepRemoved, nextId } from './usedIds';
 

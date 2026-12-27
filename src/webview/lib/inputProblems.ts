@@ -2,7 +2,7 @@ import type { Project } from '../../core/model/types';
 import type { ScreenId } from './checks';
 import { analogEndFaults, bandwidthFaults, bitRateFaults, delayFaults, errorFaults, faultSentence, frameFaults, framingFaults, inputLimitFaults, limitFaults, loadLimitFaults, maxRateFaults, payloadLimitFaults, samplingFaults, type InputFault } from './inputFaults';
 import { frameName } from './frames';
-import { stereotypeOf } from './protocols/custom';
+import { stereotypeOf } from '../../core/protocols/custom';
 import type { Target } from './router';
 import { busByName } from './routing';
 import { realizationText } from './sources';

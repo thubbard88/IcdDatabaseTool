@@ -7,7 +7,7 @@ import { conventionText, rangeText } from '../../lib/fieldDetails';
 import { frameItems, isPlaced } from '../../lib/frameSelection';
 import type { Problem } from '../../lib/guided/steps';
 import { position, usage } from '../../lib/layout';
-import { addressWords } from '../../lib/protocols';
+import { addressWords } from '../../../core/protocols';
 import { busByName, list, signalById } from '../../lib/routing';
 import type { Bus, Project } from '../../../core/model/types';
 import { EncodingFields, SpareCodes } from '../addSignal/EncodingFields';

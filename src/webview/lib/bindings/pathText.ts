@@ -4,7 +4,7 @@ import { sendsBy } from '../connections';
 import { busByName, deviceById } from '../lookup';
 import { once } from '../once';
 import { endpointsOf, sends } from '../ports';
-import { withBusTypes } from '../protocols';
+import { withBusTypes } from '../../../core/protocols';
 import { placeOf, type NameRecord, type SignalPath } from './paths';
 import { carriersOf } from './resolve/routes';
 

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { giveAddresses, sharedAddresses } from '../../lib/instances/addresses';
 import type { InstanceView } from '../../lib/instances/view';
-import { addressWords } from '../../lib/protocols';
+import { addressWords } from '../../../core/protocols';
 import { list, plural } from '../../lib/routing';
 import type { Bus } from '../../../core/model/types';
 import { Panel } from '../ui';

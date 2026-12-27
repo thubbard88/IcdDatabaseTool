@@ -2,7 +2,7 @@ import type { Bus, Frame } from '../../../core/model/types';
 import { asBus } from '../eligibility';
 import type { DefinitionRevision, InstanceDesign } from '../instances/types';
 import { definitionRevision, deviceName, deviceOf, effectiveFrame, inputsOf, messageOf } from '../instances/values';
-import { protocolNames } from '../protocols';
+import { protocolNames } from '../../../core/protocols';
 import { list } from '../routing';
 import { compareOnWire, differsText, isCompared, type WireField, type WireRow } from './compare';
 import { verdictOn } from './source';

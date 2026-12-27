@@ -6,7 +6,7 @@ import { permitText } from '../../lib/installPermit';
 import { definitionRevision, deviceName, interfaceRevision } from '../../lib/instances/values';
 import { inputsText } from '../../lib/guided/hardware';
 import { aPort } from '../../lib/newPort';
-import { addressWords } from '../../lib/protocols';
+import { addressWords } from '../../../core/protocols';
 import { list, plural } from '../../lib/routing';
 import { Check, Pick, Text } from '../guided/fields';
 import { NewPortLine } from '../guided/NewPortLine';

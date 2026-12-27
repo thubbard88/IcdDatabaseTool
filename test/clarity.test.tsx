@@ -5,7 +5,7 @@ import { AllConnections } from '../src/webview/components/connections/AllConnect
 import { PortTable, rowOf } from '../src/webview/components/interfaces/PortTable';
 import { ratesProblem, parseRates } from '../src/webview/lib/interfaces';
 import { lruCounts } from '../src/webview/lib/lruCounts';
-import { settingProblem } from '../src/webview/lib/protocols';
+import { settingProblem } from '../src/core/protocols';
 import { typeBusSetting, typedProblem } from '../src/webview/lib/typedSetting';
 import { signalNames } from '../src/webview/lib/signalNames';
 import { ProjectProvider } from '../src/webview/model/store';

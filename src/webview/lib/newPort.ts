@@ -1,7 +1,7 @@
 import type { Bus, DeviceType, PortType, Project } from '../../core/model/types';
 import { deviceById, list } from './routing';
 import { busVariant, endpointsOf, rateText, typeOf } from './ports';
-import { singleTransmitter } from './protocols';
+import { singleTransmitter } from '../../core/protocols';
 
 /** A port that hardware gets because a connection needs it and none is free. Nobody fills in a form for it: all of it follows from the bus. */
 

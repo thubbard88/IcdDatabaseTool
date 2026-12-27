@@ -4,7 +4,7 @@ import { frameAddress, frameLabel } from '../../lib/frames';
 import type { FrameItem } from '../../lib/frameSelection';
 import { HINTS } from '../../lib/hints';
 import { usage } from '../../lib/layout';
-import { addressWords } from '../../lib/protocols';
+import { addressWords } from '../../../core/protocols';
 import { busByName, plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import type { Frame, Layout, Message, Realization } from '../../../core/model/types';

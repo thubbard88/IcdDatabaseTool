@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { suggestBusName } from '../../lib/busEdit';
 import { connect, endpointFor, portsAgree, portToMake, unconnected, type PortChoice, type To } from '../../lib/connect';
 import { alsoOnIt, aPort, portFacts } from '../../lib/newPort';
-import { busProtocols, singleTransmitter } from '../../lib/protocols';
+import { busProtocols, singleTransmitter } from '../../../core/protocols';
 import { offersOn, withMessages } from '../../lib/unsent';
 import { useProject } from '../../model/store';
 import { Editing } from '../readOnly/Editing';

@@ -3,7 +3,7 @@ import { frameReach, setFrameFor } from '../lib/frameReach';
 import { ownedOnPage, valuesOnPage } from '../lib/editPlaces';
 import { addressProblem, frameAddress, frameLabel, labelDoubt, setFrameAddress } from '../lib/frames';
 import { addressIsLabel } from '../lib/instances/sharedEdit';
-import { addressChange, addressWords } from '../lib/protocols';
+import { addressChange, addressWords } from '../../core/protocols';
 import { busByName } from '../lib/routing';
 import { Go } from '../lib/router';
 import { useInstances } from '../model/instances';

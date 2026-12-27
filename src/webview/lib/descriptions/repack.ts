@@ -12,7 +12,7 @@ import type { DefinitionContent, DefinitionRevision, Edited, Encoding, InstanceD
 import { definitionRevision, interfaceRevision } from '../instances/values';
 import { overlaps, position } from '../layout';
 import { readNumber, type Problems } from '../newSignal';
-import { addressChange } from '../protocols';
+import { addressChange } from '../../../core/protocols';
 import { list, signalById } from '../routing';
 import { copyOfFrame, copyOfWord } from './duplicate';
 import { benchBus, enterWord, explicit, takesWords, type Entry, type Place, type WordDraft } from './entry';

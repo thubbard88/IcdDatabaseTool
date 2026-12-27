@@ -9,7 +9,7 @@ import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps
 import { delayFaults, faultSentence, isPositive } from './inputFaults';
 import { parseRates, ratesProblem, ratesText, routeChanges, type RouteChange } from './interfaces';
 import { busVariant, endpointsOf, gaps, type Endpoint } from './ports';
-import { carriesFrames, portFits, protocolNames } from './protocols';
+import { carriesFrames, portFits, protocolNames } from '../../core/protocols';
 import { busByName, deviceById, devicesOn } from './routing';
 import { methodChoice, methodLabel, samplingMethods } from './sampling';
 import { draftId, usedIds } from './usedIds';

@@ -6,7 +6,7 @@ import { Shell } from '../src/webview/App';
 import { rateGuide } from '../src/webview/lib/changeRateSession';
 import { runChecks } from '../src/webview/lib/checks';
 import { healthOf } from '../src/webview/lib/health';
-import { withBusTypes } from '../src/webview/lib/protocols';
+import { withBusTypes } from '../src/core/protocols';
 import { buildReport } from '../src/webview/lib/report/reportModel';
 import { NO_FILTER } from '../src/webview/lib/report/scope';
 import { navigate, parseHash } from '../src/webview/lib/router';

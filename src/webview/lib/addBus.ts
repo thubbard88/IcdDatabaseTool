@@ -9,7 +9,7 @@ import { applyReviewed, statesOf, type Applied, type Confirmed, type Problem, ty
 import { rateSetting } from './interfaces';
 import { newPortOf } from './newPort';
 import { busVariant, directionOf, endpointsOf, gaps, portLabel, receives, sends, typeOf, type Endpoint } from './ports';
-import { busProtocols, defaultsOf, delayRule, notAssessed, payloadLimit, portFits, singleTransmitter, valueOf, withBusTypes } from './protocols';
+import { busProtocols, defaultsOf, delayRule, notAssessed, payloadLimit, portFits, singleTransmitter, valueOf, withBusTypes } from '../../core/protocols';
 import { busByName, deviceById, list } from './routing';
 import { offersOn, withMessages, type Offer } from './unsent';
 import { draftId, usedIds } from './usedIds';

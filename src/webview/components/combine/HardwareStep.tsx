@@ -1,7 +1,7 @@
 import { NEW_TYPE } from '../../lib/addLru';
 import { at, busName, portField, typeOfAll, typePorts, unknownPorts, untyped, withPorts } from '../../lib/combine';
 import { deviceName, deviceOf } from '../../lib/instances/values';
-import { protocolNames } from '../../lib/protocols';
+import { protocolNames } from '../../../core/protocols';
 import { Pick, Text } from '../guided/fields';
 import { Panel } from '../ui';
 import type { StepProps } from './Combine';

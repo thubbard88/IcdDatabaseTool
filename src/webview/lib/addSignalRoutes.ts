@@ -5,7 +5,7 @@ import { evaluateRoute, type Connection, type Rejection } from './interfaces';
 import { pinFaults, portKey, withStaged, type StagedEdit } from './guided/hardware';
 import { joinsFor } from './connections';
 import { endpointsOf, gaps, portLabel, typeOf, variantAsked, type Endpoint } from './ports';
-import { carriesFrames } from './protocols';
+import { carriesFrames } from '../../core/protocols';
 import { deviceById, list, messageById, realizationsOf, severalPublishers } from './routing';
 import { barredReceivers, refusal } from './subscribeGuard';
 

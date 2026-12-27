@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { FD_SIZES, fdBits } from '../src/webview/lib/protocols/canFd';
-import { flexrayBits, leastSlotMs, parseSlotAddress } from '../src/webview/lib/protocols/flexray';
+import { FD_SIZES, fdBits } from '../src/core/protocols/canFd';
+import { flexrayBits, leastSlotMs, parseSlotAddress } from '../src/core/protocols/flexray';
 import {
   addressCode, addressesClash, addressProblem, emptyLayout, loadOf, loadText, notAssessed, packing, payloadLimit, payloadProblem, sendMs, settingProblem, wireBits, wireParts, type Answer,
-} from '../src/webview/lib/protocols';
+} from '../src/core/protocols';
 import { busBounds } from '../src/webview/lib/busBound';
 import { busLoad } from '../src/webview/lib/busLoad';
 import { addBus, setBusSetting } from '../src/webview/lib/busEdit';

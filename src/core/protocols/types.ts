@@ -1,5 +1,5 @@
-import type { Bus, Frame, Layout } from '../../../core/model/types';
-import type { BusBound } from '../busBound';
+import type { Bus, Frame, Layout } from '../model/types';
+import type { BusBound } from '../../webview/lib/busBound';
 
 /**
  * What one protocol has to say about itself. Everything the tool works out about a bus asks its entry here, so a

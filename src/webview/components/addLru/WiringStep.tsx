@@ -4,7 +4,7 @@ import { defineBusFor } from '../../lib/addBusSession';
 import { isBusProtocol } from '../../lib/busEdit';
 import { isFor } from '../../lib/guided';
 import { withStaged } from '../../lib/guided/hardware';
-import { carriesChannels, carriesLevels } from '../../lib/protocols';
+import { carriesChannels, carriesLevels } from '../../../core/protocols';
 import { list, plural } from '../../lib/routing';
 import { samplingMethods } from '../../lib/sampling';
 import { useProject } from '../../model/store';

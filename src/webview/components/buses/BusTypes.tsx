@@ -3,7 +3,7 @@ import {
   baseText, busTypeInUse, busTypeOf, draftForUnknown, draftOfType, newBusType, openOf, readBusType, removeBusType, saveBusType, settingDraft, startFrom, STEREOTYPES, stereotypeOf, unknownTypes,
   type BusTypeDraft, type SettingDraft,
 } from '../../lib/busTypes';
-import { builtInProtocols, busProtocols } from '../../lib/protocols';
+import { builtInProtocols, busProtocols } from '../../../core/protocols';
 import { list } from '../../lib/routing';
 import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';

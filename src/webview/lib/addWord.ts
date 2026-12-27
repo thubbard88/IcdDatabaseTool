@@ -3,7 +3,7 @@ import { nextFrameId } from './addSignalFrames';
 import { emptyRealization, proposeAssignment } from './autoAssign';
 import { editEncoding, forReading, transmit } from './designEdits';
 import { addressTwins, frameLabel, frameSignals } from './frames';
-import { addressChange, addressProblem, addressWords, valueOf } from './protocols';
+import { addressChange, addressProblem, addressWords, valueOf } from '../../core/protocols';
 import { list, messageById, realizationsOn, signalById } from './routing';
 
 /** One more word for a message on a bus that lists its words: see ScheduleRule. */

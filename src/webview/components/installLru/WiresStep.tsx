@@ -1,5 +1,5 @@
 import { busField, busProtocolFor, lruField, nameOf, renameNewBus, ruledOut, stagedEdits, wiringOf, withNewBus } from '../../lib/installLru';
-import { defaultsOf, valueOf } from '../../lib/protocols';
+import { defaultsOf, valueOf } from '../../../core/protocols';
 import { list, plural } from '../../lib/routing';
 import { Pick, Text } from '../guided/fields';
 import { Panel } from '../ui';

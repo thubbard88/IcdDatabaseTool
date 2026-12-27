@@ -5,7 +5,7 @@ import type { Edited, EncodingFrame, InstanceDesign, InterfaceRevision, NewId, N
 import { definitionRevision, interfaceRevision } from '../../instances/values';
 import { sizeBnr } from '../../bnr';
 import { emptyForm, isNumeric, plainName, readNumber, type Problems, type SignalForm } from '../../newSignal';
-import { addressNormal } from '../../protocols';
+import { addressNormal } from '../../../../core/protocols';
 import { signalById } from '../../routing';
 import { encodingProtocols } from '../../eligibility';
 import { benchBus, enterWord, enumRows, SDI_USUAL, ssmUsual, takesWords, type MessagePick, type Place } from '../entry';

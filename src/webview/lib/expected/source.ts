@@ -4,7 +4,7 @@ import { frameOver } from '../instances/values';
 import { permits } from '../instances/inputPorts';
 import { once as memo } from '../once';
 import { frameAddress, isNumeric, layoutSignals, placeOf } from '../onWire';
-import { addressChange, addressesClash, addressWords, protocolNames } from '../protocols';
+import { addressChange, addressesClash, addressWords, protocolNames } from '../../../core/protocols';
 import { compareOnWire, isCompared, isMismatch, unstatedRows, type WireComparison } from './compare';
 
 /**

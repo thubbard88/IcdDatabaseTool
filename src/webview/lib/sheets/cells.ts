@@ -1,4 +1,4 @@
-import { parseLabel } from '../protocols/arinc429';
+import { parseLabel } from '../../../core/protocols/arinc429';
 import { NONE, type Column, type Measure } from './columns';
 import { isBlank, shown, type GridCell } from './grid';
 

@@ -10,7 +10,7 @@ import { placeOf } from '../frames';
 import { position } from '../layout';
 import { messageById, realizationsOf, signalById } from '../lookup';
 import { once } from '../once';
-import { withBusTypes } from '../protocols';
+import { withBusTypes } from '../../../core/protocols';
 import { canonical } from '../sha256';
 import { discreteEnds } from '../bindings/discretes';
 import { signalVariables } from '../discreteVariables';

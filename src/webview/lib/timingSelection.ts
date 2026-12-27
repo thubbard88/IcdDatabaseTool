@@ -3,7 +3,7 @@ import { hasDelay, worstFirst, type ReceiverDelay } from './endToEndDelay';
 import { frameName, frameSignals } from './frames';
 import { notAssessed } from './framing';
 import { invalidInput, limitFaults } from './inputFaults';
-import { carriesChannels } from './protocols';
+import { carriesChannels } from '../../core/protocols';
 import type { Target } from './router';
 import { busByName, deviceById, messageById, receiversOn, signalById } from './routing';
 import { fromSource, realizationText } from './sources';

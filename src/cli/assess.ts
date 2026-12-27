@@ -3,7 +3,7 @@ import { assumptions, type Finding } from '../webview/lib/checks';
 import type { DeliveryRoute, DeliveryState } from '../webview/lib/deliveries';
 import { sortFindings, tally } from '../webview/lib/dispositions';
 import { healthOf } from '../webview/lib/health';
-import { withBusTypes } from '../webview/lib/protocols';
+import { withBusTypes } from '../core/protocols';
 import { checksum } from '../webview/lib/sha256';
 import { checksOf, deliveriesOf } from '../webview/lib/shared';
 import { delayText, marginText } from '../webview/lib/timing';

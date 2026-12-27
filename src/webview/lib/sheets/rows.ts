@@ -6,7 +6,7 @@ import { connectorLibrary, findType } from '../connectorTypes';
 import { signalVariables } from '../discreteVariables';
 import { codeEntries, frameAddress } from '../frames';
 import { busByName, messageById, signalById } from '../lookup';
-import { carriesFrames } from '../protocols';
+import { carriesFrames } from '../../../core/protocols';
 import { recordsBehind } from '../../../storage/records';
 import { SHEETS, type Column, type SheetKey } from './columns';
 import { heldOf, revisionName } from './held';

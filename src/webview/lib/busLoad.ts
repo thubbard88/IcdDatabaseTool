@@ -2,7 +2,7 @@ import type { Bus, Frame, Message, Project, Realization } from '../../core/model
 import { sendersOf } from './connections';
 import { frameName, frameSignals } from './frames';
 import { frameFaults, isPositive, type InputFault } from './inputFaults';
-import { addressProblem, addressWords, delayRule, loadOf, loadText, notAssessed, payloadRule, valueOf, wireBits, withBusTypes, type Load } from './protocols';
+import { addressProblem, addressWords, delayRule, loadOf, loadText, notAssessed, payloadRule, valueOf, wireBits, withBusTypes, type Load } from '../../core/protocols';
 import { transmittersOn } from './ports';
 import { list, messageById, plural, publishersOf, realizationsOn } from './routing';
 

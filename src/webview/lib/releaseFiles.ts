@@ -9,7 +9,7 @@ import { hasWireFrames } from './codec/wireFrames';
 import { hasDissector } from './codec/wireshark';
 import { toCsv } from './csv';
 import { tryRender } from './jinja';
-import { withBusTypes } from './protocols';
+import { withBusTypes } from '../../core/protocols';
 import { reportCsv } from './report/reportCsv';
 import { buildReport, reportFileName, type ReportInput } from './report/reportModel';
 import { reportPdf } from './report/reportPdf';

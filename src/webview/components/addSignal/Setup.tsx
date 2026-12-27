@@ -4,7 +4,7 @@ import type { Draft } from '../../lib/addSignalFrames';
 import type { RouteCheck, SetupTarget } from '../../lib/addSignalRoutes';
 import { editProblem, portKey, sameType, wireProblem, withStaged, type PortUse, type StagedEdit } from '../../lib/guided/hardware';
 import { addBus, isBusProtocol, suggestBusName } from '../../lib/busEdit';
-import { busProtocols, carriesFrames, defaultsOf, portFits, valueOf } from '../../lib/protocols';
+import { busProtocols, carriesFrames, defaultsOf, portFits, valueOf } from '../../../core/protocols';
 import { rateSetting } from '../../lib/interfaces';
 import { endpointsOf, portLabel, protocolOf, receives as canReceive, sends as canSend } from '../../lib/ports';
 import { busByName, deviceById, list } from '../../lib/routing';

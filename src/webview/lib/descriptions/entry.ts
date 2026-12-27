@@ -16,7 +16,7 @@ import type { DefinitionContent, DefinitionRevision, Edited, Encoding, InstanceD
 import { definitionRevision, interfaceRevision } from '../instances/values';
 import { takeWaiting, waitingOf } from './waiting';
 import { bracketed, formProblems, isNumeric, plainName, readNumber, signalOf, type Problems, type SignalForm } from '../newSignal';
-import { addressesClash, addressNormal, packingStyle } from '../protocols';
+import { addressesClash, addressNormal, packingStyle } from '../../../core/protocols';
 import { signalById } from '../routing';
 
 /**

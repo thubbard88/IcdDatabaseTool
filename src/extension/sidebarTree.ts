@@ -1,7 +1,7 @@
 import { named } from '../storage/names';
 import { frameName, signalsOf } from '../webview/lib/frames';
 import { messageIdsByDevice } from '../webview/lib/lookup';
-import { carriesLevels, screenOf } from '../webview/lib/protocols';
+import { carriesLevels, screenOf } from '../core/protocols';
 import { directionOf, endpointsOf, gaps, wiringFaults, type Endpoint } from '../webview/lib/ports';
 import { carrierBuses, roleOf, signalById } from '../webview/lib/routing';
 import type { ScreenId } from '../webview/lib/checks';

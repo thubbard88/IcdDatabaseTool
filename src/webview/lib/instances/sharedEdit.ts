@@ -5,7 +5,7 @@ import { busLoad } from '../busLoad';
 import { addressTwins, frameAddress } from '../frames';
 import { draftOf as settingsOf, editFrame } from '../frameSettings';
 import { isPositive } from '../inputFaults';
-import { addressChange, addressProblem, addressWords, valueOf } from '../protocols';
+import { addressChange, addressProblem, addressWords, valueOf } from '../../../core/protocols';
 import { toMessages } from './form';
 import { reachOf, type Reach } from './preview';
 import { editDefinition } from './revisions';

@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { Finding } from '../../lib/checks';
 import { signedBy, sortFindings, tally } from '../../lib/dispositions';
 import { healthOf } from '../../lib/health';
-import { withBusTypes } from '../../lib/protocols';
+import { withBusTypes } from '../../../core/protocols';
 import { Go } from '../../lib/router';
 import { plural } from '../../lib/routing';
 import { checksOf, deliveriesOf } from '../../lib/shared';

@@ -7,7 +7,7 @@ import { busLoad } from '../src/webview/lib/busLoad';
 import { runChecks } from '../src/webview/lib/checks';
 import { frameRows } from '../src/webview/lib/delivered';
 import { editFrame, draftOf, effectOf } from '../src/webview/lib/frameSettings';
-import { parseBitRate } from '../src/webview/lib/protocols/read';
+import { parseBitRate } from '../src/core/protocols/read';
 import { reportCsv } from '../src/webview/lib/report/reportCsv';
 import { buildReport } from '../src/webview/lib/report/reportModel';
 import { reportPdf } from '../src/webview/lib/report/reportPdf';

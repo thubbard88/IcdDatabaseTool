@@ -12,7 +12,7 @@ import { neededOn } from './expected/limits';
 import { definitionGaps } from './endToEnd';
 import { codeEntries, frameName, frameSignals } from './frames';
 import { carriesFrames } from './framing';
-import { addressWords, carriesChannels } from './protocols';
+import { addressWords, carriesChannels } from '../../core/protocols';
 import type { Target } from './router';
 import { busByName, list, messageById, plural } from './routing';
 import { messageText } from './sources';

@@ -6,7 +6,7 @@ import { wireProblem } from './guided/hardware';
 import { permits, wrongPortText } from './instances/inputPorts';
 import type { InterfaceInput } from './instances/types';
 import { once } from './once';
-import { singleTransmitter } from './protocols';
+import { singleTransmitter } from '../../core/protocols';
 import { endpointsOf, typeOf } from './ports';
 import { busByName, busScreen, busesOf, deviceById, isAttached, list, messageById, realizationsOf, routingIssues, sendingBuses } from './routing';
 import { messageText } from './sources';

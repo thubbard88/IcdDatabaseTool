@@ -10,8 +10,8 @@ import { addressTwins, beside00, codeEntries, frameAddress, frameName, frameProb
 import { FILTERS } from './jinja';
 import { once } from './once';
 import { overlaps } from './layout';
-import { parseAddress } from './protocols/read';
-import { addressCode, addressesClash, addressNormal, addressProblem, addressWords, carriesChannels, carriesFrames, withBusTypes } from './protocols';
+import { parseAddress } from '../../core/protocols/read';
+import { addressCode, addressesClash, addressNormal, addressProblem, addressWords, carriesChannels, carriesFrames, withBusTypes } from '../../core/protocols';
 import { busByName } from './routing';
 import type { CodeLanguage } from './codeTemplates';
 import { fromSource } from './sources';

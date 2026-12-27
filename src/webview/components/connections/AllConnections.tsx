@@ -3,7 +3,7 @@ import { busLoad } from '../../lib/busLoad';
 import { unconnected } from '../../lib/connect';
 import { connectorFor } from '../../lib/pins';
 import { endpointsOf, portLabel, wiringFaults } from '../../lib/ports';
-import { carriesFrames, isKnownProtocol } from '../../lib/protocols';
+import { carriesFrames, isKnownProtocol } from '../../../core/protocols';
 import { Go } from '../../lib/router';
 import { busScreen, plural } from '../../lib/routing';
 import { senderProblems } from '../../lib/schedule';

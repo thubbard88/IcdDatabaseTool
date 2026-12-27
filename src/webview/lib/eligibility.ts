@@ -10,7 +10,7 @@ import { busByName, deviceById, devicesWith, messageById, realizationsOf, signal
 import { isNumeric } from './newSignal';
 import { once } from './once';
 import { endpointsOf, listenersOn, portLabel, portsDiffer, receives, wiringFaults, type Endpoint } from './ports';
-import { addressProblem, addressWords, carriesChannels, carriesLevels, packingStyle, payloadRule, protocolNames, scheduleRule, settingProblem, valueOf, wireParts, hasFraming } from './protocols';
+import { addressProblem, addressWords, carriesChannels, carriesLevels, packingStyle, payloadRule, protocolNames, scheduleRule, settingProblem, valueOf, wireParts, hasFraming } from '../../core/protocols';
 import type { Target } from './router';
 import { list } from './routing';
 import { isMismatch } from './expected/compare';

@@ -1,5 +1,5 @@
 import { nameOfBus, settingField, withProtocol } from '../../lib/addBus';
-import { busProtocols, defaultsOf, valueOf } from '../../lib/protocols';
+import { busProtocols, defaultsOf, valueOf } from '../../../core/protocols';
 import { Go } from '../../lib/router';
 import { Pick, Text } from '../guided/fields';
 import { Panel } from '../ui';

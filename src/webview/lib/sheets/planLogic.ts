@@ -13,8 +13,8 @@ import { NOT_ASSIGNED, notAssignedNote, onlyPath, pathForFile, type NoPath } fro
 import { changeProblems, fixedFor, fixedIn, formOf, replaceSignal, SPEC } from '../editSignal';
 import { bracketed, isNumeric, plainName } from '../newSignal';
 import { busByName, messageById, signalById } from '../lookup';
-import { carriesChannels, carriesLevels, defaultsOf, isKnownProtocol, kindText, protocolNames, valueOf, withSetting } from '../protocols';
-import { lostUnit, parseBitRate, parsePercent, rateText } from '../protocols/read';
+import { carriesChannels, carriesLevels, defaultsOf, isKnownProtocol, kindText, protocolNames, valueOf, withSetting } from '../../../core/protocols';
+import { lostUnit, parseBitRate, parsePercent, rateText } from '../../../core/protocols/read';
 import { rename, renameProblem, nameTextProblem, type Renamable } from '../rename';
 import { webAddress } from '../requirementLinks';
 import { list } from '../routing';

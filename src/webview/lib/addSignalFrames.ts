@@ -8,9 +8,9 @@ import { forReading, replaceTransmission, transmit } from './designEdits';
 import { assess, boundsProblems, codeSpan, payloadLimit, rangeOfCodes, validCounts } from './encoding';
 import { addressProblem, codeEntries, frameAddress, frameLabel, frameName, frameSignals, labelDoubt, realizationTitle } from './frames';
 import { overlaps, position, usage } from './layout';
-import { addressChange, addressesClash, addressWords, emptyLayout, orderOpen, packingStyle, payloadRule, valueOf, wholeWords } from './protocols';
-import { A429_DATA } from './protocols/arinc429';
-import { bitLayout } from './protocols/read';
+import { addressChange, addressesClash, addressWords, emptyLayout, orderOpen, packingStyle, payloadRule, valueOf, wholeWords } from '../../core/protocols';
+import { A429_DATA } from '../../core/protocols/arinc429';
+import { bitLayout } from '../../core/protocols/read';
 import { usedIds } from './usedIds';
 import { busByName, list, messageById, realizationsOf, realizationsOn, signalById } from './routing';
 

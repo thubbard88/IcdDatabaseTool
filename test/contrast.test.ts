@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { builtInProtocols, defaultsOf, valueOf } from '../src/webview/lib/protocols';
+import { builtInProtocols, defaultsOf, valueOf } from '../src/core/protocols';
 import { contrast as ratio, DARK_GROUND, LIGHT_GROUND, lchOf, shade, shadesOf, tint, tintOf } from '../src/webview/lib/shade';
 import { MORE_COLORS } from '../src/webview/lib/busKinds';
 import { SIGNAL_COLORS } from '../src/webview/lib/autoAssign';

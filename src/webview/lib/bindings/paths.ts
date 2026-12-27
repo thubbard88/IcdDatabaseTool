@@ -3,7 +3,7 @@ import { pathsTo, sendsBy, sentBy, takesBy } from '../connections';
 import { devicesWith, messagesAt, realizationsOf, roleOf } from '../lookup';
 import { once } from '../once';
 import { endpointsOf, portLabel, receives, sends, wiringFaults, type Endpoint } from '../ports';
-import { withBusTypes } from '../protocols';
+import { withBusTypes } from '../../../core/protocols';
 import { subscriptionOf, takesOpen } from '../sources';
 import { designAlone } from './designAlone';
 import { carriersOf, portId } from './resolve/routes';

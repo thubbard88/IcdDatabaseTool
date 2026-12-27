@@ -10,7 +10,7 @@ import { timingPaths } from '../src/webview/lib/timing';
 import { setDeviceSampling } from '../src/webview/lib/sampling';
 import { whatIfFaster } from '../src/webview/lib/timingWhatIf';
 import { sampleProject } from '../src/webview/model/sample';
-import { migrateCanFd } from '../src/webview/lib/protocols/migrateCanFd';
+import { migrateCanFd } from '../src/core/protocols/migrateCanFd';
 import type { Bus, CodeField, Frame, Layout, Port, Project, Realization, Signal } from '../src/core/model/types';
 import { named } from '../src/storage/names';
 import { format3 } from './folder';

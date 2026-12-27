@@ -1,5 +1,5 @@
 import type { Project, Target } from '../../../../core/model/types';
-import { withBusTypes } from '../../protocols';
+import { withBusTypes } from '../../../../core/protocols';
 import { allTargets, listsOf, ofDiscretes, ofSignals, type Integration } from '../data';
 import { designAlone } from '../designAlone';
 import { lastName } from '../follow';

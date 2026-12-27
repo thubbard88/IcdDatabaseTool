@@ -1,6 +1,6 @@
 import type { Bus, Frame } from '../../../core/model/types';
 import { addressProblem, addressTwins, frameAddress, parseAddress } from '../frames';
-import { addressWords, withBusTypes } from '../protocols';
+import { addressWords, withBusTypes } from '../../../core/protocols';
 import { setValue } from './installations';
 import type { Edited, InstanceDesign, Transmission } from './types';
 import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, messageLabel, messageOf } from './values';

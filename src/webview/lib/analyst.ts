@@ -1,7 +1,7 @@
 import type { Project } from '../../core/model/types';
 import { historyWaits, stepHistory, type CheckReport } from './checks';
 import type { Deliveries } from './deliveries';
-import { withBusTypes } from './protocols';
+import { withBusTypes } from '../../core/protocols';
 import { analogOf, checksOf, deliveriesOf, pathsOf, untimedOf } from './shared';
 
 /**

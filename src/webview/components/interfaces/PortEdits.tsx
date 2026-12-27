@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { attachDevice, portNameProblem, portNames, portProblem, renamePort } from '../../lib/busEdit';
 import { removePort, routeChanges } from '../../lib/interfaces';
 import type { Endpoint } from '../../lib/ports';
-import { singleTransmitter } from '../../lib/protocols';
+import { singleTransmitter } from '../../../core/protocols';
 import { Go } from '../../lib/router';
 import { busScreen } from '../../lib/routing';
 import { useOutcome } from '../../model/analysis';

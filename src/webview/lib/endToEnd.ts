@@ -1,6 +1,6 @@
 import type { Project, Signal } from '../../core/model/types';
 import type { ScreenId } from './checks';
-import { carriesChannels } from './protocols';
+import { carriesChannels } from '../../core/protocols';
 import { publishersOf, subscribersOf } from './routing';
 import { calledWithSource, messageText, publishedBy, realizationText } from './sources';
 import { userOf, type Implementation, type SignalTrace } from './signalCatalogue';

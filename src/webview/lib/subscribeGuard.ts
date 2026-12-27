@@ -10,7 +10,7 @@ import { verdictIn } from './expected/source';
 import type { Subscription } from './instances/types';
 import { deviceById, devicesWith, messageById, realizationsOf, signalById } from './lookup';
 import { layoutSignals } from './onWire';
-import { withBusTypes } from './protocols';
+import { withBusTypes } from '../../core/protocols';
 import { list } from './routing';
 
 /**

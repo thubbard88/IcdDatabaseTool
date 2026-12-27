@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isLarge, QUIET_MS } from '../lib/analyst';
-import { withBusTypes } from '../lib/protocols';
+import { withBusTypes } from '../../core/protocols';
 import { Go } from '../lib/router';
 import { plural } from '../lib/routing';
 import { pendingOf } from '../lib/shared';

@@ -1,7 +1,7 @@
 import type { InstalledDevice, InstanceDesign, InterfaceInput } from '../instances/types';
 import { effectiveFrame } from '../instances/values';
 import { frameAddress } from '../onWire';
-import { addressesClash, addressWords } from '../protocols';
+import { addressesClash, addressWords } from '../../../core/protocols';
 
 /** The ID that a unit waits for at an input where each unit has its own (issue 370). */
 export const strapOf = (unit: Pick<InstalledDevice, 'strapped'> | undefined, input: InterfaceInput): string | undefined =>

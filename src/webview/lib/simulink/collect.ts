@@ -11,7 +11,7 @@ import { busIdent, frameCodeName, frameNames, generateHeader, type Definition } 
 import { codeSpan } from '../encoding';
 import { codeEntries } from '../frames';
 import { messageById, rolesOf, signalById } from '../lookup';
-import { carriesChannels } from '../protocols';
+import { carriesChannels } from '../../../core/protocols';
 import { carrierBuses, list } from '../routing';
 import { messageText } from '../sources';
 import { refusedInMatlab, simulinkUnit } from './matlab';

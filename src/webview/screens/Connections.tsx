@@ -21,7 +21,7 @@ import { dbcBuses } from '../lib/dbc/draft';
 import { beginImport, IMPORT_DBC } from '../lib/dbc/session';
 import { FILES } from '../lib/files';
 import { leaving } from '../lib/openEdits';
-import { carriesChannels, carriesFrames } from '../lib/protocols';
+import { carriesChannels, carriesFrames } from '../../core/protocols';
 import { byLink, Go, showRecord } from '../lib/router';
 import { busScreen } from '../lib/routing';
 import { useProject } from '../model/store';

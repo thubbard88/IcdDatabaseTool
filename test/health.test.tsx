@@ -5,7 +5,7 @@ import { releaseBlockers } from '../src/webview/lib/baselines';
 import { generateHeader } from '../src/webview/lib/codegen';
 import { acceptWarning } from '../src/webview/lib/dispositions';
 import { healthOf, type Health, type HealthItem, type RowId } from '../src/webview/lib/health';
-import { withBusTypes } from '../src/webview/lib/protocols';
+import { withBusTypes } from '../src/core/protocols';
 import { checksOf, deliveriesOf } from '../src/webview/lib/shared';
 import { timingPaths } from '../src/webview/lib/timing';
 import { outcomeWords, VERDICTS, worstVerdict } from '../src/webview/lib/verdict';

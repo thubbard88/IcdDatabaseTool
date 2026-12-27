@@ -4,7 +4,7 @@ import { asksOrder, assignmentProblems, buildAssignment, fixedBytes, frameChoice
 import { loadText } from '../../lib/addSignalReview';
 import { leftOut, type RouteCheck } from '../../lib/addSignalRoutes';
 import { busLoad } from '../../lib/busLoad';
-import { addressWords } from '../../lib/protocols';
+import { addressWords } from '../../../core/protocols';
 import { decodeRaw, rangeOfCodes, validCounts } from '../../lib/encoding';
 import { conventionText, rangeText } from '../../lib/fieldDetails';
 import { frameItems, isPlaced } from '../../lib/frameSelection';

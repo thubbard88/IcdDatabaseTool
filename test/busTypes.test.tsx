@@ -19,7 +19,7 @@ import { changeId } from '../src/webview/lib/diff';
 import { setFrameAddress } from '../src/webview/lib/frames';
 import { impactOf } from '../src/webview/lib/impact';
 import { evaluateRoute } from '../src/webview/lib/interfaces';
-import { busProtocols, protocolNames, withBusTypes } from '../src/webview/lib/protocols';
+import { busProtocols, protocolNames, withBusTypes } from '../src/core/protocols';
 import { projectRequirements } from '../src/webview/lib/requirements';
 import { SCREENS } from '../src/webview/lib/router';
 import { timingPaths, untimed } from '../src/webview/lib/timing';

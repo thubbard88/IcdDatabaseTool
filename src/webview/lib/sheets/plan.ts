@@ -2,7 +2,7 @@ import type { Project } from '../../../core/model/types';
 import { storeProblems } from '../../../storage/storable';
 import { same } from '../diff';
 import type { PreviewConflict, PreviewNote, PreviewRow } from '../guided/importPreview';
-import { withBusTypes } from '../protocols';
+import { withBusTypes } from '../../../core/protocols';
 import { recordsBehind } from '../../../storage/records';
 import { releasedChange } from '../instances/edit';
 import { NOT_SUBSCRIBED, refusal, withoutUnavailable, type LeftOut } from '../subscribeGuard';

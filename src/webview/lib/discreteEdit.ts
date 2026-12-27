@@ -6,7 +6,7 @@ import { contactIds, EMPTY_PIN } from './connectorFace';
 import { connectorLibrary, findType } from './connectorTypes';
 import { same } from './diff';
 import { directionOf, endpointsOf, typeOf, wiringFaults } from './ports';
-import { carriesLevels } from './protocols';
+import { carriesLevels } from '../../core/protocols';
 import { busByName, deviceById, devicesOn, isAttached, plural } from './routing';
 import { keepRemoved, nextId as nextRecordId } from './usedIds';
 import { BAR_H, CARD_H, CARD_W, straightPoints, topology } from './topology';

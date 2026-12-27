@@ -3,7 +3,7 @@ import { frameGap, framesOf } from './busLoad';
 import { receiversOf, sendersOf } from './connections';
 import { frameSignals, sourcesDiffer } from './frames';
 import { portLabel, transmittersOn } from './ports';
-import { loadOf, scheduleRule, valueOf, withBusTypes, type ScheduleId, type ScheduleRule } from './protocols';
+import { loadOf, scheduleRule, valueOf, withBusTypes, type ScheduleId, type ScheduleRule } from '../../core/protocols';
 import { deviceById, list, messageById, publishersOf, realizationsOn, subscribersOf } from './routing';
 
 /** The frames of a bus one by one, for a protocol that lists them so: see ScheduleRule. */

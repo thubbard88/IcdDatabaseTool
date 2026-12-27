@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { availability, definitionState, missingText, packingsOf, type DefinitionState, type PackingRef } from '../src/webview/lib/eligibility';
 import type { DefinitionRevision, Encoding, InterfaceRevision, Records } from '../src/webview/lib/instances/types';
-import { withBusTypes } from '../src/webview/lib/protocols';
+import { withBusTypes } from '../src/core/protocols';
 import { sampleProject } from '../src/webview/model/sample';
 import type { BusType, DeviceType, Frame, Project, Signal } from '../src/core/model/types';
 import { analogProject, editChannel, A } from './analogFixture';

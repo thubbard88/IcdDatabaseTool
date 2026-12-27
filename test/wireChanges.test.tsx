@@ -8,7 +8,7 @@ import { followText, receiversAfter, wireChanges } from '../src/webview/lib/expe
 import { edit } from '../src/webview/lib/instances/edit';
 import { editDefinition } from '../src/webview/lib/instances/revisions';
 import type { InstanceDesign, NewId } from '../src/webview/lib/instances/types';
-import { addressChange } from '../src/webview/lib/protocols';
+import { addressChange } from '../src/core/protocols';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';

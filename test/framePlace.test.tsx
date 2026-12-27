@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { FramePlace } from '../src/webview/components/frame/FramePlace';
 import { countedAs, rowBits, rowsAround } from '../src/webview/lib/layout';
-import { emptyLayout, valueOf } from '../src/webview/lib/protocols';
+import { emptyLayout, valueOf } from '../src/core/protocols';
 import { signalTrace } from '../src/webview/lib/signalCatalogue';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';

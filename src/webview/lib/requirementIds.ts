@@ -8,7 +8,7 @@ import { pendingCount } from './shared';
 import { designBefore, heads, identityOf, labelOf, latestLabel, Rewind } from './commits';
 import { toCsv, type Cell } from './csv';
 import { versionOf } from './impact';
-import { withBusTypes } from './protocols';
+import { withBusTypes } from '../../core/protocols';
 import { aboutSignal, projectRequirements, signalRequirements, type SignalRequirement } from './requirements';
 import { plural } from './routing';
 

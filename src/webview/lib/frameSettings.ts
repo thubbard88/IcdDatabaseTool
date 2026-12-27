@@ -6,7 +6,7 @@ import { forReading, setFrame, type Reach } from './designEdits';
 import { boundsProblems, layoutBits } from './encoding';
 import { frameFaults } from './inputFaults';
 import { frameAddress, frameName, parseAddress } from './frames';
-import { addressWords, delayRule, payloadRule, valueOf } from './protocols';
+import { addressWords, delayRule, payloadRule, valueOf } from '../../core/protocols';
 import { busByName, messageById, realizationsOn } from './routing';
 import { messageText } from './sources';
 import { estimateMs, timingPaths } from './timing';

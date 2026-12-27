@@ -4,7 +4,7 @@ import { diagnose, hasPriority, optionsFor, reachIn, standing, type Correction }
 import { FIX_LATENCY } from '../../lib/fixLatencySession';
 import { reachText, usersOf } from '../../lib/frameReach';
 import { frameAddress } from '../../lib/frames';
-import { addressWords } from '../../lib/protocols';
+import { addressWords } from '../../../core/protocols';
 import { list } from '../../lib/routing';
 import { methodLabel, samplingMethods } from '../../lib/sampling';
 import { signalText } from '../../lib/timing';

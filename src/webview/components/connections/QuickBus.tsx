@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { quickTitle } from '../../lib/addWords';
 import { busNameProblem, suggestBusName } from '../../lib/busEdit';
-import { busProtocols } from '../../lib/protocols';
+import { busProtocols } from '../../../core/protocols';
 import type { Project } from '../../../core/model/types';
 import { Editing } from '../readOnly/Editing';
 import { Panel } from '../ui';

@@ -2,7 +2,7 @@ import type { Bus, CodeField, EnumValue, Frame, LayoutField, Project, Realizatio
 import { instanceCodes } from '../codeInstances';
 import { usableName } from '../codeNames';
 import { codeEntries } from '../frames';
-import { parseAddress } from '../protocols/read';
+import { parseAddress } from '../../../core/protocols/read';
 import { devicesOn, messageById, realizationsOn, signalById } from '../routing';
 
 /**

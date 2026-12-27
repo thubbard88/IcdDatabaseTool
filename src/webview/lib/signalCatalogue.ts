@@ -10,7 +10,7 @@ import { assess } from './encoding';
 import { completeCount, endToEnd, isComplete, type Stage } from './endToEnd';
 import { frameName, frameSignals, placeOf } from './frames';
 import { position } from './layout';
-import { carriesChannels } from './protocols';
+import { carriesChannels } from '../../core/protocols';
 import { plainText } from './richText';
 import { messagesAt, messagesWith, realizationsOf, roleOf, signalById } from './lookup';
 import { once } from './once';

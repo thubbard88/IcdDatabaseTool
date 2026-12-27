@@ -5,7 +5,7 @@ import { busIdent } from '../codegen';
 import { discreteVariables } from '../discreteVariables';
 import { frameAddress } from '../frames';
 import { messagesAt, rolesOf } from '../lookup';
-import { withBusTypes } from '../protocols';
+import { withBusTypes } from '../../../core/protocols';
 import { carrierBuses, plural } from '../routing';
 import { ownUnit } from '../softwareUnit';
 import { messageText } from '../sources';

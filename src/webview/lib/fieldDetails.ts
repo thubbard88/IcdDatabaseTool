@@ -5,7 +5,7 @@ import { ownWords, type Needed } from './expected/limits';
 import { codeEntries, placeOf } from './frames';
 import type { FrameItem } from './frameSelection';
 import { position } from './layout';
-import { ownConvention, payloadRule, valueOf } from './protocols';
+import { ownConvention, payloadRule, valueOf } from '../../core/protocols';
 
 /** The words and numbers shown for a field in the frame table and inspector. Undefined means the data does not say. */
 

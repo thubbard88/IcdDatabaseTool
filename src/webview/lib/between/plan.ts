@@ -10,7 +10,7 @@ import { changeSource, subscribe } from '../instances/subscriptions';
 import type { Edited, Encoding, InstalledDevice, InstalledPort, InstanceDesign, InterfaceContent, InterfaceInput, InterfaceRevision, NewId, Note } from '../instances/types';
 import { definitionRevision, deviceName, deviceOf, inputIsTaken, interfaceRevision, messageLabel } from '../instances/values';
 import { endpointsOf, transmitterFault, transmittersOn, wiringFaults } from '../ports';
-import { addressesClash, addressWords, portFits, singleTransmitter } from '../protocols';
+import { addressesClash, addressWords, portFits, singleTransmitter } from '../../../core/protocols';
 import { frameAddress } from '../onWire';
 import { sentUnder, strapOf } from '../expected/strapped';
 import { newPort } from '../newPort';

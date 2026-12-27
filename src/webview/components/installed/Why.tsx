@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { unconnected } from '../../lib/connect';
 import type { Reason } from '../../lib/eligibility';
-import { carriesChannels } from '../../lib/protocols';
+import { carriesChannels } from '../../../core/protocols';
 import { WireTable } from './WireTable';
 import { Go, type ComeBack, type Target } from '../../lib/router';
 import type { Project } from '../../../core/model/types';

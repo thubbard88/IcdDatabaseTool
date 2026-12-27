@@ -18,7 +18,7 @@ import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps
 import { isPositive } from './inputFaults';
 import { routeChanges, saveType, type RouteChange } from './interfaces';
 import { busVariant, directionOf, endpointsOf, gaps, portLabel, typeOf, type Endpoint } from './ports';
-import { carriesChannels, carriesFrames, carriesLevels } from './protocols';
+import { carriesChannels, carriesFrames, carriesLevels } from '../../core/protocols';
 import { rename, renameProblem } from './rename';
 import { signalRequirements } from './requirements';
 import { busByName, list, messageById, plural, roleOf, signalById } from './routing';

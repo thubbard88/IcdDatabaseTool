@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { addWord, addedWord, rateFor, wordNote, wordProblems, wordsWith } from '../../lib/addWord';
-import { addressWords } from '../../lib/protocols';
-import type { ScheduleRule } from '../../lib/protocols';
+import { addressWords } from '../../../core/protocols';
+import type { ScheduleRule } from '../../../core/protocols';
 import { list, messageById, publishersOf, realizationsOn, signalById } from '../../lib/routing';
 import { calledWithSource } from '../../lib/sources';
 import { useProject } from '../../model/store';

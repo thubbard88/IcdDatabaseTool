@@ -1,7 +1,7 @@
 import type { Bus, CodeField, CodeRange, Frame, Layout, LayoutField, Project, Signal } from '../../core/model/types';
 import { payloadLimit } from './framing';
 import { codeEntries, codeSpan, rangeOfCodes, representable, UNIT } from './onWire';
-import { payloadProblem, payloadRule, valueOf } from './protocols';
+import { payloadProblem, payloadRule, valueOf } from '../../core/protocols';
 import { signalById } from './routing';
 
 export { codeSpan, payloadLimit, rangeOfCodes, representable };

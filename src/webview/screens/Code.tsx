@@ -8,7 +8,7 @@ import { SimulinkExport } from '../components/SimulinkExport';
 import { useArrival } from '../components/useArrival';
 import { WireCodecs } from '../components/WireCodecs';
 import { HINTS } from '../lib/hints';
-import { carriesChannels } from '../lib/protocols';
+import { carriesChannels } from '../../core/protocols';
 import { Go, showRecord } from '../lib/router';
 import { busByName, messageById } from '../lib/routing';
 import { isShared, publishedBy } from '../lib/sources';

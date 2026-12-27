@@ -1,6 +1,6 @@
 import type { AnalogChannel, AnalogEnd, AnalogFilter, AnalogReceiverEnd, AnalogSourceEnd, Basis, Bus, Message, Project, Realization, Signal } from '../../core/model/types';
 import { channelsOf, NOISE_PEAK_TO_PEAK } from './analogPolicy';
-import { carriesChannels } from './protocols';
+import { carriesChannels } from '../../core/protocols';
 import { busByName, messageById, signalById } from './routing';
 
 /**

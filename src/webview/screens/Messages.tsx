@@ -36,8 +36,8 @@ import { MessageTools, type SharedAs } from '../components/logical/MessageTools'
 import { pendingOf } from '../lib/shared';
 import { ChannelTable } from '../components/analog/ChannelTable';
 import { frameWord, frameLabel, frameSignals, layoutSignals, rateNote, realizationTitle } from '../lib/frames';
-import { addressWords, carriesChannels, payloadRule, screenOf, valueOf } from '../lib/protocols';
-import { capital } from '../lib/protocols/read';
+import { addressWords, carriesChannels, payloadRule, screenOf, valueOf } from '../../core/protocols';
+import { capital } from '../../core/protocols/read';
 import { useInstances } from '../model/instances';
 import { useView } from '../lib/useView';
 import { useProject } from '../model/store';

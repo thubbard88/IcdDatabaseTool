@@ -5,7 +5,7 @@ import type { Outcome, ReceiverDelay } from './endToEndDelay';
 import { frameSignals } from './frames';
 import { invalidInput, limitFaults } from './inputFaults';
 import { joins } from './ports';
-import { carriesChannels, withBusTypes } from './protocols';
+import { carriesChannels, withBusTypes } from '../../core/protocols';
 import { busByName, deviceById, plural } from './routing';
 import { sourceOf } from './sources';
 import { timingPaths, untimed, type TimingPath } from './timing';

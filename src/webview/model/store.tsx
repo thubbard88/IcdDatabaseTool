@@ -14,7 +14,7 @@ import { NUMBERS } from '../lib/newNumbers';
 import { LOOK_IN, NOT_DONE, onlyWrittenDown, onTopOf, overServer, UNSURE, withoutUsed, withWrittenDown } from '../lib/lasting';
 import { changedText, holdsAllText, lostHistoryText } from '../lib/storedWords';
 import { cleanName, markChanges, withMarks } from '../lib/people';
-import { setBusTypes, withBusTypes } from '../lib/protocols';
+import { setBusTypes, withBusTypes } from '../../core/protocols';
 import { ask } from '../lib/askedActions';
 import { presentIds } from '../lib/usedIds';
 import { exportsWait } from '../lib/saveFile';

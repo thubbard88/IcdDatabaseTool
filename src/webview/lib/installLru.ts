@@ -9,7 +9,7 @@ import { addressProblem, addressTwins, frameAddress, parseAddress } from './fram
 import { unstage, wireProblem, withStaged, type InputAt, type StagedEdit } from './guided/hardware';
 import { asBus, encodingProtocols } from './eligibility';
 import { wirePort } from './interfaces';
-import { busProtocols, defaultsOf, valueOf } from './protocols';
+import { busProtocols, defaultsOf, valueOf } from '../../core/protocols';
 import { newPortOf } from './newPort';
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState } from './guided/steps';
@@ -22,7 +22,7 @@ import { definitionRevision, deviceName, inputsOf, interfaceRevision, messageLab
 import { endpointsOf, transmittersOn } from './ports';
 import { setStrapped, sharesName, sourceLabel } from './instances/installed';
 import { arrivalAt, sourceText, triedOut, wiresFor, type Arrival, type WireOffer } from './routeCause';
-import { addressWords, carriesFrames, portFits } from './protocols';
+import { addressWords, carriesFrames, portFits } from '../../core/protocols';
 import { list } from './routing';
 import { draftId, usedIds } from './usedIds';
 import { withoutUnavailable } from './subscribeGuard';

@@ -3,7 +3,7 @@ import { definitionAt, definitionState, encodingProtocols, type Missing } from '
 import type { DefinitionRevision, Encoding, InstanceDesign, InterfaceOutput, InterfaceRevision } from '../instances/types';
 import { portsFor } from '../instances/interfaceEdit';
 import { definitionRevision } from '../instances/values';
-import { carriesFrames } from '../protocols';
+import { carriesFrames } from '../../../core/protocols';
 
 /** What a description sends, by port, and whether each message of it is completely defined. No bus is needed for any of it. */
 

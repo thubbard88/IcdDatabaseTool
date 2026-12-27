@@ -8,7 +8,7 @@ import { availability, type Reason } from './eligibility';
 import { busByName, deviceById, realizationsOf } from './lookup';
 import { once } from './once';
 import { endpointsOf, listenersOn } from './ports';
-import { withBusTypes } from './protocols';
+import { withBusTypes } from '../../core/protocols';
 import { subscriptionOf } from './sources';
 import { signalVariables } from './discreteVariables';
 

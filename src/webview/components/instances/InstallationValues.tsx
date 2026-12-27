@@ -5,7 +5,7 @@ import { setValue } from '../../lib/instances/installations';
 import type { Setting } from '../../lib/instances/types';
 import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, messageOf, setHere } from '../../lib/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
-import { addressWords } from '../../lib/protocols';
+import { addressWords } from '../../../core/protocols';
 import { list } from '../../lib/routing';
 import '../frame/frameSettings.css';
 import { Problems } from './Revisions';

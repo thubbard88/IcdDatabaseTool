@@ -1,6 +1,6 @@
 import type { Bus } from '../../../core/model/types';
 import { asBus } from '../eligibility';
-import { addressProblem, addressWords, valueOf } from '../protocols';
+import { addressProblem, addressWords, valueOf } from '../../../core/protocols';
 import { acceptsMessage } from '../expected/source';
 import { edit } from './edit';
 import { isOnItsBus } from './inputPorts';

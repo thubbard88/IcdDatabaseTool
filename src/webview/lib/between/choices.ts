@@ -6,7 +6,7 @@ import { acceptsDefinition } from '../expected/source';
 import { keptDesign } from '../../../storage/records';
 import { sentUnder, strapOf } from '../expected/strapped';
 import { usesInstances } from '../instances/shown';
-import { carriesFrames, packingStyle } from '../protocols';
+import { carriesFrames, packingStyle } from '../../../core/protocols';
 import { describedBy, packingFor, portFor, type Way } from './plan';
 
 /** The address of the form on a page of its own, below Messages. No message ID has a colon in it. */

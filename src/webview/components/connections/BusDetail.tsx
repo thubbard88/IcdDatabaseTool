@@ -19,7 +19,7 @@ import { busTypeOf, draftForUnknown, draftOfType } from '../../lib/busTypes';
 import { isDbcBus } from '../../lib/dbc/export';
 import { HINTS, settingHint } from '../../lib/hints';
 import { membersOf } from '../../lib/instances/families';
-import { carriesChannels, isKnownProtocol, singleTransmitter } from '../../lib/protocols';
+import { carriesChannels, isKnownProtocol, singleTransmitter } from '../../../core/protocols';
 import { rename } from '../../lib/rename';
 import { cameBack, Go, select, showRecord, type Target } from '../../lib/router';
 import { scheduleOf } from '../../lib/schedule';

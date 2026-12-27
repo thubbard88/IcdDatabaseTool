@@ -2,7 +2,7 @@ import type { Bus, CodeField, Frame, Layout, LayoutField, Signal } from '../../.
 import { sameBits, wireBits } from '../dbc/bits';
 import { position } from '../layout';
 import { byteOrderOf, codeSpan, frameAddress, frameName, isNumeric, layoutSignals, placeOf, rangeOfCodes, wordOn, type ByteOrder } from '../onWire';
-import { addressesClash, addressWords, carriesLevels, packingStyle, payloadRule, valueOf, wholeWords } from '../protocols';
+import { addressesClash, addressWords, carriesLevels, packingStyle, payloadRule, valueOf, wholeWords } from '../../../core/protocols';
 import { ssmRows } from './ssm';
 
 /**

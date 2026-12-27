@@ -5,7 +5,7 @@ import { routeChanges } from '../interfaces';
 import type { InstanceDesign } from '../instances/types';
 import { upgradeWith, type Picks } from '../instances/upgrade';
 import { definitionRevision, deviceName, messageLabel } from '../instances/values';
-import { carriesChannels, withBusTypes } from '../protocols';
+import { carriesChannels, withBusTypes } from '../../../core/protocols';
 import { once } from '../once';
 import { delayChanges, headerChanges, requirementChanges, type DelayChange, type RequirementChanges } from '../replaceLru';
 import { list } from '../routing';

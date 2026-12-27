@@ -4,15 +4,15 @@ import { channelsOf } from './analogPolicy';
 import { setFrame } from './designEdits';
 import { rateEnough } from './endToEndDelay';
 import { frameAddress, frameLabel, layoutSignals, wordOn } from './onWire';
-import { addressChange, addressesClash, addressProblem as problemOn, addressWords, carriesChannels, carriesFrames, frameId, payloadRule, scheduleRule, valueOf, type ScheduleId } from './protocols';
-import { extendedBus } from './protocols/can';
-import { numberAddress } from './protocols/read';
+import { addressChange, addressesClash, addressProblem as problemOn, addressWords, carriesChannels, carriesFrames, frameId, payloadRule, scheduleRule, valueOf, type ScheduleId } from '../../core/protocols';
+import { extendedBus } from '../../core/protocols/can';
+import { numberAddress } from '../../core/protocols/read';
 import { busByName, list, messageById, signalById } from './routing';
 
 export { codeEntries, frameAddress, frameLabel, frameName, layoutSignals, placeOf, wordOn } from './onWire';
-export { parseLabel } from './protocols/arinc429';
-export { MAX_STANDARD_ID } from './protocols/can';
-export { parseAddress } from './protocols/read';
+export { parseLabel } from '../../core/protocols/arinc429';
+export { MAX_STANDARD_ID } from '../../core/protocols/can';
+export { parseAddress } from '../../core/protocols/read';
 
 /** What a frame carries, what it is called and how it is addressed. */
 

@@ -1,13 +1,13 @@
 import type { Bus, BusType, BusTypeSetting, Project } from '../../core/model/types';
-import { builtInProtocols, defaultsOf, isKnownProtocol, kindText, valueOf, withBusTypes } from './protocols';
-import { framingGaps, isNotSet, LOAD_LIMIT, settingText, stereotypeOf } from './protocols/custom';
-import { parseAddress, parseBitRate, parsePercent, rateText } from './protocols/read';
+import { builtInProtocols, defaultsOf, isKnownProtocol, kindText, valueOf, withBusTypes } from '../../core/protocols';
+import { framingGaps, isNotSet, LOAD_LIMIT, settingText, stereotypeOf } from '../../core/protocols/custom';
+import { parseAddress, parseBitRate, parsePercent, rateText } from '../../core/protocols/read';
 import { plural } from './routing';
 import { typedProblem } from './typedSetting';
 
 /** Bus types a project defines itself: the form for one, and adding, changing and deleting them. All functions return a new project. */
 
-export { isNotSet, STEREOTYPES, stereotypeOf } from './protocols/custom';
+export { isNotSet, STEREOTYPES, stereotypeOf } from '../../core/protocols/custom';
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 export const busTypeOf = (p: Project, name: string): BusType | undefined => (p.busTypes ?? []).find((t) => t.name === name);

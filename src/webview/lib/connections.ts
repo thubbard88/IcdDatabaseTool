@@ -5,7 +5,7 @@ import type { InterfaceInput, Records } from './instances/types';
 import { deviceById, devicesWith, realizationsOf, roleOf } from './lookup';
 import { once } from './once';
 import { endpointsOf, fitting, joins, listenersOn, sendersOn, type Endpoint } from './ports';
-import { busTypesInUse } from './protocols';
+import { busTypesInUse } from '../../core/protocols';
 import { verdictIn } from './expected/source';
 
 /**

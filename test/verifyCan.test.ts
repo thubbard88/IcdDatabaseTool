@@ -3,8 +3,8 @@ import { busBounds, responseTime, type PeriodicFrame } from '../src/webview/lib/
 import { busLoad } from '../src/webview/lib/busLoad';
 import { runChecks } from '../src/webview/lib/checks';
 import { busCycleMs } from '../src/webview/lib/timing';
-import { classicBits as productionBits } from '../src/webview/lib/protocols/can';
-import { fdBits as productionFd } from '../src/webview/lib/protocols/canFd';
+import { classicBits as productionBits } from '../src/core/protocols/can';
+import { fdBits as productionFd } from '../src/core/protocols/canFd';
 import { sampleProject } from '../src/webview/model/sample';
 import { addBus, setBusSetting } from '../src/webview/lib/busEdit';
 import type { Bus, Frame, Project } from '../src/core/model/types';

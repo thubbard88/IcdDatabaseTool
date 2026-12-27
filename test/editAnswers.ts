@@ -15,7 +15,7 @@ import { editSignal, formOf, replaceSignal } from '../src/webview/lib/editSignal
 import { candidateOf as withFix } from '../src/webview/lib/fixLatency';
 import { draftOf, editFrame } from '../src/webview/lib/frameSettings';
 import { setFrameAddress } from '../src/webview/lib/frames';
-import { withBusTypes } from '../src/webview/lib/protocols';
+import { withBusTypes } from '../src/core/protocols';
 import { remove } from '../src/webview/lib/removeRealization';
 import { rename } from '../src/webview/lib/rename';
 import { connectionsOf, newReplacement, replaced, withType } from '../src/webview/lib/replaceLru';

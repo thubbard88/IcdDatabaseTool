@@ -3,8 +3,8 @@ import { addBus, attachDevice, busNameProblem, portProblem } from './busEdit';
 import { applyEdit, editProblem, wireProblem } from './guided/hardware';
 import { newPortOf } from './newPort';
 import { directionOf, endpointsOf, portLabel, sends, wiringFaults, type Endpoint } from './ports';
-import { carriesFrames, defaultsOf, portFits, valueOf, withSetting } from './protocols';
-import { rateText } from './protocols/read';
+import { carriesFrames, defaultsOf, portFits, valueOf, withSetting } from '../../core/protocols';
+import { rateText } from '../../core/protocols/read';
 import { busByName, deviceById, list } from './routing';
 
 /**

@@ -5,7 +5,7 @@ import { busIdent, comment, frameCodeName, headerWithParts, type CodegenEnum, ty
 import type { CodeLanguage } from './codeTemplates';
 import type { DefinitionRevision, Encoding, EncodingFrame, MessageDefinition } from './instances/types';
 import { setHere } from './instances/values';
-import { withBusTypes } from './protocols';
+import { withBusTypes } from '../../core/protocols';
 
 /**
  * Payload structs that installations share: one header for each definition revision and encoding, with what is the same

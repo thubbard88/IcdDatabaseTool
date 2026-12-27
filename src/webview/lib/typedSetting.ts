@@ -1,8 +1,8 @@
 import type { Project } from '../../core/model/types';
 import { setBusSetting } from './busEdit';
-import { defaultsOf, settingProblem, valueOf } from './protocols';
-import { askUnit, lostUnit } from './protocols/read';
-import type { BusView } from './protocols/types';
+import { defaultsOf, settingProblem, valueOf } from '../../core/protocols';
+import { askUnit, lostUnit } from '../../core/protocols/read';
+import type { BusView } from '../../core/protocols/types';
 
 /** A speed that somebody types, for a bus. What a file holds is read as before: this is only for typing. */
 

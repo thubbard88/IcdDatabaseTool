@@ -11,7 +11,7 @@ import { deliveriesOf as signalRows, type ValueRow } from './delivered';
 import type { ReceiverDelay } from './endToEndDelay';
 import type { Target } from './router';
 import { frameAddress, frameName } from './frames';
-import { addressWords } from './protocols';
+import { addressWords } from '../../core/protocols';
 import { lostPathsTo, type LostPath } from './lostPaths';
 import { publishersOf, subscribersOf } from './routing';
 import { analogOf, deliveriesOf } from './shared';

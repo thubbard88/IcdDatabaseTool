@@ -1,6 +1,6 @@
 import { frameName } from '../frames';
 import { byPriority } from '../frameSettings';
-import { addressWords, payloadRule, valueOf } from '../protocols';
+import { addressWords, payloadRule, valueOf } from '../../../core/protocols';
 import { addressIsLabel, sampleOf, type FrameText } from './sharedEdit';
 import type { Encoding, InstanceDesign } from './types';
 

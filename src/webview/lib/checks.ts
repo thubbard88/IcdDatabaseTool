@@ -25,7 +25,7 @@ import { explainIssue, wiringProblems } from './interfaces';
 import { overlaps } from './layout';
 import { devicesWith, messagesAt, messagesWith } from './lookup';
 import { portLabel, transmitterConflicts } from './ports';
-import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes, type ScheduleId } from './protocols';
+import { addressProblem, addressWords, delayRule, payloadLimit, screenOf, valueOf, withBusTypes, type ScheduleId } from '../../core/protocols';
 import type { Target } from './router';
 import { duplicatePinNames, portsWithoutPins } from './pins';
 import { unavailableSubscriptions } from './eligibility';

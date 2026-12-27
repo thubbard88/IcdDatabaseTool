@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { ScreenId } from '../lib/checks';
-import { carriesChannels } from '../lib/protocols';
+import { carriesChannels } from '../../core/protocols';
 import { beginDraft } from '../lib/addSignalSession';
 import { guideAt, openGuides, useDrafts } from '../lib/guided';
 import { Go, navigate, type Route, type Show } from '../lib/router';
