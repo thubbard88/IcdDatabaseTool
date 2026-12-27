@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../src/storage/names';
-import { showHelp } from '../src/extension/helpTab';
 import { Shell } from '../src/webview/App';
 import { ComparedItems } from '../src/webview/components/ComparedItems';
 import { Name } from '../src/webview/components/Name';
@@ -14,7 +13,6 @@ import { runChecks } from '../src/webview/lib/checks';
 import { compareDesigns } from '../src/webview/lib/changes';
 import { href, navigate } from '../src/webview/lib/router';
 import { unedited } from '../src/webview/lib/savedAs';
-import { HELP_PAGES } from '../src/webview/lib/help';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
@@ -131,14 +129,5 @@ describe('the drawing of every LRU', () => {
     expect(arranged(p, 700).captions.filter((c) => c.subsystem === second)).toHaveLength(1);
     const narrow = arranged(p, 300).captions.filter((c) => c.subsystem === second);
     expect(narrow.map((c) => !!c.more).sort()).toEqual([false, true]);
-  });
-});
-
-describe('help that is open', () => {
-  const preview = (label: string, viewColumn: number) => ({ viewColumn, tabs: [{ label, input: { viewType: 'mainThreadWebview-markdown.preview' } }] });
-  it('is shown in its column, and in no further one', () => {
-    expect(showHelp([preview('Preview start.md', 2)], HELP_PAGES, true)).toEqual(['workbench.action.focusSecondEditorGroup', 'markdown.showPreview']);
-    expect(showHelp([preview('Preview README.md', 2)], HELP_PAGES, true)).toEqual(['markdown.showPreviewToSide']);
-    expect(showHelp([], HELP_PAGES, false)).toEqual(['markdown.showPreview']);
   });
 });

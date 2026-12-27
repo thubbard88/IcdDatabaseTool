@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import type { Handover, ToHost, ToWebview } from '../storage/messages';
 import { fromText } from '../webview/lib/delta';
-import { showHelp } from './helpTab';
+import { helpPlan } from './helpTab';
 import { markRun, type Mark } from './alive';
 import { JsonRepository } from '../storage/jsonRepository';
 import { watchPattern } from '../storage/layout';
@@ -233,8 +233,16 @@ export function activate(context: vscode.ExtensionContext): void {
   const openHelp = async (page: HelpPage) => {
     try {
       const uri = vscode.Uri.joinPath(context.extensionUri, 'docs', 'help', page);
-      // The page is for the last one: what stands before it only moves the focus.
-      for (const command of showHelp(vscode.window.tabGroups.all, HELP_PAGES, !!panel)) await vscode.commands.executeCommand(command, uri);
+      const plan = helpPlan(vscode.window.tabGroups.all, HELP_PAGES);
+      if (plan.close.length) await vscode.window.tabGroups.close(plan.close);
+      if (plan.first) {
+        const { column, command } = plan.first;
+        await vscode.commands.executeCommand(command);
+        // The extensions hear of the new focus a little later, and the Markdown extension goes by what it has heard.
+        const heard = () => vscode.window.tabGroups.activeTabGroup.viewColumn === column && (vscode.window.activeTextEditor?.viewColumn ?? column) === column;
+        for (let i = 0; i < 40 && !heard(); i++) await new Promise((r) => setTimeout(r, 25));
+      }
+      await vscode.commands.executeCommand(plan.show, uri);
     } catch (e) {
       complain(e);
     }
