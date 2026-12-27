@@ -54,6 +54,7 @@ async function opened(path = '/a', keep?: EditKeeper) {
     save: (version: number, project: Project, on = base) => h.receive({ type: 'save', session, version, base: on, project }),
   };
 }
+const UNSAVED = 'There are unsaved changes.';
 
 describe('choosing another project while a save is under way', () => {
   it('stores nothing in the other one, and does not tell it of the save', async () => {
@@ -87,6 +88,35 @@ describe('choosing a project that a window left edits of', () => {
     void h;
     posts = [];
   });
+  const QUESTION = /were not saved/;
+
+  it('does not lose an edit made while it is asked about them', async () => {
+    const { h, draft } = await opened('/a', keeper());
+    const mine = described('mine')(START);
+    answer = async (m) => {
+      if (m === UNSAVED) return undefined;
+      if (!asked.includes(UNSAVED)) await draft(1, mine);
+      return 'Restore';
+    };
+    expect(await h.switchTo(at('/b'))).toBe(false);
+    expect(asked[0]).toMatch(QUESTION);
+    expect(asked).toContain(UNSAVED);
+    expect([h.location, h.unsaved, texts(h.shown?.project)]).toEqual([at('/a'), true, ['mine', 'was']]);
+    // The others are still there to be asked about.
+    expect(await keeper().find(at('/b'))).toHaveLength(1);
+  });
+
+  it('still knows of edits that were given up, when the project they are of is chosen again', async () => {
+    const { h, draft } = await opened('/a', keeper());
+    await draft(1, described('mine')(START));
+    let back: Promise<boolean> | undefined;
+    answer = (m) => { if (m === UNSAVED) return 'Discard'; back = h.switchTo(at('/a')); return 'Restore'; };
+    expect(await h.switchTo(at('/b'))).toBe(false);
+    expect(await back).toBe(true);
+    // The page never left, and shows them as unsaved.
+    expect([h.location, h.unsaved, texts(h.shown?.project)]).toEqual([at('/a'), true, ['mine', 'was']]);
+  });
+
   it('puts them back in the project they are of', async () => {
     const { h } = await opened('/a', keeper());
     answer = () => 'Restore';

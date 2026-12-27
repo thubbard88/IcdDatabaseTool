@@ -279,10 +279,11 @@ export class KeptEdits {
 
   private storedOf = (text: string) => { const { stored } = JSON.parse(text) as Written; return stored && path.basename(stored); };
 
-  /** These are now the edits of this window: say so with `hold` right after. False when another one was first. */
-  async adopt(f: Found): Promise<boolean> {
+  /** These are now the edits of this window: say so with `hold` right after. False when another one was first, or when `still` says no: nothing is waited for between that and taking them. */
+  async adopt(f: Found, still = () => true): Promise<boolean> {
     // A write that is under way would take them for its own.
     await this.flush();
+    if (!still()) return false;
     const { at, base, stored } = f.edits!;
     const key = keyOf(at);
     const file = path.join(this.dir, this.name(key));

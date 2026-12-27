@@ -284,6 +284,9 @@ export class SessionHost {
     let stored: Stored | undefined;
     /** Given up by the user, but kept until the other project is open. */
     let dropped: Draft | undefined;
+    /** Edits of the other project that a window left, to be put back there. */
+    let back: Draft | undefined;
+    const unsaved = () => !!this.pending && this.pending !== dropped;
     const read = async () => {
       const repository = to ? this.open(to) : undefined;
       s = this.session(to, repository);
@@ -295,8 +298,14 @@ export class SessionHost {
       await read();
       for (;;) {
         if (overtaken()) return false;
-        const draft: Draft | undefined = this.pending;
-        if (!draft || draft === dropped) break;
+        if (!unsaved()) {
+          // The project on screen can still be edited while this is asked. Then it is asked about those edits first.
+          back = this.keeper && await askAboutLeft(this.keeper, this.ui, s!, stored, () => overtaken() || unsaved());
+          if (back || (!overtaken() && !unsaved())) break;
+          if (!overtaken()) await read();
+          continue;
+        }
+        const draft = this.pending!;
         const from = draft.session;
         if (!from.repository && s!.repository) {
           // Stored there already: the answer to an earlier save was lost on the way.
@@ -330,9 +339,7 @@ export class SessionHost {
       if (!overtaken()) this.ui.error(`${to ? labelOf(to) : 'The sample'} was not opened, and has not been changed. ${(e as Error).message}`);
       return false;
     }
-    this.edits.become(movedOn);
-    await this.askAboutLeft(s!, stored, overtaken);
-    if (overtaken()) return false;
+    this.edits.become((h) => (back ? waiting(movedOn(h), back) : movedOn(h)));
     this.activate(s!, stored);
     return true;
   }

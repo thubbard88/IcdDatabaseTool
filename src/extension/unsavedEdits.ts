@@ -8,8 +8,8 @@ export interface EditKeeper {
   hold(current: () => Unsaved | undefined): void;
   any(at: Location | undefined): Promise<boolean>;
   find(at: Location | undefined): Promise<Found[]>;
-  /** False when another window took them first. */
-  adopt(f: Found): Promise<boolean>;
+  /** False when another window took them first, or they are not wanted any more once it comes to that: `still`. */
+  adopt(f: Found, still?: () => boolean): Promise<boolean>;
   drop(f: Found): Promise<void>;
 }
 
