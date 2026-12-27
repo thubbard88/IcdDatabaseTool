@@ -40,22 +40,23 @@ Issue #389. The page and its host each hold a part of an open project, and talk 
 
 The page sends one save at a time: `save` with `version`, `base` and what differs from the project stored as `base` (a *change set*, see below). Commit and release are a save with `act`. They are never an edit, so until they are stored only the edits are held. What is taken back while it is being saved is told to the host as an edit, as it is one once the save is done.
 
-Edits can also be stored without the page: **Save** in the question before another project opens, or after closing. That waits for the save of the page, and a save of the page waits for it. The page is told with `saved` and `alone`. What the page says before it has heard of that rests on the revision before, and the host puts it on the new one (`overDone`).
+Edits can also be stored without the page: **Save** in the question before another project opens, or after closing. That waits for the save of the page, and a save of the page waits for it. Each `saved` has a number, `no`, and the page says with each draft and save which one it has `heard` last: a page that rests on the revision from before that save does so on purpose then, as when others went back to it. The page is told with `saved` and `alone`. What the page says before it has heard of that rests on the revision before, and the host puts it on the new one (`overDone`).
 
 | Outcome | Message | Page | Host |
 |---|---|---|---|
 | Stored | `saved` | What was sent is `saved` now. Later edits stay on top of it | Gives up the draft up to that version, and puts a later one on the new revision |
-| Others stored first | `conflict` with what is stored. When the watch has told of another version meanwhile, it is read again, so that the later one comes last | Puts both together, or asks. It is not saved | Keeps the draft. The watch does not tell of the same version again |
+| Stored on top of what others had stored | `saved` with `onTop`: what differs between what the page sent and what is stored, the notes, and who stored what | First what was sent is `saved`, under the name that the host gave it. Then the rest comes in as from outside. Without later edits there is nothing to undo. Later ones are put together with it, and Undo goes back to what is stored. Where they clash with it, it asks | Knows what was sent under that name (`sent-…`), as it is stored under no revision. A later draft rests on it |
+| Others stored first, and a person has to look: both changed the same, the two do not fit together, or it is a commit, a release or a decision | `conflict` with what is stored, and `why` where there is nothing to choose. When the watch has told of another version meanwhile, it is read again, so that the later one comes last | Puts both together, or asks. It is not saved | Keeps the draft. The watch does not tell of the same version again |
 | The files are gone | `conflict` without a project | Keeps the edits. Save stores them anew | Keeps the draft |
 | Not stored | `saveFailed` | Keeps the edits, says why | Keeps the draft |
-| Not known | `saveFailed`, for a commit or a release with `unsure` | Keeps the edits. Never says that it was stored, and of a commit or release not that it was not | Keeps the draft. If it was stored, the watch or the next save brings it, and it is found to hold the edits already |
+| Not known | `saveFailed`, for a commit or a release with `unsure` | Keeps the edits. Never says that it was stored, and of a commit or release not that it was not | Keeps the draft. If it was stored, the watch or the next save brings it, and it is found to hold the edits already, also a new record that got another ID there |
 
 ## What must always hold
 
 1. Edits are given up only when storage has confirmed them, when a person chose so, or when the page took them back.
 2. Nothing is called saved that storage has not confirmed.
 3. A message about one session changes nothing in another. A save never goes to another place than the one its session belongs to.
-4. A save is held against the revision its edits were made on, never against a newer one that nobody has put them together with. The one exception are approvals and releases by others in a governed project, which touch no edit.
+4. A save is held against the revision its edits were made on, never against a newer one that nobody has put them together with. Edits are put together with it by `together` (`core/together.ts`) while storage is asked, and only where nobody has to be asked. Approvals and releases by others in a governed project touch no edit. A commit, a release and a decision hold for the very project that was seen, so nothing is put under them.
 5. A commit or a release that is not confirmed is held nowhere, a crash included.
 6. A project is left only after its edits were dealt with, and after the new one could be read.
 7. What differs is only put on the version that it was made from. When it does not fit, nothing of it is used.
@@ -85,8 +86,9 @@ Who changed what is not in a set, and its sum does not count it: the host makes 
 | Message | Another session | Twice, or late |
 |---|---|---|
 | `draft` | A set is put on what was stored in that session. Without edits, or with none that were not asked about: dropped. Later ones join those that are still held, or are kept on disk, and it is said in one line that they are kept. It is asked about them when the project is opened again | The one with the higher version counts, and one that is behind is dropped. One that says "nothing unsaved" takes away only drafts up to its version |
-| `save` | `saveFailed`, nothing is written. Its edits are kept as those of a `draft` are | The second is held against what the first stored: `conflict`. The page waits for no answer then and drops it |
-| `wanted` | Dropped | Counts only for the save that is waited for, or when no whole draft of that version was sent since |
+| `save` | `saveFailed`, nothing is written. Its edits are kept as those of a `draft` are | The second is put on top of what the first stored, which holds it already. The page waits for no answer then and drops it |
+| `wanted` to the page | Dropped | Counts only for the save that is waited for, or when no whole draft of that version was sent since |
+| `wanted` to the host | Dropped | Answered with the last `saved` and the whole project, when that is about this version |
 | `govern`, `question` | Answered with the reason | Carried out again. The server holds an act against the revision |
 | `place` | Dropped | The later one counts |
 | `project` (load) | Taken when its session is newer, dropped when it is older | There is one for each session |
@@ -126,6 +128,8 @@ Two things stay apart, as they mean different things. A start of the page is ove
 
 `test/playedWorkbench.tsx` plays the page and its host together, by dice from a fixed seed: edits, Undo, saves, commits, other projects, closing, crashes, changes by others, refusals, answers that come late or never. `test/editsSurvive.test.tsx` plays sixty courses, and others with `ICD_COURSES=1-10000`. In most courses some sets are damaged on their way, in each part that is looked at, and drafts come once more later. Each time the host has to hold what the page had, or to ask. At the end of each, every edit is stored, on the page, among the kept edits, or given up by the person. Acts of the server of a governed project are not played there.
 
+`test/playedTogether.tsx` plays two people at one place, each with a page and a host, and storage with a `change` of its own or without. In the end both pages, both hosts and the storage hold the same project, with every edit that nobody wrote over on purpose. `test/twoPlayed.test.tsx` plays forty courses of it, and `test/twoEdits.test.tsx` each kind of pair of edits, both ways round.
+
 ## Where change sets go (issue #388)
 
-From page to host they are there: `handOver.ts`, `handedOver` in `openProject.ts`, and the messages. From host to page, and to storage, the whole project still goes. For that `confirmed` in `workingCopy.ts` changes, the message `saved`, and `Storing` in `storing.ts` with the interface of storage. Who owns what, and what must hold, stays. How it is to be done: [change-sets.md](change-sets.md).
+From page to host they are there: `handOver.ts`, `handedOver` in `openProject.ts`, and the messages. From host to page they go in `saved` when others had stored (`onTopOf` in `outcome.ts`, `putTogether` in `handOver.ts`). One that does not fit is not used, the save goes on waiting, and the page says `wanted`. In `project` and `conflict`, and to storage, the whole project still goes. Who owns what, and what must hold, stays. How it is to be done: [change-sets.md](change-sets.md).

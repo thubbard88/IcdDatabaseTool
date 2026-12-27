@@ -45,6 +45,9 @@ const namesOf = (device: string) => pathRows(store.project, device).map((r) => r
 const cell = (i: number) => screen.getByRole('grid').querySelectorAll<HTMLElement>('tbody tr[data-row] [data-col="fsw"]')[i];
 const paste = (on: Element, text: string) => act(() => { fireEvent.paste(on, { clipboardData: { getData: () => text } }); });
 
+/** What was pasted onto cells is shown before it is written (issue 411). */
+const applyPaste = () => act(() => { fireEvent.click(screen.getByRole('button', { name: /^Paste into/ })); });
+
 describe('Name by a pattern', () => {
   it('names every listed path, with type and unit, in two clicks and one pattern', () => {
     const device = lru();
@@ -97,10 +100,45 @@ describe('the grid', () => {
     open(unnamed(), device);
     act(() => cell(0).focus());
     paste(cell(0), 'alpha\nbravo\ncharlie\n');
+    // Valid names for empty cells need no look first.
+    expect(screen.queryByRole('region', { name: 'Preview of the change' })).toBeNull();
+    expect(document.activeElement).toBe(cell(0));
     expect(namesOf(device)).toEqual(expect.arrayContaining(['alpha', 'bravo', 'charlie']));
     expect(store.project.mappings).toHaveLength(3);
+    expect(store.edits).toBe(1);
     act(() => { store.undo(); });
     expect(store.project.mappings).toHaveLength(0);
+  });
+
+  it('shows a paste that replaces a name before it is written, and Cancel leaves the names and the cell with the keyboard (issue 411)', async () => {
+    const device = lru();
+    open(unnamed(), device);
+    paste(cell(2), 'old');
+    const { edits } = store;
+    act(() => cell(1).focus());
+    paste(cell(1), 'alpha\nbravo');
+    const shown = within(screen.getByRole('region', { name: 'Preview of the change' }));
+    expect(document.activeElement?.textContent).toBe('Preview: 2 rows');
+    expect(shown.getByRole('cell', { name: 'alpha' })).toBeTruthy();
+    act(() => { fireEvent.keyDown(document.activeElement!, { key: 'Escape' }); });
+    expect(store.edits).toBe(edits);
+    await act(() => new Promise((r) => { setTimeout(r, 40); }));
+    expect(document.activeElement).toBe(cell(1));
+  });
+
+  it('asks for a look where a filter hides a row between those that are filled, and not elsewhere (issue 411)', () => {
+    const device = lru();
+    open(unnamed(), device);
+    paste(cell(1), 'old');
+    act(() => { fireEvent.click(screen.getByRole('checkbox', { name: 'Unbound only' })); });
+    const { edits } = store;
+    paste(cell(0), 'alpha\nbravo');
+    expect(document.body.textContent).toContain('1 row between them that the filters hide is left out');
+    expect(store.edits).toBe(edits);
+    applyPaste();
+    expect(namesOf(device).slice(0, 3)).toEqual(['alpha', 'old', 'bravo']);
+    paste(cell(1), 'charlie');
+    expect(store.edits).toBe(edits + 2);
   });
 
   it('goes with Tab to the next cell without a name, also from the box of a cell', () => {
@@ -325,8 +363,10 @@ describe('what Name by a pattern gives', () => {
     const count = screen.getByRole('grid').querySelectorAll('tbody tr[data-row]').length;
     const before = store.project;
     paste(cell(0), Array.from({ length: count + 3 }, (_, i) => `n${i}`).join('\n'));
+    expect(document.body.textContent).toContain('3 pasted lines without a row');
+    expect(store.project).toBe(before);
+    applyPaste();
     expect(document.body.textContent).toContain('in place of another');
-    expect(document.body.textContent).toContain('3 pasted names without a row');
     act(() => { store.undo(); });
     expect(store.project.mappings).toEqual(before.mappings);
   });

@@ -302,7 +302,7 @@ describe('others who change what is stored', () => {
     expect(stored()).toEqual(['mine', 'again']);
   });
 
-  it('during a save that comes too late: nothing of either is lost, and it is not called saved', async () => {
+  it('during a save that comes too late: both are stored, and an edit made since stays one that is not saved', async () => {
     await mount();
     edit(described('mine'));
     const slow = held();
@@ -315,8 +315,12 @@ describe('others who change what is stored', () => {
     expect(now.saving).toBe(true);
     slow.go();
     await settled();
-    expect([now.saving, now.dirty, texts(now.project), now.project.signals[2].description, stored()]).toEqual([false, true, ['mine', 'theirs'], 'later', ['was', 'theirs']]);
-    expect(now.notice).toMatch(/Nothing was saved yet\. Save again/);
+    expect([now.saving, now.dirty, texts(now.project), now.project.signals[2].description, stored()]).toEqual([false, true, ['mine', 'theirs'], 'later', ['mine', 'theirs']]);
+    expect(now.notice).toMatch(/^Saved\. .* stored changes meanwhile: 1 signal\. They are in your project now\./);
+    act(() => now.undo());
+    // One step back is what is stored, with the work of both.
+    expect([now.dirty, texts(now.project)]).toEqual([false, ['mine', 'theirs']]);
+    edit(described('later', 2));
     places['/a'].before = undefined;
     save();
     await settled();
@@ -483,4 +487,104 @@ describe('a page that starts again', () => {
     await act(async () => { await host.refresh(); });
     expect([now.dirty, now.blocked, texts(now.project), stored()]).toEqual([false, false, ['mine', 'was'], ['mine', 'was']]);
   });
+});
+
+describe('others’ work that came in before Save and does not fit', () => {
+  const signal = (id: string, words: string) => (p: Project): Project => ({ ...p, signals: [...p.signals, { id, name: '[Same]', type: 'float', description: words }] });
+  const twins = () => places['/a'].stored()!.project.signals.filter((s) => s.name === '[Same]').map((s) => s.description);
+  const QUESTION = /because the two versions do not fit together\..*Two signals are called \[Same\] now/;
+  const meet = async () => {
+    await mount();
+    edit(signal('ICD-SIG-777771', 'mine'));
+    places['/a'].put(signal('ICD-SIG-777772', 'theirs')(START));
+    act(() => places['/a'].tell());
+    await settled();
+    expect([now.project.signals.filter((s) => s.name === '[Same]').length, now.dirty]).toEqual([2, true]);
+  };
+  const press = async () => { save(); await settled(); };
+
+  it('holds the save back once, and the next one stores it', async () => {
+    await meet();
+    await press();
+    expect([now.dirty, now.saving, twins()]).toEqual([true, false, ['theirs']]);
+    expect(now.notice).toMatch(QUESTION);
+    await press();
+    expect([now.dirty, twins().sort()]).toEqual([false, ['mine', 'theirs']]);
+    // The same case is not asked about any more, whatever else comes in.
+    edit(described('more'));
+    places['/a'].put(described('others', 1)(places['/a'].stored()!.project));
+    act(() => places['/a'].tell());
+    await settled();
+    await press();
+    expect([now.dirty, texts(places['/a'].stored()!.project)]).toEqual([false, ['more', 'others']]);
+  });
+
+  it('holds a commit back once', async () => {
+    await meet();
+    const answers: string[] = [];
+    const commit = async () => { act(() => now.settle({ act: 'commit', seen: now.project, change: (p) => ({ ...p, commitDraft: 'made' }), done: (how) => answers.push(how.ok ? 'made' : how.why) })); await settled(); };
+    await commit();
+    expect([answers.length, twins()]).toEqual([1, ['theirs']]);
+    expect(answers[0]).toMatch(/^Nothing was committed\. The two versions do not fit together\. Two signals are called \[Same\] now.* commit again to store it as it is\.$/);
+    await commit();
+    expect([answers[1], twins().length]).toEqual(['made', 2]);
+  });
+
+  it('asks nothing once one of the two has another name, or the edit was taken back', async () => {
+    await meet();
+    edit((p) => ({ ...p, signals: p.signals.map((s) => (s.id === 'ICD-SIG-777771' ? { ...s, name: '[Other]' } : s)) }));
+    await press();
+    expect([now.dirty, twins()]).toEqual([false, ['theirs']]);
+  });
+
+  it('asks as well when the workbench is closed and they are saved without it, and once more never', async () => {
+    await meet();
+    answer = () => 'Save';
+    cleanup();
+    await host.closed();
+    expect(twins()).toEqual(['theirs']);
+    expect(errors.join()).toMatch(/were not saved.*Two signals are called \[Same\] now/);
+    await mount();
+    expect(now.dirty).toBe(true);
+    await press();
+    expect([now.dirty, twins().length]).toEqual([false, 2]);
+  });
+
+  it('keeps the question with edits that are put back', async () => {
+    await meet();
+    const was = kept()!;
+    expect(was.asks).toHaveLength(1);
+    cleanup();
+    left = [{ file: 'f', time: new Date(0), edits: structuredClone(was) }];
+    answer = (m) => (/Restore|were not saved|not stored|edits/i.test(m) ? 'Restore' : undefined);
+    host = makeHost();
+    await mount();
+    expect(now.dirty).toBe(true);
+    await press();
+    expect([now.notice, twins()]).toEqual([expect.stringMatching(QUESTION), ['theirs']]);
+  });
+
+  it('goes through where the two edited different things, or the same alike', async () => {
+    await mount();
+    edit(described('mine'));
+    places['/a'].put(described('theirs', 1)(START));
+    act(() => places['/a'].tell());
+    await settled();
+    await press();
+    expect([now.dirty, stored()]).toEqual([false, ['mine', 'theirs']]);
+  });
+});
+
+it('the host knows what somebody else stored on top of a save before its answer came', async () => {
+  await mount();
+  const slow = held();
+  places['/a'].after = slow.wait;
+  edit(described('mine'));
+  save();
+  await waitFor(() => expect(stored()).toEqual(['mine', 'was']));
+  places['/a'].put(described('theirs', 1)(places['/a'].stored()!.project));
+  act(() => places['/a'].tell());
+  slow.go();
+  await settled();
+  expect([texts(now.project), now.dirty, texts(host.shown?.project)]).toEqual([['mine', 'theirs'], false, ['mine', 'theirs']]);
 });

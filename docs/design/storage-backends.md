@@ -64,7 +64,7 @@ A file or folder that changed less than two seconds before it was read is always
 | What it is | One table: project as JSON, revision | A table per collection. The backend compares what it is given with what it holds and writes only the rows that differ, in one transaction | `save(changes, base)`, with the `Change` records of `src/core/diff.ts` |
 | Query with SQL (DB-02) | Only by digging in JSON | Yes | Yes |
 | Several users (DB-01) | Yes | Yes | Yes |
-| Edits by two people at once (DB-03) | The second save is refused. The workbench then combines edits that do not overlap and asks about the rest; the user saves again | The same | Can go straight through when they touch different records |
+| Edits by two people at once (DB-03) | The second save goes on top of the first when they do not overlap, with no second Save. The workbench asks about the rest | The same | The same, and it can write only the records that differ |
 | History | Inside the value | Tables of its own | Tables of its own, written a row at a time |
 | Changes outside the backend | None | None | The interface, the session, the messages to the webview and the JSON backend |
 | Work | Small | Medium: tables, mapping both ways, upgrades of the tables | Large |

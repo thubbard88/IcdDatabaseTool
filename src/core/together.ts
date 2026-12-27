@@ -1,9 +1,12 @@
 import { inWords } from './changeWords';
-import { mergeNoted, missingFrom } from './commits';
-import { tidied } from './bindings/data';
-import { diff, keyOf, pairsOf, same, valueAt, type Change, type Conflict } from './diff';
+import { mergeNoted, missingFrom, type ProjectMerge } from './commits';
+import { allTargets, BUILT_IN_TARGETS, tidied } from './bindings/data';
+import { conflictId, diff, keyOf, pairsOf, same, valueAt, type Change, type Conflict } from './diff';
 import { labelled } from './fieldWords';
+import { SPEC } from './editSignal';
+import { wrongTogether } from './instances/beside';
 import { mended, withoutDescription } from './instances/mend';
+import { asksAbout, newlyDangling } from './instances/references';
 import type { InstanceDesign } from './instances/types';
 import type { NoteKind } from './mergeNotes';
 import type { Project } from './model/types';
@@ -24,6 +27,35 @@ export type Together =
   /** Nothing may be stored. `asks` has what there is to choose, and `why` what does not fit with nothing to choose. One of the two can be empty. */
   | { asks: Conflict[]; why: string[] };
 
+/**
+ * What does not fit, with nothing to choose. Nothing is stored until a person has read it, once: they mend it, or store it as
+ * it is. Plain data, as the host keeps those that nobody has read yet with the unsaved edits.
+ */
+export interface Unfit {
+  text: string;
+  /** The records that have one name. Nothing is left to ask once one of them has another. */
+  twice?: { key: string; ids: string[] };
+  /** Something leads nowhere, or breaks a rule. Nothing is left to ask once nothing does. */
+  unfit?: true;
+}
+/** What is said with them, before each. */
+export const DOES_NOT_FIT = 'because the two versions do not fit together. Mend what is named here, or save again to store it as it is.';
+
+/** Those of the questions that still hold for the edits, `stored` being the version below them. */
+export function stillAsked(questions: readonly Unfit[] | undefined, edits: Project, stored: Project | undefined): Unfit[] {
+  if (!questions?.length) return [];
+  const now = kept(edits);
+  let names: Map<string, { ids: Set<string> }>[] | undefined;
+  const twice = ({ key, ids }: NonNullable<Unfit['twice']>) => (names ??= NAMES.map(([, , of]) => shared(of(now)))).some((x) => ids.filter((id) => x.get(key)?.ids.has(id)).length > 1);
+  let unfit: boolean | undefined;
+  const faulty = () => {
+    if (!stored) return true;
+    const [d, was] = [now, kept(stored)].map(designOfStored);
+    return newlyDangling(d, was).some(asksAbout) || wrongTogether(was, was, d, was).length > 0 || (now.committed !== kept(stored).committed && newlyDangling(now.committed, d, was, kept(stored).committed).some(asksAbout));
+  };
+  return questions.filter((q) => (q.twice ? twice(q.twice) : !q.unfit || (unfit ??= faulty())));
+}
+
 /** What each kind of note means for a save. A new kind does not compile until somebody has said it. */
 const OUTCOME: Record<NoteKind, 'asks' | 'goes through'> = {
   'new ID': 'goes through', 'new label': 'goes through', 'new code': 'goes through', 'new checksum': 'goes through',
@@ -41,16 +73,36 @@ const OUTCOME: Record<NoteKind, 'asks' | 'goes through'> = {
 
 export function together(base: Project, mine: Project, theirs: Project): Together {
   const quick = shortWay(kept(base), kept(mine), kept(theirs));
-  if (quick) return { project: opened(quick), notes: [] };
+  if (quick) return { project: opened(quick), notes: committedMeanwhile(kept(base), kept(mine), kept(theirs)) };
 
   const { merged, conflicts, notes, own } = mergeNoted(base, mine, theirs);
   if (conflicts.length) return { asks: conflicts, why: [] };
   const [was, stored, now] = [base, theirs, merged].map(kept);
   // With `caused`, only that counts: a fault that one of the versions had by itself never holds up a save.
   const told = notes.flatMap((n) => (n.caused ?? [n.text]).map((text) => ({ text, asks: OUTCOME[n.kind] === 'asks' })));
-  const why = [...told.filter((x) => x.asks).map((x) => x.text), ...oneNameTwice(own, stored, now)];
+  const why = [...told.filter((x) => x.asks).map((x) => x.text), ...oneNameTwice(own, stored, now).map((q) => q.text)];
   if (why.length) return { asks: [], why };
-  return { project: merged, notes: [...told.map((x) => x.text), ...bothEdited(was, own, stored, now)] };
+  return { project: merged, notes: [...told.map((x) => x.text), ...bothEdited(was, own, stored, now), ...committedMeanwhile(was, own, stored)] };
+}
+
+/**
+ * The same merge where the result stays on the screen as unsaved edits: `mergeProjects`, with what a save would have said or
+ * asked. The next save rests on the stored version already, so the page has to ask by itself: `asks`. `twice`: names that two
+ * records have now. `both`: records that both edited. `lost`: an edit had no place any more, and is not in it.
+ */
+export function shownTogether(base: Project, mine: Project, theirs: Project, choose: Record<string, 'local' | 'disk'> = {}): ProjectMerge & { twice: string[]; both: string[]; lost: boolean; asks: Unfit[] } {
+  const { merged, conflicts, notes, own } = mergeNoted(base, mine, theirs, choose);
+  const shown = { merged, conflicts, notes: notes.filter((n) => !n.unsaid).map((n) => n.text), lost: notes.some((n) => n.kind === 'value lost' || n.kind === 'names lost' || n.kind === 'integration lost') };
+  if (conflicts.some((c) => !choose[conflictId(c)])) return { ...shown, twice: [], both: [], asks: [] };
+  const [was, stored, now] = [base, theirs, merged].map(kept);
+  const twice = oneNameTwice(own, stored, now);
+  // What an answer to a conflict took away is what that person chose.
+  const chosen = conflicts.length > 0;
+  const unfit = notes.filter((n) => OUTCOME[n.kind] === 'asks').flatMap((n) => {
+    const mendable = n.kind === 'unfit' || n.kind === 'unfit committed';
+    return chosen && !mendable ? [] : (n.caused ?? [n.text]).map((text): Unfit => ({ text, ...(mendable ? { unfit: true } : {}) }));
+  });
+  return { ...shown, asks: [...unfit, ...twice], twice: twice.map((q) => q.text), both: [...bothEdited(was, own, stored, now, 'kept'), ...committedMeanwhile(was, own, stored)] };
 }
 
 // ---------------------------------------------------------------------------
@@ -59,7 +111,7 @@ export function together(base: Project, mine: Project, theirs: Project): Togethe
 interface Named { id: string; names: { key: string; text: string }[] }
 const named = (id: string, ...texts: (string | undefined)[]): Named => ({ id, names: texts.flatMap((text) => (text && plainName(text) ? [{ key: plainName(text), text }] : [])) });
 /** The records that people know by a name, with every name that each has. A replaced signal leaves its name to the one that takes its place. */
-const NAMES: [what: string, many: string, of: (p: StoredProject) => Named[], from: (keyof StoredProject)[]][] = [
+const NAMES: [what: string, many: string, of: (p: StoredProject) => Named[], from: (keyof StoredProject)[], how?: string][] = [
   ['signal', 'signals', (p) => p.signals.filter((x) => !x.retiredBy).map((x) => named(x.id, x.name)), ['signals']],
   ['LRU', 'LRUs', (p) => p.devices.map((x) => named(x.id, x.name)), ['devices']],
   ['bus', 'buses', (p) => p.buses.map((x) => named(x.id, x.name)), ['buses']],
@@ -71,6 +123,10 @@ const NAMES: [what: string, many: string, of: (p: StoredProject) => Named[], fro
   ['connector type', 'connector types', (p) => p.connectorTypes.map((x) => named(x.id, x.label)), ['connectorTypes']],
   ['sampling method', 'sampling methods', (p) => (p.samplingMethods ?? []).map((x) => named(x.id, x.label)), ['samplingMethods']],
   ['software endpoint', 'software endpoints', (p) => (p.targets ?? []).map((x) => named(x.id, x.name)), ['targets']],
+  // A file with names says by its key which endpoint each of them is for.
+  ['software endpoint', 'software endpoints', (p) => (p.targets ?? []).flatMap((x) => (x.key ? [{ id: x.id, names: [{ key: x.key.toLowerCase(), text: x.key }] }] : [])), ['targets'], 'have the key'],
+  ['recorder channel', 'recorder channels', channels, ['signalBindings', 'targets', 'devices']],
+  ['variable', 'variables', variables, ['signalBindings', 'mappings', 'targets', 'messages', 'definitions', 'subscriptions', 'devices']],
   ['configuration', 'configurations', (p) => (p.configurations ?? []).map((x) => named(x.id, x.name)), ['configurations']],
 ];
 /** A message as one LRU sends it is called by both, "ADC-L.AirData". Two people who let one LRU send it, or who add an LRU that is the same one, each make a record of it. */
@@ -80,6 +136,29 @@ function sentTwice(p: StoredProject): Named[] {
   return p.messages.flatMap((m) => {
     const of = owners.get(m.definition);
     return !of || m.publisher === undefined ? [] : [{ id: m.id, names: [{ key: `${m.publisher} ${of.id}`, text: `${devices.get(m.publisher) ?? m.publisher}.${of.name}` }] }];
+  });
+}
+
+/** Each name of a recorder is one channel of the recording. The signal bindings page has the same rule: `channel-twice`. */
+function channels(p: StoredProject): Named[] {
+  const recorders = new Map(allTargets(p).filter((t) => t.kind === 'observer').map((t) => [t.id, t.name]));
+  return (p.signalBindings ?? []).filter((b) => recorders.has(b.target)).map((b) => ({ id: b.id, names: [b.path, ...(b.alternates ?? [])].filter((n) => n.trim()).map((n) => ({ key: JSON.stringify([b.target, n]), text: `${n} (${recorders.get(b.target)})` })) }));
+}
+/** What an LRU receives is written into its variable, so that two values in one are a fault: `written-twice`. What it sends is only read, and two can share that. */
+function variables(p: StoredProject): Named[] {
+  const devices = new Map(p.devices.map((x) => [x.id, x.name]));
+  const targets = new Map(allTargets(p).filter((t) => t.kind !== 'observer').map((t) => [t.id, t]));
+  const carries = new Map(p.definitions.flatMap((x) => x.revisions.map((r) => [r.id, r.signalIds] as const)));
+  const sent = new Set(p.messages.flatMap((m) => (carries.get(m.definition) ?? []).map((s) => `${m.publisher} ${s}`)));
+  const [flight, simulation] = BUILT_IN_TARGETS;
+  const uses = [
+    ...p.mappings.flatMap((m) => { const id = `${m.device}/${m.signalId}/${m.subscriptionId ?? ''}`; return [{ ...m, id, target: flight.id, path: m.variable }, { ...m, id, target: simulation.id, path: m.simulation }]; }),
+    ...(p.signalBindings ?? []),
+  ];
+  return uses.flatMap((b) => {
+    const t = targets.get(b.target);
+    if (!t || !b.path?.trim() || !b.signalId || (b.subscriptionId === undefined && sent.has(`${b.device} ${b.signalId}`))) return [];
+    return [{ id: b.id, names: [{ key: JSON.stringify([t.id, t.names === 'target' ? '' : b.device, b.path]), text: `${b.path} (${devices.get(b.device) ?? b.device}, ${t.name})` }] }];
   });
 }
 
@@ -99,8 +178,9 @@ function shared(records: Named[]): Map<string, { name: string; ids: Set<string> 
  * 2026-12-27 that asks: whoever saves second knows best whether it is the same thing, and generated code cannot have
  * both. Two records that had one name in one of the two versions already are no matter of this save.
  */
-function oneNameTwice(mine: StoredProject, theirs: StoredProject, merged: StoredProject): string[] {
-  return NAMES.flatMap(([what, many, of, from]) => {
+function oneNameTwice(mine: StoredProject, theirs: StoredProject, merged: StoredProject): Unfit[] {
+  const told = new Set<string>();
+  return NAMES.flatMap(([what, many, of, from, how]) => {
     // Nothing of ours is in there, so nothing can have come together.
     if (from.every((k) => merged[k] === theirs[k])) return [];
     const now = shared(of(merged));
@@ -110,7 +190,11 @@ function oneNameTwice(mine: StoredProject, theirs: StoredProject, merged: Stored
       const all = [...ids];
       const known = (a: string, b: string) => before.some((x) => { const had = x.get(key)?.ids; return !!had?.has(a) && had.has(b); });
       if (!all.some((a, i) => all.slice(i + 1).some((b) => !known(a, b)))) return [];
-      return [`Two ${many} are called ${name} now: one is yours, and one was stored by someone else. If they are the same ${what}, keep one of them. If not, give one another name.`];
+      // One key usually comes with one name, and that was said.
+      const pair = `${what} ${all.sort().join(' ')}`;
+      if (told.has(pair)) return [];
+      told.add(pair);
+      return [{ twice: { key, ids: all }, text: `Two ${many} ${how ?? 'are called'} ${name} now: one is yours, and one was stored by someone else. If they are the same ${what}, keep one of them. If not, give one another ${how ? 'key' : 'name'}.` }];
     });
   });
 }
@@ -147,7 +231,7 @@ function nameOf(collection: string, x: Obj, id: string, say: (text: string) => s
 const small = (label: string) => (/^\p{Lu}\p{Ll}/u.test(label) ? label[0].toLowerCase() + label.slice(1) : label);
 
 /** One note for each record in which both changed something, and not the same: two fields can belong together, so it is said. */
-function bothEdited(base: StoredProject, mine: StoredProject, theirs: StoredProject, merged: StoredProject): string[] {
+function bothEdited(base: StoredProject, mine: StoredProject, theirs: StoredProject, merged: StoredProject, are: 'stored' | 'kept' = 'stored'): string[] {
   let words: ((text: string) => string) | undefined;
   const say = (text: string) => (words ??= inWords([mine, theirs, base].map(designOfStored)))(text);
   return Object.keys(WORD).flatMap((collection) => {
@@ -177,8 +261,24 @@ function bothEdited(base: StoredProject, mine: StoredProject, theirs: StoredProj
       const id = keyOf(collection, b) ?? key;
       const by = theirs.lastChanged?.[`${collection}/${id}`];
       const who = by && !same(by, base.lastChanged?.[`${collection}/${key}`]) ? by.by : 'someone else';
-      return [`You and ${who} both edited the ${WORD[collection]} ${nameOf(collection, a, key, say)}. Both edits are stored: yours of ${fields(my)}, and the one by ${who} of ${fields(their)}.`];
+      return [`You and ${who} both edited the ${WORD[collection]} ${nameOf(collection, a, key, say)}. Both edits are ${are}: yours of ${fields(my)}, and the one by ${who} of ${fields(their)}.`];
     });
+  });
+}
+
+/**
+ * What a signal is cannot be changed in place once it is committed: another one takes its place then. Somebody committed a
+ * new signal while we changed it, so that the one ID says two things now, and the form offers no way back.
+ */
+function committedMeanwhile(base: StoredProject, mine: StoredProject, theirs: StoredProject): string[] {
+  if (base.signals === mine.signals || base.committed.signals === theirs.committed.signals) return [];
+  const [early, was, fixed] = [base.committed.signals, base.signals, theirs.committed.signals].map((xs) => new Map(xs.map((s) => [s.id, s])));
+  return mine.signals.flatMap((s) => {
+    const [before, committed] = [was.get(s.id), fixed.get(s.id)];
+    if (!before || before === s || !committed || early.has(s.id)) return [];
+    const fields = SPEC.filter((k) => !same(before[k], s[k]) && !same(committed[k], s[k]));
+    if (!fields.length) return [];
+    return [`The signal ${s.name} was committed meanwhile, without your edit of ${list(fields.map((k) => small(labelled(['signals', '', k]).label)))}. Your edit is a pending change of a committed signal now. Look at it on Changes: commit it if nobody uses the committed values yet, or discard it there and replace the signal.`];
   });
 }
 

@@ -20,6 +20,7 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
   const [said, setSaid] = useDone();
   const { list, tab } = useRows({ screen: 'messages', selected, places: signals.map((s) => [s.id, s.id] as const), onSelect });
   const line = useRef<HTMLParagraphElement>(null);
+  const several = useRef<HTMLButtonElement>(null);
   // What few signals have takes a column only where one of these has it.
   const has = { endToEnd: signals.some((s) => s.endToEndMs !== undefined), bandwidth: signals.some((s) => s.bandwidthHz !== undefined), fastest: signals.some((s) => s.maxRate !== undefined) };
   const pick = (id?: string) => {
@@ -36,7 +37,7 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
       <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 8 }}>
         <h2>Logical layer · signal requirements</h2>
         <div className="row">
-          <Editing>{signals.length > 1 && <button type="button" className="msg-btn plain" aria-expanded={many} onClick={() => leaving(() => { pick(); setMany(!many); }, 'many', 'sent', 'signal')}>Set rate or delay of several signals</button>}
+          <Editing>{signals.length > 1 && <button ref={several} type="button" className="msg-btn plain" aria-expanded={many} onClick={() => leaving(() => { pick(); setMany(!many); }, 'many', 'sent', 'signal')}>Set rate or delay of several signals</button>}
           <button type="button" className="msg-btn plain" onClick={() => beginDraft(project, { opening, folder: source.folder }, { screen: 'messages', param: message.id }, { messageId: message.id })}>Add signal from catalogue</button></Editing>
         </div>
       </div>
@@ -89,7 +90,7 @@ export function SignalTable({ message, signals, open, onOpen, selected, onSelect
           </tbody>
         </table>
       </div>
-      {many && <ChangeMany message={message} signals={signals} onClose={() => setMany(false)} onDone={(text) => { setMany(false); tell(text); }} />}
+      {many && <ChangeMany message={message} signals={signals} onClose={() => { setMany(false); several.current?.focus(); }} onDone={(text) => { setMany(false); tell(text); }} />}
     </section>
   );
 }

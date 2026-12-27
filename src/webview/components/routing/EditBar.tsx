@@ -5,6 +5,7 @@ import { list, messageById, plural } from '../../../core/routing';
 import type { Project, Role } from '../../../core/model/types';
 import { ChipGroup } from '../ui';
 import { Editing } from '../readOnly/Editing';
+import { Scope } from '../bulk/Scope';
 
 /** Stays at the lower edge of the window while the matrix is in view. */
 export function Bar({ label, onEscape, children }: { label: string; onEscape: () => void; children: ReactNode }) {
@@ -70,12 +71,7 @@ export function BulkRoles({ project, cells, hidden, withHidden, onWithHidden, pl
         <ChipGroup<Role | 'x'> label="Set them all to" options={roles} value={role ?? 'x'} onChange={(r) => setRole(r as Role)} />
         <button type="button" className="btn" onClick={onCancel}>Clear the selection</button>
       </div>
-      {hidden.length > 0 && (
-        <label className="row warn" style={{ fontSize: 13 }}>
-          <input type="checkbox" checked={withHidden} onChange={(e) => onWithHidden(e.target.checked)} />
-          The filters hide {hidden.length} of them. {withHidden ? 'They are included and marked below.' : 'They are left out. Include them.'}
-        </label>
-      )}
+      <Scope hidden={hidden.length} included={withHidden} onInclude={onWithHidden} />
       {change && role !== undefined && (
         <>
           <p aria-live="polite">

@@ -30,6 +30,17 @@ export class ConflictError<P = Project> extends Error {
 /** How far a save is: files written, of how many. */
 export type Progress = (done: number, of: number) => void;
 
+/** Makes what shall be stored from what is stored. `seen`: that is still `base`. It can be asked more than once, and changes nothing outside. When it throws, nothing is written, and its error comes out as it is. */
+export type Work<P = Project> = (stored: Stored<P>, seen: boolean) => P;
+export interface ChangeOptions<P = Project> {
+  /** The revision that the change starts from, and the project it is, as whoever asks has it. */
+  base: string;
+  known: P;
+  progress?: Progress;
+}
+/** `over`: others had stored since `base`. `made`: the server of a governed project made something else of it than `Work` gave. */
+export interface Changed<P = Project> { stored: Stored<P>; over: boolean; made: boolean }
+
 /** Storage cannot be reached at the moment. Says nothing about what it holds. */
 export class UnreachableError extends Error {}
 
@@ -82,6 +93,12 @@ export interface ProjectRepository<P = Project> {
    * finds overtaken.
    */
   save(project: P, base: string, unknown?: Record<string, unknown>, progress?: Progress, made?: (stored: Stored<P>) => void): Promise<string>;
+  /**
+   * Makes what shall be stored from what is stored now, while nobody else can write: see `Work`. The rules of `save` hold
+   * here too. Rejects with ConflictError when nothing is stored any more, or others were quicker again and again. Absent
+   * where it is done with `save`: see byWhole.ts.
+   */
+  change?(work: Work<P>, options: ChangeOptions<P>): Promise<Changed<P>>;
   /** What the next save does to what is stored beside storing the project, such as bringing it to a newer form, to tell people before it. Undefined when nothing. Absent where there is no such thing. */
   conversion?(project?: P): Promise<string | undefined>;
   /**

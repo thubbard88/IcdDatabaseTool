@@ -106,9 +106,9 @@ export function Software({ param, target }: ScreenProps) {
     drawer, setDrawer, status, setStatus, statusAt, drafts, page, cellNode, actOnNames, give, from, grid, said, inspector: inspectorOf, picker,
   } = useBindingEditing({ device, rows, view: 'software' });
   const unbound = (row: GridRow) => all.some((c) => cellOf(row, c).state === 'needed');
-  const matching = rows.filter((r) => (filter.role === 'All' || r.role === filter.role) && (!filter.bus || busOf(r) === filter.bus)
+  const arranged = grouped ? rows : [...rows].sort(byPath);
+  const listed = arranged.filter((r) => (filter.role === 'All' || r.role === filter.role) && (!filter.bus || busOf(r) === filter.bus)
     && ((!filter.unbound || unbound(r)) && (!filter.open || waitingAt.get(r.value)!.length > 0) || r.key === kept));
-  const listed = grouped ? matching : [...matching].sort(byPath);
   const buses = [...new Set(rows.flatMap((r) => busOf(r) ?? []))];
 
   const narrow = useNarrow();
@@ -287,7 +287,7 @@ export function Software({ param, target }: ScreenProps) {
             <div><button type="button" className="btn" onClick={() => setFilter(ALL)}>Clear filters</button></div>
           </div>
         ) : (
-          grid(listed, { grouped, onProperties: narrow ? () => setDrawer(true) : undefined })
+          grid(listed, { grouped, arranged, onProperties: narrow ? () => setDrawer(true) : undefined })
         )}
         {said(listed)}
       </Panel>

@@ -470,8 +470,8 @@ describe('what a page says of a project that is not open any more', () => {
     await save(1, mine);
     expect(h.unsaved).toBe(false);
     await save(1, mine);
-    // Held against what is stored now, so it is a conflict and not a second save.
-    expect([last('conflict').revision, texts(places['/a'].stored()?.project)]).toEqual(['v1', ['mine', 'was']]);
+    // Put on top of what is stored now, where it is in already.
+    expect([last('saved').revision, texts(places['/a'].stored()?.project)]).toEqual([places['/a'].stored()?.revision, ['mine', 'was']]);
   });
 });
 

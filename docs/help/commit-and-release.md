@@ -2,9 +2,9 @@
 
 At the end your changes are in the history, and version 1.1 of the ICD is frozen for the people who work from it.
 
-There are three things, one after the other:
+Three things, one after the other:
 
-- **Save** stores your work in the folder. Others can still see it as not committed.
+- **Save** stores your work. It is not committed yet.
 - **Commit** puts the changes in the history, with your name and a reason.
 - **Release** freezes one commit under a label. This is a **baseline**. It is never changed again, and a later version is compared with it.
 
@@ -28,12 +28,21 @@ A commit cannot be undone. It also saves everything that you have not saved yet.
 
 ### If something is listed under Lost coverage
 
-A failure also goes away when its limit is removed. So the page says what is no longer covered since the last commit, for example "The 100 ms limit was removed. Before, this delivery took 120.0 ms and failed."
+The page says what is no longer covered since the last commit, such as a limit that was removed.
 
 - If it was a mistake, press **Open** and put it back.
 - If it is right, press **Accept with a reason**. The decision is kept with the project. It opens again when one of the values changes.
 
-**Taken out** lists signals and LRUs that were removed. **Mended** lists what failed before and is within its limit now. The page **Baselines** has the same list for everything since the last baseline.
+**Baselines** has the same list since the last baseline.
+
+## Approve
+
+On **Baselines**, under **Approvals**:
+
+- **Folder or ordinary database:** **Ask for another approval**, then **Record** it under a typed name. It is a note, not a signature.
+- **Governed project:** **Approve**. The server checks your account and right.
+
+[Who may approve and release](../approvals.md) tells the rest.
 
 ## Release a baseline
 
@@ -46,7 +55,9 @@ You should see "Released 1.1 from r3, and saved."
 
 ![The last look before the release of 1.1](pictures/release-confirm.png)
 
-A label is used only once. For an important release, press **Prepare a baseline release** and not **Release baseline 1.1**. It leads through the changes, the checks and the review, one after the other.
+A label is used only once. For an important release, press **Prepare a baseline release**, which leads through the changes, checks and review.
+
+In a governed project, [keep these files outside the database](../approvals.md#what-is-recorded-and-where-that-ends): a later change of its records shows against them.
 
 ## Give it to others
 
@@ -54,12 +65,13 @@ A label is used only once. For an important release, press **Prepare a baseline 
 2. Choose what the others need, for example a workbook, a DBC file or a pin list.
 3. A workbook and CSV files do not hold all of a project. Read the list of what would be missing, and press **Export workbook** or **Export CSV files** in it, or **Cancel**.
 
-See [Spreadsheets](../spreadsheet.md) and [DBC files](../dbc.md) for what is in these files. If your project is in Git, see [Git](../git.md) for who may approve.
+See [Spreadsheets](../spreadsheet.md), [DBC files](../dbc.md) and, for a project in Git, [Git](../git.md).
 
 ## If it does not work
 
 - **Nothing is committed.** Read the line at the button: the change message or the author is empty. If the button is grey, no item is ticked.
-- **The button for the release is grey.** Changes wait for a commit, or an error is open. The table on the page says which, with a link to it.
-- **"Someone else changed the same values."** Another person saved while you worked. For each value, choose **Mine** or **Stored**. All other changes, yours and theirs, are kept.
+- **The button for the release is grey.** Changes wait for a commit, an error is open, or an approval that the project needs is missing. The table on the page says which, with a link to it.
+- **"Saved. Ben stored changes meanwhile."** Your edits and Ben's are both stored.
+- **"Someone else changed the same values."** For each value, choose **Mine** or **Stored**, and save again. All other changes are kept.
 
 Next page: [Upgrade an LRU](upgrade.md)

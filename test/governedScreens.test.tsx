@@ -6,12 +6,16 @@ import type { Answers, GivenApproval, Governed, GovernedAct, Question } from '..
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { UnreachableError, ConflictError, type Access, type ProjectRepository, type Stored } from '../src/storage/repository';
 import { candidateOf } from '../src/core/baselines';
+import { FORM } from '../src/core/stored/names';
+import { keptToShow } from '../src/core/stored/records';
 import { commitChanges, pendingChanges } from '../src/core/changes';
 import { changeId } from '../src/core/diff';
 import { acceptWarning } from '../src/core/dispositions';
 import { runChecks } from '../src/core/checks';
 import { ACCOUNT, BEFORE, PROTECTED, PROTECTION, RECORDED, standingSaid, UPDATE_DUE } from '../src/core/governed';
 import type { Project } from '../src/core/model/types';
+import { FILES } from '../src/webview/lib/files';
+import { href } from '../src/webview/lib/router';
 import { releasable } from './releaseFixture';
 
 /** The screens of a governed project against a made-up server. See governedPage.test.tsx for the store and the host. */
@@ -32,6 +36,8 @@ let tellFine: () => void;
 let tellAccess: (a: Access) => void;
 let running: Promise<unknown>[];
 let here: boolean;
+/** Files that were written, by their name. */
+let disk: Map<string, string>;
 let now: ReturnType<typeof import('../src/webview/model/store').useProject>;
 
 const governed = (): Governed => ({
@@ -69,7 +75,7 @@ function server(): ProjectRepository {
       else if (a.kind === 'release') {
         is.releases++;
         const c = candidateOf(p);
-        put({ ...p, baseline: a.release.label, nextRelease: a.next!, baselines: [{ ...a.release, state: 'Released', date: THEN, actor: ME, id: `${a.release.label}-x`, ...c, approvals: { given: [], missing: [] }, snapshot: p.committed }, ...p.baselines] });
+        put({ ...p, baseline: a.release.label, nextRelease: a.next!, baselines: [{ ...a.release, state: 'Released', date: THEN, actor: ME, id: `${a.release.label}-x`, ...c, approvals: { given: [], missing: [] }, format: FORM, snapshot: structuredClone(keptToShow(p).committed) }, ...p.baselines] });
       } else if (a.kind === 'rules') {
         [is.required, is.selfApproval, is.rulesNumber] = [a.required, a.selfApproval, is.rulesNumber + 1];
         put({ ...p, approvals: a.required });
@@ -113,12 +119,16 @@ beforeEach(() => {
   held = { project: { ...releasable(), dispositions: [] }, number: 0 };
   is = { governed: true, rights: [role('edit')], required: ['Systems', 'Safety'], selfApproval: false, commits: 1, releases: 0, approvals: [], rulesNumber: 3 };
   held.project.approvals = is.required;
-  [answers, acts, asked, refusal, gate, running, here] = [{}, [], [], undefined, undefined, [], true];
+  [answers, acts, asked, refusal, gate, running, here, disk] = [{}, [], [], undefined, undefined, [], true, new Map()];
   const host = new SessionHost(server, {
     post: (m: ToWebview) => { if (here) act(() => void window.dispatchEvent(new MessageEvent('message', { data: structuredClone(m) }))); },
     ask: async () => undefined, error: () => {}, show: () => {}, reopen: () => {},
   }, { known: 'Typed Name', need: async () => 'Typed Name' }, undefined, { hold: () => {}, any: async () => false, find: async () => [], adopt: async () => true, drop: async () => {} });
   vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: (m: ToHost) => {
+    const back = (x: ToWebview) => queueMicrotask(() => { if (here) act(() => void window.dispatchEvent(new MessageEvent('message', { data: x }))); });
+    if (m.type === 'exportFolder') return back({ type: 'exportFolder', id: m.id, path: '/out' });
+    if (m.type === 'export') return void disk.set(m.name, m.text);
+    if (m.type === 'exportBytes') { disk.set(m.name.slice(m.name.lastIndexOf('/') + 1), atob(m.base64)); return back({ type: 'exported', id: m.id, outcome: 'saved' }); }
     running.push(m.type === 'ready' ? host.start({ kind: 'folder', path: '/a' }) : host.receive(structuredClone(m)));
   } }));
 });
@@ -514,6 +524,25 @@ describe('release', () => {
     expect(page()).toContain('is released');
   });
 
+  // Issue 182.
+  it.each([
+    ['holds', { project: 'Demo', number: 12, sum: 'a'.repeat(64), read: THEN }, `# Audit project,Demo\r\n# Audit event,12,${'a'.repeat(64)}\r\n# Audit read,${THEN}\r\n`, 'The list of the files holds the number of the audit history: event 12.'],
+    ['misses', { missing: 'The database could not be reached.', detail: 'No answer from db.example.org.' }, '# Audit event,missing,The database could not be reached.\r\n', 'is missing in the list of the files, which says so. The database could not be reached. No answer from db.example.org.'],
+  ])('writes a list of the files that %s the last number of the audit history', async (_, mark, rows, text) => {
+    releaser();
+    answers.mark = mark;
+    await prepare();
+    for (const x of ['Continue', 'Continue', 'Continue to review']) await press(x);
+    expect(page()).toContain('The list of the files also gets the last number of the audit history. Keep the files outside the database');
+    await press('Choose a folder');
+    await screen.findByText(/^\/out/);
+    await press(`Release baseline ${held.project.nextRelease}`);
+    await waitFor(() => expect(page()).toContain(text));
+    expect(disk.get('release-manifest.csv')).toContain(rows);
+    expect(disk.get('release-manifest.csv')).not.toContain('db.example.org');
+    expect(asked.at(-1)).toEqual({ about: 'mark', release: { label: held.project.baselines[0].label, checksum: held.project.baselines[0].checksum } });
+  });
+
   it('asks before a typed reason or label is left behind', async () => {
     releaser();
     await open(baselines);
@@ -661,6 +690,24 @@ describe('the page Protection', () => {
     for (const name of ['Give a right', 'Take away Approve: Systems from rita', 'Change the rules']) expect([off(name), why(name)]).toEqual([true, 'Only a project manager can change this.']);
     await press('Give a right');
     expect(screen.queryByRole('form')).toBeNull();
+  });
+
+  it('is linked from the page of all files, for its audit history', async () => {
+    await open(baselines, { param: FILES });
+    await settled();
+    expect(within(screen.getByRole('listitem', { name: 'Audit history' })).getByRole('link', { name: 'Open Protection' }).getAttribute('href')).toBe(href('baselines', PROTECTION));
+  });
+
+  it('exports the audit history, and says why when it cannot', async () => {
+    answers.history = '{}\n';
+    await protection({ rights: [] });
+    refusal = 'No route.';
+    await press('Export the audit history');
+    expect([disk.size, page().includes('The audit history was not exported. No route.')]).toEqual([0, true]);
+    refusal = undefined;
+    await press('Export the audit history');
+    expect([...disk.entries()]).toEqual([[expect.stringMatching(/-audit\.json$/), '{}\n']]);
+    expect(page()).not.toContain('was not exported');
   });
 
   it('gives a right', async () => {

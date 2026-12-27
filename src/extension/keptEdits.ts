@@ -10,6 +10,7 @@ import { opened, toSend } from '../core/stored/records';
 import type { StoredProject } from '../core/stored/storedProject';
 import { GENERATOR } from '../core/baselines';
 import type { Project } from '../core/model/types';
+import type { Unfit } from '../core/together';
 import { deltaOf, fromText, toText, withDelta, type Delta } from '../core/delta';
 
 /**
@@ -35,6 +36,8 @@ export interface Unsaved {
   base: string;
   stored?: Project;
   project: Project;
+  /** What does not fit in them, and nobody was asked about yet. */
+  asks?: Unfit[];
 }
 export interface Found {
   /** The file that makes the set. */
@@ -46,7 +49,7 @@ export interface Found {
   problem?: string;
 }
 
-interface Written { format: number; projectFormat: number; generator: string; /** The window that has them on screen. */ pid?: number; time: string; base: string; stored: string | null; delta: Delta }
+interface Written { format: number; projectFormat: number; generator: string; /** The window that has them on screen. */ pid?: number; time: string; base: string; stored: string | null; delta: Delta; asks?: Unfit[] }
 
 export interface KeptEditsOptions {
   /** Told when they cannot be kept, once until they can again. */
@@ -90,7 +93,7 @@ export class KeptEdits {
   private since?: number;
   private working: Promise<void> = Promise.resolve();
   /** What is on disk from this window. Without a project: taken over from another one, and not written by this one yet. */
-  private own?: { file: string; storedFile: string | null; key: string; base: string; stored?: Project; project?: Project };
+  private own?: { file: string; storedFile: string | null; key: string; base: string; stored?: Project; project?: Project; asks?: Unfit[] };
   private count = 0;
   private failed = false;
   /** How long the last write kept the extension busy. A large project is written less often for it. */
@@ -146,7 +149,7 @@ export class KeptEdits {
     }
     const key = keyOf(u.at);
     const sameBase = own && own.key === key && own.base === u.base && own.stored === u.stored;
-    if (sameBase && own.project === u.project) return;
+    if (sameBase && own.project === u.project && own.asks === u.asks) return;
     const began = performance.now();
     const stored = u.stored && toSend(u.stored);
     const file = own?.key === key ? own.file : path.join(this.dir, this.name(key));
@@ -157,7 +160,7 @@ export class KeptEdits {
     await fs.promises.mkdir(this.dir, { recursive: true, mode: 0o700 });
     if (text !== undefined) await this.o.replace(path.join(this.dir, storedFile!), text);
     await this.o.replace(file, content);
-    this.own = { file, storedFile, key, base: u.base, stored: u.stored, project: u.project };
+    this.own = { file, storedFile, key, base: u.base, stored: u.stored, project: u.project, asks: u.asks };
     if (own && own.file !== file) await this.remove(own.file, own.storedFile);
     else if (own && own.storedFile !== storedFile) await this.remove(undefined, own.storedFile);
   }
@@ -219,7 +222,7 @@ export class KeptEdits {
     return {
       // Both have to be readable, also where the edits took the newer thing out.
       format: KEPT_FORMAT, projectFormat: Math.max(...[u.project, u.stored ?? {}].map(needs)), generator: GENERATOR, ...(pid === undefined ? {} : { pid }), time: new Date().toISOString(),
-      base: u.base, stored: storedFile, delta: deltaOf(stored ?? {}, toSend(u.project)) ?? { o: {} },
+      base: u.base, stored: storedFile, delta: deltaOf(stored ?? {}, toSend(u.project)) ?? { o: {} }, ...(u.asks?.length ? { asks: u.asks } : {}),
     };
   }
 
@@ -273,7 +276,7 @@ export class KeptEdits {
       return {
         file, time,
         edits: {
-          at, base: String(set.base), ...(stored === undefined ? {} : { stored: opened(readProject(stored)) }),
+          at, base: String(set.base), ...(Array.isArray(set.asks) ? { asks: set.asks } : {}), ...(stored === undefined ? {} : { stored: opened(readProject(stored)) }),
           // As it was on screen, also when it could not be saved like that: the workbench says why when it is.
           project: !isShared(project) ? project : opened((set.projectFormat ?? 0) >= SHARED_SINCE ? (project as unknown as StoredProject) : readProject(project)),
         },

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { columnOf } from '../../../core/bindings/quickEntry';
+import { block } from '../../lib/bulk/names';
 import { useReadOnly } from '../readOnly/Editing';
 import type { Cell } from '../../../core/bindings/cells';
 import type { Column } from '../../../core/bindings/columns';
@@ -39,8 +39,8 @@ interface Props {
   chosen?: At;
   onChoose: (at: At) => void;
   onCommit: (row: GridRow, column: Column, value: string) => void;
-  /** A column that was copied from a spreadsheet, for the cells of these rows in one column. One edit. */
-  onPasteColumn?: (rows: GridRow[], column: Column, values: string[]) => void;
+  /** Cells that were copied from a spreadsheet, for those from this one on to the right and down. */
+  onPasteCells?: (rows: GridRow[], columns: Column[], cells: string[][]) => void;
   /** Why an entry in a cell would not be taken. */
   refusalOf: (row: GridRow, column: Column, value: string) => string | undefined;
   /** Where nothing can be entered, since the row has no path. */
@@ -53,7 +53,7 @@ type Item = { kind: 'head'; row: GridRow; notice: ReactNode } | { kind: 'row'; r
 const lineOf = (x: Item) => (x.kind === 'head' ? `head ${x.row.value}` : x.row.key);
 
 /** One row for each path, one column for each target. Arrows move, Enter or F2 edits. */
-export function BindingsGrid({ device, rows, grouped, columns, cellOf, marks, openCount, read, notice, chosen, onChoose, onCommit, onPasteColumn, refusalOf, onNoPath, onProperties }: Props) {
+export function BindingsGrid({ device, rows, grouped, columns, cellOf, marks, openCount, read, notice, chosen, onChoose, onCommit, onPasteCells, refusalOf, onNoPath, onProperties }: Props) {
   const readOnly = useReadOnly();
   const table = useRef<HTMLTableElement>(null);
   const body = useRef<HTMLTableSectionElement>(null);
@@ -150,16 +150,16 @@ export function BindingsGrid({ device, rows, grouped, columns, cellOf, marks, op
   };
   const onPaste = (e: ClipboardEvent<HTMLTableElement>) => {
     const at = cellAt(e);
-    if (!at || readOnly || !onPasteColumn) return;
-    const lines = columnOf(e.clipboardData.getData('text'));
+    if (!at || readOnly || !onPasteCells) return;
+    const cells = block(e.clipboardData.getData('text'));
     // One entry in the box of a cell is a paste as in any box.
-    if (lines.length < 2 && (e.target !== at.from || !lines[0])) return;
+    if (cells.length < 2 && cells[0].length < 2 && (e.target !== at.from || !cells[0][0])) return;
     e.preventDefault();
     if (e.target !== at.from) {
       setEditing(undefined);
       at.from.focus();
     }
-    onPasteColumn(rows.slice(at.r, at.r + lines.length), at.column, lines);
+    onPasteCells(rows.slice(at.r), columns.slice(columns.indexOf(at.column)), cells);
   };
 
   const place = (row: string, col: string) => ({

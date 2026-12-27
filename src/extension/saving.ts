@@ -1,17 +1,22 @@
+import { randomUUID } from 'node:crypto';
 import { NOT_DONE, UNSURE, type Act } from '../core/lasting';
 import type { Project } from '../core/model/types';
 import { changedText } from '../core/storedWords';
+import { stillAsked } from '../core/together';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { UnreachableError, type Stored } from '../storage/repository';
 import type { Desk } from './desk';
-import { doneWith, isDone, leftOf, offered, onActed, overAct, overDone, saved, savedAlone, settledOn, unheard, type Done, type Draft } from './heldEdits';
+import { askedAbout, doneWith, isDone, leftOf, offered, onActed, overAct, overDone, saved, savedAlone, settledOn, unheard, type Confirmed, type Done, type Draft } from './heldEdits';
 import { sameContent } from './leftEdits';
-import type { Session } from './openProject';
-import { failureOf, refusedMessage, savedMessage, type Asked } from './outcome';
-import type { Result, Storing } from './storing';
+import { alsoKnown, type Session } from './openProject';
+import { failureOf, onTopOf, refusedMessage, savedMessage, type Asked, type Result } from './outcome';
+import type { Storing } from './storing';
 import type { UnsavedEdits } from './unsavedEdits';
 
 export const NO_FOLDER = 'No data folder is set, so there is nowhere to save. Run "ICD Workbench: Choose Data Folder" and pick an empty folder: it then offers to save this project there. Your edits are still here.';
+
+/** What a page sent is stored under no revision when others' edits came under it. It has a name of its own then. */
+const SENT = 'sent-';
 
 /** The page can be behind by one save of its own and one without it. */
 const DONE_KEPT = 3;
@@ -30,7 +35,12 @@ export class Saving {
   /** What was stored last of each opening. The page hears of it later, and until then what it says rests on the revision before. */
   private readonly stored = new WeakMap<Session, readonly Done[]>();
 
-  constructor(private readonly desk: Desk, private readonly edits: UnsavedEdits, private readonly storing: Storing) {}
+  private numbered = 0;
+  /** The last answer that held others' edits, for a page that could not use it. */
+  private readonly answered = new WeakMap<Session, { version: number; whole: () => ToWebview }>();
+
+  /** `takeIn` shows what is stored now as a change from outside. */
+  constructor(private readonly desk: Desk, private readonly edits: UnsavedEdits, private readonly storing: Storing, private readonly takeIn: (s: Session, stored: Stored) => void) {}
 
   /** Settles when no commit, release or act is being stored. Nothing to wait for: undefined. */
   get underWay(): Promise<void> | undefined {
@@ -45,13 +55,15 @@ export class Saving {
   private done(s: Session): readonly Done[] {
     return this.stored.get(s) ?? [];
   }
-  private noteDone(s: Session, d: Done): void {
-    this.stored.set(s, [...this.done(s), d].slice(-DONE_KEPT));
+  /** Gives the number under which the page hears of it. */
+  private noteDone(s: Session, d: Done): number {
+    this.stored.set(s, [...this.done(s), { ...d, no: this.numbered += 1 }].slice(-DONE_KEPT));
+    return this.numbered;
   }
 
-  /** The page says which revision it rests on. */
-  rests(s: Session, base: string): void {
-    this.stored.set(s, unheard(this.done(s), base));
+  /** The page says which revision it rests on, and which save it has heard of last. */
+  rests(s: Session, { base, heard }: Pick<Message<'draft'>, 'base' | 'heard'>): void {
+    this.stored.set(s, unheard(this.done(s), base, heard));
   }
 
   /** What the page says of its edits, as it stands by now. Undefined when all of it is stored. */
@@ -83,11 +95,43 @@ export class Saving {
     return now;
   }
 
+  /**
+   * After a save that went on top of others' work: whether the version that the watch `told` of last came before or after it.
+   * One from before is said to be `over`. Gives what is stored by now when that is something else again, which the page has
+   * to hear of.
+   */
+  private async inOrder(s: Session, base: string, told: string, result: Result): Promise<Stored | undefined> {
+    let now: Stored | undefined;
+    for (let again = 0; again < 3 && result.over.length && ![base, result.revision, now?.revision, ...result.over].includes(told); again++) {
+      now = await s.repository!.load().catch(() => undefined);
+      if (now?.revision !== told) result.over.push(told);
+      if (s.known.revision !== result.revision) told = s.known.revision;
+    }
+    return now?.revision === result.revision || now?.revision === told ? undefined : now;
+  }
+
+  /**
+   * This is stored now, unless the watch `told` meanwhile of what somebody else stored on top of it, before the answer to our
+   * save came. `before`: what cannot be that, as it was known earlier. Gives what is stored now.
+   */
+  private rememberSave(s: Session, told: string, before: string[], { project, revision, over }: Result): Project {
+    const later = over.length || [...before, revision].includes(told) ? undefined : s.known.versions.get(told);
+    this.desk.rememberOurs(s, { project, revision });
+    if (later) this.desk.rememberOurs(s, { project: later, revision: told });
+    return later ?? project;
+  }
+
+  /** The page could not use what it was told of others' edits, and gets the whole project. */
+  again(s: Session, version: number): void {
+    const last = this.answered.get(s);
+    if (last?.version === version) this.desk.ui.post(last.whole());
+  }
+
   /** What the page of the open project asks to be stored. */
   async receive(s: Session, m: Omit<Message<'save'>, 'project' | 'set'>, given: Project): Promise<void> {
     const { desk } = this;
     const to: Asked = { session: m.session, version: m.version };
-    this.rests(s, m.base);
+    this.rests(s, m);
     if (m.act) return this.settle(this.act(s, m.act, to, m.base, given));
     this.edits.become((h) => offered(h, { session: s, version: m.version, base: m.base, project: given }));
     if (!s.repository) return desk.ui.post({ type: 'saveFailed', ...to, message: NO_FOLDER });
@@ -97,22 +141,37 @@ export class Saving {
     return work;
   }
 
+  /** What was stored, for the edits made since. With others' edits in it, what was sent is known under a name of its own from now on. */
+  private confirmed(s: Session, given: Project, result: Result): Confirmed {
+    if (!result.onTop) return { given, ...result };
+    const sent = `${SENT}${randomUUID()}`;
+    s.known = alsoKnown(s.known, sent, given);
+    return { given, ...result, sent };
+  }
+
   private async edited(s: Session, to: Asked, base: string, given: Project): Promise<void> {
     const { desk } = this;
     const was = s.known.revision;
+    this.answered.delete(s);
     try {
       await s.storingAlone;
       const on = overDone({ session: s, version: to.version, base, project: given }, this.done(s));
       const result = this.wentOver(s, base, on.base, await this.storing.store(s, on.project, on.base));
       // The page has not seen what the server made of the ones before.
       if (on.base !== base && this.done(s).some((x) => x.made)) result.made = true;
-      this.noteDone(s, doneWith(on, { given, ...result }, false));
-      desk.rememberOurs(s, { project: result.project, revision: result.revision });
-      this.edits.become((h) => saved(h, s, to.version, { given, ...result }));
+      const told = s.known.revision;
+      const now = this.confirmed(s, given, result);
+      const no = this.noteDone(s, doneWith(on, now, false));
+      const shown = this.rememberSave(s, told, [was, base, on.base], result);
+      this.edits.become((h) => saved(h, s, to.version, now));
+      const later = await this.inOrder(s, base, told, result);
       if (desk.active !== s) return;
       desk.tell(s);
-      desk.ui.show(result.project);
-      desk.ui.post(savedMessage(to, result));
+      desk.ui.show(shown);
+      const answer = (whole: boolean) => savedMessage(to, result, no, undefined, now.sent === undefined ? undefined : onTopOf(now.sent, given, result, whole));
+      if (now.sent) this.answered.set(s, { version: to.version, whole: () => answer(true) });
+      desk.ui.post(answer(false));
+      if (later) this.takeIn(s, later);
     } catch (e) {
       if (e instanceof UnreachableError) desk.tell(s, e);
       const f = failureOf(e);
@@ -134,16 +193,26 @@ export class Saving {
       this.edits.become((h) => savedAlone(h, d, { given: d.project, revision: d.base, project: base, made: false }));
       return undefined;
     }
+    // The page would have asked before it saved them. Whoever goes on from here has read it.
+    const open = stillAsked(d.asks, d.project, base);
+    if (open.length) {
+      this.edits.become((h) => askedAbout(h, d));
+      const texts = open.map((q) => q.text);
+      if (desk.active === s) desk.ui.post({ type: 'asked', session: s.id, texts });
+      return ['The two versions do not fit together.', ...texts, 'Mend that, or save again to store it as it is.'].join(' ');
+    }
     let done!: () => void;
     s.storingAlone = new Promise((how) => { done = how; });
     try {
       const result = await this.storing.store(s, d.project, d.base);
+      const now = this.confirmed(s, d.project, result);
       desk.rememberOurs(s, { project: result.project, revision: result.revision });
-      const now = { given: d.project, ...result };
-      this.noteDone(s, doneWith(d, now, true));
+      const no = this.noteDone(s, doneWith(d, now, true));
       this.edits.become((h) => savedAlone(h, d, now));
       if (desk.active === s) {
-        desk.ui.post(savedMessage({ session: s.id, version: d.version }, result, { base: d.base, project: d.project }));
+        // The page puts that under its edits as any change from outside, and finds that all of them are in it.
+        if (now.sent || d.base.startsWith(SENT)) this.takeIn(s, { project: result.project, revision: result.revision });
+        else desk.ui.post(savedMessage({ session: s.id, version: d.version }, result, no, { base: d.base, project: d.project }));
         desk.ui.show(result.project);
       }
       return undefined;
@@ -170,15 +239,15 @@ export class Saving {
       // What the server made something else of has to be seen before it is committed.
       const done = this.done(s);
       const on = done.some((x) => x.made && x.base === base) ? { version: to.version, project: given, base } : overDone({ session: s, version: to.version, base, project: given }, done);
-      const result = this.wentOver(s, base, on.base, await this.storing.store(s, on.project, on.base));
-      desk.rememberOurs(s, { project: result.project, revision: result.revision });
+      const result = this.wentOver(s, base, on.base, await this.storing.store(s, on.project, on.base, { act: true }));
+      const shown = this.rememberSave(s, s.known.revision, [was, base, on.base], result);
       const now = { given, ...result };
-      this.noteDone(s, doneWith(on, now, false, (d) => onActed(d, now)));
+      const no = this.noteDone(s, doneWith(on, now, false, (d) => onActed(d, now)));
       this.edits.become((h) => settledOn(h, s, to.version, now));
-      if (!desk.active || desk.active === s) desk.ui.show(result.project);
+      if (!desk.active || desk.active === s) desk.ui.show(shown);
       if (desk.active !== s) return;
       desk.tell(s);
-      desk.ui.post(savedMessage(to, result));
+      desk.ui.post(savedMessage(to, result, no));
     } catch (e) {
       if (e instanceof UnreachableError) desk.tell(s, e);
       const f = failureOf(e);

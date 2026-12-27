@@ -1,15 +1,17 @@
 import { readFile } from 'node:fs/promises';
 import { basename, dirname } from 'node:path';
 import { auditCsv, auditJson, auditOf, compareExport, entriesOf, NotAnExport, readExport, type Range } from '../core/auditExport';
+import type { AuditSaid, MarkedRelease } from '../core/model/governed';
 import { plural } from '../core/routing';
 import { sha256 } from '../core/sha256';
-import { NoHistory, readHistory } from '../storage/governedHistory';
+import { NoHistory, readHistory, readMark } from '../storage/governedHistory';
 import type { DatabaseLocation } from '../storage/location';
 import { connect } from '../storage/postgresDriver';
-import { RefusedError, type Connection } from '../storage/postgresRepository';
+import { noMark, RefusedError, type Connection } from '../storage/postgresRepository';
 import { UnreachableError } from '../storage/repository';
 import { Output } from './output';
 import { EXIT, Refusal, section, type Classes, type Result } from './result';
+import { readManifest } from './verify';
 
 /** `govern history` writes the audit history of a governed project to a file, and `govern verify` looks at such a file. Both only read the database. */
 
@@ -17,7 +19,7 @@ const PASSWORD = 'ICD_WORKBENCH_PASSWORD';
 /** A test takes the place of the server here. */
 export const database = { connect: (at: DatabaseLocation, password: string, ca?: string): Promise<Connection> => connect(at, password, { encryption: 'auto', ...(ca ? { ca } : {}) }) };
 
-export const HISTORY_CLASSES: Classes = { changed: 'failing', altered: 'failing', missing: 'failing', different: 'failing' };
+export const HISTORY_CLASSES: Classes = { changed: 'failing', altered: 'failing', missing: 'failing', different: 'failing', untold: 'unassessed' };
 
 /** postgresql://account@server:port/database. The password is never part of it. */
 function placeOf(url: string): DatabaseLocation {
@@ -30,24 +32,38 @@ function placeOf(url: string): DatabaseLocation {
   return { kind: 'postgres', host: u.hostname.replace(/^\[|\]$/g, ''), port: Number(u.port || 5432), database: name, user, project: '' };
 }
 
-async function withDatabase<T>(url: string, ca: string | undefined, work: (c: Connection) => Promise<T>): Promise<T> {
+/** What is wrong with the command is said here, before anything is done. */
+async function wayTo(url: string, ca: string | undefined) {
   const at = placeOf(url);
   const password = process.env[PASSWORD];
   if (password === undefined) throw new Refusal(EXIT.usage, `Give the password of the account "${at.user}" in the environment variable ${PASSWORD}.`);
   const trusted = ca === undefined ? undefined : await readFile(ca, 'utf8').catch(() => { throw new Refusal(EXIT.usage, `The file ${ca} cannot be read.`); });
-  let c: Connection | undefined;
+  return { at, connected: async <T>(work: (c: Connection) => Promise<T>): Promise<T> => {
+    let c: Connection | undefined;
+    try { c = await database.connect(at, password, trusted); return await work(c); } finally { c?.close(); }
+  } };
+}
+
+async function withDatabase<T>(url: string, ca: string | undefined, work: (c: Connection) => Promise<T>): Promise<T> {
+  const { at, connected } = await wayTo(url, ca);
   try {
-    c = await database.connect(at, password, trusted);
-    return await work(c);
+    return await connected(work);
   } catch (e) {
     // First, as it is also an UnreachableError. What it advises is for the workbench.
     if (e instanceof RefusedError) throw new Refusal(EXIT.invalid, e.message.replace(/ Run "ICD Workbench: Connect to Database" to enter it again\./, ` Look at ${PASSWORD}.`).replace(/in the setting icdWorkbench\.postgresCertificate\./, 'with --ca.'));
     if (e instanceof NoHistory || e instanceof UnreachableError) throw new Refusal(EXIT.invalid, e.message);
     if ((e as { code?: string }).code === '42501') throw new Refusal(EXIT.invalid, `The database does not let "${at.user}" read the records. Its administrator gives the account the role icd_readers or icd_members.`);
     throw e;
-  } finally {
-    c?.close();
   }
+}
+
+/** For `export`: what reads the last event of the audit history for the manifest. Undefined where no database is named. */
+export async function markFor(v: { database?: string; project?: string; ca?: string; label?: string }): Promise<((b: MarkedRelease) => Promise<AuditSaid>) | undefined> {
+  const { database: url, project, ca, label } = v;
+  if (url === undefined && project === undefined && ca === undefined) return undefined;
+  if (url === undefined || !project || label === undefined) throw new Refusal(EXIT.usage, 'The number of the audit history needs the database with --database, the governed project in it with --project, and --baseline.');
+  const { connected } = await wayTo(url, ca);
+  return (b) => connected((c) => readMark(c, project, b)).catch(noMark);
 }
 
 export interface Asked { project: string; database: string; ca?: string; format: 'json' | 'csv'; range: Range | null }
@@ -81,6 +97,7 @@ export async function verifyHistory(file: string, asked: { database?: string; ca
   let read;
   // A byte that is no text would otherwise be read as the sign that stands for any such byte.
   try { read = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); } catch { throw new Refusal(EXIT.invalid, new NotAnExport().message); }
+  if (read.startsWith('# ')) return verifyMark(read, asked);
   let exported;
   try { exported = readExport(read); } catch (e) { throw e instanceof NotAnExport ? new Refusal(EXIT.invalid, e.message) : e; }
   const { form, project, range, last, control } = exported;
@@ -118,6 +135,44 @@ export async function verifyHistory(file: string, asked: { database?: string; ca
   };
 }
 
+/** The manifest of a release (issue 182): whether the history in the database still leads to the event that it names. */
+async function verifyMark(manifest: string, asked: { database?: string; ca?: string; control?: string }): Promise<Result> {
+  if (asked.control !== undefined) throw new Refusal(EXIT.usage, 'The manifest of a release has no control number, so --control is for an exported audit history only.');
+  const { audit, identity } = readManifest(manifest);
+  if (audit === null) throw new Refusal(EXIT.invalid, 'What the manifest says of the audit history is not written as ICD Workbench writes it.');
+  const mark = audit && !('missing' in audit) ? audit : undefined;
+  const untold = !audit ? 'The manifest holds no number of an audit history. The project was not governed, the files were exported without the database, or an older version made them.'
+    : 'missing' in audit ? `The manifest says that the number is missing. ${audit.missing}`.trim() : asked.database === undefined ? 'It was not compared with the database. Name it with --database.' : undefined;
+  let [altered, different, newer]: [string[], string[], number | null] = [[], [], null];
+  if (mark && asked.database !== undefined) {
+    const now = await withDatabase(asked.database, asked.ca, (c) => readHistory(c, mark.project, mark));
+    // The sums are worked out here as well, up to that event, and not only by the server.
+    const upTo = auditOf(mark.project, now, { from: null, to: mark.number });
+    const end = now.events.at(-1)?.number ?? 0;
+    if (end < mark.number) different = [`The database does not hold event ${mark.number}. ${end ? `Its last event is ${end}.` : 'It holds no event.'}`];
+    else if (upTo.last?.number !== mark.number || upTo.last.sum !== mark.sum) different = [`Event ${mark.number} in the database is not the one that the manifest names.`];
+    altered = [...new Set([...now.altered, ...readExport(auditJson(upTo)).altered])].map((x) => `In the database: ${x}`);
+    newer = now.events.filter((e) => e.number > mark.number).length;
+  }
+  const verdict = untold !== undefined ? 'cannot be told' : altered.length || different.length ? 'does not match' : 'matches';
+  return {
+    data: {
+      release: { baseline: identity.get('# Baseline') || null, revision: identity.get('# Revision') || null, checksum: identity.get('# Checksum') || null },
+      project: mark?.project ?? null, last: mark ? { number: mark.number, sum: mark.sum } : null, read: mark?.read ?? null, verdict, why: untold ?? null, database: newer === null ? null : { newer }, findings: [...different, ...altered],
+    },
+    text: [
+      ...section('The manifest', [`Baseline ${identity.get('# Baseline') || 'not named'}.`, ...(mark ? [`Project ${JSON.stringify(mark.project)}, event ${mark.number}, sum ${mark.sum}, read ${mark.read}.`] : [])]),
+      ...section('Findings', [...different, ...altered]),
+      ...section('What it shows', [
+        untold !== undefined ? `Whether the history matches cannot be told. ${untold}` : verdict === 'matches' ? `The history matches: it still leads to event ${mark!.number}.` : 'The history does not match. Records were changed in the database, or the number in the manifest was.',
+        ...(newer === null ? [] : [`The database holds ${plural(newer, 'newer event')}.`]),
+      ]),
+      '', 'This does not look at the files of the release. "release verify" does. Whoever can change the manifest can change the number in it, so keep it out of reach of the administrator of the database.',
+    ],
+    counts: { altered: altered.length, different: different.length, untold: untold === undefined ? 0 : 1 }, fault: false,
+  };
+}
+
 type Values = Record<string, string | string[] | boolean | undefined>;
 const str = (v: Values, name: string) => v[name] as string | undefined;
 const needed = (v: Values, name: string, what: string) => { const got = str(v, name); if (!got) throw new Refusal(EXIT.usage, `Name ${what} with --${name}.`); return got; };
@@ -144,8 +199,8 @@ export const HISTORY_COMMANDS = {
     },
   },
   'govern verify': {
-    usage: 'govern verify <file> [--database <url>] [--control <number>] [--ca <file>]', what: 'Whether an exported audit history is unchanged, and whether it still agrees with the database',
-    one: 'the exported file', options: { database: text, control: text, ca: text }, classes: HISTORY_CLASSES, failOn: Object.keys(HISTORY_CLASSES), noFolder: true,
+    usage: 'govern verify <file> [--database <url>] [--control <number>] [--ca <file>]', what: 'Whether an exported audit history is unchanged, and whether it still agrees with the database. With the manifest of a release: whether the history in the database still leads to the event that it names',
+    one: 'the exported file, or the manifest of a release', options: { database: text, control: text, ca: text }, classes: HISTORY_CLASSES, failOn: Object.keys(HISTORY_CLASSES), noFolder: true,
     run: async (file: string, v: Values) => ({ result: await verifyHistory(file, { database: str(v, 'database'), control: str(v, 'control'), ca: str(v, 'ca') }) }),
   },
 };

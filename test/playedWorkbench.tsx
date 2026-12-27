@@ -36,7 +36,7 @@ const pathOf = (at: Location | undefined) => (at?.kind === 'folder' ? at.path : 
 const at = (path: string): Location | undefined => (path === NOWHERE ? undefined : { kind: 'folder', path });
 
 /** Numbers that are the same each time for the same seed. */
-function dice(seed: number) {
+export function dice(seed: number) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
@@ -54,7 +54,7 @@ HandOver.prototype.send = function (this: HandOver, message, project, saved) {
 };
 
 /** The text of a change set with a fault in it. */
-function damaged(text: string, next: () => number): string {
+export function damaged(text: string, next: () => number): string {
   const set = JSON.parse(text) as { v: number; base: string; whole: number; records: { at: string[]; was?: number; v?: unknown }[] };
   const what = Math.floor(next() * 6);
   const [first] = set.records;

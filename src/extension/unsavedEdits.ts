@@ -31,7 +31,7 @@ export class UnsavedEdits {
     if (was.draft === next.draft && was.restoring === next.restoring && was.leaving === next.leaving) return;
     this.keeper?.hold(() => {
       const u = toKeep(this.held);
-      return u && { at: u.session.at, base: u.base, stored: u.session.known.versions.get(u.base), project: u.project };
+      return u && { at: u.session.at, base: u.base, stored: u.session.known.versions.get(u.base), project: u.project, asks: u.asks };
     });
   }
 }

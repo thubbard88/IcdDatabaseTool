@@ -70,7 +70,7 @@ export class SessionHost {
     this.edits = new UnsavedEdits(keeper);
     this.desk = new Desk(ui, this.edits, pictures);
     this.storing = new Storing(this.desk, names);
-    this.saving = new Saving(this.desk, this.edits, this.storing);
+    this.saving = new Saving(this.desk, this.edits, this.storing, (s, stored) => { this.desk.rememberOurs(s, stored); this.announce(s, stored, 'external'); });
   }
 
   private get active(): Session | undefined { return this.desk.active; }
@@ -184,7 +184,7 @@ export class SessionHost {
     if (back) {
       this.edits.become((h) => putBack(h, back, s));
       s.heard = this.edits.now.draft?.version;
-      this.ui.post({ type: 'restore', session: s.id, project: back.project });
+      this.ui.post({ type: 'restore', session: s.id, project: back.project, asks: back.asks });
       if (stored && stored.revision !== back.base) {
         this.desk.remember(s, stored.revision, stored.project);
         this.announce(s, stored, 'external');
@@ -407,7 +407,7 @@ export class SessionHost {
     const draft = this.pending;
     if (!draft) return false;
     try {
-      const stored = await this.storing.store(s, draft.project, EMPTY, undefined, overtaken);
+      const stored = await this.storing.store(s, draft.project, EMPTY, { overtaken });
       if (overtaken()) {
         this.ui.error(`The project was stored in ${s.label}, but something else was chosen before that was done, so the workbench did not move there.`);
         return false;
@@ -476,7 +476,7 @@ export class SessionHost {
       load: () => target.load(),
       save: async (project, base, unknown) => {
         s.known = alsoKnown(s.known, base, project);
-        return (await this.storing.store(s, project, base, unknown)).revision;
+        return (await this.storing.store(s, project, base, { unknown })).revision;
       },
     });
   }
@@ -497,8 +497,8 @@ export class SessionHost {
       const project = m.project || m.set !== undefined ? this.whole(s, m) : undefined;
       if (project === 'wanted') return;
       heard(s, version);
-      this.saving.rests(s, base);
-      const draft = project && this.saving.asOfNow({ session: s, version, base, project });
+      this.saving.rests(s, m);
+      const draft = project && this.saving.asOfNow({ session: s, version, base, project, asks: m.asks });
       if (draft || !project) this.edits.become((h) => (draft ? drafted(h, draft) : cleaned(h, s, version)));
     } else if (m.type === 'govern') {
       if (!s || s.id !== m.session) return this.ui.post({ type: 'governed', session: m.session, id: m.id, why: 'Another project was opened before this was done, so nothing was done.' });
@@ -507,6 +507,8 @@ export class SessionHost {
       const reply = { type: 'answer' as const, session: m.session, id: m.id };
       if (!s || s.id !== m.session || !s.repository?.ask) return this.ui.post({ ...reply, why: 'This project is not governed.' });
       await s.repository.ask(m.question).then((answer) => this.ui.post({ ...reply, answer }), (e: Error) => { if (e instanceof UnreachableError) this.desk.tell(s, e); this.ui.post({ ...reply, why: e.message }); });
+    } else if (m.type === 'wanted') {
+      if (s?.id === m.session) this.saving.again(s, m.version);
     } else if (m.type === 'save') {
       if (!s || s.id !== m.session) {
         this.ui.post({ type: 'saveFailed', session: m.session, version: m.version, message: 'Another project was opened before this was saved, so nothing was written.' });
@@ -564,15 +566,16 @@ export class SessionHost {
     const got = handedOver(s.known, m);
     if ('misfit' in got) { s.wanted = version; return; }
     const { project } = got;
+    const asks = m.type === 'draft' ? m.asks : undefined;
     const first = !s.aside;
     heard(s, version);
-    if (leftOf(this.edits.now, s)) return this.edits.become((h) => heardLater(h, { session: s, version, base, project }));
+    if (leftOf(this.edits.now, s)) return this.edits.become((h) => heardLater(h, { session: s, version, base, project, asks }));
     const stored = s.known.versions.get(s.known.revision);
     if (stored && sameContent(stored, project)) return;
     const of = s.label ?? 'the project with no folder';
     try {
       if (!this.keeper?.leave) throw new Error('There is no place to keep them.');
-      s.aside = this.keeper.leave({ at: s.at, base, stored: s.known.versions.get(base), project }, s.aside);
+      s.aside = this.keeper.leave({ at: s.at, base, stored: s.known.versions.get(base), project, asks }, s.aside);
       await s.aside;
       if (first) this.ui.error(`Your last edits of ${of} were made while another project was being opened. They are kept: you are asked about them when ${of} is opened again.`);
     } catch (e) {

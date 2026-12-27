@@ -91,6 +91,8 @@ const PLACES: Record<string, string> = {
   'components/endpoints/EndpointPage.tsx': 'Variables of one endpoint',
   // Lists about a change that is being made, saved where it is made.
   'components/combine/NamesStep.tsx': '', 'components/requirements/RequirementIds.tsx': '', 'components/supplier/SupplierReview.tsx': '',
+  // Only a governed project has it: see governedScreens.test.tsx.
+  'components/governed/Protection.tsx': '',
   // The edits that cannot be saved without the right to edit.
   'components/readOnly/ReadOnlyBar.tsx': '',
 };

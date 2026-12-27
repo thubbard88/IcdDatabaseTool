@@ -331,6 +331,7 @@ export function Sends({ view, revision, type, place, sent, onAdd, onEdit, onRevi
   // The signals of what is shown, by message.
   const signalsShown = (s: Sent) => (narrowed ? new Set(shown.filter((b) => b.sent.message === s.message).flatMap((b) => (b.packings.some((p) => p.rows.length) ? rowsOf([b]).flatMap((r) => r.signalIds) : s.message!.signalIds))) : undefined);
   const listed = sent.filter((s, i) => s.message && sent.findIndex((y) => y.message === s.message) === i && (!narrowed || shown.some((b) => b.sent.message === s.message)));
+  const unlisted = narrowed ? new Set(sent.flatMap((s) => s.message?.signalIds ?? [])).size - new Set(listed.flatMap((s) => [...signalsShown(s) ?? []])).size : 0;
   const listedSignals = listed.reduce((n, s) => n + (signalsShown(s)?.size ?? 0), 0);
   const allSignals = sent.filter((s, i) => s.message && sent.findIndex((y) => y.message === s.message) === i).reduce((n, s) => n + s.message!.signalIds.length, 0);
   return (
@@ -381,7 +382,7 @@ export function Sends({ view, revision, type, place, sent, onAdd, onEdit, onRevi
       {listed.length > 0 && <Panel title="Signals" note={narrowed ? `The logical layer. Showing ${listedSignals} of ${allSignals} signals` : 'The logical layer, shared by every port'}>
         <div className="stack">
           <div className="row"><Editing><button type="button" className="btn" onClick={() => openTable('requirements')}>Edit requirements</button></Editing></div>
-          {table === 'requirements' && <RequirementTable signalIds={[...new Set(sent.flatMap((s) => s.message?.signalIds ?? []))]} onClose={closeTable} onDone={tableDone} />}
+          {table === 'requirements' && <RequirementTable signalIds={[...new Set(sent.flatMap((s) => s.message?.signalIds ?? []))]} unlisted={unlisted} onClose={closeTable} onDone={tableDone} />}
           {listed.map((s) => <Signals key={s.output.id} sent={s} only={signalsShown(s)} />)}
         </div>
       </Panel>}

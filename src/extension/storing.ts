@@ -1,9 +1,17 @@
-import { onlyWrittenDown, withWrittenDown } from '../core/lasting';
+import { fixPaths } from '../core/bindings/fixPaths';
+import { holdsDecision, onlyWrittenDown, withWrittenDown } from '../core/lasting';
 import { emptyProject } from '../core/model/empty';
 import type { Project } from '../core/model/types';
-import { ConflictError, type Stored } from '../storage/repository';
+import { othersWork } from '../core/othersWork';
+import { named } from '../core/stored/names';
+import { kept } from '../core/stored/records';
+import type { StoredProject } from '../core/stored/storedProject';
+import { together } from '../core/together';
+import { changeIn } from '../storage/byWhole';
+import { ConflictError, EMPTY, type Progress, type Stored } from '../storage/repository';
 import type { Desk } from './desk';
 import { madeOn, type Session } from './openProject';
+import { Asks, type Result } from './outcome';
 import { lostReferences, prepareSave } from './prepareSave';
 
 /** Whose name goes with what is saved. See userName.ts. */
@@ -20,8 +28,21 @@ const SAVE_ANYWAY = 'Save anyway';
 const NOT_CONVERTED = 'Nothing was written, because this save would have changed how the project is stored. Your edits are still here. Save again when the others on the project are ready for it.';
 const ELSEWHERE = 'Another place was chosen before anything was written.';
 
-/** What is stored after a save. `made`: something else than was handed in. `over`: revisions by others that it went on from. */
-export interface Result { revision: string; project: Project; made: boolean; over: string[] }
+/** What a name's path hangs on. */
+const LEADS = ['mappings', 'signalBindings', 'definitions', 'messages', 'realizations', 'subscriptions', 'devices'] as const satisfies (keyof StoredProject)[];
+/** One person can give a signal a second path while the other gives it a name that does not say which one it has. It gets the one that it had, as on the page. */
+function withPaths(merged: Project, was: Project, mine: Project, theirs: Project): Project {
+  const [before, after] = [kept(was), kept(mine)];
+  return LEADS.every((k) => before[k] === after[k]) ? merged : fixPaths(named(merged), named(was), named(mine), named(theirs));
+}
+
+export interface Way {
+  /** It holds a commit or a release: nothing is stored on top of what its author did not see. */
+  act?: boolean;
+  /** For a copy into storage that holds nothing: see `ProjectRepository.save`. */
+  unknown?: Stored['unknown'];
+  overtaken?: () => boolean;
+}
 
 /** A save that storage refused as somebody approved or released in between, put on top of that. Undefined when there is more to it: then it is a conflict. */
 export function onTopOfApproval(now: Stored | undefined, was: Project | undefined, given: Project): { given: Project; base: string; was: Project } | undefined {
@@ -31,12 +52,13 @@ export function onTopOfApproval(now: Stored | undefined, was: Project | undefine
 
 /**
  * The only way from the host to storage. Every save has a name, is held against the rules of the project, and marks what it
- * changes. A save hands over the whole project; when it hands over only what changed (issue #388), that is made and sent here.
+ * changes. Edits go on top of what others stored meanwhile, where that is not the same thing: `together` decides that. All
+ * questions to a person come before storage is asked, so that nobody waits for an answer.
  */
 export class Storing {
   constructor(private readonly desk: Desk, private readonly names: Names) {}
 
-  async store(s: Session, project: Project, base: string, unknown?: Stored['unknown'], overtaken = () => false): Promise<Result> {
+  async store(s: Session, project: Project, base: string, { act, unknown, overtaken = () => false }: Way = {}): Promise<Result> {
     const { desk } = this;
     if (s.unchecked) {
       await s.unchecked;
@@ -54,7 +76,8 @@ export class Storing {
     // The question for the name can stay open for long.
     if (overtaken()) throw new Error(ELSEWHERE);
     const from = madeOn(s.known, base);
-    const ready = prepareSave(from ?? emptyProject(), project, name, new Date().toISOString());
+    const at = new Date().toISOString();
+    const ready = prepareSave(from ?? emptyProject(), project, name, at);
     if ('refused' in ready) throw new Error(ready.refused);
     const lost = lostReferences(from, ready.project);
     if (lost.length) {
@@ -68,12 +91,38 @@ export class Storing {
     if (overtaken()) throw new Error(ELSEWHERE);
     const notice = desk.ui.saving?.(conversion !== undefined);
     try {
-      return await this.write(s, ready.project, base, unknown, notice?.report);
+      const was = s.known.versions.get(base);
+      // What was never stored, and what a person decided about the project that they saw, is held against that very version.
+      if (!was || base === EMPTY || act || unknown || holdsDecision(was, ready.project)) return await this.write(s, ready.project, base, unknown, notice?.report);
+      return await this.change(s, ready.project, base, was, (p, stored) => prepareSave(stored, p, name, at), notice?.report);
     } finally { notice?.end(); }
   }
 
+  /** Stores edits on top of whatever is stored by then. `marked` marks what differs from that. */
+  private async change(s: Session, mine: Project, base: string, was: Project, marked: (p: Project, stored: Project) => ReturnType<typeof prepareSave>, progress?: Progress): Promise<Result> {
+    const over: string[] = [];
+    let under: { stored: Stored; notes: string[] } | undefined;
+    let approved = false;
+    const { stored, made } = await changeIn(s.repository!, (now, seen) => {
+      [under, approved] = [undefined, false];
+      if (seen) return mine;
+      over.push(now.revision);
+      const on = onTopOfApproval(now, was, mine);
+      if (on) { approved = true; return on.given; }
+      const how = together(was, mine, now.project);
+      if ('asks' in how) throw new Asks(now, how.why);
+      const next = marked(withPaths(how.project, was, mine, now.project), now.project);
+      if ('refused' in next) throw new Error(next.refused);
+      under = { stored: now, notes: how.notes };
+      return next.project;
+    }, { base, known: was, progress });
+    this.desk.knowGoverned(s, stored.governed ?? (under as { stored: Stored } | undefined)?.stored.governed);
+    const { stored: theirs, notes } = (under ?? {}) as { stored?: Stored; notes?: string[] };
+    return { revision: stored.revision, project: stored.project, made: made || approved, over, ...(theirs ? { onTop: { notes: notes!, others: othersWork(was, theirs.project) } } : {}) };
+  }
+
   /** An approval or a release by somebody else is nothing that these edits would have to be held against. The server still ends the approval when the design is committed, and checks everything as before. */
-  private async write(s: Session, project: Project, base: string, unknown: Stored['unknown'], report?: (done: number, of: number) => void): Promise<Result> {
+  private async write(s: Session, project: Project, base: string, unknown: Stored['unknown'], report?: Progress): Promise<Result> {
     let made: Stored | undefined;
     let [given, on, was] = [project, base, s.known.versions.get(base)];
     const over: string[] = [];

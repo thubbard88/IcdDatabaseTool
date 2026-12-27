@@ -42,7 +42,7 @@ function Place({ source: { folder, name, preview } }: { source: Source }) {
 
 /** After where the open page is, which `children` say: which project this is, where Save writes, what is unsaved, and Undo, Discard changes and Save for all of it. Shown on every screen. */
 export function SaveBar({ children }: { children?: ReactNode }) {
-  const { project, dirty, edits, undo, discard, save, chooseFolder, setName, notice, source, saving, failed, blocked, conflicts, opening } = useProject();
+  const { project, dirty, edits, undo, discard, save, chooseFolder, setName, notice, see, source, saving, failed, blocked, conflicts, opening } = useProject();
   const [open, setOpen] = useState(false);
   /** The opening of the project that the question is about. */
   const [asking, setAsking] = useState<object>();
@@ -136,7 +136,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
       <SetAsideLine />
       {long && <p className="warn" role="status">There is no answer yet. A large project or a slow folder can take this long, and your edits stay here until it comes. If VS Code says that its extensions have stopped, restart them: this tab then says what to do.</p>}
       {failed && <p className="error" role="alert">Not saved. {failed}</p>}
-      {notice && <p className="warn" role="alert">{notice}</p>}
+      {notice && <Notice text={notice} see={see} />}
       {asks && <Question name={source.name ?? source.folder ?? 'this project'} count={count} blocked={blocked} onKeep={closeQuestion} onDiscard={() => { discard(); closeQuestion(); }} />}
       <div id={`${id}i`} hidden={!open}>
         {open && (
@@ -159,6 +159,15 @@ export function SaveBar({ children }: { children?: ReactNode }) {
     </div>
     {blocked && <Conflicts />}
     </>
+  );
+}
+
+/** One line for each thing that is said. */
+function Notice({ text, see }: { text: string; see?: { record?: string } }) {
+  return (
+    <div className="warn savebar-notice" role="alert">
+      {text.split('\n').map((line, i) => <p key={i}>{line}{i === 0 && see && <> <Go to="changes" param={see.record}>See what changed</Go></>}</p>)}
+    </div>
   );
 }
 

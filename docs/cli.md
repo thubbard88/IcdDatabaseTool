@@ -104,7 +104,7 @@ It does not look at the rest of the design, at accepted warnings, or at which ap
 
 ```
 icd-workbench generate <folder> [--baseline <label>] [--bus <name>]... [--lang c|cpp] [--members values|raw] [--drafts] [--out <folder> [--replace]]
-icd-workbench export <folder> [--baseline <label>] [--without <file>]... [--option <name>=<value>]... [--out <folder> [--replace]]
+icd-workbench export <folder> [--baseline <label>] [--without <file>]... [--option <name>=<value>]... [--database <url> --project <name> [--ca <file>]] [--out <folder> [--replace]]
 icd-workbench simulation <folder> [--baseline <label>] [--lru <name>]... [--out <folder> [--replace]]
 ```
 
@@ -122,6 +122,8 @@ icd-workbench simulation <folder> [--baseline <label>] [--lru <name>]... [--out 
 | `codec-wireshark` | With codecs: `yes` adds [Wireshark dissectors](wire-codecs.md#wireshark) for CAN and CAN FD |
 | `simulink` | `yes` adds [MATLAB files for Simulink](simulink.md) |
 | `simulation` | `yes` adds [files for simulation, SIL and HIL](simulation.md): the whole system, and each LRU |
+
+**For a release of a governed project**, name the database with `--database` and the project in it with `--project`. The data folder is then a copy of that project, and does not know by itself that it is one. The manifest gets the last event of the [audit history](#hold-the-history-against-a-release), read at that moment, so each export has another manifest. The password, the rights and `--ca` are as for [`govern history`](#export-the-audit-history-of-a-governed-project). When the event cannot be read, or the project in the database does not hold this release, the files are made all the same, and the manifest and the output say that the number is missing and why. `--fail-on no-audit` makes that a failure. Without `--database` nothing is said of an audit history.
 
 Without a baseline it makes the checks report, the requirements and the latency report of the working copy. `--without` leaves files out, by the `key` in the JSON, such as `latency-pdf`.
 
@@ -205,6 +207,9 @@ Checksums show that files belong together. They do not show who made them. Someb
 | `# Template` | Each template with its SHA-256 |
 | `# Option` | Each option of `export` that applies, with its value |
 | `# Package` | `complete`, or how many files were skipped |
+| `# Audit project` | Only for a [governed project](approvals.md#what-is-recorded-and-where-that-ends), as the next two: its name in the database |
+| `# Audit event` | The number of the last event of its audit history, and the sum of that event. Or `missing`, and why |
+| `# Audit read` | When the server was asked, by its clock, in UTC |
 
 After that, each file is `included` with its SHA-256, `skipped` because it was not ready, or `left out` by choice. A release has every file that the baseline gives. One that is skipped makes it incomplete. One that is left out does not, but is always listed. Use `--fail-on error,omitted` where no file may be missing for either reason.
 
@@ -299,17 +304,37 @@ The **control number** is a checksum (SHA-256) over the file. `govern history` p
 
 A governed project is protected against changes by users. **The administrator of the database is trusted.** They can change the records and work out all sums again, and then the database agrees with itself. Only a file or a control number that was kept where they cannot change it shows that: the check then finds entries that are different or missing. A file says nothing about what happened before it was made, so export regularly.
 
-With `--fail-on`: `changed` (the control number), `altered` (sums that do not fit, in the file or the database), `missing` and `different`. All of them by default.
+With `--fail-on`: `changed` (the control number), `altered` (sums that do not fit, in the file or the database), `missing` and `different`, and for the manifest of a release `untold` (whether it matches cannot be told). All of them by default.
 
 With `--json`, `govern history` gives `project`, `format`, `range`, `control`, `last`, `entries`, `files` and `findings`: events in the database that do not fit their sums. They do not change the exit code of the export. `govern verify` gives `project`, `range`, `control`, `last`, `unchanged`, `database` (null without `--database`) and `findings`.
+
+#### Hold the history against a release
+
+```
+icd-workbench govern verify icd-release-.../release-manifest.csv --database <url> [--ca <file>]
+```
+
+The manifest of a release of a governed project names the last event of the audit history and its sum. Each sum covers the event and the sum before it, so this one number stands for the whole history up to it. `govern verify` works the sums out again from what the database holds, and has the server look at its records:
+
+| `verdict` | When | Exit code |
+|---|---|---|
+| `matches` | The history still leads to that event, and the records fit it. Newer events are counted and are no fault | 0 |
+| `does not match` | That event is gone or is another one, an event or a record was changed, or the number in the manifest was | 20 |
+| `cannot be told` | The manifest holds no number, or says that it is missing, or no `--database` is given | 21 |
+
+When the database cannot be reached or read, the exit code is 30. `--control` is not for a manifest. The files of the release are not looked at: that is [`release verify`](#verify-a-release).
+
+**Keep the files outside the database**, out of reach of its administrator. Whoever can change the manifest can change the number in it.
+
+With `--json` it gives `release` (`baseline`, `revision`, `checksum`), `project`, `last`, `read`, `verdict`, `why` it cannot be told, `database` (`newer`, or null) and `findings`.
 
 ## Exit codes
 
 | Code | `outcome` | Meaning |
 |---|---|---|
 | 0 | `ok` | Nothing that `--fail-on` names was found |
-| 20 | `failing` | Something is wrong: a check fails, a critical path is over its limit, a header or a connection plan is not ready, a release file was changed, a commit or a release is gone, an exported audit history was changed or does not agree with the database |
-| 21 | `not assessed` | Nothing is known to be wrong, but critical paths cannot be judged |
+| 20 | `failing` | Something is wrong: a check fails, a critical path is over its limit, a header or a connection plan is not ready, a release file was changed, a commit or a release is gone, an exported audit history was changed, or it or the manifest of a release does not agree with the database |
+| 21 | `not assessed` | Nothing is known to be wrong, but critical paths cannot be judged, or whether the audit history matches a release cannot be told |
 | 30 | `invalid` | The project, baseline, release, database or exported audit history cannot be read or used |
 | 2 | `usage` | The command is not written correctly, or names a baseline, bus or configuration that is not there |
 | 1 | `fault` | The tool itself failed, or could not write a file. Node ends with 1 too when it cannot run the tool |
@@ -327,12 +352,12 @@ A name that the command does not know, a misspelled rule too, ends it with exit 
 | `connections` | `not-ready`: the plan has an error | `not-ready` |
 | `names resolve` | `unresolved`: a name is not resolved | `unresolved` |
 | `generate` | `not-ready` | `not-ready` |
-| `export` | `skipped`: a file was not made because it is not ready | `none` |
+| `export` | `skipped`: a file was not made because it is not ready. `no-audit`: the number of the audit history was asked for and is missing | `none` |
 | `records` | `error`, `warning`: an approval is gone or was changed | `error` |
 | `release verify` | `error`, `warning`, `omitted`: a file was skipped or left out | `error` |
-| `govern verify` | `changed`, `altered`, `missing`, `different` | `changed,altered,missing,different` |
+| `govern verify` | `changed`, `altered`, `missing`, `different`, `untold` | `changed,altered,missing,different,untold` |
 
-`unassessed`, `estimated`, `open` and the `unknown` of `impact` lead to 21, everything else to 20. When both apply, it is 20.
+`unassessed`, `estimated`, `open`, `untold` and the `unknown` of `impact` lead to 21, everything else to 20. When both apply, it is 20.
 
 ## JSON
 
@@ -402,6 +427,7 @@ With `--since`, `validate` has `coverage` too:
 | `folder` | Folder of the release, or null |
 | `files` | Each with `key`, `path`, `state`, `sha256`, `bytes`, `reason` |
 | `state` | `written`, `unchanged` (it was there already), `made` (nothing was to be written), `skipped`, `left out`, `failed` |
+| `audit` | Of `export` with `--database`: `project`, `number`, `sum` and `read`, or `missing` and `detail` why. Null when no manifest was made |
 | `summary` | `ready`, `notReady`; `made`, `skipped`, `leftOut`, `failed` |
 
 ### `names export` and `names resolve`

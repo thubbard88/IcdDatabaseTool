@@ -1,0 +1,25 @@
+/* The preview of an edit of many rows. It scrolls in itself, so that the table it is about stays in view. */
+.bulk { display: flex; flex-direction: column; gap: 8px; font-size: 13px; min-width: 0; }
+.bulk h3, .bulk h4 { font-size: 14px; font-weight: 600; }
+.bulk p { margin: 0; }
+.bulk-list { max-height: max(140px, min(300px, 34vh)); overflow: auto; border: 1px solid var(--line); }
+.bulk-list .t { overflow: visible; }
+.bulk-list thead th { position: sticky; top: 0; background: var(--panel); }
+.bulk-list td, .bulk-list tbody th { overflow-wrap: break-word; }
+.bulk-list tbody th { min-width: 110px; }
+.bulk-list td:last-child { min-width: 180px; }
+.bulk textarea { width: 100%; font-family: var(--mono, monospace); }
+.edit-bar:has(.bulk) { max-height: 60vh; overflow-y: auto; }
+/* The bar has the frame already. */
+.edit-bar form.bulk { margin: 0; padding: 0; border: 0; background: none; }
+.bulk-columns { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+/* Apply and Cancel stay in view under a long preview. */
+.edit-bar .bulk-act { position: sticky; bottom: -12px; padding: 8px 0 12px; background: var(--panel); border-top: 1px solid var(--line); }
+/* In a narrow window what happens with a row is a line below its values, so that nothing is cut. */
+.bulk { container-type: inline-size; }
+@container (max-width: 519px) {
+  .bulk-list thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .bulk-list tbody tr { display: grid; grid-template-columns: 2fr 1fr 1fr; border-bottom: 1px solid var(--line); }
+  .bulk-list tbody tr > * { border: 0; min-width: 0; overflow-wrap: anywhere; padding-block: 4px; }
+  .bulk-list tbody tr > :first-child, .bulk-list tbody tr > :last-child { grid-column: 1 / -1; }
+}

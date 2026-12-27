@@ -5,13 +5,10 @@ import { checked, jsonRepository, postgresRepository } from '../../test/present'
 import { KeptEdits } from '../../src/extension/keptEdits';
 import { Pictures } from '../../src/extension/pictures';
 import { SessionHost } from '../../src/extension/session';
-import type { Project } from '../../src/core/model/types';
-import { named } from '../../src/core/stored/names';
-import { received, toSend } from '../../src/core/stored/records';
-import { confirmed, edit, open as opened, startSave, type State } from '../../src/webview/model/workingCopy';
-import type { ToHost, ToWebview } from '../../src/storage/messages';
+import type { ToHost } from '../../src/storage/messages';
 import type { DatabaseLocation } from '../../src/storage/location';
 import { connect } from '../../src/storage/postgresDriver';
+import { asText, Page } from './page';
 import { describe } from './project';
 import { writer, type Saved } from './writers';
 
@@ -58,8 +55,7 @@ function asHost(): void {
         kept = new KeptEdits(join(m.own, 'unsaved'), { onError: failed });
         pictures = new Pictures(join(m.own, 'pictures'));
         host = new SessionHost((at) => repositoryAt({ folder: (at as { path: string }).path }), {
-          // As the extension sends it.
-          post: (out) => { if (out.type !== 'access') say({ text: JSON.stringify('project' in out && out.project ? { ...out, project: toSend(out.project as Project) } : out) }); },
+          post: (out) => { if (out.type !== 'access') say({ text: asText(out) }); },
           ask: async () => undefined, error: (e) => failed(new Error(e)), show: () => {}, reopen: () => {},
         }, { need: async () => 'Test Engineer', known: 'Test Engineer' }, undefined, kept, undefined, pictures);
         await host.start({ kind: 'folder', path: m.start });
@@ -121,37 +117,29 @@ export interface PageTimes { told: number[]; saved: number[]; memory: number }
  */
 export async function pageAndHost(folder: string, own: string, runs: number): Promise<PageTimes> {
   const host = start('host');
-  const about = { kind: 'folder' };
-  const fromHost = async () => JSON.parse((await host.next<{ text: string }>()).text) as ToWebview;
+  const page = new Page((text) => host.tell({ page: text }));
+  const fromHost = async () => { const m = await host.next<{ text?: string }>(); if (!m.text) throw new Error(`Not a word for the page: ${JSON.stringify(m)}`); return page.hear(m.text); };
   const settle = async () => { host.tell({ settle: true }); await host.next(); };
   try {
     host.tell({ start: folder, own });
-    const first = await fromHost();
-    if (first.type !== 'project' || !first.project) throw new Error(`The project did not open: ${JSON.stringify(first).slice(0, 300)}`);
-    let state: State = opened(named(received(first.project)), { session: first.session, base: first.revision }).state;
+    if (await fromHost() !== 'opened') throw new Error('The project did not open.');
     // The history is held against the design behind the opening.
-    await new Promise((done) => setTimeout(done, state.saved.history.length * 6));
+    await new Promise((done) => setTimeout(done, page.state.saved.history.length * 6));
     const times: PageTimes = { told: [], saved: [], memory: 0 };
     for (let i = 0; i < runs; i++) {
-      const made = edit(state, (p) => describe(p, i, `Changed ${i}`), about);
-      if ('refused' in made) throw new Error(made.refused);
-      state = made.state;
-      const { session, version, base } = state;
+      page.edit((p) => describe(p, i, `Changed ${i}`));
       let start = performance.now();
-      host.tell({ page: JSON.stringify({ type: 'draft', session, version, base, project: toSend(state.working) } satisfies ToHost) });
+      page.tell();
       const told = await host.next<{ told?: true }>();
       times.told.push(performance.now() - start);
       if (!told.told) throw new Error(`The host did not take the edit: ${JSON.stringify(told).slice(0, 300)}`);
       await settle();
 
       start = performance.now();
-      const saving = startSave(state, about);
-      if (!saving?.saving) throw new Error('The page would not save.');
-      host.tell({ page: JSON.stringify({ type: 'save', session, version, base, project: toSend(saving.working) } satisfies ToHost) });
-      const answer = await fromHost();
-      if (answer.type !== 'saved') throw new Error(`Not saved: ${JSON.stringify(answer).slice(0, 300)}`);
-      state = confirmed(saving, { ...answer, stored: answer.stored && named(received(answer.stored)) }).state;
+      page.save();
+      if (await fromHost() !== 'saved') throw new Error('Not saved.');
       times.saved.push(performance.now() - start);
+      const { state } = page;
       if (state.saved.signals[i].description !== `Changed ${i}` || state.working !== state.saved) throw new Error('The page does not hold what was saved.');
       await settle();
     }

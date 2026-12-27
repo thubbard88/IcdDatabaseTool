@@ -9,13 +9,13 @@ export function useTellHost(link: ReturnType<typeof host>, over: HandOver | unde
   // At once, with every change.
   const dirty = !!state && isDirty(state);
   const unsaved = !!state && isUnsaved(state);
-  const { session, version, base, working, saved } = state ?? {};
+  const { session, version, base, working, saved, unasked } = state ?? {};
   useEffect(() => {
     if (!link || session === undefined) return;
     const draft = { type: 'draft' as const, session, version: version!, base: base! };
-    if (unsaved) over!.send(draft, working!, stored ? saved : undefined); else link.postMessage(draft);
+    if (unsaved) over!.send({ ...draft, asks: unasked }, working!, stored ? saved : undefined); else over!.post(draft);
     // `saved` is what `base` names, and is another one only with it.
-  }, [link, over, session, version, base, working, unsaved]);
+  }, [link, over, session, version, base, working, unsaved, unasked]);
 
   // What a guided workflow is adding is no edit yet, so the host is given it to keep. Nothing is said until there is a
   // draft, or the one kept from last time would be cleared before it is put back.

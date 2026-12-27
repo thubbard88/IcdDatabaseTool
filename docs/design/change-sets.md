@@ -170,7 +170,7 @@ It is no second rule, as it must give what `mergeProjects` gives. In a trial wit
 | Message | Today | Then |
 |---|---|---|
 | `draft` (at each edit), `save` | Whole project | `set`: the change set against `base` |
-| `saved` | Revision, sometimes the project | Revision, and `more` when others had stored: the change set from *what was sent* to *what is stored*, with the notes |
+| `saved` | Revision, sometimes the project | Revision, and `onTop` when others had stored: the change set from *what was sent* to *what is stored*, with the notes |
 | `project` (external), `conflict` | Whole project | A change set against a revision that the page has. The whole project when it has none |
 | `wanted` (new, both ways) | | "I cannot use your set for `version`. Send the whole project" |
 
@@ -180,7 +180,7 @@ It is no second rule, as it must give what `mergeProjects` gives. In a trial wit
 - The whole project is also sent for the first save, for an import, and when the set would have more than a quarter of the records and more than a hundred: in a small project a quarter is soon reached, and the set is small all the same.
 - The host keeps the project of `base` and the last eight versions, as today. They share their records, so eight versions need little more than one. What is read again gets the objects of before too, wherever it says the same (`storage/sameObjects.ts`).
 
-**Edits made while a save is under way.** The page takes `saved` in two steps that both exist. First `confirmed`: what was sent is stored. Then, with `more`, `arrived`: somebody else stored something. So the edits made meanwhile are merged by the same code as today. Until then, new drafts still rest on the version that was sent. The host keeps that version under a key of its own, so that they can be put back after a crash.
+**Edits made while a save is under way.** The page takes `saved` in two steps that both exist. First `confirmed`: what was sent is stored. Then, with `onTop`, `arrived`: somebody else stored something. So the edits made meanwhile are merged by the same code as today. Until then, new drafts still rest on the version that was sent. The host keeps that version under a key of its own, so that they can be put back after a crash.
 
 ## The full save stays
 
@@ -227,13 +227,29 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 |---|---|---|---|---|
 | 1 | **Measure what people wait for.** See below | `scripts/benchmark.ts`, `benchmark.limits.json`, `ci.yml` | That a lost edit and a second Save make the benchmark fail | Sonnet |
 | 2 | **Page and host send change sets.** The host makes the whole project and saves as today. **Built** | `core/changeSet.ts`, `core/contentSum.ts`, `handOver.ts`, `storage/messages.ts`, `tellHost.ts`, `store.tsx`, `session.ts`, `saving.ts` | Random projects: set and base give the project back exactly, order too. Each wrong set is noticed. `wanted` for draft and save | Opus |
-| 3 | **No second Save.** `together`, `change` with `byWhole` for all storage, `saved` with `more`, the notices | `core/together.ts`, `core/commits.ts` (kinds of notes), `repository.ts`, `storing.ts`, `heldEdits.ts`, `workingCopy.ts` | One test for each row of the table, both ways. The short way against `mergeProjects`. Two pages with one folder | Opus |
+| 3 | **No second Save.** `together`, `change` with `byWhole` for all storage, `saved` with `onTop`, the notices. **Built** | `core/together.ts`, `core/commits.ts` (kinds of notes), `repository.ts`, `storing.ts`, `heldEdits.ts`, `workingCopy.ts` | One test for each row of the table, both ways. The short way against `mergeProjects`. Two pages with one folder | Opus |
 | 4 | **The folder writes only what changed** | `jsonRepository.ts`, `jsonFiles.ts`, `manyFiles.ts` | The contract for `change`. A change by hand, by Git and by a whole save at each step. A break after each file | Opus |
 | 5 | **PostgreSQL writes only what changed** | `postgresRepository.ts`, `postgresGoverned.ts` | The contract. Two and four connections on the real server. SQL by hand between the steps. All governed tests as they are | Opus |
 | 6 | **Checks before a save look at what was touched** | `prepareSave.ts`, `storing.ts`, `storable.ts`, `checkWritable` in `jsonRepository.ts` | Against the check of everything, on random edits | Sonnet |
 | 7 | **From host to page by change sets**: `project` and `conflict` | `desk.ts`, `openProject.ts`, `source.ts`, `store.tsx` | The page has the base, has it no more, has another one | Sonnet |
 
 **Order.** 1 at any time, best first. 2, then 3, as both change `saving.ts` and `store.tsx`. After 3, side by side: 4, 5 and 7. 6 after 4, as both change `jsonRepository.ts`. 4 waits for speed/open. After 3 the owner's decision is in the program, although it is not fast yet. Each of 4, 5 and 6 lowers its limits in the benchmark.
+
+### What was built otherwise in package 3
+
+- **`onTop` and not `more`**, as `saved` has several fields that can be there. It holds who stored what as well, for the notice.
+- **`conflict` has `why`**: what does not fit where there is nothing to choose.
+- **`byWhole` holds no lock between its two steps.** It saves, and when that is refused it does the work on what came back and saves again, five times at most. It is as safe as a save, and packages 4 and 5 make it one step.
+- **A save waits for the folder up to 10 s**, as the design says, and opening up to 2 s as before. That the bar says after 2 s who is saving is not built.
+- **A decision that is saved with edits**, such as an accepted warning, takes the way of a commit: when others stored meanwhile, it asks for a look.
+- **Names in software get their path on the host too** where one person gave a signal a second path and the other a name for it. Otherwise the page would do it after the save, and ask for another one.
+- **Two new names that are the same, and a reference that leads nowhere**, are stored by the next Save, as the design says. Checks then shows them.
+
+- **Edits that were stored without their author hearing of it** are found again, also where they got another ID, part number or label on the way (`newSignalIds.ts`, `newParts.ts`, `beside.ts`). Otherwise a program that ends between storing and answering would store a new signal twice. A new signal that was renamed since, or a new part that was edited since, is not known again, as nothing in it says whose it is. It stands there twice, and a note names the other one.
+- **What the watch brings in before Save** makes no difference: the page keeps what a save would have asked (`unasked` in `workingCopy.ts`, from `shownTogether`), and holds the next Save or commit back once with the same question. What was mended since is not asked about (`stillAsked`). The host keeps the questions with the unsaved edits, so they are also asked when those are saved without the page, or put back after a crash.
+- **One variable for two values that an LRU receives, and one channel of a recorder in two signal bindings,** count as one name for two things. The pages of the bindings show the same as `written-twice` and `channel-twice`.
+- **A signal that was committed while somebody else changed its values** goes through, with a note, as its ID says two things then.
+- **A save on a folder looks once more whether it still has the lock**, before it writes and before it takes anything back.
 
 ### Proving that no edit is lost
 
