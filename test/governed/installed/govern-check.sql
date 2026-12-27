@@ -44,6 +44,7 @@ begin
   if to_regnamespace('icd_governed') is null then execute $icd_protection$
 <<< form-1.sql >>>
 <<< form-2.sql >>>
+<<< form-3.sql >>>
 $icd_protection$;
   end if;
 end $icd_put$;
@@ -52,8 +53,8 @@ declare
   held integer;
 begin
   if (select format from icd_governed.meta) is null then raise exception 'The protection in this database does not say which form it has. Look at what was changed. Nothing was changed.'; end if;
-  if (select format from icd_governed.meta) < 2 then raise exception 'The protection in this database is of an older form. Bring it up to date first, with the script of: icd-workbench govern update. Nothing was changed.'; end if;
-  if (select format from icd_governed.meta) <> 2 then raise exception 'The protection in this database is of another form than this script knows. Use the version of ICD Workbench that fits it. Nothing was changed.'; end if;
+  if (select format from icd_governed.meta) < 3 then raise exception 'The protection in this database is of an older form. Bring it up to date first, with the script of: icd-workbench govern update. Nothing was changed.'; end if;
+  if (select format from icd_governed.meta) <> 3 then raise exception 'The protection in this database is of another form than this script knows. Use the version of ICD Workbench that fits it. Nothing was changed.'; end if;
   if (select shape from icd_governed.meta) is distinct from icd_governed.shape() then raise exception 'The protection in this database is not as it was set up. Look at what was changed, and then run: select icd_governed.protect(); Nothing was changed.'; end if;
   select format into held from icd_workbench.projects where name = current_setting('icd_move.project');
   if held is null then raise exception 'There is no project "%" in this database, or this account may not see it. Nothing was changed.', current_setting('icd_move.project'); end if;

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { run } from '../src/cli/run';
 import { LIMITS } from '../src/core/stored/acts';
+import { governedOf, standingOf, type Standing } from '../src/storage/postgresGoverned';
 import { moveOverScript, protectionUpdateScript } from '../src/storage/postgresMoveOver';
 import { protectionForms, PROTECTION_FORMAT } from '../src/storage/postgresProtection';
 import { setUpTables, type Connection } from '../src/storage/postgresRepository';
@@ -15,11 +16,11 @@ import { withDiscreteName } from '../src/core/discreteVariables';
 import { releasable } from './releaseFixture';
 import { embedded, type Server } from './postgresServer';
 import { checked, postgresRepository } from './present';
-import { rightsIn } from './rightsIn';
+import { asBefore3, rightsIn } from './rightsIn';
 
 /**
- * Form 2 of the protection of governed projects, which takes the flight software variable of a discrete (#338), put into a
- * database that has form 1. The embedded engine has no accounts with rights, so what each of them may do is in test/governed.
+ * What brings a database with form 1 of the protection of governed projects to the form of today. Form 2 takes the flight software
+ * variable of a discrete (#338), and form 3 looks at more of what an account can have (#391). The embedded engine has no accounts with rights, so what each of them may do is in test/governed.
  */
 
 const [HEALTHY, FCCA] = ['ICD-DSC-0001', 'ICD-DEV-0004'];
@@ -31,7 +32,7 @@ it('form 1 is to the letter what version 0.0.30 put into databases', () => {
 
 it('form 2 differs from it in five functions, and in what the checks learned since', () => {
   const shapesOf = (sql: string) => JSON.parse(sql.slice(sql.indexOf('$shapes$') + 8, sql.lastIndexOf('$shapes$')));
-  const two = protectionForms().slice(protectionForms(1).length);
+  const two = protectionForms(2).slice(protectionForms(1).length);
   expect([...two.matchAll(/^create (?:or replace )?(\w+ [\w.]+)/gm)].map((m) => m[1])).toEqual(['function icd_governed.shapes', 'function icd_governed.saved', 'function icd_governed.govern', 'function icd_governed.unreadable', 'function icd_governed.wrote']);
   // Beside them it only looks at the form, sets it, and has the protection set up again.
   const beside = two.replace(/^create or replace function [^]*?\$\$;$/gm, '').replace(/^do \$\$[^]*?^end \$\$;$/m, 'LOOK');
@@ -123,10 +124,12 @@ describe('the protection of a database, brought up to date', () => {
     expect(await attempt(protectionUpdateScript())).not.toBe('done');
     await s.sql('drop function icd_governed.other()');
     await c.query('alter table icd_governed.rights enable trigger all; revoke select on icd_governed.rights from mia');
-    // A fault in the last step takes back the first.
-    const faulty = protectionUpdateScript().replace('update icd_governed.meta set format = 2;', () => 'update icd_governed.meta set format = 2; select 1 / 0;');
-    expect(faulty).not.toBe(protectionUpdateScript());
-    expect(await attempt(faulty)).toContain('division by zero');
+    // A fault in a step takes back all before it.
+    for (const step of [2, 3]) {
+      const faulty = protectionUpdateScript().replace(`update icd_governed.meta set format = ${step};`, (x) => `${x} select 1 / 0;`);
+      expect(faulty).not.toBe(protectionUpdateScript());
+      expect(await attempt(faulty)).toContain('division by zero');
+    }
     expect(await takes(variable)).toBe(false);
     expect([await held(), await allowed(), await one('select shape from icd_governed.meta')]).toEqual(before);
   });
@@ -136,13 +139,19 @@ describe('the protection of a database, brought up to date', () => {
     const could = await allowed();
     expect(await takes(variable)).toBe(false);
     expect(await attempt(protectionUpdateScript())).toBe('done');
-    expect(await allowed()).toEqual(could);
+    expect(asBefore3(await allowed())).toEqual(asBefore3(could));
+    // Nothing that is new is hidden from this comparison once it is open to somebody.
+    for (const [right, more] of [['execute on function icd_governed.faults(bigint)', 1], ['select on icd_governed.tally', 1]] as const) {
+      await s.sql(`grant ${right} to icd_readers`);
+      expect(asBefore3(await allowed())).toHaveLength(asBefore3(could).length + more);
+      await s.sql(`revoke ${right} from icd_readers`);
+    }
     expect(could.length).toBeGreaterThan(500);
-    expect(await one('select format from icd_governed.meta')).toBe(2);
+    expect(await one('select format from icd_governed.meta')).toBe(PROTECTION_FORMAT);
     expect(await held()).toBe(before);
     expect([await takes(variable), await takes({ ...variable, simulation: 'x' }), await takes({ ...variable, type: '' }), await takes({ ...variable, signalId: 'x' }), await takes({ device: FCCA, variable: 'x' })]).toEqual([true, true, false, false, false]);
     expect(shapeOf('mappings')).toBeTruthy();
-    expect(await one(`select data ->> 'protection' from icd_governed.events where action = 'protected' order by number desc limit 1`)).toBe('2');
+    expect(await one(`select data ->> 'protection' from icd_governed.events where action = 'protected' order by number desc limit 1`)).toBe(String(PROTECTION_FORMAT));
     expect(await attempt(`update icd_workbench.projects set format = 1006`)).toBe('done');
     expect(await attempt(`update icd_workbench.projects set format = 1005`)).toContain('its form does not go back');
   });
@@ -176,6 +185,13 @@ describe('the protection of a database, brought up to date', () => {
   });
 });
 
+it('the workbench works with each form it knows, says that an update is there, and leaves a newer form alone', async () => {
+  const standing = (format: number) => ({ format, mayEdit: true, rights: [], releases: 0, commit: 1, approvals: [], earlier: [], required: ['Systems'], selfApproval: false }) as unknown as Standing;
+  const asked = (format: number) => standingOf({ query: async (sql: string) => ({ rows: [sql.includes('to_regclass') ? { there: true } : { standing: standing(format) }] }), close: () => {}, lost: false } as unknown as Connection, 'air');
+  for (let f = 1; f <= PROTECTION_FORMAT; f++) expect([f, governedOf((await asked(f))!).updateDue]).toEqual([f, f < PROTECTION_FORMAT ? true : undefined]);
+  await expect(asked(PROTECTION_FORMAT + 1)).rejects.toThrow('made by a newer version of ICD Workbench');
+});
+
 it('the command govern update writes the script, and connects to nothing', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'govern-update-'));
   try {
@@ -183,7 +199,7 @@ it('the command govern update writes the script, and connects to nothing', async
     const r = await run(['govern', 'update', '--out', out]);
     expect([r.code, r.stderr]).toEqual([0, '']);
     expect(readFileSync(out, 'utf8')).toBe(protectionUpdateScript());
-    expect(r.stdout).toContain('It changes no record, right, rule or approval.');
+    expect(r.stdout).toContain('It changes no record, rule, approval or right in a project.');
     expect((await run(['govern', 'update'])).stderr).toContain('--out');
     expect((await run(['govern', 'update', '--check', '--out', join(folder, 'c.sql')])).code).toBe(0);
     expect(readFileSync(join(folder, 'c.sql'), 'utf8').trim().endsWith('rollback;')).toBe(true);

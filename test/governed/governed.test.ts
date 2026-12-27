@@ -127,7 +127,8 @@ describe.skipIf(!hasReal)('a governed project', () => {
         expect(await attempt('bob', `update icd_workbench.history set data = '{}' where project_id = $1`, [p])).toBe(0);
         expect(await attempt('bob', `update icd_governed.events set sum = ''`)).toBe(0);
         expect(await attempt('bob', `insert into icd_governed.rights values ($1, $2, 1, 'release')`, [p, as('bob')])).toBe('denied');
-      } finally { await s.server.sql(`revoke pg_write_all_data from ${as('bob')}`); }
+      } finally { await s.server.sql(`revoke pg_write_all_data from ${as('bob')}; revoke insert, update, delete on icd_workbench.meta from ${as('bob')}`); }
+      expect(await problems()).toEqual([]);
     });
   });
 

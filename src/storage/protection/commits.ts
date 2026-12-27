@@ -47,12 +47,15 @@ export const PUT_PART = String.raw`create function icd_governed.put_part(p bigin
   on conflict (project_id, name) do update set kind = 'value', value = excluded.value
 $$;`;
 
-/** Commits a design. */
-export const COMMIT = String.raw`-- What people do ---------------------------------------------------------------------------------
+/** What stands before commit() in form 1. */
+export const COMMIT_IS = String.raw`-- What people do ---------------------------------------------------------------------------------
 -- Each looks at the right first, before it locks the project, and once more when it has it: the right can have gone while it waited.
 -- What it takes is limited in size, as it stays for good. The limits are far from what people write (src/storage/acts.ts).
-
-create function icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
+`;
+/** From form 3 on a commit waits for an edit that nobody is noted for: it would hold work of somebody who is not among its authors. */
+export const COMMIT_WAITS = `      when icd_governed.unnoted(p) then 'The project holds edits that nobody is noted for. An administrator of the database settles that first. The page "Protection, rights and events" says how.'\n`;
+/** Commits a design. */
+export const COMMIT = (verb: Verb, waits = '', notes = { is: '', first: '', then: '' }) => String.raw`${verb} function icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   s icd_governed.projects;
@@ -60,7 +63,7 @@ declare
   now_sum text;
   was json;
   who json;
-  shape jsonb := icd_governed.shapes() -> 'parts' -> 'history' -> 'list';
+${notes.is}  shape jsonb := icd_governed.shapes() -> 'parts' -> 'history' -> 'list';
 begin
   if not icd_governed.may(p, 'read') then return json_build_object('ok', false, 'why', 'There is no such project for this account.'); end if;
   if not icd_governed.may(p, 'edit') then return icd_governed.refused_act(p, 'commit', 'This account may not edit.'); end if;
@@ -70,7 +73,7 @@ begin
     why := case
       when s.project_id is null or not icd_governed.may(p, 'edit') then 'This account may not edit.'
       when made_on is distinct from s.commit_no then 'Someone else committed first.'
-      when length(content::text) > ${LIMITS.design} then 'The design is larger than a governed project takes.'
+${waits}      when length(content::text) > ${LIMITS.design} then 'The design is larger than a governed project takes.'
       when length(history_record ->> 'message') > ${LIMITS.message} then 'The message of a commit can have ${said(LIMITS.message)} characters.'
       when greatest(length(history_record ->> 'id'), length(history_record ->> 'rev')) > ${LIMITS.name} then 'The ID and the label of a commit can have ${said(LIMITS.name)} characters.'
       when history_record ->> 'rev' <> '' and not icd_governed.visible(history_record ->> 'rev') or history_record ->> 'id' <> '' and not icd_governed.visible(history_record ->> 'id') then 'The ID and the label of a commit cannot hold characters that cannot be seen.'
@@ -94,13 +97,13 @@ begin
     perform icd_governed.put_part(p, 'committed', content);
     select json_agg(json_build_object('login', login, 'loginId', id) order by id) into who from (select login::text, login_id::bigint as id from icd_governed.contributors where project_id = p
       union select rolname::text, oid::bigint from pg_catalog.pg_roles where rolname = session_user) c;
-    -- Whoever wrote something that this commit leaves out is an author of a later one. Nobody can add to them meanwhile: see wrote().
+${notes.first}    -- Whoever wrote something that this commit leaves out is an author of a later one. Nobody can add to them meanwhile: see wrote().
     if exists (select from icd_governed.contributors where project_id = p) and icd_governed.checksum(icd_governed.working(p)) = now_sum then
       delete from icd_governed.contributors where project_id = p;
     end if;
     update icd_governed.projects set commit_no = commit_no + 1, revision = history_record ->> 'rev', checksum = now_sum where project_id = p;
     return json_build_object('ok', true, 'event', icd_governed.record(p, 'commit', json_build_object('commit', s.commit_no + 1, 'id', history_record ->> 'id',
-      'revision', history_record ->> 'rev', 'before', s.checksum, 'after', now_sum, 'authors', who, 'seal', icd_governed.sum_of(history_record::text))));
+      'revision', history_record ->> 'rev', 'before', s.checksum, 'after', now_sum, 'authors', who, ${notes.then}'seal', icd_governed.sum_of(history_record::text))));
   exception when sqlstate '${REFUSED}' then return icd_governed.refused_act(p, 'commit', sqlerrm);
   end;
 end $$;`;
@@ -140,8 +143,17 @@ begin
   end;
 end $$;`;
 
+/** The end of what govern() says of a manager who cannot be one, with the value for each `%` in it, and what it looks at first. */
+const GOVERN_SAYS_1 = { first: '', above: `.', manager`, last: '' };
+/** From form 3 on it says by what the account is above the rules. New projects get higher numbers, and shut() closes up to the highest of a governed one. */
+export const GOVERN_SAYS_3 = {
+  first: `  if p > coalesce(pg_sequence_last_value(pg_get_serial_sequence('icd_workbench.projects', 'id')::regclass), 0) then raise exception 'The number of this project does not come from the server. Make a copy with "ICD Workbench: Copy Project", and govern that one. Nothing was changed.'; end if;\n`,
+  above: `%.', manager, coalesce(': ' || icd_governed.above_by(a.oid), '')`,
+  last: `  insert into icd_governed.tally (project_id) values (p);\n  update icd_governed.tally set held = icd_governed.tallied(p) where project_id = p;\n`,
+};
+
 /** For the administrator alone: moves a project over. */
-export const GOVERN = (verb: Verb, forms: string) => String.raw`${verb} function icd_governed.govern(p bigint, manager name, roles text[], allow_self boolean, reason text) returns void
+export const GOVERN = (verb: Verb, forms: string, says = GOVERN_SAYS_1) => String.raw`${verb} function icd_governed.govern(p bigint, manager name, roles text[], allow_self boolean, reason text) returns void
 language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
   content json;
@@ -152,7 +164,7 @@ begin
   if current_setting('transaction_isolation') <> 'read committed' then raise exception 'Run this in a transaction with the isolation level "read committed".'; end if;
   perform from icd_workbench.projects where id = p for update;
   if not found then raise exception 'There is no such project.'; end if;
-  select value into content from icd_workbench.project_parts where project_id = p and name = 'committed';
+${says.first}  select value into content from icd_workbench.project_parts where project_id = p and name = 'committed';
   if not icd_governed.is_design(content) or not exists (select from icd_workbench.projects where id = p and format in (${forms}))
     or not exists (select from icd_workbench.project_parts where project_id = p and name = 'oldNames')
     or exists (select from jsonb_array_elements_text(icd_governed.shapes() -> 'needed') k where not exists (select from icd_workbench.project_parts where project_id = p and name = k)) then
@@ -163,7 +175,7 @@ begin
   if bad is not null then raise exception 'ICD Workbench could not read %. Mend or remove it first. Nothing was changed.', bad; end if;
   if not icd_governed.are_roles(roles) or allow_self is null or icd_governed.blank(reason) then raise exception 'Name at least one approval, say whether people may approve their own work, and give a reason.'; end if;
   select * into a from pg_catalog.pg_roles r where r.rolname = manager;
-  if a.oid is null or not a.rolcanlogin or icd_governed.above(a.oid) then raise exception 'The account % cannot be the project manager: it does not exist, cannot sign in, or is above the rules.', manager; end if;
+  if a.oid is null or not a.rolcanlogin or icd_governed.above(a.oid) then raise exception 'The account % cannot be the project manager: it does not exist, cannot sign in, or is above the rules${says.above}; end if;
   -- The parts that say where the records are. One that is not there yet would leave the records unread.
   insert into icd_workbench.project_parts (project_id, name, kind) select p, x, 'list' from unnest('{history,baselines,dispositions,approvalRecords}'::text[]) x on conflict (project_id, name) do nothing;
   if exists (select from icd_workbench.project_parts where project_id = p and name in ('history', 'baselines', 'dispositions', 'approvalRecords') and kind <> 'list') then raise exception 'The records of this project are not stored as lists. It cannot be governed.'; end if;
@@ -182,7 +194,7 @@ begin
       union all select 'baselines', record, copy, data from icd_workbench.baselines where project_id = p
       union all select 'approval_records', record, copy, data from icd_workbench.approval_records where project_id = p
       union all select 'dispositions', record, copy, data from icd_workbench.dispositions where project_id = p) o) as earlier) x));
-end $$;`;
+${says.last}end $$;`;
 
 /** What stands before govern() in form 1. */
 export const GOVERN_IS = String.raw`-- For the administrator: moves a project over. What was recorded before is sealed as it is, and marked as not verified.`;

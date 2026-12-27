@@ -1,9 +1,18 @@
 set client_encoding = 'UTF8';
--- Brings the protection of governed projects in this database to form 2.
--- It makes room for two things that form 1 refuses: flight software variables of discretes, and lists of names of software endpoints.
+-- Brings the protection of governed projects in this database to form 3.
+-- Form 2 takes flight software variables of discretes, and lists of names of software endpoints. Form 3 looks at more of what an account can
+-- have before something is approved or released: also at roles that it may take on, at rights to settings, and at rights to the tables of the
+-- protection. It also has a commit wait while the working copy holds edits that nobody is noted for. The forms that are missing are put in
+-- one after the other.
 -- Made by ICD Workbench. Read it, back up the database, ask everybody to save, and then run it as an administrator of the database.
 -- It is one transaction. It looks first, and when anything is not as it has to be it stops with the reason and changes nothing.
--- It changes no record, right, rule or approval. Each governed project gets an event that says that the protection was set up again.
+-- It changes no record, rule, approval or right in a project. Each governed project gets an event for each form that is put in. A right to
+-- write the tables of the protection, which nobody but icd_owner should have, is taken away.
+-- At the end it lists what approvals and releases in each project wait for, as an account that the rules of this form do not allow. That
+-- takes no approval away: those that count go on counting. Nothing new is approved or released there until it is mended.
+-- Where the working copy of a project is not what was last committed, and nobody is noted as the author, that is listed too, with the call
+-- of icd_governed.settle() that says whose it may be. Until then commits wait there as well.
+-- Where a governed project has a number that did not come from the server, the numbers of new projects go on after it.
 -- It waits for saves that are under way, and while it runs, which takes a moment, reading and saving wait for it.
 -- Afterwards versions of ICD Workbench that know only the form before no longer open the governed projects of this database.
 
@@ -32,8 +41,8 @@ lock table icd_governed.meta, icd_governed.projects, icd_governed.rights, icd_go
 do $icd_look$
 begin
   if coalesce((select format from icd_governed.meta), 0) < 1 then raise exception 'The protection in this database has a form that ICD Workbench never made. Look at what was changed. Nothing was changed.'; end if;
-  if (select format from icd_governed.meta) = 2 then raise exception 'The protection in this database is up to date already. Nothing was changed.'; end if;
-  if (select format from icd_governed.meta) > 2 then raise exception 'The protection in this database is of a newer form than this script knows. Nothing was changed.'; end if;
+  if (select format from icd_governed.meta) = 3 then raise exception 'The protection in this database is up to date already. Nothing was changed.'; end if;
+  if (select format from icd_governed.meta) > 3 then raise exception 'The protection in this database is of a newer form than this script knows. Nothing was changed.'; end if;
   if (select shape from icd_governed.meta) is distinct from icd_governed.shape() then raise exception 'The protection in this database is not as it was set up. Look at what was changed, and then run: select icd_governed.protect(); Nothing was changed.'; end if;
 end $icd_look$;
 
@@ -44,6 +53,17 @@ begin
 $icd_protection$;
   end if;
 end $icd_put$;
+do $icd_put$
+begin
+  if (select format from icd_governed.meta) = 2 then execute $icd_protection$
+<<< form-3.sql >>>
+$icd_protection$;
+  end if;
+end $icd_put$;
+
+-- What approvals and releases wait for, a line for each thing. No line means that there is nothing to do.
+select p.name as project, f.x as approvals_and_releases_wait_for
+from icd_workbench.projects p join icd_governed.projects g on g.project_id = p.id cross join lateral icd_governed.faults(p.id) f (x) order by 1, 2;
 
 select format as protection, (select count(*) from icd_governed.projects) as governed_projects from icd_governed.meta;
 

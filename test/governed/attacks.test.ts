@@ -106,6 +106,12 @@ describe.skipIf(!hasReal)('a governed project', () => {
         expect(await s.right(p, 'ann', 'review', 'Safety')).toMatchObject({ ok: true });
         c = await connect(s.server.at('', as('ann')), 'anew', { encryption: 'auto' });
         const now = await s.state(p);
+        expect((await c.query(`select icd_governed.approve($1, $2, $3, $4, $5, 'Safety') as a`, [p, now.commit_no, now.checksum, now.policy_no, now.decisions_no])).rows[0].a).toMatchObject({ ok: false, why: expect.stringContaining(`It is not known who ${as('ann')} with the number ${id} is here`) });
+        // The administrator says whose account it is. Somebody else who is named later is one more.
+        const is = (name: string) => s.server.sql('select icd_governed.confirm($1, $2)', [JSON.stringify([{ name: as('ann'), number: id, is: name }]), 'made anew']);
+        await is(as('ann'));
+        expect((await c.query(`select icd_governed.approve($1, $2, $3, $4, $5, 'Safety') as a`, [p, now.commit_no, now.checksum, now.policy_no, now.decisions_no])).rows[0].a).toEqual(OWN);
+        await is(as('was_ann'));
         expect((await c.query(`select icd_governed.approve($1, $2, $3, $4, $5, 'Safety') as a`, [p, now.commit_no, now.checksum, now.policy_no, now.decisions_no])).rows[0].a).toEqual(OWN);
         // The old one under its new name is still who it was.
         expect(await s.right(p, 'was_ann' as Who, 'review', 'Safety')).toMatchObject({ ok: true });
@@ -320,8 +326,8 @@ describe.skipIf(!hasReal)('a governed project', () => {
 
   it('holds with each barrier around names alone: written in full, and a path that is fixed', async () => {
     const functions = await s.server.sql(`select proname::text as name, proconfig from pg_proc where pronamespace = 'icd_governed'::regnamespace`);
-    // These two are called for each value. Only functions with a path of their own call them, and all names in them are written in full.
-    expect(functions.filter((f) => !((f.proconfig ?? []) as string[]).includes('search_path=pg_catalog, pg_temp')).map((f) => f.name).sort()).toEqual(['canonical', 'fits']);
+    // These three are called for each value or row. Only functions with a path of their own call them, and all names in them are written in full.
+    expect(functions.filter((f) => !((f.proconfig ?? []) as string[]).includes('search_path=pg_catalog, pg_temp')).map((f) => f.name).sort()).toEqual(['canonical', 'fits', 'mark']);
     const open = await setting({ change: (sql) => { const without = sql.replaceAll(' set search_path = pg_catalog, pg_temp', ''); expect(without).not.toBe(sql); return without; } });
     try {
       const { id } = await open.governed();

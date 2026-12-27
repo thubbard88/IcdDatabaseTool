@@ -10,7 +10,7 @@ Can a user of the database do something in a governed project that their rights 
 
 1. **The threat model**: sections 1 and 2.3 to 2.8 of [governed-projects.md](governed-projects.md).
 2. **[governed-security.md](governed-security.md)**: rules, who runs what, transactions, upgrade, all objects.
-3. **The SQL as it is installed**: `test/governed/installed/form-1.sql`, `form-2.sql` and `govern.sql`. Then `form-2.catalogue.txt`, which is what the server makes of it.
+3. **The SQL as it is installed**: `test/governed/installed/form-1.sql`, `form-2.sql`, `form-3.sql` and `govern.sql`. A function that a later form makes anew holds as the later form has it. Then `form-3.catalogue.txt`, which is what the server makes of it.
 4. **The modules** in `src/storage/protection/`, beside it: `rolesAndRights.ts`, `workingCopy.ts` and `approvals.ts` first.
 5. **The tests** in `test/governed`, for what they do not try.
 
@@ -24,6 +24,9 @@ Use a PostgreSQL 16 or newer that holds nothing else. `ICD_TEST_POSTGRES=postgre
 - Is a rule missing?
 - Does any function that runs as its owner use something the caller controls: a name, a path, a type, an operator, a setting?
 - Is there a statement that changes a row and calls neither a policy nor a trigger?
+- Is the list of what puts an account above the rules complete (governed-security.md, section 3), for each version of PostgreSQL from 16 on? Does it name something that is harmless?
+- Is there an edit of the design that leaves neither a contributor nor a difference in `tally` (governed-security.md, section 3)?
+- What does an account without a right in a project still learn about it?
 - What can two transactions do at the same moment that one cannot?
 - Can an edit reach a commit without its author?
 - What is left in the database after a script that was stopped, or was run in parts?

@@ -13,6 +13,8 @@ import { namesOf, unmarkText } from './stored/names';
  * would refuse, and it can still refuse what is on. See "For the screens of step 5" in docs/design/governed-projects.md.
  */
 
+/** Where the database has an older form of the protection. Everything goes on as before. */
+export const UPDATE_DUE = 'An update of the protection is there. The administrator of the database runs it, with the script of "icd-workbench govern update". Until then everything works as before.';
 export const PROTECTED = 'This project is protected against changes by users: since it is governed, only the server records commits, approvals, releases and accepted warnings, each with the account that did it. The database administrator can still change everything.';
 /** Beside a name that the server put there. */
 export const ACCOUNT = '(account checked by the server)';
@@ -122,6 +124,8 @@ export function eventText(e: GovernedEvent, p?: Project): string {
   const about = p && e.about !== undefined ? warningText(p, e.about) : e.about;
   switch (e.action) {
     case 'governed': return `Governed the project, with ${e.manager ?? 'nobody'} as project manager.`;
+    case 'settled': return `Noted ${list(e.accounts ?? [])} for edits that nobody was noted for.`;
+    case 'confirmed': return `Said whose account an author is: ${list(e.accounts ?? [])}.`;
     case 'protected': return 'Put the protection in place again.';
     case 'commit': return `Committed ${e.revision}.`;
     case 'approve': return `Gave the approval ${e.role} for ${e.revision}.`;

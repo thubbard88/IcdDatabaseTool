@@ -98,7 +98,7 @@ psql -X -v ON_ERROR_STOP=1 -h <server> -U <administrator> -d icd -f try.sql
 
 When something is not as it has to be, it says what, and nothing is changed.
 
-**4. Govern the project.** Ask everybody to save, and have the database [backed up](operations.md#a-database). Write the script again without `--check`, read it, and run it in the same way. It makes the roles `icd_members` and `icd_readers` where they are not there, and gives `icd_readers` to the manager.
+**4. Govern the project.** Ask everybody to commit and save, and have the database [backed up](operations.md#a-database). Whoever makes the first commit afterwards is noted as the author of all that was not committed before, and nobody else is. Write the script again without `--check`, read it, and run it in the same way. It makes the roles `icd_members` and `icd_readers` where they are not there, and gives `icd_readers` to the manager.
 
 **5. Give each account its role in the database.** `icd_editors` from the steps above is not enough any more: with it alone an edit can be saved, but every commit and every accepted warning is refused.
 
@@ -129,24 +129,98 @@ After the right is given, run **Connect to Database** again and choose the proje
 |---|---|
 | The account may read this project but not change it, at a commit by an editor | The account has the right Edit but not `icd_members`: step 5 |
 | Editing needs the right to edit. Ask the project manager | The right Edit in the project is missing: step 6 |
-| This account cannot have rights here | Check the spelling, as it signs in. The account must be able to sign in, and an administrator of the database cannot have rights |
+| This account cannot have rights here | Check the spelling, as it signs in. The account must be able to sign in, and an administrator of the database cannot have rights. Neither can an account that may take on the role of one |
+| The project holds edits that nobody is noted for, at a commit | The administrator settles that: [Edits that nobody is noted for](#edits-that-nobody-is-noted-for) |
+| The database is not set up safely, at an approval or a release | It names what is wrong and who mends it: [Bring the protection up to date](#bring-the-protection-up-to-date) has the usual cases |
 
 An approval, a release or a right that somebody gives while you edit does not disturb your edits, and a commit at the same moment goes through. The commit ends the approvals, as every commit does.
 
 ### Bring the protection up to date
 
-The rules that the server holds a governed project to have a form of their own. A later version of ICD Workbench can need a newer one: form 2 takes [flight software variables of discretes](#flight-software-variables-of-discretes) and [lists of names](data-format.md#integrationsymbols) of software endpoints. Nothing is brought up to date by itself. The administrator does it, once for the database:
+The rules that the server holds a governed project to have a form of their own. A later version of ICD Workbench can need a newer one: form 2 takes [flight software variables of discretes](#flight-software-variables-of-discretes) and [lists of names](data-format.md#integrationsymbols) of software endpoints. Form 3 looks at more of what an account can have before something is approved or released. Nothing is brought up to date by itself. Where an update is there, the page **Protection, rights and events** says so. The administrator does it, once for the database, from form 1 or 2:
 
 ```sh
 icd-workbench govern update --check --out try.sql
 psql -X -v ON_ERROR_STOP=1 -h <server> -U <administrator> -d icd -f try.sql
 ```
 
-Then the same without `--check`. It changes no record, right, rule or approval, and each governed project gets an event for it.
+Then the same without `--check`. It changes no record, rule, approval or right in a project, and each governed project gets an event for each form.
 
-**Projects may stay open.** The script waits for saves that are under way, and whoever saves while it runs waits for a moment. Ask everybody to save first all the same: a window with version 0.0.30 then says that the project is governed by newer rules, and unsaved edits in it come back only after the update. When the script stops for any reason, nothing of it is kept, and it can be run again. A second run says that all is up to date, and a form that ICD Workbench never made is refused.
+**Look at what it lists.** At the end the script lists for each project what approvals and releases wait for, also with `--check`. No line means that all is well. Most often it is an account that is **above the rules**: one that has a right in the project, and can also do what only an administrator should. The server looks at the account and at every role that it may take on, also by way of another role. An example:
 
-**Afterwards version 0.0.30 no longer opens the governed projects of this database**, so everybody who works on them updates first. Until it is done, all other work in a governed project goes on as before.
+> ann has a right here and is above the rules: it can take on the role dba_group (ann in team, granted by postgres; team in dba_group, granted by postgres), which is a superuser; so can everybody else in the role team. An administrator of the database takes that away, or gives this person a second account for work in the project.
+
+In brackets is the way by which the account comes to the role, step by step, with who granted each. Take away one of these steps, or give ann a second account that is not in `team`: the project manager gives the right to that account and takes it from the first. The commands below are for a superuser. In place of the names in them put those that the list says.
+
+| What it says | What the administrator does |
+|---|---|
+| It can take on the role dba_group (ann in dba_group, granted by postgres) | `revoke dba_group from ann;` |
+| The same with more steps: ann in team, team in dba_group | `revoke team from ann;` takes ann out of the group. `revoke dba_group from team;` takes the role from everybody in it. `revoke dba_group from ann;` changes nothing here, as ann was never given that role itself |
+| The step was granted by somebody else, here carl | `revoke dba_group from ann granted by carl;` Without the end it changes nothing |
+| It can take on the role pg_read_all_data, by way of a group that many people are in | See [below](#a-group-that-may-read-everything) |
+| May set session_replication_role, or another setting | `revoke set on parameter session_replication_role from ann;` Where it says "as everybody may": `revoke set on parameter session_replication_role from public;` |
+| May set work_mem for the whole server | `revoke alter system on parameter work_mem from ann;` For both kinds of rights at once: `revoke all on parameter session_replication_role from ann;` |
+| May set a setting, granted by carl | `revoke all on parameter session_replication_role from carl cascade;` takes it from carl, and from everybody to whom carl gave it |
+| Works with session_replication_role = replica, set for this account | `alter role ann reset session_replication_role;` |
+| The same, set for this account in this database | `alter role ann in database icd reset session_replication_role;` |
+| The same, set for every account in this database | `alter database icd reset session_replication_role;` |
+| The same, set for every account | `alter role all reset session_replication_role;` |
+| May write to icd_governed.rights, or to another table of the protection | `revoke all on icd_governed.rights from ann;` With `insert, update, delete` in place of `all`, other rights would stay after a `grant all`. Where it was granted by carl: `revoke all on icd_governed.rights from carl cascade;` |
+| May read pg_authid, or another table where the server keeps passwords or values | `revoke all on pg_catalog.pg_authid from ann;` also where the right is to single columns |
+| May call a function that reaches files on the server | `revoke all on function pg_catalog.pg_read_file(text) from ann;` with the function as the list names it |
+| It is not known who ann with the number 16390 is here | Say whose account it is: [After the restore](operations.md#after-the-restore), step 4. It comes after a move to another server, and when an account got another name or was removed whose work is not released yet |
+| The working copy holds edits that nobody is noted for | See [below](#edits-that-nobody-is-noted-for) |
+
+Then look at the list again. An account can have more than one thing of this kind, and the list names one at a time.
+
+**After a right to work without triggers was taken away, or a setting for it, do two more things.** A session that is open keeps what it has set. So end the sessions of that account:
+
+```sql
+select pg_terminate_backend(pid) from pg_stat_activity where usename = 'ann';
+```
+
+And look at what was edited while the right was there, as the next section says.
+
+#### Edits that nobody is noted for
+
+Nobody approves their own work, and for that the server notes who edits. While the triggers do not run, it notes nobody. So from form 3 on it also counts each edit that it sees, and compares the sum with what is in the working copy. Where they differ, the list says so, and commits, approvals and releases in this project wait. Other edits go on. The administrator finds out who may have made the edits, and names each of them, with a reason:
+
+```sql
+select icd_governed.settle(p.id, array['ann'], 'Could work without triggers from 1 to 3 March')
+from icd_workbench.projects p where p.name = 'Demo';
+```
+
+When it cannot be found out, name everybody who had the right to edit in that time. Those who are named are authors of the next commit, as if the server had noted them, so none of them approves it. An event in the project says who was named, by whom and why. Nothing is changed in the design.
+
+The update itself can find this: where the working copy is not what was last committed, and nobody is noted. That is also so when a project was made governed while it held edits that were not committed, and nobody has edited it since. Name those who worked on it before.
+
+**What cannot be found afterwards:**
+
+- Edits from before the update to form 3 that are committed already, and those where somebody else was noted for an edit since the last commit. Where an account that could work without triggers had the right to edit, look at who had it, and at the commits of that time. If in doubt, make a new commit after the update, and have it reviewed by people who had no part in that work.
+- An edit that was made and taken back again to the letter. Somebody may have read it, and copied it into an edit of their own.
+- Which edit it is, and who made it. The server only knows that there is one.
+- Changes to what no commit holds: labels, the marks of who last changed a record, software endpoints, bindings and configurations.
+- Anything that an administrator changed who knows how the protection works.
+
+#### A group that may read everything
+
+With `pg_read_all_data` an account can read every table, also those where the server keeps the passwords of all accounts, in a form that lets somebody try them out. Whoever finds one can sign in as that person, and approve in their name. So the role is above the rules. Given to a group, for example for reports, it stops **every project in which anybody of that group has a right**, and the list names each person, with "so can everybody else in the role". This is meant so, and no fault in the account that is named. Give the role to an account that only makes the reports, and take it from the group: `revoke pg_read_all_data from icd_readers;`
+
+#### See the list again
+
+At any time, as the administrator:
+
+```sql
+select p.name, f from icd_workbench.projects p join icd_governed.projects g on g.project_id = p.id cross join lateral icd_governed.faults(p.id) f;
+```
+
+**Until it is mended nothing new is approved or released in that project.** Reading and editing go on, and so do commits, unless there are edits that nobody is noted for. No approval is taken away: those that count go on counting, and a release goes through on them afterwards. That is also so for an approval which the listed account gave. The project manager decides whether it should stand, and can take it back with a reason.
+
+**A project whose number did not come from the server.** Projects get their numbers from the server, one after the other. Where a governed project has a higher one, because somebody chose it, the update has the server go on after it. Where the number is so high that few are left, the script stops and says which project it is. Copy it into another database with **Copy Project**, and govern the copy there. This database goes on in the form it has.
+
+**Projects may stay open.** The script waits for saves that are under way, and whoever saves while it runs waits for a moment. Ask everybody to save first all the same: a window with an older version then says that the project is governed by newer rules, and unsaved edits in it come back only after the workbench was updated. When the script stops for any reason, nothing of it is kept, and it can be run again. A second run says that all is up to date, and a form that ICD Workbench never made is refused.
+
+**Afterwards versions that know only the forms before no longer open the governed projects of this database**, so everybody who works on them updates first. Until it is done, all other work in a governed project goes on as before.
 
 ### Export the audit history
 
@@ -197,7 +271,7 @@ If the database cannot be reached, the last version read stays on screen, you ar
 
 ## Back up
 
-Have the database backed up by whoever runs the server, and try once that a backup can be restored. **[Running it](operations.md#back-up)** has the commands, how to bring back one project or the whole database, and what to do after a fault. A database with [governed projects](#make-a-project-governed) needs [more steps](operations.md#a-database-with-governed-projects): the administrator does them, writes down the last sums, and confirms the accounts after a restore on another server. Until the protection is set up again, nobody can approve or release.
+Have the database backed up by whoever runs the server, and try once that a backup can be restored. **[Running it](operations.md#back-up)** has the commands, how to bring back one project or the whole database, and what to do after a fault. A database with [governed projects](#make-a-project-governed) needs [more steps](operations.md#a-database-with-governed-projects): the administrator does them, writes down the last sums, and says after a restore on another server whose accounts they are. Until then nobody can approve or release.
 
 For a copy that can be read without a database, copy the project to a folder and commit that folder to Git.
 
