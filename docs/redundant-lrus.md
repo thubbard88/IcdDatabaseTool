@@ -133,7 +133,7 @@ Make a new revision of the description, change the threshold there, and press **
 
 ### A change for one LRU
 
-Where the description allows it, edit the value where you always do, on Discretes, Analog I/O or Connections. Choose **All LRUs that have it from the description** or **Only** and its name. A value for one LRU needs a reason and shows as "set here". **Take back** undoes it. **Keep as own data** gives an LRU all values of a part for itself, without changing one.
+Where the description allows it, edit the value where you always do, on Discretes, Analog I/O or Connections. Choose **All LRUs that have it from the description** or **Only** and its name. A value for one LRU needs a reason and shows as "set here". **Take back** undoes it. Where the description does not allow it, open the link in the form. The field is on the list **Each LRU may set its own** there. Choose **Apply**, then the button **Back to** at the top. What you typed is still there. **Keep as own data** gives an LRU all values of a part for itself, without changing one.
 
 Spreadsheets, pin lists and reports show the whole values of each LRU. An import does not write a shared value into one LRU: see [Spreadsheets](spreadsheet.md#hardware-that-a-description-says-once).
 

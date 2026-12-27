@@ -80,7 +80,7 @@ The text `pins` of a discrete stays as written, since it names contacts of two L
 
 ## 3. Deviations and the selective upgrade
 
-An own value needs a reason. It is shown as "set here", with the value of the description, and can be taken back. One that `configurable` does not list cannot be entered. If a new revision no longer allows it, it is kept, still counts, and is an error, as with frame IDs today.
+An own value needs a reason. It is shown as "set here", with the value of the description, and can be taken back. One that `configurable` does not list cannot be entered: the form links to the part (`part` and `field` in the address), where the field is on the list already, and what was typed waits in the history entry (`typedBefore` in `lib/router.tsx`). If a new revision no longer allows it, it is kept, still counts, and is an error, as with frame IDs today.
 
 **The upgrade shows**, for each LRU, every value that changes ("Reads ground below: 1.5 V becomes 1.2 V") and every own value that stays. LRUs that are not ticked keep their revision and all values. It flags:
 

@@ -7,14 +7,14 @@ import { connectorLibrary, EMPTY_TYPE_FORM, FAMILIES, FAMILY_GROUP, findType, va
 import { portsWithoutPins } from '../../../core/pins';
 import { busByName } from '../../../core/routing';
 import { shade } from '../../lib/shade';
-import { showRecord } from '../../lib/router';
+import { showRecord, typedBefore } from '../../lib/router';
 import { useProject } from '../../model/store';
 import type { Connector, ConnectorType, PinDef, Project } from '../../../core/model/types';
 import { differs, useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
 import { addConnectors, editConnectors } from '../../../core/designEdits';
-import { pinField } from '../../../core/instances/hardware';
-import { hereOf, type Here } from '../../lib/hardware/here';
+import { pinField, pinOfField } from '../../../core/instances/hardware';
+import { hereOf, type Here, type TypedValue } from '../../lib/hardware/here';
 import { readPins, type Left } from '../../lib/hardware/pinsFile';
 import { leaving } from '../../lib/openEdits';
 import { PartHead } from '../hardware/PartHead';
@@ -56,8 +56,10 @@ export function Pins({ param }: { param?: string }) {
     if (param && project.devices.some((d) => d.id === param)) setDev(param);
     setLost(param);
   }
-  const [selRef, setSelRef] = useState('');
-  const [pinSel, setPinSel] = useState('');
+  // Back from the description, the pin is open whose value was being changed.
+  const [was] = useState(() => typedBefore() as TypedValue | undefined);
+  const [selRef, setSelRef] = useState(was?.spot.kind === 'connector' ? was.spot.ref : '');
+  const [pinSel, setPinSel] = useState(() => (was?.spot.kind === 'connector' && pinOfField(was.form.slice(was.form.indexOf(' ') + 1).split('|')[0])?.contact) || '');
   const [msg, setMsg] = useState<Msg>(null);
   const [fam, setFam] = useState<Family>('All');
   const [form, setForm] = useState<TypeForm>(EMPTY_TYPE_FORM);

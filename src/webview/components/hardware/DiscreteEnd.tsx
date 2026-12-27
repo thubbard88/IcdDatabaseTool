@@ -22,12 +22,12 @@ const wrongLimit = (label: string) => (v: unknown) => { const q = quantityOf(lab
 interface Row { key: string; field: AnalogField; value: unknown; shared: SharedField; check?: (v: unknown) => string | undefined; change: (value: unknown) => (p: Project, say: Say) => Project }
 
 /** One end of a discrete link whose values are from the description of its LRU, each with a form of its own. */
-export function DiscreteEnd({ link, side }: { link: DiscreteLink; side: Side }) {
+export function DiscreteEnd({ link, side, shown }: { link: DiscreteLink; side: Side; /** Discrete.id, of the one that is chosen on it. */ shown?: string }) {
   const { project } = useProject();
   const setShared = useSetShared();
   const [open, setOpen] = useState<string>();
   const device = side === 'source' ? link.from : link.to;
-  const here = useMemo(() => hereOf(project, { kind: 'discrete', bus: link.bus, side, device }), [project, link.bus, side, device]);
+  const here = useMemo(() => { const x = hereOf(project, { kind: 'discrete', bus: link.bus, side, device }); return x && { ...x, spot: { kind: 'discrete' as const, bus: link.bus, side, device, shown } }; }, [project, link.bus, side, device, shown]);
   if (!here) return null;
   const edit = (change: (l: DiscreteLink) => DiscreteLink) => (p: Project, say: Say) => editDiscreteLinks(p, (l) => (l.bus === link.bus ? change(l) : l), say);
   const fixed = here.part ? {} : { fixed: 'The description does not have this hardware, so its values cannot be changed. Checks says what to do.' };

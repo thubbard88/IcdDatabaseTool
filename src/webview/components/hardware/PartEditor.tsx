@@ -9,6 +9,7 @@ import { editInterface } from '../../../core/instances/revisions';
 import { trialIds } from '../../../core/instances/sharedEdit';
 import type { Edited, InstanceDesign, InterfaceRevision, NewId, SharedPin } from '../../../core/instances/types';
 import type { ConnectorType, DeviceType } from '../../../core/model/types';
+import { list } from '../../../core/routing';
 import { cleaned, EMPTY, limitProblem, openable, partProblems, PROTOCOL, putPart, rowLabels, withMode, withRow, type EndPart } from '../../lib/hardware/part';
 import type { InstanceView } from '../../lib/instances/view';
 import { applied, leaving } from '../../lib/openEdits';
@@ -35,9 +36,11 @@ export const onEnter = (submit: () => void, cancel: () => void) => (e: KeyboardE
 };
 
 /** Enters a connector, a discrete end or an analog end of a draft revision, or changes one. Where LRUs use it, what the edit does to them is shown first. */
-export function PartEditor({ view, revision: r, type, part: first, onDone, onCancel }: { view: InstanceView; revision: InterfaceRevision; type: DeviceType; part: Part; onDone: (said: string) => void; onCancel: () => void }) {
+export function PartEditor({ view, revision: r, type, part: first, allow, onDone, onCancel }: { view: InstanceView; revision: InterfaceRevision; type: DeviceType; part: Part; /** What the reader came to let each LRU set. It is on the list already, and is stored with Apply. */ allow?: string[]; onDone: (said: string) => void; onCancel: () => void }) {
   const { design: d } = view;
-  const [p, setP] = useState(first);
+  const connectors = useMemo(() => partsOf(r.hardware).flatMap((x) => (x.kind === 'connector' ? [x] : [])), [r.hardware]);
+  const [asked] = useState(() => { const can = openable(first, connectors.map((c) => c.ref)); return (allow ?? []).filter((f) => can.includes(f) && !first.configurable.includes(f)); });
+  const [p, setP] = useState<Part>(asked.length ? { ...first, configurable: [...first.configurable, ...asked] } : first);
   const [at, setAt] = useState(0);
   const [tried, setTried] = useState(0);
   const [failed, setFailed] = useState<string[]>([]);
@@ -46,12 +49,15 @@ export function PartEditor({ view, revision: r, type, part: first, onDone, onCan
   const isNew = !first.id;
   const title = isNew ? `Add ${first.kind === 'connector' ? 'a connector' : first.kind === 'discrete' ? 'a discrete end' : 'an analog end'}` : `Edit ${first.name}`;
   useUnapplied('description/hardware', title, useChanged(p), onCancel);
-  useEffect(() => { box.current?.querySelector<HTMLElement>('input, select')?.focus(); }, []);
+  useEffect(() => {
+    const to = box.current?.querySelector<HTMLElement>(allow ? '[data-allow]' : 'input, select');
+    if (allow) to?.scrollIntoView?.({ block: 'center' });
+    to?.focus(allow && { preventScroll: true });
+  }, []);
   const problems = tried ? partProblems(r.hardware, p) : {};
   // The first box that is wrong takes the focus, once it is marked.
   useEffect(() => { if (tried) box.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(); }, [tried]);
   const change = (next: Part) => { setP(next); setReview(undefined); setFailed([]); };
-  const connectors = useMemo(() => partsOf(r.hardware).flatMap((x) => (x.kind === 'connector' ? [x] : [])), [r.hardware]);
 
   const submit = () => leaving(() => {
     setTried((n) => n + 1);
@@ -102,7 +108,7 @@ export function PartEditor({ view, revision: r, type, part: first, onDone, onCan
             </fieldset>
           )}
           {p.kind === 'discrete' && <Wires view={view} part={p} connectors={connectors} problems={problems} onChange={change} />}
-          <Open part={p} connectors={connectors.map((c) => c.ref)} onChange={change} />
+          <Open part={p} asked={asked} arrived={!!allow} connectors={connectors.map((c) => c.ref)} onChange={change} />
         </Editing>
         <Problems title="Nothing was changed" problems={failed} />
         {Object.keys(problems).length > 0 && <p role="status" className="error">Not applied yet. Mend what is marked: {[...new Set(Object.values(problems))].join(' ')}</p>}
@@ -274,13 +280,15 @@ function Wires({ view, part: p, connectors, problems, onChange }: Props<'discret
 }
 
 /** Which fields an LRU may set for itself. Few are chosen of many, so those that are not chosen are in a list to choose from. */
-function Open({ part: p, connectors, onChange }: { part: Part; connectors: string[]; onChange: (p: Part) => void }) {
+function Open({ part: p, asked, arrived, connectors, onChange }: { part: Part; asked: string[]; /** A link led to this list. */ arrived: boolean; connectors: string[]; onChange: (p: Part) => void }) {
   const chooser = useRef<HTMLSelectElement>(null);
   const more = openable(p, connectors).filter((f) => !p.configurable.includes(f));
+  const added = asked.filter((f) => p.configurable.includes(f)).map((f) => fieldText(p, f));
   return (
     <fieldset className="hw-set">
       <legend>Each LRU may set its own</legend>
       <p className="muted">An LRU can have another value only of a field that is here, and has to say why.</p>
+      {arrived && <p data-allow tabIndex={-1} className={added.length ? 'warn' : 'muted'}>{added.length ? `${list(added)} ${added.length === 1 ? 'is' : 'are'} added here and not stored yet. Choose Apply, then go back.` : 'Choose here what each LRU may set.'}</p>}
       <div className="row">
         {p.configurable.map((f) => (
           <span key={f} className="row inst-accepts">{fieldText(p, f)}<button type="button" className="btn inst-small" aria-label={`No LRU may set ${fieldText(p, f)}`} onClick={() => { onChange({ ...p, configurable: p.configurable.filter((x) => x !== f) }); chooser.current?.focus(); }}>Remove</button></span>

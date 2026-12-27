@@ -46,7 +46,7 @@ export function Descriptions({ target }: ScreenProps) {
   const line = useRef<HTMLParagraphElement>(null);
   // A link from elsewhere that names a description. What is chosen on the page itself leaves the focus alone.
   // Where the section asked for is not there, as under a project with no description, the page takes the focus instead.
-  const page = useArrival<HTMLDivElement>(target, fromLink() && (section === 'revisions' ? !x?.owner : named || !!wayIn(target)));
+  const page = useArrival<HTMLDivElement>(target, fromLink() && !target?.part && (section === 'revisions' ? !x?.owner : named || !!wayIn(target)));
   const open = (t: Target | undefined, text = '') => { setSaid(text); setAdding(undefined); select(t); if (text) line.current?.focus(); };
   // A choice from the list starts at the overview. A link that names an interface alone leads to its revisions.
   const choose = (t: Target) => leaving(() => open({ ...t, tab: 'overview' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT, HARDWARE_EDIT);
@@ -86,7 +86,7 @@ export function Descriptions({ target }: ScreenProps) {
             </div>
           ) : x ? (
             <DescriptionPage // The first word of a description begins its specification, which changes its key and must not remake the page.
-              key={x.type && all.filter((y) => y.type === x.type).length === 1 ? x.type.id : x.key} view={view} all={all} description={x} section={section} show={target?.show}
+              key={x.type && all.filter((y) => y.type === x.type).length === 1 ? x.type.id : x.key} view={view} all={all} description={x} section={section} show={target?.show} part={target?.part ? target : undefined}
               revision={x.owner?.revisions.some((r) => r.id === target?.revision) ? target?.revision : undefined} onOpen={open}
               // An address of the part "LRU types" that names one opened its editor, and still does.
               editPorts={target?.type && !target.interface && !target.tab ? target : undefined} />

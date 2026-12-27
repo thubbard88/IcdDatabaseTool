@@ -34,6 +34,8 @@ export interface Target {
   definition?: string;
   interface?: string;
   revision?: string;
+  /** On a description, the hardware part to open. With `field`, names as `configurable` has them and `|` between two, its form is opened to let each LRU set that. */
+  part?: string;
   /** AnalogChannel.id */
   channel?: string;
   /** The box to mend among those of a frame: `field` is one of its layout. */

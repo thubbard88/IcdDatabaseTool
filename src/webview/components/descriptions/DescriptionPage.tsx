@@ -41,13 +41,15 @@ export const SECTIONS: Section[] = ['overview', 'ports', 'sends', 'needs', 'revi
 type Editing = { what: 'type'; draft: TypeDraft } | { what: 'interface' };
 
 /** One LRU description: what stays in sight in every section, and the sections. */
-export function DescriptionPage({ view, all, description: x, revision, section, show, onOpen, editPorts }: {
+export function DescriptionPage({ view, all, description: x, revision, section, show, part, onOpen, editPorts }: {
   view: InstanceView; all: Description[]; description: Description;
   /** InterfaceRevision.id. Without one, the newest. */
   revision?: string;
   section: Section;
   /** A filtered list that a count of the progress line led to. */
   show?: Show;
+  /** A link that asks for a hardware part, or for its form. A new object for each link. */
+  part?: Target;
   onOpen: (t: Target | undefined, said?: string) => void;
   /** A link that asks for the form of the ports. A new object for each link. */
   editPorts?: Target;
@@ -179,7 +181,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
         {x.type ? <>
           <div className="row"><MayEdit><button type="button" className="btn" onClick={() => edit({ what: 'type', draft: { type: x.type! } })}>Edit ports</button></MayEdit></div>
           <Ports type={x.type} />
-          {r && <HardwareData view={view} revision={r} type={x.type} onRevisions={() => to('revisions')} onRevision={(id) => to('ports', id)} />}
+          {r && <HardwareData view={view} revision={r} type={x.type} asked={part} onRevisions={() => to('revisions')} onRevision={(id) => to('ports', id)} />}
         </> : <Panel title="Physical ports"><p>No part is named. Make an LRU type with its ports, then choose it under what it sends and needs.</p></Panel>}
       </div>}</div>
       <div hidden={section !== 'sends'}>{drawn('sends') && <div className="stack">
