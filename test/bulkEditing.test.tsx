@@ -71,6 +71,14 @@ describe('the signal catalogue', () => {
     expect(button(/^Change 0 signals/).disabled).toBe(true);
     key('Escape');
     expect(screen.queryByRole('region', { name: 'Preview of the change' })).toBeNull();
+    // What was typed is still there to be mended, and the next Escape closes the form.
+    expect(screen.getByLabelText<HTMLInputElement>(/^New value/).value).toBe('500 m');
+    expect(at().textContent).toBe('Review the change');
+    push('Review the change');
+    push('Back');
+    expect(at().textContent).toBe('Review the change');
+    key('Escape');
+    expect(screen.queryByRole('form', { name: 'Edit several signals' })).toBeNull();
     expect(store.edits).toBe(0);
     await settle();
     expect(at().dataset.record).toBe(rows()[0].dataset.record);

@@ -23,7 +23,7 @@ const withUnit = (value: string, unit?: string) => (unit ? <>{value} <span class
  * What an edit of many rows would do, for every table: old and new values, what cannot be changed and why, and whom it
  * reaches. Nothing is written before Apply, and Apply is off while a value is invalid.
  */
-export function BulkPreview({ project, plan, what, whats = `${what}s`, act = 'Change', hidden = 0, withHidden = false, onWithHidden, into, onInto, onLeaveOut, onApply, onCancel, children }: {
+export function BulkPreview({ project, plan, what, whats = `${what}s`, act = 'Change', hidden = 0, withHidden = false, onWithHidden, into, onInto, onLeaveOut, onApply, onBack, onCancel, children }: {
   project: Project;
   plan: Plan;
   /** What a row is: "signal". */
@@ -41,6 +41,8 @@ export function BulkPreview({ project, plan, what, whats = `${what}s`, act = 'Ch
   /** Takes the invalid rows out of the edit. */
   onLeaveOut: (keys: string[]) => void;
   onApply: () => void;
+  /** Back to what was typed or pasted, which stays. */
+  onBack?: () => void;
   onCancel: () => void;
   children?: React.ReactNode;
 }) {
@@ -62,7 +64,7 @@ export function BulkPreview({ project, plan, what, whats = `${what}s`, act = 'Ch
   const n = (k: number) => plural(k, what, whats);
   const counts = [`${n(count.change)} ${count.change === 1 ? 'changes' : 'change'}`, count.same && `${count.same} already ${count.same === 1 ? 'has' : 'have'} these values`, count.readOnly && `${count.readOnly} cannot be changed`, count.invalid && `${count.invalid} not valid`].filter(Boolean).join(' · ');
   return (
-    <section className="bulk" aria-label="Preview of the change" onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.stopPropagation(); onCancel(); } }}>
+    <section className="bulk" aria-label="Preview of the change" onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.stopPropagation(); (onBack ?? onCancel)(); } }}>
       <h3 ref={heading} tabIndex={-1}>Preview: {n(plan.rows.length)}{left ? `, and ${left} hidden left out` : ''}</h3>
       {onWithHidden && <Scope hidden={hidden} included={withHidden} onInclude={onWithHidden} />}
       <p aria-live="polite">{counts}</p>
@@ -115,6 +117,7 @@ export function BulkPreview({ project, plan, what, whats = `${what}s`, act = 'Ch
       </div>}
       <div className="row bulk-act">
         <Editing><button type="button" className="btn primary" disabled={count.invalid > 0 || !count.change} onClick={onApply}>{act} {n(count.change)}</button></Editing>
+        {onBack && <button type="button" className="btn" onClick={onBack}>Back</button>}
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         <span className="muted">One undo step.</span>
       </div>

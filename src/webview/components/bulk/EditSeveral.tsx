@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import type { Project, Signal } from '../../../core/model/types';
 import type { Into, SignalKey } from '../../../core/editSignals';
 import { list, plural, signalById } from '../../../core/routing';
@@ -92,6 +92,8 @@ export function EditSeveral({ name, title, about, signals, fields, ticks, hidden
     onDone(`${what}${where}${fresh.length ? ` New signals: ${named(fresh)}.` : ''} ${ticks ? 'What each bus sends is unchanged.' : 'Undo takes it back.'}`, after);
   };
   const problemId = 'many-problem';
+  /** The preview was left with Back, so the focus goes to where it was opened. */
+  const cameBack = useRef(false);
   return (
     <form className="values many bulk" aria-label={name} noValidate onSubmit={review} onKeyDown={(e) => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) { e.stopPropagation(); onClose(); } }}>
       <h3>{title}</h3>
@@ -155,13 +157,13 @@ export function EditSeveral({ name, title, about, signals, fields, ticks, hidden
       {reviewing && plan ? (
         <BulkPreview
           project={p} plan={plan} what="signal" hidden={made.hiding} withHidden={withHidden} onWithHidden={setWithHidden}
-          into={into} onInto={setInto} onLeaveOut={(keys) => setOut([...out, ...keys])} onApply={apply} onCancel={onClose}
+          into={into} onInto={setInto} onLeaveOut={(keys) => setOut([...out, ...keys])} onApply={apply} onBack={() => { cameBack.current = true; setReviewing(false); }} onCancel={onClose}
         >
           {plan.project !== p && <Attention before={p} after={plan.project} ids={ids} />}
         </BulkPreview>
       ) : (
         <div className="row">
-          <Editing><button type="submit" className="btn primary" disabled={!ready || !!bad || nothing}>Review the change</button></Editing>
+          <Editing><button ref={(el) => { if (el && cameBack.current) { cameBack.current = false; el.focus(); } }} type="submit" className="btn primary" disabled={!ready || !!bad || nothing}>Review the change</button></Editing>
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
         </div>
       )}

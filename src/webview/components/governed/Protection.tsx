@@ -4,6 +4,7 @@ import { inFileName } from '../../../core/baselines';
 import { eventText, heldText, manageBlocker, PROTECTED, refusalText, RIGHTS, rightText, rolesProblem, RULES_END, selfApprovalText, TAKE_AWAY_ENDS, UPDATE_DUE } from '../../../core/governed';
 import { leaving } from '../../lib/openEdits';
 import { localMinute } from '../../../core/day';
+import { UntilChecked } from '../UntilChecked';
 import { saveFile } from '../../lib/saveFile';
 import { Go } from '../../lib/router';
 import { list } from '../../../core/routing';
@@ -233,7 +234,7 @@ function ExportHistory() {
   };
   return (
     <div>
-      <button type="button" className="btn" disabled={state.busy} onClick={() => void go()}>Export the audit history</button>
+      <UntilChecked><button type="button" className="btn" disabled={state.busy} onClick={() => void go()}>Export the audit history</button></UntilChecked>
       <p className="secondary" style={{ fontSize: 13 }}>All events and refusals in one file. Keep it outside the database. "icd-workbench govern verify" holds the records against it.</p>
       {state.failed && <p className="error" role="alert">The audit history was not exported. {state.failed}</p>}
     </div>
