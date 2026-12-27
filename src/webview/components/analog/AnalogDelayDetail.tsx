@@ -9,6 +9,7 @@ import { useProject } from '../../model/store';
 import { NoError } from '../DelayTable';
 import { Status } from '../timing/Status';
 import './analog.css';
+import { WayNote } from '../timing/WayNote';
 import { NotStated } from './FieldGroups';
 
 const ms = (n: number) => `${n.toFixed(3)} ms`;
@@ -68,6 +69,7 @@ export function AnalogDelayDetail({ result: r, review }: { result: AnalogDelay; 
   return (
     <div>
       <AnalogTerms result={r} />
+      {r.byEstimate && <p><WayNote result={r} /></p>}
       {chain && <p className="secondary">{chain.text}</p>}
       <p><Go to="analog" param={r.item.bus.name} target={{ ...review, ...channelTarget(r) }}>Open {r.item.signal?.name ?? r.channel.id} on Analog I/O</Go></p>
     </div>

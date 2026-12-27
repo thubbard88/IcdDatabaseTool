@@ -2,7 +2,7 @@ import { brief, LONGEST } from './brief';
 import { plainBlockers, sameAsLast, type Blocker } from './blockers';
 import type { Finding, Unassessed } from './checks';
 import { DEFAULT_CODEC } from './codec/cCodec';
-import type { Deliveries } from './deliveries';
+import type { Deliveries, SignalDelivery } from './deliveries';
 import { same } from './diff';
 import { sortFindings } from './dispositions';
 import type { InstanceDesign } from './instances/types';
@@ -12,6 +12,7 @@ import { isEmptyDesign } from './model/empty';
 import type { Evaluation, Reason } from './model/evaluation';
 import type { Baseline, Disposition, Project } from './model/types';
 import type { Place } from './places';
+import { mendOf, noDelayOn, wayToLimit, type Way } from './provable';
 import { baselineDesign, candidateOf, candidateProject, exportProblem, labelProblem, sumOf, sumsOf } from './released';
 import { releaseFiles, type AlsoMake, type ReleaseFile } from './releaseFiles';
 import { hasPolicy, policyChecksum, rulingOf, rulingSum, type EffectivePolicy, type FileKind, type Level, type Numbered, type Ruling } from './releasePolicy';
@@ -115,10 +116,13 @@ export const NO_RECEIVER = 'It has no receiver, so there is no delay to hold aga
 function ofPaths(p: Project, { rules }: EffectivePolicy): Reason[] {
   const deliveries = deliveriesOf(p);
   const judged = new Map(healthNow(p).rows.find((r) => r.id === 'latency')!.items.map((x) => [x.key, x]));
-  const reasonOf = (rule: 'unassessed' | 'estimated', path: string, item: string, text: string, place: Place, lost = false): Reason => ({
-    key: `${rule}:path:${path}`, rule, effect: effectAt(rules[rule]), nature: lost ? 'failing' : 'unassessed', item, text, place,
-    mend: lost ? 'See to it that it arrives. To accept a warning about it is not enough.' : rule === 'estimated' ? 'Give the figures that prove the delay.' : 'Fill in what is missing.',
+  const reasonOf = (rule: 'unassessed' | 'estimated', path: string, item: string, text: string, place: Place, lost = false, ways: Way[] = []): Reason => ({
+    key: `${rule}:path:${path}`, rule, effect: effectAt(rules[rule]), nature: lost ? 'failing' : 'unassessed', item, text, place: ways.find((w) => w.place)?.place ?? place,
+    mend: lost ? 'See to it that it arrives. To accept a warning about it is not enough.' : [...new Set(ways.map((w) => mendOf(w, rule)))].join(' ') || 'Fill in what is missing.',
   });
+  // Each route of the state that decides has to be settled.
+  const waysOf = (d: SignalDelivery) => (d.state === 'estimated' ? d.routes.flatMap((r) => (r.state === 'estimated' && r.result && wayToLimit(p, r.result)) || [])
+    : d.state === 'incomplete' ? d.routes.flatMap((r) => (r.state === 'incomplete' && !r.result && noDelayOn(p, r.bus)) || []) : []);
   return [
     ...deliveries.signals.filter((d) => d.signal.endToEndMs !== undefined).flatMap((d) => {
       const x = judged.get(`${d.message.id}/${d.signal.id}/${d.receiver}`)!;
@@ -126,7 +130,7 @@ function ofPaths(p: Project, { rules }: EffectivePolicy): Reason[] {
       if (!lost && x.verdict !== 'Unassessed' && x.verdict !== 'Estimated') return [];
       const path = `${d.message.id}/${d.signal.id}/${mark(deviceById(p, d.receiver)?.uid ?? d.receiver)}`;
       const why = x.reasons.filter((r) => r.verdict === x.verdict).map((r) => r.text).join(' ');
-      return [reasonOf(x.verdict === 'Estimated' ? 'estimated' : 'unassessed', path, `${x.name} ${x.detail}`, x.verdict === 'Estimated' ? `Within its limit by estimate only. ${why}` : why, placeOf(x.link), lost)];
+      return [reasonOf(x.verdict === 'Estimated' ? 'estimated' : 'unassessed', path, `${x.name} ${x.detail}`, x.verdict === 'Estimated' ? `Within its limit by estimate only. ${why}` : why, placeOf(x.link), lost, waysOf(d))];
     }),
     ...limitsWithoutReceiver(p, deliveries).map(({ message, signal }) => reasonOf('unassessed', `${message.id}/${signal.id}/`, `${signal.name} in ${message.name}`, NO_RECEIVER, { screen: 'messages', param: message.id })),
   ];

@@ -6,9 +6,11 @@ import { blockersIn, type Evaluation, type Reason } from '../../../core/releaseE
 import { policyIn, type Rule } from '../../../core/releasePolicy';
 import { checksOf } from '../../../core/shared';
 import { namesOf, unmarkText } from '../../../core/stored/names';
+import { leavesPolicy } from '../../../core/provable';
 import { stepOfReason, STEPS, type StepId } from '../../lib/prepareRelease';
 import { Go } from '../../lib/router';
 import { Lines } from '../Lines';
+import { ToPolicy } from '../timing/WayNote';
 import { Panel } from '../ui';
 
 const GROUPS: [effect: Reason['effect'], title: string, none?: string][] = [
@@ -54,6 +56,7 @@ export function Reasons({ evaluation, project, step }: Props) {
         <strong>{r.item}</strong>: {r.text}
         <div className="muted">{r.mend}</div>
         {r.place && <Go to={r.place.screen} param={r.place.param} target={r.place.target} aria-label={`${open} ${about}`}>{open}</Go>}
+        {blocks && leavesPolicy(r.mend) && <> <ToPolicy /></>}
         {finding && <> <Go to="checks" target={{ finding: finding.id }} aria-label={`${accept ? 'Accept' : 'Open'} in Checks: ${about}`}>{accept ? 'Accept in Checks' : 'Open in Checks'}</Go></>}
         {/* A loss is accepted where it is listed with the last baseline, not on the record itself. */}
         {blocks && (r.rule === 'coverage' || r.rule === 'retired') && <> <Go to="baselines" target={{ show: 'compare' }}>Accept it on Baselines</Go></>}

@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **An estimate that the release policy blocks says what ends it.** The line leads to the very field, such as the frame ID that is missing. On ARINC 429, Ethernet and RS-422, where the order of the frames cannot be recorded, it says so, and names another connection or a rule of your own. Timing, `release check` and `icd-checker` say the same, and so does **Controlled** before you choose it (#403).
 - **Health** says what stands in the way of a release in the same words as **Baselines**.
 - Going back to an older revision is **Move LRUs to** it. The list of LRUs says **Revision now**, and Discretes asks whether a reading is **Acceptable?**.
 - Where an LRU type is shown, one sentence says what it is and what the description is. The pages of a description say **description** where they said specification.

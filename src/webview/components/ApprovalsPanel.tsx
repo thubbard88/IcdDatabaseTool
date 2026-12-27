@@ -33,7 +33,7 @@ export function ApprovalsPanel({ target }: { target?: Target }) {
   const { governed } = useProject().source;
   if (!governed) return <RecordedApprovals target={target} />;
   // In a governed project the policy is a rule of the server, so it is changed there and at once.
-  return <><GovernedPolicy g={governed} /><SecondCheck g={governed} /><Approvals g={governed} /></>;
+  return <><GovernedPolicy g={governed} target={target} /><SecondCheck g={governed} /><Approvals g={governed} /></>;
 }
 
 function RecordedApprovals({ target }: { target?: Target }) {
@@ -79,7 +79,7 @@ function RecordedApprovals({ target }: { target?: Target }) {
           This is a record in a shared file, not a signature: anyone who can edit the files can add or change one. The name is the one that was typed, and nobody checked who typed it. Each is for one exact content of the design, and stops counting when that changes.
         </p>
         {held && <p className="warn" style={{ fontSize: 13 }}>{held}</p>}
-        <ReleaseRule />
+        <ReleaseRule target={target} />
         {blocker && asked.length > 0 && <p id="approval-blocker" className="warn" style={{ fontSize: 13 }}>{blocker}</p>}
         {line}
         {states.length > 0 && (

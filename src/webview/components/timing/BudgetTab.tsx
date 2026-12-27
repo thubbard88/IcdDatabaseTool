@@ -8,6 +8,7 @@ import { Panel } from '../ui';
 import { exactMargin, part, total } from './CompareTable';
 import { DelayBars } from './DelayBars';
 import { useReviewTarget } from './useReviewTarget';
+import { WayNote } from './WayNote';
 
 /** What each term takes of the end-to-end limit, as designed. Every term opens to where its figure comes from. */
 export function BudgetTab({ result: r, terms, onTerms, trying, onRates }: { result: ReceiverDelay; terms: ReadonlySet<DelayPart>; onTerms: (terms: ReadonlySet<DelayPart>) => void; /** Other values are being tried in Rate optimization. */ trying: boolean; onRates: () => void }) {
@@ -83,6 +84,7 @@ export function BudgetTab({ result: r, terms, onTerms, trying, onRates }: { resu
           {r.byEstimate ? `The time on the bus is an estimate. ${bound.status === 'unknown' ? bound.reason : ''} The delay is not proven. ` : r.busMs ? 'The time on the bus is a proven bound, without bus errors. ' : ''}
           Processing inside {r.receiver} is not included.
         </p>
+        {r.byEstimate && <p className="tl-note"><WayNote result={r} /></p>}
       </div>
     </Panel>
   );

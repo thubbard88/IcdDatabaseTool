@@ -2,11 +2,11 @@
 
 At the end your changes are in the history, and version 1.1 of the ICD is frozen.
 
-Three things, one after the other:
+Three things, in this order:
 
 - **Save** stores your work. It is not committed yet.
 - **Commit** puts the changes in the history, with your name and a reason.
-- **Release** freezes one commit under a label. This is a **baseline**. It is never changed again, and a later version is compared with it.
+- **Release** freezes one commit under a label. This **baseline** never changes, and a later version is compared with it.
 
 ## Before you start
 
@@ -15,7 +15,7 @@ The checks show no error. See [Check](check.md).
 ## Commit
 
 1. Press **Release**, then **Changes**.
-2. Read the list. It shows each item that you added or changed. An item without a tick is not committed.
+2. Read the list of what you added or changed. An item without a tick is not committed.
 3. In the field for the change message, type `AHRS-2 installed. PFD-1 and PFD-2 read it as standby attitude.`
 4. Look at the author. If it is not your name, press **Change name**.
 5. Press the blue button **Commit** with the number of changes.
@@ -46,7 +46,7 @@ On **Baselines**, under **Approvals**:
 
 ## Choose what blocks a release
 
-This is optional. On **Baselines**, under **Approvals**, press **Choose a release policy**, pick one and press **Use this policy**, then **Save**. It cancels the approvals. A saved policy can be changed, but not removed. **Prepare a baseline release** then lists what blocks. In a governed project the project manager does it. **Second check** says who acts next.
+Optional. On **Baselines**, under **Approvals**, press **Choose a release policy**, pick one and press **Use this policy**, then **Save**. It cancels the approvals. It can be changed, but not removed. **Prepare a baseline release** then lists what blocks. In a governed project the project manager does it. **Second check** says who acts next.
 
 ## Release a baseline
 
@@ -59,7 +59,7 @@ You should see "Released 1.1 from r3, and saved."
 
 ![The last look before the release of 1.1](pictures/release-confirm.png)
 
-A label is used only once. **Prepare a baseline release** leads through an important release step by step.
+A label is used only once. **Prepare a baseline release** leads through a release step by step.
 
 In a governed project, [keep these files outside the database](../approvals.md#what-is-recorded-and-where-that-ends): a later change of its records shows against them.
 
@@ -75,6 +75,7 @@ See [Spreadsheets](../spreadsheet.md), [DBC files](../dbc.md) and, for a project
 
 - **Nothing is committed.** The change message or the author is empty, or no item is ticked.
 - **The button for the release is grey.** Changes wait for a commit, an error is open, or an approval that the project needs is missing. The table on the page says which, with a link to it.
+- **The policy blocks an estimate.** [What ends an estimate](../approvals.md#if-the-policy-blocks-an-estimate) depends on the bus.
 - **"Saved. Ben stored changes meanwhile."** Your edits and Ben's are both stored.
 - **"Someone else changed the same values."** For each value, choose **Mine** or **Stored**, and save again. All other changes are kept.
 

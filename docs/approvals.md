@@ -66,6 +66,14 @@ Each release says which it was: **Checked again by the account** of the checker,
 
 The second check does not show that the formulas are right, as the checker has the same code as the workbench. [What you still have to trust](checker.md#what-you-still-have-to-trust).
 
+### If the policy blocks an estimate
+
+**Controlled** blocks a signal that is within its end-to-end limit by estimate only, also when it is accepted. The line says what ends the estimate, and its link goes there. `release check` and the report of the second check say the same.
+
+- **CAN and CAN FD:** give every frame on the bus a frame ID, and a payload size.
+- **Analog:** give each figure as a datasheet limit. A measured one is not enough.
+- **ARINC 429, Ethernet and RS-422:** the order of the frames cannot be recorded, so there is nothing to enter, unless the frame is alone on its bus. Use another connection, or choose **Own rules** in the release policy and let estimates be listed.
+
 ## Where the results of the checks come from
 
 A release keeps the numbers of errors and warnings, and the accepted warnings with their reasons. They come from the workbench that made the release. In a governed project the accepted warnings are copied from the records of the server. The numbers are **what the releasing account says**, and the server cannot check them. With a [second check](#a-release-policy-and-a-second-check) they come from the report of the checker instead. To check them afterwards, copy the project to a folder and run [`validate --baseline`](cli.md#check) on the release.

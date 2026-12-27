@@ -1,30 +1,36 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Governed } from '../../../core/model/governed';
 import { governedPolicy, policyBlocker, policyProblem, rulesAct, RULES_END, weakened } from '../../../core/governed';
 import { policyIn, PRESETS, type PolicyValues, type PresetName, type ReleasePolicy } from '../../../core/releasePolicy';
+import type { Target } from '../../../core/places';
 import { list } from '../../../core/routing';
 import { leaving } from '../../lib/openEdits';
 import { RULE_WORDS } from '../../lib/releasePolicy';
 import { useProject } from '../../model/store';
 import { ALWAYS, PolicyOptions, PolicyShown, RulesTable, type Choice } from '../policy/ReleasePolicy';
 import { Panel } from '../ui';
+import { useArrival } from '../useArrival';
 import { ActButton, ActForm, useActOff, useSaid } from './Act';
 import { HowToName } from './SecondCheck';
 
 /** The release policy of a governed project, on Baselines. Everybody sees it, and the project manager changes it at once. */
-export function GovernedPolicy({ g }: { g: Governed }) {
+export function GovernedPolicy({ g, target }: { g: Governed; target?: Target }) {
   const { project } = useProject();
   const found = policyIn(project);
   const off = useActOff('changed here');
   const [seen, setSeen] = useState<Governed['rules']>();
   const [say, said] = useSaid();
+  const why = off ?? policyBlocker(g);
+  const here = useArrival<HTMLDivElement>(target, target?.show === 'policy');
+  // Open at once for whoever may change it. The others find who may.
+  useEffect(() => { if (target?.show === 'policy' && !why) setSeen(g.rules); }, [target]);
   return (
     <Panel title="Release policy">
-      <div className="stack">
+      <div className="stack" ref={here} tabIndex={-1}>
         {found ? <PolicyShown value={found} /> : <p style={{ fontSize: 13 }}>No release policy.</p>}
         {said}
         <div>
-          <ActButton why={off ?? policyBlocker(g)} expanded={!!seen} onClick={() => leaving(() => { say(''); setSeen(seen ? undefined : g.rules); })}>
+          <ActButton why={why} expanded={!!seen} onClick={() => leaving(() => { say(''); setSeen(seen ? undefined : g.rules); })}>
             {!found ? 'Choose a release policy' : found.error !== undefined ? 'Choose a new release policy' : 'Change the release policy'}
           </ActButton>
         </div>
