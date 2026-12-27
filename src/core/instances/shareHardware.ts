@@ -90,6 +90,8 @@ export interface ShareRow {
   ofWiring?: true;
   /** They differ as text, and are the same amount: 1.5 V and 1500 mV. */
   sameAmount?: true;
+  /** Ports that this contact could be for, as several are on its bus. PortType.id */
+  among?: string[];
   /** What is shared, once that is known. */
   shared?: { value: unknown; text: string };
   /** It stays with each LRU. `why` where it cannot be otherwise. */
@@ -176,7 +178,7 @@ const isPin = (kind: PartKind, field: string) => kind === 'connector' && PIN.tes
 const isWire = (kind: PartKind, field: string) => kind === 'discrete' && field.startsWith('wire.');
 const wireOf = (field: string) => { const at = field.lastIndexOf('.'); return { word: field.slice('wire.'.length, at), state: field.slice(at + 1) as 'activeState' | 'unpowered' }; };
 /** Left out of the description, an LRU has it in its record as before, and needs no reason. */
-const staysBare = (kind: PartKind, field: string) => isPin(kind, field) || isWire(kind, field) || (kind === 'analog' && field === 'scaling');
+export const staysBare = (kind: PartKind, field: string) => isPin(kind, field) || isWire(kind, field) || (kind === 'analog' && field === 'scaling');
 
 interface Context { d: InstanceDesign; h: Hardware; /** The part that a connector of an LRU is or becomes. */ connector: (device: string, ref: string) => string | undefined }
 function cellsOf({ d, h, connector }: Context, x: Place, wordOf: (discrete: string) => string | undefined): Map<string, Cell> {
@@ -374,6 +376,7 @@ function worked(d: InstanceDesign, x: Sharing): Worked {
     const canStay = !part && !(g.kind !== 'discrete' && NEEDED.has(field));
     const row: ShareRow = { key, ...(mode === undefined ? {} : { mode }), field, label, equal, canStay, cells: at.map((id) => { const { value } = cells.get(id)!; return { device: id, name: name(id), value, text: valueText(g.kind, field, value, names), ...(isMeasured(value) ? { measured: true as const } : {}) }; }) };
     if (g.kind === 'discrete' && field === 'Max latency') row.ofWiring = true;
+    if (first?.among && !part) row.among = first.among;
     if (!equal && g.kind === 'discrete' && sameAmount(field, [...cells.values()].map((c) => c.value))) row.sameAmount = true;
     const done: Decided = { cells, keeps: new Map(), takes: new Set() };
     decided.set(row, done);
