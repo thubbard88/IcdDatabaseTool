@@ -46,7 +46,7 @@ On **Baselines**, under **Approvals**:
 
 ## Choose what blocks a release
 
-This is optional. On **Baselines**, under **Approvals**, press **Choose a release policy**, pick one and press **Use this policy**, then **Save**. It cancels the approvals. **Prepare a baseline release** then lists what blocks. In a governed project the project manager does it. **Second check** says who goes on.
+This is optional. On **Baselines**, under **Approvals**, press **Choose a release policy**, pick one and press **Use this policy**, then **Save**. It cancels the approvals. A saved policy can be changed, but not removed. **Prepare a baseline release** then lists what blocks. In a governed project the project manager does it. **Second check** says who acts next.
 
 ## Release a baseline
 

@@ -6,20 +6,21 @@ import { approvalsThatEnd, changed, FILE_WORDS, fileList, levelWords, PRESET_WOR
 import { useProject } from '../../model/store';
 import { Editing } from '../readOnly/Editing';
 import { useUnapplied } from '../Unapplied';
+import '../narrowRows.css';
 
 /** The rules of a policy, one line each. With `from`, what would change is said. `onChange` makes them a form. */
 export function RulesTable({ values, from, onChange, fixed = [] }: { values: PolicyValues; from?: PolicyValues; onChange?: (v: PolicyValues) => void; /** Rules that a form cannot change. */ fixed?: readonly Rule[] }) {
   const other = from ? changed(from, values) : [];
   const now = (text: string) => <div className="warn">Changes. Now: {text}</div>;
   return (
-    <div className="scroll-x">
-      <table className="t" aria-label="Rules of the release policy" style={{ minWidth: 420 }}>
-        <thead><tr><th scope="col" style={{ width: '55%' }}>Rule</th><th scope="col">What it does</th></tr></thead>
-        <tbody>
+    <div className="nr">
+      <table className="t" role="table" aria-label="Rules of the release policy">
+        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" style={{ width: '55%' }}>Rule</th><th scope="col" role="columnheader">What it does</th></tr></thead>
+        <tbody role="rowgroup">
           {RULE_NAMES.map((r) => (
-            <tr key={r}>
-              <th scope="row">{RULE_WORDS[r]}</th>
-              <td>
+            <tr role="row" key={r}>
+              <th scope="row" role="rowheader">{RULE_WORDS[r]}</th>
+              <td role="cell">
                 {onChange && !fixed.includes(r) ? (
                   <select aria-label={RULE_WORDS[r]} value={values.rules[r]} onChange={(e) => onChange({ ...values, rules: { ...values.rules, [r]: e.target.value } as Rules })}>
                     {RULES[r].map((level) => <option key={level} value={level}>{levelWords(r, level)}</option>)}
@@ -29,9 +30,9 @@ export function RulesTable({ values, from, onChange, fixed = [] }: { values: Pol
               </td>
             </tr>
           ))}
-          <tr>
-            <th scope="row">Files that the release must be able to give</th>
-            <td>
+          <tr role="row">
+            <th scope="row" role="rowheader">Files that the release must be able to give</th>
+            <td role="cell">
               {onChange ? (
                 <div role="group" aria-label="Required files">
                   {FILE_KINDS.map((k) => (
@@ -123,7 +124,6 @@ function Chooser({ onClose }: { onClose: (said?: string) => void }) {
           setChoice(value);
         }}
       />
-      {found && <p className="muted" style={{ fontSize: 13 }}>A release policy cannot be taken away again. Development blocks nothing more than no policy does.</p>}
       {values && (
         <>
           {!found?.error && <p role="status" style={{ fontSize: 13 }}>{others ? `${others === 1 ? '1 line differs' : `${others} lines differ`} from what holds now.` : 'No rule differs from what holds now.'}</p>}
@@ -136,8 +136,9 @@ function Chooser({ onClose }: { onClose: (said?: string) => void }) {
           A change of the release policy cancels the approvals.{end > 0 ? ` ${plural(end, 'approval')} given for the design as it is now will no longer count.` : ''}
         </p>
       )}
+      <p id="policy-stays" className={found ? 'muted' : 'warn'} style={{ fontSize: 13 }}>{found ? 'A release policy cannot be taken away again.' : 'Once a release policy is saved, you can change it, but not take it away again.'} Development blocks nothing more than no policy does.</p>
       <div className="row">
-        <button type="submit" className="btn primary" disabled={!changes}>Use this policy</button>
+        <button type="submit" className="btn primary" aria-describedby="policy-stays" disabled={!changes}>Use this policy</button>
         <button type="button" className="btn" onClick={() => onClose()}>Cancel</button>
         {chosen !== undefined && !changes && <span className="muted" style={{ fontSize: 13 }}>The project has this policy already.</span>}
       </div>

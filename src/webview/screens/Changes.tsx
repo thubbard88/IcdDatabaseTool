@@ -1,7 +1,7 @@
 import { unedited } from '../lib/savedAs';
 import { BindingEffect } from '../components/bindings/BindingEffect';
 import { Go } from '../lib/router';
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import { keptToShow } from '../../core/stored/records';
 import { DESIGN_KEYS } from '../../core/stored/validate';
@@ -118,17 +118,46 @@ export function Changes({ param }: ScreenProps) {
   };
   const ask = (how: 'commit' | 'discard') => {
     if (how === 'commit') {
-      if (!message.trim()) return setError('Enter a change message before committing.');
-      if (!account && !you.name.trim()) return setError('Enter who is committing.');
-      const problem = !account && nameProblem(you.name);
-      if (problem) return setError(problem);
+      if (!message.trim()) { messageBox.current?.focus(); return setError('Enter a change message before committing.'); }
+      const problem = !account && (you.name.trim() ? nameProblem(you.name) : 'Enter who is committing.');
+      if (problem) { author.current?.querySelector('input')?.focus(); return setError(problem); }
     }
     setError('');
     const coupling = coupled(project, selected, how);
     if (how === 'commit' && !coupling.extra.length) commit(selected);
     else setAsking({ how, coupling, of: reviewed });
   };
+  // The focus goes to what opened or to what was done, as the button that had it is off or gone.
+  const [line, wayOut, messageBox, author] = [useRef<HTMLDivElement>(null), useRef<HTMLButtonElement>(null), useRef<HTMLTextAreaElement>(null), useRef<HTMLDivElement>(null)];
+  const [commitButton, discardButton] = [useRef<HTMLButtonElement>(null), useRef<HTMLButtonElement>(null)];
+  useEffect(() => { if (asked) wayOut.current?.focus(); }, [asked]);
+  useEffect(() => { if (said) line.current?.focus(); }, [said]);
+  const [left, setLeft] = useState<'commit' | 'discard'>();
+  useEffect(() => { if (left) { (left === 'commit' ? commitButton : discardButton).current?.focus(); setLeft(undefined); } }, [left]);
+  const keep = () => { setLeft(asked?.how); setAsking(undefined); };
   const also = asking ? items.filter((i) => i.changes.some((c) => asking.coupling.extra.includes(changeId(c)))) : [];
+
+  const whole = total > 1 && asking && rowsWith(new Set([...selected, ...asking.coupling.extra])) === total;
+  /** Asked right below the button that was pressed. */
+  const question = asking && !readOnly && (
+    <div className="callout warn" role="alertdialog" aria-label={`Confirm ${asking.how}`} onKeyDown={(e) => { if (e.key === 'Escape') keep(); }}>
+      {also.length > 0 && (
+        <>
+          <p>{asking.how === 'commit' ? 'These have to be committed as well' : 'These have to be discarded as well'}, or the {asking.how === 'commit' ? 'committed' : 'remaining'} design would be broken:</p>
+          <ul style={{ margin: '6px 0' }}>{also.map((i) => <li key={i.key}>{kindLabel(i.collection)} {i.name}</li>)}</ul>
+          <p className="secondary" style={{ fontSize: 13 }}>{asking.coupling.reasons.slice(0, 4).join(' ')}</p>
+        </>
+      )}
+      <p>{asking.how === 'commit' ? `Commit ${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'change')}?` : `Put ${whole ? 'all ' : ''}${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'change')} back to what was last committed? Undo brings them back until you save.`}</p>
+      {asking.how === 'discard' && <BindingEffect before={project} after={discardChanges(project, [...selected, ...asking.coupling.extra])} />}
+      <div className="row" style={{ marginTop: 8 }}>
+        <UntilChecked><button type="button" className={asking.how === 'commit' ? 'btn primary' : 'btn danger'} disabled={saving} onClick={() => (asking.how === 'commit' ? commit : discard)([...selected, ...asking.coupling.extra])}>
+          {asking.how === 'commit' ? 'Commit together' : 'Confirm discard'}
+        </button></UntilChecked>
+        <button ref={wayOut} type="button" className="btn" onClick={keep}>Keep as they are</button>
+      </div>
+    </div>
+  );
 
   // A list of one page needs no search. In a longer one the browser finds only what is on the page.
   const long = pagesOf([items.length]).length > 1;
@@ -149,7 +178,7 @@ export function Changes({ param }: ScreenProps) {
         title={n ? `Review ${n} changed ${n === 1 ? 'item' : 'items'}${total === n ? '' : `, with ${plural(total, 'change')}`}` : 'No pending changes'}
         lede="Everything that differs from the last commit, worked out from the data. Every commit needs a message and records exactly what it changed."
       />
-      <div role="status" aria-live="polite" className="muted" style={{ minHeight: notice ? undefined : 0 }}>{notice}{notice && said?.committed && <> <Go to="baselines">Baselines</Go></>}</div>
+      <div ref={line} tabIndex={-1} role="status" aria-live="polite" className="muted" style={{ minHeight: notice ? undefined : 0 }}>{notice}{notice && said?.committed && <> <Go to="baselines">Baselines</Go></>}</div>
       <Columns
         aside={
           <section className="panel" style={{ padding: 8 }}>
@@ -184,6 +213,12 @@ export function Changes({ param }: ScreenProps) {
               })}
             </div>
             </Paged>
+            {current && (
+              <div className="stack" style={{ gap: 10, padding: '10px 12px', borderTop: '1px solid var(--line)' }}>
+                <div><Editing><button ref={discardButton} type="button" className="btn" disabled={!selected.length || !!asking} onClick={() => ask('discard')}>Discard selected</button></Editing></div>
+                {asking?.how === 'discard' && question}
+              </div>
+            )}
           </section>
         }
         main={
@@ -208,42 +243,23 @@ export function Changes({ param }: ScreenProps) {
                 <div className="stack" style={{ gap: 14 }}>
                   <label className="field">
                     <span>Change message, required: what changed and why</span>
-                    <textarea rows={3} readOnly={!!readOnly} title={readOnly} value={message} aria-invalid={!!error} aria-describedby={error ? 'commit-error' : undefined}
+                    <textarea ref={messageBox} rows={3} readOnly={!!readOnly} title={readOnly} value={message} aria-invalid={!!error} aria-describedby={error ? 'commit-error' : undefined}
                       onChange={(e) => { setMessage(e.target.value); setError(''); if (overtaken) setAsking(undefined); }} />
                   </label>
                   <p className="muted" style={{ fontSize: 13 }}>What you type is kept when you save. It does not count as a change to the design.</p>
                   {error && <div id="commit-error" role="alert" className="error">{error}</div>}
-                  <div className="row" style={{ gap: 14, alignItems: 'flex-end' }}>
+                  <div ref={author} className="row" style={{ gap: 14, alignItems: 'flex-end' }}>
                     {account ? <RecordedWith account={account} /> : <NameField label="Author, required" you={you} style={{ flex: '1 1 160px' }} onEdit={() => setError('')} />}
                     <label className="field" style={{ flex: '1 1 160px' }}>
                       <span>Change request, if there is one</span>
                       <input className="mono" readOnly={!!readOnly} title={readOnly} value={request} onChange={(e) => setRequest(e.target.value)} />
                     </label>
-                    <Editing><button type="button" className="btn" disabled={!selected.length || !!asking} onClick={() => ask('discard')}>Discard selected</button></Editing>
-                    {!readOnly && <UntilChecked><button type="button" className="btn primary" disabled={!selected.length || !!asking || saving} aria-describedby="commit-lasts" onClick={() => ask('commit')}>Commit {plural(count, 'change')}</button></UntilChecked>}
+                    {!readOnly && <UntilChecked><button type="button" className="btn primary" ref={commitButton} disabled={!selected.length || !!asking || saving} aria-describedby="commit-lasts" onClick={() => ask('commit')}>Commit {plural(count, 'change')}</button></UntilChecked>}
                   </div>
                   <div className="muted" style={{ fontSize: 13 }}>{count === total ? total === 1 ? 'The one change is selected.' : `All ${total} changes selected.` : `${count} of ${total} changes selected.`}{others.length > 0 && ` Includes changes last saved by ${list(others)}.`}</div>
                   {readOnly && <p className="warn" style={{ fontSize: 13 }}>Nothing can be committed or discarded here. {readOnly}</p>}
                   {!readOnly && <p id="commit-lasts" className="muted" style={{ fontSize: 13 }}>Commit saves the project at once, with every unsaved edit in it. It cannot be undone.</p>}
-                  {asking && !readOnly && (
-                    <div className="callout warn" role="alertdialog" aria-label={`Confirm ${asking.how}`}>
-                      {also.length > 0 && (
-                        <>
-                          <p>{asking.how === 'commit' ? 'These have to be committed as well' : 'These have to be discarded as well'}, or the {asking.how === 'commit' ? 'committed' : 'remaining'} design would be broken:</p>
-                          <ul style={{ margin: '6px 0' }}>{also.map((i) => <li key={i.key}>{kindLabel(i.collection)} {i.name}</li>)}</ul>
-                          <p className="secondary" style={{ fontSize: 13 }}>{asking.coupling.reasons.slice(0, 4).join(' ')}</p>
-                        </>
-                      )}
-                      <p>{asking.how === 'commit' ? `Commit ${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'change')}?` : `Put ${plural(rowsWith(new Set([...selected, ...asking.coupling.extra])), 'change')} back to what was last committed? Undo brings them back until you save.`}</p>
-                      {asking.how === 'discard' && <BindingEffect before={project} after={discardChanges(project, [...selected, ...asking.coupling.extra])} />}
-                      <div className="row" style={{ marginTop: 8 }}>
-                        <UntilChecked><button type="button" className={asking.how === 'commit' ? 'btn primary' : 'btn danger'} disabled={saving} onClick={() => (asking.how === 'commit' ? commit : discard)([...selected, ...asking.coupling.extra])}>
-                          {asking.how === 'commit' ? 'Commit together' : 'Confirm discard'}
-                        </button></UntilChecked>
-                        <button type="button" className="btn" onClick={() => setAsking(undefined)}>Keep as they are</button>
-                      </div>
-                    </div>
-                  )}
+                  {asking?.how === 'commit' && question}
                 </div>
               </Panel>
             )}

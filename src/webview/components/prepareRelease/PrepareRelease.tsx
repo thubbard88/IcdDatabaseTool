@@ -8,11 +8,13 @@ import { Frame, Guided } from '../guided/Guided';
 import { useYourName } from '../YourName';
 import { useActOff } from '../governed/Act';
 import { UnsavedAccepted } from '../governed/UnsavedAccepted';
-import { checkStanding, releaseAct, releaseBlocker } from '../../../core/governed';
+import { releaseAct, releaseBlocker } from '../../../core/governed';
+import { releaseNow } from '../../../core/releaseNow';
 import { ApprovalsStep } from './ApprovalsStep';
 import { AssessmentStep } from './AssessmentStep';
 import { CandidateStep } from './CandidateStep';
-import { ConfirmStep } from './ConfirmStep';
+import { ConfirmStep, FOLDER, folderFirst } from './ConfirmStep';
+import { controlId } from '../guided/fields';
 import { Done } from './Done';
 
 const HEAD: Record<StepId, [title: string, lede: string]> = {
@@ -36,7 +38,7 @@ function Workflow() {
   const s = releaseGuide.use()!;
   const { base, draft, step, confirmed, seen } = s;
   const place = useMemo(() => ({ opening, folder: source.folder }), [opening, source.folder]);
-  const around = useMemo<Around>(() => ({ saved, conflicts: conflicts.length, user: governed?.account ?? source.user, governed: !!governed, recheck: checkStanding(governed) }), [saved, conflicts.length, source.user, governed?.account, governed?.check?.says]);
+  const around = useMemo<Around>(() => ({ saved, conflicts: conflicts.length, user: governed?.account ?? source.user, governed }), [saved, conflicts.length, source.user, governed]);
   const you = useYourName([draft.by, (by) => releaseGuide.edit((d) => ({ ...d, by }))]);
 
   // An approval given or a save made on the way is no other design, so the review goes on with it. What a finished step
@@ -44,12 +46,13 @@ function Workflow() {
   const stale = releaseGuide.isStale(s, project, place);
   useLayoutEffect(() => { if (stale && stillReviewed(base, project)) releaseGuide.recheck(project, place); }, [stale, base, project, place]);
 
-  const problems = useMemo(() => problemsByStep(base, draft, around), [base, draft, around]);
-  const states = useMemo(() => releaseStates(base, draft, confirmed, problems), [base, draft, confirmed, problems]);
+  // In a governed project the server knows only the accepted warnings that are saved, and the release holds those.
+  const recorded = useMemo(() => (governed && base.dispositions !== saved.dispositions ? { ...base, dispositions: saved.dispositions } : base), [base, saved.dispositions, !!governed]);
+  const problems = useMemo(() => problemsByStep(recorded, draft, around), [recorded, draft, around]);
+  const { blockers } = useMemo(() => releaseNow(recorded, saved, governed), [recorded, saved, governed]);
+  const states = useMemo(() => releaseStates(base, draft, confirmed, problems, blockers), [base, draft, confirmed, problems, blockers]);
   const [opened] = useState(() => new Date().toISOString());
   const { candidate, label, by, against, mode, codecs, simulink, simulation } = draft;
-  // In a governed project the server knows only the accepted warnings that are saved, and the release holds those.
-  const recorded = useMemo(() => (governed ? { ...base, dispositions: saved.dispositions } : base), [base, saved.dispositions, !!governed]);
   const review = useMemo(() => (step === 4 ? reviewRelease(recorded, { ...draft, candidate, label, by, against }, around, opened) : undefined), [step, recorded, candidate, label, by, against, around]);
   const made = useMemo(() => review?.baseline && filesOf(review.baseline, { ...draft, mode, codecs, simulink, simulation }), [review, mode, codecs, simulink, simulation, draft.off]);
   const files = made?.files;
@@ -76,24 +79,27 @@ function Workflow() {
       promise="Nothing is released, saved or written until you confirm the last step."
       apply={(live) => {
         if (source.unchecked) return { ok: false, why: 'blocked', text: 'The folder is still being checked. Release once that is done.' };
-        if (inFolder && wanted && !s.filesTo) return { ok: false, why: 'blocked', text: 'Choose a folder for the files first, or select no files.' };
+        if (inFolder && wanted && !s.filesTo) {
+          document.getElementById(controlId(FOLDER))?.focus();
+          return { ok: false, why: 'blocked', text: folderFirst(files!.some((f) => made!.required.includes(f.kind))) };
+        }
         const got = applyRelease(live === seen, base, draft, around, new Date().toISOString());
         // What an earlier try left behind is not about this one.
         if (got.ok && !governed) { releaseGuide.patch({ results: undefined, writing: undefined, audit: undefined }); you.remember(); }
         return got;
       }}
     >
-      {(shown) => {
+      {(shown, go) => {
         switch (step) {
           case 1: return (
             <CandidateStep
-              {...{ base, draft, edit, you }} problems={shown} saved={saved} dirty={dirty} conflicts={conflicts} trouble={source.trouble?.message} revision={latest ? labelOf(base.history, latest) : 'Nothing committed yet'}
+              {...{ draft, edit, you }} base={base} recorded={recorded} problems={shown} saved={saved} dirty={dirty} conflicts={conflicts} trouble={source.trouble?.message} revision={latest ? labelOf(base.history, latest) : 'Nothing committed yet'}
               onTake={() => { edit((d) => takeCandidate(base, d)); releaseGuide.patch({ confirmed: {}, notes: [] }); }}
             />
           );
           case 2: return <AssessmentStep base={recorded} saved={saved} governed={governed} against={draft.against} unsaved={governed && <UnsavedAccepted project={base} saved={saved} />} />;
-          case 3: return <ApprovalsStep base={base} saved={saved} />;
-          case 4: return review && <ConfirmStep {...{ base, draft, edit, review, files }} by={releasedBy(draft, around)} saved={saved} folder={s.filesTo} preview={!inFolder} governed={governed} onFolder={(folder) => releaseGuide.patch({ filesTo: folder })} />;
+          case 3: return <ApprovalsStep base={recorded} saved={saved} go={go} />;
+          case 4: return review && <ConfirmStep {...{ base, recorded, draft, edit, review, files }} by={releasedBy(draft, around)} saved={saved} folder={s.filesTo} preview={!inFolder} governed={governed} onFolder={(folder) => releaseGuide.patch({ filesTo: folder })} />;
         }
       }}
     </Frame>

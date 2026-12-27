@@ -287,7 +287,7 @@ export function standingOf(p: Project, { approvals }: Pick<EffectivePolicy, 'app
   };
 }
 
-const RULE_OF_BLOCKER: Record<Blocker['kind'], Reason['rule']> = { errors: 'errors', approvals: 'approvals', policy: 'policy', pending: 'standing', empty: 'standing', same: 'standing' };
+const RULE_OF_BLOCKER: Record<Blocker['kind'], Reason['rule']> = { errors: 'errors', approvals: 'approvals', policy: 'policy', recheck: 'recheck', pending: 'standing', empty: 'standing', same: 'standing' };
 
 /** What is released goes by rules that are stored: with others in the same save, anybody could go round them. */
 const UNSAVED: Reason = {
@@ -342,7 +342,8 @@ export function blockersIn(e: Evaluation): Blocker[] {
   const [errors, lacking] = [of((r) => r.rule === 'errors'), of((r) => r.rule === 'approvals')];
   const [pending, empty, same_] = ['pending', 'empty', 'same'].map((k) => keyed(`standing:${k}`));
   const said = ['policy:unreadable', 'policy:unsaved', 'standing:altered'].filter(keyed).map((k) => COUNTED[k](1));
-  const others = of((r) => !['errors', 'approvals', 'standing', 'policy'].includes(r.rule));
+  const others = of((r) => !['errors', 'approvals', 'standing', 'policy', 'recheck'].includes(r.rule));
+  const recheck: Blocker[] = of((r) => r.rule === 'recheck').length ? [{ kind: 'recheck', text: 'a second check that has not passed' }] : [];
   const policy = [...said, ...(others.length ? [`${plural(others.length, 'point')} of the release policy`] : [])];
   const all: Blocker[] = [
     ...(errors.length ? [{ kind: 'errors' as const, text: COUNTED.errors(errors.length) }] : []),
@@ -350,7 +351,7 @@ export function blockersIn(e: Evaluation): Blocker[] {
     ...(lacking.length ? [{ kind: 'approvals' as const, text: `${plural(lacking.length, 'missing approval')} (${list(lacking.map((r) => r.item))})` }] : []),
     ...(policy.length ? [{ kind: 'policy' as const, text: list(policy) }] : []),
   ];
-  return all.length || !same_ ? all : [{ kind: 'same', text: `n${same_.text.slice(1, -1)}` }];
+  return [...(all.length || !same_ ? all : [{ kind: 'same' as const, text: `n${same_.text.slice(1, -1)}` }]), ...recheck];
 }
 
 /**

@@ -9,6 +9,7 @@ import { useProject } from '../../model/store';
 import { leave } from '../guided/Guided';
 import type { AnyGuide } from '../../lib/guided/session';
 import { KeyValue, Panel } from '../ui';
+import '../narrowRows.css';
 import { policyName } from '../../lib/releasePolicy';
 import { UntilChecked } from '../UntilChecked';
 
@@ -49,14 +50,14 @@ export function Done() {
       {!wanted ? <p>No files were selected.</p> : (
         <Panel title="Files" note={folder && <span className="mono" style={{ overflowWrap: 'anywhere' }}>{folder.path}/{packageFolder(b)}/</span>}>
           <p role={outcome?.tone === 'error' ? 'alert' : 'status'} className={`callout ${outcome?.tone ?? ''}`} style={{ marginBottom: 12 }}>{outcome?.text ?? 'Writing the files…'}</p>
-          <div className="scroll-x">
-            <table className="t" aria-label="Results" style={{ minWidth: 620 }}>
-              <thead><tr><th scope="col" style={{ width: '26%' }}>File</th><th scope="col">Name</th><th scope="col" style={{ width: '40%' }}>Result</th></tr></thead>
-              <tbody>
+          <div className="nr">
+            <table className="t" role="table" aria-label="Results">
+              <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" style={{ width: '26%' }}>File</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader" style={{ width: '40%' }}>Result</th></tr></thead>
+              <tbody role="rowgroup">
                 {rows.map((f) => {
                   const r = results?.[f.key];
                   const [text, tone] = f.off ? ['Left out', 'muted'] : r ? SAID[r.state] : ['Not made yet', 'muted'];
-                  return <tr key={f.key}><th scope="row">{f.title}</th><td className="mono" style={{ overflowWrap: 'anywhere' }}>{f.path}</td><td><span className={tone}>{text}</span>{r && 'why' in r && !f.off && <div>{r.why}</div>}</td></tr>;
+                  return <tr role="row" key={f.key}><th scope="row" role="rowheader">{f.title}</th><td role="cell" className="mono" style={{ overflowWrap: 'anywhere' }}>{f.path}</td><td role="cell"><span className={tone}>{text}</span>{r && 'why' in r && !f.off && <div>{r.why}</div>}</td></tr>;
                 })}
               </tbody>
             </table>

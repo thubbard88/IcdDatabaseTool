@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
+import { sameDesignText } from '../../../core/baselines';
 import { filesOf, unsavedEdits, workingRevisions, type ReleaseDraft, type ReleaseReview } from '../../lib/prepareRelease';
 import { MANIFEST, packageFolder, type ReleaseFile } from '../../../core/releaseFiles';
 import { list, plural } from '../../../core/routing';
@@ -7,7 +8,9 @@ import type { Project } from '../../../core/model/types';
 import type { FileKind } from '../../../core/releasePolicy';
 import { policyName } from '../../lib/releasePolicy';
 import { DEFAULT_CODEC } from '../../../core/codec/cCodec';
+import { controlId } from '../guided/fields';
 import { ChipGroup, KeyValue, Panel } from '../ui';
+import '../narrowRows.css';
 import { CodecChoices } from '../WireCodecs';
 import { UntilChecked } from '../UntilChecked';
 import { UnsavedAccepted } from '../governed/UnsavedAccepted';
@@ -15,8 +18,15 @@ import { AT_ONCE } from '../governed/Release';
 import { AUDIT_KEPT, missingRoles } from '../../../core/governed';
 import type { Governed } from '../../../core/model/governed';
 
+/** The field of the folder for the files. */
+export const FOLDER = 'folder';
+/** `asked`: the release policy asks for some of the files, so they cannot be left out. */
+export const folderFirst = (asked: boolean) => (asked ? 'Choose a folder for the files first.' : 'Choose a folder for the files first, or select no files.');
+
 interface Props {
   base: Project;
+  /** The same with the accepted warnings that the release will hold. */
+  recorded?: Project;
   draft: ReleaseDraft;
   edit: (change: (d: ReleaseDraft) => ReleaseDraft) => void;
   review: ReleaseReview;
@@ -30,11 +40,12 @@ interface Props {
   onFolder: (folder: ExportFolder) => void;
 }
 
-export function ConfirmStep({ base, draft, edit, review, files, by, saved, folder, preview, governed, onFolder }: Props) {
+export function ConfirmStep({ base, recorded = base, draft, edit, review, files, by, saved, folder, preview, governed, onFolder }: Props) {
   const b = review.baseline;
   const missing = governed ? missingRoles(governed) : [];
   const unsaved = useMemo(() => unsavedEdits(base, saved), [base, saved]);
   const working = useMemo(() => workingRevisions(base), [base]);
+  const unchanged = useMemo(() => sameDesignText(recorded), [recorded]);
   const others = unsaved.items.length + unsaved.other.length;
   if (!b || !files) return <div className="as-body"><Panel title="Nothing can be released yet"><p>What stands in the way is listed above. The files are shown here once it is settled.</p></Panel></div>;
   const v = b.validation!;
@@ -48,6 +59,7 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
     <div className="as-body">
       <div className="as-main">
         <Panel title={`Baseline ${b.label}`} note={governed ? 'Frozen once it is released' : 'Frozen for good once it is saved'}>
+          {unchanged && <p className="callout warn" role="status" style={{ marginBottom: 12 }}>{unchanged}</p>}
           <KeyValue rows={[
             ['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>],
             ['Released by', by], ['Checks', `${v.errors} errors, ${plural(v.warnings, 'open warning')}, ${v.accepted ?? 0} accepted, ${v.unassessed ?? 0} not assessed`],
@@ -70,21 +82,21 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
             <label className="as-check"><input type="checkbox" checked={!!options.simulink} disabled={needs('simulink')} onChange={(e) => { const simulink = e.target.checked || undefined; edit((d) => ({ ...d, simulink })); }} /><span>MATLAB files for Simulink, one for each bus and each LRU{needs('simulink') && asks}</span></label>
             <label className="as-check"><input type="checkbox" checked={!!options.simulation} disabled={needs('simulation')} onChange={(e) => { const simulation = e.target.checked || undefined; edit((d) => ({ ...d, simulation })); }} /><span>Files for simulation, SIL and HIL: the whole system and each LRU{needs('simulation') && asks}</span></label>
           </div>
-          <div className="scroll-x">
-            <table className="t" aria-label="Files to make" style={{ minWidth: 620 }}>
-              <thead><tr><th scope="col" style={{ width: '34%' }}>File</th><th scope="col">Name</th><th scope="col" style={{ width: '32%' }}>What happens</th></tr></thead>
-              <tbody>
+          <div className="nr">
+            <table className="t" role="table" aria-label="Files to make">
+              <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" style={{ width: '34%' }}>File</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader" style={{ width: '32%' }}>What happens</th></tr></thead>
+              <tbody role="rowgroup">
                 {files.map((f) => {
                   const on = !off.includes(f.key);
                   return (
-                    <tr key={f.key}>
-                      <th scope="row"><label className="as-check"><input type="checkbox" checked={on} disabled={needs(f.kind)} onChange={(e) => toggle(f.key, e.target.checked)} /><span>{f.title}</span></label>{needs(f.kind) && <div className="as-hint">On, because the release policy asks for it.</div>}</th>
-                      <td className="mono" style={{ overflowWrap: 'anywhere' }}>{f.path}</td>
-                      <td>{!on ? <span className="muted">Left out</span> : f.skip ? <span className="warn">Will be skipped. {f.skip}</span> : 'Will be written'}</td>
+                    <tr role="row" key={f.key}>
+                      <th scope="row" role="rowheader"><label className="as-check"><input type="checkbox" checked={on} disabled={needs(f.kind)} onChange={(e) => toggle(f.key, e.target.checked)} /><span>{f.title}</span></label>{needs(f.kind) && <div className="as-hint">On, because the release policy asks for it.</div>}</th>
+                      <td role="cell" className="mono" style={{ overflowWrap: 'anywhere' }}>{f.path}</td>
+                      <td role="cell">{!on ? <span className="muted">Left out</span> : f.skip ? <span className="warn">Will be skipped. {f.skip}</span> : 'Will be written'}</td>
                     </tr>
                   );
                 })}
-                {wanted.length > 0 && <tr><th scope="row">List of the files</th><td className="mono">{MANIFEST}</td><td>Written last, with the checksum of each file</td></tr>}
+                {wanted.length > 0 && <tr role="row"><th scope="row" role="rowheader">List of the files</th><td role="cell" className="mono">{MANIFEST}</td><td role="cell">Written last, with the checksum of each file</td></tr>}
               </tbody>
             </table>
           </div>
@@ -95,8 +107,8 @@ export function ConfirmStep({ base, draft, edit, review, files, by, saved, folde
         <Panel title="Where the files go">
           {preview ? <p style={{ fontSize: 13 }}>Your browser downloads each file to its own place for downloads. The extension can write them to one folder.</p> : (
             <div className="row">
-              <UntilChecked><button type="button" className="btn" onClick={() => void chooseExportFolder().then((f) => f && onFolder(f))}>{folder ? 'Choose another folder' : 'Choose a folder'}</button></UntilChecked>
-              <span className="mono" role="status" style={{ overflowWrap: 'anywhere', fontSize: 13 }}>{folder ? `${folder.path}/${below}/` : <span className="muted">{wanted.length ? 'Not chosen yet' : 'Not needed without files'}</span>}</span>
+              <UntilChecked><button id={controlId(FOLDER)} type="button" className="btn" aria-describedby="release-folder" onClick={() => void chooseExportFolder().then((f) => f && onFolder(f))}>{folder ? 'Choose another folder' : 'Choose a folder'}</button></UntilChecked>
+              <span id="release-folder" className={folder ? 'mono' : undefined} role="status" style={{ overflowWrap: 'anywhere', fontSize: 13 }}>{folder ? `${folder.path}/${below}/` : <span className={wanted.length ? 'warn' : 'muted'}>{wanted.length ? folderFirst(files.some((f) => needs(f.kind))) : 'Not needed without files'}</span>}</span>
             </div>
           )}
           {!preview && <p className="as-hint as-gap">A file that is there already with other content is never replaced.</p>}
