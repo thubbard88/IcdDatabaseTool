@@ -9,7 +9,7 @@ import { editInterface } from '../../../core/instances/revisions';
 import { trialIds } from '../../../core/instances/sharedEdit';
 import type { Edited, InstanceDesign, InterfaceRevision, NewId, SharedPin } from '../../../core/instances/types';
 import type { ConnectorType, DeviceType } from '../../../core/model/types';
-import { cleaned, EMPTY, limitProblem, openable, partProblems, partWords, PROTOCOL, putPart, rowLabels, withMode, withRow, type EndPart } from '../../lib/hardware/part';
+import { cleaned, EMPTY, limitProblem, openable, partProblems, PROTOCOL, putPart, rowLabels, withMode, withRow, type EndPart } from '../../lib/hardware/part';
 import type { InstanceView } from '../../lib/instances/view';
 import { applied, leaving } from '../../lib/openEdits';
 import { Field } from '../descriptions/Field';
@@ -134,8 +134,10 @@ export function TypeOptions({ view }: { view: InstanceView }) {
     return of.length > 0 && <optgroup key={f} label={FAMILY_GROUP[f]}>{of.map((t) => <option key={t.id} value={t.id}>{t.label}, {totalContacts(t)} contacts</option>)}</optgroup>;
   });
 }
+/** Said at a box that may stay empty, so that nobody is surprised by the name. */
+const takes = (value: string, port: string) => (!value.trim() && port ? `Left empty, it is called ${port}, as the port.` : undefined);
 const Name = ({ part: p, like, onChange }: { part: Part; like: string; onChange: (p: Part) => void }) => (
-  <Field label="Name">{(about) => <input {...about} type="text" autoComplete="off" placeholder={like} value={p.name} onChange={(e) => onChange({ ...p, name: e.target.value })} />}</Field>
+  <Field label="Name" hint={p.kind === 'connector' ? undefined : takes(p.name, p.port)}>{(about) => <input {...about} type="text" autoComplete="off" placeholder={like} value={p.name} onChange={(e) => onChange({ ...p, name: e.target.value })} />}</Field>
 );
 
 function ConnectorHead({ view, part: p, problems, onChange }: Props<'connector'> & { view: InstanceView }) {
@@ -215,7 +217,7 @@ function EndHead({ part: p, type, fixed, problems, onChange }: { part: EndPart; 
       </Field>
       {fixed || sideOf(p.port) === p.side && p.side ? <div className="field"><span>It is</span><div className="readonly">{p.side === 'source' ? 'An output' : 'A receiver'}</div></div>
         : <Field label="It is" problem={problems.side}>{(about) => <select {...about} value={p.side} onChange={(e) => onChange(turned(e.target.value as Side))}><option value="">Choose</option><option value="source">An output</option><option value="receiver">A receiver</option></select>}</Field>}
-      <Name part={p} like={p.port ? partWords(p) : 'Enable'} onChange={onChange} />
+      <Name part={p} like="e.g. Enable" onChange={onChange} />
     </div>
   );
 }
@@ -255,7 +257,7 @@ function Wires({ view, part: p, connectors, problems, onChange }: Props<'discret
         const pins = [...new Set([...(known ? contactIds(known) : []), ...(w.contact?.pin ? [w.contact.pin] : [])])];
         return (
           <div key={i} className="hw-grid" role="group" aria-label={`Wire ${i + 1}`}>
-            <Field label={`Name of wire ${i + 1}`}>{(about) => <input {...about} type="text" autoComplete="off" placeholder={p.port || 'Enable'} value={w.name} onChange={(e) => put(i, { ...w, name: e.target.value })} />}</Field>
+            <Field label={`Name of wire ${i + 1}`} hint={takes(w.name, p.port)}>{(about) => <input {...about} type="text" autoComplete="off" placeholder="e.g. Enable" value={w.name} onChange={(e) => put(i, { ...w, name: e.target.value })} />}</Field>
             <Field label="Active when the wire is">{(about) => <select {...about} aria-label={`Active when the wire is${of}`} value={w.activeState ?? ''} onChange={(e) => state(i, w, 'activeState', e.target.value)}>{LEVELS}</select>}</Field>
             {p.side === 'source' && <Field label="Without power it is">{(about) => <select {...about} aria-label={`Without power it is${of}`} value={w.unpowered ?? ''} onChange={(e) => state(i, w, 'unpowered', e.target.value)}>{LEVELS}</select>}</Field>}
             <Field label="Connector" hint={connectors.length ? undefined : 'Add the connector to the description first.'}>

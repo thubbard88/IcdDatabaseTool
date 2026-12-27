@@ -121,6 +121,8 @@ describe('entering a part', () => {
     press('Add a discrete end');
     const x = form('Add a discrete end');
     type('Port', 'D2', x);
+    // An empty box says what name it leads to (review point 31).
+    expect(x.getAllByText('Left empty, it is called D2, as the port.')).toHaveLength(2);
     // The port can only receive.
     expect(x.getByText('A receiver')).toBeTruthy();
     expect(x.queryByLabelText('Without power it is')).toBeNull();
