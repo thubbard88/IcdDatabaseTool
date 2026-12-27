@@ -126,21 +126,25 @@ export function limitsWithoutReceiver(p: Project, deliveries: Pick<Deliveries, '
 }
 export const NO_RECEIVER = 'It has no receiver, so there is no delay to hold against its end-to-end limit.';
 
-/** Critical paths: those with an end-to-end limit. One that fails has an error or a warning of its own. */
+/**
+ * Critical paths: those with an end-to-end limit. One that does not arrive has no delay to judge, so it is here as well, whatever
+ * became of the finding about it: a warning can be accepted, a missing result not. One that is late has an error of its own.
+ */
 function ofPaths(p: Project, { rules }: EffectivePolicy): Reason[] {
   const deliveries = deliveriesOf(p);
   const judged = new Map(healthNow(p).rows.find((r) => r.id === 'latency')!.items.map((x) => [x.key, x]));
-  const reasonOf = (rule: 'unassessed' | 'estimated', path: string, item: string, text: string, place: Place): Reason => ({
-    key: `${rule}:path:${path}`, rule, effect: effectAt(rules[rule]), nature: 'unassessed', item, text, place,
-    mend: rule === 'estimated' ? 'Give the figures that prove the delay.' : 'Fill in what is missing.',
+  const reasonOf = (rule: 'unassessed' | 'estimated', path: string, item: string, text: string, place: Place, lost = false): Reason => ({
+    key: `${rule}:path:${path}`, rule, effect: effectAt(rules[rule]), nature: lost ? 'failing' : 'unassessed', item, text, place,
+    mend: lost ? 'See to it that it arrives. To accept a warning about it is not enough.' : rule === 'estimated' ? 'Give the figures that prove the delay.' : 'Fill in what is missing.',
   });
   return [
     ...deliveries.signals.filter((d) => d.signal.endToEndMs !== undefined).flatMap((d) => {
       const x = judged.get(`${d.message.id}/${d.signal.id}/${d.receiver}`)!;
-      if (x.verdict !== 'Unassessed' && x.verdict !== 'Estimated') return [];
+      const lost = d.state === 'not carried' || d.state === 'disconnected';
+      if (!lost && x.verdict !== 'Unassessed' && x.verdict !== 'Estimated') return [];
       const path = `${d.message.id}/${d.signal.id}/${mark(deviceById(p, d.receiver)?.uid ?? d.receiver)}`;
       const why = x.reasons.filter((r) => r.verdict === x.verdict).map((r) => r.text).join(' ');
-      return [reasonOf(x.verdict === 'Estimated' ? 'estimated' : 'unassessed', path, `${x.name} ${x.detail}`, x.verdict === 'Estimated' ? `Within its limit by estimate only. ${why}` : why, placeOf(x.link))];
+      return [reasonOf(x.verdict === 'Estimated' ? 'estimated' : 'unassessed', path, `${x.name} ${x.detail}`, x.verdict === 'Estimated' ? `Within its limit by estimate only. ${why}` : why, placeOf(x.link), lost)];
     }),
     ...limitsWithoutReceiver(p, deliveries).map(({ message, signal }) => reasonOf('unassessed', `${message.id}/${signal.id}/`, `${signal.name} in ${message.name}`, NO_RECEIVER, { screen: 'messages', param: message.id })),
   ];

@@ -41,7 +41,7 @@ Every field is always written. There are no defaults that a later version could 
 | `approvals` | An approval that is asked for and not given | `report`, `block` |
 | `receivers` | Findings `routing-no-subscriber`, `routing-no-sender`, `routing-no-reach`, `not-carried`, `subscription-unavailable` | all three |
 | `bindings` | Flight software variables: `unmapped`, and `names-not-assigned` for names in the design | all three |
-| `unassessed` | A critical path that cannot be judged | `report`, `block` |
+| `unassessed` | A critical path without a result: it cannot be judged, or it does not arrive | `report`, `block` |
 | `estimated` | A critical path within its limit by estimate only | `report`, `block` |
 | `open` | Anything else that is not assessed or is an estimate | `report`, `block` |
 | `coverage` | A loss of coverage against the last release (#402) | `report`, `settle` |
@@ -70,7 +70,7 @@ Every field is always written. There are no defaults that a later version could 
 
 - A policy is a copy of the values. `preset` is only a name: `own` once a value differs. A record that names a preset and has other values is refused. `recheck` does not count for that.
 - `own` with the values of a preset is accepted. A later version may add a preset that happens to have the values of somebody's own policy, and that policy must stay readable.
-- For the same reason the table does not change any more once a version with it is published. Other values get another name, or `form` goes up. Otherwise a project that chose the preset before could not be read.
+- **A change of the table of presets needs a new `form`.** The old table is kept for reading records of the old form. Otherwise a project that chose the preset before could not be read, as its values would no longer be those of the name.
 - `open` stays at `report` in all three, because nobody can accept such an entry. With `block` a project could be locked for good.
 
 ### Version, checksum, unknown keys
@@ -154,6 +154,7 @@ interface Evaluation {
 - **Keys are stable**: the rule and the permanent IDs, as in [cli.md](../cli.md#keys). A rename changes none. Texts may change. The key of something else that is not assessed (`open`) ends in a checksum of its reason, as in `validate`, but with IDs in the place of names. Only there can new words change a key, and two records with one name be mixed up.
 - `result` is `blocked` when one reason has `blocks`. Nothing else decides it.
 - **Omissions.** A skipped file of a required kind is `files:<kind>:<bus or LRU>` with `blocks`. Files of one kind for one bus, such as the two of a codec, are one reason. Of any other kind it is the same key with `optional`. Before a release the files are judged with the usual options. `export` judges again with those it was given: a required file that is skipped or left out makes the package incomplete, with exit code 20. A required kind that has to be asked for, such as `simulink`, is switched on.
+- **A critical path that does not arrive** has no result either: no frame or channel carries it, nobody sends it, or no bus joins the two. It is `unassessed:path:…`, one reason for each path, with the nature `failing`. The finding about it, such as `not-carried`, stays under `receivers`, as it can also be about signals without a limit. To accept it does not lift the reason of the path. So with `integration` and `controlled` no critical path goes out without a result.
 - **An estimate** is a critical path with the verdict `Estimated`. A message without a receiver whose signal has a limit counts as `Unassessed`, as `validate` has it.
 - **The first release** has no base, so `coverage` gives no reason. That is said as one line, "Nothing to compare with", and not as a pass. In the evaluation `base` is then `null`.
 - **A last release that did not keep its content**, from an old version, gives `coverage:not-compared` with `reported`: nobody could mend that. The history may know what was in it, but the history is in no checksum, so it is not asked.

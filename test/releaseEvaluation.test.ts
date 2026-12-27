@@ -4,7 +4,7 @@ import { approve } from '../src/core/approvals';
 import { blockersOf, candidateOf, release } from '../src/core/baselines';
 import { commitChanges, pendingChanges } from '../src/core/changes';
 import { changeId } from '../src/core/diff';
-import { editDefinition } from '../src/core/designEdits';
+import { editDefinition, editEncoding, stopTransmitting, unsubscribe } from '../src/core/designEdits';
 import { acceptWarning } from '../src/core/dispositions';
 import { emptyProject } from '../src/core/model/empty';
 import type { Project } from '../src/core/model/types';
@@ -13,7 +13,7 @@ import {
 } from '../src/core/releaseEvaluation';
 import { effectivePolicy, policyChecksum, presetPolicy, PRESETS, type PresetName, type ReleasePolicy, type Rules } from '../src/core/releasePolicy';
 import { rename } from '../src/core/rename';
-import { checksOf } from '../src/core/shared';
+import { checksOf, deliveriesOf } from '../src/core/shared';
 import { designOf } from '../src/core/stored/migrate';
 import { named, stored } from '../src/core/stored/names';
 import { sampleProject } from '../src/webview/model/sample';
@@ -73,9 +73,45 @@ describe('one candidate against the three presets', () => {
     expect(of(results.controlled.reasons, 'files:c-headers')[0].key).toMatch(/^files:c-headers:\{ICD-BUS-\d+\}$/);
   });
   it('has the critical paths that the command line tool lists', () => {
-    const { data } = validate(workingCopy({ folder: '', project: p, revision: '', notes: [] })) as unknown as { data: { paths: { key: string; verdict: string }[] } };
-    const open = data.paths.filter((x) => x.verdict === 'Estimated' || x.verdict === 'Unassessed').map((x) => `${x.verdict.toLowerCase()}:${x.key}`);
+    const { data } = validate(workingCopy({ folder: '', project: p, revision: '', notes: [] })) as unknown as { data: { paths: { key: string; verdict: string; state: string }[] } };
+    const open = data.paths.filter((x) => ['Estimated', 'Unassessed'].includes(x.verdict) || ['not carried', 'disconnected'].includes(x.state)).map((x) => `${x.verdict === 'Estimated' ? 'estimated' : 'unassessed'}:${x.key}`);
     expect([...of(results.controlled.reasons, 'estimated:'), ...of(results.controlled.reasons, 'unassessed:')].map((r) => r.key).sort()).toEqual(open.sort());
+  });
+});
+
+describe('a critical path without a result', () => {
+  const p = candidate();
+  const acceptAll = (x: Project): Project => checksOf(x).findings.filter((f) => f.level === 'Warning').reduce((y, f) => acceptWarning(y, f, 'Known', 'someone', NOW), x);
+  const lru = (x: Project, name: string) => x.devices.find((d) => d.id === name)!.uid!;
+  const HEARD = 'ICD-MSG-0142';
+  const cases: Record<string, Project> = {
+    'no frame carries it': p,
+    'the frames carry nothing': committed(editEncoding(p, (r) => r.messageId === HEARD, 'undecided', (frames) => frames.map(({ layout: _l, ...f }) => ({ ...f, signalIds: [] })))),
+    'the sender is on no bus that carries it': committed({ ...p, devices: p.devices.map((d) => (d.id === 'ADC-1' ? { ...d, ports: [] } : d)) }),
+    'the receivers are on no bus that carries it': committed({ ...p, devices: p.devices.map((d) => (d.id === 'ADC-1' ? d : { ...d, ports: [] })) }),
+    'nobody sends it': committed(unsubscribe(p, [{ messageId: HEARD, device: 'ADC-1' }])),
+    'it is on no bus': committed(stopTransmitting(p, (r) => r.messageId === HEARD)),
+  };
+
+  it.each(Object.keys(cases))('is not let out by accepting warnings: %s', (name) => {
+    const x = acceptAll(cases[name]);
+    const without = deliveriesOf(x).signals.filter((d) => d.signal.endToEndMs !== undefined && (d.state === 'not carried' || d.state === 'disconnected'));
+    expect(without.length).toBeGreaterThan(0);
+    for (const n of ['integration', 'controlled'] as const) {
+      const reasons = judged(x, preset(n));
+      for (const d of without) {
+        const about = `path:${d.message.id}/${d.signal.id}/{${lru(x, d.receiver)}}`;
+        expect(reasons.filter((r) => r.key.endsWith(about)).map((r) => [r.key, r.effect]), `${n} ${about}`).toEqual([[`unassessed:${about}`, 'blocks']]);
+      }
+    }
+    expect(effects(judged(x, preset('development')), 'unassessed:')).toEqual(['reported']);
+  });
+
+  it('leaves the finding under receivers, where it can be accepted for what has no limit', () => {
+    const free = acceptAll(committed({ ...p, signals: p.signals.map(({ endToEndMs: _e, ...s }) => s) }));
+    const reasons = judged(free, preset('controlled'));
+    expect(effects(reasons, 'receivers:not-carried:')).toEqual(['accepted']);
+    expect(reasons.filter((r) => r.rule === 'unassessed')).toEqual([]);
   });
 });
 
