@@ -15,6 +15,8 @@ import { designOf } from '../src/core/stored/migrate';
 import { stored } from '../src/core/stored/names';
 import { together } from '../src/core/together';
 import { prepareSave } from '../src/extension/prepareSave';
+import type { ToWebview } from '../src/storage/messages';
+import { SessionHost } from '../src/extension/session';
 import { copyProject } from '../src/storage/copyProject';
 import { JOURNAL, replaceFile } from '../src/storage/jsonRepository';
 import { KNOWN_NEEDS, needsOf, readNeeds } from '../src/storage/newerForms';
@@ -242,6 +244,28 @@ describe('a folder', () => {
     const before = readFolder(dir);
     await expect(repo().load()).rejects.toThrow(/release-policy\.json/);
     expect(readFolder(dir)).toEqual(before);
+  });
+});
+
+describe('the window', () => {
+  it('asks before the save that brings the policy, writes nothing on no, and is told what is stored', async () => {
+    await save(base);
+    const posts: ToWebview[] = [];
+    const asked: string[] = [];
+    let answer: string | undefined;
+    const h = new SessionHost(() => repo(), { post: (m) => posts.push(m), ask: async (_title, text) => { asked.push(text); return answer; }, error: () => {}, show: () => {}, reopen: () => {} }, { known: 'me', need: async () => 'me' });
+    await h.start({ kind: 'folder', path: dir });
+    const { session, revision, project } = posts.find((m) => m.type === 'project') as Extract<ToWebview, { type: 'project' }>;
+    // The page changed the policy alone: the rule on missing approvals still says what it said.
+    const edited = { ...project!, releasePolicy: policy() };
+    const before = readFolder(dir);
+    await h.receive({ type: 'save', session, version: 1, base: revision, project: edited });
+    expect([asked.length, asked[0], readFolder(dir)]).toEqual([1, expect.stringMatching(/a release policy.*format 7/), before]);
+    expect(posts.at(-1)).toMatchObject({ type: 'saveFailed' });
+    answer = 'Convert and save';
+    await h.receive({ type: 'save', session, version: 2, base: revision, project: edited });
+    const saved = posts.find((m) => m.type === 'saved') as Extract<ToWebview, { type: 'saved' }>;
+    expect([saved.stored?.missingApprovals, (await load()).missingApprovals, head()[0]]).toEqual(['block', 'block', 7]);
   });
 });
 
