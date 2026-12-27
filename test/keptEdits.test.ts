@@ -15,6 +15,7 @@ import { toSend } from '../src/storage/records';
 import type { ProjectRepository } from '../src/storage/repository';
 import { UnreachableError } from '../src/storage/repository';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
+import { withDiscreteName } from '../src/webview/lib/discreteVariables';
 import type { Project } from '../src/webview/model/types';
 import { largeProject } from './largeProject';
 import { checked, readProject } from './present';
@@ -363,6 +364,23 @@ describe('the files of kept edits', () => {
       const [f] = await keeper().find(at);
       expect([f.edits, f.problem]).toEqual([undefined, expect.stringMatching(/newer version, ICD Workbench 9\.0/)]);
       expect(files().map((n) => readFileSync(join(dir, n), 'utf8'))).toEqual(before);
+    }
+  });
+  it('are of format 6 where the edits, or what they were made on, have a variable of a discrete or a list of names', async () => {
+    const plain = unsaved();
+    const discrete = (p: Project) => withDiscreteName(p, 'FCC-A', p.discreteLinks[0].discretes[0].id, { variable: 'x' });
+    const listed = (p: Project) => ({ ...p, symbolLists: [{ id: 'ICD-TGT-0001', file: 'a.csv', read: '2026-01-02', symbols: [{ name: 'a' }] }] });
+    const formatOf = async (u: Unsaved) => {
+      const k = keeper();
+      k.hold(() => u); await k.flush();
+      const { projectFormat } = JSON.parse(readFileSync(join(dir, sets()[0]), 'utf8'));
+      k.hold(() => undefined); await k.flush();
+      return projectFormat;
+    };
+    expect(await formatOf(plain)).toBe(5);
+    for (const f of [discrete, listed]) {
+      expect(await formatOf({ ...plain, project: f(plain.project) })).toBe(6);
+      expect(await formatOf({ ...plain, stored: f(plain.stored!) })).toBe(6);
     }
   });
   it('of an older format are brought up to date', async () => {

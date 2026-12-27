@@ -142,7 +142,11 @@ icd-workbench govern update --check --out try.sql
 psql -X -v ON_ERROR_STOP=1 -h <server> -U <administrator> -d icd -f try.sql
 ```
 
-Then the same without `--check`. It changes no record, right, rule or approval, and each governed project gets an event for it. **Afterwards version 0.0.30 no longer opens the governed projects of this database**, so everybody who works on them updates first. Until it is done, all other work in a governed project goes on as before.
+Then the same without `--check`. It changes no record, right, rule or approval, and each governed project gets an event for it.
+
+**Projects may stay open.** The script waits for saves that are under way, and whoever saves while it runs waits for a moment. Ask everybody to save first all the same: a window with version 0.0.30 then says that the project is governed by newer rules, and unsaved edits in it come back only after the update. When the script stops for any reason, nothing of it is kept, and it can be run again. A second run says that all is up to date, and a form that ICD Workbench never made is refused.
+
+**Afterwards version 0.0.30 no longer opens the governed projects of this database**, so everybody who works on them updates first. Until it is done, all other work in a governed project goes on as before.
 
 ## Copy a project in and out
 

@@ -1,6 +1,7 @@
 import { deepText, LIMITS, RECORD_PARTS, said, UNSEEN_SQL } from './acts';
 import { isOptional, STORED_KEYS } from './checked';
 import { FORM } from './names';
+import { SHAPES_1 } from './postgresShapes1';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from './postgresTables';
 import { INSTANCE_KEYS, RELEASES, shapeOf, VALIDATION } from './validate';
 
@@ -38,7 +39,7 @@ function once(shapes: Record<string, unknown>): string {
   return `{\n${[...parts, ['again', again] as const].map(([k, v]) => `${JSON.stringify(k)}: ${isObj(v) ? lines(v) : JSON.stringify(v)}`).join(',\n')}\n}`;
 }
 const listed = (key: string) => (shapeOf(key) as { list: unknown }).list;
-/** The project keys whose shape a statement is held to, and which table holds what. */
+/** The project keys whose shape a statement is held to, and which table holds what, as the checks of today have it. Form 2 has these. */
 const SHAPES = once({
   closed: RECORD_PARTS, needed: STORED_KEYS.filter((k) => !isOptional(k)), design: INSTANCE_KEYS,
   tables: Object.fromEntries(Object.entries(TABLES).map(([k, { table, form }]) => [k, { table, form }])),
@@ -80,7 +81,9 @@ export const LOOK_AT_OWNERS = `select format('%s belongs to %s', x.name, pg_get_
     where pg_get_userbyid(x.owner) <> 'icd_owner' order by x.name not like 'the schema %', x.name limit 1;
   if bad is not null then raise exception 'There is a schema icd_governed, but % instead of icd_owner. So this is not the protection as ICD Workbench makes it. Nothing in it was run. Find out who made it. Nothing was changed.', bad; end if;`;
 /** All that the tables of today consist of, to hold on to by name. */
-const HELD = ['meta', 'projects', 'project_parts', ...Object.values(TABLES).map((t) => t.table), 'integration_records', 'message_signals', 'routing', 'ports', 'frames', 'frame_fields', 'published_messages'].map((t) => `${SCHEMA}.${t}`).join(', ');
+export const HELD = ['meta', 'projects', 'project_parts', ...Object.values(TABLES).map((t) => t.table), 'integration_records', 'message_signals', 'routing', 'ports', 'frames', 'frame_fields', 'published_messages'].map((t) => `${SCHEMA}.${t}`).join(', ');
+/** The tables of the protection itself. */
+export const GOVERNED_TABLES = ['meta', 'projects', 'rights', 'events', 'refused', 'contributors'].map((t) => `${GOVERNED}.${t}`).join(', ');
 /** What holds for every value `v` that is kept, whatever it is: a key only once, as the sum would count both and the program takes the last, no number or text that the program could not hold, and nothing nested so deep that it could not take it apart. */
 const SOUND = `v::text is json with unique keys and not jsonb_path_exists(v::jsonb, 'strict $.**{${LIMITS.depth} to last}')
     and not jsonb_path_exists(v::jsonb, '$.** ? (@.type() == "number" && (@ > 1.7976931348623157e308 || @ < -1.7976931348623157e308))')`;
@@ -91,8 +94,8 @@ const REFUSED = 'ICD01';
 
 /** Functions that a later form makes anew, with what differs. */
 type Verb = 'create' | 'create or replace';
-const SHAPE_DATA = (verb: Verb) => String.raw`${verb} function icd_governed.shapes() returns jsonb language sql immutable set search_path = pg_catalog, pg_temp as $$ select $shapes$
-${SHAPES}
+const SHAPE_DATA = (verb: Verb, shapes: string) => String.raw`${verb} function icd_governed.shapes() returns jsonb language sql immutable set search_path = pg_catalog, pg_temp as $$ select $shapes$
+${shapes}
 $shapes$::jsonb $$;`;
 const SAVED = (verb: Verb, forms: string) => String.raw`${verb} function icd_governed.saved() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 begin
@@ -352,7 +355,7 @@ $$;
 
 -- What the workbench can read. A record stays for good, so one that it cannot read would shut everybody out.
 -- This is made from the checks of the program itself (src/storage/validate.ts): what is taken here, the program opens.
-${SHAPE_DATA('create')}
+${SHAPE_DATA('create', SHAPES_1)}
 
 -- Whether a value has a shape. Has no path of its own, as that would be set again for each value: only functions that have one call it.
 create function icd_governed.fits(v jsonb, s jsonb) returns boolean language plpgsql immutable as $$
@@ -1130,14 +1133,15 @@ select icd_governed.protect();
 
 /**
  * Form 2 takes the flight software variable of a discrete (#338): a record with `discreteId` and without a signal, which form 1
- * refuses, and a project in form 6, which holds one. Nothing that was recorded is touched.
+ * refuses, and a project in form 6, which holds one. The server also holds what the checks learned since version 0.0.30 to its shape
+ * (`strapped`, `portChanges` and the needs of an interface input), which form 1 takes as it is. Nothing that was recorded is touched.
  */
 const FORM_2 = String.raw`do $$
 begin
   if (select format from icd_governed.meta) is distinct from 1 then raise exception 'This step is for form 1 of the protection, and this database has another. Nothing was changed.'; end if;
 end $$;
 
-${SHAPE_DATA('create or replace')}
+${SHAPE_DATA('create or replace', SHAPES)}
 
 ${SAVED('create or replace', '1004, 1005, 1006')}
 

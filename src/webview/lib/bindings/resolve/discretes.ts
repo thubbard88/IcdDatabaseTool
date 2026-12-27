@@ -1,10 +1,12 @@
-import type { Configuration, Device, Project, SignalBinding, Target } from '../../../model/types';
+import type { Configuration, Device, Project, SignalBinding, SymbolList, Target } from '../../../model/types';
 import { deviceById } from '../../lookup';
 import { joins } from '../../ports';
 import { isBuiltIn } from '../data';
 import { discreteEnds, discreteGone, type DiscreteEnds, type DiscreteGone } from '../discretes';
+import { judge } from '../symbols';
 import type { Use } from './collisions';
 import { compare, type Add } from './diagnostics';
+import { namesOf } from './observers';
 import { busId } from './routes';
 import type { Code, DiscreteConnection, Lru } from './types';
 import { idOf } from './values';
@@ -22,6 +24,7 @@ interface Discretes {
   targets: Target[];
   lrus: Map<string, Lru>;
   software: Map<string, Target>;
+  symbolLists: readonly SymbolList[];
   /** Names that are written or read, for the collisions. */
   uses: Use[];
   add: Add;
@@ -87,9 +90,10 @@ export function connectDiscretes(o: Discretes): DiscreteConnection[] {
 }
 
 /** What each recorder takes of one discrete: the wire, or the variable of the software at its end. */
-function observe({ p, lrus, add }: Discretes, ends: DiscreteEnds, made: DiscreteConnection, recorders: Target[], namesAt: (target: string, lru: string, discrete: string) => SignalBinding[]): void {
+function observe({ p, lrus, symbolLists, add }: Discretes, ends: DiscreteEnds, made: DiscreteConnection, recorders: Target[], namesAt: (target: string, lru: string, discrete: string) => SignalBinding[]): void {
   const id = ends.discrete.id;
   for (const t of recorders) {
+    const own = symbolLists.find((x) => x.id === t.id);
     for (const lru of [made.from, made.to]) {
       const all = namesAt(t.id, lru, id);
       const [b] = all;
@@ -99,6 +103,8 @@ function observe({ p, lrus, add }: Discretes, ends: DiscreteEnds, made: Discrete
       const say = (code: Code, level: 'error' | 'warning' | 'not-checked', text: string) => add({ code, level, record: b.id, lru, discrete: id, target: t.id, observer: true, message: `${what} ${text}` });
       const cannot = (code: Code, text: string) => say(code, b.optional ? 'warning' : 'error', text);
       if (all.length > 1) say('duplicate-binding', 'error', `has ${all.length} bindings. Remove all but one.`);
+      // As for a signal: a recorder only reads, and one of its names in the list is enough.
+      if (own) for (const x of judge(own, namesOf(b), undefined, false)) add({ code: x.code, level: 'warning', record: b.id, lru, discrete: id, target: t.id, observer: true, name: b.path, message: `${what} ${x.text}` });
       const point = b.point ?? 'wire';
       const reads = point === 'variable' ? made.variables.find((v) => v.lru === lru)?.id : undefined;
       if (lrus.get(lru)!.runs === 'off') { cannot('observer-no-source', `has nothing to record: ${device} is off.`); continue; }

@@ -280,7 +280,7 @@ A list is one value. Where two people read one for the same endpoint, the workbe
 
 A save that touches `integration/` writes `"format": 5` into `.icd-journal.json`, also in a folder of format 4, as version 0.0.27 writes it. The number is the journal's own. It says nothing about the folder, whose format is in `project.json` alone, and finishing such a save converts nothing. It is there for version 0.0.25, which shares folders with later ones: that version leaves `integration/` alone when it opens and saves a folder, but if it met an interrupted save that names such files, it would set the journal aside and leave the save half done. With the 5 it refuses the folder, saying that a newer version wrote it, and leaves the journal in place. Open the folder once with the newer version, which finishes the save; 0.0.25 then opens it again.
 
-A save that touches `integration/symbols/` writes 6 for the same reason: versions 0.0.26 to 0.0.30 take a 5 and do not know those files.
+A save that touches `integration/symbols/` writes 6 for the same reason: versions 0.0.26 to 0.0.30 take a 5 and do not know those files. Any save into a folder of version 6 writes 6 as well, whatever files it touches. So a 6 means one thing to an older version: it does not know all of this and leaves the folder alone. This version finishes each of them.
 
 ## `project.json`
 

@@ -1,18 +1,21 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { prepareSave } from '../src/extension/prepareSave';
 import { checksum, keyOf } from '../src/model/keys';
+import { copyProject } from '../src/storage/copyProject';
+import { JOURNAL, replaceFile } from '../src/storage/jsonRepository';
 import { designOf } from '../src/storage/migrate';
 import { stored } from '../src/storage/names';
 import { NEW_DISCRETES, setUpTables } from '../src/storage/postgresRepository';
 import { SCHEMA } from '../src/storage/postgresTables';
 import { EMPTY } from '../src/storage/repository';
 import { instanceShapeProblems } from '../src/storage/validate';
+import { addTarget, setSymbolList } from '../src/webview/lib/bindings/edit';
 import { approvalStates, approve } from '../src/webview/lib/approvals';
 import { candidateOf, exportProblem } from '../src/webview/lib/baselines';
 import { commitChanges, discardChanges, pendingChanges } from '../src/webview/lib/changes';
@@ -23,6 +26,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
 import { releasable } from './releaseFixture';
 import { readFolder, writeFolder } from './folder';
+import { made } from './integrationFixture';
 import { servers, type Server } from './postgresServer';
 import { checked, fromFiles, jsonRepository, postgresRepository, toFiles } from './present';
 
@@ -86,6 +90,12 @@ describe('a folder', () => {
     const asked = await repo().conversion!(both);
     expect(asked).toContain('brings it to format 6');
     expect(asked).toContain('everybody on the project has to update');
+    expect(readFolder(dir)).toEqual(before);
+    // Undo of the only one before the save: nothing is asked, and nothing is another format.
+    const undone = withDiscreteName(withDiscreteName(name(both, ''), FCCB, HEALTHY, { variable: '' }), FCCB, HEALTHY, { simulation: '' });
+    expect(undone.mappings).toEqual(base.mappings);
+    expect(await repo().conversion!(undone)).toBeUndefined();
+    await save(undone);
     expect(readFolder(dir)).toEqual(before);
     await save(both);
     expect(format()).toBe(6);
@@ -203,6 +213,10 @@ describe.each(servers)('a database, on %s', (_name, start) => {
     await save(got);
     const back = await load();
     expect([back.mappings, checksum(back.committed), back.history]).toEqual([done.mappings, checksum(done.committed), done.history]);
+    // The same with the command Copy Project, which reads the copy back.
+    await copyProject(repo(), open('copied'));
+    const copied = (await open('copied').load())!.project;
+    expect([copied.mappings, checksum(copied.committed), await formatOf('copied')]).toEqual([done.mappings, checksum(done.committed), 6]);
   });
 });
 
@@ -234,6 +248,41 @@ describe.skipIf(!there)('version 0.0.30', () => {
     await expect(new old.json(dir).save(seen.project, seen.revision)).rejects.toThrow(/format 6.*newer version/);
     expect(readFolder(dir)).toEqual(files);
   });
+
+  it('refuses every journal with number 6, for either reason, and this version finishes them', async () => {
+    const withTarget = addTarget(base, { key: 'sil', name: 'SIL', kind: 'software', names: 'lru' });
+    const listed = (p: Project) => made(setSymbolList(p, { id: withTarget.id!, file: 'b.csv', read: '2026-01-02', symbols: [{ name: 'a' }] })).project;
+    const start = withTarget.project!;
+    const cases: [string, Project, Project, number][] = [
+      ['the design', start, { ...start, nextRelease: '9' }, 5],
+      ['integration data', base, start, 5],
+      ['a list of names', start, listed(start), 6],
+      ['the first variable of a discrete', start, name(start, 'x'), 6],
+      ['such a variable and integration data', base, name(start, 'x'), 6],
+      ['both', start, listed(name(start, 'x')), 6],
+      ['integration data in a folder of format 6', name(base, 'x'), name(start, 'x'), 6],
+    ];
+    for (const [what, was, next, number] of cases) {
+      rmSync(dir, { recursive: true, force: true });
+      mkdirSync(dir);
+      await save(was);
+      const got = (await repo().load())!;
+      const before = readFolder(dir);
+      let journal = '';
+      await checked(jsonRepository(dir, { replace: async (file: string, text: string) => { journal ||= readFileSync(join(dir, JOURNAL), 'utf8'); await replaceFile(file, text); } })).save({ ...next, lastChanged: got.project.lastChanged }, got.revision);
+      const after = readFolder(dir);
+      expect([what, JSON.parse(journal).format]).toEqual([what, number]);
+      // As a save that the program did not live to finish.
+      writeFolder(dir, before);
+      writeFileSync(join(dir, JOURNAL), journal);
+      if (number === 6) {
+        await expect(new old.json(dir).load(), what).rejects.toThrow(/newer version/);
+        expect(readFileSync(join(dir, JOURNAL), 'utf8')).toBe(journal);
+      }
+      expect((await repo().load())!.warning).toBeUndefined();
+      expect([what, readFolder(dir)]).toEqual([what, after]);
+    }
+  }, 60_000);
 
   it('refuses a project in a database with one, and opens the others', async () => {
     const [, start] = servers[0];

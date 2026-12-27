@@ -26,6 +26,9 @@ export const KEPT_FORMAT = 1;
 /** From this format of the project on, edits are kept in the form that is still the one of today: format 5 only sorts them into other files. */
 const SHARED_SINCE = 4;
 
+/** Versions up to 0.0.30 know neither the variables of discretes nor lists of names, so a set with either is of format 6 and they leave it where it is. */
+const needs = (p: object): number => ((p as Project).symbolLists?.length ? LAYOUT.format : formatFor(p, LAYOUT));
+
 export interface Unsaved {
   at?: Location;
   /** Revision that the edits were made on, and the project it is. None: nothing was stored. */
@@ -149,8 +152,9 @@ export class KeptEdits {
     const file = own?.key === key ? own.file : path.join(this.dir, this.name(key));
     const storedFile = sameBase ? own.storedFile : stored ? this.name(key, '.stored') : null;
     const text = !sameBase && stored ? toText(stored) : undefined;
+    // Both have to be readable, also where the edits took the newer thing out.
     const set: Written = {
-      format: KEPT_FORMAT, projectFormat: formatFor(u.project, LAYOUT), generator: GENERATOR, pid: process.pid, time: new Date().toISOString(),
+      format: KEPT_FORMAT, projectFormat: Math.max(...[u.project, u.stored ?? {}].map(needs)), generator: GENERATOR, pid: process.pid, time: new Date().toISOString(),
       base: u.base, stored: storedFile, delta: deltaOf(stored ?? {}, toSend(u.project)) ?? { o: {} },
     };
     const content = toText(set);

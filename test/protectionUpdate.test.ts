@@ -1,11 +1,12 @@
 // @vitest-environment node
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { run } from '../src/cli/run';
 import { moveOverScript, protectionUpdateScript } from '../src/storage/postgresMoveOver';
-import { protectionForms } from '../src/storage/postgresProtection';
+import { protectionForms, PROTECTION_FORMAT } from '../src/storage/postgresProtection';
 import { setUpTables, type Connection } from '../src/storage/postgresRepository';
 import { EMPTY } from '../src/storage/repository';
 import { shapeOf } from '../src/storage/validate';
@@ -13,6 +14,7 @@ import { withDiscreteName } from '../src/webview/lib/discreteVariables';
 import { releasable } from './releaseFixture';
 import { embedded, type Server } from './postgresServer';
 import { checked, postgresRepository } from './present';
+import { rightsIn } from './rightsIn';
 
 /**
  * Form 2 of the protection of governed projects, which takes the flight software variable of a discrete (#338), put into a
@@ -20,6 +22,41 @@ import { checked, postgresRepository } from './present';
  */
 
 const [HEALTHY, FCCA] = ['ICD-DSC-0001', 'ICD-DEV-0004'];
+
+it('form 1 is to the letter what version 0.0.30 put into databases', () => {
+  // Never change this sum: what such a database has does not change with this program. A new rule goes into a new form.
+  expect(createHash('sha256').update(protectionForms(1)).digest('hex')).toBe('cc7bfa5454f3c8fd73ec807841459912f0d45ad1e5cf41e559b979c3ea977d95');
+});
+
+it('form 2 differs from it in three functions, and in what the checks learned since', () => {
+  const shapesOf = (sql: string) => JSON.parse(sql.slice(sql.indexOf('$shapes$') + 8, sql.lastIndexOf('$shapes$')));
+  const two = protectionForms().slice(protectionForms(1).length);
+  expect([...two.matchAll(/^create (?:or replace )?(\w+ [\w.]+)/gm)].map((m) => m[1])).toEqual(['function icd_governed.shapes', 'function icd_governed.saved', 'function icd_governed.govern']);
+  // Beside them it only looks at the form, sets it, and has the protection set up again.
+  const beside = two.replace(/^create or replace function [^]*?\$\$;$/gm, '').replace(/^do \$\$[^]*?^end \$\$;$/m, 'LOOK');
+  expect(beside.split('\n').filter(Boolean)).toEqual(['LOOK', 'update icd_governed.meta set format = 2;', 'select icd_governed.protect();']);
+  /** The functions as form 1 has them, but for the numbers of the project formats. */
+  for (const f of ['saved', 'govern']) {
+    const of = (sql: string) => { const at = sql.indexOf(`function icd_governed.${f}(`); return sql.slice(at, sql.indexOf('end $$;', at)); };
+    expect(of(two)).not.toBe(of(protectionForms(1)));
+    expect(of(two).replace('1004, 1005, 1006', '1004, 1005').replace('4, 5, 6', '4, 5')).toBe(of(protectionForms(1)));
+  }
+  const full = (v: unknown, again: Record<string, unknown>): unknown => {
+    if (typeof v !== 'object' || v === null) return v;
+    const same = (v as { same?: string }).same;
+    if (typeof same === 'string') return full(again[same], again);
+    return Array.isArray(v) ? v.map((x) => full(x, again)) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, full(x, again)]));
+  };
+  const [a, b] = [protectionForms(1), two].map((sql) => { const { again, ...rest } = shapesOf(sql); return full(rest, again); });
+  const found = new Set<string>();
+  const walk = (x: any, y: any, name: string) => {
+    if (JSON.stringify(x) === JSON.stringify(y)) return;
+    if (name === 'mappings' || typeof x !== 'object' || typeof y !== 'object' || !x || !y) { found.add(name); return; }
+    for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) walk(x[k], y[k], k);
+  };
+  walk(a, b, '');
+  expect([...found].sort()).toEqual(['configurable', 'mappings', 'minRateHz', 'portChanges', 'resolution', 'strapped', 'timeoutMs']);
+});
 
 describe('the protection of a database, brought up to date', () => {
   let s: Server;
@@ -43,6 +80,8 @@ describe('the protection of a database, brought up to date', () => {
   }, 60_000);
   afterAll(async () => { c?.close(); await s?.stop(); });
 
+  const allowed = () => rightsIn(s);
+
   const takes = async (mapping: object) => one(`select icd_governed.readable($1::json, icd_governed.shapes() -> 'parts' -> 'mappings') as x`, [JSON.stringify([mapping])]);
   const variable = { device: FCCA, discreteId: HEALTHY, variable: 'dout.healthy' };
 
@@ -53,6 +92,8 @@ describe('the protection of a database, brought up to date', () => {
     const editor = async (): Promise<Connection> => { const x = await s.connect(); return { query: (sql, v) => (sql.includes('.standing($1)') ? Promise.resolve({ rows: [{ standing }] }) : x.query(sql, v)), close: () => x.close(), get lost() { return x.lost; } }; };
     const got = (await open(editor).load())!;
     const before = await held();
+    // Whether older versions may be shut out is not asked where the save is refused all the same.
+    expect(await open(editor).conversion!(withDiscreteName(got.project, 'FCC-A', HEALTHY, { variable: 'dout.healthy' }))).toBeUndefined();
     await expect(open(editor).save(withDiscreteName(got.project, 'FCC-A', HEALTHY, { variable: 'dout.healthy' }), got.revision)).rejects.toThrow(/Nothing was written\. The protection .* older form.*icd-workbench govern update/);
     expect(await held()).toBe(before);
     expect(await one('select format from icd_workbench.projects')).not.toBe(1006);
@@ -65,9 +106,37 @@ describe('the protection of a database, brought up to date', () => {
     expect(await one('select format from icd_governed.meta')).toBe(1);
   });
 
+  it('refuses a form that was never made or is newer, a protection that was changed, and keeps nothing of a run that fails', async () => {
+    const before = [await held(), await allowed(), await one('select shape from icd_governed.meta')];
+    for (const [format, says] of [[0, 'has a form that ICD Workbench never made'], [-1, 'has a form that ICD Workbench never made'], [PROTECTION_FORMAT + 1, 'of a newer form than this script knows']] as const) {
+      await s.sql('update icd_governed.meta set format = $1', [format]);
+      expect(await attempt(protectionUpdateScript())).toContain(says);
+      expect(await one('select format from icd_governed.meta')).toBe(format);
+    }
+    await s.sql('update icd_governed.meta set format = 1');
+    await c.query('begin; delete from icd_governed.meta');
+    await expect(c.query(protectionUpdateScript().slice(protectionUpdateScript().indexOf('do $icd_look$')))).rejects.toThrow('never made');
+    await c.query('rollback');
+    await c.query('alter table icd_governed.rights disable trigger all; grant select on icd_governed.rights to mia');
+    await s.sql(`create function icd_governed.other() returns int language sql as 'select 1'`);
+    expect(await attempt(protectionUpdateScript())).not.toBe('done');
+    await s.sql('drop function icd_governed.other()');
+    await c.query('alter table icd_governed.rights enable trigger all; revoke select on icd_governed.rights from mia');
+    // A fault in the last step takes back the first.
+    const faulty = protectionUpdateScript().replace('update icd_governed.meta set format = 2;', () => 'update icd_governed.meta set format = 2; select 1 / 0;');
+    expect(faulty).not.toBe(protectionUpdateScript());
+    expect(await attempt(faulty)).toContain('division by zero');
+    expect(await takes(variable)).toBe(false);
+    expect([await held(), await allowed(), await one('select shape from icd_governed.meta')]).toEqual(before);
+  });
+
   it('takes such a variable afterwards, refuses one with a type, and changed no record', async () => {
     const before = await held();
+    const could = await allowed();
+    expect(await takes(variable)).toBe(false);
     expect(await attempt(protectionUpdateScript())).toBe('done');
+    expect(await allowed()).toEqual(could);
+    expect(could.length).toBeGreaterThan(500);
     expect(await one('select format from icd_governed.meta')).toBe(2);
     expect(await held()).toBe(before);
     expect([await takes(variable), await takes({ ...variable, simulation: 'x' }), await takes({ ...variable, type: '' }), await takes({ ...variable, signalId: 'x' }), await takes({ device: FCCA, variable: 'x' })]).toEqual([true, true, false, false, false]);

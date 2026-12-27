@@ -388,6 +388,8 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
       const governed = stored !== undefined && isGoverned(stored);
       const from = stored === undefined ? Infinity : governed ? Math.max(stored - GOVERNED_FROM, FORMAT_NEWER) : stored;
       if (governed && from >= needed) return undefined;
+      // The save is refused, and says why. To ask first whether older versions may be shut out would be for nothing.
+      if (governed && needed === FORMAT_DISCRETES && ((await c.query(`select format from ${GOVERNED}.meta`)).rows[0]?.format as number) < TAKES_DISCRETES) return undefined;
       const asked = [...(records && format < TABLES_FORMAT ? [NEW_TABLE] : []), ...(from < needed ? [needed === FORMAT_DISCRETES ? NEW_DISCRETES : NEW_VARIABLES] : [])];
       return asked.length ? asked.join('\n\n') : undefined;
     }).catch((e) => { throw this.explain(e, 'save'); });

@@ -67,8 +67,8 @@ function discreteCell(p: Project, row: DiscreteRow, c: Column, run?: Run): Cell 
   if (!bound) return { state: (run ? mine.some((d) => d.code === 'unbound') : c.needed) ? 'needed' : 'unneeded', path };
   const said: Said[] = mine.filter((d) => d.code !== 'unbound' && d.level !== 'note').map((d) => ({ code: d.code, level: d.level, say: d.message }));
   const list = symbolListOf(p, c.target);
-  if (list && !mine.some((d) => d.name !== undefined)) said.push(...judge(list, [path], undefined, !isObserver(p, c.target) && row.role === 'Receives').map((x) => ({ code: x.code, level: 'warning' as const, say: `${row.device}, ${row.discrete.name} in ${c.name} ${x.text}` })));
-  if (bound.count > 1 && !said.some((x) => x.code === 'duplicate-binding')) said.push({ code: 'duplicate-binding', level: 'error', say: `${row.device}, ${row.discrete.name} in ${c.name} has ${bound.count} bindings, as after a Git merge. Remove all but one.` });
+  if (list && !mine.some((d) => d.name !== undefined)) said.push(...judge(list, [path, ...((bound.bound as { alternates?: string[] }).alternates ?? [])], undefined, !isObserver(p, c.target) && row.role === 'Receives').map((x) => ({ code: x.code, level: 'warning' as const, say: `${row.device}, ${row.discrete.name} in ${c.name} ${x.text}` })));
+  if (bound.count > 1 && !said.some((x) => x.code === 'duplicate-binding')) said.push({ code: 'duplicate-binding', level: 'error', say: `${row.device}, ${row.discrete.name} in ${c.name} has ${bound.count} ${row.mapping && (c.key === 'fsw' || c.key === 'simulation') ? 'variables' : 'bindings'}, as after a Git merge. Remove all but one.` });
   const [worst] = said.sort((a, b) => RANK[a.level] - RANK[b.level]);
   if (!worst) return { state: 'bound', path };
   return { state: worst.level === 'not-checked' ? 'unchecked' : 'problem', path, note: noteOf(worst.code, false), say: worst.say };

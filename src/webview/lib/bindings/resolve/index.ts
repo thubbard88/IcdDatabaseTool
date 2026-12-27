@@ -88,7 +88,7 @@ function resolved(p: Project, data: Integration, configurationId: string): Resol
       uses.push({ target, name: variable.path, access: variable.access, type: variable.type, record: found.record, key: path.key, cell: pathCell(path), source, what: calledAt(p, v, path) });
     }
   }
-  const discretes = connectDiscretes({ p, bindings: [...discreteBindings, ...inDesign], configuration, targets, lrus, software, uses, add });
+  const discretes = connectDiscretes({ p, bindings: [...discreteBindings, ...inDesign], configuration, targets, lrus, software, symbolLists: listsOf(data).symbolLists, uses, add });
   collisions(uses, add);
   checkSymbols(uses, listsOf(data).symbolLists, add);
   const plan = buildPlan(p, values, lrus, byPath, add);

@@ -204,6 +204,8 @@ export function readMappings(p: Project, device: string, text: string, only?: st
     const discrete = discreteRows(p, device).find((r) => r.discrete.id === signalId);
     if (discrete) {
       if (given.type?.trim() || given.requirement?.trim()) { no(NOTHING_ELSE); continue; }
+      const several = variablesOfDiscrete(p, device, signalId).length;
+      if (several > 1) { no(`${device} has ${several} variables for this discrete, as after a Git merge. Remove all but one.`); continue; }
       applied++;
       const change = Object.fromEntries((['variable', 'simulation'] as const).flatMap((f) => (given[f] === undefined ? [] : [[f, given[f]]])));
       const next = withDiscreteName(base, device, signalId, change);
