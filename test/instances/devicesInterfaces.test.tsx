@@ -149,9 +149,9 @@ describe('one installed LRU', () => {
 it('keeps Release, which is final, apart from the edits of a revision', () => {
   const { d } = next(threeAdcs());
   openList(d);
-  const row = screen.getByRole('button', { name: 'Release 1.3' }).closest('tr')!;
-  expect(within(row.cells[1]).getByRole('button').textContent).toBe('Release');
-  expect(within(row.cells[3]).getAllByRole('button').map((x) => x.textContent)).toEqual(['Edit', 'Upgrade LRUs', 'Remove']);
+  const row = screen.getByRole('button', { name: 'Release revision 1.3' }).closest('tr')!;
+  expect(within(row.cells[1]).getByRole('button').textContent).toBe('Release revision 1.3');
+  expect(within(row.cells[3]).getAllByRole('button').map((x) => x.textContent)).toEqual(['Edit', 'Upgrade LRUs to 1.3', 'Remove']);
 });
 
 describe('an upgrade', () => {
@@ -418,7 +418,7 @@ describe('interfaces', () => {
   it('are released together with the working definitions they name', () => {
     const s = threeAdcs({ released: false });
     openList(s.d);
-    press('Release 1.2');
+    press('Release revision 1.2');
     expect(screen.getByText('This also releases 1 message definition: AirData_Status 1.2.')).toBeTruthy();
     const by = screen.getByLabelText('Released by') as HTMLInputElement;
     if (!by.readOnly) set('Released by', 'A. Reviewer');

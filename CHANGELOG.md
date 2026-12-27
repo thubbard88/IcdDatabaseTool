@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Buttons that say what they do.** A revision has one button, **Release revision 1.1**; on Baselines it is **Release baseline 1.1** and **Prepare a baseline release**. A revision has **Upgrade LRUs to 1.1**, and **Upgrade step by step** is now **Change message step by step** (#385).
 - **One word for what a kind of LRU sends and needs: description.** The guides Install and Upgrade, lists and messages also said **interface**. Sheet names, column headings and files keep it (#385).
 - **Add a need** on the page of an LRU opens the form of the need at once. What the screens called an **input** of an LRU is called a **need** everywhere. Files, spreadsheet headings and the command line keep their words (#385).
 - **Open the sender** and **Open what is expected** end on the **Edit** of the word that differs, in view. After **Change** the page stays at that row and does not go back to the top (#385).

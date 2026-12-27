@@ -11,7 +11,7 @@ Which software runs which LRU, and what it calls each value, is not in this file
 ## How to make it
 
 - **Code**, under **Simulation, SIL and HIL**: choose the working copy or a baseline, and the whole system or one LRU. Then **Save simulation file**.
-- **Prepare a release**, last step: tick **Files for simulation, SIL and HIL**. The folder `simulation` of the package then has `icd-simulation.json` for the whole system and `icd-simulation-lru-<name>.json` for each LRU. The manifest has their checksums and the option, so `release verify` makes them again and compares.
+- **Prepare a baseline release**, last step: tick **Files for simulation, SIL and HIL**. The folder `simulation` of the package then has `icd-simulation.json` for the whole system and `icd-simulation-lru-<name>.json` for each LRU. The manifest has their checksums and the option, so `release verify` makes them again and compares.
 - [The command line tool](cli.md): `icd-workbench simulation path/to/icd --lru ADC-L --out bench`.
 
 A file is made also when the ICD has gaps. They are listed in it.

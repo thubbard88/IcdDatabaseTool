@@ -108,12 +108,9 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
       </div>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       {missing && !missing.box && <p ref={note} tabIndex={-1} className="callout warn" role="status">{missing.said}</p>}
-      <Panel title="Revisions" note={plural(revisions.length, 'revision')} actions={!adoptionOf(d, r.id) && upgradable(d).includes(definition) && <Editing><button type="button" className="btn" title="A new revision, the descriptions and the LRUs, as one edit" onClick={guide}>Upgrade step by step</button></Editing>}>
+      <Panel title="Revisions" note={plural(revisions.length, 'revision')} actions={!adoptionOf(d, r.id) && upgradable(d).includes(definition) && <Editing><button type="button" className="btn" title="A new revision, the descriptions and the LRUs, as one edit" onClick={guide}>Change message step by step</button></Editing>}>
         {!adoptionOf(d, r.id) && upgradable(d).includes(definition) && r.state === 'working' && (
-          <Editing><div className="row">
-            <p>{r.label} is not released, so Upgrade step by step changes it as it is. It makes a new revision only of what is released.</p>
-            <button type="button" className="btn" onClick={(e) => e.currentTarget.closest('section')?.querySelector<HTMLButtonElement>(`table [aria-label="Release ${r.label}"]`)?.click()}>First release {r.label}</button>
-          </div></Editing>
+          <Editing><p>{r.label} is not released, so Change message step by step changes it as it is. It makes a new revision only of what is released. To release it first, press Release revision {r.label}.</p></Editing>
         )}
         <Revisions view={view} owner={definition} selected={r.id} onSelect={(id) => leave(() => select(id))} onEdit={(id) => { if (!editing || id !== r.id) leave(() => { select(id); setOpen({ what: 'all', id }); }); }} onGone={onGone} uses={uses} />
       </Panel>

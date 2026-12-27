@@ -82,7 +82,7 @@ afterEach(() => {
 
 const folderWith = (p: Parameters<typeof stored>[0]) => { dir = mkdtempSync(join(tmpdir(), 'icd-cut-')); writeFolder(dir, toFiles(stored(p))); };
 const releaseRevision = () => {
-  press('Release 1.2');
+  press('Release revision 1.2');
   const by = screen.getByLabelText('Released by') as HTMLInputElement;
   if (!by.readOnly) fireEvent.change(by, { target: { value: 'A. Reviewer' } });
   fireEvent.submit(by.closest('form')!);
@@ -101,7 +101,7 @@ const ACTS = [
   {
     act: 'release', unsure: 'It is not known whether the release was stored.', where: 'list of baselines',
     open: async () => { folderWith(releasable()); await mount('baselines'); },
-    go: () => { press('Release 2.4'); press('Confirm release'); },
+    go: () => { press('Release baseline 2.4'); press('Confirm release'); },
     times: (p: Project) => p.baselines.filter((b) => b.label === '2.4').length,
     mine: undefined,
   },

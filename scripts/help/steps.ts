@@ -96,13 +96,12 @@ export async function run(w: Workbench) {
   // subscribe.md
   await openLru('PFD-1');
   await click('Add a need');
-  await click('Add an input');
   await choose('Port', 'A429-RX2', { in: '.desc-main' });
   await click('Choose a message that is described already');
-  await fill('Name of input 3', 'Standby attitude');
-  await choose('Accepts at input 3', 'PFD_EXPECTS_ATTITUDE');
+  await fill('Name of need 3', 'Standby attitude');
+  await choose('Accepts at need 3', 'PFD_EXPECTS_ATTITUDE');
   await click('A429-RX2 ARINC 429', { in: '.desc-main', tag: 'input' });
-  await click('Add the input');
+  await click('Add the need');
   await see('PFD-1 needs Standby attitude, and no source is assigned.');
   await click('Change all 2');
   await click('Back to PFD-1 › Receives');
@@ -114,7 +113,7 @@ export async function run(w: Workbench) {
   for (const label of ['324', '325']) {
     await click(`Edit label ${label} of ARINC 429`);
     await fill('SSM, bits 30–31', SSM);
-    await click('Save', PAGE);
+    await click('Apply', PAGE);
     if (label === '324') await take('subscribe-change', '.work h2 :: Edit label 324', '.work .note :: AH4_ATTITUDE 1.0', '.work tr :: SSM 10');
     await click('Change', PAGE);
   }
@@ -207,7 +206,7 @@ export async function run(w: Workbench) {
   await click('Commit', { in: '.work', tag: 'button.primary' });
   await see('as r3, and saved');
   await open('Release', 'Baselines');
-  await click('Release 1.1', { in: '.work', tag: 'button' });
+  await click('Release baseline 1.1', { in: '.work', tag: 'button' });
   await take('release-confirm', '.work .panel :: Confirm release');
   await click('Confirm release');
   await see('Released 1.1 from r3, and saved.');
@@ -223,10 +222,10 @@ export async function run(w: Workbench) {
   await take('upgrade-one-lru', '.desc-main :is(h2, h3, h4) :: Upgrade LRUs: ADU-7', '.desc-main tr :: 88 bindings', '.desc-main li :: ADU_AIR_DATA_429 on A429-ADU-R');
   await click('Upgrade 1 LRU');
   await see('ADU-R is now on ADU-7 Air Data Unit 1.1.');
-  await click('Release 1.1', { in: '.desc-main', tag: 'button' });
-  await click('Release 1.1', { in: '.desc-main', tag: 'button.primary' });
+  await click('Release revision 1.1', { in: '.desc-main', tag: 'button' });
+  await click('Confirm release', { in: '.desc-main', tag: 'button.primary' });
   await see('Released ADU_AIR_DATA_429 1.1 and ADU-7 Air Data Unit 1.1, and saved.');
-  await click('Upgrade step by step', { in: '.desc-main' });
+  await click('Change message step by step', { in: '.desc-main' });
   await choose('Message', 'ADU_AIR_DATA_429', PAGE);
   await fill('Rate (Hz), label 213', '16');
   await click('Continue');

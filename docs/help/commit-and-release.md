@@ -29,7 +29,7 @@ A commit cannot be undone. It also saves everything that you have not saved yet.
 ## Release a baseline
 
 1. Press **Release**, then **Baselines**.
-2. Press **Release 1.1**. The program proposes this label because the last one was 1.0.
+2. Press **Release baseline 1.1**. The program proposes this label because the last one was 1.0.
 3. Read what is frozen, and how many warnings are open.
 4. Press **Confirm release**.
 
@@ -37,7 +37,7 @@ You should see "Released 1.1 from r3, and saved."
 
 ![The last look before the release of 1.1](pictures/release-confirm.png)
 
-A label is used only once. For an important release, press **Prepare a release** and not **Release 1.1**. It leads through the changes, the checks and the review, one after the other.
+A label is used only once. For an important release, press **Prepare a baseline release** and not **Release baseline 1.1**. It leads through the changes, the checks and the review, one after the other.
 
 ## Give it to others
 

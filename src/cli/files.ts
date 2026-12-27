@@ -24,7 +24,7 @@ import type { Output } from './output';
 import { busRef, findBaseline, type Opened } from './project';
 import { compare, EXIT, Refusal, section, type Classes, type Result } from './result';
 
-/** `generate` and `export`: the files that Code, the reports and Prepare a release make, with the same bytes. */
+/** `generate` and `export`: the files that Code, the reports and Prepare a baseline release make, with the same bytes. */
 
 export const GENERATE_CLASSES: Classes = { 'not-ready': 'failing' };
 export const EXPORT_CLASSES: Classes = { skipped: 'failing' };

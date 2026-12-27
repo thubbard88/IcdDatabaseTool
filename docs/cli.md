@@ -100,7 +100,7 @@ icd-workbench simulation <folder> [--baseline <label>] [--lru <name>]... [--out 
 
 `generate` makes the C and C++ headers with the built-in templates. A header that is not ready for integration is held back, with the reasons. `--drafts` makes it all the same, marked as not for integration. `--members` says what the structs hold: engineering values or raw counts.
 
-`export --baseline 2.4` makes the files that **Prepare a release** makes, manifest included, in a folder `icd-release-...` inside the one you name. `--option` chooses what else is made and how, by the names in the manifest:
+`export --baseline 2.4` makes the files that **Prepare a baseline release** makes, manifest included, in a folder `icd-release-...` inside the one you name. `--option` chooses what else is made and how, by the names in the manifest:
 
 | Option | What it is |
 |---|---|

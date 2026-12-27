@@ -79,7 +79,7 @@ export function Files() {
             <Go to="endpoints" className="btn">Open Endpoints</Go>
           </Way>
           <Way title="All files of a release" detail="A new baseline, with pin lists, requirements, the latency report, and the C and C++ headers that are ready, in one folder. It adds the baseline to the project.">
-            <button type="button" className="btn" disabled={!!source.readOnly && !source.governed} title={source.governed ? undefined : source.readOnly} onClick={() => beginRelease(project, at, here)}>Prepare a release</button>
+            <button type="button" className="btn" disabled={!!source.readOnly && !source.governed} title={source.governed ? undefined : source.readOnly} onClick={() => beginRelease(project, at, here)}>Prepare a baseline release</button>
           </Way>
         </ul>
       </Panel>

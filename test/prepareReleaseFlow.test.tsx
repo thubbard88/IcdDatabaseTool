@@ -59,8 +59,8 @@ function hosted(p: Project, { fails = [] as string[], refuse = [] as (string | u
 const open = async (p?: Project) => {
   act(() => navigate('baselines'));
   render(<ProjectProvider {...(p ? { initial: p } : {})}><Grab /><Shell /></ProjectProvider>);
-  await screen.findByRole('button', { name: 'Prepare a release' });
-  press('Prepare a release');
+  await screen.findByRole('button', { name: 'Prepare a baseline release' });
+  press('Prepare a baseline release');
 };
 const toReview = () => { press('Continue'); press('Continue'); press('Continue to review'); };
 
@@ -81,13 +81,13 @@ describe('a release, step by step', () => {
     press('Continue to review');
     expect(screen.getByRole('table', { name: 'Files to make' })).toBeTruthy();
     for (const box of within(screen.getByRole('table', { name: 'Files to make' })).getAllByRole('checkbox')) if (/Will be skipped/.test(box.closest('tr')!.textContent!)) fireEvent.click(box);
-    press('Release 2.4 and save');
+    press('Release baseline 2.4 and save');
     expect(screen.getByRole('alert').textContent).toMatch(/Choose a folder/);
     expect(now.project.baselines[0].label).not.toBe('2.4');
     press('Choose a folder');
     await screen.findByText('/out/icd-release-2.4-r118/');
     expect(sent.some((m) => m.type === 'save' || m.type === 'exportBytes')).toBe(false);
-    press('Release 2.4 and save');
+    press('Release baseline 2.4 and save');
     await screen.findByText(/The package is complete/);
     expect(title()).toBe('2.4 is released');
     const order = sent.filter((m) => m.type === 'save' || m.type === 'exportBytes').map((m) => m.type);
@@ -107,7 +107,7 @@ describe('a release, step by step', () => {
     await open();
     toReview();
     act(() => say({ type: 'storage', session: 1, trouble: { offline: true, message: 'The server did not answer in time.' } }));
-    const go = button('Release 2.4 and save');
+    const go = button('Release baseline 2.4 and save');
     expect(go.disabled).toBe(true);
     expect(go.title).toContain('did not answer in time');
     expect(page()).toContain('Nothing can be approved or released until');
@@ -132,7 +132,7 @@ describe('a release, step by step', () => {
     expect(page()).toContain('simulink/icd_bus_CAN_A.m');
     press('Choose a folder');
     await screen.findByText(/^\/out/);
-    press('Release 2.4 and save');
+    press('Release baseline 2.4 and save');
     await screen.findByText(/The package is complete/);
     const text = atob(disk.get('icd-release-2.4-r118/simulink/icd_lru_FCC_A.m')!);
     expect(text).toContain(now.saved.baselines[0].checksum);
@@ -148,7 +148,7 @@ describe('a release, step by step', () => {
     expect(page()).toContain('simulation/icd-simulation-lru-FCC-A.json');
     press('Choose a folder');
     await screen.findByText(/^\/out/);
-    press('Release 2.4 and save');
+    press('Release baseline 2.4 and save');
     await screen.findByText(/The package is complete/);
     expect(JSON.parse(atob(disk.get('icd-release-2.4-r118/simulation/icd-simulation.json')!)).source).toMatchObject({ kind: 'baseline', label: '2.4', checksum: now.saved.baselines[0].checksum });
     expect(atob(disk.get('icd-release-2.4-r118/release-manifest.csv')!)).toContain('simulation/icd-simulation-lru-FCC-A.json,included,');
@@ -161,12 +161,12 @@ describe('a release, step by step', () => {
     toReview();
     press('Choose a folder');
     await screen.findByText(/^\/out/);
-    press('Release 2.4 and save');
+    press('Release baseline 2.4 and save');
     await screen.findByText('Nothing was released. The folder is read-only.', { selector: '.callout' });
     expect(title()).toBe('Review and release');
     expect(now.project.baselines.map((b) => b.label)).not.toContain('2.4');
     expect([now.dirty, disk.size]).toEqual([false, 0]);
-    press('Release 2.4 and save');
+    press('Release baseline 2.4 and save');
     await waitFor(() => expect(title()).toBe('2.4 is released'));
     await waitFor(() => expect(disk.size).toBeGreaterThan(3));
   });
@@ -177,7 +177,7 @@ describe('a release, step by step', () => {
     toReview();
     press('Choose a folder');
     await screen.findByText(/^\/out/);
-    press('Release 2.4 and save');
+    press('Release baseline 2.4 and save');
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/not complete: .*1 failed/);
     expect(page()).toContain('The disk is full.');
@@ -195,7 +195,7 @@ describe('a release, step by step', () => {
     hosted(strict);
     await open();
     toReview();
-    expect(button('Release 2.4 and save').disabled).toBe(true);
+    expect(button('Release baseline 2.4 and save').disabled).toBe(true);
     press('Go to step 3');
     expect(screen.getAllByText('Missing, blocks the release').length).toBeGreaterThan(0);
     fireEvent.click(within(screen.getByRole('main')).getAllByRole('link', { name: /Approvals on Baselines/ })[0]);
@@ -207,7 +207,7 @@ describe('a release, step by step', () => {
     expect(page()).not.toContain('Missing, blocks');
     expect(page()).toContain('Nothing blocks it.');
     press('Continue to review');
-    expect(button('Release 2.4 and save').disabled).toBe(false);
+    expect(button('Release baseline 2.4 and save').disabled).toBe(false);
   });
 
   it('stops when the design changes during the review, and reviews another revision only when told to', async () => {
@@ -216,16 +216,16 @@ describe('a release, step by step', () => {
     type('Label of the release', '3.0');
     toReview();
     act(() => now.update((p) => committed(edited(p))));
-    expect(button('Release 3.0 and save').disabled).toBe(true);
+    expect(button('Release baseline 3.0 and save').disabled).toBe(true);
     expect(page()).toContain('The project has changed since this draft was checked');
     press('Check against the project now');
     expect(page()).toContain('This review is of r118, and the committed design is now r119');
-    expect(button('Release 3.0 and save').disabled).toBe(true);
+    expect(button('Release baseline 3.0 and save').disabled).toBe(true);
     fireEvent.click(screen.getAllByRole('button', { name: 'Go to step 1' })[0]);
     expect((screen.getByLabelText('Label of the release') as HTMLInputElement).value).toBe('3.0');
     press('Review r119 from the start');
     toReview();
-    expect(button('Release 3.0 and save').disabled).toBe(false);
+    expect(button('Release baseline 3.0 and save').disabled).toBe(false);
     expect(now.project.baselines.some((b) => b.label === '3.0')).toBe(false);
   });
 

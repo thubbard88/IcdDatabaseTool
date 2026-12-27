@@ -72,7 +72,7 @@ const FORMS: Form[] = [
   { name: 'Edit an interface', at: INTERFACE, of: shared, open: () => press(/^Edit \d/), box: 'Name' },
   { name: 'New need', at: INTERFACE, of: shared, open: () => { press('Needs'); press('Add a need'); press('Choose a message that is described already'); }, box: /^Name of need/, around: 'Add a need' },
   { name: 'New revision', at: INTERFACE, of: finished, open: () => press(/^New revision from/), box: /^Label of the new revision/ },
-  { name: 'Release a revision', at: INTERFACE, of: shared, open: () => press(/^Release 1/), box: 'Released by' },
+  { name: 'Release a revision', at: INTERFACE, of: shared, open: () => press(/^Release revision 1/), box: 'Released by' },
   { name: 'Redundancy group', at: ['devices', ADC.adcs[0]], of: shared, open: () => press(/^(Change|Set) group$/), box: 'Group' },
   { name: 'Values of one LRU', at: ['devices', ADC.adcs[0]], of: shared, open: () => press(/^Set values/), box: /^(ID|Frame ID|CAN ID|Address)/i },
   { name: 'Edit a definition', at: ['messages'], of: shared, open: () => press(/^Edit(?! message)/), box: 'Name' },
@@ -80,7 +80,7 @@ const FORMS: Form[] = [
   { name: 'Rename a port', at: ['devices', 'EICAS'], open: () => press(/^Rename (?!EICAS$)/), box: /^New name of/ },
   { name: 'A figure of an analog link', at: ['analog', 'ANA-SPL'], of: analogProject, open: () => press(/: change description/), box: /^Description/, around: /^Wire and scaling of / },
   { name: 'Accept a finding', at: ['checks'], open: () => press(/^Accept warning/), box: /reason/i },
-  { name: 'Release', at: ['baselines'], of: releasable, open: () => press(/^Release /), box: 'Label' },
+  { name: 'Release', at: ['baselines'], of: releasable, open: () => press(/^Release baseline /), box: 'Label' },
   { name: 'New interface', at: ['descriptions'], of: shared, open: () => { press('Add a description'); press('Start with what it sends and needs'); }, box: 'Name', around: 'Add a description' },
   { name: 'Rename an LRU', at: ['devices', 'FCC-A'], open: () => press('Rename FCC-A'), box: /^New name for/ },
   { name: 'Bus type', at: ['buses'], open: () => { press('Bus types'); press('Define a bus type'); }, box: 'Bus type name', around: 'Bus types' },
@@ -501,10 +501,10 @@ describe('a form on Buses or Baselines that was given up', () => {
   });
   it('asks for the name of who releases anew (#297)', () => {
     show(releasable(), 'baselines');
-    press(/^Release /);
+    press(/^Release baseline /);
     fireEvent.change(box('Released by'), { target: { value: 'Somebody' } });
     press('Cancel');
-    press(/^Release /);
+    press(/^Release baseline /);
     expect(box('Released by').value).toBe('');
   });
 });

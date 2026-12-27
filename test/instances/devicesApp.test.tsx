@@ -130,7 +130,7 @@ describe('edits of shared records on LRUs', () => {
   it('release an interface with its definitions, and make a new revision', () => {
     const s = threeAdcs({ released: false });
     description(project(s.d), { interface: s.d.interfaces[0].id });
-    press('Release 1.2');
+    press('Release revision 1.2');
     const by = screen.getByLabelText('Released by') as HTMLInputElement;
     if (!by.readOnly) set('Released by', 'A. Reviewer');
     fireEvent.submit(by.closest('form')!);

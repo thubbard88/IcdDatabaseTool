@@ -187,7 +187,7 @@ describe('Approvals on the Baselines page', () => {
 
   it('says in the release form which approvals are missing', () => {
     render(<ProjectProvider initial={approved()}><Baselines /></ProjectProvider>);
-    click('Release 2.4');
+    click('Release baseline 2.4');
     expect(within(screen.getByRole('form', { name: 'Release' })).getByText(/Not approved for this content: Flight control software approval and Air data supplier approval/)).toBeTruthy();
   });
 

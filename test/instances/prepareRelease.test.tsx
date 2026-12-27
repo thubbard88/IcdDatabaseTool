@@ -19,7 +19,7 @@ import { projectOf } from './project';
 let now: ReturnType<typeof useProject>;
 const Grab = () => { now = useProject(); return null; };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const open = (p: Project) => { act(() => navigate('baselines')); render(<ProjectProvider initial={p}><Grab /><Shell /></ProjectProvider>); press('Prepare a release'); };
+const open = (p: Project) => { act(() => navigate('baselines')); render(<ProjectProvider initial={p}><Grab /><Shell /></ProjectProvider>); press('Prepare a baseline release'); };
 
 beforeEach(() => { releaseGuide.end(); vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); releaseGuide.end(); vi.restoreAllMocks(); });

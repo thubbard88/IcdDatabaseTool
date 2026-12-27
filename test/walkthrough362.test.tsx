@@ -180,7 +180,7 @@ describe('before something is opened or entered', () => {
   it('releases a message from its own page as well', () => {
     const p = installed();
     show(saved(p), 'messages', undefined, { definition: design(p).definitions[0].id });
-    press('First release 1.0');
+    press('Release revision 1.0');
     expect(screen.getByRole('form', { name: 'Release AirData 1.0' })).toBeTruthy();
   });
 
@@ -191,9 +191,9 @@ describe('before something is opened or entered', () => {
     expect((screen.getByLabelText('Connect to') as HTMLSelectElement).value).toBe('A429-TX3');
   });
 
-  it('says at the button that a working revision is not released, with Release there', () => {
+  it('says at the button that a working revision is not released, with Release in its row', () => {
     show(saved(installed()), 'descriptions', undefined, { type: ADAHRS, tab: 'revisions' });
-    press('First release 1.0');
+    press('Release revision 1.0');
     expect(screen.getByRole('form', { name: 'Release ADAHRS interface 1.0' })).toBeTruthy();
   });
 

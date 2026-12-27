@@ -69,12 +69,12 @@ describe.each(['definitions', 'interfaces'] as const)('revisions of %s', (kind) 
 describe('releasing', () => {
   it('takes a name and a date, and ends the editing', () => {
     open(threeAdcs({ released: false }).d);
-    press('Release 1.2');
+    press('Release revision 1.2');
     const form = within(screen.getByRole('form', { name: /^Release AirData_Status 1.2/ }));
-    fireEvent.click(form.getByRole('button', { name: 'Release 1.2' }));
+    fireEvent.click(form.getByRole('button', { name: 'Confirm release' }));
     expect(revisions()[0].state).toBe('working');
     signed();
-    fireEvent.click(form.getByRole('button', { name: 'Release 1.2' }));
+    fireEvent.click(form.getByRole('button', { name: 'Confirm release' }));
     expect(revisions()[0]).toMatchObject({ state: 'released', released: { by: 'B. Engineer' } });
     expect(revisions()[0].released!.date).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(screen.queryByRole('button', { name: 'Edit 1.2' })).toBeNull();
@@ -83,12 +83,12 @@ describe('releasing', () => {
     const s = threeAdcs({ released: false });
     s.d.signals[0].retiredBy = 'ICD-SIG-9999';
     open(s.d);
-    press('Release 1.2');
+    press('Release revision 1.2');
     expect(screen.getByRole('alert').textContent).toContain('which is retired');
     expect(screen.queryByLabelText('Released by')).toBeNull();
     cleanup();
     open(threeAdcs({ released: false }).d, 'interfaces');
-    press('Release 1.2');
+    press('Release revision 1.2');
     expect(screen.getByRole('alert').textContent).toContain('AirData_Status 1.2 is not released yet');
   });
 });

@@ -242,7 +242,7 @@ describe('an account that may only read', () => {
     expect(screen.queryByRole('button', { name: /^Commit \d/ })).toBeNull();
     expect(screen.getByText(/Nothing can be committed/).textContent).toContain(WHY);
     go('baselines');
-    expect(screen.queryByRole('button', { name: /^(Prepare a release|Release )/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Prepare a baseline release|Release )/ })).toBeNull();
     expect(screen.getByText(/Nothing can be released/).textContent).toContain(WHY);
   });
 });
@@ -257,7 +257,7 @@ describe('an account that may edit', () => {
       expect(screen.getByRole('button', { name: 'Save' }), to).toBeTruthy();
     }
     go('baselines');
-    expect(screen.getByRole('button', { name: 'Prepare a release' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Prepare a baseline release' })).toBeTruthy();
   }, 60_000);
 });
 
@@ -277,7 +277,7 @@ describe('storage that cannot be reached', () => {
     await mount();
     go('baselines');
     trouble(AWAY);
-    const release = screen.getByRole<HTMLButtonElement>('button', { name: `Release ${project.nextRelease}` });
+    const release = screen.getByRole<HTMLButtonElement>('button', { name: `Release baseline ${project.nextRelease}` });
     expect(release.disabled && release.title).toContain(AWAY);
     expect(screen.getAllByText(/Nothing can be approved or released until/).length).toBeGreaterThan(1);
     expect(screen.getByRole('textbox', { name: 'Ask for another approval' }).matches(':disabled')).toBe(true);
