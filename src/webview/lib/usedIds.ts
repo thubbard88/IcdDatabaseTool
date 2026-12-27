@@ -47,7 +47,7 @@ const referredIds = (d: Partial<Design>): string[] => [
   ...(d.messages ?? []).flatMap((m) => m.signalIds),
   ...(d.realizations ?? []).flatMap((r) => [r.messageId, ...r.frames.flatMap((f) => [...(f.signalIds ?? []), ...(f.layout?.fields ?? []).map((x) => x.signalId)]), ...(r.channels ?? []).map((c) => c.signalId)]),
   ...Object.keys(d.roles ?? {}),
-  ...(d.mappings ?? []).map((m) => m.signalId),
+  ...(d.mappings ?? []).map((m) => m.signalId ?? m.discreteId),
   ...(d.devices ?? []).map((x) => x.typeId),
 ].filter((x): x is string => !!x);
 

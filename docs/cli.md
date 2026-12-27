@@ -20,7 +20,7 @@ The results are those of an evaluation tool. Verify them independently before yo
 
 - No command writes to the data folder. It takes no lock, and brings an older folder up to date in memory only.
 - When a save to the folder was interrupted, the tool says so and stops with exit code 30. Open the folder in the workbench, which finishes the save. A save that is under way is waited for, about two seconds.
-- `generate`, `export`, `simulation`, `connections`, `names export` and `govern` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
+- `generate`, `export`, `simulation`, `connections`, `names export`, `govern` and `govern update` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
 - A folder that is missing, damaged, half merged or written by a newer version is refused. Nothing is guessed.
 
 It reads folders only. A project in a PostgreSQL database has to be copied to a folder first, with **ICD Workbench: Copy Project**. Reading a database is planned to go through the same storage interface. It needs a way to pass the password that keeps it out of logs.
@@ -131,7 +131,7 @@ With `--baseline` the design is that of the baseline. The software endpoints, si
 
 A plan that is not ready is written too. The command says so, lists the errors and ends with exit code 20, which `--fail-on none` turns off. A file that is there with other content stays, with exit code 1, unless you add `--replace`.
 
-With `--json` the answer has `configuration` (`id`, `name`), `ready`, `observersReady`, `errors` (each with `code`, `record` and `message`, and for one path its `frame` and `port`), `observerErrors` (the same for what recorders cannot record, which do not change `ready`), `warnings` (the same, of both) and `files`. Warnings are printed too, and do not change the exit code.
+With `--json` the answer has `configuration` (`id`, `name`), `ready`, `observersReady`, `symbolLists` (as in the [plan](connections.md#lists-of-names), and empty where no endpoint has a list of names; the text output says the same), `errors` (each with `code`, `record` and `message`, and for one path its `frame` and `port`), `observerErrors` (the same for what recorders cannot record, which do not change `ready`), `warnings` (the same, of both) and `files`. Warnings are printed too, and do not change the exit code.
 
 ### Names in flight-test files
 
@@ -239,6 +239,16 @@ The script is one transaction. It looks at the tables and the account, puts the 
 - The role `icd_members` is for editors only. An account in it can change and remove every project that is not governed, and can hold others up by locking the tables. Everybody else gets `icd_readers`.
 
 With `--json`: `project`, `manager`, `approvals`, `selfApproval`, `check` and `files`.
+
+### Bring the protection of governed projects up to date
+
+```
+icd-workbench govern update [--check] --out <file.sql> [--replace]
+```
+
+Writes the script with which an administrator brings the protection in a database that has governed projects already to the form that this version knows. It is needed once, before a governed project can hold a flight software variable of a discrete, or a list of names of a software endpoint. The tool connects to nothing. The script is one transaction, changes no record, right, rule or approval, and is run as the one above. With `--check` it only tries. Afterwards versions that know only the form before no longer open the governed projects of this database. See [Bring the protection up to date](database.md#bring-the-protection-up-to-date).
+
+With `--json`: `check` and `files`.
 
 ## Exit codes
 

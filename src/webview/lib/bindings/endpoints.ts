@@ -1,17 +1,20 @@
 import type { Configuration, Project, SignalBinding, Target } from '../../model/types';
 import { once } from '../once';
+import { list } from '../routing';
 import { signalBindingsOf } from './bound';
 import { columnsOf, type Column } from './columns';
 import { endpointCounts } from './counts';
 import { allTargets, BUILT_IN_TARGETS, isBuiltIn, ofDiscretes } from './data';
-import { discreteGone } from './discretes';
+import { discreteGone, namesInDesign } from './discretes';
 import { addBindings, addTarget, isObserver, OBSERVED, type Edited } from './edit';
 import { inDesign } from './fill';
 import { givenPortIds } from './fixPaths';
 import { movedTarget } from './targetList';
+import { listWords, symbolListOf } from './symbols';
 import { pathByKey, placeRecords, type PathAt } from './paths';
 import type { MappingField } from './ofSource';
 import { NUMBERS, type Numbers } from '../newNumbers';
+import { signalVariables } from '../discreteVariables';
 
 /**
  * Software endpoints: what the screen calls a target (issue #373). The common ones, the key made from a name, adding
@@ -95,9 +98,12 @@ function namesOf(p: Project, c: Column): Names {
   const at = ({ device, signalId, subscriptionId, frameId, port }: PathAt) => ({ device, signalId, frameId, ...(subscriptionId === undefined ? {} : { subscriptionId }), ...(port === undefined ? {} : { port }) });
   if (inDesign(c)) {
     const field = c.fields[0].key as MappingField;
-    for (const [key, all] of placeRecords(p, p.mappings).on) {
+    for (const [key, all] of placeRecords(p, signalVariables(p)).on) {
       add(all.filter((m) => m[field]), (m) => ({ ...at(pathByKey(p, key)!), path: m[field]!, ...(field === 'variable' ? { type: m.type || undefined, unit: m.unit } : {}) }));
     }
+    const discretes = new Map<string, SignalBinding[]>();
+    for (const b of namesInDesign(p)) if (b.target === c.target && !discreteGone(p, b)) discretes.set(b.id, [...(discretes.get(b.id) ?? []), b]);
+    for (const all of discretes.values()) add(all, ({ device, signalId, discreteId, path }) => ({ device, signalId, discreteId, path }));
   } else {
     const records = isObserver(p, c.target);
     const recorded = ({ point, sample, optional, alternates }: SignalBinding) => (records ? { recorded: { ...(point ? { point } : {}), ...(sample === undefined ? {} : { sample }), optional, alternates } } : {});
@@ -197,8 +203,8 @@ const offPath = once((p: Project): Map<string, number> => {
   const of = new Map<string, number>();
   const add = (target: string) => of.set(target, (of.get(target) ?? 0) + 1);
   for (const { record } of placeRecords(p, signalBindingsOf(p)).off) add(record.target);
-  for (const b of ofDiscretes(p)) if (discreteGone(p, b)) add(b.target);
-  for (const { record } of placeRecords(p, p.mappings).off) {
+  for (const b of [...ofDiscretes(p), ...namesInDesign(p)]) if (discreteGone(p, b)) add(b.target);
+  for (const { record } of placeRecords(p, signalVariables(p)).off) {
     if (record.variable) add(BUILT_IN_TARGETS[0].id);
     if (record.simulation) add(BUILT_IN_TARGETS[1].id);
   }
@@ -244,4 +250,10 @@ export function movedInList(p: Project, id: string, by: -1 | 1): Edited {
     project = r.project;
   }
   return { project, id };
+}
+
+/** Which endpoints have their names checked against a list, for the line above what was found. */
+export function checkedWords(p: Project): string {
+  const lists = allTargets(p).filter((t) => !t.retired).flatMap((t) => { const list = symbolListOf(p, t.id); return list ? [`${t.name} (${listWords(list)})`] : []; });
+  return lists.length ? `Names are checked against a list for ${list(lists)}. No other endpoint has a list.` : 'Symbols are not checked.';
 }

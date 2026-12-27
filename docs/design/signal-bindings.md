@@ -43,7 +43,7 @@ Every section of the issue was compared with this design. What is not listed her
 | "Software interface" | Target | An interface is already what every LRU of one kind sends and receives |
 | Bindings are baselined, **and** completing a HIL binding does not edit the ICD | Split, section 5 | Both cannot hold. An approval is for one checksum of the design |
 | Physical endpoint ID | The IDs of the frame and the port, no record of its own | They exist and are stable. A second record would have to be kept in step with them |
-| Discrete connections are bound at their link | The record can name a discrete from the first version of the new form, and each discrete has a row at both ends. Flight software and Simulation take none (#338): the design has no place for it | A discrete is not a signal: it has no type, unit or requirement text for software |
+| Discrete connections are bound at their link | The record can name a discrete from the first version of the new form, and each discrete has a row at both ends. The names of Flight software and Simulation are flight software variables with a `discreteId` (#338) | A discrete is not a signal: it has no type, unit or requirement text for software |
 | Observation point, "an implementation output before encoding, or a decoded receiver value" | `variable` at a row that is sent, or at one that is received. `wire` reads the bus | The row already says which |
 | Recording metadata of an observer | `note` | No metadata is named |
 | Observers enabled for each endpoint | For each configuration. A binding is the switch for one path | Two switches for one thing |
@@ -52,7 +52,7 @@ Every section of the issue was compared with this design. What is not listed her
 | Configurations revisioned | The hash of the integration data, in the plan | The same |
 | Adapter kind and version | `adapter`, free text | Nothing follows from it yet |
 | Fields `valid`, timestamp and status | Later. `field` is reserved for them | They need meanings that no reader has yet |
-| Symbol catalogue: existence, type, read and write access, "read-only RX destination" | Later. The plan says once that symbols were not checked | No format is named |
+| Symbol catalogue: existence, type, read and write access, "read-only RX destination" | Built as issue #339: a CSV list of names for each endpoint ([connections.md](../connections.md#lists-of-names)). What was checked is in `symbolLists` of the plan | ELF and A2L are not read |
 | Templates with installation parameters | Not planned. **Copy from a like LRU** covers it | No such parameters exist |
 | Requirement links, plural | One text | As the variable has today |
 | Missing validity policy blocks a ready export | Not a diagnostic of the plan | The policy is part of the ICD, and is the same for every configuration. Checks is the place for it |
@@ -221,7 +221,7 @@ A file for a built-in target holds only what was changed of `name`, `key` and `p
 | `frameId` | ID | yes, for a new record | The frame, or the analog channel. Absent in a record from before: section 4 |
 | `port` | `P1` | for a received value with a `frameId` | The port of the receiver |
 | `unassigned` | true | no | In place of `frameId`: the paths changed and nobody has chosen one |
-| `discreteId` | ID | no | In place of `signalId` and `frameId`. Not for a built-in target: the variables of the design cannot name a discrete yet |
+| `discreteId` | ID | no | In place of `signalId` and `frameId`. The names of the built-in targets are in the design: a flight software variable has `discreteId` as well |
 | `subscriptionId` | ID | for a received value | Always written, also with one source. Absent: a sent value |
 | `field` | `value` | no | Absent means `value` |
 | `path` | text, not empty | yes | The name in the target, as `air.cas`. Kept to the letter: case, `.`, `[0]`, `::`. Never read for meaning |
@@ -255,10 +255,13 @@ Two branches that bind the same path give two bindings after the merge. That is 
 
 `{ device, signalId, subscriptionId?, frameId?, port?, unassigned?, variable, type, unit?, requirement, simulation? }`, in `software/<ID of the LRU>.json`, with who changed it last beside it (data format 5). A path has at most one. Its name, its type, its unit, its requirement and its simulation name are those of that path. Without a `unit` it is in the unit of the ICD.
 
+One of a discrete is `{ device, discreteId, variable, simulation? }` in the same file, at the LRU that sets it and at the one that reads it (#338). It is a bool as far as the design knows, so it says no type, unit or requirement. It is part of the ICD as the others are. Where the discrete is gone or runs between other LRUs, the record stays as it is and is listed as set aside.
+
 ### Storage
 
 - **Folder**: format 5 has a file of variables for each LRU, the unit and the path. It is asked for once, on the next save.
-- `integration/integration.json` holds `{ "format": 2 }`. Data in format 1 is read by the rule of section 4, and the save that first writes a path raises the number, also where the marker is there already. A version that knows less opens the design and shows the page as read-only with "made by a newer version". The design format is not raised for it.
+- `integration/integration.json` holds `{ "format": 2 }`. Data in format 1 is read by the rule of section 4, and the save that first writes a path raises the number, also where the marker is there already. A version that knows less opens the design and shows the page as read-only with "made by a newer version". The design format is not raised for it. It is 3 once an endpoint has a list of names (`integration/symbols/`, issue #339), and only then.
+- **A variable of a discrete** needs form 6, in a folder and for the one project in a database. The files and tables are those of form 5. A project that holds none, also in no commit or release, stays in the form it has, and older versions go on opening it.
 - PostgreSQL: a project gets form 5 once a variable in it, also in a commit or a release, has a unit, a path or the mark `unassigned`, after the same question. The key of its row gets the path. Tables do not change. Integration data is one table `integration_records` (project, kind, id, data), a row for each target, configuration and binding, and one of kind `format`, whose number rises as in a folder. The table is made by the first save that needs it, or by Connect to Database, when a user agrees. A version that does not know the table refuses the whole database, so it cannot drop or overwrite the data. A format of integration data newer than known is neither read nor written, as in a folder.
 - What 0.0.28 does with each form is in section 12.
 - Size: 300 LRUs and four targets are at most 1,200 small files. A file for each binding would be near 100,000.
@@ -307,7 +310,7 @@ One function, without side effects. **In:** a design (the working copy or a base
 10. **Bindings of paths that are not in this design** → `set-aside`, a warning, with the reason: the signal, the LRU, the subscription, the frame or the port is gone, the frame no longer carries the signal, or the path is not chosen. For an observer that records, a binding that is set aside or not assigned is an error unless it is optional, and `observersReady` is false: nothing else would say that a value is no longer recorded, and that would be found after the flight. A name of the design is listed only where its LRU runs as that target.
 11. **Sort** everything by ID. `ready` is true when no connection has an error. `observersReady` is the same for observations.
 
-Each diagnostic has a code, a level (error, warning, note, not checked), the record, a sentence that says what to do, and a link to the cell. "Not checked" means it may be right and nothing confirms it. Symbols are not checked at all yet, and the plan says so once.
+Each diagnostic has a code, a level (error, warning, note, not checked), the record, a sentence that says what to do, and a link to the cell. "Not checked" means it may be right and nothing confirms it. Names are held against the list of names of an endpoint where it has one (issue #339), and the plan says so in `symbolLists`.
 
 Sampling by an observer is fixed and stated in the plan: it takes the latest value at its own rate or on each update, with the time and validity of that value. A repeated sample has the time of the first. A stale source gives a stale record, never a held value marked fresh. The workbench only writes this down. The example reader shows it.
 
@@ -577,7 +580,7 @@ A preview lists what would be written before anything changes, with a tick for e
 
 **One name for both buses of a signal that is sent** is a choice of the pattern. `{bus}` and `{port}` are then left out, with the `_`, `.` or `-` before them, and where one path has a name already, the others get it, with its type, unit and conversion. It is off at an LRU that only receives: two paths that are received cannot write one variable. A pasted column and another endpoint may give the paths of one sent signal the same name without the choice. Where a word such as `{from}` tells refused names apart, a button adds it to the pattern.
 
-**Discretes** are named with the paths, by a pattern, a pasted column, another endpoint or a CSV file, where the column takes them. A discrete has no port, unit or message, so those words are left out of its name. A like LRU and the suggestions give a discrete no name, and the form names those that are left out. Flight software and Simulation take no name of a discrete yet (`discretesRefused` in `lib/bindings/fillMany.ts`), and the form says so.
+**Discretes** are named with the paths, by a pattern, a pasted column, another endpoint or a CSV file, in every column, Flight software and Simulation too. A discrete has no port, unit or message, so those words are left out of its name. A like LRU and the suggestions give a discrete no name, and the form names those that are left out.
 
 A **recorder** is filled like any endpoint. A name is one channel of its recordings, so it is used once: a name that would be there twice is refused, also for the two buses of a sent signal. A new binding is read from the wire at each update.
 
@@ -653,7 +656,7 @@ In the working copy CAN-A was made CAN FD, while the ports of the LRUs on it are
 
 ## 14. Later
 
-Each its own issue: rows for discretes; fields `valid` and `ageMs`; lists of symbols for a target; units of a project; a sheet for integration data; Simulink data for a target; generated adapters; history of integration data in PostgreSQL.
+Each its own issue: rows for discretes; fields `valid` and `ageMs`; units of a project; a sheet for integration data; Simulink data for a target; generated adapters; history of integration data in PostgreSQL.
 
 **Not planned:** templates with installation parameters; observers switched for each path in a configuration; revision numbers of catalogues.
 

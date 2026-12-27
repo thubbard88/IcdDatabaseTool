@@ -150,6 +150,8 @@ export const REFERENCES: Described<InstanceDesign> = {
     device, signalId: signal, variable: 'text', type: 'text', unit: 'text', requirement: 'text', simulation: 'text', aside: 'text',
     // A path that is not there, or not there any more, is no fault in the data: the name is then set aside, and kept.
     frameId: 'text', port: 'text',
+    // The same of a discrete that was taken away.
+    discreteId: 'text',
     subscriptionId: { to: 'receiver', among: (x, [m]) => ({ has: (id) => x.subscriptions.get(id)?.device === (m as { device: string }).device }) },
   },
   // Kept from old data because they lead nowhere.

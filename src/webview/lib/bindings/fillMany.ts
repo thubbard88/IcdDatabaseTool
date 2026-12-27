@@ -3,12 +3,12 @@ import { once } from '../once';
 import { mappingFor } from '../sources';
 import { bindingsAt } from './bound';
 import { bindingsHere, type Column } from './columns';
-import { noDiscretes } from './data';
 import { discreteRows } from './discretes';
 import { changeBinding, isObserver, renameBindings, type Renames } from './edit';
 import { conversionText, inDesign, isBound, nameAt, pathUsers, spotsOf, written, type Made, type Spot } from './fill';
 import { newTypeAndUnit, PLACEHOLDERS, patternName, patternProblem, variableProblem } from './namePattern';
 import type { MappingField } from './ofSource';
+import { variablesOfDiscrete } from '../discreteVariables';
 import { rowKeyOf, rowText, subjectOf, type DiscreteRow } from './rows';
 
 /**
@@ -37,19 +37,16 @@ export type Edits = Record<string, Partial<Record<'path' | 'type' | 'unit', stri
 
 /** A discrete of the LRU, which has no path. */
 export interface DiscreteSpot { row: DiscreteRow; on?: never; where?: never; text: string }
+
 /** What a name is for. */
 export type Named = Spot | DiscreteSpot;
 
-/** Why a column takes no name of a discrete, or undefined where it takes them. Fill many asks here and nowhere else. */
-export const discretesRefused = (target: string): string | undefined => noDiscretes(target);
-
 /** The discretes that a way of Fill many leaves out, by name, and why. `like` and `suggest` have no name for one. */
 export function discretesLeft(p: Project, c: Column, device: string, way: string): { names: string[]; why: string } | undefined {
-  const refused = discretesRefused(c.target);
   const none = way === 'like' ? 'A like LRU gives a discrete no name.' : way === 'suggest' ? 'No name is suggested for a discrete.' : undefined;
-  if (!refused && !none) return undefined;
-  const names = discreteRows(p, device).filter((x) => refused || !boundAt(p, c, { row: x, text: '' })).map((x) => x.discrete.name);
-  return names.length ? { names, why: refused ?? `${none} Use A pattern or A pasted column.` } : undefined;
+  if (!none) return undefined;
+  const names = discreteRows(p, device).filter((x) => !boundAt(p, c, { row: x, text: '' })).map((x) => x.discrete.name);
+  return names.length ? { names, why: `${none} Use A pattern or A pasted column.` } : undefined;
 }
 
 /** A row of the preview: one name, for one path, for all paths of a signal that is sent, or for one discrete. */
@@ -95,10 +92,10 @@ const pathSpots = (p: Project, device: string): Spot[] => {
   const all = spotsIn(p);
   return all.get(device) ?? all.set(device, spotsOf(p, device)).get(device)!;
 };
-/** Every path, and after them the discretes where the column takes them. */
-const spots = (p: Project, c: Column, device: string): Named[] => [
+/** Every path, and after them the discretes. */
+const spots = (p: Project, device: string): Named[] => [
   ...pathSpots(p, device),
-  ...(discretesRefused(c.target) ? [] : discreteRows(p, device).map((row): DiscreteSpot => ({ row, text: rowText(row) }))),
+  ...discreteRows(p, device).map((row): DiscreteSpot => ({ row, text: rowText(row) })),
 ];
 
 /** What a path is by, for people: "CAN-A", or "CAN-A at CAN1" where the bus alone does not say it. */
@@ -118,7 +115,7 @@ export function fillPlan(p: Project, c: Column, device: string, source: NameSour
   if (source.from === 'pattern' && patternProblem(source.pattern)) return out;
   const together = oneName && source.from === 'pattern' && !isObserver(p, c.target);
   const groups = new Map<string, Named[]>();
-  for (const x of spots(p, c, device)) {
+  for (const x of spots(p, device)) {
     const key = !x.on ? x.row.key : together && sent(x) ? x.on.signalId : x.on.key;
     const own = groups.get(key);
     if (own) own.push(x); else groups.set(key, [x]);
@@ -138,9 +135,9 @@ export function fillPlan(p: Project, c: Column, device: string, source: NameSour
       else {
         name = nameOf(p, source.column, first);
         if (!name) { out.noneDiscretes += 1; continue; }
-        if (!inDesign(source.column) && bindingsFor(p, source.column, first).length > 1) {
+        if (bindingsFor(p, source.column, first).length > 1) {
           name = '';
-          why = `${source.column.name} has several bindings here, as after a Git merge. Remove all but one.`;
+          why = `${source.column.name} has several ${inDesign(source.column) ? 'variables' : 'bindings'} here, as after a Git merge. Remove all but one.`;
         }
       }
       // A discrete has no type and no unit.
@@ -234,7 +231,8 @@ const called = (x: Planned) => {
 function fillRefused(p: Project, c: Column, device: string, rows: Planned[], share: boolean): Map<string, string> {
   const users = pathUsers(p, c, device);
   const recorder = isObserver(p, c.target);
-  const records = (x: Named): unknown[] => (inDesign(c) && x.on ? [mappingFor(p, x.on)] : bindingsFor(p, c, x));
+  // As `pathUsers` tells them apart: in the design the variable itself.
+  const records = (x: Named): unknown[] => (!inDesign(c) ? bindingsFor(p, c, x) : x.on ? [mappingFor(p, x.on)] : variablesOfDiscrete(p, x.row.device, x.row.discrete.id));
   const chosen = rows.map((x) => ({ x, name: x.path.trim() })).filter((x) => x.name);
   const byName = new Map<string, Planned[]>();
   for (const { x, name } of chosen) {
@@ -252,7 +250,7 @@ function fillRefused(p: Project, c: Column, device: string, rows: Planned[], sha
     const others = byName.get(name)!.filter((y) => y !== x && !(shares && sameSent(y.spots[0], spot)));
     const writes = (y: Planned) => !sent(y.spots[0]) && subjectOf(y.spots[0].row).id === subjectOf(spot.row).id;
     if (invalid) out.set(x.key, invalid);
-    else if (!inDesign(c) && x.spots.some((s) => bindingsFor(p, c, s).length > 1)) out.set(x.key, `${c.name} has several bindings here, as after a Git merge. Remove all but one.`);
+    else if (x.spots.some((s) => (!inDesign(c) || !s.on) && records(s).length > 1)) out.set(x.key, `${c.name} has several ${inDesign(c) ? 'variables' : 'bindings'} here, as after a Git merge. Remove all but one.`);
     else if (others.length) out.set(x.key, `${recorder ? 'A recorder uses a name once. ' : !sent(spot) && others.some(writes) ? 'Two paths cannot write one variable. ' : ''}${name} would also be the name of ${others.slice(0, NAMED).map(called).join(' and ')}${others.length > NAMED ? ` and ${others.length - NAMED} more` : ''}.`);
   }
   // Those that get a new name no longer hold their old one. One that is refused does, which can refuse another in turn.

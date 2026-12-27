@@ -1,9 +1,9 @@
 import { INTEGRATION_KEYS } from './bindings/data';
-import { KIND_WORD, recordName } from './bindings/words';
+import { KIND_WORD, listSaid, recordName } from './bindings/words';
 import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../../storage/names';
 import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptDesign, keptToShow, namesFor, readDesign, withDesign, type AnyDesign } from '../../storage/records';
 import { referenceProblems } from '../../storage/validate';
-import type { Design, Project, Revision } from '../model/types';
+import type { Design, Project, Revision, SymbolList } from '../model/types';
 import { asIs, told } from './changeWords';
 import { designSum, findRevision, heads, newIdentity, nextRevision, rewindTo } from './commits';
 import { applyChanges, changeId, diff, keyOf, partsOfVariable, valueAt, type Change, type Conflict } from './diff';
@@ -105,6 +105,7 @@ function callerOf(of: AnyDesign): (collection: Collection, id: string) => string
   const deviceName = (id: string) => { const x = devices().get(id); return x ? x.name ?? x.id : id; };
   const busName = (ref: string) => buses().get(ref)?.name ?? ref;
   const named = later(() => { const times = new Map<string, number>(); for (const m of d.messages) times.set(m.name, (times.get(m.name) ?? 0) + 1); return times; });
+  const discretes = later(() => new Map(d.discreteLinks.flatMap((l) => l.discretes.map((x) => [x.id, x.name] as const))));
   /** "ADC-1.AirData_Status" where another message has the name, and its ID where nobody publishes it. */
   const messageName = (id: string) => {
     const name = messages().get(id)?.name;
@@ -133,7 +134,7 @@ function callerOf(of: AnyDesign): (collection: Collection, id: string) => string
         const { device, signalId, source: subscription, frame, port } = partsOfVariable(id);
         const source = subscriptions().get(subscription ?? '')?.messageId;
         const from = messages().has(source ?? '') ? own?.messages.find((m) => m.id === source)?.publisher : undefined;
-        return devices().has(device) ? `${signals().get(signalId)?.name ?? signalId} in ${deviceName(device)}${from === undefined ? '' : `, from ${deviceName(from)}`}${frame === undefined ? '' : `, on ${pathName(d, { device, frameId: frame, port })}`}` : undefined;
+        return devices().has(device) ? `${signals().get(signalId)?.name ?? discretes().get(signalId) ?? signalId} in ${deviceName(device)}${from === undefined ? '' : `, from ${deviceName(from)}`}${frame === undefined ? '' : `, on ${pathName(d, { device, frameId: frame, port })}`}` : undefined;
       }
       case 'connectors': { const at = id.indexOf('|'); return devices().has(id.slice(0, at)) ? `${deviceName(id.slice(0, at))} ${id.slice(at + 1)}` : undefined; }
       default: return undefined;
@@ -257,7 +258,9 @@ export function withWords(base: Project, c: Conflict, others: Project[]): ShownC
   const integration = INTEGRATION_KEYS.find((k) => k === kind);
   if (integration && record !== undefined) {
     const name = recordName([base, ...others], integration, record);
-    return { ...plain, said: [{ ...whole, path: [KIND_WORD[integration], name, ...whole.path.slice(2)] }] };
+    const said = { ...whole, path: [KIND_WORD[integration], name, ...whole.path.slice(2)] };
+    const inWords = (x: unknown) => (x && listSaid(x as SymbolList));
+    return { ...plain, said: [integration === 'symbolLists' ? { ...said, base: inWords(c.base), local: inWords(c.local), disk: inWords(c.disk) } : said] };
   }
   if (record === undefined || !(INSTANCE_KEYS as readonly string[]).includes(kind)) return plain;
   const s = keptToShow(base);

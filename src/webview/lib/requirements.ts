@@ -20,6 +20,7 @@ import { once } from './once';
 import { definitionKey } from './sources';
 import { messagesWith, signalById } from './lookup';
 import { scalingOf, signalTrace, type Implementation, type SignalTrace, type SoftwareUse } from './signalCatalogue';
+import { signalVariables } from './discreteVariables';
 
 /**
  * Requirements for one signal, written from the database in the style used
@@ -574,7 +575,7 @@ const PATH_FORMULAS: RequirementFormula[] = [
 ];
 const isOfPath = (f: RequirementFormula) => PATH_FORMULAS.includes(f);
 /** Whether the paths of some signal have variables of their own. */
-const hasPathVariables = once((p: Project) => ({ some: p.mappings.some((m) => m.frameId !== undefined && messagesWith(p, m.signalId).some((x) => variablesAt(p, m.device, m.signalId, [x.id]).each)) }));
+const hasPathVariables = once((p: Project) => ({ some: signalVariables(p).some((m) => m.frameId !== undefined && messagesWith(p, m.signalId).some((x) => variablesAt(p, m.device, m.signalId, [x.id]).each)) }));
 /** The formulas that a project is written from. */
 export const formulasOf = (p: Project): RequirementFormula[] => (hasPathVariables(p).some ? [...REQUIREMENT_FORMULAS, ...PATH_FORMULAS] : REQUIREMENT_FORMULAS);
 
@@ -586,7 +587,7 @@ export const patternOf = (f: RequirementFormula, p: Pick<Project, 'requirementId
 const sourced = (f: RequirementFormula, p: Project): string => inWords(f, p) + (f.byPath && hasPathVariables(p).some ? ` | ${f.byPath}` : '');
 const inWords = (f: RequirementFormula, p: Project): string => (f.bySource && (p.messages.some((m) => namesSource(p, m.id)) || p.mappings.some((m) => m.subscriptionId !== undefined && m.frameId === undefined)) ? `${f.template} | ${f.bySource}` : f.template);
 /** With the unit of a variable only in a project that has one which is not that of the ICD. */
-export const templateOf = (f: RequirementFormula, p: Project): string => (f.unit && p.mappings.some((m) => { const s = signalById(p, m.signalId); return s && ownUnit(s, m); })
+export const templateOf = (f: RequirementFormula, p: Project): string => (f.unit && signalVariables(p).some((m) => { const s = signalById(p, m.signalId); return s && ownUnit(s, m); })
   ? sourced(f, p).replaceAll('of type <type>.', 'of type <type> in <unit>.') : sourced(f, p));
 
 /** What one requirement of this formula is written for. */

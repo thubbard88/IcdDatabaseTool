@@ -483,8 +483,10 @@ export interface Realization {
   unassignedLayout?: Layout;
 }
 
+/** A flight software variable: of a signal, or with `discreteId` of a discrete. lib/discreteVariables.ts tells the two apart. */
 export interface SoftwareMapping {
   device: string;
+  /** Absent beside a `discreteId`, as `type` and `requirement` are. */
   signalId: string;
   variable: string;
   type: string;
@@ -501,6 +503,11 @@ export interface SoftwareMapping {
   port?: string;
   /** In place of `frameId`: it belongs to no path until a person gives it one. */
   unassigned?: true;
+  /**
+   * Discrete.id, in place of the signal and its path: what the software calls a discrete that the LRU sets or reads. It is
+   * true or false, so nothing but `variable` and `simulation` stands beside it.
+   */
+  discreteId?: string;
 }
 
 export interface Discrete {
@@ -765,10 +772,31 @@ export interface Configuration {
   observers?: string[];
 }
 
+/** One name that the software really has. */
+export interface ListedSymbol {
+  name: string;
+  type?: string;
+  /** Absent where the list does not say. */
+  access?: 'read' | 'write' | 'both';
+}
+
+/** The list of names of one endpoint, as it was read from a file. Integration data: no part of the design. */
+export interface SymbolList {
+  /** The ID of the endpoint. */
+  id: string;
+  /** The name of the file, without a folder. */
+  file: string;
+  /** When it was read, in UTC. */
+  read: string;
+  symbols: ListedSymbol[];
+}
+
 export interface Project extends Design {
   /** Integration data, each list by ID and absent while it is empty. Only lib/bindings/edit.ts changes it. */
   targets?: Target[];
   signalBindings?: SignalBinding[];
+  /** The names that the software of an endpoint really has, one list for an endpoint that has one (issue 339). */
+  symbolLists?: SymbolList[];
   configurations?: Configuration[];
   /** The format of integration data that is stored and too new to read. It is then left as it is. Never stored. */
   integrationNewer?: number;

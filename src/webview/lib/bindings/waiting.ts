@@ -4,6 +4,7 @@ import { takesOpen } from '../sources';
 import { BUILT_IN_TARGETS } from './data';
 import { bindingsInUse } from './follow';
 import { pathKey, pathsOfLru, placeOf, placeRecords, type Missing, type SignalPath, type ValuePaths } from './paths';
+import { signalVariables } from '../discreteVariables';
 
 /**
  * Names that wait: nobody has said which path they are for, and their value is there
@@ -41,7 +42,7 @@ function valueOf(p: Project, values: ValuePaths[], x: Name, choices: SignalPath[
 }
 
 export const waitingNames = once((p: Project): Waiting[] => {
-  const [variables, bindings] = [placeRecords(p, p.mappings), placeRecords(p, bindingsInUse(p))];
+  const [variables, bindings] = [placeRecords(p, signalVariables(p)), placeRecords(p, bindingsInUse(p))];
   return [variables, bindings].flatMap(({ on, off }) => {
     return off.flatMap(({ record, place }): Waiting[] => {
       if (place.at === 'gone') return [];

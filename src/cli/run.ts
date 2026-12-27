@@ -6,7 +6,7 @@ import { about, timing, TIMING_CLASSES, validate, VALIDATE_CLASSES } from './ass
 import { diff, DIFF_CLASSES, impact, IMPACT_CLASSES, sides } from './compare';
 import { readOptions } from '../webview/lib/provenance';
 import { connections, CONNECTIONS_CLASSES, EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES, simulation } from './files';
-import { govern } from './govern';
+import { govern, governUpdate } from './govern';
 import { namesExport, namesResolve, NAMES_CLASSES } from './names';
 import { Output } from './output';
 import { open, versionOf, type Opened } from './project';
@@ -157,6 +157,17 @@ export const COMMANDS: Record<string, Command> = {
       return { result: await govern(asked, output, file) };
     },
   },
+  'govern update': {
+    usage: 'govern update [--check] --out <file.sql> [--replace]', what: 'The script with which an administrator brings the protection of a database that has governed projects already up to date',
+    options: { check: flag, out: text, replace: flag }, classes: {}, failOn: [], noFolder: true,
+    run: async (_, v) => {
+      const file = one(v, 'out');
+      if (!file?.trim()) throw new Refusal(EXIT.usage, 'Name the file to write with --out.');
+      const output = new Output(dirname(file), [], v.replace === true);
+      await output.check(basename(file));
+      return { result: await governUpdate(v.check === true, output, file) };
+    },
+  },
   'release verify': {
     usage: 'release verify <release folder> --project <folder> [--baseline <label>]', what: 'Holds exported release files against their manifest and the baseline', options: { project: text, baseline: text }, classes: VERIFY_CLASSES, failOn: ['error'],
     run: async (folder, v) => {
@@ -202,7 +213,7 @@ export async function run(argv: string[]): Promise<Ran> {
   try {
     if (argv.includes('--version')) return { code: EXIT.ok, stdout: `${version}\n`, stderr: '' };
     if (!argv.length || argv.includes('--help')) return { code: argv.length ? EXIT.ok : EXIT.usage, stdout: HELP, stderr: '' };
-    const words = argv[0] === 'release' || argv[0] === 'names' ? 2 : 1;
+    const words = argv[0] === 'release' || argv[0] === 'names' || (argv[0] === 'govern' && argv[1] === 'update') ? 2 : 1;
     const asked = argv.slice(0, words).join(' ');
     const command = Object.hasOwn(COMMANDS, asked) ? COMMANDS[asked] : undefined;
     if (!command) return stop(EXIT.usage, `There is no command "${asked}". There is ${Object.keys(COMMANDS).join(', ')}. See --help.`);

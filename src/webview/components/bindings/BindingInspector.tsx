@@ -2,11 +2,11 @@ import { useId } from 'react';
 import type { Cell } from '../../lib/bindings/cells';
 import { FLIGHT_SOFTWARE, mappingsOf, SIMULATION, type Column } from '../../lib/bindings/columns';
 import { worked } from '../../lib/bindings/bound';
-import { removeNames } from '../../lib/bindings/moveNames';
+import { OtherVariables } from './OtherVariables';
 import { pathWords } from '../../lib/bindings/pathText';
 import { isDiscrete, isNoPath, pathRowText, type GridRow, type PathRow } from '../../lib/bindings/rows';
 import { DiscreteInspector } from './DiscreteInspector';
-import { nameText, targetOf, type Waiting } from '../../lib/bindings/waiting';
+import { targetOf, type Waiting } from '../../lib/bindings/waiting';
 import { Go } from '../../lib/router';
 import { noUnit, ownUnit } from '../../lib/softwareUnit';
 import { messageText, sourceOf } from '../../lib/sources';
@@ -15,7 +15,9 @@ import { Id, KeyValue } from '../ui';
 import { DraftInput } from './DraftInput';
 import { TargetBinding, UNITS } from './TargetBinding';
 import { Editing } from '../readOnly/Editing';
+import { ClosestNames, missingFrom } from '../endpoints/ClosestNames';
 import { boxAt } from './useDrafts';
+import '../endpoints/endpoints.css';
 import { WaitingNames, type ActOnNames } from './WaitingNames';
 import { PathMaker } from './PathMaker';
 
@@ -51,6 +53,7 @@ function SignalInspector({ project: p, row, column, cell, simulationShown, waiti
   const line = own && worked(row.signal, own.bound, row.role, own.kind);
   const boxFor = (of: Column, field: string) => boxAt(row.device, row.key, of.key, field);
   const none = isNoPath(row);
+  const lost = none ? undefined : missingFrom(p, column, row);
   const others = column.key === 'fsw' && !none ? mappingsOf(p, row).slice(1) : [];
   /** What it says of a unit that the signal has not, also beside a name that the cell does not show. */
   const unitless = column.key === 'fsw' && !cell.say ? noUnit(row.signal, row.mapping) : undefined;
@@ -84,6 +87,7 @@ function SignalInspector({ project: p, row, column, cell, simulationShown, waiti
           )}
         </div>
       )}
+      {!none && lost && <ClosestNames key={`${row.key}|${column.key}`} list={lost.list} name={lost.name} of={pathRowText(row)} onTake={(x) => onCommit(row, column, column.fields[0].key, x)} />}
       {!none && unitless && <p className="callout warn" role="status">{unitless}</p>}
       {!none && column.apart && <TargetBinding key={`${row.key}|${column.key}`} project={p} row={row} column={column} onCommit={onCommit} refusalOf={refusalOf} onLeave={onLeave} boxFor={boxFor} />}
       {!none && fields.map((f) => (
@@ -97,18 +101,7 @@ function SignalInspector({ project: p, row, column, cell, simulationShown, waiti
       ))}
       {!column.apart && <datalist id={units}>{UNITS.map((x) => <option key={x} value={x} />)}</datalist>}
       {line && <p className="bd-worked"><span className="mono">{line}</span>, from the units</p>}
-      {others.length > 0 && (
-        <section className="stack" aria-label="Other variables of this path">
-          <h3>Other variables of this path</h3>
-          <p className="muted bd-says">A path has one variable, and a Git merge left more. Remove all but one here.</p>
-          {others.map((m, i) => (
-            <div key={i} className="row">
-              <span className="mono">{nameText(m)}</span>
-              <button type="button" className="btn danger" aria-label={`Remove the variable ${nameText(m)}`} onClick={() => onAct((q) => removeNames(q, [m]), `Removed ${nameText(m)}`, [m])}>Remove</button>
-            </div>
-          ))}
-        </section>
-      )}
+      <OtherVariables of="path" others={others} onAct={onAct} />
       {unassigned('Not assigned in other columns', 'Names of this signal that nobody has said the path of. Say it here.', waiting.filter((x) => !isOwn(x)))}
       <PathOf project={p} row={row} />
     </div>

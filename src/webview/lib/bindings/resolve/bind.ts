@@ -5,6 +5,7 @@ import { placeRecords, type NameRecord, type Place, type SignalPath } from '../p
 import type { Bound, Kind } from './convert';
 import { compare, type Add } from './diagnostics';
 import { calledAt, idOf, pathCell, type Value } from './values';
+import { signalVariables } from '../../discreteVariables';
 
 /**
  * Step 4: the binding of one path. Where a record belongs is worked out in paths.ts, for the variables of the design and
@@ -60,7 +61,7 @@ const nameIn = (target: string, m: SoftwareMapping) => (target === FLIGHT ? m.va
 /** Every name of the design and of the integration data, placed once. */
 export function namesIn(p: Project, bindings: readonly SignalBinding[]): Names {
   const own = placeRecords(p, bindings);
-  const design = placeRecords(p, p.mappings);
+  const design = placeRecords(p, signalVariables(p));
   const loose: Loose[] = [
     ...own.off.map(({ record: b, place }): Loose => ({ target: b.target, record: b.id, name: b.path, lru: b.device, signal: b.signalId, of: b, place, binding: b })),
     ...[FLIGHT, SIMULATION].flatMap((target) => design.off.flatMap(({ record: m, place }): Loose[] => {

@@ -4,9 +4,9 @@ import { constants, readFileSync, readlinkSync, stat } from 'node:fs';
 import { hostname, networkInterfaces } from 'node:os';
 import * as path from 'node:path';
 import type { StoredProject } from './storedProject';
-import { checkFileFormat, checkFormat, conversionOf, early, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Early, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
+import { checkFileFormat, checkFormat, conversionOf, early, formatOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Early, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
 import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE, type Layout } from './layout';
-import { isIntegrationFile } from './integrationFiles';
+import { isIntegrationFile, isSymbolsFile } from './integrationFiles';
 import { askOfMany, MANY, type Entry, type Look } from './manyFiles';
 import { patiently } from './patiently';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
@@ -39,8 +39,20 @@ export const JOURNAL = '.icd-journal.json';
  * 0.0.25 sets aside a journal that names files it does not know, which would leave the save half done, but refuses one
  * with a format above 4 and leaves it for a version that can finish it. The folder has a format 5 of its own since then,
  * which is another thing: what a folder is in is asked of its project.json alone, never of a journal.
+ *
+ * A journal has the highest number that any of its files asks for:
+ *
+ * | What is in it | Number | Who refuses it |
+ * |---|---|---|
+ * | only files of the design | that of the folder, 5 or 6 | 6: versions up to 0.0.30, as they do the folder |
+ * | also files of integration data | 5, or 6 in a folder in format 6 | 5: versions up to 0.0.25 |
+ * | also a list of names | 6 | versions up to 0.0.30 |
+ *
+ * So a 6 has two reasons and one meaning: a version that does not know all of it leaves it alone.
  */
 export const JOURNAL_OF_INTEGRATION = 5;
+/** The same with a list of names in it: versions up to 0.0.30 do not know those files, take a 5, and would set the journal aside. */
+export const JOURNAL_OF_SYMBOLS = 6;
 /** Saves take milliseconds; a lock this old was left by a program that stopped. */
 const STALE_MS = 30_000;
 /** How soon a folder that another program held is tried again. */
@@ -363,7 +375,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     } catch {
       return; // Not a record of anything; `recover` sets it aside.
     }
-    const ofIntegration = held?.format === JOURNAL_OF_INTEGRATION && Object.keys(held.files ?? {}).some(isIntegrationFile);
+    const ofIntegration = (held?.format === JOURNAL_OF_INTEGRATION || held?.format === JOURNAL_OF_SYMBOLS) && Object.keys(held.files ?? {}).some(isIntegrationFile);
     if (held?.format !== undefined && !ofIntegration) checkFormat(held.format, `${JOURNAL} at format`, newest);
     const project = held?.files?.[PROJECT_FILE];
     for (const version of [project?.before, project?.after]) if (typeof version === 'string') checkFileFormat(PROJECT_FILE, version, newest);
@@ -597,9 +609,9 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     }
   }
 
-  async conversion(): Promise<string | undefined> {
+  async conversion(project?: StoredProject): Promise<string | undefined> {
     const text = await this.text(PROJECT_FILE);
-    return text === undefined ? undefined : conversionOf(text, this.layout);
+    return text === undefined ? undefined : conversionOf(text, this.layout, project);
   }
 
   /** Saves run one after another, in the order they were asked for. */
@@ -640,7 +652,8 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       const lost = disk && fixedProblem(disk, target, this.layout);
       if (lost) throw new Error(lost);
       const changed = [...new Set([...Object.keys(target), ...Object.keys(disk ?? {})])].filter((name) => disk?.[name] !== target[name]);
-      const format = changed.some(isIntegrationFile) ? Math.max(this.layout.format, JOURNAL_OF_INTEGRATION) : this.layout.format;
+      const own = formatOf(target) ?? this.layout.format;
+      const format = changed.some(isIntegrationFile) ? Math.max(own, changed.some(isSymbolsFile) ? JOURNAL_OF_SYMBOLS : JOURNAL_OF_INTEGRATION) : own;
       const journal: Journal = { format, direction: 'forward', files: Object.fromEntries(changed.map((name) => [name, { before: disk?.[name] ?? null, after: target[name] ?? null }])) };
       await replaceFile(this.at(JOURNAL), JSON.stringify(journal));
       let writing = 'The folder';

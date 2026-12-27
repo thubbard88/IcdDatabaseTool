@@ -1,6 +1,6 @@
 import type { Target } from '../../../model/types';
 import type { Source } from '../../simulation/file';
-import type { Delivery, Diagnostic, DiscreteConnection, External, Frame, Line, Lru, Observation, Read, Variable } from '../resolve';
+import type { Code, Delivery, Diagnostic, DiscreteConnection, External, Frame, Line, Lru, Observation, Read, Variable } from '../resolve';
 
 /**
  * The connection plan: what one configuration connects, for an adapter. docs/connections.md says what each part means,
@@ -24,6 +24,15 @@ export type PlanRead = Omit<Read, 'toIcd' | 'basis'> & { toIcd: PlanLine };
 export type PlanObservation = Omit<Observation, 'fromIcd' | 'basis' | 'reads'> & { fromIcd?: PlanLine; reads?: PlanRead };
 export type PlanTarget = Pick<Target, 'id' | 'key' | 'name' | 'kind' | 'names'>;
 
+/** Whether the names of one endpoint were held against a list of the names that its software has. */
+export interface PlanSymbols {
+  target: string;
+  checked: boolean;
+  /** Of one that was checked: the list, and what it found. The sentences are in `diagnostics`. */
+  list?: { file: string; read: string; names: number };
+  wrong?: { code: Code; record: string; lru: string; name: string }[];
+}
+
 export interface ConnectionPlan {
   format: typeof FORMAT;
   formatVersion: typeof FORMAT_VERSION | typeof FORMAT_VERSION_DISCRETES;
@@ -36,7 +45,10 @@ export interface ConnectionPlan {
   configuration: { id: string; name: string };
   ready: boolean;
   observersReady: boolean;
+  /** Always this. What was held against a list of names is in `symbolLists`, a new field, so that a reader of this one goes on. */
   symbols: 'not checked';
+  /** Of each endpoint that the configuration runs or records with. Absent where none of them has a list of names. */
+  symbolLists?: PlanSymbols[];
   lrus: (Lru & { name: string })[];
   targets: PlanTarget[];
   variables: PlanVariable[];

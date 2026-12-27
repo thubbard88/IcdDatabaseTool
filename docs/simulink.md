@@ -63,7 +63,7 @@ A message is left out when its C header would leave it out, and also when:
 - a type is not known, a field has more bits than its raw type, or the range does not fit the type;
 - the layout and the signal give different units.
 
-The file then starts with **INCOMPLETE. NOT FOR INTEGRATION** and the reasons, `icd.meta.ready` is false, and adding it to a workspace or dictionary gives a warning. Discrete links have no messages and are not exported.
+The file then starts with **INCOMPLETE. NOT FOR INTEGRATION** and the reasons, `icd.meta.ready` is false, and adding it to a workspace or dictionary gives a warning. Discrete links have no messages and are not exported. The file of an LRU names in a comment the software variables of its discretes that it leaves out.
 
 ## Check it in your MATLAB
 

@@ -1,8 +1,10 @@
 import type { Project, SoftwareMapping } from '../model/types';
 import { deviceMessages } from './coverage';
 import { csvRows, toCsv } from './csv';
-import { allTargets, BUILT_IN_TARGETS, noDiscretes } from './bindings/data';
-import { discreteEnds } from './bindings/discretes';
+import { allTargets, BUILT_IN_TARGETS } from './bindings/data';
+import { discreteRows } from './bindings/discretes';
+import { NOTHING_ELSE } from './bindings/edit';
+import { variablesOfDiscrete, withDiscreteName } from './discreteVariables';
 import { FIELDS, withoutEmpty, type MappingField } from './bindings/ofSource';
 import { pathsOfLru, placeOf, type SignalPath, type ValuePaths } from './bindings/paths';
 import { pathText } from './bindings/pathText';
@@ -190,6 +192,8 @@ export function readMappings(p: Project, device: string, text: string, only?: st
   const writes: VariableWrite[] = [];
   const written = new Set<string>();
   let waiting = 0;
+  /** With the names of discretes in it. */
+  let base = p;
   const nameOf = (id: string) => allTargets(p).find((x) => x.id === id)!.name!;
   for (const { row, signalId, named, given } of rows) {
     const no = (why: string) => refused.push({ row, why });
@@ -197,9 +201,21 @@ export function readMappings(p: Project, device: string, text: string, only?: st
     const all = valuesOf.get(signalId) ?? [];
     const mine = p.mappings.filter((m) => m.device === device && m.signalId === signalId);
     const says = Object.values(given).some((x) => x);
-    // No variable of a discrete can be stored: a value for one says why, and an empty row is nothing.
-    if (discreteEnds(p).has(signalId)) {
-      if (says) no(noDiscretes(BUILT_IN_TARGETS[given.variable || !given.simulation ? 0 : 1].id)!);
+    const discrete = discreteRows(p, device).find((r) => r.discrete.id === signalId);
+    if (discrete) {
+      if (given.type?.trim() || given.requirement?.trim()) { no(NOTHING_ELSE); continue; }
+      const several = variablesOfDiscrete(p, device, signalId).length;
+      if (several > 1) { no(`${device} has ${several} variables for this discrete, as after a Git merge. Remove all but one.`); continue; }
+      applied++;
+      const change = Object.fromEntries((['variable', 'simulation'] as const).flatMap((f) => (given[f] === undefined ? [] : [[f, given[f]]])));
+      const next = withDiscreteName(base, device, signalId, change);
+      if (next === base) continue;
+      base = next;
+      const now = variablesOfDiscrete(next, device, signalId)[0];
+      for (const [t, f] of [[FSW.id, 'variable'], [SIM.id, 'simulation']] as const) {
+        const [was, is] = [discrete.mapping?.[f] ?? '', now?.[f] ?? ''];
+        if (was !== is) changes.push({ row, lru: device, signalId, where: discrete.where, target: nameOf(t), fields: [{ field: f, was, now: is }] });
+      }
       continue;
     }
     if (!all.length && (mine.length || !says || !signalById(p, signalId))) { no(signalId ? `${device} neither sends nor receives ${signalId}.` : 'No signal_id.'); continue; }
@@ -240,7 +256,7 @@ export function readMappings(p: Project, device: string, text: string, only?: st
       if (mine.length) changes.push({ row, lru: device, signalId, source: named || undefined, where: pathText(p, path), target: nameOf(t), fields: mine.map((f) => ({ field: f, was: had?.[f] ?? '', now: given[f]! })) });
     }
   }
-  return { mappings: withVariables(p, writes).mappings, applied, skipped: refused.length, refused, changes, ...(waiting || left ? { note: [left, waiting && notAssignedNote(waiting)].filter(Boolean).join(' ') } : {}) };
+  return { mappings: withVariables(base, writes).mappings, applied, skipped: refused.length, refused, changes, ...(waiting || left ? { note: [left, waiting && notAssignedNote(waiting)].filter(Boolean).join(' ') } : {}) };
 }
 
 /** Who sends what a subscription brings. */

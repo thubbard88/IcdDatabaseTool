@@ -1,4 +1,4 @@
-import type { Message, Project } from '../../model/types';
+import type { Message, Project, SignalBinding, SymbolList } from '../../model/types';
 import { once } from '../once';
 import { list, plural } from '../routing';
 import { valueOf } from './bound';
@@ -7,6 +7,7 @@ import type { Column } from './columns';
 import { countUnits, haveText, type EndpointCount, type Tally } from './counts';
 import { BUILT_IN_TARGETS } from './data';
 import { isObserver } from './edit';
+import { judge, symbolListOf } from './symbols';
 import type { Code, Resolved } from './resolve';
 import { convert } from './resolve/convert';
 import { idOf, keyOf } from './resolve/values';
@@ -49,7 +50,7 @@ export function endpointRows(p: Project, column: Column): EndpointRow[] {
 }
 
 /** What a row can be listed for. The last three are asked for from Status. */
-export type Show = 'all' | 'named' | 'open' | 'warning' | 'twice' | 'type' | 'waits';
+export type Show = 'all' | 'named' | 'open' | 'warning' | 'twice' | 'type' | 'waits' | 'list';
 export type Facts = ReadonlySet<Show>;
 
 /** One name for two values: written twice, both read and written, or two channels of a recorder. */
@@ -84,7 +85,8 @@ export function findIn(p: Project, column: Column, rows: EndpointRow[], cellOf: 
     return (said.get(keyOf(v.device, v.signalId, v.subscriptionId)) ?? []).filter((d) => isOf(d, row)).map((d) => d.code);
   };
   const facts = new Map<string, Facts>();
-  const counts: Record<Show, number> = { all: 0, named: 0, open: 0, warning: 0, twice: 0, type: 0, waits: 0 };
+  const names = symbolListOf(p, target);
+  const counts: Record<Show, number> = { all: 0, named: 0, open: 0, warning: 0, twice: 0, type: 0, waits: 0, list: 0 };
   for (const { row } of rows) {
     const own = new Set<Show>(['all']);
     if (waitingAt(p, row.rows[0].value).some((x) => isNameOf(x.record, target))) own.add('waits');
@@ -94,6 +96,7 @@ export function findIn(p: Project, column: Column, rows: EndpointRow[], cellOf: 
       if (cell.state === 'needed') own.add('open');
       if (cell.state === 'problem') own.add('warning');
       if (!cell.path) continue;
+      if (names && !isNoPath(x) && against(p, column, names, x).length) own.add('list');
       const codes = codesOf(x);
       if (codes.some((c) => TWICE.includes(c))) own.add('twice');
       // The same function as the resolver asks, so that an LRU which no configuration runs as this endpoint is looked at too.
@@ -104,6 +107,44 @@ export function findIn(p: Project, column: Column, rows: EndpointRow[], cellOf: 
     for (const k of own) counts[k] += 1;
   }
   return { facts, counts, looked: records || !!resolved?.lrus.some((x) => x.target === target) };
+}
+
+/* ---------- The list of names ---------- */
+
+/** What a list of names says against the name of one row, as its cell and the resolver say it. */
+function against(p: Project, column: Column, list: SymbolList, row: GridRow) {
+  const bound = column.bound(p, row)?.bound;
+  if (!bound) return [];
+  const recorder = isObserver(p, column.target);
+  const earlier = recorder ? (bound as Partial<SignalBinding>).alternates ?? [] : [];
+  return judge(list, [bound.path, ...earlier], bound.type, !recorder && row.role === 'Receives');
+}
+
+/** How the variables of an endpoint stand against a list, counted as counts.ts counts them: for the preview of one. */
+export function listStanding(p: Project, column: Column, list: SymbolList) {
+  const out = { variables: 0, found: 0, missing: 0, readOnly: 0, type: 0 };
+  for (const { row } of endpointRows(p, column)) {
+    const [first] = row.rows;
+    if (isNoPath(first)) continue;
+    // A signal that is sent is one with all its paths, and each path that is received is its own.
+    for (const unit of first.role === 'Sends' ? [row.rows] : row.rows.map((x) => [x])) {
+      const byName = new Map<string, Set<string>>();
+      for (const x of unit) {
+        const name = column.read(p, x, column.fields[0].key);
+        if (!name) continue;
+        const codes = byName.get(name) ?? new Set<string>();
+        for (const y of against(p, column, list, x)) codes.add(y.code);
+        byName.set(name, codes);
+      }
+      for (const codes of byName.values()) {
+        out.variables += 1;
+        if (codes.has('name-not-listed')) out.missing += 1; else out.found += 1;
+        if (codes.has('name-read-only')) out.readOnly += 1;
+        if (codes.has('name-type-differs')) out.type += 1;
+      }
+    }
+  }
+  return out;
 }
 
 /* ---------- Groups ---------- */

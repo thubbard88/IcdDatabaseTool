@@ -1,10 +1,12 @@
-import type { Configuration, Device, Project, SignalBinding, Target } from '../../../model/types';
+import type { Configuration, Device, Project, SignalBinding, SymbolList, Target } from '../../../model/types';
 import { deviceById } from '../../lookup';
 import { joins } from '../../ports';
-import { noDiscretes } from '../data';
+import { isBuiltIn } from '../data';
 import { discreteEnds, discreteGone, type DiscreteEnds, type DiscreteGone } from '../discretes';
+import { judge } from '../symbols';
 import type { Use } from './collisions';
 import { compare, type Add } from './diagnostics';
+import { namesOf } from './observers';
 import { busId } from './routes';
 import type { Code, DiscreteConnection, Lru } from './types';
 import { idOf } from './values';
@@ -16,12 +18,13 @@ import { idOf } from './values';
 
 interface Discretes {
   p: Project;
-  /** Those that are for a discrete. */
+  /** Those that are for a discrete, and the names of the design in the same form. */
   bindings: readonly SignalBinding[];
   configuration: Configuration;
   targets: Target[];
   lrus: Map<string, Lru>;
   software: Map<string, Target>;
+  symbolLists: readonly SymbolList[];
   /** Names that are written or read, for the collisions. */
   uses: Use[];
   add: Add;
@@ -57,12 +60,6 @@ export function connectDiscretes(o: Discretes): DiscreteConnection[] {
       if (!t) continue;
       const cell = { lru, discrete: id, target: t.id };
       const what = `${device.id} ${access === 'read' ? 'sets' : 'reads'} ${ends.discrete.name} on ${ends.link}`;
-      const not = noDiscretes(t.id);
-      if (not) {
-        made.unnamed.push({ lru, target: t.id, reason: 'not-stored' });
-        add({ code: 'discrete-not-stored', level: 'warning', record: id, ...cell, message: `${what} as ${t.name}. ${not} So the connection is not complete.` });
-        continue;
-      }
       const all = namesAt(t.id, lru, id);
       const [b] = all;
       if (!b) {
@@ -72,7 +69,7 @@ export function connectDiscretes(o: Discretes): DiscreteConnection[] {
       }
       if (all.length > 1) {
         sound = false;
-        add({ code: 'duplicate-binding', level: 'error', record: all[1].id, ...cell, message: `${what}, and ${t.name} has ${all.length} bindings for it: ${all.map((x) => x.path).join(' and ')}. Remove all but one.` });
+        add({ code: 'duplicate-binding', level: 'error', record: all[1].id, ...cell, message: `${what}, and ${t.name} has ${all.length} names for it: ${all.map((x) => x.path).join(' and ')}. Remove all but one.` });
       }
       if (!b.path.trim()) {
         add({ code: 'path-empty', level: 'error', record: b.id, ...cell, message: `${what}, and ${t.name} has a binding without a name. Enter what the endpoint calls it.` });
@@ -93,9 +90,10 @@ export function connectDiscretes(o: Discretes): DiscreteConnection[] {
 }
 
 /** What each recorder takes of one discrete: the wire, or the variable of the software at its end. */
-function observe({ p, lrus, add }: Discretes, ends: DiscreteEnds, made: DiscreteConnection, recorders: Target[], namesAt: (target: string, lru: string, discrete: string) => SignalBinding[]): void {
+function observe({ p, lrus, symbolLists, add }: Discretes, ends: DiscreteEnds, made: DiscreteConnection, recorders: Target[], namesAt: (target: string, lru: string, discrete: string) => SignalBinding[]): void {
   const id = ends.discrete.id;
   for (const t of recorders) {
+    const own = symbolLists.find((x) => x.id === t.id);
     for (const lru of [made.from, made.to]) {
       const all = namesAt(t.id, lru, id);
       const [b] = all;
@@ -105,6 +103,8 @@ function observe({ p, lrus, add }: Discretes, ends: DiscreteEnds, made: Discrete
       const say = (code: Code, level: 'error' | 'warning' | 'not-checked', text: string) => add({ code, level, record: b.id, lru, discrete: id, target: t.id, observer: true, message: `${what} ${text}` });
       const cannot = (code: Code, text: string) => say(code, b.optional ? 'warning' : 'error', text);
       if (all.length > 1) say('duplicate-binding', 'error', `has ${all.length} bindings. Remove all but one.`);
+      // As for a signal: a recorder only reads, and one of its names in the list is enough.
+      if (own) for (const x of judge(own, namesOf(b), undefined, false)) add({ code: x.code, level: 'warning', record: b.id, lru, discrete: id, target: t.id, observer: true, name: b.path, message: `${what} ${x.text}` });
       const point = b.point ?? 'wire';
       const reads = point === 'variable' ? made.variables.find((v) => v.lru === lru)?.id : undefined;
       if (lrus.get(lru)!.runs === 'off') { cannot('observer-no-source', `has nothing to record: ${device} is off.`); continue; }
@@ -138,7 +138,7 @@ export function discretesAside({ p, bindings, targets, recording, add }: { p: Pr
     if (!t) add({ code: 'target-gone', level: 'warning', ...cell, message: `${who}, ${b.path}: the binding is for ${b.target}, an endpoint that is not there. Restore the endpoint, or remove the binding.` });
     else if (reason) {
       const observed = recording.has(t.id) ? { level: b.optional ? 'warning' as const : 'error' as const, observer: true as const } : { level: 'warning' as const };
-      add({ code: 'set-aside', ...observed, ...cell, reason, message: `${who}, ${b.path}: the ${t.name} binding is set aside, because ${WHY[reason]}. Move it to another discrete, or remove it.` });
+      add({ code: 'set-aside', ...observed, ...cell, reason, message: `${who}, ${b.path}: the ${t.name} ${isBuiltIn(t.id) ? 'variable' : 'binding'} is set aside, because ${WHY[reason]}. Move it to another discrete, or remove it.` });
     }
   }
 }

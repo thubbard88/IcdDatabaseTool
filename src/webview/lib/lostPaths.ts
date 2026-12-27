@@ -10,6 +10,7 @@ import { once } from './once';
 import { endpointsOf, listenersOn } from './ports';
 import { withBusTypes } from './protocols';
 import { subscriptionOf } from './sources';
+import { signalVariables } from './discreteVariables';
 
 /**
  * Paths by which a receiver was to get a message and does not, while another path still brings it (issue 360). Routing
@@ -58,7 +59,7 @@ function namesGone(p: Project): Map<string, Map<Realization, Gone[]>> {
   // In stored form, with IDs for names, paths cannot be listed.
   if (p.devices.some((d) => d.name !== undefined)) return out;
   const gone = [
-    ...placeRecords(p, p.mappings).off.map(({ record: m, place }) => ({ record: m as NameRecord, place, name: m.variable?.trim() || m.simulation?.trim() })),
+    ...placeRecords(p, signalVariables(p)).off.map(({ record: m, place }) => ({ record: m as NameRecord, place, name: m.variable?.trim() || m.simulation?.trim() })),
     ...placeRecords(p, bindingsInUse(p)).off.map(({ record: b, place }) => ({ record: b as NameRecord, place, name: b.path?.trim() })),
   ].filter((x) => x.place.at === 'gone' && x.name && x.record.subscriptionId !== undefined && x.record.port !== undefined);
   if (!gone.length) return out;

@@ -12,6 +12,7 @@ import { pathByKey, pathKey, pathsOfLru, placeOf, placeRecords, type NameRecord,
 import { carriersOf } from './resolve/routes';
 import { keyOf as valueKey, valuesOfDevice } from './resolve/values';
 import type { ValueRow } from './rows';
+import { ofDiscrete, signalVariables } from '../discreteVariables';
 
 /**
  * Names beside edits of the design (docs/design/signal-bindings.md, sections 4 and 11): signal bindings, and the variables
@@ -192,7 +193,10 @@ const discreteNamesInUse = (p: Project): SignalBinding[] => {
   return discreteNames(p).filter((b) => shown.has(b.target));
 };
 /** The same for the variables of flight software. */
-export const variablesAside = once((p: Project): Aside<SoftwareMapping>[] => asideAmong(p, p.mappings));
+export const variablesAside = once((p: Project): Aside<SoftwareMapping>[] => [...asideAmong(p, signalVariables(p)), ...p.mappings.filter(ofDiscrete).flatMap((binding): Aside<SoftwareMapping>[] => {
+  const reason = discreteGone(p, binding);
+  return reason ? [{ binding, reason, to: [], occupied: [] }] : [];
+})]);
 
 /** Those for a target that is not there, which only a merge leaves behind. They can only be removed. */
 export const untargeted = once((p: Project): Aside[] => {
@@ -260,7 +264,7 @@ const placesAmong = (p: Project, all: readonly NameRecord[]) => {
   ]);
 };
 const placesOfBindings = once((p: Project) => placesAmong(p, bindingsInUse(p)));
-const placesOfVariables = once((p: Project) => placesAmong(p, p.mappings));
+const placesOfVariables = once((p: Project) => placesAmong(p, signalVariables(p)));
 const placeIn = (p: Project, r: NameRecord): Place => (r.target === undefined ? placesOfVariables : placesOfBindings)(p).get(r) ?? placeOf(p, r);
 
 /** Whether a name has its path no longer. `now` is the same record after the edit. */
@@ -308,11 +312,19 @@ function changedOfTargets(before: Project, after: Project): Omit<ChangedNames, '
 function changedVariables(before: Project, after: Project): Lost<SoftwareMapping>[] {
   if (before === after) return [];
   let written: Project | undefined;
-  return variablePairs(before, after).flatMap(([m, at, moved]) => {
+  const discretes = lostDiscretes(before, after);
+  return [...variablePairs(before, after).flatMap(([m, at, moved]) => {
     // One without a path that went to another LRU has its old path written into it, as the edit itself does.
     const now = moved && after.mappings[at].frameId === undefined ? (written ??= fixPaths(after, before)).mappings[at] : after.mappings[at];
     return lostBy(before, after, m, now) ?? [];
-  });
+  }), ...discretes];
+}
+/** The variables of discretes that were on a row, and are on none now. */
+function lostDiscretes(before: Project, after: Project): Lost<SoftwareMapping>[] {
+  const aside = variablesAside(after).filter((x) => ofDiscrete(x.binding));
+  if (!aside.length) return [];
+  const was = new Set(before.mappings.filter((m) => ofDiscrete(m) && !discreteGone(before, m)).map((m) => `${deviceById(before, m.device)?.uid ?? m.device}|${m.discreteId}`));
+  return aside.flatMap(({ binding: m }) => (was.has(`${deviceById(after, m.device)?.uid ?? m.device}|${m.discreteId}`) ? [{ record: m, to: [] }] : []));
 }
 
 /**
@@ -338,12 +350,12 @@ function variablePairs(before: Project, after: Project): [SoftwareMapping, numbe
   ];
   const out: [SoftwareMapping, number, boolean][] = [];
   const used = new Set<number>();
-  let left = before.mappings;
+  let left = signalVariables(before);
   for (const [was, is] of ways) {
     if (!left.length) break;
     const free = new Map<string, number[]>();
     after.mappings.forEach((m, i) => {
-      const says = used.has(i) ? undefined : is(m);
+      const says = used.has(i) || ofDiscrete(m) ? undefined : is(m);
       if (!says) return;
       const key = JSON.stringify([lru(after, m, had), ...says]);
       const same = free.get(key);

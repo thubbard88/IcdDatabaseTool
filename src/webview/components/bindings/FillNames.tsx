@@ -1,7 +1,7 @@
 import { memo, useCallback, useDeferredValue, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import { columnsOf } from '../../lib/bindings/columns';
 import { conversionText, inDesign, spotsOf } from '../../lib/bindings/fill';
-import { byText, discretesRefused, filled, fillResult, wordToAdd, type Choices, type Edits, type NameSource, type Planned } from '../../lib/bindings/fillMany';
+import { byText, filled, fillResult, wordToAdd, type Choices, type Edits, type NameSource, type Planned } from '../../lib/bindings/fillMany';
 import { DEFAULT_PATTERN, patternProblem, PLACEHOLDERS } from '../../lib/bindings/namePattern';
 import { discreteRows } from '../../lib/bindings/discretes';
 import { isObserver } from '../../lib/bindings/edit';
@@ -41,7 +41,7 @@ export function FillNames({ column, device, from, listed, onDone }: FillOf & { f
   useUnapplied(FILLING, 'Fill many', pasted.trim() !== '' || Object.values(edits).some((x) => Object.keys(x).length > 0));
 
   const paths = useMemo(() => spotsOf(project, device).map((x) => x.on), [project, device]);
-  const discretes = useMemo(() => (discretesRefused(column.target) ? [] : discreteRows(project, device)), [project, column, device]);
+  const discretes = useMemo(() => discreteRows(project, device), [project, device]);
   const receivesOnly = !paths.some((x) => x.subscriptionId === undefined);
   const recorder = isObserver(project, column.target);
   const total = paths.length + discretes.length;

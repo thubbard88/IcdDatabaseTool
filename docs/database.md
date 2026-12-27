@@ -133,6 +133,21 @@ After the right is given, run **Connect to Database** again and choose the proje
 
 An approval, a release or a right that somebody gives while you edit does not disturb your edits, and a commit at the same moment goes through. The commit ends the approvals, as every commit does.
 
+### Bring the protection up to date
+
+The rules that the server holds a governed project to have a form of their own. A later version of ICD Workbench can need a newer one: form 2 takes [flight software variables of discretes](#flight-software-variables-of-discretes) and [lists of names](data-format.md#integrationsymbols) of software endpoints. Nothing is brought up to date by itself. The administrator does it, once for the database:
+
+```sh
+icd-workbench govern update --check --out try.sql
+psql -X -v ON_ERROR_STOP=1 -h <server> -U <administrator> -d icd -f try.sql
+```
+
+Then the same without `--check`. It changes no record, right, rule or approval, and each governed project gets an event for it.
+
+**Projects may stay open.** The script waits for saves that are under way, and whoever saves while it runs waits for a moment. Ask everybody to save first all the same: a window with version 0.0.30 then says that the project is governed by newer rules, and unsaved edits in it come back only after the update. When the script stops for any reason, nothing of it is kept, and it can be run again. A second run says that all is up to date, and a form that ICD Workbench never made is refused.
+
+**Afterwards version 0.0.30 no longer opens the governed projects of this database**, so everybody who works on them updates first. Until it is done, all other work in a governed project goes on as before.
+
 ## Copy a project in and out
 
 Run **ICD Workbench: Copy Project** from the command palette, or from the **...** menu of the side bar. It copies the project that is open to a folder or to a database, with all commits, baselines, decisions and approvals, and with its software endpoints, signal bindings and configurations.
@@ -180,7 +195,7 @@ Everything is in the schema `icd_workbench`. Each collection has a table with on
 | `software_mappings`, `sampling_methods` | Software variables, and the project's own sampling methods |
 | `history`, `baselines`, `dispositions`, `approval_records` | Commits, releases, accepted warnings, approvals |
 | `last_changed` | Who last changed each record, and when. `record` is the collection and the key, such as `signals/ICD-SIG-0611` |
-| `integration_records` | Software endpoints, signal bindings and configurations, one row for each: `kind` is `target`, `signalBinding` or `configuration`, `id` is its ID and `data` the record. A row of kind `format` says which form they are in: 1, or 2 from the first signal binding with a physical path on, as in [a folder](data-format.md#integrationintegrationjson). They are no part of a commit or baseline. The table is there once something was stored in it, or the tables were updated |
+| `integration_records` | Software endpoints, signal bindings, configurations and lists of names, one row for each: `kind` is `target`, `signalBinding`, `configuration` or `symbolList`, `id` is its ID and `data` the record. A row of kind `format` says which form they are in: 1, 2 from the first signal binding with a physical path on, or 3 while an endpoint has a list of names (here it goes back when the last list is removed), as in [a folder](data-format.md#integrationintegrationjson). They are no part of a commit or baseline. A governed project takes a list of names once its [protection is of form 2](#bring-the-protection-up-to-date), as versions from 0.0.31 set it up. Whoever may edit the project may change it, it ends no approval, and it can have 20,000,000 characters as it is stored, some 200,000 names The table is there once something was stored in it, or the tables were updated |
 | `project_parts` | What is left, one value per row: labels, the design as last committed, and others |
 | `meta` | The form of the tables |
 
@@ -238,6 +253,14 @@ A flight software variable can have a [`unit`](data-format.md#software-mapping).
 - The first save of a project in which a variable, a commit or a release has such a unit, path or mark asks first. On **Convert and save** the number of this one project goes from 4 to 5, and versions 0.0.28 and earlier refuse it from then on, and leave it alone. On no, nothing is written.
 - A project without any of these stays at 4, and older versions go on opening it, as far as the tables let them.
 - The number does not go back when it is taken out again, as a commit or a release may hold it.
+
+### Flight software variables of discretes
+
+A flight software variable can be one of a [discrete](data-format.md#software-mapping). The tables do not change for it: in `software_mappings` its `signal_id`, `type` and `requirement` are null, and the discrete is `data ->> 'discreteId'`. Queries of your own that join on `signal_id` leave it out.
+
+- The first save of a project with one asks first. On **Convert and save** the number of this one project goes to 6, and versions 0.0.30 and earlier refuse it from then on, and leave it alone. On no, nothing is written. Every other project stays at its number.
+- The number does not go back.
+- In a governed project the server has to take such a variable too. A database that was set up for governed projects by version 0.0.30 refuses it: nothing is written, and the message asks for the administrator, who [brings the protection up to date](#bring-the-protection-up-to-date).
 
 ### Format 4
 

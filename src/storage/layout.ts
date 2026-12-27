@@ -2,6 +2,7 @@ import { DESIGN_KEYS, RECORD_KEYS } from './validate';
 import { RECORDS } from './instanceFiles';
 import { INTEGRATION } from './integrationFiles';
 import { PEOPLE_FILE } from './peopleFile';
+import { holdsDiscretes } from './newerForms';
 import { BASELINES, HISTORY } from './recordFiles';
 import { REMOVED, REMOVED_4 } from './removedFiles';
 import { SOFTWARE } from './softwareFiles';
@@ -77,6 +78,8 @@ export const prefixOf = (p: Place) => (p.committed ? 'committed/' : '');
 export interface Layout {
   format: number;
   places: readonly Place[];
+  /** The form before, with the same files, in which a folder stays that holds nothing of what came with this one. */
+  before?: { format: number; unless(project: object): boolean };
 }
 
 export const PROJECT_FILE = 'project.json';
@@ -119,10 +122,16 @@ const INSTANCES: Layout = { format: 4, places: [...SHARED, ...committedPlaces(SH
 const EACH_LRU: Place[] = [...SHARED.filter((p) => !isFile(p) || p.file !== 'software.json'), SOFTWARE];
 const SOFTWARE_APART: Layout = { format: 5, places: [...EACH_LRU, ...committedPlaces(EACH_LRU), REMOVED, HISTORY, BASELINES, INTEGRATION, PEOPLE] };
 
-/** The form that is written. */
-export const LAYOUT = SOFTWARE_APART;
+/** The same files, with the variables of discretes among those of signals (#338). Only a folder that holds one is in this form. */
+const DISCRETES_NAMED: Layout = { ...SOFTWARE_APART, format: 6, before: { format: SOFTWARE_APART.format, unless: holdsDiscretes } };
+
+/** The newest form. */
+export const LAYOUT = DISCRETES_NAMED;
 /** Every form that is read, the latest first. */
-const FORMS = [SOFTWARE_APART, INSTANCES, SPLIT, TOGETHER];
+const FORMS = [DISCRETES_NAMED, SOFTWARE_APART, INSTANCES, SPLIT, TOGETHER];
+/** The number a folder gets when this project is saved into it. `from` is the one it has: it never goes back, as what needed the newer one may still be asked for. */
+export const formatFor = (project: object, layout: Layout, from = 0): number =>
+  (layout.before && from < layout.format && !layout.before.unless(project) ? layout.before.format : layout.format);
 /** One of them, by its version. A folder is read in the form it has and written in the newest, however many lie between. */
 export const layoutOf = (version: number, newest: Layout = LAYOUT): Layout => (version >= newest.format ? newest : FORMS.find((x) => version >= x.format) ?? TOGETHER);
 /** All of them, to know every file that is or was the workbench's own. */

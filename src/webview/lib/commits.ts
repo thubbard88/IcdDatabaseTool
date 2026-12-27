@@ -1,4 +1,5 @@
-import { INTEGRATION_KEYS, integrationChecksum, listsOf, tidied } from './bindings/data';
+import { allTargets, INTEGRATION_KEYS, integrationChecksum, listsOf, tidied } from './bindings/data';
+import { recordName } from './bindings/words';
 import { withFreeCodes } from '../../storage/requirementCodes';
 import { designOf } from '../../storage/migrate';
 import { toInstances, toMessages } from '../../model/instances';
@@ -16,6 +17,7 @@ import { newIdFor } from './instances/present';
 import type { InstanceDesign, NewId, Note } from './instances/types';
 import { withFreeIds } from './newIds';
 import { withFreeParts } from './newParts';
+import { list } from './routing';
 import { checksum, type Written } from './sha256';
 
 /**
@@ -443,10 +445,20 @@ export function mergeProjects(before: Project, ours: Project, theirs: Project, c
   return { merged, conflicts, notes: [...notes, ...codes.notes, ...told.map(say)] };
 }
 
+/** Each list of names is one value: half of the names of one build and half of another are those of none. */
+const listsOfNames = (...of: Pick<Project, 'symbolLists'>[]): string[][] => of.flatMap((p) => p.symbolLists ?? []).map((x) => ['symbolLists', x.id]);
+
 /** Integration data in the form it is stored in. Whether it can be read at all is a matter of what is stored, not of what was here. */
 function integrationBeside(merged: StoredProject, before: Project, ours: Project, theirs: Project, notes: string[]): StoredProject {
   const next: StoredProject = tidied({ ...merged, integrationNewer: theirs.integrationNewer });
-  if (theirs.integrationNewer === undefined) { delete next.integrationNewer; return next; }
+  if (theirs.integrationNewer === undefined) {
+    delete next.integrationNewer;
+    // One deleted the endpoint, and the other gave it a list: nothing could show that list, or remove it.
+    const left = next.symbolLists?.filter((x) => !allTargets(next).some((t) => t.id === x.id)) ?? [];
+    if (!left.length) return next;
+    notes.push(`The list of names of ${list(left.map((x) => recordName([before, ours, theirs], 'symbolLists', x.id)))} is not kept, because the endpoint was deleted at the same time.`);
+    return tidied({ ...next, symbolLists: next.symbolLists!.filter((x) => !left.includes(x)) });
+  }
   for (const key of INTEGRATION_KEYS) delete next[key];
   if (integrationChecksum(before) !== integrationChecksum(ours)) notes.push('The stored integration data is now from a newer version of ICD Workbench. Your unsaved edits of software endpoints, signal bindings and configurations could not be combined with it, and are not kept.');
   return next;
@@ -460,7 +472,7 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
   const { turn, notes: turned } = beside(base, parts.project, disk, partIds(base, parts.project, disk));
   const [working, committedNow] = [turn(parts.project, base), turn(parts.project.committed, base.committed)];
   const local = working === parts.project && committedNow === parts.project.committed ? parts.project : { ...working, committed: committedNow };
-  const work = merge(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose, releasedBeside(base, local, disk), sourceUnits(base, local, disk));
+  const work = merge(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose, [...releasedBeside(base, local, disk), ...listsOfNames(base, disk)], sourceUnits(base, local, disk));
   const marks = disk.lastChanged ? { lastChanged: disk.lastChanged } : {};
   const notes = [...free.notes, ...parts.notes, ...turned];
   const stored = new Set(disk.history.map(identityOf));

@@ -130,13 +130,21 @@ const pathFits = check('path', (v, path, out) => {
   else if (port && !sub) fail(out, at('port'), 'nothing, because a value without "subscriptionId" is one that the LRU sends, and that has no port', v.port);
   else if (frame && sub && !port) fail(out, at('port'), 'the port at which the LRU receives the frame, such as "P1"', v.port);
 });
-/** What a signal binding is for: a signal, or a discrete, which stands for itself. */
-const subject = check('subject', (v, path, out) => {
+/** What a signal binding or a variable is for: a signal, or a discrete, which stands for itself. */
+const subjectOf = (what: string) => check('subject', (v, path, out) => {
   if (!isObj(v)) return;
   const at = (k: string) => (path ? `${path}.${k}` : k);
   if (v.discreteId === undefined) return key(v.signalId, at('signalId'), out);
-  for (const k of ['signalId', 'subscriptionId', 'frameId', 'port', 'unassigned']) if (v[k] !== undefined) fail(out, at(k), 'nothing, because "discreteId" says what the binding is for', v[k]);
+  for (const k of ['signalId', 'subscriptionId', 'frameId', 'port', 'unassigned']) if (v[k] !== undefined) fail(out, at(k), `nothing, because "discreteId" says what the ${what} is for`, v[k]);
 });
+const subject = subjectOf('binding');
+/** A field that must not be there. */
+const without = (field: string, why: string) => either({ has: field }, check({ oneOf: [] }, (v, path, out) => fail(out, path ? `${path}.${field}` : field, `nothing, because ${why}`, (v as Record<string, unknown>)[field])), any);
+
+/** The variable of a discrete says the name alone: it has no path, is a bool, and states no unit and no requirement. The other check is for that of a signal. */
+const mapping = (signal: Check) => either({ has: 'discreteId' },
+  both(obj({ device: key, discreteId: part, variable: str }, { simulation: str, aside: record(any) }), subjectOf('variable'), ...['type', 'unit', 'requirement'].map((k) => without(k, 'the variable of a discrete has none'))), signal);
+const MAPPING = [{ device: key, signalId: key, variable: str, type: str, requirement: str }, { simulation: str, unit: str }] as const;
 
 const COLLECTIONS: Record<string, Check> = {
   baselineLabel: str, baseline: str, nextRelease: str, commitDraft: str, approvals: list(str),
@@ -155,6 +163,7 @@ const COLLECTIONS: Record<string, Check> = {
     point: oneOf('variable', 'wire'), via: str, sample: either({ text: 'update' }, any, obj({ rateHz: num })), alternates: list(str),
   }), subject, either({ has: 'discreteId' }, any, pathFits))),
   configurations: list(obj({ id: idOf('CFG'), name: str, default: key, lrus: record(key) }, { observers: list(key) })),
+  symbolLists: list(obj({ id: idOf('TGT'), file: key, read: str, symbols: list(obj({ name: key }, { type: str, access: oneOf('read', 'write', 'both') })) })),
   integrationNewer: num,
   approvalRecords: list(approval),
   removedIds: record(str),
@@ -180,7 +189,7 @@ const COLLECTIONS: Record<string, Check> = {
     layout, code: obj({ id: str, bytes: num }, { name: str, icdId: str }),
   })),
   roles: record(record(oneOf('P', 'S', ''))),
-  mappings: list(obj({ device: key, signalId: key, variable: str, type: str, requirement: str }, { simulation: str, unit: str })),
+  mappings: list(mapping(obj(...MAPPING))),
   discreteLinks: list(obj({ bus: key, from: str, to: str, source: list(tuple(2)), receiver: list(tuple(2)),
     discretes: list(obj({ id: key, name: str, type: str, activeState: oneOf('Ground', 'Open'), unpoweredSource: oneOf('Ground', 'Open'), pins: str, trueLabel: str, falseLabel: str })) })),
   connectors: list(obj({ dev: key, ref: key, type: str, gender: oneOf('pin', 'socket'), pins: record(tuple(5)) })),
@@ -233,7 +242,7 @@ const RECORD_COLLECTIONS: Record<string, Check> = {
   // A frame has every value itself only where it is not one of a shared definition.
   realizations: list(obj({ id: key, messageId: str, bus: str, title: str, frames: list(either({ has: 'of' }, obj({ id: key, of: key }, frameValues), both(frame, obj({ id: key })))) },
     { port: key, encodingId: key, aside: record(any), example: bool, rateNote: str, note: str, unassignedLayout: layout, channels: list(analogChannel) })),
-  mappings: both(COLLECTIONS.mappings, list(both(obj({}, { ...PATH, unassigned: any, aside: record(any) }), pathFits))),
+  mappings: list(mapping(both(obj(MAPPING[0], { ...MAPPING[1], ...PATH, unassigned: any, aside: record(any) }), pathFits))),
   unplaced: list(obj({ messageId: str }, { device: str, role: str })),
 };
 /** The parts of a design in format 4 that hold its shared definitions and what is made of them. */
@@ -388,8 +397,9 @@ export function referenceProblems(p: Design, references = true): ReferenceProble
     for (const [d, role] of Object.entries(row)) if (role) need(devices, d, 'LRU', `Routing of ${id}`, 'routing');
   }
   for (const m of p.mappings) {
-    need(devices, m.device, 'LRU', `Mapping ${m.device}, ${m.signalId}`, 'software');
-    need(signals, m.signalId, 'signal', `Mapping ${m.device}, ${m.signalId}`, 'software');
+    need(devices, m.device, 'LRU', `Mapping ${m.device}, ${m.discreteId ?? m.signalId}`, 'software');
+    // A discrete that is gone is told by the resolver, with the name set aside for it.
+    if (m.discreteId === undefined) need(signals, m.signalId, 'signal', `Mapping ${m.device}, ${m.signalId}`, 'software');
   }
   for (const c of p.connectors) need(devices, c.dev, 'LRU', `${c.dev} ${c.ref}`, 'connectors');
   for (const l of p.discreteLinks) {

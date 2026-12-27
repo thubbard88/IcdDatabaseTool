@@ -37,9 +37,10 @@ export function keyOf(list: string, el: unknown): string | undefined {
   };
   switch (list) {
     // One for each source, where a device receives the signal from several, and for each physical path of it. Without a path
-    // it is the key from before there were any, which old commits, marks and releases go by.
+    // it is the key from before there were any, which old commits, marks and releases go by. That of a discrete has its ID
+    // in the place of the signal: the two cannot be taken for each other, as ICD-DSC- is no signal.
     case 'mappings': {
-      const value = text('device', 'signalId', 'subscriptionId') ?? text('device', 'signalId');
+      const value = text('device', 'signalId', 'subscriptionId') ?? text('device', 'signalId') ?? text('device', 'discreteId');
       if (value === undefined || !text('frameId')) return value;
       return [value, ...(text('subscriptionId') ? [] : ['']), el.frameId, ...(text('port') ? [el.port] : [])].join('|');
     }
@@ -53,11 +54,13 @@ export function keyOf(list: string, el: unknown): string | undefined {
     case 'fields': return text('tag');
     // The receiver ends of an analog channel.
     case 'receivers': return text('device');
+    // The names of a list are read from one file, and are one value.
+    case 'symbols': return undefined;
     default: return text('id') ?? text('name');
   }
 }
 
-/** The parts of the key of a variable: `source`, `frame` and `port` are absent where it has none. */
+/** The parts of the key of a variable: `source`, `frame` and `port` are absent where it has none. `signalId` is the ID of a discrete for the variable of one. */
 export function partsOfVariable(key: string): { device: string; signalId: string; source?: string; frame?: string; port?: string } {
   const [device, signalId, source, frame, port] = key.split('|');
   return { device, signalId, ...(source ? { source } : {}), ...(frame ? { frame } : {}), ...(port ? { port } : {}) };
@@ -138,7 +141,7 @@ export function same(a: unknown, b: unknown): boolean {
  */
 const RECORDS = new Set([
   'signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'devices', 'buses', 'mappings', 'discreteLinks', 'connectors',
-  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'targets', 'signalBindings', 'configurations',
+  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'targets', 'signalBindings', 'configurations', 'symbolLists',
 ]);
 const isRecords = (path: string[]) => RECORDS.has(path.at(-1) ?? '') && (path.length === 1 || (path.length === 2 && path[0] === 'committed'));
 

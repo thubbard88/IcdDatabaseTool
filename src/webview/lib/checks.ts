@@ -34,6 +34,7 @@ import { NO_SPECIFIED_DELAY, rateEnough, rateForDelay, slowText, tooSlow, type R
 import { messageText, realizationText } from './sources';
 import { addressOf } from './targets';
 import type { TimingPath } from './timing';
+import { signalVariables } from './discreteVariables';
 
 /** Every rule, run across the whole project. */
 
@@ -168,7 +169,7 @@ function namesNotAssigned(p: Project): { device: string; names: string[] }[] {
     const own = out.get(d.id) ?? out.set(d.id, []).get(d.id)!;
     own.push(`${signalId} ${name}`);
   };
-  for (const { record: m, place } of placeRecords(p, p.mappings).off) {
+  for (const { record: m, place } of placeRecords(p, signalVariables(p)).off) {
     if (place.at === 'gone') continue;
     for (const name of [m.variable, m.simulation]) if (name?.trim()) add(m.device, m.signalId, name.trim());
   }

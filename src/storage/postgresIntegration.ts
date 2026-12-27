@@ -1,5 +1,5 @@
 import { byId, INTEGRATION_KEYS, type IntegrationKey } from '../model/integration';
-import { INTEGRATION_FORMAT, markerFor } from './integrationFiles';
+import { INTEGRATION_FORMAT, markerFor, needed, SYMBOLS_FORMAT } from './integrationFiles';
 import type { Content } from './postgresRows';
 
 /**
@@ -16,8 +16,8 @@ export interface IntegrationRow {
   data: string;
 }
 
-const KINDS: Record<IntegrationKey, string> = { targets: 'target', signalBindings: 'signalBinding', configurations: 'configuration' };
-const NAMES: Record<IntegrationKey, string> = { targets: 'targets', signalBindings: 'signal bindings', configurations: 'configurations' };
+const KINDS: Record<IntegrationKey, string> = { targets: 'target', signalBindings: 'signalBinding', configurations: 'configuration', symbolLists: 'symbolList' };
+const NAMES: Record<IntegrationKey, string> = { targets: 'targets', signalBindings: 'signal bindings', configurations: 'configurations', symbolLists: 'lists of names' };
 /** The row that says in which format the rows are. */
 const MARKER = { kind: 'format', id: 'integration' };
 
@@ -26,7 +26,7 @@ const ofIntegration = (mark: string) => (INTEGRATION_KEYS as readonly string[]).
 
 /** What the other tables and parts hold: everything but integration data. */
 export function designPart(content: Content): Content {
-  const { integrationNewer: _newer, targets: _t, signalBindings: _b, configurations: _c, ...rest } = content;
+  const { integrationNewer: _newer, targets: _t, signalBindings: _b, configurations: _c, symbolLists: _s, ...rest } = content;
   return rest;
 }
 
@@ -54,7 +54,12 @@ export function fromIntegrationRows(rows: IntegrationRow[]): { lists: Content; n
   return { lists };
 }
 
-/** The rows for the lists of this content. The row of the format is made with the first of them, stays, and rises as in a folder. */
+/**
+ * The rows for the lists of this content. The row of the format is made with the first of them, stays, and rises as in a
+ * folder. With one exception: it goes down again when the last list of names is removed, because form 1 of the
+ * protection (postgresProtection.ts) takes no number above 2, and the project could never be governed there otherwise. The
+ * protection from form 2 on holds a governed project to the same: no other step down.
+ */
 export function toIntegrationRows(content: Content, stored: IntegrationRow[]): IntegrationRow[] {
   const rows = INTEGRATION_KEYS.flatMap((key) => {
     const seen = new Set<string>();
@@ -66,7 +71,10 @@ export function toIntegrationRows(content: Content, stored: IntegrationRow[]): I
     });
   });
   const had = stored.find((r) => r.kind === MARKER.kind);
-  const marker = had || rows.length ? { ...(had ?? MARKER), data: markerFor(had?.data, (content.signalBindings ?? []) as object[], JSON.stringify) } : undefined;
+  const bindings = (content.signalBindings ?? []) as object[];
+  const lists = !!(content.symbolLists as unknown[] | undefined)?.length;
+  const held = had && !lists && (JSON.parse(had.data) as { format: number }).format === SYMBOLS_FORMAT ? JSON.stringify({ ...JSON.parse(had.data), format: needed(bindings) }) : had?.data;
+  const marker = had || rows.length ? { ...(had ?? MARKER), data: markerFor(held, bindings, JSON.stringify, lists) } : undefined;
   return marker ? [marker, ...rows] : rows;
 }
 

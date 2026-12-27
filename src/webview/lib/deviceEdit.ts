@@ -6,6 +6,7 @@ import { nameTextProblem } from './rename';
 import { list, messageById, plural, signalById } from './routing';
 import { BAR_H, CARD_H, CARD_W } from './topology';
 import { keepRemoved, nextId, usedIds } from './usedIds';
+import { discreteVariables, signalVariables } from './discreteVariables';
 
 /** Creating, editing and deleting devices. All functions that change something return a new project. */
 
@@ -99,8 +100,10 @@ export function deviceUses(p: Project, id: string): DeviceUse[] {
     if (role) out.push({ text: `It ${role === 'P' ? 'publishes' : 'is a receiver of'} ${messageById(p, messageId)?.name ?? messageId}`, screen: 'routing', param: messageId, ...(role === 'P' && Object.entries(row).some(([d, r]) => d !== id && r === 'P') ? {} : { own: true }) });
   }
   for (const port of p.devices.find((d) => d.id === id)?.ports ?? []) if (port.bus) out.push({ text: `Its port ${port.name} is wired to ${port.bus}`, screen: 'buses', param: port.bus, own: true });
-  const mapped = p.mappings.filter((m) => m.device === id).map((m) => signalById(p, m.signalId)?.name ?? m.signalId);
+  const mapped = signalVariables(p).filter((m) => m.device === id).map((m) => signalById(p, m.signalId)?.name ?? m.signalId);
   if (mapped.length) out.push({ text: `${plural(mapped.length, 'signal is', 'signals are')} mapped to its software: ${list(mapped)}`, screen: 'software', param: id, own: true });
+  const called = discreteVariables(p).filter((m) => m.device === id).map((m) => p.discreteLinks.flatMap((l) => l.discretes).find((x) => x.id === m.discreteId)?.name ?? m.discreteId);
+  if (called.length) out.push({ text: `${plural(called.length, 'discrete has a name', 'discretes have a name')} in its software: ${list(called)}`, screen: 'software', param: id, own: true });
   for (const c of p.connectors) {
     const used = Object.keys(c.pins).length;
     // An empty connector says nothing about anything else, so it goes with the device.

@@ -58,8 +58,9 @@ export interface DiscreteRow {
   where: string;
   among: 1;
   messages: Message[];
+  /** What the flight software and the simulation of the LRU call it. */
+  mapping?: SoftwareMapping;
   signal?: never;
-  mapping?: never;
   path?: never;
 }
 /** A row of the grid. */

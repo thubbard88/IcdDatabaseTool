@@ -8,6 +8,7 @@ import { SessionHost } from '../../src/extension/session';
 import type { Answers, GovernedAct, Question } from '../../src/model/governed';
 import type { Project } from '../../src/model/types';
 import { copyProject } from '../../src/storage/copyProject';
+import { LIMITS } from '../../src/storage/acts';
 import { checkFormat } from '../../src/storage/jsonFiles';
 import type { ToWebview } from '../../src/storage/messages';
 import { named } from '../../src/storage/names';
@@ -24,7 +25,8 @@ import { historyProblems, mergeProjects } from '../../src/webview/lib/commits';
 import { acceptWarning, withdrawDecision } from '../../src/webview/lib/dispositions';
 import { rename } from '../../src/webview/lib/rename';
 import { checksum } from '../../src/webview/lib/sha256';
-import { withIntegration } from '../integrationFixture';
+import { setSymbolList } from '../../src/webview/lib/bindings/edit';
+import { made, withIntegration } from '../integrationFixture';
 import { hasReal, real } from '../postgresServer';
 import { checked, jsonRepository, postgresRepository } from '../present';
 import { releasable } from '../releaseFixture';
@@ -395,6 +397,29 @@ describe.skipIf(!hasReal)('a governed project in the workbench', () => {
     expect(p.approvalRecords).toHaveLength(1);
     expect(await s.server.sql('select login_id from icd_governed.contributors where project_id = $1', [id])).toEqual([]);
     expect((await failure(does('rita', (q) => ({ ...q, signalBindings: q.signalBindings!.slice(1) })))).message).toContain('no right to edit');
+  });
+
+  it('takes a list of names, and is made of a project with one (#339)', async () => {
+    const listed = (p: Project) => made(setSymbolList(p, { id: 'ICD-TGT-0001', file: 'build.csv', read: NOW, symbols: [{ name: 'a' }] })).project;
+    await does('ann', (p) => listed(described(p, 'mine')));
+    expect((await load('eve')).project.symbolLists).toHaveLength(1);
+    const before = await content();
+    const why = (await failure(does('ann', (p) => made(setSymbolList(p, { id: 'ICD-TGT-0001', file: 'build.csv', read: NOW, symbols: [{ name: 'x'.repeat(LIMITS.list) }] })).project))).message;
+    expect(why).toContain('Nothing was written. The list of names from build.csv is longer');
+    expect(await content()).toBe(before);
+
+    const other = await s.project(releasable());
+    const govern = () => s.server.sql(`select icd_governed.govern($1, $2, '{Systems}', false, 'test')`, [other.id, s.as('manager')]).then(() => 'governed', (e: Error) => e.message);
+    const store = () => open('ann', other.name);
+    const was = (await store().load())!;
+    await store().save(listed(was.project), was.revision);
+    // One that makes no sense stops it, and the message names the row.
+    const set = (data: string) => s.server.sql(`update ${SCHEMA}.integration_records set data = ${data} where project_id = $1 and kind = 'symbolList'`, [other.id]);
+    await set(`(data::jsonb || '{"more":1}')::json`);
+    expect(await govern()).toContain('the row "ICD-TGT-0001" of the table integration_records');
+    await set(`(data::jsonb - 'more')::json`);
+    expect(await govern()).toBe('governed');
+    expect((await open('manager', other.name).load())!.project.symbolLists).toHaveLength(1);
   });
 
   it('keeps a variable with a unit, and stays closed to versions that do not know governed projects', async () => {

@@ -5,6 +5,7 @@ import { once } from './once';
 import { list, publishersOf } from './routing';
 import type { Target } from './router';
 import { messageOf, otherSources, sourceOf } from './sources';
+import { signalVariables } from './discreteVariables';
 
 /** What people type on Signal bindings, to go from it to the signal: variables, software requirements and simulation signals. */
 
@@ -37,7 +38,7 @@ export const softwareNames = once((p: Project): SoftwareName[] => {
   };
   // One simulation signal stands in for the signal in every LRU, and is one thing to find.
   const shared = new Map<string, SoftwareName>();
-  for (const mapping of p.mappings) {
+  for (const mapping of signalVariables(p)) {
     const signal = signalById(p, mapping.signalId);
     if (!signal) continue;
     const { device } = mapping;

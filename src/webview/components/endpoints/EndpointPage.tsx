@@ -4,6 +4,7 @@ import { endpointToCsv } from '../../lib/bindings/csv';
 import { allTargets, isBuiltIn } from '../../lib/bindings/data';
 import { howOf, listedEndpoints, runsIn, tagOf } from '../../lib/bindings/endpoints';
 import { GROUPINGS, type Grouping } from '../../lib/bindings/endpointPage';
+import { symbolListOf } from '../../lib/bindings/symbols';
 import { leaving } from '../../lib/openEdits';
 import { Go, showRecord, type Target as Place } from '../../lib/router';
 import { saveFile } from '../../lib/saveFile';
@@ -16,6 +17,7 @@ import { UntilChecked } from '../UntilChecked';
 import { Page, PageHead } from '../ui';
 import { EndpointDetails } from './EndpointDetails';
 import { EndpointVariables } from './EndpointVariables';
+import { NameList } from './NameList';
 import './endpoints.css';
 
 export const NEWER = 'The endpoints and their variables were made by a newer version of ICD Workbench, so they can be looked at here and not changed. Update the extension.';
@@ -93,7 +95,12 @@ export function EndpointPage({ id, target: place }: { id: string; target?: Place
         )}
       </div>
       {t.retired
-        ? <p className="callout">{t.name} is retired, so its variables are hidden here too. Restore it under Details to see them.</p>
+        ? (
+          <>
+            <p className="callout">{t.name} is retired, so its variables are hidden here too. Restore it under Details to see them.</p>
+            {symbolListOf(p, id) && <NameList key={`names ${id}`} target={t} />}
+          </>
+        )
         : <EndpointVariables key={`variables ${id}`} target={t} configuration={configuration} onConfiguration={pick} by={by} onBy={setBy} place={place} fillAt={at} onFill={(device) => setFilling(device === undefined ? undefined : { of: id, at: device })} />}
     </Page>
   );

@@ -8,10 +8,13 @@ import { endpointCountAt } from '../src/webview/lib/bindings/counts';
 import { addBinding, addConfiguration, addTarget, changeConfiguration, OBSERVED } from '../src/webview/lib/bindings/edit';
 import { writeNames } from '../src/webview/lib/bindings/entry';
 import { leadOf } from '../src/webview/lib/bindings/findings';
+import { BUILT_IN_TARGETS } from '../src/webview/lib/bindings/data';
+import { discreteRows } from '../src/webview/lib/bindings/discretes';
 import { discretesLeft, filled, fillResult, type NameSource } from '../src/webview/lib/bindings/fillMany';
 import { resolvedFor } from '../src/webview/lib/bindings/resolved';
 import { convert } from '../src/webview/lib/bindings/resolve/convert';
 import { pathRows } from '../src/webview/lib/bindings/rows';
+import { discreteVariables } from '../src/webview/lib/discreteVariables';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/webview/model/types';
@@ -24,6 +27,7 @@ function Grab() { store = useProject(); return null; }
 beforeEach(() => { window.location.hash = ''; localStorage.clear(); sessionStorage.clear(); });
 afterEach(cleanup);
 
+const [FSW, SIM] = BUILT_IN_TARGETS.map((t) => t.id);
 const uid = (p: Project, name: string) => p.devices.find((d) => d.id === name)!.uid!;
 /** SIL runs every LRU in Desktop SIL, HIL does in Bench, and the recorder is on in Desktop SIL. */
 function start() {
@@ -74,15 +78,46 @@ describe('B2: Fill many takes discretes', () => {
     expect(names(store.project, sil)).toEqual([]);
   });
 
-  it('says by name what a way or Flight software leaves out', () => {
+  it('says by name what a way leaves out, and leaves none out of Flight software', () => {
     const { p, sil } = start();
     const both = '[Channel A Healthy], [Channel A In Control]';
     expect(discretesLeft(p, column(p, sil), 'FCC-A', 'pattern')).toBeUndefined();
     expect(discretesLeft(p, column(p, sil), 'FCC-A', 'like')!.names.join(', ')).toBe(both);
-    expect(discretesLeft(p, column(p, 'ICD-TGT-0001'), 'FCC-A', 'pattern')!.why).toBe('A flight software variable of a discrete cannot be stored yet.');
-    expect(plan(p, 'ICD-TGT-0001', 'FCC-A', pattern('{signal}_{bus}'), { onlyOpen: false, oneName: false }).rows.every((x) => x.spots[0].on)).toBe(true);
-    render(<ProjectProvider initial={p}><FillMany device="FCC-A" endpoint="ICD-TGT-0001" onClose={vi.fn()} /></ProjectProvider>);
-    expect(document.body.textContent).toContain(`Left out: ${both}. A flight software variable of a discrete cannot be stored yet.`);
+    for (const id of [FSW, SIM]) expect(discretesLeft(p, column(p, id), 'FCC-A', 'pattern')).toBeUndefined();
+    render(<ProjectProvider initial={p}><FillMany device="FCC-A" endpoint={FSW} onClose={vi.fn()} /></ProjectProvider>);
+    expect(document.body.textContent).not.toContain('Left out');
+    fireEvent.click(screen.getByRole('button', { name: 'A like LRU' }));
+    expect(document.body.textContent).toContain(`Left out: ${both}. A like LRU gives a discrete no name.`);
+  });
+
+  it.each([['Flight software', FSW, 'variable'], ['Simulation', SIM, 'simulation']] as const)('names them for %s, with a preview and Undo (#338)', (_name, id, field) => {
+    const { p } = start();
+    render(<ProjectProvider initial={p}><Grab /><FillMany device="FCC-A" endpoint={id} onClose={vi.fn()} /></ProjectProvider>);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Pattern' }), { target: { value: '{lru}_{signal}_{bus}' } });
+    const preview = screen.getByRole('table', { name: 'Names to make' });
+    expect(within(preview).getByRole('checkbox', { name: 'Make [Channel A Healthy]' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Apply \d+ variables$/ }));
+    const made = () => discreteVariables(store.project).filter((m) => m.device === 'FCC-A').map((m) => m[field]);
+    expect(made()).toEqual(['fcc_a_channel_a_healthy_disc_j4', 'fcc_a_channel_a_in_control_disc_j4']);
+    expect(plan(store.project, id, 'FCC-A', pattern('{signal}_{bus}')).plan.alreadyDiscretes).toBe(2);
+    act(() => { store.undo(); });
+    expect(store.project.mappings).toEqual(p.mappings);
+  });
+
+  it('lets two flight software variables of discretes change places, and refuses a name that is taken or merged twice (#338)', () => {
+    const { p } = start();
+    const rows = discreteRows(p, 'FCC-A');
+    const listed = new Set(rows.map((r) => r.key));
+    const paste = (q: Project, lines: string[]) => plan(q, FSW, 'FCC-A', { from: 'paste', lines }, { onlyOpen: false, oneName: false, listed } as never);
+    let q = filled(p, column(p, FSW), paste(p, ['one', 'two']).ready);
+    const swap = paste(q, ['two', 'one']);
+    expect([swap.refused.size, swap.ready.length]).toEqual([0, 2]);
+    expect(discreteVariables(filled(q, column(q, FSW), swap.ready)).map((m) => m.variable)).toEqual(['two', 'one']);
+    expect([...paste(q, ['two', 'three']).refused.values()]).toEqual([]);
+    const held = q.mappings.find((m) => m.device === 'FCC-A' && m.signalId && m.variable)!.variable;
+    expect([...paste(q, [held, 'three']).refused.values()][0]).toContain(`${held} is the name of FCC-A, `);
+    q = { ...q, mappings: [...q.mappings, { ...discreteVariables(q)[0], variable: 'other' } as never] };
+    expect([...paste(q, ['four', 'five']).refused.values()]).toEqual(['Flight software has several variables here, as after a Git merge. Remove all but one.']);
   });
 });
 

@@ -129,13 +129,13 @@ describe('in a folder', () => {
 
   it('leaves integration data of a newer format as it is, and opens the design', async () => {
     await save(full);
-    writeFileSync(join(dir, 'integration/integration.json'), '{ "format": 3 }\n');
+    writeFileSync(join(dir, 'integration/integration.json'), '{ "format": 4 }\n');
     const name = Object.keys(integrationFiles()).find((n) => n.includes('/bindings/'))!;
     // In a later format a file may look like anything.
     writeFileSync(join(dir, name), '<<<<<<< a form of later\nnot JSON');
     const before = integrationFiles();
     const got = await load();
-    expect(got.project.integrationNewer).toBe(3);
+    expect(got.project.integrationNewer).toBe(4);
     expect(got.project.signalBindings).toBeUndefined();
     expect(addBinding(got.project, { target: 'ICD-TGT-1', device: lru(base, 0), signalId: 's', path: 'p' }).refused).toMatch(/newer version/);
     await repo().save({ ...got.project, nextRelease: '9' }, got.revision);
@@ -182,7 +182,7 @@ describe('in a folder', () => {
     expect(existsSync(join(dir, JOURNAL))).toBe(false);
     expect(JSON.parse(disk()['project.json']).formatVersion).toBe(5);
     // A journal of a later folder, which names none of these, stays refused.
-    writeFileSync(join(dir, JOURNAL), JSON.stringify({ format: 6, direction: 'forward', files: { 'signals.json': { before: '[]', after: '[]' } } }));
+    writeFileSync(join(dir, JOURNAL), JSON.stringify({ format: 7, direction: 'forward', files: { 'signals.json': { before: '[]', after: '[]' } } }));
     await expect(load()).rejects.toThrow('written by a newer version');
   });
 

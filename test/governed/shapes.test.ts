@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Project } from '../../src/model/types';
 import { TABLES } from '../../src/storage/postgresTables';
 import { instanceShapeProblems, shapeOf, type Shape } from '../../src/storage/validate';
+import { withDiscreteName } from '../../src/webview/lib/discreteVariables';
 import { withIntegration } from '../integrationFixture';
 import { hasReal } from '../postgresServer';
 import { releasable } from '../releaseFixture';
@@ -27,7 +28,7 @@ describe.skipIf(!hasReal)('what the server takes', () => {
   beforeAll(async () => {
     s = await setting();
     const { kept } = await import('../../src/storage/records');
-    project = JSON.parse(JSON.stringify(kept(withIntegration(releasable()) as Project)));
+    project = JSON.parse(JSON.stringify(kept(withDiscreteName(withIntegration(releasable()), 'FCC-A', 'ICD-DSC-0001', { variable: 'dout.healthy', simulation: 'Sim/Healthy' }) as Project)));
   }, 60_000);
   afterAll(() => s?.stop());
   const takes = async (values: unknown[], key: string): Promise<boolean[]> => (await s.server.sql(
@@ -36,6 +37,9 @@ describe.skipIf(!hasReal)('what the server takes', () => {
   it('is what the workbench opens, whatever single value is odd', async () => {
     const all = { ...project };
     expect(all.signalBindings).toBeTruthy();
+    // The odd values are put into the first two of a list, so the variable of a discrete goes to the front.
+    (all.mappings as { discreteId?: string }[]).sort((a, b) => Number(b.discreteId !== undefined) - Number(a.discreteId !== undefined));
+    expect((all.mappings as { discreteId?: string }[])[0].discreteId).toBeTruthy();
     let refused = 0;
     let taken = 0;
     for (const [key, value] of Object.entries(all)) {

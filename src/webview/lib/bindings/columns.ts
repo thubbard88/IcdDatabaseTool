@@ -1,12 +1,13 @@
 import type { Project, SignalBinding, SoftwareMapping, Target } from '../../model/types';
 import { bindingsOf, valueOf } from './bound';
-import { allTargets, BUILT_IN_TARGETS, noDiscretes } from './data';
+import { allTargets, BUILT_IN_TARGETS } from './data';
+import { signalVariables, withDiscreteName } from '../discreteVariables';
 import { bindingsOfDiscrete, discreteAt } from './discretes';
-import { addBinding, changeBinding, isObserver, OBSERVED, removeBinding, type Edited } from './edit';
+import { addBinding, changeBinding, isObserver, NOTHING_ELSE, OBSERVED, removeBinding, type Edited } from './edit';
 import type { Bound, Kind } from './resolve/convert';
 import { portWithId } from './fixPaths';
 import { placeRecords } from './paths';
-import { isDiscrete, isNoPath, withMapping, type AnyRow, type MappingField, type PathRow, type ValueRow } from './rows';
+import { isDiscrete, isNoPath, withMapping, type AnyRow, type DiscreteRow, type MappingField, type PathRow, type ValueRow } from './rows';
 import { isBinding, waitingAt } from './waiting';
 
 /** The targets of Signal bindings, as columns: what each is called, and how a cell of it is read and written. */
@@ -48,35 +49,43 @@ export interface Column {
 export const NO_PATH = 'Nothing carries this signal here yet, so there is no path that a name could be for.';
 const SEVERAL = 'This signal has several paths, and it is not said which one the name is for. Enter it in the row of its path.';
 
-/** A column of the design. No row of a discrete holds anything in it, and nothing can be entered there. */
-const ofMapping = (target: string) => ({
+/** A column of the design. A discrete has a name there and nothing else. */
+const ofMapping = {
   read: (_: Project, row: AnyRow, field: string) => row.mapping?.[field as MappingField] ?? '',
   write: (p: Project, row: AnyRow, field: string, value: string): Written => {
-    if (isDiscrete(row)) return value.trim() ? { refused: noDiscretes(target)! } : { project: p };
+    if (isDiscrete(row)) {
+      if (field === 'variable' || field === 'simulation') return { project: withDiscreteName(p, row.device, row.discrete.id, { [field]: value }) };
+      return value.trim() ? { refused: NOTHING_ELSE } : { project: p };
+    }
     if (isNoPath(row)) return { refused: NO_PATH };
     const text = field === 'unit' ? value.trim() : value;
     const project = withMapping(p, row, field as MappingField, text);
     return project === p && text !== '' && text !== (row.mapping?.[field as MappingField] ?? '') ? { refused: SEVERAL } : { project };
   },
-});
+};
 /** All variables of a path, the one that is shown first. Several only after a Git merge, or where an old one says no path. */
 export function mappingsOf(p: Project, row: ValueRow): SoftwareMapping[] {
   const { mapping, path } = row;
   if (!mapping) return [];
-  return [mapping, ...(path ? placeRecords(p, p.mappings).on.get(path.key) ?? [] : []).filter((m) => m !== mapping)];
+  return [mapping, ...(path ? placeRecords(p, signalVariables(p)).on.get(path.key) ?? [] : []).filter((m) => m !== mapping)];
 }
 
 const [FSW, SIM] = BUILT_IN_TARGETS;
+const ofDiscreteRow = (p: Project, row: DiscreteRow, target: string, kind: Kind) => {
+  const all = bindingsOfDiscrete(p, target, row);
+  return all[0] && { bound: { path: all[0].path }, kind, count: all.length };
+};
 
 export const FLIGHT_SOFTWARE: Column = {
   key: 'fsw', target: FSW.id, prefix: FSW.key, name: FSW.name, mark: 'in the ICD', needed: true,
   fields: [{ key: 'variable', label: 'Software variable' }, { key: 'type', label: 'Software type' }, { key: 'unit', label: 'Software unit' }, { key: 'requirement', label: 'Software requirement' }],
   details: ['type', 'unit', 'requirement'],
   shown: () => true,
-  ...ofMapping(FSW.id),
+  ...ofMapping,
   bound: (p, row) => {
     const m = row.mapping;
-    return m?.variable && !isDiscrete(row) ? { bound: { path: m.variable, type: m.type, unit: m.unit }, kind: 'flight', count: mappingsOf(p, row).length } : undefined;
+    if (isDiscrete(row)) return ofDiscreteRow(p, row, FSW.id, 'flight');
+    return m?.variable ? { bound: { path: m.variable, type: m.type, unit: m.unit }, kind: 'flight', count: mappingsOf(p, row).length } : undefined;
   },
 };
 
@@ -85,8 +94,8 @@ export const SIMULATION: Column = {
   fields: [{ key: 'simulation', label: 'Simulation signal' }],
   details: [],
   shown: (p) => p.mappings.some((m) => m.simulation),
-  ...ofMapping(SIM.id),
-  bound: (_, { mapping: m }) => (m?.simulation ? { bound: { path: m.simulation }, kind: 'simulation', count: 1 } : undefined),
+  ...ofMapping,
+  bound: (p, row) => (isDiscrete(row) ? ofDiscreteRow(p, row, SIM.id, 'simulation') : row.mapping?.simulation ? { bound: { path: row.mapping.simulation }, kind: 'simulation', count: 1 } : undefined),
 };
 
 const written = (r: Edited): Written => (r.refused === undefined ? { project: r.project } : { refused: r.refused });

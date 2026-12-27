@@ -3,6 +3,7 @@ import type { EndpointCounts } from '../../lib/bindings/counts';
 import { isBuiltIn } from '../../lib/bindings/data';
 import { HOW, howOf, runsIn } from '../../lib/bindings/endpoints';
 import { isNameOf, type Found, type Show } from '../../lib/bindings/endpointPage';
+import { symbolListOf } from '../../lib/bindings/symbols';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import type { Configuration, Target } from '../../model/types';
@@ -29,6 +30,7 @@ export function EndpointFindings({ target: t, configuration, counts, found, onSh
         ...(found.counts.waits ? [['Name without a path', link(found.counts.waits, 'waits', 'Name without a path')] as [string, ReactNode]] : []),
         [twice, found.looked ? link(found.counts.twice, 'twice', twice) : <span className="muted" title={`Looked for where a configuration runs ${t.name}`}>Not checked</span>],
         ['Type differs from the signal', link(found.counts.type, 'type', 'Type differs from the signal')],
+        ...(symbolListOf(p, t.id) ? [['Not as the list of names says', link(found.counts.list, 'list', 'Not as the list of names says')] as [string, ReactNode]] : []),
         ['Signal no longer in the ICD', aside ? <Go to="software" target={{ show: 'aside' }} className="warn" aria-label={`Signal no longer in the ICD: ${aside}. Show what is set aside on Signal bindings`}>{aside}</Go> : NONE],
       ]} />
       {!found.looked && <p className="muted ep-side">Names used twice are looked for in a configuration that runs {t.name}.</p>}

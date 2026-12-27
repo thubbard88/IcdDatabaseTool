@@ -1,5 +1,6 @@
 import type { Bus, Device, Message, Project, Realization, Role, Signal, SoftwareMapping } from '../model/types';
 import { once } from './once';
+import { signalVariables } from './discreteVariables';
 
 /**
  * Finding records by ID without going through the whole list each time. Each
@@ -99,4 +100,4 @@ export function messagesAt(p: Project, device: string): Message[] {
 }
 
 /** The software a device maps a signal to. */
-export const mappingOf = (p: Project, device: string, signalId: string): SoftwareMapping | undefined => mappings(p.mappings).get(device)?.get(signalId);
+export const mappingOf = (p: Project, device: string, signalId: string): SoftwareMapping | undefined => mappings(signalVariables(p)).get(device)?.get(signalId);
