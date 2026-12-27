@@ -436,7 +436,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     for (const version of [project?.before, project?.after]) if (typeof version === 'string') checkFileFormat(PROJECT_FILE, version, newest);
   }
 
-  private async withLock<T>(work: () => Promise<T>, waitMs = WAIT_MS): Promise<T> {
+  private async withLock<T>(work: (held: () => Promise<boolean>) => Promise<T>, waitMs = WAIT_MS): Promise<T> {
     if (this.options.readOnly) throw new ReadOnlyError('This folder was opened to read only.');
     const token = `${randomUUID()} ${process.pid} ${HERE}`;
     const until = Date.now() + (this.options.lockWaitMs ?? waitMs);
@@ -466,8 +466,10 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     }
     // Converting a long history on a slow disk may take longer than a lock is believed.
     const alive = setInterval(() => { const now = new Date(); fs.utimes(this.at(LOCK), now, now).catch(() => {}); }, STALE_MS / 6);
+    // A computer that slept for longer than a lock is believed wakes up without it, and does not know it.
+    const held = () => this.text(LOCK).then((holder) => holder === token, () => true);
     try {
-      return await work();
+      return await work(held);
     } finally {
       clearInterval(alive);
       // One that cannot be removed is not believed after a while. What became of the save is not to be hidden by that.
@@ -725,7 +727,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         throw new Error(`Nothing was written, because the stored files cannot be read. ${(e as Error).message}`);
       }
     };
-    const done = await this.withLock(async () => {
+    const done = await this.withLock(async (held) => {
       await this.recover();
       const { files: disk, unplaced } = await this.read();
       const current = this.revision(disk);
@@ -739,12 +741,16 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       const own = formatOf(target) ?? this.layout.format;
       const format = changed.some(isIntegrationFile) ? Math.max(own, changed.some(isSymbolsFile) ? JOURNAL_OF_SYMBOLS : JOURNAL_OF_INTEGRATION) : own;
       const journal: Journal = { format, direction: 'forward', files: Object.fromEntries(changed.map((name) => [name, { before: disk?.[name] ?? null, after: target[name] ?? null }])) };
+      // Somebody else may have saved since these files were read, and would be written over.
+      if (!(await held())) throw new BusyError('Nothing was written, because the folder was taken over by another program in the middle of this save. Your computer may have been asleep. Save again.');
       await replaceFile(this.at(JOURNAL), JSON.stringify(journal));
       let writing = 'The folder';
       try {
         await this.putAll(journal, 'forward', (name) => { writing = name; }, progress);
       } catch (e) {
         const why = `${writing} could not be written: ${(e as Error).message}.`;
+        // Whoever has the folder now has finished this save by its journal, and may have saved on top of it. Nothing of that is taken back.
+        if (!(await held())) { const text = 'The folder was taken over by another program in the middle of this save, which may have finished it. Look at what is stored now, and save again if your edits are not in it.'; throw unsure(new Error(text), text); }
         let back = false;
         try {
           await replaceFile(this.at(JOURNAL), JSON.stringify({ ...journal, direction: 'back' }));
