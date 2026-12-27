@@ -61,6 +61,16 @@ describe('very many files', () => {
     expect(await many().load()).toEqual(plain);
     expect(readHere().length).toBeGreaterThanOrEqual(Object.keys(files).length);
   }, 20_000);
+  it.each(['take', 'read', 'again'])('are read here when a thread cannot be asked to %s, and the next questions are answered', async (question) => {
+    const plain = await jsonRepository(dir).load();
+    later();
+    let refused = 0;
+    own.before = (what) => { if (what === question && !refused++) throw new Error('It cannot be told.'); };
+    expect(await many().load()).toEqual(plain);
+    expect(refused).toBeGreaterThan(0);
+    // The threads stay, and each answer still belongs to its question.
+    for (let i = 0; i < 3; i++) expect(await many().load()).toEqual(plain);
+  });
   it('are read again when one changes while they are looked at', async () => {
     later();
     let changed = false;

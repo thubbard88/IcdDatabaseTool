@@ -139,6 +139,8 @@ class Thread {
   constructor() {
     const end = () => { this.gone = true; for (const done of this.waiting.splice(0)) done(undefined); };
     this.worker.on('error', end).on('exit', end);
+    // An answer that cannot be taken in never comes. Those after it would be taken for the answers to other questions.
+    this.worker.on('messageerror', () => { end(); this.end(); });
     // It answers in the order in which it is asked.
     this.worker.on('message', (answer: unknown[]) => { this.waiting.shift()?.(answer); if (!this.waiting.length) this.worker.unref(); });
     this.worker.unref();
@@ -149,11 +151,12 @@ class Thread {
 
   ask(what: string, files: unknown[]): Promise<unknown[] | undefined> {
     if (this.gone) return Promise.resolve(undefined);
+    // Nobody waits for the answer to a question that could not be put. Otherwise the answer to the next one would be taken for it, and the last would wait for ever.
+    try { this.worker.postMessage({ what, files }); } catch { return Promise.resolve(undefined); }
     return new Promise((done) => {
       this.waiting.push(done);
       // A program does not end while somebody waits for an answer.
       this.worker.ref();
-      this.worker.postMessage({ what, files });
     });
   }
 

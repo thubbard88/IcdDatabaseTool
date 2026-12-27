@@ -31,6 +31,14 @@ afterEach(() => { vi.restoreAllMocks(); rmSync(dir, { recursive: true, force: tr
 const later = () => { const now = Date.now(); vi.spyOn(Date, 'now').mockImplementation(() => now + 60_000); };
 const open = async (many?: number) => { try { return JSON.stringify(await jsonRepository(dir, many ? { many } : {}).load()); } catch (e) { return `Not opened: ${(e as Error).message}`; } };
 
+/** Windows does not replace a file while a thread reads it. The program tries again for a while then, and so does this. */
+function replace(from: string, to: string) {
+  for (let n = 0; ; n++) {
+    try { return renameSync(from, to); } catch (e) { if (process.platform !== 'win32' || n === 200) throw e; }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+  }
+}
+
 /** Always the same numbers for one seed. */
 function dice(seed: number) {
   let x = seed;
@@ -100,7 +108,7 @@ describe('a folder that changes while it is opened', () => {
       const at = join(dir, name);
       if (next() < 0.5) return writeFileSync(at, text);
       writeFileSync(join(dir, '.new'), text);
-      renameSync(join(dir, '.new'), at);
+      replace(join(dir, '.new'), at);
     };
     own.before = () => { asked += 1; if (steps < 3 * order.length && next() < 0.7) for (let n = of([1, 2, 5, order.length]); n; n--) write(); };
     const r = new (await import('../src/storage/jsonRepository')).JsonRepository(dir, { many: 1 });
