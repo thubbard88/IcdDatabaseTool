@@ -34,10 +34,12 @@ const nameFrom = (text: string) => text.replace(/[^A-Za-z0-9]+/g, '_').replace(/
  * The words or frames of many signals on one port, in one table: those that another port sends already, or rows that are
  * pasted from a supplier's table. Save makes all of them as one edit.
  */
-export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
+export function PortTable({ view, place, paste: pasting, start = '', onClose, onDone }: {
   view: InstanceView; place: Place;
   /** Opened to paste into: only what is pasted makes rows. */
   paste: boolean;
+  /** What is in the box when it opens: the rows of a file. */
+  start?: string;
   onClose: () => void; onDone: (said: string) => void;
 }) {
   const { design: d, project } = view;
@@ -45,7 +47,7 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
   const revision = place.revisionId ? interfaceRevision(d, place.revisionId) : undefined;
   const [typed, setTyped] = useState<Record<string, Cells>>({});
   const [off, setOff] = useState<string[]>([]);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(start);
   const [mapped, setMapped] = useState<Record<number, Kind>>({});
   /** Whether the bits of the pasted table count from 0 or 1, where a person said so. */
   const [counted, setCounted] = useState<0 | 1>();
