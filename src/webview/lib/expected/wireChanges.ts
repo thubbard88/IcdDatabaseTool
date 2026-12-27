@@ -11,6 +11,13 @@ import { verdictOn } from './source';
 
 export interface WireChange { what: string; before: string; after: string }
 
+/** The signals that an edit retires, each with the one that takes its place. */
+export const replacedSignals = (before: Pick<InstanceDesign, 'signals'>, after: Pick<InstanceDesign, 'signals'>): Map<string, string> => {
+  if (before.signals === after.signals) return new Map();
+  const had = new Set(before.signals.filter((s) => !s.retiredBy).map((s) => s.id));
+  return new Map(after.signals.flatMap((s) => (s.retiredBy && had.has(s.id) ? [[s.id, s.retiredBy] as const] : [])));
+};
+
 /** Fields that a comparison leaves out where the first side does not state them. */
 const UNSTATED: ReadonlySet<WireField> = new Set(['address', 'sdi', 'ssm', 'length', 'position']);
 /** One field after the other, as a receiver of the frames would notice it. */
@@ -29,6 +36,10 @@ function changed(name: string, before: Frame[], after: Frame[], bus: Bus, signal
 /** Every value on the wire that is another one after an edit: "0x2A0" and "0x2A1". Several LRUs that send one message are told once. */
 export function wireChanges(before: InstanceDesign, after: InstanceDesign): WireChange[] {
   const out: WireChange[] = [];
+  // A new signal has the name of the one it replaces, so the ID tells which is meant.
+  const replaced = replacedSignals(before, after);
+  const fresh = new Set(replaced.values());
+  const signals = replaced.size ? after.signals.map((s) => (replaced.has(s.id) ? { ...s, name: `${s.name}, old (${s.id})` } : fresh.has(s.id) ? { ...s, name: `${s.name}, new (${s.id})` } : s)) : after.signals;
   const told = new Set<string>();
   const whole = (d: InstanceDesign, r: InstanceDesign['realizations'][number]) => r.frames.flatMap((f) => effectiveFrame(d, r, f) ?? []);
   const sent = new Map(after.realizations.map((r) => [r.id, r]));
@@ -39,7 +50,7 @@ export function wireChanges(before: InstanceDesign, after: InstanceDesign): Wire
     const own = m && definitionRevision(before, m.definition);
     if (!now || r.example || !bus || !own) continue;
     told.add(own.id);
-    out.push(...changed(own.name, whole(before, r), whole(after, now), bus, after.signals));
+    out.push(...changed(own.name, whole(before, r), whole(after, now), bus, signals));
   }
   // What nobody sends yet is told from its definition.
   for (const r of before.definitions.flatMap((x) => x.revisions)) {
@@ -48,7 +59,7 @@ export function wireChanges(before: InstanceDesign, after: InstanceDesign): Wire
     for (const e of r.encodings) {
       const protocol = protocolNames().find((x) => x.toLowerCase() === e.name?.trim().toLowerCase());
       const to = now.encodings.find((x) => x.id === e.id);
-      if (protocol && to) out.push(...changed(r.name, e.frames as Frame[], to.frames as Frame[], asBus(protocol), after.signals));
+      if (protocol && to) out.push(...changed(r.name, e.frames as Frame[], to.frames as Frame[], asBus(protocol), signals));
     }
   }
   return [...new Map(out.map((x) => [JSON.stringify(x), x])).values()];

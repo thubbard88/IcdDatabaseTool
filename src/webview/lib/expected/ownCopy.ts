@@ -4,7 +4,7 @@ import { addDefinition } from '../instances/revisions';
 import { canonical } from '../sha256';
 import { deviceName } from '../instances/values';
 import { titled } from './title';
-import { copyName } from './wireChanges';
+import { copyName, replacedSignals } from './wireChanges';
 
 /**
  * A working definition can be what one unit sends and what another expects. An edit that is meant for the sender then
@@ -15,12 +15,17 @@ export interface AlsoExpected { before: DefinitionRevision; after: DefinitionRev
 
 const onWire = (r: DefinitionRevision) => canonical({ signals: r.signalIds, encodings: r.encodings });
 
-/** The working revisions that an edit changes, that somebody sends, and that an input of another description expects. */
+/**
+ * The working revisions that an edit changes, that somebody sends, and that an input of another description expects. Not
+ * where a signal is replaced: with a copy the receivers would wait for the retired one, so there is nothing to choose.
+ */
 export function alsoExpected(before: InstanceDesign, after: InstanceDesign): AlsoExpected[] {
   if (before.definitions === after.definitions) return [];
   const now = new Map(after.definitions.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
+  const replaced = replacedSignals(before, after);
   return before.definitions.flatMap((x) => x.revisions).flatMap((r) => {
     const is = now.get(r.id);
+    if (r.signalIds.some((id) => replaced.has(id))) return [];
     if (!is || is === r || r.state === 'released' || onWire(r) === onWire(is)) return [];
     const senders = before.interfaces.filter((x) => x.revisions.some((y) => y.outputs.some((o) => o.definition === r.id)));
     if (!senders.length && !before.messages.some((m) => m.definition === r.id)) return [];
