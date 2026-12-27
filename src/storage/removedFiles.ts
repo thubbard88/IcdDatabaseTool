@@ -41,13 +41,38 @@ const storedGroup = (text: string): Group | undefined => {
 };
 
 /** Collections whose records are looked for by an ID that was removed. */
-const HOLDERS = ['signals', 'messages', 'devices', 'buses', 'realizations', 'deviceTypes'] as const;
+const HOLDERS = ['signals', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'deviceTypes'] as const;
 
 /** Records that are noted as removed, and are there: brought back in the workbench, or by the way a Git merge was settled. */
 export function backAgain(project: Obj): string[] {
   const removed = project.removedIds;
   if (!isObj(removed) || !some(removed)) return [];
   return HOLDERS.flatMap((k) => (Array.isArray(project[k]) ? project[k] : []) as unknown[]).flatMap((x) => (isObj(x) && typeof x.id === 'string' && Object.hasOwn(removed, x.id) ? [x.id] : []));
+}
+
+/** What a message is made of. A signal, an LRU or a bus is there without it. */
+const PARTS = ['definitions', 'interfaces', 'messages', 'realizations', 'subscriptions'];
+
+/** What was removed together with these records, belongs to them, and is not back. It is known from the commit that removed them, or is still in the committed design. */
+export function stillRemoved(project: Obj, back: readonly string[]): string[] {
+  const listed = (d: unknown, k: string): Obj[] => { const all = isObj(d) ? d[k] : undefined; return Array.isArray(all) ? all.filter(isObj) : []; };
+  const there = new Set(PARTS.flatMap((k) => listed(project, k).map((x) => x.id)));
+  const gone = new Map<unknown, string>(PARTS.flatMap((k) => listed(project.committed, k).map((x) => [x.id, JSON.stringify(x)] as const)));
+  for (const h of listed(project, 'history')) {
+    const removed = listed(h, 'changes').filter((c) => Array.isArray(c.path) && c.path.length === 2 && c.after === undefined && isObj(c.before));
+    if (!removed.some((c) => back.includes(String((c.path as unknown[])[1])))) continue;
+    for (const c of removed) { const [k, id] = c.path as string[]; if (PARTS.includes(k)) gone.set(id, JSON.stringify(c.before)); }
+  }
+  for (const id of there) gone.delete(id);
+  const text = new Map<unknown, string>(PARTS.flatMap((k) => listed(project, k)).filter((x) => back.includes(String(x.id))).map((x) => [x.id, JSON.stringify(x)]));
+  // A revision is named by its own ID, which begins with that of its definition.
+  const names = (a: string, id: unknown) => new RegExp(`"${String(id).replace(/[^\w-]/g, '\\$&')}(?:-R\\w+)?"`).test(a);
+  const out: string[] = [];
+  for (let size = -1; size !== out.length;) {
+    size = out.length;
+    for (const [id, value] of gone) if (!text.has(id) && [...text].some(([x, other]) => names(value, x) || names(other, id))) { text.set(id, value); out.push(String(id)); }
+  }
+  return out;
 }
 
 /**

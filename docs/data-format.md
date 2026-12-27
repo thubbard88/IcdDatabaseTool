@@ -1418,7 +1418,7 @@ What was taken out of the project. An ID is never given out twice, and one that 
 
 | Field | Type | Required | Meaning |
 |---|---|---|---|
-| `ids` | object of text by ID | no | IDs of records, frames and channels that were removed, each with what it was. An entry such as `code/ICD-DEV-0009` holds the `code` of a device or bus that was removed |
+| `ids` | object of text by ID | no | IDs of records (definitions and descriptions too), frames and channels that were removed, each with what it was. An entry such as `code/ICD-DEV-0009` holds the `code` of a device or bus that was removed |
 | `changed` | object of [last changes](#last-change) by record | no | Who removed a record that had a file of its own, as `devices/ICD-DEV-0009`, or a variable, as `mappings/ICD-DEV-0004|ICD-SIG-0611`. For a record of a list that is in [`people.json`](#peoplejson) |
 
 ```json
@@ -1431,7 +1431,7 @@ What was taken out of the project. An ID is never given out twice, and one that 
 
 A file here is written once and never changed, and its name is made from its content: the first 24 digits of the SHA-256 of its text. So two branches that each remove something add two files, and Git merges them. When there are more than 40, the next save puts the small ones together in a new file. A script that removes a record adds a file with a name of its own in this form, 24 digits from 0 to f. Never remove an entry.
 
-Where one branch removed a record and the other changed it, Git stops at the file of that record. It leaves the changed file there without a mark in it, so `git add` keeps the record. The workbench then names the record on opening, until the next save.
+Where one branch removed a record and the other changed it, Git stops at the file of that record. It leaves the changed file there without a mark in it, so `git add` keeps the record. The workbench then names the record on opening, until the next save, with what belongs to it and is still removed. [A project in Git](git.md#one-branch-removed-a-message-and-the-other-edited-it) says how to bring that back.
 
 ## `history/`
 

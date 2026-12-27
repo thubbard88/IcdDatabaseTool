@@ -65,6 +65,26 @@ git push origin icd-2.4
 
 Approvals on the Baselines screen can still be used as notes. Where proof is needed, the review in the pull request is what counts.
 
+## One branch removed a message, and the other edited it
+
+A message is several records with a file of their own: its definition, the message with what it is sent on, and one file for each receiver. Git stops only at the file that one branch edited and the other removed (`CONFLICT (modify/delete)`). It takes all the other files away without a word. After `git add` alone the definition would be there and the message would not. The workbench says so on opening, and names what is still removed.
+
+Settle it before you commit the merge, in the folder of the project:
+
+- **Keep the edit.** Take the files of the message from the branch that edited it. That is `HEAD` when it is the branch you are on:
+
+```sh
+git checkout <branch> -- definitions/ICD-DEF-0142 messages/ICD-MSG-0142.json 'subscriptions/ICD-SUB-0142-*'
+git add -A
+```
+
+  If Git also stopped at a file in `committed/`, remove that one with `git rm`: the removal was committed in the workbench. The message then shows on **Changes** as added, to commit with a message.
+- **Keep the removal.** Remove the files that Git stopped at, with `git rm`. Nothing else is left of it.
+
+A definition that other LRUs send as well has more than one message, each with its own file. Definitions that are named by a description stay when their last message goes. An LRU, a bus or a signal is one record, and Git stops at it. What pointed to it, such as the bus of a port, was emptied by the other branch: enter it again, or take that file from the branch that edited as well.
+
+On one shared folder or a database there is nothing to settle by hand: the workbench asks once, and the answer brings back all of it or removes all of it.
+
 ## Software endpoints and signal bindings
 
 The folder `integration/` holds [integration data](data-format.md#integration), which a commit and a release of the workbench leave out: commit it with `git` like the rest. Bindings that two people enter for different LRUs or endpoints merge by themselves. Where both added to one place, Git stops and names the file: keep the lines of both, with a comma between them. If both bound the same value, both bindings are kept, and one of them is to be removed.
