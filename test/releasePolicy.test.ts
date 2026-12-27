@@ -20,10 +20,10 @@ const unknown = (what: string) => `The release policy has ${what}, which this ve
 describe('presets', () => {
   it('hold the table of the design', () => {
     const column = (n: PresetName) => ruleNames.map((r) => PRESETS[n].rules[r]).join(' ');
-    expect(ruleNames).toEqual(['approvals', 'receivers', 'bindings', 'unassessed', 'estimated', 'open', 'coverage', 'warnings']);
-    expect(column('development')).toBe('report report report report report report report report');
-    expect(column('integration')).toBe('block settle report block report report settle report');
-    expect(column('controlled')).toBe('block settle settle block block report settle settle');
+    expect(ruleNames).toEqual(['approvals', 'receivers', 'bindings', 'unassessed', 'estimated', 'open', 'coverage', 'retired', 'warnings']);
+    expect(column('development')).toBe('report report report report report report report report report');
+    expect(column('integration')).toBe('block settle report block report report settle report report');
+    expect(column('controlled')).toBe('block settle settle block block report settle settle settle');
     expect(PRESETS.development.files).toEqual([]);
     expect(PRESETS.integration.files).toEqual(['c-headers', 'cpp-headers']);
     expect(PRESETS.controlled.files).toEqual(['pins', 'requirements', 'latency', 'c-headers', 'cpp-headers']);
@@ -71,7 +71,7 @@ describe('reading', () => {
   it('has the levels of the design for each rule', () => {
     expect(ruleNames.map((r) => `${r}: ${RULES[r].join(' ')}`)).toEqual([
       'approvals: report block', 'receivers: report settle block', 'bindings: report settle block', 'unassessed: report block',
-      'estimated: report block', 'open: report block', 'coverage: report settle', 'warnings: report settle',
+      'estimated: report block', 'open: report block', 'coverage: report settle', 'retired: report settle', 'warnings: report settle',
     ]);
   });
 
@@ -142,8 +142,8 @@ describe('effective policy', () => {
   it('has a checksum fixed as text', () => {
     const e = effectivePolicy(presetPolicy('controlled', 3), asked)!;
     expect(canonical(e)).toBe('{"approvals":["Systems","Safety"],"files":["pins","requirements","latency","c-headers","cpp-headers"],"form":1,"preset":"controlled",'
-      + '"recheck":null,"rules":{"approvals":"block","bindings":"settle","coverage":"settle","estimated":"block","open":"report","receivers":"settle","unassessed":"block","warnings":"settle"},"selfApproval":null}');
-    expect(policyChecksum(e)).toBe('15ac6164606afe3f2629b444b3cc0cf826e54105afecad184e852934dfd21b9c');
+      + '"recheck":null,"rules":{"approvals":"block","bindings":"settle","coverage":"settle","estimated":"block","open":"report","receivers":"settle","retired":"settle","unassessed":"block","warnings":"settle"},"selfApproval":null}');
+    expect(policyChecksum(e)).toBe('928971ff5fed06cdfbe4009c1779a75c3eb1442251b9dc51ef557aee360bbe26');
     expect(policyChecksum(effectivePolicy(presetPolicy('controlled', 9), asked)!)).toBe(policyChecksum(e));
     expect(policyChecksum(effectivePolicy(presetPolicy('controlled', 3), { approvals: ['Safety', 'Systems'] })!)).not.toBe(policyChecksum(e));
   });

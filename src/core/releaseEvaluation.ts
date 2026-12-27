@@ -5,7 +5,7 @@ import type { Deliveries } from './deliveries';
 import { sortFindings } from './dispositions';
 import type { InstanceDesign } from './instances/types';
 import { deviceById } from './lookup';
-import { lossesBetween } from './lostCoverage';
+import { lossesBetween, type CoverageFinding } from './lostCoverage';
 import { isEmptyDesign } from './model/empty';
 import type { Disposition, Project } from './model/types';
 import type { Place } from './places';
@@ -94,17 +94,17 @@ export function judgeContent(s: Subject): Reason[] {
   ]);
 }
 
-function ofFindings(p: Project, findings: Finding[], { rules }: EffectivePolicy, keyOf: (id: string) => string, only?: 'coverage'): Reason[] {
+function ofFindings(p: Project, findings: Finding[], { rules }: EffectivePolicy, keyOf: (id: string) => string, of?: 'losses'): Reason[] {
   const sorted = sortFindings({ findings }, p.dispositions);
   const reopened = new Set(sorted.stale.map((x) => x.finding));
   const reasonOf = (f: Finding, accepted?: Disposition): Reason => {
-    const rule = f.level === 'Error' ? 'errors' : only ?? RULE_OF.get(f.rule) ?? 'warnings';
-    // What was taken out as a whole is there to be read. Accepting it is possible, and nothing waits for it.
-    const level = rule === 'errors' ? 'block' : f.rule === 'coverage-retired' ? 'report' : rules[rule];
+    const rule = f.level === 'Error' ? 'errors' : of ? (f.rule === 'coverage-retired' ? 'retired' : 'coverage') : RULE_OF.get(f.rule) ?? 'warnings';
+    // What was taken out as a whole, without any limit, is there to be read. Accepting it is possible, and nothing waits for it.
+    const level = rule === 'errors' ? 'block' : rule === 'retired' && !(f as CoverageFinding).limited ? 'report' : rules[rule];
     return {
       key: `${rule}:${keyOf(f.id)}`, rule, effect: effectAt(level, !!accepted), nature: 'failing', item: f.item,
       text: `${f.text}${accepted ? ` Accepted by ${accepted.reviewer}: ${accepted.reason}` : reopened.has(f) ? ' It was accepted on other evidence, which does not count any more.' : ''}`,
-      mend: rule === 'errors' ? 'Mend it. Nobody can accept an error.' : level === 'block' ? 'Mend it. This policy lets nobody accept it.' : accepted ? 'Nothing has to be done.' : f.rule === 'coverage-retired' ? 'Look whether it was meant to be taken out.' : 'Mend it, or accept it with a reason.',
+      mend: rule === 'errors' ? 'Mend it. Nobody can accept an error.' : level === 'block' ? 'Mend it. This policy lets nobody accept it.' : accepted ? 'Nothing has to be done.' : rule === 'retired' ? (level === 'settle' ? 'Say with a reason why it was taken out, or put it back.' : 'Look whether it was meant to be taken out.') : 'Mend it, or accept it with a reason.',
       place: placeOfFinding(f),
     };
   };
@@ -227,7 +227,7 @@ function ofLosses(p: Project, { base, policy }: Subject, keyOf: (id: string) => 
   // Nobody can mend that afterwards, so it cannot block for good.
   if (!base.design) return [{ key: 'coverage:not-compared', rule: 'coverage', effect: 'reported', nature: 'unassessed', item: `Baseline ${base.label}`, text: `${base.label} did not keep its content, so what was lost since cannot be said.`, mend: 'Compare the two by hand.', place: { screen: 'baselines' } }];
   // The candidate as it is judged by the other rules, so that its deliveries are not worked out twice.
-  return ofFindings(p, lossesBetween(base.design, p), policy, keyOf, 'coverage');
+  return ofFindings(p, lossesBetween(base.design, p), policy, keyOf, 'losses');
 }
 
 /** What is known beside the content when somebody wants to release it. */

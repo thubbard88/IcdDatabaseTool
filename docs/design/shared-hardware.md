@@ -140,14 +140,16 @@ Counted by search, without the sample projects: **96 files** (67 in `core`, 24 i
 
 Order: 1 and 2 side by side, then 3, 4, 5, 6. **Package 1 is useful alone**, without a new format: it finds mismatched levels in projects of today. Package 2 has no use alone, but no risk for data either. Publish 3 only together with 4 and 5.
 
-## 7. For the owner
+## 7. Decided by the owner
 
-1. **On the description or on the LRU type?** *Advice: the description.* Only it has revisions, releases and upgrades.
-2. **A description that runs on several LRU types?** *Advice: no `hardware` there in the first version.* Port names and contacts differ between types.
-3. **Are discrete limits still text ("1.5 V")?** *Advice: yes.* Numbers with a basis would change every existing project. They can come later.
-4. **Does the new check of discrete levels apply to all projects?** *Advice: yes, as a warning.* It can show new findings in existing projects. An error would block their release.
-5. **May an LRU deviate where the description does not allow it?** *Advice: no.* Allow the field in a new revision. The reason alone is not enough.
-6. **Scaling on the description of a source?** *Advice: yes, bound to one signal.* Otherwise six equal outputs still need it six times.
+On 27 December 2026 the owner accepted the advice on all six points:
+
+1. **The properties are on the description**, not on the LRU type. Only the description has revisions, releases and upgrades.
+2. **A description that runs on several LRU types** takes no `hardware` in the first version. Port names and contacts differ between types.
+3. **Discrete limits stay text** ("1.5 V"). Numbers with a basis would change every existing project. They can come later.
+4. **The check of discrete levels applies to all projects, as a warning.**
+5. **An LRU may not deviate where the description does not allow it.** Allow the field in a new revision. The reason alone is not enough.
+6. **The scaling of a source may be on the description**, bound to one signal. Otherwise six equal outputs still need it six times.
 
 ## 8. What format 7 must hold for this
 

@@ -21,7 +21,7 @@ Issues #403 and #405. **A design. A user of the program has none of it yet:** th
   "preset": "controlled",
   "rules": {
     "approvals": "block", "receivers": "settle", "bindings": "settle", "unassessed": "block", "estimated": "block",
-    "open": "report", "coverage": "settle", "warnings": "settle"
+    "open": "report", "coverage": "settle", "retired": "settle", "warnings": "settle"
   },
   "files": ["pins", "requirements", "latency", "c-headers", "cpp-headers"],
   "recheck": null
@@ -45,6 +45,7 @@ Every field is always written. There are no defaults that a later version could 
 | `estimated` | A critical path within its limit by estimate only | `report`, `block` |
 | `open` | Anything else that is not assessed or is an estimate | `report`, `block` |
 | `coverage` | A loss of coverage against the last release (#402) | `report`, `settle` |
+| `retired` | A signal, an LRU or a bus that was taken out as a whole since the last release, and a limit with it: its own, or that of a signal which the LRU sent or received | `report`, `settle` |
 | `warnings` | Every other open warning | `report`, `settle` |
 
 **`files`** lists what the release must be able to give: `pins`, `requirements`, `latency` (PDF and CSV), `c-headers`, `cpp-headers`, `c-codecs`, `python-codecs`, `wireshark`, `simulink`, `simulation`. If one file of a kind is skipped as not ready, it blocks. A kind for which the design has nothing to make is not missing. All other kinds are optional: a skipped one is listed as optional and does not block.
@@ -64,6 +65,7 @@ Every field is always written. There are no defaults that a later version could 
 | `estimated` | report | report | block |
 | `open` | report | report | report |
 | `coverage` | report | settle | settle |
+| `retired` | report | report | settle |
 | `warnings` | report | report | settle |
 | `files` | none | `c-headers`, `cpp-headers` | those, `pins`, `requirements`, `latency` |
 | `recheck` | null | null | null |
@@ -163,7 +165,7 @@ interface Evaluation {
 
 1. It works on two designs in stored form, without signal bindings or history, and gives each loss as a `Finding` of the level `Warning`, with a stable `id` and `evidence`.
 2. A decision about a loss is an entry in the one list of `dispositions`, with that `id` as `finding`. Then the server already records it, a change cancels approvals and evidence, and a release holds a copy. A list of its own would need a new act on the server.
-3. A signal, an LRU or a bus that was taken out as a whole is `reported` with every policy, and does not block. It can be accepted with a reason.
+3. A signal, an LRU or a bus that was taken out as a whole has the rule `retired`. With `settle` it waits for a reason when a limit went with it. Without a limit it is `reported` with every policy. The owner decided this on 27 December 2026.
 4. A release holds the decisions about losses that hold against the release before, in the one list `validation.decisions`. Whether another release would hold the same is asked without them, as they are about what came before.
 
 **Who calls it**
@@ -336,12 +338,11 @@ Each package can be merged alone. The tests named come first.
 
 ## 6. Decided by the owner
 
-On 27 December 2026 the owner accepted the advice on all five points:
+On 27 December 2026 the owner accepted the advice on five points, and on the sixth on the same day:
 
 1. **The table of presets** is as above. `estimated` is `block` in `controlled`: a project with one estimated critical path cannot be released until it is measured or bounded, whoever accepts it.
 2. **The administrator of the database names the checker**, and not the project manager.
 3. **No release while the checker is away**, but by changing the policy, which is recorded. There is no button for emergencies.
 4. **A required binding** is a flight software variable, and only at an LRU that has some, as in the check `unmapped`. An LRU without any is listed and does not block. Names for simulation, SIL, HIL and recorders are beside the ICD and in no checksum, so a release cannot vouch for them.
 5. **A change of the policy also cancels the approvals in projects that are not governed**, once they have a policy.
-
-Still open: whether taking out a whole signal, LRU or bus that has a limit needs a reason in `controlled`. Until that is answered it is only reported, as section 2 says.
+6. **Taking out a whole signal, LRU or bus that has a limit needs a reason** in `controlled`: the rule `retired`.

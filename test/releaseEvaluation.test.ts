@@ -230,10 +230,19 @@ describe('what was lost since the last release', () => {
     expect(effects(judged(eased, preset('integration')), 'coverage:')).toEqual(['accepted']);
     expect(of(judged(edit(eased, (s) => ({ ...s, endToEndMs: 300_000 })), preset('integration')), 'coverage:')).toMatchObject([{ effect: 'blocks', text: expect.stringContaining('It was accepted on other evidence, which does not count any more.') }]);
   });
-  it('lists what was taken out as a whole, and does not block for it', () => {
+  it('asks for a reason in the strictest preset when what was taken out as a whole had a limit', () => {
     const gone = committed({ ...base.project, signals: base.project.signals.filter((s) => s.id !== MACH), messages: base.project.messages.map((m) => ({ ...m, signalIds: m.signalIds.filter((x) => x !== MACH) })), mappings: base.project.mappings.filter((m) => m.signalId !== MACH) });
-    for (const n of ['integration', 'controlled'] as const) expect(of(judged(gone, preset(n)), 'coverage:coverage-retired:')).toMatchObject([{ key: `coverage:coverage-retired:${MACH}`, effect: 'reported' }]);
-    expect(of(judged(agreed(gone), preset('controlled')), 'coverage:coverage-retired:')).toMatchObject([{ effect: 'accepted' }]);
+    for (const n of ['development', 'integration'] as const) expect(of(judged(gone, preset(n)), 'retired:')).toMatchObject([{ key: `retired:coverage-retired:${MACH}`, effect: 'reported' }]);
+    expect(of(judged(gone, preset('controlled')), 'retired:')).toMatchObject([{ effect: 'blocks', mend: 'Say with a reason why it was taken out, or put it back.' }]);
+    expect(of(judged(agreed(gone), preset('controlled')), 'retired:')).toMatchObject([{ effect: 'accepted' }]);
+  });
+  it('asks for none when no limit went with it', () => {
+    const plain = (p: typeof base.project) => ({ ...p, signals: p.signals.map((s) => (s.id === MACH ? { ...s, endToEndMs: undefined, rateHz: undefined, onChange: undefined, resolution: undefined, accuracy: undefined } : s)) });
+    const was = plain(base.project);
+    const found = lossesBetween(was, { ...was, signals: was.signals.filter((s) => s.id !== MACH), messages: was.messages.map((m) => ({ ...m, signalIds: m.signalIds.filter((x) => x !== MACH) })), mappings: was.mappings.filter((m) => m.signalId !== MACH) });
+    const gone = found.filter((f) => f.rule === 'coverage-retired');
+    expect(gone).toMatchObject([{ id: `coverage-retired:${MACH}` }]);
+    expect(gone[0].limited).toBeUndefined();
   });
   it('finds what the screens and the command line tool find, by the same IDs and evidence', () => {
     const shown = lostCoverage(baselineDesign(less, '2.4')!, less, less.history).filter((f) => f.kind !== 'mended');
