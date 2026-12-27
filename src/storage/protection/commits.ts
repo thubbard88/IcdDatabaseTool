@@ -1,6 +1,7 @@
 import { deepText, LIMITS, said } from '../../core/stored/acts';
 import { FORM } from '../../core/stored/names';
 import { REFUSED, type Verb } from './common';
+import { NAMES_IN } from './needs';
 
 /**
  * How does a project stand, and what moves it on? Every act looks at the right, locks the project with enter(), looks at the right again
@@ -54,6 +55,21 @@ export const COMMIT_IS = String.raw`-- What people do --------------------------
 `;
 /** From form 3 on a commit waits for an edit that nobody is noted for: it would hold work of somebody who is not among its authors. */
 export const COMMIT_WAITS = `      when icd_governed.unnoted(p) then 'The project holds edits that nobody is noted for. An administrator of the database settles that first. The page "Protection, rights and events" says how.'\n`;
+/** From form 4 on a number is written as the program writes it. The sum is over the text, so with another spelling the program would find another one. */
+export const SPELLED = String.raw`-- The first number in a value that is not written as the workbench writes it, such as 2.0 for 2, or null. What stands between quotes is left out.
+create function icd_governed.misspelled(v json) returns text language sql immutable set search_path = pg_catalog, pg_temp set extra_float_digits = 1 as $$
+  with written as (select distinct m[1] as w from regexp_matches(regexp_replace(v::text, '"(?:[^"\\]|\\.)*"', '""', 'g'), '-?[0-9][-+.0-9Ee]*', 'g') m),
+  -- What is so small that it would be read as 0 has no other way to be written.
+  read as (select w, case when w::numeric = 0 or abs(w::numeric) >= 4.94065645841246e-324 then w::float8 end as f from written),
+  -- Without an exponent between 1e-6 and 1e21, and with one beyond that, without a zero in front of it.
+  meant as (select w, case when f = 0 then '0' when abs(f) >= 1e-6 and abs(f) < 1e21 then f::text::numeric::text else replace(f::text, 'e-0', 'e-') end as m,
+    case when abs(f) >= 1e21 then '^-?[1-9](\.[0-9]*[1-9])?e\+[1-9][0-9]*$' when abs(f) < 1e-6 and f <> 0 then '^-?[1-9](\.[0-9]*[1-9])?e-[1-9][0-9]*$' else '^-?(0|[1-9][0-9]*)(\.[0-9]*[1-9])?$' end as form from read)
+  -- Halfway between two numbers the program can do with fewer digits than the server.
+  select w from meant where w is distinct from m and not coalesce(w ~ form and length(regexp_replace(regexp_replace(w, 'e.*|[-.]', '', 'g'), '^0+|0+$', '', 'g')) < length(regexp_replace(regexp_replace(m, 'e.*|[-.]', '', 'g'), '^0+|0+$', '', 'g')), false)
+  order by w limit 1
+$$;`;
+export const COMMIT_SPELLED = `      when icd_governed.misspelled(content) is not null then format('The design holds the number %s. ICD Workbench writes it in another way, and would find another checksum.', left(icd_governed.misspelled(content), 40))\n`;
+
 /** Commits a design. */
 export const COMMIT = (verb: Verb, waits = '', notes = { is: '', first: '', then: '' }, asks = '') => String.raw`${verb} function icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
@@ -157,7 +173,10 @@ export const GOVERN_SAYS_3 = {
 export const GOVERN_SAYS_4 = {
   ...GOVERN_SAYS_3,
   is: '  rules json;\n',
-  rules: `  select value into rules from icd_workbench.project_parts where project_id = p and name = 'releasePolicy';
+  rules: `  if exists (select from icd_governed.checkers c where c.login = manager) then raise exception 'The account % is a checker, and a checker can have no other right. Name another project manager. Nothing was changed.', manager; end if;
+  select n into bad from icd_workbench.project_parts x cross join lateral ${NAMES_IN('x.value')} n where x.project_id = p and x.name = 'needs' and icd_governed.has_need(p, n) is null limit 1;
+  if bad is not null then raise exception 'The project says that it needs "%", made by a newer version of ICD Workbench. The protection of this database does not know what that is. Nothing was changed.', bad; end if;
+  select value into rules from icd_workbench.project_parts where project_id = p and name = 'releasePolicy';
   if json_typeof(rules) = 'null' then rules := null; end if;
   if rules is not null then
     bad := coalesce(icd_governed.policy_error(rules), icd_governed.policy_refused(rules));

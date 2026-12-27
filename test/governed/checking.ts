@@ -14,8 +14,9 @@ export const WEAKER = policyWith({ preset: 'own', rules: { ...PRESETS.controlled
 export const reason = (item: string, effect: Reason['effect'] = 'blocks'): Reason => ({ key: `rule/${item}`, rule: 'warnings', effect, nature: 'failing', item, text: 'is not right', mend: 'Mend it.' });
 
 export function checking(s: Setting) {
-  const setPolicy = (p: number, policy: unknown, { by = 'manager' as Who, roles = ['Systems', 'Safety'], self = false, seen = null as number | null, why = 'test' } = {}) =>
-    s.call(by, 'set_policy', p, roles, self, why, policy === undefined ? null : JSON.stringify(policy), seen);
+  /** `seen`: the number of the rules that were looked at, and without one that of now. */
+  const setPolicy = async (p: number, policy: unknown, { by = 'manager' as Who, roles = ['Systems', 'Safety'], self = false, seen = undefined as number | null | undefined, why = 'test' } = {}) =>
+    s.call(by, 'set_policy', p, roles, self, why, policy === undefined ? null : JSON.stringify(policy), seen === undefined ? await s.rulesSeen(by, p) : seen);
   const row = async (p: number) => (await s.server.sql('select * from icd_governed.projects where project_id = $1', [p]))[0] as { commit_no: number; revision: string; checksum: string; policy_no: number; decisions_no: number; release_policy: ReleasePolicy | null; policy_sum: string | null };
   /** What the program finds of the project as it is now. */
   const report = async (p: number, reasons: Reason[] = [], over: object = {}) => {

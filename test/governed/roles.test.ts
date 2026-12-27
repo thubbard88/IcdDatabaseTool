@@ -218,6 +218,7 @@ describe.each(ENGINES.flatMap(([engine, inside]) => [PROTECTION_FORMAT, ...EARLI
       { give: `grant usage on schema icd_governed to carl; grant all on icd_governed.rights to carl with grant option; ${byCarl('grant all on icd_governed.rights to ann')}`, says: 'which is for the protection alone, granted by carl.', command: 'revoke all on icd_governed.rights from carl cascade;' },
       { give: 'grant all on pg_catalog.pg_authid to ann', says: 'it may read pg_authid', command: 'revoke all on pg_catalog.pg_authid from ann;' },
       { give: 'grant select (rolpassword) on pg_catalog.pg_authid to ann', says: 'it may read pg_authid', command: 'revoke all on pg_catalog.pg_authid from ann;' },
+      { give: 'alter role carl login; grant ann to carl', says: `carl can take on the account ann, which has a right here (carl in ann, granted by ${first}).`, command: 'revoke ann from carl;' },
       { give: 'grant execute on function pg_catalog.pg_read_file(text) to ann', says: 'it may call pg_read_file(text)', command: 'revoke all on function pg_catalog.pg_read_file(text) from ann;' },
     ];
     for (const { give, says, command, inside: alone } of cases) {
@@ -491,9 +492,10 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
     expect(await s.attempt('bob', 'update icd_workbench.signals set position = position + 1 where project_id = $1', [id])).toBeGreaterThan(0);
     expect(await s.commit(id, 'bob', 'c2')).toMatchObject({ ok: true });
     // Whoever may approve their own work needs nobody to know.
-    expect(await act('manager', 'set_policy', id, '{Systems,Safety}', true, 'test')).toMatchObject({ ok: true });
+    const seen = async () => (await sql('select policy_no from icd_governed.projects where project_id = $1', [id]))[0].policy_no;
+    expect(await act('manager', 'set_policy', id, '{Systems,Safety}', true, 'test', null, await seen())).toMatchObject({ ok: true });
     expect(await faults()).toEqual([]);
-    expect(await act('manager', 'set_policy', id, '{Systems,Safety}', false, 'test')).toMatchObject({ ok: true });
+    expect(await act('manager', 'set_policy', id, '{Systems,Safety}', false, 'test', null, await seen())).toMatchObject({ ok: true });
     await expect(say('ann', n, null)).rejects.toThrow(`${s.as('anna')} for ${s.as('ann')} with the number ${n}. Name it`);
     expect(await say('ann', n, 'anna')).toEqual([{ project: name, authors_before: s.as('bob'), authors_after: `${s.as('anna')}, ${s.as('bob')}` }]);
     expect([await faults(), await own('anna'), await approve('anna', 'Safety')]).toEqual([[], true, OWN]);

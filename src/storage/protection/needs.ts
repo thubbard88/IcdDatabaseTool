@@ -25,7 +25,7 @@ const HELD: Record<Exclude<Need, typeof POLICY_NEED>, Held> = {
   },
 };
 const ALL = Object.entries(HELD);
-const NAMES_IN = (value: string) => `json_array_elements_text(case when json_typeof(${value}) = 'array' then ${value} else '[]' end)`;
+export const NAMES_IN = (value: string) => `json_array_elements_text(case when json_typeof(${value}) = 'array' then ${value} else '[]' end)`;
 const SAYS = (more = '') => `exists (select from icd_workbench.project_parts y where y.project_id = p and y.name = 'needs' and json_typeof(y.value) = 'array'${more})`;
 
 export const NEEDS = String.raw`-- The names for what a design and the changes of a commit hold.
@@ -68,6 +68,30 @@ begin
     raise exception 'A project that says what it needs has the form ${POLICY_FROM}.' using errcode = '22023';
   end if;
   return null;
+end $$;`;
+
+/**
+ * For the projects that are governed already when form 4 comes. No form before looked at the names, so the list is made from what is there.
+ * It stands before protect(), as the triggers of a user are off meanwhile.
+ */
+export const NEEDS_FIRST = String.raw`do $$
+declare
+  g record;
+  held json;
+begin
+  alter table icd_workbench.project_parts disable trigger user;
+  alter table icd_workbench.projects disable trigger user;
+  for g in select project_id from icd_governed.projects order by project_id loop
+    select json_agg(n order by o) into held from unnest(array[${Object.keys(NEEDS_TAKEN).map((n) => `'${n}'`).join(', ')}]) with ordinality x (n, o) where icd_governed.has_need(g.project_id, n);
+    if held is null then
+      delete from icd_workbench.project_parts where project_id = g.project_id and name = 'needs';
+    else
+      perform icd_governed.put_part(g.project_id, 'needs', held);
+      update icd_workbench.projects set format = format - format % 1000 + ${POLICY_FROM} where id = g.project_id and format % 1000 < ${POLICY_FROM};
+    end if;
+  end loop;
+  alter table icd_workbench.project_parts enable trigger user;
+  alter table icd_workbench.projects enable trigger user;
 end $$;`;
 
 /** In wrote(), of the parts of a project: from form 7 on it says by name what is in it, and does not open without that. A name stays, and one that is not known here does not come. */

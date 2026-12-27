@@ -81,7 +81,7 @@ describe.each(ENGINES)('what a governed project needs, on %s', (_engine, inside)
         [NOTHING('sources'), FORM.replace('$P', '$P and false'), needs('sources'), FORM], [NOTHING('supplier-source'), needs('supplier-source'), FORM], [NOTHING('release-policy'), needs('release-policy'), FORM],
         [NOTHING('supplier-source'), needs('sources', 'supplier-source'), SOURCES, FORM],
         [UNSAID('sources'), SOURCES], [UNSAID('supplier-source'), SHEET], [UNSAID('supplier-source'), needs('sources'), SOURCES, SHEET, FORM],
-        // What is there for a moment does not count, nor what comes under another name first.
+        // What is gone again when the transaction ends does not count, nor what comes under another name first.
         [NOTHING('sources'), needs('sources'), SOURCES, `delete from icd_workbench.project_parts where project_id = $P and name = 'sourceNeeds'`, FORM],
         [NOTHING('sources'), needs('sources').replace(`'needs'`, `'other'`), `update icd_workbench.project_parts set name = 'needs' where project_id = $P and name = 'other'`, FORM],
         ['A project that says what it needs has the form 7.', needs('sources'), SOURCES],

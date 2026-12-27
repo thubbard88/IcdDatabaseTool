@@ -32,6 +32,8 @@ export interface Standing {
   account: string;
   required: string[];
   selfApproval: boolean;
+  /** From form 4 on: the label of the newest commit, by which the server knows the committed design. */
+  revision?: string;
   /** These three from form 4 on, and null without a release policy. `policySum` is the checksum of the effective one. */
   releasePolicy?: unknown;
   policySum?: string | null;
@@ -123,9 +125,11 @@ const CHECK_ACCOUNT = 'Check that it is spelled exactly as it signs in, capitals
 
 /**
  * What the workbench found by the release policy, which such a release is held to. The server takes the report of the checker
- * in its place where the policy asks for one. Before form 4 it knows of neither.
+ * in its place where the policy asks for one. Before form 4 it knows of neither. The design goes by the label that the server
+ * has for it: after two Git branches were merged the workbench names both, until the next commit.
  */
-const evidenceOf = (s: Standing, { evaluation }: Pick<Baseline, 'evaluation'>): string[] => (s.format < TAKES_POLICY || !evaluation || s.recheck ? [] : [JSON.stringify(evaluation)]);
+const evidenceOf = (s: Standing, { evaluation }: Pick<Baseline, 'evaluation'>, revision = s.revision): string[] =>
+  (s.format < TAKES_POLICY || !evaluation || s.recheck ? [] : [JSON.stringify({ ...evaluation, candidate: { ...evaluation.candidate, ...(revision === undefined ? {} : { revision }) } })]);
 
 /** Has the server carry out what is no part of a save. `committed` is the design that was on screen. */
 export async function carryOut(c: Connection, s: Standing, act: GovernedAct, committed: InstanceDesign): Promise<void> {
@@ -197,7 +201,7 @@ export async function answerTo(c: Connection, { project, format }: Standing, que
 /** Asks the server for one act after the other. The first that it refuses ends it. */
 export async function perform(c: Connection, standing: Standing, acts: Act[]): Promise<void> {
   // As seen by whoever saves. What this save does itself moves them on.
-  let { commit, decisions } = standing;
+  let { commit, decisions, revision } = standing;
   const { project, policy } = standing;
   for (const [i, act] of acts.entries()) {
     switch (act.kind) {
@@ -210,6 +214,7 @@ export async function perform(c: Connection, standing: Standing, acts: Act[]): P
       case 'commit':
         await call(c, i, 'commit', project, commit, JSON.stringify(act.record), JSON.stringify(act.design));
         commit += 1;
+        revision = act.record.rev;
         break;
       case 'approve':
         // It was given under the release policy that was on screen.
@@ -219,7 +224,7 @@ export async function perform(c: Connection, standing: Standing, acts: Act[]): P
       case 'release': {
         const { label, checksum: sum, validation, generator } = act.release;
         // The page can say what it likes: the server holds the evaluation against its own policy and design.
-        await call(c, i, 'release', project, commit, sum ?? null, policy, label, JSON.stringify(validation ?? null), generator ?? null, typeof act.next === 'string' ? act.next : null, ...evidenceOf(standing, act.release));
+        await call(c, i, 'release', project, commit, sum ?? null, policy, label, JSON.stringify(validation ?? null), generator ?? null, typeof act.next === 'string' ? act.next : null, ...evidenceOf(standing, act.release, revision));
       }
     }
   }

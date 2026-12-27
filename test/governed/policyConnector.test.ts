@@ -21,6 +21,7 @@ import { prepareSave } from '../../src/extension/prepareSave';
 import { SessionHost } from '../../src/extension/session';
 import { copyProject } from '../../src/storage/copyProject';
 import type { ToWebview } from '../../src/storage/messages';
+import { carryOut, perform } from '../../src/storage/postgresGoverned';
 import { protectionForms } from '../../src/storage/postgresProtection';
 import { SCHEMA } from '../../src/storage/postgresTables';
 import { ConflictError } from '../../src/storage/repository';
@@ -433,4 +434,23 @@ describe.skipIf(!hasReal)('two people at the same moment', () => {
       expect(approvalsUnderPolicy(named(now.project))).toEqual([]);
     } finally { manager.c.close(); rita.c.close(); }
   });
+});
+
+it('names the revision of an evaluation as the server has it, also after two Git branches were merged, and that of a commit in the same save', async () => {
+  const sent: string[] = [];
+  const all: unknown[][] = [];
+  const c = { query: async (_sql: string, values?: unknown[]) => { sent.push(...(values ?? []).filter((v): v is string => typeof v === 'string' && v.includes('"candidate"'))); all.push(values ?? []); return { rows: [{ answer: { ok: true, event: 1 } }] }; }, close: () => {}, lost: false } as never;
+  const design = releasable().committed as never;
+  const evaluation = { candidate: { revision: 'r3 + r4', checksum: 'x' }, result: 'passes', reasons: [] };
+  const act = { kind: 'release', release: { label: '1', validation: { errors: 0, warnings: 0 }, generator: 'x', evaluation }, next: undefined };
+  const standing = { format: 4, project: 1, commit: 1, policy: 2, decisions: 1, revision: 'r4', recheck: null } as never;
+  await carryOut(c, standing, act as never, design);
+  await perform(c, standing, [act] as never);
+  await perform(c, standing, [{ kind: 'commit', record: { id: 'n', rev: 'r5' }, design }, act] as never);
+  // A server of before says nothing of it.
+  await carryOut(c, { ...(standing as object), revision: undefined } as never, act as never, design);
+  expect(sent.map((x) => JSON.parse(x).candidate)).toEqual(['r4', 'r4', 'r5', 'r3 + r4'].map((revision) => ({ revision, checksum: 'x' })));
+  // With the rules goes the number of those that were on screen.
+  await carryOut(c, standing, { kind: 'rules', seen: 2, required: ['Systems'], selfApproval: false, reason: 'r' }, design);
+  expect(all.at(-1)).toEqual([1, ['Systems'], false, 'r', null, 2]);
 });

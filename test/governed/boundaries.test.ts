@@ -250,13 +250,18 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
 
   it('lets nobody approve their own work, in none of the ways around it', async () => {
     await s.right(p, 'ann', 'review', 'Systems');
+    const own = { ok: false, why: 'Nobody approves their own work in this project.' };
+    expect(await s.commit(p, 'ann', 'own')).toMatchObject({ ok: true });
     await s.server.sql(`grant ${as('rolf')} to ${as('ann')}`);
     try {
-      const own = { ok: false, why: 'Nobody approves their own work in this project.' };
-      expect(await s.commit(p, 'ann', 'own')).toMatchObject({ ok: true });
-      expect(await s.approve(p, 'ann', 'Systems')).toEqual(own);
       const now = await s.state(p);
       expect((await withRole('ann', 'rolf', `icd_governed.approve(${p}, ${now.commit_no}, '${now.checksum}', ${now.policy_no}, ${now.decisions_no}, 'Safety')`)).ok).toBe(false);
+      // From form 4 on all approvals wait while somebody can take on the account of another one.
+      if (raised || n >= 4) for (const [who, role] of [['ann', 'Systems'], ['rolf', 'Safety']] as const) expect(await s.approve(p, who, role)).toEqual({ ok: false, why: expect.stringContaining(`${as('ann')} can take on the account ${as('rolf')}`) });
+      else expect(await s.approve(p, 'ann', 'Systems')).toEqual(own);
+    } finally { await s.server.sql(`revoke ${as('rolf')} from ${as('ann')}`); }
+    try {
+      expect(await s.approve(p, 'ann', 'Systems')).toEqual(own);
       // Edited with SQL, and committed by somebody else.
       expect(await s.attempt('ann', 'update icd_workbench.signals set data = data where project_id = $1', [p])).toBeGreaterThan(0);
       expect(await s.commit(p, 'bob', 'theirs')).toMatchObject({ ok: true });
@@ -269,7 +274,7 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
       expect(await s.rows('eve', 'select * from icd_governed.counting($1)', [p])).toEqual([]);
       expect(await s.release(p, 'max', '9')).toEqual({ ok: false, why: 'These approvals are missing: Systems, Safety.' });
       expect(await s.approve(p, 'ann', 'Systems')).toEqual(own);
-    } finally { await s.server.sql(`revoke ${as('rolf')} from ${as('ann')}`); await s.right(p, 'ann', 'review', 'Systems', false); }
+    } finally { await s.right(p, 'ann', 'review', 'Systems', false); }
   });
 
   it('opens to nobody a function that is not for them, nor a table to an account without a role', async () => {
