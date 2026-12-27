@@ -3,7 +3,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { isShared, readProject } from '../storage/checked';
 import { FORMAT } from '../storage/jsonFiles';
-import { formatFor, LAYOUT } from '../storage/layout';
+import { formFor, LAYOUT, type Form } from '../storage/layout';
+import { unknownNeeds } from '../storage/newerForms';
 import { replaceFile } from '../storage/jsonRepository';
 import { accountOf, type Location } from '../storage/location';
 import { opened, toSend } from '../core/stored/records';
@@ -28,7 +29,13 @@ export const KEPT_FORMAT = 1;
 const SHARED_SINCE = 4;
 
 /** Versions up to 0.0.30 know neither the variables of discretes nor lists of names, so a set with either is of format 6 and they leave it where it is. */
-const needs = (p: object): number => ((p as Project).symbolLists?.length ? LAYOUT.format : formatFor(p, LAYOUT));
+const LISTS_FROM = 6;
+/** The form for all of these, and the names of what is in them that a later version than that one brought. */
+function formOf(...all: object[]): Pick<Written, 'projectFormat' | 'projectNeeds'> {
+  const forms = all.map((p): Form => { const form = formFor(p, LAYOUT); return (p as Project).symbolLists?.length ? { ...form, format: Math.max(form.format, LISTS_FROM) } : form; });
+  const needs = [...new Set(forms.flatMap((f) => f.needs))];
+  return { projectFormat: Math.max(...forms.map((f) => f.format)), ...(needs.length ? { projectNeeds: needs } : {}) };
+}
 
 export interface Unsaved {
   at?: Location;
@@ -49,7 +56,7 @@ export interface Found {
   problem?: string;
 }
 
-interface Written { format: number; projectFormat: number; generator: string; /** The window that has them on screen. */ pid?: number; time: string; base: string; stored: string | null; delta: Delta; asks?: Unfit[] }
+interface Written { format: number; projectFormat: number; /** As `needs` in a folder. */ projectNeeds?: string[]; generator: string; /** The window that has them on screen. */ pid?: number; time: string; base: string; stored: string | null; delta: Delta; asks?: Unfit[] }
 
 export interface KeptEditsOptions {
   /** Told when they cannot be kept, once until they can again. */
@@ -221,7 +228,7 @@ export class KeptEdits {
   private setOf(u: Unsaved, stored: ReturnType<typeof toSend> | undefined, storedFile: string | null, pid?: number): Written {
     return {
       // Both have to be readable, also where the edits took the newer thing out.
-      format: KEPT_FORMAT, projectFormat: Math.max(...[u.project, u.stored ?? {}].map(needs)), generator: GENERATOR, ...(pid === undefined ? {} : { pid }), time: new Date().toISOString(),
+      format: KEPT_FORMAT, ...formOf(u.project, u.stored ?? {}), generator: GENERATOR, ...(pid === undefined ? {} : { pid }), time: new Date().toISOString(),
       base: u.base, stored: storedFile, delta: deltaOf(stored ?? {}, toSend(u.project)) ?? { o: {} }, ...(u.asks?.length ? { asks: u.asks } : {}),
     };
   }
@@ -267,7 +274,7 @@ export class KeptEdits {
 
   private async read(at: Location | undefined, file: string, set: Partial<Written>, touched: Date): Promise<Found> {
     const time = typeof set.time === 'string' && !Number.isNaN(Date.parse(set.time)) ? new Date(set.time) : touched;
-    if (set.format! > KEPT_FORMAT || (set.projectFormat ?? 0) > FORMAT) {
+    if (set.format! > KEPT_FORMAT || (set.projectFormat ?? 0) > FORMAT || unknownNeeds(set.projectNeeds ?? []).length) {
       return { file, time, problem: `They were kept by a newer version, ${set.generator ?? 'which is not known'}. Open the project with that one to have them back. They stay where they are.` };
     }
     try {

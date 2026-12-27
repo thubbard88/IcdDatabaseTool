@@ -2,7 +2,7 @@ import { DESIGN_KEYS, RECORD_KEYS } from '../core/stored/validate';
 import { RECORDS } from './instanceFiles';
 import { INTEGRATION } from './integrationFiles';
 import { PEOPLE_FILE } from './peopleFile';
-import { holdsDiscretes } from './newerForms';
+import { holdsDiscretes, needsOf, NEEDS_FROM } from './newerForms';
 import { BASELINES, HISTORY } from './recordFiles';
 import { REMOVED, REMOVED_4 } from './removedFiles';
 import { SOFTWARE } from './softwareFiles';
@@ -93,11 +93,18 @@ export const prefixOf = (p: Place) => (p.committed ? 'committed/' : '');
 export interface Layout {
   format: number;
   places: readonly Place[];
-  /** The form before, with the same files, in which a folder stays that holds nothing of what came with this one. */
-  before?: { format: number; unless(project: object): boolean };
+  /** The form before, with the same files, in which a folder stays that has no need of this one. */
+  before?: Layout;
+  /** Whether a project needs this form, given the names that it needs. */
+  needed?(project: object, needs: readonly string[]): boolean;
 }
+/** What project.json says of the form of a folder: the number, and from `NEEDS_FROM` on what is in it, by name. */
+export interface Form { format: number; needs: readonly string[] }
 
 export const PROJECT_FILE = 'project.json';
+/** The release policy (#403), in a file of its own so that CODEOWNERS can give it owners of its own. Absent without one. */
+export const POLICY_FILE = 'release-policy.json';
+const POLICY: FilePlace = { file: POLICY_FILE, keys: ['releasePolicy'] };
 const PROJECT_KEYS_HELD = ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'approvalRecords', 'missingApprovals', 'library', 'commitDraft', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'dispositions', 'removedIds', 'oldNames'];
 
 /** The project as it is worked on, up to form 3. */
@@ -135,18 +142,28 @@ const SHARED: Place[] = [...WORKING.filter((p) => !GONE.includes(p.file)).map((p
 const INSTANCES: Layout = { format: 4, places: [...SHARED, ...committedPlaces(SHARED), REMOVED_4, HISTORY, BASELINES, INTEGRATION, PEOPLE] };
 
 const EACH_LRU: Place[] = [...SHARED.filter((p) => !isFile(p) || p.file !== 'software.json'), SOFTWARE];
-const SOFTWARE_APART: Layout = { format: 5, places: [...EACH_LRU, ...committedPlaces(EACH_LRU), REMOVED, HISTORY, BASELINES, INTEGRATION, PEOPLE] };
+/** The file of a policy has its place here already: one that a Git merge left beside an older project.json is not to be passed over. */
+const SOFTWARE_APART: Layout = { format: 5, places: [...EACH_LRU, ...committedPlaces(EACH_LRU), REMOVED, POLICY, HISTORY, BASELINES, INTEGRATION, PEOPLE] };
 
 /** The same files, with the variables of discretes among those of signals (#338). Only a folder that holds one is in this form. */
-const DISCRETES_NAMED: Layout = { ...SOFTWARE_APART, format: 6, before: { format: SOFTWARE_APART.format, unless: holdsDiscretes } };
+const DISCRETES_NAMED: Layout = { ...SOFTWARE_APART, format: 6, before: SOFTWARE_APART, needed: holdsDiscretes };
+
+/** The same files, and a list of what is in them that earlier versions do not know (#403). Only a folder that needs one of those names is in this form. */
+const NAMED_NEEDS: Layout = { ...SOFTWARE_APART, format: NEEDS_FROM, before: DISCRETES_NAMED, needed: (_project, needs) => needs.length > 0 };
 
 /** The newest form. */
-export const LAYOUT = DISCRETES_NAMED;
+export const LAYOUT = NAMED_NEEDS;
 /** Every form that is read, the latest first. */
-const FORMS = [DISCRETES_NAMED, SOFTWARE_APART, INSTANCES, SPLIT, TOGETHER];
-/** The number a folder gets when this project is saved into it. `from` is the one it has: it never goes back, as what needed the newer one may still be asked for. */
-export const formatFor = (project: object, layout: Layout, from = 0): number =>
-  (layout.before && from < layout.format && !layout.before.unless(project) ? layout.before.format : layout.format);
+const FORMS = [NAMED_NEEDS, DISCRETES_NAMED, SOFTWARE_APART, INSTANCES, SPLIT, TOGETHER];
+/** The form a folder gets when this project is saved into it. `from` is the one it has: neither the number nor the list ever goes back, as what needed the newer one may still be asked for. */
+export function formFor(project: object, layout: Layout, from: Form = { format: 0, needs: [] }): Form {
+  const needs = layout.format < NEEDS_FROM ? [] : needsOf(project, from.needs);
+  let at = layout;
+  while (at.before && from.format < at.format && !at.needed!(project, needs)) at = at.before;
+  return { format: at.format, needs };
+}
+/** Whether a folder of this number has the very files of the newest form. */
+export const hasFilesOf = (layout: Layout, format: number): boolean => layout.format === format || (!!layout.before && hasFilesOf(layout.before, format));
 /** One of them, by its version. A folder is read in the form it has and written in the newest, however many lie between. */
 export const layoutOf = (version: number, newest: Layout = LAYOUT): Layout => (version >= newest.format ? newest : FORMS.find((x) => version >= x.format) ?? TOGETHER);
 /** All of them, to know every file that is or was the workbench's own. */
