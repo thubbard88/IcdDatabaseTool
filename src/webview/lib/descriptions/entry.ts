@@ -346,7 +346,7 @@ export function created(before: InstanceDesign, after: InstanceDesign): string[]
   for (const s of fresh(before.subsystems, after.subsystems)) out.push(`the subsystem ${s.name}`);
   const oldInterfaces = before.interfaces.flatMap((i) => i.revisions);
   const interfaces = after.interfaces.flatMap((i) => i.revisions);
-  for (const i of fresh(oldInterfaces, interfaces)) out.push(`revision ${i.label} of the specification ${i.name}`);
+  for (const i of fresh(oldInterfaces, interfaces)) out.push(`revision ${i.label} of the description ${i.name}`);
   for (const def of after.definitions) {
     const old = before.definitions.find((y) => y.id === def.id);
     const now = def.revisions.at(-1)!;

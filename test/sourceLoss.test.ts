@@ -131,6 +131,14 @@ describe('independence that the project does not show', () => {
     expect(at(r, 'bus A')).toMatchObject({ state: 'unknown', sure: 1, possible: 2 });
     expect(at(r, 'bus C')).toMatchObject({ state: 'met', lost: ['ADC-3'] });
   });
+  it('says why also where that matters only after a loss', () => {
+    // ADC-1 comes on A, where all is said, and on B, where no frame says that it holds the signal.
+    const p = project([{ from: 'ADC-1', to: ['FCC-1'], on: ['A', 'B'] }]);
+    p.realizations = p.realizations.map((r) => (r.id === 'R1-B' ? { ...r, frames: [r.frames[0], { ...r.frames[0], id: 'other' }] } : r));
+    const r = judge(p, need('FCC-1', { nominal: 1, minimum: 1, losses: ['bus'] }));
+    expect([r.state, r.nominal.state]).toEqual(['unknown', 'met']);
+    expect(r.unknown).toEqual([{ kind: 'frame', source: 'ADC-1', realizations: ['R1-B'] }]);
+  });
   it('does not count on a message that several LRUs publish', () => {
     const r = judge(project([{ from: ['ADC-1', 'ADC-2'], to: FCCS, on: ['A'] }]), need('FCC-1', two));
     expect(r.nominal).toMatchObject({ state: 'unknown', surviving: [], doubtful: ['ADC-1', 'ADC-2'], sure: 0, possible: 2 });

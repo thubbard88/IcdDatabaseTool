@@ -4,7 +4,8 @@ import { projectWith } from '../src/core/editRecords';
 import { emptyProject } from '../src/core/model/empty';
 import { runChecks } from '../src/core/checks';
 import { releaseAll } from '../src/core/instances/revisions';
-import { upgradeWith } from '../src/core/instances/upgrade';
+import { compareRevisions, newFrameText } from '../src/core/instances/revisionCompare';
+import { changesOf, upgradeWith } from '../src/core/instances/upgrade';
 import { trialIds } from '../src/core/instances/sharedEdit';
 import type { InstanceDesign } from '../src/core/instances/types';
 import { asProject } from '../src/core/instances/sharedEdit';
@@ -19,7 +20,7 @@ import { designOfStored, keptToShow } from '../src/core/stored/records';
 import { large } from './largeDescriptionFixture';
 import { puffin } from './puffin';
 import { portsToCompare } from '../src/webview/lib/supplier/ports';
-import { fuel, sheetFile, type Line } from './supplierFixture';
+import { fuel, sheetFile, takingAll, type Line } from './supplierFixture';
 
 /** From a sheet to the draft revision, and back to the same sheet (issue 407). */
 
@@ -36,7 +37,7 @@ async function look(d: InstanceDesign, lines: Line[], x: Partial<Decisions> = {}
   const project = asProject(d);
   const held = heldOn(project, d, r, port);
   const decided = { ...noDecisions(), scope: 'full' as const, ...x };
-  const comparison = compare(project, port, held, read.rows, decided);
+  const comparison = takingAll((y) => compare(project, port, held, read.rows, y), decided);
   const draft = () => makeDraft(d, { project, revisionId: r.id, type, port, held, comparison, output: held[0].output, bytes: '8', source, accepted: decided.short }, giver(9000));
   return { read, held, comparison, draft };
 }
@@ -124,6 +125,18 @@ describe('The draft', () => {
     expect(up.problems).toEqual([]);
     expect(up.design.devices.find((y) => y.id === two.id)).toEqual(two);
     expect(up.design.messages.filter((m) => m.publisher === two.id)).toEqual(base.messages.filter((m) => m.publisher === two.id));
+    // The upgrade names the rename that a person confirmed, and calls no layout another for it (review point 15).
+    const [was, is] = d.interfaces[0].revisions;
+    const says = compareRevisions(d, was, is);
+    expect(says.meaning).toContainEqual(expect.stringMatching(/, frame 0x[0-9A-F]+: \[Probe 0 of tank 1\] is renamed Main probe left in this description\. The signal keeps its name in the project\.$/i));
+    expect(says.packing.join()).not.toContain('its layout or other settings differ');
+    const told = changesOf(d, up.design, one.id);
+    expect(told.filter((x) => x.includes('is renamed'))).toEqual([expect.stringMatching(/: \[Probe 0 of tank 1\] is renamed Main probe left in the description\.$/)]);
+    const frame = told.find((x) => x.includes('is renamed'))!.split(': ')[0];
+    expect(told).not.toContain(`${frame}: another layout.`);
+    expect(told).toContainEqual(expect.stringMatching(/ also carries \[Water content\]\.$/));
+    expect(told.join()).not.toContain('[[');
+    expect([newFrameText({ label: '331', address: '0331', layout: { origin: 1, total: 32 } as never }), newFrameText({ address: '0x2001' })]).toEqual(['word, label 331', 'frame 0x2001']);
   });
 
   it('refuses all of it where one row cannot be laid out, and says which', async () => {
@@ -205,7 +218,8 @@ describe('Words of ARINC 429', () => {
     const r = d.interfaces[0].revisions[0];
     const held = heldOn(q, d, r, port);
     const file = await readFile('w.csv', new TextEncoder().encode('Label,Parameter,Bits,Scale,Units\n001,Sensor 0 of group 0,11-28,0.001,kt'));
-    const comparison = compare(q, port, held, readSheet(file.grids[0], port)!.rows, { ...noDecisions(), scope: 'partial' });
+    const { rows } = readSheet(file.grids[0], port)!;
+    const comparison = takingAll((y) => compare(q, port, held, rows, y), { ...noDecisions(), scope: 'partial' });
     const order = { project: q, revisionId: r.id, type, port, held, comparison, output: held[0].output, bytes: '8', source };
     const first = makeDraft(d, order, giver(9000));
     expect(first.short).toEqual([{ key: comparison.rows[0].row.key, reaches: '−262.144 to 262.143 kt', required: '0 to 500 kt' }]);
@@ -232,7 +246,7 @@ describe('Words of ARINC 429', () => {
       const q = asProject(now);
       const r = now.interfaces[0].revisions.at(-1)!;
       const mine = heldOn(q, now, r, port);
-      const c = compare(q, port, mine, readSheet(file.grids[0], port)!.rows, { ...noDecisions(), scope: 'partial' });
+      const c = takingAll((y) => compare(q, port, mine, readSheet(file.grids[0], port)!.rows, y), { ...noDecisions(), scope: 'partial' });
       return { c, mine, made: () => makeDraft(now, { project: q, revisionId: r.id, type, port, held: mine, comparison: c, output: mine[0].output, bytes: '8', source }, giver(9000)) };
     };
     const first = against(d);
@@ -261,7 +275,8 @@ describe('A second port', () => {
       const r = d.interfaces[0].revisions.at(-1)!;
       const held = heldOn(q, d, r, port);
       const file = await readFile('w.csv', new TextEncoder().encode(`Label,Parameter,Rate (Hz)\n001,Sensor 0 of group ${i},50`));
-      const comparison = compare(q, port, held, readSheet(file.grids[0], port)!.rows, { ...noDecisions(), scope: 'partial' });
+      const { rows } = readSheet(file.grids[0], port)!;
+    const comparison = takingAll((y) => compare(q, port, held, rows, y), { ...noDecisions(), scope: 'partial' });
       const made = makeDraft(d, { project: q, revisionId: r.id, type, port, held, comparison, output: held[0].output, bytes: '8', source }, giver(9000 + i * 100));
       expect(made.problems).toEqual([]);
       d = made.design;
@@ -288,7 +303,7 @@ describe('The sample aircraft', () => {
         const words = held[0].cells.label !== undefined;
         const heads: Record<string, string> = { label: 'Label', address: 'CAN ID', sdi: 'SDI', first: 'First bit', last: 'Last bit', start: 'Start bit', width: 'Length (bits)', scale: 'Scale', offset: 'Offset', rate: 'Rate (Hz)' };
         const sheet = async (rate?: string) => readFile('x.csv', new TextEncoder().encode([['Signal', ...cols.filter((c) => (words ? ['label', 'sdi', 'first', 'last', 'scale', 'rate'] : ['address', 'start', 'width', 'scale', 'offset', 'rate']).includes(c)).map((c) => heads[c])], ...held.map((h) => [h.signal.name, ...cols.filter((c) => (words ? ['label', 'sdi', 'first', 'last', 'scale', 'rate'] : ['address', 'start', 'width', 'scale', 'offset', 'rate']).includes(c)).map((c) => (c === 'rate' && rate) || (h.cells[c] ?? ''))])].map((l) => l.map((t) => `"${t}"`).join(',')).join('\n')));
-        const against = async (rate?: string) => compare(p, port, held, readSheet((await sheet(rate)).grids[0], port, {}, words ? 1 : 0)!.rows, { ...noDecisions(), scope: 'full' });
+        const against = async (rate?: string) => { const { rows } = readSheet((await sheet(rate)).grids[0], port, {}, words ? 1 : 0)!; return takingAll((y) => compare(p, port, held, rows, y), { ...noDecisions(), scope: 'full' }); };
         expect(await against(), `${r.name} ${port.id}`).toMatchObject({ open: 0, differs: false });
         const comparison = await against('100');
         const made = makeDraft(d, { project: p, revisionId: r.id, type: type!, port, held, comparison, output: held[0].output, bytes: '8', source }, giver(9000));

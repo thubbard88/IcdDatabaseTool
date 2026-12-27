@@ -5,8 +5,8 @@ import { list } from '../../../core/routing';
 import type { Device, Message, Role } from '../../../core/model/types';
 import { StatusBadge } from '../interfaces/RouteChanges';
 
-const WORD: Record<Role, string> = { '': 'no role', P: 'publishes', S: 'receives' };
-const LABEL: Record<Role, string> = { '': '–', P: 'PUB', S: 'R' };
+const WORD: Record<Role, string> = { '': 'no role', P: 'sends', S: 'receives' };
+const LABEL: Record<Role, string> = { '': '–', P: 'S', S: 'R' };
 
 /** Whether hardware and wiring deliver a subscription, as the compact cells show it. In words in the legend. */
 export const MARKS: { mark: string; tone: string; says: string; of: (r: RouteEvaluation) => boolean }[] = [
@@ -56,7 +56,7 @@ export function RoleCell({ message: m, device: d, role, buses, route, tabIndex, 
   if (!detailed) {
     return (
       <button type="button" className={`role-cell role-mark${role ? ` ${role === 'P' ? 'pub' : 'sub'}${pending ? ' pending' : ''}` : ''}`} tabIndex={tabIndex} title={role ? says : undefined} aria-label={says}>
-        <span>{role === 'S' ? 'R' : role || '–'}{route && <> <Mark route={route} /></>}</span>
+        <span>{role === 'S' ? 'R' : role === 'P' ? 'S' : '–'}{route && <> <Mark route={route} /></>}</span>
       </button>
     );
   }
@@ -109,7 +109,7 @@ export function FamilyCell({ publishes, reads, undelivered }: { publishes: numbe
   if (!publishes && !reads) return <span className="muted" aria-label="no role">–</span>;
   return (
     <>
-      {publishes > 0 && <div>Publishes{publishes > 1 ? ` ${publishes}` : ''}</div>}
+      {publishes > 0 && <div>Sends{publishes > 1 ? ` ${publishes}` : ''}</div>}
       {reads > 0 && <div>Reads {reads}</div>}
       {undelivered > 0 && <div className="error">{undelivered} not delivered</div>}
     </>

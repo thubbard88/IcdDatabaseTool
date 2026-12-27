@@ -27,8 +27,9 @@ import type { Project } from '../src/core/model/types';
 import { inputFor } from './reportFixture';
 import { fromFiles } from './present';
 
-/** ARINC 429 words were called labels, though two words can have one label (#274). Recorded answers are put in the words of today. */
-export const inWords = (text: string) => text.replace(/\b(\d+) label(s?)(?=, 32 bits each|"|\\")/g, '$1 word$2').replaceAll('Hz by label', 'Hz by word');
+/** ARINC 429 words were called labels, though two words can have one label (#274), and the LRU that sends a message its publisher. Recorded answers are put in the words of today. */
+export const inWords = (text: string) => text.replace(/\b(\d+) label(s?)(?=, 32 bits each|"|\\")/g, '$1 word$2').replaceAll('Hz by label', 'Hz by word')
+  .replace(/\b(messages? from \d+) publisher(s?)\b/g, '$1 sender$2');
 
 /**
  * What the program says about a folder in format 1, where devices and buses were referred to by name.

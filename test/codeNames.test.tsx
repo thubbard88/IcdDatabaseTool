@@ -154,7 +154,7 @@ describe('analog links', () => {
 });
 
 describe('a new name', () => {
-  const form = (x: Partial<SignalForm>): SignalForm => ({ ...emptyForm(), name: 'Heater Mode', ...x });
+  const form = (x: Partial<SignalForm>): SignalForm => ({ ...emptyForm(), type: 'float' as const, name: 'Heater Mode', ...x });
   it('is refused in the definition of a signal', () => {
     const p = sampleProject();
     expect(formProblems(p, form({ type: 'enum', enumValues: [row('0', 'Off'), row('1', 'Full power'), row('2', '2nd'), row('3', 'Not used', true)] }))).toEqual({

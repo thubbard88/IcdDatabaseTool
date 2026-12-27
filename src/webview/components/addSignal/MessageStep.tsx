@@ -58,10 +58,10 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
         </Panel>
 
         {f.mode && (f.mode === 'new' || m) && (
-          <Panel title="Publisher and receivers" note="Roles belong to the message">
+          <Panel title="Sender and receivers" note="Roles belong to the message">
             <div className="as-form">
-              {fixed ? <div className="field"><span>{publishers.length > 1 ? 'Publishers' : 'Publisher'}</span><div className="readonly">{list(publishers)}</div></div> : (
-                <Pick field="publisher" label="Publisher" value={f.publisher} problems={problems} onChange={(id) => set({ publisher: id, receivers: f.receivers.filter((x) => x !== id) })}>
+              {fixed ? <div className="field"><span>{publishers.length > 1 ? 'Senders' : 'Sender'}</span><div className="readonly">{list(publishers)}</div></div> : (
+                <Pick field="publisher" label="Sender" value={f.publisher} problems={problems} onChange={(id) => set({ publisher: id, receivers: f.receivers.filter((x) => x !== id) })}>
                   <option value="">{lrus.length ? 'Choose an LRU' : 'None yet, name one below'}</option>
                   {lrus.map((id) => <option key={id} value={id}>{id}{missing.includes(id) ? ', not in the project yet' : absent.includes(id) ? ', defined in this draft' : ''}</option>)}
                 </Pick>
@@ -105,7 +105,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
       <aside className="as-side" aria-label="About this message">
         {m && (
           <Panel title={`${calledWithSource(base, m)} now`}>
-            <KeyValue rows={[['ID', <span className="mono">{m.id}</span>], ['Published by', list(publishersOf(base, m)) || undefined], ['Received by', list(subs) || undefined], ['Signals', m.signalIds.length ? <>{m.signalIds.map((id) => <div key={id}>{signalById(base, id)?.name ?? id}</div>)}</> : 'None']]} />
+            <KeyValue rows={[['ID', <span className="mono">{m.id}</span>], ['Sent by', list(publishersOf(base, m)) || undefined], ['Received by', list(subs) || undefined], ['Signals', m.signalIds.length ? <>{m.signalIds.map((id) => <div key={id}>{signalById(base, id)?.name ?? id}</div>)}</> : 'None']]} />
             <h3 className="as-gap">Sent on</h3>
             {realizationsOf(base, m.id).length ? <ul className="as-list">{realizationsOf(base, m.id).map((r) => <li key={r.id}>{r.bus}, {r.channels?.length ? plural(r.channels.length, 'analog channel') : plural(r.frames.length, 'frame')} <span className="mono muted">{r.id}</span></li>)}</ul> : <p className="muted" style={{ fontSize: 13 }}>No bus yet.</p>}
           </Panel>
@@ -115,7 +115,7 @@ export function MessageStep({ base, draft, edit, problems }: StepProps) {
             <table className="t" aria-label="Who sends and who receives">
               <thead><tr><th scope="col">LRU</th><th scope="col">{f.mode === 'existing' ? (m ? calledWithSource(base, m) : 'Message') : f.name.trim() || 'New message'}</th></tr></thead>
               <tbody>
-                {[...publishers, ...allReceivers(base, draft)].map((id, i) => <tr key={id}><th scope="row">{id}</th><td>{i < publishers.length ? 'P, publishes' : 'S, receiver'}</td></tr>)}
+                {[...publishers, ...allReceivers(base, draft)].map((id, i) => <tr key={id}><th scope="row">{id}</th><td>{i < publishers.length ? 'P, sends' : 'S, receiver'}</td></tr>)}
                 {!publishers.length && !allReceivers(base, draft).length && <tr><td colSpan={2} className="muted">Nobody yet.</td></tr>}
               </tbody>
             </table>
@@ -146,7 +146,7 @@ export function Provisional({ onAdd, problem, canPublish, later = 'in step 3', n
       <div className="row as-gap" style={{ alignItems: 'flex-end' }}>
         <label className="field"><span>Short name of the LRU</span><input value={name} aria-invalid={!!why || undefined} onChange={(e) => setName(e.target.value)} /></label>
         <button type="button" className="btn" onClick={() => add('S')}>Add as receiver</button>
-        {canPublish && <button type="button" className="btn" onClick={() => add('P')}>Add as publisher</button>}
+        {canPublish && <button type="button" className="btn" onClick={() => add('P')}>Add as sender</button>}
       </div>
       {why && <p className="as-error" role="alert">{why}</p>}
       <p className="as-hint" style={{ marginTop: 6 }}>It is only named here. Its hardware is defined {later}.</p>

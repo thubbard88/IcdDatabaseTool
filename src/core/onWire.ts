@@ -4,7 +4,8 @@ import { addressWords, frameId, scheduleRule, valueOf, wholeWords, type Schedule
 /** Where a frame and a signal are on the wire, as one frame alone says it. It needs nothing of the project, so whatever finds out who can read what can stand on it. */
 
 export const UNIT: Record<Layout['unit'], number> = { bit: 1, byte: 8 };
-export const isNumeric = (t: Signal['type']) => t === 'float' || t === 'uint';
+/** Also a type that is not chosen yet, so that a form shows the boxes of a number until a person says otherwise. */
+export const isNumeric = (t: Signal['type'] | '') => t !== 'bool' && t !== 'enum';
 
 export const layoutSignals = (l: Layout | undefined): string[] =>
   [...new Set(l?.fields.flatMap((f) => [f.signalId, ...codeEntries(f).map((c) => c.signalId)].filter((x): x is string => !!x)) ?? [])];

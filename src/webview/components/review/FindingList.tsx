@@ -61,6 +61,7 @@ export function FindingList({ project, shown, selected, earlier, isReviewed, onS
                   {accepting === f.id && acceptForm(f)}
                 </td>
                 <td>
+                  {f.targets.length > 1 && only.way && <div style={{ marginBottom: 6 }}><TargetLink project={project} finding={f} target={only} name={`go:${f.id}`} comeBack="Checks" onLeave={onLeave}>{only.way}</TargetLink></div>}
                   {f.targets.length > 1
                     ? <button type="button" className="btn" data-review={`choose:${f.id}`} aria-label={`Choose from ${f.targets.length} places for ${f.item}`} onClick={() => onChoose(f)}>Choose from {f.targets.length}</button>
                     : only && <TargetLink project={project} finding={f} target={only} name={`go:${f.id}`} comeBack="Checks" onLeave={onLeave}>{actionText(only)}</TargetLink>}

@@ -40,7 +40,7 @@ describe('a subscription of an LRU with an interface', () => {
   it('says why when no input is free, and when none accepts the message', () => {
     const s = withInputs();
     const full = { messageId: s.messages[2], device: s.fccs[1] };
-    expect(inputsFor(s.d, full).why).toBe('Every need of FCC-2 for it has a source: Air data 1 reads ADC-L.AirData_Status; Air data 2 reads ADC-C.AirData_Status. A need takes one source, so end that subscription first.');
+    expect(inputsFor(s.d, full).why).toBe('Every need of FCC-2 for it has a source: Air data 1 reads ADC-L.AirData_Status; Air data 2 reads ADC-C.AirData_Status. A need takes one source, so stop receiving from that one first.');
     const c = withConfiguration();
     expect(stepFor(c.d, { messageId: c.messages[0], device: c.adcs[1] }, 'S')).toEqual({ kind: 'refused', why: 'ADC-C has no need for AirData_Status 1.2. Its description is ADC-500 air data 1.2.' });
   });
@@ -64,19 +64,19 @@ describe('a second publisher', () => {
     const s = threeAdcs();
     const at = { messageId: s.messages[0], device: s.fccs[2] };
     expect(stepFor(s.d, at, 'P')).toEqual({ kind: 'own', publisher: 'ADC-L' });
-    expect(setRolesAt(s.d, [at], 'P').problems).toEqual(['ADC-L.AirData_Status has a publisher already, and takes one.']);
+    expect(setRolesAt(s.d, [at], 'P').problems).toEqual(['ADC-L.AirData_Status has a sender already, and takes one.']);
     const d = done(publishOwn(s.d, at, s.newId));
     expect(messageLabel(d, d.messages.at(-1)!)).toBe('FCC-3.AirData_Status');
     expect(d.messages.slice(0, 3)).toEqual(s.d.messages);
-    expect(stepFor(d, at, 'P')).toMatchObject({ kind: 'refused', why: expect.stringContaining('FCC-3 publishes its own already') });
+    expect(stepFor(d, at, 'P')).toMatchObject({ kind: 'refused', why: expect.stringContaining('FCC-3 sends its own already') });
   });
   it('gets none when its interface has no such output', () => {
     const s = withInputs();
-    expect(stepFor(s.d, { messageId: s.messages[0], device: s.fccs[2] }, 'P')).toMatchObject({ kind: 'refused', why: expect.stringContaining('FCC-700 inputs 2.0 has no output AirData_Status 1.2') });
+    expect(stepFor(s.d, { messageId: s.messages[0], device: s.fccs[2] }, 'P')).toMatchObject({ kind: 'refused', why: expect.stringContaining('FCC-700 inputs 2.0 does not send AirData_Status 1.2') });
   });
   it('is not needed where nobody publishes, and a required output stays', () => {
     const s = threeAdcs();
-    expect(stepFor(s.d, { messageId: s.messages[0], device: s.adcs[0] }, '')).toEqual({ kind: 'refused', why: 'The description of ADC-L requires that it publishes this.' });
+    expect(stepFor(s.d, { messageId: s.messages[0], device: s.adcs[0] }, '')).toEqual({ kind: 'refused', why: 'The description of ADC-L requires that it sends this.' });
     const old = toInstances(sampleDesign());
     const [m] = old.messages;
     const none = done(setRolesAt(old, [{ messageId: m.id, device: m.publisher! }], ''));

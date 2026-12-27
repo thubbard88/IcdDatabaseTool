@@ -62,9 +62,9 @@ export function leadOf(p: Project, d: Diagnostic): Where {
 /** A few words for a cell, beside the path. The sentence of the diagnostic says the rest. */
 export function noteOf(code: Code, typed: boolean): string {
   const words: Partial<Record<Code, string>> = {
-    'no-publisher': 'nobody publishes it',
+    'no-publisher': 'nobody sends it',
     'no-path': 'no frame carries it',
-    'publisher-not-settled': 'several LRUs publish it',
+    'publisher-not-settled': 'several LRUs send it',
     'source-off': 'its source is off',
     'duplicate-binding': 'bound more than once',
     'source-not-named': 'does not say which source',

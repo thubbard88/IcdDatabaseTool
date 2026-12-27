@@ -47,9 +47,10 @@ export function SignalChoice({ legend = 'Signal in these bits', view, place, mes
         </Field>
         {!value.id && <>
           <Field label="Name of the new signal" problem={problems.name}>{(about) => <input {...about} ref={name} value={form.name} onChange={(e) => set({ name: e.target.value })} />}</Field>
-          <Field label="Type">
+          <Field label="Type" problem={problems.type}>
             {(about) => (
               <select {...about} value={form.type} onChange={(e) => set({ type: e.target.value as Signal['type'] })}>
+                {!form.type && <option value="">Choose</option>}
                 <option value="float">Number (float)</option><option value="uint">Whole number (uint)</option><option value="bool">On or off (bool)</option><option value="enum">One of several values (enum)</option>
               </select>
             )}

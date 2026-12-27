@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compare, idsBefore, NEW, noDecisions, OUT, pointsAfter, type Decisions, type FileRow } from '../src/core/supplier/compare';
 import { heldOn, type Cells, type Held } from '../src/core/supplier/held';
 import { designOfStored, keptToShow } from '../src/core/stored/records';
+import { takeAll, takenBack } from '../src/webview/lib/supplier/settle';
 import { large } from './largeDescriptionFixture';
 
 /** Matching and differences without a screen or a file (issue 407). */
@@ -49,8 +50,8 @@ describe('Matching', () => {
     const before = idsBefore(held, [row(2, 'Sensor 1 of group 0', {}, { id: 'P-17' }), row(3, 'Sensor 2 of group 0', {}, { id: 'P-18' }), row(4, 'Sensor 3 of group 0', {}, { id: 'P-18' })]);
     expect([...before]).toEqual([['P-17', held[1].key]]);
     const c = by([row(9, 'Pitot probe', cellsAt(77), { id: 'P-17' })], {}, before);
-    expect(c.rows[0]).toMatchObject({ how: 'before', state: 'changed' });
-    expect(c.rows[0].differences.map((x) => x.field)).toEqual(['name', 'label']);
+    expect(c.rows[0]).toMatchObject({ how: 'before', state: 'open' });
+    expect(c.rows[0].differences.map((x) => [x.field, x.is])).toEqual([['name', 'open'], ['label', 'open']]);
   });
   it('asks whether another name at the same place is a rename', () => {
     const c = by([row(2, 'Pitot probe', cellsAt(4))]);
@@ -68,12 +69,14 @@ describe('Matching', () => {
     const two = [all()[0], row(9, 'Sensor 0 of group 0', cellsAt(0, { rate: '50' }))];
     expect(by(two)).toMatchObject({ open: 2 });
     const c = by(two, { answers: { r2: OUT, r9: held[0].key } });
-    expect(states(c)).toEqual(['out', 'changed']);
+    expect(states(c)).toEqual(['out', 'open']);
+    expect(states(by(two, { answers: { r2: OUT, r9: held[0].key }, keep: { [`${held[0].key} rate`]: null } }))).toEqual(['out', 'changed']);
     expect(by(two, { answers: { r2: held[0].key, r9: held[0].key } }).open).toBe(2);
   });
   it('shows a new row with the signals that it may be', () => {
     const [x] = by([row(2, 'Sensor 4 of cabin', cellsAt(90))]).rows;
-    expect(x.state).toBe('new');
+    expect(x).toMatchObject({ state: 'open', fresh: true });
+    expect(by([row(2, 'Sensor 4 of cabin', cellsAt(90))], { answers: { r2: NEW } }).rows[0].state).toBe('new');
     expect(x.maybe!.map((o) => o.value)).toContain(held[4].key);
   });
 });
@@ -100,8 +103,29 @@ describe('Differences', () => {
   it('compares figures as numbers, labels in any form, and only what the file states', () => {
     expect(by([row(2, 'Sensor 3 of group 0', { label: '4', rate: '20.0', scale: '.5' })]).rows[0].state).toBe('same');
     expect(by([row(2, 'Sensor 3 of group 0', { label: '4', rate: '50', scale: '0.25' }, { doc: 'Filtered · 2 Hz' })]).rows[0].differences).toEqual([
-      { field: 'scale', before: '0.5', after: '0.25', is: 'take' }, { field: 'rate', before: '20', after: '50', is: 'take' }, { field: 'doc', before: '', after: 'Filtered - 2 Hz', is: 'take' },
+      { field: 'scale', before: '0.5', after: '0.25', is: 'open' }, { field: 'rate', before: '20', after: '50', is: 'open' }, { field: 'doc', before: '', after: 'Filtered - 2 Hz', is: 'open' },
     ]);
+  });
+  it('decides nothing for the person: each changed value and each new row waits, and counts as one row', () => {
+    const rows = [row(2, 'Sensor 3 of group 0', { label: '4', rate: '50', scale: '0.25' }), row(3, 'Oil pressure', cellsAt(90))];
+    const c = by(rows);
+    expect(c).toMatchObject({ open: 2, differs: false });
+    const [rate, scale] = ['rate', 'scale'].map((x) => `${held[3].key} ${x}`);
+    expect(by(rows, { keep: { [rate]: null } }).open).toBe(2);
+    expect(by(rows, { keep: { [rate]: null, [scale]: 'Bus load' }, answers: { r3: NEW } })).toMatchObject({ open: 0, differs: true, rows: [{ state: 'changed' }, { state: 'new' }] });
+  });
+  it('gives one answer for all that are left, and takes only that one back', () => {
+    const rows = [row(2, 'Sensor 3 of group 0', { label: '4', rate: '50', scale: '0.25' }), row(3, 'Oil pressure', cellsAt(90)), row(4, 'Fuel flow', cellsAt(91)), row(5, 'Sensor 5 of group 0', { rate: '50' }, { read: () => ({ cells: { rate: '50' }, doubts: {}, notes: [], unit: 'm/s' }) })];
+    const rate = `${held[3].key} rate`;
+    const before = { ...noDecisions(), scope: 'partial' as const, keep: { [rate]: 'Bus load' } };
+    const after = takeAll(before, by(rows, before));
+    // What was answered stays, and a unit is never taken.
+    expect(after.keep).toEqual({ [rate]: 'Bus load', [`${held[3].key} scale`]: null, [`${held[5].key} rate`]: null });
+    expect(after.answers).toEqual({ r3: NEW, r4: NEW });
+    expect(by(rows, after).open).toBe(1);
+    const later = { ...after, answers: { ...after.answers, r4: OUT } };
+    expect(takenBack(later, before, after)).toEqual({ ...before, answers: { r4: OUT } });
+    expect(takenBack(before, before, after)).toBe(before);
   });
   it('keeps a value only with a reason, and knows the deviation again', () => {
     const rows = [row(2, 'Sensor 0 of group 0', cellsAt(0, { rate: '50' }))];
@@ -115,7 +139,7 @@ describe('Differences', () => {
     expect(by(rows, {}, undefined, after)).toMatchObject({ differs: false, open: 0, rows: [{ state: 'kept', differences: [{ earlier: true, reason: 'Bus load' }] }] });
     // Another figure of the supplier is a new question, and the old sentence goes.
     const next = by([row(2, 'Sensor 0 of group 0', cellsAt(0, { rate: '25' }))], {}, undefined, after);
-    expect(next.rows[0].differences.map((x) => [x.field, x.is])).toEqual([['rate', 'take'], ['deviation', 'take']]);
+    expect(next.rows[0].differences.map((x) => [x.field, x.is])).toEqual([['rate', 'open'], ['deviation', 'take']]);
     expect(pointsAfter(after[0], next.rows[0].differences)).toEqual([]);
   });
   it('never takes another unit, and a cell that cannot be read has to be settled', () => {

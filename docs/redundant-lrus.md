@@ -18,11 +18,11 @@ Nothing in it is wrong. Two notes are there on purpose: FCC-1 and FCC-4 do not u
 - An **LRU description** says what the specification of a kind of LRU says: its part and ports, what it sends and needs, and what each LRU may set for itself. It is on **Descriptions**. What it sends and needs, without the part, is called an **description** by the side bar, the guided steps and library packages.
 - An **installed LRU** is one LRU in the aircraft, such as ADC-L. It uses a description, and has its own wiring and its own copy of each message it sends. Such a copy is a published **instance**, with an ID of its own: `ICD-MSG-0201` for ADC-L.
 - A **source** is the LRU that the data for one need is read from. FCC-2 reads **Air data 1** from ADC-L and **Air data 2** from ADC-C.
-- A **subscription** is one LRU reading one message from one source. The LRU that reads is a **receiver** of the message.
+- A **subscription**, in the files, is one LRU reading one message from one source. The LRU that reads is a **receiver** of the message.
 
 Definitions and descriptions have **revisions**. A *working* revision can be edited, and the edit reaches every LRU that uses it. A *released* one never changes. To change it, make a new revision, and move LRUs to it when you decide to. A release of the project may hold working revisions: it keeps an exact copy, and says how many there are.
 
-LRUs that were installed without the description of their hardware get it on **Descriptions**: open the description and press **Use this specification for…**. What they send and read now is added to it, unless you take out the tick. A released revision stays, and the next one is made.
+LRUs that were installed without the description of their hardware get it on **Descriptions**: open the description and press **Use this description for…**. What they send and read now is added to it, unless you take out the tick. A released revision stays, and the next one is made.
 
 One LRU that is there once needs none of this. Its message has a definition, but you do not have to think about it.
 
@@ -46,7 +46,7 @@ An FCC that reads two of the ADCs keeps its software variables: each source gets
 
 Message IDs, frame IDs, buses, receivers and requirement IDs stay. The way back is on the page of each LRU, under **This installation**: **Take the description off ADC-C**, and then **Separate it** for the message, under **Shared description**.
 
-**Why not simply enter one message with three publishers?** Then nobody could tell which of them is missing. If the wire of one were cut, the message would still arrive from another, and nothing would be reported.
+**Why not simply enter one message with three senders?** Then nobody could tell which of them is missing. If the wire of one were cut, the message would still arrive from another, and nothing would be reported.
 
 ## Install a fourth
 
@@ -65,7 +65,7 @@ FCC-1 now has to read 0x190 at Air data 2. That is no finding, as ADC-C has the 
 
 If you keep an ID that is used twice, the review shows the error and asks you to tick **Apply with this error open**. Checks reports it until one of the two has another ID. An LRU can have an ID of its own only because the description allows it. If it did not, you would need a new revision of the description that does.
 
-Without a bus or a reader, Checks says so: "ADC-S publishes but is on no bus that carries this message." and "Published but no LRU is a receiver of it."
+Without a bus or a reader, Checks says so: "ADC-S sends but is on no bus that carries this message." and "Sent but no LRU is a receiver of it."
 
 A source that comes in at the wrong port is not delivered either. With ADC-S on CAN-A and CAN2 of FCC-1 not wired, Checks reports: "FCC-1 takes it for Air data 2 at CAN2 only, and it would arrive at CAN1, on CAN-A. Wire CAN2 of FCC-1 to CAN-A."
 
@@ -91,7 +91,7 @@ In the example, `AirData_Status` 1.2 is released, so it cannot be edited. While 
 LRUs without a description are not part of it. The same by hand:
 
 1. On **Messages**, open `AirData_Status`. At revision 1.2 press **New revision**, and call it 1.3. Nothing uses it yet, and **Next steps** on the same page lists what is left, with links. A step goes from the list once it is done.
-2. At 1.3 press **Edit**, make the change, such as 100 Hz instead of 50 Hz, press **Preview the change**, and then **Change**. The preview says how many installations, transmissions and subscriptions it reaches, what it does to the load of each bus, and which findings of Checks come or go. Here it reaches none, as nobody sends 1.3 yet.
+2. At 1.3 press **Edit**, make the change, such as 100 Hz instead of 50 Hz, press **Preview the change**, and then **Change**. The preview says how many installations, messages on a bus and receivers it reaches, what it does to the load of each bus, and which findings of Checks come or go. Here it reaches none, as nobody sends 1.3 yet.
 3. On **Descriptions**, open **ADC-500 air data** and go to **Revisions**. Make a new revision there too, press **Edit**, and let it send `AirData_Status` 1.3. **Preview changes** and then **Change** puts it in.
 4. Do the same with **FCC-700 air data**. Let both needs accept 1.3, *besides* 1.2.
 5. Move the receivers first: at the new revision of FCC-700 air data press **Upgrade LRUs to** that revision. Nothing is ticked at first, so press **Select all** and then **Upgrade 4 LRUs**. Then do the same for the ADCs. In this order every receiver can read what it gets at every step. If you begin with the ADCs, the review warns you and names the receivers that do not accept 1.3 yet. Before you apply it, you see what changes at each LRU, and which findings of Checks are open after it.
@@ -99,7 +99,7 @@ LRUs without a description are not part of it. The same by hand:
 
 You can also begin with the edit. Change a signal, the layout or a rate where you always do. If the definition is released, nothing is changed, and **Make revision 1.3 with this change** puts the edit into a new revision. If 1.3 is in work by then, **Change 1.3, which is in work** comes first and changes nothing else in it. A new revision beside it would be made from 1.2, without what is new in 1.3. This is also the way to change signals and layout, which the form in step 2 does not have.
 
-What an upgrade keeps: wiring, CAN IDs and hardware values that are set for one LRU, who reads whom, and all IDs. If the new revision has other hardware, the review lists the values that change, and under **No longer fits** the contacts and levels that do not go together any more. If a part, a mode or a wire is gone, choose what becomes of it first.
+What an upgrade keeps: wiring, CAN IDs and hardware values that are set for one LRU, who reads whom, and all IDs. If the new revision has other hardware, the review lists the values that change, names the LRU at the other end with whether it still fits, and lists under **No longer fits** the contacts and levels that do not go together any more. If a part, a mode or a wire is gone, choose what becomes of it first.
 
 ## Change it for one
 
@@ -122,7 +122,7 @@ Take six LRUs of one kind, ADC-1 to ADC-6. Each has connector J1, an enable inpu
 1. On **Descriptions**, open the description, go to **Physical ports** and press **Share hardware data**. It is under **Hardware data**.
 2. Tick the six LRUs. None is ticked at first. Where an LRU has several records at one port, or none, say under **Which belongs to which** which are the same. A name never decides.
 3. Answer what is open. What is the same in all six is proposed as shared. Where they differ, nothing is chosen. Say ADC-5 reads ground below 1.3 V and the others 1.5 V. Choose 1.5 V. Then ADC-5 takes it, or keeps 1.3 V with a reason, such as "Older part".
-4. Press **Look at the result**. It lists what changes for each LRU. No value changes that nobody chose.
+4. Press **Check my answers**. It lists what changes for each LRU. No value changes that nobody chose.
 5. Press **Share for 6 LRUs**. It is one step for **Undo**. On a released revision this makes a new one and moves the LRUs that you ticked. Approvals end, as the design has changed.
 
 An LRU that you did not tick keeps its data. That is no error.
@@ -133,7 +133,7 @@ Make a new revision of the description, change the threshold there, and press **
 
 ### A change for one LRU
 
-Where the description allows it, edit the value where you always do, on Discretes, Analog I/O or Connections. Choose **All LRUs that have it from the description** or **Only** and its name. A value for one LRU needs a reason and shows as "set here". **Take back** undoes it. **Keep as own data** gives an LRU all values of a part for itself, without changing one.
+Where the description allows it, edit the value where you always do, on Discretes, Analog I/O or Connections. Choose **All LRUs that have it from the description** or **Only** and its name. A value for one LRU needs a reason and shows as "set here". **Take back** undoes it. Where the description does not allow it, open the link in the form. The field is on the list **Each LRU may set its own** there. Choose **Apply**, then the button **Back to** at the top. What you typed is still there. **Keep as own data** gives an LRU all values of a part for itself, without changing one.
 
 Spreadsheets, pin lists and reports show the whole values of each LRU. An import does not write a shared value into one LRU: see [Spreadsheets](spreadsheet.md#hardware-that-a-description-says-once).
 
@@ -161,7 +161,7 @@ If the supplier sends a workbook and no package, press **Compare with a supplier
 
 On the **Installed LRUs** screen, open ADC-C and set its port CAN1 to **Not wired**. Nothing arrives from ADC-C any more. ADC-L and ADC-R still send, and that does not hide the loss. Checks reports:
 
-- For the LRU: "ADC-C publishes but is on no bus that carries this message."
+- For the LRU: "ADC-C sends but is on no bus that carries this message."
 - For its frame on CAN-B: "ICD-PHY-0402 puts it on CAN-B, where ADC-C cannot transmit." and "ICD-PHY-0402 is sent through CAN1, which is not wired to its bus."
 - For each receiver: "FCC-2 is a receiver of it and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B." and "FCC-3 is a receiver of it and has a compatible interface, but nothing delivers it yet. Wire ADC-C CAN1 to CAN-B."
 - For FCC-2 and FCC-3, whose variables for what they had from ADC-C now have no path to be on: "3 names are not assigned to a path."
@@ -181,7 +181,7 @@ A receiver can say how many independent sources of a signal it needs, for exampl
 3. Enter **Sources while nothing is lost** and **Sources left after any one loss**. You can ask for a bus of its own for each source, and choose which losses to look at.
 4. Press **Add the need**. One Undo takes it back.
 
-The line of the need says **Met**, **Not met** or **Unknown**, and what is left after the worst loss. Press the number of losses to see each one, and what two or more sources depend on. **Unknown** is no pass. The list says why. A source that also receives the signal may only pass it on. If it makes the value itself, press the button that says so and enter the reason. The reason stays with the need.
+The line of the need says **Met**, **Not met** or **Unknown**, and what is left after the worst loss. Press the number of losses to see each one, and what two or more sources depend on. **Unknown** is no pass. A release policy that blocks critical paths without a result, such as **Integration** and **Controlled**, blocks the release until it is settled. The list says why. A source that also receives the signal may only pass it on. If it makes the value itself, press the button that says so and enter the reason. The reason stays with the need.
 
 This counts independent sources, as modelled. It does not know of power, cooling, place, common software or a wrong value. It is no safety analysis. The design is in [source-loss.md](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/source-loss.md).
 

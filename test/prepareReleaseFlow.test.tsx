@@ -4,7 +4,10 @@ import type { ToHost, ToWebview } from '../src/storage/messages';
 import { stored } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { approve } from '../src/core/approvals';
-import { candidateOf } from '../src/core/baselines';
+import { candidateOf, release } from '../src/core/baselines';
+import { acceptWarning } from '../src/core/dispositions';
+import { PRESETS, setReleasePolicy } from '../src/core/releasePolicy';
+import { checksOf } from '../src/core/shared';
 import { commitChanges, pendingChanges } from '../src/core/changes';
 import { changeId } from '../src/core/diff';
 import { PREPARE_RELEASE, releaseGuide } from '../src/webview/lib/prepareReleaseSession';
@@ -29,6 +32,8 @@ const type = (label: string | RegExp, value: string) => fireEvent.change(screen.
 const title = () => screen.getByRole('heading', { level: 1 }).textContent;
 const button = (name: string | RegExp) => screen.getByRole('button', { name }) as HTMLButtonElement;
 const page = () => document.body.textContent!;
+/** What is said above the step. */
+const notices = () => [...document.querySelectorAll('main .as > .callout')].map((x) => x.textContent);
 const edited = (p: Project): Project => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, description: 'later' })) });
 const committed = (p: Project): Project => commitChanges(p, pendingChanges(p).map(changeId), { message: 'More', author: 'someone', date: NOW });
 
@@ -81,9 +86,6 @@ describe('a release, step by step', () => {
     press('Continue to review');
     expect(screen.getByRole('table', { name: 'Files to make' })).toBeTruthy();
     for (const box of within(screen.getByRole('table', { name: 'Files to make' })).getAllByRole('checkbox')) if (/Will be skipped/.test(box.closest('tr')!.textContent!)) fireEvent.click(box);
-    press('Release baseline 2.4 and save');
-    expect(screen.getByRole('alert').textContent).toMatch(/Choose a folder/);
-    expect(now.project.baselines[0].label).not.toBe('2.4');
     press('Choose a folder');
     await screen.findByText('/out/icd-release-2.4-r118/');
     expect(sent.some((m) => m.type === 'save' || m.type === 'exportBytes')).toBe(false);
@@ -171,6 +173,73 @@ describe('a release, step by step', () => {
     await waitFor(() => expect(disk.size).toBeGreaterThan(3));
   });
 
+  it.each([['leaves the choice of files', false], ['asks for a file by its policy', true]])('does not wait for a folder where it %s, and offers one after it', async (_, asks) => {
+    const p = complete();
+    const { disk } = hosted(asks ? setReleasePolicy(p, { rules: PRESETS.development.rules, files: ['pins'] }) : p);
+    await open();
+    toReview();
+    expect(document.getElementById('release-folder')!.textContent).toBe('You can also choose it after the release');
+    press('Release baseline 2.4 and save');
+    await waitFor(() => expect(title()).toBe('2.4 is released'));
+    expect(page()).toContain('You can also write them any time later from the baseline');
+    expect(disk.size).toBe(0);
+    press('Choose a folder');
+    await screen.findByText(/The package is complete/);
+    expect([...disk.keys()].at(-1)).toBe('icd-release-2.4-r118/release-manifest.csv');
+  });
+
+  it('names after the release what the policy asks for and was not written', async () => {
+    hosted(setReleasePolicy(complete(), { rules: PRESETS.development.rules, files: ['pins', 'simulink'] }));
+    await open();
+    toReview();
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Pin lists/ }));
+    press('Choose a folder');
+    await screen.findByText(/^\/out/);
+    press('Release baseline 2.4 and save');
+    // As `icd-workbench release verify` says of such a package.
+    await screen.findByText(/The package is not complete: \d+ written\./);
+    expect(page()).toContain('Not written, although the release policy asks for it: Pin lists. You can write it any time later');
+  });
+
+  it('goes when its label is released by the short button, by somebody else, or while the workbench is closed', async () => {
+    const draftOf = (label = '2.4') => { type('Label of the release', label); press('Continue'); };
+    const region = () => screen.queryByRole('region', { name: 'Release draft' });
+    await open(releasable());
+    type('Released by', 'someone');
+    draftOf();
+    act(() => navigate('baselines'));
+    expect(region()).toBeTruthy();
+    press('Release baseline 2.4');
+    fireEvent.change(screen.getByLabelText('Released by'), { target: { value: 'someone' } });
+    press('Confirm release');
+    expect(now.project.baselines[0].label).toBe('2.4');
+    expect([region(), releaseGuide.current()]).toEqual([null, undefined]);
+
+    // Of another label it stays, and one that is typed and in use is only a mistake.
+    press('Prepare a baseline release');
+    type('Released by', 'someone');
+    type('Label of the release', '2.4');
+    act(() => navigate('baselines'));
+    expect(region()).toBeTruthy();
+    press('Back to the draft');
+    act(() => now.update((p) => committed(edited(p))));
+    press('Review r119');
+    draftOf('3.0');
+    act(() => navigate('checks'));
+    const kept = JSON.parse(JSON.stringify(releaseGuide.kept(releaseGuide.current()!)));
+    act(() => now.update((p) => release(p, candidateOf(p), '2.5', 'other', NOW).project));
+    expect(region()).toBeTruthy();
+    // While it is open it says so, and goes when it is left.
+    press('Back to the draft');
+    act(() => now.update((p) => release(committed({ ...p, signals: p.signals.map((s, i) => (i === 1 ? { ...s, description: 'more' } : s)) }), candidateOf(committed({ ...p, signals: p.signals.map((s, i) => (i === 1 ? { ...s, description: 'more' } : s)) })), '3.0', 'other', NOW).project));
+    expect(now.project.baselines[0].label).toBe('3.0');
+    expect(releaseGuide.current()).toBeTruthy();
+    act(() => navigate('checks'));
+    expect([region(), releaseGuide.current()]).toEqual([null, undefined]);
+    expect(releaseGuide.restore(kept, now.project, { opening: now.opening, folder: undefined })).toBe(true);
+    expect(releaseGuide.current()).toBeUndefined();
+  });
+
   it('says what failed, and tries that again from the same baseline although the project has moved on', async () => {
     const { disk } = hosted(releasable(), { fails: ['icd-pins-2.4.csv'] });
     await open();
@@ -210,6 +279,19 @@ describe('a release, step by step', () => {
     expect(button('Release baseline 2.4 and save').disabled).toBe(false);
   });
 
+  it('says when a missing approval would block and none is asked for, and leads to where one is', async () => {
+    await open(setReleasePolicy({ ...releasable(), approvals: [] }, { rules: { ...PRESETS.development.rules, approvals: 'block' }, files: [] }));
+    type('Released by', 'someone');
+    press('Continue');
+    press('Continue');
+    expect(title()).toBe('Check the approvals');
+    expect(page()).toContain('The release policy blocks a release while an approval is missing, but no approval is asked for.');
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    fireEvent.click(screen.getByRole('link', { name: 'Ask for an approval' }));
+    expect(title()).toBe('Baselines');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Ask for another approval' }));
+  });
+
   it('stops when the design changes during the review, and reviews another revision only when told to', async () => {
     await open({ ...releasable() });
     type('Released by', 'someone');
@@ -217,16 +299,45 @@ describe('a release, step by step', () => {
     toReview();
     act(() => now.update((p) => committed(edited(p))));
     expect(button('Release baseline 3.0 and save').disabled).toBe(true);
-    expect(page()).toContain('The project has changed since this draft was checked');
-    press('Check against the project now');
-    expect(page()).toContain('This review is of r118, and the committed design is now r119');
+    expect(notices()).toEqual(['This review is of r118, and the committed design is now r119.Review r119']);
+    press('Review r119');
+    // At the step that was open, with what was entered. What was looked at before is looked at again.
+    expect(title()).toBe('Review and release');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
     expect(button('Release baseline 3.0 and save').disabled).toBe(true);
-    fireEvent.click(screen.getAllByRole('button', { name: 'Go to step 1' })[0]);
-    expect((screen.getByLabelText('Label of the release') as HTMLInputElement).value).toBe('3.0');
-    press('Review r119 from the start');
-    toReview();
+    expect(notices()).toEqual(['Confirm step 2 again before you apply. Go to step 2']);
+    press('Go to step 2');
+    press('Continue'); press('Continue to review');
     expect(button('Release baseline 3.0 and save').disabled).toBe(false);
     expect(now.project.baselines.some((b) => b.label === '3.0')).toBe(false);
+  });
+
+  it('says in one notice what is not committed, and goes on with the new commit by one button, at the same step', async () => {
+    await open({ ...releasable() });
+    type('Released by', 'someone');
+    type('Label of the release', '3.0');
+    press('Continue');
+    const lines = () => document.querySelector('.as-main')!.textContent;
+    const before = lines();
+    act(() => now.update((p) => ({ ...edited(p), signals: edited(p).signals.map((s, i) => (i === 1 ? { ...s, rateHz: undefined, endToEndMs: -5 } : s)) })));
+    // What the step shows is still the committed design, and its steps are finished still.
+    expect(notices()).toEqual(['3 changes are not committed yet, so they are not in this review. Commit or discard on Changes']);
+    expect(lines()).toBe(before);
+    expect(screen.getByRole('button', { name: /Candidate/ }).textContent).toContain('Blocks the release');
+    press('Continue');
+    expect(title()).toBe('Check the approvals');
+    expect(notices()).toHaveLength(1);
+    fireEvent.click(within(screen.getByRole('main')).getAllByRole('link', { name: 'Commit or discard on Changes' })[0]);
+    expect(parseHash(window.location.hash).screen).toBe('changes');
+    const bar = () => screen.getByRole('region', { name: 'Release draft' });
+    expect(within(bar()).getByRole('button').textContent).toBe('Back to the draft');
+    act(() => now.update((p) => committed(p)));
+    expect(bar().textContent).toContain('This review is of r118, and the committed design is now r119.');
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Review r119' }));
+    expect(title()).toBe('Check the approvals');
+    expect(releaseGuide.current()!.draft).toMatchObject({ label: '3.0', by: 'someone', candidate: candidateOf(now.project) });
+    expect(screen.getByRole('button', { name: /Candidate/ }).textContent).toContain('Done');
+    expect(page()).not.toContain('This review is of');
   });
 
   it('will not start with uncommitted changes, and leads to them', async () => {
@@ -244,8 +355,7 @@ describe('a release, step by step', () => {
     const { say, disk } = hosted(p);
     await open();
     act(() => now.update((x) => committed(edited(x))));
-    press('Check against the project now');
-    press('Review r119 from the start');
+    press('Review r119');
     expect(page()).toMatch(/Signal modified: .*commits/);
     const theirs = stored({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, description: 'theirs' })) });
     act(() => say({ type: 'project', reason: 'external', session: 1, revision: 'v9', project: theirs, folder: '/data/icd' }));
@@ -254,6 +364,19 @@ describe('a release, step by step', () => {
     expect(title()).toBe('Choose what to release');
     expect(page()).toMatch(/Settle that in the bar at the top first/);
     expect(disk.size).toBe(0);
+  });
+
+  it('says first and last that the design is the one of the last baseline, when only a warning was accepted', async () => {
+    const p = releasable();
+    const once = release(p, candidateOf(p), '2.4', 'someone', NOW).project;
+    const [warning] = checksOf(once).findings.filter((f) => f.level === 'Warning' && !once.dispositions?.some((d) => d.finding === f.id));
+    await open(acceptWarning(once, warning, 'known', 'someone', NOW));
+    const said = 'The committed design is the same as in baseline 2.4. Only the accepted warnings differ.';
+    expect(page()).toContain(said);
+    type('Released by', 'someone');
+    toReview();
+    expect(page()).toContain(said);
+    expect(button('Release baseline 2.5 and save').disabled).toBe(false);
   });
 
   it('comes back from a finding to the step it was left at', async () => {

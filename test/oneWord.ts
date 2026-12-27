@@ -29,6 +29,24 @@ const SAID: [RegExp, string][] = [
   [/\bjoins this device to\b/g, 'joins this LRU to'],
   // The screen that a finding leads to, in the CSV of Checks (#278).
   [/"Software"(?=,"[^"]*","[^"]*","[^"]*","(?:unmapped:|reference:Mapping ))/g, '"Signal bindings"'],
+  // Review point 9: "sends" and "sender", "receiver" and "required". Only in sentences: keys and IDs keep the old words.
+  [/^Publisher$/g, 'Sender'],
+  [/\b(\d+) publishers\b/g, '$1 senders'],
+  [/(?<=\s)publishes\b|\bpublishes(?=\s)/g, 'sends'],
+  [/(?<=LRUs |does not )publish\b/g, 'send'],
+  [/\bPublished(?= but| on )/g, 'Sent'],
+  [/(?<=\s)published by\b/g, 'sent by'],
+  [/\bNo publisher\b/g, 'No sender'],
+  [/\bno publisher\b/g, 'no sender'],
+  [/(?<=\s)publisher(s?)\b(?!-)/g, 'sender$1'],
+  // Review 2, point 9: a rate is required, not needed.
+  [/\bthe (\d+(?:\.\d+)?) Hz it needs\b/g, 'the required $1 Hz'],
+  [/, needs (\d+(?:\.\d+)?) Hz(?= for its delay|[;.])/g, ', $1 Hz required'],
+  // Review 2, point 23: what is not proven is said to be an estimate.
+  [/by estimate, not proven/g, 'by estimate only'],
+  [/limit is proven to arrive in time/g, 'limit arrives in time, and not by estimate only'],
+  [/\bThe subscription of (.+?) is kept(?=, though)/g, '$1 stays a receiver'],
+  [/\bThe subscriptions of (.+?) are kept(?=, though)/g, '$1 stay receivers'],
 ];
 /** Recorded answers in the words of today (#261). What a warning was accepted on keeps its words, so `evidence` is left as it is. An error cannot be accepted. */
 export const inWordsOfToday = <T>(v: T, key = ''): T => (typeof v === 'string' ? (key === 'evidence' ? v : SAID.reduce((t, [was, now]) => t.replace(was, now), v as string))

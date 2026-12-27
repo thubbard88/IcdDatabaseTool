@@ -15,7 +15,7 @@ AHRS-2 is installed, and port A429-RX2 of PFD-1 is on the bus A429-AHRS-2. See [
 3. Press **Choose a message that is described already**.
 4. Type the name `Standby attitude`.
 5. In **Accepts**, choose PFD_EXPECTS_ATTITUDE, which is what the display is built to read. Do not choose AH4_ATTITUDE: a need says what the receiver accepts, not who sends.
-6. Tick port A429-RX2.
+6. Port A429-RX2 is ticked already. Leave it so.
 7. Press **Add the need**.
 8. The page shows that PFD-1 and PFD-2 both change. Press **Change all 2**.
 9. Press **Back to PFD-1 › Receives** at the top.

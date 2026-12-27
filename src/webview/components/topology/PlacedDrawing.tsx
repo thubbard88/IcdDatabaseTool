@@ -46,7 +46,7 @@ export function PlacedDrawing({ g, b, frames, captions = [], lines, lit, sent, s
   };
   const roles = (id: string) => {
     const n = (role: 'P' | 'S') => messagesAt(project, id).filter((m) => roleOf(project, m.id, id) === role).length;
-    return `Publishes ${n('P')}, receiver of ${n('S')}`;
+    return `Sends ${n('P')}, receiver of ${n('S')}`;
   };
 
   return (

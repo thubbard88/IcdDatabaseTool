@@ -30,7 +30,7 @@ const next = () => press('Continue');
 
 const defineSignal = () => {
   press('Add signal');
-  type('Name', 'Probe Heater Current');
+  type('Name', 'Probe Heater Current'); press('Float');
   type('Unit, optional', 'A');
   type(/^Lowest value/, '0');
   type(/^Highest value/, '25');
@@ -47,7 +47,7 @@ const defineMessage = () => {
   press('Create a message');
   type('Message name', 'Probe_Health');
   type('Subsystem', 'air');
-  type('Publisher', 'ADC-1');
+  type('Sender', 'ADC-1');
   tick(/^FCC-A/);
   tick(/^FCC-B/);
 };
@@ -174,7 +174,7 @@ describe('hardware that is missing', () => {
     type('LRU type', '+');
     type('Type name', 'Heater monitor unit');
     press('Add port');
-    type('ID of port 1', 'CAN X');
+    type('ID of port 1', 'CAN X'); type('Protocol of CAN X', 'CAN');
     press('Stage and return');
     // The port says nothing about what it can do, so the route is still not known.
     expect(badge('HMU-1')).toBe('Definition missing');
@@ -319,6 +319,7 @@ describe('apply', () => {
     expect(screen.getByText(/The project has changed since this draft was checked/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Apply to working copy' }) as HTMLButtonElement).disabled).toBe(true);
     press('Check against the project now');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
     expect(screen.getByText('0.00% to 0.26%, limit 40%')).toBeTruthy();
     press('Apply to working copy');
     expect(now.edits).toBe(2);

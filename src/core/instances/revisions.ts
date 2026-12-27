@@ -1,6 +1,6 @@
 import { signalProblems } from './findings';
 import { hardwareIds } from './hardware';
-import { hardwareProblems } from './hardwareChecks';
+import { hardwareProblems, retiredScalings } from './hardwareChecks';
 import { settle, moveFrames } from './settle';
 import { allRevisions, edit, revisionSum, type AnyRevision } from './edit';
 import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, InterfaceContent, InterfaceRevision, NewId, RevisionHead, SupplierSheet } from './types';
@@ -143,7 +143,7 @@ export function releaseProblems(d: InstanceDesign, revisionId: string): string[]
   if (own.state === 'released') return [`${own.name} ${own.label} is released already.`];
   const named = new Set([...own.outputs.map((o) => o.definition), ...own.inputs.flatMap((i) => i.accepts)]);
   return [
-    ...interfaceProblems(d, own),
+    ...interfaceProblems(d, own), ...retiredScalings(d, own),
     ...[...named].flatMap((id) => { const r = definitionRevision(d, id); return r?.state === 'working' ? [`${r.name} ${r.label} is not released yet.`] : []; }),
   ];
 }

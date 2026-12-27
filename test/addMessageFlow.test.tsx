@@ -38,7 +38,7 @@ const content = (signals = [/Calibrated Airspeed/, /Mach/]) => {
   signals.forEach(tick);
 };
 const receive = (receivers: string[]) => receivers.forEach((r) => fireEvent.click(within(screen.getByRole('group', { name: 'LRUs that receive it' })).getByRole('checkbox', { name: new RegExp(`^${r}`) })));
-const lrus = (receivers = ['FCC-A', 'FCC-B']) => { type('Publisher', 'ADC-1'); receive(receivers); };
+const lrus = (receivers = ['FCC-A', 'FCC-B']) => { type('Sender', 'ADC-1'); receive(receivers); };
 const fromBus = (p: Project) => { open(p, ['buses', 'CAN-B']); press('Add message on this bus'); };
 const toFrames = () => { content(); next(); lrus(); next(); };
 const toReview = () => { toFrames(); address(1, '0x190'); address(2, '0x191'); press('Continue to review'); };
@@ -174,7 +174,7 @@ describe('what is missing', () => {
     const reviewed = () => screen.queryByRole('checkbox', { name: 'I have reviewed what this does to every LRU of this type' });
     define();
     type('What it is', 'Heater monitor'); type('LRU type', '+'); type('Type name', 'Heater monitor unit');
-    press('Add port'); type('ID of port 1', 'CAN X'); press('Stage and return');
+    press('Add port'); type('ID of port 1', 'CAN X'); type('Protocol of CAN X', 'CAN'); press('Stage and return');
     define();
     type('Direction of CAN X', 'Bidirectional'); type('Supported rates of CAN X', '500 kbit/s');
     expect(reviewed()).toBeNull();
@@ -224,13 +224,13 @@ describe('what is missing', () => {
     fromBus(p);
     content(); next();
     if (as === 'receiver') lrus(['FCC-A']); else lrus([]);
-    type('Short name of the LRU', 'HMU-1'); press(`Add as ${as}`);
+    type('Short name of the LRU', 'HMU-1'); press(`Add as ${as === 'publisher' ? 'sender' : as}`);
     // Offered beside the list, and again at each route that needs it.
     fireEvent.click(screen.getAllByRole('button', { name: 'Add HMU-1' })[0]);
     expect(title()).toBe('Name the LRU and its hardware');
     expect(value('Name')).toBe('HMU-1');
-    type('Name', name); type('What it is', 'Heater monitor'); type('Hardware it is', '+'); type('Type name', 'Heater monitor unit'); next();
-    press('Add port'); type('Port ID', 'CAN X'); type('Variants', 'CAN 2.0B'); type('Direction', 'Bidirectional'); type('Supported rates', '500 kbit/s'); next();
+    type('Name', name); type('What it is', 'Heater monitor'); type('LRU type', '+'); type('Type name', 'Heater monitor unit'); next();
+    press('Add port'); type('Port ID', 'CAN X'); type('Protocol', 'CAN'); type('Variants', 'CAN 2.0B'); type('Direction', 'Bidirectional'); type('Supported rates, bit/s', '500 kbit/s'); next();
     type('Reads its inputs at, Hz', '50'); type('Wire CAN X to', 'CAN-B'); press('Continue to review');
     acceptErrors();
     press('Use it for the message');

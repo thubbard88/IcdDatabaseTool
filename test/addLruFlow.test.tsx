@@ -25,8 +25,8 @@ const title = () => screen.getByRole('heading', { level: 1 }).textContent;
 const next = () => press('Continue');
 const acceptErrors = () => { const box = screen.queryByRole('checkbox', { name: /^Apply with th/ }); if (box) fireEvent.click(box); };
 
-const describeIt = () => { type('What it is', 'Heater monitor'); type('Subsystem, optional', 'air'); type('Hardware it is', '+'); type('Type name', 'Heater monitor unit'); type('Part number, if known', 'HM-10'); };
-const listPorts = () => { press('Add port'); type('Port ID', 'CAN X'); type('Variants', 'CAN 2.0B'); type('Direction', 'Receive'); type('Supported rates', '500 kbit/s'); };
+const describeIt = () => { type('What it is', 'Heater monitor'); type('Subsystem, optional', 'air'); type('LRU type', '+'); type('Type name', 'Heater monitor unit'); type('Part number, if known', 'HM-10'); };
+const listPorts = () => { press('Add port'); type('Port ID', 'CAN X'); type('Protocol', 'CAN'); type('Variants', 'CAN 2.0B'); type('Direction', 'Receive'); type('Supported rates, bit/s', '500 kbit/s'); };
 const toReview = () => {
   press('Add LRU');
   type('Name', 'HMU-1'); describeIt(); next();
@@ -64,7 +64,7 @@ describe('from LRUs', () => {
     const p = hardware();
     open(p);
     press('Add LRU');
-    type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('Hardware it is', FCC.id); next();
+    type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('LRU type', FCC.id); next();
     expect(screen.getByRole('table', { name: 'Ports' })).toBeTruthy();
     expect(screen.getByText('FCC-A, FCC-B')).toBeTruthy();
     next();
@@ -120,7 +120,7 @@ describe('from LRUs', () => {
   it('opens by its address, and leads to the editor of a shared type with the draft kept', () => {
     open(hardware(), ['devices', ADD_LRU]);
     expect(title()).toBe('Name the LRU and its hardware');
-    type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('Hardware it is', FCC.id); next();
+    type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('LRU type', FCC.id); next();
     press('Change the type itself');
     expect(parseHash(window.location.hash)).toEqual({ screen: 'descriptions', target: { type: FCC.id } });
     expect(screen.getByRole('form', { name: `Edit ${FCC.name}` })).toBeTruthy();
@@ -140,10 +140,10 @@ describe('from LRUs', () => {
 describe('from a signal that names an LRU nobody has defined', () => {
   const nameIt = () => {
     press('Add signal');
-    type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
+    type('Name', 'Probe Heater Current'); press('Float'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
     next();
     press('Create a message');
-    type('Message name', 'Probe_Health'); type('Subsystem', 'air'); type('Publisher', 'ADC-1');
+    type('Message name', 'Probe_Health'); type('Subsystem', 'air'); type('Sender', 'ADC-1');
     type('Short name of the LRU', 'HMU-1'); press('Add as receiver');
   };
   it('goes there and comes back with it, and nothing changes until the signal is applied', () => {
@@ -216,7 +216,7 @@ describe('closing the workbench', () => {
   it('keeps both the signal and the LRU it waits for', async () => {
     await start(hardware());
     press('Add signal');
-    type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
+    type('Name', 'Probe Heater Current'); press('Float'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
     next();
     press('Create a message');
     type('Short name of the LRU', 'HMU-1'); press('Add as receiver');

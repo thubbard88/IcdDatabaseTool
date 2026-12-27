@@ -16,7 +16,7 @@ export interface Term {
 export const TERMS = {
   specified: {
     label: 'Specified delay',
-    definition: 'D, the longest time from a new value existing in the publishing LRU until its message is in the output buffer, in ms. It is stated for the signal and covers everything inside the publisher, the wait for the next transmission too. Nominal and slowest are the same. The frame has to be sent at least every D ms, or the publisher cannot meet it.',
+    definition: 'D, the longest time from a new value existing in the sending LRU until its message is in the output buffer, in ms. It is stated for the signal and covers everything inside the sender, the wait for the next transmission too. Nominal and slowest are the same. The frame has to be sent at least every D ms, or the sender cannot meet it.',
     input: { screen: 'signals', label: 'Specified delays' },
   },
   access: {

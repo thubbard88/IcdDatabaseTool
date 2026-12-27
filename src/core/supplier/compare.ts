@@ -47,7 +47,7 @@ export interface Decisions {
   answers: Record<string, string>;
   /** By FileRow.key: the reason for leaving the row out. */
   out: Record<string, string>;
-  /** By `differenceKey`: the reason for keeping the value of the project. `null` takes the value of the supplier again, where an earlier deviation holds. */
+  /** By `differenceKey`: `null` takes the value of the supplier, and a text is the reason for keeping that of the project. What is not here has not been said. */
   keep: Record<string, string | null>;
   /** By Held.key: what becomes of a signal that a full replacement does not list. */
   gone: Record<string, { how: 'remove' | 'keep'; reason: string }>;
@@ -71,7 +71,7 @@ export interface Difference {
   field: Field;
   before: string;
   after: string;
-  /** `take`: the draft gets the value of the supplier. `keep`: the project keeps its own. `open`: a person has to say. */
+  /** `take`: a person takes the value of the supplier into the draft. `keep`: the project keeps its own. `open`: nobody has said yet. */
   is: 'take' | 'keep' | 'open';
   reason?: string;
   /** It was kept by an earlier import, and nothing is written for it. */
@@ -92,7 +92,9 @@ export interface RowResult {
   how?: How;
   /** What a person has to say first. It stays, with the answer, so that the answer can be changed. */
   question?: Question;
-  /** A new row that may be one of these after all. Nothing has to be said about it. */
+  /** The project has no such signal, and nobody has said yet that it is a new one. */
+  fresh?: true;
+  /** A new row that may be one of these after all. */
   maybe?: Option[];
   /** What a row with another name can be instead of the signal that its ID led to. */
   instead?: Option[];
@@ -112,7 +114,7 @@ export interface Comparison {
   gone: Gone[];
   /** Signals of the port that a partial sheet does not list. They stay. */
   unlisted: number;
-  /** How many things a person still has to say. */
+  /** How many rows and signals a person still has to say something of. */
   open: number;
   /** Whether the draft would differ from the description. */
   differs: boolean;
@@ -336,7 +338,8 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
       const type = uses?.type;
       const cells = whole(read.cells, words, type ? isNumeric(type) : !read.cells.last);
       if (f.row.order === 'big') return { ...base, state: 'open', read, question: { text: 'A new signal with the highest byte first (Motorola) is entered with Add frame.', options: [out] } };
-      return { ...base, state: 'new', read: { ...read, cells }, ...(uses ? { uses } : {}), ...(!f.question && !f.instead ? { maybe: maybe(f) } : {}) };
+      const said = decided.answers[f.row.key] === NEW;
+      return { ...base, state: said ? 'new' : 'open', ...(said ? {} : { fresh: true as const }), read: { ...read, cells }, ...(uses ? { uses } : {}), ...(!f.question && !f.instead ? { maybe: maybe(f) } : {}) };
     }
     if (taken.get(h.key)! > 1) {
       const others = settled.filter((x) => x.held === h && x.state === undefined && x.f !== f).map((x) => x.f.row.n);
@@ -351,7 +354,7 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
     // Some suppliers count the sign among the data bits. Then the length says one bit more than the word has.
     const doubts = { ...read.doubts };
     if (words && isNumeric(h.signal.type) && read.cells.first === undefined && cells.first !== undefined && Number(h.cells.first) === Number(cells.first) + 1) doubts.first ??= `${read.cells.width} data bits begin at bit ${cells.first}. If the table counts the sign, they begin at bit ${h.cells.first}, as in the project: keep that. If not, give the first bit in the file.`;
-    const differences = differencesOf(h, f.row, { ...read, doubts, cells }, decided, addressOf);
+    const differences = differencesOf(h, f.row, { ...read, doubts, cells }, decided, addressOf, how === 'person');
     const has = (is: Difference['is']) => differences.some((x) => x.is === is);
     return { ...base, held: h, how, ...(was ? { was } : {}), read: { ...read, cells }, differences, state: has('open') ? 'open' : has('take') ? 'changed' : has('keep') ? 'kept' : 'same' };
   });
@@ -365,14 +368,15 @@ export function compare(p: Project, port: PortType, held: Held[], rows: FileRow[
     if (!said) return reason !== undefined ? { ...base, is: 'keep', reason, earlier: true } : { ...base, is: 'open' };
     return said.how === 'remove' ? { ...base, is: 'remove' } : { ...base, is: said.reason.trim() ? 'keep' : 'open', reason: said.reason };
   });
-  const open = results.reduce((n, x) => n + (x.state !== 'open' ? 0 : x.differences.length ? x.differences.filter((y) => y.is === 'open').length : 1), 0) + gone.filter((x) => x.is === 'open').length;
+  const open = results.filter((x) => x.state === 'open').length + gone.filter((x) => x.is === 'open').length;
   return {
     rows: results, gone, unlisted: decided.scope === 'partial' ? missing.length : 0, open,
     differs: results.some((x) => x.state === 'new' || (x.state === 'out' && !x.left!.earlier && !!x.left!.reason.trim()) || x.differences.some((y) => y.is === 'take' || (y.is === 'keep' && !y.earlier))) || gone.some((x) => x.is === 'remove' || (x.is === 'keep' && !x.earlier)),
   };
 }
 
-function differencesOf(h: Held, row: FileRow, read: ReadRow, decided: Decisions, addressOf: (x: string) => string): Difference[] {
+/** `named`: a person said which signal the row is, so the name in the sheet is settled with it. */
+function differencesOf(h: Held, row: FileRow, read: ReadRow, decided: Decisions, addressOf: (x: string) => string, named: boolean): Difference[] {
   const out: Difference[] = [];
   const stated = new Set<Field>();
   const add = (field: Field, before: string, after: string, cannot?: string) => {
@@ -381,7 +385,7 @@ function differencesOf(h: Held, row: FileRow, read: ReadRow, decided: Decisions,
     const common = { field, before, after, ...(cannot ? { cannot } : {}) };
     if (typeof said === 'string') out.push({ ...common, is: said.trim() ? 'keep' : 'open', reason: said });
     else if (was && said === undefined) out.push({ ...common, is: 'keep', reason: was.slice(keptAs(FIELD[field], after, before).length), earlier: true });
-    else out.push({ ...common, is: cannot ? 'open' : 'take' });
+    else out.push({ ...common, is: !cannot && (said === null || (named && field === 'name')) ? 'take' : 'open' });
   };
   const name = plainName(row.name);
   if (name) {

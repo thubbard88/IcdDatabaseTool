@@ -68,7 +68,7 @@ export function designImpact(p: Project, next: Project, keep: (r: ReceiverDelay)
   ];
   const open = [...new Set(paths.flatMap((x) => x.after?.missing ?? []))];
   if (open.length) cautions.push(`Analysis incomplete: ${list(open)}.`);
-  if (paths.some((x) => x.after?.byEstimate)) cautions.push('The time on the bus is an estimate where the table says so, so those delays are not proven.');
+  if (paths.some((x) => x.after?.byEstimate)) cautions.push('The time on the bus is an estimate where the table says so, so those delays are estimates too.');
   return { after, paths, loads, blocking: [...new Set(blocking)], cautions };
 }
 

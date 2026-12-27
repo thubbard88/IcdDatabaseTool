@@ -108,7 +108,7 @@ export function problemsByStep(p: Project, d: RateDraft, deep = true): Record<1 
   if (hz === undefined) one.push({ field: 'rate', text: 'Enter a rate above zero, in Hz.' });
   else if (s && !s.retiredBy && d.requirement) {
     const { why } = required(p, d).rows[0];
-    if (why) one.push({ field: 'requirement', text: s.rateHz === hz ? `${s.name} needs ${hz} Hz already. Untick this, or enter another rate.` : `The required rate cannot be changed. ${why}` });
+    if (why) one.push({ field: 'requirement', text: s.rateHz === hz ? `${hz} Hz is required for ${s.name} already. Untick this, or enter another rate.` : `The required rate cannot be changed. ${why}` });
   }
 
   const two: Problem[] = [];
@@ -239,7 +239,7 @@ export function reviewRate(p: Project, d: RateDraft): RateReview {
     ...(swap ? { newId: swap.id } : {}),
     attention: swap?.attention.filter((x) => !said.has(x)) ?? [],
     changes: [
-      ...(d.requirement && s ? [{ record: `${s.name} (${s.id})`, field: 'Rate it needs', before: s.rateHz === undefined ? 'Not set' : `${s.rateHz} Hz`, after: `${hz} Hz${swap ? `, in the new signal ${swap.id}` : ''}` }] : []),
+      ...(d.requirement && s ? [{ record: `${s.name} (${s.id})`, field: 'Required rate', before: s.rateHz === undefined ? 'Not set' : `${s.rateHz} Hz`, after: `${hz} Hz${swap ? `, in the new signal ${swap.id}` : ''}` }] : []),
       ...placesOf(p, d.signalId).places.flatMap((x, _i, places) => { const to = nextHz(d, places, x); return to === undefined || to === x.frame.rateHz ? [] : [{ record: `${x.at} (${x.frame.id})`, field: x.reach ? (meantFor(x.reach, isOnly(d, x.frame.id)) === 'installation' && !changedWith(d, places, x) ? `Frame rate, for ${x.reach.lru} only` : `Frame rate, in ${x.reach.definition}`) : 'Frame rate', before: `${x.frame.rateHz} Hz`, after: `${to} Hz` }]; }),
     ],
   };

@@ -17,7 +17,7 @@ import { checksum } from '../src/core/sha256';
 import { jsonRepository } from './present';
 
 const p = sampleProject();
-const form = (x: Partial<SignalForm> = {}): SignalForm => ({ ...emptyForm(), name: 'Total Air Temp', ...x });
+const form = (x: Partial<SignalForm> = {}): SignalForm => ({ ...emptyForm(), type: 'float' as const, name: 'Total Air Temp', ...x });
 const problems = (x: Partial<SignalForm>, q: Project = p) => formProblems(q, form(x));
 const value = (v: string, name: string, reserved = false) => ({ value: v, name, meaning: '', reserved });
 
@@ -94,7 +94,7 @@ describe('Signals, Quick add', () => {
 
   it('creates the signal as one edit, opens its page with what is missing, and Undo removes it', () => {
     open();
-    type('Name', 'Total Air Temp');
+    type('Name', 'Total Air Temp'); type('Type', 'float');
     type('Minimum', '-100');
     type('Maximum', '60');
     create();
@@ -124,7 +124,7 @@ describe('Signals, Quick add', () => {
     expect(described(max)).toContain('must be above the minimum');
     expect(document.activeElement).toBe(name);
     expect(store.dirty).toBe(false);
-    type('Name', 'Total Air Temp');
+    type('Name', 'Total Air Temp'); type('Type', 'float');
     create();
     expect(document.activeElement).toBe(max);
     expect(store.project.signals).toHaveLength(p.signals.length);
@@ -139,7 +139,7 @@ describe('Signals, Quick add', () => {
   ])('starts in the name; %s closes it, changes nothing and returns to the button', (_n, close) => {
     open();
     expect(document.activeElement).toBe(screen.getByLabelText('Name'));
-    type('Name', 'Total Air Temp');
+    type('Name', 'Total Air Temp'); type('Type', 'float');
     close();
     expect(screen.queryByRole('form', { name: 'Add a signal: basics only' })).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Quick add: basics only' }));

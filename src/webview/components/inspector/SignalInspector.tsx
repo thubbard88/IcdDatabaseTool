@@ -67,8 +67,8 @@ export function SignalInspector({ id, path }: InspectorProps) {
         <SignalEditor signal={s} onMoved={(to) => selectSignal(to ? { signal: to } : undefined)} />
       </Section>
 
-      <Section title="Publishers and receivers" note={carried.length ? fromMessage(carried.length > 1 ? 'each message' : names) : undefined}>
-        {carried.length === 0 && <p className="warn">No message carries this signal, so nobody publishes or receives it.</p>}
+      <Section title="Senders and receivers" note={carried.length ? fromMessage(carried.length > 1 ? 'each message' : names) : undefined}>
+        {carried.length === 0 && <p className="warn">No message carries this signal, so nobody sends or receives it.</p>}
         {carried.map((c) => <Roles key={c.message.id} of={c} />)}
       </Section>
 
@@ -123,7 +123,7 @@ function Roles({ of: { message: m, publishers, subscribers, source, lost } }: { 
     <div className="inspector-message">
       <Go to="messages" param={m.id}>{messageText(p, m)}</Go>
       <Facts of={[
-        { label: publishers.length > 1 ? 'Publishers' : 'Publisher', value: publishers.length ? <Devices names={publishers} /> : undefined, absent: 'No publisher', below: publishers.length > 1 && <span className="error">It needs exactly one. Keep one on <Go to="routing" param={m.id}>Routing</Go>.</span> },
+        { label: publishers.length > 1 ? 'Senders' : 'Sender', value: publishers.length ? <Devices names={publishers} /> : undefined, absent: 'No sender', below: publishers.length > 1 && <span className="error">It needs exactly one. Keep one on <Go to="routing" param={m.id}>Routing</Go>.</span> },
         { label: 'Receivers', value: subscribers.length ? <Devices names={subscribers} /> : undefined, absent: 'No receiver', below: source !== undefined && lost.length > 0 && <span className="error">Not delivered to {list(lost)}. See <Go to="routing" param={m.id}>Routing</Go>.</span> },
       ]} />
     </div>
@@ -138,7 +138,7 @@ function Places({ signal: s, carried, chosen }: { signal: Signal; carried: Carri
   const from = new Set(carried.flatMap((c) => c.publishers)).size;
   return (
     <>
-      {count > 1 && !chosen && <p className="secondary">{`${plural(count, 'place')}${from > 1 ? ` and ${from} publishers` : ''}. Choose one for its encoding and delay.`}</p>}
+      {count > 1 && !chosen && <p className="secondary">{`${plural(count, 'place')}${from > 1 ? ` and ${from} senders` : ''}. Choose one for its encoding and delay.`}</p>}
       <ul className="inspector-places" aria-label={`Places ${s.name} is sent`}>
         {carried.map((c) => (
           <li key={c.message.id}>

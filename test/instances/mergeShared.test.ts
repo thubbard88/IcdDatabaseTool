@@ -153,7 +153,7 @@ describe('what does not fit once it is put together', () => {
     expect(design(without.merged).realizations.map((r) => r.frames.length)).toEqual(design(disk).realizations.map((r) => r.frames.length));
   });
 
-  it.each([['here', false], ['there', true]])('one took the description off an LRU (%s), and the other published by it: the message stays, without the output', (_where, turned) => {
+  it.each([['here', false], ['there', true]])('one took the description off an LRU (%s), and the other sent by it: the message stays, without the output', (_where, turned) => {
     const { p, adcs, definition } = start();
     const output = design(p).interfaces[0].revisions[0].outputs[0].id;
     const off = made(p, (d) => dropInterface(d, adcs[0]));
@@ -162,7 +162,7 @@ describe('what does not fit once it is put together', () => {
     expect(r.conflicts).toEqual([]);
     const m = design(r.merged).messages.find((x) => x.id === 'ICD-MSG-900001')!;
     expect(m).toEqual({ id: 'ICD-MSG-900001', definition, publisher: adcs[0] });
-    expect(r.notes.join(' ')).toMatch(/stays, but not as an output of a description, because ADC-L has none any more/);
+    expect(r.notes.join(' ')).toMatch(/stays, but no description says that it is sent, because ADC-L has none any more/);
   });
 
   it('is said when an LRU went on to its own definition and misses an edit of the shared one', () => {

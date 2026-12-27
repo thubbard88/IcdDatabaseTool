@@ -690,7 +690,7 @@ function headProblems(at: Setup, x: InstallDraft): Problem[] {
   const add = (field: string, text: string | undefined) => void (text && out.push({ field, text }));
   if (!x.revision) add('revision', 'Choose the description.');
   else if (!at.own) add('revision', 'That description is no longer in the project. Choose another.');
-  else if (!at.type || !at.own.typeIds.includes(at.type.id)) add('typeId', 'Choose the hardware it runs on.');
+  else if (!at.type || !at.own.typeIds.includes(at.type.id)) add('typeId', 'Choose the LRU type.');
   if (x.subsystem && !at.p.subsystems.some((s) => s.id === x.subsystem)) add('subsystem', 'That subsystem is no longer in the project. Choose another.');
   const names = new Map<string, number>();
   const channels = new Map<string, number>();

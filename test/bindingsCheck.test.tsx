@@ -191,7 +191,7 @@ describe('where each finding is mended', () => {
     const p = mockup((x) => ({ ...x, roles: { ...x.roles, 'ICD-MSG-0001': { 'FCC-A': 'S', 'FCC-B': 'S' } } }));
     setup(p, 'FCC-A');
     choose();
-    expect(result().textContent).toContain('which nobody publishes');
+    expect(result().textContent).toContain('which nobody sends');
     press('Resolve');
     expect(window.location.hash).toBe('#/routing/ICD-MSG-0001');
   });
@@ -226,18 +226,18 @@ describe('the preview', () => {
     expect(within(preview()).getByText('Choose or make a configuration.')).toBeTruthy();
     choose();
     act(() => cell('Calibrated Airspeed', 'Bench HIL').focus());
-    expect(nodes()).toEqual(['Publisher · Bench HIL | ADAHRS_L_CAS | ADAHRS-L', 'CAN-A · ICD-PHY-0001-F1 | Frame ID 0x100 · 50 Hz', 'Receiver · hardware | FCC-A · CAN1']);
+    expect(nodes()).toEqual(['Sender · Bench HIL | ADAHRS_L_CAS | ADAHRS-L', 'CAN-A · ICD-PHY-0001-F1 | Frame ID 0x100 · 50 Hz', 'Receiver · hardware | FCC-A · CAN1']);
     fireEvent.change(screen.getByRole('combobox', { name: 'Receiver' }), { target: { value: '1' } });
     expect(nodes()[2]).toBe('Receiver · hardware | FCC-B · CAN1');
     act(() => cell('Static Air Temp', 'Bench HIL').focus());
-    expect(nodes()[0]).toBe('Publisher · Bench HIL | Not bound | ADAHRS-L');
+    expect(nodes()[0]).toBe('Sender · Bench HIL | Not bound | ADAHRS-L');
   });
 
   it('shows a received value from both sides', () => {
     setup(mockup(), 'FCC-A');
     choose(DESKTOP);
     act(() => cell('Calibrated Airspeed', 'Desktop SIL').focus());
-    expect(nodes()[0]).toBe('Publisher · Desktop SIL | model.cas_mps | ADAHRS-L');
+    expect(nodes()[0]).toBe('Sender · Desktop SIL | model.cas_mps | ADAHRS-L');
     expect(nodes()[2]).toBe('Receiver · Flight software | calibratedAirspeed_mps | FCC-A');
   });
 });

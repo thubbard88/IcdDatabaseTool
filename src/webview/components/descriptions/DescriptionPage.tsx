@@ -32,6 +32,7 @@ import { UseFor } from './UseFor';
 import { WordForm } from './WordForm';
 import { Editing as MayEdit } from '../readOnly/Editing';
 import { useDone } from '../useDone';
+import { useTitleOnClose } from '../useTitleOnClose';
 import { HardwareData } from '../hardware/HardwareData';
 import { HARDWARE_EDIT } from '../hardware/PartEditor';
 
@@ -41,13 +42,15 @@ export const SECTIONS: Section[] = ['overview', 'ports', 'sends', 'needs', 'revi
 type Editing = { what: 'type'; draft: TypeDraft } | { what: 'interface' };
 
 /** One LRU description: what stays in sight in every section, and the sections. */
-export function DescriptionPage({ view, all, description: x, revision, section, show, onOpen, editPorts }: {
+export function DescriptionPage({ view, all, description: x, revision, section, show, part, onOpen, editPorts }: {
   view: InstanceView; all: Description[]; description: Description;
   /** InterfaceRevision.id. Without one, the newest. */
   revision?: string;
   section: Section;
   /** A filtered list that a count of the progress line led to. */
   show?: Show;
+  /** A link that asks for a hardware part, or for its form. A new object for each link. */
+  part?: Target;
   onOpen: (t: Target | undefined, said?: string) => void;
   /** A link that asks for the form of the ports. A new object for each link. */
   editPorts?: Target;
@@ -57,6 +60,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
   const r = x.owner && (x.owner.revisions.find((y) => y.id === revision) ?? newest(x.owner));
   const [editing, setEditing] = useState<Editing>();
   const [asked, setAsked] = useState<Target>();
+  useTitleOnClose(!!editing);
   /** The word or frame being entered. `n` makes each one a form of its own. */
   const [word, setWord] = useState<{ port: string; message?: string; copy?: EntryProps['copy']; keep?: EntryProps['keep']; /** One that is there, to be changed. */ was?: { name: string; output: string; encoding: string; frame: string }; n: number }>();
   const [added, setAdded] = useDone();
@@ -122,7 +126,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
     overview: 'Overview', ports: 'Physical ports', sends: 'Sends', needs: 'Needs', revisions: `Revisions · ${x.owner?.revisions.length ?? 0}`,
   };
   const drawn = (s: Section) => seen.current.has(s);
-  const none = (title: string) => <Panel title={title}><p>So far only the part and its ports are described. <MayEdit><button type="button" className="sig-link" onClick={() => edit({ what: 'interface' })}>Say what it sends and needs</button></MayEdit></p></Panel>;
+  const none = (title: string) => <Panel title={title}><div>So far only the part and its ports are described. <MayEdit><button type="button" className="sig-link" onClick={() => edit({ what: 'interface' })}>Say what it sends and needs</button></MayEdit></div></Panel>;
   return (
     <div className="stack">
       <div className="page-head">
@@ -136,17 +140,17 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       <div className="desc-tiles">
         <Stat label="Part number" value={x.type?.partNumber || 'Not stated'} />
         {x.type?.manufacturer && <Stat label="Manufacturer" value={x.type.manufacturer} />}
-        <Stat label="Specification" value={r ? `${r.name} ${r.label}, ${r.state}` : 'Not stated'} />
+        <Stat label="Description" value={r ? `${r.name} ${r.label}, ${r.state}` : 'Not stated'} />
         <Stat label="Times installed" value={x.installed.length} />
       </div>
       <Progress progress={progress} here={here.target} section={section} />
-      {shared.traffic.length > 0 && <p className="muted">{list(shared.traffic.map(titleOf))} {shared.traffic.length === 1 ? 'has' : 'have'} the same specification, so what is changed in what it sends and needs is changed there too.</p>}
+      {shared.traffic.length > 0 && <p className="muted">{list(shared.traffic.map(titleOf))} {shared.traffic.length === 1 ? 'has' : 'have'} the same description, so what is changed in what it sends and needs is changed there too.</p>}
       {shared.ports.length > 0 && <p className="muted">{list(shared.ports.map((y) => (y.owner ? newest(y.owner).name : titleOf(y))))} {shared.ports.length === 1 ? 'uses' : 'use'} the same part, so a change of its ports is a change there too.</p>}
       <p aria-live="polite" className={nowUsed ? 'ok' : 'sr-only'}>{nowUsed}</p>
       {loose.length > 0 && !using && (
         <div className="callout row">
-          <span>{list(loose.map((y) => y.name ?? y.id))} {loose.length === 1 ? 'is' : 'are'} of this hardware, but installed without this specification.</span>
-          {r && <MayEdit><button type="button" className="btn" onClick={() => { setNowUsed(''); setUsing(true); }}>Use this specification for…</button></MayEdit>}
+          <span>{list(loose.map((y) => y.name ?? y.id))} {loose.length === 1 ? 'is' : 'are'} of this hardware, but installed without this description.</span>
+          {r && <MayEdit><button type="button" className="btn" onClick={() => { setNowUsed(''); setUsing(true); }}>Use this description for…</button></MayEdit>}
         </div>
       )}
       {using && r && loose.length > 0 && <UseFor key={r.id} view={view} revision={r} devices={loose} onDone={(said) => { setUsing(false); setNowUsed(said); }} onCancel={() => setUsing(false)} />}
@@ -167,7 +171,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
       <div hidden={section !== 'overview'}>{drawn('overview') && <div className="stack">
         <div className="row">
           {x.type && <MayEdit><button type="button" className="btn" onClick={() => { to('ports'); edit({ what: 'type', draft: { type: x.type! } }); }}>Edit the part and its ports</button></MayEdit>}
-          {r ? <button type="button" className="btn" onClick={() => to('revisions')}>Change the specification, under Revisions</button>
+          {r ? <button type="button" className="btn" onClick={() => to('revisions')}>Change the description, under Revisions</button>
             : <MayEdit><button type="button" className="btn primary" onClick={() => edit({ what: 'interface' })}>Say what it sends and needs</button></MayEdit>}
           {x.type && <MayEdit><button type="button" className="btn" onClick={copy}>Copy the part and ports</button></MayEdit>}
           {x.type && <MayEdit><button type="button" className="btn danger" disabled={used > 0} aria-describedby={used ? 'desc-delete-why' : undefined} onClick={() => leaving(() => { update((p) => deleteType(p, x.type!.id)); onOpen(x.owner ? { interface: x.owner.id } : undefined, `Deleted the part ${x.type!.name}. Undo brings it back.`); }, 'type')}>Delete the part and ports</button></MayEdit>}
@@ -179,7 +183,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
         {x.type ? <>
           <div className="row"><MayEdit><button type="button" className="btn" onClick={() => edit({ what: 'type', draft: { type: x.type! } })}>Edit ports</button></MayEdit></div>
           <Ports type={x.type} />
-          {r && <HardwareData view={view} revision={r} type={x.type} onRevisions={() => to('revisions')} onRevision={(id) => to('ports', id)} />}
+          {r && <HardwareData view={view} revision={r} type={x.type} asked={part} onRevisions={() => to('revisions')} onRevision={(id) => to('ports', id)} />}
         </> : <Panel title="Physical ports"><p>No part is named. Make an LRU type with its ports, then choose it under what it sends and needs.</p></Panel>}
       </div>}</div>
       <div hidden={section !== 'sends'}>{drawn('sends') && <div className="stack">

@@ -49,6 +49,8 @@ it('adds a new part with one Apply and no preview', () => {
   fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Probe unit' } });
   click('Add port');
   type(/^ID of port 1/, 'CAN1');
+  // Nothing chooses the protocol for a person (review point 14).
+  type('Protocol of CAN1', 'CAN');
   click('Apply');
   expect(clicks).toBe(4);
   expect(store.project.deviceTypes!.some((t) => t.name === 'Probe unit')).toBe(true);

@@ -71,7 +71,7 @@ describe('the answer', () => {
     const r = await run(['release', 'check', folderOf(p)]);
     expect(r.stdout).toContain('Release policy: controlled, number 1');
     expect(r.stdout).toContain('Blocks the release');
-    expect(r.stdout).toContain('Give the figures that prove the delay.');
+    expect(r.stdout).toContain('Enter the frame ID of frame ');
     expect(r.stdout).toContain('Nothing to compare with');
     expect(r.stdout).toContain('Result: failing (exit code 20).');
   });

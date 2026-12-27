@@ -1,18 +1,19 @@
 import { useMemo, useRef, useState } from 'react';
 import { waitingIn } from '../../../core/instances/adoption';
 import { encodingLabel } from '../../../core/instances/installed';
-import { releaseTogether, releaseTogetherProblems, workingDefinitions } from '../../../core/instances/interfaceEdit';
+import { releaseTogether, releaseTogetherProblems } from '../../../core/instances/interfaceEdit';
 import type { InstanceDesign, InterfaceDefinition, InterfaceRevision } from '../../../core/instances/types';
 import { definitionRevision, interfaceRevision } from '../../../core/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { Go, INTERFACE_EDIT } from '../../lib/router';
-import { list, plural } from '../../../core/routing';
+import { list } from '../../../core/routing';
 import { ExportPackage } from '../library/ExportPackage';
 import { upgradable } from '../../lib/upgradeLrus';
 import { beginUpgrade } from '../../lib/upgradeLrusSession';
 import { useProject } from '../../model/store';
 import { useArrival } from '../useArrival';
 import { InterfaceEditor, SETTING_NAMES } from './InterfaceEditor';
+import { ReleasedToo } from './ReleaseHere';
 import { RevisionState, Revisions } from './Revisions';
 import { UpgradeReview } from './UpgradeReview';
 import './installation.css';
@@ -68,10 +69,11 @@ export function OneInterface({ view, owner, revision, onRevision, onGone, arrive
     <section className="stack" aria-label={r.name}>
       <div className="row">
         <h3 ref={heading} tabIndex={-1}>{r.name}</h3>
-        {others(newest.id) > 0 && <button type="button" className="btn" title="Compare the revisions, see what is touched, and choose which installed LRUs move" onClick={() => leave(() => { go(newest.id); setDoing({ what: 'upgrade', id: newest.id }); })}>Update supplier ICD</button>}
+        {others(newest.id) > 0 && <button type="button" className="btn" title="Compare the revisions, see what is touched, and choose which installed LRUs move" onClick={() => leave(() => { go(newest.id); setDoing({ what: 'upgrade', id: newest.id }); })}>Upgrade LRUs</button>}
         {comparable && <button type="button" className="btn" title="Reads the next workbook of the supplier, shows what differs, and makes a draft revision" onClick={() => leave(() => { go(newest.id); setDoing({ what: 'supplier', id: newest.id }); })}>Compare with a supplier workbook</button>}
         {guided && <Editing><button type="button" className="btn" title="A new revision of a message, the descriptions and the LRUs, as one edit" onClick={() => leave(() => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'descriptions', target: { interface: owner.id, revision: r.id } }, { interface: owner.id }))}>Change message step by step</button></Editing>}
       </div>
+      {others(newest.id) > 0 && comparable && <p className="muted">Upgrade LRUs moves installed LRUs to revision {newest.label}. Compare with a supplier workbook reads the supplier’s next table.</p>}
       {guided && r.state === 'working' && (
         <Editing><p>{r.label} is not released, so Change message step by step changes its messages as they are. It makes a new revision only of what is released. To release it first, press Release revision {r.label}.</p></Editing>
       )}
@@ -80,14 +82,12 @@ export function OneInterface({ view, owner, revision, onRevision, onGone, arrive
         view={view} owner={owner} selected={r.id} onSelect={select} onEdit={(id) => { if (doing?.what !== 'edit' || doing.id !== id) leave(() => { go(id); setDoing({ what: 'edit', id }); }); }} onGone={onGone}
         uses={(x) => <Lrus design={design} revisions={[x.id]} />}
         actions={(x) => <>
-          {others(x.id) > 0 && <button type="button" className="btn" onClick={() => leave(() => { go(x.id); setDoing({ what: 'upgrade', id: x.id }); })}>Upgrade LRUs to {x.label}</button>}
+          {/* Back to an older revision is a move, not an upgrade (review point 26). */}
+          {others(x.id) > 0 && <button type="button" className="btn" onClick={() => leave(() => { go(x.id); setDoing({ what: 'upgrade', id: x.id }); })}>{installed(design, owner.revisions.slice(owner.revisions.findIndex((y) => y.id === x.id) + 1).map((y) => y.id)).length ? 'Move' : 'Upgrade'} LRUs to {x.label}</button>}
           {x.state === 'released' && <button type="button" className="btn" aria-label={`Export ${x.label}`} title="As a file for other projects" onClick={() => leave(() => { go(x.id); setDoing({ what: 'export', id: x.id }); })}>Export</button>}
         </>}
         releaseWith={releaseTogether} problemsOf={releaseTogetherProblems}
-        releaseNote={(x) => {
-          const along = workingDefinitions(design, x.id).map((id) => { const m = definitionRevision(design, id)!; return `${m.name} ${m.label}`; });
-          return along.length > 0 && <p>This also releases {plural(along.length, 'message definition')}: {list(along)}.</p>;
-        }}
+        releaseNote={(x) => <ReleasedToo design={design} revision={x.id} />}
       />
       {!doing && r.state === 'working' && r === owner.revisions.at(-1) && installed(design, [r.id]).length === 0 && others(r.id) > 0 && <p>No LRU has {r.label} yet. Edit it until it says what is new, and then press <strong>Upgrade LRUs to {r.label}</strong>.</p>}
       {!doing && waiting.length > 0 && <p>Next steps for {waiting.map((x, i) => <span key={x.id}>{i > 0 && ', '}<Go to="messages" target={{ definition: design.definitions.find((y) => y.revisions.includes(x))!.id, revision: x.id }}>{x.name} {x.label}</Go></span>)}, which nobody sends yet.</p>}
@@ -106,12 +106,12 @@ function Content({ design, revision: r }: { design: InstanceDesign; revision: In
   const ports = (x: string[]) => list(x) || <span className="warn">None chosen</span>;
   return (
     <div className="stack">
-      <p><RevisionState revision={r} />. Runs on {hardware(design, r)}.</p>
+      <p><RevisionState revision={r} />. {r.typeIds.length > 1 ? 'LRU types' : 'LRU type'}: {hardware(design, r)}.</p>
       {r.origin && <p>From {r.origin.supplier}{r.origin.source && `, ${r.origin.source}`}{r.origin.label !== r.label && `, where it is ${r.origin.label}`}. <span className="mono muted" style={{ overflowWrap: 'anywhere' }}>{r.origin.id}</span></p>}
       {r.description && <p style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{r.description}</p>}
       <div className="scroll-x">
-        <table className="t" aria-label={`Outputs of ${r.label}`} style={{ minWidth: 640 }}>
-          <thead><tr><th scope="col">Output</th><th scope="col">Required</th><th scope="col">Ports</th><th scope="col">Encodings</th><th scope="col">Each LRU may set</th></tr></thead>
+        <table className="t" aria-label={`Messages that ${r.label} sends`} style={{ minWidth: 640 }}>
+          <thead><tr><th scope="col">Sends</th><th scope="col">Required</th><th scope="col">Ports</th><th scope="col">Encodings</th><th scope="col">Each LRU may set</th></tr></thead>
           <tbody>
             {r.outputs.length === 0 && <tr><td colSpan={5} className="muted">It sends nothing.</td></tr>}
             {r.outputs.map((o) => (

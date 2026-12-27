@@ -2,7 +2,7 @@ import { brief, LONGEST } from './brief';
 import { plainBlockers, sameAsLast, type Blocker } from './blockers';
 import type { Finding, Unassessed } from './checks';
 import { DEFAULT_CODEC } from './codec/cCodec';
-import type { Deliveries } from './deliveries';
+import type { Deliveries, SignalDelivery } from './deliveries';
 import { same } from './diff';
 import { sortFindings } from './dispositions';
 import type { InstanceDesign } from './instances/types';
@@ -12,6 +12,7 @@ import { isEmptyDesign } from './model/empty';
 import type { Evaluation, Reason } from './model/evaluation';
 import type { Baseline, Disposition, Project } from './model/types';
 import type { Place } from './places';
+import { mendOf, noDelayOn, wayToLimit, type Way } from './provable';
 import { baselineDesign, candidateOf, candidateProject, exportProblem, labelProblem, sumOf, sumsOf } from './released';
 import { releaseFiles, type AlsoMake, type ReleaseFile } from './releaseFiles';
 import { hasPolicy, policyChecksum, rulingOf, rulingSum, type EffectivePolicy, type FileKind, type Level, type Numbered, type Ruling } from './releasePolicy';
@@ -115,10 +116,16 @@ export const NO_RECEIVER = 'It has no receiver, so there is no delay to hold aga
 function ofPaths(p: Project, { rules }: EffectivePolicy): Reason[] {
   const deliveries = deliveriesOf(p);
   const judged = new Map(healthNow(p).rows.find((r) => r.id === 'latency')!.items.map((x) => [x.key, x]));
-  const reasonOf = (rule: 'unassessed' | 'estimated', path: string, item: string, text: string, place: Place, lost = false): Reason => ({
-    key: `${rule}:path:${path}`, rule, effect: effectAt(rules[rule]), nature: lost ? 'failing' : 'unassessed', item, text, place,
-    mend: lost ? 'See to it that it arrives. To accept a warning about it is not enough.' : rule === 'estimated' ? 'Give the figures that prove the delay.' : 'Fill in what is missing.',
+  const reasonOf = (rule: 'unassessed' | 'estimated', path: string, item: string, text: string, place: Place, lost = false, ways: Way[] = []): Reason => ({
+    key: `${rule}:path:${path}`, rule, effect: effectAt(rules[rule]), nature: lost ? 'failing' : 'unassessed', item, text, place: ways.find((w) => w.place)?.place ?? place,
+    mend: lost ? 'See to it that it arrives. To accept a warning about it is not enough.' : [...new Set(ways.map((w) => mendOf(w, rule)))].join(' ') || 'Fill in what is missing.',
   });
+  // Where an estimate blocks too and nothing can end it, to fill in the rest is not enough. That is said at once.
+  const still = (d: SignalDelivery) => (d.state !== 'incomplete' || rules.estimated !== 'block' ? undefined
+    : d.routes.map((r) => (r.state === 'incomplete' && r.result ? wayToLimit(p, r.result) : undefined)).find((w) => w && !w.place));
+  // Each route of the state that decides has to be settled.
+  const waysOf = (d: SignalDelivery) => (d.state === 'estimated' ? d.routes.flatMap((r) => (r.state === 'estimated' && r.result && wayToLimit(p, r.result)) || [])
+    : d.state === 'incomplete' ? d.routes.flatMap((r) => (r.state === 'incomplete' && !r.result && noDelayOn(p, r.bus)) || []) : []);
   return [
     ...deliveries.signals.filter((d) => d.signal.endToEndMs !== undefined).flatMap((d) => {
       const x = judged.get(`${d.message.id}/${d.signal.id}/${d.receiver}`)!;
@@ -126,7 +133,9 @@ function ofPaths(p: Project, { rules }: EffectivePolicy): Reason[] {
       if (!lost && x.verdict !== 'Unassessed' && x.verdict !== 'Estimated') return [];
       const path = `${d.message.id}/${d.signal.id}/${mark(deviceById(p, d.receiver)?.uid ?? d.receiver)}`;
       const why = x.reasons.filter((r) => r.verdict === x.verdict).map((r) => r.text).join(' ');
-      return [reasonOf(x.verdict === 'Estimated' ? 'estimated' : 'unassessed', path, `${x.name} ${x.detail}`, x.verdict === 'Estimated' ? `Within its limit by estimate only. ${why}` : why, placeOf(x.link), lost)];
+      const after = still(d);
+      const reason = reasonOf(x.verdict === 'Estimated' ? 'estimated' : 'unassessed', path, `${x.name} ${x.detail}`, x.verdict === 'Estimated' ? `Within its limit by estimate only. ${why}` : why, placeOf(x.link), lost, waysOf(d));
+      return [after ? { ...reason, mend: `${reason.mend} ${mendOf(after, 'estimated')}` } : reason];
     }),
     ...limitsWithoutReceiver(p, deliveries).map(({ message, signal }) => reasonOf('unassessed', `${message.id}/${signal.id}/`, `${signal.name} in ${message.name}`, NO_RECEIVER, { screen: 'messages', param: message.id })),
   ];
@@ -180,9 +189,11 @@ function withIds(p: Project): (text: string) => string {
 function ofUnassessed(p: Project, { rules }: EffectivePolicy): Reason[] {
   const ids = withIds(p);
   const keyOf = (u: Unassessed) => `open:${ids(`${u.where}/${u.param ?? u.about ?? u.item}`)}/${checksum(ids(u.gap ?? u.text)).slice(0, 8)}`;
-  return checksOf(p).unassessed.map((u) => ({
-    key: keyOf(u), rule: 'open', effect: effectAt(rules.open), nature: 'unassessed', item: u.item, text: u.text, mend: 'Fill in what is missing.', place: placeOf({ screen: u.where, param: u.param }),
-  }));
+  return checksOf(p).unassessed.map((u): Reason => {
+    // A need for sources. Its ID is made of permanent IDs. A person can settle it, so it can block without locking the project for good.
+    const [rule, key, mend] = u.settle === undefined ? ['open' as const, keyOf(u), 'Fill in what is missing.'] : ['unassessed' as const, `unassessed:sources:${u.about}`, u.settle];
+    return { key, rule, effect: effectAt(rules[rule]), nature: 'unassessed', item: u.item, text: u.text, mend, place: placeOf({ screen: u.where, param: u.param }) };
+  });
 }
 
 /** What has to be asked for so that all required files are made. */
@@ -285,7 +296,7 @@ export function standingOf(p: Project, { approvals }: Pick<EffectivePolicy, 'app
   };
 }
 
-const RULE_OF_BLOCKER: Record<Blocker['kind'], Reason['rule']> = { errors: 'errors', approvals: 'approvals', policy: 'policy', pending: 'standing', empty: 'standing', same: 'standing' };
+const RULE_OF_BLOCKER: Record<Blocker['kind'], Reason['rule']> = { errors: 'errors', approvals: 'approvals', policy: 'policy', recheck: 'recheck', pending: 'standing', empty: 'standing', same: 'standing' };
 
 /** What is released goes by rules that are stored: with others in the same save, anybody could go round them. */
 const UNSAVED: Reason = {
@@ -340,7 +351,8 @@ export function blockersIn(e: Evaluation): Blocker[] {
   const [errors, lacking] = [of((r) => r.rule === 'errors'), of((r) => r.rule === 'approvals')];
   const [pending, empty, same_] = ['pending', 'empty', 'same'].map((k) => keyed(`standing:${k}`));
   const said = ['policy:unreadable', 'policy:unsaved', 'standing:altered'].filter(keyed).map((k) => COUNTED[k](1));
-  const others = of((r) => !['errors', 'approvals', 'standing', 'policy'].includes(r.rule));
+  const others = of((r) => !['errors', 'approvals', 'standing', 'policy', 'recheck'].includes(r.rule));
+  const recheck: Blocker[] = of((r) => r.rule === 'recheck').length ? [{ kind: 'recheck', text: 'a second check that has not passed' }] : [];
   const policy = [...said, ...(others.length ? [`${plural(others.length, 'point')} of the release policy`] : [])];
   const all: Blocker[] = [
     ...(errors.length ? [{ kind: 'errors' as const, text: COUNTED.errors(errors.length) }] : []),
@@ -348,7 +360,7 @@ export function blockersIn(e: Evaluation): Blocker[] {
     ...(lacking.length ? [{ kind: 'approvals' as const, text: `${plural(lacking.length, 'missing approval')} (${list(lacking.map((r) => r.item))})` }] : []),
     ...(policy.length ? [{ kind: 'policy' as const, text: list(policy) }] : []),
   ];
-  return all.length || !same_ ? all : [{ kind: 'same', text: `n${same_.text.slice(1, -1)}` }];
+  return [...(all.length || !same_ ? all : [{ kind: 'same' as const, text: `n${same_.text.slice(1, -1)}` }]), ...recheck];
 }
 
 /**

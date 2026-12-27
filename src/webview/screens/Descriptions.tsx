@@ -23,6 +23,7 @@ import { beginSheets } from '../lib/sheets/session';
 import { useInstances } from '../model/instances';
 import { useProject } from '../model/store';
 import { useDone } from '../components/useDone';
+import { focusTitle } from '../lib/content';
 
 type Adding = 'choose' | Way;
 
@@ -46,8 +47,15 @@ export function Descriptions({ target }: ScreenProps) {
   const line = useRef<HTMLParagraphElement>(null);
   // A link from elsewhere that names a description. What is chosen on the page itself leaves the focus alone.
   // Where the section asked for is not there, as under a project with no description, the page takes the focus instead.
-  const page = useArrival<HTMLDivElement>(target, fromLink() && (section === 'revisions' ? !x?.owner : named || !!wayIn(target)));
-  const open = (t: Target | undefined, text = '') => { setSaid(text); setAdding(undefined); select(t); if (text) line.current?.focus(); };
+  const page = useArrival<HTMLDivElement>(target, fromLink() && !target?.part && (section === 'revisions' ? !x?.owner : named || !!wayIn(target)));
+  /** The LRU type whose page takes the focus, or '' for the page that is there, once the form that had it is gone. */
+  const toTitle = useRef<string>(undefined);
+  const open = (t: Target | undefined, text = '') => { setSaid(text); setAdding(undefined); select(t); if (text) line.current?.focus(); else toTitle.current = t?.type; };
+  useEffect(() => {
+    if (toTitle.current === undefined || adding || (toTitle.current && x?.type?.id !== toTitle.current)) return;
+    toTitle.current = undefined;
+    focusTitle();
+  });
   // A choice from the list starts at the overview. A link that names an interface alone leads to its revisions.
   const choose = (t: Target) => leaving(() => open({ ...t, tab: 'overview' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT, HARDWARE_EDIT);
   const form = useRef<HTMLDivElement>(null);
@@ -77,7 +85,7 @@ export function Descriptions({ target }: ScreenProps) {
                     onSheets={() => leaving(() => beginSheets(view.project, { opening, folder: source.folder }, { screen: 'descriptions' }), 'type', INTERFACE_EDIT, NEW_INTERFACE, NEED_EDIT, ENTRY_EDIT, HARDWARE_EDIT)}
                   />}
                   <div ref={form} className="stack">
-                  {way === 'type' && <TypeEditor draft={{ type: { id: nextTypeId(view.project), name: '', ports: [] } }} onClose={() => setAdding(undefined)} onApplied={(id) => open({ type: id, tab: 'ports' })} />}
+                  {way === 'type' && <TypeEditor draft={{ type: { id: nextTypeId(view.project), name: '', ports: [] } }} onClose={() => { toTitle.current ??= ''; setAdding(undefined); }} onApplied={(id) => open({ type: id, tab: 'ports' })} />}
                   {way === 'interface' && <InterfaceEditor view={view} onCancel={() => setAdding(undefined)} onDone={(id, text) => open({ interface: id }, text)} />}
                   {way === 'package' && <ImportPackage view={view} onCancel={() => setAdding(undefined)} onDone={(id, revision, text) => open({ interface: id, revision }, text)} />}
                   </div>
@@ -86,7 +94,7 @@ export function Descriptions({ target }: ScreenProps) {
             </div>
           ) : x ? (
             <DescriptionPage // The first word of a description begins its specification, which changes its key and must not remake the page.
-              key={x.type && all.filter((y) => y.type === x.type).length === 1 ? x.type.id : x.key} view={view} all={all} description={x} section={section} show={target?.show}
+              key={x.type && all.filter((y) => y.type === x.type).length === 1 ? x.type.id : x.key} view={view} all={all} description={x} section={section} show={target?.show} part={target?.part ? target : undefined}
               revision={x.owner?.revisions.some((r) => r.id === target?.revision) ? target?.revision : undefined} onOpen={open}
               // An address of the part "LRU types" that names one opened its editor, and still does.
               editPorts={target?.type && !target.interface && !target.tab ? target : undefined} />

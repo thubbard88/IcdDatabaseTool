@@ -63,7 +63,7 @@ const rate = (s: Signal) => (s.onChange ? 'On change' : num(s.rateHz, 'Hz'));
 
 const GROUPS: { value: GroupKey; label: string }[] = [
   { value: 'subsystem', label: 'Subsystem' },
-  { value: 'publisher', label: 'Publishing LRU' },
+  { value: 'publisher', label: 'Sending LRU' },
   { value: 'bus', label: 'Bus' },
   { value: 'type', label: 'Type' },
   { value: 'status', label: 'Status' },
@@ -542,8 +542,8 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
   const { bus, realization: r, publishers } = impl;
   const variable = (v: string | undefined) => (v ? <span className="mono">{v}</span> : <span className="warn">Not mapped</span>);
   const sent = impl.sentHz === undefined ? undefined
-    : impl.rateOk === false ? <span className="error">{impl.sentHz} Hz, slower than the {signal.rateHz} Hz needed</span>
-    : signal.rateHz !== undefined && impl.sentHz > signal.rateHz ? `${impl.sentHz} Hz, ${impl.sentHz / signal.rateHz}× the ${signal.rateHz} Hz needed`
+    : impl.rateOk === false ? <span className="error">{impl.sentHz} Hz, slower than the {signal.rateHz} Hz required</span>
+    : signal.rateHz !== undefined && impl.sentHz > signal.rateHz ? `${impl.sentHz} Hz, ${impl.sentHz / signal.rateHz}× the ${signal.rateHz} Hz required`
     : `${impl.sentHz} Hz`;
   const { project } = useProject();
   const t = impl.timing;
@@ -561,7 +561,7 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
 
       <div className="sig-chain">
         <div className="sig-node">
-          <div className="label">{publishers.length > 1 ? 'Publishers' : 'Publisher'}</div>
+          <div className="label">{publishers.length > 1 ? 'Senders' : 'Sender'}</div>
           {publishers.length ? publishers.map((e) => <Fragment key={e.device}><Go to="devices" param={e.device}>{e.device}</Go>{e.port ? <span className="muted"> · {e.port}</span> : null}<div>{variable(e.variable)}</div></Fragment>) : <span className="warn">None</span>}
           {publishers.length > 1 && <div className="error">It needs exactly one. Keep one on <Go to="routing" param={impl.message.id}>Routing</Go>.</div>}
         </div>
@@ -597,7 +597,7 @@ function FrameImplementation({ impl, signal }: { impl: Implementation; signal: S
           ['Sent at', sent],
           ['Slowest delay', open ? <span className="warn">Not worked out: {open}</span> : t ? <DelayOutcome outcome={t} /> : !hasDelay(signal) ? 'No specified delay' : r.example ? 'Not checked' : undefined],
           ...(publishers.length ? publishers : [undefined]).map((e): [string, ReactNode] => [
-            publishers.length > 1 ? `Connector of ${e!.device}` : 'Publisher connector', e?.connector ? <Go to="connectors" param={e.device}>{e.device} {e.connector}</Go> : undefined,
+            publishers.length > 1 ? `Connector of ${e!.device}` : 'Sender connector', e?.connector ? <Go to="connectors" param={e.device}>{e.device} {e.connector}</Go> : undefined,
           ]),
           ['Raw type in code', impl.code ? <span className="mono">{impl.code.raw}</span> : '—'],
         ]} />

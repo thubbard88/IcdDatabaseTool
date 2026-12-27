@@ -31,7 +31,7 @@ const RULES = {
   'specified-delay': 'Every analog source is updated often enough for the specified delay of its signal',
   'analog-shape': 'Every analog link has one channel for each signal and no frames',
   'analog-type': 'Every signal on an analog link is a number',
-  'analog-ends': 'Every analog channel joins the publisher to receivers on its link',
+  'analog-ends': 'Every analog channel joins the sender to receivers on its link',
   'analog-quantity': 'The ends of every analog channel are wired the same way',
   'analog-scaling': 'Every analog scaling covers its signal’s range',
   'analog-saturation': 'Every analog signal fits the range of each end',
@@ -134,7 +134,7 @@ export function analogChecks(p: Project, paths = analogPaths(p)): AnalogReport {
     }
     if (!path.results.length && path.limitMs !== undefined) note('It reaches no receiver on this link, so there is no delay to judge.');
     const guess = path.limitMs === undefined ? [] : path.results.filter((r) => r.status === 'estimated' && !r.late);
-    if (guess.length) note(`${guess.length < path.results.length ? `To ${list(guess.map((r) => r.receiver))}, within` : 'Within'} its end-to-end limit by estimate, not proven: ${list([...new Set(guess.flatMap((r) => r.estimates))])}.`);
+    if (guess.length) note(`${guess.length < path.results.length ? `To ${list(guess.map((r) => r.receiver))}, within` : 'Within'} its end-to-end limit by estimate only: ${list([...new Set(guess.flatMap((r) => r.estimates))])}.`);
     const open = path.results.filter((r: AnalogDelay) => r.status === 'incomplete');
     if (open.length) note(`Its delay is incomplete: ${list([...new Set(open.flatMap((r) => r.missing))])}.`);
   }
@@ -169,7 +169,7 @@ function channelChecks(p: Project, x: AnalogItem, judge: Judge, skip: (text: str
   const wrong: string[] = [];
   if (message) {
     const [pubs, subs] = [publishersOf(p, message), subscribersOf(p, message)];
-    if (!pubs.includes(c.source.device)) wrong.push(`${c.source.device} is the source but does not publish ${message.name}.`);
+    if (!pubs.includes(c.source.device)) wrong.push(`${c.source.device} is the source but does not send ${message.name}.`);
     for (const r of c.receivers) if (!subs.includes(r.device)) wrong.push(`${r.device} has a receiver end here, but is not a receiver of ${message.name}.`);
     const left = subs.filter((d) => !c.receivers.some((r) => r.device === d) && p.devices.find((y) => y.id === d)!.ports.some((y) => y.bus === bus.name));
     if (left.length) skip(`${list(left)} ${left.length === 1 ? 'is' : 'are'} on the link and ${left.length === 1 ? 'is a receiver' : 'are receivers'} of ${message.name}, but the channel has no receiver end there.`);
@@ -234,7 +234,7 @@ function channelChecks(p: Project, x: AnalogItem, judge: Judge, skip: (text: str
   for (const r of c.receivers) {
     const b = errorBudget(c, r, signal);
     if (!b.complete) skip(`The error budget to ${r.device} is incomplete: ${list(b.missing)} not stated.`, 'analog-accuracy');
-    if (b.result === 'estimate') skip(`The error at ${r.device} is within the accuracy by estimate, not proven: ${list(b.estimates)}.`, 'analog-accuracy');
+    if (b.result === 'estimate') skip(`The error at ${r.device} is within the accuracy by estimate only: ${list(b.estimates)}.`, 'analog-accuracy');
     const total = (t: { eng?: number }) => (t.eng === undefined ? 'not known' : `${digits(t.eng)}${unit}`);
     const more = { actual: `${total(b.worst)} worst case, ${total(b.rss)} RSS${b.complete ? '' : ', known part'}`, expected: `±${digits(b.limit ?? 0)}${unit}` };
     judge('analog-accuracy', `${c.id}/${r.device}`, ['no-limit', 'incomplete', 'estimate'].includes(b.result) ? null
@@ -281,7 +281,7 @@ function rates({ channel: c, signal: s }: AnalogItem, judge: Judge, skip: (text:
     if (!isPositive(hz)) skip(`How often ${e.device} ${what} it is not stated.`);
     else if (signal.rateHz === undefined && !signal.onChange) skip('The signal has no update rate to compare with.');
     judge('analog-rate', `${c.id}/${side}/${e.device}`, !isPositive(hz) || !isPositive(signal.rateHz) || signal.onChange ? null
-      : hz < signal.rateHz ? base('Error', `${e.device} ${what} at ${hz} Hz, slower than the ${signal.rateHz} Hz it needs.`, { actual: `${hz} Hz`, expected: `${signal.rateHz} Hz or faster` }, where) : undefined);
+      : hz < signal.rateHz ? base('Error', `${e.device} ${what} at ${hz} Hz, slower than the required ${signal.rateHz} Hz.`, { actual: `${hz} Hz`, expected: `${signal.rateHz} Hz or faster` }, where) : undefined);
   }
   if (B === undefined && c.receivers.some((r) => r.kind === 'converter')) skip('The signal has no bandwidth, so aliasing is not checked.');
 
@@ -356,7 +356,7 @@ export function analogChains(p: Project): Finding[] {
   return p.devices.flatMap((d) => items.filter((x) => x.message && x.signal && x.channel.receivers.some((r) => r.device === d.id)).flatMap((x): Finding[] => {
     const next = messagesWith(p, x.signal!.id).filter((m) => publishersOf(p, m).includes(d.id));
     if (!next.length) return [];
-    const text = `${d.id} receives it on ${x.bus.name} and publishes it again in ${list(next.map((m) => m.name))}. Each hop is timed on its own against the end-to-end limit; the tool does not add them.`;
+    const text = `${d.id} receives it on ${x.bus.name} and sends it again in ${list(next.map((m) => m.name))}. Each hop is timed on its own against the end-to-end limit; the tool does not add them.`;
     return [{ id: `analog-chain:${x.channel.id}/${d.id}`, rule: 'analog-chain', item: x.signal!.name, level: 'Info', text, evidence: next.map((m) => m.id).sort().join(', '), where: 'analog', devices: [d.id], targets: [toChannel(p, x, d.id)] }];
   }));
 }

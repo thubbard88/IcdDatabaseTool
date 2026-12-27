@@ -11,7 +11,7 @@ export interface DiscreteReading {
   label: string;
   /** False when a fault reads as the active state. */
   safe: boolean;
-  /** Explanation for the Safe? column, without colour. */
+  /** Whether the receiver can tell the fault, without colour. Empty for the normal state, which is no fault. */
   verdict: string;
 }
 
@@ -38,7 +38,7 @@ export function readDiscrete(d: Pick<Discrete, 'activeState' | 'unpoweredSource'
   const broken = fault('Wire broken', 'Open', 'needs another check');
   if (broken.safe && broken.wire === failed.wire) broken.verdict = 'Yes, same as a failure';
   return [
-    { condition: `${from} ${d.trueLabel.toLowerCase()}`, wire: d.activeState, reads: true, label: d.trueLabel, safe: true, verdict: 'Yes' },
+    { condition: `${from} ${d.trueLabel.toLowerCase()}`, wire: d.activeState, reads: true, label: d.trueLabel, safe: true, verdict: '' },
     failed,
     fault(`${from} unpowered`, d.unpoweredSource, 'needs another check'),
     broken,

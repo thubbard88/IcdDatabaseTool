@@ -10,20 +10,34 @@ import { checksOf, pendingCount } from './shared';
 
 /** What blocks a release, in few words, and the rules of a project that has no release policy. */
 
-/** At most one of each kind. `policy` stands for all that only a release policy asks for, which the reasons of `evaluateRelease` name one by one. */
-export interface Blocker { kind: 'errors' | 'pending' | 'empty' | 'approvals' | 'policy' | 'same'; text: string }
+/** At most one of each kind. `policy` stands for all that only a release policy asks for, which the reasons of `evaluateRelease` name one by one, and `recheck` for the second check. */
+export interface Blocker { kind: 'errors' | 'pending' | 'empty' | 'approvals' | 'policy' | 'recheck' | 'same'; text: string }
 
 /** In a sentence, or undefined when nothing blocks. */
 export const blockedText = (all: Blocker[]): string | undefined => (!all.length ? undefined : all[0].kind === 'same' ? `N${all[0].text.slice(1)}` : `Blocked by ${list(all.map((x) => x.text))}`);
 
-/** Whether another release would hold just what the last one does: the content, who approved it and the warnings accepted. */
-export function sameAsLast(p: Project): boolean {
+/** What a release would hold that differs from the last one, where the committed design is the same. Undefined where the design is another one. */
+export function besideDesign(p: Project): { approvals: boolean; accepted: boolean } | undefined {
   const last = p.baselines[0];
-  if (!last?.checksum || !sumsOf(p).includes(last.checksum)) return false;
+  if (!last?.checksum || !sumsOf(p).includes(last.checksum)) return undefined;
   const decisions = sortFindings(checksOf(p), p.dispositions).accepted.map((a) => a.decision);
   // An old release may not say.
   const { approvals = approvalsAt(p), validation } = last;
-  return same(approvals, approvalsAt(p)) && same(validation?.decisions?.filter((d) => !isAboutCoverage(d.finding)) ?? decisions, decisions);
+  return { approvals: !same(approvals, approvalsAt(p)), accepted: !same(validation?.decisions?.filter((d) => !isAboutCoverage(d.finding)) ?? decisions, decisions) };
+}
+
+/** Whether another release would hold just what the last one does: the content, who approved it and the warnings accepted. */
+export function sameAsLast(p: Project): boolean {
+  const beside = besideDesign(p);
+  return !!beside && !beside.approvals && !beside.accepted;
+}
+
+/** For whoever is about to release: that the design did not change since the last release, and what else did. */
+export function sameDesignText(p: Project): string | undefined {
+  const beside = besideDesign(p);
+  if (!beside) return undefined;
+  const others = [...(beside.accepted ? ['the accepted warnings'] : []), ...(beside.approvals ? ['the approvals'] : [])];
+  return `The committed design is the same as in baseline ${p.baselines[0].label}. ${others.length ? `Only ${list(others)} differ.` : 'Nothing else differs so far.'}`;
 }
 
 /** What stands in the way of a release in a project without a release policy. `stored` is the project as last saved. */

@@ -225,7 +225,7 @@ describe('the CSV', () => {
 describe('the mark of a receiver', () => {
   it('is R on Messages, and says receives', () => {
     render(<ProjectProvider initial={sampleProject()}><Messages param="ICD-MSG-0142" /></ProjectProvider>);
-    const panel = screen.getByRole('heading', { name: 'Publishers and receivers' }).closest('section')!;
+    const panel = screen.getByRole('heading', { name: 'Senders and receivers' }).closest('section')!;
     const marks = [...panel.querySelectorAll('.msg-role.sub')];
     expect(marks.length).toBeGreaterThan(0);
     for (const m of marks) expect([m.querySelector('[aria-hidden]')!.textContent, m.querySelector('.sr-only')!.textContent]).toEqual(['R', 'receives']);

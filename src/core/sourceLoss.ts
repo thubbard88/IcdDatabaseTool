@@ -227,7 +227,9 @@ function judged(p: Project, { losses, placeOf, waysTo }: ReturnType<typeof waysI
 
   const unknown = [...sources].flatMap(([source, own]): Unknown[] => {
     const from = reads.get(source)!.map((r) => r.from);
-    const doubt = own.some(certain) ? [] : own;
+    // Not sure with nothing lost, or after a loss that leaves the need unknown.
+    const left = [own, ...lookedAt.filter((x) => x.state === 'unknown').map((x) => own.filter((w) => !w.through.has(lossKey(x.loss))))];
+    const doubt = [...new Set(left.filter((all) => !all.some(certain)).flat())];
     const [frames, several] = [doubt.filter((w) => w.unclear), doubt.filter((w) => w.several)];
     return [
       ...(from.length ? [{ kind: 'forwards' as const, source, from }] : []),

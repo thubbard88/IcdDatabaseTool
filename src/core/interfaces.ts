@@ -204,7 +204,7 @@ function routeIn(p: Project, messageId: string, receiver: string): RouteEvaluati
   const status: RouteStatus = paths.length ? 'Realized' : connections.length || apart.length ? 'Unrealized' : unknown.length || !pubs.length || !to ? 'Unknown' : 'Incompatible';
   const missing: string[] = [];
   if (!to) missing.push(`${receiver} is not an LRU in this project.`);
-  if (to && !pubs.length) missing.push('Choose a publisher.');
+  if (to && !pubs.length) missing.push('Choose a sender.');
   if (status === 'Unrealized') missing.push(...(connections[0]?.steps ?? [apart[0]]));
   if (status === 'Unknown' && unknown.length) missing.push('Define the missing capabilities in Devices.');
   return {

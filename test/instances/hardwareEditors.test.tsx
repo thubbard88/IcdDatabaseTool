@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../../src/core/stored/names';
@@ -135,6 +135,75 @@ describe('a value of the description', () => {
     expect(document.getElementById(only.getAttribute('aria-describedby')!)!.textContent).toBe('ADC-500 air data 1.2 does not let an LRU set "Output" for itself. Allow it there first.');
     expect(f.getByRole('link', { name: 'ADC-500 air data 1.2' })).toBeTruthy();
     expect(f.getByRole<HTMLInputElement>('radio', { name: /^All LRUs/ }).disabled).toBe(false);
+  });
+
+  const goAndAllow = async (text: string, back: string) => {
+    fireEvent.click(main().getAllByRole('link', { name: 'ADC-500 air data 1.2' }).at(-1)!);
+    expect(question()).toBeNull();
+    expect(currentRoute()).toMatchObject({ screen: 'descriptions', target: { tab: 'ports' } });
+    expect(document.activeElement!.textContent).toBe(`${text} is added here and not stored yet. Choose Apply, then Change all 3. Then go back.`);
+    press('Apply');
+    await waitFor(() => expect(button('Change all 3').disabled).toBe(false));
+    press('Change all 3');
+    fireEvent.click(screen.getByRole('button', { name: `Back to ${back}` }));
+  };
+  const reopened = (name: RegExp) => { const f = form(name); fireEvent.click(f.getByRole('radio', { name: /^Only/ })); return f; };
+
+  it('is allowed in the form of its part, with the way back to what was typed (review point 12)', async () => {
+    open(DISCRETE);
+    press('[ADC 1 VALID]');
+    press('Switch to ground: change output of ADC-C');
+    fireEvent.change(form('Output of ADC-C').getByLabelText('Output'), { target: { value: 'Relay' } });
+    await goAndAllow('Output', 'Discretes');
+    const f = reopened(/^Output of ADC-C/);
+    expect(f.getByLabelText<HTMLInputElement>('Output').value).toBe('Relay');
+    // It is still not applied, so leaving asks.
+    openScreen('Code');
+    fireEvent.click(within(question()!).getByRole('button', { name: 'Keep editing' }));
+    fireEvent.change(f.getByLabelText('Reason'), { target: { value: 'Other card' } });
+    fireEvent.click(f.getByRole('button', { name: 'Apply' }));
+    expect(store.project.discreteLinks.map((l) => l.source.find(([k]) => k === 'Output')![1])).toEqual(['Switch to ground', 'Relay', 'Switch to ground']);
+    // Closed, it does not open again by itself.
+    press('[ADC 0 VALID]');
+    press('[ADC 1 VALID]');
+    expect(main().queryByRole('form', { name: /^Output/ })).toBeNull();
+  });
+
+  it('is not lost without a word on the way back (review 2, point C)', async () => {
+    open(DISCRETE);
+    press('[ADC 1 VALID]');
+    press('Switch to ground: change output of ADC-C');
+    fireEvent.change(form('Output of ADC-C').getByLabelText('Output'), { target: { value: 'Relay' } });
+    fireEvent.click(main().getAllByRole('link', { name: 'ADC-500 air data 1.2' }).at(-1)!);
+    const back = () => fireEvent.click(screen.getByRole('button', { name: 'Back to Discretes' }));
+    back();
+    fireEvent.click(within(question()!).getByRole('button', { name: 'Keep editing' }));
+    // The same while the change is shown and not made.
+    press('Apply');
+    await waitFor(() => expect(button('Change all 3').disabled).toBe(false));
+    back();
+    fireEvent.click(within(question()!).getByRole('button', { name: 'Discard the edits' }));
+    expect(currentRoute()).toMatchObject({ screen: 'discretes' });
+    expect(store.edits).toBe(0);
+  });
+
+  it('opens the pin again whose value was being changed', async () => {
+    open(PINS);
+    const pin = main().getAllByRole('button', { name: /^.*: change signal name of pin/ })[0].getAttribute('aria-label')!;
+    press(pin);
+    const name = main().getByRole('form', { name: /^Signal name of pin/ }).getAttribute('aria-label')!;
+    fireEvent.change(form(name).getByLabelText('Signal name'), { target: { value: 'OTHER' } });
+    await goAndAllow('Pin 1 › Signal name', 'Connections');
+    expect(reopened(/^Signal name of pin/).getByLabelText<HTMLInputElement>('Signal name').value).toBe('OTHER');
+  });
+
+  it('leads to its part where only the description is asked for', () => {
+    open(DISCRETE, { released: true });
+    fireEvent.click(main().getAllByRole('link', { name: 'ADC-500 air data 1.2' })[0]);
+    expect(document.activeElement!.tagName).toBe('SUMMARY');
+    expect(document.activeElement!.closest('details')!.open).toBe(true);
+    expect(main().queryByRole('form', { name: /^Edit / })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Back to Discretes' })).toBeTruthy();
   });
 
   it('has no form at all where it can be changed neither here nor for all', () => {

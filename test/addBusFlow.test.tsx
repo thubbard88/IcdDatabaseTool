@@ -138,7 +138,7 @@ describe('from Topology', () => {
 
 describe('with an LRU that is missing', () => {
   const start = () => { press('Add bus'); type('Name', 'CAN-H'); next(); fireEvent.click(port('ADC-1', /^CAN2/)); press('Add an LRU for this bus'); };
-  const define = () => { type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('Hardware it is', FCC.id); next(); next(); };
+  const define = () => { type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('LRU type', FCC.id); next(); next(); };
   it('defines it, wires it to the new bus and applies both together', () => {
     const p = free();
     open(p);
@@ -175,7 +175,7 @@ describe('for an LRU being added', () => {
     const p = noCan();
     open(p, ['devices']);
     press('Add LRU');
-    type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('Hardware it is', FCC.id); next(); next();
+    type('Name', 'FCC-C'); type('What it is', 'Third computer'); type('LRU type', FCC.id); next(); next();
     press('Add a bus for CAN2');
     expect(value('Protocol')).toBe('CAN');
     type('Name', 'CAN-H'); next();
@@ -195,10 +195,10 @@ describe('for an LRU being added', () => {
 describe('for a signal', () => {
   const toRoute = () => {
     press('Add signal');
-    type('Name', 'Probe Heater Current'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
+    type('Name', 'Probe Heater Current'); press('Float'); type('Unit, optional', 'A'); type(/^Lowest value/, '0'); type(/^Highest value/, '25'); type(/^Resolution/, '0.1'); type('Required rate, Hz', '20');
     next();
     press('Create a message');
-    type('Message name', 'Probe_Health'); type('Subsystem', 'air'); type('Publisher', 'ADC-1');
+    type('Message name', 'Probe_Health'); type('Subsystem', 'air'); type('Sender', 'ADC-1');
     fireEvent.click(screen.getByRole('checkbox', { name: /^FCC-A/ }));
     next();
   };

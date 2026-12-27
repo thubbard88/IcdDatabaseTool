@@ -143,7 +143,7 @@ describe('the word schedule of an ARINC 429 bus', () => {
 describe('a bus of another protocol', () => {
   it.each(['CAN-A', 'ETH-AV1'])('keeps its list by message: %s', (name) => {
     show(sampleProject(), 'buses', name);
-    expect(loading().getAllByRole('columnheader').map((x) => x.textContent)).toEqual(['Message', 'Publisher', 'Rate', 'On the wire', 'Load']);
+    expect(loading().getAllByRole('columnheader').map((x) => x.textContent)).toEqual(['Message', 'Sender', 'Rate', 'On the wire', 'Load']);
     expect(loading().queryByRole('button', { name: 'By word' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Add message on this bus' })).toBeTruthy();
   });

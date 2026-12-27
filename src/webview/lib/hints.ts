@@ -69,7 +69,7 @@ export const HINTS = {
   discreteReads: {
     title: 'What the receiver reads',
     text: 'Works out what the receiver concludes when the source or the wire fails, from the active state and the state of an unpowered source.',
-    more: 'A condition is not safe when a fault looks the same as the active state. The receiver then needs another way to tell.',
+    more: 'Can the receiver tell the fault? Not when the fault reads like the active state. It then needs another way to tell it.',
   },
   importCsv: {
     title: 'Import CSV',

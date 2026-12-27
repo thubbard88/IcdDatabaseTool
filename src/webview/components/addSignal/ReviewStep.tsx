@@ -35,7 +35,7 @@ export function ReviewStep({ base, draft, review: r, accepted, onAccept, onStep 
   return (
     <div className="as-body two">
       <div className="as-main">
-        <Panel title="Delay at each receiver" note={`${list(publishers)} ${publishers.length > 1 ? 'publish' : 'publishes'}. ${frames.join('; ')}`}>
+        <Panel title="Delay at each receiver" note={`${list(publishers)} ${publishers.length > 1 ? 'send' : 'sends'}. ${frames.join('; ')}`}>
           <div className="scroll-x">
             <table className="t" aria-label="Delay at each receiver" style={{ minWidth: 640 }}>
               <thead><tr><th scope="col">Receiver</th><th scope="col">Bus</th><th scope="col">Read rate</th><th scope="col">Slowest delay</th><th scope="col">Limit</th><th scope="col">Margin</th><th scope="col">Basis</th></tr></thead>

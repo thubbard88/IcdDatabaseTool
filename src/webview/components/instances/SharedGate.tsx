@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { focusTitle } from '../../lib/content';
 import { designOfStored, keptToShow } from '../../../core/stored/records';
 import { definitionChanges, intoNewRevisions, intoWorking, inWork, labelFor, newerThan, type DefinitionChange } from '../../../core/instances/sharedChange';
 import { reachOf } from '../../../core/instances/preview';
@@ -110,7 +111,7 @@ function Asking({ gated, held, records, update, onRevised, onClose }: { gated: E
     box.current?.showModal?.();
     head.current?.focus();
     // What follows can move the focus, which nothing outside takes while the dialog is open.
-    return () => { if (back?.isConnected) back.focus(); after.current?.(); };
+    return () => { if (back?.isConnected) back.focus(); after.current?.(); setTimeout(focusTitle); };
   }, []);
   const apply = () => {
     // A save of somebody else may have come in between. The edit is then made anew on what there is.

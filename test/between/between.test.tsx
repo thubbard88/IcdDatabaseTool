@@ -74,7 +74,7 @@ describe('J1: an LRU receives a new message on a port that only sends', () => {
     // The subsystem is the only one, so nothing is asked.
     expect(follows()[0]).toBe('FCC-A sends RA_Test 1.0 on CAN-B, through CAN2.');
     expect(follows()).toContain('[Radio Altimeter Test Command] is a new signal.');
-    await waitFor(() => expect(within(form()).getByText('Open after this')).toBeTruthy());
+    await waitFor(() => expect(within(form()).getByText('New after this')).toBeTruthy());
     click('Apply', form());
     expect(clicks).toBe(4);
     expect(screen.getByText('FCC-A sends RA_Test 1.0 to RA-1 on CAN-B. Undo takes it back.')).toBeTruthy();
@@ -141,7 +141,7 @@ describe('J3: a sender for what a bought LRU waits for', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add a need' }));
     const at = () => within(screen.getByRole('form', { name: /^Enter what it expects on/ }));
     fireEvent.change(at().getByLabelText('Port'), { target: { value: port } });
-    for (const [label, value] of [...figures, ['Name of the new signal', 'Height expected'], ['Unit, if it has one', 'ft'], ['Minimum', '0'], ['Maximum', '2000'], ['Rate (Hz)', '20'], ['Name of the new message', 'HeightIn']] as const) fireEvent.change(at().getByLabelText(label), { target: { value } });
+    for (const [label, value] of [...figures, ['Name of the new signal', 'Height expected'], ['Type', 'float'], ['Unit, if it has one', 'ft'], ['Minimum', '0'], ['Maximum', '2000'], ['Rate (Hz)', '20'], ['Name of the new message', 'HeightIn']] as const) fireEvent.change(at().getByLabelText(label), { target: { value } });
     fireEvent.click(at().getByRole('button', { name: 'Apply' }));
   };
   it.each([
@@ -256,14 +256,14 @@ describe('J8: LRUs that are installed without the specification of their hardwar
   it('takes 2 clicks for all of them, and one Undo', async () => {
     const t = trial({ fccDescribed: true });
     open(t.p, 'descriptions', undefined, page(t));
-    click('Use this specification for…');
+    click('Use this description for…');
     const apply = screen.getByRole<HTMLButtonElement>('button', { name: 'Use it for 2 LRUs' });
     await waitFor(() => expect(apply.disabled).toBe(false));
     expect(now.project).toBe(t.p);
     click('Use it for 2 LRUs');
     expect(clicks).toBe(2);
     expect(screen.getByText('FCC-A and FCC-B have Flight control computer 1.0 now. Undo takes it back.')).toBeTruthy();
-    expect(screen.queryByText(/installed without this specification/)).toBeNull();
+    expect(screen.queryByText(/installed without this description/)).toBeNull();
     const own = page(t).interface;
     expect(design().devices.filter((x) => design().interfaces.find((y) => y.id === own)!.revisions[0].id === x.interfaceRevision).map((x) => x.name)).toEqual(['FCC-A', 'FCC-B']);
     act(() => now.undo());
@@ -272,10 +272,10 @@ describe('J8: LRUs that are installed without the specification of their hardwar
   it('leaves an LRU without its tick as it is, and says what does not fit', async () => {
     const t = trial({ fccDescribed: true, fccSends: true });
     open(t.p, 'descriptions', undefined, page(t));
-    click('Use this specification for…');
+    click('Use this description for…');
     expect(screen.getByRole('region', { name: 'Use Flight control computer 1.0 for' }).textContent).toMatch(/FCC_Status|FCC-A\.\S+/);
     fireEvent.click(screen.getByRole('checkbox', { name: /^Add to 1\.0 what FCC-A and FCC-B send and read now$/ }));
-    expect(screen.getByRole('region', { name: 'Use Flight control computer 1.0 for' }).textContent).toMatch(/FCC-A\.FCC_Status is not an output of Flight control computer 1\.0/);
+    expect(screen.getByRole('region', { name: 'Use Flight control computer 1.0 for' }).textContent).toMatch(/FCC-A\.FCC_Status is not sent by Flight control computer 1\.0/);
     fireEvent.click(screen.getByRole('checkbox', { name: 'FCC-A' }));
     const apply = screen.getByRole<HTMLButtonElement>('button', { name: 'Use it for FCC-B' });
     await waitFor(() => expect(apply.disabled).toBe(false));
@@ -286,7 +286,7 @@ describe('J8: LRUs that are installed without the specification of their hardwar
     const t = trial({ fccDescribed: true, fccSends: true, altimeters: 2 });
     const p = reading(t);
     open(p, 'descriptions', undefined, page(t));
-    click('Use this specification for…');
+    click('Use this description for…');
     const added = within(screen.getByRole('list', { name: 'Added to Flight control computer 1.0' })).getAllByRole('listitem').map((x) => x.textContent);
     expect(added).toEqual(['Sends FCC_Status 1.0', 'Needs RA_Height 1.0', 'Needs RA_Height 1.0, as RA_Height 2']);
     const apply = screen.getByRole<HTMLButtonElement>('button', { name: 'Use it for 2 LRUs' });
@@ -300,7 +300,7 @@ describe('J8: LRUs that are installed without the specification of their hardwar
     const mine = design().subscriptions.filter((s) => s.device === t.id('FCC-A'));
     expect(new Set(mine.map((s) => s.input))).toEqual(new Set(r.inputs.map((i) => i.id)));
     const texts = runChecks(now.project).findings.map((f) => f.text).join(' ');
-    expect(texts).not.toMatch(/is not an output of|without a need for it/);
+    expect(texts).not.toMatch(/is not sent by|without a need for it/);
     act(() => now.undo());
     expect(now.project).toBe(p);
   });
@@ -309,7 +309,7 @@ describe('J8: LRUs that are installed without the specification of their hardwar
     const p = reading(t, true);
     const was = keptDesign(p).interfaces.find((x) => x.id === page(t).interface)!.revisions[0];
     open(p, 'descriptions', undefined, page(t));
-    click('Use this specification for…');
+    click('Use this description for…');
     expect(screen.getByRole('checkbox', { name: /in a new revision 1\.1\. 1\.0 is released and stays$/ })).toBeTruthy();
     const apply = screen.getByRole<HTMLButtonElement>('button', { name: 'Use it for 2 LRUs' });
     await waitFor(() => expect(apply.disabled).toBe(false));

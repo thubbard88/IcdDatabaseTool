@@ -46,7 +46,9 @@ export const subscriptionUnavailable = rule({
       holds: !unavailable.length && p.messages.some((m) => Object.values(p.roles[m.id] ?? {}).includes('S')),
       findings: unavailable.map(({ message: m, receivers, reasons }) => finding('subscription-unavailable', m.id, {
         item: messageText(p, m), level: 'Warning', where: 'messages', devices: receivers,
-        text: `${receivers.length === 1 ? 'The subscription' : 'The subscriptions'} of ${list(receivers)} ${receivers.length === 1 ? 'is' : 'are'} kept, though the message is not available. ${reasons.map((x) => x.text).join(' ')}`,
+        text: `${list(receivers)} ${receivers.length === 1 ? 'stays a receiver' : 'stay receivers'}, though the message is not available. ${reasons.map((x) => x.text).join(' ')}`,
+        // The words it was first accepted on. An accepted warning stays accepted.
+        evidence: `${receivers.length === 1 ? 'The subscription' : 'The subscriptions'} of ${list(receivers)} ${receivers.length === 1 ? 'is' : 'are'} kept, though the message is not available. ${reasons.map((x) => x.text).join(' ')}`,
         targets: [...new Map(reasons.flatMap((r) => r.missing ?? [{ at: r.at, about: '' }]).map((x): [string, FindingTarget] => [JSON.stringify(x.at), { label: x.about || messageText(p, m), action: 'Open', ...x.at }])).values(), ...receivers.map((d) => ({ label: d, action: 'Open' as const, screen: 'devices' as const, param: d }))],
       })),
     };
@@ -75,7 +77,7 @@ export const transmitters = rule({
 
 /** Only says when it holds. Where it does not, `routing` has the findings. */
 export const onePublisher = rule({
-  id: 'one-publisher', gives: [], says: 'Every message has exactly one publisher',
+  id: 'one-publisher', gives: [], says: 'Every message has exactly one sender',
   check: ({ p }) => ({ holds: p.messages.every((m) => publishersOf(p, m).length === 1) }),
 });
 

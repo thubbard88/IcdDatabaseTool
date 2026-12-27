@@ -35,7 +35,7 @@ interface Word { label: string; rate?: string; first: string; last?: string; sca
 function fill(w: Word) {
   set('Label, octal', w.label);
   if (w.rate !== undefined) set('Rate (Hz)', w.rate);
-  if (w.name !== undefined) set('Name of the new signal', w.name);
+  if (w.name !== undefined) { set('Name of the new signal', w.name); set('Type', w.type ?? 'float'); }
   if (w.type) set('Type', w.type);
   if (w.unit) set('Unit, if it has one', w.unit);
   if (w.min !== undefined) set('Minimum', w.min);
@@ -241,7 +241,7 @@ function signals(all: Signal[]) {
     if (i) fireEvent.click(within(form()).getByRole('button', { name: 'Add another signal to this frame' }));
     const at = (label: string, value?: string) => { if (value !== undefined) fireEvent.change(row(i).getByLabelText(label), { target: { value } }); };
     at('Name of the new signal', s.name);
-    at('Type', s.type);
+    at('Type', s.type ?? 'float');
     at('Unit, if it has one', s.unit);
     at('Minimum', s.min);
     at('Maximum', s.max);

@@ -19,7 +19,7 @@ The first rule that finds a signal of this port decides. The review shows for ea
 | 3 | with the same name. The name that the supplier uses for the field counts as well as the name of the signal | the program |
 | 4 | whose ID the project knows from an earlier import, under another name | **a person**: the same, or another signal |
 | 5 | at the same label or ID and the same bits, under another name | **a person**: renamed, or another signal |
-| 6 | none of these: new | the program, and shown as new |
+| 6 | none of these: new | **a person**: a new signal, another signal, or left out |
 
 These also wait for a person: an ID and a name that lead to two signals, two rows that differ and lead to one signal, and a name that is at several places of the port or is that of two signals. So do these, where the place (label or ID, and bits) is another one too:
 
@@ -29,6 +29,8 @@ These also wait for a person: an ID and a name that lead to two signals, two row
 - the name in the project of a signal that the supplier calls something else.
 
 Where an ID led to a signal of another name, the row can still be given another answer. Two rows that say the same count as one. The order of the rows never counts. Until all is settled, nothing can be applied.
+
+No value is taken for the person either. Each value that differs waits until it is said whether the supplier’s is taken or the project’s is kept, and each new row until it is said what it is. Where a person said that a row is a signal under another name, the name is settled with it. A sheet can have hundreds of such rows, so one act settles all that are left of one kind. It says how many, leaves what was answered, and can be undone alone.
 
 The project keeps the ID that a supplier gives a parameter (section 4). A parameter that got another name, or another name and another place, is then found by its ID and proposed: a person says whether it is the same. For a workbook that was taken in earlier, rule 2 needs that file. Without either, such a parameter shows as one new and one missing signal, and the person can say that the new row is the missing signal.
 
@@ -81,7 +83,7 @@ The deviation is found again by the sentence that the program would write, as th
 - **A library package** does not have it. It is how this project read a workbook, with file names and remarks that are not for others. So a package stays the same with and without it, and one that comes back is no conflict.
 - **A deletion**: with a draft its record goes. A field or signal that is taken out of a later revision leaves the line in the earlier one, where it is still true. A line leads to nothing that has to exist, so it blocks nothing and is no broken reference.
 - **A renamed field or signal** keeps its line, as names are not in it.
-- **Two people** who take in sheets for two ports of one draft keep both entries. The same sheet in two versions is one question, about the whole entry: rows of one and reasons of the other are what nobody read.
+- **Two people** who take in sheets for two ports of one draft keep both entries. The same sheet in two versions is one question, about the whole entry: rows of one and reasons of the other are what nobody read. The port and the name of the sheet say which sheet it is, and not the checksum: two issues of a workbook are two files. The question is then about all entries for that sheet, so also about the earlier one, which gave rows to both.
 - **An older program** would drop it at the next save. So a project that has one needs `supplier-source` ([release-policy.md](release-policy.md), "One new data format"). It is there only once a workbook was taken in with this version. Every other project stays the same to the byte.
 - **A governed project** takes the record from [form 4 of its protection](release-policy.md#form-4-of-the-protection) on. Before that the save is refused as a whole, and says that the administrator brings the protection up to date.
 
@@ -99,7 +101,7 @@ A PDF is not read. A table that was copied from one into a sheet can have a colu
 One edit makes a new revision of the description from the chosen one, and a new revision of each message that differs, and of no other. Parts keep their IDs, so an upgrade keeps wiring and values set on an LRU.
 
 - A **draft** that no LRU uses takes the change itself, and no further revision is made.
-- A **working revision that an LRU uses** can be compared, but not changed from here: the change would reach that LRU before anybody chose it. It is released first. The comparison is always with the newest revision.
+- A **working revision that an LRU uses** can be compared, but not changed from here: the change would reach that LRU before anybody chose it. It is released first, with a button in the comparison, which keeps the answers. The comparison is always with the newest revision.
 - **The same import again** finds no difference and offers nothing to apply, whether or not LRUs were upgraded in between.
 
 Before Apply, the review tries the edit and then the move of every LRU of this description on a copy. It shows the LRUs, routes, receivers, bus loads, delays and names in software that this would reach, with the lists of the upgrade.
@@ -108,7 +110,7 @@ Before Apply, the review tries the edit and then the move of every LRU of this d
 
 1. **Import spreadsheet**, choose the file. For a table of labels the first step offers **Compare with the description** beside **Open in Paste rows**. Or: **Descriptions**, the description, **Revisions**, **Compare with a supplier workbook**.
 2. Choose sheet and port, partial or full, document number and revision. Check the columns.
-3. Settle what waits. Look through the differences: chips filter them, and a page holds 100 rows.
+3. Settle what waits, one row after the other or all that are left of one kind. Look through the differences: chips filter them, and a page holds 100 rows.
 4. **Make draft revision**. One Undo takes it back.
 5. **Upgrade LRUs to** the draft, for the LRUs that are ticked.
 

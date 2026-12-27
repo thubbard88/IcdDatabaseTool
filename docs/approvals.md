@@ -60,11 +60,19 @@ A project can have one **release policy**: it says what blocks a release, beyond
 
 In a governed project only the project manager chooses it, with a reason. It takes effect at once, cancels all approvals, and is recorded. The screen names what becomes less strict. A policy of a governed project always blocks while an approval is missing.
 
-The policy can ask for a **second check**: a small program, [`icd-checker`](checker.md), checks the committed design again with an account of its own, which can do nothing else. The server then releases nothing until that check has passed, and takes the counts of the release from its report. The panel **Second check** on **Baselines** says how it stands, who goes on, and shows the report. Where the workbench finds something else than the report, it shows both, and the report counts.
+The policy can ask for a **second check**: a small program, [`icd-checker`](checker.md), checks the committed design again with an account of its own, which can do nothing else. The server then releases nothing until that check has passed, and takes the counts of the release from its report. The panel **Second check** on **Baselines** says how it stands, who acts next, and shows the report, with the checker that made it and when. Where the workbench finds something else than the report, it shows both, and the report counts.
 
 Each release says which it was: **Checked again by the account** of the checker, or **Checks as reported by the releasing account. Not checked again**.
 
 The second check does not show that the formulas are right, as the checker has the same code as the workbench. [What you still have to trust](checker.md#what-you-still-have-to-trust).
+
+### If the policy blocks an estimate
+
+**Controlled** blocks a signal that is within its end-to-end limit by estimate only, also when it is accepted. The line says what ends the estimate, and its link goes there. `release check` and the report of the second check say the same.
+
+- **CAN and CAN FD:** give every frame on the bus a frame ID, and a payload size.
+- **Analog:** give each figure as a datasheet limit. A measured one is not enough.
+- **ARINC 429, Ethernet and RS-422:** the order of the frames cannot be recorded, so there is nothing to enter, unless the frame is alone on its bus. Use another connection, or choose **Own rules** in the release policy and let estimates be listed.
 
 ## Where the results of the checks come from
 

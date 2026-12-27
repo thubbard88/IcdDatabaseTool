@@ -68,7 +68,8 @@ describe('A revised workbook of a supplier', () => {
     const apply = () => within(review()).getByRole('button', { name: 'Make draft revision' });
     expect(apply()).toHaveProperty('disabled', true);
     pick('What the sheet lists', 'full');
-    expect(screen.getByText('4 to settle')).toBeTruthy();
+    // Four questions of what a row is, and six rows with a value that is another: none is answered for the person.
+    expect(screen.getByText('10 to settle')).toBeTruthy();
 
     // Cancel leaves the project as it was.
     press('Cancel');
@@ -80,6 +81,8 @@ describe('A revised workbook of a supplier', () => {
       fireEvent.change(screen.getByRole('textbox', { name: 'Document number of the supplier' }), { target: { value: 'ICD-FQ7' } });
       fireEvent.change(screen.getByRole('textbox', { name: 'Revision of the document' }), { target: { value: 'D' } });
       answer();
+      expect(screen.getByText('6 to settle')).toBeTruthy();
+      press('Take the supplier’s for all 6 changed values');
       expect(screen.queryByText(/ to settle$/)).toBeNull();
       // A local deviation: the scale stays, with a reason.
       press(/^Encoding 1/);
@@ -165,14 +168,63 @@ describe('A revised workbook of a supplier', () => {
     expect(d.definitions[0].revisions[0].signalIds).toHaveLength(16);
   });
 
-  it('is not taken into a working revision that an LRU has', async () => {
+  it('is not taken into a working revision that an LRU has, which is released beside the button', async () => {
     const { p, lines } = fuel(1);
     await open(editRecords(p, (d) => { const next = structuredClone(d); next.interfaces[0].revisions[0].state = 'working'; delete next.interfaces[0].revisions[0].released; return { design: next, problems: [], notes: [] }; }).project);
     lines[0].rate = lines[1].rate = lines[2].rate = lines[3].rate = '50';
     await choose(lines);
     pick('What the sheet lists', 'partial');
     expect(within(review()).getByText(/so release 1\.0 first/)).toBeTruthy();
+    press('Take the supplier’s for all 4 changed values');
     expect(within(review()).getByRole('button', { name: 'Change draft 1.0' })).toHaveProperty('disabled', true);
+    expect(within(review()).getByText('Release 1.0 first')).toBeTruthy();
+    // Escape in the form of the release closes that one alone.
+    fireEvent.click(within(review()).getByRole('button', { name: 'Release revision 1.0' }));
+    fireEvent.keyDown(within(review()).getByRole('textbox', { name: 'Released by' }), { key: 'Escape' });
+    expect(within(review()).queryByRole('textbox', { name: 'Released by' })).toBeNull();
+    fireEvent.click(within(review()).getByRole('button', { name: 'Release revision 1.0' }));
+    fireEvent.change(within(review()).getByRole('textbox', { name: 'Released by' }), { target: { value: 'A. Reviewer' } });
+    fireEvent.click(within(review()).getByRole('button', { name: 'Confirm release' }));
+    expect(await within(review()).findByText(/^Released Fuel unit 1\.0/)).toBe(document.activeElement);
+    // The answers are still there.
+    await waitFor(() => expect(within(review()).getByRole('button', { name: 'Make draft revision' })).toHaveProperty('disabled', false), { timeout: 20_000 });
+  });
+});
+
+describe('What differs', () => {
+  it('waits for the person, and one act settles all that is left of a kind and can be undone', async () => {
+    const { p, lines } = fuel(3);
+    lines[0].rate = lines[1].rate = lines[2].rate = lines[3].rate = '20';
+    lines[5].name = 'Main probe';
+    lines[9].text = lines[10].text = 'Corrected for density';
+    for (const i of [1, 2]) lines.push({ ...lines[8], id: `FQ-9000${i}`, name: `Spare ${i}`, start: 16 * i, can: '0x3000' });
+    await open(p);
+    await choose(lines);
+    pick('What the sheet lists', 'partial');
+    expect(screen.getByText('9 to settle')).toBeTruthy();
+    const make = () => within(review()).getByRole('button', { name: 'Make draft revision' });
+    const which = (name: string) => screen.getByRole<HTMLSelectElement>('combobox', { name });
+    expect(which('Which rate of Probe 0 of tank 0').selectedOptions[0].textContent).toBe('Choose');
+    expect(which('What row 16, Spare 1, is').selectedOptions[0].textContent).toBe('Choose');
+    // A name at the same place is one question, and the name is settled with it.
+    pick('What row 9, Main probe, is', which('What row 9, Main probe, is').options[1].value);
+    expect(which('Which name of Main probe').value).toBe('take');
+    expect(screen.getByText('8 to settle')).toBeTruthy();
+    pick('Which text of Probe 2 of tank 2', 'keep');
+    reason('Reason to keep the text of Probe 2 of tank 2', 'Bus load');
+    press('Take the supplier’s for all 5 changed values');
+    expect(screen.getByText('The supplier’s value is taken for 5 changed values.')).toBe(document.activeElement);
+    expect(which('Which text of Probe 2 of tank 2').value).toBe('keep');
+    expect(screen.getByText('2 to settle')).toBeTruthy();
+    press('Undo this for all 5');
+    expect(screen.getByText('7 to settle')).toBeTruthy();
+    expect(which('Which text of Probe 2 of tank 2').value).toBe('keep');
+    expect(make()).toHaveProperty('disabled', true);
+    press('Take the supplier’s for all 5 changed values');
+    press('All 2 are new signals');
+    expect(screen.queryByText(/ to settle$/)).toBeNull();
+    // The answers stay in the list, so that they can be changed.
+    expect(which('What row 16, Spare 1, is').value).toBe('new');
   });
 });
 
@@ -185,6 +237,7 @@ describe('A scale that does not hold the required range', () => {
     await choose(lines);
     pick('What the sheet lists', 'partial');
     const apply = () => within(review()).getByRole('button', { name: 'Make draft revision' });
+    pick('Which scale of Probe 1 of tank 0', 'take');
     const said = await within(review()).findByText(/The supplier’s scale reaches 0 to 6553.5 kg. Required: 0 to 20000 kg./);
     expect(said.textContent).toContain('Checks shows an error, and the project cannot be released until this is settled.');
     const tick = () => within(review()).getByRole('checkbox', { name: /Take the scale of row .*, Probe 1 of tank 0, / });
@@ -228,6 +281,7 @@ describe('What the sheet has and the comparison does not take', () => {
     await act(async () => { fireEvent.change(screen.getByLabelText('Choose the workbook'), { target: { files: [new File([csvText(lines)], 'x.csv')] } }); });
     await screen.findByRole('combobox', { name: 'Port that the sheet is about' });
     pick('Port that the sheet is about', 'CAN1');
+    press('Take the supplier’s for all 4 changed values');
     expect(await within(review()).findByText(/^CAN2 sends the same messages/)).toBeTruthy();
   });
 });
@@ -262,6 +316,7 @@ describe('What the project keeps of the workbook', () => {
     await choose(lines);
     pick('What the sheet lists', 'full');
     expect(screen.queryByText(/Taken in with revision/)).toBeNull();
+    press('Take the supplier’s for all 4 changed values');
     // Left out, but not yet with a reason.
     press(/^All /);
     pick('What row 16, Spare 3, is', 'out');

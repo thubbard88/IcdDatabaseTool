@@ -70,7 +70,7 @@ export const makeInterface = (d: InstanceDesign, id: string, x: InterfaceFrom, n
   if (device.typeId === undefined) return [`${name} has no LRU type yet. Choose its hardware first.`];
   if (!x.name.trim() || !x.label.trim()) return ['Give the description a name and its revision a label.'];
   const unsettled = next.messages.filter((m) => m.publishersToSettle?.includes(id));
-  if (unsettled.length) return unsettled.map((m) => `${messageLabel(next, m)} has several publishers. Choose one first.`);
+  if (unsettled.length) return unsettled.map((m) => `${messageLabel(next, m)} has several senders. Choose one first.`);
   const published = next.messages.filter((m) => m.publisher === id);
   const homeless = published.filter((m) => !definitionRevision(next, m.definition));
   if (homeless.length) return homeless.map((m) => `${m.id} has no definition.`);

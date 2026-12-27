@@ -3,8 +3,9 @@ import type { Basis } from '../../../core/model/types';
 import { describeValue, fieldRef, fromText, toText, valueOf, type AnalogField, type FieldGroup, type Side } from '../../../core/analogEdit';
 import { leaving } from '../../lib/openEdits';
 import type { Say } from '../../../core/instances/hardwareWrite';
-import { ownAt, unchanged, type SharedField } from '../../lib/hardware/here';
-import { canChange, CannotChange, newWhom, Origin, sayOf, WhomFields } from '../hardware/Whom';
+import { ownAt, typedFor, unchanged, type SharedField } from '../../lib/hardware/here';
+import { forgetTyped } from '../../lib/router';
+import { canChange, CannotChange, newWhom, Origin, sayOf, WhomFields, type WhomDraft } from '../hardware/Whom';
 import { useChanged, useUnapplied } from '../Unapplied';
 import './analog.css';
 
@@ -26,7 +27,7 @@ export function NotStated({ label, onClick }: { label: string; onClick: () => vo
 
 /** Groups of fields for one end. Those a reader needs less often start closed, with a count of what is missing. */
 export function FieldGroups({ side, name, node, groups, editing, closed = [], sharedOf }: { side: Side; name: string; node: unknown; groups: FieldGroup[]; editing: Editing; closed?: string[]; sharedOf?: SharedOf }) {
-  const [shut, setShut] = useState<ReadonlySet<string>>(() => new Set(closed));
+  const [shut, setShut] = useState<ReadonlySet<string>>(() => new Set(closed.filter((t) => !groups.some((g) => g.title === t && g.fields.some((f) => typedFor(sharedOf?.(f)))))));
   return (
     <>
       {groups.map((g) => {
@@ -70,6 +71,8 @@ export function FieldRow({ field: f, name, value, open, onOpen, onSet, shared, c
     if (was.current && !open && (document.activeElement === document.body || !document.activeElement)) button.current?.focus();
     was.current = open;
   });
+  // The reader is back from the description, where this form had sent them.
+  useEffect(() => { if (!open && typedFor(shared)) onOpen(true); }, []);
   const about = `${f.label.toLowerCase()} of ${name}`;
   if (open) return <FieldForm field={f} name={name} value={value} shared={shared} check={check} onApply={(v, say) => { const why = onSet(v, say); if (why) return why; onOpen(false); }} onCancel={() => onOpen(false)} />;
   const known = value as { basis?: Basis; ref?: string } | undefined;
@@ -88,9 +91,13 @@ export function FieldRow({ field: f, name, value, open, onOpen, onSet, shared, c
 }
 
 export function FieldForm({ field: f, name, value, shared, check, onApply, onCancel }: { field: AnalogField; name: string; value: unknown; onApply: (value: unknown, say?: Say) => string | void; onCancel: () => void } & Pick<RowProps, 'shared' | 'check'>) {
-  const [text, setText] = useState(() => toText(f, value));
-  const [whom, setWhom] = useState(() => newWhom(shared));
-  useUnapplied('field', `${f.label} of ${name}`, useChanged([text, whom]), shared && onCancel);
+  const [before] = useState(() => typedFor(shared));
+  useEffect(() => { if (before) forgetTyped(); }, [before]);
+  const [text, setText] = useState(() => before?.text ?? toText(f, value));
+  const [whom, setWhom] = useState<WhomDraft>(() => (before ? { who: before.who, reason: before.reason } : newWhom(shared)));
+  const changed = useChanged([text, whom]);
+  // What came back with the reader is still not applied.
+  useUnapplied('field', `${f.label} of ${name}`, changed || (!!before && !unchanged([before.text, before.reason], [toText(f, value), newWhom(shared).reason])), shared && onCancel);
   const [bad, setBad] = useState<{ problem: string; part?: string }>();
   const id = useId();
   const apply = (next: unknown) => {
@@ -113,7 +120,7 @@ export function FieldForm({ field: f, name, value, shared, check, onApply, onCan
     return (
       <div className="an-form" role="group" aria-label={`${f.label} of ${name}`} onKeyDown={escape}>
         <strong>{f.label}</strong>
-        <CannotChange shared={shared} />
+        <CannotChange shared={shared} text={text} />
         <div className="row"><button type="button" className="btn" autoFocus onClick={onCancel}>Close</button></div>
       </div>
     );
@@ -137,7 +144,7 @@ export function FieldForm({ field: f, name, value, shared, check, onApply, onCan
           );
         })}
       </div>
-      {shared && <WhomFields shared={shared} value={whom} onChange={(x) => { setBad(undefined); setWhom(x); }} bad={bad && bad.part === undefined ? `${id}-bad` : undefined} />}
+      {shared && <WhomFields shared={shared} text={text} value={whom} onChange={(x) => { setBad(undefined); setWhom(x); }} bad={bad && bad.part === undefined ? `${id}-bad` : undefined} />}
       {bad && <p id={`${id}-bad`} className="error" role="alert">{bad.problem}</p>}
       <div className="row">
         <button type="submit" className="btn primary">Apply</button>

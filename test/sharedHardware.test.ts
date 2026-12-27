@@ -4,17 +4,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { candidateOf, exportProblem } from '../src/core/baselines';
+import { runChecks } from '../src/core/checks';
 import { renamePort } from '../src/core/busEdit';
 import { commitChanges, pendingChanges, withWords } from '../src/core/changes';
 import { historyProblems, mergeProjects } from '../src/core/commits';
 import { editHardwareUse, editTransmission, setDiscreteLinks } from '../src/core/designEdits';
+import { beforeReplacing, deleteSignal, editSignal, formOf as signalForm, replacementOf, replaceSignal, signalReferences } from '../src/core/editSignal';
 import { changeId, conflictId } from '../src/core/diff';
 import { formOf, removeDiscrete, saveDiscrete } from '../src/core/discreteEdit';
 import { editRecords } from '../src/core/editRecords';
-import { hardwareFindings } from '../src/core/instances/hardwareChecks';
+import { hardwareFindings, scalingFindings } from '../src/core/instances/hardwareChecks';
 import { removeDevice, upgrade } from '../src/core/instances/installations';
 import { instanceFindings } from '../src/core/instances/findings';
-import { editInterface, release, reviseFrom } from '../src/core/instances/revisions';
+import { editInterface, release, releaseProblems, reviseFrom } from '../src/core/instances/revisions';
 import { dropInterface } from '../src/core/instances/fromExisting';
 import type { Edited, HardwareContent, InstanceDesign, NewId } from '../src/core/instances/types';
 import { aroundOf, importPackage } from '../src/core/library/import';
@@ -228,7 +230,8 @@ describe('the form of a discrete', () => {
   });
   it('removes it, and the contact stays what the description says', () => {
     const q = removeDiscrete(p, 'DISC-1', one);
-    expect(q.connectors[0].pins[6]?.slice(0, 3)).toEqual(p.connectors[0].pins[6]?.slice(0, 3));
+    // The port of the contact is wired to nothing now.
+    expect(q.connectors[0].pins[6]?.slice(0, 3)).toEqual(['VALID', '', 'Out']);
     expect(lost(design(q))).toEqual([]);
   });
 });
@@ -391,5 +394,107 @@ describe.each(servers)('a database, on %s', (_name, start) => {
     await r.change!(({ project }) => ownOffset(named(project)), { base: known.revision, known: known.project });
     const back = (await open('p').load())!.project;
     expect([source(back).use!.own, source(back, 1).use!.own]).toEqual([OWN, undefined]);
+  });
+});
+
+describe('the signal of a scaling', () => {
+  const LONE = 'ICD-SIG-777777';
+  /** A signal that no message has, for which the second mode of the altitude output has a scaling. */
+  const withLone = () => {
+    const { d } = sharedHardware();
+    d.signals.push({ ...copy(d.signals[0]), id: LONE, name: '[Lone]' });
+    hardwareOf(d).analog![0].modes[1].scaling = { signalId: LONE, engLow: 0, engHigh: 1, elecLow: 0, elecHigh: 5 };
+    return d;
+  };
+
+  it('is not deleted, and the description is named', () => {
+    const p = projectOf(withLone());
+    const [x] = p.records!.interfaces;
+    expect(signalReferences(p, LONE)).toEqual([{ text: `The description ${x.revisions[0].name} ${x.revisions[0].label} has a scaling for it, at Altitude output`, screen: 'descriptions', target: { interface: x.id, revision: I, tab: 'ports' } }]);
+    expect(deleteSignal(p, LONE)).toBe(p);
+    const without = made(p, changeHardware((h) => { delete h.analog![0].modes[1].scaling; }));
+    expect(design(deleteSignal(without, LONE)).signals.map((s) => s.id)).not.toContain(LONE);
+  });
+
+  it('is not deleted where only the step that a need takes, or a message that no LRU sends, names it', () => {
+    const { d } = sharedHardware();
+    d.signals.push({ ...copy(d.signals[0]), id: LONE, name: '[Lone]' });
+    d.interfaces[1].revisions[0].inputs.push({ id: 'ICD-IFC-0700-I1', name: 'Air data', accepts: ['ICD-DEF-0799-R1'], required: false, ports: [], resolution: [{ signalId: LONE, value: 2 }] });
+    d.definitions.push({ id: 'ICD-DEF-0799', revisions: [{ ...copy(d.definitions[0].revisions[0]), id: 'ICD-DEF-0799-R1', name: 'Other', signalIds: [LONE], encodings: [] }] });
+    const p = projectOf(d);
+    expect(signalReferences(p, LONE).map((x) => x.text)).toEqual([expect.stringMatching(/^Other \S+, which no LRU sends now, holds it$/), expect.stringMatching(/^The description FCC-700 inputs 1 says which step of it is enough, at Air data$/)]);
+    expect(deleteSignal(p, LONE)).toBe(p);
+  });
+
+  it('is asked about and found by Checks when one person deletes it and another one needs it', () => {
+    const base = committed(made(projectOf(withLone()), changeHardware((h) => { delete h.analog![0].modes[1].scaling; })));
+    const ann = committed(deleteSignal(base, LONE));
+    const ben = committed(made(base, changeHardware((h) => { h.analog![0].modes[1].scaling = { signalId: LONE, engLow: 0, engHigh: 1, elecLow: 0, elecHigh: 5 }; })), 'Ben');
+    const { merged, conflicts, notes } = mergeProjects(base, ann, ben);
+    expect(conflicts).toEqual([]);
+    expect(notes.join()).toContain('ADC-500 air data names [Lone], which does not exist.');
+    expect(scalingFindings(design(merged))).toEqual([expect.objectContaining({ level: 'Error', text: expect.stringContaining(`5 V, in the description`), revision: I })]);
+    expect(runChecks(named(merged)).findings.filter((f) => f.where === 'descriptions').map((f) => f.text)).toEqual([expect.stringContaining(LONE)]);
+  });
+
+  const faster = (p: Project, signal: string) => replaceSignal(p, signal, { ...signalForm(p.signals.find((s) => s.id === signal)!), rateHz: '3' });
+  const scalings = (p: Project) => p.realizations.flatMap((r) => r.channels ?? []).map((c) => c.scaling);
+
+  it('follows a replaced signal in a description in work, and the channels keep it from there', () => {
+    const { p, signal } = sharedProject();
+    const q = faster(p, signal);
+    const by = q.signals.at(-1)!.id;
+    expect(by).not.toBe(signal);
+    expect(hardwareOf(design(q)).analog![0].modes[0].scaling).toEqual({ ...hardwareOf(design(p)).analog![0].modes[0].scaling, signalId: by });
+    const stored = design(q).realizations.flatMap((r) => r.channels ?? []);
+    expect(stored.map((c) => [c.signalId, c.scaling])).toEqual([[by, undefined], [by, undefined], [by, undefined]]);
+    expect(scalings(q)).toEqual(scalings(p));
+    expect(scalings(fromFiles(toFiles(q)))).toEqual(scalings(p));
+    expect(scalingFindings(design(q))).toEqual([]);
+    expect(replacementOf(p, signal, { ...signalForm(p.signals.find((s) => s.id === signal)!), rateHz: '3' })!.follows.filter((x) => x.includes('description'))).toEqual(['What the description ADC-500 air data 1.2 says of it']);
+    // As it was before, for what is compared with it.
+    expect(design(beforeReplacing(q, q.signals.find((s) => s.id === signal)!, by)).interfaces).toEqual(design(p).interfaces);
+  });
+
+  it('stays in a released description, which Checks then says, and no value is lost', () => {
+    const { p, signal } = sharedProject({ released: true });
+    const q = faster(p, signal);
+    expect(design(q).interfaces).toEqual(design(p).interfaces);
+    expect(scalings(q)).toEqual(scalings(p));
+    expect(scalingFindings(design(q))).toEqual([expect.objectContaining({ level: 'Warning', text: expect.stringMatching(new RegExp(`\\(${signal}\\), which was replaced by ${q.signals.at(-1)!.id}\\. .* takes a new revision of it\\.$`)) })]);
+    expect(replacementOf(p, signal, { ...signalForm(p.signals.find((s) => s.id === signal)!), rateHz: '3' })!.attention.join()).toContain('A channel with the new signal does not have it from the description.');
+  });
+
+  it('is found by Checks when one person replaces it while another one enters it', () => {
+    const start = sharedProject();
+    const base = committed(made(start.p, changeHardware((h) => { delete h.analog![0].modes[0].scaling; })));
+    const ann = committed(faster(base, start.signal));
+    const ben = committed(made(base, changeHardware((h) => { h.analog![0].modes[1].scaling = { signalId: start.signal, engLow: 0, engHigh: 1, elecLow: 0, elecHigh: 5 }; })), 'Ben');
+    const { merged, conflicts } = mergeProjects(base, ann, ben);
+    expect(conflicts).toEqual([]);
+    expect(scalingFindings(design(merged)).map((f) => f.level)).toEqual(['Warning']);
+    expect(releaseProblems(design(merged), I).join()).toContain('which is retired');
+  });
+
+  it('keeps its name out of it: a rename changes no description', () => {
+    const { p, signal } = sharedProject();
+    const q = { ...p, committed: { ...p.committed, signals: [] } };
+    const next = editSignal(q, signal, { ...signalForm(q.signals.find((s) => s.id === signal)!), name: 'Other name' });
+    expect(next.signals.find((s) => s.id === signal)!.name).toBe('[Other name]');
+    expect(design(next).interfaces).toEqual(design(p).interfaces);
+    expect(scalings(next)).toEqual(scalings(p));
+  });
+
+  it('goes with the step that a need takes, beside that of a released message', () => {
+    const { d, signal } = sharedHardware();
+    const [old] = d.definitions.filter((x) => x.revisions[0].signalIds.includes(signal));
+    const frozen = { ...copy(old.revisions[0]), id: 'ICD-DEF-0799-R1', state: 'released' as const };
+    d.definitions.push({ id: 'ICD-DEF-0799', revisions: [frozen] });
+    const need = (n: number, accepts: string[]) => ({ id: `ICD-IFC-0700-I${n}`, name: `Air data ${n}`, accepts, required: false, ports: [], resolution: [{ signalId: signal, value: 2 }] });
+    d.interfaces[1].revisions[0].inputs.push(need(1, [old.revisions[0].id]), need(2, [old.revisions[0].id, frozen.id]), need(3, [frozen.id]));
+    const p = projectOf(d);
+    const q = faster(p, signal);
+    const by = q.signals.at(-1)!.id;
+    expect(design(q).interfaces[1].revisions[0].inputs.map((i) => i.resolution!.map((x) => [x.signalId, x.value]))).toEqual([[[by, 2]], [[signal, 2], [by, 2]], [[signal, 2]]]);
   });
 });

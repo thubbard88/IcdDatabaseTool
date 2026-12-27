@@ -171,7 +171,7 @@ describe('the line about a row that was mended', () => {
     act(() => navigate('philosophy', undefined, undefined, true, { label: 'FCC-A', row }));
     press('Back to FCC-A');
     expect(screen.getByText(/is now Subscribed, and the list shows Unavailable\./)).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: /^Take .* off$/ })[1]);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Remove source / })[1]);
     expect(screen.queryByText(/and the list shows Unavailable/)).toBeNull();
   });
 });

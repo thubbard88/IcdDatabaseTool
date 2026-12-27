@@ -1,6 +1,6 @@
 import { contactIds } from '../connectorFace';
 import { BUILT_IN_TYPES } from '../connectorTypes';
-import type { DeviceType } from '../model/types';
+import type { DeviceType, Signal } from '../model/types';
 import { hardwareOf, linkRead, channelRead, connectorRead, fieldsOfPart, lostOf, partsOf, usesHardware, usesOf, WIRE_FIELD } from './hardware';
 import { fieldLabel, ownProblem } from './hardwareWrite';
 import type { InstanceDesign, InterfaceContent } from './types';
@@ -56,6 +56,34 @@ export function hardwareProblems(d: Known, content: Pick<InterfaceContent, 'hard
     }
   }
   return [...new Set(out)];
+}
+
+/** Why the scalings of a description are not final: as for a message, a signal that was replaced is not one to release. */
+export const retiredScalings = (d: Known, content: Pick<InterfaceContent, 'hardware'>): string[] => (content.hardware?.analog ?? []).flatMap((x) => x.modes.flatMap((m) => {
+  const s = m.scaling && d.signals.find((y) => y.id === m.scaling!.signalId);
+  return s?.retiredBy ? [`The scaling of ${x.name} is for the signal ${s.name}, which is retired.`] : [];
+}));
+
+export interface ScalingFinding { level: 'Error' | 'Warning'; about: string; text: string; revision: string; devices: string[] }
+/**
+ * Scalings of descriptions for a signal that is not there, or that another one replaced. An edit cannot make the first, but a
+ * merge can. Not of an old revision that no LRU is on: nobody gets anything of that any more, and nobody can put it right.
+ */
+export function scalingFindings(d: InstanceDesign): ScalingFinding[] {
+  let signals: Map<string, Signal> | undefined;
+  return d.interfaces.flatMap((x) => x.revisions.flatMap((r, i) => (r.hardware?.analog ?? []).flatMap((part) => part.modes.flatMap((m): ScalingFinding[] => {
+    if (!m.scaling) return [];
+    signals ??= new Map(d.signals.map((s) => [s.id, s] as const).reverse());
+    const s = signals.get(m.scaling.signalId);
+    if (s && !s.retiredBy) return [];
+    const devices = d.devices.flatMap((y) => (y.interfaceRevision === r.id ? [y.id] : []));
+    if (!devices.length && r.state === 'released' && i < x.revisions.length - 1) return [];
+    const at = { about: `${r.id}/${m.id}/${m.scaling.signalId}`, revision: r.id, devices };
+    const what = `The scaling of ${part.name}, ${m.name}, in the description ${r.name} ${r.label} is for`;
+    const how = r.state === 'released' ? ' The description is released, so this takes a new revision of it.' : '';
+    return [s ? { ...at, level: 'Warning', text: `${what} ${s.name} (${s.id}), which was replaced by ${s.retiredBy}. A channel with the new signal does not have it from the description.${how}` }
+      : { ...at, level: 'Error', text: `${what} the signal ${m.scaling.signalId}, which does not exist.${how}` }];
+  }))));
 }
 
 export interface HardwareFinding { rule: 'reference' | 'value' | 'hardware'; level: 'Error' | 'Warning'; item: string; about: string; text: string; device: string; realization?: string }
@@ -127,6 +155,8 @@ export function hardwareFindings(d: InstanceDesign): HardwareFinding[] {
         const words = x.pins.split(/[^A-Za-z0-9]+/);
         const said = [ref, contact.pin].every((w) => w.split(/[^A-Za-z0-9]+/).every((y) => words.includes(y)));
         if ((x.pins.trim() && !said) || (pin?.[1] && pin[1] !== l.bus)) say('hardware', 'Warning', x.id, `${x.id}/${idOf(device)}/contact`, `${x.name} is on contact ${contact.pin} of ${ref} by the description of ${nameOf(device)}, ${pin?.[1] && pin[1] !== l.bus ? 'and that contact is for something else' : `and its pins say "${x.pins}"`}.`, device);
+        // Not where the connector is not entered yet, or the port is not wired to it: that is said by itself.
+        else if (c && !pin?.[1] && unit.port(unit.part(use!.of, 'discrete')!.port).bus === l.bus) say('hardware', 'Warning', x.id, `${x.id}/${idOf(device)}/contact`, `${x.name} is on contact ${contact.pin} of ${ref} by the description of ${nameOf(device)}, and ${pin?.[0] ? `${ref} has "${pin[0]}" there without a port` : `${ref} has nothing there`}. State the port of the contact.`, device);
       }
     }
   }

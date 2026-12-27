@@ -20,6 +20,9 @@ export interface Row {
 let nextKey = 0;
 export const rowOf = (port: PortType, stored: boolean): Row => ({ key: ++nextKey, stored, port, rates: ratesText(port.rates), capacity: port.capacity === undefined ? '' : String(port.capacity) });
 
+/** The box for the ID of the port that was just added, once it is drawn. */
+export const focusNewPort = (within: HTMLElement | null) => setTimeout(() => within?.querySelector<HTMLElement>('.port-table tbody tr:last-child input')?.focus());
+
 /** Leaves out what is blank, so that not defined is stored as absent. */
 function clean<T extends object>(x: T): T {
   return Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined && v !== '')) as T;
@@ -28,7 +31,9 @@ function clean<T extends object>(x: T): T {
 /** The type as typed, and why it cannot be saved as it stands. */
 export function readType(head: DeviceType, rows: Row[]): { type: DeviceType; problems: string[] } {
   const problems: string[] = [];
-  const ports = rows.map(({ port, rates, capacity }) => {
+  const ports = rows.map(({ port, rates, capacity, stored }) => {
+    // Nothing chooses it for a person (review point 14). A stored port keeps what it has.
+    if (!stored && !port.protocol) problems.push(`Choose the protocol of ${port.id.trim() ? `port ${port.id.trim()}` : 'the new port'}.`);
     const parsed = parseRates(rates);
     if (!parsed) problems.push(`${port.id || 'A port'}: ${ratesProblem(rates)}`);
     const most = capacity.trim() ? Number(capacity) : undefined;
@@ -41,7 +46,7 @@ export function readType(head: DeviceType, rows: Row[]): { type: DeviceType; pro
   return { type, problems: [...typeProblems(type), ...problems] };
 }
 
-const COLUMNS = ['Port ID', 'Protocol', 'Direction', 'Supported rates', 'Variant', 'Electrical', 'Connector pins', 'Most messages', 'Shared resource', 'Remove'];
+const COLUMNS = ['Port ID', 'Protocol', 'Direction', 'Supported rates, bit/s', 'Variant', 'Electrical', 'Connector pins', 'Most messages', 'Shared resource', 'Remove'];
 const example = (usual: string[]) => (usual[0] ? `e.g. ${usual[0]}` : 'Not defined');
 
 /** The table itself. Whoever holds the rows decides what becomes of them. */
@@ -69,14 +74,14 @@ export function PortTable({ rows, onRows, needs }: { rows: Row[]; onRows: (rows:
               return (
                 <tr key={r.key}>
                   <td data-label="Port ID">{r.stored ? <span className="mono">{r.port.id}</span> : <input style={{ width: 110 }} aria-label={`ID of port ${i + 1}`} value={r.port.id} onChange={(e) => setPort(r.key, { id: e.target.value })} />}</td>
-                  <td data-label="Protocol"><select aria-label={`Protocol of ${name}`} value={r.port.protocol} onChange={(e) => setPort(r.key, { protocol: e.target.value })}>{protocolNames().map((x) => <option key={x}>{x}</option>)}{!isKnownProtocol(r.port.protocol) && <option value={r.port.protocol}>{r.port.protocol} (unknown type)</option>}</select></td>
+                  <td data-label="Protocol"><select aria-label={`Protocol of ${name}`} value={r.port.protocol} onChange={(e) => setPort(r.key, { protocol: e.target.value })}>{!r.port.protocol && <option value="">Choose</option>}{protocolNames().map((x) => <option key={x}>{x}</option>)}{!!r.port.protocol && !isKnownProtocol(r.port.protocol) && <option value={r.port.protocol}>{r.port.protocol} (unknown type)</option>}</select></td>
                   <td data-label="Direction">
                     <select aria-label={`Direction of ${name}`} {...need('direction')} value={r.port.direction ?? ''} onChange={(e) => setPort(r.key, { direction: (e.target.value || undefined) as PortType['direction'] })}>
                       <option value="">Not defined</option>{DIRECTIONS.map((x) => <option key={x}>{x}</option>)}
                     </select>
                     {needed('direction')}
                   </td>
-                  <td data-label="Supported rates">
+                  <td data-label="Supported rates, bit/s">
                     <input style={{ width: 170 }} aria-label={`Supported rates of ${name}`} {...need('rates')} list={usual.rates.length ? `${at}rates-usual` : undefined} placeholder={example(usual.rates)} value={r.rates} onChange={(e) => setRow(r.key, (x) => ({ ...x, rates: e.target.value }))} />
                     {choices('rates', usual.rates)}{needed('rates')}
                     {ratesProblem(r.rates) && <div className="warn port-need" role="alert">{ratesProblem(r.rates)}</div>}

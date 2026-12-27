@@ -16,7 +16,8 @@ import { screenLabel } from './places';
 import { withBusTypes } from './protocols';
 import { replacedBetween } from './replacedSignals';
 import { list, plural } from './routing';
-import { LOSS_KINDS, sourceLoss } from './sourceLoss';
+import { LOSS_KINDS, sourceLoss, type NeedResult } from './sourceLoss';
+import { unknownText } from './sourceWords';
 import { messageText } from './sources';
 import type { AnyDesign } from './stored/records';
 import { deliveriesOf } from './shared';
@@ -94,9 +95,9 @@ function sameName<T>(was: Map<string, T>, now: Map<string, T>, nameOf: (x: T) =>
 }
 const LIMITS: Limit[] = [
   { id: 'delay', of: (s) => s.endToEndMs, easier: (was, now) => above(now, was), value: ms, gone: (v) => `The ${v} limit was removed.`, moved: (was, now) => `The limit was raised from ${was} to ${now}.` },
-  { id: 'rate', of: (s) => (s.onChange ? undefined : s.rateHz), easier: (was, now) => above(was, now), value: (n) => `${n} Hz`, gone: (v) => `The needed rate of ${v} was removed.`, moved: (was, now) => `The needed rate was lowered from ${was} to ${now}.` },
-  { id: 'resolution', inUnit: true, of: statedStep, easier: (was, now) => above(now, was), value: (n, s) => `${plainNumber(n)}${unit(s)}`, gone: (v) => `The needed resolution of ${v} was removed.`, moved: (was, now) => `The needed resolution was relaxed from ${was} to ${now}.` },
-  { id: 'accuracy', inUnit: true, of: (s) => s.accuracy, easier: (was, now) => above(now, was), value: (n, s) => `±${plainNumber(n)}${unit(s)}`, gone: (v) => `The needed accuracy of ${v} was removed.`, moved: (was, now) => `The needed accuracy was relaxed from ${was} to ${now}.` },
+  { id: 'rate', of: (s) => (s.onChange ? undefined : s.rateHz), easier: (was, now) => above(was, now), value: (n) => `${n} Hz`, gone: (v) => `The required rate of ${v} was removed.`, moved: (was, now) => `The required rate was lowered from ${was} to ${now}.` },
+  { id: 'resolution', inUnit: true, of: statedStep, easier: (was, now) => above(now, was), value: (n, s) => `${plainNumber(n)}${unit(s)}`, gone: (v) => `The required resolution of ${v} was removed.`, moved: (was, now) => `The required resolution was relaxed from ${was} to ${now}.` },
+  { id: 'accuracy', inUnit: true, of: (s) => s.accuracy, easier: (was, now) => above(now, was), value: (n, s) => `±${plainNumber(n)}${unit(s)}`, gone: (v) => `The required accuracy of ${v} was removed.`, moved: (was, now) => `The required accuracy was relaxed from ${was} to ${now}.` },
 ];
 
 /** Where a need for sources cannot be read, Checks names it, and nothing was covered by it. */
@@ -105,8 +106,8 @@ const needText = (n: SourceNeed) => {
   const kinds = LOSS_KINDS.filter((k) => (n.losses ?? LOSS_KINDS).includes(k)).map((k) => (k === 'lru' ? 'LRU' : k));
   return `${plural(n.nominal, 'source')}${n.separateBuses ? `, each by a bus of its own` : ''}, and ${kinds.length ? `${n.minimum} left after the loss of one ${kinds.length > 1 ? `${kinds.slice(0, -1).join(', ')} or ${kinds.at(-1)}` : kinds[0]}` : 'no loss looked at'}`;
 };
-/** Judged only when a need is told about. */
-const sourceStates = once((p: Project) => new Map(sourceLoss(p, p.sourceNeeds ?? []).map((r, i) => [p.sourceNeeds![i], r.state])));
+/** Judged only in a project with needs. */
+const sourceResults = once((p: Project) => new Map(sourceLoss(p, p.sourceNeeds ?? []).map((r, i): [SourceNeed, NeedResult] => [p.sourceNeeds![i], r])));
 
 const hasLimit = (s: Signal | undefined) => !!s && LIMITS.some((l) => isPositive(l.of(s)));
 
@@ -198,7 +199,7 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
         const told = !cases.length ? '' : cases.length === 1 ? ` Before, the delivery to ${lruNamed(cases[0].c.receiver).name} ${toldOf(cases[0].c)}.`
           : ` Before, ${cases.slice(0, FEW).map(({ c }) => `the delivery to ${lruNamed(c.receiver).name} ${toldOf(c)}`).join('; ')}${cases.length > FEW ? `; and ${cases.length - FEW} more` : ''}.`;
         say(b === undefined ? 'coverage-limit-removed' : 'coverage-limit-relaxed', `${s.id}/${l.id}`, {
-          signals: [signalNamed(s.id)], lrus: to.map((c) => lruNamed(c.receiver)), item: signalNamed(s.id).name, before: from, after: into, text: `${b === undefined ? l.gone(from) : by === undefined ? `The needed ${l.id} was ${from} and is ${into} now. These units cannot be compared, so look whether it is easier.` : l.moved(from, into)}${told}`,
+          signals: [signalNamed(s.id)], lrus: to.map((c) => lruNamed(c.receiver)), item: signalNamed(s.id).name, before: from, after: into, text: `${b === undefined ? l.gone(from) : by === undefined ? `The required ${l.id} was ${from} and is ${into} now. These units cannot be compared, so look whether it is easier.` : l.moved(from, into)}${told}`,
           evidence: [`${from} -> ${into}`, ...cases.map(({ c, d }) => `${c.receiver}: ${shortOf(c)} -> ${d ? shortOf(d) : 'not asked for'}`).sort()].join(' | '), target: openSignal(s.id),
         });
       }
@@ -239,13 +240,13 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
         const into = b?.timeoutMs;
         return into === undefined ? [{ c, from: ms(wait) }] : isPositive(into) && above(into, wait) ? [{ c, from: ms(wait), into: ms(into) }] : [];
       }));
-      tell('rate', 'needed rate', pairs.flatMap(({ c, d, m }) => {
+      tell('rate', 'required rate', pairs.flatMap(({ c, d, m }) => {
         const [x, y] = [neededRate(old, messageId, name, c.signal), neededRate(p, m, here, d.signal)];
         const into = y.own || !d.signal.onChange ? y.hz : undefined;
         if ((!x.own && (!y.own || c.signal.onChange)) || !isPositive(x.hz) || (into !== undefined && !(isPositive(into) && above(x.hz, into)))) return [];
         return [{ c, from: `${x.hz} Hz`, ...(into === undefined ? {} : { into: `${into} Hz` }) }];
       }));
-      tell('resolution', 'needed resolution', pairs.flatMap(({ c, d, m }) => {
+      tell('resolution', 'required resolution', pairs.flatMap(({ c, d, m }) => {
         const [x, y] = [neededStep(old, messageId, name, c.signal), neededStep(p, m, here, d.signal)];
         const by = inOldUnit(c.signal, d.signal);
         if ((!x.own && !y.own) || x.step === undefined || (y.step !== undefined && by !== undefined && !above(y.step * by, x.step))) return [];
@@ -287,16 +288,28 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
       const after = has.get(`${s.id}/${seat(n.receiver)}`);
       if (after && !isJudged(after)) continue;
       const kinds = (x: SourceNeed) => LOSS_KINDS.filter((k) => (x.losses ?? LOSS_KINDS).includes(k));
+      const values = (x: SourceNeed) => [`${x.nominal}/${x.minimum}`, ...(x.separateBuses ? ['separate'] : []), kinds(x).join('+') || 'none'].join(' ');
       const own = (x: SourceNeed) => (x.own ?? []).map((o) => o.device);
       // What a person says of an LRU makes the need easier to meet, whatever the reason is.
       const stated = after ? own(after).filter((d) => !own(n).map(seat).includes(d)) : [];
       const looked = after ? kinds(after) : [];
       const easier = after && (after.nominal < n.nominal || (!!looked.length && !!kinds(n).length && after.minimum < n.minimum) || (!!n.separateBuses && !after.separateBuses) || kinds(n).some((k) => !looked.includes(k)) || !!stated.length);
-      if (after && !easier) continue;
       const [name, lru] = [signalNamed(n.signalId), lruNamed(n.receiver)];
-      const state = sourceStates(old).get(n) ?? 'unknown';
+      const state = sourceResults(old).get(n)?.state ?? 'unknown';
+      if (after && !easier) {
+        if (state === 'unknown' || sourceResults(p).get(after)?.state !== 'unknown') continue;
+        // Where more is asked now, it counts whether that is known of what was asked before.
+        const { own: _was, ...asked } = n;
+        const now = values(n) === values(after) ? sourceResults(p).get(after)! : sourceLoss(p, [{ ...asked, signalId: s.id, receiver: after.receiver, ...(after.own ? { own: after.own } : {}) }])[0];
+        if (now.state !== 'unknown' || now.problems.length) continue;
+        say('coverage-not-verified', `${n.signalId}/${n.receiver}/sources`, {
+          signals: [name], lrus: [lru], item: `${name.name} at ${lru.name}`, before: state, after: 'unknown',
+          text: `It is not known any more whether ${lru.name} has the independent sources of ${name.name} that it needs. ${[...new Set(now.unknown.map((u) => unknownText(p, s.name, u)))].join(' ')} Before, it was ${state}, as modelled.`,
+          evidence: `${values(n)}, ${state} -> unknown, ${now.unknown.map((u) => `${u.kind} ${uidOf(p, u.source)}`).sort().join('+')}`, target: openSignal(n.signalId),
+        });
+        continue;
+      }
       const [from, into] = [needText(n), after ? needText(after) : 'no need'];
-      const values = (x: SourceNeed) => [`${x.nominal}/${x.minimum}`, ...(x.separateBuses ? ['separate'] : []), kinds(x).join('+') || 'none'].join(' ');
       say(after ? 'coverage-limit-relaxed' : 'coverage-limit-removed', `${n.signalId}/${n.receiver}/sources`, {
         signals: [name], lrus: [lru], item: `${name.name} at ${lru.name}`, before: from, after: into,
         text: [

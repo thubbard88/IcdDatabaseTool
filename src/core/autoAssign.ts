@@ -483,7 +483,7 @@ function proposalFor(p: Project, messageId: string, options: AssignOptions): Pro
     });
     if (!raised.length) continue;
     proposal.raised.push(...raised);
-    const note = ' ' + raised.map((r) => `${r.name} is sent at ${hz(r.sentHz)}${r.neededHz ? `, faster than the ${hz(r.neededHz)} it needs,` : ','} ${r.why}.`).join(' ');
+    const note = ' ' + raised.map((r) => `${r.name} is sent at ${hz(r.sentHz)}${r.neededHz ? `, faster than the required ${hz(r.neededHz)},` : ','} ${r.why}.`).join(' ');
     // Not changed in place: it is part of the project in which it was tried out, and results are kept for that.
     pr.realization = { ...pr.realization, rateNote: (pr.realization.rateNote ?? '').replace(/, the fastest rate any of its signals needs,/, '') + note };
   }
@@ -503,12 +503,12 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
 
   const pubs = publishersOf(p, m);
   if (pubs.length === 0) {
-    out.warnings.push('No publisher: no LRU publishes this message.');
-    return { ...out, empty: `${m.name} has no publisher. Choose one in the routing matrix first.` };
+    out.warnings.push('No sender: no LRU sends this message.');
+    return { ...out, empty: `${m.name} has no sender. Choose one in the routing matrix first.` };
   }
   if (pubs.length > 1) {
-    out.warnings.push(`${pubs.length} publishers: a logical message needs exactly one.`);
-    return { ...out, empty: `${m.name} has ${pubs.length} publishers (${list(pubs)}). Keep exactly one in the routing matrix first.` };
+    out.warnings.push(`${pubs.length} senders: a logical message needs exactly one.`);
+    return { ...out, empty: `${m.name} has ${pubs.length} senders (${list(pubs)}). Keep exactly one in the routing matrix first.` };
   }
   const publisher = p.devices.find((d) => d.id === pubs[0])!;
   // Buses the publisher can transmit on: attached, not only as a receiver, with a bit rate.
@@ -519,8 +519,8 @@ function propose(p: Project, messageId: string, options: AssignOptions, override
   for (const b of reachable) if (!candidates.includes(b)) out.warnings.push(`${b.name} is left out. ${unpackable(b)}`);
   if (reachable.length && !candidates.length) return { ...out, empty: `Frames cannot be proposed for ${list(reachable.map((b) => b.name))}. ${unpackable(reachable[0])}` };
   if (candidates.length === 0) {
-    out.warnings.push(`Publisher is on no bus: ${publisher.id} is attached to no bus that can carry messages.`);
-    return { ...out, empty: `${publisher.id} publishes ${m.name} but is on no bus with a bit rate.` };
+    out.warnings.push(`Sender is on no bus: ${publisher.id} is attached to no bus that can carry messages.`);
+    return { ...out, empty: `${publisher.id} sends ${m.name} but is on no bus with a bit rate.` };
   }
 
   const subs = subscribersOf(p, m);

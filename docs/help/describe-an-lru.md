@@ -41,7 +41,7 @@ The AH-4 sends one word that is not in the file.
 
 1. Beside the port, press **Add word**.
 2. Enter label `332`, rate `50`, first data bit `15` and scale `0.001`. Leave SDI and SSM empty.
-3. Enter the new signal `Lateral Acceleration`, unit `g`, minimum `-4`, maximum `4`.
+3. Enter the new signal `Lateral Acceleration`, choose the type **Number (float)**, and enter unit `g`, minimum `-4`, maximum `4`.
 4. Open **Requirements (optional)**. Enter required rate `25`, required resolution `0.01`, specified delay `25` and end-to-end limit `100`.
 5. Press **Apply**.
 6. Press **Save** at the top.

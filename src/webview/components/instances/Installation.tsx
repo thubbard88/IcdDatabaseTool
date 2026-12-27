@@ -1,4 +1,4 @@
-import { Fragment, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BindingEffect, useNamesAfterEdit } from '../bindings/BindingEffect';
 import { editRecords } from '../../../core/editRecords';
 import { connectionsOf } from '../../../core/connections';
@@ -21,7 +21,7 @@ import { frameName } from '../../../core/frames';
 import { configurable, definitionRevision, deviceName, deviceOf, effectiveFrame, interfaceRevision, messageLabel, messageOf, notAccepted } from '../../../core/instances/values';
 import type { InstanceView } from '../../lib/instances/view';
 import { rateOn } from '../../../core/rateOn';
-import { Go } from '../../lib/router';
+import { Go, useCameFrom } from '../../lib/router';
 import type { Target } from '../../../core/places';
 import { arrivalAt, sourceText } from '../../../core/routeCause';
 import { busScreen, list, plural } from '../../../core/routing';
@@ -153,15 +153,15 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
         <table className="t" aria-label="Sends" style={{ minWidth: 640 }}>
           <thead><tr><th scope="col">Message</th><th scope="col">Packing</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">{id}</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={7} className="muted">Its description has no outputs.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={7} className="muted">Its description says nothing that it sends.</td></tr>}
             {rows.map(({ message: m, output, transmission: r }: Sent, i) => {
               if (!m) {
                 const what = definitionRevision(design, output!.definition)?.name ?? output!.definition;
                 return (
                   <tr key={output!.id}>
                     <th scope="row">{what}</th>
-                    <td colSpan={6}><div className="row"><span className={output!.required ? 'error' : 'muted'}>{output!.required ? 'Required, and not published' : 'Optional, not published'}</span>
-                      <Editing><button type="button" className="btn" aria-label={`Publish ${what}`} onClick={() => run((d, newId) => publishOutput(d, device, output!.id, newId), `Publishes ${what}. It is on no bus yet.`)}>Publish</button></Editing></div></td>
+                    <td colSpan={6}><div className="row"><span className={output!.required ? 'error' : 'muted'}>{output!.required ? 'Required, and not sent' : 'Optional, not sent'}</span>
+                      <Editing><button type="button" className="btn" aria-label={`Send ${what}`} onClick={() => run((d, newId) => publishOutput(d, device, output!.id, newId), `Sends ${what}. It is on no bus yet.`)}>Send</button></Editing></div></td>
                   </tr>
                 );
               }
@@ -178,9 +178,9 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
                     <div className="mono muted">{r?.id ?? m.id}</div>
                     {r && !again && configurable(design, m).some((c) => c !== 'layout') && <Editing><button type="button" className="btn inst-small" aria-label={`Set values of ${what?.name}`} aria-expanded={setting === m.id} onClick={() => leaving(() => setSetting(setting === m.id ? undefined : m.id), 'installation')}>Set values</button></Editing>}
                     {!output && !again && (
-                      <div className="row"><span className="error">Not an output of its description</span>
+                      <div className="row"><span className="error">Its description does not send this</span>
                         {free.filter((o) => o.definition === m.definition || design.definitions.some((x) => [o.definition, m.definition].every((y) => x.revisions.some((z) => z.id === y)))).map((o) => (
-                          <Editing key={o.id}><button type="button" className="btn" title={o.id} onClick={() => run((d, newId) => publishOutput(d, device, o.id, newId, m.id), `${what?.name} is now the output ${o.id}.`)}>Make it the output {definitionRevision(design, o.definition)?.name} {definitionRevision(design, o.definition)?.label}</button></Editing>
+                          <Editing key={o.id}><button type="button" className="btn" title={o.id} onClick={() => run((d, newId) => publishOutput(d, device, o.id, newId, m.id), `${what?.name} is now the message ${o.id} of the description.`)}>Make it the message {definitionRevision(design, o.definition)?.name} {definitionRevision(design, o.definition)?.label}</button></Editing>
                         ))}
                       </div>
                     )}
@@ -286,6 +286,10 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
   const [choosing, setChoosing] = useState<string>();
   const [picked, setPicked] = useState('');
   const button = useRef<HTMLButtonElement>(null);
+  // Back from a link under "Show differences", which is closed again, the keyboard is on the button of the need.
+  const row = `need:${input?.id}`;
+  const [from] = useCameFrom();
+  useEffect(() => { if (from === row) button.current?.focus({ preventScroll: true }); }, []);
   const name = deviceName(design, device);
   const own = interfaceRevision(design, deviceOf(design, device)?.interfaceRevision);
   const owner = own && design.interfaces.find((i) => i.revisions.some((r) => r.id === own.id));
@@ -331,7 +335,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
         <tr role="row">
           {first}
           <td role="cell" data-label="Source">{input?.required ? <span className="error">No source yet</span> : <span className="muted">Not used</span>}</td>
-          <td role="cell" data-label="State">{input?.required ? <><span className="badge warn">Unresolved</span><div className="muted">Stays here and in Routing. No subscription is made for it.</div></> : <span className="muted">No subscription</span>}</td>
+          <td role="cell" data-label="State">{input?.required ? <><span className="badge warn">Unresolved</span><div className="muted">Choose a source with Assign.</div></> : <span className="muted">No source</span>}</td>
           <td role="cell"><Editing><button ref={button} type="button" className="btn" aria-label={`Assign ${label}`} aria-expanded={choosing === ''} onClick={() => start('')}>Assign</button></Editing></td>
         </tr>
       )}
@@ -372,7 +376,7 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
               <div className="row rcv-acts"><Editing>
                 {input && <button ref={button} type="button" className="btn" aria-label={`Change source of ${label}`} aria-expanded={choosing === s.id} onClick={() => start(s.id)}>Change source</button>}
                 {!input && inputsFor(design, s).map((to) => <button key={to.id} type="button" className="btn" onClick={() => run((d) => setInput(d, s.id, to.id), `${to.name} now reads ${source}.`)}>Read it at {to.name}</button>)}
-                <button type="button" className="btn" aria-label={`Take ${source} off`} onClick={() => run((d) => unsubscribe(d, s.id), `${name} no longer reads ${source}.`)}>Take off</button>
+                <button type="button" className="btn" aria-label={`Remove source ${source}`} onClick={() => run((d) => unsubscribe(d, s.id), `${name} no longer reads ${source}.`)}>Remove source</button>
               </Editing></div>
             </td>
           </tr>
@@ -389,9 +393,9 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
               </div>
             ) : options.length === 0 ? (
               <div className="stack" style={{ gap: 8 }}>
-                <div className="row"><span>{taken.length ? `No ${choosing ? 'other ' : ''}source is free for ${label}.` : `No ${choosing ? 'other ' : ''}LRU publishes what ${label} accepts.`}</span><button type="button" className="btn" onClick={stop}>Close</button></div>
+                <div className="row"><span>{taken.length ? `No ${choosing ? 'other ' : ''}source is free for ${label}.` : `No ${choosing ? 'other ' : ''}LRU sends what ${label} accepts.`}</span><button type="button" className="btn" onClick={stop}>Close</button></div>
                 {taken.length > 0 && <ul className="as-list">{taken.map((x) => <li key={x}>{x}</li>)}</ul>}
-                {input && <Closest known={taken.length > 0} project={project} device={name} input={input} not={sources.find((x) => x.id === choosing)?.messageId} back={{ label: `${name} › Receives` }} />}
+                {input && <Closest known={taken.length > 0} project={project} device={name} input={input} not={sources.find((x) => x.id === choosing)?.messageId} back={{ label: `${name} › Receives`, row }} />}
               </div>
             ) : (
               <div className="row" onKeyDown={(e) => { if (e.key === 'Escape') stop(); }}>

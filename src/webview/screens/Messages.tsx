@@ -213,7 +213,7 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
         <div>
           <div className="msg-label">Delay</div>
           <div className={late.length || slow.length || pr.untimed ? 'warn' : undefined}>
-            {pr.untimed ? `Not worked out: ${pr.untimed}${slow.length ? `. ${plural(slow.length, 'signal')} sent too slowly for the specified delay` : ''}${late.length ? `. ${plural(late.length, 'signal')} late` : ''}` : pr.margins.length === 0 ? 'No signal states a specified delay' : slow.length ? `${plural(slow.length, 'signal')} sent too slowly for the specified delay` : late.length ? `${plural(late.length, 'signal')} late` : !limited.length ? 'Sent often enough for every specified delay' : limited.every((m) => m.status === 'bounded') ? 'All within end-to-end limits' : 'None late so far, not proven'}
+            {pr.untimed ? `Not worked out: ${pr.untimed}${slow.length ? `. ${plural(slow.length, 'signal')} sent too slowly for the specified delay` : ''}${late.length ? `. ${plural(late.length, 'signal')} late` : ''}` : pr.margins.length === 0 ? 'No signal states a specified delay' : slow.length ? `${plural(slow.length, 'signal')} sent too slowly for the specified delay` : late.length ? `${plural(late.length, 'signal')} late` : !limited.length ? 'Sent often enough for every specified delay' : limited.every((m) => m.status === 'bounded') ? 'All within end-to-end limits' : limited.every((m) => m.status === 'bounded' || m.status === 'estimated') ? 'None late, some by estimate only' : 'None late so far, not all delays are complete'}
           </div>
         </div>
       </div>
@@ -222,7 +222,7 @@ function ProposedCard({ pr }: { pr: ProposedRealization }) {
           {pr.margins.map((m) => (
             <li key={m.signalId} className={m.slow || outcomeTone(m) === 'error' || outcomeTone(m) === 'warn' ? 'warn' : undefined}>
               {m.name}: <span className="mono">{delayText(m)}</span>
-              {m.limitMs !== undefined && <> of {ms(m.limitMs)} end to end{m.late ? ' · late' : m.status === 'bounded' ? ' · ok' : ' · not proven'}</>}
+              {m.limitMs !== undefined && <> of {ms(m.limitMs)} end to end{m.late ? ' · late' : m.status === 'bounded' ? ' · ok' : m.status === 'estimated' ? ' · by estimate only' : ' · not complete'}</>}
               {m.specifiedMs !== undefined && ` · specified delay ${ms(m.specifiedMs)}${m.slow ? ', sent too slowly for it' : ''}`}
             </li>
           ))}
@@ -354,7 +354,7 @@ function AddRealizationForm({ message, onAdded, onClose }: { message: Message; o
       {buses.length === 0 ? (
         <p className="callout">
           {pubs.length !== 1
-            ? `${calledWithSource(p, message)} needs exactly one publisher before it can go on a bus.`
+            ? `${calledWithSource(p, message)} needs exactly one sender before it can go on a bus.`
             : `${calledWithSource(p, message)} is already on every bus ${pubs[0]} transmits on.`}
         </p>
       ) : (
@@ -646,18 +646,18 @@ function PubSub({ message }: { message: Message }) {
   const rows = (['P', 'S'] as const).flatMap((role) => p.devices.filter((d) => roleOf(p, message.id, d.id) === role).map((d) => ({ role, device: d.id })));
   return (
     <section className="panel jumped" id="msg-receivers" tabIndex={-1}>
-      <h2 style={{ marginBottom: 12 }}>Publishers and receivers</h2>
+      <h2 style={{ marginBottom: 12 }}>Senders and receivers</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
-        {rows.length === 0 && <div className="muted">No publisher or receiver assigned.</div>}
+        {rows.length === 0 && <div className="muted">No sender or receiver assigned.</div>}
         {rows.map(({ role, device }) => (
           <div key={device} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className={'mono msg-role ' + (role === 'P' ? 'pub' : 'sub')} title={role === 'P' ? undefined : 'receives'}>{role === 'P' ? 'PUB' : <><span aria-hidden="true">R</span><span className="sr-only">receives</span></>}</span>
+            <span className={'mono msg-role ' + (role === 'P' ? 'pub' : 'sub')} title={role === 'P' ? undefined : 'receives'}>{role === 'P' ? <><span aria-hidden="true">S</span><span className="sr-only">sends</span></> : <><span aria-hidden="true">R</span><span className="sr-only">receives</span></>}</span>
             <span style={{ flex: 1 }}><LruLinks project={p} design={design} name={device} from={calledWithSource(p, message)} /></span>
             <span className="mono muted">{carrierBuses(p, message.id, device).join(', ') || 'No bus'}</span>
           </div>
         ))}
       </div>
-      <p className="muted" style={{ marginTop: 14, fontSize: 13 }}>A receiver is chosen on Receives of the LRU. The publisher, and a receiver that Receives cannot list, on <Go to="routing" param={message.id}>Routing</Go>.</p>
+      <p className="muted" style={{ marginTop: 14, fontSize: 13 }}>A receiver is chosen on Receives of the LRU. The sender, and a receiver that Receives cannot list, on <Go to="routing" param={message.id}>Routing</Go>.</p>
     </section>
   );
 }
@@ -694,7 +694,7 @@ function Editor({ message, target, shared }: { message: Message; target?: Target
   const status = touched.some((i) => i.collection === 'messages' && i.kind === 'added') ? 'Added' : touched.length ? 'Modified' : 'Unchanged';
   const stats: [string, string, string?][] = [
     ['Signals', String(signals.length)],
-    ['Fastest rate needed', rates.length ? hz(Math.max(...rates)) : '—'],
+    ['Fastest rate required', rates.length ? hz(Math.max(...rates)) : '—'],
     ['Shortest specified delay', latencies.length ? ms(Math.min(...latencies)) : '—'],
     ['Status', status, status === 'Modified' ? 'warn' : status === 'Added' ? 'ok' : undefined],
   ];

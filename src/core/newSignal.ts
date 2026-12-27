@@ -24,7 +24,8 @@ export interface EnumRow {
 export interface SignalForm {
   name: string;
   description: string;
-  type: Signal['type'];
+  /** '' until a person chooses it. */
+  type: Signal['type'] | '';
   unit: string;
   min: string;
   max: string;
@@ -39,7 +40,7 @@ export interface SignalForm {
   enumValues: EnumRow[];
 }
 
-export const emptyForm = (): SignalForm => ({ name: '', description: '', type: 'float', unit: '', min: '', max: '', resolution: '', accuracy: '', update: 'periodic', rateHz: '', latencyMs: '', endToEndMs: '', bandwidthHz: '', maxRate: '', enumValues: [] });
+export const emptyForm = (): SignalForm => ({ name: '', description: '', type: '', unit: '', min: '', max: '', resolution: '', accuracy: '', update: 'periodic', rateHz: '', latencyMs: '', endToEndMs: '', bandwidthHz: '', maxRate: '', enumValues: [] });
 
 /** What to call the control a problem belongs to: a field, or a cell such as "enumValues.2.name". */
 export type Problems = Record<string, string>;
@@ -97,6 +98,7 @@ export function formProblems(p: Project, f: SignalForm, was?: Signal): Problems 
   if (name) add('name', name);
   const made = was && bracketed(f.name) === bracketed(was.name) ? undefined : madeNameProblem(f.name);
   if (made) add('name', made);
+  if (!f.type) add('type', 'Choose the type of the signal.');
 
   const number = (field: 'min' | 'max' | 'resolution' | 'accuracy' | 'rateHz' | 'latencyMs' | 'endToEndMs' | 'bandwidthHz' | 'maxRate', label: string, positive = false) => {
     const n = readNumber(f[field]);
@@ -166,7 +168,7 @@ export function signalOf(f: SignalForm, id: string): Signal {
     endToEndMs: readNumber(f.endToEndMs),
   };
   const given = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && v !== ''));
-  return { id, name: bracketed(f.name), type: f.type, ...given };
+  return { id, name: bracketed(f.name), type: f.type as Signal['type'], ...given };
 }
 
 /** The project with the signal added. Unchanged when the form has a problem. */

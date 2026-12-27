@@ -76,7 +76,7 @@ export const pinInterface = (d: InstanceDesign, id: string, revisionId: string, 
     const fits = open.filter((m) => family(m.definition) === family(o.definition));
     const rivals = own.outputs.filter((x) => family(x.definition) === family(o.definition));
     if (fits.length === 1 && rivals.length === 1) fits[0].output = o.id;
-    else if (fits.length) { undecided.push(o.id); choose(o.id, `${fits.map((m) => m.id).join(', ')} could be the output ${o.id}. Choose which.`); }
+    else if (fits.length) { undecided.push(o.id); choose(o.id, `${fits.map((m) => m.id).join(', ')} could be ${o.id} of the description. Choose which.`); }
   }
   const reads = next.subscriptions.filter((s) => s.device === id && !own.inputs.some((i) => i.id === s.input));
   const waysOf = (messageId: string) => {
@@ -98,11 +98,11 @@ export const publishOutput = (d: InstanceDesign, id: string, outputId: string, n
   const device = deviceOf(next, id);
   if (!device) return noDevice(id);
   const o = interfaceRevision(next, device.interfaceRevision)?.outputs.find((x) => x.id === outputId);
-  if (!o) return [`The description of ${deviceName(next, id)} has no output ${outputId}.`];
-  if (next.messages.some((m) => m.publisher === id && m.output === outputId)) return [`${deviceName(next, id)} publishes this output already.`];
+  if (!o) return [`The description of ${deviceName(next, id)} sends no ${outputId}.`];
+  if (next.messages.some((m) => m.publisher === id && m.output === outputId)) return [`${deviceName(next, id)} sends this already.`];
   if (messageId === undefined) { publish(next, device, o.id, o.definition, newId); return; }
   const m = messageOf(next, messageId);
-  if (m?.publisher !== id) return [`${messageId} is not published by ${deviceName(next, id)}.`];
+  if (m?.publisher !== id) return [`${messageId} is not sent by ${deviceName(next, id)}.`];
   m.output = outputId;
   settle(next, device, newId, notes);
 });
@@ -113,8 +113,8 @@ export const choosePublisher = (d: InstanceDesign, messageId: string, id: string
   const device = deviceOf(next, id);
   if (!m) return [`There is no message ${messageId}.`];
   if (!device) return noDevice(id);
-  if (m.publisher !== undefined) return [`${messageLabel(next, m)} has a publisher already, and takes one. Another LRU publishes a message of its own.`];
-  if (device.interfaceRevision !== undefined) return [`${deviceName(next, id)} publishes what its description says.`];
+  if (m.publisher !== undefined) return [`${messageLabel(next, m)} has a sender already, and takes one. Another LRU sends a message of its own.`];
+  if (device.interfaceRevision !== undefined) return [`${deviceName(next, id)} sends what its description says.`];
   if (next.subscriptions.some((s) => s.messageId === messageId && s.device === id)) return [`${deviceName(next, id)} is a receiver of it. End that first.`];
   m.publisher = id;
   delete m.publishersToSettle;
@@ -125,7 +125,7 @@ export const publishDefinition = (d: InstanceDesign, id: string, revisionId: str
   const device = deviceOf(next, id);
   if (!device) return noDevice(id);
   if (!definitionRevision(next, revisionId)) return [`There is no definition revision ${revisionId}.`];
-  if (device.interfaceRevision !== undefined) return [`${deviceName(next, id)} publishes what its description says.`];
+  if (device.interfaceRevision !== undefined) return [`${deviceName(next, id)} sends what its description says.`];
   next.messages.push({ id: newId('message'), definition: revisionId, publisher: id, code: codeFor(next, device) });
 });
 
@@ -203,7 +203,7 @@ export const removeDevice = (d: InstanceDesign, id: string): Edited => edit(d, (
   const whole = new RegExp(`(?<![\\w-])${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`);
   const names = (x: unknown) => whole.test(JSON.stringify(x ?? ''));
   const problems = [
-    ...next.messages.filter((m) => m.publishersToSettle?.includes(id)).map((m) => `${messageLabel(next, m)} names ${name} as one of several publishers.`),
+    ...next.messages.filter((m) => m.publishersToSettle?.includes(id)).map((m) => `${messageLabel(next, m)} names ${name} as one of several senders.`),
     ...next.discreteLinks.filter((l) => l.from === id || l.to === id).map((l) => `The discrete link ${l.bus} goes to ${name}.`),
     ...next.connectors.filter((c) => c.dev !== id && names(c.pins)).map((c) => `Pins of ${deviceName(next, c.dev)} ${c.ref} go to ${name}.`),
     ...next.realizations.filter((r) => !gone.has(r.messageId) && names(r.channels)).map((r) => `The analog channels of ${r.id} name ${name}.`),

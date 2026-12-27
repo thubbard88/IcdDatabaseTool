@@ -118,7 +118,7 @@ describe('the review', () => {
     delete m.publisher; delete m.output;
     m.publishersToSettle = s.adcs.slice(0, 2);
     const r = review(d, s.adcs[0]);
-    expect(r.needs).toEqual([{ text: 'It publishes AirData_Status', screen: 'routing', param: m.id }]);
+    expect(r.needs).toEqual([{ text: 'It sends AirData_Status', screen: 'routing', param: m.id }]);
     expect(r.project).toBeUndefined();
   });
 });

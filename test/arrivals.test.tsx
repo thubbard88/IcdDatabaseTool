@@ -20,7 +20,7 @@ describe('a link from the Command Palette', () => {
   it('shows only what an LRU publishes, with the way to the rest', () => {
     show();
     go('devices', 'FCC-A', { show: 'published' });
-    const panel = screen.getByRole('heading', { name: 'Messages it publishes' }).closest('section')!;
+    const panel = screen.getByRole('heading', { name: 'Messages it sends' }).closest('section')!;
     expect(within(panel).queryAllByText('receives')).toHaveLength(0);
     fireEvent.click(within(panel).getByText('Show those it receives too'));
     expect(within(screen.getByRole('heading', { name: 'Messages' }).closest('section')!).queryAllByText('receives').length).toBeGreaterThan(0);

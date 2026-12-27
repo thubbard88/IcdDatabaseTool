@@ -78,7 +78,7 @@ describe('without an end-to-end limit', () => {
     const r = runChecks(p);
     expect(r.findings.filter((f) => f.rule === 'latency' || f.rule === 'specified-delay')).toEqual([]);
     expect([...r.findings, ...r.unassessed].filter((x) => /end-to-end/.test(x.text))).toEqual([]);
-    expect(r.passing).not.toContain('Every signal with an end-to-end limit is proven to arrive in time');
+    expect(r.passing).not.toContain('Every signal with an end-to-end limit arrives in time, and not by estimate only');
   });
   it('an overloaded bus is still reported', () => {
     const q = withSignal(overloaded(fixture()), { endToEndMs: undefined });
@@ -106,7 +106,7 @@ describe('a limit without a specified delay', () => {
     expect(r.knownDelayMs).toBeCloseTo(30, 9);
     expect(r.missing).toContain('Specified delay not set');
     expect(runChecks(p).unassessed.some((u) => /specified delay/i.test(u.text))).toBe(true);
-    expect(runChecks(p).passing).not.toContain('Every signal with an end-to-end limit is proven to arrive in time');
+    expect(runChecks(p).passing).not.toContain('Every signal with an end-to-end limit arrives in time, and not by estimate only');
   });
   it('is late when the known part alone is over the limit', () => {
     expect(delay(withSignal(p, { endToEndMs: 25 }))).toMatchObject({ status: 'incomplete', late: true });

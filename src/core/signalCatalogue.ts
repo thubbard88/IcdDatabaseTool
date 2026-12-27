@@ -83,8 +83,8 @@ export interface Implementation {
 /** One device's software handling of a signal. A device that has it from several LRUs that send one message has one of these for each. */
 export interface SoftwareUse {
   device: string;
-  /** Publishes or receives, across every message that carries the signal. */
-  roles: ('Publishes' | 'Receives')[];
+  /** Sends or receives, across every message that carries the signal. */
+  roles: ('Sends' | 'Receives')[];
   messages: Message[];
   mapping?: SoftwareMapping;
   /** Subscription.id, where the variable is for one of several sources. */
@@ -130,7 +130,7 @@ export function softwareFor(p: Project, signalId: string): SoftwareUse[] {
       if (!use.roles.includes(role)) use.roles.push(role);
       if (!use.messages.includes(message)) use.messages.push(message);
     };
-    publishersOf(p, message).forEach((d) => add(d, 'Publishes'));
+    publishersOf(p, message).forEach((d) => add(d, 'Sends'));
     subscribersOf(p, message).forEach((d) => add(d, 'Receives'));
   }
   return out;
@@ -244,7 +244,7 @@ export function signalTrace(p: Project, signalId: string): SignalTrace | undefin
       else if (i.timing?.late) problems.push(`Can arrive ${(-i.timing.knownMarginMs!).toFixed(1)} ms past its ${signal.endToEndMs} ms end-to-end limit ${on}.`);
       if (i.timing && 'periodMs' in i.timing && i.timing.slow) problems.push(`Sent at ${i.sentHz} Hz ${on}, too slow for its specified delay of ${signal.latencyMs} ms, which needs ${rateForDelay(signal.latencyMs!)} or faster.`);
       else if (i.timing && !('periodMs' in i.timing) && i.timing.slow) problems.push(`O${on.slice(1)}: ${i.timing.slow}`);
-      if (i.rateOk === false) problems.push(`${i.channel ? 'Converted' : 'Sent'} at ${i.sentHz} Hz ${on}, slower than the ${signal.rateHz} Hz it needs.`);
+      if (i.rateOk === false) problems.push(`${i.channel ? 'Converted' : 'Sent'} at ${i.sentHz} Hz ${on}, slower than the required ${signal.rateHz} Hz.`);
     }
     for (const u of byPath) if (mapping.has(u.device) && !u.mapping) problems.push(`Not mapped to software in ${userOf(u)}.`);
     for (const m of messages) {
@@ -345,7 +345,7 @@ export function matches(row: CatalogueRow, view: Pick<View, 'search' | 'status'>
 
 export type Group = Rows<CatalogueRow>;
 
-const NONE: Record<GroupKey, string> = { none: '', subsystem: 'Not in a message', publisher: 'No publisher', bus: 'Not on a bus', type: '', status: '' };
+const NONE: Record<GroupKey, string> = { none: '', subsystem: 'Not in a message', publisher: 'No sender', bus: 'Not on a bus', type: '', status: '' };
 
 function groupsOf(row: CatalogueRow, key: GroupKey): string[] {
   const or = (xs: string[]) => (xs.length ? xs : [NONE[key]]);

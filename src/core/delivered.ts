@@ -69,18 +69,18 @@ function rateRow(s: Signal, f: Frame): ValueRow {
   if (!s.onChange && isPositive(s.rateHz) && f.rateHz < s.rateHz) return { ...row, verdict: 'fails', text: `Does not meet the need: slower than ${s.rateHz} Hz.` };
   if (tooSlow(s.latencyMs, f.rateHz)) return { ...row, verdict: 'fails', text: `Does not meet the need: ${slowText(s.latencyMs!, f.rateHz)}` };
   if (s.latencyMs !== undefined && !isPositive(s.latencyMs)) return { ...row, verdict: 'unknown', text: 'Its specified delay is not valid. It must be above zero.' };
-  if (s.onChange) return { ...row, verdict: 'meets', text: 'It is needed on change, so there is no rate to compare with.' };
-  if (!isPositive(s.rateHz)) return { ...row, verdict: 'unknown', text: 'No needed rate is stated.' };
-  return { ...row, verdict: 'meets', text: f.rateHz === s.rateHz ? `Meets the ${s.rateHz} Hz needed.` : `Meets the need: faster than ${s.rateHz} Hz.` };
+  if (s.onChange) return { ...row, verdict: 'meets', text: 'It is required on change, so there is no rate to compare with.' };
+  if (!isPositive(s.rateHz)) return { ...row, verdict: 'unknown', text: 'No required rate is stated.' };
+  return { ...row, verdict: 'meets', text: f.rateHz === s.rateHz ? `Meets the ${s.rateHz} Hz required.` : `Meets the need: faster than ${s.rateHz} Hz.` };
 }
 
 function resolutionRow(s: Signal, step: number, text: string): ValueRow {
   const row = { key: 'resolution' as const, label: 'Resolution', sent: withUnit(text, s) };
   const need = neededStep(s);
-  if (need === undefined) return { ...row, verdict: 'unknown', text: 'No needed resolution is stated.' };
+  if (need === undefined) return { ...row, verdict: 'unknown', text: 'No required resolution is stated.' };
   const needed = withUnit(plainNumber(need), s);
   if (step > need * (1 + 1e-9)) return { ...row, verdict: 'fails', text: `Does not meet the need: coarser than ${needed}.` };
-  return { ...row, verdict: 'meets', text: step < need * (1 - 1e-9) ? `Meets the need: finer than ${needed}.` : `Meets the ${needed} needed.` };
+  return { ...row, verdict: 'meets', text: step < need * (1 - 1e-9) ? `Meets the need: finer than ${needed}.` : `Meets the ${needed} required.` };
 }
 
 function encodingRows(s: Signal, layout: Layout | undefined, field: LayoutField | undefined, c: CodeField | undefined): ValueRow[] {
@@ -103,10 +103,10 @@ function encodingRows(s: Signal, layout: Layout | undefined, field: LayoutField 
   const slack = Math.abs(c.scale ?? 1) * 1e-6;
   const range = { key: 'range' as const, label: 'Range it can hold', sent: float ? `Any value a ${width}-bit float holds` : withUnit(`${plainNumber(holds.min)} to ${plainNumber(holds.max)}`, s) };
   const clash = got.reasons.filter((x) => x.startsWith('count '));
-  const rangeRow: ValueRow = s.min === undefined || s.max === undefined ? { ...range, verdict: 'unknown', text: 'No needed range is stated.' }
+  const rangeRow: ValueRow = s.min === undefined || s.max === undefined ? { ...range, verdict: 'unknown', text: 'No required range is stated.' }
     : s.min < holds.min - slack || s.max > holds.max + slack ? { ...range, verdict: 'fails', text: `Does not meet the need: it cannot hold all of ${rangeText(s)}.` }
     : clash.length ? { ...range, verdict: 'fails', text: `Does not meet the need: ${clash.join('; ')}.` }
-    : { ...range, verdict: 'meets', text: `Holds the ${rangeText(s)} needed.` };
+    : { ...range, verdict: 'meets', text: `Holds the ${rangeText(s)} required.` };
   const step = Math.max(holds.step(s.min ?? 1), holds.step(s.max ?? 1));
   // A sender rounds to the nearest count, so half a step is the most that encoding alone adds.
   const error = step / 2;
@@ -114,9 +114,9 @@ function encodingRows(s: Signal, layout: Layout | undefined, field: LayoutField 
   const errorRow = { key: 'error' as const, label: 'Rounding error', sent: withUnit(float ? `about ±${plainNumber(error, 2)}` : `±${plainNumber(error)}`, s) };
   return [
     rangeRow, resolutionRow(s, step, tidy(step)),
-    s.accuracy === undefined ? { ...errorRow, verdict: 'unknown', text: 'No needed accuracy is stated.' }
+    s.accuracy === undefined ? { ...errorRow, verdict: 'unknown', text: 'No required accuracy is stated.' }
       : error > s.accuracy * (1 + 1e-9) ? { ...errorRow, verdict: 'fails', text: `Does not meet the need: rounding alone is more than ±${withUnit(String(s.accuracy), s)}.` }
-      : { ...errorRow, verdict: 'meets', text: `Within the ±${withUnit(String(s.accuracy), s)} needed. Sensor and sampling errors come on top.` },
+      : { ...errorRow, verdict: 'meets', text: `Within the ±${withUnit(String(s.accuracy), s)} required. Sensor and sampling errors come on top.` },
   ];
 }
 
@@ -133,9 +133,9 @@ function channelRows(s: Signal, c: AnalogChannel): ValueRow[] {
   else {
     const sent = withUnit(`${plainNumber(lo)} to ${plainNumber(hi)}`, s);
     const slack = (hi - lo) * 1e-9;
-    rows.push(s.min === undefined || s.max === undefined ? { ...range, sent, verdict: 'unknown', text: 'No needed range is stated.' }
+    rows.push(s.min === undefined || s.max === undefined ? { ...range, sent, verdict: 'unknown', text: 'No required range is stated.' }
       : s.min < lo - slack || s.max > hi + slack ? { ...range, sent, verdict: 'fails', text: `Does not meet the need: it does not cover ${rangeText(s)}.` }
-      : { ...range, sent, verdict: 'meets', text: `Covers the ${rangeText(s)} needed.` });
+      : { ...range, sent, verdict: 'meets', text: `Covers the ${rangeText(s)} required.` });
   }
   for (const e of [c.source, ...c.receivers]) {
     if (e.kind !== 'converter') continue;
@@ -147,8 +147,8 @@ function channelRows(s: Signal, c: AnalogChannel): ValueRow[] {
     const verdict = b.result === 'pass' ? 'meets' : b.result === 'fails' || b.result === 'over' ? 'fails' : 'unknown';
     rows.push({
       key: 'error', label: `Error at ${r.device}`, ...(b.worst.eng === undefined ? {} : { sent: withUnit(`±${plainNumber(b.worst.eng, 3)}${b.complete ? '' : ' or more'}`, s) }), verdict,
-      text: verdict === 'meets' ? `Within the ±${withUnit(String(b.limit), s)} needed.` : verdict === 'fails' ? `Does not meet the need: more than ±${withUnit(String(b.limit), s)} at the worst case.`
-        : b.result === 'estimate' ? `Within ±${withUnit(String(b.limit), s)} by estimate, which is not proven.` : b.result === 'no-limit' ? 'No needed accuracy is stated.' : 'Some of its error terms are not stated.',
+      text: verdict === 'meets' ? `Within the ±${withUnit(String(b.limit), s)} required.` : verdict === 'fails' ? `Does not meet the need: more than ±${withUnit(String(b.limit), s)} at the worst case.`
+        : b.result === 'estimate' ? `Within ±${withUnit(String(b.limit), s)} by estimate only.` : b.result === 'no-limit' ? 'No required accuracy is stated.' : 'Some of its error terms are not stated.',
     });
   }
   return rows;
@@ -166,8 +166,8 @@ export function latencyRow(paths: TimingPath[], s: Signal, d: Delivery, skipped:
   return {
     key: 'latency', label: 'Slowest arrival', verdict,
     ...(t.status === 'overloaded' ? {} : { sent: `${t.knownDelayMs!.toFixed(1)} ms${t.status === 'incomplete' ? ' or more' : ''}` }),
-    text: t.status === 'overloaded' ? 'No limit can be put on it, because the bus is overloaded.' : verdict === 'fails' ? `Does not meet the need: the end-to-end limit is ${limitMs} ms. ${marginText(t)}.` : verdict === 'meets' ? `Within the ${limitMs} ms needed.`
-      : t.status === 'incomplete' ? 'Not complete yet. Timing says what is missing.' : limitMs !== undefined ? 'Within the limit by estimate, which is not proven.' : `No end-to-end limit is set, so there is nothing to compare it with.${t.byEstimate ? ' It is an estimate.' : ''}`,
+    text: t.status === 'overloaded' ? 'No limit can be put on it, because the bus is overloaded.' : verdict === 'fails' ? `Does not meet the need: the end-to-end limit is ${limitMs} ms. ${marginText(t)}.` : verdict === 'meets' ? `Within the ${limitMs} ms required.`
+      : t.status === 'incomplete' ? 'Not complete yet. Timing says what is missing.' : limitMs !== undefined ? 'Within the limit by estimate only.' : `No end-to-end limit is set, so there is nothing to compare it with.${t.byEstimate ? ' It is an estimate.' : ''}`,
   };
 }
 

@@ -65,7 +65,7 @@ export function whyNot(p: Project, messageId: string, device: string): string | 
 export const refusal = (x: Pick<LeftOut, 'device' | 'name' | 'why'>): string => `${x.device} cannot be a receiver of ${x.name}. ${x.why}`;
 
 /** What an import calls these, among what it does not take from the file. */
-export const NOT_SUBSCRIBED = 'Subscriptions that cannot be made';
+export const NOT_SUBSCRIBED = 'Receivers that cannot be added';
 
 const uidOf = (d: Device) => d.uid ?? d.id;
 

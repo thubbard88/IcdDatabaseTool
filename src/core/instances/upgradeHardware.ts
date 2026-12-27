@@ -6,7 +6,7 @@ import type { Discrete, Project } from '../model/types';
 import { withBusTypes } from '../protocols';
 import { list } from '../routing';
 import { refTo } from '../stored/names';
-import { hardwareNow, hardwareOf, linkRead, partsOf, usesHardware, wireField, type Part } from './hardware';
+import { fieldsOfPart, hardwareNow, hardwareOf, linkRead, partsOf, usesHardware, wireField, type Part } from './hardware';
 import { hardwareFindings } from './hardwareChecks';
 import { fieldsHere, keepAt, labelOf, namesAt, placesOf, takeBack, valuesAt, valueText, type Place } from './hardwareUse';
 import { asProject } from './sharedEdit';
@@ -176,9 +176,16 @@ export function hardwareChanges(before: InstanceDesign, after: InstanceDesign, d
       const [v, w] = [was.get(field), is.get(field)];
       if (same(v ?? '', w ?? '')) continue;
       const discrete = y.kind === 'discrete' ? (y.record as StoredLink).discretes.find((z) => field === `${z.id}.activeState` || field === `${z.id}.unpowered`)?.name : undefined;
-      add(labelOf(y.kind, field), (name) => `${valueText(y.kind, field, v, name)} becomes ${valueText(y.kind, field, w, name)}.`, discrete);
+      add(labelOf(y.kind, field), (name) => `${valueText(y.kind, field, v, name, was.get('quantity'))} becomes ${valueText(y.kind, field, w, name, is.get('quantity'))}.`, discrete);
     }
-    if (moved && part) for (const o of y.use!.own ?? []) add(labelOf(y.kind, o.field), (name) => `${valueText(y.kind, o.field, o.value, name)} stays, as it is set here. ${o.reason}`);
+    if (!moved || !part || !y.use!.own?.length) continue;
+    // What the description said and says of it, so that a person sees whether the reason still holds.
+    const old = x.use && a.h.unit(refTo(device))?.part(x.use.of, x.kind);
+    const [said, says] = [old && fieldsOfPart(old, x.use!.mode), fieldsOfPart(part, y.use!.mode)];
+    for (const o of y.use!.own) add(labelOf(y.kind, o.field), (name) => {
+      const [p, q] = [said, says].map((m) => valueText(y.kind, o.field, m?.get(o.field), name, m?.get('quantity')));
+      return `${valueText(y.kind, o.field, o.value, name, is.get('quantity'))} stays, as it is set here. Reason: ${o.reason || 'none'}. The description ${p === q ? `says ${q}, as before` : `said ${p}, and says ${q} now`}.`;
+    });
   }
   return out;
 }

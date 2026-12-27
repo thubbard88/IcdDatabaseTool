@@ -186,7 +186,7 @@ export function editSent(p: Project, frameId: string, signalId: string, draft: S
       change.rateHz = n;
       const others = frameSignals(p, r, f).signalIds.filter((id) => id !== s.id).flatMap((id) => signalById(p, id) ?? []);
       if (others.length) notes.push(`The rate belongs to the whole frame, so ${list(others.map((x) => x.name))} ${others.length === 1 ? 'is' : 'are'} sent at ${n} Hz too.`);
-      for (const x of others) if (!x.onChange && x.rateHz && n < x.rateHz) warnings.push(`${x.name} needs ${x.rateHz} Hz and would be sent at ${n} Hz.`);
+      for (const x of others) if (!x.onChange && x.rateHz && n < x.rateHz) warnings.push(`${x.name} would be sent at ${n} Hz, slower than the required ${x.rateHz} Hz.`);
     }
   }
 

@@ -25,6 +25,9 @@ const rows = deviceRows(p, checksOf(p).findings);
 const groups = (view: Partial<DeviceView>) => arrangeDevices(rows, { ...DEFAULT_DEVICE_VIEW, ...view }, p.buses.map((b) => b.name));
 const names = (view: Partial<DeviceView>) => groups(view).flatMap((g) => g.rows.map((r) => r.device.id));
 
+/** A finding that sums up many LRUs is not one of each. */
+const own = (f: { id: string; devices: string[] }) => !(f.id.endsWith(':all') && f.devices.length > 1);
+
 describe('LRU rows', () => {
   it.each([['the sample', p], ['a large project', manyDevices(80, 12, 300)]])('agree with what the screens of one LRU work out, in %s', (_, q) => {
     const { findings } = checksOf(q);
@@ -33,8 +36,8 @@ describe('LRU rows', () => {
       expect({ mapped: r.mapped, total: r.signals }).toEqual(coverage(q, id));
       expect(r.sends).toEqual(q.messages.filter((m) => roleOf(q, m.id, id) === 'P'));
       expect(r.receives).toEqual(q.messages.filter((m) => roleOf(q, m.id, id) === 'S'));
-      expect(r.errors).toEqual(findings.filter((f) => f.level === 'Error' && f.devices.includes(id)));
-      expect(r.warnings).toEqual(findings.filter((f) => f.level === 'Warning' && f.devices.includes(id)));
+      expect(r.errors).toEqual(findings.filter((f) => own(f) && f.level === 'Error' && f.devices.includes(id)));
+      expect(r.warnings).toEqual(findings.filter((f) => own(f) && f.level === 'Warning' && f.devices.includes(id)));
     }
   });
 
@@ -56,7 +59,7 @@ describe('LRU rows', () => {
     expect(unsampled).not.toContain('FCC-A');
     expect(unsampled).not.toContain('DCU');
     expect(unsampled).not.toContain('SPARE');
-    expect(names({ filter: 'problems' })).toEqual(names({}).filter((id) => checksOf(p).findings.some((f) => f.level !== 'Info' && f.devices.includes(id))));
+    expect(names({ filter: 'problems' })).toEqual(names({}).filter((id) => checksOf(p).findings.some((f) => own(f) && f.level !== 'Info' && f.devices.includes(id))));
   });
 
   it('are grouped under every bus in project order, with what has none last', () => {
@@ -179,5 +182,18 @@ describe('the LRUs screen', () => {
     expect(screen.queryByRole('button', { name: 'FCC-3' })).toBeNull();
     go('#/connectors/PDU-2');
     expect((screen.getByRole('combobox', { name: 'LRU' }) as HTMLSelectElement).value).toBe('PDU-2');
+  });
+});
+
+/* Review point 33: one warning that names every LRU put them all under "With problems". */
+describe('the problems of a row', () => {
+  it('are those of the LRU, not one that sums up all of them', () => {
+    const p = sampleProject();
+    const of = (id: string, devices: string[]) => ({ id, rule: 'r', item: 'x', level: 'Warning' as const, where: 'devices' as const, text: 't', evidence: 't', devices, targets: [] });
+    const [a, b] = p.devices.map((d) => d.id);
+    const got = deviceRows(p, [of('ports-without-pins:all', [a, b]), of('own:1', [a])]);
+    expect(got.filter((r) => r.warnings.length).map((r) => [r.device.id, r.warnings.map((f) => f.id)])).toEqual([[a, ['own:1']]]);
+    // Of one LRU alone it is still that LRU's.
+    expect(deviceRows(p, [of('ports-without-pins:all', [b])]).find((r) => r.device.id === b)!.warnings).toHaveLength(1);
   });
 });

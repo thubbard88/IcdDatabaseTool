@@ -98,7 +98,7 @@ it('says that a specification brings other messages', () => {
   const p = change(t.p, (d) => { d.definitions[0].revisions[0].name = 'Shared'; return d; });
   const { plan, after } = apply(p, ask(t, 'FCC-A', ['RA-1'], 'CAN-B', t.height), ['routing-publisher-off-bus FCC_RA_Cmd', 'address-reused Shared from FCC-A on CAN-B']);
   expect(after.messages.filter((m) => m.publisher === t.id('FCC-A'))).toHaveLength(2);
-  expect(plan.also).toContain('FCC-A.FCC_RA_Cmd is a new message too, as the specification of FCC-A requires it. It is on no bus yet.');
+  expect(plan.also).toContain('FCC-A.FCC_RA_Cmd is a new message too, as the description of FCC-A requires it. It is on no bus yet.');
 });
 
 it('leaves a sender that sends it on the bus already as it is', () => {

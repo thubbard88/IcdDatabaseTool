@@ -244,7 +244,7 @@ export function linkProblem(p: Project, x: NewLink): string | undefined {
   const m = messageById(p, x.messageId);
   if (!m) return 'Choose a message.';
   const pubs = publishersOf(p, m);
-  if (pubs.length !== 1) return `${m.name} needs exactly one publisher. Set it on Routing.`;
+  if (pubs.length !== 1) return `${m.name} needs exactly one sender. Set it on Routing.`;
   if (!m.signalIds.some((id) => isNumeric(signalById(p, id)))) return `${m.name} has no signal of type float or uint.`;
   if (!x.receivers.length) return subscribersOf(p, m).length ? 'Choose at least one receiver.' : `${m.name} has no receiver. Choose one on Receives of an LRU.`;
   return busNameProblem(p, x.name);
@@ -274,7 +274,7 @@ export const openSignals = (p: Project, r: Realization): Signal[] => (messageByI
 export function channelProblem(p: Project, r: Realization): string | undefined {
   const m = messageById(p, r.messageId);
   if (!m || r.channels?.length) return undefined;
-  return publishersOf(p, m).length ? severalPublishers(p, m) : `${m.name} has no publisher. Set it on Routing.`;
+  return publishersOf(p, m).length ? severalPublishers(p, m) : `${m.name} has no sender. Set it on Routing.`;
 }
 
 /** Adds a channel for a signal, joined to the same LRUs as the others on the link. */

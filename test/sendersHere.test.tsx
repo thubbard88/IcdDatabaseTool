@@ -81,8 +81,8 @@ describe('a publisher on another bus', () => {
     const p = two();
     const q: Project = { ...p, devices: p.devices.map((d) => (d.id === 'DCU' ? { ...d, ports: d.ports.map((x) => (x.bus === 'CAN-A' ? { ...x, role: 'Receiver' as const } : x)) } : d)) };
     const file = JSON.stringify(exportDbc(q, bus(q, 'CAN-A'), '1'));
-    expect(file).toContain('DCU publishes it and cannot send it on CAN-A, so it is not named as a sender.');
-    expect(file).not.toContain('It has 2 publishers');
+    expect(file).toContain('DCU sends it and cannot send it on CAN-A, so it is not named as a sender.');
+    expect(file).not.toContain('It has 2 senders');
   });
   it('is not among those that a change of the frame concerns, nor asked to be ready sooner', () => {
     const p = two();
@@ -123,7 +123,7 @@ describe('a publisher on another bus', () => {
     const other: Project = { ...q, roles: { ...q.roles, [AIR]: { ...q.roles[AIR], DCU: 'P' } } };
     const p: Project = { ...other, committed: designOf(stored(other)) };
     expect(release(p, candidateOf(p), '9.1', 'A', NOW).error).toMatch(/^Not released: \d+ errors?/);
-    expect(runChecks(p).findings.filter((x) => x.level === 'Error').map((x) => x.text).join(' ')).toContain('2 LRUs publish this message. It needs exactly one.');
+    expect(runChecks(p).findings.filter((x) => x.level === 'Error').map((x) => x.text).join(' ')).toContain('2 LRUs send this message. It needs exactly one.');
   });
   it('leaves an approval as it is, which is for the design and not for a text made from it', () => {
     const was = two();

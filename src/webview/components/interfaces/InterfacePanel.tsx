@@ -77,7 +77,7 @@ export function InterfacePanel({ device, port, target, owned = false, onDefine, 
         </label>
         {type ? <button ref={define} type="button" className="btn" onClick={() => onEdit(type.id)}>Edit this type</button> : <button ref={define} type="button" className="btn" onClick={onDefine}>Define a type from these ports</button>}
       </div></Editing>
-      <p id={help} className="muted" style={{ fontSize: 13, marginBottom: 12 }}>The kind of hardware {device.id} is, which says what its ports can do. <Go to="descriptions">All LRU descriptions</Go></p>
+      <p id={help} className="muted" style={{ fontSize: 13, marginBottom: 12 }}>The LRU type is the hardware of {device.id}: its part and ports. What it sends and needs is in its description. <Go to="descriptions">All LRU descriptions</Go></p>
       {!type && (
         <p className="secondary" style={{ fontSize: 13, marginBottom: 12 }}>
           {device.typeId === undefined ? `${device.id} has no LRU type, so what its ports can do is unknown.` : `${device.id} refers to LRU type ${device.typeId}, which does not exist.`} Routes it already has still count, marked as not confirmed.

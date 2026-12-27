@@ -15,7 +15,7 @@ A DBC file holds less than an ICD, and in some places other things. This page sa
 |---|---|
 | `BU_`, a node | An LRU with a port on the bus. Its comment is the title of the LRU |
 | `BO_`, a message | A message, put on the bus with one frame. The ID is the address of the frame, and the length its payload. Bit 31 of the ID says that it has 29 bits |
-| The sender in `BO_` | The LRU that publishes the message. `Vector__XXX` stands for nobody, and the publisher stays open |
+| The sender in `BO_` | The LRU that sends the message. `Vector__XXX` stands for nobody, and the sender stays open |
 | Receivers in `SG_` | LRUs that are receivers of the message, where it is available to them: completely defined, accepted by their description and wired to them. The cycle time and the factors of the file define how often and in what steps it is sent, and are not taken as what is required. So the required rate and resolution of a new signal stay open, and are unassessed. The receivers of a message without a cycle time are listed with what is missing, and not made |
 | `SG_`, a signal | A signal in the catalogue, and a field in the layout of the frame with its raw type, scale and offset |
 | Minimum, maximum and unit | Range and unit of the signal. `[0\|0]` means that none is given |
@@ -38,7 +38,7 @@ A DBC file does not have these, so an import never fills them in, and Checks sho
 - the rate, resolution, delay and end-to-end limit that a signal **needs**. The cycle time says how often a frame is sent, which is something else;
 - the rate of a frame without a cycle time. It is stored as 0 Hz, which Checks reports as an error until you set it;
 - the priority of a frame. On CAN the ID alone decides the order on the bus;
-- the range of a signal with `[0|0]`, and the publisher of a message without a sender;
+- the range of a signal with `[0|0]`, and the sender of a message that the file names none for;
 - the names of ports. An LRU that gets a new port has it named after the bus.
 
 ## What an import cannot represent
@@ -76,7 +76,7 @@ The preview changes nothing. Each of these is a conflict, and the import cannot 
 | Signals of one name have different named values | Make them separate signals, each named after its message |
 | The definition of a signal is fixed, by a commit or a baseline, and the file has another | Replace the signal by a new one, or keep it and take only its place and scale |
 | A signal needs bits of a field that is only in the project | Take that field out of the frame |
-| The project has another publisher | Change it, or keep it |
+| The project has another sender | Change it, or keep it |
 | The LRU has no port on the bus, but free ones that fit | Wire one of them, add one, or leave it |
 | The file changes a message definition that other LRUs send too, or that a description names | Change it for all of them, or leave the message out |
 | Several LRUs could be the node | Say which one it is |

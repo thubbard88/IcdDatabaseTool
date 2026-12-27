@@ -93,14 +93,14 @@ export function InterfaceEditor({ view, revisionId, initial, onDone, onCancel }:
         </div>
         <label className="field"><span>Description</span><textarea rows={2} value={x.description ?? ''} onChange={(e) => change({ ...x, description: e.target.value })} /></label>
         <Ticks
-          legend="Hardware it runs on" none="No LRU types yet. Describe a part with its ports first." chosen={x.typeIds} onChange={(typeIds) => change({ ...x, typeIds })}
+          legend="LRU types it runs on" none="No LRU types yet. Describe a part with its ports first." chosen={x.typeIds} onChange={(typeIds) => change({ ...x, typeIds })}
           options={types.map((t) => ({ value: t.id, label: `${t.name}${t.revision ? `, revision ${t.revision}` : ''}` }))}
         />
 
-        <h4>Outputs</h4>
+        <h4>Sends</h4>
         {x.outputs.length === 0 && <p className="muted">It sends nothing yet.</p>}
         {x.outputs.map((o, i) => <OutputForm key={keys.outputs[i]} design={design} at={i + 1} value={o} ports={send} onChange={(to) => set('outputs', i, to)} onRemove={() => remove('outputs', i)} />)}
-        <div><button type="button" className="btn" onClick={() => add('outputs')}>Add output</button></div>
+        <div><button type="button" className="btn" onClick={() => add('outputs')}>Add a message to send</button></div>
 
         <h4>Needs</h4>
         {x.inputs.length === 0 && <p className="muted">It needs nothing yet.</p>}
@@ -152,16 +152,19 @@ function RevisionOptions({ design, without = [] }: { design: InstanceDesign; wit
 }
 
 const Required = ({ value, onChange }: { value: boolean; onChange: (on: boolean) => void }) => (
-  <label className="inst-tick"><input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /><span>Required</span></label>
+  <>
+    <label className="inst-tick"><input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /><span>Required</span></label>
+    <span className="muted">Ticked is the usual choice.</span>
+  </>
 );
 
 function OutputForm({ design, at, value: o, ports, onChange, onRemove }: { design: InstanceDesign; at: number; value: InterfaceOutput; ports: PortType[]; onChange: (o: InterfaceOutput) => void; onRemove: () => void }) {
   const r = definitionRevision(design, o.definition);
   return (
-    <div className="inst-part" role="group" aria-label={`Output ${at}`}>
+    <div className="inst-part" role="group" aria-label={`Sent message ${at}`}>
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <label className="field" style={{ flex: '1 1 220px', minWidth: 0 }}>
-          <span>Message of output {at}</span>
+          <span>Message {at} that it sends</span>
           <select value={o.definition} onChange={(e) => onChange(withDefinition(design, o, e.target.value))}>
             {!o.definition && <option value="">Choose…</option>}
             {o.definition && !r && <option value={o.definition}>{o.definition} (does not exist)</option>}
@@ -169,7 +172,7 @@ function OutputForm({ design, at, value: o, ports, onChange, onRemove }: { desig
           </select>
         </label>
         <Required value={o.required} onChange={(required) => onChange({ ...o, required })} />
-        <button type="button" className="btn" aria-label={`Remove output ${at}`} onClick={onRemove}>Remove</button>
+        <button type="button" className="btn" aria-label={`Remove sent message ${at}`} onClick={onRemove}>Remove</button>
       </div>
       <Ticks legend="Ports it may be sent through" none="Choose the hardware first." options={portOptions(ports)} chosen={o.ports} onChange={(x) => onChange({ ...o, ports: x })} />
       {r && r.encodings.length > 1 && (

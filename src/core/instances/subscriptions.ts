@@ -21,7 +21,7 @@ export function subscriptionProblems(d: InstanceDesign, x: NewSubscription, inst
   if (!m) return [`There is no message ${x.messageId}.`];
   if (!device) return [`There is no LRU ${x.device}.`];
   const name = deviceName(d, x.device);
-  if (m.publisher === x.device || m.publishersToSettle?.includes(x.device)) return [`${name} publishes ${messageLabel(d, m)} itself.`];
+  if (m.publisher === x.device || m.publishersToSettle?.includes(x.device)) return [`${name} sends ${messageLabel(d, m)} itself.`];
   const others = d.subscriptions.filter((s) => s.device === x.device && s.id !== instead);
   if (others.some((s) => s.messageId === x.messageId)) return [`${name} is a receiver of ${messageLabel(d, m)} already.`];
   if (!interfaceRevision(d, device.interfaceRevision)) return x.input === undefined ? [] : [`${name} has no description, so it has no needs.`];
@@ -81,7 +81,7 @@ export const subscribe = (d: InstanceDesign, x: NewSubscription): Edited => edit
 /** Ends a subscription. A variable that was for this source stays, and is a finding until it has another. */
 export const unsubscribe = (d: InstanceDesign, id: string): Edited => edit(d, (next, notes) => {
   const old = next.subscriptions.find((s) => s.id === id);
-  if (!old) return [`There is no subscription ${id}.`];
+  if (!old) return [`There is no receiver ${id}.`];
   next.subscriptions = next.subscriptions.filter((s) => s.id !== id);
   notes.push(...leftOver(next, old));
 });
@@ -102,7 +102,7 @@ function leftOver(d: InstanceDesign, old: Subscription): Note[] {
  */
 export const changeSource = (d: InstanceDesign, id: string, messageId: string): Edited => edit(d, (next, notes) => {
   const at = next.subscriptions.findIndex((s) => s.id === id);
-  if (at < 0) return [`There is no subscription ${id}.`];
+  if (at < 0) return [`There is no receiver ${id}.`];
   const old = next.subscriptions[at];
   if (old.messageId === messageId) return ['It has this source already.'];
   const x = { messageId, device: old.device, input: old.input };
@@ -118,7 +118,7 @@ export const changeSource = (d: InstanceDesign, id: string, messageId: string): 
 /** Names the paths that count for a receiver. Without any, the wiring decides again. */
 export const bindPaths = (d: InstanceDesign, id: string, bindings: ReceiverBinding[]): Edited => edit(d, (next) => {
   const s = next.subscriptions.find((x) => x.id === id);
-  if (!s) return [`There is no subscription ${id}.`];
+  if (!s) return [`There is no receiver ${id}.`];
   const problems = bindings.flatMap((b) => {
     const r = next.realizations.find((x) => x.id === b.realizationId && x.messageId === s.messageId);
     const port = deviceOf(next, s.device)?.ports.find((x) => x.id === b.port);

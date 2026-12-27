@@ -30,6 +30,14 @@ function counted(p: Project, prefix: string): string {
   return prefix + String(top + 1).padStart(4, '0');
 }
 
+/** Version 0.0.21 let an LRU and a bus have one name, and projects from then can hold such a pair. Now neither is made with the name of the other. */
+const beside = (p: Project, name: string, add: (p: Project) => Project): Project => {
+  const other = (x: string) => (x === name ? `${x}~` : x);
+  const apart = { ...p, devices: p.devices.map((d) => (d.id === name ? { ...d, id: other(d.id) } : d)), buses: p.buses.map((b) => (b.name === name ? { ...b, name: other(b.name) } : b)) };
+  const next = add(apart);
+  return settled({ ...next, devices: next.devices.map((d) => p.devices.find((x) => x.uid === d.uid) ?? d), buses: next.buses.map((b) => p.buses.find((x) => x.id === b.id) ?? b) });
+};
+
 /** With `old`, new records get the IDs that version 0.0.21 gave them. */
 export function edit(p: Project, r: () => number, old = false): Project {
   const pick = <T,>(xs: T[]): T => xs[Math.floor(r() * xs.length)];
@@ -41,13 +49,13 @@ export function edit(p: Project, r: () => number, old = false): Project {
     () => ({ ...byHand(p), messages: shuffled(p.messages), signals: shuffled(p.signals), realizations: shuffled(p.realizations), devices: shuffled(p.devices), buses: shuffled(p.buses) }),
     () => {
       const name = pick(DEVICES);
-      return p.devices.some((x) => x.id === name) ? p : addDevice(p, name, 'Another');
+      return p.devices.some((x) => x.id === name) ? p : beside(p, name, (q) => addDevice(q, name, 'Another'));
     },
     // With everything that names it, as a person has to do first.
     () => (d ? keepRemoved(p, { ...byHand(p), devices: p.devices.filter((x) => x !== d), mappings: p.mappings.filter((x) => x.device !== d.id), roles: Object.fromEntries(Object.entries(p.roles).map(([k, row]) => [k, Object.fromEntries(Object.entries(row).filter(([x]) => x !== d.id))])) }) : p),
     () => { const name = pick(DEVICES); return d && !p.devices.some((x) => x.id === name) ? rename(p, 'devices', d.id, name) : p; },
     () => { const name = pick(BUSES); return b && !p.buses.some((x) => x.name === name) ? rename(p, 'buses', b.name, name) : p; },
-    () => { const name = pick(BUSES); return p.buses.some((x) => x.name === name) ? p : addBus(p, name, 'CAN'); },
+    () => { const name = pick(BUSES); return p.buses.some((x) => x.name === name) ? p : beside(p, name, (q) => addBus(q, name, 'CAN')); },
     () => (b ? removeBus(p, b.name) : p),
     () => ({ ...byHand(p), messages: [...p.messages, { id: id('messages', 'ICD-MSG-'), name: `Message ${p.messages.length}`, subsystemId: 'air', requirements: [], signalIds: shuffled(p.signals).slice(0, 3).map((s) => s.id) }] }),
     () => {

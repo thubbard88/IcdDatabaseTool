@@ -29,7 +29,9 @@ export function deviceNameProblem(p: Project, name: string): string | undefined 
   const bad = nameTextProblem(n, 'devices');
   if (bad) return bad;
   const same = p.devices.find((d) => d.id.toLowerCase() === n.toLowerCase());
-  return same && `An LRU named ${same.id} already exists.`;
+  if (same) return `An LRU named ${same.id} already exists.`;
+  const bus = p.buses.find((b) => b.name.toLowerCase() === n.toLowerCase());
+  return bus && `A bus is named ${bus.name}. Give the LRU another name, so that a text that names one of them is clear.`;
 }
 
 /** The first free place on the connectivity diagram: in line with the devices there, or else on a row under everything. */
@@ -98,7 +100,7 @@ export function deviceUses(p: Project, id: string): DeviceUse[] {
   const out: DeviceUse[] = [];
   for (const [messageId, row] of Object.entries(p.roles)) {
     const role = row[id];
-    if (role) out.push({ text: `It ${role === 'P' ? 'publishes' : 'is a receiver of'} ${messageById(p, messageId)?.name ?? messageId}`, screen: 'routing', param: messageId, ...(role === 'P' && Object.entries(row).some(([d, r]) => d !== id && r === 'P') ? {} : { own: true }) });
+    if (role) out.push({ text: `It ${role === 'P' ? 'sends' : 'is a receiver of'} ${messageById(p, messageId)?.name ?? messageId}`, screen: 'routing', param: messageId, ...(role === 'P' && Object.entries(row).some(([d, r]) => d !== id && r === 'P') ? {} : { own: true }) });
   }
   for (const port of p.devices.find((d) => d.id === id)?.ports ?? []) if (port.bus) out.push({ text: `Its port ${port.name} is wired to ${port.bus}`, screen: 'buses', param: port.bus, own: true });
   const mapped = signalVariables(p).filter((m) => m.device === id).map((m) => signalById(p, m.signalId)?.name ?? m.signalId);

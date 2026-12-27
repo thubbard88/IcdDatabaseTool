@@ -118,7 +118,7 @@ describe('the task commands', () => {
     await t.find.defineInterface();
     expect(t.opened).toEqual([{ screen: 'devices', param: 'ADC-1', target: { show: 'published' } }, { screen: 'devices', param: 'ADC-1', target: { show: 'ports' } }]);
     const sent = Object.values(p.roles).filter((r) => r['ADC-1'] === 'P').length;
-    expect(t.lists[0].rows.find((r) => r.label === 'ADC-1')!.description).toBe(`publishes ${sent} messages`);
+    expect(t.lists[0].rows.find((r) => r.label === 'ADC-1')!.description).toBe(`sends ${sent} messages`);
   });
 
   it('start the change of a rate on the signal chosen, and offer no signal that is retired', async () => {

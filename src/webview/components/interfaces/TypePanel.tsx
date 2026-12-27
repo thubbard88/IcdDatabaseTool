@@ -5,7 +5,7 @@ import { useProject } from '../../model/store';
 import type { DeviceType } from '../../../core/model/types';
 import { Go } from '../../lib/router';
 import { Panel } from '../ui';
-import { PortTable, readType, rowOf } from './PortTable';
+import { focusNewPort, PortTable, readType, rowOf } from './PortTable';
 import { RouteChanges } from './RouteChanges';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
@@ -31,7 +31,7 @@ export function OneTypePanel({ draft, onClose }: { draft: TypeDraft; onClose: ()
   return (
     <Panel title={before ? `LRU type (hardware): ${before.name}` : 'New LRU type (hardware)'} actions={<Go to="descriptions" style={{ fontSize: 13 }}>All LRU descriptions</Go>}>
       <p className="secondary" style={{ fontSize: 13 }}>
-        {before ? `This describes the hardware, not one LRU. A change here reaches ${used.length ? `${plural(used.length, 'LRU')}: ${named}` : 'no LRU, as none is of this type'}.` : `This describes the hardware${draft.device ? ` of ${draft.device}. Other LRUs with the same hardware can use it later` : ''}.`}
+        An LRU type is the hardware: a part and its ports. What it sends and needs is in its description. {before ? `This describes the hardware, not one LRU. A change here reaches ${used.length ? `${plural(used.length, 'LRU')}: ${named}` : 'no LRU, as none is of this type'}.` : `This describes the hardware${draft.device ? ` of ${draft.device}. Other LRUs with the same hardware can use it later` : ''}.`}
       </p>
       <TypeEditor key={draft.type.id} draft={draft} onClose={onClose} />
     </Panel>
@@ -81,7 +81,7 @@ export function TypeEditor({ draft, onClose, onApplied }: { draft: TypeDraft; on
       <PortTable rows={rows} onRows={(next) => { setReviewing(false); setRows(next); }} /></Editing>
       {tried && problems.length > 0 && <div className="error" role="alert" style={{ marginTop: 8 }}>{problems.map((x) => <p key={x}>{x}</p>)}</div>}
       <div className="row" style={{ marginTop: 10 }}>
-        <Editing><button type="button" className="btn" onClick={() => { setReviewing(false); setRows([...rows, rowOf({ id: '', protocol: 'CAN' }, false)]); }}>Add port</button>
+        <Editing><button type="button" className="btn" onClick={() => { setReviewing(false); setRows([...rows, rowOf({ id: '', protocol: '' }, false)]); focusNewPort(form.current); }}>Add port</button>
         {!fresh && <button type="button" className="btn" onClick={fill}>Fill blanks from current wiring</button>}
         <button type="submit" className="btn primary">{fresh ? 'Apply' : 'Preview changes'}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>

@@ -12,7 +12,7 @@ import { blockersIn, evaluateRelease, type Standing } from './releaseEvaluation'
 import { hasPolicy, rulingOf, type Numbered } from './releasePolicy';
 
 export * from './released';
-export { blockedText, sameAsLast, type Blocker } from './blockers';
+export { blockedText, sameAsLast, sameDesignText, type Blocker } from './blockers';
 
 /** Releases: frozen copies of the committed design. What they hold, and what is exported from them, is in released.ts. */
 

@@ -121,8 +121,8 @@ describe('what stands in the way', () => {
     expect(consolidate(typed, { into: STATUS[0], messages: [STATUS[2]] }, newId).problems).toEqual([expect.stringContaining('has no priority')]);
   });
   it('is no publisher, one LRU with two of the messages, or an interface that says otherwise', () => {
-    expect(why((d) => { delete d.messages.find((m) => m.id === STATUS[1])!.publisher; }, { into: STATUS[0], messages: [STATUS[1]] })).toEqual([expect.stringContaining('has no publisher')]);
-    expect(why(() => {}, { into: STATUS[0], messages: [RATES[0]] })).toEqual([expect.stringContaining('publishes two')]);
+    expect(why((d) => { delete d.messages.find((m) => m.id === STATUS[1])!.publisher; }, { into: STATUS[0], messages: [STATUS[1]] })).toEqual([expect.stringContaining('has no sender')]);
+    expect(why(() => {}, { into: STATUS[0], messages: [RATES[0]] })).toEqual([expect.stringContaining('sends two')]);
     const d = done(makeInterface(withHardware(start), ADC2, { name: 'Air data', label: '1' }, newId));
     expect(consolidate(d, status, newId).problems).toEqual([expect.stringContaining('says which definition')]);
   });

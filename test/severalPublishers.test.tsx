@@ -29,7 +29,7 @@ const publishing = (p: Project, messageId: string, ...devices: string[]): Projec
   ({ ...p, roles: { ...p.roles, [messageId]: { ...p.roles[messageId], ...Object.fromEntries(devices.map((d) => [d, 'P' as const])) } } });
 /** AirData_Status is published by ADC-1 and by DCU. Both are on CAN-A, and only ADC-1 is on A429-TX3. */
 const two = () => publishing(sampleProject(), AIR, 'DCU');
-const NEEDS_ONE = 'AirData_Status has 2 publishers, ADC-1 and DCU. Keep exactly one in Routing first.';
+const NEEDS_ONE = 'AirData_Status has 2 senders, ADC-1 and DCU. Keep exactly one in Routing first.';
 
 describe('requirements of a message with several publishers', () => {
   const reqs = signalRequirements(two(), CAS);
@@ -81,7 +81,7 @@ describe('the pages and the report', () => {
     window.location.hash = `#/signals/${CAS}`;
     render(<ProjectProvider initial={two()}><Signals param={CAS} /></ProjectProvider>);
     const card = screen.getByRole('heading', { name: 'CAN-A' }).closest('article')!;
-    const node = within(card).getByText('Publishers').parentElement!;
+    const node = within(card).getByText('Senders').parentElement!;
     expect(node.textContent).toMatch(/ADC-1.*DCU.*It needs exactly one/);
     expect(within(card).getByText('Connector of DCU')).toBeTruthy();
   });
@@ -113,7 +113,7 @@ describe('the load of a message with several publishers', () => {
   it('is a failure in Checks, and proves no delay on that bus', () => {
     render(<ProjectProvider initial={two()}><Connections param="CAN-A" /></ProjectProvider>);
     expect(screen.getAllByText('ADC-1 and DCU').length).toBeGreaterThan(0);
-    expect(runChecks(two()).findings.some((f) => f.level === 'Error' && /2 LRUs publish this message/.test(f.text))).toBe(true);
+    expect(runChecks(two()).findings.some((f) => f.level === 'Error' && /2 LRUs send this message/.test(f.text))).toBe(true);
     const bounds = [...busBounds(two(), two().buses.find((b) => b.name === 'CAN-A')!).values()];
     expect(bounds.every((b) => b.status === 'unknown' && /is sent by ADC-1 and DCU/.test(b.reason))).toBe(true);
   });
@@ -133,7 +133,7 @@ describe('proposed software names', () => {
     expect(q.mappings.some((m) => m.simulation === '')).toBe(false);
     expect(fillMappings(q)).toBe(q);
     expect(missingMappings(q)).toBeGreaterThan(0);
-    expect(heldBack(q)).toBe('Names made from the publisher are left blank for AirData_Status, which has more than one. Keep exactly one in Routing first.');
+    expect(heldBack(q)).toBe('Names made from the sender are left blank for AirData_Status, which has more than one. Keep exactly one in Routing first.');
     const settled = fillMappings({ ...q, roles: sampleProject().roles });
     expect(missingMappings(settled)).toBe(0);
     expect(heldBack(settled)).toBeUndefined();
@@ -141,7 +141,7 @@ describe('proposed software names', () => {
 
   it('say why on the catalogue', () => {
     render(<ProjectProvider initial={two()}><Signals /></ProjectProvider>);
-    expect(screen.getByText(/^Names made from the publisher are left blank for AirData_Status/)).toBeTruthy();
+    expect(screen.getByText(/^Names made from the sender are left blank for AirData_Status/)).toBeTruthy();
   });
 });
 
@@ -156,10 +156,10 @@ describe('an analog channel', () => {
     const one = bare(sampleProject());
     expect(real(addChannel(one, real(one).id, SIGNAL)).channels![0].source.device).toBe('SPT-L');
     const p = publishing(one, SENSE, 'ADC-1');
-    expect(channelProblem(p, real(p))).toBe('SurfaceSense_Left has 2 publishers, ADC-1 and SPT-L. Keep exactly one in Routing first.');
+    expect(channelProblem(p, real(p))).toBe('SurfaceSense_Left has 2 senders, ADC-1 and SPT-L. Keep exactly one in Routing first.');
     expect(addChannel(p, real(p).id, SIGNAL)).toBe(p);
     render(<ProjectProvider initial={p}><Analog param="ANA-SPL" /></ProjectProvider>);
-    expect(screen.getByText(/SurfaceSense_Left has 2 publishers/)).toBeTruthy();
+    expect(screen.getByText(/SurfaceSense_Left has 2 senders/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Add a channel for/ })).toBeNull();
   });
 
@@ -188,7 +188,7 @@ describe('a signal added to a message with several publishers', () => {
     const { container } = render(<MessageStep base={p} draft={draftFor(p)} edit={() => {}} problems={[]} />);
     expect(container.querySelector('.readonly')!.textContent).toBe('ADC-1 and DCU');
     const roles = within(screen.getByRole('table', { name: 'Who sends and who receives' })).getAllByRole('row').slice(1).map((r) => r.textContent);
-    expect(roles.slice(0, 3)).toEqual(['ADC-1P, publishes', 'DCUP, publishes', expect.stringMatching(/S, receiver$/)]);
+    expect(roles.slice(0, 3)).toEqual(['ADC-1P, sends', 'DCUP, sends', expect.stringMatching(/S, receiver$/)]);
     expect(screen.queryByRole('checkbox', { name: /^DCU/ })).toBeNull();
   });
 });

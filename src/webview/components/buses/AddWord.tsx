@@ -82,7 +82,7 @@ export function AddWord({ bus, rule, onNew, onAdded, onClose }: { bus: Bus; rule
           {say('signals')}
         </fieldset>
       )}</Editing>
-      {m && !publishersOf(p, m).length && <p className="warn">Nobody publishes {m.name} yet, so the word has no transmitter.</p>}
+      {m && !publishersOf(p, m).length && <p className="warn">Nobody sends {m.name} yet, so the word has no transmitter.</p>}
       {note && <p className="warn" role="status">{note}</p>}
       <div className="row">
         <Editing><button type="submit" className="btn primary">Add {rule.unit}</button></Editing>

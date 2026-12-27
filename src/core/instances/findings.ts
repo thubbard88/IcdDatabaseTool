@@ -1,5 +1,5 @@
 import { allRevisions, revisionSum } from './edit';
-import { hardwareFindings } from './hardwareChecks';
+import { hardwareFindings, scalingFindings } from './hardwareChecks';
 import { list } from '../routing';
 import { arrivesAt, permits, sentOn, wrongPortText } from './inputPorts';
 import { differsText, isMismatch, unknownSsmOnly } from '../expected/compare';
@@ -26,6 +26,8 @@ export interface InstanceFinding {
   message?: string;
   realization?: string;
   frame?: string;
+  /** ID of the description revision, where that is what to look at. */
+  description?: string;
   /** The input and what differs there, for a list of both values. */
   wire?: string;
   /** Checks says it already, of the messages and roles that are read. */
@@ -33,7 +35,7 @@ export interface InstanceFinding {
   /** Nobody can tell whether anything is wrong: Checks lists it as not assessed. */
   unassessed?: true;
 }
-type More = Pick<InstanceFinding, 'evidence' | 'devices' | 'message' | 'realization' | 'frame' | 'known' | 'wire' | 'unassessed'>;
+type More = Pick<InstanceFinding, 'evidence' | 'devices' | 'message' | 'realization' | 'frame' | 'description' | 'known' | 'wire' | 'unassessed'>;
 
 /** Why the signals of a definition are not final. */
 export const signalProblems = (d: InstanceDesign, r: DefinitionContent): string[] => r.signalIds.flatMap((id) => {
@@ -86,12 +88,12 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
     const definition = revisions.get(m.definition);
     const at: More = { message: m.id, devices: m.publisher === undefined ? [] : [m.publisher] };
     if (!definition) say('Error', 'reference', m.id, `${m.id}/definition`, `${m.id} names the definition revision ${m.definition}, which does not exist.`, at);
-    if (m.publisher === undefined) say('Error', 'publisher', m.id, m.id, m.publishersToSettle?.length ? `${name} has several publishers. Choose one, or make an instance for each.` : `${name} has no publisher.`, { ...at, known: true });
+    if (m.publisher === undefined) say('Error', 'publisher', m.id, m.id, m.publishersToSettle?.length ? `${name} has several senders. Choose one, or make an instance for each.` : `${name} has no sender.`, { ...at, known: true });
     const device = devices.get(m.publisher ?? '');
-    if (m.publisher !== undefined && !device) say('Error', 'reference', m.id, `${m.id}/publisher`, `${name} is published by ${m.publisher}, which does not exist.`, { ...at, known: true });
+    if (m.publisher !== undefined && !device) say('Error', 'reference', m.id, `${m.id}/publisher`, `${name} is sent by ${m.publisher}, which does not exist.`, { ...at, known: true });
     const pin = pinOf(m.publisher);
     const output = pin?.outputs.find((x) => x.id === m.output);
-    if (pin && !output) say('Error', 'interface', m.id, m.id, `${name} is not an output of ${pin.name} ${pin.label}.`, at);
+    if (pin && !output) say('Error', 'interface', m.id, m.id, `${name} is not sent by ${pin.name} ${pin.label}.`, at);
     if (output && output.definition !== m.definition) say('Error', 'revision', m.id, m.id, `${name} uses another definition revision than the description of its LRU.`, at);
     const sent = transmissions.get(m.id) ?? [];
     if (!sent.length) say('Warning', 'realization', m.id, m.id, `${name} is not sent on any bus.`, { ...at, known: true });
@@ -116,7 +118,7 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
     if (!own) continue;
     if (!own.typeIds.includes(device.typeId ?? '')) say('Error', 'hardware', device.id, device.id, `${own.name} ${own.label} does not run on the hardware of ${name}.`, at);
     for (const o of own.outputs) {
-      if (o.required && !published.get(device.id)?.some((m) => m.output === o.id)) say('Error', 'required output', device.id, `${device.id}/${o.id}`, `${name} does not publish ${revisions.get(o.definition)?.name ?? o.id}, which its description requires.`, at);
+      if (o.required && !published.get(device.id)?.some((m) => m.output === o.id)) say('Error', 'required output', device.id, `${device.id}/${o.id}`, `${name} does not send ${revisions.get(o.definition)?.name ?? o.id}, which its description requires.`, at);
     }
     for (const i of own.inputs) {
       const sources = heard.get(device.id)?.filter((s) => s.input === i.id) ?? [];
@@ -126,6 +128,8 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
   }
 
   for (const x of hardwareFindings(d)) say(x.level, x.rule, x.item, x.about, x.text, { devices: [x.device], ...(x.realization ? { realization: x.realization } : {}) });
+
+  for (const x of scalingFindings(d)) say(x.level, 'reference', x.revision, x.about, x.text, { description: x.revision, devices: x.devices });
 
   const look = lookupOf(d);
   // One cause is one finding, however many read the message.

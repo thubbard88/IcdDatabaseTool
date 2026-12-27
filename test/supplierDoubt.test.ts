@@ -13,7 +13,7 @@ import { oneUnit } from '../src/webview/lib/descriptions/table/paste';
 import { likelySheet, readSheet } from '../src/webview/lib/supplier/read';
 import { giver } from './instances/fixtures';
 import { large } from './largeDescriptionFixture';
-import { fuel } from './supplierFixture';
+import { fuel, takingAll } from './supplierFixture';
 
 /** Matches and values that look certain and are not: each of them put a wrong encoding into a draft, or left one out, without a word (issue 407). */
 
@@ -28,7 +28,7 @@ async function look(d: InstanceDesign, text: string, x: Partial<Decisions> = {},
   const r = d.interfaces[0].revisions.at(-1)!;
   const held = change(heldOn(project, d, r, port));
   const read = readSheet(grid, port, {}, undefined, held)!;
-  const comparison = compare(project, port, held, read.rows, { ...noDecisions(), scope: 'partial', ...x });
+  const comparison = takingAll((y) => compare(project, port, held, read.rows, y), { ...noDecisions(), scope: 'partial', ...x });
   return { read, held, comparison, draft: () => makeDraft(d, { project, revisionId: r.id, type: d.deviceTypes![0], port, held, comparison, output: held[0].output, bytes: '8', source }, giver(9000)) };
 }
 const CAN = 'Parameter ID,Signal name,CAN ID,Start bit,Length (bits),Scale,Offset,Unit,Rate (Hz)';
@@ -38,7 +38,7 @@ const p = large(2);
 const tx1 = words.deviceTypes![0].ports[0];
 const held = heldOn(p, words, words.interfaces[0].revisions[0], tx1);
 const row = (n: number, name: string, cells: Cells = {}, more: Partial<FileRow> = {}): FileRow => ({ key: `r${n}`, n, id: '', name, doc: '', read: () => ({ cells, doubts: {}, notes: [] }), ...more });
-const by = (rows: FileRow[], x: Partial<Decisions> = {}, before?: Map<string, string>, of: Held[] = held) => compare(p, tx1, of, rows, { ...noDecisions(), scope: 'partial', ...x }, before);
+const by = (rows: FileRow[], x: Partial<Decisions> = {}, before?: Map<string, string>, of: Held[] = held) => takingAll((y) => compare(p, tx1, of, rows, y, before), { ...noDecisions(), scope: 'partial', ...x });
 const at = (n: number, more: Cells = {}): Cells => ({ label: (n + 1).toString(8).padStart(3, '0'), first: '11', last: '28', scale: '0.5', rate: '20', ...more });
 
 describe('A match that is not certain', () => {

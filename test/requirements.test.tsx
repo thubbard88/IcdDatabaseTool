@@ -268,7 +268,7 @@ describe('signal requirements', () => {
     expect(within(panel).getByText('HLR-nnnn-050')).toBeTruthy();
     expect(within(panel).getByText('LLR-nnnn-BUS_Ppppp-Ff-020')).toBeTruthy();
     expect(within(panel).getAllByRole('row').length).toBe(REQUIREMENT_FORMULAS.length + 3);
-    expect(panel.textContent).toContain('<publisher> shall update <signal> at a rate of not less than <rate> Hz.');
+    expect(panel.textContent).toContain('<sender> shall update <signal> at a rate of not less than <rate> Hz.');
   });
 
   it('the page says when two requirements share an ID', () => {

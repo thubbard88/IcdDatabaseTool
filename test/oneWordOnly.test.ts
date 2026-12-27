@@ -28,6 +28,11 @@ const GONE: [word: string, found: RegExp, instead: string][] = [
   ['bus or link', /\bbus(es)? (or|and) links?\b/i, 'bus, buses'],
   ['input', /\binputs?\b/i, 'need'],
   ['interface', /\binterfaces?\b/i, 'description, of an LRU'],
+  ['publisher', /\bpublish(es|ed|er|ers|ing)?\b/i, 'sends, sender'],
+  ['listener', /\blisten(s|ed|er|ers|ing)?\b/i, 'receiver'],
+  ['subscription', /\bsubscriptions?\b/i, 'receiver'],
+  ['needed value', /\bneeded (rate|resolution|range|accuracy)\b|(Hz|the …[^.]{0,6}|finer|faster) needed\b|^Needed$/i, 'required'],
+  ['output of an LRU', /\b(no|an|this|the) outputs?\b(?! (buffer|limit|of this model|impedance|filter))|\boutputs? of (a|the|its) description\b/i, 'what an LRU sends'],
 ];
 
 /** Whole files that are not for reading on a screen, or whose words are a format. */
@@ -55,6 +60,19 @@ const SCREEN = 'The name of the screen Analysis › End to end (issue 307), whic
 
 /** Single texts: the word, the file ('' for any), the whole or a part of the text, and why it stays. */
 const KEPT: [word: string, file: string, part: string | RegExp, why: string][] = [
+  ['publisher', 'src/core/impact.ts', 'Publisher', ROLE],
+  ['output of an LRU', 'src/core/analogCode.ts', 'The output is held', ELECTRIC],
+  ['output of an LRU', 'src/core/analogEdit.ts', 'the output can drive', ELECTRIC],
+  ['output of an LRU', 'src/core/discreteEdit.ts', 'the output does', ELECTRIC],
+  ['output of an LRU', 'src/webview/components/analog/AnalogPanels.tsx', 'the output can drive', ELECTRIC],
+  ['output of an LRU', 'src/core/sampling.ts', 'so the output runs', CALCULATION],
+  ['publisher', 'src/core/simulation/gaps.ts', /publisher|publishes/, 'A text of the simulation export, a file that other programs read.'],
+  ['subscription', 'src/core/softwareCsv.ts', 'column subscription', 'The name of a column of the file.'],
+  ['output of an LRU', 'src/webview/components/DelayTable.tsx', 'at the output of a source', ELECTRIC],
+  ['input', 'src/webview/components/interfaces/PortTable.tsx', 'last-child input', ELEMENT],
+  ['publisher', 'src/webview/components/ImpactPanel.tsx', 'Publisher', ROLE],
+  ['publisher', 'src/core/routing.ts', 'Published', EVIDENCE],
+  ['subscription', 'src/core/checks/routing.ts', 'subscription', EVIDENCE],
   ['End to end', 'src/core/places.ts', 'End to end', SCREEN],
   ['End to end', 'src/webview/screens/EndToEnd.tsx', 'End to end', SCREEN],
   ['End to end', 'src/webview/components/endToEnd/Mend.tsx', 'End to end', SCREEN],
@@ -171,6 +189,8 @@ function textsOf(path: string): string[] {
       const text = n.quasis!.map((x) => x.value.cooked ?? x.value.raw).join('…');
       if (read(text)) found.push(text);
     } else if (n.type === 'JSXText' && String(n.value).trim()) found.push(String(n.value).replace(/\s+/g, ' ').trim());
+    // The word that is counted is a text, also where it is one word with a small letter.
+    if (n.type === 'CallExpression' && (n.callee as { name?: string }).name === 'plural') found.push(...(n.arguments as Node[]).flatMap((a) => (typeof a.value === 'string' ? [a.value] : [])));
     Object.values(n).forEach(visit);
   };
   visit(parsed.program);
@@ -186,7 +206,7 @@ it('uses one word for each thing', () => {
     ...titles.map((t): [string, string] => ['package.json', t]),
   ];
   const used = new Set<number>();
-  const wrong = all.flatMap(([file, text]) => GONE.filter(([, found]) => found.test(text)).flatMap(([word, , instead]) => {
+  const wrong = all.flatMap(([file, text]) => GONE.filter(([word, found]) => found.test(text)).flatMap(([word, , instead]) => {
     const at = KEPT.findIndex(([of, path, part]) => of === word && (!path || path === file) && (typeof part === 'string' ? text.includes(part) : part.test(text)));
     if (at >= 0) { used.add(at); return []; }
     return [`${file}: "${text}" says ${word}; say ${instead}`];

@@ -264,7 +264,7 @@ describe('moving an LRU without an interface', () => {
     const review = within(screen.getByRole('region', { name: 'Move to another revision of AirData_Status' }));
     expect(review.queryByText('No new findings.')).toBeNull();
     expect(review.getByText(/CAN-B: Load is .* over the 50% limit/)).toBeTruthy();
-    expect(review.getByText(/errors open after this/)).toBeTruthy();
+    expect(review.getByText(/new errors/)).toBeTruthy();
   });
   it('is not offered where an interface says which revision it is', () => {
     const s = threeAdcs();
@@ -274,7 +274,7 @@ describe('moving an LRU without an interface', () => {
     expect(screen.queryByRole('button', { name: 'Move to another revision' })).toBeNull();
     // No interface sends the newer one yet, so there is nothing to upgrade to.
     expect(screen.queryByText(/can send a newer revision/)).toBeNull();
-    expect(moveInstances(d, [s.messages[0]], to, giver(70000)).problems).toEqual(['ADC-L publishes what its description says. Upgrade its description.']);
+    expect(moveInstances(d, [s.messages[0]], to, giver(70000)).problems).toEqual(['ADC-L sends what its description says. Upgrade its description.']);
   });
   it('asks for an encoding when the revision does not have the one in use', () => {
     const s = withoutInterface(true);

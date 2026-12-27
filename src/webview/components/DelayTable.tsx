@@ -68,9 +68,9 @@ export function Definitions({ id }: { id: string }) {
         ))}
       </dl>
       <p>
-        Nominal figures assume a uniformly random phase between publisher and receiver, and a free bus. Their sum is an output of this model, not a measured average.
-        Processing inside the publisher belongs to the specified delay. Left out: sensor acquisition, processing inside the receiver and clock alignment.
-        The delay from publisher to receiver is not the age of the data since it was measured.
+        Nominal figures assume a uniformly random phase between sender and receiver, and a free bus. Their sum is an output of this model, not a measured average.
+        Processing inside the sender belongs to the specified delay. Left out: sensor acquisition, processing inside the receiver and clock alignment.
+        The delay from sender to receiver is not the age of the data since it was measured.
       </p>
     </details>
   );
@@ -125,19 +125,19 @@ export function DelayTable({ rows, showSignal = true }: { rows: ReceiverDelay[];
 }
 
 /** The equations and assumptions behind the delay and error figures. */
-export const DELAY_EQUATIONS = String.raw`End-to-end delay. It starts when the publishing LRU has a new value and ends when the receiving LRU uses it:
+export const DELAY_EQUATIONS = String.raw`End-to-end delay. It starts when the sending LRU has a new value and ends when the receiving LRU uses it:
 
 $$t_{slowest} = D + t_{access} + t_{frame} + T_r + k_{w}\,(T_f + T_r)$$
 
 $$t_{nominal} = D + t_{frame} + \tfrac{1}{2}T_r + k_{n}\max(T_f, T_r)$$
 
-$D$ is the specified delay of the signal: the longest time from the new value until its message is in the output buffer. It covers everything inside the publisher, also the wait for the next transmission.
+$D$ is the specified delay of the signal: the longest time from the new value until its message is in the output buffer. It covers everything inside the sender, also the wait for the next transmission.
 
 $t_{access}$ is the wait for other frames, zero when nothing else is sent. $t_{frame}$ is the Transmission Time, bits divided by bit rate. A serial line sends each byte as a start bit, the data bits, a parity bit if there is one, and the stop bits. That is 10 bits with 8 data bits, no parity and one stop bit, and 11 with two stop bits. So 500 bytes at 500000 bit/s take 500 × 10 / 500000 = 10 ms with one stop bit, and 11 ms with two.
 
 $T_r = 1000/f_{LRU}$ is one sample period of the receiving LRU, in ms. The last term is what its sampling method adds, with frame period $T_f = 1000/f_{frame}$ and delay coefficient $k$ in samples. Frames and readings are not in step, so a new value can just miss a reading: two values the LRU uses are $\max(T_f, T_r)$ apart on average, and up to $T_f + T_r$. The term is zero for zero-order hold.
 
-Frame rate. A value can wait one whole frame period before it is sent, so the publisher can only meet $D$ when $T_f \le D$. That is checked by itself and not added to the delay.
+Frame rate. A value can wait one whole frame period before it is sent, so the sender can only meet $D$ when $T_f \le D$. That is checked by itself and not added to the delay.
 
 Time on the bus. Where the priority of every frame on a CAN bus is known, $t_{access} + t_{frame}$ is a proven bound: one lower-priority frame already sending, plus every higher-priority frame as often as it recurs during the wait, with jitter. It holds while the bus has no errors, every node sends its most urgent frame first, and nothing is sent that is not in the project. A frame that is sent again after an error takes longer, and that is not counted. Elsewhere it is a one-pass estimate, every other frame sent once ahead of this one, and the true slowest case can be longer. An overloaded bus has no slowest case.
 
@@ -155,6 +155,6 @@ $$E = c\,b\,\Delta^{2}, \qquad b = \min\left(2\pi f S,\; (2\pi f)^{2}\,\tfrac{R}
 
 $c$ is the error factor of the method, one for the average and one for the largest error, separate from its delay coefficient $k$. Where the range is known, no error is shown as more than $R$. That is a convention, and does not prove that a method which extends a line forward cannot overshoot. A signal whose fastest change is not set has no error figure, because a guess would say nothing about it. A method that waits for a later sample is compared with the signal at the earlier time its value stands for; its age is counted as delay instead.
 
-Assumptions. Publisher and receiver clocks are not synchronised, and their relative phase is uniformly random. That is where the half-period wait comes from. The nominal bus time assumes no other frame is ahead. A synchronised schedule needs its own phase model. Processing inside the publisher belongs to $D$. Sensor acquisition, processing inside the receiver and clock alignment are not included. Each LRU has one sampling setting, taken to be the task that uses the signal.
+Assumptions. Sender and receiver clocks are not synchronised, and their relative phase is uniformly random. That is where the half-period wait comes from. The nominal bus time assumes no other frame is ahead. A synchronised schedule needs its own phase model. Processing inside the sender belongs to $D$. Sensor acquisition, processing inside the receiver and clock alignment are not included. Each LRU has one sampling setting, taken to be the task that uses the signal.
 
 Limits of the error figures. They count only what happens between samples. Rounding in the encoding, sensor noise and the time the value takes to arrive are left out, so against the signal at this moment a held value can be further off, by $S$ times that time. The average holds while the signal changes at its fastest. It is not an average over a flight, and there is no confidence level behind either figure.`;

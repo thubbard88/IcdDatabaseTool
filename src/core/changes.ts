@@ -3,7 +3,7 @@ import { KIND_WORD, listSaid, recordName } from './bindings/words';
 import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from './stored/names';
 import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptDesign, keptToShow, namesFor, readDesign, withDesign, type AnyDesign } from './stored/records';
 import { referenceProblems } from './stored/validate';
-import type { Design, Project, Revision, SymbolList } from './model/types';
+import type { Design, Project, Revision, SourceNeed, SymbolList } from './model/types';
 import { asIs, inWords, told } from './changeWords';
 import { designSum, findRevision, heads, newIdentity, nextRevision, rewindTo } from './commits';
 import { applyChanges, changeId, diff, keyOf, partsOfVariable, valueAt, type Change, type Conflict } from './diff';
@@ -71,7 +71,7 @@ export interface ChangedRow {
 const KIND: Record<Collection, string> = {
   signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'LRU', buses: 'Bus', realizations: 'Message on a bus', roles: 'Routing',
   mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type', busTypes: 'Bus type', requirementIds: 'Requirement IDs',
-  definitions: 'Message definition', interfaces: 'LRU description', subscriptions: 'Receiver', sourceNeeds: 'Sources needed', unplaced: 'Roles without a message',
+  definitions: 'Message definition', interfaces: 'LRU description', subscriptions: 'Receiver', sourceNeeds: 'Sources required', unplaced: 'Roles without a message',
 };
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;
@@ -466,8 +466,20 @@ export function everCalled(p: Project): Map<string, Set<string>> {
   return out;
 }
 
-/** The signal and the LRU of a need for sources, which its ID is made of, so that they are known when it is gone. */
-const needOf = (collection: string, id: string) => { const m = collection === 'sourceNeeds' ? /^ICD-SRC-(\w+)-(\w+)$/.exec(id) : null; return m ? { signalId: `ICD-SIG-${m[1]}`, receiver: `ICD-DEV-${m[2]}` } : undefined; };
+type OfNeed = Pick<SourceNeed, 'signalId' | 'receiver'>;
+/**
+ * The signal and the LRU of each need for sources that there is or was, by its ID, so that they are known when it is gone. The
+ * records say it: the commit that brought a need, or took it out, holds the whole of it. An ID is only read where none does.
+ */
+function needsEver(history: Revision[], ...designs: Pick<InstanceDesign, 'sourceNeeds'>[]): (id: string) => OfNeed | undefined {
+  const known = new Map<string, OfNeed>();
+  for (const h of history) for (const c of h.changes ?? []) if (c.path[0] === 'sourceNeeds' && c.path.length === 2) known.set(c.path[1], (c.after ?? c.before) as OfNeed);
+  for (const d of designs) for (const n of d.sourceNeeds ?? []) known.set(n.id, n);
+  return (id) => {
+    const m = known.has(id) ? null : /^ICD-SRC-(\w+)-(\w+)$/.exec(id);
+    return m ? { signalId: `ICD-SIG-${m[1]}`, receiver: `ICD-DEV-${m[2]}` } : known.get(id);
+  };
+}
 
 /** Revisions that touched a record, newest first. Matches its ID or key, or a name containing the text, also one it no longer has. */
 export function historyOf(p: Project, query: string): Revision[] {
@@ -478,14 +490,16 @@ export function historyOf(p: Project, query: string): Revision[] {
   const s = keptToShow(p);
   const [nameNow, nameThen] = [callerOf(designOfStored(s)), callerOf(s.committed)];
   const also = messagesBehind(designOfStored(s), s.committed);
+  const needs = needsEver(p.history, s.committed, s);
   return p.history.filter((h) => h.changes?.some((c) => {
     const [collection, id = ''] = c.path;
     const value = (c.after ?? c.before) as { name?: unknown } | undefined;
+    const need = collection === 'sourceNeeds' ? needs(id) : undefined;
     const name = nameNow(collection as Collection, id) ?? nameThen(collection as Collection, id) ?? (typeof value?.name === 'string' ? value.name : '');
-    const first = collection === 'devices' ? id : collection === 'mappings' || collection === 'connectors' ? id.slice(0, id.indexOf('|')) : collection === 'buses' || collection === 'discreteLinks' ? id : needOf(collection, id)?.receiver;
+    const first = collection === 'devices' ? id : collection === 'mappings' || collection === 'connectors' ? id.slice(0, id.indexOf('|')) : collection === 'buses' || collection === 'discreteLinks' ? id : need?.receiver;
     // A commit from before devices had IDs goes by what the device was called then.
     const own = first === undefined ? undefined : !h.format && collection !== 'buses' && Object.hasOwn(known, first) ? known[first] : first;
-    const signal = needOf(collection, id)?.signalId;
+    const signal = need?.signalId;
     return [id, name, ...(signal === undefined ? [] : [signal, nameNow('signals', signal) ?? nameThen('signals', signal) ?? '']), ...also(collection, id, value), ...(own === undefined ? [] : [own, ...(names.get(own) ?? [])])].some((x) => x.toLowerCase().includes(q));
   }));
 }

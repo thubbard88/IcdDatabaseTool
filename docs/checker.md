@@ -155,7 +155,7 @@ A project that was checked, and where nothing changed since, is not worked throu
 | The check needs more memory than Node gives it | The same. `NODE_OPTIONS=--max-old-space-size=8192` gives it more |
 | The certificate could not be verified | Name the root certificate with `--ca` |
 
-**In the workbench**, the panel **Second check** on **Baselines** says how the check stands and who goes on, and **Show the report** shows what the checker found.
+**In the workbench**, the panel **Second check** on **Baselines** says how the check stands and who acts next, and **Show the report** shows what the checker found.
 
 **When it does not run, nobody can release.** The panel then shows when the checker was last there. There is no button for emergencies. The project manager can take the check out of the release policy, which is recorded with a reason, and the release then says that it was not checked again.
 

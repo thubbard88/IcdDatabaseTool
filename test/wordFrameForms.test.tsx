@@ -67,6 +67,7 @@ function newMessage() {
 }
 function number(name: string, extra: { unit?: string; max?: string } = {}) {
   type('Name of the new signal', name);
+  type('Type', 'float');
   type('Unit, if it has one', extra.unit ?? 'kt');
   type('Minimum', '0');
   type('Maximum', extra.max ?? '512');
@@ -201,10 +202,10 @@ describe('a figure coarser than the requirement', () => {
     const p = store.project;
     const found = runChecks(p).findings.filter((f) => f.rule === 'encoding' || f.rule === 'rate');
     expect(found.map((f) => f.text).join(' ')).toMatch(/carries \[.+\] in steps of 0\.0625 kt; required is 0\.01 kt\. FCC-A receives it\./);
-    expect(found.map((f) => f.text).join(' ')).toMatch(/Sent at 50 Hz in .+, slower than the 100 Hz it needs\. FCC-A receives it\./);
+    expect(found.map((f) => f.text).join(' ')).toMatch(/Sent at 50 Hz in .+, slower than the required 100 Hz\. FCC-A receives it\./);
     // What a decision to accept rests on is as it was before the wording changed.
     expect(found.find((f) => f.rule === 'encoding')!.evidence).toMatch(/^.*The field does not hold it: it needs steps of 0\.01 kt but each count is 0\.0625 kt\.$/);
-    expect(found.find((f) => f.rule === 'rate')!.evidence).toMatch(/slower than the 100 Hz it needs\. \| 50 Hz \| 100 Hz or faster$/);
+    expect(found.find((f) => f.rule === 'rate')!.evidence).toMatch(/slower than the required 100 Hz\. \| 50 Hz \| 100 Hz or faster$/);
     // Once for each frame that is sent, never twice. 
     expect(new Set(found.map((f) => f.id)).size).toBe(found.length);
   });
@@ -262,7 +263,7 @@ describe('a Motorola frame', () => {
   const lru: DeviceType = { id: 'ICD-LRU-0001', name: 'X', partNumber: 'P', revision: 'A', ports: [{ id: 'CAN1', protocol: 'CAN', direction: 'Transmit' }] };
   function byHand(numbering: 'dbc' | 'top') {
     const row = (i: number, name: string, min: string, max: string, scale: string): FrameRow =>
-      ({ signal: { id: '', form: { ...emptyForm(), name, min, max }, values: '' }, start: String(STARTS[numbering][i]), width: String(LENGTHS[i]), raw: '', scale, offset: '' });
+      ({ signal: { id: '', form: { ...emptyForm(), type: 'float' as const, name, min, max }, values: '' }, start: String(STARTS[numbering][i]), width: String(LENGTHS[i]), raw: '', scale, offset: '' });
     const x: FrameDraft = {
       address: '0x100', rate: '50', bytes: '8', byteOrder: 'big', numbering, message: { output: '', name: 'M', subsystem: 'air', newSubsystem: '' },
       rows: [row(0, 'AA', '-1024', '1023.5', '0.5'), row(1, 'BB', '0', '65535', '1'), row(2, 'CC', '-2048', '2047', '1'), row(3, 'DD', '-512', '511', '1')],

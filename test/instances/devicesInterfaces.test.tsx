@@ -120,7 +120,7 @@ describe('one installed LRU', () => {
     set('Source for Configuration', s.sources[0]);
     press('Use this source');
     expect(mine()).toEqual([[s.sources[0], s.inputs[0]]]);
-    press('Take CFG-1.Aircraft_Configuration off');
+    press('Remove source CFG-1.Aircraft_Configuration');
     expect(mine()).toEqual([]);
   });
   it('shows on which bus a source arrives', () => {
@@ -220,7 +220,7 @@ describe('an upgrade', () => {
     const { d } = next(s, (c) => ({ ...c, outputs: c.outputs.map((o) => ({ ...o, configurable: [] })) }));
     review(done(setValue(d, s.d.realizations[2].frames[0].id, 'address', { address: '0x190' })));
     const bar = () => screen.getByRole('button', { name: /^Upgrade \d LRUs$/ }).closest<HTMLElement>('.as-bar')!;
-    expect(within(bar()).getByText('1 error open after this')).toBeTruthy();
+    expect(within(bar()).getByText('1 new error')).toBeTruthy();
     expect(within(bar()).getByRole('button', { name: 'Cancel' })).toBeTruthy();
     // It comes after everything it could hide, and in the review itself, so that it leaves with it.
     expect(bar().nextElementSibling).toBeNull();
@@ -234,9 +234,9 @@ describe('an upgrade', () => {
     review(done(editDefinition(d, definition, (c) => { c.encodings[0].frames[0].rateHz = 3000; return c; }, s.newId)));
     expect(screen.queryByText('No new findings.')).toBeNull();
     for (const bus of ['CAN-A', 'CAN-B', 'CAN-C']) expect(screen.getByText(new RegExp(`${bus}: Load is .* over the 50% limit`))).toBeTruthy();
-    expect(screen.getByText(/errors open after this/)).toBeTruthy();
+    expect(screen.getByText(/new errors/)).toBeTruthy();
     press('Upgrade 3 LRUs');
-    press('Upgrade LRUs to 1.2');
+    press('Move LRUs to 1.2');
     press('Select all');
     const settled = within(screen.getByRole('heading', { name: 'Settled by this' }).parentElement!);
     expect(settled.getAllByText(/Load is .* over the 50% limit/)).toHaveLength(3);
@@ -379,13 +379,13 @@ describe('interfaces', () => {
     press('Add a description');
     press('Start with what it sends and needs');
     press('Make description');
-    expect(screen.getByRole('alert').textContent).toMatch(/name.*hardware/s);
+    expect(screen.getByRole('alert').textContent).toMatch(/name.*LRU types/s);
     const form = screen.getByRole('form', { name: 'New description' });
     fireEvent.change(within(form).getByLabelText('Name'), { target: { value: 'ADC, small' } });
     tick('ADC-500', form);
-    press('Add output');
-    set('Message of output 1', s.definition);
-    const output = screen.getByRole('group', { name: 'Output 1' });
+    press('Add a message to send');
+    set('Message 1 that it sends', s.definition);
+    const output = screen.getByRole('group', { name: 'Sent message 1' });
     tick(/CAN1/, output);
     tick('Rate and jitter', output);
     press('Add a need');
@@ -400,7 +400,7 @@ describe('interfaces', () => {
       inputs: [{ name: 'Configuration', accepts: [s.configuration], required: true, ports: ['CAN1'] }],
     });
     expect(made.outputs[0].id).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Outputs of 1.0' })).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Messages that 1.0 sends' })).toBeTruthy();
   });
   it('are edited with a preview of what it reaches, as one edit', () => {
     const s = threeAdcs({ released: false });
@@ -409,7 +409,9 @@ describe('interfaces', () => {
     press('Edit 1.2');
     tick('Rate and jitter');
     press('Preview changes');
-    expect(screen.getByText('This changes 3 installations, 3 messages on a bus and 6 subscriptions.')).toBeTruthy();
+    // Nothing that is sent differs, so no message is listed and none is counted (review point 10).
+    expect(screen.getByText('3 LRUs use this revision. No frame, bus load or source changes.')).toBeTruthy();
+    expect(screen.queryByRole('table', { name: 'What changes' })).toBeNull();
     expect(runs).toBe(0);
     press('Change all 3');
     expect(runs).toBe(1);

@@ -85,7 +85,7 @@ describe('the properties of a signal', () => {
   it('choose no place, encoding or receiver where there are several', () => {
     open(twoPublishers());
     pick(CAS);
-    expect(shown().getByText(/places and 2 publishers\. Choose one/)).toBeTruthy();
+    expect(shown().getByText(/places and 2 senders\. Choose one/)).toBeTruthy();
     expect(shown().queryByRole('heading', { name: /^Encoding on/ })).toBeNull();
     expect(shown().queryByRole('heading', { name: 'Delay to each receiver' })).toBeNull();
     expect(shown().queryAllByRole('button', { pressed: true })).toHaveLength(0);

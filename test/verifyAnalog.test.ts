@@ -64,8 +64,8 @@ describe('an accuracy that rests on a figure that is not a datasheet limit', () 
     expect([errorBudget(channel, channel.receivers[0], signal).result, state(), row().verdict]).toEqual(['pass', 'holds', 'meets']);
     channel.receivers[0].errors!.gain!.basis = basis;
     expect([errorBudget(channel, channel.receivers[0], signal).result, state(), row().verdict]).toEqual(['estimate', 'open', 'unknown']);
-    expect(row().text).toMatch(/by estimate, which is not proven/);
-    expect(analogChecks(p).unassessed.map((x) => x.text).join(' ')).toContain(`within the accuracy by estimate, not proven: gain of ${channel.receivers[0].device} (${basis})`);
+    expect(row().text).toMatch(/by estimate only/);
+    expect(analogChecks(p).unassessed.map((x) => x.text).join(' ')).toContain(`within the accuracy by estimate only: gain of ${channel.receivers[0].device} (${basis})`);
     // Over is over, whatever it rests on.
     signal.accuracy = 0.001;
     expect(state()).toBe('fails');

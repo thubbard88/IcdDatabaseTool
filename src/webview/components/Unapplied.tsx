@@ -1,4 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { focusTitle } from '../lib/content';
 import { guideAt } from '../lib/guided/session';
 import { answer, inPanel, opened, useQuestion } from '../lib/openEdits';
 import { useRoute } from '../lib/router';
@@ -45,7 +46,8 @@ function Question({ names }: { names: string[] }) {
     const back = document.activeElement as HTMLElement | null;
     box.current?.showModal?.();
     keep.current?.focus();
-    return () => { if (back?.isConnected) back.focus(); };
+    // Where what asked is gone, the title of the page takes the focus, once the page is drawn.
+    return () => { if (back?.isConnected) back.focus(); setTimeout(focusTitle); };
   }, []);
   return (
     <dialog

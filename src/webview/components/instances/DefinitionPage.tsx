@@ -250,7 +250,7 @@ function Installations({ project, d, revision, installed, selected, open, onInst
                 <tr key={`${m.id} ${at?.f?.id ?? at?.r.id ?? ''}`} className={m.id === selected ? 'selected' : undefined}>
                   {i === 0 && (
                     <th scope="row" rowSpan={rows}>
-                      {m.publisher ? <Go to="devices" param={nameOf(d, m)}>{nameOf(d, m)}</Go> : <span className="error">{m.publishersToSettle?.length ? 'Several publishers' : 'No publisher'}</span>}
+                      {m.publisher ? <Go to="devices" param={nameOf(d, m)}>{nameOf(d, m)}</Go> : <span className="error">{m.publishersToSettle?.length ? 'Several senders' : 'No sender'}</span>}
                       <div><span className="mono muted">{m.id}</span></div>
                       {onInstance && <button type="button" className="btn" title="Its receivers, frames and software" onClick={() => onInstance(m.id)}>Show below<span className="sr-only">: {nameOf(d, m)}</span></button>}
                     </th>

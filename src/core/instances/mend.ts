@@ -51,7 +51,7 @@ export function withoutDescription(given: InstanceDesign, before: InstanceDesign
   });
   const clear = new Set([...outputs, ...inputs].map((x) => x.id).filter((id) => !was.some((x) => x.has(id))));
   if (!clear.size) return d;
-  for (const m of outputs) if (clear.has(m.id)) notes.push({ kind: 'output gone', device: m.publisher!, record: m.id, text: `${m.id} stays, but not as an output of a description, because ${m.publisher!} has none any more.` });
+  for (const m of outputs) if (clear.has(m.id)) notes.push({ kind: 'output gone', device: m.publisher!, record: m.id, text: `${m.id} stays, but no description says that it is sent, because ${m.publisher!} has none any more.` });
   for (const s of inputs) if (clear.has(s.id)) notes.push({ kind: 'input gone', device: s.device, record: s.id, text: `${s.id} stays, without the need it was for, because ${s.device} has no description any more.` });
   return {
     ...d,

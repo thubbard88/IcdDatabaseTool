@@ -25,7 +25,7 @@ import { fromFiles, toFiles } from './present';
 
 /** Issue #110: a number that cannot be right gives no figure and no pass, and is named. */
 
-const PROVEN = 'Every signal with an end-to-end limit is proven to arrive in time';
+const PROVEN = 'Every signal with an end-to-end limit arrives in time, and not by estimate only';
 const OFTEN = 'Every frame is sent often enough for the specified delay of its signals';
 const alone = (change: Partial<Frame> = {}): Project => {
   const p = fixture();

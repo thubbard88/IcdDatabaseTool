@@ -51,7 +51,7 @@ export function MoveReview({ view, definition, to, onDone, onCancel }: {
     // A message that no LRU sends has no changes to tell of, and may need a choice all the same.
     for (const { id } of messages.filter((m) => m.publisher === undefined)) {
       const records = new Set(design.realizations.filter((r) => r.messageId === id).flatMap((r) => [`encoding:${r.id}`, ...r.frames.map((f) => f.id)]));
-      parts.push({ id, name: id, changes: [], misfits: [], lost: done.notes.filter((n) => n.kind === 'value lost' && records.has(n.record)), choices: done.choices.filter((c) => records.has(c.key)) });
+      parts.push({ id, name: id, changes: [], misfits: [], ends: [], lost: done.notes.filter((n) => n.kind === 'value lost' && records.has(n.record)), choices: done.choices.filter((c) => records.has(c.key)) });
     }
     return { ...done, parts, behind: receiversBehind(done.design, done.design.messages.filter((m) => messageOf(design, m.id)?.definition !== m.definition)), project: projectWith(project, done.design) };
   }, [design, project, key, target, picks]);

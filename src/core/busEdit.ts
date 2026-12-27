@@ -21,13 +21,14 @@ export function busNameProblem(p: Project, name: string): string | undefined {
   const bad = nameTextProblem(n, 'buses');
   if (bad) return bad;
   if (p.buses.some((b) => b.name.toLowerCase() === n.toLowerCase())) return `A bus named ${p.buses.find((b) => b.name.toLowerCase() === n.toLowerCase())!.name} already exists.`;
-  return undefined;
+  const lru = p.devices.find((d) => d.id.toLowerCase() === n.toLowerCase());
+  return lru && `An LRU is named ${lru.id}. Give the bus another name, so that a text that names one of them is clear.`;
 }
 
 /** A free name such as CAN-B, following the names already in use. */
 export function suggestBusName(p: Project, protocol: string): string {
   const prefix = valueOf(defaultsOf(protocol))?.prefix ?? 'BUS-';
-  const taken = new Set(p.buses.map((b) => b.name.toLowerCase()));
+  const taken = new Set([...p.buses.map((b) => b.name), ...p.devices.map((d) => d.id)].map((x) => x.toLowerCase()));
   for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') if (!taken.has((prefix + letter).toLowerCase())) return prefix + letter;
   for (let n = 1; ; n++) if (!taken.has(`${prefix}${n}`.toLowerCase())) return `${prefix}${n}`;
 }

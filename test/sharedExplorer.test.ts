@@ -95,7 +95,7 @@ describe('Find Object', () => {
   });
 
   it('tells three messages of one name apart by their publisher', () => {
-    expect(index.search('AirData_Status ADC-C').shown.filter((e) => e.kind === 'Message').map((e) => [e.id, e.parent])).toEqual([['ICD-MSG-0202', 'Air data · published by ADC-C']]);
+    expect(index.search('AirData_Status ADC-C').shown.filter((e) => e.kind === 'Message').map((e) => [e.id, e.parent])).toEqual([['ICD-MSG-0202', 'Air data · sent by ADC-C']]);
     expect(of('Frame').map((e) => e.parent)).toEqual(['CAN-A › ADC-L.AirData_Status', 'CAN-B › ADC-C.AirData_Status', 'CAN-C › ADC-R.AirData_Status']);
   });
 

@@ -374,7 +374,7 @@ function worked(d: InstanceDesign, x: Sharing): Worked {
       : signals && signals.size > 1 ? 'A scaling can be shared only for one signal, and these carry different ones.'
         : part && !shared!.has(field) && staysBare(g.kind, field) ? 'The description does not say it for this one.' : undefined;
     const canStay = !part && !(g.kind !== 'discrete' && NEEDED.has(field));
-    const row: ShareRow = { key, ...(mode === undefined ? {} : { mode }), field, label, equal, canStay, cells: at.map((id) => { const { value } = cells.get(id)!; return { device: id, name: name(id), value, text: valueText(g.kind, field, value, names), ...(isMeasured(value) ? { measured: true as const } : {}) }; }) };
+    const row: ShareRow = { key, ...(mode === undefined ? {} : { mode }), field, label, equal, canStay, cells: at.map((id) => { const { value } = cells.get(id)!; return { device: id, name: name(id), value, text: valueText(g.kind, field, value, names, all.get(id)!.get('quantity')?.value), ...(isMeasured(value) ? { measured: true as const } : {}) }; }) };
     if (g.kind === 'discrete' && field === 'Max latency') row.ofWiring = true;
     if (first?.among && !part) row.among = first.among;
     if (!equal && g.kind === 'discrete' && sameAmount(field, [...cells.values()].map((c) => c.value))) row.sameAmount = true;
@@ -401,7 +401,7 @@ function worked(d: InstanceDesign, x: Sharing): Worked {
     // Left out of the description, a contact, a state or a scaling is with each LRU as before.
     if (!part && stated(value) === undefined && isPin(g.kind, field)) { row.each = {}; done.each = { reason: '' }; return row; }
     done.value = value;
-    row.shared = { value, text: valueText(g.kind, field, value, names) };
+    row.shared = { value, text: valueText(g.kind, field, value, names, shared ? shared.get('quantity') : at.map((id) => all.get(id)!.get('quantity')?.value).reduce((a, b) => (a === b ? a : undefined))) };
     const waits: string[] = [];
     for (const c of row.cells) {
       if (fits(cells.get(c.device), value)) continue;

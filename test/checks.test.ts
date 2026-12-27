@@ -38,7 +38,7 @@ describe('sample project', () => {
   it('Crew_Alerts has no subscriber', () => {
     const f = find(report, 'Crew_Alerts');
     expect(f).toHaveLength(1);
-    expect(f[0]).toMatchObject({ level: 'Warning', where: 'routing', text: 'Published on ETH-AV1 but no LRU is a receiver of it.' });
+    expect(f[0]).toMatchObject({ level: 'Warning', where: 'routing', text: 'Sent on ETH-AV1 but no LRU is a receiver of it.' });
   });
   it('RS422-M1 has only one LRU', () => {
     expect(find(report, 'RS422-M1')[0]).toMatchObject({ level: 'Warning', where: 'buses', devices: ['DCU'], text: 'Only one LRU is attached. A link needs at least two.' });
@@ -59,7 +59,7 @@ describe('sample project', () => {
       'Signal names and IDs are unique',
       'No signal has a minimum above its maximum',
       'No message holds a retired signal',
-      'Every message has exactly one publisher',
+      'Every message has exactly one sender',
       'No fields overlap in any frame or word',
       'Every frame and field fits its payload',
       'Every field assessed holds its signal’s full range and resolution',
@@ -68,7 +68,7 @@ describe('sample project', () => {
       'Every frame is sent often enough for the specified delay of its signals',
       'Every analog link has one channel for each signal and no frames',
       'Every signal on an analog link is a number',
-      'Every analog channel joins the publisher to receivers on its link',
+      'Every analog channel joins the sender to receivers on its link',
       'The ends of every analog channel are wired the same way',
       'Every analog scaling covers its signal’s range',
       'Every analog signal fits the range of each end',
@@ -110,13 +110,13 @@ describe('failing rules', () => {
   });
   it('message with no publisher', () => {
     const r = mod((p) => { p.roles['ICD-MSG-0150'] = {}; });
-    expect(r.passing).not.toContain('Every message has exactly one publisher');
-    expect(r.findings.some((f) => f.item === 'FCC_ModeCmd' && f.text === 'No LRU publishes this message.')).toBe(true);
+    expect(r.passing).not.toContain('Every message has exactly one sender');
+    expect(r.findings.some((f) => f.item === 'FCC_ModeCmd' && f.text === 'No LRU sends this message.')).toBe(true);
   });
   it('message with two publishers', () => {
     const r = mod((p) => { p.roles['ICD-MSG-0143']['FCC-A'] = 'P'; });
-    expect(r.passing).not.toContain('Every message has exactly one publisher');
-    expect(r.findings.find((f) => f.item === 'AirData_Rates')!.text).toBe('2 LRUs publish this message. It needs exactly one.');
+    expect(r.passing).not.toContain('Every message has exactly one sender');
+    expect(r.findings.find((f) => f.item === 'AirData_Rates')!.text).toBe('2 LRUs send this message. It needs exactly one.');
   });
   it('overlapping layout fields', () => {
     const r = mod((p) => { p.realizations[0].frames[0].layout!.fields[1].start = 10; });
