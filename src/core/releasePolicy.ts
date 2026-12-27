@@ -1,4 +1,5 @@
 import { checksum } from './sha256';
+import { LIMITS, visible } from './stored/limits';
 
 /**
  * What blocks a release: the record of a project, how it is read, and what is
@@ -129,7 +130,7 @@ function readRecheck(v: unknown): Recheck | null {
   if (v === null) return null;
   if (!isRecord(v)) return mustBe('recheck', 'null or a record');
   const { version, sha256 } = fields(v, ['version', 'sha256']);
-  if (typeof version !== 'string' || !version) return mustBe('version', 'the version of the checker');
+  if (typeof version !== 'string' || version.length > LIMITS.name || !visible(version)) return mustBe('version', 'the version of the checker');
   if (typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(sha256)) return mustBe('sha256', 'a SHA-256 in lower-case hex');
   return { version, sha256 };
 }
