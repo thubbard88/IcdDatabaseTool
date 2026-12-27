@@ -1,0 +1,37 @@
+VERSION "Talon Turbines TT-650 engine control CAN, made-up example data"
+
+NS_ :
+	CM_
+	BA_DEF_
+	BA_
+	VAL_
+
+BS_:
+
+BU_: ECU_L ECU_R EIS_1 FCC_A FCC_B
+
+BO_ 257 ENG_L_DATA: 8 ECU_L
+ SG_ Torque : 0|16@1+ (0.01,0) [0|150] "%" EIS_1,FCC_A,FCC_B
+ SG_ Prop_Speed : 16|16@1+ (0.1,0) [0|2500] "rpm" EIS_1,FCC_A,FCC_B
+ SG_ ITT : 32|12@1+ (0.5,0) [0|1100] "degC" EIS_1
+ SG_ Fuel_Flow : 44|12@1+ (0.5,0) [0|1500] "lb/h" EIS_1
+ SG_ Oil_Pressure : 56|8@1+ (1,0) [0|200] "psi" EIS_1
+
+BO_ 258 ENG_R_DATA: 8 ECU_R
+ SG_ Torque : 0|16@1+ (0.01,0) [0|150] "%" EIS_1,FCC_A,FCC_B
+ SG_ Prop_Speed : 16|16@1+ (0.1,0) [0|2500] "rpm" EIS_1,FCC_A,FCC_B
+ SG_ ITT : 32|12@1+ (0.5,0) [0|1100] "degC" EIS_1
+ SG_ Fuel_Flow : 44|12@1+ (0.5,0) [0|1500] "lb/h" EIS_1
+ SG_ Oil_Pressure : 56|8@1+ (1,0) [0|200] "psi" EIS_1
+
+BO_ 1024 EIS_ALIVE: 1 EIS_1
+ SG_ Alive_Count : 0|4@1+ (1,0) [0|15] "" Vector__XXX
+
+CM_ BU_ ECU_L "Engine control unit, left";
+CM_ BU_ ECU_R "Engine control unit, right";
+CM_ BU_ EIS_1 "Engine indication display";
+BA_DEF_ BO_ "GenMsgCycleTime" INT 0 65535;
+BA_DEF_DEF_ "GenMsgCycleTime" 0;
+BA_ "GenMsgCycleTime" BO_ 257 50;
+BA_ "GenMsgCycleTime" BO_ 258 50;
+BA_ "GenMsgCycleTime" BO_ 1024 1000;

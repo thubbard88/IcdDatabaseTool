@@ -11,10 +11,10 @@ Two rules hold throughout:
 
 Files to look at:
 
-- [icd-example.xlsx](examples/icd-example.xlsx): the example project, with several buses.
-- [icd-template.xlsx](examples/icd-template.xlsx): every sheet and column of version 1, empty, and a sheet that explains them. The import has a button that saves it.
-- [icd-redundant-example.xlsx](examples/icd-redundant-example.xlsx): the example with [redundant LRUs](redundant-lrus.md), with message definitions and interfaces. It is a file of version 2.
-- [legacy.xlsx](../test/fixtures/sheets/legacy.xlsx): an older workbook of the kind people keep, with most of the mistakes described below. All of it is invented.
+- [icd-example.xlsx](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/examples/icd-example.xlsx): the example project, with several buses.
+- [icd-template.xlsx](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/examples/icd-template.xlsx): every sheet and column of version 1, empty, and a sheet that explains them. The import has a button that saves it.
+- [icd-redundant-example.xlsx](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/examples/icd-redundant-example.xlsx): the example with [redundant LRUs](redundant-lrus.md), with message definitions and interfaces. It is a file of version 2.
+- [legacy.xlsx](https://github.com/thubbard88/IcdDatabaseTool/blob/main/test/fixtures/sheets/legacy.xlsx): an older workbook of the kind people keep, with most of the mistakes described below. All of it is invented.
 
 ## The format
 

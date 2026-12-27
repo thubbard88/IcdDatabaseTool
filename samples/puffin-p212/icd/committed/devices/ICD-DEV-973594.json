@@ -1,0 +1,38 @@
+{
+  "place": 12,
+  "device": {
+    "id": "ICD-DEV-973594",
+    "name": "LGCU-1",
+    "title": "Landing gear control unit",
+    "subsystemId": "landing-gear",
+    "diagram": {
+      "x": 160,
+      "y": 2916
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "SER-TX1",
+        "bus": "ICD-BUS-420017",
+        "portId": "SER-TX1"
+      },
+      {
+        "id": "P2",
+        "name": "DISC OUT",
+        "bus": "ICD-BUS-204140"
+      },
+      {
+        "id": "P3",
+        "name": "DISC OUT 2",
+        "bus": "ICD-BUS-804745"
+      },
+      {
+        "id": "P4",
+        "name": "DISC OUT 3",
+        "bus": "ICD-BUS-670549"
+      }
+    ],
+    "code": "LGCU-1",
+    "typeId": "ICD-LRU-993822"
+  }
+}

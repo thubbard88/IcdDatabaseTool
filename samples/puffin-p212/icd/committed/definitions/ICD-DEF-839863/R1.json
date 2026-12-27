@@ -1,0 +1,66 @@
+{
+  "place": 12,
+  "order": 1,
+  "of": "ICD-DEF-839863",
+  "revision": {
+    "id": "ICD-DEF-839863-R1",
+    "name": "LGCU_STATUS",
+    "label": "1",
+    "state": "working",
+    "subsystemId": "landing-gear",
+    "signalIds": [
+      "ICD-SIG-884074"
+    ],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-839863-E523598",
+        "frames": [
+          {
+            "id": "ICD-DEF-839863-E523598-F1",
+            "signalIds": [
+              "ICD-SIG-884074"
+            ],
+            "address": "0x10",
+            "rateHz": 10,
+            "payloadBytes": 2,
+            "layout": {
+              "unit": "bit",
+              "total": 16,
+              "perRow": 8,
+              "major": 8,
+              "reversed": true,
+              "origin": 0,
+              "colLeft": "bit 7",
+              "colRight": "bit 0",
+              "tickNote": "One row per byte, thin lines between bits.",
+              "fields": [
+                {
+                  "tag": "WS",
+                  "name": "[Wheel Speed]",
+                  "start": 0,
+                  "len": 9,
+                  "color": "#6cb0ff",
+                  "signalId": "ICD-SIG-884074",
+                  "detail": "bits 0–8 · unsigned · 0.5 kt/LSB · offset 0 kt",
+                  "code": {
+                    "name": "wheel_speed",
+                    "unit": "kt",
+                    "value": "float",
+                    "raw": "u16",
+                    "scale": 0.5
+                  }
+                }
+              ],
+              "bitNumbering": "lsb0",
+              "byteOrder": "little"
+            },
+            "code": {
+              "bytes": 2
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

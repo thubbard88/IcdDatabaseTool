@@ -18,6 +18,8 @@ import { PostgresRepository } from '../storage/postgresRepository';
 import type { ProjectRepository } from '../storage/repository';
 import { askForDatabase, connectTo, databaseLocation, type Questions, type Surroundings } from './database';
 import { dataFolder } from './dataFolder';
+import { copySample, earlierCopy, SAMPLE } from './sample';
+import { isHelpPage, type HelpPage } from '../webview/lib/help';
 import { Find, type Shown } from './find';
 import { pick } from './picker';
 import type { Place } from '../webview/lib/objectIndex';
@@ -226,6 +228,16 @@ export function activate(context: vscode.ExtensionContext): void {
     set: (text) => void context.workspaceState.update(SIGNAL_DRAFT, text),
   }, keptEdits, new LastPlaces(context.workspaceState), pictures);
 
+  /** A how-to page of the package, as Markdown is shown: its links and pictures are beside it. */
+  const openHelp = async (page: HelpPage) => {
+    try {
+      // Beside the workbench, so that a step can be read where it is done.
+      await vscode.commands.executeCommand(panel ? 'markdown.showPreviewToSide' : 'markdown.showPreview', vscode.Uri.joinPath(context.extensionUri, 'docs', 'help', page));
+    } catch (e) {
+      complain(e);
+    }
+  };
+
   const open = (screen?: string, param?: string, target?: Record<string, string>, keepFocus = false) => {
     const route = typeof screen === 'string' ? { screen, param, target } : undefined;
     if (panel) {
@@ -281,6 +293,10 @@ export function activate(context: vscode.ExtensionContext): void {
           if (answer) send(answer);
         } else if (message.type === 'chooseFolder') {
           await vscode.commands.executeCommand('icdWorkbench.chooseDataFolder');
+        } else if (message.type === 'openSample') {
+          await vscode.commands.executeCommand('icdWorkbench.openSample');
+        } else if (message.type === 'help') {
+          if (isHelpPage(message.page)) await openHelp(message.page);
         } else if (message.type === 'exportFolder') {
           const picked = await vscode.window.showOpenDialog({
             canSelectFiles: false, canSelectFolders: true, canSelectMany: false, defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir()),
@@ -352,12 +368,13 @@ export function activate(context: vscode.ExtensionContext): void {
     void vscode.window.showWarningMessage(noLinks(`ICD Workbench: still using ${host.location ? labelOf(host.location) : 'no folder'}, although the setting now names ${named ? labelOf(named) : 'no folder'}.`));
   });
 
-  const moveTo = async (at: Location) => {
-    if (!(await places.moveTo(at))) return;
+  const moveTo = async (at: Location): Promise<boolean> => {
+    if (!(await places.moveTo(at))) return false;
     latest = undefined;
     sidebar.refresh();
     // Show the result: open the workbench, or bring it forward if it is already open.
     open();
+    return true;
   };
 
   const pickFolder = async (openLabel: string, title: string): Promise<Location | undefined> => {
@@ -367,6 +384,34 @@ export function activate(context: vscode.ExtensionContext): void {
       openLabel, title,
     });
     return picked?.[0] && { kind: 'folder', path: picked[0].fsPath };
+  };
+
+  /** A copy of the sample aircraft in a folder of the user's choice, opened as any data folder is. */
+  const openSample = async () => {
+    const picked = await vscode.window.showOpenDialog({
+      canSelectFiles: false, canSelectFolders: true, canSelectMany: false,
+      defaultUri: vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir()),
+      openLabel: 'Put the Sample Here', title: 'Folder for the sample aircraft',
+    });
+    const parent = picked?.[0]?.fsPath;
+    if (!parent) return;
+    let folder = await earlierCopy(parent);
+    if (folder) {
+      const choice = await vscode.window.showInformationMessage(noLinks(`There is already a sample in ${folder}.`), { modal: true }, 'Open It', 'Make a New Copy');
+      if (!choice) return;
+      if (choice === 'Make a New Copy') folder = undefined;
+    }
+    try {
+      folder ??= await copySample(path.join(context.extensionPath, 'samples', SAMPLE), parent);
+    } catch (e) {
+      throw new Error(`The sample could not be put in ${parent}. Choose a folder that you can write in. ${(e as Error).message}`);
+    }
+    if (!(await moveTo({ kind: 'folder', path: path.join(folder, 'icd') }))) {
+      void vscode.window.showInformationMessage(noLinks(`ICD Workbench: the sample is in ${folder}. It was not opened.`));
+      return;
+    }
+    void vscode.commands.executeCommand('setContext', 'icdWorkbench.sampleOpened', true);
+    void vscode.window.showInformationMessage(noLinks(`ICD Workbench: the sample aircraft is open, in the folder "${path.basename(folder)}" of ${path.dirname(folder)}. The files of its suppliers are in "supplier" there.`));
   };
 
   const find = new Find({
@@ -405,7 +450,20 @@ export function activate(context: vscode.ExtensionContext): void {
     status,
     tree,
     vscode.commands.registerCommand('icdWorkbench.refresh', () => { latest = undefined; sidebar.refresh(); if (panel) void host.refresh(); }),
-    vscode.commands.registerCommand('icdWorkbench.open', open),
+    vscode.commands.registerCommand('icdWorkbench.open', (screen?: string, param?: string, target?: Record<string, string>) => {
+      // A step of the walkthrough is done once its screen, or the part of one that it names, was asked for.
+      if (typeof screen === 'string') void vscode.commands.executeCommand('setContext', `icdWorkbench.opened.${target?.show ?? screen}`, true);
+      // A link gives null where nothing is named.
+      open(screen, param ?? undefined, target);
+    }),
+    vscode.commands.registerCommand('icdWorkbench.openSample', async () => {
+      try {
+        await openSample();
+      } catch (e) {
+        complain(e);
+      }
+    }),
+    vscode.commands.registerCommand('icdWorkbench.help', (page?: unknown) => openHelp(isHelpPage(page) ? page : 'start.md')),
     vscode.commands.registerCommand(TAKE_OVER, takeOver),
     // What an item in the side bar runs: show its record, then select the item, open it and keep the focus in the tree.
     vscode.commands.registerCommand('icdWorkbench.openItem', async (id: string, screen: string, param?: string, target?: Record<string, string>) => {

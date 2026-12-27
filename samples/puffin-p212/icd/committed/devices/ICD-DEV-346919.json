@@ -1,0 +1,34 @@
+{
+  "place": 2,
+  "device": {
+    "id": "ICD-DEV-346919",
+    "name": "ADU-R",
+    "title": "Air data unit, right",
+    "subsystemId": "air-data",
+    "diagram": {
+      "x": 160,
+      "y": 868
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "A429-TX1",
+        "bus": "ICD-BUS-970554",
+        "portId": "A429-TX1"
+      },
+      {
+        "id": "P2",
+        "name": "CAN1",
+        "bus": "ICD-BUS-983653",
+        "portId": "CAN1"
+      }
+    ],
+    "code": "ADU-R",
+    "interfaceRevision": "ICD-IFC-671311-R1",
+    "redundancy": {
+      "channel": "R",
+      "group": "ADU"
+    },
+    "typeId": "ICD-LRU-474765"
+  }
+}

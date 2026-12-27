@@ -1,0 +1,69 @@
+{
+  "place": 11,
+  "order": 1,
+  "of": "ICD-DEF-111567",
+  "revision": {
+    "id": "ICD-DEF-111567-R1",
+    "name": "EIS_ALIVE",
+    "label": "1",
+    "state": "working",
+    "subsystemId": "propulsion",
+    "signalIds": [
+      "ICD-SIG-844504"
+    ],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-111567-E683969",
+        "frames": [
+          {
+            "id": "ICD-DEF-111567-E683969-F1",
+            "signalIds": [
+              "ICD-SIG-844504"
+            ],
+            "address": "0x400",
+            "rateHz": 1,
+            "payloadBytes": 1,
+            "layout": {
+              "unit": "bit",
+              "total": 8,
+              "perRow": 8,
+              "major": 8,
+              "reversed": true,
+              "origin": 0,
+              "colLeft": "bit 7",
+              "colRight": "bit 0",
+              "tickNote": "One row per byte, thin lines between bits.",
+              "fields": [
+                {
+                  "tag": "AC",
+                  "name": "[Alive_Count]",
+                  "start": 0,
+                  "len": 4,
+                  "color": "#6cb0ff",
+                  "signalId": "ICD-SIG-844504",
+                  "detail": "bits 0–3 · unsigned · 1/LSB · offset 0",
+                  "code": {
+                    "name": "Alive_Count",
+                    "value": "u8",
+                    "raw": "u8"
+                  }
+                }
+              ],
+              "bitNumbering": "lsb0",
+              "byteOrder": "little"
+            },
+            "code": {
+              "bytes": 1
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:20:51.551Z",
+    "content": "ea948848d906"
+  }
+}

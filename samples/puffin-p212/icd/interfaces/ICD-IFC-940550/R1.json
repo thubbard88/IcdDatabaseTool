@@ -1,0 +1,105 @@
+{
+  "place": 2,
+  "order": 1,
+  "of": "ICD-IFC-940550",
+  "revision": {
+    "id": "ICD-IFC-940550-R1",
+    "name": "FCC-12 Flight Control Computer",
+    "label": "1.0",
+    "state": "working",
+    "typeIds": [
+      "ICD-LRU-131522"
+    ],
+    "inputs": [
+      {
+        "id": "ICD-IFC-940550-I1",
+        "name": "Air data 1",
+        "ports": [
+          "A429-RX1"
+        ],
+        "accepts": [
+          "ICD-DEF-377397-R1",
+          "ICD-DEF-377397-R2"
+        ],
+        "required": true
+      },
+      {
+        "id": "ICD-IFC-940550-I2",
+        "name": "Air data 2",
+        "ports": [
+          "A429-RX2"
+        ],
+        "accepts": [
+          "ICD-DEF-377397-R1",
+          "ICD-DEF-377397-R2"
+        ],
+        "required": true
+      },
+      {
+        "id": "ICD-IFC-940550-I3",
+        "name": "Attitude",
+        "ports": [
+          "A429-RX3"
+        ],
+        "accepts": [
+          "ICD-DEF-750978-R1"
+        ],
+        "required": true
+      },
+      {
+        "id": "ICD-IFC-940550-I4",
+        "name": "Engine right",
+        "ports": [
+          "CAN1"
+        ],
+        "accepts": [
+          "ICD-DEF-539625-R1"
+        ],
+        "required": true
+      },
+      {
+        "id": "ICD-IFC-940550-I5",
+        "name": "Engine left",
+        "ports": [
+          "CAN1"
+        ],
+        "accepts": [
+          "ICD-DEF-133916-R1"
+        ],
+        "required": true
+      },
+      {
+        "id": "ICD-IFC-940550-I6",
+        "name": "Landing gear",
+        "ports": [
+          "SER-RX1"
+        ],
+        "accepts": [
+          "ICD-DEF-839863-R1"
+        ],
+        "required": true
+      }
+    ],
+    "outputs": [
+      {
+        "id": "ICD-IFC-940550-O1",
+        "definition": "ICD-DEF-267335-R1",
+        "ports": [
+          "CAN1"
+        ],
+        "configurable": [
+          "address"
+        ],
+        "encodings": [
+          "ICD-DEF-267335-E1"
+        ],
+        "required": true
+      }
+    ]
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:54:20.526Z",
+    "content": "9b19eb53902d"
+  }
+}

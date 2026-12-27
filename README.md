@@ -4,6 +4,18 @@ An extension for VS Code and Positron to define, check and review interface cont
 
 ![Messages: which bits each signal has, and how one of them is encoded](docs/screenshots/studio-frame.png)
 
+## Learn the tool
+
+Eight short pages take you through one example on a made-up aircraft, step by step. In VS Code, run **ICD Workbench: Help** to open them. **Get started with ICD Workbench**, on the Welcome page, leads through the same steps. Or begin here with [Start here](docs/help/start.md).
+
+1. [Describe an LRU](docs/help/describe-an-lru.md) from the document of its supplier
+2. [Install and connect](docs/help/install-and-connect.md) it
+3. [Subscribe to signals](docs/help/subscribe.md), and what to do when no sender fits
+4. [Name software variables](docs/help/software-endpoints.md) for the flight software, a SIL or a HIL
+5. [Check](docs/help/check.md) for errors and late signals: the step Analyse
+6. [Commit and release](docs/help/commit-and-release.md)
+7. [Upgrade an LRU](docs/help/upgrade.md) to a new revision
+
 ## What it does
 
 The workbench describes one system in layers, and each answers a different question. The first time, a project opens on a **Philosophy** page that explains them with one signal of your own project. After that it opens on the page you left.
@@ -57,7 +69,9 @@ If the ICD is in a workbook already, **Import spreadsheet**, under **Import and 
 
 **[docs/analysis.md](docs/analysis.md)** gives the equation and the limits of every figure for load, delay, encoding and error, and how it is tested. The workbench is not a qualified tool.
 
-To look around first, open an empty folder and press **Load the example project**. **Load the example with redundant LRUs** opens a smaller one, in which three air data computers share one description: **[docs/redundant-lrus.md](docs/redundant-lrus.md)** goes through it step by step. It also says what cannot be done with redundant LRUs yet.
+To practise, run **ICD Workbench: Open the Sample Aircraft…**: it puts a copy of a made-up aircraft in a folder that you choose. **ICD Workbench: Help** opens the how-to pages.
+
+To look around without files, open an empty folder and press **Load the example project**. **Load the example with redundant LRUs** opens a smaller one, in which three air data computers share one description: **[docs/redundant-lrus.md](docs/redundant-lrus.md)** goes through it step by step. It also says what cannot be done with redundant LRUs yet.
 
 ![Checks: open problems, what each was compared with, and where to fix it](docs/screenshots/studio-review.png)
 
@@ -265,6 +279,7 @@ Press F5 in VS Code ("Run ICD Workbench extension") to open a window with the ex
 | `npm run package` | Builds the `.vsix`, and fails if it holds a file that is not meant to ship |
 | `npm run notices` | Writes the licence notices of the code and fonts in the package. Build first |
 | `npm run smoke` | Installs that `.vsix` in a downloaded VS Code with a throwaway profile, and works with it. Opens a window. `npm run smoke -- minimum` uses the oldest supported version. On Linux without a display, put `xvfb-run -a` in front |
+| `npm run help-pictures` | Takes the pictures of `docs/help` again from the program itself, in a headless Chrome. It fails when a step of the pages does not work any more. The steps are in `scripts/help/steps.ts` |
 | `npm run benchmark` | Times storage and calculations on 10,000 signals, 300 LRUs and 1,000 commits. `-- --check` compares with `scripts/benchmark.limits.json` |
 | `node scripts/oldVersions.mjs` | Writes data folders with the code of released versions, or has those versions open a folder |
 | `npm run build:cli` | Builds the command line tool as one file, `dist/cli/icd-workbench.js`. `npm run package:cli` also packs it for npm, in `build/`. Neither publishes anything |

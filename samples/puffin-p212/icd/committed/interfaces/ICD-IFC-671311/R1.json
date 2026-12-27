@@ -1,0 +1,49 @@
+{
+  "sum": "86fda6004501c4f1325e9e92fb7ec2568f3f3a992bed6d02a45cacc6d8bed6d7",
+  "place": 1,
+  "order": 1,
+  "of": "ICD-IFC-671311",
+  "revision": {
+    "id": "ICD-IFC-671311-R1",
+    "name": "ADU-7 Air Data Unit",
+    "label": "1.0",
+    "state": "released",
+    "typeIds": [
+      "ICD-LRU-474765"
+    ],
+    "inputs": [],
+    "outputs": [
+      {
+        "id": "ICD-IFC-671311-O1",
+        "definition": "ICD-DEF-377397-R1",
+        "ports": [
+          "A429-TX1"
+        ],
+        "configurable": [],
+        "encodings": [
+          "ICD-DEF-377397-E1"
+        ],
+        "required": true
+      },
+      {
+        "id": "ICD-IFC-671311-O2",
+        "definition": "ICD-DEF-378237-R1",
+        "ports": [
+          "CAN1"
+        ],
+        "configurable": [
+          "address"
+        ],
+        "encodings": [
+          "ICD-DEF-378237-E1"
+        ],
+        "required": true
+      }
+    ],
+    "released": {
+      "by": "Example data",
+      "checksum": "ba4360e502ce8e74c58a9a30965b88d378f207b7c10a33da9ed7d192dec500b6",
+      "date": "2026-12-26T22:52:50.679Z"
+    }
+  }
+}

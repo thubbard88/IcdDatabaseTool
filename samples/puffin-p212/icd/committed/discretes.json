@@ -1,0 +1,230 @@
+[
+  {
+    "bus": "ICD-BUS-204140",
+    "from": "ICD-DEV-973594",
+    "to": "ICD-DEV-473691",
+    "discretes": [
+      {
+        "id": "ICD-DSC-496532",
+        "name": "[Weight On Wheels]",
+        "type": "Open / ground",
+        "activeState": "Ground",
+        "unpoweredSource": "Open",
+        "pins": "",
+        "trueLabel": "On ground",
+        "falseLabel": "In air"
+      }
+    ],
+    "source": [
+      [
+        "Output",
+        "Switch to ground"
+      ],
+      [
+        "Maximum sink current",
+        ""
+      ],
+      [
+        "Voltage when closed",
+        ""
+      ],
+      [
+        "Leakage when open",
+        ""
+      ]
+    ],
+    "receiver": [
+      [
+        "Input",
+        ""
+      ],
+      [
+        "Reads ground below",
+        ""
+      ],
+      [
+        "Reads open above",
+        ""
+      ],
+      [
+        "Debounce",
+        ""
+      ],
+      [
+        "Max latency",
+        ""
+      ]
+    ]
+  },
+  {
+    "bus": "ICD-BUS-804745",
+    "from": "ICD-DEV-973594",
+    "to": "ICD-DEV-667679",
+    "discretes": [
+      {
+        "id": "ICD-DSC-978872",
+        "name": "[Weight On Wheels B]",
+        "type": "Open / ground",
+        "activeState": "Ground",
+        "unpoweredSource": "Open",
+        "pins": "",
+        "trueLabel": "On ground",
+        "falseLabel": "In air"
+      }
+    ],
+    "source": [
+      [
+        "Output",
+        "Switch to ground"
+      ],
+      [
+        "Maximum sink current",
+        ""
+      ],
+      [
+        "Voltage when closed",
+        ""
+      ],
+      [
+        "Leakage when open",
+        ""
+      ]
+    ],
+    "receiver": [
+      [
+        "Input",
+        ""
+      ],
+      [
+        "Reads ground below",
+        ""
+      ],
+      [
+        "Reads open above",
+        ""
+      ],
+      [
+        "Debounce",
+        ""
+      ],
+      [
+        "Max latency",
+        ""
+      ]
+    ]
+  },
+  {
+    "bus": "ICD-BUS-670549",
+    "from": "ICD-DEV-973594",
+    "to": "ICD-DEV-159047",
+    "discretes": [
+      {
+        "id": "ICD-DSC-131695",
+        "name": "[Gear Down And Locked]",
+        "type": "Open / ground",
+        "activeState": "Ground",
+        "unpoweredSource": "Open",
+        "pins": "",
+        "trueLabel": "All three gears down and locked",
+        "falseLabel": "Not all down and locked"
+      }
+    ],
+    "source": [
+      [
+        "Output",
+        "Switch to ground"
+      ],
+      [
+        "Maximum sink current",
+        ""
+      ],
+      [
+        "Voltage when closed",
+        ""
+      ],
+      [
+        "Leakage when open",
+        ""
+      ]
+    ],
+    "receiver": [
+      [
+        "Input",
+        ""
+      ],
+      [
+        "Reads ground below",
+        ""
+      ],
+      [
+        "Reads open above",
+        ""
+      ],
+      [
+        "Debounce",
+        ""
+      ],
+      [
+        "Max latency",
+        ""
+      ]
+    ]
+  },
+  {
+    "bus": "ICD-BUS-260292",
+    "from": "ICD-DEV-351879",
+    "to": "ICD-DEV-753514",
+    "discretes": [
+      {
+        "id": "ICD-DSC-778159",
+        "name": "[Generator Fail]",
+        "type": "Open / ground",
+        "activeState": "Open",
+        "unpoweredSource": "Open",
+        "pins": "",
+        "trueLabel": "A generator is off line",
+        "falseLabel": "Both generators on line"
+      }
+    ],
+    "source": [
+      [
+        "Output",
+        "Switch to ground"
+      ],
+      [
+        "Maximum sink current",
+        ""
+      ],
+      [
+        "Voltage when closed",
+        ""
+      ],
+      [
+        "Leakage when open",
+        ""
+      ]
+    ],
+    "receiver": [
+      [
+        "Input",
+        ""
+      ],
+      [
+        "Reads ground below",
+        ""
+      ],
+      [
+        "Reads open above",
+        ""
+      ],
+      [
+        "Debounce",
+        ""
+      ],
+      [
+        "Max latency",
+        ""
+      ]
+    ]
+  }
+]

@@ -1,0 +1,227 @@
+{
+  "place": 5,
+  "order": 1,
+  "of": "ICD-DEF-350382",
+  "revision": {
+    "id": "ICD-DEF-350382-R1",
+    "name": "PFD_SELECTIONS",
+    "label": "1.0",
+    "state": "working",
+    "subsystemId": "displays",
+    "signalIds": [
+      "ICD-SIG-294043",
+      "ICD-SIG-539708"
+    ],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-350382-E1",
+        "name": "ARINC 429",
+        "frames": [
+          {
+            "id": "ICD-DEF-350382-E1-F1",
+            "label": "235",
+            "signalIds": [
+              "ICD-SIG-294043"
+            ],
+            "address": "0235",
+            "rateHz": 5,
+            "layout": {
+              "unit": "bit",
+              "total": 32,
+              "perRow": 32,
+              "major": 8,
+              "reversed": true,
+              "origin": 1,
+              "colLeft": "bit 32",
+              "colRight": "bit 1",
+              "tickNote": "One 32-bit word, thin lines between bits, heavy lines every 8.",
+              "fields": [
+                {
+                  "tag": "LBL",
+                  "name": "Label",
+                  "start": 0,
+                  "len": 8,
+                  "color": "#8fd6e8",
+                  "detail": "bits 1–8 · octal 235"
+                },
+                {
+                  "tag": "SDI",
+                  "name": "Source / destination",
+                  "start": 8,
+                  "len": 2,
+                  "color": "#e8d46a",
+                  "detail": "bits 9–10 · 00 = all receivers",
+                  "code": {
+                    "name": "sdi",
+                    "value": "u8",
+                    "raw": "u8"
+                  }
+                },
+                {
+                  "tag": "PAD",
+                  "name": "Pad",
+                  "start": 10,
+                  "len": 2,
+                  "color": "#b8c0cc",
+                  "detail": "bits 11–12 · not used, always 0"
+                },
+                {
+                  "tag": "BS",
+                  "name": "[Baro Setting]",
+                  "start": 12,
+                  "len": 16,
+                  "color": "#6cb0ff",
+                  "signalId": "ICD-SIG-294043",
+                  "detail": "bits 13–28 · BNR · 0.05 hPa/LSB · sign in bit 29",
+                  "code": {
+                    "name": "baro_setting",
+                    "unit": "hPa",
+                    "value": "float",
+                    "bitLength": 17,
+                    "raw": "i32",
+                    "scale": 0.05
+                  }
+                },
+                {
+                  "tag": "SGN",
+                  "name": "Sign",
+                  "start": 28,
+                  "len": 1,
+                  "color": "#c9b79c",
+                  "detail": "bit 29 · always 0 (positive)"
+                },
+                {
+                  "tag": "SSM",
+                  "name": "Sign / status matrix",
+                  "start": 29,
+                  "len": 2,
+                  "color": "#f28b8b",
+                  "detail": "bits 30–31 · 00 = Failure warning, 01 = No computed data, 10 = Functional test, 11 = Normal operation",
+                  "code": {
+                    "name": "ssm",
+                    "value": "u8",
+                    "raw": "u8"
+                  }
+                },
+                {
+                  "tag": "PAR",
+                  "name": "Parity",
+                  "start": 31,
+                  "len": 1,
+                  "color": "#7dd3a8",
+                  "detail": "bit 32 · odd"
+                }
+              ]
+            },
+            "code": {
+              "name": "Label_235",
+              "bytes": 4
+            }
+          },
+          {
+            "id": "ICD-DEF-350382-E1-F2",
+            "label": "102",
+            "signalIds": [
+              "ICD-SIG-539708"
+            ],
+            "address": "0102",
+            "rateHz": 5,
+            "layout": {
+              "unit": "bit",
+              "total": 32,
+              "perRow": 32,
+              "major": 8,
+              "reversed": true,
+              "origin": 1,
+              "colLeft": "bit 32",
+              "colRight": "bit 1",
+              "tickNote": "One 32-bit word, thin lines between bits, heavy lines every 8.",
+              "fields": [
+                {
+                  "tag": "LBL",
+                  "name": "Label",
+                  "start": 0,
+                  "len": 8,
+                  "color": "#8fd6e8",
+                  "detail": "bits 1–8 · octal 102"
+                },
+                {
+                  "tag": "SDI",
+                  "name": "Source / destination",
+                  "start": 8,
+                  "len": 2,
+                  "color": "#e8d46a",
+                  "detail": "bits 9–10 · 00 = all receivers",
+                  "code": {
+                    "name": "sdi",
+                    "value": "u8",
+                    "raw": "u8"
+                  }
+                },
+                {
+                  "tag": "PAD",
+                  "name": "Pad",
+                  "start": 10,
+                  "len": 2,
+                  "color": "#b8c0cc",
+                  "detail": "bits 11–12 · not used, always 0"
+                },
+                {
+                  "tag": "SA",
+                  "name": "[Selected Altitude]",
+                  "start": 12,
+                  "len": 16,
+                  "color": "#6cb0ff",
+                  "signalId": "ICD-SIG-539708",
+                  "detail": "bits 13–28 · BNR · 1 ft/LSB · sign in bit 29",
+                  "code": {
+                    "name": "selected_altitude",
+                    "unit": "ft",
+                    "value": "float",
+                    "bitLength": 17,
+                    "raw": "i32",
+                    "scale": 1
+                  }
+                },
+                {
+                  "tag": "SGN",
+                  "name": "Sign",
+                  "start": 28,
+                  "len": 1,
+                  "color": "#c9b79c",
+                  "detail": "bit 29 · always 0 (positive)"
+                },
+                {
+                  "tag": "SSM",
+                  "name": "Sign / status matrix",
+                  "start": 29,
+                  "len": 2,
+                  "color": "#f28b8b",
+                  "detail": "bits 30–31 · 00 = Failure warning, 01 = No computed data, 10 = Functional test, 11 = Normal operation",
+                  "code": {
+                    "name": "ssm",
+                    "value": "u8",
+                    "raw": "u8"
+                  }
+                },
+                {
+                  "tag": "PAR",
+                  "name": "Parity",
+                  "start": 31,
+                  "len": 1,
+                  "color": "#7dd3a8",
+                  "detail": "bit 32 · odd"
+                }
+              ]
+            },
+            "code": {
+              "name": "Label_102",
+              "bytes": 4
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

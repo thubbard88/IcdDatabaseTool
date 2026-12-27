@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { HelpPage } from '../../lib/help';
+import { HowTo } from '../HowTo';
 import { callerOf, handBack, isElsewhere, useDrafts, waitsFor, type AnyGuide, type Guide, type Made, type Session, type Start } from '../../lib/guided/session';
 import type { Act } from '../../../storage/messages';
 import { lastStep, type Applied, type Problem, type StepState, type Verdict } from '../../lib/guided/steps';
@@ -96,6 +98,8 @@ interface FrameProps<D, S extends number, H, X extends object> {
   made: () => Made;
   /** A form that is open inside the step, with its own heading. */
   setup?: [title: string, lede: string];
+  /** The how-to page of this workflow, linked under the title of each step. */
+  howTo?: HelpPage;
   /** On the button that ends it, and what is said beside it, where applying does more than edit the working copy. */
   applyLabel?: string;
   /** What applying does when it is stored at once, and not an edit. */
@@ -109,7 +113,7 @@ interface FrameProps<D, S extends number, H, X extends object> {
   children: (shown: Problem[], go: (to: S) => void, tries: number) => ReactNode;
 }
 
-export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, server, promise, besides, children }: FrameProps<D, S, H, X>) {
+export function Frame<D, S extends number, H, X extends object>({ guide, states, problems, head: heads, review, apply, made, setup, applyLabel = 'Apply to working copy', act, server, promise, besides, howTo, children }: FrameProps<D, S, H, X>) {
   const { project, take, settle, current, saving, opening, source } = useProject();
   const any = guide as unknown as AnyGuide;
   const { rules } = guide;
@@ -219,7 +223,7 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
         </ol>
       </nav>
       <div className="page-head">
-        <div><h1 ref={heading} tabIndex={-1}>{title}</h1><p className="lede">{lede}</p></div>
+        <div><h1 ref={heading} tabIndex={-1}>{title}</h1><p className="lede">{lede}{howTo && <> <HowTo page={howTo} /></>}</p></div>
         <p className="mono muted">{rules.idOf(draft) || `No ${rules.noun} chosen`}, draft</p>
       </div>
 

@@ -1,0 +1,122 @@
+{
+  "place": 3,
+  "order": 1,
+  "of": "ICD-DEF-267335",
+  "revision": {
+    "id": "ICD-DEF-267335-R1",
+    "name": "FCC_COMMAND",
+    "label": "1.0",
+    "state": "working",
+    "subsystemId": "flight-control",
+    "signalIds": [
+      "ICD-SIG-546382",
+      "ICD-SIG-401688",
+      "ICD-SIG-940009",
+      "ICD-SIG-942284"
+    ],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-267335-E1",
+        "name": "CAN",
+        "frames": [
+          {
+            "id": "ICD-DEF-267335-E1-F1",
+            "signalIds": [
+              "ICD-SIG-546382",
+              "ICD-SIG-401688",
+              "ICD-SIG-940009",
+              "ICD-SIG-942284"
+            ],
+            "address": "0x200",
+            "rateHz": 50,
+            "payloadBytes": 8,
+            "layout": {
+              "unit": "bit",
+              "total": 64,
+              "perRow": 8,
+              "major": 8,
+              "reversed": true,
+              "origin": 0,
+              "colLeft": "bit 7",
+              "colRight": "bit 0",
+              "tickNote": "One row per byte, thin lines between bits.",
+              "fields": [
+                {
+                  "tag": "AE",
+                  "name": "[AP Engaged]",
+                  "start": 0,
+                  "len": 1,
+                  "color": "#6cb0ff",
+                  "signalId": "ICD-SIG-546382",
+                  "detail": "bit 0 · 1 = true",
+                  "code": {
+                    "name": "ap_engaged",
+                    "value": "bool",
+                    "raw": "u8"
+                  }
+                },
+                {
+                  "tag": "AA",
+                  "name": "[Autofeather Arm]",
+                  "start": 1,
+                  "len": 1,
+                  "color": "#f2a654",
+                  "signalId": "ICD-SIG-401688",
+                  "detail": "bit 1 · 1 = true",
+                  "code": {
+                    "name": "autofeather_arm",
+                    "value": "bool",
+                    "raw": "u8"
+                  }
+                },
+                {
+                  "tag": "PTC",
+                  "name": "[Pitch Trim Command]",
+                  "start": 8,
+                  "len": 16,
+                  "color": "#7dd3a8",
+                  "signalId": "ICD-SIG-940009",
+                  "detail": "bits 8–23 · signed · 0.001 deg/LSB · offset 0 deg",
+                  "code": {
+                    "name": "pitch_trim_command",
+                    "unit": "deg",
+                    "value": "float",
+                    "raw": "i16",
+                    "scale": 0.001
+                  }
+                },
+                {
+                  "tag": "TL",
+                  "name": "[Torque Limit]",
+                  "start": 24,
+                  "len": 8,
+                  "color": "#d7a6f5",
+                  "signalId": "ICD-SIG-942284",
+                  "detail": "bits 24–31 · unsigned · 0.5 %/LSB · offset 0 %",
+                  "code": {
+                    "name": "torque_limit",
+                    "unit": "%",
+                    "value": "float",
+                    "raw": "u8",
+                    "scale": 0.5
+                  }
+                }
+              ],
+              "bitNumbering": "lsb0",
+              "byteOrder": "little"
+            },
+            "code": {
+              "bytes": 8
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:05:17.105Z",
+    "content": "a47a1d0500b6"
+  }
+}

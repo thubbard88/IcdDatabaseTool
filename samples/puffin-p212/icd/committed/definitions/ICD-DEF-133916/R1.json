@@ -1,0 +1,137 @@
+{
+  "place": 9,
+  "order": 1,
+  "of": "ICD-DEF-133916",
+  "revision": {
+    "id": "ICD-DEF-133916-R1",
+    "name": "ENG_L_DATA",
+    "label": "1",
+    "state": "working",
+    "subsystemId": "propulsion",
+    "signalIds": [
+      "ICD-SIG-954362",
+      "ICD-SIG-192307",
+      "ICD-SIG-609713",
+      "ICD-SIG-211910",
+      "ICD-SIG-906083"
+    ],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-133916-E552959",
+        "frames": [
+          {
+            "id": "ICD-DEF-133916-E552959-F1",
+            "signalIds": [
+              "ICD-SIG-954362",
+              "ICD-SIG-192307",
+              "ICD-SIG-609713",
+              "ICD-SIG-211910",
+              "ICD-SIG-906083"
+            ],
+            "address": "0x101",
+            "rateHz": 20,
+            "payloadBytes": 8,
+            "layout": {
+              "unit": "bit",
+              "total": 64,
+              "perRow": 8,
+              "major": 8,
+              "reversed": true,
+              "origin": 0,
+              "colLeft": "bit 7",
+              "colRight": "bit 0",
+              "tickNote": "One row per byte, thin lines between bits.",
+              "fields": [
+                {
+                  "tag": "ELDT",
+                  "name": "[ENG_L_DATA Torque]",
+                  "start": 0,
+                  "len": 16,
+                  "color": "#6cb0ff",
+                  "signalId": "ICD-SIG-954362",
+                  "detail": "bits 0–15 · unsigned · 0.01 %/LSB · offset 0 %",
+                  "code": {
+                    "name": "Torque",
+                    "unit": "%",
+                    "value": "float",
+                    "raw": "u16",
+                    "scale": 0.01
+                  }
+                },
+                {
+                  "tag": "ELDP",
+                  "name": "[ENG_L_DATA Prop_Speed]",
+                  "start": 16,
+                  "len": 16,
+                  "color": "#f2a654",
+                  "signalId": "ICD-SIG-192307",
+                  "detail": "bits 16–31 · unsigned · 0.1 rpm/LSB · offset 0 rpm",
+                  "code": {
+                    "name": "Prop_Speed",
+                    "unit": "rpm",
+                    "value": "float",
+                    "raw": "u16",
+                    "scale": 0.1
+                  }
+                },
+                {
+                  "tag": "ELDI",
+                  "name": "[ENG_L_DATA ITT]",
+                  "start": 32,
+                  "len": 12,
+                  "color": "#7dd3a8",
+                  "signalId": "ICD-SIG-609713",
+                  "detail": "bits 32–43 · unsigned · 0.5 degC/LSB · offset 0 degC",
+                  "code": {
+                    "name": "ITT",
+                    "unit": "degC",
+                    "value": "float",
+                    "raw": "u16",
+                    "scale": 0.5
+                  }
+                },
+                {
+                  "tag": "ELDF",
+                  "name": "[ENG_L_DATA Fuel_Flow]",
+                  "start": 44,
+                  "len": 12,
+                  "color": "#d7a6f5",
+                  "signalId": "ICD-SIG-211910",
+                  "detail": "bits 44–55 · unsigned · 0.5 lb/h/LSB · offset 0 lb/h",
+                  "code": {
+                    "name": "Fuel_Flow",
+                    "unit": "lb/h",
+                    "value": "float",
+                    "raw": "u16",
+                    "scale": 0.5
+                  }
+                },
+                {
+                  "tag": "ELDO",
+                  "name": "[ENG_L_DATA Oil_Pressure]",
+                  "start": 56,
+                  "len": 8,
+                  "color": "#f28b8b",
+                  "signalId": "ICD-SIG-906083",
+                  "detail": "bits 56–63 · unsigned · 1 psi/LSB · offset 0 psi",
+                  "code": {
+                    "name": "Oil_Pressure",
+                    "unit": "psi",
+                    "value": "u8",
+                    "raw": "u8"
+                  }
+                }
+              ],
+              "bitNumbering": "lsb0",
+              "byteOrder": "little"
+            },
+            "code": {
+              "bytes": 8
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{ "mappings": [
+{ "place": 7, "mapping": { "device": "ICD-DEV-461247", "signalId": "ICD-SIG-136470", "frameId": "ICD-PHY-375345-F1", "variable": "adu_l.air_data_valid", "type": "bool", "requirement": "" } },
+{ "place": 3, "mapping": { "device": "ICD-DEV-461247", "signalId": "ICD-SIG-290698", "frameId": "ICD-PHY-375345-F1", "variable": "adu_l.pressure_altitude", "type": "float32", "unit": "ft", "requirement": "" } },
+{ "place": 4, "mapping": { "device": "ICD-DEV-461247", "signalId": "ICD-SIG-290698", "frameId": "ICD-PHY-977224-F2", "variable": "adu_l.pressure_altitude", "type": "float32", "unit": "ft", "requirement": "" } },
+{ "place": 5, "mapping": { "device": "ICD-DEV-461247", "signalId": "ICD-SIG-597796", "frameId": "ICD-PHY-977224-F3", "variable": "adu_l.altitude_rate", "type": "float32", "unit": "ft/min", "requirement": "" } },
+{ "place": 1, "mapping": { "device": "ICD-DEV-461247", "signalId": "ICD-SIG-601160", "frameId": "ICD-PHY-375345-F1", "variable": "adu_out.cas_kt", "type": "float32", "requirement": "" } },
+{ "place": 2, "mapping": { "device": "ICD-DEV-461247", "signalId": "ICD-SIG-601160", "frameId": "ICD-PHY-977224-F1", "variable": "adu_out.cas_kt", "type": "float32", "requirement": "" } },
+{ "place": 6, "mapping": { "device": "ICD-DEV-461247", "signalId": "ICD-SIG-813672", "frameId": "ICD-PHY-977224-F4", "variable": "adu_l.static_air_temperature", "type": "float32", "unit": "degC", "requirement": "" } },
+{ "place": 8, "mapping": { "device": "ICD-DEV-461247", "signalId": "ICD-SIG-841501", "frameId": "ICD-PHY-375345-F1", "variable": "adu_l.adu_mode", "type": "uint8", "requirement": "" } }
+] }

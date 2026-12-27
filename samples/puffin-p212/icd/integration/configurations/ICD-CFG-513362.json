@@ -1,0 +1,20 @@
+{
+  "id": "ICD-CFG-513362",
+  "name": "Iron bird",
+  "default": "hardware",
+  "lrus": {
+    "ICD-DEV-461247": "ICD-TGT-360806",
+    "ICD-DEV-346919": "ICD-TGT-360806",
+    "ICD-DEV-218058": "ICD-TGT-360806",
+    "ICD-DEV-163961": "ICD-TGT-360806",
+    "ICD-DEV-196317": "ICD-TGT-360806"
+  },
+  "observers": [
+    "ICD-TGT-558102"
+  ],
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:42:48.763Z",
+    "content": "68c680c129fd"
+  }
+}

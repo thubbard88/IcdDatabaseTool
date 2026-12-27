@@ -1,0 +1,44 @@
+{
+  "place": 1,
+  "order": 2,
+  "of": "ICD-IFC-671311",
+  "revision": {
+    "id": "ICD-IFC-671311-R2",
+    "name": "ADU-7 Air Data Unit",
+    "label": "1.1",
+    "state": "working",
+    "typeIds": [
+      "ICD-LRU-474765"
+    ],
+    "basedOn": "ICD-IFC-671311-R1",
+    "inputs": [],
+    "outputs": [
+      {
+        "id": "ICD-IFC-671311-O1",
+        "definition": "ICD-DEF-377397-R2",
+        "ports": [
+          "A429-TX1"
+        ],
+        "configurable": [],
+        "encodings": [
+          "ICD-DEF-377397-E1"
+        ],
+        "required": true
+      },
+      {
+        "id": "ICD-IFC-671311-O2",
+        "definition": "ICD-DEF-378237-R1",
+        "ports": [
+          "CAN1"
+        ],
+        "configurable": [
+          "address"
+        ],
+        "encodings": [
+          "ICD-DEF-378237-E1"
+        ],
+        "required": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "place": 11,
+  "message": {
+    "id": "ICD-MSG-133916",
+    "definition": "ICD-DEF-133916-R1",
+    "publisher": "ICD-DEV-163961"
+  },
+  "realizations": [
+    {
+      "place": 11,
+      "realization": {
+        "id": "ICD-PHY-552959",
+        "title": "{ICD-BUS-983653} · frame ID 0x101 · DLC 8 · transmitted at 20 Hz · ICD-PHY-552959",
+        "messageId": "ICD-MSG-133916",
+        "bus": "ICD-BUS-983653",
+        "frames": [
+          {
+            "id": "ICD-PHY-552959-F1",
+            "of": "ICD-DEF-133916-E552959-F1"
+          }
+        ],
+        "encodingId": "ICD-DEF-133916-E552959"
+      }
+    }
+  ]
+}

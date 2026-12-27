@@ -1,0 +1,310 @@
+[
+  {
+    "id": "ICD-SIG-601160",
+    "name": "[Computed Airspeed]",
+    "type": "float",
+    "unit": "kt",
+    "min": 0,
+    "max": 450,
+    "range": "0 to 450"
+  },
+  {
+    "id": "ICD-SIG-290698",
+    "name": "[Pressure Altitude]",
+    "type": "float",
+    "unit": "ft",
+    "min": -1000,
+    "max": 35000,
+    "range": "−1000 to 35000"
+  },
+  {
+    "id": "ICD-SIG-597796",
+    "name": "[Altitude Rate]",
+    "type": "float",
+    "unit": "ft/min",
+    "min": -8000,
+    "max": 8000,
+    "range": "−8000 to 8000"
+  },
+  {
+    "id": "ICD-SIG-813672",
+    "name": "[Static Air Temperature]",
+    "type": "float",
+    "unit": "degC",
+    "min": -80,
+    "max": 60,
+    "range": "−80 to 60"
+  },
+  {
+    "id": "ICD-SIG-136470",
+    "name": "[Air Data Valid]",
+    "type": "bool",
+    "range": "false, true"
+  },
+  {
+    "id": "ICD-SIG-841501",
+    "name": "[ADU Mode]",
+    "type": "enum",
+    "range": "Normal, Degraded, Test, Failed",
+    "enumValues": [
+      {
+        "value": 0,
+        "name": "Normal",
+        "meaning": ""
+      },
+      {
+        "value": 1,
+        "name": "Degraded",
+        "meaning": ""
+      },
+      {
+        "value": 2,
+        "name": "Test",
+        "meaning": ""
+      },
+      {
+        "value": 3,
+        "name": "Failed",
+        "meaning": ""
+      }
+    ]
+  },
+  {
+    "id": "ICD-SIG-546382",
+    "name": "[AP Engaged]",
+    "type": "bool",
+    "range": "false, true"
+  },
+  {
+    "id": "ICD-SIG-401688",
+    "name": "[Autofeather Arm]",
+    "type": "bool",
+    "range": "false, true"
+  },
+  {
+    "id": "ICD-SIG-940009",
+    "name": "[Pitch Trim Command]",
+    "type": "float",
+    "unit": "deg",
+    "min": -15,
+    "max": 15,
+    "range": "−15 to 15"
+  },
+  {
+    "id": "ICD-SIG-942284",
+    "name": "[Torque Limit]",
+    "type": "float",
+    "unit": "%",
+    "min": 0,
+    "max": 120,
+    "range": "0 to 120"
+  },
+  {
+    "id": "ICD-SIG-418922",
+    "name": "[Pitch Angle]",
+    "type": "float",
+    "unit": "deg",
+    "min": -90,
+    "max": 90,
+    "range": "−90 to 90"
+  },
+  {
+    "id": "ICD-SIG-339038",
+    "name": "[Roll Angle]",
+    "type": "float",
+    "unit": "deg",
+    "min": -180,
+    "max": 180,
+    "range": "−180 to 180"
+  },
+  {
+    "id": "ICD-SIG-144189",
+    "name": "[Magnetic Heading]",
+    "type": "float",
+    "unit": "deg",
+    "min": 0,
+    "max": 360,
+    "range": "0 to 360"
+  },
+  {
+    "id": "ICD-SIG-643095",
+    "name": "[Pitch Rate]",
+    "type": "float",
+    "unit": "deg/s",
+    "min": -128,
+    "max": 128,
+    "range": "−128 to 128"
+  },
+  {
+    "id": "ICD-SIG-495679",
+    "name": "[Normal Acceleration]",
+    "type": "float",
+    "unit": "g",
+    "min": -4,
+    "max": 4,
+    "range": "−4 to 4"
+  },
+  {
+    "id": "ICD-SIG-294043",
+    "name": "[Baro Setting]",
+    "type": "float",
+    "unit": "hPa",
+    "min": 800,
+    "max": 1100,
+    "range": "800 to 1100"
+  },
+  {
+    "id": "ICD-SIG-539708",
+    "name": "[Selected Altitude]",
+    "type": "float",
+    "unit": "ft",
+    "min": 0,
+    "max": 35000,
+    "range": "0 to 35000"
+  },
+  {
+    "id": "ICD-SIG-728443",
+    "name": "[Bus Voltage]",
+    "type": "float",
+    "unit": "V",
+    "min": 0,
+    "max": 40,
+    "range": "0 to 40"
+  },
+  {
+    "id": "ICD-SIG-573733",
+    "name": "[Generator Current Left]",
+    "type": "float",
+    "unit": "A",
+    "min": 0,
+    "max": 400,
+    "range": "0 to 400"
+  },
+  {
+    "id": "ICD-SIG-435185",
+    "name": "[Generator Current Right]",
+    "type": "float",
+    "unit": "A",
+    "min": 0,
+    "max": 400,
+    "range": "0 to 400"
+  },
+  {
+    "id": "ICD-SIG-576759",
+    "name": "[Battery Temperature]",
+    "type": "float",
+    "unit": "degC",
+    "min": -40,
+    "max": 100,
+    "range": "−40 to 100"
+  },
+  {
+    "id": "ICD-SIG-954362",
+    "name": "[ENG_L_DATA Torque]",
+    "type": "float",
+    "unit": "%",
+    "min": 0,
+    "max": 150,
+    "range": "0 to 150"
+  },
+  {
+    "id": "ICD-SIG-192307",
+    "name": "[ENG_L_DATA Prop_Speed]",
+    "type": "float",
+    "unit": "rpm",
+    "min": 0,
+    "max": 2500,
+    "range": "0 to 2500"
+  },
+  {
+    "id": "ICD-SIG-609713",
+    "name": "[ENG_L_DATA ITT]",
+    "type": "float",
+    "unit": "degC",
+    "min": 0,
+    "max": 1100,
+    "range": "0 to 1100"
+  },
+  {
+    "id": "ICD-SIG-211910",
+    "name": "[ENG_L_DATA Fuel_Flow]",
+    "type": "float",
+    "unit": "lb/h",
+    "min": 0,
+    "max": 1500,
+    "range": "0 to 1500"
+  },
+  {
+    "id": "ICD-SIG-906083",
+    "name": "[ENG_L_DATA Oil_Pressure]",
+    "type": "uint",
+    "unit": "psi",
+    "min": 0,
+    "max": 200,
+    "range": "0 to 200"
+  },
+  {
+    "id": "ICD-SIG-791698",
+    "name": "[ENG_R_DATA Torque]",
+    "type": "float",
+    "unit": "%",
+    "min": 0,
+    "max": 150,
+    "range": "0 to 150"
+  },
+  {
+    "id": "ICD-SIG-755933",
+    "name": "[ENG_R_DATA Prop_Speed]",
+    "type": "float",
+    "unit": "rpm",
+    "min": 0,
+    "max": 2500,
+    "range": "0 to 2500"
+  },
+  {
+    "id": "ICD-SIG-898782",
+    "name": "[ENG_R_DATA ITT]",
+    "type": "float",
+    "unit": "degC",
+    "min": 0,
+    "max": 1100,
+    "range": "0 to 1100"
+  },
+  {
+    "id": "ICD-SIG-131045",
+    "name": "[ENG_R_DATA Fuel_Flow]",
+    "type": "float",
+    "unit": "lb/h",
+    "min": 0,
+    "max": 1500,
+    "range": "0 to 1500"
+  },
+  {
+    "id": "ICD-SIG-182588",
+    "name": "[ENG_R_DATA Oil_Pressure]",
+    "type": "uint",
+    "unit": "psi",
+    "min": 0,
+    "max": 200,
+    "range": "0 to 200"
+  },
+  {
+    "id": "ICD-SIG-844504",
+    "name": "[Alive_Count]",
+    "type": "uint",
+    "min": 0,
+    "max": 15,
+    "range": "0 to 15"
+  },
+  {
+    "id": "ICD-SIG-884074",
+    "name": "[Wheel Speed]",
+    "type": "float",
+    "unit": "kt",
+    "resolution": "0.5",
+    "min": 0,
+    "max": 200,
+    "range": "0 to 200",
+    "rateHz": 10
+  }
+]

@@ -1,0 +1,189 @@
+{
+  "approvalRecords":
+    null,
+  "approvals":
+    null,
+  "baseline":
+    {"by":"Example data","at":"2026-12-26T23:02:05.634Z","content":"a51162aeeb05"},
+  "baselineLabel":
+    {"by":"Example data","at":"2026-12-26T23:02:05.634Z","content":"730af52d218a"},
+  "busTypes":
+    null,
+  "buses":
+    null,
+  "buses/ICD-BUS-157932":
+    {"by":"Example data","at":"2026-12-26T22:19:24.788Z","content":"68114dd5d47f"},
+  "buses/ICD-BUS-204140":
+    {"by":"Example data","at":"2026-12-26T22:25:17.858Z","content":"caf75df19e26"},
+  "buses/ICD-BUS-260292":
+    {"by":"Example data","at":"2026-12-26T22:25:17.858Z","content":"db6212ac3788"},
+  "buses/ICD-BUS-420017":
+    {"by":"Example data","at":"2026-12-26T22:18:11.567Z","content":"3807261ea00e"},
+  "buses/ICD-BUS-556357":
+    {"by":"Example data","at":"2026-12-26T22:19:24.788Z","content":"9ec0448ee9ae"},
+  "buses/ICD-BUS-670549":
+    {"by":"Example data","at":"2026-12-26T22:25:17.858Z","content":"9cbfea3c50c0"},
+  "buses/ICD-BUS-708863":
+    {"by":"Example data","at":"2026-12-26T22:18:11.567Z","content":"08770144b775"},
+  "buses/ICD-BUS-804745":
+    {"by":"Example data","at":"2026-12-26T22:25:17.858Z","content":"58c1aae5bc08"},
+  "buses/ICD-BUS-901027":
+    {"by":"Example data","at":"2026-12-26T22:18:11.567Z","content":"54ddcd9f2c4a"},
+  "buses/ICD-BUS-970554":
+    {"by":"Example data","at":"2026-12-26T22:18:11.567Z","content":"96cec98ae09f"},
+  "buses/ICD-BUS-983653":
+    {"by":"Example data","at":"2026-12-26T22:18:11.567Z","content":"ee37aea44b1d"},
+  "connectorTypes":
+    null,
+  "connectors":
+    null,
+  "definitions":
+    null,
+  "deviceTypes":
+    null,
+  "deviceTypes/ICD-LRU-101170":
+    {"by":"Example data","at":"2026-12-26T22:13:27.015Z","content":"6292e0b0af3e"},
+  "deviceTypes/ICD-LRU-131522":
+    {"by":"Example data","at":"2026-12-26T22:05:17.105Z","content":"1777db10184f"},
+  "deviceTypes/ICD-LRU-295750":
+    {"by":"Example data","at":"2026-12-26T22:12:05.928Z","content":"6d3c292af265"},
+  "deviceTypes/ICD-LRU-474765":
+    {"by":"Example data","at":"2026-12-26T22:02:26.056Z","content":"e2bf6dee7507"},
+  "deviceTypes/ICD-LRU-607711":
+    {"by":"Example data","at":"2026-12-26T22:14:41.592Z","content":"5532d67d6683"},
+  "deviceTypes/ICD-LRU-993822":
+    {"by":"Example data","at":"2026-12-26T22:14:41.592Z","content":"0e9699e90528"},
+  "devices":
+    null,
+  "discreteLinks":
+    null,
+  "discreteLinks/ICD-BUS-204140":
+    {"by":"Example data","at":"2026-12-26T22:25:17.858Z","content":"1a5513291b1e"},
+  "discreteLinks/ICD-BUS-260292":
+    {"by":"Example data","at":"2026-12-26T22:25:17.858Z","content":"b4b5918d98ae"},
+  "discreteLinks/ICD-BUS-670549":
+    {"by":"Example data","at":"2026-12-26T22:25:17.858Z","content":"de10747b7035"},
+  "discreteLinks/ICD-BUS-804745":
+    {"by":"Example data","at":"2026-12-26T22:25:17.858Z","content":"5a6ad9450b84"},
+  "dispositions":
+    null,
+  "interfaces":
+    null,
+  "library":
+    null,
+  "mappings":
+    null,
+  "messages":
+    null,
+  "missingApprovals":
+    null,
+  "nextRelease":
+    {"by":"Example data","at":"2026-12-26T23:02:05.634Z","content":"e7a84a5fb23a"},
+  "oldNames":
+    null,
+  "oldNames/buses":
+    null,
+  "oldNames/devices":
+    null,
+  "realizations":
+    null,
+  "removedIds":
+    null,
+  "removedIds/ICD-MSG-319034":
+    {"by":"Example data","at":"2026-12-26T22:56:20.360Z","content":"8c608adddb49"},
+  "requirementIds":
+    null,
+  "requirementIds/scheme":
+    null,
+  "samplingMethods":
+    null,
+  "signals":
+    null,
+  "signals/ICD-SIG-131045":
+    {"by":"Example data","at":"2026-12-26T22:20:51.551Z","content":"14ea070f780d"},
+  "signals/ICD-SIG-136470":
+    {"by":"Example data","at":"2026-12-26T22:02:26.056Z","content":"4428628bce3a"},
+  "signals/ICD-SIG-144189":
+    {"by":"Example data","at":"2026-12-26T22:12:05.928Z","content":"396f5d66ebed"},
+  "signals/ICD-SIG-182588":
+    {"by":"Example data","at":"2026-12-26T22:20:51.551Z","content":"b3d65a6c4dd5"},
+  "signals/ICD-SIG-192307":
+    {"by":"Example data","at":"2026-12-26T22:20:51.551Z","content":"26572adde8d5"},
+  "signals/ICD-SIG-211910":
+    {"by":"Example data","at":"2026-12-26T22:20:51.551Z","content":"08915b50ab36"},
+  "signals/ICD-SIG-290698":
+    {"by":"Example data","at":"2026-12-26T22:02:26.056Z","content":"1d54362ef37b"},
+  "signals/ICD-SIG-294043":
+    {"by":"Example data","at":"2026-12-26T22:13:27.015Z","content":"3854b1d803c6"},
+  "signals/ICD-SIG-339038":
+    {"by":"Example data","at":"2026-12-26T22:12:05.928Z","content":"e80de638aaf6"},
+  "signals/ICD-SIG-401688":
+    {"by":"Example data","at":"2026-12-26T22:05:17.105Z","content":"18d2872dd213"},
+  "signals/ICD-SIG-418922":
+    {"by":"Example data","at":"2026-12-26T22:12:05.928Z","content":"048cd39e6b65"},
+  "signals/ICD-SIG-435185":
+    {"by":"Example data","at":"2026-12-26T22:14:41.592Z","content":"421ff44d7a5d"},
+  "signals/ICD-SIG-495679":
+    {"by":"Example data","at":"2026-12-26T22:12:05.928Z","content":"248e79ed80be"},
+  "signals/ICD-SIG-539708":
+    {"by":"Example data","at":"2026-12-26T22:13:27.015Z","content":"6a506f6c48c8"},
+  "signals/ICD-SIG-546382":
+    {"by":"Example data","at":"2026-12-26T22:05:17.105Z","content":"688885686b6d"},
+  "signals/ICD-SIG-573733":
+    {"by":"Example data","at":"2026-12-26T22:14:41.592Z","content":"c5f29beaa5d9"},
+  "signals/ICD-SIG-576759":
+    {"by":"Example data","at":"2026-12-26T22:14:41.592Z","content":"830548cdf68b"},
+  "signals/ICD-SIG-597796":
+    {"by":"Example data","at":"2026-12-26T22:02:26.056Z","content":"5ac26121d061"},
+  "signals/ICD-SIG-601160":
+    {"by":"Example data","at":"2026-12-26T22:02:26.056Z","content":"51412fdae763"},
+  "signals/ICD-SIG-609713":
+    {"by":"Example data","at":"2026-12-26T22:20:51.551Z","content":"91761e92e298"},
+  "signals/ICD-SIG-643095":
+    {"by":"Example data","at":"2026-12-26T22:12:05.928Z","content":"9f8b57b04b73"},
+  "signals/ICD-SIG-728443":
+    {"by":"Example data","at":"2026-12-26T22:14:41.592Z","content":"84ad520fe7a2"},
+  "signals/ICD-SIG-755933":
+    {"by":"Example data","at":"2026-12-26T22:20:51.551Z","content":"8518347c7b03"},
+  "signals/ICD-SIG-791698":
+    {"by":"Example data","at":"2026-12-26T22:20:51.551Z","content":"005b8c9e7f1e"},
+  "signals/ICD-SIG-813672":
+    {"by":"Example data","at":"2026-12-26T22:02:26.056Z","content":"ba211bee164b"},
+  "signals/ICD-SIG-841501":
+    {"by":"Example data","at":"2026-12-26T22:02:26.056Z","content":"d3635d94e7aa"},
+  "signals/ICD-SIG-844504":
+    {"by":"Example data","at":"2026-12-26T22:20:51.551Z","content":"5fe27b0b8d56"},
+  "signals/ICD-SIG-884074":
+    {"by":"Example data","at":"2026-12-26T22:24:31.423Z","content":"2fe77d8e1cea"},
+  "signals/ICD-SIG-898782":
+    {"by":"Example data","at":"2026-12-26T22:20:51.551Z","content":"eae7f3b71c1b"},
+  "signals/ICD-SIG-906083":
+    {"by":"Example data","at":"2026-12-26T22:20:51.551Z","content":"496d2040835f"},
+  "signals/ICD-SIG-940009":
+    {"by":"Example data","at":"2026-12-26T22:05:17.105Z","content":"8c7a5da76625"},
+  "signals/ICD-SIG-942284":
+    {"by":"Example data","at":"2026-12-26T22:05:17.105Z","content":"bf902c6d84b0"},
+  "signals/ICD-SIG-954362":
+    {"by":"Example data","at":"2026-12-26T22:20:51.551Z","content":"6d764e54e65e"},
+  "subscriptions":
+    null,
+  "subsystems":
+    null,
+  "subsystems/air-data":
+    {"by":"Example data","at":"2026-12-26T22:02:26.056Z","content":"2a2707230efa"},
+  "subsystems/displays":
+    {"by":"Example data","at":"2026-12-26T22:13:27.015Z","content":"450680575adf"},
+  "subsystems/electrical":
+    {"by":"Example data","at":"2026-12-26T22:14:41.592Z","content":"c4909c887ee2"},
+  "subsystems/flight-control":
+    {"by":"Example data","at":"2026-12-26T22:05:17.105Z","content":"640b7edabcf6"},
+  "subsystems/landing-gear":
+    {"by":"Example data","at":"2026-12-26T22:23:09.153Z","content":"b33d793fea74"},
+  "subsystems/navigation":
+    {"by":"Example data","at":"2026-12-26T22:12:05.928Z","content":"5636741b26cc"},
+  "subsystems/propulsion":
+    {"by":"Example data","at":"2026-12-26T22:20:51.551Z","content":"9ba6b0442c79"},
+  "unplaced":
+    null,
+  "~end": null
+}

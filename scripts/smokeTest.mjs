@@ -37,7 +37,7 @@ const exe = own ? editor : app ? path.join(app, fs.readdirSync(app)[0])
 // The last one too: without it VS Code 1.151 and later opens what the editors of one person share, in their own profile.
 const dirs = ['--user-data-dir', path.join(out, 'u'), '--extensions-dir', path.join(out, 'x'), '--shared-data-dir', path.join(out, 's')];
 fs.mkdirSync(path.join(out, 'u/User'), { recursive: true });
-fs.writeFileSync(path.join(out, 'u/User/settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'workbench.startupEditor': 'none', 'window.dialogStyle': 'custom', 'window.restoreWindows': 'all', 'security.workspace.trust.enabled': false, 'icdWorkbench.userName': 'Smoke Test' }));
+fs.writeFileSync(path.join(out, 'u/User/settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'update.mode': 'none', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'workbench.startupEditor': 'none', 'window.dialogStyle': 'custom', 'window.restoreWindows': 'all', 'security.workspace.trust.enabled': false, 'files.simpleDialog.enable': true, 'icdWorkbench.userName': 'Smoke Test' }));
 fs.writeFileSync(path.join(out, 'u/User/keybindings.json'), JSON.stringify([{ key: 'ctrl+shift+f9', command: 'workbench.action.quit' }]));
 const cli = own ? path.join(path.dirname(exe), 'bin', path.basename(exe)) : resolveCliPathFromVSCodeExecutablePath(exe);
 console.log((own ? 'Editor made from VS Code ' : 'VS Code ') + call(cli, ['--version', ...dirs], { encoding: 'utf8' }).split('\n')[0]);
@@ -529,6 +529,40 @@ try {
   await page.has('SMOKE-COMMIT');
   await now.shot('7-committed');
   done('a commit is stored at once, with the tab closed right after it, and nothing is asked');
+
+  // The folder is asked for in the editor's own list, and not in a dialog of the system, by the setting above.
+  const place = path.join(out, 'practice');
+  fs.mkdirSync(place);
+  await now.command('ICD Workbench: Open the Sample Aircraft');
+  await until('the folders to choose from', () => now.w.run(`(() => { const q = document.querySelector('.quick-input-widget'); if (!q?.textContent.includes('Folder for the sample aircraft') || !q.querySelector('.monaco-list-row')) return false; const i = q.querySelector('.quick-input-box input'); i.focus(); i.select(); return true; })()`));
+  // The list puts its own path in the box as it comes, so what is there is chosen after that.
+  await wait(500);
+  await now.w.run(`document.querySelector('.quick-input-box input').select()`);
+  await now.w.send('Input.insertText', { text: place + path.sep });
+  await wait(1000);
+  // Older editors call it OK.
+  await until('the button that takes the folder', () => now.w.run(`(() => { const b = [...document.querySelectorAll('.quick-input-widget .monaco-button')].find((x) => ['OK', 'Put the Sample Here'].includes(x.textContent.trim())); b?.click(); return !!b; })()`));
+  await until('the message that says which folder', () => now.w.run(`[...document.querySelectorAll('.notification-toast')].some((x) => x.textContent.includes('puffin-p212'))`));
+  page = await now.page();
+  await page.goTo('devices');
+  await page.has('Installed LRUs');
+  await until('the sample in the workbench', () => page.on(`return !d.body.textContent.includes('SMOKE-') && d.body.textContent.includes('puffin-p212')`));
+  await now.shot('8-sample');
+  done('Open the Sample Aircraft puts a copy in a folder and opens it');
+  // The pages are written apart from the program, and are asked for once they are there.
+  const first = path.join(root, 'docs/help/start.md');
+  if (fs.existsSync(first)) {
+    const heading = fs.readFileSync(first, 'utf8').match(/^# (.+)$/m)[1];
+    await now.command('ICD Workbench: Help');
+    await until('the first page of the help, with its pictures', async () => {
+      for (const t of (await targets()).filter((x) => x.type === 'iframe' && x.url.includes('markdown-language-features'))) {
+        if (await (await connect(t)).run(`(() => { const d = document.getElementById('active-frame')?.contentDocument; return !!d && d.querySelector('h1')?.textContent.trim() === ${JSON.stringify(heading)} && [...d.images].every((i) => i.complete && i.naturalWidth > 0); })()`)) return true;
+      }
+    });
+    await until('the help beside the workbench', () => now.w.run(`[...document.querySelectorAll('.tabs-container')].filter((t) => t.textContent.includes('ICD Workbench') || t.textContent.includes('Preview')).length === 2`));
+    await now.shot('8-help');
+    done('Help opens the first page from the package, with its pictures');
+  }
 } catch (e) {
   console.log('FAIL ' + e.message);
   for (const [name, read] of focusLogs) {

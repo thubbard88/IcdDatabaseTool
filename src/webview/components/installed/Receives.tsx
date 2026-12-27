@@ -22,6 +22,7 @@ import { ConfirmRole } from '../routing/EditBar';
 import { SourceBar } from '../routing/SourceBar';
 import { ChipGroup, Panel } from '../ui';
 import { StepOf } from '../workflow/StepOf';
+import { HowTo } from '../HowTo';
 import { BroughtSignals } from './BroughtSignals';
 import { Why } from './Why';
 import { WireTable } from './WireTable';
@@ -152,6 +153,7 @@ function Stored({ view, project, device }: Props) {
       <div>
         <StepOf step={3} />
         <h2>Receives</h2>
+        <HowTo page="subscribe.md" />
       </div>
       <SendButton view={view} device={device} way="receive" />
       <ul className="rcv-tiles" aria-label={`What ${name} receives`}>

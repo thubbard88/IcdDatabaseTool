@@ -1,3 +1,4 @@
+import { HowTo } from '../components/HowTo';
 import { readChanges } from '../lib/readChanges';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { ScreenProps } from '../App';
@@ -705,6 +706,7 @@ function Editor({ message, target, shared }: { message: Message; target?: Target
           {shared ? <h2 data-instance tabIndex={-1} style={{ margin: '4px 0 6px', outline: 'none' }}>{called}</h2> : <h1 style={{ margin: '4px 0 6px' }}>{called}</h1>}
           {shared && <p className="secondary" style={{ maxWidth: 620 }}>From here down: the message as {publishedBy(p, message) || 'nobody'} sends it. Its signals and layout are those of {shared.name}{shared.lrus.length > 1 && `, so a change of them is for ${list(shared.lrus)}`}.</p>}
           {!shared && message.description && <p style={{ color: 'var(--text-2)', maxWidth: 620, lineHeight: 1.5 }}>{message.description}</p>}
+          <HowTo />
         </div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '20px 28px' }}>
           {stats.map(([label, value, tone]) => (
@@ -805,7 +807,7 @@ function MessageScreen({ param, target }: ScreenProps) {
         )}
         {message ? <Editor key={message.id} message={message} target={chosen === from ? target : undefined} shared={shared} />
           : definition ? null
-          : project.messages.length === 0 && wanted === undefined ? <><h1 style={{ margin: '4px 0 6px' }}>Messages</h1><p className="muted">No messages in this project yet.</p></>
+          : project.messages.length === 0 && wanted === undefined ? <><h1 style={{ margin: '4px 0 6px' }}>Messages</h1><p className="muted">No messages in this project yet. <HowTo /></p></>
           : <p className="callout warn" role="alert">{wanted ?? (named || asked)} is no longer in this project. Choose a message from the project tree.</p>}
       </main>
     </div>

@@ -1,0 +1,47 @@
+{
+  "place": 6,
+  "device": {
+    "id": "ICD-DEV-159047",
+    "name": "PFD-1",
+    "title": "Primary flight display, left seat",
+    "subsystemId": "displays",
+    "diagram": {
+      "x": 160,
+      "y": 1956
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "A429-RX1",
+        "bus": "ICD-BUS-901027",
+        "portId": "A429-RX1"
+      },
+      {
+        "id": "P2",
+        "name": "A429-RX2",
+        "bus": "",
+        "portId": "A429-RX2"
+      },
+      {
+        "id": "P3",
+        "name": "A429-RX3",
+        "bus": "ICD-BUS-708863",
+        "portId": "A429-RX3"
+      },
+      {
+        "id": "P4",
+        "name": "A429-TX1",
+        "bus": "ICD-BUS-157932",
+        "portId": "A429-TX1"
+      },
+      {
+        "id": "P5",
+        "name": "DISC IN",
+        "bus": "ICD-BUS-670549"
+      }
+    ],
+    "code": "PFD-1",
+    "interfaceRevision": "ICD-IFC-992726-R1",
+    "typeId": "ICD-LRU-101170"
+  }
+}

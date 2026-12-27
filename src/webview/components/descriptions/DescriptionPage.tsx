@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { HowTo } from '../HowTo';
 import { beginLru } from '../../lib/addLruSession';
 import { looseOf, newest, sharing, targetOf, titleOf, type Description } from '../../lib/descriptions/list';
 import { takesWords } from '../../lib/descriptions/entry';
@@ -124,7 +125,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
         <div>
           <StepOf step={1} />
           <h1>{titleOf(x)} <span className="desc-kind">LRU description</span></h1>
-          <p className="lede">What the specification of this unit says. No bus, installed LRU or receiver is needed. Every LRU installed from it sends and needs exactly this.</p>
+          <p className="lede">What the specification of this unit says. No bus, installed LRU or receiver is needed. Every LRU installed from it sends and needs exactly this. <HowTo /></p>
         </div>
         <div className="row"><MayEdit><button type="button" className="btn primary" onClick={install}>Install it</button></MayEdit></div>
       </div>

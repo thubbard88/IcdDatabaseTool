@@ -1,0 +1,30 @@
+[
+  {
+    "id": "air-data",
+    "name": "Air data"
+  },
+  {
+    "id": "flight-control",
+    "name": "Flight control"
+  },
+  {
+    "id": "navigation",
+    "name": "Navigation"
+  },
+  {
+    "id": "displays",
+    "name": "Displays"
+  },
+  {
+    "id": "electrical",
+    "name": "Electrical"
+  },
+  {
+    "id": "propulsion",
+    "name": "Propulsion"
+  },
+  {
+    "id": "landing-gear",
+    "name": "Landing gear"
+  }
+]

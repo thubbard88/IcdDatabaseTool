@@ -1,0 +1,21 @@
+{
+  "place": 10,
+  "device": {
+    "id": "ICD-DEV-196317",
+    "name": "ECU_R",
+    "title": "Engine control unit, right",
+    "subsystemId": "propulsion",
+    "diagram": {
+      "x": 160,
+      "y": 2596
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "CAN-A",
+        "bus": "ICD-BUS-983653"
+      }
+    ],
+    "code": "ECU_R"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "place": 3,
+  "subscription": {
+    "id": "ICD-SUB-487025-473691",
+    "messageId": "ICD-MSG-487025",
+    "device": "ICD-DEV-473691",
+    "input": "ICD-IFC-940550-I3"
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:18:11.567Z",
+    "content": "ba742ca99532"
+  }
+}

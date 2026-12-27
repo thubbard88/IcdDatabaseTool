@@ -1,4 +1,5 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { HowTo } from '../components/HowTo';
 import { AddButtons } from '../components/AddButtons';
 import type { ScreenProps } from '../App';
 import { AddSignal } from '../components/addSignal/AddSignal';
@@ -300,7 +301,7 @@ function SignalDetail({ trace }: { trace: SignalTrace }) {
             <p className="lede">
               {trace.status === 'Retired' ? <>Retired. Replaced by <Go to="signals" param={s.retiredBy}>{s.retiredBy}</Go>.</>
                 : trace.status === 'Unused' ? 'Defined in the catalogue but not carried by any message yet.'
-                : `Carried by ${plural(messageTexts(project, trace.messages).length, 'message')}${sources.length ? ` from ${plural(sources.length, 'source')}` : ''} on ${plural(new Set(real.map((i) => i.bus.name)).size, 'bus', 'buses')}.`}
+                : `Carried by ${plural(messageTexts(project, trace.messages).length, 'message')}${sources.length ? ` from ${plural(sources.length, 'source')}` : ''} on ${plural(new Set(real.map((i) => i.bus.name)).size, 'bus', 'buses')}.`}{' '}<HowTo />
             </p>
           </div>
           <div className="row" style={{ gap: 28 }}>

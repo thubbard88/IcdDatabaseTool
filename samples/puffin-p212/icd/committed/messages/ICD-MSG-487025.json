@@ -1,0 +1,45 @@
+{
+  "place": 5,
+  "message": {
+    "id": "ICD-MSG-487025",
+    "definition": "ICD-DEF-750978-R1",
+    "publisher": "ICD-DEV-218058",
+    "output": "ICD-IFC-193125-O1",
+    "code": "AHRS_1"
+  },
+  "realizations": [
+    {
+      "place": 5,
+      "realization": {
+        "id": "ICD-PHY-306598",
+        "title": "",
+        "messageId": "ICD-MSG-487025",
+        "port": "P1",
+        "bus": "ICD-BUS-708863",
+        "frames": [
+          {
+            "id": "ICD-PHY-306598-F1",
+            "of": "ICD-DEF-750978-E1-F1"
+          },
+          {
+            "id": "ICD-PHY-306598-F2",
+            "of": "ICD-DEF-750978-E1-F2"
+          },
+          {
+            "id": "ICD-PHY-306598-F3",
+            "of": "ICD-DEF-750978-E1-F3"
+          },
+          {
+            "id": "ICD-PHY-306598-F4",
+            "of": "ICD-DEF-750978-E1-F4"
+          },
+          {
+            "id": "ICD-PHY-306598-F5",
+            "of": "ICD-DEF-750978-E1-F5"
+          }
+        ],
+        "encodingId": "ICD-DEF-750978-E1"
+      }
+    }
+  ]
+}

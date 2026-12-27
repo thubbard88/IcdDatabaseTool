@@ -1,0 +1,62 @@
+{
+  "place": 5,
+  "device": {
+    "id": "ICD-DEV-667679",
+    "name": "FCC-B",
+    "title": "Flight control computer, channel B",
+    "subsystemId": "flight-control",
+    "diagram": {
+      "x": 160,
+      "y": 1572
+    },
+    "ports": [
+      {
+        "id": "P1",
+        "name": "A429-RX1",
+        "bus": "ICD-BUS-901027",
+        "portId": "A429-RX1"
+      },
+      {
+        "id": "P2",
+        "name": "A429-RX2",
+        "bus": "ICD-BUS-970554",
+        "portId": "A429-RX2"
+      },
+      {
+        "id": "P3",
+        "name": "A429-RX3",
+        "bus": "ICD-BUS-708863",
+        "portId": "A429-RX3"
+      },
+      {
+        "id": "P4",
+        "name": "CAN1",
+        "bus": "ICD-BUS-983653",
+        "portId": "CAN1"
+      },
+      {
+        "id": "P5",
+        "name": "SER-RX1",
+        "bus": "ICD-BUS-420017",
+        "portId": "SER-RX1"
+      },
+      {
+        "id": "P6",
+        "name": "DISC IN",
+        "bus": "ICD-BUS-804745"
+      }
+    ],
+    "code": "FCC-B",
+    "interfaceRevision": "ICD-IFC-940550-R1",
+    "redundancy": {
+      "channel": "B",
+      "group": "FCC"
+    },
+    "typeId": "ICD-LRU-131522"
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:25:17.858Z",
+    "content": "5aebf9b3b837"
+  }
+}

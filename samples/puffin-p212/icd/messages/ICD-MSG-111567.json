@@ -1,0 +1,36 @@
+{
+  "place": 14,
+  "message": {
+    "id": "ICD-MSG-111567",
+    "definition": "ICD-DEF-111567-R1",
+    "publisher": "ICD-DEV-753514"
+  },
+  "changed": {
+    "by": "Example data",
+    "at": "2026-12-26T22:20:51.551Z",
+    "content": "dc9232f6ba8e"
+  },
+  "realizations": [
+    {
+      "place": 13,
+      "realization": {
+        "id": "ICD-PHY-683969",
+        "title": "{ICD-BUS-983653} · frame ID 0x400 · DLC 1 · transmitted at 1 Hz · ICD-PHY-683969",
+        "messageId": "ICD-MSG-111567",
+        "bus": "ICD-BUS-983653",
+        "frames": [
+          {
+            "id": "ICD-PHY-683969-F1",
+            "of": "ICD-DEF-111567-E683969-F1"
+          }
+        ],
+        "encodingId": "ICD-DEF-111567-E683969"
+      },
+      "changed": {
+        "by": "Example data",
+        "at": "2026-12-26T22:20:51.551Z",
+        "content": "905debfe6df8"
+      }
+    }
+  ]
+}

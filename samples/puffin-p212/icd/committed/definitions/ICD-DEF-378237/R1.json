@@ -1,0 +1,123 @@
+{
+  "sum": "26be652345a79cb8e1b0ffea716fc1df40d7fa8c0d352afcb501803eaf6bb374",
+  "place": 2,
+  "order": 1,
+  "of": "ICD-DEF-378237",
+  "revision": {
+    "id": "ICD-DEF-378237-R1",
+    "name": "ADU_AIR_DATA_CAN",
+    "label": "1.0",
+    "state": "released",
+    "subsystemId": "air-data",
+    "signalIds": [
+      "ICD-SIG-601160",
+      "ICD-SIG-290698",
+      "ICD-SIG-136470",
+      "ICD-SIG-841501"
+    ],
+    "requirements": [],
+    "encodings": [
+      {
+        "id": "ICD-DEF-378237-E1",
+        "name": "CAN",
+        "frames": [
+          {
+            "id": "ICD-DEF-378237-E1-F1",
+            "signalIds": [
+              "ICD-SIG-601160",
+              "ICD-SIG-290698",
+              "ICD-SIG-136470",
+              "ICD-SIG-841501"
+            ],
+            "address": "0x120",
+            "rateHz": 20,
+            "payloadBytes": 8,
+            "layout": {
+              "unit": "bit",
+              "total": 64,
+              "perRow": 8,
+              "major": 8,
+              "reversed": true,
+              "origin": 0,
+              "colLeft": "bit 7",
+              "colRight": "bit 0",
+              "tickNote": "One row per byte, thin lines between bits.",
+              "fields": [
+                {
+                  "tag": "CA",
+                  "name": "[Computed Airspeed]",
+                  "start": 0,
+                  "len": 16,
+                  "color": "#6cb0ff",
+                  "signalId": "ICD-SIG-601160",
+                  "detail": "bits 0–15 · unsigned · 0.0625 kt/LSB · offset 0 kt",
+                  "code": {
+                    "name": "computed_airspeed",
+                    "unit": "kt",
+                    "value": "float",
+                    "raw": "u16",
+                    "scale": 0.0625
+                  }
+                },
+                {
+                  "tag": "PA",
+                  "name": "[Pressure Altitude]",
+                  "start": 16,
+                  "len": 16,
+                  "color": "#f2a654",
+                  "signalId": "ICD-SIG-290698",
+                  "detail": "bits 16–31 · signed · 2 ft/LSB · offset 0 ft",
+                  "code": {
+                    "name": "pressure_altitude",
+                    "unit": "ft",
+                    "value": "float",
+                    "raw": "i16",
+                    "scale": 2
+                  }
+                },
+                {
+                  "tag": "ADV",
+                  "name": "[Air Data Valid]",
+                  "start": 32,
+                  "len": 1,
+                  "color": "#7dd3a8",
+                  "signalId": "ICD-SIG-136470",
+                  "detail": "bit 32 · 1 = true",
+                  "code": {
+                    "name": "air_data_valid",
+                    "value": "bool",
+                    "raw": "u8"
+                  }
+                },
+                {
+                  "tag": "AM",
+                  "name": "[ADU Mode]",
+                  "start": 33,
+                  "len": 3,
+                  "color": "#d7a6f5",
+                  "signalId": "ICD-SIG-841501",
+                  "detail": "bits 33–35 · 0 Normal, 1 Degraded, 2 Test, 3 Failed",
+                  "code": {
+                    "name": "adu_mode",
+                    "value": "ADUMode",
+                    "raw": "u8"
+                  }
+                }
+              ],
+              "bitNumbering": "lsb0",
+              "byteOrder": "little"
+            },
+            "code": {
+              "bytes": 8
+            }
+          }
+        ]
+      }
+    ],
+    "released": {
+      "by": "Example data",
+      "checksum": "67af0ca46b33992250063aefb1698b19e7ad7b5c163f9a081b3a3ab9c5f0802a",
+      "date": "2026-12-26T22:52:50.679Z"
+    }
+  }
+}

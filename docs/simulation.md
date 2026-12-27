@@ -32,7 +32,7 @@ A file is made also when the ICD has gaps. They are listed in it.
 | `subscriptions` | One LRU that reads one message from one source, by which transmissions and ports it arrives, and into which software variables |
 | `notModelled` | What the file does not hold |
 
-Records refer to each other by their permanent IDs. Names are there for people. [simulation.schema.json](simulation.schema.json) is the JSON schema.
+Records refer to each other by their permanent IDs. Names are there for people. [simulation.schema.json](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/simulation.schema.json) is the JSON schema.
 
 A software variable has a `unit` where it is in another unit than its signal, such as `m/s` for a signal in `kt`. Without one it is in the unit of the signal. This file does not say how to convert it: the [connection plan](connections.md) has the numbers, in `toIcd` and `fromIcd`.
 
@@ -109,7 +109,7 @@ Other messages on the same buses are left out. `notModelled` says how many frame
 
 ## The example harness
 
-[`examples/simulation/`](../examples/simulation) in the repository has a small harness in plain Node, which needs nothing else. It is not part of the extension. It sends every frame at its rate, takes it to its receivers, and reads it at their rates, in simulated time:
+[`examples/simulation/`](https://github.com/thubbard88/IcdDatabaseTool/tree/main/examples/simulation) in the repository has a small harness in plain Node, which needs nothing else. It is not part of the extension. It sends every frame at its rate, takes it to its receivers, and reads it at their rates, in simulated time:
 
 ```sh
 node examples/simulation/run.mjs simulation.json --until 2000
