@@ -6,6 +6,7 @@ import { Go } from '../../lib/router';
 import { list } from '../../../core/routing';
 import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
+import '../narrowRows.css';
 import { Approvals } from '../governed/Approvals';
 import { missingRoles } from '../../../core/governed';
 import { releaseNow } from '../../../core/releaseNow';
@@ -55,16 +56,16 @@ export function ApprovalsStep({ base, saved, go }: { base: Project; saved: Proje
         </Panel>
         <Panel title="Approvals" note={roles.length ? `${roles.length - lacking.length} of ${roles.length} given for this revision` : 'None asked for'}>
           {roles.length ? (
-            <div className="scroll-x">
-              <table className="t" aria-label="Approvals" style={{ minWidth: 520 }}>
-                <thead><tr><th scope="col" style={{ width: '34%' }}>Approval</th><th scope="col">For this revision</th></tr></thead>
-                <tbody>
+            <div className="nr">
+              <table className="t" role="table" aria-label="Approvals">
+                <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" style={{ width: '34%' }}>Approval</th><th scope="col" role="columnheader">For this revision</th></tr></thead>
+                <tbody role="rowgroup">
                   {roles.map((role) => {
                     const s = states.get(role);
                     return (
-                      <tr key={role}>
-                        <th scope="row">{role}{!base.approvals.includes(role) && <div className="muted" style={{ fontWeight: 400 }}>Taken off the list, but that is not saved yet</div>}</th>
-                        <td>
+                      <tr role="row" key={role}>
+                        <th scope="row" role="rowheader">{role}{!base.approvals.includes(role) && <div className="muted" style={{ fontWeight: 400 }}>Taken off the list, but that is not saved yet</div>}</th>
+                        <td role="cell">
                           {s?.current ? <><span className="ok">Approved</span> by {s.current.name} {NOT_VERIFIED}, {localDay(s.current.date)}</> : <span className={strict ? 'error' : 'warn'}>Missing{strict ? ', blocks the release' : ', does not block'}</span>}
                           {s?.earlier.map((r) => <div key={r.checksum} className="muted">{r.name} {NOT_VERIFIED} approved {approvedRevision(base, r)}, {underOtherPolicy(base, r) ? 'under another release policy' : 'which is other content'}</div>)}
                         </td>

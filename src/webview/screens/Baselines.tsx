@@ -17,6 +17,7 @@ import { Report } from '../components/governed/SecondCheck';
 import { LostCoverage } from '../components/review/LostCoverage';
 import { useArrival } from '../components/useArrival';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
+import '../components/narrowRows.css';
 import { FILES } from '../lib/files';
 import { HINTS } from '../lib/hints';
 import { approvalsAt, NOT_VERIFIED } from '../../core/approvals';
@@ -148,40 +149,40 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                 </form>
               )}
               {held && !governed && <p className="warn" style={{ marginBottom: 10 }}>{readOnly ? `Nothing can be released here. ${readOnly}` : held}</p>}
-              <div style={{ overflowX: 'auto' }}>
-                <table className="t" style={{ minWidth: 560 }}>
-                  <thead>
-                    <tr><th scope="col" style={{ width: '28%' }}>Step</th><th scope="col" style={{ width: '22%' }}>State</th><th scope="col">Detail</th></tr>
+              <div className="nr">
+                <table className="t" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row"><th scope="col" role="columnheader" style={{ width: '28%' }}>Step</th><th scope="col" role="columnheader" style={{ width: '22%' }}>State</th><th scope="col" role="columnheader">Detail</th></tr>
                   </thead>
-                  <tbody>
-                    <tr>
-                      <th scope="row">Commit changes</th>
-                      <td>{pending > 0 ? <span className="warn">{pending} waiting</span> : <span className="ok">None waiting</span>}</td>
-                      <td><Go to="changes">{pending > 0 ? `Review ${plural(pending, 'change')}` : 'Open changes'}</Go></td>
+                  <tbody role="rowgroup">
+                    <tr role="row">
+                      <th scope="row" role="rowheader" className="nr-name">Commit changes</th>
+                      <td role="cell" className="nr-state">{pending > 0 ? <span className="warn">{pending} waiting</span> : <span className="ok">None waiting</span>}</td>
+                      <td role="cell"><Go to="changes">{pending > 0 ? `Review ${plural(pending, 'change')}` : 'Open changes'}</Go></td>
                     </tr>
-                    <tr>
-                      <th scope="row">Clear errors</th>
-                      <td>{errors > 0 ? <span className="error">{errors} open</span> : <span className="ok">None open</span>}</td>
-                      <td>
+                    <tr role="row">
+                      <th scope="row" role="rowheader" className="nr-name">Clear errors</th>
+                      <td role="cell" className="nr-state">{errors > 0 ? <span className="error">{errors} open</span> : <span className="ok">None open</span>}</td>
+                      <td role="cell">
                         <Go to="checks">Open checks</Go>
                         {(warnings + accepted > 0 || report.unassessed.length > 0) && <div className="muted" style={{ fontSize: 13 }}>{plural(warnings, 'open warning')}{reopened > 0 ? `, ${reopened} of them reopened` : ''}, {accepted} accepted with a reason and {report.unassessed.length} not assessed. {hasPolicy(project) ? 'The release policy says which of them block.' : 'They do not block.'} The numbers and the accepted reasons are recorded in the release.</div>}
                         {governed && <UnsavedAccepted project={project} saved={saved} />}
                       </td>
                     </tr>
                     {governed ? (
-                      <tr>
-                        <th scope="row">Get approvals</th>
-                        <td>{missingRoles(governed).length ? <span className="error">{missingRoles(governed).length} missing</span> : <span className="ok">None missing</span>}</td>
-                        <td>
+                      <tr role="row">
+                        <th scope="row" role="rowheader" className="nr-name">Get approvals</th>
+                        <td role="cell" className="nr-state">{missingRoles(governed).length ? <span className="error">{missingRoles(governed).length} missing</span> : <span className="ok">None missing</span>}</td>
+                        <td role="cell">
                           {missingRoles(governed).length > 0 && <div>Not given for this content: {list(missingRoles(governed))}.</div>}
                           Given under Approvals, below. A release needs every approval.
                         </td>
                       </tr>
                     ) : project.approvals.length > 0 && (
-                      <tr>
-                        <th scope="row">Get approvals</th>
-                        <td>{approvals.missing.length ? <span className={strict ? 'error' : 'warn'}>{approvals.missing.length} missing</span> : <span className="ok">None missing</span>}</td>
-                        <td>
+                      <tr role="row">
+                        <th scope="row" role="rowheader" className="nr-name">Get approvals</th>
+                        <td role="cell" className="nr-state">{approvals.missing.length ? <span className={strict ? 'error' : 'warn'}>{approvals.missing.length} missing</span> : <span className="ok">None missing</span>}</td>
+                        <td role="cell">
                           {approvals.missing.length > 0 && <div>Not given for this content: {list(approvals.missing)}.</div>}
                           Recorded under Approvals, below. {strict ? 'This project blocks a release while one is missing.' : 'A missing one does not block, but the release says which were missing.'}
                         </td>

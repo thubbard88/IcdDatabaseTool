@@ -187,6 +187,17 @@ describe('choosing a release policy', () => {
     expect(policyIn(now.project)!.policy).toMatchObject({ preset: 'own', rules: { warnings: 'settle' }, files: ['pins'] });
   });
 
+  it('is in tables that stack their columns in a narrow window, and stay tables for a screen reader', () => {
+    show(releasable());
+    press('Choose a release policy');
+    fireEvent.click(radio(/^Own rules/));
+    for (const table of [rules(), screen.getByRole('columnheader', { name: 'Step' }).closest('table')!]) {
+      expect(table.closest('.nr')).toBeTruthy();
+      expect(table.style.minWidth).toBe('');
+      expect(table.querySelectorAll('tr:not([role=row]), td:not([role=cell]), tbody th:not([role=rowheader])')).toHaveLength(0);
+    }
+  });
+
   it('closes with Escape and puts the focus back', () => {
     show(releasable());
     press('Choose a release policy');

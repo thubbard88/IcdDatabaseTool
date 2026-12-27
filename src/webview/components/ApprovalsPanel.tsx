@@ -14,6 +14,7 @@ import { SecondCheck } from './governed/SecondCheck';
 import type { Target } from '../../core/places';
 import { useArrival } from './useArrival';
 import { Panel } from './ui';
+import './narrowRows.css';
 import { useChanged, useUnapplied } from './Unapplied';
 import { localDay } from '../../core/day';
 import { Releasing, useNoRelease } from './readOnly/Editing';
@@ -75,14 +76,14 @@ function RecordedApprovals({ target }: { target?: Target }) {
         <ReleaseRule />
         {blocker && asked.length > 0 && <p id="approval-blocker" className="warn" style={{ fontSize: 13 }}>{blocker}</p>}
         {states.length > 0 && (
-          <div className="scroll-x">
-            <table className="t" style={{ minWidth: 560 }}>
-              <thead><tr><th scope="col" style={{ width: '30%' }}>Approval</th><th scope="col">State</th><th scope="col" style={{ width: '26%' }}><span className="sr-only">Actions</span></th></tr></thead>
-              <tbody>
+          <div className="nr">
+            <table className="t" role="table">
+              <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" style={{ width: '30%' }}>Approval</th><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader" style={{ width: '26%' }}><span className="sr-only">Actions</span></th></tr></thead>
+              <tbody role="rowgroup">
                 {states.map((s) => (
-                  <tr key={s.role}>
-                    <th scope="row">{s.role}{!s.asked && <div className="muted" style={{ fontWeight: 400 }}>No longer asked for</div>}</th>
-                    <td>
+                  <tr role="row" key={s.role}>
+                    <th scope="row" role="rowheader">{s.role}{!s.asked && <div className="muted" style={{ fontWeight: 400 }}>No longer asked for</div>}</th>
+                    <td role="cell">
                       {s.current
                         ? <><span className="ok">Approved</span> by {givenBy(project, saved, s.current)}</>
                         : <span className="warn">Not approved for the design as it is now</span>}
@@ -93,7 +94,7 @@ function RecordedApprovals({ target }: { target?: Target }) {
                         </div>
                       ))}
                     </td>
-                    <td>
+                    <td role="cell">
                       <div className="row">
                         {s.current
                           ? <button type="button" className="btn" style={small} aria-label={`Withdraw ${s.role}`} onClick={() => update((p) => removeApproval(p, s.current!))}>Withdraw</button>

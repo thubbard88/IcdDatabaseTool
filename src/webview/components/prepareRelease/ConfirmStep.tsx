@@ -10,6 +10,7 @@ import { policyName } from '../../lib/releasePolicy';
 import { DEFAULT_CODEC } from '../../../core/codec/cCodec';
 import { controlId } from '../guided/fields';
 import { ChipGroup, KeyValue, Panel } from '../ui';
+import '../narrowRows.css';
 import { CodecChoices } from '../WireCodecs';
 import { UntilChecked } from '../UntilChecked';
 import { UnsavedAccepted } from '../governed/UnsavedAccepted';
@@ -81,21 +82,21 @@ export function ConfirmStep({ base, recorded = base, draft, edit, review, files,
             <label className="as-check"><input type="checkbox" checked={!!options.simulink} disabled={needs('simulink')} onChange={(e) => { const simulink = e.target.checked || undefined; edit((d) => ({ ...d, simulink })); }} /><span>MATLAB files for Simulink, one for each bus and each LRU{needs('simulink') && asks}</span></label>
             <label className="as-check"><input type="checkbox" checked={!!options.simulation} disabled={needs('simulation')} onChange={(e) => { const simulation = e.target.checked || undefined; edit((d) => ({ ...d, simulation })); }} /><span>Files for simulation, SIL and HIL: the whole system and each LRU{needs('simulation') && asks}</span></label>
           </div>
-          <div className="scroll-x">
-            <table className="t" aria-label="Files to make" style={{ minWidth: 620 }}>
-              <thead><tr><th scope="col" style={{ width: '34%' }}>File</th><th scope="col">Name</th><th scope="col" style={{ width: '32%' }}>What happens</th></tr></thead>
-              <tbody>
+          <div className="nr">
+            <table className="t" role="table" aria-label="Files to make">
+              <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" style={{ width: '34%' }}>File</th><th scope="col" role="columnheader">Name</th><th scope="col" role="columnheader" style={{ width: '32%' }}>What happens</th></tr></thead>
+              <tbody role="rowgroup">
                 {files.map((f) => {
                   const on = !off.includes(f.key);
                   return (
-                    <tr key={f.key}>
-                      <th scope="row"><label className="as-check"><input type="checkbox" checked={on} disabled={needs(f.kind)} onChange={(e) => toggle(f.key, e.target.checked)} /><span>{f.title}</span></label>{needs(f.kind) && <div className="as-hint">On, because the release policy asks for it.</div>}</th>
-                      <td className="mono" style={{ overflowWrap: 'anywhere' }}>{f.path}</td>
-                      <td>{!on ? <span className="muted">Left out</span> : f.skip ? <span className="warn">Will be skipped. {f.skip}</span> : 'Will be written'}</td>
+                    <tr role="row" key={f.key}>
+                      <th scope="row" role="rowheader"><label className="as-check"><input type="checkbox" checked={on} disabled={needs(f.kind)} onChange={(e) => toggle(f.key, e.target.checked)} /><span>{f.title}</span></label>{needs(f.kind) && <div className="as-hint">On, because the release policy asks for it.</div>}</th>
+                      <td role="cell" className="mono" style={{ overflowWrap: 'anywhere' }}>{f.path}</td>
+                      <td role="cell">{!on ? <span className="muted">Left out</span> : f.skip ? <span className="warn">Will be skipped. {f.skip}</span> : 'Will be written'}</td>
                     </tr>
                   );
                 })}
-                {wanted.length > 0 && <tr><th scope="row">List of the files</th><td className="mono">{MANIFEST}</td><td>Written last, with the checksum of each file</td></tr>}
+                {wanted.length > 0 && <tr role="row"><th scope="row" role="rowheader">List of the files</th><td role="cell" className="mono">{MANIFEST}</td><td role="cell">Written last, with the checksum of each file</td></tr>}
               </tbody>
             </table>
           </div>
