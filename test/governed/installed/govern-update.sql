@@ -1,9 +1,10 @@
 set client_encoding = 'UTF8';
--- Brings the protection of governed projects in this database to form 3.
+-- Brings the protection of governed projects in this database to form 4.
 -- Form 2 takes flight software variables of discretes, and lists of names of software endpoints. Form 3 looks at more of what an account can
 -- have before something is approved or released: also at roles that it may take on, at rights to settings, and at rights to the tables of the
--- protection. It also has a commit wait while the working copy holds edits that nobody is noted for. The forms that are missing are put in
--- one after the other.
+-- protection. It also has a commit wait while the working copy holds edits that nobody is noted for. Form 4 can hold
+-- a project to a release policy, and take the report of an account that only checks. A project without a policy goes on as before.
+-- The forms that are missing are put in one after the other.
 -- Made by ICD Workbench. Read it, back up the database, ask everybody to save, and then run it as an administrator of the database.
 -- It is one transaction. It looks first, and when anything is not as it has to be it stops with the reason and changes nothing.
 -- It changes no record, rule, approval or right in a project. Each governed project gets an event for each form that is put in. A right to
@@ -41,8 +42,8 @@ lock table icd_governed.meta, icd_governed.projects, icd_governed.rights, icd_go
 do $icd_look$
 begin
   if coalesce((select format from icd_governed.meta), 0) < 1 then raise exception 'The protection in this database has a form that ICD Workbench never made. Look at what was changed. Nothing was changed.'; end if;
-  if (select format from icd_governed.meta) = 3 then raise exception 'The protection in this database is up to date already. Nothing was changed.'; end if;
-  if (select format from icd_governed.meta) > 3 then raise exception 'The protection in this database is of a newer form than this script knows. Nothing was changed.'; end if;
+  if (select format from icd_governed.meta) = 4 then raise exception 'The protection in this database is up to date already. Nothing was changed.'; end if;
+  if (select format from icd_governed.meta) > 4 then raise exception 'The protection in this database is of a newer form than this script knows. Nothing was changed.'; end if;
   if (select shape from icd_governed.meta) is distinct from icd_governed.shape() then raise exception 'The protection in this database is not as it was set up. Look at what was changed, and then run: select icd_governed.protect(); Nothing was changed.'; end if;
 end $icd_look$;
 
@@ -57,6 +58,13 @@ do $icd_put$
 begin
   if (select format from icd_governed.meta) = 2 then execute $icd_protection$
 <<< form-3.sql >>>
+$icd_protection$;
+  end if;
+end $icd_put$;
+do $icd_put$
+begin
+  if (select format from icd_governed.meta) = 3 then execute $icd_protection$
+<<< form-4.sql >>>
 $icd_protection$;
   end if;
 end $icd_put$;
