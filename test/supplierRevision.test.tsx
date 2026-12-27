@@ -176,6 +176,29 @@ describe('A revised workbook of a supplier', () => {
   });
 });
 
+describe('A scale that does not hold the required range', () => {
+  it('is said before Apply, and is taken by a tick at its row only', async () => {
+    const made = fuel(1);
+    const lines = structuredClone(made.lines);
+    lines[1].scale = '0.1';
+    await open(made.p);
+    await choose(lines);
+    pick('What the sheet lists', 'partial');
+    const apply = () => within(review()).getByRole('button', { name: 'Make draft revision' });
+    const said = await within(review()).findByText(/The supplier’s scale reaches 0 to 6553.5 kg. Required: 0 to 20000 kg./);
+    expect(said.textContent).toContain('Checks shows an error, and the project cannot be released until this is settled.');
+    const tick = () => within(review()).getByRole('checkbox', { name: /Take the scale of row .*, Probe 1 of tank 0, / });
+    expect(tick()).toHaveProperty('checked', false);
+    expect(apply()).toHaveProperty('disabled', true);
+    fireEvent.click(tick());
+    expect(tick()).toHaveProperty('checked', true);
+    await waitFor(() => expect(apply()).toHaveProperty('disabled', false));
+    act(() => { fireEvent.click(apply()); });
+    expect(design().interfaces[0].revisions.map((r) => r.state)).toEqual(['released', 'working']);
+    expect(design().signals.every((s) => s.max === 20000)).toBe(true);
+  });
+});
+
 describe('What the sheet has and the comparison does not take', () => {
   it('is said: other sheets, columns, rows without a name, and another range', async () => {
     const { p, lines } = fuel(1);

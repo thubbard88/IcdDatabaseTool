@@ -1,6 +1,7 @@
 import { emptyProject } from '../../../core/model/empty';
 import type { DeviceType, Frame, PortType, Project, Signal } from '../../../core/model/types';
-import { addressTwins, frameAddress, wordOn } from '../../../core/frames';
+import { rangeShort } from '../../../core/encoding';
+import { addressTwins, frameAddress, placeOf, wordOn } from '../../../core/frames';
 import { reviseTogether } from '../../../core/instances/revisions';
 import { trialIds } from '../../../core/instances/sharedEdit';
 import type { DefinitionContent, DefinitionRevision, Edited, EncodingFrame, InstanceDesign, NewId } from '../../../core/instances/types';
@@ -35,10 +36,14 @@ export interface DraftOrder {
   /** Payload of a new frame. */
   bytes: string;
   source: Source;
+  /** Decisions.short: the rows that are taken although their scale falls short. */
+  accepted?: Record<string, true>;
 }
 /** What stands in the way, at the row or the signal that it is about. */
 export interface Wrong { /** FileRow.key or Held.key. */ key: string; name: string; text: string }
-export type DraftMade = Edited & { revision?: string; wrong: Wrong[] };
+/** A row whose scale does not hold the range that the aircraft requires. A person takes it over row by row, or settles it in another way. */
+export interface Short { /** FileRow.key. */ key: string; reaches: string; required: string }
+export type DraftMade = Edited & { revision?: string; wrong: Wrong[]; short: Short[] };
 
 /** A signal on its way into a word or frame. */
 interface Going { key: string; name: string; signal: Signal; cells: Cells; address: string; source?: string; output: string; points: string[] }
@@ -50,6 +55,12 @@ const existing = (id: string): SignalPick => ({ id, form: emptyForm(), values: '
 const taken = (differences: Difference[]): Cells => Object.fromEntries(differences.filter((x) => x.is === 'take').map((x) => [x.field, x.after]));
 const bitsOf = (x: string | undefined) => /^\s*([01]{2})\b/.exec(x ?? '')?.[1];
 
+const figure = (n: number) => String(Number(n.toPrecision(9))).replace('-', '−');
+function reachIn(f: Frame, s: Signal): { min: number; max: number } | undefined {
+  const at = placeOf(f.layout, s.id);
+  return at && rangeShort(s, f.layout!, at.field, at.code);
+}
+
 export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): DraftMade {
   const { project: p, port, comparison: c } = x;
   const words = takesWords(port);
@@ -59,6 +70,8 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
   const rowOf = new Map<string, RowResult>();
   for (const r of c.rows) if (r.held && ['changed', 'kept', 'same'].includes(r.state)) rowOf.set(r.held.key, r);
   const goneOf = new Map<string, Gone>(c.gone.map((g) => [g.held.key, g]));
+  const short: Short[] = [];
+  const before = new Map(x.held.map((h) => [h.key, h]));
   const small = (signals: Signal[]): Project => ({ ...emptyProject(), ...(p.busTypes ? { busTypes: p.busTypes } : {}), signals, subsystems: [{ id: 'bench', name: 'bench' }] });
 
   const NO_DESIGN = { signals: [], subsystems: [{ id: 'bench', name: 'bench' }], deviceTypes: [x.type], definitions: [], interfaces: [], messages: [], devices: [], buses: [], realizations: [], subscriptions: [], mappings: [] } as unknown as InstanceDesign;
@@ -182,6 +195,8 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
     }
     frame = said(frame, [...rest.map((h) => ({ signal: h.signal, key: h.key, name: h.signal.name, ...words2(h) })), ...join.map((g) => ({ signal: g.signal, key: g.key, name: g.name, points: g.points }))]);
     if (frame !== place.frame) frames.set(place.frame.id, frame);
+    for (const h of rest) { const row = rowOf.get(h.key); if (row) holds(frame, h.signal, row.row.key, row.row.name, h); }
+    for (const g of join) holdsGoing(frame, g);
     final.push({ f: frame, keys: who, touched: frame !== place.frame });
   }
   for (const all of groups.values()) {
@@ -192,6 +207,24 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
     const output = all.find((g) => g.output !== x.output)?.output ?? all[0].output;
     added.set(output, [...(added.get(output) ?? []), { ...frame, id: '' }]);
     final.push({ f: frame, keys: all, touched: true });
+    for (const g of all) holdsGoing(frame, g);
+  }
+
+  /** What a signal that joins a word or frame, or gets one, falls short of. It can be one that leaves another label or ID. */
+  function holdsGoing(f: Frame, g: Going): void {
+    const h = before.get(g.key);
+    holds(f, g.signal, (h && rowOf.get(h.key)?.row.key) ?? g.key, g.name, h);
+  }
+  /** Asks for the word of a person where the field does not hold the required range. One that reaches no other than before is not asked about: it is for Checks. */
+  function holds(f: Frame, signal: Signal, key: string, name: string, was?: Held): void {
+    const got = reachIn(f, signal);
+    if (!got) return;
+    const old = was && places.get(was.frame) && reachIn(places.get(was.frame)!.frame, signal);
+    if (old && old.min === got.min && old.max === got.max) return;
+    const unit = signal.unit ? ` ${signal.unit}` : '';
+    const span = (a: number, b: number) => `${figure(a)} to ${figure(b)}${unit}`;
+    short.push({ key, reaches: span(got.min, got.max), required: span(signal.min!, signal.max!) });
+    if (!x.accepted?.[key]) say(key, name, 'Its scale does not hold the required range. Take it into the draft all the same, keep the value of the project, or leave the row out.');
   }
 
   /** What becomes of the name and the note of a field. */
@@ -247,7 +280,7 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
       const [first, ...others] = flags;
       const draft: WordDraft = {
         ...w, ...(to === undefined ? {} : { label: labelText(to) }), rate: shared.rate ?? w.rate, sdi: shared.sdi ?? w.sdi, ssm: shared.ssm ?? w.ssm,
-        first: first.first, last: first.last, scale: (rest[0] && change(rest[0]).scale) ?? w.scale, signal: { ...existing(first.id), was: first.id }, others,
+        first: first.first, last: first.last, scale: (rest[0] && change(rest[0]).scale) ?? w.scale, signal: { ...existing(first.id), was: first.id }, others, short: true,
       };
       return strip(repack(q, alone, at, { word: draft }, trialIds()), place, rest, join);
     }
@@ -265,7 +298,7 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
       ...join.map(rowFor),
     ];
     for (const g of join) disagree(g, { rate: shared.rate ?? f.rate });
-    return strip(repack(q, alone, at, { frame: { ...f, ...(to === undefined ? {} : { address: to }), rate: shared.rate ?? f.rate, rows } }, trialIds()), place, rest, join);
+    return strip(repack(q, alone, at, { frame: { ...f, short: true, ...(to === undefined ? {} : { address: to }), rate: shared.rate ?? f.rate, rows } }, trialIds()), place, rest, join);
   }
   /** A signal that joins has the rate, SDI and SSM of the word or frame. */
   function disagree(g: Going, has: Cells): void {
@@ -295,9 +328,9 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
     const differ = SHARED.filter((col) => new Set(all.flatMap((g) => g.cells[col] ?? [])).size > 1);
     if (differ.length) return { problems: { rate: `The rows of one ${words ? 'word' : 'frame'} say different things: ${list(differ.map((y) => (y === 'rate' ? 'rate' : y.toUpperCase())))}.` } };
     const once = (col: Column) => all.map((g) => g.cells[col]).find((y) => y !== undefined) ?? '';
-    if (!words) return enterFrame(q, empty, at, { address: head.cells.address ?? '', rate: once('rate'), bytes: x.bytes, byteOrder: 'little', message: PICK, rows: all.map(rowFor) }, trialIds());
+    if (!words) return enterFrame(q, empty, at, { address: head.cells.address ?? '', rate: once('rate'), bytes: x.bytes, byteOrder: 'little', message: PICK, rows: all.map(rowFor), short: true }, trialIds());
     const give = trialIds();
-    let got = enterWord(q, empty, at, { label: labelText(head.cells.label ?? ''), rate: once('rate'), sdi: once('sdi'), ssm: once('ssm'), first: head.cells.first ?? '', last: head.cells.last ?? '', scale: head.cells.scale ?? '', signal: existing(head.signal.id), message: PICK }, give);
+    let got = enterWord(q, empty, at, { label: labelText(head.cells.label ?? ''), rate: once('rate'), sdi: once('sdi'), ssm: once('ssm'), first: head.cells.first ?? '', last: head.cells.last ?? '', scale: head.cells.scale ?? '', signal: existing(head.signal.id), message: PICK, short: true }, give);
     for (const [i, g] of others.entries()) {
       if (Object.keys(got.problems).length) break;
       const design = got.result.design;
@@ -319,7 +352,7 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
     }
   }
   if (added.has('')) say('', '', 'Choose the message that the new signals go into.');
-  if (wrong.length) return { design: d, problems: wrong.map((y) => (y.name ? `${y.name}: ${y.text}` : y.text)), notes: [], wrong };
+  if (wrong.length) return { design: d, problems: wrong.map((y) => (y.name ? `${y.name}: ${y.text}` : y.text)), notes: [], wrong, short };
 
   // One change for each message.
   const definitions = new Map<string, (content: DefinitionContent) => DefinitionContent | undefined>();
@@ -357,7 +390,7 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
       }),
     }),
   }, newId);
-  return { ...done, wrong };
+  return { ...done, wrong, short };
 }
 
 /** What a revision is compared with, and whether it can take a change from here. */
