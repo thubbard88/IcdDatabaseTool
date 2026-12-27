@@ -1,0 +1,69 @@
+[
+  {
+    "bus": "DISC-J4",
+    "from": "FCC-A",
+    "to": "FCC-B",
+    "discretes": [
+      {
+        "id": "ICD-DSC-0001",
+        "name": "[Channel A Healthy]",
+        "type": "Open / ground",
+        "activeState": "Ground",
+        "unpoweredSource": "Open",
+        "pins": "J4-1 to J4-1",
+        "trueLabel": "Healthy",
+        "falseLabel": "Not healthy"
+      },
+      {
+        "id": "ICD-DSC-0002",
+        "name": "[Channel A In Control]",
+        "type": "Open / ground",
+        "activeState": "Ground",
+        "unpoweredSource": "Open",
+        "pins": "J4-2 to J4-2",
+        "trueLabel": "In control",
+        "falseLabel": "Not in control"
+      }
+    ],
+    "source": [
+      [
+        "Output",
+        "Switch to ground"
+      ],
+      [
+        "Maximum sink current",
+        "100 mA"
+      ],
+      [
+        "Voltage when closed",
+        "1.5 V or less at 100 mA"
+      ],
+      [
+        "Leakage when open",
+        "10 µA or less"
+      ]
+    ],
+    "receiver": [
+      [
+        "Input",
+        "Pulled up internally"
+      ],
+      [
+        "Reads ground below",
+        "3.5 V"
+      ],
+      [
+        "Reads open above",
+        "14 V"
+      ],
+      [
+        "Debounce",
+        "20 ms"
+      ],
+      [
+        "Max latency",
+        "50 ms"
+      ]
+    ]
+  }
+]

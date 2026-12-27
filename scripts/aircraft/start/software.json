@@ -1,0 +1,458 @@
+[
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0612",
+    "variable": "adc_in.baro_alt_ft",
+    "type": "float32",
+    "requirement": "SRS-FCC-0458",
+    "simulation": "sim.fcc_a.adc_in.baro_alt_ft"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0615",
+    "variable": "adc_in.valid",
+    "type": "boolean",
+    "requirement": "SRS-FCC-0461",
+    "simulation": "sim.fcc_a.adc_in.valid"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0650",
+    "variable": "fcc_out.mode_cmd",
+    "type": "uint8",
+    "requirement": "SRS-FCC-0502",
+    "simulation": "sim.fcc_a.fcc_out.mode_cmd"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0651",
+    "variable": "fcc_out.mode_valid",
+    "type": "boolean",
+    "requirement": "SRS-FCC-0503",
+    "simulation": "sim.fcc_a.fcc_out.mode_valid"
+  },
+  {
+    "device": "ADC-1",
+    "signalId": "ICD-SIG-0611",
+    "variable": "adc_out.cas_kt",
+    "type": "float32",
+    "requirement": "SRS-ADC-0201",
+    "simulation": "test.AAA"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0611",
+    "variable": "adc_in.cas_kt",
+    "type": "float32",
+    "requirement": "SRS-FCC-0457",
+    "simulation": "sim.fcc_a.adc_in.cas_kt"
+  },
+  {
+    "device": "ADC-1",
+    "signalId": "ICD-SIG-0612",
+    "variable": "adc_out.baro_alt_ft",
+    "type": "float32",
+    "requirement": "SRS-ADC-0202",
+    "simulation": "sim.adc_1.adc_out.baro_alt_ft"
+  },
+  {
+    "device": "ADC-1",
+    "signalId": "ICD-SIG-0613",
+    "variable": "adc_out.mach",
+    "type": "float32",
+    "requirement": "SRS-ADC-0203",
+    "simulation": "sim.adc_1.adc_out.mach"
+  },
+  {
+    "device": "ADC-1",
+    "signalId": "ICD-SIG-0618",
+    "variable": "adc_out.sat_degc",
+    "type": "float32",
+    "requirement": "SRS-ADC-0204",
+    "simulation": "sim.adc_1.adc_out.sat_degc"
+  },
+  {
+    "device": "ADC-1",
+    "signalId": "ICD-SIG-0615",
+    "variable": "adc_out.valid",
+    "type": "boolean",
+    "requirement": "SRS-ADC-0205",
+    "simulation": "sim.adc_1.adc_out.valid"
+  },
+  {
+    "device": "ADC-1",
+    "signalId": "ICD-SIG-0616",
+    "variable": "adc_out.source",
+    "type": "uint8",
+    "requirement": "SRS-ADC-0206",
+    "simulation": "sim.adc_1.adc_out.source"
+  },
+  {
+    "device": "ADC-1",
+    "signalId": "ICD-SIG-0621",
+    "variable": "adc_out.cas_rate_ktps",
+    "type": "float32",
+    "requirement": "SRS-ADC-0207",
+    "simulation": "sim.adc_1.adc_out.cas_rate_ktps"
+  },
+  {
+    "device": "ADC-1",
+    "signalId": "ICD-SIG-0622",
+    "variable": "adc_out.alt_rate_ftpm",
+    "type": "float32",
+    "requirement": "SRS-ADC-0208",
+    "simulation": "sim.adc_1.adc_out.alt_rate_ftpm"
+  },
+  {
+    "device": "ADC-1",
+    "signalId": "ICD-SIG-0623",
+    "variable": "adc_out.rates_valid",
+    "type": "boolean",
+    "requirement": "SRS-ADC-0209",
+    "simulation": "sim.adc_1.adc_out.rates_valid"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0613",
+    "variable": "adc_in.mach",
+    "type": "float32",
+    "requirement": "SRS-FCC-0513",
+    "simulation": "sim.fcc_a.adc_in.mach"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0618",
+    "variable": "adc_in.sat_degc",
+    "type": "float32",
+    "requirement": "SRS-FCC-0514",
+    "simulation": "sim.fcc_a.adc_in.sat_degc"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0616",
+    "variable": "adc_in.source",
+    "type": "uint8",
+    "requirement": "SRS-FCC-0516",
+    "simulation": "sim.fcc_a.adc_in.source"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0621",
+    "variable": "adc_in.cas_rate_ktps",
+    "type": "float32",
+    "requirement": "SRS-FCC-0517",
+    "simulation": "sim.fcc_a.adc_in.cas_rate_ktps"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0622",
+    "variable": "adc_in.alt_rate_ftpm",
+    "type": "float32",
+    "requirement": "SRS-FCC-0518",
+    "simulation": "sim.fcc_a.adc_in.alt_rate_ftpm"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0623",
+    "variable": "adc_in.rates_valid",
+    "type": "boolean",
+    "requirement": "SRS-FCC-0519",
+    "simulation": "sim.fcc_a.adc_in.rates_valid"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0660",
+    "variable": "surf_in.left_pos_deg",
+    "type": "float32",
+    "requirement": "SRS-FCC-0522",
+    "simulation": "sim.fcc_a.surf_in.left_pos_deg"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0661",
+    "variable": "surf_in.left_valid",
+    "type": "boolean",
+    "requirement": "SRS-FCC-0523",
+    "simulation": "sim.fcc_a.surf_in.left_valid"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0662",
+    "variable": "surf_in.right_pos_deg",
+    "type": "float32",
+    "requirement": "SRS-FCC-0524",
+    "simulation": "sim.fcc_a.surf_in.right_pos_deg"
+  },
+  {
+    "device": "FCC-A",
+    "signalId": "ICD-SIG-0663",
+    "variable": "surf_in.right_valid",
+    "type": "boolean",
+    "requirement": "SRS-FCC-0525",
+    "simulation": "sim.fcc_a.surf_in.right_valid"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0611",
+    "variable": "adc_in.cas_kt",
+    "type": "float32",
+    "requirement": "SRS-FCC-0511",
+    "simulation": "sim.fcc_b.adc_in.cas_kt"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0612",
+    "variable": "adc_in.baro_alt_ft",
+    "type": "float32",
+    "requirement": "SRS-FCC-0512",
+    "simulation": "sim.fcc_b.adc_in.baro_alt_ft"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0613",
+    "variable": "adc_in.mach",
+    "type": "float32",
+    "requirement": "SRS-FCC-0513",
+    "simulation": "sim.fcc_b.adc_in.mach"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0618",
+    "variable": "adc_in.sat_degc",
+    "type": "float32",
+    "requirement": "SRS-FCC-0514",
+    "simulation": "sim.fcc_b.adc_in.sat_degc"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0615",
+    "variable": "adc_in.valid",
+    "type": "boolean",
+    "requirement": "SRS-FCC-0515",
+    "simulation": "sim.fcc_b.adc_in.valid"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0616",
+    "variable": "adc_in.source",
+    "type": "uint8",
+    "requirement": "SRS-FCC-0516",
+    "simulation": "sim.fcc_b.adc_in.source"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0621",
+    "variable": "adc_in.cas_rate_ktps",
+    "type": "float32",
+    "requirement": "SRS-FCC-0517",
+    "simulation": "sim.fcc_b.adc_in.cas_rate_ktps"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0622",
+    "variable": "adc_in.alt_rate_ftpm",
+    "type": "float32",
+    "requirement": "SRS-FCC-0518",
+    "simulation": "sim.fcc_b.adc_in.alt_rate_ftpm"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0623",
+    "variable": "adc_in.rates_valid",
+    "type": "boolean",
+    "requirement": "SRS-FCC-0519",
+    "simulation": "sim.fcc_b.adc_in.rates_valid"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0650",
+    "variable": "fcc_in.mode_cmd",
+    "type": "uint8",
+    "requirement": "SRS-FCC-0520",
+    "simulation": "sim.fcc_b.fcc_in.mode_cmd"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0651",
+    "variable": "fcc_in.mode_valid",
+    "type": "boolean",
+    "requirement": "SRS-FCC-0521",
+    "simulation": "sim.fcc_b.fcc_in.mode_valid"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0660",
+    "variable": "surf_in.left_pos_deg",
+    "type": "float32",
+    "requirement": "SRS-FCC-0522",
+    "simulation": "sim.fcc_b.surf_in.left_pos_deg"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0661",
+    "variable": "surf_in.left_valid",
+    "type": "boolean",
+    "requirement": "SRS-FCC-0523",
+    "simulation": "sim.fcc_b.surf_in.left_valid"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0662",
+    "variable": "surf_in.right_pos_deg",
+    "type": "float32",
+    "requirement": "SRS-FCC-0524",
+    "simulation": "sim.fcc_b.surf_in.right_pos_deg"
+  },
+  {
+    "device": "FCC-B",
+    "signalId": "ICD-SIG-0663",
+    "variable": "surf_in.right_valid",
+    "type": "boolean",
+    "requirement": "SRS-FCC-0525",
+    "simulation": "sim.fcc_b.surf_in.right_valid"
+  },
+  {
+    "device": "EICAS",
+    "signalId": "ICD-SIG-0611",
+    "variable": "adc_in.cas_kt",
+    "type": "float32",
+    "requirement": "SRS-EICAS-0301",
+    "simulation": "sim.eicas.adc_in.cas_kt"
+  },
+  {
+    "device": "EICAS",
+    "signalId": "ICD-SIG-0612",
+    "variable": "adc_in.baro_alt_ft",
+    "type": "float32",
+    "requirement": "SRS-EICAS-0302",
+    "simulation": "sim.eicas.adc_in.baro_alt_ft"
+  },
+  {
+    "device": "EICAS",
+    "signalId": "ICD-SIG-0613",
+    "variable": "adc_in.mach",
+    "type": "float32",
+    "requirement": "SRS-EICAS-0303",
+    "simulation": "sim.eicas.adc_in.mach"
+  },
+  {
+    "device": "EICAS",
+    "signalId": "ICD-SIG-0618",
+    "variable": "adc_in.sat_degc",
+    "type": "float32",
+    "requirement": "SRS-EICAS-0304",
+    "simulation": "sim.eicas.adc_in.sat_degc"
+  },
+  {
+    "device": "EICAS",
+    "signalId": "ICD-SIG-0615",
+    "variable": "adc_in.valid",
+    "type": "boolean",
+    "requirement": "SRS-EICAS-0305",
+    "simulation": "sim.eicas.adc_in.valid"
+  },
+  {
+    "device": "EICAS",
+    "signalId": "ICD-SIG-0616",
+    "variable": "adc_in.source",
+    "type": "uint8",
+    "requirement": "SRS-EICAS-0306",
+    "simulation": "sim.eicas.adc_in.source"
+  },
+  {
+    "device": "EICAS",
+    "signalId": "ICD-SIG-0650",
+    "variable": "fcc_in.mode_cmd",
+    "type": "uint8",
+    "requirement": "SRS-EICAS-0307",
+    "simulation": "sim.eicas.fcc_in.mode_cmd"
+  },
+  {
+    "device": "EICAS",
+    "signalId": "ICD-SIG-0651",
+    "variable": "fcc_in.mode_valid",
+    "type": "boolean",
+    "requirement": "SRS-EICAS-0308",
+    "simulation": "sim.eicas.fcc_in.mode_valid"
+  },
+  {
+    "device": "EICAS",
+    "signalId": "ICD-SIG-0670",
+    "variable": "alert_out.master_warning",
+    "type": "boolean",
+    "requirement": "SRS-EICAS-0309",
+    "simulation": "sim.eicas.alert_out.master_warning"
+  },
+  {
+    "device": "EICAS",
+    "signalId": "ICD-SIG-0671",
+    "variable": "alert_out.master_caution",
+    "type": "boolean",
+    "requirement": "SRS-EICAS-0310",
+    "simulation": "sim.eicas.alert_out.master_caution"
+  },
+  {
+    "device": "EICAS",
+    "signalId": "ICD-SIG-0672",
+    "variable": "alert_out.alert_count",
+    "type": "uint8",
+    "requirement": "SRS-EICAS-0311",
+    "simulation": "sim.eicas.alert_out.alert_count"
+  },
+  {
+    "device": "DCU",
+    "signalId": "ICD-SIG-0660",
+    "variable": "surf_out.left_pos_deg",
+    "type": "float32",
+    "requirement": "SRS-DCU-0401",
+    "simulation": "sim.dcu.surf_out.left_pos_deg"
+  },
+  {
+    "device": "DCU",
+    "signalId": "ICD-SIG-0661",
+    "variable": "surf_out.left_valid",
+    "type": "boolean",
+    "requirement": "SRS-DCU-0402",
+    "simulation": "sim.dcu.surf_out.left_valid"
+  },
+  {
+    "device": "DCU",
+    "signalId": "ICD-SIG-0662",
+    "variable": "surf_out.right_pos_deg",
+    "type": "float32",
+    "requirement": "SRS-DCU-0403",
+    "simulation": "sim.dcu.surf_out.right_pos_deg"
+  },
+  {
+    "device": "DCU",
+    "signalId": "ICD-SIG-0663",
+    "variable": "surf_out.right_valid",
+    "type": "boolean",
+    "requirement": "SRS-DCU-0404",
+    "simulation": "sim.dcu.surf_out.right_valid"
+  },
+  {
+    "device": "DCU",
+    "signalId": "ICD-SIG-0670",
+    "variable": "alert_in.master_warning",
+    "type": "boolean",
+    "requirement": "SRS-DCU-0405",
+    "simulation": "sim.dcu.alert_in.master_warning"
+  },
+  {
+    "device": "DCU",
+    "signalId": "ICD-SIG-0671",
+    "variable": "alert_in.master_caution",
+    "type": "boolean",
+    "requirement": "SRS-DCU-0406",
+    "simulation": "sim.dcu.alert_in.master_caution"
+  },
+  {
+    "device": "DCU",
+    "signalId": "ICD-SIG-0672",
+    "variable": "alert_in.alert_count",
+    "type": "uint8",
+    "requirement": "SRS-DCU-0407",
+    "simulation": "sim.dcu.alert_in.alert_count"
+  }
+]
