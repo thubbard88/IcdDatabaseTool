@@ -1,13 +1,14 @@
 import { APPROVE, AUTHORS, COUNTING, RELEASE, REVOKE } from './protection/approvals';
 import { EVENTS_TABLE, KEEP, RECORD, REFUSALS_KEPT, REFUSED_TABLE, SIGNED, SUMS, VERIFY } from './protection/audit';
 import { COMMIT, COMMIT_IS, COMMIT_WAITS, DECIDE, GOVERN, GOVERN_IS, GOVERN_SAYS_3, PROJECTS_TABLE, PUT_PART, STANDING, TAKE } from './protection/commits';
-import { INTEGRATION_READS_1, INTEGRATION_READS_2, NAMES, READABLE, SHAPE_DATA, SHAPES, SHAPES_ARE, TWICE, UNREADABLE, UNREADABLE_IS } from './protection/readable';
+import { INTEGRATION_READS_1, INTEGRATION_READS_2, NAMES, READABLE, SHAPE_DATA, SHAPES_ARE, TWICE, UNREADABLE, UNREADABLE_IS } from './protection/readable';
 import { ABOVE_3, GRANTS, GRANTS_3, MAY, OWNERS, RIGHTS_TABLE, ROLES, SET_POLICY, SET_RIGHT, SHUT_3 } from './protection/rolesAndRights';
 import { COMPARED, NOTHING_OF_OTHERS, PROBLEMS, PROBLEMS_3, RIGHTS_3, SHAPE, SHAPE_ALSO_3, STRUCTURE } from './protection/schemaGuards';
 import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, TALLY, TALLY_FIRST, WORKING, WROTE, WROTE_COUNTS, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS, VIEWS_3 } from './protection/workingCopy';
 import { COMMIT_NOTES, CONTRIBUTORS_BY_PAIR, MOVED } from './protection/movedAccounts';
 import { type Verb } from './protection/common';
 import { SHAPES_1 } from './postgresShapes1';
+import { SHAPES_2 } from './postgresShapes2';
 
 /**
  * The protection of governed projects (docs/design/governed-projects.md), as
@@ -103,7 +104,7 @@ begin
   if (select format from icd_governed.meta) is distinct from 1 then raise exception 'This step is for form 1 of the protection, and this database has another. Nothing was changed.'; end if;
 end $$;
 
-${SHAPE_DATA('create or replace', SHAPES)}
+${SHAPE_DATA('create or replace', SHAPES_2)}
 
 ${SAVED('create or replace', '1004, 1005, 1006')}
 
