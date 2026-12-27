@@ -133,12 +133,11 @@ describe('edits of shared records on LRUs', () => {
     description(project(s.d), { interface: s.d.interfaces[0].id });
     press('Release revision 1.2');
     const by = screen.getByLabelText('Released by') as HTMLInputElement;
-    if (!by.readOnly) {
-      press('Confirm release');
-      expect(screen.getByRole('alert').textContent).toBe('Give a name.');
-      expect(document.activeElement).toBe(by);
-      set('Released by', 'A. Reviewer');
-    }
+    expect(by.readOnly).toBe(false);
+    press('Confirm release');
+    expect(screen.getByRole('alert').textContent).toBe('Give a name.');
+    expect(document.activeElement).toBe(by);
+    set('Released by', 'A. Reviewer');
     fireEvent.submit(by.closest('form')!);
     expect([now.view.design.definitions[0], now.view.design.interfaces[0]].map((x) => x.revisions[0].state)).toEqual(['released', 'released']);
     // Saved, and no edit.
