@@ -128,7 +128,7 @@ describe('the data format reference', () => {
       const { [key]: _gone, ...rest } = whole;
       try { named(fromFiles({ ...files, [file]: JSON.stringify(rest) })); return true; } catch { return false; }
     };
-    expect(documented(file)).toEqual(Object.fromEntries([...(file === 'project.json' ? ['formatVersion', 'releases'] : []), ...keys].map((k) => [k, !opensWithout(k)])));
+    expect(documented(file)).toEqual(Object.fromEntries([...(file === 'project.json' ? ['formatVersion', 'needs', 'releases'] : []), ...keys].map((k) => [k, !opensWithout(k)])));
   });
 
   it.each(Object.keys(FILES))('gives an example of %s that opens', (file) => {
