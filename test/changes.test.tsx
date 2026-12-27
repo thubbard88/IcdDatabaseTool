@@ -238,5 +238,31 @@ describe('Changes screen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm discard' }));
     expect(screen.getByText('No pending changes')).toBeTruthy();
     expect(screen.getByTestId('max').textContent).toBe(String(clean().signals.find((s) => s.id === CAS)!.max));
+    expect(document.activeElement!.textContent).toBe('Discarded 1 change.');
+  });
+
+  it('has the discard with the items, away from the commit, and moves the focus along', () => {
+    setup();
+    const button = (name: string | RegExp) => screen.getByRole('button', { name });
+    const discard = button('Discard selected');
+    expect(discard.closest('section')!.contains(screen.getByRole('group', { name: 'Changed items' }))).toBe(true);
+    expect(button(/^Commit \d+ changes?$/).closest('section')!.contains(discard)).toBe(false);
+    fireEvent.click(discard);
+    const ask = screen.getByRole('alertdialog', { name: 'Confirm discard' });
+    expect(ask.textContent).toMatch(/Put all \d+ changes back/);
+    expect(document.activeElement).toBe(within(ask).getByRole('button', { name: 'Keep as they are' }));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(document.activeElement).toBe(discard);
+    // What is missing for a commit gets the focus, and then what was done.
+    message('');
+    fireEvent.click(button(/^Commit \d+ changes?$/));
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Change message/));
+    message('Why');
+    fireEvent.click(button(/^Commit \d+ changes?$/));
+    expect(document.activeElement).toBe(screen.getByLabelText(/Author/));
+    author();
+    fireEvent.click(button(/^Commit \d+ changes?$/));
+    expect(document.activeElement!.textContent).toMatch(/^Committed \d+ changes? as r119, and saved\./);
   });
 });
