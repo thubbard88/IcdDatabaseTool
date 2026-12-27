@@ -76,6 +76,12 @@ function agrees(p: Project): boolean {
   const [own, fresh] = [keptOf(p), keptOf(structuredClone(p))];
   return p.records ? !!own && !!fresh && same(own, fresh) : !own === !fresh;
 }
+/** What is kept rests on that nothing changes a project in place, so doing that is an error here. */
+function frozen(x: unknown): void {
+  if (typeof x !== 'object' || x === null || Object.isFrozen(x)) return;
+  Object.freeze(x);
+  Object.values(x).forEach(frozen);
+}
 /** The place of the first difference, or -1. */
 const differAt = (a: string, b: string) => (a === b ? -1 : Math.max(0, [...a].findIndex((c, i) => c !== b[i])));
 
@@ -95,6 +101,7 @@ function compare(starts: Version[], next: (r: Dice, v: Version, n: number) => Ve
       const before = (open[at].at(-2) ?? starts[(at + 1) % starts.length]).p;
       // An edit of the page keeps the records and what is read of them the same. Where one of these does not, there is no one answer.
       if (!agrees(p)) { open[at].pop(); continue; }
+      frozen(p);
       const fresh = said(structuredClone(p), structuredClone(before));
       said(p, before).forEach((x, i) => { const k = differAt(x, fresh[i]); if (k >= 0) throw new Error(`seed ${seed}, edit ${n}, answer ${i}: ${x.slice(Math.max(0, k - 150), k + 150)}\nand not ${fresh[i].slice(Math.max(0, k - 150), k + 150)}`); });
       expect(fresh.join()).not.toContain('was read outside');
