@@ -1,18 +1,18 @@
 import { keyOf, same } from '../diff';
 import type { Design } from '../model/types';
 import { usesHardware } from './hardware';
-import type { HardwareUse, InstanceDesign, InterfaceDefinition, InterfaceRevision, SharedAnalog } from './types';
+import type { HardwareUse, InstanceDesign, InterfaceDefinition, InterfaceRevision, SharedAnalog, SupplierSheet } from './types';
 
 /**
  * What counts as one value when two people changed it at the same time. Half of what one entered and half of what the
  * other did is something that nobody entered, and nothing would ask about it: a need for sources, what an LRU has for
- * itself of its hardware with the reason, a contact, and a range or a scaling of a description.
+ * itself of its hardware with the reason, a contact, a range or a scaling of a description, and a sheet of a supplier.
  * Different ones of these are still combined without a question.
  */
 
 type Seen = Pick<InstanceDesign, 'interfaces' | 'realizations' | 'discreteLinks' | 'connectors'> & Pick<Design, 'sourceNeeds'>;
-/** As `merge` of core/diff.ts takes them. */
-export interface OneValue { whole: string[][] }
+/** `whole` and `units` as `merge` of core/diff.ts takes them. */
+export interface OneValue { whole: string[][]; units: string[][][] }
 
 /** The same element in the three versions, for those that both people changed and still have. Lists that one of them left alone are not looked at. */
 function* changedByBoth<T>(list: string, [base, local, disk]: readonly (readonly T[] | undefined)[]): Generator<{ key: string; three: [T, T, T] }> {
@@ -62,12 +62,30 @@ function ofHardware(path: string[], three: readonly InterfaceRevision[]): string
   ];
 }
 
+/**
+ * The entries for one sheet of one port. Two issues of a workbook are two files with two checksums, so they are two entries, and
+ * the earlier one gives rows to both. Which of the two issues the draft goes by is one question about all of these.
+ */
+function ofSheets(path: string[], three: readonly InterfaceRevision[]): string[][][] {
+  const all = three.map((r) => r.supplierSheets);
+  if (!all[0]) return [];
+  const sheet = (x: SupplierSheet) => JSON.stringify([x.port, x.sheet]);
+  const of = (xs: SupplierSheet[] | undefined, one: string) => (xs ?? []).filter((x) => sheet(x) === one);
+  return [...new Set(all.flatMap((xs) => (xs ?? []).map(sheet)))].flatMap((one) => {
+    const [was, ...now] = all.map((xs) => of(xs, one));
+    if (now.some((x) => same(x, was))) return [];
+    // What is new first: that is what the question is about.
+    const [had, keys] = [was, now.flat()].map((xs) => xs.map((x) => keyOf('supplierSheets', x)!));
+    return [[...new Set([...keys.filter((k) => !had.includes(k)), ...had])].map((key) => [...path, 'supplierSheets', key])];
+  });
+}
+
 export function oneValues(base: Seen, local: Seen, disk: Seen): OneValue {
   const three = [base, local, disk];
-  const out: OneValue = { whole: [] };
+  const out: OneValue = { whole: [], units: [] };
   for (const { key } of changedByBoth('sourceNeeds', three.map((d) => d.sourceNeeds))) out.whole.push(['sourceNeeds', key]);
   if (usesHardware(base)) usesOf(three, out);
-  if (base.interfaces.some((x) => x.revisions.some((r) => r.hardware))) descriptionsOf(three, out);
+  if (base.interfaces.some((x) => x.revisions.some((r) => r.hardware || r.supplierSheets))) descriptionsOf(three, out);
   return out;
 }
 
@@ -86,7 +104,9 @@ function usesOf(three: Seen[], out: OneValue): void {
 function descriptionsOf(three: Seen[], out: OneValue): void {
   for (const { key, three: x } of changedByBoth<InterfaceDefinition>('interfaces', three.map((d) => d.interfaces))) {
     for (const r of changedByBoth('revisions', x.map((y) => y.revisions))) {
-      out.whole.push(...ofHardware(['interfaces', key, 'revisions', r.key], r.three));
+      const path = ['interfaces', key, 'revisions', r.key];
+      out.whole.push(...ofHardware(path, r.three));
+      out.units.push(...ofSheets(path, r.three));
     }
   }
 }
