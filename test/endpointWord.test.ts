@@ -4,7 +4,7 @@ import { parseAst } from 'vite';
 import { describe, expect, it } from 'vitest';
 
 /** Where "target" means something else: MATLAB's target, a link inside an Excel file, SQL. */
-const OTHER = ['core/simulink/', 'core/sheets/xlsx.ts', 'storage/postgresProtection.ts', 'storage/postgresShapes1.ts'];
+const OTHER = ['core/simulink/', 'core/sheets/xlsx.ts', 'storage/postgresProtection.ts', 'storage/protection/', 'storage/postgresShapes1.ts'];
 /** Names that files and commands have, which a text may say. */
 const NAMES = /--target|\(target\)|\(column target\)|\btarget column\b|\bcolumns? target\b/g;
 
