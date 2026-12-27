@@ -1,9 +1,9 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { useProject } from '../model/store';
 import type { Project } from '../../core/model/types';
 import type { Finding } from '../../core/checks';
 import type { Sorted } from '../../core/dispositions';
-import { href } from './router';
+import { href, keepView, useKept, viewOf } from './router';
 import type { Target, Place } from '../../core/places';
 import { messageById } from '../../core/routing';
 import { missingParts, type MissingPart } from '../../core/targets';
@@ -54,12 +54,20 @@ const subscribe = (l: () => void) => {
   return () => void listeners.delete(l);
 };
 
+/** What the list is narrowed to, which the history keeps for each place in it. */
+type Look = Pick<ReviewContext, 'filter' | 'message' | 'narrowed'>;
+const LOOK = 'checks/look';
+
 export function useReview(): [ReviewContext, (change: Partial<ReviewContext>) => void] {
   const { opening } = useProject();
-  const review = useSyncExternalStore(subscribe, () => (owner === opening ? context : START));
+  const held = useSyncExternalStore(subscribe, () => (owner === opening ? context : START));
+  const look = useKept<Look>(LOOK);
+  const review = useMemo(() => ({ ...held, ...look }), [held, look]);
   const change = useCallback((next: Partial<ReviewContext>) => {
-    context = { ...(owner === opening ? context : START), ...next };
+    context = { ...(owner === opening ? context : START), ...viewOf<Look>(LOOK), ...next };
     owner = opening;
+    const { filter, message, narrowed } = context;
+    if ('filter' in next || 'message' in next || 'narrowed' in next) keepView(LOOK, { filter, message, narrowed });
     listeners.forEach((l) => l());
   }, [opening]);
   return [review, change];

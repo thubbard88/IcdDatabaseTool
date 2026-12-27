@@ -431,4 +431,7 @@ export const NOT_IN_IT = [
   'Flight software variables of discretes. A project that has them keeps them. The CSV of Signal bindings has them.',
   'Which library package a record came from. A project that has it already keeps it.',
   'Commits, releases, approvals, accepted warnings and who changed what.',
+  'Software endpoints, signal bindings and configurations. Only the variables of Flight software are on the sheet Software. A project that has them keeps them.',
+  'Receivers of a message that is not completely defined, or does not reach them. A project that has them keeps them.',
+  'IDs that are not of the form the project gives, such as P-12. An import makes a new one.',
 ];

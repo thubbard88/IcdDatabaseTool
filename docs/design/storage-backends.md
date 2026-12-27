@@ -41,6 +41,22 @@ Whichever way the decisions go, a new backend needs:
 6. A way to hear of changes by others, for example a look at the revision every few seconds.
 7. A way to copy a folder into the database and back.
 
+## How a large folder is opened
+
+Issue #357. A project of 10,000 signals has 81,112 files. On a Mac, opening one file takes 13 to 16 µs in the system, in which more than three or four threads only wait for each other. That is most of the time, and no way to call it is faster.
+
+| Step | Where | What makes it sure |
+|---|---|---|
+| List the folders of the first level | `names` in `jsonRepository.ts` | |
+| List the folders below and read all files, some hundred at a time | Threads: `Taking` in `manyFiles.ts`, asked by `wholeFolder.ts` | What a thread could not read is read again by the repository, which waits for it or says what is wrong |
+| Parse, and see whether a text is laid out as the workbench does it | Threads, then once more as one text for each part | A text that is not is looked at one by one, as in a small project |
+| The committed copy with the same text as the working file | Compared as bytes. Both are one object | Nobody changes what was read. An edit makes new objects |
+| Look at every file and folder again, after the last one was read | Threads: `again` | Every file stood still from its reading to this look, so there was a moment at which all of them were as read. Otherwise all is read a second time, as in a small project |
+
+A file or folder that changed less than two seconds before it was read is always read twice, as a clock of a file system can stand still. A folder is only asked for its time where that is known to tell of every file that comes or goes, which is on APFS. Elsewhere it is listed again.
+
+**Not done: a copy of the texts outside the project**, by the time and number of each file. It would save the reading when a folder is opened again, but not the first time, and on a network folder such a time can be from before the last change.
+
 ## Decision 1: whole project or rows
 
 | | A. Whole project as one value | B. Rows, same interface | C. Rows, and an interface that passes changes |

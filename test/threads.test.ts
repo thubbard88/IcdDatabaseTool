@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, st
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { askOfMany } from '../src/storage/manyFiles';
+import { askOfMany, type Part } from '../src/storage/manyFiles';
 import { stored } from '../src/core/stored/names';
 import { ConflictError } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
@@ -13,7 +13,7 @@ import { jsonRepository, toFiles } from './present';
 
 /** Very many files are looked at in threads of their own (#303). The sample counts as very many here. */
 
-const own = vi.hoisted(() => ({ reads: [] as string[], asked: [] as string[], before: (_what: string, _files: string[], _end: () => void): void => {}, refuse: false, code: '' }));
+const own = vi.hoisted(() => ({ reads: [] as string[], asked: [] as string[], before: (_what: string, _files: unknown[], _end: () => void): void => {}, refuse: false, code: '' }));
 vi.mock('node:fs/promises', async (original) => {
   const fs = await original<typeof import('node:fs/promises')>();
   return { ...fs, readFile: async (file: string, how: 'utf8') => { const text = await fs.readFile(file, how); own.reads.push(file); return text; } };
@@ -22,7 +22,7 @@ vi.mock('node:worker_threads', async (original) => {
   const threads = await original<typeof import('node:worker_threads')>();
   class Worker extends threads.Worker {
     constructor(...args: ConstructorParameters<typeof threads.Worker>) { if (own.refuse) throw new Error('No threads here.'); super(...args); own.code = String(args[0]); }
-    postMessage(m: { what: string; files: string[] }) { own.asked.push(m.what); own.before(m.what, m.files, () => void this.terminate()); super.postMessage(m); }
+    postMessage(m: { what: string; files: unknown[] }) { own.asked.push(m.what); own.before(m.what, m.files, () => void this.terminate()); super.postMessage(m); }
   }
   return { ...threads, Worker };
 });
@@ -44,7 +44,7 @@ describe('very many files', () => {
     later();
     own.reads = [];
     expect(await many().load()).toEqual(plain);
-    expect([readHere(), new Set(own.asked)]).toEqual([[], new Set(['list', 'read', 'look'])]);
+    expect([readHere(), new Set(own.asked)]).toEqual([[], new Set(['take', 'read', 'again'])]);
   });
   it('are no matter for a thread when they are few', async () => {
     await jsonRepository(dir).load();
@@ -57,7 +57,7 @@ describe('very many files', () => {
     // Those of the test before are gone after a while.
     await vi.waitFor(async () => { own.asked = []; own.refuse = true; await askOfMany('look', ['x'], (x) => x, () => {}); expect(own.asked).toEqual([]); }, { timeout: 10_000, interval: 2500 });
     own.refuse = how === 'cannot be started';
-    if (!own.refuse) own.before = (what, _files, end) => { if (what === 'read') end(); };
+    if (!own.refuse) own.before = (what, _files, end) => { if (what === 'take' || what === 'read') end(); };
     expect(await many().load()).toEqual(plain);
     expect(readHere().length).toBeGreaterThanOrEqual(Object.keys(files).length);
   }, 20_000);
@@ -65,7 +65,7 @@ describe('very many files', () => {
     later();
     let changed = false;
     own.before = (what) => {
-      if (changed || what !== 'look') return;
+      if (changed || what !== 'again') return;
       changed = true;
       const at = join(dir, 'project.json');
       writeFileSync(at, readFileSync(at, 'utf8').replace(/"nextRelease": "[^"]*"/, '"nextRelease": "changed"'));
@@ -76,7 +76,7 @@ describe('very many files', () => {
   });
   it('that are new are read twice, as the clock of a file system can stand still', async () => {
     let read = 0;
-    own.before = (what, asked) => { if (what === 'read' && asked.some((f) => f.endsWith('signals.json') && !f.includes('committed'))) read += 1; };
+    own.before = (what, asked) => { if ((what === 'take' ? (asked as Part[]).flatMap((x) => x.files) : what === 'read' ? asked as string[] : []).some((f) => f.endsWith('signals.json') && !f.includes('committed'))) read += 1; };
     await many().load();
     expect(read).toBe(2);
     later();
@@ -159,6 +159,7 @@ it('a file is looked at before it is read, so that a change in between is seen a
   let ask: (m: object) => void = () => {};
   const parts: Record<string, object> = {
     'node:fs': { openSync: () => 3, fstatSync: () => { did.push('look'); return { size: 0 }; }, readSync: () => { did.push('read'); return 0; }, closeSync: () => { did.push('close'); } },
+    'node:path': { sep: '/' }, 'node:buffer': {},
     'node:worker_threads': { parentPort: { on: (_: string, work: typeof ask) => { ask = work; }, postMessage: () => { did.push('answer'); } } },
   };
   (new Function('require', own.code) as (get: (name: string) => object) => void)((name) => parts[name]);

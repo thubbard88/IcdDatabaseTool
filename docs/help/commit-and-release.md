@@ -52,6 +52,7 @@ A label is used only once. For an important release, press **Prepare a baseline 
 
 1. On the page **Baselines**, press **Import and export**.
 2. Choose what the others need, for example a workbook, a DBC file or a pin list.
+3. A workbook and CSV files do not hold all of a project. Read the list of what would be missing, and press **Export workbook** or **Export CSV files** in it, or **Cancel**.
 
 See [Spreadsheets](../spreadsheet.md) and [DBC files](../dbc.md) for what is in these files. If your project is in Git, see [Git](../git.md) for who may approve.
 

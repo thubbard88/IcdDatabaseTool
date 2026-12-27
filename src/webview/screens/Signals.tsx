@@ -8,6 +8,7 @@ import { CatalogueToolbar, GroupRows, SortHeader } from '../components/Catalogue
 import { Unlisted } from '../components/inspector/parts';
 import { rowProps, useRows } from '../components/inspector/rows';
 import { NewSignal } from '../components/NewSignal';
+import { NamedViews } from '../components/NamedViews';
 import { SignalEditor } from '../components/logical/SignalEditor';
 import { FastestChange } from '../components/logical/FastestChange';
 import { ValidityPanel } from '../components/logical/ValidityPanel';
@@ -168,6 +169,7 @@ function Catalogue({ rows, view, setView, selected }: { rows: CatalogueRow[]; vi
           groups={GROUPS} group={view.group} onGroup={(group) => setView({ ...view, group })}
         >
           <ChipGroup label="Show" options={STATUSES.map((x) => ({ value: x.value, label: `${x.label} ${counts[x.value]}` }))} value={view.status} onChange={(status) => setView({ ...view, status })} />
+          <NamedViews table="signals" now={view} standard={DEFAULT_VIEW} apply={setView} />
         </CatalogueToolbar>
         {selected !== undefined && <Unlisted what="signal" selected={selected} places={places} known={rows.some((r) => r.signal.id === selected)} onShow={() => setView({ ...view, search: '', status: 'all' })} />}
         <div className="scroll-x" data-scroll="signals">
