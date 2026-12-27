@@ -35,7 +35,14 @@ export function BulkPreview({ project, plan, what, whats = `${what}s`, act = 'Ch
   children?: React.ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => { heading.current!.focus({ preventScroll: true }); heading.current!.scrollIntoView?.({ block: 'nearest' }); }, []);
+  useEffect(() => {
+    const el = heading.current!;
+    el.focus({ preventScroll: true });
+    // In a bar at the edge of the window the preview begins at its top, with what was typed above it.
+    const bar = el.closest('.edit-bar');
+    if (bar) bar.scrollTop += el.getBoundingClientRect().top - bar.getBoundingClientRect().top - 10;
+    else el.scrollIntoView?.({ block: 'nearest' });
+  }, []);
   const [all, setAll] = useState(false);
   const { rows, count, keys } = useMemo(() => sorted(plan.rows), [plan]);
   const shared = useMemo(() => sharedRevisions(project, plan.project), [project, plan]);
@@ -84,7 +91,7 @@ export function BulkPreview({ project, plan, what, whats = `${what}s`, act = 'Ch
         <p className="error" role="status">{count.invalid === 1 ? '1 row is' : `${count.invalid} rows are`} not valid, so nothing can be applied yet.</p>
         <button type="button" className="btn" onClick={() => { onLeaveOut(keys.invalid); heading.current?.focus(); }}>Leave {count.invalid === 1 ? 'this row' : 'these rows'} out</button>
       </div>}
-      <div className="row">
+      <div className="row bulk-act">
         <Editing><button type="button" className="btn primary" disabled={count.invalid > 0 || !count.change} onClick={onApply}>{act} {n(count.change)}</button></Editing>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         <span className="muted">One undo step.</span>
