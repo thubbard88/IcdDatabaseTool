@@ -51,7 +51,7 @@ describe('the universal summaries', () => {
   it('A: neither is given while no frame carries a signal, and the finding is there once', () => {
     const p = uncarried();
     expect(states(p)).toEqual([`${NAME} RX-1 proven`, 'Missing RX-1 not carried']);
-    expect(countText(limitedOf(requiredDeliveries(p)))).toBe('1 of 2 required deliveries proven, 1 not carried');
+    expect(countText(limitedOf(requiredDeliveries(p)))).toBe('1 of 2 required deliveries passes, 1 not carried');
     const r = runChecks(p);
     expect(r.passing).not.toContain(PROVEN);
     expect(r.passing).not.toContain(FAST);
@@ -81,7 +81,7 @@ describe('the universal summaries', () => {
   it('B: there is no latency pass while a subscriber is disconnected, and the finding is there once', () => {
     const p = unreached();
     expect(states(p)).toEqual([`${NAME} RX-1 proven`, `${NAME} Other disconnected`]);
-    expect(countText(limitedOf(requiredDeliveries(p)))).toBe('1 of 2 required deliveries proven, 1 disconnected');
+    expect(countText(limitedOf(requiredDeliveries(p)))).toBe('1 of 2 required deliveries passes, 1 disconnected');
     const r = runChecks(p);
     expect(r.passing).not.toContain(PROVEN);
     // It is sent as often as it should be.
@@ -192,7 +192,7 @@ describe('analog and discrete links', () => {
 describe('the panel on Checks', () => {
   it('keeps what passes in view, with counts, and names the receivers', () => {
     render(<DeliveriesPanel project={unreached()} deliveries={requiredDeliveries(unreached())} />);
-    expect(screen.getByText('1 of 2 required deliveries proven, 1 disconnected')).toBeTruthy();
+    expect(screen.getByText('1 of 2 required deliveries passes, 1 disconnected')).toBeTruthy();
     expect(screen.getByText(/in AirData: Other disconnected; RX-1 proven$/)).toBeTruthy();
   });
 });

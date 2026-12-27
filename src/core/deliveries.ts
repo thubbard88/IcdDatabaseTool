@@ -194,8 +194,11 @@ export function provenInTime(p: Project, d: Deliveries): boolean {
 /** ", 1 late, 2 disconnected": the states that are there, worst first, without those left out. */
 const others = (ds: Delivery[], without: DeliveryState) => ORDER.filter((s) => s !== without).flatMap((s) => { const n = ds.filter((x) => x.state === s).length; return n ? [`, ${n} ${s}`] : []; }).join('');
 
-/** "1 of 2 required deliveries proven, 1 disconnected" */
-export const countText = (ds: Delivery[]) => `${ds.filter((x) => x.state === 'proven').length} of ${plural(ds.length, 'required delivery', 'required deliveries')} proven${others(ds, 'proven')}`;
+/** "1 of 2 required deliveries pass, 1 disconnected". The state is stored as proven; the screen does not say that word (review point 23). */
+export const countText = (ds: Delivery[]) => {
+  const n = ds.filter((x) => x.state === 'proven').length;
+  return `${n} of ${plural(ds.length, 'required delivery', 'required deliveries')} ${n === 1 ? 'passes' : 'pass'}${others(ds, 'proven')}`;
+};
 
 /** The same for deliveries that no limit judges: "3 required deliveries without an end-to-end limit, 1 not carried" */
 export const unlimitedText = (ds: Delivery[]) => `${plural(ds.length, 'required delivery', 'required deliveries')} without an end-to-end limit${others(ds, 'no limit')}`;
