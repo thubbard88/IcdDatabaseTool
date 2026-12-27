@@ -98,7 +98,7 @@ function nearest({ near, tag, name, index }: Focus): HTMLElement | undefined {
     const row = rowAt(key);
     if (!row) continue;
     const all = tag ? [...row.querySelectorAll<HTMLElement>(tag)] : [];
-    const el = all.find((x) => nameOf(x) === name) ?? all[index] ?? (row.tabIndex >= -1 && row.hasAttribute('tabindex') ? row : row.querySelector<HTMLElement>('a[href], button, input, select, [tabindex]'));
+    const el = all.find((x) => nameOf(x) === name) ?? all[index] ?? (row.tabIndex >= -1 && row.hasAttribute('tabindex') ? row : row.querySelector<HTMLElement>('input, select, button, a[href], [tabindex]'));
     if (el) return el;
   }
   return undefined;
