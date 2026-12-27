@@ -171,15 +171,15 @@ describe('the release policy of a governed project in the workbench', () => {
     await host.start(s.server.at(name, s.as('manager')));
     const { session, revision } = all('project')[0];
     const edited = described((await w.load('manager')).project, 'not saved');
-    await host.receive({ type: 'edits', session, version: 1, base: revision, project: edited } as never);
+    await host.receive({ type: 'draft', session, version: 1, base: revision, project: edited });
     await host.receive({ type: 'govern', session, id: 1, base: revision, act: { kind: 'rules', seen: 2, required: ['Systems', 'Safety'], selfApproval: true, policy: governedPolicy(STRICT, null), reason: 'r' } });
     const [{ why, stored }] = all('governed');
     expect(why).toBeUndefined();
-    expect((stored!.project as Project).signals?.[0]?.description ?? 'mine').toBe('mine');
-    const now = await w.load('manager');
-    expect(now.project.signals[0].description).toBe('mine');
-    // Saved from there, on the new policy.
-    await host.receive({ type: 'save', session, version: 2, base: stored!.revision, project: described(now.project, 'not saved') });
+    // The edits are still there, unsaved, on the new policy.
+    const shown = host.shown!.project;
+    expect([shown.signals[0].description, policyIn(shown)!.policy, shown.selfApproval]).toEqual(['not saved', { ...governedPolicy(STRICT, null), number: 3 }, true]);
+    expect((await w.load('manager')).project.signals[0].description).toBe('mine');
+    await host.receive({ type: 'save', session, version: 2, base: stored!.revision, project: shown });
     expect(all('saveFailed')).toEqual([]);
     expect((await w.load('eve')).project.signals[0].description).toBe('not saved');
     expect(await policy()).toMatchObject({ preset: 'own', number: 3 });
