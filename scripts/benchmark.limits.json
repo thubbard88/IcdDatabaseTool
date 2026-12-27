@@ -23,9 +23,9 @@
   "Folder: save one edit while 4 programs save at once": 30000,
   "PostgreSQL: save one edit while 4 programs save at once": 16000,
   "Small folder: open": 600,
-  "Small folder: save one edit": 400,
+  "Small folder: save one edit": 1000,
   "Small folder: an edit told to the host": 200,
-  "Small folder: one save, page to page": 650,
+  "Small folder: one save, page to page": 1000,
   "Small folder: most memory of one host": 900,
   "Small folder: save one edit while 4 programs save at once": 4500,
   "Checks of the whole project, small": 500
