@@ -440,8 +440,8 @@ export function recordProblems(d: InstanceDesign): ReferenceProblem[] {
     for (const r of x.revisions) if (r.basedOn !== undefined) need(own, r.basedOn, 'revision', r.id, where);
   }
   for (const r of revisions.values()) {
-    dupes('messages', `encoding of ${r.name} ${r.label}`, r.encodings.map((e) => e.id), `${r.id} encoding`);
-    dupes('messages', `frame of ${r.name} ${r.label}`, r.encodings.flatMap((e) => e.frames.map((f) => f.id)), `${r.id} frame`);
+    dupes('messages', `encoding of ${r.name} ${r.label}`, r.encodings.map((e) => e.id), `${r.id}/encoding`);
+    dupes('messages', `frame of ${r.name} ${r.label}`, r.encodings.flatMap((e) => e.frames.map((f) => f.id)), `${r.id}/frame`);
     // Of one that a message uses, the message is reported.
     if (published.has(r.id)) continue;
     need(subsystems, r.subsystemId, 'subsystem', r.id, 'messages');
@@ -449,8 +449,8 @@ export function recordProblems(d: InstanceDesign): ReferenceProblem[] {
   }
   for (const r of d.interfaces.flatMap((x) => x.revisions)) {
     const name = `${r.name} ${r.label}`;
-    dupes('devices', `output of ${name}`, r.outputs.map((o) => o.id), `${r.id} output`);
-    dupes('devices', `input of ${name}`, r.inputs.map((i) => i.id), `${r.id} input`);
+    dupes('devices', `output of ${name}`, r.outputs.map((o) => o.id), `${r.id}/output`);
+    dupes('devices', `input of ${name}`, r.inputs.map((i) => i.id), `${r.id}/input`);
     for (const id of r.typeIds) need(types, id, 'LRU type', r.id, 'devices');
     const ports = new Set(r.typeIds.flatMap((id) => types.get(id)?.ports.map((p) => p.id) ?? []));
     for (const o of r.outputs) {
