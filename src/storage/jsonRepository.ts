@@ -51,11 +51,12 @@ export const JOURNAL = '.icd-journal.json';
  *
  * | What is in it | Number | Who refuses it |
  * |---|---|---|
- * | only files of the design | that of the folder, 5 or 6 | 6: versions up to 0.0.30, as they do the folder |
- * | also files of integration data | 5, or 6 in a folder in format 6 | 5: versions up to 0.0.25 |
- * | also a list of names | 6 | versions up to 0.0.30 |
+ * | only files of the design | that of the folder, 5, 6 or 7 | 6 and 7: versions up to 0.0.30, as they do the folder |
+ * | also files of integration data | 5, or 6 or 7 in a folder in that format | 5: versions up to 0.0.25 |
+ * | also a list of names | 6, or 7 in a folder in format 7 | versions up to 0.0.30 |
  *
- * So a 6 has two reasons and one meaning: a version that does not know all of it leaves it alone.
+ * So a 6 has two reasons and one meaning: a version that does not know all of it leaves it alone. What a folder in format 7
+ * needs stands in its project.json, and in the one that the journal holds, and not in the journal itself.
  */
 export const JOURNAL_OF_INTEGRATION = 5;
 /** The same with a list of names in it: versions up to 0.0.30 do not know those files, take a 5, and would set the journal aside. */

@@ -812,6 +812,11 @@ export interface Project extends Design {
   lastChanged?: Record<string, LastChange>;
   /** What a missing approval does to a release. Absent on projects from before there was a choice, which warn. */
   missingApprovals?: 'warn' | 'block';
+  /**
+   * What blocks a release, as it is stored, whatever it holds: `policyIn` of core/releasePolicy.ts reads it, or says why it
+   * cannot be read. Not part of the design, so it is in no checksum and in no commit. Absent in a project without one.
+   */
+  releasePolicy?: unknown;
   /** Set when the project first exports a library package. Never changed after that, or the next version would not be recognised where the last one was imported. */
   library?: LibrarySource;
   /** Review decisions. Not part of the design, so they are not pending changes. */
