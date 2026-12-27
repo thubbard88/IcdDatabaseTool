@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { expectedText } from '../../lib/expected/carriers';
+import { isOnlyExpected, senderText } from '../../lib/expected/carriers';
 import { limitProblems, limitsText } from '../../lib/expected/limits';
 import { portsFor, newInput } from '../../lib/instances/interfaceEdit';
 import { addInterface, editInterface } from '../../lib/instances/revisions';
@@ -58,7 +58,7 @@ export function Needs({ view, revision: r, type }: { view: InstanceView; /** Abs
   // The only port that fits, or the first that nothing is expected at yet.
   const free = enterable.find((p) => !inputs.some((i) => i.ports.includes(p.id))) ?? enterable[0];
   const start = (): Doing => (free ? { what: 'expect', port: free.id, n: 0 } : { what: 'form' });
-  const named = (id: string) => { const x = definitionRevision(d, id); return x ? [`${x.name} ${x.label}`, expectedText(d, id) && 'nobody sends it yet'].filter(Boolean).join(', ') : `${id} (does not exist)`; };
+  const named = (id: string) => { const x = definitionRevision(d, id); return x ? [`${x.name} ${x.label}`, isOnlyExpected(d, id) && senderText(d, id)].filter(Boolean).join(', ') : `${id} (does not exist)`; };
   return (
     <Panel
       title="Needs" note="What it must receive, and at which port. Who sends it comes with the aircraft."

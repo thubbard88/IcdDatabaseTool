@@ -1,4 +1,5 @@
 import type { CodeField, Frame, Layout, LayoutField, Project, Signal } from '../model/types';
+import { unfitFor } from './bindings/successor';
 import { runChecks, type CheckReport } from './checks';
 import { editDefinition, editDescribed, editEncoding, editTransmission, type OwnPart } from './designEdits';
 import { same } from './diff';
@@ -9,7 +10,7 @@ import { bracketed, formProblems, isNumeric, nextSignalId, signalOf, type Proble
 import { signalRequirements } from './requirements';
 import { perSecond } from './sampling';
 import type { Place } from './targets';
-import { busByName, messageById, signalById } from './routing';
+import { busByName, messageById, signalById, subscribersOf } from './routing';
 import { checksOf } from './shared';
 import { keepRemoved } from './usedIds';
 
@@ -185,13 +186,18 @@ export function replaceProblem(p: Project, id: string, form: SignalForm): string
   return undefined;
 }
 
-/** Retires the signal in favour of a new one with the changed specification, and hands it every reference. One edit. `given` is an ID that nothing ever had, for one who replaces many. */
+/** The signal bindings of one signal, as those of another. They keep their path: the frame and the port are the same. */
+const renamedBindings = (p: Project, from: string, to: string): Project =>
+  (p.signalBindings?.some((b) => b.signalId === from) ? { ...p, signalBindings: p.signalBindings.map((b) => (b.signalId === from ? { ...b, signalId: to } : b)) } : p);
+
+/** Retires the signal in favour of a new one with the changed specification, and hands it every reference. The names of software endpoints and recorders go along too, unless the new signal has another type, unit or values: those are set aside. One edit. `given` is an ID that nothing ever had, for one who replaces many. */
 export function replaceSignal(p: Project, id: string, form: SignalForm, given?: string): Project {
   if (replaceProblem(p, id, form)) return p;
   const old = signalById(p, id)!;
   const fresh = given ?? nextSignalId(p);
   const { replaces: _earlier, retiredBy: _none, libraryIds: _library, ...next } = changed(p, old, form);
-  const q = redirected(p, id, fresh);
+  const moved = redirected(p, id, fresh);
+  const q = unfitFor(old, next) ? moved : renamedBindings(moved, id, fresh);
   return { ...q, signals: [...q.signals.map((s) => (s === old ? { ...old, retiredBy: fresh } : s)), { ...next, id: fresh, replaces: id }] };
 }
 
@@ -228,7 +234,7 @@ export function attentionOf([p, had]: [Project, CheckReport], [after, has]: [Pro
   const mappings = p.mappings.filter((m) => m.signalId === id);
   const numbered = signalRequirements(p, id).length;
   const attention: string[] = [];
-  const reads = old.type !== now.type ? `type ${old.type}` : old.unit !== now.unit ? (old.unit ?? 'no unit') : old.type === 'enum' && !same(old.enumValues, now.enumValues) ? 'the old values' : undefined;
+  const reads = unfitFor(old, now);
   if (reads) {
     for (const x of at) if (x.field) attention.push(`Field ${x.field.name} in ${x.at} is still encoded for ${reads}. Check its scale, offset and code entry.`);
     for (const x of analog) attention.push(`The analog channel of ${x.at} is still scaled for ${reads}. Check its scaling${now.type === 'float' || now.type === 'uint' ? '' : ', or remove it: a channel carries numbers only'}.`);
@@ -237,6 +243,7 @@ export function attentionOf([p, had]: [Project, CheckReport], [after, has]: [Pro
     for (const m of mappings) if (m.variable) attention.push(`${m.variable} in ${m.device}${m.type ? ` (${m.type})` : ''} was mapped for ${reads}.`);
   }
   for (const m of mappings) if (m.requirement) attention.push(`${m.requirement} in ${m.device} was written against ${id}.`);
+  for (const b of p.signalBindings ?? []) if (b.signalId === id && b.requirement) attention.push(`${b.requirement}, stated for ${b.path}, was written against ${id}.`);
 
   // Problems that were there before are the same ones under the new ID.
   const plain = (text: string) => text.replaceAll(now.id, id);
@@ -252,7 +259,7 @@ export function attentionOf([p, had]: [Project, CheckReport], [after, has]: [Pro
 /** The project as it is, with a signal in the place that another took over. For what was not so before the replacement. */
 export function beforeReplacing(p: Project, old: Signal, by: string): Project {
   const { retiredBy: _now, ...was } = old;
-  const q = redirected(p, by, old.id);
+  const q = renamedBindings(redirected(p, by, old.id), by, old.id);
   return { ...q, signals: q.signals.flatMap((s) => (s.id === by ? [] : [s.id === old.id ? was : s])) };
 }
 
@@ -268,6 +275,7 @@ export function replacementOf(p: Project, id: string, form: SignalForm): Replace
   const mappings = p.mappings.filter((m) => m.signalId === id);
   const follows = [
     ...p.messages.filter((m) => m.signalIds.includes(id)).map((m) => `Message ${m.name} (${m.id})`),
+    ...[...new Set(p.messages.filter((m) => m.signalIds.includes(id)).flatMap((m) => subscribersOf(p, m)))].map((x) => `Receiver ${x}`),
     ...at.map((x) => (x.field ? `Field ${x.field.name} in ${x.at}` : `Frame of ${x.at}`)),
     ...channelsWith(p, id).map((x) => `Analog channel of ${x.at}`),
     ...p.realizations.filter((r) => placeOf(r.unassignedLayout, id)).map((r) => `The layout set aside in ${r.id}`),

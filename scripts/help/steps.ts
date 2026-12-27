@@ -46,8 +46,7 @@ export async function run(w: Workbench) {
   await click('Sends', { in: '.desc-main', tag: 'button' });
   await click('Paste rows on A429-TX1');
   await fill('Paste rows from a spreadsheet or a PDF', readFileSync(LABELS, 'utf8').split(/\r?\n/).slice(1, 4).join('\n').replaceAll(',', '\t'));
-  await see('A number ends at bit 28');
-  await choose('Column 10, Bits', 'Data bits');
+  await see('14 to 28, sign 29');
   await fill('Name of the new message', 'AH4_ATTITUDE');
   await choose('Subsystem', 'Navigation', PAGE);
   await take('describe-paste-rows', '.desc-main section.panel[aria-label="Words on A429-TX1"]');

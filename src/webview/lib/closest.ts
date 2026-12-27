@@ -1,4 +1,5 @@
 import type { Project } from '../model/types';
+import { reachAt } from './connections';
 import { isMismatch } from './expected/compare';
 import { differs, wireAt, type Wire } from './expected/shown';
 import type { InterfaceInput } from './instances/types';
@@ -15,6 +16,8 @@ export interface Near {
   senders: string[];
   /** "1 difference (Scale)" and what is not known. */
   what: string;
+  /** That it would arrive at another port than the need takes it at. */
+  port?: string;
   wire: Wire;
 }
 
@@ -44,9 +47,12 @@ export function closestTo(p: Project, device: string, input: InterfaceInput, not
     if (!differs(wire) || wire.accepted) return [];
     const off = wire.rows.filter(isMismatch).length;
     const open = wire.rows.filter((x) => !x.same).length - off;
-    return [{ near: { messageId: m.id, message: m.name, senders, what: whatDiffers(wire), wire }, off, open, alike: wire.rows.length - off - open }];
+    const { wrong } = reachAt(p, m.id, device, input);
+    const names = (xs: string[]) => [...new Set(xs)].join(' or ');
+    const port = wrong && `It would arrive at port ${names(wrong.at.map((x) => x.name))}, and ${input.name} takes it at ${names(wrong.takes.length ? wrong.takes.map((x) => x.name) : wrong.named)} only.`;
+    return [{ near: { messageId: m.id, message: m.name, senders, what: whatDiffers(wire), wire, ...(port ? { port } : {}) }, off, open, alike: wire.rows.length - off - open, astray: port ? 1 : 0 }];
   });
-  all.sort((a, b) => a.off - b.off || a.open - b.open || b.alike - a.alike);
+  all.sort((a, b) => a.off - b.off || a.open - b.open || b.alike - a.alike || a.astray - b.astray);
   // Channels of one kind differ alike: all of them, and no others.
   return all.filter((x) => x.off === all[0].off && x.open === all[0].open).slice(0, MOST).map((x) => x.near);
 }

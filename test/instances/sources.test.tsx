@@ -53,7 +53,7 @@ describe('installing ADC-S on CAN-A in the example', () => {
     open(p, INSTALL_LRU);
     toTraffic();
     const box = () => readers().getByRole('checkbox', { name: /^FCC-1, Air data 2/ }) as HTMLInputElement;
-    expect(box().closest('label')!.textContent).toBe('FCC-1, Air data 2: its port CAN2 is not wired');
+    expect(box().closest('label')!.textContent).toBe('FCC-1, Air data 2: would arrive at port CAN1, and its port CAN2 is not wired');
     expect(box().closest('details')).toBeNull();
     expect(screen.queryByRole('checkbox', { name: TICK })).toBeNull();
     fireEvent.click(box());
@@ -107,7 +107,7 @@ describe('installing ADC-S on CAN-A in the example', () => {
     press('Check against the project now');
     expect(screen.getByText(/A port of FCC-1 that was to be wired as well is no longer free/)).toBeTruthy();
     expect(installGuide.current()!.draft.also).toEqual({});
-    expect(readers().getByRole('checkbox', { name: /^FCC-1, Air data 2/ }).closest('label')!.textContent).toBe('FCC-1, Air data 2: its port CAN2 is wired to CAN-C');
+    expect(readers().getByRole('checkbox', { name: /^FCC-1, Air data 2/ }).closest('label')!.textContent).toBe('FCC-1, Air data 2: would arrive at port CAN1, and its port CAN2 is wired to CAN-C');
   });
 });
 
@@ -170,7 +170,7 @@ it('the question on Routing which input reads a message gives the same reason', 
   const both = inputsOf(d, idOf(p, 'FCC-1'));
   const m = d.messages.find((x) => x.publisher === idOf(p, 'ADC-L'))!;
   render(<SourceBar step={{ kind: 'choose', inputs: both, far: [both[1].id] }} device="FCC-1" messageId={m.id} message="AirData_Status" label="ADC-L.AirData_Status" whyNot={(i) => arrivalAt(p, m.id, 'FCC-1', i).why} onInput={() => {}} onOwn={() => {}} onCancel={() => {}} />);
-  expect(screen.getAllByRole('radio').map((x) => x.closest('label')!.textContent!.trim())).toEqual(['Air data 1', 'Air data 2 (optional) port CAN2 of FCC-1 is not wired']);
+  expect(screen.getAllByRole('radio').map((x) => x.closest('label')!.textContent!.trim())).toEqual(['Air data 1', 'Air data 2 (optional) would arrive at port CAN1, and port CAN2 of FCC-1 is not wired']);
 });
 
 describe('step 1 of Add LRU', () => {

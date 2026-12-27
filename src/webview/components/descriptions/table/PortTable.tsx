@@ -7,7 +7,7 @@ import { trialIds } from '../../../lib/instances/sharedEdit';
 import type { Edited, InstanceDesign, NewId } from '../../../lib/instances/types';
 import { definitionRevision, interfaceRevision } from '../../../lib/instances/values';
 import type { InstanceView } from '../../../lib/instances/view';
-import { isNumeric } from '../../../lib/newSignal';
+import { isNumeric, readNumber } from '../../../lib/newSignal';
 import { applied } from '../../../lib/openEdits';
 import { plural, signalById } from '../../../lib/routing';
 import { Problems } from '../../instances/Revisions';
@@ -23,6 +23,10 @@ const FRAME: [Col, string, number?][] = [['address', 'ID', 6], ['start', 'Start 
 const NEW: [Col, string, number?][] = [['name', 'Name', 18], ['type', 'Type'], ['unit', 'Unit', 4], ['min', 'Minimum', 6], ['max', 'Maximum', 6], ['values', 'Values', 12]];
 const TYPES: [string, string][] = [['float', 'Float'], ['uint', 'Unsigned'], ['bool', 'Bool'], ['enum', 'Enum']];
 
+/** What the table shows: the cells, and beside them the bits that they make. */
+type Shown = Col | 'bits';
+const NOT_KNOWN = 'Not known yet';
+
 /** A name that code takes, for a new message. It is in its box, to be changed. */
 const nameFrom = (text: string) => text.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 
@@ -30,10 +34,12 @@ const nameFrom = (text: string) => text.replace(/[^A-Za-z0-9]+/g, '_').replace(/
  * The words or frames of many signals on one port, in one table: those that another port sends already, or rows that are
  * pasted from a supplier's table. Save makes all of them as one edit.
  */
-export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
+export function PortTable({ view, place, paste: pasting, start = '', onClose, onDone }: {
   view: InstanceView; place: Place;
   /** Opened to paste into: only what is pasted makes rows. */
   paste: boolean;
+  /** What is in the box when it opens: the rows of a file. */
+  start?: string;
   onClose: () => void; onDone: (said: string) => void;
 }) {
   const { design: d, project } = view;
@@ -41,7 +47,7 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
   const revision = place.revisionId ? interfaceRevision(d, place.revisionId) : undefined;
   const [typed, setTyped] = useState<Record<string, Cells>>({});
   const [off, setOff] = useState<string[]>([]);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(start);
   const [mapped, setMapped] = useState<Record<number, Kind>>({});
   /** Whether the bits of the pasted table count from 0 or 1, where a person said so. */
   const [counted, setCounted] = useState<0 | 1>();
@@ -60,10 +66,7 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
     return { bytes: '8', message: { ...first, output, name: nameFrom(place.type.name), subsystem: first.subsystem || (theirs.length === 1 ? theirs[0]! : '') } };
   });
   const elsewhere = useMemo(() => (revision ? fromOtherPorts(project, d, revision, place.port) : []), [project, d, revision, place.port]);
-  const read = useMemo(() => {
-    const got = readPaste(text, words);
-    return { ...got, columns: got.columns.map((k, i) => mapped[i] ?? k) };
-  }, [text, words, mapped]);
+  const read = useMemo(() => readPaste(text, words, mapped), [text, words, mapped]);
   const from = counted ?? countsFrom(read);
   const pasted = useMemo(() => (text ? pastedRows(project, read, elsewhere, '', from) : elsewhere), [project, read, from, text, elsewhere]);
   // A pasted ID that no message of the port has begins a new message, so that nothing is added to another one unseen.
@@ -90,10 +93,24 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
   const newMessage = ticked.some((x) => !x.output);
   const installed = d.devices.filter((y) => y.interfaceRevision !== undefined && y.interfaceRevision === place.revisionId).length;
   const at = new Map(rows.map((x, i) => [x.key, i]));
-  const columns: GridColumn<Col>[] = [...(fresh ? NEW : []), ...(words ? WORD : FRAME)].map(([key, label, width]) => ({ key, label, width, ...(key === 'type' ? { options: TYPES } : {}) }));
+  /** The bits of a pasted row in words, so that a column that was read as the wrong thing shows. */
+  const bitsText = (i: number): string => {
+    const row = rows[i], { cells } = filled[i];
+    if (row.kind === 'send') return '';
+    if (unsure(row)) return NOT_KNOWN;
+    const number = isNumeric((row.signalId ? signalById(project, row.signalId)?.type : undefined) ?? typeOfCell(cells.type));
+    const first = readNumber(cells[words ? 'first' : 'start'] ?? '');
+    const last = words ? (number ? 28 : readNumber(cells.last ?? '')) : (first ?? 0) + (readNumber(cells.width ?? '') ?? NaN) - 1;
+    if (first === undefined || last === undefined || !(last >= first)) return NOT_KNOWN;
+    return `${first === last ? first : `${first} to ${last}`}${words && number ? ', sign 29' : ''}`;
+  };
+  const unsure = (row: TableRow) => !!row.given && !!row.doubts?.row && read.columns.includes('ask');
+  const columns: GridColumn<Shown>[] = [...(fresh ? NEW : []), ...(words ? WORD : FRAME)].map(([key, label, width]): GridColumn<Shown> => ({ key, label, width, ...(key === 'type' ? { options: TYPES } : {}) }));
+  if (text) columns.splice(columns.findIndex((c) => c.key === (words ? 'last' : 'width')) + 1, 0, { key: 'bits', oneLine: true, label: words ? 'Bits in the word' : 'Bits in the frame' });
   const shownProblem = (row: TableRow, col: Col, value: string) => (tried || value !== '' || row.empty?.includes(col) ? trial.problems[row.key]?.[col] : undefined);
-  const cell = (g: { key: string }, col: Col): GridCell => {
+  const cell = (g: { key: string }, col: Shown): GridCell => {
     const i = at.get(g.key)!;
+    if (col === 'bits') return { value: '', text: bitsText(i) };
     const row = rows[i];
     const { cells, joins } = filled[i];
     const s = row.signalId ? signalById(project, row.signalId) : undefined;
@@ -105,6 +122,7 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
     if (!isNumeric(type) && ['unit', 'min', 'max', 'scale', 'offset'].includes(col)) return none('');
     if (type !== 'enum' && col === 'values') return none('');
     if (joins && !value && ['sdi', 'ssm', 'rate'].includes(col)) return none('As the word');
+    if (unsure(row) && ['first', 'last', 'start', 'width'].includes(col)) return none('');
     if (words && col === 'last' && isNumeric(type)) return none('28');
     return { value, problem: on(row.key) ? shownProblem(row, col, value) : undefined };
   };
@@ -114,7 +132,7 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
   const gridRows: GridRow[] = rows.map((row, i) => {
     const signal = row.signalId ? signalById(project, row.signalId) : undefined;
     // What has no box of its own is said at the head of the row.
-    const unplaced = Object.entries(trial.problems[row.key] ?? {}).filter(([k]) => !entered.some((c) => c.key === k) || cell(row, k as Col).text !== undefined).map(([, v]) => v).join(' ');
+    const unplaced = Object.entries(trial.problems[row.key] ?? {}).filter(([k]) => !entered.some((c) => c.key === k) || cell(row, k as Shown).text !== undefined).map(([, v]) => v).join(' ');
     return {
       key: row.key, name: signal?.name ?? (filled[i].cells.name || `new signal ${i + 1}`), on: on(row.key),
       // The name of a new signal is in its own box beside this.
@@ -161,7 +179,8 @@ export function PortTable({ view, place, paste: pasting, onClose, onDone }: {
               <tbody><tr>
                 {read.columns.map((k, i) => (
                   <td key={i}>
-                    <select aria-label={`Column ${i + 1}${read.heading?.[i] ? `, ${read.heading[i]}` : ''}`} value={k} onChange={(e) => setMapped({ ...mapped, [i]: e.target.value as Kind })}>
+                    <select aria-label={`Column ${i + 1}${read.heading?.[i] ? `, ${read.heading[i]}` : ''}`} aria-invalid={k === 'ask' || undefined} value={k} onChange={(e) => setMapped({ ...mapped, [i]: e.target.value as Kind })}>
+                      {k === 'ask' && <option value="ask">Choose: a number of bits, or a position</option>}
                       {kinds(words).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
                     </select>
                     <div className="muted">{read.rows[0][i]}</div>

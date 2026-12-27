@@ -18,7 +18,7 @@ export function Closest({ project, device, input, not, back }: { project: Projec
         {near.map((x) => (
           <li key={x.messageId}>
             <div className="row">
-              <span>{list(x.senders)} {x.senders.length === 1 ? 'sends' : 'send'} {x.message}{x.wire.bus && ` on ${x.wire.bus}`}: {x.what}.</span>
+              <span>{list(x.senders)} {x.senders.length === 1 ? 'sends' : 'send'} {x.message}{x.wire.bus && ` on ${x.wire.bus}`}: {x.what}.{x.port && ` ${x.port}`}</span>
               <button type="button" className="btn" aria-expanded={open === x.messageId} aria-label={`${open === x.messageId ? 'Hide' : 'Show'} differences: ${list(x.senders)}, ${x.message}`} onClick={() => setOpen(open === x.messageId ? undefined : x.messageId)}>{open === x.messageId ? 'Hide differences' : 'Show differences'}</button>
             </div>
             {open === x.messageId && <WireTable project={project} wire={x.wire} what={`${x.message} from ${list(x.senders)} for ${input.name}`} back={back} />}

@@ -105,6 +105,7 @@ Bus, label, address, bits, rate, names and encoding are never stored in a bindin
 | The message goes out on another bus | A new transmission, so a new path. The old one goes only when its transmission is deleted |
 | **Assign** replaces a transmission on the same bus | Stays where the frame ID and the signal in it are the same. Otherwise gone |
 | The receiver is wired to the bus at another port | Gone, and a new one is there |
+| The signal is replaced, for example by one with another specified delay | Carried to the new signal, unless its type, unit or values differ. A plan for an older baseline reads them as names of the signal that it has, so it stays as it was |
 | The LRU is replaced | Carried to the new LRU. Transmissions keep their IDs. A port keeps its ID if a transmission, a chosen path, **a variable or a binding** names it |
 | An input gets another source | The old paths are gone, new ones are there |
 
@@ -112,7 +113,13 @@ Bus, label, address, bits, rate, names and encoding are never stored in a bindin
 
 Three rules:
 
-1. **A name moves only where the thing itself is the same.** That is a replaced LRU, and nothing else. One exception: a flight software variable goes to the successor of a signal that is replaced, because the preview says so and the frame and port are the same, and its path or its mark `unassigned` stays as it is.
+1. **A name moves only where the thing itself is the same.** That is a replaced LRU, and nothing else. One exception: the names of a signal that is replaced go to its successor, because the frame and port are the same and the form lists them before it is applied (#385). A flight software variable always goes, and its path or its mark `unassigned` stays as it is. A signal binding goes where the new signal has the same type, unit and values. Otherwise it would read another value, so it is set aside.
+
+   The binding stays one record, with its ID. Only the plan of a baseline that does not have the new signal reads it as that of the old one (`lib/bindings/successor.ts`), and nothing of that is stored. So:
+   - A later edit of the name counts in the plans of today and of the baseline, as before, and so does removing it or retiring or deleting its endpoint.
+   - The CSV has one row for it. A file from before the replacement finds it by the old signal ID, and makes no second one.
+   - In a merge it is one record: a name that somebody else gave it meanwhile stays. A binding that was added to the old signal meanwhile is set aside today, and goes first in the plan of the old baseline.
+   - Nothing else happens where the signal was never released.
 2. An edit that takes a path away sets its names aside. They are kept as they are. If the path comes back, by Undo or a merge, they attach again, because the key is the same.
 3. Nothing moves to a sibling path, to a new frame or to a new source by itself. The preview of the edit lists old and new path side by side, and **Move these 14 names** does it in one click.
 
@@ -175,7 +182,7 @@ What follows:
 - **Who and when.** The inspector shows who last changed a binding and when, from the marks the workbench keeps for every record.
 - **Checks** stays about the design. No diagnostic of section 8 is a finding there, and none is counted in a release. They are on the page.
 - **History** of integration data is Git's. In PostgreSQL there is none, beyond the last change.
-- **A baseline holds no integration data.** A plan for an old baseline uses today's integration data. Paths that have changed since show as unbound or set aside. To repeat an old plan exactly, take the folder from Git as it was. The plan names both checksums, so a mismatch is seen.
+- **A baseline holds no integration data.** A plan for an old baseline uses today's integration data. The names of a signal that was replaced since are read as those of the old one. Other paths that have changed since show as unbound or set aside. To repeat an old plan exactly, take the folder from Git as it was. The plan names both checksums, so a mismatch is seen.
 - **Two built-in targets** read the design: Flight software (`fsw`, `ICD-TGT-0001`) and Simulation (`sim`, `ICD-TGT-0002`). Simulation is the old `simulation` field, shown as a column while any LRU has one. It has no type and no unit.
 
 ## 6. The records
@@ -482,7 +489,7 @@ One list, grouped by reason, so that forty rows of one deleted LRU are one line 
 
 | Reason | First choice | Others |
 |---|---|---|
-| The signal was replaced by another | **Move to [the successor]**, for one or all | Remove |
+| The signal was replaced by another, with another type, unit or values | **Move to [the successor]**, for one or all | Remove |
 | The signal is gone | Move to… (a picker of paths of that LRU) | Remove |
 | The LRU no longer sends or receives it | Move to… | Remove |
 | The frame is gone, or no longer carries the signal | The new place of the signal, by name, for one or for all that were in the frame. Never by itself | Another path, Remove |

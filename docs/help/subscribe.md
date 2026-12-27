@@ -64,7 +64,7 @@ You should see no error in the bar.
 ## If it does not work
 
 - **The sender is "not on a bus" of the LRU.** The port is not wired. Choose the bus under **Wired to** on the page of the LRU.
-- **The sender arrives at another port.** The need names the port where it reads. Wire that port, or change the port of the need in the description.
+- **The sender arrives at another port.** The list of sources says which port that is. The need names the port where it reads. Wire that port, or change the port of the need in the description.
 - **The LRU has no description,** for example EIS_1. It has no needs. Under **Receives**, tick the message that it reads.
 
 Next page: [Name software variables](software-endpoints.md)

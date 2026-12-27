@@ -69,10 +69,12 @@ export function arrivalAt(p: Project, messageId: string, receiver: string, input
   if (wrong) {
     const detail = wrongPortText({ ...wrong, reader: called || receiver, source: 'it' });
     const free = wrong.takes.filter((x) => !x.bus);
-    if (!wrong.takes.length) return { ...reach, detail, why: `${called || 'it'} has no port ${either(wrong.named)}` };
-    if (free.length) return { ...reach, detail, why: `${port(free.map((x) => x.name))} is not wired` };
-    if (wrong.takes.some((x) => on.includes(x.bus))) return { ...reach, detail, why: `${port(wrong.takes.map((x) => x.name))} cannot receive it` };
-    return { ...reach, detail, why: `${port(wrong.takes.map((x) => x.name))} is wired to ${either(wrong.takes.map((x) => x.bus))}` };
+    // Which port brings it is said first: from the bus alone nobody sees that it is another one.
+    const says = (why: string) => `would arrive at port ${either(wrong.at.map((x) => x.name))}, and ${why}`;
+    if (!wrong.takes.length) return { ...reach, detail, why: says(`${called || 'it'} has no port ${either(wrong.named)}`) };
+    if (free.length) return { ...reach, detail, why: says(`${port(free.map((x) => x.name))} is not wired`) };
+    if (wrong.takes.some((x) => on.includes(x.bus))) return { ...reach, detail, why: says(`${port(wrong.takes.map((x) => x.name))} cannot receive it`) };
+    return { ...reach, detail, why: says(`${port(wrong.takes.map((x) => x.name))} is wired to ${either(wrong.takes.map((x) => x.bus))}`) };
   }
   const d = deviceById(p, receiver);
   const here = on.filter((bus) => d && isAttached(d, bus));
