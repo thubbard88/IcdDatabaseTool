@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **The keyboard stays where a command or link leads.** Now and then the editor gave the workbench the focus twice, and the row or part just opened, for example a generated requirement from **Find Object**, lost it (#357).
 - **An edit made while another project is being opened is not lost.** When it was asked whether to restore edits that a closed window had left in the other project, an edit made meanwhile went without a word. It is asked about now (#389).
 - **The last edit before another project is shown is kept.** An edit made in that very moment was dropped without a word. Now it is said in one line that it is kept, and you are asked about it when you open the project again (#389).
 - **What you edit right after closing the workbench does not take the place of what is being saved.** Closed with **Save** in the question, and opened again before that was stored, edits could be lost, or come up in another project. The workbench now waits for the save, and shows what it stored (#389).
