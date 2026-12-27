@@ -12,6 +12,7 @@ import { leaving } from '../../lib/openEdits';
 import { Ask } from '../logical/Ask';
 import { NameField, useYourName } from '../YourName';
 import './instances.css';
+import '../narrowRows.css';
 import { useUnapplied } from '../Unapplied';
 import { localDay } from '../../../core/day';
 import { Editing, useNoRelease } from '../readOnly/Editing';
@@ -98,10 +99,10 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
   return (
     <div className="stack">
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
-      <div className="scroll-x">
-        <table className="t" aria-label="Revisions" style={{ minWidth: 560 }}>
-          <thead><tr><th scope="col">Revision</th><th scope="col">State</th><th scope="col">Used by</th><th scope="col"><span className="sr-only">Change</span></th></tr></thead>
-          <tbody>
+      <div className="nr">
+        <table className="t" role="table" aria-label="Revisions">
+          <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Revision</th><th scope="col" role="columnheader">State</th><th scope="col" role="columnheader">Used by</th><th scope="col" role="columnheader"><span className="sr-only">Change</span></th></tr></thead>
+          <tbody role="rowgroup">
             {revisions.map((r) => {
               const from = revisions.find((x) => x.id === r.basedOn);
               const button = (what: Open['what'], label: string, name = label, look = 'btn') => (
@@ -109,18 +110,18 @@ export function Revisions({ view, owner, selected, onSelect, onEdit, onGone, use
               );
               const count = uses ? 0 : revisionUses(view.design, r.id).length;
               return (
-                <tr key={r.id} className={r.id === selected ? 'selected' : undefined}>
-                  <th scope="row">
+                <tr key={r.id} role="row" className={r.id === selected ? 'selected' : undefined}>
+                  <th scope="row" role="rowheader" className="nr-name">
                     <button type="button" className="btn" aria-pressed={r.id === selected} title={r.id} onClick={() => onSelect(r.id)}>{r.label}</button>
                     {r.basedOn && <span className="muted"> from {from?.label ?? r.basedOn}</span>}
                   </th>
-                  <td>
+                  <td role="cell" className="nr-state">
                     <RevisionState revision={r} />
                     {/* Final, so it stands with the state it ends and not among the edits. */}
                     <Editing>{r.state === 'working' && <div>{button('release', `Release revision ${r.label}`, 'Release revision', 'sig-link')}</div>}</Editing>
                   </td>
-                  <td>{uses ? uses(r) : count ? plural(count, 'record') : <span className="muted">Not used</span>}</td>
-                  <td>
+                  <td role="cell"><span className="nr-label" aria-hidden="true">Used by </span>{uses ? uses(r) : count ? plural(count, 'record') : <span className="muted">Not used</span>}</td>
+                  <td role="cell">
                     <div className="row">
                       {r.state === 'working' ? (
                         <>
