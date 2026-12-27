@@ -2,7 +2,7 @@ import type { Project } from '../../src/core/model/types';
 import { named } from '../../src/core/stored/names';
 import { received, toSend } from '../../src/core/stored/records';
 import type { ToHost, ToWebview } from '../../src/storage/messages';
-import { HandOver, putTogether } from '../../src/webview/model/handOver';
+import { fromHost, HandOver, putTogether } from '../../src/webview/model/handOver';
 import * as copy from '../../src/webview/model/workingCopy';
 
 const ABOUT = { kind: 'folder' };
@@ -43,8 +43,9 @@ export class Page {
   hear(text: string): 'opened' | 'saved' | 'refused' | undefined {
     const m = JSON.parse(text) as ToWebview;
     if (m.type === 'project') {
-      if (!m.project) throw new Error('Nothing is stored.');
-      const disk = named(received(m.project));
+      const got = m.set !== undefined ? fromHost(copy.versionsHeld(this.state), m.set, m.lastChanged) : m.project && received(m.project);
+      if (!got) throw new Error(m.set !== undefined ? 'The page could not use what the host sent.' : 'Nothing is stored.');
+      const disk = named(got);
       if (m.reason === 'load') { this.state = copy.open(disk, { session: m.session, base: m.revision }).state; return 'opened'; }
       this.go(copy.arrived(this.state, { disk, revision: m.revision }, ABOUT));
       return undefined;
@@ -58,7 +59,12 @@ export class Page {
       this.go(copy.confirmed(this.state, { ...m, stored: m.stored && named(received(m.stored)), onTop: m.onTop && { ...m.onTop, project: named(all!) } }, ABOUT));
       return 'saved';
     }
-    if (m.type === 'conflict' && m.project) { this.go(copy.overtaken(this.state, { disk: named(received(m.project)), revision: m.revision }, ABOUT, m.why)); return 'refused'; }
+    if (m.type === 'conflict') {
+      const got = m.set !== undefined ? fromHost(copy.versionsHeld(this.state), m.set, m.lastChanged) : m.project && received(m.project);
+      if (!got) throw new Error('The page could not use what the host sent.');
+      this.go(copy.overtaken(this.state, { disk: named(got), revision: m.revision }, ABOUT, m.why));
+      return 'refused';
+    }
     if (m.type === 'saveFailed') {
       if (!/Another program is saving/.test(m.message)) throw new Error(m.message);
       this.go(copy.failed(this.state, m.message, m.unsure, ABOUT));

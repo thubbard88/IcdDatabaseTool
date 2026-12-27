@@ -111,10 +111,23 @@ export class SessionHost {
 
   private announce(s: Session, stored: Stored | undefined, reason: 'load' | 'external', place?: PageAddress, restoring = false) {
     this.ui.show(stored?.project);
-    this.ui.post({ type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(s.unchecked ? { unchecked: true } : {}), ...(s.rights.readOnly ? { readOnly: s.rights.readOnly } : {}), ...(s.rights.governed ? { governed: s.rights.governed } : {}), ...(place ? { place } : {}), ...(restoring ? { restoring } : {}) });
+    this.tellProject(s, stored, reason, place, restoring);
+    if (!s.unchecked) this.desk.remark(s, stored);
+  }
+
+  private tellProject(s: Session, stored: { revision: string; project?: Project } | undefined, reason: 'load' | 'external', place?: PageAddress, restoring = false, again = false) {
+    // Of several that the page could not use, the first can hold the place. A page that has moved on since does not go there.
+    s.placeSent = reason === 'load' ? place : place ?? s.placeSent;
+    this.desk.version(s, { type: 'project', reason, session: s.id, revision: stored?.revision ?? EMPTY, project: stored?.project, folder: s.label, ...this.kept(s), user: this.names.known, ...(s.unchecked ? { unchecked: true } : {}), ...(s.rights.readOnly ? { readOnly: s.rights.readOnly } : {}), ...(s.rights.governed ? { governed: s.rights.governed } : {}), ...(place ? { place } : {}), ...(restoring ? { restoring } : {}), ...(again ? { again } : {}) });
     // The page starts afresh with a project, and this can be older than that.
     if (s.trouble) this.ui.post({ type: 'storage', session: s.id, trouble: s.trouble });
-    if (!s.unchecked) this.desk.remark(s, stored);
+  }
+
+  /** The page could not use a set of `project`. It gets what is stored by now, whole. */
+  private projectAgain(s: Session) {
+    s.onPage = undefined;
+    const { revision, versions } = s.known;
+    this.tellProject(s, { revision, project: versions.get(revision) }, 'external', s.placeSent, false, true);
   }
 
   /** Gives a webview that has just started the signal draft of the one before it, once there is a project to check it against. */
@@ -201,7 +214,8 @@ export class SessionHost {
   }
 
   /** The webview has started. Opens the project, or puts back edits from a workbench that was closed. They wait until then, and nothing else opens before they are dealt with. */
-  start(at: Location | undefined): Promise<void> {
+  start(at: Location | undefined, sets = false): Promise<void> {
+    this.desk.sets = sets;
     this.edits.become(pageStarted);
     this.missed();
     this.owed = true;
@@ -439,6 +453,7 @@ export class SessionHost {
     this.edits.become((h) => firstPlace(h, s, version, stored));
     this.watch(s);
     this.ui.show(stored.project);
+    s.onPage = stored.revision;
     this.ui.post({ type: 'savedAs', session: s.id, version, revision: stored.revision, project: stored.project, folder: s.label!, ...this.kept(s) });
   }
 
@@ -508,7 +523,11 @@ export class SessionHost {
       if (!s || s.id !== m.session || !s.repository?.ask) return this.ui.post({ ...reply, why: 'This project is not governed.' });
       await s.repository.ask(m.question).then((answer) => this.ui.post({ ...reply, answer }), (e: Error) => { if (e instanceof UnreachableError) this.desk.tell(s, e); this.ui.post({ ...reply, why: e.message }); });
     } else if (m.type === 'wanted') {
-      if (s?.id === m.session) this.saving.again(s, m.version);
+      if (s?.id !== m.session) return;
+      // Never the fault of the person, so it is only written down.
+      console.warn('ICD Workbench: the page could not use the changes it was sent, and gets the whole project.');
+      if (m.version !== undefined) this.saving.again(s, m.version);
+      else if (isShown(s)) this.projectAgain(s);
     } else if (m.type === 'save') {
       if (!s || s.id !== m.session) {
         this.ui.post({ type: 'saveFailed', session: m.session, version: m.version, message: 'Another project was opened before this was saved, so nothing was written.' });

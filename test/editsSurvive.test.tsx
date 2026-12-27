@@ -8,11 +8,11 @@ const [from, to] = (process.env.ICD_COURSES ?? '1-60').split('-').map(Number);
 describe('any course of edits, saves, commits, moves, closings, crashes and changes by others', () => {
   it('loses no edit, says nothing is saved that is not, and mixes no projects', async () => {
     const found: Record<string, { seeds: number[]; log: string }> = {};
-    const sent = { sets: 0, wholes: 0, wanted: 0 };
+    const sent = { sets: 0, wholes: 0, wanted: 0, told: 0, unfit: 0 };
     // One in which others went back to an earlier version while the answer to a commit was on its way.
     for (const seed of [...Array.from({ length: to - from + 1 }, (_, i) => from + i), ...(process.env.ICD_COURSES ? [] : [30754])]) {
       const { problems, log, ...how } = await played(seed);
-      for (const k of ['sets', 'wholes', 'wanted'] as const) sent[k] += how[k];
+      for (const k of ['sets', 'wholes', 'wanted', 'told', 'unfit'] as const) sent[k] += how[k];
       for (const p of new Set(problems.map((x) => x.replace(/:.*/, '')))) {
         const of = (found[p] ??= { seeds: [], log: '' });
         of.seeds.push(seed);
@@ -25,5 +25,8 @@ describe('any course of edits, saves, commits, moves, closings, crashes and chan
     // Both ways are gone, and the host has asked for the whole. Only one in some drafts is damaged.
     expect(sent.sets).toBeGreaterThan(sent.wholes);
     expect(sent.wanted).toBeGreaterThan(0);
+    // And the other way: sets of the host, some of which the page could not use.
+    expect(sent.told).toBeGreaterThan(0);
+    expect(sent.unfit).toBeGreaterThan(0);
   }, 3_600_000);
 });

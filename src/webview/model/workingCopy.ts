@@ -126,8 +126,18 @@ export function open(stored: Project, at: { session: number; base: string }, unc
   return step({ ...fresh(stored, at, opened), unchecked }, { do: 'say', text: pathsWritten(stored, opened) });
 }
 
+/** The stored versions that the page has, by which the host can say another one. */
+export const versionsHeld = (s: State): Disk[] => [{ disk: s.saved, revision: s.base }, ...[s.conflict, s.waiting].filter((d) => d !== undefined)];
+
 /** The stored version is another one than before. During a save it waits for the answer. */
 export const arrived = (s: State, d: Disk, about: About): Step => (isBusy(s) ? step({ ...s, waiting: d }) : takeIn(s, d, about));
+
+/**
+ * The same for one that the page asked to have whole. The page can have it by now, as the answer to a save came before it.
+ * Then there is nothing to take in: during a save it would be looked at after the answer, and take the place of what was saved.
+ * But what was in conflict is stored no more then, and what was shown before the folder was read is what is stored.
+ */
+export const sentAgain = (s: State, d: Disk, about: About): Step => (d.revision === s.base && !s.conflict ? step({ ...checked(s), waiting: undefined }) : arrived(s, d, about));
 
 /** Two versions put together. A name without a path is held against the version it was in: the stored one of before, mine, or theirs. */
 function together(s: State, disk: Project, merged: Project): Pick<State, 'saved' | 'opened' | 'working' | 'past' | 'conflict' | 'version'> & { same: boolean } {

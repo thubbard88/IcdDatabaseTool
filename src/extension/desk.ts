@@ -1,6 +1,8 @@
+import { changeSetOf, setToText } from '../core/changeSet';
 import { checkedHistory, historyWaits, stepHistory } from '../core/checks';
 import type { Governed } from '../core/model/governed';
 import type { Project } from '../core/model/types';
+import { toSend } from '../core/stored/records';
 import type { ToWebview } from '../storage/messages';
 import { UnreachableError, unknownAccess, type Access, type Stored } from '../storage/repository';
 import { isShown, nowStored, refusedFor, rightsAfter, standingNow, troubleOf, type Session } from './openProject';
@@ -33,8 +35,24 @@ export interface Pictured {
  */
 export class Desk {
   active?: Session;
+  /** The page takes change sets: it says so when it starts. */
+  sets = false;
 
   constructor(readonly ui: Ui, private readonly edits: UnsavedEdits, private readonly pictures?: Pictured) {}
+
+  /**
+   * Posts what says which version is stored now: as what differs from the version that the page was given, where that one is
+   * still known here, and else with the whole project. A project that was loaded is always whole: the page has none of it.
+   * `base` names the version that the page has, where the host can tell better than by what it sent last.
+   */
+  version(s: Session, m: Extract<ToWebview, { type: 'project' | 'conflict' }>, base = s.onPage) {
+    const from = this.sets && base !== undefined && !(m.type === 'project' && m.reason === 'load') ? s.known.versions.get(base) : undefined;
+    // What the host posts is as it is in memory. The extension sends it as it is kept.
+    const project = m.project as Project | undefined;
+    const set = from && project && changeSetOf(toSend(from), toSend(project), base!);
+    s.onPage = m.revision;
+    this.ui.post(set ? { ...m, project: undefined, set: setToText(set), lastChanged: project.lastChanged } : m);
+  }
 
   /** This is stored now. */
   remember(s: Session, revision: string, project: Project | undefined) {

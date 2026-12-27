@@ -51,7 +51,8 @@ export interface Handover {
 export type HandedOver = { project: Sent; set?: undefined } | { set: string; project?: undefined };
 
 export type ToHost =
-  | { type: 'ready' }
+  /** `sets`: the page takes `project` and `conflict` as change sets. One of an older build does not, and gets the whole project. */
+  | { type: 'ready'; sets?: true }
   /** With `act` it holds a commit or a release (of the project, or of revisions) on top of the edits. Until it is stored there is none, so only the edits are kept meanwhile. */
   | ({ type: 'save'; session: number; version: number; base: string; heard?: number; act?: Act } & HandedOver)
   /**
@@ -89,8 +90,11 @@ export type ToHost =
   | { type: 'govern'; session: number; id: number; base: string; act: GovernedAct }
   /** Answered by `answer` with the same `id`. */
   | { type: 'question'; session: number; id: number; question: Question }
-  /** What `saved` said of others' edits for this version did not fit what the page sent. The host answers with `saved` once more, and the whole project in it. */
-  | { type: 'wanted'; session: number; version: number };
+  /**
+   * A set of the host could not be used, and nothing was done with its message. The host sends it again with the whole
+   * project, as it is stored now. With `version`: what `saved` or `conflict` said of this version. Without: a `project`.
+   */
+  | { type: 'wanted'; session: number; version?: number };
 
 /**
  * Others had stored since `base`, and the save went on top of that. `set` is the text of what differs between what the page
@@ -98,6 +102,12 @@ export type ToHost =
  * between page and host: edits made since rest on it until they are put together with the rest.
  */
 export type OnTop = { sent: string; /** One line for each thing that the person who saved should know. */ notes: string[]; others: OthersWork } & HandedOver;
+
+/**
+ * In the place of `project` where the page has a version that the host knows: `set` is the text of what differs from the
+ * project stored as the revision that it names, and `lastChanged` the marks of who changed what, which no set holds.
+ */
+export interface AsSet { set?: string; lastChanged?: Project['lastChanged'] }
 
 export type ToWebview =
   /**
@@ -108,9 +118,10 @@ export type ToWebview =
    * was open last, comes with `load`, and once more when it is another one after a check. `unchecked`: it is how the folder was when it was last
    * open here, shown until the folder has been read. Then `checked` follows, or what is stored now as `external`.
    * `restoring`: `restore` follows, and nothing is shown before that, as an edit made in between would be lost with it.
+   * `project` can come as `set` when it is `external`: see `AsSet`. `again`: it is sent once more, as the page asked for the whole.
    * `readOnly`: the project cannot be edited, and why. Without it, it can. `governed`: it is a governed project, and how it stands.
    */
-  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true; place?: PageAddress; restoring?: true; readOnly?: string; governed?: Governed } & Kept)
+  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true; place?: PageAddress; restoring?: true; readOnly?: string; governed?: Governed; again?: true } & Kept & AsSet)
   /** Whether the open project can be edited, or how it is governed, has changed. Both as in `project`. */
   | { type: 'access'; session: number; readOnly?: string; governed?: Governed }
   /** The set for this version, of a draft or a save, could not be used, and nothing was done with it. The page sends the same again with the whole project. */
@@ -137,7 +148,7 @@ export type ToWebview =
   /** `unsure` says of a commit or a release that it may have been stored all the same. */
   | { type: 'saveFailed'; session: number; version: number; message: string; unsure?: true }
   /** Not saved: storage changed first. Holds what is stored now; no project when the files are gone. `why`: what does not fit though there is nothing to choose, one sentence each. */
-  | { type: 'conflict'; session: number; version: number; revision: string; project?: Sent; why?: string[] }
+  | ({ type: 'conflict'; session: number; version: number; revision: string; project?: Sent; why?: string[] } & AsSet)
   /** Show this screen, from the side bar. */
   | ({ type: 'navigate' } & PageAddress)
   /** Open the form or the question the workbench has for this: Add, Edit or Delete of a device, bus, message or signal. */

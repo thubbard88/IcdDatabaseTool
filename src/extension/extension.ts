@@ -273,7 +273,7 @@ export function activate(context: vscode.ExtensionContext): void {
       try {
         if (message.type === 'ready') {
           await person.refresh();
-          await host.start(currentLocation());
+          await host.start(currentLocation(), message.sets);
           started = true;
           if (pending) send({ type: 'navigate', ...pending });
           pending = undefined;
