@@ -11,12 +11,16 @@ import { stopTransmitting } from '../src/core/designEdits';
 import { changeId } from '../src/core/diff';
 import { deleteMessage } from '../src/core/editMessage';
 import { editRecords } from '../src/core/editRecords';
+import { asksAbout, newlyDangling } from '../src/core/instances/references';
 import type { InstanceDesign } from '../src/core/instances/types';
+import { designOfStored, kept } from '../src/core/stored/records';
 import type { Project } from '../src/core/model/types';
 import { designOf } from '../src/core/stored/migrate';
 import { named, stored } from '../src/core/stored/names';
 import { sampleProject } from '../src/webview/model/sample';
 import { readFolder } from './folder';
+import { dice, giver } from './instances/fixtures';
+import { step } from './instances/randomEdits';
 import { jsonRepository } from './present';
 
 /** One branch removes a message and the other edits it. Git stops at one file and settles the others, so these are the steps of docs/git.md, with real branches. */
@@ -96,5 +100,25 @@ describe.each([['main removed it', true], ['main edited it', false]])('a message
     expect((await open()).said).toMatch(/ICD-MSG-0142 was removed, and is in the project.*Still removed, though they belong to it: ICD-DEF-0142, /);
     git('checkout', editor, '--', 'definitions/ICD-DEF-0142', 'messages/ICD-MSG-0142.json', 'subscriptions/ICD-SUB-0142-*');
     expect(parts((await open()).p)).toEqual(parts(code(clean())));
+  }, 60_000);
+});
+
+/** A small part of a run with many more: random edits on two branches, where Git settles all by itself. */
+describe('random edits on two branches that Git merges without a word', () => {
+  it.each([1, 3, 7])('open, and what leads nowhere is an error in Checks (seed %i)', async (seed) => {
+    const r = dice(seed * 104729);
+    const some = (own: number): Edit => (p) => { let q = p; for (let i = 1; i <= 8; i++) q = editRecords(q, (d, newId) => step(d, r, (kind, within) => (within === undefined && kind !== 'deviceType' ? giver(own + i * 100) : newId)(kind, within), i).result).project; return q; };
+    git('checkout', '-qb', 'other'); await save(some(200000));
+    git('checkout', '-q', 'main'); await save(some(300000));
+    const sides = [await open(), await (async () => { git('checkout', '-q', 'other'); const at = await open(); git('checkout', '-q', 'main'); return at; })()].map((x) => designOfStored(kept(x.p)));
+    try { git('merge', '-q', '--no-edit', 'other'); } catch { git('add', '-A'); }
+    const { p, said } = await open();
+    const loose = newlyDangling(designOfStored(kept(p)), ...sides).filter(asksAbout);
+    const errors = runChecks(p).findings.filter((f) => f.level === 'Error').map((f) => JSON.stringify(f));
+    const nameOf = (id: string) => sides.flatMap((d) => d.devices).find((x) => x.id === id)?.name ?? id;
+    for (const x of loose) expect(errors.some((e) => [x.record[1], x.item, x.id, nameOf(x.id)].some((y) => e.includes(y))) || said.includes(x.record[1]), x.key).toBe(true);
+    const now = (await repo().load())!;
+    await repo().save(now.project, now.revision);
+    expect((await open()).said).not.toMatch(/in the project all the same/);
   }, 60_000);
 });

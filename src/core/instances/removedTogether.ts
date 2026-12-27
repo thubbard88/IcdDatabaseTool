@@ -199,7 +199,10 @@ export interface Kept<T> {
  * `merge`, where a record that one removed and the other changed goes or comes back with all that belongs to it. `choose`
  * is as there, or gives the side for each question.
  */
-export function mergeWhole<T extends object>(base: T, local: T, disk: T, choose: Record<string, 'local' | 'disk'> | ((c: Conflict) => 'local' | 'disk'), whole: string[][] = [], units: string[][][] = []): Kept<T> {
+export function mergeWhole<T extends object>(start: T, local: T, disk: T, choose: Record<string, 'local' | 'disk'> | ((c: Conflict) => 'local' | 'disk'), whole: string[][] = [], units: string[][][] = []): Kept<T> {
+  // Both made the first record of a kind: two records, and no question about the list.
+  const lists = COLLECTIONS.filter((k) => (start as Obj)[k] === undefined && Array.isArray((local as Obj)[k]) && Array.isArray((disk as Obj)[k]));
+  const base = lists.length ? { ...start, ...Object.fromEntries(lists.map((k) => [k, []])) } : start;
   const answers = (conflicts: Conflict[]) => (typeof choose === 'function' ? Object.fromEntries(conflicts.map((c) => [conflictId(c), choose(c)])) : choose);
   const none = typeof choose !== 'function' && !Object.keys(choose).length;
   const first = merge(base, local, disk, {}, whole, units);
@@ -315,8 +318,9 @@ function finished<T extends object>(merged: T, settled: Settled[], base: object)
   const told = settled.flatMap((s) => {
     const name = called(s.clash.path, s.clash.base);
     const came = [...back].filter(([key, x]) => x === s && key !== conflictId(s.clash)).map(([key]) => key.split('/'));
-    const counts = WORDS.flatMap(([k, one, many]) => { const n = came.filter((p) => p[0] === k && p.length === 2).length; return n ? [plural(n, one, many)] : []; });
-    const [no, went] = [lost.get(s) ?? [], along.get(s) ?? []];
+    const counts = counted(came);
+    const some = (xs: string[]) => (xs.length > SAID ? [...xs.slice(0, SAID - 1), `and ${xs.length - SAID + 1} more`] : xs);
+    const [no, went] = [some(lost.get(s) ?? []), some(along.get(s) ?? [])];
     return [
       ...(counts.length ? [`${name} is kept, with what was removed with it: ${list(counts)}.`] : []),
       ...(no.length ? [`This does not come back with ${name}, because something else was removed too: ${no.join('; ')}.`] : []),
@@ -344,11 +348,31 @@ function unfitIn(d: object): (collection: string, x: Obj) => boolean {
 }
 const fits = new WeakMap<object, (collection: string, x: Obj) => boolean>();
 
+/** How many things are named in one sentence. */
+const SAID = 12;
 const WORDS: [collection: string, one: string, many: string][] = [
   ['signals', 'signal', 'signals'], ['devices', 'LRU', 'LRUs'], ['buses', 'bus', 'buses'], ['deviceTypes', 'LRU type', 'LRU types'], ['interfaces', 'description', 'descriptions'], ['definitions', 'message definition', 'message definitions'],
   ['messages', 'message', 'messages'], ['realizations', 'message on a bus', 'messages on a bus'], ['subscriptions', 'receiver', 'receivers'], ['mappings', 'software variable', 'software variables'],
   ['signalBindings', 'name at a software endpoint', 'names at software endpoints'], ['symbolLists', 'list of names', 'lists of names'], ['targets', 'software endpoint', 'software endpoints'], ['discreteLinks', 'discrete link', 'discrete links'], ['connectors', 'connector', 'connectors'],
 ];
+
+const counted = (paths: string[][]): string[] => WORDS.flatMap(([k, one, many]) => { const n = paths.filter((p) => p[0] === k && p.length === 2).length; return n ? [plural(n, one, many)] : []; });
+
+/** What each answer to a question about a removal does, before it is given. With IDs, for `inWords`. */
+export function answersOf(c: Conflict): Record<'why' | 'local' | 'disk', string> {
+  const name = called(c.path, c.base);
+  const all = [c, ...(c.also ?? [])];
+  const said = (side: 'local' | 'disk'): string => {
+    const other = side === 'local' ? 'disk' : 'local';
+    const goes = all.filter((x) => x !== c && x[side] === undefined && x[other] !== undefined && (x.base === undefined || c[side] !== undefined));
+    const more = goes.length ? `${goes.length > 5 ? list(counted(goes.map((x) => x.path))) || plural(goes.length, 'record') : list(goes.map((x) => called(x.path, x[other])))}` : '';
+    if (c[side] === undefined) return `${name} stays removed, with all that was removed with it.${more ? ` What was added for it meanwhile goes too: ${more}.` : ''}`;
+    const back = counted(all.filter((x) => x !== c && x[side] !== undefined && x[other] === undefined).map((x) => x.path));
+    return `${name} is kept${back.length ? `, with ${list(back)}` : ''}.${more ? ` This goes: ${more}.` : ''}`;
+  };
+  const [who, by] = c.local === undefined ? ['You', 'someone else'] : ['Someone else', 'you'];
+  return { why: `${who} removed ${name}, and ${by} changed it or what belongs to it.`, local: said('local'), disk: said('disk') };
+}
 
 /** A record in a sentence. `without` are the things it needs that are gone. */
 export function called(path: string[], value: unknown, without: string[] = []): string {

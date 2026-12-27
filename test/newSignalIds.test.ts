@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { commitChanges, pendingChanges } from '../src/core/changes';
 import { runChecks } from '../src/core/checks';
+import { candidateOf } from '../src/core/baselines';
 import { historyProblems, mergeProjects } from '../src/core/commits';
 import { changeId, conflictId } from '../src/core/diff';
 import { release } from '../src/core/instances/revisions';
@@ -9,7 +10,8 @@ import type { InstanceDesign, MessageDefinition } from '../src/core/instances/ty
 import type { Project } from '../src/core/model/types';
 import { designOf } from '../src/core/stored/migrate';
 import { named, stored } from '../src/core/stored/names';
-import { designOfStored, kept, withDesign } from '../src/core/stored/records';
+import { designOfStored, kept, keptToShow, withDesign } from '../src/core/stored/records';
+import { checksum as sumOf } from '../src/core/sha256';
 import { sampleProject } from '../src/webview/model/sample';
 
 /** Two people add something each, and both get one ID: hardly ever with random numbers, but an earlier version or a script gives the next free one. */
@@ -62,12 +64,51 @@ describe('two new signals with one ID', () => {
     expect(conflicts.map(conflictId).filter((x) => x.startsWith('signals/'))).toEqual([`signals/${SIGNAL}`]);
   });
 
-  it('keep the ID of the one that was committed: the question says which one holds', () => {
+  it('are both kept when ours is in a commit that is not stored yet: the commit says the new ID, and the history holds', () => {
     const mine = commit(signal('Mine')(base));
-    const { merged, conflicts } = mergeProjects(base, mine, signal('Theirs')(base));
-    expect(conflicts.map(conflictId)).toContain(`signals/${SIGNAL}`);
-    expect(design(merged).signals.filter((s) => s.name === 'Mine' || s.name === 'Theirs').map((s) => s.id)).toEqual([SIGNAL]);
+    const { merged, conflicts, notes } = mergeProjects(base, mine, signal('Theirs')(base));
+    expect(conflicts.filter((c) => c.path[0] !== 'targets')).toEqual([]);
+    const d = design(merged);
+    const own = d.signals.find((s) => s.name === 'Mine')!;
+    expect(d.signals.find((s) => s.id === SIGNAL)!.name).toBe('Theirs');
+    expect(own.id).not.toBe(SIGNAL);
+    expect(merged.committed.signals.some((s) => s.id === own.id)).toBe(true);
+    expect(JSON.stringify(merged.history[0].changes)).toContain(own.id);
+    expect(JSON.stringify(merged.history[0].changes)).not.toContain(SIGNAL);
+    expect(d.mappings.filter((m) => m.signalId === own.id).map((m) => m.variable)).toEqual(['Mine_var']);
+    expect(notes.join()).toContain(`Your new signal Mine now has the ID ${own.id}`);
     expect(historyProblems(merged)).toEqual([]);
+  });
+
+  it('keep the ID in a release, which stays as it is: it is asked, and what was made for the other signal is named', () => {
+    const made = commit(signal('Mine')(base));
+    const { revision, checksum } = candidateOf(made);
+    const snapshot = structuredClone(keptToShow(made).committed);
+    const mine: Project = { ...made, baselines: [{ label: '9.9', format: 4, state: 'Released', date: '2026-12-26', id: '9.9', revision, checksum, actor: 'Ann', snapshot }, ...made.baselines] };
+    const theirs = signal('Other')(base);
+    const { conflicts } = mergeProjects(base, mine, theirs);
+    expect(conflicts.map(conflictId)).toContain(`signals/${SIGNAL}`);
+    const r = mergeProjects(base, mine, theirs, Object.fromEntries(conflicts.map((c) => [conflictId(c), 'local' as const])));
+    expect(r.merged.baselines[0]).toEqual(mine.baselines[0]);
+    expect(sumOf(r.merged.baselines[0].snapshot)).toBe(checksum);
+    expect(design(r.merged).signals.find((s) => s.id === SIGNAL)!.name).toBe('Mine');
+    // Their name at the endpoint says our signal now. Nobody can see that later, so it is said.
+    expect(r.notes.join(' ')).toMatch(/Two things had the ID .*, and only Mine is kept\. This was made for Other, and says Mine now\. Look at each: .*the name Other at SIL/);
+    expect(historyProblems(r.merged)).toEqual([]);
+  });
+
+  it('leave a list of names and what was typed as a name in software as they are, and follow at each kind of endpoint', () => {
+    const targets = [['ICD-TGT-700001', 'sil', 'software'], ['ICD-TGT-700002', 'hil', 'hardware'], ['ICD-TGT-700003', 'rec', 'recorder']].map(([id, key, kind]) => ({ id, key, name: key.toUpperCase(), kind, names: 'lru' }));
+    const symbolLists = [{ id: 'ICD-TGT-700001', file: 'a.csv', read: '2026-12-26', symbols: [{ name: `bus/${SIGNAL}` }] }];
+    const start = { ...base, targets, symbolLists } as unknown as Project;
+    const plain = edit(start, (d) => ({ signals: [...d.signals, { id: SIGNAL, name: 'Mine', type: 'float' }] }));
+    const mine = { ...plain, signalBindings: targets.map((t, i) => ({ id: `ICD-BND-71000${i}`, target: t.id, device: 'ICD-DEV-0004', signalId: SIGNAL, path: `bus/${SIGNAL}` })) } as unknown as Project;
+    const { merged, conflicts } = mergeProjects(start, mine, edit(start, (d) => ({ signals: [...d.signals, { id: SIGNAL, name: 'Theirs', type: 'float' }] })));
+    expect(conflicts).toEqual([]);
+    const own = design(merged).signals.find((s) => s.name === 'Mine')!.id;
+    expect(own).not.toBe(SIGNAL);
+    expect(merged.signalBindings!.map((x) => [x.signalId, x.path])).toEqual(targets.map(() => [own, `bus/${SIGNAL}`]));
+    expect(merged.symbolLists).toEqual(symbolLists);
   });
 
   it('move the one that is not committed when the other was, and leave the commit as it is', () => {
@@ -76,6 +117,24 @@ describe('two new signals with one ID', () => {
     expect(design(merged).signals.filter((s) => s.id === SIGNAL).map((s) => s.name)).toEqual(['Theirs']);
     expect(design(merged).signals.some((s) => s.name === 'Mine')).toBe(true);
     expect(merged.history).toEqual(theirs.history);
+    expect(historyProblems(merged)).toEqual([]);
+  });
+});
+
+describe('two new descriptions, or LRU types, with one ID', () => {
+  const base = clean();
+  const own = (name: string, device: string) => edit(base, (d) => ({
+    deviceTypes: [...(d.deviceTypes ?? []), { id: 'ICD-LRU-999991', name: `${name} type`, ports: [] }],
+    interfaces: [...d.interfaces, { id: 'ICD-IFC-999991', revisions: [{ id: 'ICD-IFC-999991-R1', label: '1', state: 'working', name, typeIds: ['ICD-LRU-999991'], outputs: [], inputs: [] }] }] as InstanceDesign['interfaces'],
+    devices: d.devices.map((x) => (x.id === device ? { ...x, typeId: 'ICD-LRU-999991', interfaceRevision: 'ICD-IFC-999991-R1' } : x)),
+  }));
+  it.each([['not committed', (p: Project) => p], ['committed', commit]] as const)('are both kept, each with its own LRU (%s)', (_name, as) => {
+    const { merged, conflicts, notes } = mergeProjects(base, as(own('Mine', 'ICD-DEV-0004')), own('Theirs', 'ICD-DEV-0002'));
+    expect(conflicts).toEqual([]);
+    const d = design(merged);
+    const of = (device: string) => { const x = d.devices.find((y) => y.id === device)!; return [d.interfaces.find((y) => y.revisions.some((r) => r.id === x.interfaceRevision))?.revisions[0].name, d.deviceTypes!.find((t) => t.id === x.typeId)?.name]; };
+    expect([of('ICD-DEV-0004'), of('ICD-DEV-0002')]).toEqual([['Mine', 'Mine type'], ['Theirs', 'Theirs type']]);
+    expect(notes.join()).toMatch(/Your new LRU type Mine type now has the ID .*Your new description Mine now has the ID /);
     expect(historyProblems(merged)).toEqual([]);
   });
 });

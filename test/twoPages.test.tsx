@@ -113,6 +113,12 @@ describe('one removes a message, and the other edits it', () => {
     const pick = (where === 'here') === (keep === 'the removal') ? 'Mine' : 'Stored';
     expect(within(screen.getByRole('alertdialog')).getAllByRole('radio', { name: pick })).toHaveLength(1);
     answered(pick);
+    // One step back is the stored version, and not half of the answer.
+    const together = now.project;
+    act(() => void now.undo());
+    expect(parts(now.project)).toEqual(parts(await onDisk()));
+    expect(now.blocked).toBe(false);
+    act(() => void now.update(() => together));
     if (keep === 'the edit') expect(document.body.textContent).toMatch(/AirData_Status is kept, with what was removed with it: 1 message, 4 messages on a bus and 3 receivers\./);
     expect(asked).toEqual([]);
     await save();

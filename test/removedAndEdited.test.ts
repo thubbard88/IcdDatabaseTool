@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { commitChanges, pendingChanges, withWords } from '../src/core/changes';
+import { approvalStates } from '../src/core/approvals';
+import { candidateOf } from '../src/core/baselines';
 import { runChecks } from '../src/core/checks';
 import { historyProblems, mergeProjects } from '../src/core/commits';
 import { stopTransmitting } from '../src/core/designEdits';
@@ -10,7 +12,7 @@ import type { InstanceDesign } from '../src/core/instances/types';
 import type { Project } from '../src/core/model/types';
 import { designOf } from '../src/core/stored/migrate';
 import { named, stored } from '../src/core/stored/names';
-import { designOfStored, kept, withDesign } from '../src/core/stored/records';
+import { designOfStored, kept, keptToShow, withDesign } from '../src/core/stored/records';
 import { sampleProject } from '../src/webview/model/sample';
 import { threeAdcs, withConfiguration } from './instances/fixtures';
 import { projectOf } from './instances/project';
@@ -103,6 +105,39 @@ describe('a message that one removed and the other edited', () => {
     for (const x of [r.kept, r.gone]) expect(historyProblems(x.merged)).toEqual([]);
   });
 
+  it.each(ways)('says before the answer what each one does, by name or by number: %s', (_name, turned) => {
+    const base = clean();
+    const { devices, subscriptions } = design(base);
+    const device = devices.find((x) => x.name !== 'ADC-1' && !subscriptions.some((y) => y.messageId === MESSAGE && y.device === x.id))!.id;
+    const added = edit(words(base), (d) => ({ subscriptions: [...d.subscriptions, { id: `ICD-SUB-0142-${device.slice(-4)}`, messageId: MESSAGE, device }] }));
+    const removed = withoutMessage(base);
+    const [mine, theirs] = turned ? [added, removed] : [removed, added];
+    const [c] = mergeProjects(base, mine, theirs).conflicts;
+    const { answers } = withWords(base, c, [mine, theirs]);
+    expect(answers!.why).toBe(turned ? 'Someone else removed AirData_Status, and you changed it or what belongs to it.' : 'You removed AirData_Status, and someone else changed it or what belongs to it.');
+    expect(answers![turned ? 'local' : 'disk']).toBe('AirData_Status is kept, with 1 message, 4 messages on a bus and 4 receivers.');
+    expect(answers![turned ? 'disk' : 'local']).toMatch(/^AirData_Status stays removed, with all that was removed with it\. What was added for it meanwhile goes too: the receiver .* to [^ ]+\.$/);
+    expect(JSON.stringify(answers)).not.toMatch(/ICD-/);
+  });
+
+  it.each(ways)('leaves the other messages of a shared definition alone when one of them is removed: %s', (_name, turned) => {
+    const { d, messages, definition } = threeAdcs({ released: false });
+    const base = projectOf(d);
+    const removed = edit(base, (x) => ({ messages: x.messages.filter((m) => m.id !== messages[0]), realizations: x.realizations.filter((y) => y.messageId !== messages[0]), subscriptions: x.subscriptions.filter((y) => y.messageId !== messages[0]) }));
+    const shared = edit(base, (x) => ({ definitions: x.definitions.map((y) => ({ ...y, revisions: y.revisions.map((r) => (r.id === definition ? { ...r, description: 'Edited meanwhile' } : r)) })) }));
+    // An edit of what they share is no edit of the one that went.
+    const [a, b] = turned ? [shared, removed] : [removed, shared];
+    const r = mergeProjects(base, a, b);
+    expect(r.conflicts).toEqual([]);
+    expect(design(r.merged).messages.map((m) => m.id)).toEqual(messages.slice(1));
+    // An edit of the one that went is, and only that one comes back or goes.
+    const own = edit(base, (x) => ({ messages: x.messages.map((m) => (m.id === messages[0] ? { ...m, code: 'EDITED' } : m)) }));
+    const s = settle(base, removed, own, turned);
+    expect(s.conflicts).toHaveLength(1);
+    expect(between(s.kept.merged, own)).toEqual([]);
+    expect(between(s.gone.merged, removed)).toEqual([]);
+  });
+
   it.each(ways)('brings its names in software back: %s', (_name, turned) => {
     const { d, fccs, messages } = threeAdcs({ released: false });
     const signalId = d.definitions[0].revisions[0].signalIds[0];
@@ -160,5 +195,53 @@ describe('other records that belong together', () => {
     expect(between(r.kept.merged, edited)).toEqual([]);
     expect(design(r.kept.merged).definitions[0].revisions.map((x) => x.id)).toEqual([definition, second.id]);
     expect(between(r.gone.merged, removed)).toEqual([]);
+  });
+});
+
+describe('commits that are put on those of somebody else', () => {
+  const commit = (p: Project, author: string) => commitChanges(p, pendingChanges(p).map(changeId), { author, message: 'x', date: '2026-12-26T10:00:00Z' });
+
+  it('do not bring back what the other one removed where nothing was asked, and say what they lack', () => {
+    // Edited and taken back again in a second commit, so that the working copy has no edit of it.
+    const base = clean();
+    const mine = commit(edit(commit(words(base), 'Ann'), () => ({ definitions: design(base).definitions })), 'Ann');
+    const theirs = commit(withoutMessage(base), 'Ben');
+    const { merged, conflicts, notes } = mergeProjects(base, mine, theirs);
+    expect(conflicts).toEqual([]);
+    expect(design(merged).messages.some((m) => m.id === MESSAGE)).toBe(false);
+    expect(pendingChanges(merged)).toEqual(pendingChanges(theirs));
+    expect(historyProblems(merged)).toEqual([]);
+    expect(notes.join(' ')).toMatch(/Your commit r\d+ no longer has what it changed in AirData_Status, because someone else changed or removed that/);
+  });
+
+  it('hold what an answer brought back, and a note names it', () => {
+    const base = clean();
+    const [mine, theirs] = [commit(words(base), 'Ann'), commit(withoutMessage(base), 'Ben')];
+    const { conflicts } = mergeProjects(base, mine, theirs);
+    const { merged, notes } = mergeProjects(base, mine, theirs, Object.fromEntries(conflicts.map((c) => [conflictId(c), 'local' as const])));
+    expect(pendingChanges(merged)).toEqual([]);
+    const back = merged.history[0].changes!.filter((c) => c.before === undefined && c.path.length === 2).map((c) => c.path[0]);
+    expect(Object.fromEntries([...new Set(back)].map((k) => [k, back.filter((x) => x === k).length]))).toMatchObject({ definitions: 1, messages: 1, realizations: 4, subscriptions: 3 });
+    expect(notes.join(' ')).toMatch(/AirData_Status is kept, with what was removed with it: 1 message, 4 messages on a bus and 3 receivers/);
+    expect(historyProblems(merged)).toEqual([]);
+  });
+
+  it('leave a release and its checksum as they are, and an approval of what was committed before does not count', () => {
+    const base = { ...clean(), approvals: ['Chief'] };
+    const own = commit(words(base), 'Ann');
+    const { revision, checksum } = candidateOf(own);
+    const release = { label: '9.9', format: 4, state: 'Released' as const, date: '2026-12-26', id: '9.9', revision, checksum, actor: 'Ann', snapshot: structuredClone(keptToShow(own).committed) };
+    const mine: Project = { ...own, baselines: [release, ...own.baselines], approvalRecords: [{ role: 'Chief', name: 'Ann', date: '2026-12-26', revision, checksum }] };
+    expect(approvalStates(mine)[0].current).toBeDefined();
+    // Ben changed something else as well, so that the two together are never what was approved.
+    const theirs = commit(edit(withoutMessage(base), (d) => ({ signals: d.signals.map((x, i) => (i ? x : { ...x, description: 'By Ben' })) })), 'Ben');
+    const { conflicts } = mergeProjects(base, mine, theirs);
+    for (const side of ['local', 'disk'] as const) {
+      const { merged, notes } = mergeProjects(base, mine, theirs, Object.fromEntries(conflicts.map((c) => [conflictId(c), side])));
+      expect(merged.baselines.find((b) => b.label === '9.9')).toEqual(release);
+      expect(approvalStates(merged)[0].current).toBeUndefined();
+      expect(notes.join(' ')).toMatch(/Your release 9\.9 stays as you made it\..*Your approval as Chief was for what you had committed/);
+      expect(historyProblems(merged)).toEqual([]);
+    }
   });
 });

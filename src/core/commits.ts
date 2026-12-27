@@ -9,7 +9,7 @@ import type { StoredProject } from './stored/storedProject';
 import { fromOldForm, toOldForm, type OldForm } from './stored/oldNames';
 import type { Design, Project, Revision } from './model/types';
 import { applyChanges, conflictId, diff, inOrderOf, overlapping, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
-import { mended } from './instances/mend';
+import { mended, withoutDescription } from './instances/mend';
 import { inWords } from './changeWords';
 import { beside, leftBehind, releasedBeside, wrongTogether } from './instances/beside';
 import { called, mergeWhole } from './instances/removedTogether';
@@ -397,11 +397,13 @@ export function statesOf(p: StoredProject, newest: Revision[]): InstanceDesign[]
 const FIRST = 5;
 /** How many are named that refer to one thing that is not there. */
 const NAMED = 12;
+/** Parts are not known by a name of their own. */
+const PARTS = new Set(['output', 'input', 'encoding', 'frame', 'realization']);
 /** References that lead nowhere, by what is not there. */
 const nowhereIn = (found: Found[]): string[] => {
   const by = new Map<string, { to: string; id: string; items: Set<string> }>();
   for (const x of found.filter(asksAbout)) { const one = by.get(`${x.to} ${x.id}`) ?? { to: x.to, id: x.id, items: new Set() }; by.set(`${x.to} ${x.id}`, one); one.items.add(x.record[0] === 'mappings' ? x.item : x.record[1]); }
-  return [...by.values()].map(({ to, id, items }) => `${list([...[...items].slice(0, NAMED), ...(items.size > NAMED ? [`${items.size - NAMED} more`] : [])])} ${items.size === 1 ? 'names' : 'name'} ${/^ICD-/.test(id) ? '' : `the ${to} `}${id}, which does not exist.`);
+  return [...by.values()].map(({ to, id, items }) => `${list([...[...items].slice(0, NAMED), ...(items.size > NAMED ? [`${items.size - NAMED} more`] : [])])} ${items.size === 1 ? 'names' : 'name'} ${/^ICD-/.test(id) && !PARTS.has(to) ? '' : `the ${to} `}${id}, which does not exist.`);
 };
 /** IDs for parts of a definition, passing over those that either side has or had. */
 function partIds(...all: StoredProject[]): NewId {
@@ -415,7 +417,7 @@ function rebase(from: InstanceDesign, to: InstanceDesign, at: InstanceDesign, si
   const whole = releasedBeside(from, to, at);
   const units = sourceUnits(from, to, at);
   // As the working copy is mended, so that no frame is left as a change that nobody made.
-  return mended(mergeWhole(from, to, at, side, whole, units).merged);
+  return withoutDescription(mended(mergeWhole(from, to, at, side, whole, units).merged), [to, at]);
 }
 
 /**
@@ -478,7 +480,7 @@ export function mergeProjects(before: Project, ours: Project, theirs: Project, c
   const codes = withFreeCodes(kept(before), kept(theirs), both);
   // One may have taken a frame out of a definition while the other sent it once more.
   const lost: Note[] = [];
-  const whole = mended(designOfStored(codes.project), lost);
+  const whole = withoutDescription(mended(designOfStored(codes.project), lost), [own, disk], lost);
   const say = inWords([whole, own, disk, base]);
   const missed = leftBehind(base, own, disk, whole).map((x) => `${x.by ?? x.message} ${x.by ? 'sends' : 'uses'} ${x.to} now, which does not have what was changed in ${x.from} at the same time.`);
   const merged = opened(whole === designOfStored(codes.project) ? codes.project : { ...codes.project, ...whole });
