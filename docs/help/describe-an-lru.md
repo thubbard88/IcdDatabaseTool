@@ -52,7 +52,7 @@ You should see three words, 0324, 0325 and 0332, and **Nothing missing**.
 
 ## Other ways in
 
-- **The whole file of the supplier:** press **Import spreadsheet** and choose it. The first step says where each column goes, and opens **Paste rows** with the rows in it.
+- **The whole file of the supplier:** press **Import spreadsheet** and choose it. The first step says where each column goes. Choose the port and press **Open in Paste rows**. **Continue without the words** reads the signals only.
 - **A workbook with LRUs, messages and signals:** press **Import spreadsheet**. See [Spreadsheets](../spreadsheet.md).
 - **A DBC file:** press **Aircraft**, **Connections**, then **Import DBC**. Its nodes become LRUs in the aircraft, not descriptions. See [DBC files](../dbc.md).
 

@@ -22,7 +22,7 @@ AHRS-2 is installed, and port A429-RX2 of PFD-1 is on the bus A429-AHRS-2. See [
 
 ## When no sender fits
 
-1. Beside Standby attitude, press **Assign**. The program says that no LRU publishes what it accepts, and names the closest sender, AHRS-2.
+1. Beside Standby attitude, press **Assign**. The program says that no source is free: AHRS-1 fits, but PFD-1 takes its message for Attitude already. It also names the closest sender, AHRS-2.
 2. Press **Show differences**.
 
 ![Six differences between AHRS-2 and what PFD-1 expects, all in the SSM](pictures/subscribe-differences.png)
