@@ -51,10 +51,10 @@ describe('the rule', () => {
     const p = adcs(['A', 'B', 'C']);
     const cut = put({ ...p, devices: p.devices.map((d) => (d.id === 'ADC-2' ? { ...d, ports: [{ ...d.ports[0], bus: '' }] } : d)) }, { minimum: 1 });
     const [f] = ask(cut).findings;
-    expect(f.text).toBe(`FCC-1 needs 3 independent sources. With nothing lost it has 2, as modelled. Nothing brings it from ADC-2. ${AS_MODELLED}`);
+    expect(f.text).toBe(`FCC-1 needs 3 independent sources. With nothing lost: 2 sources, as modelled. Nothing brings it from ADC-2. ${AS_MODELLED}`);
     expect(f.targets.map((t) => t.param)).toContain('ADC-2');
     const [apart] = ask(put(adcs(['A', 'A', 'B']), { minimum: 1, losses: [], separateBuses: true })).findings;
-    expect(apart.text).toMatch(/^FCC-1 needs 3 independent sources, each by a bus of its own\. With nothing lost it has 2 by a bus of their own, as modelled\./);
+    expect(apart.text).toMatch(/^FCC-1 needs 3 independent sources, each by a bus of its own\. With nothing lost, 3 LRUs bring it, and at most 2 of them by a bus of their own, as modelled\./);
   });
   it('is no pass and no finding where the project does not show it, and says why', () => {
     const p = project([{ from: 'ADC-1', to: ['DCU-1', 'DCU-2'], on: ['A'] }, { from: 'DCU-1', to: FCCS, on: ['B'] }, { from: 'DCU-2', to: FCCS, on: ['C'] }]);

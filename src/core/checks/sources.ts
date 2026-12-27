@@ -1,8 +1,8 @@
 import { deviceById, deviceOf, signalById } from '../lookup';
 import type { Project, SourceNeed } from '../model/types';
 import { busByName, list } from '../routing';
-import type { Loss, LossResult, NeedResult } from '../sourceLoss';
-import { AS_MODELLED, lossName, problemText, unknownText } from '../sourceWords';
+import type { Loss, NeedResult } from '../sourceLoss';
+import { AS_MODELLED, byFewest, leftText, lossName, nothingLostText, problemText, unknownText } from '../sourceWords';
 import { finding, rule } from './rule';
 import type { Finding, FindingTarget, Unassessed } from './types';
 
@@ -32,21 +32,19 @@ const toLoss = (l: Loss): FindingTarget[] => {
 function notMet(p: Project, x: NeedResult, n: SourceNeed, receiver: string): Finding {
   const s = signalById(p, n.signalId)!;
   const { nominal } = x;
-  const all = nominal.surviving.length + nominal.doubtful.length;
   const failed = x.losses.filter((l) => l.state === 'not met');
   const text: string[] = [];
   if (s.retiredBy) text.push(`${s.name} (${s.id}) is retired. Enter the need for ${s.retiredBy}.`);
   if (nominal.state === 'not met') {
-    const apart = n.separateBuses && all >= n.nominal;
-    text.push(`${receiver} needs ${n.nominal} independent ${n.nominal === 1 ? 'source' : 'sources'}${n.separateBuses ? ', each by a bus of its own' : ''}. With nothing lost it has ${apart ? `${nominal.possible} by a bus of ${nominal.possible === 1 ? 'its' : 'their'} own` : all}, as modelled.`);
+    text.push(`${receiver} needs ${n.nominal} independent ${n.nominal === 1 ? 'source' : 'sources'}${n.separateBuses ? ', each by a bus of its own' : ''}. ${nothingLostText(x)}.`);
     if (x.undelivered.length) text.push(`Nothing brings it from ${list(x.undelivered)}.`);
   }
   if (failed.length) {
-    const left = (l: LossResult) => l.surviving.length + l.doubtful.length;
-    const least = Math.min(...failed.map(left));
-    const worst = failed.filter((l) => left(l) === least);
+    const [fewest] = [...failed].sort(byFewest);
+    // One sentence for all that leave the same.
+    const worst = failed.filter((l) => leftText(x, l, '') === leftText(x, fewest, ''));
     const others = failed.length - worst.length;
-    text.push(`${least} of ${all} ${all === 1 ? 'source' : 'sources'} left after the loss of ${some(worst.map((l) => lossName(l.loss)))}, as modelled. ${receiver} needs ${n.minimum}.${others ? ` Too few are left after ${others} other ${others === 1 ? 'loss' : 'losses'} too.` : ''}`);
+    text.push(`${leftText(x, fewest, some(worst.map((l) => lossName(l.loss))))}. ${receiver} needs ${n.minimum}.${others ? ` Too few are left after ${others} other ${others === 1 ? 'loss' : 'losses'} too.` : ''}`);
   }
   return finding('sources', n.id, {
     item: `${s.name} at ${receiver}`, level: 'Error', where: 'signals', devices: [receiver], text: [...text, AS_MODELLED].join(' '),

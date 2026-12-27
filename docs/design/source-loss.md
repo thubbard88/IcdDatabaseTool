@@ -52,7 +52,7 @@ The result has two numbers: `sure`, which the project shows, and `possible`. Eno
 - **The voter.** Whether the receiver chooses rightly among its sources, or notices that one is gone.
 - **Discretes**, which are one wire from one LRU to another.
 
-**Words.** Say "2 of 3 sources left after the loss of CAN-A, as modelled". Never "fault tolerant", "safe", "fail-operational" or "independent" alone. Beside every result stands: "Goes by the modelled connections only. This is no safety analysis."
+**Words.** Say "2 of 3 sources left after the loss of CAN-A, as modelled". The number is always the one that the state was judged by. Where not every LRU counts, say both: "2 LRUs bring it, and 1 to 2 of them are independent, as modelled", or "at most 1 of them by a bus of its own". Never "fault tolerant", "safe", "fail-operational" or "independent" alone. Beside every result stands: "Goes by the modelled connections only. This is no safety analysis."
 
 ## 5. Speed
 

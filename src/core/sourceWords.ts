@@ -2,7 +2,7 @@ import type { Project, SourceNeed } from './model/types';
 import { messageById, realizationById } from './lookup';
 import { list } from './routing';
 import { messageText, realizationText } from './sources';
-import { LOSS_KINDS, type AskedNeed, type Loss, type LossResult, type NeedProblem, type NeedResult, type SourceState, type Unknown } from './sourceLoss';
+import { LOSS_KINDS, type AskedNeed, type Loss, type LossResult, type NeedProblem, type NeedResult, type SourceState, type Standing, type Unknown } from './sourceLoss';
 
 /**
  * What a result of sourceLoss.ts is said with (issue #406, section 4 of docs/design/source-loss.md), for the screen, Checks
@@ -15,7 +15,6 @@ export const AS_MODELLED = 'Goes by the modelled connections only. This is no sa
 export const STATE_WORDS: Record<SourceState, string> = { met: 'met', 'not met': 'not met', unknown: 'unknown' };
 
 const sourcesWord = (n: number) => (n === 1 ? 'source' : 'sources');
-const count = (x: { sure: number; possible: number }) => (x.sure === x.possible ? `${x.sure}` : `${x.sure} to ${x.possible}`);
 
 const KIND_WORDS = { lru: 'LRU', bus: 'bus', connection: 'connection' } as const;
 
@@ -33,17 +32,42 @@ export const lossName = (l: Loss): string => (l.kind === 'connection' ? `the con
 /** "the loss of CAN-A" */
 export const lossText = (l: Loss): string => `the loss of ${lossName(l)}`;
 
-/** "2 of 3 sources left after the loss of CAN-A, as modelled". The 3 are those that bring the signal while nothing is lost. */
-export function leftText(r: NeedResult, x: LossResult): string {
-  const all = r.nominal.surviving.length + r.nominal.doubtful.length;
-  return `${count(x)} of ${all} ${sourcesWord(all)} left after ${lossText(x.loss)}, as modelled`;
+/** LRUs that bring the signal, whether or not each of them counts as a source of its own. */
+const bringing = (x: Standing): string[] => [...x.surviving, ...x.doubtful];
+/**
+ * The number that the state was judged by, where it is not simply that of the LRUs that bring the signal: some may only
+ * pass it on, or share a bus where each needs its own. Then both numbers are said. Undefined where each LRU counts.
+ */
+function countText(x: Standing, ownBuses: boolean): string | undefined {
+  const all = bringing(x).length;
+  if (x.sure === x.possible && x.possible === all) return undefined;
+  const amount = x.sure === x.possible ? (x.possible < all ? `at most ${x.possible}` : `${x.possible}`) : x.sure ? `${x.sure} to ${x.possible}` : `at most ${x.possible}`;
+  const [is, their] = x.possible === 1 ? ['is', 'its'] : ['are', 'their'];
+  const shares = ownBuses && x.possible < all;
+  const what = !shares ? `${is} independent` : `${x.sure < x.possible ? `${is} independent and ` : ''}by a bus of ${their} own`;
+  return `${all} ${all === 1 ? 'LRU brings' : 'LRUs bring'} it, and ${amount} of them ${what}`;
 }
 
-/** The delivery while nothing is lost. */
-export function nominalText({ nominal: x }: NeedResult): string {
-  const from = [...x.surviving, ...x.doubtful];
-  if (!from.length) return 'With nothing lost: no source.';
-  return `With nothing lost: ${count(x)} ${sourcesWord(x.possible)}, from ${list(from)}.${x.doubtful.length ? ` Not sure of ${list(x.doubtful)}.` : ''}`;
+/** The loss that leaves the fewest sources first, by what the state is judged by. */
+export const byFewest = (a: Standing, b: Standing): number => a.possible - b.possible || a.sure - b.sure;
+
+/** "2 of 3 sources left after the loss of CAN-A, as modelled". The 3 are those that bring the signal while nothing is lost. `lost` names several losses that leave the same. */
+export function leftText(r: NeedResult, x: LossResult, lost = lossName(x.loss)): string {
+  const count = countText(x, false);
+  if (count) return `After the loss of ${lost}, ${count}, as modelled`;
+  const all = bringing(r.nominal).length;
+  return `${x.possible} of ${all} ${sourcesWord(all)} left after the loss of ${lost}, as modelled`;
+}
+
+/** "With nothing lost, 3 LRUs bring it, and at most 2 of them by a bus of their own, as modelled". */
+export function nothingLostText({ need, nominal: x }: NeedResult): string {
+  const count = countText(x, !!need.separateBuses);
+  return count ? `With nothing lost, ${count}, as modelled` : `With nothing lost: ${x.possible || 'no'} ${x.possible > 1 ? 'sources' : 'source'}, as modelled`;
+}
+/** The same, with the LRUs that bring it. */
+export function nominalText(r: NeedResult): string {
+  const [from, { doubtful }] = [bringing(r.nominal), r.nominal];
+  return `${nothingLostText(r)}${from.length ? `: ${list(from)}` : ''}.${doubtful.length ? ` Not sure of ${list(doubtful)}.` : ''}`;
 }
 
 /** Why it is not known, for the signal that goes by `name`. The project gives the names of frames and messages. */
