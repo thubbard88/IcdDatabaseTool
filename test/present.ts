@@ -3,12 +3,12 @@ import { assertStorable, checked as wholeChecked, readProject as wholeRead } fro
 import * as files from '../src/storage/jsonFiles';
 import { JsonRepository as WholeJson, type RepositoryOptions } from '../src/storage/jsonRepository';
 import { LAYOUT, type Layout } from '../src/storage/layout';
-import { stored } from '../src/storage/names';
+import { stored } from '../src/core/stored/names';
 import { PostgresRepository as WholePostgres, type PostgresOptions } from '../src/storage/postgresRepository';
 import { inMemory } from '../src/storage/inMemory';
-import { asRead, ChangedDirectlyError, kept as keptForm, opened } from '../src/storage/records';
+import { asRead, ChangedDirectlyError, kept as keptForm, opened } from '../src/core/stored/records';
 import { ConflictError, type ProjectRepository, type Stored } from '../src/storage/repository';
-import type { StoredProject } from '../src/storage/storedProject';
+import type { StoredProject } from '../src/core/stored/storedProject';
 
 /** Storage as seen from the present form, for the many tests that put a project together in it. */
 

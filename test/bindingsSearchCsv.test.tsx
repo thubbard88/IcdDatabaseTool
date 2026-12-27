@@ -12,7 +12,7 @@ import { applyCsv } from '../src/core/softwareCsv';
 import { subscriptionOf } from '../src/core/sources';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import { withDesign } from '../src/storage/records';
+import { withDesign } from '../src/core/stored/records';
 import type { Project, SoftwareMapping } from '../src/core/model/types';
 import { Software } from '../src/webview/screens/Software';
 import { Messages } from '../src/webview/screens/Messages';

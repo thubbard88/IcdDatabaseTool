@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { exampleProject } from '../src/webview/model/sample';
-import { named, stored } from '../src/storage/names';
-import { kept, opened } from '../src/storage/records';
+import { named, stored } from '../src/core/stored/names';
+import { kept, opened } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { WayBack } from '../src/webview/components/combine/WayBack';
 import { combine, newCombination, withPairs, withPorts, withSetting } from '../src/webview/lib/combine';

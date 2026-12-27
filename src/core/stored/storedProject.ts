@@ -1,5 +1,5 @@
-import type { InstanceDesign } from '../model/instances';
-import type { Design, Project } from '../model/types';
+import type { InstanceDesign } from '../../model/instances';
+import type { Design, Project } from '../../model/types';
 
 /**
  * A project as it is kept, from format 4 on: in a folder, in a database, and on

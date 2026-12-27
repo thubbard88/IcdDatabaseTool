@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { choosePaths, receiverPaths } from '../src/core/bindings/choosePaths';
 import { variablesAside } from '../src/core/bindings/follow';

@@ -1,4 +1,4 @@
-import { keptDesign } from '../storage/records';
+import { keptDesign } from './stored/records';
 import { editRecords } from './editRecords';
 import type { Project } from './model/types';
 import { setFrame } from './designEdits';

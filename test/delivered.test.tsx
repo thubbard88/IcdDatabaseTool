@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
+import { named, stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
 import { pendingItems } from '../src/core/changes';
 import { runChecks } from '../src/core/checks';
 import { deliveriesOf, frameRows, summaryOf } from '../src/core/delivered';

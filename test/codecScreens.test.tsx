@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
 import { ConfirmStep } from '../src/webview/components/prepareRelease/ConfirmStep';
 import { candidateOf, release } from '../src/core/baselines';
 import { DEFAULT_CODEC } from '../src/core/codec/cCodec';

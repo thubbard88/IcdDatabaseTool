@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
-import { designOfStored, kept } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { UpgradeReview } from '../src/webview/components/instances/UpgradeReview';
 import { addBinding, addTarget } from '../src/core/bindings/edit';
 import { setAside, valuesOf } from '../src/core/bindings/follow';

@@ -1,5 +1,5 @@
-import type { Bus, Design, Device, Project } from '../model/types';
-import type { InstanceDesign } from '../model/instances';
+import type { Bus, Design, Device, Project } from '../../model/types';
+import type { InstanceDesign } from '../../model/instances';
 
 /** What is read of a project here is the same in memory and as it is kept. */
 type Coded = Pick<Project, 'devices' | 'buses' | 'requirementIds' | 'baselines' | 'history' | 'removedIds'> & { committed?: Pick<Design | InstanceDesign, 'devices' | 'buses' | 'requirementIds'> };

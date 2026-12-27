@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { pendingChanges, natureOf } from '../src/core/changes';
 import { generateHeader } from '../src/core/codegen';
 import { assess, decodeRaw, validCounts } from '../src/core/encoding';

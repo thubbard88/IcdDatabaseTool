@@ -1,5 +1,5 @@
 import { byHand } from './present';
-import { settled } from '../src/storage/names';
+import { settled } from '../src/core/stored/names';
 import { addBus, removeBus } from '../src/core/busEdit';
 import { addDevice } from '../src/core/deviceEdit';
 import { remove } from '../src/core/removeRealization';

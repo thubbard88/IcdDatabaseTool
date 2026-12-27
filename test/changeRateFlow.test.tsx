@@ -6,7 +6,7 @@ import { navigate, parseHash } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
-import { settled } from '../src/storage/names';
+import { settled } from '../src/core/stored/names';
 import { CAN, ETH, shared as bare } from './rateFixture';
 import { CAS, REF } from './timingFixture';
 

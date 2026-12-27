@@ -1,6 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { App } from '../src/webview/App';
 import { applyAssignment, proposeAssignment } from '../src/core/autoAssign';
 import { runChecks } from '../src/core/checks';

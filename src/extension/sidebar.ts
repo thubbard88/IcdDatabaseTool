@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { named } from '../storage/names';
+import { named } from '../core/stored/names';
 import { historyWaits, stepHistory } from '../core/checks';
 import type { Project } from '../core/model/types';
 import { countText, indexFindings, keyOf, type FindingIndex, type Ref } from './explorerFindings';

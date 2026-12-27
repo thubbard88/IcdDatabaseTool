@@ -9,7 +9,7 @@ import { valueRows } from '../src/core/bindings/rows';
 import { refusedNames, suggestions } from '../src/core/bindings/suggest';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import { withDesign } from '../src/storage/records';
+import { withDesign } from '../src/core/stored/records';
 import type { Project, SignalBinding } from '../src/core/model/types';
 import { Software } from '../src/webview/screens/Software';
 import { sampleProject } from '../src/webview/model/sample';

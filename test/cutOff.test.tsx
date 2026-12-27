@@ -7,7 +7,7 @@ import { markRun } from '../src/extension/alive';
 import { SessionHost } from '../src/extension/session';
 import { fromText } from '../src/core/delta';
 import type { Handover, ToHost, ToWebview } from '../src/storage/messages';
-import { received, toSend } from '../src/storage/records';
+import { received, toSend } from '../src/core/stored/records';
 import { handoverLink, watchHost } from '../src/webview/model/cutOff';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';

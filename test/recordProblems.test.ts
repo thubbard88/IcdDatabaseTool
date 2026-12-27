@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { recordProblems } from '../src/storage/validate';
+import { recordProblems } from '../src/core/stored/validate';
 import { toInstances } from '../src/core/instances/form';
 import type { InstanceDesign } from '../src/core/instances/types';
 import { sampleDesign, threeAdcs, withConfiguration } from './instances/fixtures';

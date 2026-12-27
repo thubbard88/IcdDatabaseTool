@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { layoutOf, type FilePlace } from '../src/storage/layout';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { NotSetUpError, setUpTables, tablesReady, type Connection } from '../src/storage/postgresRepository';
 import { toParts, toRows, type Content } from '../src/storage/postgresRows';
 import { SCHEMA, setUpScript, STEPS } from '../src/storage/postgresTables';

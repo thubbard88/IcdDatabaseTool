@@ -1,5 +1,5 @@
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
 import { candidateOf, release } from '../src/core/baselines';
 import type { Baseline, Project } from '../src/core/model/types';
 import { releasable } from './releaseFixture';

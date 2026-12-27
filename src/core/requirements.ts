@@ -1,4 +1,4 @@
-import { calledInIds, codesToTellApart, tag } from '../storage/requirementCodes';
+import { calledInIds, codesToTellApart, tag } from './stored/requirementCodes';
 import type { Message, Project, Signal, SoftwareMapping } from './model/types';
 import { ANALOG_FORMULAS, analogRequirements, isAnalogReceiver } from './analogRequirements';
 import { storedPort } from './bindings/fixPaths';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { objectIndex, type Entry } from '../src/core/objectIndex';
 import { sidebarTree, type Node } from '../src/extension/sidebarTree';
-import { stored } from '../src/storage/names';
+import { stored } from '../src/core/stored/names';
 import { emptyProject } from '../src/core/model/empty';
 import { missingParts } from '../src/core/targets';
 import { rename } from '../src/core/rename';

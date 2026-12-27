@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionHost } from '../src/extension/session';
 import { replaceFile } from '../src/storage/jsonRepository';
 import type { Handover, ToHost, ToWebview } from '../src/storage/messages';
-import { stored } from '../src/storage/names';
+import { stored } from '../src/core/stored/names';
 import { addConfiguration } from '../src/core/bindings/edit';
 import { fromText } from '../src/core/delta';
 import type { Project } from '../src/core/model/types';

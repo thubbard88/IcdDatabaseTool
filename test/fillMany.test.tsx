@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { keptDesign, recordsBehind } from '../src/storage/records';
+import { keptDesign, recordsBehind } from '../src/core/stored/records';
 import { FillMany } from '../src/webview/components/bindings/FillMany';
 import { columnsOf } from '../src/core/bindings/columns';
 import { readCsv } from '../src/core/bindings/csv';

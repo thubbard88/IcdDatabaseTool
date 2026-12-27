@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named as readable } from '../src/storage/names';
+import { named as readable } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { messageProblems as draftMessageProblems, signalProblems } from '../src/webview/lib/addSignal';
 import { reviewOf } from '../src/webview/lib/addSignalReview';

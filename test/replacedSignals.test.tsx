@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
 import { commitChanges, compareDesigns, discardChanges, pendingItems } from '../src/core/changes';
 import { changeId } from '../src/core/diff';
 import { formOf, replacementOf, replaceSignal } from '../src/core/editSignal';

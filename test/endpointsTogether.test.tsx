@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { run } from '../src/cli/run';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { cellReader, rowsOfLru } from '../src/core/bindings/cells';
 import { columnOfTarget } from '../src/core/bindings/columns';

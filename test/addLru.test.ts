@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
-import { referenceProblems } from '../src/storage/validate';
+import { named } from '../src/core/stored/names';
+import { referenceProblems } from '../src/core/stored/validate';
 import {
   applyLru, blankPort, confirmLru, deviceProblems, editsOf, lruStates, newLru, NEW_TYPE, portChoices, portLike, portProblems, problemsByStep, rebaseLru, reviewLru, timingInputs, typeOfDraft, wiringProblems, withCopy,
   type LruDraft, type PortForm,

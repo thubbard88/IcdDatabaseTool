@@ -1,4 +1,4 @@
-import { recordsBehind } from '../../storage/records';
+import { recordsBehind } from '../stored/records';
 import type { Bus, Frame, Message, Realization } from '../model/types';
 import { same } from '../diff';
 import type { FrameAssignment, Note, PublishedMessage, Transmission } from '../instances/types';

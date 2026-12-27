@@ -1,5 +1,5 @@
-import { stored as inStoredForm } from '../../storage/names';
-import { keptDesign } from '../../storage/records';
+import { stored as inStoredForm } from '../../core/stored/names';
+import { keptDesign } from '../../core/stored/records';
 import type { Baseline, Project } from '../../core/model/types';
 import { approvalStates } from '../../core/approvals';
 import { baselineDesign, blockersOf, candidateOf, labelProblem, release, type Blocker, type Candidate } from '../../core/baselines';

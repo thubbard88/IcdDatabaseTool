@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
+import { named, stored } from '../src/core/stored/names';
 import { setUpTables } from '../src/storage/postgresRepository';
 import { candidateOf, exportProblem, release } from '../src/core/baselines';
 import { commitChanges, pendingChanges } from '../src/core/changes';

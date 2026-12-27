@@ -1,4 +1,4 @@
-import { DESIGN_KEYS, RECORD_KEYS } from './validate';
+import { DESIGN_KEYS, RECORD_KEYS } from '../core/stored/validate';
 import { RECORDS } from './instanceFiles';
 import { INTEGRATION } from './integrationFiles';
 import { PEOPLE_FILE } from './peopleFile';

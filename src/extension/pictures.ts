@@ -5,7 +5,7 @@ import { readProject } from '../storage/checked';
 import { FORMAT } from '../storage/jsonFiles';
 import { replaceFile } from '../storage/jsonRepository';
 import type { Location } from '../storage/location';
-import { opened, toSend } from '../storage/records';
+import { opened, toSend } from '../core/stored/records';
 import type { Stored } from '../storage/repository';
 import { settledFolder } from '../storage/settledFolder';
 import { GENERATOR } from '../core/baselines';

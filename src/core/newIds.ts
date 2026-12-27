@@ -1,4 +1,4 @@
-import type { StoredProject } from '../storage/storedProject';
+import type { StoredProject } from './stored/storedProject';
 import { NUMBERS } from './newNumbers';
 import { checksum } from './sha256';
 

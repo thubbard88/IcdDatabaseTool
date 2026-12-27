@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { unsubscribe } from '../src/core/instances/subscriptions';
 import { editRecords } from '../src/core/editRecords';

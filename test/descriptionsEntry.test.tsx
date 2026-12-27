@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
-import { designOfStored, kept } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { asBus, definitionState } from '../src/core/eligibility';
 import { releaseTogether } from '../src/core/instances/interfaceEdit';

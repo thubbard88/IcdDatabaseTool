@@ -1,4 +1,4 @@
-import { designRead } from '../storage/records';
+import { designRead } from './stored/records';
 import type { Design } from './model/types';
 import { diff, PATH_FIELDS, type Change } from './diff';
 import { pathName } from './pathWords';

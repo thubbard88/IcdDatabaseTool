@@ -1,4 +1,4 @@
-import { named } from '../storage/names';
+import { named } from './stored/names';
 import { frameAddress, frameName } from './frames';
 import { endpointsOf } from './ports';
 import { screenOf, withBusTypes } from './protocols';

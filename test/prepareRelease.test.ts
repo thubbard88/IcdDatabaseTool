@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
+import { stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
 import { approve } from '../src/core/approvals';
 import { candidateOf, release } from '../src/core/baselines';
 import { commitChanges, pendingChanges } from '../src/core/changes';

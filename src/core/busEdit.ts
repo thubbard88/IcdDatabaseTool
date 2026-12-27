@@ -1,4 +1,4 @@
-import { settled } from '../storage/names';
+import { settled } from './stored/names';
 import type { Bus, Port, Project } from './model/types';
 import { editTransmission, stopTransmitting } from './designEdits';
 import { busProtocols, defaultsOf, kindText, valueOf, withSetting } from './protocols';

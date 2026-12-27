@@ -1,4 +1,4 @@
-import { keptDesign } from '../storage/records';
+import { keptDesign } from '../core/stored/records';
 import { exportProblem } from '../core/baselines';
 import { identityOf, labelOf } from '../core/commits';
 import { same } from '../core/diff';

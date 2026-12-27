@@ -1,4 +1,4 @@
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { addDefinition, addInterface } from '../src/core/instances/revisions';
 import type { Edited, InstanceDesign } from '../src/core/instances/types';
 import { projectWith } from '../src/core/editRecords';

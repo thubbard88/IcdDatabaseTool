@@ -14,11 +14,11 @@ import { navigate } from '../src/webview/lib/router';
 import { catalogueRows, signalTrace } from '../src/core/signalCatalogue';
 import { timingPaths } from '../src/core/timing';
 import { sampleProject } from '../src/webview/model/sample';
-import { designOf } from '../src/storage/migrate';
+import { designOf } from '../src/core/stored/migrate';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
 import { largeProject } from './largeProject';
-import { stored } from '../src/storage/names';
+import { stored } from '../src/core/stored/names';
 
 /** Work on the whole project must not be repeated for each signal, row or render. Calls are counted, so nothing here depends on the speed of the machine. */
 

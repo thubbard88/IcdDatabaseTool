@@ -1,6 +1,6 @@
 import { bindingEffect } from '../../core/bindings/follow';
 import { nameWhere } from '../../core/bindings/pathText';
-import { freeCode } from '../../storage/requirementCodes';
+import { freeCode } from '../../core/stored/requirementCodes';
 import type { Device, DeviceType, Port, PortType, Project } from '../../core/model/types';
 import { copyOf, hasRates, keyed, NEW_TYPE, portProblems, typeOfDraft, typeProblemsOf, type LruDraft } from './addLru';
 import { interfaceFit, portsNamed, type InterfaceFit } from '../../core/replaceInterface';

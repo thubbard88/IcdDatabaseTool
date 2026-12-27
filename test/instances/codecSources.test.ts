@@ -1,7 +1,7 @@
 import { rmSync } from 'node:fs';
 import { afterAll, describe, expect, it } from 'vitest';
-import { named } from '../../src/storage/names';
-import { withDesign } from '../../src/storage/records';
+import { named } from '../../src/core/stored/names';
+import { withDesign } from '../../src/core/stored/records';
 import { DEFAULT_CODEC } from '../../src/core/codec/cCodec';
 import { codecFor, workingSource } from '../../src/core/codec/codecFiles';
 import { build, cleanup, compilers, runner } from '../codec/compile';

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sidebarTree } from '../src/extension/sidebarTree';
-import { named, settled } from '../src/storage/names';
+import { named, settled } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { applyAssignment, proposeAssignment } from '../src/core/autoAssign';
 import { busBounds } from '../src/core/busBound';
@@ -31,7 +31,7 @@ import type { Project } from '../src/core/model/types';
 import { ADC, FCC, hardware, logical, wired as hook } from './addSignalFixture';
 import { setFrame } from './setFrame';
 import { format3 } from './folder';
-import { asRead } from '../src/storage/records';
+import { asRead } from '../src/core/stored/records';
 import { fromFiles, toFiles, byHand } from './present';
 
 /** A bus of each new protocol, and of a made-up one, taken through the whole program (#46). */

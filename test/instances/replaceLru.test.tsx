@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { keptDesign } from '../../src/storage/records';
+import { keptDesign } from '../../src/core/stored/records';
 import { Shell } from '../../src/webview/App';
 import { newReplacement, replaced, reviewReplacement, TAKE_OFF, withSuggestions, type ReplaceDraft } from '../../src/webview/lib/replaceLru';
 import { REPLACE_LRU, replaceGuide } from '../../src/webview/lib/replaceLruSession';

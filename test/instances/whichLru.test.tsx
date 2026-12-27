@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { keptDesign, withDesign } from '../../src/storage/records';
+import { keptDesign, withDesign } from '../../src/core/stored/records';
 import { Shell } from '../../src/webview/App';
 import type { ScreenId } from '../../src/core/checks';
 import { wire } from '../../src/core/instances/installations';

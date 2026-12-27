@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { withDesign } from '../../src/storage/records';
+import { withDesign } from '../../src/core/stored/records';
 import type { InstanceDesign } from '../../src/core/instances/types';
 import { useInstances } from '../../src/webview/model/instances';
 import { ProjectProvider } from '../../src/webview/model/store';

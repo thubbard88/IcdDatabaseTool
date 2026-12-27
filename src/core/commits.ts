@@ -1,12 +1,12 @@
 import { allTargets, INTEGRATION_KEYS, integrationChecksum, listsOf, tidied } from './bindings/data';
 import { recordName } from './bindings/words';
-import { withFreeCodes } from '../storage/requirementCodes';
-import { designOf } from '../storage/migrate';
+import { withFreeCodes } from './stored/requirementCodes';
+import { designOf } from './stored/migrate';
 import { toInstances, toMessages } from '../model/instances';
-import { FORM } from '../storage/names';
-import { designOfStored, designRead, INSTANCE_KEYS, isKept, kept, keptDesign, keptToShow, opened, type AnyDesign } from '../storage/records';
-import type { StoredProject } from '../storage/storedProject';
-import { fromOldForm, toOldForm, type OldForm } from '../storage/oldNames';
+import { FORM } from './stored/names';
+import { designOfStored, designRead, INSTANCE_KEYS, isKept, kept, keptDesign, keptToShow, opened, type AnyDesign } from './stored/records';
+import type { StoredProject } from './stored/storedProject';
+import { fromOldForm, toOldForm, type OldForm } from './stored/oldNames';
 import type { Design, Project, Revision } from './model/types';
 import { applyChanges, conflictId, diff, inOrderOf, merge, overlapping, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
 import { mended } from './instances/mend';

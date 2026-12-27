@@ -1,6 +1,6 @@
 import { ProjectFileError } from '../storage/checked';
-import { markText, named, namedDesign, namesOf, stored } from '../storage/names';
-import { opened } from '../storage/records';
+import { markText, named, namedDesign, namesOf, stored } from '../core/stored/names';
+import { opened } from '../core/stored/records';
 import { loadReadOnly } from '../storage/readOnly';
 import { ReadOnlyError } from '../storage/repository';
 import { openedPaths } from '../core/bindings/fixPaths';

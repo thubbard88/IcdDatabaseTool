@@ -14,7 +14,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
 import { beforeAnalog } from './analogFixture';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { jsonRepository } from './present';
 import { openScreen } from './bar';
 

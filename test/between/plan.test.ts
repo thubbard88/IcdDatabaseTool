@@ -4,7 +4,7 @@ import { install, publishDefinition, transmit } from '../../src/core/instances/i
 import type { InstanceDesign, NewId } from '../../src/core/instances/types';
 import { done } from '../instances/fixtures';
 import { describe, expect, it } from 'vitest';
-import { keptDesign } from '../../src/storage/records';
+import { keptDesign } from '../../src/core/stored/records';
 import { busesFor, firstBus, firstMessage, lrusFor, messagesFor, NEW_MESSAGE } from '../../src/webview/lib/between/choices';
 import { betweenEdit, planBetween, portFor, type Between } from '../../src/core/between/plan';
 import { editRecords } from '../../src/core/editRecords';

@@ -1,5 +1,5 @@
 import type { Project } from '../model/types';
-import { keptDesign } from '../../storage/records';
+import { keptDesign } from '../stored/records';
 import { GENERATOR } from '../baselines';
 import { checksum } from '../sha256';
 import { cHeader, codecFileName, cSource, optionsText, withUsableNames, type CodecOptions } from './cCodec';

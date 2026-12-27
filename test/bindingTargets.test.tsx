@@ -10,7 +10,7 @@ import type { Project } from '../src/core/model/types';
 import { Endpoints } from '../src/webview/screens/Endpoints';
 import { addEndpoint as add } from './addEndpoint';
 import { Software } from '../src/webview/screens/Software';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { fromFiles, toFiles } from './present';
 
 const CAS = '[Calibrated Airspeed]';

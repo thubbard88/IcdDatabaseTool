@@ -1,10 +1,10 @@
 // @vitest-environment node
-import { asRead } from '../src/storage/records';
+import { asRead } from '../src/core/stored/records';
 import { describe, expect, it } from 'vitest';
 import { objectIndex } from '../src/core/objectIndex';
-import { named, settled, stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
-import { calledInIds } from '../src/storage/requirementCodes';
+import { named, settled, stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
+import { calledInIds } from '../src/core/stored/requirementCodes';
 import { baselineProject, candidateOf, release } from '../src/core/baselines';
 import { addBus, removeBus } from '../src/core/busEdit';
 import { commitChanges, designAt, discardChanges, pendingChanges, pendingItems } from '../src/core/changes';

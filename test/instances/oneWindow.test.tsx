@@ -6,7 +6,7 @@ import { install, publishOutput } from '../../src/core/instances/installations';
 import { nextId, type NumberedKind } from '../../src/core/usedIds';
 import { useInstances } from '../../src/webview/model/instances';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import { keptDesign } from '../../src/storage/records';
+import { keptDesign } from '../../src/core/stored/records';
 import { sampleProject } from '../../src/webview/model/sample';
 import type { Project } from '../../src/core/model/types';
 import { toFiles } from '../present';

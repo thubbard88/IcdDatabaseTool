@@ -1,4 +1,4 @@
-import { named } from '../storage/names';
+import { named } from '../core/stored/names';
 import { frameName, signalsOf } from '../core/frames';
 import { messageIdsByDevice } from '../core/lookup';
 import { carriesLevels, screenOf } from '../core/protocols';

@@ -11,7 +11,7 @@ import { FORMAT } from '../src/storage/jsonFiles';
 import { replaceFile } from '../src/storage/jsonRepository';
 import { labelOf, type DatabaseLocation, type Location } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
-import { toSend } from '../src/storage/records';
+import { toSend } from '../src/core/stored/records';
 import type { ProjectRepository } from '../src/storage/repository';
 import { UnreachableError } from '../src/storage/repository';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';

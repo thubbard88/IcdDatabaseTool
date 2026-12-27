@@ -1,4 +1,4 @@
-import { settled } from '../storage/names';
+import { settled } from './stored/names';
 import type { Device, DeviceType, PortType, Project, Signal } from './model/types';
 import { addBus, busNameProblem, isBusProtocol, setBusSetting } from './busEdit';
 import { addDevice } from './deviceEdit';

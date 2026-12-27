@@ -1,6 +1,6 @@
-import { CODE } from '../storage/requirementCodes';
+import { CODE } from './stored/requirementCodes';
 import type { AnalogChannel, Design, FieldChange, Frame, Project } from './model/types';
-import { snapshotRead } from '../storage/records';
+import { snapshotRead } from './stored/records';
 import { newIdFor, type RecordKind } from './instances/present';
 import type { NewId } from './instances/types';
 import { NUMBERS } from './newNumbers';

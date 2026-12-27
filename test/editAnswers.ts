@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { settled } from '../src/storage/names';
+import { settled } from '../src/core/stored/names';
 import { addAnalogLink, addChannel, addReceiver, deleteAnalogLink, removeAnalogLink, removeChannel, removeReceiver, setAnalogField } from '../src/core/analogEdit';
 import { withLogical } from '../src/webview/lib/addSignal';
 import { candidateOf as withSignal, withProposals } from '../src/webview/lib/addSignalFrames';

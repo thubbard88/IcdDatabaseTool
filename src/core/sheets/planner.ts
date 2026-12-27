@@ -2,7 +2,7 @@ import type { Project } from '../model/types';
 import { editRecords } from '../editRecords';
 import { edit } from '../instances/edit';
 import type { InstanceDesign, NewId } from '../instances/types';
-import { recordsBehind } from '../../storage/records';
+import { recordsBehind } from '../stored/records';
 import { idSource, usedIds, type NumberedKind } from '../usedIds';
 import { same } from '../diff';
 import type { PreviewConflict, PreviewNote, PreviewRow, RowState } from '../importPreview';

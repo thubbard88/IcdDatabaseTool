@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { named, stored, settled } from '../src/storage/names';
-import { referenceProblems } from '../src/storage/validate';
+import { designOf } from '../src/core/stored/migrate';
+import { named, stored, settled } from '../src/core/stored/names';
+import { referenceProblems } from '../src/core/stored/validate';
 import { Shell } from '../src/webview/App';
 import { applyAssignment, proposeAssignment } from '../src/core/autoAssign';
 import { setBusSetting } from '../src/core/busEdit';

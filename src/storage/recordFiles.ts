@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Baseline, Revision } from '../model/types';
 import type { FolderPlace, Held, Obj } from './layout';
-import { ownFiles } from './order';
+import { ownFiles } from '../core/stored/order';
 
 /**
  * Commits and releases, one file for each, so that two Git branches add two

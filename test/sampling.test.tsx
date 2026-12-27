@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { App } from '../src/webview/App';
 import { runChecks } from '../src/core/checks';
 import { receiverDelays } from '../src/core/endToEndDelay';

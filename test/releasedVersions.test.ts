@@ -8,7 +8,7 @@ import { copyProject } from '../src/storage/copyProject';
 import type { FileSet } from '../src/storage/jsonFiles';
 import { LAYOUT } from '../src/storage/layout';
 import { replaceFile, type RepositoryOptions } from '../src/storage/jsonRepository';
-import { named, stored } from '../src/storage/names';
+import { named, stored } from '../src/core/stored/names';
 import { setUpTables } from '../src/storage/postgresRepository';
 import { exportProblem } from '../src/core/baselines';
 import { pendingChanges } from '../src/core/changes';

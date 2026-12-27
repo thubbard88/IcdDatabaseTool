@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recordsBehind } from '../src/storage/records';
+import { recordsBehind } from '../src/core/stored/records';
 import { addTarget } from '../src/core/bindings/edit';
 import { bindingEffect } from '../src/core/bindings/follow';
 import { bindingsHere, columnsOf } from '../src/core/bindings/columns';

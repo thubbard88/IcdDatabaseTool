@@ -1,4 +1,4 @@
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { toMessages } from '../src/core/instances/form';
 import { install, transmit, wire } from '../src/core/instances/installations';
 import { addDefinition, addInterface } from '../src/core/instances/revisions';

@@ -1,4 +1,4 @@
-import { calledInIds, tag } from '../../../storage/requirementCodes';
+import { calledInIds, tag } from '../../../core/stored/requirementCodes';
 import type { ReactNode } from 'react';
 import { IDENTITY_FIELDS, POWER_FIELDS, setDevicePower, setDeviceSubsystem, setDeviceText, setDeviceTitle, type DeviceText } from '../../../core/deviceEdit';
 import { typeOf } from '../../../core/ports';

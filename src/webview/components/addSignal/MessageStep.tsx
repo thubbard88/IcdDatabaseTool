@@ -3,7 +3,7 @@ import { allReceivers, audienceImpact, draftPublishers, messageIdOf, provisional
 import { existingMessage, withSubsystems } from '../../lib/addSignalReview';
 import { unmade } from '../../lib/addSignalSession';
 import { list, messageById, plural, publishersOf, realizationsOf, signalById, subscribersOf } from '../../../core/routing';
-import { keptDesign } from '../../../storage/records';
+import { keptDesign } from '../../../core/stored/records';
 import { reachText } from '../../../core/frameReach';
 import { usesInstances } from '../../../core/instances/shown';
 import { StepByStep } from '../addLru/StepByStep';

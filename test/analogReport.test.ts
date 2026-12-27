@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { designOf } from '../src/storage/migrate';
+import { designOf } from '../src/core/stored/migrate';
 import { analogDelays, analogPaths } from '../src/core/analogDelay';
 import { MARGIN, PAPER } from '../src/core/report/flow';
 import { textWidth } from '../src/core/report/pdf';

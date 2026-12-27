@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { keptDesign, withDesign } from '../../src/storage/records';
+import { keptDesign, withDesign } from '../../src/core/stored/records';
 import { Shell } from '../../src/webview/App';
 import { upgrade } from '../../src/core/instances/installations';
 import { editDefinition, editInterface, release, reviseFrom } from '../../src/core/instances/revisions';

@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { analogSlow, choicesOf, isAnalog, missingOf, signalsOfLru, valueRowsOf, verdictOf, type Choice } from '../src/core/endToEndPath';
 import { pathsOfLru } from '../src/core/bindings/paths';

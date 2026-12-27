@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOfStored, kept } from '../src/storage/records';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { copyOfFrame, copyOfWord } from '../src/webview/lib/descriptions/duplicate';
 import { blocksOf, countOf, EVERYTHING, look, rowsOf, type Looking } from '../src/core/descriptions/find';

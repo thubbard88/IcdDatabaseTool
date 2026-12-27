@@ -1,15 +1,15 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checked } from '../src/storage/checked';
-import { named, stored } from '../src/storage/names';
-import { opened } from '../src/storage/records';
+import { named, stored } from '../src/core/stored/names';
+import { opened } from '../src/core/stored/records';
 import { PostgresRepository, setUpTables } from '../src/storage/postgresRepository';
 import { ConflictError } from '../src/storage/repository';
-import { converted } from '../src/storage/records';
-import type { StoredProject } from '../src/storage/storedProject';
+import { converted } from '../src/core/stored/records';
+import type { StoredProject } from '../src/core/stored/storedProject';
 import { instanceFindings } from '../src/core/instances/findings';
 import { mergeProjects } from '../src/core/commits';
-import { designOfStored, kept } from '../src/storage/records';
+import { designOfStored, kept } from '../src/core/stored/records';
 import type { InstanceDesign } from '../src/core/instances/types';
 import { copy, storedSample, threeAdcs } from './instances/fixtures';
 import { servers, type Server } from './postgresServer';

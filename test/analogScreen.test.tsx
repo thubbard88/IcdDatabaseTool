@@ -2,8 +2,8 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
+import { named, stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
 import { Shell } from '../src/webview/App';
 import { setAnalogField, addReceiver, receiverSide } from '../src/core/analogEdit';
 import { candidateOf, release } from '../src/core/baselines';
@@ -15,7 +15,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
 import { A, analogProject, B, channelOf, editChannel, editReceiver, surfaceSignal, trimSignal } from './analogFixture';
 import { fromFiles, toFiles } from './present';
-import { snapshotRead } from '../src/storage/records';
+import { snapshotRead } from '../src/core/stored/records';
 
 let project: Project;
 const Grab = () => { project = useProject().project; return null; };

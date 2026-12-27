@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { named, stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { named, stored } from '../src/core/stored/names';
 import { candidateOf, release, releaseBlockers } from '../src/core/baselines';
 import { runChecks } from '../src/core/checks';
 import { generateHeader, headerBanner } from '../src/core/codegen';

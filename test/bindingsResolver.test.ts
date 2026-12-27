@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { recordsBehind } from '../src/storage/records';
+import { recordsBehind } from '../src/core/stored/records';
 import type { Integration } from '../src/core/bindings/data';
 import { RANGE_ROUNDING, resolve, type Code, type Resolved } from '../src/core/bindings/resolve';
 import { convert } from '../src/core/bindings/resolve/convert';

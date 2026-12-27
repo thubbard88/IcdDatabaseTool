@@ -1,9 +1,9 @@
-import { deepText, LIMITS, RECORD_PARTS, said, UNSEEN_SQL } from './acts';
+import { deepText, LIMITS, RECORD_PARTS, said, UNSEEN_SQL } from '../core/stored/acts';
 import { isOptional, STORED_KEYS } from './checked';
-import { FORM } from './names';
+import { FORM } from '../core/stored/names';
 import { SHAPES_1 } from './postgresShapes1';
 import { SCHEMA, STEPS, TABLES, TABLES_FORMAT } from './postgresTables';
-import { INSTANCE_KEYS, RELEASES, shapeOf, VALIDATION } from './validate';
+import { INSTANCE_KEYS, RELEASES, shapeOf, VALIDATION } from '../core/stored/validate';
 
 /**
  * The protection of governed projects (docs/design/governed-projects.md), as

@@ -2,9 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sampleAnalog } from '../src/webview/model/sampleAnalog';
 import { sampleProject } from '../src/webview/model/sample';
-import { designOf } from '../src/storage/migrate';
+import { designOf } from '../src/core/stored/migrate';
 import type { AnalogChannel, AnalogReceiverEnd, AnalogSourceEnd, Project, Signal } from '../src/core/model/types';
-import { named, stored } from '../src/storage/names';
+import { named, stored } from '../src/core/stored/names';
 import { fromFiles } from './present';
 
 /** The worked examples of the analog issue, with every figure stated. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withDesign } from '../../src/storage/records';
+import { withDesign } from '../../src/core/stored/records';
 import type { InstanceDesign } from '../../src/core/instances/types';
 import { mappingOf } from '../../src/core/lookup';
 import { definitionKey, isShared, mappingFor, messageText, severalSources, sourceOf, subscriptionOf } from '../../src/core/sources';

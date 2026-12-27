@@ -8,7 +8,7 @@ import { requiredDeliveries } from '../core/deliveries';
 import { refKey } from '../core/timingSelection';
 import { unresolvedOf } from '../core/unresolved';
 import type { Project } from '../core/model/types';
-import { named } from '../storage/names';
+import { named } from '../core/stored/names';
 import { FIRST, objectIndex, type Entry, type Kind, type ObjectIndex, type Place } from '../core/objectIndex';
 import { localDay } from '../core/day';
 

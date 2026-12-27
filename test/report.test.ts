@@ -1,7 +1,7 @@
 // @vitest-environment node
-import { keptDesign } from '../src/storage/records';
+import { keptDesign } from '../src/core/stored/records';
 import { describe, expect, it } from 'vitest';
-import { designOf } from '../src/storage/migrate';
+import { designOf } from '../src/core/stored/migrate';
 import { MARGIN, PAPER } from '../src/core/report/flow';
 import { fixed, keyList, signed, stamp } from '../src/core/report/format';
 import { textWidth } from '../src/core/report/pdf';

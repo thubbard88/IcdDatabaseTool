@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { named, stored } from '../../src/storage/names';
-import { asRead, designOfStored, kept, opened } from '../../src/storage/records';
+import { named, stored } from '../../src/core/stored/names';
+import { asRead, designOfStored, kept, opened } from '../../src/core/stored/records';
 import { commitChanges, designAt, pendingChanges, withWords } from '../../src/core/changes';
 import { runChecks } from '../../src/core/checks';
 import { historyProblems, identityOf, mergeProjects } from '../../src/core/commits';

@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
-import { stored } from '../src/storage/names';
-import { repeated } from '../src/storage/validate';
+import { stored } from '../src/core/stored/names';
+import { repeated } from '../src/core/stored/validate';
 import { Shell } from '../src/webview/App';
 import { candidateOf, release } from '../src/core/baselines';
 import { commitChanges, pendingChanges } from '../src/core/changes';

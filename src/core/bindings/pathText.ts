@@ -1,4 +1,4 @@
-import { namedDesign } from '../../storage/names';
+import { namedDesign } from '../stored/names';
 import type { Project } from '../model/types';
 import { sendsBy } from '../connections';
 import { busByName, deviceById } from '../lookup';

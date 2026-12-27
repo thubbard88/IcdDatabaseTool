@@ -1,4 +1,4 @@
-import { recordProblems } from '../../storage/validate';
+import { recordProblems } from '../stored/validate';
 import type { Project } from '../model/types';
 import type { Finding, FindingTarget } from '../checks';
 import { messageById } from '../lookup';

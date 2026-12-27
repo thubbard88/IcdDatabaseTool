@@ -1,4 +1,4 @@
-import { recordsBehind } from '../../storage/records';
+import { recordsBehind } from '../stored/records';
 import type { Project } from '../model/types';
 import { INTEGRATION_KEYS } from './data';
 

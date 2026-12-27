@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOfStored, kept } from '../src/storage/records';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { pastedRows, readPaste } from '../src/webview/lib/descriptions/table/paste';
 import { emptyProject } from '../src/core/model/empty';

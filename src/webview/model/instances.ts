@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { designOfStored, keptToShow } from '../../storage/records';
+import { designOfStored, keptToShow } from '../../core/stored/records';
 import { editRecords } from '../../core/editRecords';
 import { newlyReleased } from '../../core/instances/revisions';
 import type { InstanceView } from '../lib/instances/view';

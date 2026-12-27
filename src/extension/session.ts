@@ -3,7 +3,7 @@ import { copyProject, type Copied } from '../storage/copyProject';
 import type { Act, Handover, PageAddress, ToHost, ToWebview } from '../storage/messages';
 import { labelOf, nameOf, sameLocation, type Location } from '../storage/location';
 import { withDelta, type Delta } from '../core/delta';
-import { keptToShow, received, type Sent } from '../storage/records';
+import { keptToShow, received, type Sent } from '../core/stored/records';
 import { ConflictError, EMPTY, UnreachableError, unknownAccess, whyUnsure, type Access, type ProjectRepository, type Stored } from '../storage/repository';
 import { checkedHistory, historyWaits, stepHistory } from '../core/checks';
 import { diff } from '../core/diff';

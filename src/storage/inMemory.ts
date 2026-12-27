@@ -1,8 +1,8 @@
 import type { Project } from '../model/types';
 import { assertStorable } from './checked';
-import { kept, opened } from './records';
+import { kept, opened } from '../core/stored/records';
 import { ConflictError, type ProjectRepository, type Stored } from './repository';
-import type { StoredProject } from './storedProject';
+import type { StoredProject } from '../core/stored/storedProject';
 
 /**
  * A repository as the extension works with it: it gives projects as they are in memory, and stores the records behind

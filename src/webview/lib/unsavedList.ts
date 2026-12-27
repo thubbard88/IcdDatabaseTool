@@ -1,4 +1,4 @@
-import { designOfStored, keptToShow } from '../../storage/records';
+import { designOfStored, keptToShow } from '../../core/stored/records';
 import type { Project } from '../../core/model/types';
 import { clashWords, linesOf, namesFrom } from '../../core/changeLines';
 import { compareDesigns, kindLabel, showValue } from '../../core/changes';

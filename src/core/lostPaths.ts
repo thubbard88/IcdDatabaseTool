@@ -1,5 +1,5 @@
 import type { Device, Project, Realization } from './model/types';
-import { recordsBehind } from '../storage/records';
+import { recordsBehind } from './stored/records';
 import { bindingsInUse } from './bindings/follow';
 import { placeRecords, type NameRecord } from './bindings/paths';
 import { carriersOf } from './bindings/resolve/routes';

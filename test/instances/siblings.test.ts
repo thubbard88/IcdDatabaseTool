@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withDesign } from '../../src/storage/records';
+import { withDesign } from '../../src/core/stored/records';
 import { busLoad } from '../../src/core/busLoad';
 import { runChecks } from '../../src/core/checks';
 import { coverage } from '../../src/core/coverage';

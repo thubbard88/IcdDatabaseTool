@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { named, stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { named, stored } from '../src/core/stored/names';
 import { ConflictError, EMPTY } from '../src/storage/repository';
 import { identityOf } from '../src/core/commits';
 import { fixRequirementIds, formerIds } from '../src/core/requirementIds';

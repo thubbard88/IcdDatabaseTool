@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { opened } from '../../src/storage/records';
-import { named } from '../../src/storage/names';
-import type { StoredProject } from '../../src/storage/storedProject';
+import { opened } from '../../src/core/stored/records';
+import { named } from '../../src/core/stored/names';
+import type { StoredProject } from '../../src/core/stored/storedProject';
 import { Shell } from '../../src/webview/App';
 import { moveInstances, moveWith } from '../../src/core/instances/move';
 import { editDefinition, reviseFrom } from '../../src/core/instances/revisions';

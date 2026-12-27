@@ -1,8 +1,8 @@
 import { byHand } from './present';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
+import { named, stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
 import { applyAssignment, emptyRealization, proposeAssignment } from '../src/core/autoAssign';
 import { commitChanges, pendingChanges, pendingItems } from '../src/core/changes';
 import { runChecks } from '../src/core/checks';

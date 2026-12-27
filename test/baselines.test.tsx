@@ -1,9 +1,9 @@
-import { keptDesign } from '../src/storage/records';
+import { keptDesign } from '../src/core/stored/records';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
+import { named, stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
 import { candidateOf, exportProblem, pinCsv, release, releaseBlockers } from '../src/core/baselines';
 import { sha256 } from '../src/core/sha256';
 import { sampleProject } from '../src/webview/model/sample';

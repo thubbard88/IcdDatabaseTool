@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FILES, ProjectFileError, sameFiles } from '../src/storage/jsonFiles';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { REMOVED } from '../src/storage/removedFiles';
 import { SOFTWARE } from '../src/storage/softwareFiles';
 import { sampleProject } from '../src/webview/model/sample';

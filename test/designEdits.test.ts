@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import {
   addDefinition, connect, editDefinition, editEncoding, editTransmission, forReading, publish, removeMessage, replaceTransmission, setFrame, stopTransmitting, subscribe, transmit, unsubscribe, unsubscribeAll,
 } from '../src/core/designEdits';

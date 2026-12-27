@@ -1,4 +1,4 @@
-import { keptDesign } from '../../storage/records';
+import { keptDesign } from '../../core/stored/records';
 import { busEdit, newBus, type BusDraft } from './addBus';
 import { suggestBusName } from '../../core/busEdit';
 import { editRecords } from '../../core/editRecords';

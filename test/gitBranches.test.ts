@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
 import type { ToWebview } from '../src/storage/messages';
-import { designOf } from '../src/storage/migrate';
-import { named, stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { named, stored } from '../src/core/stored/names';
 import { commitChanges, designAt, pendingChanges } from '../src/core/changes';
 import { approvedRevision } from '../src/core/approvals';
 import { candidateOf } from '../src/core/baselines';
@@ -23,7 +23,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { readFolder } from './folder';
 import { jsonRepository, byHand } from './present';
-import { received } from '../src/storage/records';
+import { received } from '../src/core/stored/records';
 
 /** What two people who work in Git clones get: real branches, saved through the extension host, and merged by Git with no settings of its own. */
 

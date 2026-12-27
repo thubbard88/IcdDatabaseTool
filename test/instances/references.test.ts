@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { keptDesign, withDesign } from '../../src/storage/records';
+import { keptDesign, withDesign } from '../../src/core/stored/records';
 import { combine, newCombination, withPairs, withPorts, withSetting } from '../../src/webview/lib/combine';
 import { commitChanges, coupled, discardChanges, pendingChanges, pendingItems } from '../../src/core/changes';
 import { applyChanges, changeId, keyOf } from '../../src/core/diff';

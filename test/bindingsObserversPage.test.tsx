@@ -6,7 +6,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { Software } from '../src/webview/screens/Software';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { valueOf } from '../src/core/bindings/bound';
 import { valueRows } from '../src/core/bindings/rows';
 import { lru, made, seeded } from './integrationFixture';

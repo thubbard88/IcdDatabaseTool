@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { readFolder, writeFolder } from './folder';
 import type { FolderLocation } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';

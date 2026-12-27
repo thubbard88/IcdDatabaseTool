@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readPlan, readTable, runPlan } from '../examples/simulation/plan.mjs';
-import { recordsBehind } from '../src/storage/records';
+import { recordsBehind } from '../src/core/stored/records';
 import { SetAsideLine } from '../src/webview/components/bindings/SetAsideLine';
 import { bindingsToCsv, BINDING_HEADER, readCsv } from '../src/core/bindings/csv';
 import { bindingsOfDiscrete, discreteRows } from '../src/core/bindings/discretes';

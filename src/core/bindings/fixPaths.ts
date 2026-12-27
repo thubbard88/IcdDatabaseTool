@@ -1,5 +1,5 @@
-import { alike, namedDesign } from '../../storage/names';
-import { keptToShow, recordsBehind } from '../../storage/records';
+import { alike, namedDesign } from '../stored/names';
+import { keptToShow, recordsBehind } from '../stored/records';
 import { emptyProject, isEmptyDesign } from '../model/empty';
 import type { Device, Project, SignalBinding, SoftwareMapping } from '../model/types';
 import type { Records } from '../instances/types';

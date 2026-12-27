@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { pathsOfLru } from '../src/core/bindings/paths';
 import { runChecks } from '../src/core/checks';
 import { releaseAll } from '../src/core/instances/revisions';

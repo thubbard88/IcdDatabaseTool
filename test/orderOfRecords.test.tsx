@@ -9,7 +9,7 @@ import { href } from '../src/webview/lib/router';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
-import { designRead, keptDesign, withDesign } from '../src/storage/records';
+import { designRead, keptDesign, withDesign } from '../src/core/stored/records';
 
 /** After a Git merge the committed records and those worked on can stand in another order. That is no change to any of them. */
 

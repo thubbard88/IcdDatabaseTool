@@ -1,4 +1,4 @@
-import { readDesign, type AnyDesign } from '../storage/records';
+import { readDesign, type AnyDesign } from './stored/records';
 import type { Signal } from './model/types';
 import { natureOf, shownId, type ChangedItem, type ChangedRow } from './changes';
 import { same, type Change } from './diff';

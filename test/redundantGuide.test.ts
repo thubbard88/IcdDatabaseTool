@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
 import { runChecks } from '../src/core/checks';
 import { install, setValue, transmit, upgrade, wire } from '../src/core/instances/installations';
 import { editDefinition, editInterface, reviseFrom } from '../src/core/instances/revisions';

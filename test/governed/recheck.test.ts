@@ -2,8 +2,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { prepareSave } from '../../src/extension/prepareSave';
 import type { Project } from '../../src/model/types';
-import { LIMITS } from '../../src/storage/acts';
-import { FORM, named } from '../../src/storage/names';
+import { LIMITS } from '../../src/core/stored/acts';
+import { FORM, named } from '../../src/core/stored/names';
 import { EMPTY } from '../../src/storage/repository';
 import { changeId } from '../../src/core/diff';
 import { commitChanges, pendingChanges } from '../../src/core/changes';

@@ -1,5 +1,5 @@
-import { asStored, named, namedDesign, namesAcross, shownKey, stored } from '../storage/names';
-import { keptDesign } from '../storage/records';
+import { asStored, named, namedDesign, namesAcross, shownKey, stored } from './stored/names';
+import { keptDesign } from './stored/records';
 import type { Bus, Design, Project } from './model/types';
 import { notRead, readChanges } from './readChanges';
 import { kindLabel, natureOf, shownId, type ChangedItem, type Nature } from './changes';

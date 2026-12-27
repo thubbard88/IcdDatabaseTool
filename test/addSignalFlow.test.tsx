@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { Shell } from '../src/webview/App';
 import { currentDraft, endDraft } from '../src/webview/lib/addSignalSession';

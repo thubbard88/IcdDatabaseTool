@@ -10,7 +10,7 @@ import { resolvedFor } from '../src/core/bindings/resolved';
 import { groupSays, missingSays, tableGroups } from '../src/core/bindings/table';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project, Signal } from '../src/core/model/types';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { largeProject } from './largeProject';
 import { twoPaths } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';

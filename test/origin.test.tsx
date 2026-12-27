@@ -1,7 +1,7 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { designOfStored, keptToShow } from '../src/storage/records';
-import { named } from '../src/storage/names';
+import { designOfStored, keptToShow } from '../src/core/stored/records';
+import { named } from '../src/core/stored/names';
 import { SourcedValue } from '../src/webview/components/instances/SourcedValue';
 import { ValueFrom } from '../src/webview/components/instances/ValueFrom';
 import { setValue } from '../src/core/instances/installations';

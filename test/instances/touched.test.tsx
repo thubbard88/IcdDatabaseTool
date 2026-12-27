@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { designOfStored, keptToShow } from '../../src/storage/records';
+import { designOfStored, keptToShow } from '../../src/core/stored/records';
 import { OneInterface } from '../../src/webview/components/instances/Interfaces';
 import { FLIGHT } from '../../src/core/bindings/resolve/bind';
 import { pathsOfLru } from '../../src/core/bindings/paths';

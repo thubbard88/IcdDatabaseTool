@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { keptDesign } from '../../../storage/records';
+import { keptDesign } from '../../../core/stored/records';
 import { alike, changePort, encodingFor, fittingEncodings, installProblems, isSent, lacking, lruField, missingPorts, nameOf, newPortsAt, portField, portsFor, portsUsed, readersFor, sendOf, sentBy, sourcesFor, takeBack, toldByPort, wireKey, withAlike, withNewPorts, withPermit, withPort, withReaders, without, type Choice, type LruForm, type SendForm, type Sent } from '../../lib/installLru';
 import type { InterfaceOutput } from '../../../core/instances/types';
 import { permitText } from '../../../core/installPermit';

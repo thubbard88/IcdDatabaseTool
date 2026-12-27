@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
-import { shapeProblems } from '../src/storage/validate';
+import { named } from '../src/core/stored/names';
+import { shapeProblems } from '../src/core/stored/validate';
 import { openBuses, proposeAssignment } from '../src/core/autoAssign';
 import { runChecks } from '../src/core/checks';
 import { errorBudget } from '../src/core/analogBudget';

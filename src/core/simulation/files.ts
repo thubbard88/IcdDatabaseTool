@@ -1,4 +1,4 @@
-import { keptDesign } from '../../storage/records';
+import { keptDesign } from '../stored/records';
 import type { Baseline, Project } from '../model/types';
 import { inFileName } from '../baselines';
 import { checksum } from '../sha256';

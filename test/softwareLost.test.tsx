@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lostReferences } from '../src/extension/prepareSave';
-import { keptDesign, withDesign } from '../src/storage/records';
+import { keptDesign, withDesign } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { runChecks } from '../src/core/checks';
 import { reviewDelete } from '../src/core/deleteLru';

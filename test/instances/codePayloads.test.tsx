@@ -19,8 +19,8 @@ import { sampleProject } from '../../src/webview/model/sample';
 import type { Project } from '../../src/core/model/types';
 import { Code } from '../../src/webview/screens/Code';
 import { analogProject } from '../analogFixture';
-import { designOf } from '../../src/storage/migrate';
-import { stored } from '../../src/storage/names';
+import { designOf } from '../../src/core/stored/migrate';
+import { stored } from '../../src/core/stored/names';
 import { done, sampleDesign, threeAdcs, view, type Scenario } from './fixtures';
 
 // Several compilations in one test take longer on a busy machine.

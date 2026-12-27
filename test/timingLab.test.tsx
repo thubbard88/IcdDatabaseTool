@@ -6,7 +6,7 @@ import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
 import { Timing } from '../src/webview/screens/Timing';
 import { fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';
-import { settled } from '../src/storage/names';
+import { settled } from '../src/core/stored/names';
 
 const frameHz = (p: Project) => p.realizations[0].frames[0].rateHz;
 

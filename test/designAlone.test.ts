@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { columnOfTarget } from '../src/core/bindings/columns';
 import { endpointCountAt, endpointCounts } from '../src/core/bindings/counts';
 import { designAlone } from '../src/core/bindings/designAlone';

@@ -10,7 +10,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
 import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows } from '../src/webview/lib/deviceCatalogue';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { editRecords } from '../src/core/editRecords';
 import { unsubscribe } from '../src/core/instances/subscriptions';
 import { readFile } from '../src/core/sheets/files';

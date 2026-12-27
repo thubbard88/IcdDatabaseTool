@@ -1,7 +1,7 @@
-import { designRead, keptDesign, type AnyDesign } from '../storage/records';
+import { designRead, keptDesign, type AnyDesign } from './stored/records';
 import type { Design, Project } from './model/types';
 import { groupChanges, type ChangedItem } from './changes';
-import { DESIGN_KEYS } from '../storage/validate';
+import { DESIGN_KEYS } from './stored/validate';
 import { diff, keyOf, valueAt, type Change } from './diff';
 import type { InstanceDesign, PublishedMessage, Subscription, UnplacedRole } from './instances/types';
 

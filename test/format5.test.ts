@@ -10,7 +10,7 @@ import { SessionHost } from '../src/extension/session';
 import { checksum } from '../src/model/keys';
 import { layoutOf } from '../src/storage/layout';
 import type { ToWebview } from '../src/storage/messages';
-import { named, stored } from '../src/storage/names';
+import { named, stored } from '../src/core/stored/names';
 import { approvalStates } from '../src/core/approvals';
 import { baselineProject, exportProblem } from '../src/core/baselines';
 import { commitChanges, pendingChanges } from '../src/core/changes';

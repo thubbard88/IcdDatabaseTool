@@ -1,4 +1,4 @@
-import { recordsBehind } from '../../storage/records';
+import { recordsBehind } from '../stored/records';
 import type { Frame, Requirement } from '../model/types';
 import { same } from '../diff';
 import { revisionSum } from '../instances/edit';

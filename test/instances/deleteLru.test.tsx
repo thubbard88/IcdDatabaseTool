@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOfStored, kept } from '../../src/storage/records';
-import { named } from '../../src/storage/names';
-import { recordProblems } from '../../src/storage/validate';
+import { designOfStored, kept } from '../../src/core/stored/records';
+import { named } from '../../src/core/stored/names';
+import { recordProblems } from '../../src/core/stored/validate';
 import { Shell } from '../../src/webview/App';
 import { deviceUses } from '../../src/core/deviceEdit';
 import { reviewDelete } from '../../src/core/deleteLru';

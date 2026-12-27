@@ -1,4 +1,4 @@
-import { packageShapeProblems } from '../../storage/validate';
+import { packageShapeProblems } from '../stored/validate';
 import type { BusType, DeviceType, LibrarySource, Requirement, Signal } from '../model/types';
 import { inFileName } from '../baselines';
 import type { AnyRevision } from '../instances/edit';

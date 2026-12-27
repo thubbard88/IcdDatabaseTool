@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { referenceProblems } from '../src/storage/validate';
+import { named, stored } from '../src/core/stored/names';
+import { referenceProblems } from '../src/core/stored/validate';
 import { NEW_TYPE } from '../src/webview/lib/addLru';
 import { runChecks } from '../src/core/checks';
 import { subscribe } from '../src/core/designEdits';

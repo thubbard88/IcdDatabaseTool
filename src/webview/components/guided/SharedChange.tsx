@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { keptDesign } from '../../../storage/records';
+import { keptDesign } from '../../../core/stored/records';
 import { definitionChanges } from '../../../core/instances/sharedChange';
 import { list } from '../../../core/routing';
 import type { Project } from '../../../core/model/types';

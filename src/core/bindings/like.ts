@@ -1,7 +1,7 @@
 import type { Device, Project, SignalBinding } from '../model/types';
 import { deviceById } from '../lookup';
 import { list } from '../routing';
-import { recordsBehind } from '../../storage/records';
+import { recordsBehind } from '../stored/records';
 import { endpointsOf, sends, typeOf } from '../ports';
 import { bindingsAt, signalBindingsOf, valueOf } from './bound';
 import type { Column } from './columns';

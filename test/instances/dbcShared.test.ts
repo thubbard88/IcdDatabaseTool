@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { keptDesign, withDesign } from '../../src/storage/records';
-import { named } from '../../src/storage/names';
+import { keptDesign, withDesign } from '../../src/core/stored/records';
+import { named } from '../../src/core/stored/names';
 import { exportDbc } from '../../src/core/dbc/export';
 import { planImport, type Choices } from '../../src/webview/lib/dbc/import';
 import { parseDbc } from '../../src/core/dbc/parse';

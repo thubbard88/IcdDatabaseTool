@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
-import { kept } from '../src/storage/records';
-import { stored } from '../src/storage/names';
+import { kept } from '../src/core/stored/records';
+import { stored } from '../src/core/stored/names';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { pendingChanges } from '../src/core/changes';

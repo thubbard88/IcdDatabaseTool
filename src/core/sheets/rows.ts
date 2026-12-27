@@ -7,7 +7,7 @@ import { signalVariables } from '../discreteVariables';
 import { codeEntries, frameAddress } from '../frames';
 import { busByName, messageById, signalById } from '../lookup';
 import { carriesFrames } from '../protocols';
-import { recordsBehind } from '../../storage/records';
+import { recordsBehind } from '../stored/records';
 import { SHEETS, type Column, type SheetKey } from './columns';
 import { heldOf, revisionName } from './held';
 

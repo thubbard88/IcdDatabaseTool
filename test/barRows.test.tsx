@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { barRoom, barsApart } from '../src/webview/lib/barRows';
-import { designOfStored, keptToShow } from '../src/storage/records';
+import { designOfStored, keptToShow } from '../src/core/stored/records';
 import { flowLines, flowsOf } from '../src/core/flows';
 import type { InstanceDesign } from '../src/core/instances/types';
 import { FRAME_HEAD, FRAME_PAD, sideBySide } from '../src/webview/lib/redundancyFrames';

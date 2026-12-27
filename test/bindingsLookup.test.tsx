@@ -1,7 +1,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { kept, keptDesign, opened } from '../src/storage/records';
-import { named, stored } from '../src/storage/names';
+import { kept, keptDesign, opened } from '../src/core/stored/records';
+import { named, stored } from '../src/core/stored/names';
 import { bindingsAt, bindingsOf } from '../src/core/bindings/bound';
 import { moveBindings, swapBindings } from '../src/core/bindings/edit';
 import { asideOf, bindingEffect, changedNames, matchAt, setAside, toSuccessor, variablesAside } from '../src/core/bindings/follow';

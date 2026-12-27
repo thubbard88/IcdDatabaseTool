@@ -1,4 +1,4 @@
-import { recordsBehind } from '../../storage/records';
+import { recordsBehind } from '../stored/records';
 import type { Bus, Device, Frame, Message, Project, Realization, Signal, SoftwareMapping } from '../model/types';
 import { GENERATOR } from '../baselines';
 import { leftOutOf, leftOutText, variablesAt } from '../bindings/pathVariables';

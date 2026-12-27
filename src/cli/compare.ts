@@ -1,4 +1,4 @@
-import { keptDesign, readDesign } from '../storage/records';
+import { keptDesign, readDesign } from '../core/stored/records';
 import { compareDesigns, fieldOf, kindLabel, natureOf, shownOf, showValue } from '../core/changes';
 import { changeId } from '../core/diff';
 import { contentOf, impactOf, impactSummary, loadChange, marginChange } from '../core/impact';

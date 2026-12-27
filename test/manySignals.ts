@@ -1,5 +1,5 @@
-import { named } from '../src/storage/names';
-import { recordsBehind } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { recordsBehind } from '../src/core/stored/records';
 import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project, SoftwareMapping } from '../src/core/model/types';

@@ -11,7 +11,7 @@ import { signalNames } from '../src/webview/lib/signalNames';
 import { ProjectProvider } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 

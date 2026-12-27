@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
-import { referenceProblems } from '../src/storage/validate';
+import { named } from '../src/core/stored/names';
+import { referenceProblems } from '../src/core/stored/validate';
 import {
   applyBus, busStates, confirmBus, connected, definedElsewhere, deviceOptions, editsOf, freePorts, looseEnds, newBus, problemsByStep, rebaseBus, reviewBus, takeBack, takeMade, unavailable, withProtocol,
   type BusDraft, type Wire,

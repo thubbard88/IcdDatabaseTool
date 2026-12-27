@@ -6,7 +6,7 @@ import { JsonRepository } from '../src/storage/jsonRepository';
 import { runChecks } from '../src/core/checks';
 import { sortFindings } from '../src/core/dispositions';
 import { inMemory } from '../src/storage/inMemory';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { put, scratch } from './cliFolder';
 
 /*

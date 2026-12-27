@@ -1,12 +1,12 @@
 import type { GivenApproval, Governed, GovernedAct, GovernedEvent, HeldRight, Refusal, Right, RightName } from './model/governed';
-import { blank, LIMITS, said, visible } from '../storage/acts';
+import { blank, LIMITS, said, visible } from './stored/acts';
 import type { Project } from './model/types';
 import { release, type Candidate } from './baselines';
 import { standingText, type Standing } from './people';
 import { list } from './routing';
 import { sortFindings } from './dispositions';
 import { checksOf } from './shared';
-import { namesOf, unmarkText } from '../storage/names';
+import { namesOf, unmarkText } from './stored/names';
 
 /**
  * What the screens of a governed project say, and why something in them is off. The server decides: what is off here it

@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
-import { referenceProblems, shapeProblems } from '../src/storage/validate';
+import { named } from '../src/core/stored/names';
+import { referenceProblems, shapeProblems } from '../src/core/stored/validate';
 import { attenuation, codesOf, commandCode, compliance, conversionOf, filterPoints, loading, noiseFreeStep, readings, scalingLine } from '../src/core/analog';
 import { errorBudget } from '../src/core/analogBudget';
 import { analogDelay, analogPaths, type AnalogDelay } from '../src/core/analogDelay';

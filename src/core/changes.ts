@@ -1,8 +1,8 @@
 import { INTEGRATION_KEYS } from './bindings/data';
 import { KIND_WORD, listSaid, recordName } from './bindings/words';
-import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from '../storage/names';
-import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptDesign, keptToShow, namesFor, readDesign, withDesign, type AnyDesign } from '../storage/records';
-import { referenceProblems } from '../storage/validate';
+import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from './stored/names';
+import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptDesign, keptToShow, namesFor, readDesign, withDesign, type AnyDesign } from './stored/records';
+import { referenceProblems } from './stored/validate';
 import type { Design, Project, Revision, SymbolList } from './model/types';
 import { asIs, told } from './changeWords';
 import { designSum, findRevision, heads, newIdentity, nextRevision, rewindTo } from './commits';

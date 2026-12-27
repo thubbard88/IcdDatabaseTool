@@ -1,13 +1,13 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
-import { designOf } from '../src/storage/migrate';
+import { designOf } from '../src/core/stored/migrate';
 import { approve } from '../src/core/approvals';
 import { candidateOf } from '../src/core/baselines';
 import { markChanges } from '../src/core/people';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
-import { stored } from '../src/storage/names';
+import { stored } from '../src/core/stored/names';
 
 const NOW = '2026-05-06T07:08:09.000Z';
 const posted: ToHost[] = [];

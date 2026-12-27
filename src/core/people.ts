@@ -1,5 +1,5 @@
-import { keptToShow } from '../storage/records';
-import type { StoredProject } from '../storage/storedProject';
+import { keptToShow } from './stored/records';
+import type { StoredProject } from './stored/storedProject';
 import { NOT_MARKED } from '../storage/peopleFile';
 import type { MessageDefinition } from './instances/types';
 import type { LastChange, Project } from './model/types';

@@ -1,8 +1,8 @@
 import { carriesFrames } from '../src/core/framing';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
+import { named, stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
 import { busBounds } from '../src/core/busBound';
 import { fieldOf, natureOf, pendingItems } from '../src/core/changes';
 import { boundsProblems } from '../src/core/encoding';

@@ -1,5 +1,5 @@
-import { designOf } from '../../storage/migrate';
-import { named } from '../../storage/names';
+import { designOf } from '../../core/stored/migrate';
+import { named } from '../../core/stored/names';
 import { toMessages } from '../../core/instances/form';
 import { install, transmit, wire } from '../../core/instances/installations';
 import { addDefinition, addInterface, release } from '../../core/instances/revisions';

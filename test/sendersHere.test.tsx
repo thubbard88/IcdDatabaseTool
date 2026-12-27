@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
+import { stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
 import { Shell } from '../src/webview/App';
 import { approvalStates, approve } from '../src/core/approvals';
 import { candidateOf, release } from '../src/core/baselines';

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
-import { stored } from '../src/storage/names';
+import { stored } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { approve } from '../src/core/approvals';
 import { candidateOf } from '../src/core/baselines';

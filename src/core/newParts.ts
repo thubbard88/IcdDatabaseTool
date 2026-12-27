@@ -1,4 +1,4 @@
-import type { StoredProject } from '../storage/storedProject';
+import type { StoredProject } from './stored/storedProject';
 import { revisionSum, type AnyRevision } from './instances/edit';
 import type { InstanceDesign } from './instances/types';
 import { canonical, checksum } from './sha256';

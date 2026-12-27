@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { designOfStored, designRead, keptToShow, withDesign } from '../../src/storage/records';
+import { designOfStored, designRead, keptToShow, withDesign } from '../../src/core/stored/records';
 import { parseCsv } from '../../src/core/csv';
 import { wire } from '../../src/core/instances/installations';
 import { release, candidateOf } from '../../src/core/baselines';

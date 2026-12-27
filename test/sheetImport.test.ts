@@ -12,10 +12,10 @@ import { csvFiles, sheetsOf, template, xlsxFile } from '../src/core/sheets/workb
 import { NOT_SUBSCRIBED, withoutUnavailable } from '../src/core/subscribeGuard';
 import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
 import type { Project } from '../src/core/model/types';
-import { storeProblems } from '../src/storage/storable';
+import { storeProblems } from '../src/core/stored/storable';
 import { csvOf, legacyUses, plan, planCsv, sheetBytes, utf8 } from './sheetFixture';
 
 /* What an import makes of a project (#184): the way out and back, and every rule by which a row is taken or not. */

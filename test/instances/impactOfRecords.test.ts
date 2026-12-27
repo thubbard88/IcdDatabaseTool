@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { keptDesign, readDesign, withDesign } from '../../src/storage/records';
-import { namedDesign, namesOf, stored } from '../../src/storage/names';
+import { keptDesign, readDesign, withDesign } from '../../src/core/stored/records';
+import { namedDesign, namesOf, stored } from '../../src/core/stored/names';
 import { pendingItems } from '../../src/core/changes';
 import { pathsTo, sentBy } from '../../src/core/connections';
 import { editRecords } from '../../src/core/editRecords';

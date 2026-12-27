@@ -1,5 +1,5 @@
 import { type FileSet } from '../src/storage/jsonFiles';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { approvalStates } from '../src/core/approvals';
 import { baselineDesign, exportProblem, pinCsv } from '../src/core/baselines';
 import { busBounds } from '../src/core/busBound';

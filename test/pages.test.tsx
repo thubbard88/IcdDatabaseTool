@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { settled, stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { settled, stored } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { pagesOf, pageWith, rangeOf } from '../src/webview/lib/pages';
 import { fixRequirementIds, idRows } from '../src/core/requirementIds';

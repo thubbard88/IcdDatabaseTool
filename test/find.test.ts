@@ -8,7 +8,7 @@ import { REPLACE_LRU } from '../src/webview/lib/replaceLruSession';
 import { describe, expect, it } from 'vitest';
 import { Find, type Answers, type Desk, type Row, type Shown } from '../src/extension/find';
 import type { Place } from '../src/core/objectIndex';
-import { stored } from '../src/storage/names';
+import { stored } from '../src/core/stored/names';
 import { PREPARE_RELEASE } from '../src/webview/lib/prepareReleaseSession';
 import { rename } from '../src/core/rename';
 import { emptyProject } from '../src/core/model/empty';

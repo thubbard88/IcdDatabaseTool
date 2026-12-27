@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { designSum } from '../src/core/commits';
 import { allTargets } from '../src/core/bindings/data';
 import { addBinding, addTarget, changeTarget } from '../src/core/bindings/edit';

@@ -1,8 +1,8 @@
 import { placeOf } from '../../src/core/bindings/paths';
 import { describe, expect, it } from 'vitest';
-import { storeProblems } from '../../src/storage/storable';
-import { named } from '../../src/storage/names';
-import { keptDesign, withDesign } from '../../src/storage/records';
+import { storeProblems } from '../../src/core/stored/storable';
+import { named } from '../../src/core/stored/names';
+import { keptDesign, withDesign } from '../../src/core/stored/records';
 import { consolidate } from '../../src/core/instances/consolidate';
 import { toInstances } from '../../src/core/instances/form';
 import { makeHardware, makeInterface, setHardware } from '../../src/core/instances/fromExisting';

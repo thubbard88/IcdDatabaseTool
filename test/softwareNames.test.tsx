@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { objectIndex } from '../src/core/objectIndex';
-import { stored } from '../src/storage/names';
-import { withDesign } from '../src/storage/records';
+import { stored } from '../src/core/stored/names';
+import { withDesign } from '../src/core/stored/records';
 import { arrange, catalogueRows, DEFAULT_VIEW, whyFound } from '../src/core/signalCatalogue';
 import { nameText, placeOfName, searchNames, softwareNames } from '../src/core/softwareNames';
 import { subscriptionOf } from '../src/core/sources';

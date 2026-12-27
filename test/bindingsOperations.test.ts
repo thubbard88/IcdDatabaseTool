@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { kept, designOfStored } from '../src/storage/records';
+import { kept, designOfStored } from '../src/core/stored/records';
 import { addBinding, addTarget } from '../src/core/bindings/edit';
 import { setAside, valuesOf } from '../src/core/bindings/follow';
 import { combine, newCombination, planOf, withPairs, withPorts, withSetting } from '../src/webview/lib/combine';

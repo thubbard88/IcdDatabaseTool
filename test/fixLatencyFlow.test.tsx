@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { settled } from '../src/storage/names';
+import { settled } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { rateGuide } from '../src/webview/lib/changeRateSession';
 import { FIX_LATENCY, fixGuide } from '../src/webview/lib/fixLatencySession';

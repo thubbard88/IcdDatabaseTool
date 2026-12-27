@@ -1,4 +1,4 @@
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { enterWord, type Place, type WordDraft } from '../src/webview/lib/descriptions/entry';
 import { emptyForm, type SignalForm } from '../src/core/newSignal';
 import { toMessages } from '../src/core/instances/form';

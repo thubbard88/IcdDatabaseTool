@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { named, stored } from '../src/storage/names';
+import { named, stored } from '../src/core/stored/names';
 import { commitChanges, coupled, designAt, discardChanges, historyOf, natureOf, pendingChanges, pendingItems } from '../src/core/changes';
 import { applyChanges, changeId, diff, merge, revertChanges } from '../src/core/diff';
 import { impactOf, impactSummary } from '../src/core/impact';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
-import { designOf } from '../src/storage/migrate';
+import { designOf } from '../src/core/stored/migrate';
 import { Changes } from '../src/webview/screens/Changes';
 import { fromFiles, toFiles, byHand } from './present';
 import { openScreen } from './bar';

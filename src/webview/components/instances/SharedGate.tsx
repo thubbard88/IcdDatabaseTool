@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { designOfStored, keptToShow } from '../../../storage/records';
+import { designOfStored, keptToShow } from '../../../core/stored/records';
 import { definitionChanges, intoNewRevisions, intoWorking, inWork, labelFor, newerThan, type DefinitionChange } from '../../../core/instances/sharedChange';
 import { reachOf } from '../../../core/instances/preview';
 import { deviceName } from '../../../core/instances/values';

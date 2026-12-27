@@ -1,4 +1,4 @@
-import { recordProblems } from '../../storage/validate';
+import { recordProblems } from '../stored/validate';
 import { builtInProtocols } from '../../model/protocols';
 import type { BusType, DeviceType, Project, Signal } from '../model/types';
 import { subsystemId } from '../editMessage';

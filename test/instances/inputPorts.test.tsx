@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { designOfStored, kept } from '../../src/storage/records';
+import { designOfStored, kept } from '../../src/core/stored/records';
 import { Installation } from '../../src/webview/components/instances/Installation';
 import { runChecks } from '../../src/core/checks';
 import { barred, connectionsOf, joinsFor, pathsTo } from '../../src/core/connections';

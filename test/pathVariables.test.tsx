@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { recordsBehind } from '../src/storage/records';
+import { named, stored } from '../src/core/stored/names';
+import { recordsBehind } from '../src/core/stored/records';
 import { baselineProject, candidateOf, GENERATOR, release } from '../src/core/baselines';
 import { commitChanges, pendingChanges } from '../src/core/changes';
 import { changeId } from '../src/core/diff';

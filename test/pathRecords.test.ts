@@ -6,12 +6,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { KeptEdits } from '../src/extension/keptEdits';
 import { prepareSave } from '../src/extension/prepareSave';
 import { checksum, keyOf } from '../src/model/keys';
-import { designOf } from '../src/storage/migrate';
-import { named, stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { named, stored } from '../src/core/stored/names';
 import { NEW_VARIABLES, setUpTables } from '../src/storage/postgresRepository';
 import { SCHEMA } from '../src/storage/postgresTables';
 import { EMPTY } from '../src/storage/repository';
-import { keptDesign } from '../src/storage/records';
+import { keptDesign } from '../src/core/stored/records';
 import { approvalStates } from '../src/core/approvals';
 import { exportProblem } from '../src/core/baselines';
 import { commitChanges, discardChanges, pendingChanges, pendingItems, withWords } from '../src/core/changes';

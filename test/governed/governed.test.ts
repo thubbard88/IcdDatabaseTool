@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { RECORD_PARTS } from '../../src/storage/acts';
-import { FORM } from '../../src/storage/names';
+import { RECORD_PARTS } from '../../src/core/stored/acts';
+import { FORM } from '../../src/core/stored/names';
 import { PROTECTION_FORMAT, protectionScript } from '../../src/storage/postgresProtection';
 import { setUpTables } from '../../src/storage/postgresRepository';
 import { canonical, checksum, sha256 } from '../../src/core/sha256';

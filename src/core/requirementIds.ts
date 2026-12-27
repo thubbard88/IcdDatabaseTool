@@ -1,6 +1,6 @@
-import { designRead, keptDesign } from '../storage/records';
-import { codesToTellApart } from '../storage/requirementCodes';
-import { namedDesign, stored } from '../storage/names';
+import { designRead, keptDesign } from './stored/records';
+import { codesToTellApart } from './stored/requirementCodes';
+import { namedDesign, stored } from './stored/names';
 import type { Design, Project } from './model/types';
 import { baselineDesign } from './baselines';
 import { designAt } from './changes';

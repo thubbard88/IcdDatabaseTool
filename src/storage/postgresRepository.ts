@@ -1,12 +1,12 @@
 import type { Answer, GovernedAct, Question } from '../core/model/governed';
 import type { InstanceDesign } from '../model/instances';
-import type { StoredProject } from './storedProject';
+import type { StoredProject } from '../core/stored/storedProject';
 import { tidied } from '../model/integration';
 import { checkFormat } from './jsonFiles';
-import { named } from './names';
+import { named } from '../core/stored/names';
 import { holdsDiscretes, holdsPaths } from './newerForms';
-import { opened } from './records';
-import { deepText, LIMITS, RECORD_PARTS, said, tell, tooDeep, tooLong, workingCopy } from './acts';
+import { opened } from '../core/stored/records';
+import { deepText, LIMITS, RECORD_PARTS, said, tell, tooDeep, tooLong, workingCopy } from '../core/stored/acts';
 import { ActRefused, answerTo, asGoverned, carryOut, editsIn, governedOf, isGoverned, NO_RIGHT, numbersOf, perform, standingOf, type Standing } from './postgresGoverned';
 import { apartMarks, designPart, fromIntegrationRows, holdsIntegration, integrationChanges, toIntegrationRows, type IntegrationRow } from './postgresIntegration';
 import { fromRows, partChanges, plain, revisionOf, rowChanges, toParts, toRows, unknownIn, unstorable, type Content, type Part, type Row, type Rows } from './postgresRows';

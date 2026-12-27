@@ -12,7 +12,7 @@ import { sampleProject } from '../src/webview/model/sample';
 import { Changes } from '../src/webview/screens/Changes';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project } from '../src/core/model/types';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { checksum } from '../src/model/keys';
 import { jsonRepository } from './present';
 

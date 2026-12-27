@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
-import { designOfStored, kept } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { FLIGHT } from '../src/core/bindings/resolve/bind';
 import { pathsOfLru } from '../src/core/bindings/paths';
 import { editRecords, projectWith } from '../src/core/editRecords';

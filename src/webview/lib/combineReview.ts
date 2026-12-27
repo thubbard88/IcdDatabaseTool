@@ -1,4 +1,4 @@
-import { designOfStored, keptToShow } from '../../storage/records';
+import { designOfStored, keptToShow } from '../../core/stored/records';
 import { editRecords } from '../../core/editRecords';
 import type { Project } from '../../core/model/types';
 import { codegenBuses } from '../../core/codegen';

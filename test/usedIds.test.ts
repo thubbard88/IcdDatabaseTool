@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
+import { named, stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
 import { applyAssignment, emptyRealization, proposeAssignment } from '../src/core/autoAssign';
 import { addBus, removeBus } from '../src/core/busEdit';
 import { commitChanges, discardChanges, pendingChanges } from '../src/core/changes';

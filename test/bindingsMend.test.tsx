@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
-import { withDesign } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { withDesign } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { RecorderNames } from '../src/webview/components/bindings/RecorderNames';
 import { valueOf } from '../src/core/bindings/bound';

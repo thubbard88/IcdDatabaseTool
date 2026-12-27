@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOfStored, kept, keptDesign } from '../src/storage/records';
+import { designOfStored, kept, keptDesign } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { planBetween } from '../src/core/between/plan';
 import { runChecks } from '../src/core/checks';

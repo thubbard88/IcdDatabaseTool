@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { keptDesign } from '../../../storage/records';
+import { keptDesign } from '../../../core/stored/records';
 import { busLoad } from '../../../core/busLoad';
 import type { Problem } from '../../lib/guided/steps';
 import { fieldsOfEncoding } from '../../../core/instances/definitionFields';

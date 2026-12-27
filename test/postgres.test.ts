@@ -15,8 +15,8 @@ import { ConflictError, EMPTY, UnreachableError } from '../src/storage/repositor
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 import { hasReal, real, servers, type Server } from './postgresServer';
-import { named, stored } from '../src/storage/names';
-import { keptDesign, received, withDesign } from '../src/storage/records';
+import { named, stored } from '../src/core/stored/names';
+import { keptDesign, received, withDesign } from '../src/core/stored/records';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { checked, jsonRepository, postgresRepository, toFiles } from './present';
 

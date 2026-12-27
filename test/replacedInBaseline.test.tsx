@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY, type ProjectRepository } from '../src/storage/repository';
 import { setUpTables } from '../src/storage/postgresRepository';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { openedPaths } from '../src/core/bindings/fixPaths';
 import { setAside } from '../src/core/bindings/follow';
 import { endpointToCsv, readCsv } from '../src/core/bindings/csv';

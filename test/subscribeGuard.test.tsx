@@ -14,7 +14,7 @@ import { useInstances } from '../src/webview/model/instances';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project, Signal } from '../src/core/model/types';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { fromFiles, toFiles } from './present';
 import { M, NUMBER, sent } from './sentFixture';
 

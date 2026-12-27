@@ -2,7 +2,7 @@
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { bindingEffect, changedNames, variablesAside } from '../src/core/bindings/follow';
 import { pathsOfLru } from '../src/core/bindings/paths';

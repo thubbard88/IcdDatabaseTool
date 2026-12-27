@@ -1,14 +1,14 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOf } from '../src/storage/migrate';
+import { designOf } from '../src/core/stored/migrate';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { commitChanges, pendingChanges } from '../src/core/changes';
 import { historyProblems, identityOf } from '../src/core/commits';
 import { changeId } from '../src/core/diff';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
-import { stored as inStoredForm } from '../src/storage/names';
-import { received } from '../src/storage/records';
+import { stored as inStoredForm } from '../src/core/stored/names';
+import { received } from '../src/core/stored/records';
 
 /** Two people commit; the second one sees it happen on screen. */
 

@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { keptToShow } from '../src/storage/records';
+import { named, stored } from '../src/core/stored/names';
+import { keptToShow } from '../src/core/stored/records';
 import { pathsOfValue } from '../src/core/bindings/paths';
 import { markChanges } from '../src/core/people';
 import { endVisit } from '../src/webview/lib/intros';

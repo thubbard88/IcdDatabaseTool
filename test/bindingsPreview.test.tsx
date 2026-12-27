@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { recordsBehind } from '../src/storage/records';
+import { recordsBehind } from '../src/core/stored/records';
 import { ConnectionPreview } from '../src/webview/components/bindings/ConnectionPreview';
 import { resolve } from '../src/core/bindings/resolve';
 import { pathRows } from '../src/core/bindings/rows';

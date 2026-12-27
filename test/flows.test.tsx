@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { editRecords } from '../src/core/editRecords';
 import { edit } from '../src/core/instances/edit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
-import { kept, opened } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { kept, opened } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { boundsWith, flowLines, flowsOf, isOpen, whyOpen } from '../src/core/flows';
 import { navigate } from '../src/webview/lib/router';

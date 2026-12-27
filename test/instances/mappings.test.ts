@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withDesign } from '../../src/storage/records';
+import { withDesign } from '../../src/core/stored/records';
 import { existingMessage, newDraft, reviewOf } from '../../src/webview/lib/addSignalReview';
 import { coverage, deviceMessages } from '../../src/core/coverage';
 import { endToEnd } from '../../src/core/endToEnd';

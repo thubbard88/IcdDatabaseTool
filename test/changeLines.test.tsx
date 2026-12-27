@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
 import { ComparedItems } from '../src/webview/components/ComparedItems';
 import { EditsPanel } from '../src/webview/components/guided/ReviewParts';
 import { clashWords, linesOf, namesFrom } from '../src/core/changeLines';

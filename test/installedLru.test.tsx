@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { designOfStored, keptToShow } from '../src/storage/records';
-import { named } from '../src/storage/names';
+import { designOfStored, keptToShow } from '../src/core/stored/records';
+import { named } from '../src/core/stored/names';
 import type { InstanceDesign } from '../src/core/instances/types';
 import { messageOf } from '../src/core/instances/values';
 import { sampleProject } from '../src/webview/model/sample';

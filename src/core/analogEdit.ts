@@ -1,4 +1,4 @@
-import { settled } from '../storage/names';
+import { settled } from './stored/names';
 import type { AnalogChannel, AnalogEnd, AnalogReceiverEnd, AnalogSourceEnd, Bus, Project, Realization, Signal } from './model/types';
 import { endKind, unitOf } from './analog';
 import { channelsOf } from './analogPolicy';

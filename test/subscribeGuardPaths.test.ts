@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keptDesign } from '../src/storage/records';
+import { keptDesign } from '../src/core/stored/records';
 import { applyMessage, newMessage, reviewMessage, withPlans } from '../src/webview/lib/addMessage';
 import { planBetween } from '../src/core/between/plan';
 import { newCombination, withPairs, withPorts, withSetting } from '../src/webview/lib/combine';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withDesign } from '../../src/storage/records';
+import { withDesign } from '../../src/core/stored/records';
 import { toInstances } from '../../src/core/instances/form';
 import { install, removeDevice, renameDevice, transmit, wire } from '../../src/core/instances/installations';
 import { reviseFrom, editInterface } from '../../src/core/instances/revisions';

@@ -1,4 +1,4 @@
-import type { AnyDesign } from '../storage/records';
+import type { AnyDesign } from './stored/records';
 import type { Project } from './model/types';
 import { analogPaths, type AnalogPath } from './analogDelay';
 import { eachNamed } from './changeLines';

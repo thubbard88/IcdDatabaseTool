@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { copyProject } from '../src/storage/copyProject';
-import { stored } from '../src/storage/names';
+import { stored } from '../src/core/stored/names';
 import { connect } from '../src/storage/postgresDriver';
 import { setUpTables } from '../src/storage/postgresRepository';
 import { EMPTY } from '../src/storage/repository';

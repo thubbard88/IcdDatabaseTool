@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { designOfStored, kept, withDesign } from '../src/storage/records';
+import { designOfStored, kept, withDesign } from '../src/core/stored/records';
 import { sentBy } from '../src/core/descriptions/packings';
 import { progressOf } from '../src/core/descriptions/progress';
 import { currentRoute, navigate } from '../src/webview/lib/router';

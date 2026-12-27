@@ -7,7 +7,7 @@ import { copySample, earlierCopy, SAMPLE } from '../src/extension/sample';
 import { checked } from '../src/storage/checked';
 import { inMemory } from '../src/storage/inMemory';
 import { JsonRepository } from '../src/storage/jsonRepository';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { runChecks } from '../src/core/checks';
 import { HELP_PAGES, pageOf } from '../src/webview/lib/help';
 import { SCREENS } from '../src/webview/lib/screens';

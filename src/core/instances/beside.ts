@@ -1,6 +1,6 @@
 import { nextLabel } from './labels';
 import { revisionSum, type AnyRevision } from './edit';
-import { recordProblems } from '../../storage/validate';
+import { recordProblems } from '../stored/validate';
 import { instanceFindings } from './findings';
 import { usesInstances } from './shown';
 import { canonical } from '../sha256';

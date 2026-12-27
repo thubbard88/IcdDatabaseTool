@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { designOfStored, kept } from '../src/storage/records';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { projectWith } from '../src/core/editRecords';
 import { enterFrame } from '../src/webview/lib/descriptions/frameEntry';
 import { pastedRows, readPaste, split } from '../src/webview/lib/descriptions/table/paste';

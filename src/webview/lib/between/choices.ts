@@ -3,7 +3,7 @@ import type { DefinitionRevision, InstanceDesign, InstalledDevice, InterfaceInpu
 import { definitionRevision, deviceName, deviceOf, inputIsTaken, interfaceRevision } from '../../../core/instances/values';
 import { expectedText } from '../../../core/expected/carriers';
 import { acceptsDefinition } from '../../../core/expected/source';
-import { keptDesign } from '../../../storage/records';
+import { keptDesign } from '../../../core/stored/records';
 import { sentUnder, strapOf } from '../../../core/expected/strapped';
 import { usesInstances } from '../../../core/instances/shown';
 import { carriesFrames, packingStyle } from '../../../core/protocols';

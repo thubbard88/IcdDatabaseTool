@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { descriptionsOf, findDescription, sharing } from '../src/core/descriptions/list';
 import { sentBy } from '../src/core/descriptions/packings';
 import type { InstanceDesign } from '../src/core/instances/types';

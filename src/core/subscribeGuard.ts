@@ -1,4 +1,4 @@
-import { keptDesign, recordsBehind } from '../storage/records';
+import { keptDesign, recordsBehind } from './stored/records';
 import type { Device, Project } from './model/types';
 import { carried } from './bindings/follow';
 import { publish, unsubscribe, type RoleCellId } from './designEdits';

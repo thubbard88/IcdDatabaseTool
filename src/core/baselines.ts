@@ -1,7 +1,7 @@
 import { version } from '../../package.json';
-import { FORM, stored as inStoredForm } from '../storage/names';
-import { idSnapshot } from '../storage/oldNames';
-import { keptToShow, namedSnapshot, readDesign, sumsBefore } from '../storage/records';
+import { FORM, stored as inStoredForm } from './stored/names';
+import { idSnapshot } from './stored/oldNames';
+import { keptToShow, namedSnapshot, readDesign, sumsBefore } from './stored/records';
 import { isEmptyDesign } from './model/empty';
 import type { Baseline, Design, Project } from './model/types';
 import type { InstanceDesign } from './instances/types';

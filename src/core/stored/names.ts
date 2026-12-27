@@ -1,4 +1,4 @@
-import type { Bus, Connector, Design, Device, Project, Realization } from '../model/types';
+import type { Bus, Connector, Design, Device, Project, Realization } from '../../model/types';
 import { convertOld } from './oldNames';
 import { freeCode } from './requirementCodes';
 

@@ -1,5 +1,5 @@
 import { compareDesigns, kindLabel } from '../core/changes';
-import { keptToShow } from '../storage/records';
+import { keptToShow } from '../core/stored/records';
 import { diff } from '../core/diff';
 import { plural } from '../core/routing';
 import { countedWords, unsavedIntegration } from '../core/bindings/words';

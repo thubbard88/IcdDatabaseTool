@@ -1,4 +1,4 @@
-import { snapshotRead } from '../storage/records';
+import { snapshotRead } from './stored/records';
 import type { Message, Project, Realization, SoftwareMapping } from './model/types';
 import { nameAdvice } from './codeNames';
 import { addDefinition, editDefinition, editEncoding, editTransmission, removeMessage } from './designEdits';

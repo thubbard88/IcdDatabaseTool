@@ -1,5 +1,5 @@
-import type { AnyDesign } from '../storage/records';
-import { readDesign } from '../storage/records';
+import type { AnyDesign } from './stored/records';
+import { readDesign } from './stored/records';
 import { collectionOf, kindLabel, showValue, type ChangedItem, type ChangedRow, type Collection } from './changes';
 import { keyOf } from './diff';
 import { frameName } from './pathWords';

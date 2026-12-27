@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
+import { named, stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
 import { Shell } from '../src/webview/App';
 import { addAnalogLink, addChannel, removeAnalogLink, removeChannel } from '../src/core/analogEdit';
 import { emptyRealization, openBuses, proposeAssignment } from '../src/core/autoAssign';

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { FileSet } from '../src/storage/jsonFiles';
-import { named, stored } from '../src/storage/names';
+import { named, stored } from '../src/core/stored/names';
 import { commitChanges, pendingChanges } from '../src/core/changes';
 import { removeMessage, stopTransmitting } from '../src/core/designEdits';
 import { changeId } from '../src/core/diff';

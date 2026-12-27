@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readPlan, readTable, runPlan, type Row } from '../examples/simulation/plan.mjs';
-import { recordsBehind } from '../src/storage/records';
+import { recordsBehind } from '../src/core/stored/records';
 import { connectionPlan } from '../src/core/bindings/plan/build';
 import { simulationFiles } from '../src/core/simulation/files';
 import type { Configuration, Project, SignalBinding } from '../src/core/model/types';

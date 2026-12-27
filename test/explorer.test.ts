@@ -4,7 +4,7 @@ import { countText, indexFindings, recordsOf } from '../src/extension/explorerFi
 import { EMPTY, RECENT, clearRecent, memoryKey, pin, readMemory, touch, unpin } from '../src/extension/explorerMemory';
 import { sidebarTree, type Node } from '../src/extension/sidebarTree';
 import { runChecks } from '../src/core/checks';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
 

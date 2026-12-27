@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { indexFindings } from '../../src/extension/explorerFindings';
-import { withDesign } from '../../src/storage/records';
+import { withDesign } from '../../src/core/stored/records';
 import { runChecks } from '../../src/core/checks';
 import { requiredDeliveries } from '../../src/core/deliveries';
 import { acceptWarning, sortFindings } from '../../src/core/dispositions';

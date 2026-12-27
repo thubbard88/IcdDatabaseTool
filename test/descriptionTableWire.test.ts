@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { designOfStored, kept } from '../src/storage/records';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { DEFAULT_CODEC } from '../src/core/codec/cCodec';
 import { decodeModel, encodeModel, type Values } from '../src/core/codec/vectors';
 import { wireFrames } from '../src/core/codec/wireFrames';

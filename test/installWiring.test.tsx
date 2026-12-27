@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
-import { designOfStored, kept, withDesign } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { designOfStored, kept, withDesign } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { Readers } from '../src/webview/components/installLru/TrafficStep';
 import { busGuide } from '../src/webview/lib/addBusSession';

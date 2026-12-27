@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { designOfStored, keptToShow } from '../src/storage/records';
+import { designOfStored, keptToShow } from '../src/core/stored/records';
 import type { WordDraft } from '../src/webview/lib/descriptions/entry';
 import type { FrameDraft } from '../src/webview/lib/descriptions/frameEntry';
 import { draftOf, repack, type Packed } from '../src/webview/lib/descriptions/repack';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../../src/storage/names';
-import { keptDesign, withDesign } from '../../src/storage/records';
+import { named } from '../../src/core/stored/names';
+import { keptDesign, withDesign } from '../../src/core/stored/records';
 import { generateHeader } from '../../src/core/codegen';
 import { simulinkFiles } from '../../src/core/simulink/files';
 import { sampleProject } from '../../src/webview/model/sample';

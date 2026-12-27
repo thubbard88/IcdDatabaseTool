@@ -1,4 +1,4 @@
-import { recordsBehind } from '../../storage/records';
+import { recordsBehind } from '../stored/records';
 import type { Device, Project } from '../model/types';
 import { allTargets } from '../bindings/data';
 import { bindingsInUse, setAside, variablesAside } from '../bindings/follow';

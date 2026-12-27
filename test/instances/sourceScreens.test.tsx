@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { withDesign } from '../../src/storage/records';
+import { withDesign } from '../../src/core/stored/records';
 import { SignalInspector } from '../../src/webview/components/inspector/SignalInspector';
 import { coverage } from '../../src/core/coverage';
 import { deviceRows } from '../../src/webview/lib/deviceCatalogue';

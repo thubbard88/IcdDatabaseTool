@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { inOrder } from '../src/storage/order';
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
+import { inOrder } from '../src/core/stored/order';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
 import { commitChanges, designAt, pendingChanges } from '../src/core/changes';
 import { historyProblems, identityOf } from '../src/core/commits';
 import { changeId } from '../src/core/diff';

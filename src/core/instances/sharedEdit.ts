@@ -1,4 +1,4 @@
-import { named } from '../../storage/names';
+import { named } from '../stored/names';
 import { emptyProject } from '../model/empty';
 import type { Bus, Frame, Project } from '../model/types';
 import { busLoad } from '../busLoad';

@@ -4,7 +4,7 @@ import { editRecords } from '../src/core/editRecords';
 import { asBus, availability } from '../src/core/eligibility';
 import { compareOnWire, differsText } from '../src/core/expected/compare';
 import { acceptsDefinition, verdictOn } from '../src/core/expected/source';
-import { designOfStored, kept } from '../src/storage/records';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { edit } from '../src/core/instances/edit';
 import type { Frame, Project } from '../src/core/model/types';
 import { aircraft, GEAR, HEIGHT, unit, type Made } from './expectedFixture';

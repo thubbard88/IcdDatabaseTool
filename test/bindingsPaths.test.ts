@@ -3,8 +3,8 @@ import { pathByKey, pathKey, pathsOfLru, pathsOfProject, pathsOfValue, placeOf, 
 import { valuesOf } from '../src/core/bindings/resolve/values';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project, SoftwareMapping } from '../src/core/model/types';
-import { named, namedDesign, stored } from '../src/storage/names';
-import { recordsBehind } from '../src/storage/records';
+import { named, namedDesign, stored } from '../src/core/stored/names';
+import { recordsBehind } from '../src/core/stored/records';
 import { analogProject, surfaceSignal } from './analogFixture';
 import { ADL, airData, bind, CAS, FCCA, FCCB, HIL, SAT, sub } from './bindingsResolverFixture';
 

@@ -2,7 +2,7 @@ import type { Project, Signal, SignalBinding } from '../model/types';
 import { signalById } from '../lookup';
 import { signalRequirements } from '../requirements';
 import { list, plural, subscribersOf } from '../routing';
-import { recordsBehind } from '../../storage/records';
+import { recordsBehind } from '../stored/records';
 import { signalVariables } from '../discreteVariables';
 import { allTargets } from './data';
 import { asideOf, bindingsInUse } from './follow';

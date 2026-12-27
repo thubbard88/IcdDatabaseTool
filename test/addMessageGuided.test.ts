@@ -1,6 +1,6 @@
 import { devicesWith } from '../src/core/lookup';
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import {
   applyMessage, asSignalDraft, checkMessage, confirmMessage, isCarried, mappingOf, mappingText, messageStates, newMessage, problemsByStep, rebaseMessage, reviewMessage, takeBack, takeMade, withPlans, type MessageDraft,
 } from '../src/webview/lib/addMessage';

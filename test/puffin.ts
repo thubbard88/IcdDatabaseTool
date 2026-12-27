@@ -2,7 +2,7 @@ import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { editRecords } from '../src/core/editRecords';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import type { Project } from '../src/core/model/types';
 import { jsonRepository } from './present';
 

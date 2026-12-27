@@ -1,5 +1,5 @@
-import { named } from '../src/storage/names';
-import { recordsBehind } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { recordsBehind } from '../src/core/stored/records';
 import type { Integration } from '../src/core/bindings/data';
 import { subscriptionOf } from '../src/core/sources';
 import { emptyProject } from '../src/core/model/empty';

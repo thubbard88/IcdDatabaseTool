@@ -1,5 +1,5 @@
-import { named } from '../../src/storage/names';
-import { keptDesign, readDesign, withDesign } from '../../src/storage/records';
+import { named } from '../../src/core/stored/names';
+import { keptDesign, readDesign, withDesign } from '../../src/core/stored/records';
 import { setFrameFor } from '../../src/core/frameReach';
 import { release } from '../../src/core/instances/revisions';
 import type { InstanceDesign, Setting } from '../../src/core/instances/types';

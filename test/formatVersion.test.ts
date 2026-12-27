@@ -11,7 +11,7 @@ import { commitChanges, discardChanges, groupChanges, kindLabel, pendingChanges,
 import { changeId, merge } from '../src/core/diff';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
-import { stored } from '../src/storage/names';
+import { stored } from '../src/core/stored/names';
 import { format2, readFolder, writeFolder } from './folder';
 import { jsonRepository, toFiles } from './present';
 

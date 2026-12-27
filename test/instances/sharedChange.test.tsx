@@ -1,6 +1,6 @@
 import { cleanup, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { withDesign } from '../../src/storage/records';
+import { withDesign } from '../../src/core/stored/records';
 import { useSharedChange } from '../../src/webview/components/guided/SharedChange';
 import { copy, threeAdcs } from './fixtures';
 import { projectOf } from './project';

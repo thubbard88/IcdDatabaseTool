@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keptDesign } from '../../src/storage/records';
+import { keptDesign } from '../../src/core/stored/records';
 import { busesFor, firstBus, moreBuses } from '../../src/webview/lib/between/choices';
 import { betweenEdit, packingFor, planBetween, type Between } from '../../src/core/between/plan';
 import { editRecords } from '../../src/core/editRecords';

@@ -12,7 +12,7 @@ import { whatIfFaster } from '../src/core/timingWhatIf';
 import { sampleProject } from '../src/webview/model/sample';
 import { migrateCanFd } from '../src/core/protocols/migrateCanFd';
 import type { Bus, CodeField, Frame, Layout, Port, Project, Realization, Signal } from '../src/core/model/types';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { format3 } from './folder';
 import { fromFiles, toFiles } from './present';
 

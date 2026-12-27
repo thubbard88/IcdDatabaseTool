@@ -1,5 +1,5 @@
-import { namesOf, shownValue, stored as inStoredForm } from '../storage/names';
-import { designOfStored, kept, keptDesign } from '../storage/records';
+import { namesOf, shownValue, stored as inStoredForm } from '../core/stored/names';
+import { designOfStored, kept, keptDesign } from '../core/stored/records';
 import { newlyDangling, nowhere } from '../core/instances/references';
 import { markChanges, unnamedProblem, withMarks } from '../core/people';
 import { releaseRefusal } from '../core/releaseRule';

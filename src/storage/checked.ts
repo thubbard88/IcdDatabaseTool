@@ -1,13 +1,13 @@
 import type { GovernedAct, Question } from '../core/model/governed';
 import type { Project } from '../model/types';
-import { migrate } from './migrate';
-import { TwoFormsError } from './names';
-import { inOrder } from './order';
-import { converted } from './records';
+import { migrate } from '../core/stored/migrate';
+import { TwoFormsError } from '../core/stored/names';
+import { inOrder } from '../core/stored/order';
+import { converted } from '../core/stored/records';
 import { ConflictError, type Access, type ProjectRepository, type Stored } from './repository';
-import { refusal, storeProblems } from './storable';
-import type { StoredProject } from './storedProject';
-import { describe, INSTANCE_KEYS, instanceShapeProblems, shapeProblems } from './validate';
+import { refusal, storeProblems } from '../core/stored/storable';
+import type { StoredProject } from '../core/stored/storedProject';
+import { describe, INSTANCE_KEYS, instanceShapeProblems, shapeProblems } from '../core/stored/validate';
 
 /**
  * The checks every backend goes through, on the way in and on the way out. A

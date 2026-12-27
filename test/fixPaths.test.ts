@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { named, stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { named, stored } from '../src/core/stored/names';
 import { commitChanges, pendingChanges } from '../src/core/changes';
 import { addDefinition, editDefinition, editEncoding, editTransmission, publish, stopTransmitting, subscribe, transmit, unsubscribe } from '../src/core/designEdits';
 import { changeId } from '../src/core/diff';

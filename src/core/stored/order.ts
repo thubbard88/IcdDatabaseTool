@@ -1,4 +1,4 @@
-import type { Revision } from '../model/types';
+import type { Revision } from '../../model/types';
 
 /** The order of commits, which files in a folder do not have. No Node here: the webview uses it too. */
 

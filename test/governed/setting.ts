@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import type { Project } from '../../src/model/types';
-import { FORM } from '../../src/storage/names';
+import { FORM } from '../../src/core/stored/names';
 import { connect } from '../../src/storage/postgresDriver';
 import { protectionScript } from '../../src/storage/postgresProtection';
 import { setUpTables, type Connection } from '../../src/storage/postgresRepository';

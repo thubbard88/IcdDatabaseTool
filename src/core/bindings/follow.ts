@@ -1,5 +1,5 @@
-import { devicePairs, flipped } from '../../storage/names';
-import { recordsBehind } from '../../storage/records';
+import { devicePairs, flipped } from '../stored/names';
+import { recordsBehind } from '../stored/records';
 import type { Project, Realization, SignalBinding, SoftwareMapping } from '../model/types';
 import { deviceById, signalById } from '../lookup';
 import { once } from '../once';

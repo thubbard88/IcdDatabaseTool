@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
-import { referenceProblems } from '../src/storage/validate';
+import { named, stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
+import { referenceProblems } from '../src/core/stored/validate';
 import { fieldOf, pendingItems } from '../src/core/changes';
 import { addDevice, deviceNameProblem, deviceUses, removeDevice, setDevicePower } from '../src/core/deviceEdit';
 import { emptyForm, NEW, removeDiscrete, saveDiscrete, withDevice } from '../src/core/discreteEdit';

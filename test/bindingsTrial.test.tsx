@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { restoreQuestion } from '../src/extension/keptWords';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { addBinding, addConfiguration, addTarget } from '../src/core/bindings/edit';
 import { valuesOf, variablesAside } from '../src/core/bindings/follow';

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
-import { referenceProblems } from '../src/storage/validate';
+import { named } from '../src/core/stored/names';
+import { referenceProblems } from '../src/core/stored/validate';
 import { Shell } from '../src/webview/App';
 import { addChannel } from '../src/core/analogEdit';
 import { discardChanges, pendingItems } from '../src/core/changes';

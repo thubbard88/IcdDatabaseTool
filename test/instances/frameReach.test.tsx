@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { keptDesign } from '../../src/storage/records';
+import { keptDesign } from '../../src/core/stored/records';
 import { Shell } from '../../src/webview/App';
 import { candidateOf, newRate, problemsByStep, reviewRate, type RateDraft } from '../../src/webview/lib/changeRate';
 import { CHANGE_RATE, rateGuide } from '../../src/webview/lib/changeRateSession';

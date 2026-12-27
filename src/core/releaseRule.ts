@@ -1,4 +1,4 @@
-import { keptDesign, sumsBefore } from '../storage/records';
+import { keptDesign, sumsBefore } from './stored/records';
 import type { ApprovalRecord, Baseline, Project } from './model/types';
 
 /**

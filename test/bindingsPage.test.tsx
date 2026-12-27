@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
-import { recordsBehind } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { recordsBehind } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { BindingsGrid } from '../src/webview/components/bindings/BindingsGrid';
 import { RecorderNames } from '../src/webview/components/bindings/RecorderNames';

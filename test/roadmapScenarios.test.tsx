@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
-import { settled, stored } from '../src/storage/names';
+import { settled, stored } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { rateGuide } from '../src/webview/lib/changeRateSession';
 import { runChecks } from '../src/core/checks';

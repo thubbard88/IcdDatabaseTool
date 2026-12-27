@@ -1,4 +1,4 @@
-import { calledInIds, tag } from '../../../storage/requirementCodes';
+import { calledInIds, tag } from '../../../core/stored/requirementCodes';
 import { useNamesAfterEdit } from '../bindings/BindingEffect';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { busInUse, removeBus, setBusDraft, detachDevice } from '../../../core/busEdit';

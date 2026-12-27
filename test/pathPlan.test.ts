@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readPlan, readTable, runPlan } from '../examples/simulation/plan.mjs';
 import { run as cli } from '../src/cli/run';
-import { recordsBehind } from '../src/storage/records';
+import { recordsBehind } from '../src/core/stored/records';
 import type { Integration } from '../src/core/bindings/data';
 import { LEADS } from '../src/core/bindings/findings';
 import { catalogueOf, unassignedText, readCatalogue, readChannels, resolveNames } from '../src/core/bindings/names';

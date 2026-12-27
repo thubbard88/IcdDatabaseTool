@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { withDesign } from '../../src/storage/records';
+import { withDesign } from '../../src/core/stored/records';
 import { runChecks } from '../../src/core/checks';
 import { instanceFindings } from '../../src/core/instances/findings';
 import { changeSource, subscribe, unsubscribe } from '../../src/core/instances/subscriptions';

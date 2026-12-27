@@ -1,5 +1,5 @@
-import { ChangedDirectlyError, designOfStored, kept, keptToShow, withDesign } from '../storage/records';
-import { settled } from '../storage/names';
+import { ChangedDirectlyError, designOfStored, kept, keptToShow, withDesign } from './stored/records';
+import { settled } from './stored/names';
 import type { Project } from './model/types';
 import type { Edited, InstanceDesign, NewId } from './instances/types';
 import { instanceIds, keepRemoved } from './usedIds';

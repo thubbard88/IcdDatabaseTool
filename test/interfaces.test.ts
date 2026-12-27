@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { beforeAnalog } from './analogFixture';
-import { named, settled } from '../src/storage/names';
-import { referenceProblems, shapeProblems } from '../src/storage/validate';
+import { named, settled } from '../src/core/stored/names';
+import { referenceProblems, shapeProblems } from '../src/core/stored/validate';
 import { openBuses, proposeAssignment } from '../src/core/autoAssign';
 import { releaseBlockers } from '../src/core/baselines';
 import { addBus, attachDevice } from '../src/core/busEdit';

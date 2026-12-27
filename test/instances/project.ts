@@ -1,5 +1,5 @@
-import { withDesign } from '../../src/storage/records';
-import { named } from '../../src/storage/names';
+import { withDesign } from '../../src/core/stored/records';
+import { named } from '../../src/core/stored/names';
 import { toMessages } from '../../src/core/instances/form';
 import type { InstanceDesign } from '../../src/core/instances/types';
 import type { Project } from '../../src/core/model/types';

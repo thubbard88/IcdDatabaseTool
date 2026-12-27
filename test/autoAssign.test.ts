@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { applyAssignment, emptyRealization, openBuses, proposeAssignment } from '../src/core/autoAssign';
 import { overlaps } from '../src/core/layout';
 import { setDeviceSampling } from '../src/core/sampling';

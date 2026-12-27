@@ -1,7 +1,7 @@
 import { addEndpoint } from './addEndpoint';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { wire } from '../src/core/instances/installations';
 import { useInstances } from '../src/webview/model/instances';
 import { pathRows } from '../src/core/bindings/rows';
