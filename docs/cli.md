@@ -263,9 +263,11 @@ With `--json`: `check` and `files`.
 
 `--fail-on` takes a list, separated by commas, or `none`. It only decides the exit code. The output is the same.
 
+A name that the command does not know, a misspelled rule too, ends it with exit code 2 before anything is read. The message names each such name, with the known one that is close to it. This holds for names separated by commas and for `--fail-on` given several times. The names that other options take, such as `--bus`, `--lru`, `--without` and `--option`, are refused too, with what there is.
+
 | Command | Names | Default |
 |---|---|---|
-| `validate` | `error`: an open error, or a critical path that fails. `warning`: an open warning, not one that was accepted. `unassessed`: a critical path that cannot be judged. `estimated`: one that is within its limit by estimate only. `open`: anything else that could not be assessed or is an estimate. `rule:<name>`: an open finding of one rule, such as `rule:lone-device`. A rule that does not exist is not noticed | `error,unassessed` |
+| `validate` | `error`: an open error, or a critical path that fails. `warning`: an open warning, not one that was accepted. `unassessed`: a critical path that cannot be judged. `estimated`: one that is within its limit by estimate only. `open`: anything else that could not be assessed or is an estimate. `rule:<name>`: an open finding of one rule, such as `rule:lone-device`. `--help` lists the names | `error,unassessed` |
 | `timing` | `error`, `unassessed`, `estimated` | `error,unassessed` |
 | `diff` | `change`: any difference | `none` |
 | `impact` | `update`: an LRU has to be updated. `unknown`: the effect is not known | `none` |
