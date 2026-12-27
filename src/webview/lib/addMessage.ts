@@ -77,7 +77,7 @@ function withMessage(p: Project, d: MessageDraft): Project {
 /** Whether the publisher reaches each receiver. `project` has the message in it, but no frame. */
 export function checkMessage(base: Project, d: MessageDraft): RouteCheck {
   const { project, problems } = withStaged(base, d.staged);
-  return { ...checkRoutes(withMessage(project, d), asSignalDraft(d, d.signals[0] ?? '')), staged: problems };
+  return { ...checkRoutes(withMessage(project, d), asSignalDraft(d, d.signals[0] ?? ''), base), staged: problems };
 }
 
 /** Receivers without a route that were left so on purpose. */

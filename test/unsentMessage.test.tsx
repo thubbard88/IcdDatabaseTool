@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { designOfStored, kept } from '../src/storage/records';
 import { Shell } from '../src/webview/App';
 import { runChecks } from '../src/webview/lib/checks';
-import { pendingChanges } from '../src/webview/lib/changes';
-
+import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
+import { changeId } from '../src/webview/lib/diff';
+import { takeWaiting } from '../src/webview/lib/descriptions/waiting';
 import { enterRows, fill, type TableRow } from '../src/webview/lib/descriptions/table/rows';
 import { editRecords } from '../src/webview/lib/editRecords';
 import { addInterface } from '../src/webview/lib/instances/revisions';
@@ -13,6 +14,7 @@ import { emptyProject } from '../src/webview/model/empty';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { DeviceType, Project } from '../src/webview/model/types';
 import { giver } from './instances/fixtures';
+import { fromFiles, toFiles } from './present';
 import { planCsv } from './sheetFixture';
 
 /* A supplier's sheet defines a message and does not say who sends it (#381, A1). Nothing of it is lost, and it is no error. */
@@ -58,6 +60,43 @@ it('changes nothing when the file is read again, and goes on with the message on
   expect(sent.unsent).toEqual([]);
   expect(sent.project.messages.map((m) => m.name)).toEqual(['AH3_ATTITUDE']);
   expect(designOfStored(kept(sent.project)).definitions).toHaveLength(1);
+});
+
+const ROUTED = { ...SHEETS, LRUs: 'Name,LRU type\nAHRS-1,AH-3', Routing: 'Message,LRU,Role\nAH3_ATTITUDE,AHRS-1,Publishes' };
+const definitions = (p: Project) => designOfStored(kept(p)).definitions;
+
+it('stays as it is when it is saved, opened again and committed, and the file is read once more', async () => {
+  const { project } = await planCsv(start(), SHEETS);
+  const opened = fromFiles(toFiles(project));
+  const committed = fromFiles(toFiles(commitChanges(opened, pendingChanges(opened).map(changeId), { message: 'Read', author: 'A', date: '2026-01-01T00:00:00Z' })));
+  expect(pendingChanges(committed)).toEqual([]);
+  expect(definitions(committed)).toEqual(definitions(project));
+  expect((await planCsv(committed, SHEETS)).project).toBe(committed);
+});
+
+it('is no second message where an import of before left it without a sender', async () => {
+  const { project } = await planCsv(start(), SHEETS);
+  const [r] = definitions(project)[0].revisions;
+  const old = editRecords(project, (d) => ({ design: { ...d, messages: [{ id: 'ICD-MSG-000001', definition: r.id }] }, problems: [], notes: [] })).project;
+  const again = await planCsv(old, SHEETS);
+  expect(again.conflicts).toEqual([]);
+  expect(again.project).toBe(old);
+  const sent = await planCsv(old, ROUTED);
+  expect(sent.conflicts).toEqual([]);
+  expect(sent.rows.filter((x) => x.state === 'out' && x.kind !== 'Frames')).toEqual([]);
+  expect(designOfStored(kept(sent.project)).messages).toMatchObject([{ id: 'ICD-MSG-000001', publisher: expect.any(String) }]);
+});
+
+it('is not made a second time once a description has it, and the rows say so', async () => {
+  const { project } = await planCsv(start(), SHEETS);
+  const [r] = definitions(project)[0].revisions;
+  const taken = editRecords(project, (d, newId) => takeWaiting(project, d, { type: TYPE, port: TYPE.ports[0] }, r.id, newId)!).project;
+  const again = await planCsv(taken, SHEETS);
+  expect(again.project).toBe(taken);
+  expect(again.unsent).toEqual([]);
+  const out = again.rows.filter((x) => x.state === 'out');
+  expect(out.map((x) => x.kind)).toEqual(['Messages', 'Message signals', 'Message signals', 'Frames', 'Frames']);
+  for (const x of out) expect(x.details[0].text).toContain('The description AH-3 has this message already');
 });
 
 const open = (p: Project) => {

@@ -4,10 +4,12 @@ import { carried } from './bindings/follow';
 import { publish, unsubscribe, type RoleCellId } from './designEdits';
 import { editRecords } from './editRecords';
 import { availability, type Reason } from './eligibility';
-import { isMismatch } from './expected/compare';
+import { isMismatch, type WireRow } from './expected/compare';
 import { inputsOnScreen } from './expected/shown';
+import { verdictIn } from './expected/source';
 import type { Subscription } from './instances/types';
-import { deviceById, devicesWith, messageById } from './lookup';
+import { deviceById, devicesWith, messageById, realizationsOf, signalById } from './lookup';
+import { layoutSignals } from './onWire';
 import { withBusTypes } from './protocols';
 import { list } from './routing';
 
@@ -25,19 +27,29 @@ export interface LeftOut extends RoleCellId {
   why: string;
 }
 
-/** Inputs that hold a signal of the message in something they accept, so that what is sent decides, once it is laid out. */
+/**
+ * Whether an input can still take the message, whatever is known to differ now. Signals that no frame carries yet can get
+ * a place, also in a new frame, and the frame that takes them can get another rate and length. Each revision is asked
+ * about by itself, as the nearest one now need not be the one that fits then.
+ */
 function mayFit(p: Project, messageId: string, device: string): boolean {
   const revisions = new Map(p.records?.definitions.flatMap((d) => d.revisions).map((r) => [r.id, r]));
   const d = deviceById(p, device);
+  if (!d) return false;
   const sent = messageById(p, messageId)?.signalIds ?? [];
-  return !!d && inputsOnScreen(p, d).some((i) => i.accepts.some((id) => revisions.get(id)?.signalIds.some((s) => sent.includes(s))));
+  const placed = new Set(realizationsOf(p, messageId).flatMap((r) => r.frames.flatMap((f) => [...(f.signalIds ?? []), ...layoutSignals(f.layout)])));
+  const open = new Set(sent.filter((id) => !placed.has(id)).map((id) => signalById(p, id)?.name ?? id));
+  const mends = (x: WireRow) => open.size > 0 && (x.field === 'rate' || x.field === 'length' || x.field === 'frame' || (x.field === 'signal' && open.has(x.about)));
+  const buses = new Set(d.ports.map((x) => x.bus));
+  return inputsOnScreen(p, d).some((i) => i.accepts.some((id) => revisions.get(id)?.signalIds.some((s) => sent.includes(s))
+    // What is sent on a bus that the LRU is not on does not come to it, so the frames for it are still to be made.
+    && verdictIn(p, { ...i, id: `${i.id} ${id}`, accepts: [id] }, d, messageId).paths.every((x) => !buses.has(x.bus.name) || !x.compared.rows.some((y) => isMismatch(y) && !mends(y)))));
 }
 /** Whether a reason can still go once the message has its frames. The path itself is judged by the routes. */
 function mayGo(p: Project, messageId: string, device: string, x: Reason): boolean {
   if (x.kind === 'connection') return true;
   if (x.kind === 'incomplete') return !!x.missing?.every((m) => m.layer === 'physical' || m.field === 'rate' || m.field === 'resolution');
-  if (x.kind === 'revision') return x.wire ? !x.wire.rows.some(isMismatch) : mayFit(p, messageId, device);
-  return false;
+  return x.kind === 'revision' && mayFit(p, messageId, device);
 }
 
 const said = (x: Reason) => (x.kind === 'incomplete' ? `It is not completely defined. ${x.text}` : x.text);

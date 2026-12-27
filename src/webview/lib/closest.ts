@@ -33,7 +33,11 @@ function whatDiffers(w: Wire): string {
 /** The nearest first. Only a message that has a signal of what the need accepts can be compared. `not` is the source it has now. */
 export function closestTo(p: Project, device: string, input: InterfaceInput, not?: string): Near[] {
   const me = deviceById(p, device);
+  const revisions = p.records?.definitions.flatMap((d) => d.revisions).filter((r) => input.accepts.includes(r.id)) ?? [];
+  const wanted = new Set(revisions.flatMap((r) => r.signalIds));
   const all = p.messages.flatMap((m) => {
+    // Asked first, as a large aircraft has thousands of messages and few with these signals.
+    if (!m.signalIds.some((id) => wanted.has(id))) return [];
     const senders = devicesWith(p, m.id, 'P').filter((x) => x !== me).map((x) => x.id);
     if (!senders.length || m.id === not) return [];
     const wire = wireAt(p, device, m.id, input.id);

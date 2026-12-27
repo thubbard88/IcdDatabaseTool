@@ -77,7 +77,7 @@ The layout of a frame is taken as a whole or not at all. If one of its fields ov
 
 An LRU is made a receiver only of a message that is available to it: completely defined (every signal with its type, range, resolution and rate, and with its bits in a frame that has an ID; where the signal states no resolution or rate, the scale and the rate of its frame answer that), accepted by its interface, and reaching it over ports that are wired and fit. A row of Routing that would make any other is left out, and says why. A receiver that the project has already stays.
 
-A message of which the file does not say who sends it, and that no LRU receives and no bus carries, is kept as a message definition with its signals. It is no message of an LRU yet, so Checks has no error about it. The preview lists it under **Messages that no LRU sends yet**. The description that sends it takes it: choose it under **Message it belongs to**, in **Add word**, **Add frame** or **Paste rows**.
+A message of which the file does not say who sends it, and that no LRU receives and no bus carries, is kept as a message definition with its signals. It is no message of an LRU yet, so Checks has no error about it. The preview lists it under **Messages that no LRU sends yet**. The description that sends it takes it: choose it under **Message it belongs to**, in **Add word**, **Add frame** or **Paste rows**. Once a description has it, reading the same file again leaves the rows about it out and says so, and makes no second one.
 
 An import does not move a transmission to another bus, and does not change the protocol of a bus that is there.
 
