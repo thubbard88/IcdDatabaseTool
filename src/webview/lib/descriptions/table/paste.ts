@@ -1,5 +1,5 @@
 import type { Project, Signal } from '../../../../core/model/types';
-import { csvRows } from '../../../../core/csv';
+import { csvRows, tabRows } from '../../../../core/csv';
 import { isNumeric, plainName } from '../../../../core/newSignal';
 import { conversion, sameUnit } from '../../../../core/units';
 import { SDI_MEANS, SSM_MEANS, typeOfCell, type Cells, type Col, type Doubts, type TableRow } from './rows';
@@ -54,11 +54,12 @@ function words(line: string): string[] {
 export const split = (text: string): string[][] => cut(text).rows;
 
 /** `loose`: only blanks part the cells, so that an empty one is not seen. */
-function cut(text: string): { rows: string[][]; loose: boolean } {
+export function cut(text: string): { rows: string[][]; loose: boolean } {
   const lines = text.split(/\r\n|\r|\n/).filter((x) => x.trim());
   if (!lines.length) return { rows: [], loose: false };
   const most = (test: RegExp) => lines.filter((x) => test.test(x.trim())).length > lines.length / 2;
-  if (most(/\t/)) return { rows: csvRows(lines.join('\n'), '\t').rows, loose: false };
+  // A tab at the end stands before an empty cell, so it counts too.
+  if (lines.filter((x) => x.includes('\t')).length > lines.length / 2) return { rows: tabRows(lines.join('\n')), loose: false };
   // A comma that only ever stands between digits is a decimal one.
   for (const mark of [';', ',']) if (lines.some((x) => mark === ';' || /,(?!\d)|(?<!\d),/.test(x)) && lines.every((x) => x.split(mark).length === lines[0].split(mark).length && x.includes(mark))) return { rows: csvRows(lines.join('\n'), mark).rows, loose: false };
   if (most(/ {2,}/)) return { rows: lines.map((x) => x.trim().split(/ {2,}/)), loose: true };
@@ -111,6 +112,15 @@ export interface Read {
   uneven: number[];
 }
 
+/** The lines with another number of cells than the heading, or than most, by their place. */
+export function unevenOf(rows: string[][], heading?: string[]): number[] {
+  const counts = new Map<number, number>();
+  for (const x of rows) counts.set(x.length, (counts.get(x.length) ?? 0) + 1);
+  const usual = heading?.length ?? [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
+  return rows.flatMap((x, i) => (x.length === usual ? [] : [i]));
+}
+export const UNEVEN = 'This line has more or fewer cells than the others. Mend it in the pasted text.';
+
 /** `mapped`: what a person chose for a column, by its number. */
 export function readPaste(text: string, asWords: boolean, mapped: Record<number, Kind> = {}): Read {
   const { rows: all, loose } = cut(text);
@@ -141,9 +151,7 @@ export function readPaste(text: string, asWords: boolean, mapped: Record<number,
     return guess;
   }).map((k, i) => mapped[i] ?? k);
   const columns = guessed.map((k, i) => (k === 'bits' && mapped[i] === undefined && byHeading[i] ? bitsKind(heading![i], rows.map((r) => r[i] ?? ''), guessed.filter((_, j) => j !== i)) : k));
-  const counts = all.map((x) => x.length);
-  const usual = heading?.length ?? [...counts].sort((a, b) => counts.filter((x) => x === b).length - counts.filter((x) => x === a).length)[0];
-  return { ...(heading ? { heading } : {}), columns, rows, words: asWords, uneven: loose ? rows.flatMap((x, i) => (x.length === usual ? [] : [i])) : [] };
+  return { ...(heading ? { heading } : {}), columns, rows, words: asWords, uneven: loose ? unevenOf(rows, heading) : [] };
 }
 
 /** A number with a unit behind it or none. Undefined where it could be read in two ways, such as 60,000, or not at all. */
@@ -344,7 +352,7 @@ export function pastedRows(p: Project, read: Read, rows: TableRow[], target: str
     const called = (line[read.columns.indexOf('name')] ?? '').trim();
     const s = called ? byName.get(plainName(called)) : undefined;
     const { cells, doubts, notes } = lineOf(line, read, s, from);
-    if (read.uneven.includes(n)) doubts.row = 'This line has more or fewer cells than the others. Mend it in the pasted text.';
+    if (read.uneven.includes(n)) doubts.row = UNEVEN;
     const empty = [...new Set(merged.filter((k) => !line[read.columns.indexOf(k)]?.trim()).map((k): Col => (k === 'period' ? 'rate' : k)))].filter((k) => cells[k] === undefined);
     const { name, type, unit, min, max, values, ...wire } = cells;
     const read1 = { given: s ? wire : cells, ...(Object.keys(doubts).length ? { doubts } : {}), ...(notes.length ? { note: notes.join(' ') } : {}), ...(empty.length ? { empty } : {}) };

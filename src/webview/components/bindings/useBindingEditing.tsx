@@ -5,7 +5,7 @@ import { endpointCountAt } from '../../../core/bindings/counts';
 import { columnsOf, FLIGHT_SOFTWARE, NO_PATH, SIMULATION, type Column } from '../../../core/bindings/columns';
 import { enterCell } from '../../../core/bindings/quickEntry';
 import { resolvedFor } from '../../../core/bindings/resolved';
-import { rowKeyOf, type GridRow, type PathRow } from '../../../core/bindings/rows';
+import { pathRowText, rowKeyOf, type GridRow, type PathRow } from '../../../core/bindings/rows';
 import { targetOf, waitingNames, type Waiting } from '../../../core/bindings/waiting';
 import { cameBack, Go } from '../../lib/router';
 import { list, plural } from '../../../core/routing';
@@ -14,6 +14,11 @@ import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
 import type { Message } from '../../../core/model/types';
 import { focusHere } from '../useArrival';
+import { useUnapplied } from '../Unapplied';
+import type { Plan } from '../../lib/bulk/plan';
+import { isPlain, planNames } from '../../lib/bulk/names';
+import { BulkPreview } from '../bulk/BulkPreview';
+import { Bar } from '../routing/EditBar';
 import { BindingInspector } from './BindingInspector';
 import { BindingsGrid, type At } from './BindingsGrid';
 import './bindings.css';
@@ -89,28 +94,53 @@ export function useBindingEditing({ device, rows, view }: {
   });
   const commit = (row: GridRow, column: Column, field: string, value: string) => { write({ rows: [row], column }, field, value); };
   const enter = (row: GridRow, column: Column, text: string) => enterAt({ rows: [row], column }, text);
-  /** Names that were pasted, one for each row from the chosen cell down, as one edit. An empty line leaves its cell. */
-  const pasteColumn = (into: GridRow[], column: Column, values: string[]) => {
-    const written = (p: typeof project) => {
-      let next = p;
-      let done = 0;
-      let replaced = 0;
-      const left: string[] = [];
-      into.forEach((row, i) => {
-        if (!values[i]) return;
-        const x = column.write(next, row, column.fields[0].key, values[i]);
-        if (x.refused !== undefined) return left.push(`${values[i]}: ${x.refused}`);
-        if (x.project !== next) { done += 1; replaced += Number(!!column.read(next, row, column.fields[0].key)); }
-        next = x.project;
-      });
-      return { next, done, replaced, left };
-    };
-    const { done, replaced, left } = written(project);
-    const over = values.slice(into.length).filter(Boolean).length;
-    if (done) update((p) => written(p).next);
-    setRefused(left.length || over ? { row: into[0].key, text: [left.length ? `${plural(left.length, 'name')} not taken. ${left[0]}` : '', over ? `${plural(over, 'pasted name')} without a row.` : ''].filter(Boolean).join(' ') } : undefined);
-    setStatus(done ? `Pasted ${plural(done, 'name')}${replaced ? `, ${replaced} in place of another` : ''}. Undo takes ${done === 1 ? 'it' : 'them all'} back.` : '');
+  /** Cells that were pasted and wait for a look at what they would change. `hidden`: rows between them that a filter hides. */
+  const [pasting, setPasting] = useState<{ rows: string[]; columns: string[]; cells: string[][]; hidden: number; out: string[] }>();
+  const planOf = (x: NonNullable<typeof pasting>) => {
+    const byKey = new Map(rows.map((r) => [r.key, r]));
+    // A row that was left out keeps its place, so that the others stay beside theirs.
+    const cells = x.cells.map((line, i) => (x.out.includes(x.rows[i]) ? [] : line));
+    const plan = planNames(project, x.rows.map((k) => byKey.get(k)), x.columns.map((k) => all.find((c) => c.key === k)), cells, pathRowText);
+    return { ...plan, notes: [...plan.notes, ...(x.hidden ? [`Only the rows that are listed are filled. ${x.hidden === 1 ? '1 row between them that the filters hide is' : `${x.hidden} rows between them that the filters hide are`} left out.`] : []), ...(x.out.length ? [`${plural(x.out.length, 'row')} left out.`] : [])] };
+  };
+  const pasted = useMemo(() => pasting && planOf(pasting), [pasting, project, rows, all]);
+  /** Only what was shown, or what needs no look, is written. */
+  const writePaste = (plan: Plan): boolean => {
+    const names = plan.rows.filter((r) => !r.readOnly).flatMap((r) => r.cells).filter((c) => c.after !== c.before);
+    const replaced = names.filter((c) => c.before).length;
+    let shown = false;
+    if (!names.length || update((p) => { shown = p === project; return shown ? plan.project : p; }) === false || !shown) return false;
+    // Like a name that was typed: its row stays listed, and with it the cell that has the keyboard.
+    setKept(plan.rows[0].key);
+    setStatus(`Pasted ${plural(names.length, 'name')}${replaced ? `, ${replaced} in place of another` : ''}. Undo takes ${names.length === 1 ? 'it' : 'them all'} back.`);
+    return true;
+  };
+  /** `into`: the listed rows from the cell on. `arranged`: every row in the same order, also those that a filter hides. */
+  const pasteCells = (into: GridRow[], of: Column[], cells: string[][], arranged: GridRow[]) => {
+    setRefused(undefined);
+    setStatus('');
     setBound('');
+    const filled = into.slice(0, cells.length);
+    const at = new Map(arranged.map((r, i) => [r.key, i]));
+    const hidden = filled.length ? at.get(filled.at(-1)!.key)! - at.get(filled[0].key)! + 1 - filled.length : 0;
+    // The rows that are filled, and not all below them: more can be listed by the time it is written.
+    const x = { rows: filled.map((r) => r.key), columns: of.map((c) => c.key), cells, hidden, out: [] };
+    const plan = planOf(x);
+    // Names for empty cells were always written as soon as they were pasted. There is nothing in them to look at first.
+    const plain = isPlain(plan, cells, hidden);
+    if (plain && plan.rows.every((r) => r.cells.every((c) => c.before === c.after))) return setStatus('Nothing was changed. The cells have these names already.');
+    if (plain && writePaste(plan)) return;
+    setPasting(x);
+  };
+  const endPaste = () => {
+    const at = pasting && { row: pasting.rows[0], col: pasting.columns[0] };
+    setPasting(undefined);
+    requestAnimationFrame(() => { const el = at && cellNode(at); (el ?? statusAt.current)?.focus(); });
+  };
+  useUnapplied('paste', 'Pasted names', !!pasting, () => setPasting(undefined));
+  const applyPaste = () => {
+    if (!pasting || !pasted) return;
+    if (writePaste(pasted)) endPaste();
   };
   const noPath = (row: PathRow) => setRefused({ row: row.key, text: NO_PATH, message: row.messages[0].id });
   const refusalOf = (row: GridRow, column: Column, field: string, value: string) => column.write(project, row, field, value).refused;
@@ -149,7 +179,7 @@ export function useBindingEditing({ device, rows, view }: {
   };
 
   const counted: Waiting[] = waiting.filter((x) => x.lru === device);
-  const grid = (listed: GridRow[], { grouped, onProperties }: { grouped: boolean; onProperties?: () => void }) => (
+  const grid = (listed: GridRow[], { grouped, arranged, onProperties }: { grouped: boolean; /** With those that a filter hides, in the order of the list. */ arranged: GridRow[]; onProperties?: () => void }) => (
     <BindingsGrid
       device={device} rows={listed} grouped={grouped} columns={columns} cellOf={cellOf} marks={columnMarks(configuration, lru?.uid ?? device)}
       openCount={(c) => ({
@@ -162,7 +192,7 @@ export function useBindingEditing({ device, rows, view }: {
       read={(r, c, f) => c.read(project, r, f)}
       chosen={chosen} onChoose={setChosen}
       onCommit={enter}
-      onPasteColumn={pasteColumn}
+      onPasteCells={(into, of, cells) => pasteCells(into, of, cells, arranged)}
       refusalOf={(r, c, v) => enterCell(project, all, r, c, v).refused}
       onProperties={onProperties}
     />
@@ -170,6 +200,9 @@ export function useBindingEditing({ device, rows, view }: {
   /** What the last entry did, or why it was not taken, below the grid. */
   const said = (listed: GridRow[]): ReactNode => (
     <>
+      {pasted && <Bar label="Paste names" onEscape={endPaste}>
+        <BulkPreview project={project} plan={pasted} what="row" act="Paste into" onLeaveOut={(keys) => setPasting((x) => x && { ...x, out: [...x.out, ...keys] })} onApply={applyPaste} onCancel={endPaste} />
+      </Bar>}
       {bound && <p className="bd-bound" role="status">{bound}</p>}
       {refused && listed.some((r) => r.key === refused.row) && (
         <p className="bd-bound bd-no" role="alert">{refused.text} {refused.message !== undefined && <Go to="routing" param={refused.message}>Make a path on Routing</Go>}</p>

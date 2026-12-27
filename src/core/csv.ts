@@ -36,6 +36,22 @@ export function toCsv(rows: Cell[][], { end = '\r\n', quoteAll = false }: CsvSty
   return rows.map((r) => r.map(cell).join(',') + end).join('');
 }
 
+/**
+ * Rows as a spreadsheet copies them, with a tab between two cells. It puts quotation marks around a cell only for a tab, a
+ * new line or a mark in it. Any other mark is a part of the text, as in 5" pipe, and joins no lines.
+ */
+export function tabRows(text: string): string[][] {
+  const rows: string[][] = [[]];
+  const cell = /(?:"((?:[^"]|"")*)"(?=[\t\n]|$)|([^\t\n]*))([\t\n]|$)/y;
+  for (let more = true; more;) {
+    const [, whole, plain, end] = cell.exec(text)!;
+    rows[rows.length - 1].push(unguard(whole === undefined ? plain.trim() : whole.replace(/""/g, '"')));
+    if (end === '\n') rows.push([]);
+    more = end !== '';
+  }
+  return rows;
+}
+
 /** Reads CSV into names as they were typed. Blanks round a cell are dropped unless they are inside its quotes. */
 export const parseCsv = (text: string): string[][] => csvRows(text).rows.filter((r) => r.some((v) => v.trim() !== ''));
 

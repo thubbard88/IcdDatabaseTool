@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { beyond, block } from '../../../lib/bulk/names';
 import './table.css';
 
 /**
  * One table in which many records are typed at once: a row for each, a box in each cell. Arrows, Enter and Tab move as in
- * a spreadsheet. A block of cells is taken with Shift, and filled from its first row.
+ * a spreadsheet. A block of cells is taken with Shift, and filled from its first row. One that was copied from a
+ * spreadsheet is pasted from a cell on to the right and down.
  */
 
 export interface GridColumn<K extends string> {
@@ -23,6 +25,8 @@ export interface GridCell {
   /** In place of a box, where there is nothing to enter. */
   text?: string;
   problem?: string;
+  /** What it was before it was typed over. */
+  was?: string;
 }
 export interface GridRow {
   key: string;
@@ -89,6 +93,33 @@ export function Grid<K extends string>({ label, first, columns, rows, cell, onCh
     onChange(edits);
   };
 
+  /** What the last paste did not take. */
+  const [left, setLeft] = useState<string[]>([]);
+  const onPaste = (e: ClipboardEvent<Box>, r: number, c: number) => {
+    const text = e.clipboardData.getData('text');
+    // A text of several lines is one value where a box takes such a text.
+    if (!text.includes('\t') && (columns[c].wrap || !/[\r\n]./.test(text))) return setLeft([]);
+    e.preventDefault();
+    const cells = block(text);
+    const edits: GridEdit<K>[] = [];
+    let closed = 0;
+    let unknown = 0;
+    cells.slice(0, rows.length - r).forEach((line, y) => line.slice(0, columns.length - c).forEach((value, x) => {
+      if (!value) return;
+      const [row, col] = [rows[r + y], columns[c + x]];
+      if (cell(row, col.key).text !== undefined) { closed += 1; return; }
+      const option = col.options?.find(([v, said]) => [v, said].some((o) => o.toLowerCase() === value.toLowerCase()))?.[0];
+      if (col.options && option === undefined) { unknown += 1; return; }
+      edits.push({ row: row.key, col: col.key, value: option ?? value });
+    }));
+    onChange(edits);
+    setLeft([
+      ...beyond(cells, rows.length - r, columns.length - c),
+      ...(closed ? [`${closed === 1 ? '1 pasted value is' : `${closed} pasted values are`} for a cell that takes none.`] : []),
+      ...(unknown ? [`${unknown === 1 ? '1 pasted value is' : `${unknown} pasted values are`} none of the choices.`] : []),
+    ]);
+  };
+
   const onKeyDown = (e: KeyboardEvent<Box>, r: number, c: number) => {
     if (e.altKey || e.nativeEvent.isComposing) return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); return fill(); }
@@ -130,6 +161,7 @@ export function Grid<K extends string>({ label, first, columns, rows, cell, onCh
                   const about = {
                     'data-at': `${r} ${c}`, 'aria-label': `${col.label} of ${row.name}`, 'aria-invalid': !!x.problem, title: x.problem, value: x.value,
                     onKeyDown: (e: KeyboardEvent<Box>) => onKeyDown(e, r, c),
+                    onPaste: (e: ClipboardEvent<Box>) => onPaste(e, r, c),
                     onFocus: () => { setFrom({ r, c }); setTo({ r, c }); },
                     onMouseDown: (e: { shiftKey: boolean; preventDefault: () => void }) => { if (e.shiftKey && from) { e.preventDefault(); setTo({ r, c }); } },
                   };
@@ -149,6 +181,7 @@ export function Grid<K extends string>({ label, first, columns, rows, cell, onCh
                           onChange={(e) => { onChange([{ row: row.key, col: col.key, value: e.target.value }]); if (done?.(col.key, e.target.value, x.value)) go(r, c, 1, 0); }}
                         />
                       )}
+                      {x.was !== undefined && <div className="muted tbl-why">was {x.was}</div>}
                       {x.problem && <div className="error tbl-why" role="alert">{x.problem}</div>}
                     </td>
                   );
@@ -158,10 +191,11 @@ export function Grid<K extends string>({ label, first, columns, rows, cell, onCh
           </tbody>
         </table>
       </div>
+      {left.length > 0 && <p className="warn" role="status">{left.join(' ')}</p>}
       {rows.length > 1 && (
         <div className="row">
           <button type="button" className="btn" disabled={!down} title="Copies the first selected row into the other selected rows" onClick={fill}>Fill down</button>
-          <span className="muted tbl-keys">Select rows with Shift+↓, then Ctrl+D</span>
+          <span className="muted tbl-keys">Select rows with Shift+↓, then Ctrl+D. Cells from a spreadsheet can be pasted</span>
         </div>
       )}
     </>

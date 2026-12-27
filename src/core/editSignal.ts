@@ -7,12 +7,13 @@ import { sortFindings } from './dispositions';
 import { labelWithUnit } from './fieldWords';
 import { codeEntries, frameName, placeOf } from './frames';
 import { bracketed, formProblems, isNumeric, nextSignalId, signalOf, type Problems, type SignalForm } from './newSignal';
+import type { DefinitionRevision } from './instances/types';
 import { signalRequirements } from './requirements';
 import { perSecond } from './sampling';
 import type { Place } from './places';
 import { busByName, messageById, signalById, subscribersOf } from './routing';
 import { checksOf } from './shared';
-import { keepRemoved } from './usedIds';
+import { idSource, keepRemoved } from './usedIds';
 
 /**
  * Changing a signal that exists. Until it is in the committed design or a
@@ -23,9 +24,12 @@ import { keepRemoved } from './usedIds';
 export const SPEC = ['type', 'unit', 'range', 'resolution', 'min', 'max', 'accuracy', 'rateHz', 'onChange', 'latencyMs', 'endToEndMs', 'bandwidthHz', 'maxRate', 'enumValues'] as const;
 type SpecKey = (typeof SPEC)[number];
 
+/** By the index of the list, as an edit of many signals asks for each of them. */
+const signalIn = (signals: Signal[], id: string) => signalById({ signals } as Project, id);
+
 /** Where the specification is already fixed: "the committed design", "baseline 2.3". Undefined while it can be edited in place. */
 export function fixedIn(p: Project, id: string): string | undefined {
-  const has = (signals: Signal[] | undefined) => !!signals?.some((s) => s.id === id);
+  const has = (signals: Signal[] | undefined) => !!signals && !!signalIn(signals, id);
   if (has(p.committed.signals)) return 'the committed design';
   const baseline = p.baselines.find((b) => has(b.snapshot?.signals));
   return baseline && `baseline ${baseline.label}`;
@@ -37,7 +41,7 @@ type AddableKey = keyof typeof ADDABLE;
 const addable = (k: SpecKey): k is AddableKey => k in ADDABLE;
 
 /** It is fixed itself once the committed design or a baseline holds a value for it. */
-const isOpen = (p: Project, id: string, key: AddableKey) => ![p.committed.signals, ...p.baselines.map((b) => b.snapshot?.signals)].some((signals) => signals?.some((s) => s.id === id && s[key] !== undefined));
+const isOpen = (p: Project, id: string, key: AddableKey) => ![p.committed.signals, ...p.baselines.map((b) => b.snapshot?.signals)].some((signals) => signals && signalIn(signals, id)?.[key] !== undefined);
 
 /** What a signal that is fixed can still be given in place, in words. */
 export const openFields = (p: Project, s: Signal): string[] => (Object.keys(ADDABLE) as AddableKey[]).filter((k) => isOpen(p, s.id, k) && (k !== 'maxRate' || isNumeric(s.type))).map((k) => ADDABLE[k]);
@@ -85,7 +89,7 @@ export function changeProblems(p: Project, s: Signal, form: SignalForm): Problem
  * The signal with what the form changed. A value the form cannot express, such
  * as a range written in words, is kept unless what it stands for was changed.
  */
-function changed(p: Project, s: Signal, form: SignalForm): Signal {
+export function changed(p: Project, s: Signal, form: SignalForm): Signal {
   const made = signalOf(form, s.id);
   const was = signalOf(formOf(s), s.id);
   const kept: Signal = { ...s };
@@ -149,27 +153,41 @@ export function setValidity(p: Project, id: string, values: Validity): Project {
   return same(s, next) ? p : { ...p, signals: p.signals.map((x) => (x === s ? next : x)) };
 }
 
-const swapField = (f: LayoutField, from: string, to: string): LayoutField => {
-  const entry = (c: CodeField) => (c.signalId === from ? { ...c, signalId: to } : c);
+/** The signal that takes the place of each, by the ID of the old one. */
+type Successors = ReadonlyMap<string, string>;
+
+const swapField = (f: LayoutField, to: Successors): LayoutField => {
+  const next = (id: string | undefined) => (id === undefined ? undefined : to.get(id));
+  const entry = (c: CodeField) => (next(c.signalId) ? { ...c, signalId: next(c.signalId) } : c);
   return {
-    ...f, ...(f.signalId === from ? { signalId: to } : {}),
+    ...f, ...(next(f.signalId) ? { signalId: next(f.signalId) } : {}),
     ...(f.code === undefined ? {} : { code: Array.isArray(f.code) ? f.code.map(entry) : entry(f.code) }),
   };
 };
+const swapFrame = <F extends Pick<Frame, 'signalIds' | 'layout'>>(f: F, to: Successors): F => ({
+  ...f, ...(f.signalIds ? { signalIds: f.signalIds.map((x) => to.get(x) ?? x) } : {}), ...(f.layout ? { layout: { ...f.layout, fields: f.layout.fields.map((x) => swapField(x, to)) } } : {}),
+});
 
-/** Every reference to one signal, except the lineage between signals, now leads to another. */
-function redirected(p: Project, from: string, to: string): Project {
-  const ids = (xs: string[]) => xs.map((x) => (x === from ? to : x));
-  const q = throughout(
-    editDefinition(p, (m) => m.signalIds.includes(from), (m) => ({ ...m, signalIds: ids(m.signalIds) })),
-    (l) => ({ ...l, fields: l.fields.map((f) => swapField(f, from, to)) }), (f) => (f.signalIds?.includes(from) ? { ...f, signalIds: ids(f.signalIds) } : f),
-    (r) => (r.channels ? { ...r, channels: r.channels.map((c) => (c.signalId === from ? { ...c, signalId: to } : c)) } : r),
-  );
-  const all = editDescribed(q, (r) => (!r.signalIds.includes(from) ? r : {
-    ...r, signalIds: ids(r.signalIds),
-    encodings: r.encodings.map((e) => ({ ...e, frames: e.frames.map((f) => ({ ...f, ...(f.signalIds ? { signalIds: ids(f.signalIds) } : {}), ...(f.layout ? { layout: { ...f.layout, fields: f.layout.fields.map((x) => swapField(x, from, to)) } } : {}) })) })),
+/** A revision of a message with the new signals in place of the old ones. */
+export const withSuccessors = (r: DefinitionRevision, to: Successors): DefinitionRevision => ({
+  ...r, signalIds: r.signalIds.map((x) => to.get(x) ?? x), encodings: r.encodings.map((e) => ({ ...e, frames: e.frames.map((f) => swapFrame(f, to)) })),
+});
+
+/** Every reference to these signals, except the lineage between signals, now leads to the one that takes the place of each. */
+function redirected(p: Project, to: Successors): Project {
+  const ids = (xs: string[]) => xs.map((x) => to.get(x) ?? x);
+  const has = (id: string | undefined) => id !== undefined && to.has(id);
+  const inLayout = (l: Layout | undefined) => !!l?.fields.some((f) => has(f.signalId) || (Array.isArray(f.code) ? f.code : f.code ? [f.code] : []).some((c) => has(c.signalId)));
+  const inFrame = (f: Pick<Frame, 'signalIds' | 'layout'>) => !!f.signalIds?.some(has) || inLayout(f.layout);
+  // Only what names one of them is touched: in a large project the rest would take most of the time.
+  const named = editDefinition(p, (m) => m.signalIds.some(has), (m) => ({ ...m, signalIds: ids(m.signalIds) }));
+  const framed = editEncoding(named, (r) => r.frames.some(inFrame), 'definition', (frames) => frames.map((f) => (inFrame(f) ? swapFrame(f, to) : f)));
+  const q = editTransmission(framed, (r) => inLayout(r.unassignedLayout) || !!r.channels?.some((c) => has(c.signalId)), (r) => ({
+    ...r, ...(r.unassignedLayout ? { unassignedLayout: { ...r.unassignedLayout, fields: r.unassignedLayout.fields.map((x) => swapField(x, to)) } } : {}),
+    ...(r.channels ? { channels: r.channels.map((c) => (has(c.signalId) ? { ...c, signalId: to.get(c.signalId!)! } : c)) } : {}),
   }));
-  return { ...all, mappings: p.mappings.map((m) => (m.signalId === from ? { ...m, signalId: to } : m)) };
+  const all = editDescribed(q, (r) => (r.signalIds.some(has) ? withSuccessors(r, to) : r));
+  return { ...all, mappings: p.mappings.map((m) => (has(m.signalId) ? { ...m, signalId: to.get(m.signalId!)! } : m)) };
 }
 
 const specOf = (s: Signal) => Object.fromEntries(SPEC.flatMap((k) => (s[k] === undefined || s[k] === '' || s[k] === false ? [] : [[k, s[k]]])));
@@ -186,19 +204,29 @@ export function replaceProblem(p: Project, id: string, form: SignalForm): string
   return undefined;
 }
 
-/** The signal bindings of one signal, as those of another. They keep their path: the frame and the port are the same. */
-const renamedBindings = (p: Project, from: string, to: string): Project =>
-  (p.signalBindings?.some((b) => b.signalId === from) ? { ...p, signalBindings: p.signalBindings.map((b) => (b.signalId === from ? { ...b, signalId: to } : b)) } : p);
+/** The signal bindings of these signals, as those of the ones that take their place. They keep their path: the frame and the port are the same. */
+const renamedBindings = (p: Project, to: Successors): Project =>
+  (p.signalBindings?.some((b) => to.has(b.signalId)) ? { ...p, signalBindings: p.signalBindings.map((b) => (to.has(b.signalId) ? { ...b, signalId: to.get(b.signalId)! } : b)) } : p);
 
 /** Retires the signal in favour of a new one with the changed specification, and hands it every reference. The names of software endpoints and recorders go along too, unless the new signal has another type, unit or values: those are set aside. One edit. `given` is an ID that nothing ever had, for one who replaces many. */
 export function replaceSignal(p: Project, id: string, form: SignalForm, given?: string): Project {
-  if (replaceProblem(p, id, form)) return p;
-  const old = signalById(p, id)!;
-  const fresh = given ?? nextSignalId(p);
-  const { replaces: _earlier, retiredBy: _none, libraryIds: _library, ...next } = changed(p, old, form);
-  const moved = redirected(p, id, fresh);
-  const q = unfitFor(old, next) ? moved : renamedBindings(moved, id, fresh);
-  return { ...q, signals: [...q.signals.map((s) => (s === old ? { ...old, retiredBy: fresh } : s)), { ...next, id: fresh, replaces: id }] };
+  return replaceProblem(p, id, form) ? p : replaceSignals(p, new Map([[id, form]]), () => given ?? nextSignalId(p));
+}
+
+/** The signals that would take the place of these, each with what its form says. */
+export const successorsOf = (p: Project, forms: ReadonlyMap<string, SignalForm>, newId: () => string): Signal[] => [...forms].map(([id, form]) => {
+  const { replaces: _earlier, retiredBy: _none, libraryIds: _library, ...next } = changed(p, signalById(p, id)!, form);
+  return { ...next, id: newId(), replaces: id };
+});
+
+/** The same for many signals in one go. The caller has made sure that each of them can be replaced. `newId` gives an ID that nothing ever had. */
+export function replaceSignals(p: Project, forms: ReadonlyMap<string, SignalForm>, newId: () => string = idSource(p, 'signals')): Project {
+  if (!forms.size) return p;
+  const made = successorsOf(p, forms, newId);
+  const to = new Map(made.map((s) => [s.replaces!, s.id]));
+  const fits = new Map(made.flatMap((s) => (unfitFor(signalById(p, s.replaces!)!, s) ? [] : [[s.replaces!, s.id] as const])));
+  const q = renamedBindings(redirected(p, to), fits);
+  return { ...q, signals: [...q.signals.map((s) => { const by = to.get(s.id); return by && s === signalById(p, s.id) ? { ...s, retiredBy: by } : s; }), ...made] };
 }
 
 export interface Replacement {
@@ -259,7 +287,8 @@ export function attentionOf([p, had]: [Project, CheckReport], [after, has]: [Pro
 /** The project as it is, with a signal in the place that another took over. For what was not so before the replacement. */
 export function beforeReplacing(p: Project, old: Signal, by: string): Project {
   const { retiredBy: _now, ...was } = old;
-  const q = renamedBindings(redirected(p, by, old.id), by, old.id);
+  const back = new Map([[by, old.id]]);
+  const q = renamedBindings(redirected(p, back), back);
   return { ...q, signals: q.signals.flatMap((s) => (s.id === by ? [] : [s.id === old.id ? was : s])) };
 }
 

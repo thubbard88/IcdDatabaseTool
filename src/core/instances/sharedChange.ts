@@ -3,7 +3,7 @@ import { overlaps, usage } from '../layout';
 import { canonical } from '../sha256';
 import { edit } from './edit';
 import { nextLabel } from './labels';
-import { editDefinition, reviseFrom } from './revisions';
+import { editDefinition } from './revisions';
 import { inTurn } from './sharedEdit';
 import { list } from '../routing';
 import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, MessageDefinition, NewId } from './types';
@@ -132,17 +132,18 @@ const withNew = (changes: DefinitionChange[], from: InstanceDesign) => (d: Insta
   next.subsystems.push(...added(from.subsystems, next.subsystems, (id) => changes.some((x) => x.after.subsystemId === id)));
 });
 
-/** Makes a new working revision with each change that a released one refused. Nobody moves to it by that. `from` is the design as the refused edit left it. */
+/** Makes a new working revision with each change that a released one refused. Nobody moves to it by that. `from` is the design as the refused edit left it. All in one edit, as an edit of many signals can ask for hundreds. */
 export const intoNewRevisions = (changes: DefinitionChange[], from: InstanceDesign) => (d: InstanceDesign, newId: NewId): Edited =>
-  inTurn([withNew(changes, from), ...changes.flatMap((x) => [
-    (y: InstanceDesign) => reviseFrom(y, x.before.id, labelFor(x), newId),
-    (y: InstanceDesign) => {
-      const owner = y.definitions.find((z) => z.id === x.definition.id)!;
-      const known = new Set(owner.revisions.flatMap((r) => r.encodings.flatMap((e) => [e.id, ...e.frames.map((f) => f.id)])));
-      const own = (id: string) => (known.has(id) ? id : '');
-      return editDefinition(y, owner.revisions[owner.revisions.length - 1].id, (): DefinitionContent => {
-        const content = contentOf(x.after);
-        return { ...content, encodings: content.encodings.map((e) => ({ ...e, id: own(e.id), frames: e.frames.map((f) => ({ ...f, id: own(f.id) })) })) };
-      }, newId);
-    },
-  ])])(d, newId);
+  inTurn([withNew(changes, from), (y) => edit(y, (next) => changes.flatMap((x): string[] => {
+    const owner = next.definitions.find((z) => z.id === x.definition.id);
+    const was = owner?.revisions.find((r) => r.id === x.before.id);
+    if (!owner || !was) return [`There is no revision ${x.before.id}.`];
+    const label = nextLabel(owner.revisions, was.label);
+    const known = new Set(owner.revisions.flatMap((r) => r.encodings.flatMap((e) => [e.id, ...e.frames.map((f) => f.id)])));
+    const content = contentOf(x.after);
+    const id = newId('revision', owner.id);
+    for (const e of content.encodings) if (!known.has(e.id)) e.id = newId('encoding', owner.id);
+    for (const e of content.encodings) for (const f of e.frames) if (!known.has(f.id)) f.id = newId('encodingFrame', e.id);
+    owner.revisions.push({ ...content, id, label, state: 'working', basedOn: was.id });
+    return [];
+  }))])(d, newId);

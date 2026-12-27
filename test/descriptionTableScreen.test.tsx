@@ -33,6 +33,15 @@ function tenOnCan(): Project {
   return projectWith(p, got.result.design);
 }
 
+/** Two LRUs of the description, so that they share its message. */
+function sentByTwo(d: ReturnType<typeof designOfStored>) {
+  return ['A', 'B'].reduce((x, channel) => {
+    const got = install(x, { name: `FC-${channel}`, title: 'Fuel computer', typeId: TYPE.id, interfaceRevision: x.interfaces[0].revisions.at(-1)!.id, diagram: { x: 0, y: 0 } }, (kind, within) => `${within ? `${within}-` : 'ICD-'}${kind}-${++made}`);
+    expect(got.problems).toEqual([]);
+    return got.design;
+  }, d);
+}
+
 let store: ReturnType<typeof useProject>;
 function Spy() { store = useProject(); return null; }
 let clicks = 0;
@@ -210,6 +219,39 @@ describe('what must be read is kept and shown (#370)', () => {
     expect((screen.getByRole('combobox', { name: 'Subsystem' }) as HTMLSelectElement).value).not.toBe('');
     paste('ID\tName\tStart bit\tLength\tScale\tRate\n0x100\tSpare\t48\t8\t1\t10');
     expect(into().value).not.toBe('');
+  }, 60_000);
+
+  it('takes a block of cells from a spreadsheet, and refuses another unit (issue 411)', () => {
+    open(tenOnCan());
+    press('Edit requirements');
+    const box = (column: string, n: string) => screen.getByRole('textbox', { name: `${column} of [${n}]` }) as HTMLInputElement;
+    const cells = (on: Element, text: string) => fireEvent.paste(on, { clipboardData: { getData: () => text } });
+    const [first, second] = store.project.signals.map((s) => s.name.slice(1, -1));
+    const { edits } = store;
+    cells(box('Specified delay (ms)', first), '20 ms\t100\n0.03 s\t\n');
+    expect(box('End-to-end limit (ms)', first).value).toBe('100');
+    expect(document.body.textContent).toContain('It is in s, and this value is in ms. Nothing is converted.');
+    expect(document.body.textContent).toContain('was empty');
+    expect((screen.getByRole('button', { name: /^Apply to/ }) as HTMLButtonElement).disabled).toBe(true);
+    press('Leave this row as it was');
+    expect(box('Specified delay (ms)', second).value).toBe('');
+    press('Apply to 1 signal');
+    expect(store.edits).toBe(edits + 1);
+    expect(store.project.signals[0]).toMatchObject({ latencyMs: 20, endToEndMs: 100 });
+    expect(store.project.signals[1].latencyMs).toBeUndefined();
+  }, 60_000);
+
+  it('names a shared revision above Apply, which is then the one confirmation (issue 411)', () => {
+    const p = tenOnCan();
+    const committed = { ...p, committed: { ...p.committed, signals: p.signals } };
+    open(projectWith(committed, sentByTwo(designOfStored(kept(committed)))));
+    press('Edit requirements');
+    const { edits } = store;
+    type(`Specified delay (ms) of [${NAMES[0]}]`, '20');
+    expect(document.body.textContent).toMatch(/This changes 1 shared revision, for every LRU that has it/);
+    press('Apply to 1 signal');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(store.edits).toBe(edits + 1);
   }, 60_000);
 
   it('shows how to fill down before rows are selected', () => {
