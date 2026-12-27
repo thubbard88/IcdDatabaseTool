@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { baselineDesign } from '../../../core/baselines';
 import type { Finding } from '../../../core/checks';
 import { signedBy, sortFindings, tally } from '../../../core/dispositions';
 import { healthOf } from '../../../core/health';
@@ -8,15 +9,17 @@ import { plural } from '../../../core/routing';
 import { checksOf, deliveriesOf } from '../../../core/shared';
 import type { Project } from '../../../core/model/types';
 import { HealthCounts } from '../../screens/Health';
+import { LostCoverage } from '../review/LostCoverage';
 import { Level, Panel } from '../ui';
 
 const FIRST = 10;
 
 /** Health and Checks for the candidate. Both are worked out where they always are; this only brings them together. */
-export function AssessmentStep({ base, unsaved }: { base: Project; unsaved?: ReactNode }) {
+export function AssessmentStep({ base, against, unsaved }: { base: Project; /** Label of the baseline to compare with, or ''. */ against: string; unsaved?: ReactNode }) {
   const report = checksOf(base);
   const health = useMemo(() => withBusTypes(base.busTypes, () => healthOf(base, report, deliveriesOf(base))), [base, report]);
   const sorted = useMemo(() => sortFindings(report, base.dispositions), [report, base.dispositions]);
+  const before = baselineDesign(base, against);
   const { errors, warnings, reopened } = tally(sorted);
   const earlier = new Set(sorted.stale.map((x) => x.finding.id));
   const link = (f: Finding) => <Go to="checks" target={{ finding: f.id }} aria-label={`Open in Checks: ${f.item}, ${f.text}`}>Open in Checks</Go>;
@@ -27,6 +30,7 @@ export function AssessmentStep({ base, unsaved }: { base: Project; unsaved?: Rea
           {errors ? `${plural(errors, 'error')} open. An error always blocks a release.` : 'No error is open, so nothing here blocks the release.'}{warnings > 0 && ` ${plural(warnings, 'open warning')} ${warnings === 1 ? 'does' : 'do'} not block it, but ${warnings === 1 ? 'is' : 'are'} recorded in it.`}
         </p>
         <Panel title="What has been verified" note="Select a count to see what is in it, with its evidence"><HealthCounts health={health} /></Panel>
+        {before && <LostCoverage key={against} readOnly always before={before} since={`baseline ${against}`} project={base} />}
         <Panel title="Open findings" note={`${plural(errors, 'error')}, ${plural(warnings, 'warning')}${reopened ? `, ${reopened} accepted before on other evidence` : ''}`}>
           <Lines none="Nothing is open." items={sorted.open.filter((f) => f.level !== 'Info')} keyOf={(f) => f.id} line={(f) => <><Level level={f.level} /> <strong>{f.item}</strong>: {f.text}{earlier.has(f.id) && ' It was accepted before, on other evidence.'} {link(f)}</>} />
         </Panel>

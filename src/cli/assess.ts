@@ -3,18 +3,21 @@ import { assumptions, type Finding } from '../core/checks';
 import type { DeliveryRoute, DeliveryState } from '../core/deliveries';
 import { sortFindings, tally } from '../core/dispositions';
 import { healthOf } from '../core/health';
+import { COVERAGE_RULES, lostCoverage, sortCoverage, type CoverageFinding } from '../core/lostCoverage';
 import { withBusTypes } from '../core/protocols';
 import { limitsWithoutReceiver, NO_RECEIVER } from '../core/releaseEvaluation';
 import { checksum } from '../core/sha256';
 import { checksOf, deliveriesOf } from '../core/shared';
 import { delayText, marginText } from '../core/timing';
 import { VERDICTS, type Verdict } from '../core/verdict';
-import { busRef, deviceRef, sourceText, type Version } from './project';
-import { byKey, compare, counted, section, type Classes, type Result } from './result';
+import { busRef, designOfBaseline, deviceRef, findBaseline, sourceText, type Opened, type Version } from './project';
+import { byKey, compare, counted, EXIT, Refusal, section, type Classes, type Result } from './result';
 
 /** `validate` and `timing`: what Checks and Health say about a version of the project, with keys to go by. */
 
-export const VALIDATE_CLASSES: Classes = { error: 'failing', warning: 'failing', unassessed: 'unassessed', estimated: 'unassessed', open: 'unassessed' };
+export const VALIDATE_CLASSES: Classes = { error: 'failing', warning: 'failing', unassessed: 'unassessed', estimated: 'unassessed', open: 'unassessed', coverage: 'failing' };
+/** What --fail-on can only look for in a comparison, so only with --since. */
+export const needsSince = (name: string) => name === 'coverage' || (COVERAGE_RULES as readonly string[]).some((r) => name === `rule:${r}`);
 export const TIMING_CLASSES: Classes = { error: 'failing', unassessed: 'unassessed', estimated: 'unassessed' };
 
 const LEVELS = { Error: 0, Warning: 1, Info: 2 } as const;
@@ -89,6 +92,39 @@ export function validate(v: Version): Result {
       ...critical, error: n.errors + critical.error, warning: n.warnings, open: unassessed.length,
       ...Object.fromEntries([...new Set(sorted.open.map((f) => f.rule))].map((rule) => [`rule:${rule}`, sorted.open.filter((f) => f.rule === rule).length])),
     },
+  };
+}
+
+/** The same, and what is no longer covered since a baseline: the findings that the review of changes shows, with the same IDs. */
+export function validateSince(v: Version, o: Opened, label: string): Result {
+  if (v.source.kind === 'baseline' && v.source.label === label) throw new Refusal(EXIT.usage, `--since and --baseline both name ${label}, so there is nothing to compare.`);
+  const b = findBaseline(o, label);
+  const all = lostCoverage(designOfBaseline(o, label), v.p, o.project.history);
+  // Decisions are those of the project: a release has none about what it is compared with later.
+  const { open, accepted, stale, retired, mended } = sortCoverage(all, o.project.dispositions);
+  const reasons = new Map(accepted.map((x) => [x.finding, x.decision.reason]));
+  const reopened = new Set<Finding>(stale.map((x) => x.finding));
+  const status = (f: CoverageFinding) => (f.kind === 'mended' ? 'mended' : reasons.has(f) ? 'accepted' : reopened.has(f) ? 'reopened' : f.kind === 'retired' ? 'retired' : 'open');
+  const lines = (fs: CoverageFinding[]) => fs.flatMap((f) => [`${f.id}${reopened.has(f) ? '  (was accepted on other evidence)' : ''}`, `  ${f.item}: ${f.text}${reasons.has(f) ? ` Accepted: ${reasons.get(f)}` : ''}`]);
+  const r = validate(v);
+  return {
+    ...r,
+    data: {
+      ...r.data,
+      coverage: {
+        since: { label, id: b.id ?? null, revision: b.revision ?? null, checksum: b.checksum ?? null },
+        findings: all.map((f) => ({
+          key: f.id, rule: f.rule, kind: f.kind, status: status(f), item: f.item, before: f.before, after: f.after, text: f.text, signals: f.signals, lrus: f.lrus,
+          open: { screen: f.targets[0].screen, param: f.targets[0].param ?? null, ...(f.targets[0].target ? { target: f.targets[0].target } : {}) }, evidence: f.evidence, reason: reasons.get(f) ?? null,
+        })),
+        summary: { open: open.length, accepted: accepted.length, retired: retired.length, mended: mended.length },
+      },
+    },
+    text: [
+      ...r.text, ...section(`Coverage lost since baseline ${label}`, lines(open)), ...section('Accepted losses', lines(accepted.map((x) => x.finding))), ...section('Taken out since then', lines(retired)), ...section('Mended since then', lines(mended)),
+      '', `Since baseline ${label}: ${counted([[open.length, 'open loss', 'open losses'], [accepted.length, 'accepted', 'accepted']])}, ${retired.length} taken out, ${mended.length} mended.`,
+    ],
+    counts: { ...r.counts, coverage: open.length, ...Object.fromEntries(COVERAGE_RULES.map((rule) => [`rule:${rule}`, [...open, ...retired].filter((f) => f.rule === rule).length])) },
   };
 }
 

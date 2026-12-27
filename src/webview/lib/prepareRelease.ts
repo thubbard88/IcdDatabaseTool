@@ -6,7 +6,7 @@ import { baselineDesign, blockersOf, candidateOf, labelProblem, release, type Bl
 import { compareDesigns, pendingChanges, type ChangedItem } from '../../core/changes';
 import type { StructMode } from '../../core/codegen';
 import { diff } from '../../core/diff';
-import { sortFindings } from '../../core/dispositions';
+import { isAboutCoverage, sortFindings } from '../../core/dispositions';
 import type { AlsoMake } from '../../core/releaseFiles';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
 import { workingRevisionsInUse } from '../../core/instances/decisions';
@@ -105,6 +105,8 @@ function inputs(p: Project, d: ReleaseDraft, step: StepId): Record<string, strin
       return {
         ...design, 'the open findings': checksum(open.map((f) => [f.id, f.evidence])), 'the accepted warnings': checksum(accepted.map((a) => [a.finding.id, a.decision.evidence, a.decision.reason])),
         'what is not assessed': checksum(report.unassessed.map((u) => [u.item, u.text])),
+        // What was lost follows from the design and the baseline, so only the decisions are looked at besides.
+        'the baseline to compare with': d.against, 'what was decided about lost coverage': checksum((p.dispositions ?? []).filter((x) => isAboutCoverage(x.finding)).map((x) => [x.finding, x.evidence, x.reason])),
       };
     }
     case 3: return { ...design, 'the approvals': checksum(approvalStates(p).filter((s) => s.asked).map((s) => [s.role, s.current?.name, s.current?.date])), 'the rule on missing approvals': p.missingApprovals ?? 'warn' };
