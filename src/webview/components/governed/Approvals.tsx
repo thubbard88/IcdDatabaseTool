@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import type { GivenApproval, Governed } from '../../../model/governed';
-import { candidateOf, type Candidate } from '../../lib/baselines';
-import { localDay } from '../../lib/day';
-import { ACCOUNT, approveBlocker, BEFORE, missingRoles, PROTECTION, revokeBlocker, selfApprovalText } from '../../lib/governed';
+import type { GivenApproval, Governed } from '../../../core/model/governed';
+import { candidateOf, type Candidate } from '../../../core/baselines';
+import { localDay } from '../../../core/day';
+import { ACCOUNT, approveBlocker, BEFORE, missingRoles, PROTECTION, revokeBlocker, selfApprovalText } from '../../../core/governed';
 import { leaving } from '../../lib/openEdits';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';

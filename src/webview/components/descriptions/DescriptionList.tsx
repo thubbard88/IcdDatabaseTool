@@ -1,7 +1,7 @@
-import { newest, targetOf, titleOf, type Description } from '../../lib/descriptions/list';
+import { newest, targetOf, titleOf, type Description } from '../../../core/descriptions/list';
 import { useEffect, useRef, useState } from 'react';
-import type { Target } from '../../lib/router';
-import { list } from '../../lib/routing';
+import type { Target } from '../../../core/places';
+import { list } from '../../../core/routing';
 
 /** LRUs named in a row. The rest are counted. */
 const NAMED = 4;

@@ -1,5 +1,5 @@
-import type { Project } from '../model/types';
-import { signalById } from './lookup';
+import type { Project } from '../../core/model/types';
+import { signalById } from '../../core/lookup';
 
 /** The signals of a message by name in one short line: the first few, then how many more. */
 export function signalNames(p: Project, ids: string[], shown = 3): string {

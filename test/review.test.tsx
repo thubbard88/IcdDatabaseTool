@@ -2,14 +2,14 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { Shell } from '../src/webview/App';
-import { runChecks } from '../src/webview/lib/checks';
-import { acceptWarning, sortFindings } from '../src/webview/lib/dispositions';
+import { runChecks } from '../src/core/checks';
+import { acceptWarning, sortFindings } from '../src/core/dispositions';
 import { messagesOf, nextAfter, outcomeOf } from '../src/webview/lib/review';
 import { href, navigate } from '../src/webview/lib/router';
-import { addressOf, missingParts } from '../src/webview/lib/targets';
+import { addressOf, missingParts } from '../src/core/targets';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 const MSG = 'ICD-MSG-0142';
 const LATE = 'latency:ICD-PHY-0301';

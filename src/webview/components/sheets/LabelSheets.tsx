@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { filesOf, type SheetDraft } from '../../lib/sheets/draft';
 import { bringRows, columnGoes, labelSheetsOf, readHere, sendingPorts, type LabelSheet } from '../../lib/sheets/labelSheet';
 import { sheetGuide } from '../../lib/sheets/session';
-import { list, plural } from '../../lib/routing';
+import { list, plural } from '../../../core/routing';
 import { navigate } from '../../lib/router';
 import { useInstances } from '../../model/instances';
 import { Pick } from '../guided/fields';

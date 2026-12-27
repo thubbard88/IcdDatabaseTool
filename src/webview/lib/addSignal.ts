@@ -1,12 +1,12 @@
-import type { CodeRange, Message, Project, Requirement, Signal } from '../model/types';
-import { nameAdvice } from './codeNames';
-import { addDefinition, connect, editDefinition } from './designEdits';
-import { NEW_SUBSYSTEM, explicitMembership, subsystemId } from './editMessage';
+import type { CodeRange, Message, Project, Requirement, Signal } from '../../core/model/types';
+import { nameAdvice } from '../../core/codeNames';
+import { addDefinition, connect, editDefinition } from '../../core/designEdits';
+import { NEW_SUBSYSTEM, explicitMembership, subsystemId } from '../../core/editMessage';
 import type { Problem } from './guided/steps';
-import { formProblems, isNumeric, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from './newSignal';
-import { idSource, type NumberedKind } from './usedIds';
-import { sharedIn, type SharedMessage } from './sharedMessage';
-import { deviceById, messageById, publishersOf, severalPublishers, signalById, subscribersOf } from './routing';
+import { formProblems, isNumeric, plainName, readNumber, signalOf as definitionOf, type SignalForm as DefinitionForm } from '../../core/newSignal';
+import { idSource, type NumberedKind } from '../../core/usedIds';
+import { sharedIn, type SharedMessage } from '../../core/sharedMessage';
+import { deviceById, messageById, publishersOf, severalPublishers, signalById, subscribersOf } from '../../core/routing';
 
 /**
  * The draft behind Signals, Add signal: steps 1 and 2, the logical layer.
@@ -22,7 +22,7 @@ import { deviceById, messageById, publishersOf, severalPublishers, signalById, s
 
 export type { Problem };
 export { readNumber };
-export type { EnumRow } from './newSignal';
+export type { EnumRow } from '../../core/newSignal';
 
 /** The short form, with what else can be said about a signal. */
 export interface SignalForm extends DefinitionForm {

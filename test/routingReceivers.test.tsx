@@ -1,13 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
-import { unsubscribe } from '../src/webview/lib/instances/subscriptions';
-import { editRecords } from '../src/webview/lib/editRecords';
+import { unsubscribe } from '../src/core/instances/subscriptions';
+import { editRecords } from '../src/core/editRecords';
 import { navigate } from '../src/webview/lib/router';
 import { useInstances } from '../src/webview/model/instances';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { withInputs } from './instances/withInputs';
 import { inStore } from './instances/withView';
 import { A429_BUSES, FCC_NAMES, installed } from './lruFirstFixture';

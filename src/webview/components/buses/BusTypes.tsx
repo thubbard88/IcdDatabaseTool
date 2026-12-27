@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import {
   baseText, busTypeInUse, busTypeOf, draftForUnknown, draftOfType, newBusType, openOf, readBusType, removeBusType, saveBusType, settingDraft, startFrom, STEREOTYPES, stereotypeOf, unknownTypes,
   type BusTypeDraft, type SettingDraft,
-} from '../../lib/busTypes';
-import { builtInProtocols, busProtocols } from '../../lib/protocols';
-import { list } from '../../lib/routing';
+} from '../../../core/busTypes';
+import { builtInProtocols, busProtocols } from '../../../core/protocols';
+import { list } from '../../../core/routing';
 import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';

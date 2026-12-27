@@ -1,16 +1,16 @@
-import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
+import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../../core/model/types';
 import { asksOrder, codeOf, detailOf, isBnr, newLayout, orderFor, sendsWords, type RawType } from './addSignalFrames';
-import { makeTag, SIGNAL_COLORS } from './autoAssign';
-import { BNR_DATA_BITS, bnrFields, sizeBnr } from './bnr';
-import { busLoad } from './busLoad';
-import { byteOrderOf } from './byteOrder';
-import { neededStep, plainNumber } from './delivered';
-import { editTransmission, setFrame } from './designEdits';
-import { assess, boundsProblems, codeSpan, payloadLimit, representable } from './encoding';
-import { codeEntries, frameLabel, frameSignals, placeOf } from './frames';
-import { overlaps, position, usage } from './layout';
-import { isNumeric, readNumber } from './newSignal';
-import { busByName, list, messageById, signalById } from './routing';
+import { makeTag, SIGNAL_COLORS } from '../../core/autoAssign';
+import { BNR_DATA_BITS, bnrFields, sizeBnr } from '../../core/bnr';
+import { busLoad } from '../../core/busLoad';
+import { byteOrderOf } from '../../core/byteOrder';
+import { neededStep, plainNumber } from '../../core/delivered';
+import { editTransmission, setFrame } from '../../core/designEdits';
+import { assess, boundsProblems, codeSpan, payloadLimit, representable } from '../../core/encoding';
+import { codeEntries, frameLabel, frameSignals, placeOf } from '../../core/frames';
+import { overlaps, position, usage } from '../../core/layout';
+import { isNumeric, readNumber } from '../../core/newSignal';
+import { busByName, list, messageById, signalById } from '../../core/routing';
 
 /**
  * Changing how a signal is sent in one frame: the rate, and the resolution with

@@ -1,59 +1,11 @@
 import { useSyncExternalStore, type AnchorHTMLAttributes, type ReactNode, type Ref } from 'react';
-import type { ScreenId } from './checks';
+import type { Place, ScreenId, Show, Target } from '../../core/places';
 import { hasOpenEdits, leaving } from './openEdits';
 import { capture, type Spot } from './returnSpot';
-import { groupOf, SCREENS, type Place, type ScreenGroup } from './screens';
+import { groupOf, SCREENS, type ScreenGroup } from './screens';
 
 /** Hash routing: #/screen, #/screen/param or #/screen/param?frame=...&signal=.... Works in a webview and in a browser. */
 
-/** The exact record a link points at, by stable ID. Every part is optional; a screen uses those that apply to it. */
-export interface Target {
-  /** Message.id, where the address is not about a message already. */
-  message?: string;
-  realization?: string;
-  /** Frame.id */
-  frame?: string;
-  /** LayoutField.tag within that frame. */
-  field?: string;
-  signal?: string;
-  /** MessageDefinition.id on Messages, InterfaceDefinition.id on Devices, and which revision of it. Without one, the newest. */
-  definition?: string;
-  interface?: string;
-  revision?: string;
-  /** AnalogChannel.id */
-  channel?: string;
-  /** The box to mend among those of a frame: `field` is one of its layout. */
-  box?: string;
-  /** In a description, which has no realization: Encoding.id, or the ID of one of its frames. */
-  packing?: string;
-  /** Device.id of the publisher or the receiving LRU. */
-  publisher?: string;
-  receiver?: string;
-  /** The device selected on a screen that shows many, or the one that Replace LRU or Combine LRUs starts from: its permanent ID, or its name. */
-  device?: string;
-  /** The bus selected on such a screen, likewise. */
-  bus?: string;
-  /** On Topology, Subsystem.id, or `none` for the LRUs without one: only its LRUs and their neighbours are drawn. */
-  subsystem?: string;
-  /** On Topology, the permanent ID of an LRU, or its name: only that one and its neighbours are drawn. */
-  near?: string;
-  /** Port.name on the device the link is about. */
-  port?: string;
-  /** ID of a generated requirement of the signal the link is about. */
-  requirement?: string;
-  /** Part of the screen to open or bring into view. */
-  show?: Show;
-  /** DeviceType.id: the definition to open for editing. */
-  type?: string;
-  /** Result to list on Health, from lib/verdict.ts. */
-  verdict?: string;
-  /** Finding.id the link was followed from, so the screen can offer the way back. */
-  finding?: string;
-  /** The tab of the Timing screen to open. */
-  tab?: string;
-}
-/** `new` on a guided workflow, `unused` on Signals, `published`, `ports`, `types`, `interfaces` and `receives` on Devices, `new`, `describe` and `package` on Descriptions, `missing`, `incomplete`, `unencoded` and `open-needs` on an LRU description, `report` on Timing, `compare` on Baselines, `files` on Signal bindings and Code, `aside`, `lost` and `fill` on Signal bindings, `simulation` on Code, `overview` and `drawing` on Topology. */
-export type Show = 'word' | 'need' | 'new' | 'describe' | 'package' | 'unused' | 'published' | 'ports' | 'types' | 'interfaces' | 'report' | 'compare' | 'delete' | 'files' | 'simulation' | 'aside' | 'lost' | 'fill' | 'receives' | 'connect' | 'overview' | 'drawing' | 'missing' | 'incomplete' | 'unencoded' | 'open-needs';
 const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'box', 'packing', 'publisher', 'receiver', 'device', 'bus', 'subsystem', 'near', 'definition', 'interface', 'revision', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab'] as const;
 
 export interface Route {

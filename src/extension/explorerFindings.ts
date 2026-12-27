@@ -1,8 +1,8 @@
-import { runChecks, type Finding } from '../webview/lib/checks';
-import { sortFindings } from '../webview/lib/dispositions';
-import { messageById, signalById } from '../webview/lib/routing';
-import { recordsOf as sharedRecords } from '../webview/lib/sharedRecords';
-import type { Project } from '../webview/model/types';
+import { runChecks, type Finding } from '../core/checks';
+import { sortFindings } from '../core/dispositions';
+import { messageById, signalById } from '../core/routing';
+import { recordsOf as sharedRecords } from '../core/sharedRecords';
+import type { Project } from '../core/model/types';
 
 /** The open errors and warnings of the checks, by the record they are about, for the badges in the side bar. */
 

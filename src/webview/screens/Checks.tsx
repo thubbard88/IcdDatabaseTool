@@ -8,21 +8,21 @@ import '../components/review/review.css';
 import { DeliveriesPanel } from '../components/review/DeliveriesPanel';
 import { StudioTabs } from '../components/StudioTabs';
 import { Chip, Columns, Page, PageHead, Panel } from '../components/ui';
-import { assumptions, type Finding, type FindingTarget } from '../lib/checks';
-import { acceptWarning, reportCsv, sortFindings, tally, withdrawDecision } from '../lib/dispositions';
+import { assumptions, type Finding, type FindingTarget } from '../../core/checks';
+import { acceptWarning, reportCsv, sortFindings, tally, withdrawDecision } from '../../core/dispositions';
 import { commonTarget, messagesOf, nextAfter, outcomeOf, useReview, type Filter, type Outcome } from '../lib/review';
 import { RowLeft } from '../components/ReturnBar';
 import { Go, useCameFrom } from '../lib/router';
-import { messageById, plural } from '../lib/routing';
+import { messageById, plural } from '../../core/routing';
 import { saveFile } from '../lib/saveFile';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import type { Analysis, Results } from '../lib/analyst';
-import { checksOf } from '../lib/shared';
+import { checksOf } from '../../core/shared';
 import { leaving } from '../lib/openEdits';
-import { screenLabel } from '../lib/screens';
+import { screenLabel } from '../../core/places';
 import { AnalysisNote, useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
-import { calledWithSource } from '../lib/sources';
+import { calledWithSource } from '../../core/sources';
 import { UntilChecked } from '../components/UntilChecked';
 
 const FILTERS: { value: Filter; label: string; noun: string }[] = [

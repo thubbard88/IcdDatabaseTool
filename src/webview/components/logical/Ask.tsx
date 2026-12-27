@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import type { Reference } from '../../lib/editSignal';
+import type { Reference } from '../../../core/editSignal';
 import { Go } from '../../lib/router';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import './logical.css';
 import { Editing } from '../readOnly/Editing';
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../src/webview/model/sample';
-import { busCycleMs, signedMs, timingPaths } from '../src/webview/lib/timing';
+import { busCycleMs, signedMs, timingPaths } from '../src/core/timing';
 
 const p = sampleProject();
 const paths = timingPaths(p);

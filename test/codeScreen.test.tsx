@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { ProjectProvider } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Project } from '../src/webview/model/types';
+import type { CodeField, Project } from '../src/core/model/types';
 import { Code } from '../src/webview/screens/Code';
 
 const setup = (param?: string, initial?: Project) =>

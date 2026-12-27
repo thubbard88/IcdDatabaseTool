@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { deliveriesOf, latencyRow, needsOf } from '../../lib/delivered';
-import { fixedIn } from '../../lib/editSignal';
-import type { SignalForm } from '../../lib/newSignal';
+import { deliveriesOf, latencyRow, needsOf } from '../../../core/delivered';
+import { fixedIn } from '../../../core/editSignal';
+import type { SignalForm } from '../../../core/newSignal';
 import { Go } from '../../lib/router';
-import { pathsOf, untimedOf } from '../../lib/shared';
+import { pathsOf, untimedOf } from '../../../core/shared';
 import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
-import type { Signal } from '../../model/types';
+import type { Signal } from '../../../core/model/types';
 import { SignalChange, wayText } from '../logical/SignalChange';
 import { SentEditor } from './SentEditor';
 import { ValueRows } from './ValueRows';

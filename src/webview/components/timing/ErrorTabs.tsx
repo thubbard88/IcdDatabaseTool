@@ -1,10 +1,11 @@
-import { frameRows } from '../../lib/delivered';
-import { errorBasis, errorSteps, errorText } from '../../lib/delayModel';
-import type { ReceiverDelay } from '../../lib/endToEndDelay';
-import { offsetText, scaleText } from '../../lib/fieldDetails';
-import { placeOf } from '../../lib/frames';
-import { isNumeric } from '../../lib/newSignal';
-import { Go, type Target } from '../../lib/router';
+import { frameRows } from '../../../core/delivered';
+import { errorBasis, errorSteps, errorText } from '../../../core/delayModel';
+import type { ReceiverDelay } from '../../../core/endToEndDelay';
+import { offsetText, scaleText } from '../../../core/fieldDetails';
+import { placeOf } from '../../../core/frames';
+import { isNumeric } from '../../../core/newSignal';
+import { Go } from '../../lib/router';
+import type { Target } from '../../../core/places';
 import { NoError } from '../DelayTable';
 import { Panel } from '../ui';
 import { SamplingMethods } from './SamplingMethods';

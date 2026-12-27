@@ -3,14 +3,14 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AskLeave } from '../src/webview/components/Unapplied';
 import { SaveBar } from '../src/webview/components/SaveBar';
-import { columnMarks, runsAs } from '../src/webview/lib/bindings/configurations';
-import { integrationChecksum } from '../src/webview/lib/bindings/data';
-import { addConfiguration, addTarget, changeTarget } from '../src/webview/lib/bindings/edit';
+import { columnMarks, runsAs } from '../src/core/bindings/configurations';
+import { integrationChecksum } from '../src/core/bindings/data';
+import { addConfiguration, addTarget, changeTarget } from '../src/core/bindings/edit';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Software } from '../src/webview/screens/Software';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { lru, made, seeded } from './integrationFixture';
 import { fromFiles, toFiles } from './present';
 

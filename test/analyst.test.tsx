@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Analysis } from '../src/webview/lib/analyst';
-import * as shared from '../src/webview/lib/shared';
+import * as shared from '../src/core/shared';
 import { AnalysisNote, useAnalysis } from '../src/webview/model/analysis';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';

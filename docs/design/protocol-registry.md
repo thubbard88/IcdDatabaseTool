@@ -1,6 +1,6 @@
 # Protocol registry
 
-One record per protocol, and one place to ask it questions (issue #46). The code is in `src/webview/lib/protocols/`.
+One record per protocol, and one place to ask it questions (issue #46). The code is in `src/core/protocols/`.
 
 The rest of the program asks the registry and never compares a protocol with a name. There are entries for CAN, CAN FD, ARINC 429, Ethernet, RS-422, FlexRay, Discrete and Analog. An analog link carries channels and no frames, so most rules do not apply to it; its figures are worked out in `lib/analog*.ts`.
 
@@ -40,7 +40,7 @@ Every question gives an `Answer`:
 | `none` | Settled: this does not apply. RS-422 sets no largest payload; a discrete link has no frames. | Leaves it out. |
 | `unassessed` | Nobody knows: no entry, no such rule in the entry, or a setting that cannot be read. | Shows the reason, and does not let a rule pass. |
 
-`busBounds` in `lib/busBound.ts` keeps `BusBound`, whose word for unassessed is `unknown`. Questions where not knowing changes nothing for the caller give a plain value: `singleTransmitter`, `portFits`, `payloadProblem`, `addressesClash`.
+`busBounds` in `core/busBound.ts` keeps `BusBound`, whose word for unassessed is `unknown`. Questions where not knowing changes nothing for the caller give a plain value: `singleTransmitter`, `portFits`, `payloadProblem`, `addressesClash`.
 
 In an entry, a key that is left out is `unassessed`; a key set to `undefined` is `none`. Our own entries have the type `CompleteEntry`, so the compiler refuses one with a key left out. `registerProtocol(entry)` adds a protocol at run time and returns the way to remove it; the test for a made-up protocol uses it.
 
@@ -103,7 +103,7 @@ Assumed, not verified: a frame queued before its slot starts makes that slot (co
 
 ## Moving CAN buses whose Variant says FD
 
-`migrateCanFd(bus)` in `migrateCanFd.ts` turns such a bus into a CAN FD bus. `migrate()` in `src/storage/migrate.ts` calls it for the working and the committed design, so that opening an old folder does not show a change nobody made.
+`migrateCanFd(bus)` in `migrateCanFd.ts` turns such a bus into a CAN FD bus. `migrate()` in `src/core/stored/migrate.ts` calls it for the working and the committed design, so that opening an old folder does not show a change nobody made.
 
 - Name, ID, bit rate, load limit, colours, diagram and all other settings stay. `Variant` is replaced by `Data bit rate` and `Frame format`.
 - The data bit rate was never asked for. It is taken from a setting that already names it, or from the Variant when that holds exactly one rate above the bit rate. Otherwise it reads `Not set`, and load and delay are unassessed until someone fills it in.

@@ -2,25 +2,26 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Project } from '../src/model/types';
+import type { Project } from '../src/core/model/types';
 import { prepareSave } from '../src/extension/prepareSave';
-import { blank, LIMITS, tell, tooDeep, tooLong, visible, withStates, workingCopy, type Act } from '../src/storage/acts';
-import { plain, type Content } from '../src/storage/postgresRows';
-import { kept, received, toSend } from '../src/storage/records';
-import { shapeOf, type Shape } from '../src/storage/validate';
-import { approve, removeApproval } from '../src/webview/lib/approvals';
-import { candidateOf, release } from '../src/webview/lib/baselines';
-import { addBinding } from '../src/webview/lib/bindings/edit';
-import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
-import { changeId } from '../src/webview/lib/diff';
-import { runChecks } from '../src/webview/lib/checks';
-import { historyProblems } from '../src/webview/lib/commits';
-import { acceptWarning, withdrawDecision } from '../src/webview/lib/dispositions';
-import { checksum } from '../src/webview/lib/sha256';
+import { blank, LIMITS, tell, tooDeep, tooLong, visible, withStates, workingCopy, type Act } from '../src/core/stored/acts';
+import { plain } from '../src/storage/postgresRows';
+import type { Content } from '../src/core/stored/storedProject';
+import { kept, received, toSend } from '../src/core/stored/records';
+import { shapeOf, type Shape } from '../src/core/stored/validate';
+import { approve, removeApproval } from '../src/core/approvals';
+import { candidateOf, release } from '../src/core/baselines';
+import { addBinding } from '../src/core/bindings/edit';
+import { commitChanges, pendingChanges } from '../src/core/changes';
+import { changeId } from '../src/core/diff';
+import { runChecks } from '../src/core/checks';
+import { historyProblems } from '../src/core/commits';
+import { acceptWarning, withdrawDecision } from '../src/core/dispositions';
+import { checksum } from '../src/core/sha256';
 import { made, seeded, withIntegration } from './integrationFixture';
 import { releasable } from './releaseFixture';
 
-/** What a save of a governed project hands to the server, told from what is edited: src/storage/acts.ts. */
+/** What a save of a governed project hands to the server, told from what is edited: src/core/stored/acts.ts. */
 const NOW = '2026-01-02T03:04:05.000Z';
 const content = (p: Project): Content => plain(kept(p));
 /** As the extension host hands it to storage, with its marks. */

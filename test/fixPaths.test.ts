@@ -1,14 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { named, stored } from '../src/storage/names';
-import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
-import { addDefinition, editDefinition, editEncoding, editTransmission, publish, stopTransmitting, subscribe, transmit, unsubscribe } from '../src/webview/lib/designEdits';
-import { changeId } from '../src/webview/lib/diff';
-import { fixPaths, openedPaths, pathsWritten } from '../src/webview/lib/bindings/fixPaths';
-import { placeOf } from '../src/webview/lib/bindings/paths';
-import { rename } from '../src/webview/lib/rename';
-import type { Project, Realization, SignalBinding, SoftwareMapping } from '../src/webview/model/types';
+import { designOf } from '../src/core/stored/migrate';
+import { named, stored } from '../src/core/stored/names';
+import { commitChanges, pendingChanges } from '../src/core/changes';
+import { addDefinition, editDefinition, editEncoding, editTransmission, publish, stopTransmitting, subscribe, transmit, unsubscribe } from '../src/core/designEdits';
+import { changeId } from '../src/core/diff';
+import { fixPaths, openedPaths, pathsWritten } from '../src/core/bindings/fixPaths';
+import { placeOf } from '../src/core/bindings/paths';
+import { rename } from '../src/core/rename';
+import type { Project, Realization, SignalBinding, SoftwareMapping } from '../src/core/model/types';
 import { ADL, airData, bind, CAS, FCCA, HIL, SAT, sub, TARGETS } from './bindingsResolverFixture';
 import { big } from './manySignals';
 import { fromFiles, toFiles } from './present';

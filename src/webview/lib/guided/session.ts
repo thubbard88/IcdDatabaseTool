@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import { unedited } from '../savedAs';
-import { emptyProject } from '../../model/empty';
-import type { Project } from '../../model/types';
-import type { ScreenId } from '../checks';
-import { NUMBERS } from '../newNumbers';
+import { emptyProject } from '../../../core/model/empty';
+import type { Project } from '../../../core/model/types';
+import type { ScreenId, Target } from '../../../core/places';
+import { NUMBERS } from '../../../core/newNumbers';
 import { leaving } from '../openEdits';
-import { navigate, type Route, type Target } from '../router';
-import { usedIds } from '../usedIds';
-import type { StagedEdit } from './hardware';
+import { navigate, type Route } from '../router';
+import { usedIds } from '../../../core/usedIds';
+import type { StagedEdit } from '../../../core/hardware';
 import type { Confirmed, Step } from './steps';
 
 /**

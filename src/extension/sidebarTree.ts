@@ -1,18 +1,17 @@
-import { named } from '../storage/names';
-import { frameName, signalsOf } from '../webview/lib/frames';
-import { messageIdsByDevice } from '../webview/lib/lookup';
-import { carriesLevels, screenOf } from '../webview/lib/protocols';
-import { directionOf, endpointsOf, gaps, wiringFaults, type Endpoint } from '../webview/lib/ports';
-import { carrierBuses, roleOf, signalById } from '../webview/lib/routing';
-import type { ScreenId } from '../webview/lib/checks';
-import type { Target } from '../webview/lib/router';
+import { named } from '../core/stored/names';
+import { frameName, signalsOf } from '../core/frames';
+import { messageIdsByDevice } from '../core/lookup';
+import { carriesLevels, screenOf } from '../core/protocols';
+import { directionOf, endpointsOf, gaps, wiringFaults, type Endpoint } from '../core/ports';
+import { carrierBuses, roleOf, signalById } from '../core/routing';
+import type { ScreenId, Target } from '../core/places';
 import { ABOUT, GROUPS, type ScreenEntry } from '../webview/lib/screens';
-import { pinOf, revisionIn, sharedOf } from '../webview/lib/sharedRecords';
-import { publishedBy, sourceOf } from '../webview/lib/sources';
+import { pinOf, revisionIn, sharedOf } from '../core/sharedRecords';
+import { publishedBy, sourceOf } from '../core/sources';
 import { countText, keyOf, type Counts, type FindingIndex, type Kind, type Ref } from './explorerFindings';
-import { isEmptyProject } from '../webview/model/empty';
-import type { DefinitionRevision, InterfaceRevision } from '../webview/lib/instances/types';
-import type { Bus, Discrete, DiscreteLink, Device, Message, Project, Realization } from '../webview/model/types';
+import { isEmptyProject } from '../core/model/empty';
+import type { DefinitionRevision, InterfaceRevision } from '../core/instances/types';
+import type { Bus, Discrete, DiscreteLink, Device, Message, Project, Realization } from '../core/model/types';
 
 /** What the side bar shows: the screens, what is pinned and recent, then the logical and the physical architecture and the places to review it. */
 export interface Node {

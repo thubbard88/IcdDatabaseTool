@@ -1,13 +1,13 @@
-import { designOf } from '../../storage/migrate';
-import { named } from '../../storage/names';
-import { toMessages } from '../lib/instances/form';
-import { install, transmit, wire } from '../lib/instances/installations';
-import { addDefinition, addInterface, release } from '../lib/instances/revisions';
-import { subscribe } from '../lib/instances/subscriptions';
-import type { Edited, InstanceDesign, InstalledDevice, NewId } from '../lib/instances/types';
-import { emptyProject } from './empty';
+import { designOf } from '../../core/stored/migrate';
+import { named } from '../../core/stored/names';
+import { toMessages } from '../../core/instances/form';
+import { install, transmit, wire } from '../../core/instances/installations';
+import { addDefinition, addInterface, release } from '../../core/instances/revisions';
+import { subscribe } from '../../core/instances/subscriptions';
+import type { Edited, InstanceDesign, InstalledDevice, NewId } from '../../core/instances/types';
+import { emptyProject } from '../../core/model/empty';
 import { sampleProject } from './sample';
-import type { Bus, Project } from './types';
+import type { Bus, Project } from '../../core/model/types';
 
 /**
  * The second example: three air data computers of one kind, and four flight control computers that take their air data

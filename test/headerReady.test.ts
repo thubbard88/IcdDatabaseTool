@@ -3,12 +3,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { runChecks } from '../src/webview/lib/checks';
-import { generateHeader, headerBanner, headerFileName } from '../src/webview/lib/codegen';
-import { defaultTemplate, type CodeLanguage } from '../src/webview/lib/codeTemplates';
-import { renderTemplate } from '../src/webview/lib/jinja';
+import { runChecks } from '../src/core/checks';
+import { generateHeader, headerBanner, headerFileName } from '../src/core/codegen';
+import { defaultTemplate, type CodeLanguage } from '../src/core/codeTemplates';
+import { renderTemplate } from '../src/core/jinja';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Frame, Project } from '../src/webview/model/types';
+import type { CodeField, Frame, Project } from '../src/core/model/types';
 import { A, analogProject } from './analogFixture';
 
 /* Issue #115: a header is ready only when Checks finds nothing against the IDs and encodings in it. */

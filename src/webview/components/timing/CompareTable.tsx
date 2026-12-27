@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { partOf, TERMS, type DelayPart } from '../../lib/delayModel';
-import type { ReceiverDelay } from '../../lib/endToEndDelay';
-import { methodLabel } from '../../lib/sampling';
-import { governs, loadOk, loadText, type Affected, type Comparison, type Side } from '../../lib/timingCandidate';
-import { marginText, outcomeTone } from '../../lib/timing';
+import { partOf, TERMS, type DelayPart } from '../../../core/delayModel';
+import type { ReceiverDelay } from '../../../core/endToEndDelay';
+import { methodLabel } from '../../../core/sampling';
+import { governs, loadOk, loadText, type Affected, type Comparison, type Side } from '../../../core/timingCandidate';
+import { marginText, outcomeTone } from '../../../core/timing';
 import { Go } from '../../lib/router';
 import { Status } from './Status';
 

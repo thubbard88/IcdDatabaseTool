@@ -6,11 +6,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { isOwn } from '../src/storage/jsonFiles';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import { allPlaces, isFile, isFolder, isRecords, LAYOUT, layoutOf, prefixOf } from '../src/storage/layout';
-import { stored } from '../src/storage/names';
+import { stored } from '../src/core/stored/names';
 import { ConflictError } from '../src/storage/repository';
-import { storeProblems } from '../src/storage/storable';
+import { storeProblems } from '../src/core/stored/storable';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { readFolder, writeFolder } from './folder';
 import { jsonRepository, toFiles } from './present';
 

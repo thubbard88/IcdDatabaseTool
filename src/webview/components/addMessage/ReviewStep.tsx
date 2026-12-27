@@ -1,8 +1,8 @@
 import { isCarried, mappingText, type MessageDraft, type MessageReview, type StepId } from '../../lib/addMessage';
-import { frameAddress } from '../../lib/frames';
-import { usage } from '../../lib/layout';
-import { busByName, list, signalById } from '../../lib/routing';
-import { DELIVERY_VERDICT, worstVerdict } from '../../lib/verdict';
+import { frameAddress } from '../../../core/frames';
+import { usage } from '../../../core/layout';
+import { busByName, list, signalById } from '../../../core/routing';
+import { DELIVERY_VERDICT, worstVerdict } from '../../../core/verdict';
 import { LoadsPanel, PathsPanel } from '../changeRate/DesignComparison';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { Panel } from '../ui';

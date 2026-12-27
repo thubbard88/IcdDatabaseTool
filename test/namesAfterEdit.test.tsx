@@ -1,12 +1,12 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { setPanel } from '../src/webview/lib/panel';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 /** An edit that counts at once, with no preview, says afterwards how many names it set aside (#276). */
 

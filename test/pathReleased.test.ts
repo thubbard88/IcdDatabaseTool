@@ -11,7 +11,7 @@ import { setUpTables } from '../src/storage/postgresRepository';
 import { SCHEMA } from '../src/storage/postgresTables';
 import { EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project, SignalBinding } from '../src/webview/model/types';
+import type { Project, SignalBinding } from '../src/core/model/types';
 import { readFolder, writeFolder } from './folder';
 import { servers, type Server } from './postgresServer';
 import { checked, fromFiles, jsonRepository, postgresRepository, toFiles } from './present';

@@ -1,12 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useSharedGate, type RecordsOf } from '../../src/webview/components/instances/SharedGate';
-import { reviseFrom, editDefinition } from '../../src/webview/lib/instances/revisions';
-import { asProject } from '../../src/webview/lib/instances/sharedEdit';
-import { inWork } from '../../src/webview/lib/instances/sharedChange';
-import type { DefinitionContent, DefinitionRevision, InstanceDesign } from '../../src/webview/lib/instances/types';
+import { reviseFrom, editDefinition } from '../../src/core/instances/revisions';
+import { asProject } from '../../src/core/instances/sharedEdit';
+import { inWork } from '../../src/core/instances/sharedChange';
+import type { DefinitionContent, DefinitionRevision, InstanceDesign } from '../../src/core/instances/types';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, done, giver, threeAdcs } from './fixtures';
 
 /* Edits that are made for one message anywhere in the workbench, and reach a definition that others share. */

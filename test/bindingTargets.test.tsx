@@ -2,15 +2,15 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SaveBar } from '../src/webview/components/SaveBar';
-import { addBinding, addTarget } from '../src/webview/lib/bindings/edit';
-import { pathRows } from '../src/webview/lib/bindings/rows';
+import { addBinding, addTarget } from '../src/core/bindings/edit';
+import { pathRows } from '../src/core/bindings/rows';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Endpoints } from '../src/webview/screens/Endpoints';
 import { addEndpoint as add } from './addEndpoint';
 import { Software } from '../src/webview/screens/Software';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { fromFiles, toFiles } from './present';
 
 const CAS = '[Calibrated Airspeed]';

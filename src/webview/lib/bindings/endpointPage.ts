@@ -1,19 +1,19 @@
-import type { Message, Project, SignalBinding, SymbolList } from '../../model/types';
-import { once } from '../once';
-import { list, plural } from '../routing';
-import { valueOf } from './bound';
-import { isOf, type Cell } from './cells';
-import type { Column } from './columns';
-import { countUnits, haveText, type EndpointCount, type Tally } from './counts';
-import { BUILT_IN_TARGETS } from './data';
-import { isObserver } from './edit';
-import { judge, symbolListOf } from './symbols';
-import type { Code, Resolved } from './resolve';
-import { convert } from './resolve/convert';
-import { idOf, keyOf } from './resolve/values';
-import { isDiscrete, isNoPath, subjectOf, type GridRow } from './rows';
-import { tableGroups, type TableRow } from './table';
-import { isBinding, nameText, waitingAt, type Name } from './waiting';
+import type { Message, Project, SignalBinding, SymbolList } from '../../../core/model/types';
+import { once } from '../../../core/once';
+import { list, plural } from '../../../core/routing';
+import { valueOf } from '../../../core/bindings/bound';
+import { isOf, type Cell } from '../../../core/bindings/cells';
+import type { Column } from '../../../core/bindings/columns';
+import { countUnits, haveText, type EndpointCount, type Tally } from '../../../core/bindings/counts';
+import { BUILT_IN_TARGETS } from '../../../core/bindings/data';
+import { isObserver } from '../../../core/bindings/edit';
+import { judge, symbolListOf } from '../../../core/bindings/symbols';
+import type { Code, Resolved } from '../../../core/bindings/resolve';
+import { convert } from '../../../core/bindings/resolve/convert';
+import { idOf, keyOf } from '../../../core/bindings/resolve/values';
+import { isDiscrete, isNoPath, subjectOf, type GridRow } from '../../../core/bindings/rows';
+import { tableGroups, type TableRow } from '../../../core/bindings/table';
+import { isBinding, nameText, waitingAt, type Name } from '../../../core/bindings/waiting';
 
 /**
  * The page of one software endpoint (issue 373, B2): its variables at every LRU, in groups. The rows are those of the

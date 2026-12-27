@@ -1,12 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { checksum } from '../../src/model/keys';
-import { applyChanges, diff, revertChanges } from '../../src/webview/lib/diff';
-import { allRevisions, edit, revisionSum } from '../../src/webview/lib/instances/edit';
-import { instanceFindings } from '../../src/webview/lib/instances/findings';
-import { repeatedRecordIds } from '../../src/webview/lib/instances/form';
-import { editDefinition, reviseFrom } from '../../src/webview/lib/instances/revisions';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
+import { checksum } from '../../src/core/sha256';
+import { applyChanges, diff, revertChanges } from '../../src/core/diff';
+import { allRevisions, edit, revisionSum } from '../../src/core/instances/edit';
+import { instanceFindings } from '../../src/core/instances/findings';
+import { repeatedRecordIds } from '../../src/core/instances/form';
+import { editDefinition, reviseFrom } from '../../src/core/instances/revisions';
+import type { InstanceDesign } from '../../src/core/instances/types';
 import { dice, done, giver, threeAdcs, withConfiguration } from './fixtures';
 import { starts, step } from './randomEdits';
 

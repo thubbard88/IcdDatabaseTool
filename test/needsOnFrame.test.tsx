@@ -1,20 +1,20 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOfStored, kept } from '../src/storage/records';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
-import { runChecks } from '../src/webview/lib/checks';
-import { editRecords } from '../src/webview/lib/editRecords';
+import { runChecks } from '../src/core/checks';
+import { editRecords } from '../src/core/editRecords';
 import { fullCode } from '../src/webview/lib/descriptions/entry';
-import { neededOn } from '../src/webview/lib/expected/limits';
-import { encodingOf } from '../src/webview/lib/fieldDetails';
+import { neededOn } from '../src/core/expected/limits';
+import { encodingOf } from '../src/core/fieldDetails';
 import { frameItems } from '../src/webview/lib/frameSelection';
-import { rateNote } from '../src/webview/lib/frames';
-import { edit } from '../src/webview/lib/instances/edit';
-import type { InterfaceInput } from '../src/webview/lib/instances/types';
-import { busByName, signalById } from '../src/webview/lib/routing';
+import { rateNote } from '../src/core/frames';
+import { edit } from '../src/core/instances/edit';
+import type { InterfaceInput } from '../src/core/instances/types';
+import { busByName, signalById } from '../src/core/routing';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { CAS, twoPaths } from './lruFirstFixture';
 
 /* A frame is judged on Messages by what its receivers need, as on Checks (issue #370). */

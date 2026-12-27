@@ -1,5 +1,5 @@
-import { removeNames } from '../../lib/bindings/moveNames';
-import { nameText, type Name } from '../../lib/bindings/waiting';
+import { removeNames } from '../../../core/bindings/moveNames';
+import { nameText, type Name } from '../../../core/bindings/waiting';
 import type { ActOnNames } from './WaitingNames';
 
 /** The variables that a path or a discrete has beside the first one. */

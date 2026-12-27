@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { errorBudget } from '../src/webview/lib/analogBudget';
-import { analogDelay } from '../src/webview/lib/analogDelay';
-import { analogItems } from '../src/webview/lib/analog';
-import { addBus, setBusSetting } from '../src/webview/lib/busEdit';
-import { busLoad } from '../src/webview/lib/busLoad';
-import { flexrayBits, leastSlotMs } from '../src/webview/lib/protocols/flexray';
-import { busCycleMs } from '../src/webview/lib/timing';
+import { errorBudget } from '../src/core/analogBudget';
+import { analogDelay } from '../src/core/analogDelay';
+import { analogItems } from '../src/core/analog';
+import { addBus, setBusSetting } from '../src/core/busEdit';
+import { busLoad } from '../src/core/busLoad';
+import { flexrayBits, leastSlotMs } from '../src/core/protocols/flexray';
+import { busCycleMs } from '../src/core/timing';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Frame, Project } from '../src/webview/model/types';
+import type { Frame, Project } from '../src/core/model/types';
 import { A, analogProject, channelA, surfaceSignal } from './analogFixture';
 
 /**

@@ -1,12 +1,12 @@
-import type { Answer, Governed, GovernedAct, GovernedEvent, HeldRight, Question, Refusal, Right } from '../model/governed';
-import { checksum } from '../model/keys';
-import type { InstanceDesign } from '../model/instances';
-import type { ApprovalRecord, Baseline } from '../model/types';
-import { deepText, tooDeep, withStates, workingCopy, type Act } from './acts';
+import type { Answer, Governed, GovernedAct, GovernedEvent, HeldRight, Question, Refusal, Right } from '../core/model/governed';
+import { checksum } from '../core/sha256';
+import type { InstanceDesign } from '../core/instances/types';
+import type { ApprovalRecord, Baseline } from '../core/model/types';
+import { deepText, tooDeep, withStates, workingCopy, type Act } from '../core/stored/acts';
 import { GOVERNED, GOVERNED_FROM, PROTECTION_FORMAT, TAKES_LISTS } from './postgresProtection';
 import type { Connection } from './postgresRepository';
-import type { Content } from './postgresRows';
-import { sumsBefore } from './records';
+import type { Content } from '../core/stored/storedProject';
+import { sumsBefore } from '../core/stored/records';
 
 /**
  * A governed project as the connector works with it: how it stands for this

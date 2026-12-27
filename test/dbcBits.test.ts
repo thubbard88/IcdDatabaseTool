@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dbcBits, dbcPlace, emptyLayout, placeIn, sameBits, spansBytes, wireBits } from '../src/webview/lib/dbc/bits';
+import { dbcBits, dbcPlace, emptyLayout, placeIn, sameBits, spansBytes, wireBits } from '../src/core/dbc/bits';
 import { places } from './dbcFixture';
 
 /** Which bit of the frame is set, as cantools encodes a value with only one bit. */

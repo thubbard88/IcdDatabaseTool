@@ -1,5 +1,5 @@
 import type { BusDraft, BusReview, StepId } from '../../lib/addBus';
-import { editText, NOT_SET } from '../../lib/guided/hardware';
+import { editText, NOT_SET } from '../../../core/hardware';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { KeyValue, Panel } from '../ui';
 import { Connections, Unavailable } from './ConnectivityStep';

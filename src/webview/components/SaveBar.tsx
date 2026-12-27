@@ -1,12 +1,12 @@
 import { SetAsideLine } from './bindings/SetAsideLine';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { latestLabel } from '../lib/commits';
-import { conflictId } from '../lib/diff';
-import { clashWords, namesFrom } from '../lib/changeLines';
-import { plural } from '../lib/routing';
+import { latestLabel } from '../../core/commits';
+import { conflictId } from '../../core/diff';
+import { clashWords, namesFrom } from '../../core/changeLines';
+import { plural } from '../../core/routing';
 import { WAITS } from '../lib/saveFile';
 import { Go } from '../lib/router';
-import { PROTECTION } from '../lib/governed';
+import { PROTECTION } from '../../core/governed';
 import { useIntegrationUnsaved } from './IntegrationUnsaved';
 import { NotCommitted, NotCommittedLink } from './NotCommitted';
 import { Stopped } from './Stopped';

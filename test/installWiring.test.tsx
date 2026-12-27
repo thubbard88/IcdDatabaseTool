@@ -1,19 +1,19 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
-import { designOfStored, kept, withDesign } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { designOfStored, kept, withDesign } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { Readers } from '../src/webview/components/installLru/TrafficStep';
 import { busGuide } from '../src/webview/lib/addBusSession';
 import { connected, newBus } from '../src/webview/lib/addBus';
-import { addBus } from '../src/webview/lib/busEdit';
+import { addBus } from '../src/core/busEdit';
 import { alike, another, installProblems, lookUp, newInstall, portsUsed, readersFor, rebaseInstall, reviewInstall, ruledOut, sentBy, wiringOf, withNewBus, withNewPorts, withPort, type InstallDraft } from '../src/webview/lib/installLru';
 import { installGuide } from '../src/webview/lib/installLruSession';
-import { removeDevice, wire } from '../src/webview/lib/instances/installations';
+import { removeDevice, wire } from '../src/core/instances/installations';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { PortType, Project } from '../src/webview/model/types';
+import type { PortType, Project } from '../src/core/model/types';
 import { done } from './instances/fixtures';
 import { ADAHRS, installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';

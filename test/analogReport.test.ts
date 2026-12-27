@@ -1,15 +1,15 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { analogDelays, analogPaths } from '../src/webview/lib/analogDelay';
-import { MARGIN, PAPER } from '../src/webview/lib/report/flow';
-import { textWidth } from '../src/webview/lib/report/pdf';
-import { reportCsv } from '../src/webview/lib/report/reportCsv';
-import { buildReport, sumText, type Report, type ReportInput } from '../src/webview/lib/report/reportModel';
-import { reportPdf } from '../src/webview/lib/report/reportPdf';
-import { setDeviceSampling } from '../src/webview/lib/sampling';
-import { checksum } from '../src/webview/lib/sha256';
-import type { Project } from '../src/webview/model/types';
+import { designOf } from '../src/core/stored/migrate';
+import { analogDelays, analogPaths } from '../src/core/analogDelay';
+import { MARGIN, PAPER } from '../src/core/report/flow';
+import { textWidth } from '../src/core/report/pdf';
+import { reportCsv } from '../src/core/report/reportCsv';
+import { buildReport, sumText, type Report, type ReportInput } from '../src/core/report/reportModel';
+import { reportPdf } from '../src/core/report/reportPdf';
+import { setDeviceSampling } from '../src/core/sampling';
+import { checksum } from '../src/core/sha256';
+import type { Project } from '../src/core/model/types';
 import { A, analogProject, B, channelOf, editChannel, editReceiver, editSignal, editSource, surfaceSignal, trimSignal } from './analogFixture';
 import { readCsv, readPdf } from './pdfReader';
 import { CANDIDATE, inputFor } from './reportFixture';

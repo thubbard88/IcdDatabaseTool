@@ -1,4 +1,4 @@
-import type { DeviceType, PortType, Project } from '../src/webview/model/types';
+import type { DeviceType, PortType, Project } from '../src/core/model/types';
 
 const port = (id: string, over: Partial<PortType>): PortType => ({ id, protocol: 'ARINC 429', ...over });
 const type = (id: string, ...ports: PortType[]): DeviceType => ({ id, name: id, ports });

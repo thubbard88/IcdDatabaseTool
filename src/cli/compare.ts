@@ -1,9 +1,9 @@
-import { keptDesign, readDesign } from '../storage/records';
-import { compareDesigns, fieldOf, kindLabel, natureOf, shownOf, showValue } from '../webview/lib/changes';
-import { changeId } from '../webview/lib/diff';
-import { contentOf, impactOf, impactSummary, loadChange, marginChange } from '../webview/lib/impact';
-import { plural } from '../webview/lib/routing';
-import type { Design, Project } from '../webview/model/types';
+import { keptDesign, readDesign } from '../core/stored/records';
+import { compareDesigns, fieldOf, kindLabel, natureOf, shownOf, showValue } from '../core/changes';
+import { changeId } from '../core/diff';
+import { contentOf, impactOf, impactSummary, loadChange, marginChange } from '../core/impact';
+import { plural } from '../core/routing';
+import type { Design, Project } from '../core/model/types';
 import { deviceRef, designOfBaseline, findBaseline, type Opened } from './project';
 import { byKey, compare, type Classes, type Result } from './result';
 

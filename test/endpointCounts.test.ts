@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { cellsOf, rowsOfLru, runOf } from '../src/webview/lib/bindings/cells';
-import { columnOfTarget, type Column } from '../src/webview/lib/bindings/columns';
-import { countText, endpointCounts, openInConfiguration } from '../src/webview/lib/bindings/counts';
-import { addConfiguration, addTarget, changeTarget } from '../src/webview/lib/bindings/edit';
-import { resolvedFor } from '../src/webview/lib/bindings/resolved';
-import { pathRows } from '../src/webview/lib/bindings/rows';
+import { cellsOf, rowsOfLru, runOf } from '../src/core/bindings/cells';
+import { columnOfTarget, type Column } from '../src/core/bindings/columns';
+import { countText, endpointCounts, openInConfiguration } from '../src/core/bindings/counts';
+import { addConfiguration, addTarget, changeTarget } from '../src/core/bindings/edit';
+import { resolvedFor } from '../src/core/bindings/resolved';
+import { pathRows } from '../src/core/bindings/rows';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 
 const FSW = 'ICD-TGT-0001';
 const uid = (p: Project, name: string) => p.devices.find((d) => d.id === name)!.uid!;

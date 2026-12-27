@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { makesMessages, planOf } from '../../lib/dbc/draft';
 import type { Conflict, Plan, Receiver } from '../../lib/dbc/import';
-import { NEW_SUBSYSTEM } from '../../lib/editMessage';
+import { NEW_SUBSYSTEM } from '../../../core/editMessage';
 import { pagesOf } from '../../lib/pages';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import { Paged } from '../Paged';
-import type { PreviewRow } from '../../lib/guided/importPreview';
+import type { PreviewRow } from '../../../core/importPreview';
 import { Panel } from '../ui';
 import { Pick, Text } from '../guided/fields';
 import { PreviewConflicts, PreviewCounts, PreviewKept, PreviewNotes, PreviewRows } from '../guided/ImportPreview';

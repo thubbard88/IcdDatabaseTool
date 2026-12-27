@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { puffin, withSecondAhrs } from './puffin';
 
 /* Issue 385: what arrives at another port than the need names is said to do so, where it is chosen. */

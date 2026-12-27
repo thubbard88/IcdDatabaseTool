@@ -1,13 +1,13 @@
-import type { AnalogChannel, AnalogEnd, Signal } from '../../model/types';
-import { conversionOf, endKind, unitOf } from '../../lib/analog';
-import { digits } from '../../lib/analogChecks';
+import type { AnalogChannel, AnalogEnd, Signal } from '../../../core/model/types';
+import { conversionOf, endKind, unitOf } from '../../../core/analog';
+import { digits } from '../../../core/analogChecks';
 import { Go } from '../../lib/router';
-import type { Implementation } from '../../lib/signalCatalogue';
-import { hasDelay } from '../../lib/endToEndDelay';
+import type { Implementation } from '../../../core/signalCatalogue';
+import { hasDelay } from '../../../core/endToEndDelay';
 import { shade } from '../../lib/shade';
 import { DelayOutcome } from '../timing/Status';
 import { KeyValue } from '../ui';
-import { calledWithSource } from '../../lib/sources';
+import { calledWithSource } from '../../../core/sources';
 import { useProject } from '../../model/store';
 
 /** One analog channel of a signal, on the signal's own page. */

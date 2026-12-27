@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest';
 import manifest from '../package.json';
 import { FILES } from '../src/storage/jsonFiles';
 import { LAYOUT } from '../src/storage/layout';
-import { named } from '../src/storage/names';
-import { referenceProblems } from '../src/storage/validate';
-import { pendingItems } from '../src/webview/lib/changes';
+import { named } from '../src/core/stored/names';
+import { referenceProblems } from '../src/core/stored/validate';
+import { pendingItems } from '../src/core/changes';
 import { sampleProject } from '../src/webview/model/sample';
 import { writeFolder } from './folder';
 import { fromFiles, jsonRepository, readFiles, toFiles } from './present';
@@ -30,8 +30,8 @@ function documented(heading: string): Record<string, boolean> {
 }
 
 const plain = (name: string) => read(name).replace(/\/\*[\s\S]*?\*\//g, '');
-const types = plain('src/webview/model/types.ts');
-const recordTypes = plain('src/webview/lib/instances/types.ts');
+const types = plain('src/core/model/types.ts');
+const recordTypes = plain('src/core/instances/types.ts');
 
 /** Splits "a: x; b?: { c: y }" at the semicolons and line ends that are not inside brackets. */
 function members(body: string): string[] {

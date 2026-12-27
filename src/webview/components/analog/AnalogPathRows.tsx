@@ -1,7 +1,7 @@
-import { columnTotals, type AnalogPath } from '../../lib/analogDelay';
+import { columnTotals, type AnalogPath } from '../../../core/analogDelay';
 import { Go } from '../../lib/router';
-import { fromSource } from '../../lib/sources';
-import { delayText, marginText, outcomeTone } from '../../lib/timing';
+import { fromSource } from '../../../core/sources';
+import { delayText, marginText, outcomeTone } from '../../../core/timing';
 import { useProject } from '../../model/store';
 import { NoSpecifiedDelay } from '../DelayTable';
 import { Status } from '../timing/Status';

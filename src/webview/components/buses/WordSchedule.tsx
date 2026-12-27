@@ -1,15 +1,16 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { doubted, loadTone } from '../LoadFigure';
-import type { BusLoad } from '../../lib/busLoad';
-import { encodingOf, rangeText } from '../../lib/fieldDetails';
-import { frameItems, itemSignals, type FrameItem } from '../../lib/frameSelection';
-import { position } from '../../lib/layout';
-import { Go, keepView, select, showRecord, useKept, type Target } from '../../lib/router';
-import { list, plural, signalById } from '../../lib/routing';
-import type { Schedule, ScheduleRow } from '../../lib/schedule';
-import { calledWithSource } from '../../lib/sources';
+import type { BusLoad } from '../../../core/busLoad';
+import { encodingOf, rangeText, type FrameItem } from '../../../core/fieldDetails';
+import { frameItems, itemSignals } from '../../lib/frameSelection';
+import { position } from '../../../core/layout';
+import { Go, keepView, select, showRecord, useKept } from '../../lib/router';
+import type { Target } from '../../../core/places';
+import { list, plural, signalById } from '../../../core/routing';
+import type { Schedule, ScheduleRow } from '../../../core/schedule';
+import { calledWithSource } from '../../../core/sources';
 import { useProject } from '../../model/store';
-import type { Bus } from '../../model/types';
+import type { Bus } from '../../../core/model/types';
 import { ChipGroup } from '../ui';
 import './wordSchedule.css';
 

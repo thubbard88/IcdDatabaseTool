@@ -1,21 +1,21 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { emptyMessage, emptySignal, freshId, newMessageProblems, readRequirements, withLogical, type MessageForm } from './addSignal';
 import { encodingBasis, type Draft as SignalDraft } from './addSignalFrames';
 import { checkRoutes, routeProblems, type RouteCheck } from './addSignalRoutes';
 import { buildPlan, fitPlan, newRealizationId, proposePlan, renamePlan, type Made, type Plan } from './addMessagePlan';
-import type { Finding } from './checks';
-import { generateHeader, type Definition } from './codegen';
-import { requiredDeliveries, type SignalDelivery } from './deliveries';
-import { editDefinition } from './designEdits';
-import { designImpact, type DesignImpact } from './designImpact';
-import { unstage, withStaged, type StagedEdit } from './guided/hardware';
+import type { Finding } from '../../core/checks';
+import { generateHeader, type Definition } from '../../core/codegen';
+import { requiredDeliveries, type SignalDelivery } from '../../core/deliveries';
+import { editDefinition } from '../../core/designEdits';
+import { designImpact, type DesignImpact } from '../../core/designImpact';
+import { unstage, withStaged, type StagedEdit } from '../../core/hardware';
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed, type Problem, type Step, type StepState } from './guided/steps';
 import type { Made as HandedBack } from './guided/session';
-import { busByName, deviceById, messageById, signalById } from './routing';
-import { draftId, usedIds } from './usedIds';
-import { DELIVERY_VERDICT, worstVerdict, type Verdict } from './verdict';
-import { withoutUnavailable } from './subscribeGuard';
+import { busByName, deviceById, messageById, signalById } from '../../core/routing';
+import { draftId, usedIds } from '../../core/usedIds';
+import { DELIVERY_VERDICT, worstVerdict, type Verdict } from '../../core/verdict';
+import { withoutUnavailable } from '../../core/subscribeGuard';
 
 /**
  * The draft behind Messages, Add message: a logical message, and

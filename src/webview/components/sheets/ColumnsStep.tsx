@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { unitsOf } from '../../lib/sheets/cells';
-import { SHEETS, sheetOf, type SheetKey } from '../../lib/sheets/columns';
+import { unitsOf } from '../../../core/sheets/cells';
+import { SHEETS, sheetOf, type SheetKey } from '../../../core/sheets/columns';
 import { filesOf, useField, withUses } from '../../lib/sheets/draft';
-import { columnName, isBlank, shown, type Grid, type GridCell } from '../../lib/sheets/grid';
-import { headingsOf, missingColumns, openColumns, readAs, SKIP, sourcesOf, withColumn, writtenHere, type Use } from '../../lib/sheets/mapping';
-import { plural } from '../../lib/routing';
+import { columnName, isBlank, shown, type Grid, type GridCell } from '../../../core/sheets/grid';
+import { headingsOf, missingColumns, openColumns, readAs, SKIP, sourcesOf, withColumn, writtenHere, type Use } from '../../../core/sheets/mapping';
+import { plural } from '../../../core/routing';
 import { controlId, Pick, problemOf, Text } from '../guided/fields';
 import { Panel } from '../ui';
 import type { StepProps } from './ImportSheets';

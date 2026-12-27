@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { choiceName, choices, lruEntries, observerEntries, targetGone, withSetting, type Choice } from '../../lib/bindings/configurations';
-import { addConfiguration, changeConfiguration, removeConfiguration, type Edited } from '../../lib/bindings/edit';
+import { choiceName, choices, lruEntries, observerEntries, targetGone, withSetting, type Choice } from '../../../core/bindings/configurations';
+import { addConfiguration, changeConfiguration, removeConfiguration, type Edited } from '../../../core/bindings/edit';
 import { applied, leaving } from '../../lib/openEdits';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
-import type { Configuration, Project } from '../../model/types';
+import type { Configuration, Project } from '../../../core/model/types';
 import { useUnapplied } from '../Unapplied';
 import { DraftInput } from './DraftInput';
 import { useConfiguration } from './useConfiguration';

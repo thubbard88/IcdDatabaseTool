@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { designOfStored, kept } from '../src/storage/records';
-import { projectWith } from '../src/webview/lib/editRecords';
+import { designOfStored, kept } from '../src/core/stored/records';
+import { projectWith } from '../src/core/editRecords';
 import { enterFrame } from '../src/webview/lib/descriptions/frameEntry';
 import { pastedRows, readPaste, split } from '../src/webview/lib/descriptions/table/paste';
-import { changeRequirements } from '../src/webview/lib/descriptions/table/requirements';
+import { changeRequirements } from '../src/core/descriptions/table/requirements';
 import { enterRows, fill, fromOtherPorts, rowsEdit, type Cells, type TableRow, type TableSettings } from '../src/webview/lib/descriptions/table/rows';
-import type { Place } from '../src/webview/lib/descriptions/entry';
-import { trialIds } from '../src/webview/lib/instances/sharedEdit';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import { emptyForm } from '../src/webview/lib/newSignal';
-import { saveType } from '../src/webview/lib/interfaces';
-import { emptyProject } from '../src/webview/model/empty';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import type { Place } from '../src/core/descriptions/waiting';
+import { trialIds } from '../src/core/instances/sharedEdit';
+import type { InstanceDesign } from '../src/core/instances/types';
+import { emptyForm } from '../src/core/newSignal';
+import { saveType } from '../src/core/interfaces';
+import { emptyProject } from '../src/core/model/empty';
+import type { DeviceType, Project } from '../src/core/model/types';
 
 /* The rows of the table of a port (#370): what is proposed, what is read from pasted text, and what is made of them. */
 

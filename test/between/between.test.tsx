@@ -1,16 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { keptDesign } from '../../src/storage/records';
+import { keptDesign } from '../../src/core/stored/records';
 import { Shell } from '../../src/webview/App';
-import { editRecords } from '../../src/webview/lib/editRecords';
-import { release } from '../../src/webview/lib/instances/revisions';
-import { subscribe } from '../../src/webview/lib/instances/subscriptions';
-import type { Edited } from '../../src/webview/lib/instances/types';
-import { runChecks } from '../../src/webview/lib/checks';
+import { editRecords } from '../../src/core/editRecords';
+import { release } from '../../src/core/instances/revisions';
+import { subscribe } from '../../src/core/instances/subscriptions';
+import type { Edited } from '../../src/core/instances/types';
+import { runChecks } from '../../src/core/checks';
 import { navigate } from '../../src/webview/lib/router';
-import { carrierBuses } from '../../src/webview/lib/routing';
+import { carrierBuses } from '../../src/core/routing';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { FCC, GPWC, trial, type Trial } from './fixture';
 
 /* The form of one message between LRUs, done as a person does it, with each click and choice counted (issue 370). */

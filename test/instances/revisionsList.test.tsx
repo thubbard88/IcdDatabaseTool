@@ -2,8 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Revisions } from '../../src/webview/components/instances/Revisions';
-import { nextLabel } from '../../src/webview/lib/instances/labels';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
+import { nextLabel } from '../../src/core/instances/labels';
+import type { InstanceDesign } from '../../src/core/instances/types';
 import type { InstanceView } from '../../src/webview/lib/instances/view';
 import { sampleProject } from '../../src/webview/model/sample';
 import { ProjectProvider } from '../../src/webview/model/store';

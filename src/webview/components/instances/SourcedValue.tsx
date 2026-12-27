@@ -1,4 +1,4 @@
-import { NOT_STATED, type Figure } from '../../lib/origin';
+import { NOT_STATED, type Figure } from '../../../core/origin';
 import { ValueFrom } from './ValueFrom';
 import './sourcedValue.css';
 

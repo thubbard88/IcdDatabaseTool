@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../../src/storage/names';
-import { keptDesign, withDesign } from '../../src/storage/records';
-import { generateHeader } from '../../src/webview/lib/codegen';
-import { simulinkFiles } from '../../src/webview/lib/simulink/files';
+import { named } from '../../src/core/stored/names';
+import { keptDesign, withDesign } from '../../src/core/stored/records';
+import { generateHeader } from '../../src/core/codegen';
+import { simulinkFiles } from '../../src/core/simulink/files';
 import { sampleProject } from '../../src/webview/model/sample';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
 import { copy } from './fixtures';

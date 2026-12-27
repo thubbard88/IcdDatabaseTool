@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { addMessage, addSubsystem, addToMessage, deleteMessage, deleteSubsystem, editMessage, messageForm, renameSubsystem, takeOut } from '../src/webview/lib/editMessage';
-import { clearLeftovers, deleteSignal, editSignal, formOf, replaceSignal, replacementOf, setValidity } from '../src/webview/lib/editSignal';
+import { designOf } from '../src/core/stored/migrate';
+import { addMessage, addSubsystem, addToMessage, deleteMessage, deleteSubsystem, editMessage, messageForm, renameSubsystem, takeOut } from '../src/core/editMessage';
+import { clearLeftovers, deleteSignal, editSignal, formOf, replaceSignal, replacementOf, setValidity } from '../src/core/editSignal';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
-import { stored } from '../src/storage/names';
+import type { Project } from '../src/core/model/types';
+import { stored } from '../src/core/stored/names';
 
 /** Writing to a frozen object throws, so an edit that changes its project in place fails here. */
 function freeze<T>(x: T): T {

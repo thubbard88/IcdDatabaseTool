@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
-import { approve } from '../src/webview/lib/approvals';
-import { candidateOf, release } from '../src/webview/lib/baselines';
-import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
-import { changeId } from '../src/webview/lib/diff';
+import { stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
+import { approve } from '../src/core/approvals';
+import { candidateOf, release } from '../src/core/baselines';
+import { commitChanges, pendingChanges } from '../src/core/changes';
+import { changeId } from '../src/core/diff';
 import { applyRelease, confirmRelease, newRelease, problemsByStep, rebaseRelease, releaseStates, reviewRelease, takeCandidate, type Around, type Confirmed, type StepId } from '../src/webview/lib/prepareRelease';
-import { MANIFEST, outcomeOf, releaseFiles, writeRelease, type Results } from '../src/webview/lib/releaseFiles';
-import { sha256 } from '../src/webview/lib/sha256';
-import type { Baseline, Project } from '../src/webview/model/types';
+import { MANIFEST, outcomeOf, releaseFiles, writeRelease, type Results } from '../src/core/releaseFiles';
+import { sha256 } from '../src/core/sha256';
+import type { Baseline, Project } from '../src/core/model/types';
 import { readPdf } from './pdfReader';
 import { releasable } from './releaseFixture';
 

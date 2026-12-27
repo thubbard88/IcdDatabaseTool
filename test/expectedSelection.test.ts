@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { runChecks } from '../src/webview/lib/checks';
-import { editRecords } from '../src/webview/lib/editRecords';
-import { availability } from '../src/webview/lib/eligibility';
-import { differsText } from '../src/webview/lib/expected/compare';
-import { wireAt } from '../src/webview/lib/expected/shown';
-import { definitionVerdict, verdictOn, type Verdict } from '../src/webview/lib/expected/source';
-import { edit } from '../src/webview/lib/instances/edit';
-import type { Frame, LayoutField } from '../src/webview/model/types';
+import { runChecks } from '../src/core/checks';
+import { editRecords } from '../src/core/editRecords';
+import { availability } from '../src/core/eligibility';
+import { differsText } from '../src/core/expected/compare';
+import { wireAt } from '../src/core/expected/shown';
+import { definitionVerdict, verdictOn, type Verdict } from '../src/core/expected/source';
+import { edit } from '../src/core/instances/edit';
+import type { Frame, LayoutField } from '../src/core/model/types';
 import { aircraft, HEIGHT, unit, type Made, type Written } from './expectedFixture';
 
 /* Which of several revisions a receiver is taken to read, whatever their order (issue #374). */

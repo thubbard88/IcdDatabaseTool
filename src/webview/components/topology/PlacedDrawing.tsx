@@ -1,14 +1,14 @@
 import { useId, type CSSProperties } from 'react';
 import type { Caption } from '../../lib/arrange';
-import { curveD, type Flow, type FlowLine } from '../../lib/flows';
+import { curveD, type Flow, type FlowLine } from '../../../core/flows';
 import type { Lit } from '../../lib/lanes';
-import { messagesAt } from '../../lib/lookup';
+import { messagesAt } from '../../../core/lookup';
 import { FRAME_PAD, type RedundancyFrame } from '../../lib/redundancyFrames';
 import { Go } from '../../lib/router';
-import { busScreen, list, roleOf } from '../../lib/routing';
+import { busScreen, list, roleOf } from '../../../core/routing';
 import { shade, tint } from '../../lib/shade';
-import { calledWithSource } from '../../lib/sources';
-import { BAR_H, CARD_H, CARD_W, dropLabel, LABEL_H, lineD, linkLabel, type Bounds, type Line, type TopologyGeometry } from '../../lib/topology';
+import { calledWithSource } from '../../../core/sources';
+import { BAR_H, CARD_H, CARD_W, dropLabel, LABEL_H, lineD, linkLabel, type Bounds, type Line, type TopologyGeometry } from '../../../core/topology';
 import { useProject } from '../../model/store';
 
 const selectedRing: CSSProperties = { outline: '2px solid var(--text)', outlineOffset: 3 };

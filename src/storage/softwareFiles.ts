@@ -1,4 +1,4 @@
-import { keyOf, pairsOf } from '../model/keys';
+import { keyOf, pairsOf } from '../core/diff';
 import { nameOf } from './instanceFiles';
 import { oneLine } from './integrationFiles';
 import type { Held, Obj, RecordsPlace } from './layout';

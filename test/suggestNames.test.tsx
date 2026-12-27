@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { suggestFor } from '../src/webview/lib/suggestMappings';
+import { suggestFor } from '../src/core/suggestMappings';
 import { sampleProject } from '../src/webview/model/sample';
 
 const CAS = 'ICD-SIG-0611';

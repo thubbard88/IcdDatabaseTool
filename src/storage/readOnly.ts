@@ -1,7 +1,7 @@
 import { checked } from './checked';
 import { JsonRepository } from './jsonRepository';
 import { ReadOnlyError, type Stored } from './repository';
-import type { StoredProject } from './storedProject';
+import type { StoredProject } from '../core/stored/storedProject';
 
 /** Longer than a save takes, so that one under way is waited for. */
 const TRIES = 20;

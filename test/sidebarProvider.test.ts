@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EMPTY, type Memory } from '../src/extension/explorerMemory';
 import { indexFindings } from '../src/extension/explorerFindings';
 import { sampleProject } from '../src/webview/model/sample';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Sidebar } from '../src/extension/sidebar';
 
 type Item = { id: string; command?: { command: string; arguments: unknown[] }; collapsibleState: number };

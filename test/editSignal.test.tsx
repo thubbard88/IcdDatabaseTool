@@ -3,24 +3,24 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { designOf } from '../src/storage/migrate';
+import { designOf } from '../src/core/stored/migrate';
 import { EMPTY } from '../src/storage/repository';
-import { referenceProblems } from '../src/storage/validate';
+import { referenceProblems } from '../src/core/stored/validate';
 import { Shell } from '../src/webview/App';
-import { commitChanges, coupled, discardChanges, pendingItems } from '../src/webview/lib/changes';
-import { changeId } from '../src/webview/lib/diff';
-import { runChecks } from '../src/webview/lib/checks';
-import { acceptWarning } from '../src/webview/lib/dispositions';
+import { commitChanges, coupled, discardChanges, pendingItems } from '../src/core/changes';
+import { changeId } from '../src/core/diff';
+import { runChecks } from '../src/core/checks';
+import { acceptWarning } from '../src/core/dispositions';
 import {
   canSetMaxRate, changeProblems, deleteSignal, editSignal, fixedIn, formOf, replaceProblem, replaceSignal, replacementOf, setMaxRate, setValidity, signalReferences,
-} from '../src/webview/lib/editSignal';
-import { changeMany } from '../src/webview/lib/editSignals';
-import { nextSignalId } from '../src/webview/lib/newSignal';
-import { signalRequirements } from '../src/webview/lib/requirements';
+} from '../src/core/editSignal';
+import { changeMany } from '../src/core/editSignals';
+import { nextSignalId } from '../src/core/newSignal';
+import { signalRequirements } from '../src/core/requirements';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project, Signal } from '../src/webview/model/types';
-import { stored, named } from '../src/storage/names';
+import type { Project, Signal } from '../src/core/model/types';
+import { stored, named } from '../src/core/stored/names';
 import { jsonRepository } from './present';
 
 const CAS = 'ICD-SIG-0611';

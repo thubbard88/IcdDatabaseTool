@@ -1,20 +1,20 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
-import { designOfStored, kept, withDesign } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { designOfStored, kept, withDesign } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { PathMaker } from '../src/webview/components/bindings/PathMaker';
-import type { PathRow } from '../src/webview/lib/bindings/rows';
-import { nameWhere } from '../src/webview/lib/bindings/pathText';
-import { wire } from '../src/webview/lib/instances/installations';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
+import type { PathRow } from '../src/core/bindings/rows';
+import { nameWhere } from '../src/core/bindings/pathText';
+import { wire } from '../src/core/instances/installations';
+import type { InstanceDesign } from '../src/core/instances/types';
 import { navigate } from '../src/webview/lib/router';
 import { crumbsOf } from '../src/webview/lib/selection';
-import { unsentOf } from '../src/webview/lib/unsent';
+import { unsentOf } from '../src/core/unsent';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { done } from './instances/fixtures';
 import { ADAHRS, described, installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';

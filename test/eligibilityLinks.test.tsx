@@ -1,10 +1,10 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { definitionState, packingsOf, type Field } from '../src/webview/lib/eligibility';
+import { definitionState, packingsOf, type Field } from '../src/core/eligibility';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Frame, Project, Signal } from '../src/webview/model/types';
+import type { Frame, Project, Signal } from '../src/core/model/types';
 import { described } from './lruFirstFixture';
 import { M, NUMBER, STATE, sent } from './sentFixture';
 

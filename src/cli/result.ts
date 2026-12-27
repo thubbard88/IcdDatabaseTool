@@ -1,4 +1,4 @@
-import { plural } from '../webview/lib/routing';
+import { plural } from '../core/routing';
 
 /** What every command gives back, and what the program ends with. docs/cli.md describes both. */
 

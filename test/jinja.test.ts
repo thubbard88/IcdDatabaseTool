@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { renderTemplate, tryRender, TemplateError, FILTERS } from '../src/webview/lib/jinja';
-import { BUILTIN_TEMPLATES } from '../src/webview/lib/codeTemplates';
-import { buildContext, codegenBuses, generateHeader, headerFileName, joinList } from '../src/webview/lib/codegen';
+import { renderTemplate, tryRender, TemplateError, FILTERS } from '../src/core/jinja';
+import { BUILTIN_TEMPLATES } from '../src/core/codeTemplates';
+import { buildContext, codegenBuses, generateHeader, headerFileName, joinList } from '../src/core/codegen';
 import { sampleProject } from '../src/webview/model/sample';
 
 const r = (t: string, ctx: Record<string, unknown> = {}) => renderTemplate(t, ctx);

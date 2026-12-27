@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
-import { designOfStored, keptToShow } from '../../storage/records';
-import { editRecords } from '../lib/editRecords';
-import { newlyReleased } from '../lib/instances/revisions';
+import { designOfStored, keptToShow } from '../../core/stored/records';
+import { editRecords } from '../../core/editRecords';
+import { newlyReleased } from '../../core/instances/revisions';
 import type { InstanceView } from '../lib/instances/view';
 import { useProject } from './store';
 
@@ -19,7 +19,7 @@ export function useInstances(): InstanceView {
   }), [project, current, take, release]);
 }
 
-/** `InstanceView.release` for the project on screen. See lib/lasting.ts. */
+/** `InstanceView.release` for the project on screen. See core/lasting.ts. */
 export function useReleaseRevisions(): InstanceView['release'] {
   const { current, settle } = useProject();
   return useCallback((edit, done) => {

@@ -1,6 +1,6 @@
-import type { Project, Signal } from '../../../model/types';
-import { csvRows } from '../../csv';
-import { isNumeric, plainName } from '../../newSignal';
+import type { Project, Signal } from '../../../../core/model/types';
+import { csvRows } from '../../../../core/csv';
+import { isNumeric, plainName } from '../../../../core/newSignal';
 import { SDI_MEANS, SSM_MEANS, typeOfCell, type Cells, type Col, type Doubts, type TableRow } from './rows';
 
 /**

@@ -1,4 +1,4 @@
-import { standingOf, standingText } from '../lib/people';
+import { standingOf, standingText } from '../../core/people';
 import { useProject } from '../model/store';
 import { Editing } from './readOnly/Editing';
 

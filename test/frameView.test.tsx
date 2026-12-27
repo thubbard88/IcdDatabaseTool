@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { navigate, parseHash, type Target } from '../src/webview/lib/router';
+import { navigate, parseHash } from '../src/webview/lib/router';
+import type { Target } from '../src/core/places';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Layout, Project } from '../src/webview/model/types';
+import type { Layout, Project } from '../src/core/model/types';
 
 const AIR = 'ICD-MSG-0142';
 let now: Project;

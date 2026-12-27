@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { referenceProblems } from '../src/storage/validate';
+import { named, stored } from '../src/core/stored/names';
+import { referenceProblems } from '../src/core/stored/validate';
 import { NEW_TYPE } from '../src/webview/lib/addLru';
-import { runChecks } from '../src/webview/lib/checks';
-import { subscribe } from '../src/webview/lib/designEdits';
-import { addTarget } from '../src/webview/lib/bindings/edit';
-import { changedNames, setAside, variablesAside } from '../src/webview/lib/bindings/follow';
-import { pathsOfLru } from '../src/webview/lib/bindings/paths';
-import { saveType, wirePort } from '../src/webview/lib/interfaces';
-import { endpointsOf } from '../src/webview/lib/ports';
+import { runChecks } from '../src/core/checks';
+import { subscribe } from '../src/core/designEdits';
+import { addTarget } from '../src/core/bindings/edit';
+import { changedNames, setAside, variablesAside } from '../src/core/bindings/follow';
+import { pathsOfLru } from '../src/core/bindings/paths';
+import { saveType, wirePort } from '../src/core/interfaces';
+import { endpointsOf } from '../src/core/ports';
 import {
   applyReplacement, checkedText, connectionsOf, leftOpen, LEAVE, mappingsOf, newReplacement, problemsByStep, rebaseReplacement, recordNotes, reviewReplacement, suggestions, TAKE_OFF, withSuggestions, withType, withTypeCopy,
   type ReplaceDraft,
 } from '../src/webview/lib/replaceLru';
-import { projectRequirements } from '../src/webview/lib/requirements';
-import { setDeviceSampling } from '../src/webview/lib/sampling';
-import type { DeviceType, PortType, Project } from '../src/webview/model/types';
+import { projectRequirements } from '../src/core/requirements';
+import { setDeviceSampling } from '../src/core/sampling';
+import type { DeviceType, PortType, Project } from '../src/core/model/types';
 import { ADC, FCC, hardware } from './addSignalFixture';
 import { fromFiles, toFiles } from './present';
 

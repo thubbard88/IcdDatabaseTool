@@ -1,34 +1,34 @@
 import { createHash } from 'node:crypto';
-import { settled } from '../src/storage/names';
-import { addAnalogLink, addChannel, addReceiver, deleteAnalogLink, removeAnalogLink, removeChannel, removeReceiver, setAnalogField } from '../src/webview/lib/analogEdit';
+import { settled } from '../src/core/stored/names';
+import { addAnalogLink, addChannel, addReceiver, deleteAnalogLink, removeAnalogLink, removeChannel, removeReceiver, setAnalogField } from '../src/core/analogEdit';
 import { withLogical } from '../src/webview/lib/addSignal';
 import { candidateOf as withSignal, withProposals } from '../src/webview/lib/addSignalFrames';
 import { newDraft } from '../src/webview/lib/addSignalReview';
 import { checkMessage, mapMessage, newMessage, withPlans } from '../src/webview/lib/addMessage';
-import { applyAssignment, proposeAssignment } from '../src/webview/lib/autoAssign';
-import { removeBus } from '../src/webview/lib/busEdit';
+import { applyAssignment, proposeAssignment } from '../src/core/autoAssign';
+import { removeBus } from '../src/core/busEdit';
 import { candidateOf as withRate, newRate } from '../src/webview/lib/changeRate';
 import { editSent, sentOf } from '../src/webview/lib/deliveredEdit';
-import { addDevice, removeDevice } from '../src/webview/lib/deviceEdit';
-import { addMessage, addToMessage, deleteMessage, editMessage, takeOut } from '../src/webview/lib/editMessage';
-import { editSignal, formOf, replaceSignal } from '../src/webview/lib/editSignal';
+import { addDevice, removeDevice } from '../src/core/deviceEdit';
+import { addMessage, addToMessage, deleteMessage, editMessage, takeOut } from '../src/core/editMessage';
+import { editSignal, formOf, replaceSignal } from '../src/core/editSignal';
 import { candidateOf as withFix } from '../src/webview/lib/fixLatency';
-import { draftOf, editFrame } from '../src/webview/lib/frameSettings';
-import { setFrameAddress } from '../src/webview/lib/frames';
-import { withBusTypes } from '../src/webview/lib/protocols';
-import { remove } from '../src/webview/lib/removeRealization';
-import { rename } from '../src/webview/lib/rename';
+import { draftOf, editFrame } from '../src/core/frameSettings';
+import { setFrameAddress } from '../src/core/frames';
+import { withBusTypes } from '../src/core/protocols';
+import { remove } from '../src/core/removeRealization';
+import { rename } from '../src/core/rename';
 import { connectionsOf, newReplacement, replaced, withType } from '../src/webview/lib/replaceLru';
-import { addLink, removeLink } from '../src/webview/lib/requirementLinks';
-import { subscribe } from '../src/webview/lib/designEdits';
-import { setRole, setRoles } from '../src/webview/lib/roleEdit';
-import { withCandidate } from '../src/webview/lib/timingCandidate';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import { addLink, removeLink } from '../src/core/requirementLinks';
+import { subscribe } from '../src/core/designEdits';
+import { setRole, setRoles } from '../src/core/roleEdit';
+import { withCandidate } from '../src/core/timingCandidate';
+import type { DeviceType, Project } from '../src/core/model/types';
 import { hardware } from './addSignalFixture';
 
 /**
  * Every kind of edit that changes messages, roles or what a message is sent on, and what each of them makes of the
- * sample. editAnswers.json holds what they made before they all went through lib/designEdits.ts.
+ * sample. editAnswers.json holds what they made before they all went through core/designEdits.ts.
  */
 
 type Edit = (p: Project) => Project;

@@ -1,16 +1,16 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/webview/App';
-import { applyAssignment, proposeAssignment } from '../src/webview/lib/autoAssign';
-import { generateHeader } from '../src/webview/lib/codegen';
-import { REQUIREMENT_FORMULAS, formulaFor, projectRequirements, repeatedIds, requirementsCsv, signalRequirements } from '../src/webview/lib/requirements';
-import { setDeviceSampling } from '../src/webview/lib/sampling';
-import { fillMappings } from '../src/webview/lib/suggestMappings';
-import { signalTrace } from '../src/webview/lib/signalCatalogue';
+import { applyAssignment, proposeAssignment } from '../src/core/autoAssign';
+import { generateHeader } from '../src/core/codegen';
+import { REQUIREMENT_FORMULAS, formulaFor, projectRequirements, repeatedIds, requirementsCsv, signalRequirements } from '../src/core/requirements';
+import { setDeviceSampling } from '../src/core/sampling';
+import { fillMappings } from '../src/core/suggestMappings';
+import { signalTrace } from '../src/core/signalCatalogue';
 import { ProjectProvider } from '../src/webview/model/store';
 import { Requirements } from '../src/webview/screens/Requirements';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, LayoutField, Project, Signal } from '../src/webview/model/types';
+import type { CodeField, LayoutField, Project, Signal } from '../src/core/model/types';
 
 const p = sampleProject();
 const cas = signalRequirements(p, 'ICD-SIG-0611');

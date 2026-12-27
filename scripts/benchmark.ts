@@ -8,18 +8,18 @@ import { checked, jsonRepository, postgresRepository } from '../test/present';
 import { Pictures } from '../src/extension/pictures';
 import { SessionHost } from '../src/extension/session';
 import type { ToWebview } from '../src/storage/messages';
-import { designOf } from '../src/storage/migrate';
-import { named, stored } from '../src/storage/names';
-import { toSend } from '../src/storage/records';
+import { designOf } from '../src/core/stored/migrate';
+import { named, stored } from '../src/core/stored/names';
+import { toSend } from '../src/core/stored/records';
 import { setUpTables } from '../src/storage/postgresRepository';
 import { ConflictError, EMPTY, type ProjectRepository } from '../src/storage/repository';
-import { commitChanges, designAt, pendingChanges } from '../src/webview/lib/changes';
-import { runChecks } from '../src/webview/lib/checks';
-import { generateHeader } from '../src/webview/lib/codegen';
-import { historyProblems } from '../src/webview/lib/commits';
-import { changeId } from '../src/webview/lib/diff';
-import { projectRequirements } from '../src/webview/lib/requirements';
-import type { Project } from '../src/webview/model/types';
+import { commitChanges, designAt, pendingChanges } from '../src/core/changes';
+import { runChecks } from '../src/core/checks';
+import { generateHeader } from '../src/core/codegen';
+import { historyProblems } from '../src/core/commits';
+import { changeId } from '../src/core/diff';
+import { projectRequirements } from '../src/core/requirements';
+import type { Project } from '../src/core/model/types';
 
 /**
  * How long the storage and the calculations take on a large invented project, without a screen: npm run benchmark

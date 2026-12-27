@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { exportProblem, pinCsv, pinFileName } from '../../lib/baselines';
-import { isDbcBus } from '../../lib/dbc/export';
+import { exportProblem, pinCsv, pinFileName } from '../../../core/baselines';
+import { isDbcBus } from '../../../core/dbc/export';
 import { beginImport } from '../../lib/dbc/session';
 import { FILES } from '../../lib/files';
 import { beginRelease } from '../../lib/prepareReleaseSession';

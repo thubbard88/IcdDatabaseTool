@@ -1,14 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
-import { runChecks } from '../src/webview/lib/checks';
-import { install, setValue, transmit, upgrade, wire } from '../src/webview/lib/instances/installations';
-import { editDefinition, editInterface, reviseFrom } from '../src/webview/lib/instances/revisions';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import { subscribe } from '../src/webview/lib/instances/subscriptions';
-import { effective } from '../src/webview/lib/instances/values';
-import { recordsOf } from '../src/webview/lib/sharedRecords';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
+import { runChecks } from '../src/core/checks';
+import { install, setValue, transmit, upgrade, wire } from '../src/core/instances/installations';
+import { editDefinition, editInterface, reviseFrom } from '../src/core/instances/revisions';
+import type { InstanceDesign } from '../src/core/instances/types';
+import { subscribe } from '../src/core/instances/subscriptions';
+import { effective } from '../src/core/instances/values';
+import { recordsOf } from '../src/core/sharedRecords';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { done, giver } from './instances/fixtures';
 import { inStore } from './instances/withView';
@@ -41,7 +41,7 @@ function next(d: InstanceDesign, newId: ReturnType<typeof giver>) {
 
 describe('the guide to redundant LRUs', () => {
   it('names buttons, panels and steps as the screens do', () => {
-    const code = ['src/webview', 'src/extension'].flatMap((dir) => readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((x) => /\.tsx?$/.test(x)).map((x) => readFileSync(`${dir}/${x}`, 'utf8'))).join('\n');
+    const code = ['src/webview', 'src/core', 'src/extension'].flatMap((dir) => readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((x) => /\.tsx?$/.test(x)).map((x) => readFileSync(`${dir}/${x}`, 'utf8'))).join('\n');
     // A name with an LRU, a value or a revision in it is put together on the screen.
     const made: Record<string, string> = {
       'Delete ADC-S': 'Delete {id}',

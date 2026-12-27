@@ -1,15 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
-import { allTargets } from '../src/webview/lib/bindings/data';
-import { endpointCounts } from '../src/webview/lib/bindings/counts';
-import { addEndpoints } from '../src/webview/lib/bindings/endpoints';
-import { designSum } from '../src/webview/lib/commits';
+import { allTargets } from '../src/core/bindings/data';
+import { endpointCounts } from '../src/core/bindings/counts';
+import { addEndpoints } from '../src/core/bindings/endpoints';
+import { designSum } from '../src/core/commits';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 let now: Project;

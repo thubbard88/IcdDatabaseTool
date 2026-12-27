@@ -1,5 +1,5 @@
-import type { Answer, Governed, GovernedAct, Question } from '../model/governed';
-import type { Project } from '../model/types';
+import type { Answer, Governed, GovernedAct, Question } from '../core/model/governed';
+import type { Project } from '../core/model/types';
 
 /**
  * A project as read from storage, with the revision that identifies exactly

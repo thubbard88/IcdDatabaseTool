@@ -4,7 +4,7 @@ import { Shell } from '../src/webview/App';
 import { navigate, parseHash } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 const AIR = 'ICD-MSG-0142';
 let now: Project;

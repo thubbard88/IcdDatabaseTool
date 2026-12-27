@@ -1,5 +1,5 @@
-import type { Message, Project } from '../model/types';
-import { publishersOf, realizationsOf, signalById, subscribersOf } from './routing';
+import type { Message, Project } from '../../core/model/types';
+import { publishersOf, realizationsOf, signalById, subscribersOf } from '../../core/routing';
 
 /** What a message can be found by: name, ID, buses, publisher, subscribers and signals. Example realizations are left out, as in routing. */
 export function searchText(p: Project, m: Message): string {

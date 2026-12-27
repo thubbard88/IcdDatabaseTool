@@ -1,11 +1,11 @@
 import { useMemo, type ReactNode } from 'react';
-import { comparedOf, type Compared } from '../../lib/endToEndCompare';
-import { busOf, frameText, portOf, targetOf, txPorts, type Choice } from '../../lib/endToEndPath';
-import { requiredFigure } from '../../lib/origin';
+import { comparedOf, type Compared } from '../../../core/endToEndCompare';
+import { busOf, frameText, portOf, targetOf, txPorts, type Choice } from '../../../core/endToEndPath';
+import { requiredFigure } from '../../../core/origin';
 import { Go } from '../../lib/router';
-import { delayText, marginText } from '../../lib/timing';
-import { VERDICT } from '../../lib/verdict';
-import type { Project, Signal } from '../../model/types';
+import { delayText, marginText } from '../../../core/timing';
+import { VERDICT } from '../../../core/verdict';
+import type { Project, Signal } from '../../../core/model/types';
 import { Why } from '../installed/Why';
 import { Panel } from '../ui';
 import { sentOf } from './Characteristics';

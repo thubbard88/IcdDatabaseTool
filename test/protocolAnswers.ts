@@ -1,15 +1,15 @@
-import { proposeAssignment } from '../src/webview/lib/autoAssign';
-import { busBounds } from '../src/webview/lib/busBound';
-import { addBus, setBusSetting, settingProblem } from '../src/webview/lib/busEdit';
-import { busLoad, frameBits, loadAssumption } from '../src/webview/lib/busLoad';
-import { boundsProblems } from '../src/webview/lib/encoding';
-import { conventionText, payloadText } from '../src/webview/lib/fieldDetails';
-import { addressProblem, frameAddress, frameLabel, frameName, labelDoubt, realizationTitle, setFrameAddress } from '../src/webview/lib/frames';
-import { limitUnread, notAssessed, payloadLimit } from '../src/webview/lib/framing';
-import { evaluateRoute } from '../src/webview/lib/interfaces';
-import { timingPaths, untimed } from '../src/webview/lib/timing';
+import { proposeAssignment } from '../src/core/autoAssign';
+import { busBounds } from '../src/core/busBound';
+import { addBus, setBusSetting, settingProblem } from '../src/core/busEdit';
+import { busLoad, frameBits, loadAssumption } from '../src/core/busLoad';
+import { boundsProblems } from '../src/core/encoding';
+import { conventionText, payloadText } from '../src/core/fieldDetails';
+import { addressProblem, frameAddress, frameLabel, frameName, labelDoubt, realizationTitle, setFrameAddress } from '../src/core/frames';
+import { limitUnread, notAssessed, payloadLimit } from '../src/core/framing';
+import { evaluateRoute } from '../src/core/interfaces';
+import { timingPaths, untimed } from '../src/core/timing';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Bus, Frame, Project } from '../src/webview/model/types';
+import type { Bus, Frame, Project } from '../src/core/model/types';
 import { fixture, overloaded, prioritised } from './timingFixture';
 
 /**

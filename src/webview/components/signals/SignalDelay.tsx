@@ -1,11 +1,11 @@
 import { useId, type ReactNode } from 'react';
-import { plain } from '../../lib/delayModel';
-import type { ReceiverDelay } from '../../lib/endToEndDelay';
+import { plain } from '../../../core/delayModel';
+import type { ReceiverDelay } from '../../../core/endToEndDelay';
 import { Go } from '../../lib/router';
-import { list, publishersOf } from '../../lib/routing';
-import { methodLabel } from '../../lib/sampling';
-import { marginText, outcomeTone, transmissionText } from '../../lib/timing';
-import { refOf } from '../../lib/timingSelection';
+import { list, publishersOf } from '../../../core/routing';
+import { methodLabel } from '../../../core/sampling';
+import { marginText, outcomeTone, transmissionText } from '../../../core/timing';
+import { refOf } from '../../../core/timingSelection';
 import { useProject } from '../../model/store';
 import { DelayTable, NoSpecifiedDelay, NotConfigured, Pair } from '../DelayTable';
 import { Status } from '../timing/Status';

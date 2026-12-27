@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { runChecks } from '../src/webview/lib/checks';
+import { runChecks } from '../src/core/checks';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Frame, Project } from '../src/webview/model/types';
+import type { Frame, Project } from '../src/core/model/types';
 import { aircraft, HEIGHT } from './expectedFixture';
 
 /* One path from a sender to a need, field by field (issue #374). */

@@ -1,8 +1,8 @@
-import type { Device, DeviceType, Message, Project } from '../model/types';
-import { grouped, hasWords, number, text, wordsOf, type Group } from './catalogue';
-import type { Finding } from './checks';
-import { rolesOf } from './lookup';
-import { coverage } from './coverage';
+import type { Device, DeviceType, Message, Project } from '../../core/model/types';
+import { grouped, hasWords, number, text, wordsOf, type Group } from '../../core/catalogue';
+import type { Finding } from '../../core/checks';
+import { rolesOf } from '../../core/lookup';
+import { coverage } from '../../core/coverage';
 
 /** The rows of the device catalogue, and how they are searched, filtered, grouped and sorted. */
 

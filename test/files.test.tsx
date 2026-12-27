@@ -2,16 +2,16 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { readdirSync, readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { candidateOf, release } from '../src/webview/lib/baselines';
-import type { ScreenId } from '../src/webview/lib/checks';
-import { addBus } from '../src/webview/lib/busEdit';
+import { candidateOf, release } from '../src/core/baselines';
+import type { ScreenId } from '../src/core/places';
+import { addBus } from '../src/core/busEdit';
 import { dbcGuide } from '../src/webview/lib/dbc/session';
 import { FILES } from '../src/webview/lib/files';
 import { navigate } from '../src/webview/lib/router';
 import { sheetGuide } from '../src/webview/lib/sheets/session';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { releasable } from './releaseFixture';
 
 /* Issue #269: every way in and out from one page. */

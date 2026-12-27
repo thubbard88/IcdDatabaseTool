@@ -1,15 +1,13 @@
-import type { Answer, Governed, GovernedAct, Question } from '../model/governed';
-import type { Project } from '../model/types';
-import type { Sent } from './records';
+import type { Act } from '../core/lasting';
+import type { Answer, Governed, GovernedAct, Question } from '../core/model/governed';
+import type { Project } from '../core/model/types';
+import type { Sent } from '../core/stored/records';
 
 /** Where a project is kept, beside its whole label: the short name, and the kind of storage. */
 export interface Kept {
   name?: string;
   kind?: 'folder' | 'postgres';
 }
-
-/** What is stored at once, and is no edit. See lib/lasting.ts. */
-export type Act = 'commit' | 'release' | 'revision';
 
 /** A page of the workbench. */
 export interface PageAddress {
@@ -38,7 +36,7 @@ export interface Handover {
   /** Revision that unsaved edits were made on, the project it is, and what differs from it. No `changes`: nothing unsaved. */
   base: string;
   stored?: Sent;
-  /** A `Delta`, see lib/delta.ts. */
+  /** A `Delta`, see core/delta.ts. */
   changes?: unknown;
   /** What a guided workflow was adding: as in `signalDraft`. */
   adding?: string;

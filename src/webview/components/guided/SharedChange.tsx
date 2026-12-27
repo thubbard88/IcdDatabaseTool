@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { keptDesign } from '../../../storage/records';
-import { definitionChanges } from '../../lib/instances/sharedChange';
-import { list } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import { keptDesign } from '../../../core/stored/records';
+import { definitionChanges } from '../../../core/instances/sharedChange';
+import { list } from '../../../core/routing';
+import type { Project } from '../../../core/model/types';
 import { SharedReach } from '../instances/SharedEdit';
 import { Panel } from '../ui';
 

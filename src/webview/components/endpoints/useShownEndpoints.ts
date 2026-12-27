@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { columnsOf, FLIGHT_SOFTWARE, SIMULATION, type Column } from '../../lib/bindings/columns';
-import { allTargets, isBuiltIn } from '../../lib/bindings/data';
+import { columnsOf, FLIGHT_SOFTWARE, SIMULATION, type Column } from '../../../core/bindings/columns';
+import { allTargets, isBuiltIn } from '../../../core/bindings/data';
 import { inView, rememberShown, rememberedShown, withShown } from '../../lib/bindings/shown';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 
 /** Before anybody has chosen: Flight software, and the first software endpoint beside the ICD. */
 export function shownAtFirst(p: Project): string[] {

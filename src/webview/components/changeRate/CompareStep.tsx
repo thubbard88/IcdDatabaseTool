@@ -1,6 +1,6 @@
 import { delayWords, type RateDraft, type RateReview, type StepId } from '../../lib/changeRate';
-import { refKey } from '../../lib/timingSelection';
-import type { Project } from '../../model/types';
+import { refKey } from '../../../core/timingSelection';
+import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { BreakdownPanel, LoadsPanel, PathsPanel } from './DesignComparison';
 

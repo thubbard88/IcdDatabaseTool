@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { recordProblems } from '../src/storage/validate';
-import { toInstances } from '../src/webview/lib/instances/form';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
+import { recordProblems } from '../src/core/stored/validate';
+import { toInstances } from '../src/core/instances/form';
+import type { InstanceDesign } from '../src/core/instances/types';
 import { sampleDesign, threeAdcs, withConfiguration } from './instances/fixtures';
 
 describe('references between the records of format 4', () => {

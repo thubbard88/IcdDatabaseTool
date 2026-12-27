@@ -1,8 +1,8 @@
 import { useId } from 'react';
-import { usualFor, type PortNeed } from '../../lib/guided/hardware';
-import { parseRates, ratesProblem, ratesText, typeProblems } from '../../lib/interfaces';
-import { isKnownProtocol, protocolNames } from '../../lib/protocols';
-import type { DeviceType, PortType } from '../../model/types';
+import { usualFor, type PortNeed } from '../../../core/hardware';
+import { parseRates, ratesProblem, ratesText, typeProblems } from '../../../core/interfaces';
+import { isKnownProtocol, protocolNames } from '../../../core/protocols';
+import type { DeviceType, PortType } from '../../../core/model/types';
 
 /** The port inventory of an LRU type, as an editable table. */
 

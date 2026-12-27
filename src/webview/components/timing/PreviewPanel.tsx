@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { Preview } from '../../lib/timingCandidate';
+import type { Preview } from '../../../core/timingCandidate';
 import { Go } from '../../lib/router';
 import { Panel } from '../ui';
 import { AffectedTable } from './CompareTable';

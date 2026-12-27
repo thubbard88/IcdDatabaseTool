@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { named, stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { named, stored } from '../src/core/stored/names';
 import { ConflictError, EMPTY } from '../src/storage/repository';
-import { identityOf } from '../src/webview/lib/commits';
-import { fixRequirementIds, formerIds } from '../src/webview/lib/requirementIds';
-import { projectRequirements } from '../src/webview/lib/requirements';
+import { identityOf } from '../src/core/commits';
+import { fixRequirementIds, formerIds } from '../src/core/requirementIds';
+import { projectRequirements } from '../src/core/requirements';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/model/types';
+import type { Project } from '../src/core/model/types';
 import type { AsyncStorage } from './storages';
 import { checked } from './present';
 

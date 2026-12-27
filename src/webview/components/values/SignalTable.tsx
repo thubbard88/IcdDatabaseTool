@@ -1,11 +1,11 @@
 import { useRef, useState } from 'react';
 import { beginDraft } from '../../lib/addSignalSession';
-import { deliveriesOf, summaryOf } from '../../lib/delivered';
-import { perSecond } from '../../lib/sampling';
+import { deliveriesOf, summaryOf } from '../../../core/delivered';
+import { perSecond } from '../../../core/sampling';
 import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import { rowProps, useRows } from '../inspector/rows';
-import type { Message, Signal } from '../../model/types';
+import type { Message, Signal } from '../../../core/model/types';
 import { ChangeMany } from './ChangeMany';
 import './values.css';
 import { Editing } from '../readOnly/Editing';

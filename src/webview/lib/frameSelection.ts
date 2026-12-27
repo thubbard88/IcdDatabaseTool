@@ -1,18 +1,13 @@
-import type { Frame, Layout, LayoutField, Message, Project, Realization } from '../model/types';
-import { codeEntries, frameName, frameSignals, layoutSignals, placeOf, signalsOf } from './frames';
-import { position, usage } from './layout';
-import type { Target } from './router';
-import { busByName, messageById, publishersOf, realizationsOf, signalById } from './routing';
-import { receiversOf } from './connections';
-import { realizationText } from './sources';
+import type { Frame, Layout, LayoutField, Message, Project, Realization } from '../../core/model/types';
+import type { FrameItem } from '../../core/fieldDetails';
+import { codeEntries, frameName, frameSignals, layoutSignals, placeOf, signalsOf } from '../../core/frames';
+import { position, usage } from '../../core/layout';
+import type { Target } from '../../core/places';
+import { busByName, messageById, publishersOf, realizationsOf, signalById } from '../../core/routing';
+import { receiversOf } from '../../core/connections';
+import { realizationText } from '../../core/sources';
 
 /** What can be selected in a frame, and how a link or an earlier choice is matched to the project as it is now. */
-
-export type FrameItem =
-  | { key: string; kind: 'signal' | 'protocol'; field: LayoutField; start: number; len: number }
-  | { key: string; kind: 'spare'; start: number; len: number }
-  /** Carried by the frame, but given no position in its layout. */
-  | { key: string; kind: 'unplaced'; signalId: string };
 
 export type Placed = Extract<FrameItem, { start: number }>;
 export const isPlaced = (x: FrameItem): x is Placed => x.kind !== 'unplaced';

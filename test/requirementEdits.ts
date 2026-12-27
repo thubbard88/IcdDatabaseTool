@@ -1,11 +1,11 @@
 import { byHand } from './present';
-import { settled } from '../src/storage/names';
-import { addBus, removeBus } from '../src/webview/lib/busEdit';
-import { addDevice } from '../src/webview/lib/deviceEdit';
-import { remove } from '../src/webview/lib/removeRealization';
-import { rename } from '../src/webview/lib/rename';
-import { keepRemoved, nextId, usedIds } from '../src/webview/lib/usedIds';
-import type { Project, Realization } from '../src/webview/model/types';
+import { settled } from '../src/core/stored/names';
+import { addBus, removeBus } from '../src/core/busEdit';
+import { addDevice } from '../src/core/deviceEdit';
+import { remove } from '../src/core/removeRealization';
+import { rename } from '../src/core/rename';
+import { keepRemoved, nextId, usedIds } from '../src/core/usedIds';
+import type { Project, Realization } from '../src/core/model/types';
 
 /** Edits at random of what requirement IDs rest on, the same ones for the same seed. */
 

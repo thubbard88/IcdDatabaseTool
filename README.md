@@ -292,11 +292,11 @@ The database tests run on an embedded PostgreSQL, through the real driver. To ru
 | Path | What it holds |
 |---|---|
 | `src/extension/` | Extension host: opens the webview, loads and saves the project |
-| `src/cli/` | Command line tool. It adds no rules of its own: results come from `src/webview/lib/`, projects through `src/storage/` |
+| `src/cli/` | Command line tool. It adds no rules of its own: results come from `src/core/`, projects through `src/storage/` |
 | `src/storage/` | Storage interface, checks shared by every backend, JSON file format, host/webview messages |
-| `src/model/` | Where storage imports the data model from; points to `src/webview/model/` for now |
-| `src/webview/model/` | Data model types, sample project, the store screens read and write |
-| `src/webview/lib/` | Pure logic: routing, bus load, timing, checks, layouts, connectors, code generation |
+| `src/core/` | Data model types, protocols, analysis, edits, imports, reports and code generation, and the stored form of a project. It imports nothing from the other folders. See [docs/design/architecture.md](docs/design/architecture.md) |
+| `src/webview/model/` | Sample project, the store screens read and write |
+| `src/webview/lib/` | What belongs to the page: addresses, focus, what is chosen, drafts and guided workflows |
 | `src/webview/screens/` | One component per screen |
 | `src/webview/components/`, `theme.css` | Shared components and design tokens |
 | `test/` | Vitest tests |

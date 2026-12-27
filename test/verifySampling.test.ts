@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { analogDelay } from '../src/webview/lib/analogDelay';
-import { analogItems } from '../src/webview/lib/analog';
-import { receiverDelays } from '../src/webview/lib/endToEndDelay';
-import { STANDARD_METHODS, receiverSampling, spacing, valueError } from '../src/webview/lib/sampling';
-import { rateFor, timingPaths } from '../src/webview/lib/timing';
+import { analogDelay } from '../src/core/analogDelay';
+import { analogItems } from '../src/core/analog';
+import { receiverDelays } from '../src/core/endToEndDelay';
+import { STANDARD_METHODS, receiverSampling, spacing, valueError } from '../src/core/sampling';
+import { rateFor, timingPaths } from '../src/core/timing';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Device, Signal } from '../src/webview/model/types';
+import type { Device, Signal } from '../src/core/model/types';
 import { analogProject } from './analogFixture';
 import { random } from './reference/random';
 import { samplingErrors, takenAt } from './reference/signals';

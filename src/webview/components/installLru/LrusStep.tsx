@@ -1,6 +1,6 @@
 import { another, hardwareOf, installable, lruField, nameOf, withHardware, withInterface, type LruForm } from '../../lib/installLru';
-import { definitionRevision } from '../../lib/instances/values';
-import { list, plural } from '../../lib/routing';
+import { definitionRevision } from '../../../core/instances/values';
+import { list, plural } from '../../../core/routing';
 import { controlId, Pick, Text } from '../guided/fields';
 import { KeyValue, Panel } from '../ui';
 import type { StepProps } from './InstallLru';

@@ -1,16 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { settled, stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { settled, stored } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { pagesOf, pageWith, rangeOf } from '../src/webview/lib/pages';
-import { fixRequirementIds, idRows } from '../src/webview/lib/requirementIds';
-import { projectRequirements, requirementsCsv } from '../src/webview/lib/requirements';
-import { markChanges, standingOf, standingsIn } from '../src/webview/lib/people';
+import { fixRequirementIds, idRows } from '../src/core/requirementIds';
+import { projectRequirements, requirementsCsv } from '../src/core/requirements';
+import { markChanges, standingOf, standingsIn } from '../src/core/people';
 import { navigate } from '../src/webview/lib/router';
 import * as saving from '../src/webview/lib/saveFile';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { largeProject } from './largeProject';
 
 /* Long lists come a page at a time (#142): nothing is lost on the way, and links, Back, search and exports are about all of it. */

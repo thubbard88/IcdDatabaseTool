@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { indexFindings } from '../../src/extension/explorerFindings';
-import { withDesign } from '../../src/storage/records';
-import { runChecks } from '../../src/webview/lib/checks';
-import { requiredDeliveries } from '../../src/webview/lib/deliveries';
-import { acceptWarning, sortFindings } from '../../src/webview/lib/dispositions';
-import { healthOf } from '../../src/webview/lib/health';
-import { renameDevice, wire } from '../../src/webview/lib/instances/installations';
-import { bindPaths } from '../../src/webview/lib/instances/subscriptions';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
+import { withDesign } from '../../src/core/stored/records';
+import { runChecks } from '../../src/core/checks';
+import { requiredDeliveries } from '../../src/core/deliveries';
+import { acceptWarning, sortFindings } from '../../src/core/dispositions';
+import { healthOf } from '../../src/core/health';
+import { renameDevice, wire } from '../../src/core/instances/installations';
+import { bindPaths } from '../../src/core/instances/subscriptions';
+import type { InstanceDesign } from '../../src/core/instances/types';
 import { sampleProject } from '../../src/webview/model/sample';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, done, threeAdcs, withConfiguration } from './fixtures';
 
 const open = (d: InstanceDesign): Project => withDesign(sampleProject(), d);

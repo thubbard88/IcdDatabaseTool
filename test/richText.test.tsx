@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { RichText } from '../src/webview/components/RichText';
-import { parseRichText, plainText } from '../src/webview/lib/richText';
+import { parseRichText, plainText } from '../src/core/richText';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { fromFiles, toFiles } from './present';

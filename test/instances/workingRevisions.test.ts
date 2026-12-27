@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
-import { workingRevisionsInUse } from '../../src/webview/lib/instances/decisions';
-import { addDefinition } from '../../src/webview/lib/instances/revisions';
-import { publishDefinition } from '../../src/webview/lib/instances/installations';
+import { workingRevisionsInUse } from '../../src/core/instances/decisions';
+import { addDefinition } from '../../src/core/instances/revisions';
+import { publishDefinition } from '../../src/core/instances/installations';
 import { done, threeAdcs } from './fixtures';
 
 it('names the working revisions that are shared, and not the definition that one message has for itself', () => {

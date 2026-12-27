@@ -1,15 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { keptDesign, recordsBehind } from '../src/storage/records';
+import { keptDesign, recordsBehind } from '../src/core/stored/records';
 import { FillMany } from '../src/webview/components/bindings/FillMany';
-import { columnsOf } from '../src/webview/lib/bindings/columns';
-import { readCsv } from '../src/webview/lib/bindings/csv';
-import { filled, fillResult, type Edits, type NameSource } from '../src/webview/lib/bindings/fillMany';
-import { patternName } from '../src/webview/lib/bindings/namePattern';
-import { spotsOf } from '../src/webview/lib/bindings/fill';
+import { columnsOf } from '../src/core/bindings/columns';
+import { readCsv } from '../src/core/bindings/csv';
+import { filled, fillResult, type Edits, type NameSource } from '../src/core/bindings/fillMany';
+import { patternName } from '../src/core/bindings/namePattern';
+import { spotsOf } from '../src/core/bindings/fill';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project, Signal, SignalBinding } from '../src/webview/model/types';
-import { checksum } from '../src/webview/lib/sha256';
+import type { Project, Signal, SignalBinding } from '../src/core/model/types';
+import { checksum } from '../src/core/sha256';
 import { Software } from '../src/webview/screens/Software';
 import { airData, ADL, bind, HIL, SIL, TARGETS } from './bindingsResolverFixture';
 

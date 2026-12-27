@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { audienceImpact, freshId, lookalikes, messageProblems, readCodes, signalOf, signalProblems, valueCount, withLogical, type SignalForm } from '../src/webview/lib/addSignal';
 import { assignmentProblems, buildAssignment, candidateOf, framesProblems, frameChoices, nextFrameId, proposeField, spareCodes, withProposals, type Assignment, type Draft } from '../src/webview/lib/addSignalFrames';
 import { applyDraft, confirm, existingMessage, loadText, newlyOpen, rebase, reviewOf, stepStates } from '../src/webview/lib/addSignalReview';
 import { checkRoutes, routeProblems } from '../src/webview/lib/addSignalRoutes';
 import { typeEvidence, unstage, withStaged, readPins, type StagedEdit } from '../src/webview/lib/addSignalSetup';
-import { proposeAssignment } from '../src/webview/lib/autoAssign';
-import { setBusSetting } from '../src/webview/lib/busEdit';
-import { runChecks } from '../src/webview/lib/checks';
-import { decodeRaw } from '../src/webview/lib/encoding';
-import { installType, saveType } from '../src/webview/lib/interfaces';
-import { setDeviceSampling } from '../src/webview/lib/sampling';
+import { proposeAssignment } from '../src/core/autoAssign';
+import { setBusSetting } from '../src/core/busEdit';
+import { runChecks } from '../src/core/checks';
+import { decodeRaw } from '../src/core/encoding';
+import { installType, saveType } from '../src/core/interfaces';
+import { setDeviceSampling } from '../src/core/sampling';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Project } from '../src/webview/model/types';
+import type { CodeField, Project } from '../src/core/model/types';
 import { ADC, complete, FCC, hardware, logical, wired } from './addSignalFixture';
 import { fromFiles, toFiles } from './present';
 

@@ -1,12 +1,12 @@
-import type { Project, Role } from '../model/types';
+import type { Project, Role } from '../../core/model/types';
 import { setOnPage } from './editPlaces';
-import { editRecords } from './editRecords';
-import { planReceivers, setRolesAt, type RoleAt } from './instances/roles';
-import type { InstanceDesign } from './instances/types';
-import { deviceById, roleOf } from './lookup';
-import { cellKey, setRoles, type BulkChange, type RoleCellId } from './roleEdit';
-import { carrierBuses } from './routing';
-import { newUnavailable, whyNot } from './subscribeGuard';
+import { editRecords } from '../../core/editRecords';
+import { planReceivers, setRolesAt, type RoleAt } from '../../core/instances/roles';
+import type { InstanceDesign } from '../../core/instances/types';
+import { deviceById, roleOf } from '../../core/lookup';
+import { cellKey, setRoles, type BulkChange, type RoleCellId } from '../../core/roleEdit';
+import { carrierBuses } from '../../core/routing';
+import { newUnavailable, whyNot } from '../../core/subscribeGuard';
 
 /** A role as the records name its LRU, with the input that was chosen for it. */
 export const roleAt = (p: Project, c: RoleCellId & { input?: string }): RoleAt =>

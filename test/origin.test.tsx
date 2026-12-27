@@ -1,16 +1,16 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { designOfStored, keptToShow } from '../src/storage/records';
-import { named } from '../src/storage/names';
+import { designOfStored, keptToShow } from '../src/core/stored/records';
+import { named } from '../src/core/stored/names';
 import { SourcedValue } from '../src/webview/components/instances/SourcedValue';
 import { ValueFrom } from '../src/webview/components/instances/ValueFrom';
-import { setValue } from '../src/webview/lib/instances/installations';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import { messageOf, sharedFrame } from '../src/webview/lib/instances/values';
+import { setValue } from '../src/core/instances/installations';
+import type { InstanceDesign } from '../src/core/instances/types';
+import { messageOf, sharedFrame } from '../src/core/instances/values';
 import {
   describedEncoding, describedTransmission, requiredFigure, sentFigure, sharedFigure, specifiedFigure, specifiedSignalFigure, specifiedStep,
-} from '../src/webview/lib/origin';
-import type { Project } from '../src/webview/model/types';
+} from '../src/core/origin';
+import type { Project } from '../src/core/model/types';
 import { done } from './instances/fixtures';
 import { CAS, installed, NEEDED_HZ, RATE_HZ } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';

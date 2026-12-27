@@ -1,18 +1,18 @@
-import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../model/types';
+import type { Bus, CodeField, Frame, Layout, LayoutField, Project, Realization, Signal } from '../../core/model/types';
 import { freshId, messageIdOf, readCodes, readNumber, signalIdOf, type Problem } from './addSignal';
 import { checkRoutes, type RouteCheck, type Routed } from './addSignalRoutes';
-import { codeUnit, makeTag, pascal, proposeAssignment, SIGNAL_COLORS, snake } from './autoAssign';
-import { BNR_DATA_BITS, bnrFields } from './bnr';
-import { byteOrderOf } from './byteOrder';
-import { forReading, replaceTransmission, transmit } from './designEdits';
-import { assess, boundsProblems, codeSpan, payloadLimit, rangeOfCodes, validCounts } from './encoding';
-import { addressProblem, codeEntries, frameAddress, frameLabel, frameName, frameSignals, labelDoubt, realizationTitle } from './frames';
-import { overlaps, position, usage } from './layout';
-import { addressChange, addressesClash, addressWords, emptyLayout, orderOpen, packingStyle, payloadRule, valueOf, wholeWords } from './protocols';
-import { A429_DATA } from './protocols/arinc429';
-import { bitLayout } from './protocols/read';
-import { usedIds } from './usedIds';
-import { busByName, list, messageById, realizationsOf, realizationsOn, signalById } from './routing';
+import { codeUnit, makeTag, pascal, proposeAssignment, SIGNAL_COLORS, snake } from '../../core/autoAssign';
+import { BNR_DATA_BITS, bnrFields } from '../../core/bnr';
+import { byteOrderOf } from '../../core/byteOrder';
+import { forReading, replaceTransmission, transmit } from '../../core/designEdits';
+import { assess, boundsProblems, codeSpan, payloadLimit, rangeOfCodes, validCounts } from '../../core/encoding';
+import { addressProblem, codeEntries, frameAddress, frameLabel, frameName, frameSignals, labelDoubt, realizationTitle } from '../../core/frames';
+import { overlaps, position, usage } from '../../core/layout';
+import { addressChange, addressesClash, addressWords, emptyLayout, orderOpen, packingStyle, payloadRule, valueOf, wholeWords } from '../../core/protocols';
+import { A429_DATA } from '../../core/protocols/arinc429';
+import { bitLayout } from '../../core/protocols/read';
+import { usedIds } from '../../core/usedIds';
+import { busByName, list, messageById, realizationsOf, realizationsOn, signalById } from '../../core/routing';
 
 /** Step 4: where the signal sits on each bus, and how it is encoded. */
 

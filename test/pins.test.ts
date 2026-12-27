@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../src/webview/model/sample';
-import { connectorFor, duplicatePinNames, portsWithoutPins, wiredInterfaces } from '../src/webview/lib/pins';
+import { connectorFor, duplicatePinNames, portsWithoutPins, wiredInterfaces } from '../src/core/pins';
 
 const p = sampleProject();
 

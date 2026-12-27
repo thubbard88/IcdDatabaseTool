@@ -1,16 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { lostReferences } from '../src/extension/prepareSave';
-import { keptDesign, withDesign } from '../src/storage/records';
+import { keptDesign, withDesign } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
-import { runChecks } from '../src/webview/lib/checks';
-import { reviewDelete } from '../src/webview/lib/deleteLru';
+import { runChecks } from '../src/core/checks';
+import { reviewDelete } from '../src/core/deleteLru';
 import { navigate } from '../src/webview/lib/router';
-import { applyCsv, mappingsToCsv } from '../src/webview/lib/softwareCsv';
-import { mappingFor } from '../src/webview/lib/sources';
+import { applyCsv, mappingsToCsv } from '../src/core/softwareCsv';
+import { mappingFor } from '../src/core/sources';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 /* The variables that a deleted LRU leaves without a source can be reached: cleared, or given another source. */
 

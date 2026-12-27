@@ -1,14 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import type { ToHost, ToWebview } from '../src/storage/messages';
 import { Shell } from '../src/webview/App';
 import { currentDraft, endDraft } from '../src/webview/lib/addSignalSession';
 import { navigate, parseHash } from '../src/webview/lib/router';
-import { setDeviceSampling } from '../src/webview/lib/sampling';
+import { setDeviceSampling } from '../src/core/sampling';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { ADC, FCC, hardware } from './addSignalFixture';
 import { fromFiles, toFiles } from './present';
 

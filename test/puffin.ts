@@ -1,9 +1,9 @@
 import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { editRecords } from '../src/webview/lib/editRecords';
-import { named } from '../src/storage/names';
-import type { Project } from '../src/webview/model/types';
+import { editRecords } from '../src/core/editRecords';
+import { named } from '../src/core/stored/names';
+import type { Project } from '../src/core/model/types';
 import { jsonRepository } from './present';
 
 /** The sample aircraft Puffin P-212, read from a copy of its folder. */

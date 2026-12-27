@@ -1,8 +1,8 @@
-import { deltaOf, toText } from '../lib/delta';
+import { deltaOf, toText } from '../../core/delta';
 import type { Handover } from '../../storage/messages';
-import { toSend } from '../../storage/records';
+import { toSend } from '../../core/stored/records';
 import { keptText } from '../lib/guided';
-import type { Project } from './types';
+import type { Project } from '../../core/model/types';
 
 /**
  * Finds out that the extension host that made this page has gone, and hands what was not saved to the one that came after

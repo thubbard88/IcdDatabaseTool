@@ -1,8 +1,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { reportCsv } from '../src/webview/lib/report/reportCsv';
-import { buildReport, reportFileName } from '../src/webview/lib/report/reportModel';
-import { reportPdf } from '../src/webview/lib/report/reportPdf';
+import { reportCsv } from '../src/core/report/reportCsv';
+import { buildReport, reportFileName } from '../src/core/report/reportModel';
+import { reportPdf } from '../src/core/report/reportPdf';
 import { issueInput } from '../test/reportFixture';
 
 /** Writes the report of issue #23 from the built-in sample, to look at: node build/writeReport.js <folder> */

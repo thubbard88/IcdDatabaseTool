@@ -2,16 +2,16 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { restoreQuestion } from '../src/extension/keptWords';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
-import { addBinding, addConfiguration, addTarget } from '../src/webview/lib/bindings/edit';
-import { valuesOf, variablesAside } from '../src/webview/lib/bindings/follow';
-import { formOf, replaceSignal } from '../src/webview/lib/editSignal';
-import { plural } from '../src/webview/lib/routing';
+import { addBinding, addConfiguration, addTarget } from '../src/core/bindings/edit';
+import { valuesOf, variablesAside } from '../src/core/bindings/follow';
+import { formOf, replaceSignal } from '../src/core/editSignal';
+import { plural } from '../src/core/routing';
 import { belongTo, navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { made, seeded } from './integrationFixture';
 import { fromFiles, toFiles } from './present';
 

@@ -1,11 +1,11 @@
 import { useMemo, type CSSProperties } from 'react';
-import { NO_SCOPE } from '../../lib/overview';
+import { NO_SCOPE } from '../../../core/overview';
 import { useProject } from '../../model/store';
 import { Go } from '../../lib/router';
-import { messagesAt } from '../../lib/lookup';
-import { busScreen, devicesOn, list, plural, realizationsOn, roleOf } from '../../lib/routing';
+import { messagesAt } from '../../../core/lookup';
+import { busScreen, devicesOn, list, plural, realizationsOn, roleOf } from '../../../core/routing';
 import { shade } from '../../lib/shade';
-import { calledWithSource } from '../../lib/sources';
+import { calledWithSource } from '../../../core/sources';
 import { SLANT, type Joint, type LaneGeometry, type Lit, type Pair } from '../../lib/lanes';
 
 /** Arrow beside the dot, on the side of the LRU: to the line it sends on, or away from it to the LRU. */

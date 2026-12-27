@@ -1,5 +1,5 @@
 import { standing, type FixReview, type StepId } from '../../lib/fixLatency';
-import { list } from '../../lib/routing';
+import { list } from '../../../core/routing';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { Panel } from '../ui';
 import { Outcomes } from './CompareStep';

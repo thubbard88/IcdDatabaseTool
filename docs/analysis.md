@@ -148,7 +148,7 @@ Errors found this way, and now tests: a stored priority that overruled the ID, a
 
 ### Not checked against an independent case
 
-- The shortest FlexRay slot, beyond holding its frame and the idle bits: the margins for clocks and action points are from the specification named in `src/webview/lib/protocols/flexray.ts`, which the references do not restate.
+- The shortest FlexRay slot, beyond holding its frame and the idle bits: the margins for clocks and action points are from the specification named in `src/core/protocols/flexray.ts`, which the references do not restate.
 - How close an estimate is to a real delay. They are labelled, and no claim is made.
 - Bus types defined by a project, fault behaviour of analog links, filters, and loop compliance.
 - Anything against measurements on a real bus.

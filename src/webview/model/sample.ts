@@ -1,7 +1,7 @@
-import { designOf } from '../../storage/migrate';
-import { named } from '../../storage/names';
+import { designOf } from '../../core/stored/migrate';
+import { named } from '../../core/stored/names';
 import { sampleAnalog } from './sampleAnalog';
-import type { Design, Layout, Project, WholeProject } from './types';
+import type { Design, Layout, Project, WholeProject } from '../../core/model/types';
 
 /**
  * Example project, taken from the design mockup. Everything here is invented

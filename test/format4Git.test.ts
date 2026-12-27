@@ -4,17 +4,17 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checksum } from '../src/model/keys';
+import { checksum } from '../src/core/sha256';
 import { checked } from '../src/storage/checked';
 import { JsonRepository } from '../src/storage/jsonRepository';
-import { converted, designOfStored } from '../src/storage/records';
-import type { StoredProject } from '../src/storage/storedProject';
-import { install, renameDevice, transmit, upgrade, wire } from '../src/webview/lib/instances/installations';
-import { editDefinition, reviseFrom } from '../src/webview/lib/instances/revisions';
-import { changeSource, subscribe, unsubscribe } from '../src/webview/lib/instances/subscriptions';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import { importPackage } from '../src/webview/lib/library/import';
-import { exportPackage } from '../src/webview/lib/library/package';
+import { converted, designOfStored } from '../src/core/stored/records';
+import type { StoredProject } from '../src/core/stored/storedProject';
+import { install, renameDevice, transmit, upgrade, wire } from '../src/core/instances/installations';
+import { editDefinition, reviseFrom } from '../src/core/instances/revisions';
+import { changeSource, subscribe, unsubscribe } from '../src/core/instances/subscriptions';
+import type { InstanceDesign } from '../src/core/instances/types';
+import { importPackage } from '../src/core/library/import';
+import { exportPackage } from '../src/core/library/package';
 import { copy, done, giver, storedSample, threeAdcs, withConfiguration, type Scenario } from './instances/fixtures';
 
 /** The table of docs/design/redundancy.md, section 7: what Git makes of two branches in format 4. Real branches, saved with a commit each, by two people at two times. */

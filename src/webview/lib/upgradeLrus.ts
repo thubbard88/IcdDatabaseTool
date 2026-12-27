@@ -1,18 +1,18 @@
-import { keptDesign } from '../../storage/records';
-import type { Project } from '../model/types';
-import type { Finding } from './checks';
-import { editRecords } from './editRecords';
+import { keptDesign } from '../../core/stored/records';
+import type { Project } from '../../core/model/types';
+import type { Finding } from '../../core/checks';
+import { editRecords } from '../../core/editRecords';
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState } from './guided/steps';
-import { receiversBehind, type Behind } from './instances/adoption';
-import { withDefinition } from './instances/interfaceEdit';
-import { nextLabel } from './instances/labels';
-import { byInterface } from './instances/move';
-import { editInterface, reviseFrom } from './instances/revisions';
-import { definitionEdit, definitionText, trialIds, type DefinitionText, type TextProblems } from './instances/sharedEdit';
-import type { DefinitionRevision, Edited, InstanceDesign, InterfaceContent, InterfaceDefinition, InterfaceRevision, MessageDefinition, NewId, Note } from './instances/types';
-import { upgradeWith, type Choice, type Picks } from './instances/upgrade';
-import { definitionRevision, deviceName, deviceOf, inputsOf, interfaceRevision } from './instances/values';
+import { receiversBehind, type Behind } from '../../core/instances/adoption';
+import { withDefinition } from '../../core/instances/interfaceEdit';
+import { nextLabel } from '../../core/instances/labels';
+import { byInterface } from '../../core/instances/move';
+import { editInterface, reviseFrom } from '../../core/instances/revisions';
+import { definitionEdit, definitionText, trialIds, type DefinitionText, type TextProblems } from '../../core/instances/sharedEdit';
+import type { DefinitionRevision, Edited, InstanceDesign, InterfaceContent, InterfaceDefinition, InterfaceRevision, MessageDefinition, NewId, Note } from '../../core/instances/types';
+import { upgradeWith, type Choice, type Picks } from '../../core/instances/upgrade';
+import { definitionRevision, deviceName, deviceOf, inputsOf, interfaceRevision } from '../../core/instances/values';
 
 /**
  * Upgrade step by step: a new revision of one shared message, the interfaces that send and accept it, and the LRUs that

@@ -1,11 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { keptDesign } from '../../src/storage/records';
+import { keptDesign } from '../../src/core/stored/records';
 import { Shell } from '../../src/webview/App';
 import { endDraft } from '../../src/webview/lib/addSignalSession';
 import { navigate } from '../../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { can, hardware } from '../addSignalFixture';
 import { threeAdcs } from './fixtures';
 import { projectOf } from './project';

@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { confirmMessage, messageStates, nameOfMessage, newMessage, rebaseMessage, reviewMessage, stagedIn, STEPS, takeMade, withPlans, type MessageDraft, type MessageStart, type StepId } from './addMessage';
 import type { SetupTarget } from './addSignalRoutes';
 import { createGuide, type Origin, type Place, type Session } from './guided/session';

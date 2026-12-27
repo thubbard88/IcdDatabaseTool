@@ -1,7 +1,7 @@
 import { alsoWired, nameOf, sendOf, isSent, readersFor, sourcesFor, stagedEdits, type InstallDraft, type InstallReview, type Setup, type StepId } from '../../lib/installLru';
-import { editText } from '../../lib/guided/hardware';
-import { definitionRevision, deviceName } from '../../lib/instances/values';
-import { list, plural } from '../../lib/routing';
+import { editText } from '../../../core/hardware';
+import { definitionRevision, deviceName } from '../../../core/instances/values';
+import { list, plural } from '../../../core/routing';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { Panel } from '../ui';
 

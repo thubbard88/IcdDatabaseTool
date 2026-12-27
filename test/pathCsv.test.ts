@@ -1,17 +1,17 @@
-import { NOT_SUBSCRIBED } from '../src/webview/lib/subscribeGuard';
+import { NOT_SUBSCRIBED } from '../src/core/subscribeGuard';
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { bindingsToCsv, BINDING_HEADER, readCsv } from '../src/webview/lib/bindings/csv';
+import { bindingsToCsv, BINDING_HEADER, readCsv } from '../src/core/bindings/csv';
 import { searchAll } from '../src/webview/lib/bindings/search';
-import { addBinding, addTarget, OBSERVED } from '../src/webview/lib/bindings/edit';
-import { pathsOfLru, type SignalPath } from '../src/webview/lib/bindings/paths';
-import { parseCsv, toCsv } from '../src/webview/lib/csv';
-import { mappingsToCsv } from '../src/webview/lib/softwareCsv';
-import { readFile } from '../src/webview/lib/sheets/files';
-import { csvFiles, sheetsOf, xlsxFile } from '../src/webview/lib/sheets/workbook';
-import { emptyProject } from '../src/webview/model/empty';
+import { addBinding, addTarget, OBSERVED } from '../src/core/bindings/edit';
+import { pathsOfLru, type SignalPath } from '../src/core/bindings/paths';
+import { parseCsv, toCsv } from '../src/core/csv';
+import { mappingsToCsv } from '../src/core/softwareCsv';
+import { readFile } from '../src/core/sheets/files';
+import { csvFiles, sheetsOf, xlsxFile } from '../src/core/sheets/workbook';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project, SignalBinding, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SignalBinding, SoftwareMapping } from '../src/core/model/types';
 import { analogProject, surfaceSignal } from './analogFixture';
 import { plan, planCsv } from './sheetFixture';
 

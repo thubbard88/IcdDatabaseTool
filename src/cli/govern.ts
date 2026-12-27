@@ -1,8 +1,8 @@
 import { basename } from 'node:path';
 import { moveOverScript, protectionUpdateScript, type MoveOver } from '../storage/postgresMoveOver';
-import { reasonProblem, rolesProblem, selfApprovalText } from '../webview/lib/governed';
-import { list } from '../webview/lib/routing';
-import { sha256 } from '../webview/lib/sha256';
+import { reasonProblem, rolesProblem, selfApprovalText } from '../core/governed';
+import { list } from '../core/routing';
+import { sha256 } from '../core/sha256';
 import type { Output } from './output';
 import { EXIT, Refusal, section, type Result } from './result';
 

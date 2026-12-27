@@ -1,10 +1,10 @@
-import { named } from '../src/storage/names';
-import { recordsBehind } from '../src/storage/records';
-import type { Integration } from '../src/webview/lib/bindings/data';
-import { subscriptionOf } from '../src/webview/lib/sources';
-import { emptyProject } from '../src/webview/model/empty';
+import { named } from '../src/core/stored/names';
+import { recordsBehind } from '../src/core/stored/records';
+import type { Integration } from '../src/core/bindings/data';
+import { subscriptionOf } from '../src/core/sources';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Configuration, Layout, Project, SignalBinding, SoftwareMapping, Target } from '../src/webview/model/types';
+import type { Configuration, Layout, Project, SignalBinding, SoftwareMapping, Target } from '../src/core/model/types';
 
 /**
  * The reference case of issue #276: ADAHRS-L sends air data to FCC-A, and here to FCC-B as well, on one CAN frame.

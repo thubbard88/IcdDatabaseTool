@@ -2,12 +2,12 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Why } from '../src/webview/components/installed/Why';
-import { isResolved, resolvedFor } from '../src/webview/lib/bindings/resolved';
-import { messageReferences } from '../src/webview/lib/editMessage';
-import { endToEnd } from '../src/webview/lib/endToEnd';
+import { isResolved, resolvedFor } from '../src/core/bindings/resolved';
+import { messageReferences } from '../src/core/editMessage';
+import { endToEnd } from '../src/core/endToEnd';
 import { sampleProject } from '../src/webview/model/sample';
-import { signalTrace } from '../src/webview/lib/signalCatalogue';
-import type { Project } from '../src/webview/model/types';
+import { signalTrace } from '../src/core/signalCatalogue';
+import type { Project } from '../src/core/model/types';
 
 /** The pass at the end of issue 307: what sends a person somewhere sends them to a place that can do it. */
 afterEach(cleanup);

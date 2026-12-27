@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { cellReader, rowsOfLru } from '../src/webview/lib/bindings/cells';
-import { columnOfTarget, columnsOf } from '../src/webview/lib/bindings/columns';
-import { endpointCountAt, endpointCounts, openInConfiguration } from '../src/webview/lib/bindings/counts';
-import { BUILT_IN_TARGETS } from '../src/webview/lib/bindings/data';
-import { discreteRows } from '../src/webview/lib/bindings/discretes';
-import { addConfiguration, addTarget, changeBinding, setSymbolList } from '../src/webview/lib/bindings/edit';
+import { cellReader, rowsOfLru } from '../src/core/bindings/cells';
+import { columnOfTarget, columnsOf } from '../src/core/bindings/columns';
+import { endpointCountAt, endpointCounts, openInConfiguration } from '../src/core/bindings/counts';
+import { BUILT_IN_TARGETS } from '../src/core/bindings/data';
+import { discreteRows } from '../src/core/bindings/discretes';
+import { addConfiguration, addTarget, changeBinding, setSymbolList } from '../src/core/bindings/edit';
 import { endpointRows, listStanding } from '../src/webview/lib/bindings/endpointPage';
-import { resolve } from '../src/webview/lib/bindings/resolve';
-import { withDiscreteName } from '../src/webview/lib/discreteVariables';
+import { resolve } from '../src/core/bindings/resolve';
+import { withDiscreteName } from '../src/core/discreteVariables';
 import { sampleProject } from '../src/webview/model/sample';
-import type { ListedSymbol, Project } from '../src/webview/model/types';
+import type { ListedSymbol, Project } from '../src/core/model/types';
 import { made, seeded } from './integrationFixture';
 
 /* The variables of discretes (#338) together with lists of names (#339) and with every count of open variables. */

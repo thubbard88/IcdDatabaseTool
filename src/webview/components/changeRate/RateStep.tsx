@@ -1,8 +1,8 @@
 import { periodText, placesOf, proposedHz } from '../../lib/changeRate';
-import { releasedNote } from '../../lib/frameReach';
+import { releasedNote } from '../../../core/frameReach';
 import { wayText } from '../logical/SignalChange';
-import { methodChoice, methodLabel } from '../../lib/sampling';
-import { deviceById, signalById } from '../../lib/routing';
+import { methodChoice, methodLabel } from '../../../core/sampling';
+import { deviceById, signalById } from '../../../core/routing';
 import { Check, Pick, Text } from '../guided/fields';
 import { KeyValue, Panel } from '../ui';
 import type { StepProps } from './ChangeRate';

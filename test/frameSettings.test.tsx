@@ -1,17 +1,17 @@
-import { carriesFrames } from '../src/webview/lib/framing';
+import { carriesFrames } from '../src/core/framing';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
-import { busBounds } from '../src/webview/lib/busBound';
-import { fieldOf, natureOf, pendingItems } from '../src/webview/lib/changes';
-import { boundsProblems } from '../src/webview/lib/encoding';
-import { draftOf, editFrame, effectOf, priorityMeaning } from '../src/webview/lib/frameSettings';
-import { setFrameAddress } from '../src/webview/lib/frames';
-import { busByName } from '../src/webview/lib/routing';
+import { named, stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
+import { busBounds } from '../src/core/busBound';
+import { fieldOf, natureOf, pendingItems } from '../src/core/changes';
+import { boundsProblems } from '../src/core/encoding';
+import { draftOf, editFrame, effectOf, priorityMeaning } from '../src/core/frameSettings';
+import { setFrameAddress } from '../src/core/frames';
+import { busByName } from '../src/core/routing';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Messages } from '../src/webview/screens/Messages';
 import { fromFiles, toFiles } from './present';
 

@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
-import { closestTo } from '../../lib/closest';
-import type { InterfaceInput } from '../../lib/instances/types';
+import { closestTo } from '../../../core/closest';
+import type { InterfaceInput } from '../../../core/instances/types';
 import type { ComeBack } from '../../lib/router';
-import { list } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import { list } from '../../../core/routing';
+import type { Project } from '../../../core/model/types';
 import { WireTable } from './WireTable';
 
 /** Under a need that no LRU fits: who comes nearest, how much differs, and the table that shows it. */

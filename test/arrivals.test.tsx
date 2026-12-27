@@ -2,11 +2,11 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { currentDraft, editDraft, endDraft } from '../src/webview/lib/addSignalSession';
-import { navigate, type Target } from '../src/webview/lib/router';
-import type { ScreenId } from '../src/webview/lib/checks';
+import { navigate } from '../src/webview/lib/router';
+import type { ScreenId, Target } from '../src/core/places';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 /** What the commands of the Command Palette ask the screens to show. */
 

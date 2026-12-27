@@ -1,22 +1,22 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { ComparedItems } from '../src/webview/components/ComparedItems';
 import { Name } from '../src/webview/components/Name';
 import { busGuide } from '../src/webview/lib/addBusSession';
 import { endDraft } from '../src/webview/lib/addSignalSession';
 import { arranged } from '../src/webview/lib/arrange';
-import { endpointCounts, variablesAmong } from '../src/webview/lib/bindings/counts';
-import { copyPlan, startSources, variablesShown } from '../src/webview/lib/bindings/endpoints';
-import { runChecks } from '../src/webview/lib/checks';
-import { compareDesigns } from '../src/webview/lib/changes';
+import { endpointCounts, variablesAmong } from '../src/core/bindings/counts';
+import { copyPlan, startSources, variablesShown } from '../src/core/bindings/endpoints';
+import { runChecks } from '../src/core/checks';
+import { compareDesigns } from '../src/core/changes';
 import { href, navigate } from '../src/webview/lib/router';
 import { unedited } from '../src/webview/lib/savedAs';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { hardware } from './addSignalFixture';
 import { fromFiles, toFiles } from './present';
 

@@ -5,12 +5,12 @@ import { FILES } from '../src/webview/lib/files';
 import { keptText, restoreDrafts } from '../src/webview/lib/guided';
 import { navigate } from '../src/webview/lib/router';
 import { sheetGuide } from '../src/webview/lib/sheets/session';
-import { sheetsOf, xlsxFile } from '../src/webview/lib/sheets/workbook';
-import { emptyProject } from '../src/webview/model/empty';
+import { sheetsOf, xlsxFile } from '../src/core/sheets/workbook';
+import { emptyProject } from '../src/core/model/empty';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { utf8 } from './sheetFixture';
 
 /* Issue #184 through the whole app: from the button, over the preview, to one edit that Undo takes back; and the export. */

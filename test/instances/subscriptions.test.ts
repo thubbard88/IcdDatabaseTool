@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { withDesign } from '../../src/storage/records';
-import { runChecks } from '../../src/webview/lib/checks';
-import { instanceFindings } from '../../src/webview/lib/instances/findings';
-import { changeSource, subscribe, unsubscribe } from '../../src/webview/lib/instances/subscriptions';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import { mappingFor } from '../../src/webview/lib/sources';
+import { withDesign } from '../../src/core/stored/records';
+import { runChecks } from '../../src/core/checks';
+import { instanceFindings } from '../../src/core/instances/findings';
+import { changeSource, subscribe, unsubscribe } from '../../src/core/instances/subscriptions';
+import type { InstanceDesign } from '../../src/core/instances/types';
+import { mappingFor } from '../../src/core/sources';
 import { sampleProject } from '../../src/webview/model/sample';
-import { editDefinition, editInterface, release, reviseFrom } from '../../src/webview/lib/instances/revisions';
-import { upgradeWith } from '../../src/webview/lib/instances/upgrade';
+import { editDefinition, editInterface, release, reviseFrom } from '../../src/core/instances/revisions';
+import { upgradeWith } from '../../src/core/instances/upgrade';
 import { copy, done, threeAdcs, withConfiguration, onEveryBus } from './fixtures';
 
 /** FCC-1 reads ADC-L alone, and has a variable that names no source, as in every project from before. */

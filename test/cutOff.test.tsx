@@ -5,13 +5,13 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { markRun } from '../src/extension/alive';
 import { SessionHost } from '../src/extension/session';
-import { fromText } from '../src/webview/lib/delta';
+import { fromText } from '../src/core/delta';
 import type { Handover, ToHost, ToWebview } from '../src/storage/messages';
-import { received, toSend } from '../src/storage/records';
+import { received, toSend } from '../src/core/stored/records';
 import { handoverLink, watchHost } from '../src/webview/model/cutOff';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { memoryStorage } from './storages';
 
 /* Issue #296: after a restart of the extensions an open tab stays, and nothing answers it. */

@@ -4,14 +4,14 @@ import { messageGuide } from '../../lib/addMessageSession';
 import { defineSignalFor } from '../../lib/addSignalSession';
 import { canSend, SEND_MESSAGE } from '../../lib/between/choices';
 import { navigate } from '../../lib/router';
-import { list, signalById } from '../../lib/routing';
+import { list, signalById } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import { MessageFields } from '../addSignal/MessageFields';
 import { typeLabel } from '../addSignal/SignalStep';
 import { controlId, problemOf } from '../guided/fields';
 import { StagedPanel } from '../guided/StagedPanel';
 import { Panel } from '../ui';
-import { messageTexts } from '../../lib/sources';
+import { messageTexts } from '../../../core/sources';
 import type { StepProps } from './AddMessage';
 
 /** As many as can be looked through. A search finds the others. */

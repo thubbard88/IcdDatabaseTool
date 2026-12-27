@@ -1,4 +1,4 @@
-import { signedBy, type Sorted } from '../../lib/dispositions';
+import { signedBy, type Sorted } from '../../../core/dispositions';
 import { Panel } from '../ui';
 import { Withdraw } from '../governed/Withdraw';
 

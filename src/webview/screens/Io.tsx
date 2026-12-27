@@ -1,6 +1,6 @@
 import type { ScreenProps } from '../App';
 import { Page, PageHead } from '../components/ui';
-import { screenLabel } from '../lib/screens';
+import { screenLabel } from '../../core/places';
 import { Analog } from './Analog';
 import { Discretes } from './Discretes';
 import '../components/studioTabs.css';

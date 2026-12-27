@@ -6,11 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SessionHost } from '../src/extension/session';
 import { replaceFile } from '../src/storage/jsonRepository';
 import type { Handover, ToHost, ToWebview } from '../src/storage/messages';
-import { stored } from '../src/storage/names';
-import { keptDesign } from '../src/storage/records';
-import { historyProblems } from '../src/webview/lib/commits';
-import { fromText } from '../src/webview/lib/delta';
-import type { Project } from '../src/webview/model/types';
+import { stored } from '../src/core/stored/names';
+import { keptDesign } from '../src/core/stored/records';
+import { historyProblems } from '../src/core/commits';
+import { fromText } from '../src/core/delta';
+import type { Project } from '../src/core/model/types';
 import { writeFolder } from './folder';
 import { threeAdcs, type Scenario } from './instances/fixtures';
 import { projectOf } from './instances/project';
@@ -49,7 +49,7 @@ const newHost = () => new SessionHost(() => checked(jsonRepository(dir, { settle
   ask: async () => undefined, error: (m) => void errors.push(m), show: () => {}, reopen: () => {},
 }, { known: 'Ann', need: async () => 'Ann' });
 
-async function mount(screenId: 'changes' | 'baselines' | 'devices', target?: import('../src/webview/lib/router').Target) {
+async function mount(screenId: 'changes' | 'baselines' | 'devices', target?: import('../src/core/places').Target) {
   vi.resetModules();
   now = undefined!;
   const { navigate } = await import('../src/webview/lib/router');

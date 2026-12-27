@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { combineStates, confirmCombination, namesOfAll, newCombination, STEPS, typeOfAll, withPairs, withPorts, type CombineDraft, type CombineStart, type StepId } from './combine';
 import { designIn, isApplied, planFor, rebase, reviewCombination } from './combineReview';
 import { createGuide, type Origin, type Place } from './guided/session';

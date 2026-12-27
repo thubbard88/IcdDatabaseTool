@@ -1,11 +1,11 @@
 import type { Location } from '../storage/location';
 import type { PageAddress } from '../storage/messages';
-import { currentRoute } from '../webview/lib/currentName';
-import type { Target } from '../webview/lib/router';
+import { currentRoute } from '../core/currentName';
+import type { Target } from '../core/places';
 import { SCREENS } from '../webview/lib/screens';
-import { missingParts } from '../webview/lib/targets';
-import { isEmptyProject } from '../webview/model/empty';
-import type { Project } from '../webview/model/types';
+import { missingParts } from '../core/targets';
+import { isEmptyProject } from '../core/model/empty';
+import type { Project } from '../core/model/types';
 import { projectKey } from './explorerMemory';
 
 /** The page that was open last, for each project: an address with permanent IDs, in the editor's workspace storage. */

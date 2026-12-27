@@ -1,4 +1,4 @@
-import { ICONS, type Cell } from '../../lib/bindings/cells';
+import { ICONS, type Cell } from '../../../core/bindings/cells';
 
 /** What a cell of a target shows: an icon and words for its state, and below, what else the target says of the value. */
 export function BindingCell({ cell, details }: { cell: Cell; details: string[] }) {

@@ -1,12 +1,12 @@
 import { fixGuide, beginFix } from '../../lib/fixLatencySession';
 import type { Origin } from '../../lib/guided/session';
 import { Go } from '../../lib/router';
-import { plural } from '../../lib/routing';
-import { deliveriesOf } from '../../lib/shared';
-import type { PathRef } from '../../lib/timingSelection';
-import { nextUnresolved, unresolvedOf } from '../../lib/unresolved';
+import { plural } from '../../../core/routing';
+import { deliveriesOf } from '../../../core/shared';
+import type { PathRef } from '../../../core/timingSelection';
+import { nextUnresolved, unresolvedOf } from '../../../core/unresolved';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 
 /** On to the next delivery that is late or cannot be judged, with the same place to go back to. */
 export function NextDelivery({ project, after, origin }: { project: Project; after?: PathRef; origin: Origin }) {

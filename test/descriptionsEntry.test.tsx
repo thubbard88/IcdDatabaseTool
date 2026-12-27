@@ -1,16 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
-import { designOfStored, kept } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
-import { asBus, definitionState } from '../src/webview/lib/eligibility';
-import { releaseTogether } from '../src/webview/lib/instances/interfaceEdit';
-import { editRecords } from '../src/webview/lib/editRecords';
-import { frameAddress } from '../src/webview/lib/frames';
+import { asBus, definitionState } from '../src/core/eligibility';
+import { releaseTogether } from '../src/core/instances/interfaceEdit';
+import { editRecords } from '../src/core/editRecords';
+import { frameAddress } from '../src/core/frames';
 import { navigate } from '../src/webview/lib/router';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { ADAHRS, described, installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 

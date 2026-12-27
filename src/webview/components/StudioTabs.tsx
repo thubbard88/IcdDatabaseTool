@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
-import type { ScreenId } from '../lib/checks';
-import { Go, type Target } from '../lib/router';
-import { realizationsOf } from '../lib/routing';
-import { screenLabel } from '../lib/screens';
-import { calledWithSource, messageText, realizationText } from '../lib/sources';
+import type { ScreenId, Target } from '../../core/places';
+import { Go } from '../lib/router';
+import { realizationsOf } from '../../core/routing';
+import { screenLabel } from '../../core/places';
+import { calledWithSource, messageText, realizationText } from '../../core/sources';
 import { useProject } from '../model/store';
-import type { Message } from '../model/types';
+import type { Message } from '../../core/model/types';
 import './studioTabs.css';
 
 export type StudioTab = Extract<ScreenId, 'messages' | 'timing' | 'checks'>;

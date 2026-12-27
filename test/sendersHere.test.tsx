@@ -1,23 +1,23 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
+import { stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
 import { Shell } from '../src/webview/App';
-import { approvalStates, approve } from '../src/webview/lib/approvals';
-import { candidateOf, release } from '../src/webview/lib/baselines';
-import { runChecks } from '../src/webview/lib/checks';
-import { busBounds } from '../src/webview/lib/busBound';
-import { busLoad } from '../src/webview/lib/busLoad';
-import { timingPaths } from '../src/webview/lib/timing';
+import { approvalStates, approve } from '../src/core/approvals';
+import { candidateOf, release } from '../src/core/baselines';
+import { runChecks } from '../src/core/checks';
+import { busBounds } from '../src/core/busBound';
+import { busLoad } from '../src/core/busLoad';
+import { timingPaths } from '../src/core/timing';
 import { optionsFor } from '../src/webview/lib/fixLatency';
-import { previewOf } from '../src/webview/lib/timingCandidate';
-import { exportDbc } from '../src/webview/lib/dbc/export';
-import { signalRequirements } from '../src/webview/lib/requirements';
+import { previewOf } from '../src/core/timingCandidate';
+import { exportDbc } from '../src/core/dbc/export';
+import { signalRequirements } from '../src/core/requirements';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import { releasable } from './releaseFixture';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 /* A frame is sent by those who can send it on its bus. Who publishes the same message on another bus sends nothing here. */
 

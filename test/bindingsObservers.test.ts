@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { recordsBehind } from '../src/storage/records';
-import { addTarget } from '../src/webview/lib/bindings/edit';
-import { bindingEffect } from '../src/webview/lib/bindings/follow';
-import { bindingsHere, columnsOf } from '../src/webview/lib/bindings/columns';
-import { bindingsToCsv, readCsv } from '../src/webview/lib/bindings/csv';
-import { enterCell } from '../src/webview/lib/bindings/quickEntry';
-import { connectionPlan } from '../src/webview/lib/bindings/plan/build';
-import { resolve } from '../src/webview/lib/bindings/resolve';
-import { pathRows, valueRows } from '../src/webview/lib/bindings/rows';
-import { isBinding, waitingNames } from '../src/webview/lib/bindings/waiting';
-import type { Configuration, Project, SignalBinding, Target } from '../src/webview/model/types';
+import { recordsBehind } from '../src/core/stored/records';
+import { addTarget } from '../src/core/bindings/edit';
+import { bindingEffect } from '../src/core/bindings/follow';
+import { bindingsHere, columnsOf } from '../src/core/bindings/columns';
+import { bindingsToCsv, readCsv } from '../src/core/bindings/csv';
+import { enterCell } from '../src/core/bindings/quickEntry';
+import { connectionPlan } from '../src/core/bindings/plan/build';
+import { resolve } from '../src/core/bindings/resolve';
+import { pathRows, valueRows } from '../src/core/bindings/rows';
+import { isBinding, waitingNames } from '../src/core/bindings/waiting';
+import type { Configuration, Project, SignalBinding, Target } from '../src/core/model/types';
 import { ADC, ADL, airData, bind, BENCH, CAS, FCCA, FCCB, FSW, FTI, HIL, reference, SAT, sub, TARGETS } from './bindingsResolverFixture';
 import { made } from './integrationFixture';
 

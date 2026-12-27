@@ -2,20 +2,20 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { helpPlan } from '../src/extension/helpTab';
-import { designOfStored, kept } from '../src/storage/records';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { Closest } from '../src/webview/components/installed/Closest';
-import { replacedWhat } from '../src/webview/lib/bindings/replacedNames';
-import { formOf, replaceSignal } from '../src/webview/lib/editSignal';
-import { editRecords } from '../src/webview/lib/editRecords';
-import { alsoExpected } from '../src/webview/lib/expected/ownCopy';
-import { receiversAfter, wireChanges } from '../src/webview/lib/expected/wireChanges';
+import { replacedWhat } from '../src/core/bindings/replacedNames';
+import { formOf, replaceSignal } from '../src/core/editSignal';
+import { editRecords } from '../src/core/editRecords';
+import { alsoExpected } from '../src/core/expected/ownCopy';
+import { receiversAfter, wireChanges } from '../src/core/expected/wireChanges';
 import { FILES } from '../src/webview/lib/files';
 import { HELP_PAGES } from '../src/webview/lib/help';
 import { navigate } from '../src/webview/lib/router';
 import { sheetGuide } from '../src/webview/lib/sheets/session';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { puffin, withSecondAhrs } from './puffin';
 import { signalNamed } from './puffinSignal';
 

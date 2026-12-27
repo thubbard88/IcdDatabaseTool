@@ -1,10 +1,10 @@
-import type { Project } from '../model/types';
-import type { Finding } from './checks';
-import { sortFindings } from './dispositions';
-import { once } from './once';
+import type { Project } from '../../core/model/types';
+import type { Finding } from '../../core/checks';
+import { sortFindings } from '../../core/dispositions';
+import { once } from '../../core/once';
 import { messagesOf } from './review';
-import { checksOf } from './shared';
-import { messageText } from './sources';
+import { checksOf } from '../../core/shared';
+import { messageText } from '../../core/sources';
 
 /** The findings of the project by the record they are about, worked out once for each version of it and not for each record that is looked at. */
 

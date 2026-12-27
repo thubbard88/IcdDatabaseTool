@@ -3,7 +3,7 @@ import * as fs from 'node:fs/promises';
 import { constants, readFileSync, readlinkSync, stat } from 'node:fs';
 import { hostname, networkInterfaces } from 'node:os';
 import * as path from 'node:path';
-import type { StoredProject } from './storedProject';
+import type { StoredProject } from '../core/stored/storedProject';
 import { checkFileFormat, checkFormat, conversionOf, early, formatOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, readFiles, sameFiles, toFiles, type Early, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
 import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE, type Layout } from './layout';
 import { isIntegrationFile, isSymbolsFile } from './integrationFiles';

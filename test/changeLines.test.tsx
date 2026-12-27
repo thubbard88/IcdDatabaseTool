@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
 import { ComparedItems } from '../src/webview/components/ComparedItems';
 import { EditsPanel } from '../src/webview/components/guided/ReviewParts';
-import { clashWords, linesOf, namesFrom } from '../src/webview/lib/changeLines';
-import { compareDesigns, countRows, pendingItems } from '../src/webview/lib/changes';
-import { changeId } from '../src/webview/lib/diff';
-import { pendingCount, pendingOf } from '../src/webview/lib/shared';
-import { emptyProject } from '../src/webview/model/empty';
+import { clashWords, linesOf, namesFrom } from '../src/core/changeLines';
+import { compareDesigns, countRows, pendingItems } from '../src/core/changes';
+import { changeId } from '../src/core/diff';
+import { pendingCount, pendingOf } from '../src/core/shared';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Changes } from '../src/webview/screens/Changes';
 
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };

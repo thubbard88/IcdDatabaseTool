@@ -1,7 +1,7 @@
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
-import { candidateOf, release } from '../src/webview/lib/baselines';
-import type { Baseline, Project } from '../src/webview/model/types';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
+import { candidateOf, release } from '../src/core/baselines';
+import type { Baseline, Project } from '../src/core/model/types';
 import { releasable } from './releaseFixture';
 
 /** The example project without the messages that have no layout yet, so that every bus and LRU is ready. */

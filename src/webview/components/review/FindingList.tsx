@@ -1,7 +1,7 @@
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { Disposition, Project } from '../../model/types';
-import type { Finding } from '../../lib/checks';
-import { signedBy } from '../../lib/dispositions';
+import type { Disposition, Project } from '../../../core/model/types';
+import type { Finding } from '../../../core/checks';
+import { signedBy } from '../../../core/dispositions';
 import { Level } from '../ui';
 import { actionText, TargetLink, type Leave } from './Inspector';
 import { Editing } from '../readOnly/Editing';

@@ -1,11 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import type { Column } from '../../lib/bindings/columns';
-import { pathWords } from '../../lib/bindings/pathText';
-import { isDiscrete, isNoPath, subjectOf, type GridRow } from '../../lib/bindings/rows';
-import { groupSays, pathsHead, type TableGroup, type TableRow } from '../../lib/bindings/table';
+import type { Column } from '../../../core/bindings/columns';
+import { pathWords } from '../../../core/bindings/pathText';
+import { isDiscrete, isNoPath, subjectOf, type GridRow } from '../../../core/bindings/rows';
+import { groupSays, pathsHead, type TableGroup, type TableRow } from '../../../core/bindings/table';
 import { Go } from '../../lib/router';
-import { messageText } from '../../lib/sources';
-import type { Project } from '../../model/types';
+import { messageText } from '../../../core/sources';
+import type { Project } from '../../../core/model/types';
 import { PathMaker } from '../bindings/PathMaker';
 import { TYPES, UNITS } from '../bindings/TargetBinding';
 import '../bindings/bindings.css';

@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { NOT_IN_IT, SHEETS } from '../src/webview/lib/sheets/columns';
-import { withColumnTables } from '../src/webview/lib/sheets/doc';
-import { readFile } from '../src/webview/lib/sheets/files';
-import { sheetsOf, template, xlsxFile } from '../src/webview/lib/sheets/workbook';
-import { NOT_SUBSCRIBED } from '../src/webview/lib/subscribeGuard';
-import { emptyProject } from '../src/webview/model/empty';
+import { NOT_IN_IT, SHEETS } from '../src/core/sheets/columns';
+import { withColumnTables } from '../src/core/sheets/doc';
+import { readFile } from '../src/core/sheets/files';
+import { sheetsOf, template, xlsxFile } from '../src/core/sheets/workbook';
+import { NOT_SUBSCRIBED } from '../src/core/subscribeGuard';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { plan } from './sheetFixture';

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { DELAY_HELP } from '../../lib/hints';
 import type { Wire } from '../../lib/descriptions/resembles';
-import { shortfall, shortText } from '../../lib/descriptions/shortfall';
-import { waitWarning } from '../../lib/endToEndDelay';
-import { isNumeric, readNumber, type Problems, type SignalForm } from '../../lib/newSignal';
+import { shortfall, shortText } from '../../../core/descriptions/shortfall';
+import { waitWarning } from '../../../core/endToEndDelay';
+import { isNumeric, readNumber, type Problems, type SignalForm } from '../../../core/newSignal';
 import { Editing } from '../readOnly/Editing';
 import { Field } from './Field';
 

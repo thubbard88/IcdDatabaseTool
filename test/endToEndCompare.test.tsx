@@ -1,19 +1,19 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
-import { pathRows, withMapping } from '../src/webview/lib/bindings/rows';
-import { designSum } from '../src/webview/lib/commits';
-import { editRecords } from '../src/webview/lib/editRecords';
-import { wire } from '../src/webview/lib/instances/installations';
-import { comparedOf } from '../src/webview/lib/endToEndCompare';
-import { choicesOf, signalsOfLru, targetOf } from '../src/webview/lib/endToEndPath';
-import { takesPart } from '../src/webview/lib/endToEndTakesPart';
+import { pathRows, withMapping } from '../src/core/bindings/rows';
+import { designSum } from '../src/core/commits';
+import { editRecords } from '../src/core/editRecords';
+import { wire } from '../src/core/instances/installations';
+import { comparedOf } from '../src/core/endToEndCompare';
+import { choicesOf, signalsOfLru, targetOf } from '../src/core/endToEndPath';
+import { takesPart } from '../src/core/endToEndTakesPart';
 import { href } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Configuration, Project, Target } from '../src/webview/model/types';
+import type { Configuration, Project, Target } from '../src/core/model/types';
 import { CAS, installed, twoPaths } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 

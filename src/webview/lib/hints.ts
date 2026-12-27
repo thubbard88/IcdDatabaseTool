@@ -1,4 +1,4 @@
-import { settingHelp } from './protocols';
+import { settingHelp } from '../../core/protocols';
 
 /**
  * Every explanation shown behind a "?" button, in one place so that the wording

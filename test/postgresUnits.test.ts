@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Project } from '../src/model/types';
+import type { Project } from '../src/core/model/types';
 import { NEW_VARIABLES, setUpTables } from '../src/storage/postgresRepository';
 import { SCHEMA, STEPS } from '../src/storage/postgresTables';
 import { EMPTY } from '../src/storage/repository';

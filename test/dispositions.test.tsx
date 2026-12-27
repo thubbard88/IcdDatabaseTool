@@ -1,16 +1,16 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { named, stored } from '../src/storage/names';
-import { shapeProblems } from '../src/storage/validate';
-import { candidateOf, release, releaseBlockers } from '../src/webview/lib/baselines';
-import { runChecks, type CheckReport } from '../src/webview/lib/checks';
-import { acceptWarning, reportCsv, sortFindings, tally, withdrawDecision } from '../src/webview/lib/dispositions';
-import { merge } from '../src/webview/lib/diff';
+import { named, stored } from '../src/core/stored/names';
+import { shapeProblems } from '../src/core/stored/validate';
+import { candidateOf, release, releaseBlockers } from '../src/core/baselines';
+import { runChecks, type CheckReport } from '../src/core/checks';
+import { acceptWarning, reportCsv, sortFindings, tally, withdrawDecision } from '../src/core/dispositions';
+import { merge } from '../src/core/diff';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
-import { designOf } from '../src/storage/migrate';
+import type { Project } from '../src/core/model/types';
+import { designOf } from '../src/core/stored/migrate';
 import { fromFiles, toFiles } from './present';
 import { openScreen } from './bar';
 

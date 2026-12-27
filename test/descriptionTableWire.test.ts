@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { designOfStored, kept } from '../src/storage/records';
-import { DEFAULT_CODEC } from '../src/webview/lib/codec/cCodec';
-import { decodeModel, encodeModel, type Values } from '../src/webview/lib/codec/vectors';
-import { wireFrames } from '../src/webview/lib/codec/wireFrames';
-import { benchBus, type Place } from '../src/webview/lib/descriptions/entry';
+import { designOfStored, kept } from '../src/core/stored/records';
+import { DEFAULT_CODEC } from '../src/core/codec/cCodec';
+import { decodeModel, encodeModel, type Values } from '../src/core/codec/vectors';
+import { wireFrames } from '../src/core/codec/wireFrames';
+import { benchBus } from '../src/webview/lib/descriptions/entry';
+import type { Place } from '../src/core/descriptions/waiting';
 import { countsFrom, figure, pastedRows, readPaste } from '../src/webview/lib/descriptions/table/paste';
 import { enterRows, fill, fromOtherPorts, type Cells, type TableRow, type TableSettings } from '../src/webview/lib/descriptions/table/rows';
-import { projectWith } from '../src/webview/lib/editRecords';
-import { saveType } from '../src/webview/lib/interfaces';
-import { trialIds } from '../src/webview/lib/instances/sharedEdit';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import { emptyProject } from '../src/webview/model/empty';
-import type { DeviceType, Frame, Project } from '../src/webview/model/types';
+import { projectWith } from '../src/core/editRecords';
+import { saveType } from '../src/core/interfaces';
+import { trialIds } from '../src/core/instances/sharedEdit';
+import type { InstanceDesign } from '../src/core/instances/types';
+import { emptyProject } from '../src/core/model/empty';
+import type { DeviceType, Frame, Project } from '../src/core/model/types';
 
 /* What the table of a port proposes is right on the wire, and what is pasted is never replaced by a proposal (#370). */
 

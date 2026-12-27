@@ -1,7 +1,8 @@
-import { deviceById } from '../../lib/routing';
-import { navigate, type Target } from '../../lib/router';
+import { deviceById } from '../../../core/routing';
+import { navigate } from '../../lib/router';
+import type { Target } from '../../../core/places';
 import { useInstances } from '../../model/instances';
-import { keptDesign } from '../../../storage/records';
+import { keptDesign } from '../../../core/stored/records';
 import { useProject } from '../../model/store';
 import { Page, PageHead } from '../ui';
 import { Between } from './Between';

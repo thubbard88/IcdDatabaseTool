@@ -3,10 +3,10 @@ import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { validate } from '../src/cli/assess';
 import { JsonRepository } from '../src/storage/jsonRepository';
-import { runChecks } from '../src/webview/lib/checks';
-import { sortFindings } from '../src/webview/lib/dispositions';
+import { runChecks } from '../src/core/checks';
+import { sortFindings } from '../src/core/dispositions';
 import { inMemory } from '../src/storage/inMemory';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { put, scratch } from './cliFolder';
 
 /*

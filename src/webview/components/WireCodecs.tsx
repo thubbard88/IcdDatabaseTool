@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { DEFAULT_CODEC, type CodecOptions } from '../lib/codec/cCodec';
-import { filesFor, workingSource, type CodecLanguage } from '../lib/codec/codecFiles';
+import { DEFAULT_CODEC, type CodecOptions } from '../../core/codec/cCodec';
+import { filesFor, workingSource, type CodecLanguage } from '../../core/codec/codecFiles';
 import { HINTS } from '../lib/hints';
 import { Go } from '../lib/router';
 import { saveFile } from '../lib/saveFile';

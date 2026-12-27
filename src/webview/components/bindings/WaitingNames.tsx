@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { allTargets } from '../../lib/bindings/data';
-import type { Many } from '../../lib/bindings/edit';
-import { occupantOf, placesOf } from '../../lib/bindings/follow';
-import { canBeEverywhere, moveNames, onEveryPath, removeNames, swapNames, together } from '../../lib/bindings/moveNames';
-import type { SignalPath } from '../../lib/bindings/paths';
-import { pathText } from '../../lib/bindings/pathText';
-import { rowText } from '../../lib/bindings/rows';
-import { isBinding, nameText, targetOf, type Name, type Waiting } from '../../lib/bindings/waiting';
-import { plural } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import { allTargets } from '../../../core/bindings/data';
+import type { Many } from '../../../core/bindings/edit';
+import { occupantOf, placesOf } from '../../../core/bindings/follow';
+import { canBeEverywhere, moveNames, onEveryPath, removeNames, swapNames, together } from '../../../core/bindings/moveNames';
+import type { SignalPath } from '../../../core/bindings/paths';
+import { pathText } from '../../../core/bindings/pathText';
+import { rowText } from '../../../core/bindings/rows';
+import { isBinding, nameText, targetOf, type Name, type Waiting } from '../../../core/bindings/waiting';
+import { plural } from '../../../core/routing';
+import type { Project } from '../../../core/model/types';
 import { ChipGroup } from '../ui';
 import { Editing } from '../readOnly/Editing';
 

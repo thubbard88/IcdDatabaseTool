@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { lookalikes, signalNotes, signalOf, valueCount, type EnumRow, type Problem, type SignalForm } from '../../lib/addSignal';
 import type { Draft } from '../../lib/addSignalFrames';
-import { rangeText } from '../../lib/fieldDetails';
-import { nextRow } from '../../lib/newSignal';
+import { rangeText } from '../../../core/fieldDetails';
+import { nextRow } from '../../../core/newSignal';
 import { DELAY_HELP, MAX_RATE_HELP } from '../../lib/hints';
-import { signalById } from '../../lib/routing';
-import { perSecond } from '../../lib/sampling';
-import type { Project, Signal } from '../../model/types';
+import { signalById } from '../../../core/routing';
+import { perSecond } from '../../../core/sampling';
+import type { Project, Signal } from '../../../core/model/types';
 import { ChipGroup, KeyValue, Panel } from '../ui';
 import { controlId, problemOf, Text } from '../guided/fields';
 

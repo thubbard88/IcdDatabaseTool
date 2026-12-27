@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { publishersOf } from '../src/webview/lib/routing';
+import { publishersOf } from '../src/core/routing';
 import { sampleProject } from '../src/webview/model/sample';
 import { inWords } from './formatAnswers';
 import { onePublisherAnswers } from './onePublisherAnswers';

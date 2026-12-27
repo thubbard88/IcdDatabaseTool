@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { issueProject } from './reportFixture';
 import { readPdf } from './pdfReader';
 

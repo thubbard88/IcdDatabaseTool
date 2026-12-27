@@ -1,16 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { detachDevice } from '../src/webview/lib/busEdit';
-import { pathsTo } from '../src/webview/lib/connections';
-import { unsubscribeAll } from '../src/webview/lib/designEdits';
-import { installType, saveType } from '../src/webview/lib/interfaces';
-import { causeOf } from '../src/webview/lib/routeCause';
+import { detachDevice } from '../src/core/busEdit';
+import { pathsTo } from '../src/core/connections';
+import { unsubscribeAll } from '../src/core/designEdits';
+import { installType, saveType } from '../src/core/interfaces';
+import { causeOf } from '../src/core/routeCause';
 import { navigate } from '../src/webview/lib/router';
-import { routingIssues, roleOf } from '../src/webview/lib/routing';
+import { routingIssues, roleOf } from '../src/core/routing';
 import { exampleProject, sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import type { DeviceType, Project } from '../src/core/model/types';
 
 /* Issue #249: the panel of a route that delivers nothing says what is missing and offers what mends it. */
 

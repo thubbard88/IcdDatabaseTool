@@ -1,18 +1,18 @@
-import type { Device, DeviceType, PortType, Project } from '../model/types';
+import type { Device, DeviceType, PortType, Project } from '../../core/model/types';
 import { freshId, readNumber } from './addSignal';
-import type { Finding } from './checks';
-import { deviceNameProblem } from './deviceEdit';
-import { NEW_SUBSYSTEM, subsystemId, subsystemProblem } from './editMessage';
-import { editProblem, unstage, wireProblem, withStaged, type StagedEdit } from './guided/hardware';
+import type { Finding } from '../../core/checks';
+import { deviceNameProblem } from '../../core/deviceEdit';
+import { NEW_SUBSYSTEM, subsystemId, subsystemProblem } from '../../core/editMessage';
+import { editProblem, unstage, wireProblem, withStaged, type StagedEdit } from '../../core/hardware';
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState } from './guided/steps';
-import { delayFaults, faultSentence, isPositive } from './inputFaults';
-import { parseRates, ratesProblem, ratesText, routeChanges, type RouteChange } from './interfaces';
-import { busVariant, endpointsOf, gaps, type Endpoint } from './ports';
-import { carriesFrames, portFits, protocolNames } from './protocols';
-import { busByName, deviceById, devicesOn } from './routing';
-import { methodChoice, methodLabel, samplingMethods } from './sampling';
-import { draftId, usedIds } from './usedIds';
+import { delayFaults, faultSentence, isPositive } from '../../core/inputFaults';
+import { parseRates, ratesProblem, ratesText, routeChanges, type RouteChange } from '../../core/interfaces';
+import { busVariant, endpointsOf, gaps, type Endpoint } from '../../core/ports';
+import { carriesFrames, portFits, protocolNames } from '../../core/protocols';
+import { busByName, deviceById, devicesOn } from '../../core/routing';
+import { methodChoice, methodLabel, samplingMethods } from '../../core/sampling';
+import { draftId, usedIds } from '../../core/usedIds';
 
 /**
  * The draft behind Devices, Add LRU: a new device, the hardware it is, and

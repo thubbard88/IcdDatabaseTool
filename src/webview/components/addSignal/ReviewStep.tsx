@@ -1,12 +1,12 @@
 import { draftPublishers } from '../../lib/addSignal';
 import type { Draft } from '../../lib/addSignalFrames';
 import { loadText, type Review, type StepId } from '../../lib/addSignalReview';
-import { signedFigure } from '../../lib/delayView';
-import type { ReceiverDelay } from '../../lib/endToEndDelay';
-import { frameAddress } from '../../lib/frames';
-import { deviceById, list } from '../../lib/routing';
-import { outcomeTone, STATUS_LABEL } from '../../lib/timing';
-import type { Project } from '../../model/types';
+import { signedFigure } from '../../../core/delayView';
+import type { ReceiverDelay } from '../../../core/endToEndDelay';
+import { frameAddress } from '../../../core/frames';
+import { deviceById, list } from '../../../core/routing';
+import { outcomeTone, STATUS_LABEL } from '../../../core/timing';
+import type { Project } from '../../../core/model/types';
 import { EditsPanel, FindingsPanel, OneEdit } from '../guided/ReviewParts';
 import { KeyValue, Panel } from '../ui';
 

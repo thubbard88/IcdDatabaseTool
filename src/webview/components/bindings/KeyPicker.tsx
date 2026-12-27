@@ -1,5 +1,5 @@
-import type { Column } from '../../lib/bindings/columns';
-import { pathRowText, type GridRow } from '../../lib/bindings/rows';
+import type { Column } from '../../../core/bindings/columns';
+import { pathRowText, type GridRow } from '../../../core/bindings/rows';
 
 /** An entry in a cell that begins with a key that no target has. */
 export interface Asked {

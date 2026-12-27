@@ -1,14 +1,14 @@
-import { devicesWith } from '../src/webview/lib/lookup';
+import { devicesWith } from '../src/core/lookup';
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import {
   applyMessage, asSignalDraft, checkMessage, confirmMessage, isCarried, mappingOf, mappingText, messageStates, newMessage, problemsByStep, rebaseMessage, reviewMessage, takeBack, takeMade, withPlans, type MessageDraft,
 } from '../src/webview/lib/addMessage';
 import { addFrame, buildPlan, moveSignal, proposePlan, removeFrame, type Plan } from '../src/webview/lib/addMessagePlan';
-import type { StagedEdit } from '../src/webview/lib/guided/hardware';
-import { joins } from '../src/webview/lib/ports';
-import { canTransmit, messageById, realizationsOf, signalById } from '../src/webview/lib/routing';
-import type { Project, Signal } from '../src/webview/model/types';
+import type { StagedEdit } from '../src/core/hardware';
+import { joins } from '../src/core/ports';
+import { canTransmit, messageById, realizationsOf, signalById } from '../src/core/routing';
+import type { Project, Signal } from '../src/core/model/types';
 import { hardware } from './addSignalFixture';
 import { fromFiles, toFiles } from './present';
 

@@ -1,9 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { columnOf } from '../../lib/bindings/quickEntry';
+import { columnOf } from '../../../core/bindings/quickEntry';
 import { useReadOnly } from '../readOnly/Editing';
-import type { Cell } from '../../lib/bindings/cells';
-import type { Column } from '../../lib/bindings/columns';
-import { isDiscrete, isNoPath, pathRowText, rowText, subjectOf, type GridRow, type PathRow } from '../../lib/bindings/rows';
+import type { Cell } from '../../../core/bindings/cells';
+import type { Column } from '../../../core/bindings/columns';
+import { isDiscrete, isNoPath, pathRowText, rowText, subjectOf, type GridRow, type PathRow } from '../../../core/bindings/rows';
 import { HINTS } from '../../lib/hints';
 import { Go } from '../../lib/router';
 import { Hint } from '../Hint';

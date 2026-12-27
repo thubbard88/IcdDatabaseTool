@@ -1,10 +1,10 @@
 import type { Part, Scope } from '../../lib/lanes';
 import { isLarge } from '../../lib/lanes';
-import { groupOf, NO_SCOPE, NO_SUBSYSTEM } from '../../lib/overview';
+import { groupOf, NO_SCOPE, NO_SUBSYSTEM } from '../../../core/overview';
 import { navigate } from '../../lib/router';
-import { devicesOn, list, plural } from '../../lib/routing';
+import { devicesOn, list, plural } from '../../../core/routing';
 import { shade } from '../../lib/shade';
-import type { Bus, Project } from '../../model/types';
+import type { Bus, Project } from '../../../core/model/types';
 
 /** "Only Ethernet." or what else is left of these buses, in one line. */
 export function filterText(buses: Bus[], hidden: ReadonlySet<string>): string {

@@ -2,7 +2,7 @@ import { asSignalDraft, stagedIn, takeBack } from '../../lib/addMessage';
 import { messageGuide } from '../../lib/addMessageSession';
 import { provisional, provisionalProblem } from '../../lib/addSignal';
 import { RESULT_MEANING, type RouteCheck, type RouteResult, type SetupTarget } from '../../lib/addSignalRoutes';
-import { deviceById, list } from '../../lib/routing';
+import { deviceById, list } from '../../../core/routing';
 import { StepByStep } from '../addLru/StepByStep';
 import { Provisional } from '../addSignal/MessageStep';
 import { RoutesPanel } from '../addSignal/RoutesPanel';

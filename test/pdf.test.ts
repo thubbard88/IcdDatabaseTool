@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { PdfPage, printsExactly, textWidth, wrap, writePdf } from '../src/webview/lib/report/pdf';
-import { Flow, MARGIN, PAPER } from '../src/webview/lib/report/flow';
+import { PdfPage, printsExactly, textWidth, wrap, writePdf } from '../src/core/report/pdf';
+import { Flow, MARGIN, PAPER } from '../src/core/report/flow';
 import { readPdf } from './pdfReader';
 
 const INFO = { title: 'T − é', producer: 'P', created: new Date(0), id: 'ab'.repeat(32) };

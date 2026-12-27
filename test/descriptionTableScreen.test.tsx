@@ -1,19 +1,19 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
-import { designOfStored, kept } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
-import { projectWith } from '../src/webview/lib/editRecords';
+import { projectWith } from '../src/core/editRecords';
 import { enterRows, fill, type TableRow } from '../src/webview/lib/descriptions/table/rows';
-import { frameAddress } from '../src/webview/lib/frames';
-import { asBus } from '../src/webview/lib/eligibility';
+import { frameAddress } from '../src/core/frames';
+import { asBus } from '../src/core/eligibility';
 import { fromFiles, toFiles } from './present';
-import { install } from '../src/webview/lib/instances/installations';
-import { saveType } from '../src/webview/lib/interfaces';
+import { install } from '../src/core/instances/installations';
+import { saveType } from '../src/core/interfaces';
 import { navigate } from '../src/webview/lib/router';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import type { DeviceType, Project } from '../src/core/model/types';
 
 /* The same signals on a second port, their requirements, and a supplier's table pasted, each in one table (#370: J4, J7). */
 

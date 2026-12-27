@@ -1,11 +1,12 @@
-import type { Frame, PortType, Project, Signal } from '../../model/types';
+import type { Frame, PortType, Project, Signal } from '../../../core/model/types';
 import { buildPlan, type Plan } from '../addMessagePlan';
-import { dbcBits, emptyLayout, sameBits } from '../dbc/bits';
+import { dbcBits, emptyLayout, sameBits } from '../../../core/dbc/bits';
 import { encodingBasis, type RawType } from '../addSignalFrames';
-import { placeOf } from '../frames';
-import type { Edited, InstanceDesign, NewId } from '../instances/types';
-import { isNumeric, plainName, readNumber, type Problems } from '../newSignal';
-import { afterTaking, apply, asMessage, bench, benchBus, chosenSignal, messageOn, type MessagePick, type Place, type SignalPick } from './entry';
+import { placeOf } from '../../../core/frames';
+import type { Edited, InstanceDesign, NewId } from '../../../core/instances/types';
+import { isNumeric, plainName, readNumber, type Problems } from '../../../core/newSignal';
+import { afterTaking, apply, asMessage, bench, benchBus, chosenSignal, messageOn, type MessagePick, type SignalPick } from './entry';
+import type { Place } from '../../../core/descriptions/waiting';
 
 /**
  * Entering a CAN or CAN FD frame on a port of a description, with no bus. The frame and its signals are judged as a

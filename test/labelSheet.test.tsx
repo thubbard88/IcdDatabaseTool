@@ -1,18 +1,18 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOfStored, kept } from '../src/storage/records';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { pastedRows, readPaste } from '../src/webview/lib/descriptions/table/paste';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { FILES } from '../src/webview/lib/files';
-import { saveType } from '../src/webview/lib/interfaces';
+import { saveType } from '../src/core/interfaces';
 import { navigate } from '../src/webview/lib/router';
-import { propose } from '../src/webview/lib/sheets/mapping';
+import { propose } from '../src/core/sheets/mapping';
 import { labelSheetsOf } from '../src/webview/lib/sheets/labelSheet';
 import { sheetGuide } from '../src/webview/lib/sheets/session';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import type { DeviceType, Project } from '../src/core/model/types';
 import { puffin } from './puffin';
 import { csvOf } from './sheetFixture';
 

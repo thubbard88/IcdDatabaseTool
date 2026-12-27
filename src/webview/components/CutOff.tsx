@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
-import type { Act } from '../../storage/messages';
-import { LOOK_IN, UNSURE } from '../lib/lasting';
-import { plural } from '../lib/routing';
+import { LOOK_IN, UNSURE, type Act } from '../../core/lasting';
+import { plural } from '../../core/routing';
 import './cutOff.css';
 
 /** What the page says, at its top, once nothing answers it any more. */

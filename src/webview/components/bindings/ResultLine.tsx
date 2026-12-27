@@ -1,5 +1,5 @@
-import { LEVEL_WORD, openOf, otherWords } from '../../lib/bindings/findings';
-import type { Diagnostic } from '../../lib/bindings/resolve';
+import { LEVEL_WORD, openOf, otherWords } from '../../../core/bindings/findings';
+import type { Diagnostic } from '../../../core/bindings/resolve';
 
 /**
  * The result of the chosen configuration in one line: Ready, or the first reason why not, with Resolve to where it is

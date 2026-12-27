@@ -1,17 +1,17 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { proposeAssignment } from '../src/webview/lib/autoAssign';
-import { busBounds } from '../src/webview/lib/busBound';
-import { setBusSetting, settingProblem } from '../src/webview/lib/busEdit';
-import { busLoad, frameBits, loadAssumption } from '../src/webview/lib/busLoad';
-import { assumptions, runChecks } from '../src/webview/lib/checks';
-import { payloadLimit } from '../src/webview/lib/encoding';
-import { reconcile } from '../src/webview/lib/report/reconcile';
-import { timingPaths, untimed } from '../src/webview/lib/timing';
-import { selectPath } from '../src/webview/lib/timingSelection';
+import { proposeAssignment } from '../src/core/autoAssign';
+import { busBounds } from '../src/core/busBound';
+import { setBusSetting, settingProblem } from '../src/core/busEdit';
+import { busLoad, frameBits, loadAssumption } from '../src/core/busLoad';
+import { assumptions, runChecks } from '../src/core/checks';
+import { payloadLimit } from '../src/core/encoding';
+import { reconcile } from '../src/core/report/reconcile';
+import { timingPaths, untimed } from '../src/core/timing';
+import { selectPath } from '../src/core/timingSelection';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Connections } from '../src/webview/screens/Connections';
 import { fixture, prioritised } from './timingFixture';
 

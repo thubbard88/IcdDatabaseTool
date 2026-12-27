@@ -3,34 +3,34 @@ import { savedAs } from '../lib/savedAs';
 import { noRelease } from '../lib/noRelease';
 import { endApplied, guideAt, keptText, placeDrafts, restoreDrafts, useDrafts, type Place } from '../lib/guided';
 import { Analyst } from '../lib/analyst';
-import { fixPaths, openedPaths, pathsWritten } from '../lib/bindings/fixPaths';
-import type { ScreenId } from '../lib/checks';
-import { mergeProjects, missingFrom } from '../lib/commits';
-import { releasedChange, releasingChange } from '../lib/instances/edit';
-import { subscribeRefused } from '../lib/subscribeGuard';
-import { withWords, type ShownConflict } from '../lib/changes';
-import { conflictId, diff } from '../lib/diff';
-import { NUMBERS } from '../lib/newNumbers';
-import { LOOK_IN, NOT_DONE, onlyWrittenDown, onTopOf, overServer, UNSURE, withoutUsed, withWrittenDown } from '../lib/lasting';
-import { changedText, holdsAllText, lostHistoryText } from '../lib/storedWords';
-import { cleanName, markChanges, withMarks } from '../lib/people';
-import { setBusTypes, withBusTypes } from '../lib/protocols';
+import { fixPaths, openedPaths, pathsWritten } from '../../core/bindings/fixPaths';
+import type { ScreenId } from '../../core/places';
+import { mergeProjects, missingFrom } from '../../core/commits';
+import { releasedChange, releasingChange } from '../../core/instances/edit';
+import { subscribeRefused } from '../../core/subscribeGuard';
+import { withWords, type ShownConflict } from '../../core/changes';
+import { conflictId, diff } from '../../core/diff';
+import { NUMBERS } from '../../core/newNumbers';
+import { LOOK_IN, NOT_DONE, onlyWrittenDown, onTopOf, overServer, UNSURE, withoutUsed, withWrittenDown, type Act } from '../../core/lasting';
+import { changedText, holdsAllText, lostHistoryText } from '../../core/storedWords';
+import { cleanName, markChanges, withMarks } from '../../core/people';
+import { setBusTypes, withBusTypes } from '../../core/protocols';
 import { ask } from '../lib/askedActions';
-import { presentIds } from '../lib/usedIds';
+import { presentIds } from '../../core/usedIds';
 import { exportsWait } from '../lib/saveFile';
 import { beginAt, currentRoute, forgetRecord, href, navigate, parseHash, type Route } from '../lib/router';
-import { named, settled } from '../../storage/names';
-import { ChangedDirectlyError, keptToShow, received, toSend } from '../../storage/records';
-import type { Answers, Governed, GovernedAct, Question } from '../../model/governed';
-import type { Act, Kept, PageAddress, ToWebview } from '../../storage/messages';
-import { numberProblems, refusal } from '../../storage/storable';
+import { named, settled } from '../../core/stored/names';
+import { ChangedDirectlyError, keptToShow, received, toSend } from '../../core/stored/records';
+import type { Answers, Governed, GovernedAct, Question } from '../../core/model/governed';
+import type { Kept, PageAddress, ToWebview } from '../../storage/messages';
+import { numberProblems, refusal } from '../../core/stored/storable';
 import { CutOff } from '../components/CutOff';
 import { handoverLink, pageRun, watchHost } from './cutOff';
 import { host, onHostMessage } from './host';
 import { afterPress } from './press';
-import { emptyProject, isEmptyProject } from './empty';
+import { emptyProject, isEmptyProject } from '../../core/model/empty';
 import { exampleProject } from './sample';
-import type { Project } from './types';
+import type { Project } from '../../core/model/types';
 
 /**
  * Holds the project. Screens read `project` and change it with `update`.
@@ -42,7 +42,7 @@ import type { Project } from './types';
  * browser preview has no folder to open, so it shows the sample, in memory.
  *
  * What screens read refers to devices and buses by name. What goes to and comes
- * from the host refers to them by ID: see storage/names.ts.
+ * from the host refers to them by ID: see core/stored/names.ts.
  */
 
 /** Where the project on screen came from. */
@@ -149,7 +149,7 @@ interface State {
   base: string;
   saved: Project;
   /**
-   * `saved` with the paths that opening wrote into its names, where it wrote any (lib/bindings/fixPaths.ts). It is not
+   * `saved` with the paths that opening wrote into its names, where it wrote any (core/bindings/fixPaths.ts). It is not
    * saved, and it is no edit of anybody: no step of Undo, and what Discard goes back to. Otherwise either would let a name
    * go to another path without a word.
    */

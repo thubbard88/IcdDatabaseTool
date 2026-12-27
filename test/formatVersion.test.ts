@@ -6,12 +6,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SessionHost } from '../src/extension/session';
 import type { ToWebview } from '../src/storage/messages';
 import { ConflictError, EMPTY } from '../src/storage/repository';
-import { candidateOf, exportProblem, release } from '../src/webview/lib/baselines';
-import { commitChanges, discardChanges, groupChanges, kindLabel, pendingChanges, pendingItems } from '../src/webview/lib/changes';
-import { changeId, merge } from '../src/webview/lib/diff';
+import { candidateOf, exportProblem, release } from '../src/core/baselines';
+import { commitChanges, discardChanges, groupChanges, kindLabel, pendingChanges, pendingItems } from '../src/core/changes';
+import { changeId, merge } from '../src/core/diff';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
-import { stored } from '../src/storage/names';
+import type { Project } from '../src/core/model/types';
+import { stored } from '../src/core/stored/names';
 import { format2, readFolder, writeFolder } from './folder';
 import { jsonRepository, toFiles } from './present';
 

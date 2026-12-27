@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { GovernedAct } from '../../src/model/governed';
+import type { GovernedAct } from '../../src/core/model/governed';
 import { prepareSave } from '../../src/extension/prepareSave';
-import type { Project } from '../../src/model/types';
-import { deepText, LIMITS } from '../../src/storage/acts';
-import { FORM, named } from '../../src/storage/names';
-import { changeId } from '../../src/webview/lib/diff';
-import { commitChanges, pendingChanges } from '../../src/webview/lib/changes';
-import { checksum } from '../../src/webview/lib/sha256';
+import type { Project } from '../../src/core/model/types';
+import { deepText, LIMITS } from '../../src/core/stored/acts';
+import { FORM, named } from '../../src/core/stored/names';
+import { changeId } from '../../src/core/diff';
+import { commitChanges, pendingChanges } from '../../src/core/changes';
+import { checksum } from '../../src/core/sha256';
 import { hasReal } from '../postgresServer';
 import { checked, postgresRepository } from '../present';
 import { releasable } from '../releaseFixture';

@@ -1,15 +1,15 @@
 import { useMemo } from 'react';
-import { approvalsLacking, approvalStates, approvedRevision, NOT_VERIFIED } from '../../lib/approvals';
-import { blockersOf } from '../../lib/baselines';
-import { blocksRelease, rolesAsked } from '../../lib/releaseRule';
+import { approvalsLacking, approvalStates, approvedRevision, NOT_VERIFIED } from '../../../core/approvals';
+import { blockersOf } from '../../../core/baselines';
+import { blocksRelease, rolesAsked } from '../../../core/releaseRule';
 import { Go } from '../../lib/router';
-import { list } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import { list } from '../../../core/routing';
+import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { Approvals } from '../governed/Approvals';
-import { missingRoles } from '../../lib/governed';
+import { missingRoles } from '../../../core/governed';
 import { useProject } from '../../model/store';
-import { localDay } from '../../lib/day';
+import { localDay } from '../../../core/day';
 
 /** Who approved the candidate. An approval is recorded on Baselines, as always. */
 export function ApprovalsStep({ base, saved }: { base: Project; saved: Project }) {

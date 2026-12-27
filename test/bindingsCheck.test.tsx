@@ -2,17 +2,17 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { SaveBar } from '../src/webview/components/SaveBar';
-import { LEADS, leadOf } from '../src/webview/lib/bindings/findings';
-import { connectionPlan } from '../src/webview/lib/bindings/plan/build';
-import * as resolver from '../src/webview/lib/bindings/resolve';
-import { pendingChanges } from '../src/webview/lib/changes';
+import { LEADS, leadOf } from '../src/core/bindings/findings';
+import { connectionPlan } from '../src/core/bindings/plan/build';
+import * as resolver from '../src/core/bindings/resolve';
+import { pendingChanges } from '../src/core/changes';
 import { navigate, travel } from '../src/webview/lib/router';
 import * as saveFiles from '../src/webview/lib/saveFile';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Software } from '../src/webview/screens/Software';
 import { ExportPlan } from '../src/webview/components/bindings/ExportPlan';
 import { Ctx } from '../src/webview/model/store';
@@ -21,8 +21,8 @@ import { fromFiles, toFiles } from './present';
 
 /* Issue #287: the connection check, the preview and the export on the page. */
 
-vi.mock('../src/webview/lib/bindings/resolve', async (original) => {
-  const real = await original<typeof import('../src/webview/lib/bindings/resolve')>();
+vi.mock('../src/core/bindings/resolve', async (original) => {
+  const real = await original<typeof import('../src/core/bindings/resolve')>();
   return { ...real, resolve: vi.fn(real.resolve) };
 });
 
@@ -153,7 +153,7 @@ describe('Check connections', () => {
 
 describe('where each finding is mended', () => {
   it('has a place for every code that the resolver knows', () => {
-    const union = /export type Code =([^;]+);/.exec(readFileSync('src/webview/lib/bindings/resolve/types.ts', 'utf8'))![1];
+    const union = /export type Code =([^;]+);/.exec(readFileSync('src/core/bindings/resolve/types.ts', 'utf8'))![1];
     const codes = [...union.matchAll(/'([a-z-]+)'/g)].map((m) => m[1]);
     expect(codes.length).toBeGreaterThan(20);
     expect(Object.keys(LEADS).sort()).toEqual([...codes].sort());

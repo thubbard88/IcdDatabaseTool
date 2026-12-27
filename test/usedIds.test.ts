@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
-import { applyAssignment, emptyRealization, proposeAssignment } from '../src/webview/lib/autoAssign';
-import { addBus, removeBus } from '../src/webview/lib/busEdit';
-import { commitChanges, discardChanges, pendingChanges } from '../src/webview/lib/changes';
-import { changeId } from '../src/webview/lib/diff';
-import { deleteType, nextTypeId, saveType } from '../src/webview/lib/interfaces';
-import { remove } from '../src/webview/lib/removeRealization';
-import { idSource, keepRemoved, nextId, usedIds, type NumberedKind } from '../src/webview/lib/usedIds';
+import { named, stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
+import { applyAssignment, emptyRealization, proposeAssignment } from '../src/core/autoAssign';
+import { addBus, removeBus } from '../src/core/busEdit';
+import { commitChanges, discardChanges, pendingChanges } from '../src/core/changes';
+import { changeId } from '../src/core/diff';
+import { deleteType, nextTypeId, saveType } from '../src/core/interfaces';
+import { remove } from '../src/core/removeRealization';
+import { idSource, keepRemoved, nextId, usedIds, type NumberedKind } from '../src/core/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 const clean = (): Project => { const p = sampleProject(); return { ...p, committed: designOf(stored(p)) }; };

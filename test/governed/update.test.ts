@@ -1,15 +1,15 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Project } from '../../src/model/types';
-import { named } from '../../src/storage/names';
+import type { Project } from '../../src/core/model/types';
+import { named } from '../../src/core/stored/names';
 import { protectionUpdateScript } from '../../src/storage/postgresMoveOver';
 import { protectionForms } from '../../src/storage/postgresProtection';
 import type { Connection } from '../../src/storage/postgresRepository';
 import { SCHEMA } from '../../src/storage/postgresTables';
-import { removeSymbolList, setSymbolList } from '../../src/webview/lib/bindings/edit';
-import { commitChanges, pendingChanges } from '../../src/webview/lib/changes';
-import { changeId } from '../../src/webview/lib/diff';
-import { discreteVariables, withDiscreteName } from '../../src/webview/lib/discreteVariables';
+import { removeSymbolList, setSymbolList } from '../../src/core/bindings/edit';
+import { commitChanges, pendingChanges } from '../../src/core/changes';
+import { changeId } from '../../src/core/diff';
+import { discreteVariables, withDiscreteName } from '../../src/core/discreteVariables';
 import { made } from '../integrationFixture';
 import { hasReal } from '../postgresServer';
 import { checked, postgresRepository } from '../present';

@@ -4,10 +4,10 @@ import type { ToHost, ToWebview } from '../src/storage/messages';
 import { Shell } from '../src/webview/App';
 import { ADD_LRU, lruGuide } from '../src/webview/lib/addLruSession';
 import { currentDraft, endDraft } from '../src/webview/lib/addSignalSession';
-import { saveType } from '../src/webview/lib/interfaces';
+import { saveType } from '../src/core/interfaces';
 import { navigate, parseHash } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { FCC, hardware } from './addSignalFixture';
 
 /* Issue #135 through the whole app: from Add LRU to one undoable edit, and from a signal that needs an LRU and back. */

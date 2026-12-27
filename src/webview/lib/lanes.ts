@@ -1,12 +1,12 @@
-import type { Bus, Device, Project } from '../model/types';
-import { isOpen, type Flow } from './flows';
-import { messagesAt } from './lookup';
-import { carrierBuses, devicesOn, isAttached, roleOf } from './routing';
+import type { Bus, Device, Project } from '../../core/model/types';
+import { isOpen, type Flow } from '../../core/flows';
+import { messagesAt } from '../../core/lookup';
+import { carrierBuses, devicesOn, isAttached, roleOf } from '../../core/routing';
 import { kindColours } from './busKinds';
-import { groupOf, NO_SUBSYSTEM } from './overview';
-import type { Target } from './router';
+import { groupOf, NO_SUBSYSTEM } from '../../core/overview';
+import type { Target } from '../../core/places';
 import { redundancyOf } from './redundancyFrames';
-import { linkEnds, type BusEntry } from './topology';
+import { linkEnds, type BusEntry } from '../../core/topology';
 
 /**
  * The compact drawing of Topology: the LRUs in a column at each side, by

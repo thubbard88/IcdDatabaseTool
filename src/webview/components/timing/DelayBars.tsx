@@ -1,5 +1,5 @@
-import { partOf, TERMS, totalText } from '../../lib/delayModel';
-import type { ReceiverDelay } from '../../lib/endToEndDelay';
+import { partOf, TERMS, totalText } from '../../../core/delayModel';
+import type { ReceiverDelay } from '../../../core/endToEndDelay';
 
 /** One or more delays as stacked bars on one axis from zero. Each part has its own letter and pattern as well as a colour. */
 

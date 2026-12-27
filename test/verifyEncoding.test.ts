@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BNR_DATA_BITS, sizeBnr } from '../src/webview/lib/bnr';
-import { assess, validCounts } from '../src/webview/lib/encoding';
-import type { CodeField, Layout, LayoutField, Signal } from '../src/webview/model/types';
+import { BNR_DATA_BITS, sizeBnr } from '../src/core/bnr';
+import { assess, validCounts } from '../src/core/encoding';
+import type { CodeField, Layout, LayoutField, Signal } from '../src/core/model/types';
 import { random } from './reference/random';
 import { quantizationError } from './reference/signals';
 import { bnrResolution, fromTwosComplement, twosComplement } from './reference/words';

@@ -1,26 +1,27 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { evaluateRoute } from '../src/webview/lib/interfaces';
+import { evaluateRoute } from '../src/core/interfaces';
 import { setPanel } from '../src/webview/lib/panel';
-import { currentRoute, pinnedRoute } from '../src/webview/lib/currentName';
-import { missingParts } from '../src/webview/lib/targets';
-import { rename } from '../src/webview/lib/rename';
-import { navigate, parseHash, type Target } from '../src/webview/lib/router';
+import { currentRoute, pinnedRoute } from '../src/core/currentName';
+import { missingParts } from '../src/core/targets';
+import { rename } from '../src/core/rename';
+import { navigate, parseHash } from '../src/webview/lib/router';
 import { ADD_MESSAGE, messageGuide } from '../src/webview/lib/addMessageSession';
 import { crumbsOf, selectedOn } from '../src/webview/lib/selection';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { largeProject } from './largeProject';
-import { runChecks, type ScreenId } from '../src/webview/lib/checks';
+import { runChecks } from '../src/core/checks';
+import type { ScreenId, Target } from '../src/core/places';
 
-vi.mock('../src/webview/lib/checks', async (original) => {
-  const real = await original<typeof import('../src/webview/lib/checks')>();
+vi.mock('../src/core/checks', async (original) => {
+  const real = await original<typeof import('../src/core/checks')>();
   return { ...real, runChecks: vi.fn(real.runChecks) };
 });
-vi.mock('../src/webview/lib/interfaces', async (original) => {
-  const real = await original<typeof import('../src/webview/lib/interfaces')>();
+vi.mock('../src/core/interfaces', async (original) => {
+  const real = await original<typeof import('../src/core/interfaces')>();
   return { ...real, evaluateRoute: vi.fn(real.evaluateRoute) };
 });
 

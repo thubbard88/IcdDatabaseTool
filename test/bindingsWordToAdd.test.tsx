@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { FLIGHT_SOFTWARE } from '../src/webview/lib/bindings/columns';
-import { fillPlan, wordToAdd } from '../src/webview/lib/bindings/fillMany';
-import { DEFAULT_PATTERN } from '../src/webview/lib/bindings/namePattern';
-import { valueRows } from '../src/webview/lib/bindings/rows';
+import { FLIGHT_SOFTWARE } from '../src/core/bindings/columns';
+import { fillPlan, wordToAdd } from '../src/core/bindings/fillMany';
+import { DEFAULT_PATTERN } from '../src/core/bindings/namePattern';
+import { valueRows } from '../src/core/bindings/rows';
 import { ProjectProvider } from '../src/webview/model/store';
 import { Software } from '../src/webview/screens/Software';
 import { airData } from './bindingsResolverFixture';

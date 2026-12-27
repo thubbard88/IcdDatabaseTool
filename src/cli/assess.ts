@@ -1,13 +1,13 @@
 import { recordsOf } from '../extension/explorerFindings';
-import { assumptions, type Finding } from '../webview/lib/checks';
-import type { DeliveryRoute, DeliveryState } from '../webview/lib/deliveries';
-import { sortFindings, tally } from '../webview/lib/dispositions';
-import { healthOf } from '../webview/lib/health';
-import { withBusTypes } from '../webview/lib/protocols';
-import { checksum } from '../webview/lib/sha256';
-import { checksOf, deliveriesOf } from '../webview/lib/shared';
-import { delayText, marginText } from '../webview/lib/timing';
-import { VERDICTS, type Verdict } from '../webview/lib/verdict';
+import { assumptions, type Finding } from '../core/checks';
+import type { DeliveryRoute, DeliveryState } from '../core/deliveries';
+import { sortFindings, tally } from '../core/dispositions';
+import { healthOf } from '../core/health';
+import { withBusTypes } from '../core/protocols';
+import { checksum } from '../core/sha256';
+import { checksOf, deliveriesOf } from '../core/shared';
+import { delayText, marginText } from '../core/timing';
+import { VERDICTS, type Verdict } from '../core/verdict';
 import { busRef, deviceRef, sourceText, type Version } from './project';
 import { byKey, compare, counted, section, type Classes, type Result } from './result';
 

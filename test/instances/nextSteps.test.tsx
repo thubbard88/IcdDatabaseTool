@@ -1,12 +1,12 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { keptDesign, withDesign } from '../../src/storage/records';
+import { keptDesign, withDesign } from '../../src/core/stored/records';
 import { Shell } from '../../src/webview/App';
-import { editDefinition, editInterface, reviseFrom } from '../../src/webview/lib/instances/revisions';
-import { upgrade } from '../../src/webview/lib/instances/installations';
-import type { Edited, InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
+import { editDefinition, editInterface, reviseFrom } from '../../src/core/instances/revisions';
+import { upgrade } from '../../src/core/instances/installations';
+import type { Edited, InstanceDesign, NewId } from '../../src/core/instances/types';
 import { navigate } from '../../src/webview/lib/router';
-import { checksOf } from '../../src/webview/lib/shared';
+import { checksOf } from '../../src/core/shared';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
 import { ProjectProvider } from '../../src/webview/model/store';
 import { done, giver } from './fixtures';

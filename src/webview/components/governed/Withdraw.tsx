@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { WITHDRAW_ENDS, withdrawBlocker } from '../../lib/governed';
+import { WITHDRAW_ENDS, withdrawBlocker } from '../../../core/governed';
 import { leaving } from '../../lib/openEdits';
 import { useProject } from '../../model/store';
 import { ActButton, ActForm, useActOff } from './Act';

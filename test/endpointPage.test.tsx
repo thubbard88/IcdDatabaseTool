@@ -1,18 +1,18 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
-import { columnOfTarget } from '../src/webview/lib/bindings/columns';
-import { endpointCounts } from '../src/webview/lib/bindings/counts';
-import { endpointToCsv, readCsv } from '../src/webview/lib/bindings/csv';
-import { addConfiguration, addTarget } from '../src/webview/lib/bindings/edit';
-import { rowsOfLru } from '../src/webview/lib/bindings/cells';
-import { pathRows } from '../src/webview/lib/bindings/rows';
-import { designSum } from '../src/webview/lib/commits';
+import { columnOfTarget } from '../src/core/bindings/columns';
+import { endpointCounts } from '../src/core/bindings/counts';
+import { endpointToCsv, readCsv } from '../src/core/bindings/csv';
+import { addConfiguration, addTarget } from '../src/core/bindings/edit';
+import { rowsOfLru } from '../src/core/bindings/cells';
+import { pathRows } from '../src/core/bindings/rows';
+import { designSum } from '../src/core/commits';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { largeProject } from './largeProject';
 import { fromFiles, toFiles } from './present';
 

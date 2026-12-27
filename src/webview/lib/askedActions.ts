@@ -1,6 +1,6 @@
 import { QUICK_ADD } from './addWords';
-import type { ScreenId } from './checks';
-import type { Project } from '../model/types';
+import type { ScreenId } from '../../core/places';
+import type { Project } from '../../core/model/types';
 import { currentRoute, navigate } from './router';
 import { leaving } from './openEdits';
 

@@ -1,17 +1,17 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { runChecks } from '../src/webview/lib/checks';
-import { compareDesigns } from '../src/webview/lib/changes';
-import { impactOf } from '../src/webview/lib/impact';
-import { coverage, pathCover } from '../src/webview/lib/coverage';
-import { pathsByMessage } from '../src/webview/lib/bindings/paths';
-import { softwareByPath, signalTrace } from '../src/webview/lib/signalCatalogue';
-import { mappingFor } from '../src/webview/lib/sources';
-import { fillMappings, missingMappings } from '../src/webview/lib/suggestMappings';
+import { runChecks } from '../src/core/checks';
+import { compareDesigns } from '../src/core/changes';
+import { impactOf } from '../src/core/impact';
+import { coverage, pathCover } from '../src/core/coverage';
+import { pathsByMessage } from '../src/core/bindings/paths';
+import { softwareByPath, signalTrace } from '../src/core/signalCatalogue';
+import { mappingFor } from '../src/core/sources';
+import { fillMappings, missingMappings } from '../src/core/suggestMappings';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
 import { Shell } from '../src/webview/App';
-import type { Project, SoftwareMapping } from '../src/webview/model/types';
+import type { Project, SoftwareMapping } from '../src/core/model/types';
 
 /* Step 8 of docs/design/signal-bindings.md: coverage, the checks and the Signals page, by path. */
 

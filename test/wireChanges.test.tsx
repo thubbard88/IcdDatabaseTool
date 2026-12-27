@@ -1,17 +1,17 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOfStored, kept } from '../src/storage/records';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
-import { frameNames, generateHeader } from '../src/webview/lib/codegen';
-import { editRecords } from '../src/webview/lib/editRecords';
-import { followText, receiversAfter, wireChanges } from '../src/webview/lib/expected/wireChanges';
-import { edit } from '../src/webview/lib/instances/edit';
-import { editDefinition } from '../src/webview/lib/instances/revisions';
-import type { InstanceDesign, NewId } from '../src/webview/lib/instances/types';
-import { addressChange } from '../src/webview/lib/protocols';
+import { frameNames, generateHeader } from '../src/core/codegen';
+import { editRecords } from '../src/core/editRecords';
+import { followText, receiversAfter, wireChanges } from '../src/core/expected/wireChanges';
+import { edit } from '../src/core/instances/edit';
+import { editDefinition } from '../src/core/instances/revisions';
+import type { InstanceDesign, NewId } from '../src/core/instances/types';
+import { addressChange } from '../src/core/protocols';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { ADAHRS, twoPaths } from './lruFirstFixture';
 
 /* What a preview says of a change on the wire (issue #370). */

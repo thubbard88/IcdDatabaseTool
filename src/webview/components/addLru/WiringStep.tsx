@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import { editsOf, hasRates, nameOfLru, portChoices, takeBack, timingInputs, wireField, wiringProblems, type LruDraft, type PortChoice } from '../../lib/addLru';
 import { defineBusFor } from '../../lib/addBusSession';
-import { isBusProtocol } from '../../lib/busEdit';
+import { isBusProtocol } from '../../../core/busEdit';
 import { isFor } from '../../lib/guided';
-import { withStaged } from '../../lib/guided/hardware';
-import { carriesChannels, carriesLevels } from '../../lib/protocols';
-import { list, plural } from '../../lib/routing';
-import { samplingMethods } from '../../lib/sampling';
+import { withStaged } from '../../../core/hardware';
+import { carriesChannels, carriesLevels } from '../../../core/protocols';
+import { list, plural } from '../../../core/routing';
+import { samplingMethods } from '../../../core/sampling';
 import { useProject } from '../../model/store';
 import { Pick, Text } from '../guided/fields';
 import { StagedPanel } from '../guided/StagedPanel';

@@ -1,6 +1,6 @@
-import { currentRoute } from '../lib/currentName';
+import { currentRoute } from '../../core/currentName';
 import { travel, type Route } from '../lib/router';
-import { missingParts } from '../lib/targets';
+import { missingParts } from '../../core/targets';
 import { useProject } from '../model/store';
 import './review/review.css';
 

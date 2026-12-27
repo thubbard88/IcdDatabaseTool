@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { choosePaths, receiverPaths, type ReceiverPath } from '../../lib/bindings/choosePaths';
-import { bindingEffect } from '../../lib/bindings/follow';
-import { plural } from '../../lib/routing';
+import { choosePaths, receiverPaths, type ReceiverPath } from '../../../core/bindings/choosePaths';
+import { bindingEffect } from '../../../core/bindings/follow';
+import { plural } from '../../../core/routing';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { useUnapplied } from '../Unapplied';

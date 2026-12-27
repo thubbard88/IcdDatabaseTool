@@ -1,11 +1,11 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
-import { kept } from '../src/storage/records';
-import { stored } from '../src/storage/names';
+import { kept } from '../src/core/stored/records';
+import { stored } from '../src/core/stored/names';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
-import { pendingChanges } from '../src/webview/lib/changes';
+import type { Project } from '../src/core/model/types';
+import { pendingChanges } from '../src/core/changes';
 
 let posted: ToHost[];
 type Now = { project: Project; saved: Project; dirty: boolean; edits: number; update: (change: (p: Project) => Project) => void; undo: () => void };
@@ -19,7 +19,7 @@ async function mount(more: object = {}) {
   const store = await import('../src/webview/model/store');
   const { SaveBar } = await import('../src/webview/components/SaveBar');
   const fixture = await import('./integrationFixture');
-  const edit = await import('../src/webview/lib/bindings/edit');
+  const edit = await import('../src/core/bindings/edit');
   const Spy = () => { now = store.useProject() as unknown as Now; return null; };
   render(<store.ProjectProvider><Spy /><SaveBar /></store.ProjectProvider>);
   const project = { ...fixture.withIntegration(stored(sampleProject())), ...more };

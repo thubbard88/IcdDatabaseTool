@@ -1,15 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOfStored, kept } from '../src/storage/records';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
 import { copyOfFrame, copyOfWord } from '../src/webview/lib/descriptions/duplicate';
-import { blocksOf, countOf, EVERYTHING, look, rowsOf, type Looking } from '../src/webview/lib/descriptions/find';
-import { sentBy } from '../src/webview/lib/descriptions/packings';
-import { releaseTogether } from '../src/webview/lib/instances/interfaceEdit';
-import { editRecords } from '../src/webview/lib/editRecords';
+import { blocksOf, countOf, EVERYTHING, look, rowsOf, type Looking } from '../src/core/descriptions/find';
+import { sentBy } from '../src/core/descriptions/packings';
+import { releaseTogether } from '../src/core/instances/interfaceEdit';
+import { editRecords } from '../src/core/editRecords';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { large, LARGE } from './largeDescriptionFixture';
 import { ADAHRS, described } from './lruFirstFixture';
 

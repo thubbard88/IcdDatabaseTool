@@ -1,13 +1,14 @@
 import { Fragment } from 'react';
-import { unconnected } from '../../lib/connect';
-import type { Reason } from '../../lib/eligibility';
-import { carriesChannels } from '../../lib/protocols';
+import { unconnected } from '../../../core/connect';
+import type { Reason } from '../../../core/eligibility';
+import { carriesChannels } from '../../../core/protocols';
 import { WireTable } from './WireTable';
-import { Go, type ComeBack, type Target } from '../../lib/router';
-import type { Project } from '../../model/types';
+import { Go, type ComeBack } from '../../lib/router';
+import type { Target } from '../../../core/places';
+import type { Project } from '../../../core/model/types';
 
 /**
- * Why something is not available, as lib/eligibility.ts says it, each with the way to the repair. The way back is to the
+ * Why something is not available, as core/eligibility.ts says it, each with the way to the repair. The way back is to the
  * row it was followed from. `bus` is that of the path, and `what` tells links of the same name apart.
  */
 export function Why({ project, lru, reasons, bus, what, back }: { project: Project; /** Name of the LRU that is to receive, whose free port a link can name. */ lru?: string; reasons: Reason[]; bus?: string; what: string; back: ComeBack }) {

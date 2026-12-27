@@ -1,13 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { installType, saveType, wirePort } from '../src/webview/lib/interfaces';
-import { endpointsOf } from '../src/webview/lib/ports';
+import { installType, saveType, wirePort } from '../src/core/interfaces';
+import { endpointsOf } from '../src/core/ports';
 import { setPanel } from '../src/webview/lib/panel';
-import { navigate, SCREENS, type Target } from '../src/webview/lib/router';
+import { navigate, SCREENS } from '../src/webview/lib/router';
+import type { Target } from '../src/core/places';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import type { DeviceType, Project } from '../src/webview/model/types';
+import type { DeviceType, Project } from '../src/core/model/types';
 
 const MODE = 'ICD-MSG-0150';
 const AIR = 'ICD-MSG-0142';

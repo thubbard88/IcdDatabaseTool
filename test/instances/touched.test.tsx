@@ -1,20 +1,20 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { designOfStored, keptToShow } from '../../src/storage/records';
+import { designOfStored, keptToShow } from '../../src/core/stored/records';
 import { OneInterface } from '../../src/webview/components/instances/Interfaces';
-import { FLIGHT } from '../../src/webview/lib/bindings/resolve/bind';
-import { pathsOfLru } from '../../src/webview/lib/bindings/paths';
-import { editRecords, projectWith } from '../../src/webview/lib/editRecords';
-import { upgrade } from '../../src/webview/lib/instances/installations';
-import { editDefinition, editInterface, releaseAll, reviseFrom } from '../../src/webview/lib/instances/revisions';
-import { compareRevisions } from '../../src/webview/lib/instances/revisionCompare';
-import { trialIds } from '../../src/webview/lib/instances/sharedEdit';
-import { touchedBy } from '../../src/webview/lib/instances/touched';
-import type { Edited, InstanceDesign, NewId } from '../../src/webview/lib/instances/types';
+import { FLIGHT } from '../../src/core/bindings/resolve/bind';
+import { pathsOfLru } from '../../src/core/bindings/paths';
+import { editRecords, projectWith } from '../../src/core/editRecords';
+import { upgrade } from '../../src/core/instances/installations';
+import { editDefinition, editInterface, releaseAll, reviseFrom } from '../../src/core/instances/revisions';
+import { compareRevisions } from '../../src/core/instances/revisionCompare';
+import { trialIds } from '../../src/core/instances/sharedEdit';
+import { touchedBy } from '../../src/core/instances/touched';
+import type { Edited, InstanceDesign, NewId } from '../../src/core/instances/types';
 import { useInstances } from '../../src/webview/model/instances';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { ADAHRS_NAMES, CAS, installed } from '../lruFirstFixture';
 import { done, giver } from './fixtures';
 

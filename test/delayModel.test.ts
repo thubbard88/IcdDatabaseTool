@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { runChecks } from '../src/webview/lib/checks';
-import { delaySteps, errorBasis, errorSteps, errorText, rateStep } from '../src/webview/lib/delayModel';
-import { setDeviceSampling } from '../src/webview/lib/sampling';
-import { busCycleMs, marginText, outcomeTone, timingPaths } from '../src/webview/lib/timing';
-import type { Project } from '../src/webview/model/types';
+import { runChecks } from '../src/core/checks';
+import { delaySteps, errorBasis, errorSteps, errorText, rateStep } from '../src/core/delayModel';
+import { setDeviceSampling } from '../src/core/sampling';
+import { busCycleMs, marginText, outcomeTone, timingPaths } from '../src/core/timing';
+import type { Project } from '../src/core/model/types';
 import { CAS, fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';
 
 const path = (p: Project) => timingPaths(p).find((t) => t.signal.id === CAS)!;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { readCsv } from '../../lib/bindings/csv';
-import { signalById } from '../../lib/lookup';
+import { readCsv } from '../../../core/bindings/csv';
+import { signalById } from '../../../core/lookup';
 import { useProject } from '../../model/store';
 
 const SHOWN = 200;

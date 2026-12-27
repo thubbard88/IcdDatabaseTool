@@ -1,20 +1,20 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
-import { runChecks } from '../src/webview/lib/checks';
-import { generateHeader } from '../src/webview/lib/codegen';
-import { requiredDeliveries } from '../src/webview/lib/deliveries';
-import { diff } from '../src/webview/lib/diff';
-import { instanceFindings } from '../src/webview/lib/instances/findings';
-import { toMessages } from '../src/webview/lib/instances/form';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import { recordsOf } from '../src/webview/lib/sharedRecords';
-import { emptyProject } from '../src/webview/model/empty';
+import { runChecks } from '../src/core/checks';
+import { generateHeader } from '../src/core/codegen';
+import { requiredDeliveries } from '../src/core/deliveries';
+import { diff } from '../src/core/diff';
+import { instanceFindings } from '../src/core/instances/findings';
+import { toMessages } from '../src/core/instances/form';
+import type { InstanceDesign } from '../src/core/instances/types';
+import { recordsOf } from '../src/core/sharedRecords';
+import { emptyProject } from '../src/core/model/empty';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 const instances = (p: Project) => { const { roles: _roles, records: _records, ...rest } = designOf(stored(p)) as unknown as InstanceDesign & { roles?: unknown; records?: unknown }; return { ...rest, ...recordsOf(p) } as InstanceDesign; };
 

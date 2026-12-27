@@ -1,15 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
-import { valueOf } from '../src/webview/lib/bindings/bound';
-import { addBindings, addTarget, changeTarget, removeTarget } from '../src/webview/lib/bindings/edit';
-import { addEndpoints, copyPlan, startSources, variablesShown } from '../src/webview/lib/bindings/endpoints';
-import { pathRows } from '../src/webview/lib/bindings/rows';
+import { valueOf } from '../src/core/bindings/bound';
+import { addBindings, addTarget, changeTarget, removeTarget } from '../src/core/bindings/edit';
+import { addEndpoints, copyPlan, startSources, variablesShown } from '../src/core/bindings/endpoints';
+import { pathRows } from '../src/core/bindings/rows';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project, SignalBinding, Target } from '../src/webview/model/types';
+import type { Project, SignalBinding, Target } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 /** Found in the review of issue #373, package P2: copies that lost names without a word, and where the focus goes. */

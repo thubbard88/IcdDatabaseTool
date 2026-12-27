@@ -1,6 +1,6 @@
-import type { Project, Role } from '../model/types';
-import type { Target } from './router';
-import { deviceById, messageById, publishersOf, roleOf } from './routing';
+import type { Project, Role } from '../../core/model/types';
+import type { Target } from '../../core/places';
+import { deviceById, messageById, publishersOf, roleOf } from '../../core/routing';
 
 /** The cell being looked at. Without a device, the message as a whole. */
 export interface Inspected {

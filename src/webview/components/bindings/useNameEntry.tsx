@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react';
-import type { Column } from '../../lib/bindings/columns';
-import type { Many } from '../../lib/bindings/edit';
-import { writeNames } from '../../lib/bindings/entry';
-import { enterCell } from '../../lib/bindings/quickEntry';
-import type { GridRow } from '../../lib/bindings/rows';
-import type { Name } from '../../lib/bindings/waiting';
+import type { Column } from '../../../core/bindings/columns';
+import type { Many } from '../../../core/bindings/edit';
+import { writeNames } from '../../../core/bindings/entry';
+import { enterCell } from '../../../core/bindings/quickEntry';
+import type { GridRow } from '../../../core/bindings/rows';
+import type { Name } from '../../../core/bindings/waiting';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { KeyPicker, type Asked } from './KeyPicker';
 import { namesChanged, useSaid } from './useSaid';
 

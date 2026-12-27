@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { currentRoute, navigate, parseHash } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
-import { named } from '../src/storage/names';
-import { designOfStored, kept, opened } from '../src/storage/records';
-import { releaseAll } from '../src/webview/lib/instances/revisions';
+import type { Project } from '../src/core/model/types';
+import { named } from '../src/core/stored/names';
+import { designOfStored, kept, opened } from '../src/core/stored/records';
+import { releaseAll } from '../src/core/instances/revisions';
 import { ADAHRS, described, installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 

@@ -3,10 +3,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, uti
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { stored } from '../src/storage/names';
+import { stored } from '../src/core/stored/names';
 import { ConflictError } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { format2, readFolder, writeFolder } from './folder';
 import { jsonRepository, toFiles } from './present';
 

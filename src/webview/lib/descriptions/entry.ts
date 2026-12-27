@@ -1,23 +1,24 @@
-import { emptyProject } from '../../model/empty';
-import type { DeviceType, Frame, Message, PortType, Project, Realization, Signal } from '../../model/types';
+import { emptyProject } from '../../../core/model/empty';
+import type { Frame, Message, PortType, Project, Realization, Signal } from '../../../core/model/types';
 import { asSignalDraft, type MessageDraft } from '../addMessage';
 import { assignmentProblems, buildAssignment, encodingBasis, isBnr, type Assignment } from '../addSignalFrames';
-import { forReading } from '../designEdits';
-import { limitsText } from '../expected/limits';
-import { messageProblems, NEW_SUBSYSTEM, subsystemId } from '../editMessage';
-import { asBus, encodingProtocols } from '../eligibility';
-import { carriersOf, expectsProblems, inputFor, isOnlyExpected, type Expects } from '../expected/carriers';
-import { frameAddress, frameSignals, frameWord, placeOf } from '../frames';
-import { edit } from '../instances/edit';
-import { inTurn } from '../instances/sharedEdit';
-import { nextLabel } from '../instances/labels';
-import { addDefinition, addInterface, editDefinition, editInterface, reviseFrom } from '../instances/revisions';
-import type { DefinitionContent, DefinitionRevision, Edited, Encoding, InstanceDesign, InterfaceOutput, NewId } from '../instances/types';
-import { definitionRevision, interfaceRevision } from '../instances/values';
-import { takeWaiting, waitingOf } from './waiting';
-import { bracketed, formProblems, isNumeric, plainName, readNumber, signalOf, type Problems, type SignalForm } from '../newSignal';
-import { addressesClash, addressNormal, packingStyle } from '../protocols';
-import { signalById } from '../routing';
+import { forReading } from '../../../core/designEdits';
+import { limitsText } from '../../../core/expected/limits';
+import { messageProblems, NEW_SUBSYSTEM, subsystemId } from '../../../core/editMessage';
+import { asBus, encodingProtocols } from '../../../core/eligibility';
+import type { Place } from '../../../core/descriptions/waiting';
+import { carriersOf, expectsProblems, inputFor, isOnlyExpected } from '../../../core/expected/carriers';
+import { frameAddress, frameSignals, frameWord, placeOf } from '../../../core/frames';
+import { edit } from '../../../core/instances/edit';
+import { inTurn } from '../../../core/instances/sharedEdit';
+import { nextLabel } from '../../../core/instances/labels';
+import { addDefinition, addInterface, editDefinition, editInterface, reviseFrom } from '../../../core/instances/revisions';
+import type { DefinitionContent, DefinitionRevision, Edited, Encoding, InstanceDesign, InterfaceOutput, NewId } from '../../../core/instances/types';
+import { definitionRevision, interfaceRevision } from '../../../core/instances/values';
+import { takeWaiting, waitingOf } from '../../../core/descriptions/waiting';
+import { bracketed, formProblems, isNumeric, plainName, readNumber, signalOf, type Problems, type SignalForm } from '../../../core/newSignal';
+import { addressesClash, addressNormal, packingStyle } from '../../../core/protocols';
+import { signalById } from '../../../core/routing';
 
 /**
  * Entering a word of a specification on a port of a description, with no bus (issue 307). One edit makes the signal, its
@@ -25,8 +26,6 @@ import { signalById } from '../routing';
  * rules of Add Signal, in a project that exists only for that and is never stored.
  */
 
-/** Where it is entered. Without a revision, the description says only its ports so far, and the edit begins the rest. */
-export interface Place { type: DeviceType; port: PortType; revisionId?: string; /** Present where the unit expects it, and does not send it. */ expects?: Expects }
 /** A signal that exists, or with an empty ID a new one. */
 export interface SignalPick { id: string; form: SignalForm; /** Values of a new enumeration, as typed. */ values: string; /** The signal that is there already, where a word or frame is changed. */ was?: string }
 /** A message that the description sends, or with an empty `output` a new one. */

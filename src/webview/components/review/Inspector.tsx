@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import type { Disposition, Project } from '../../model/types';
-import type { Finding, FindingTarget } from '../../lib/checks';
-import { signedBy } from '../../lib/dispositions';
-import { screenLabel } from '../../lib/screens';
+import type { Disposition, Project } from '../../../core/model/types';
+import type { Finding, FindingTarget } from '../../../core/checks';
+import { signedBy } from '../../../core/dispositions';
+import { screenLabel } from '../../../core/places';
 import { beginFix } from '../../lib/fixLatencySession';
 import { Go } from '../../lib/router';
-import { missingParts } from '../../lib/targets';
+import { missingParts } from '../../../core/targets';
 import { useProject } from '../../model/store';
 import { Level, Panel } from '../ui';
 import { WireTable } from '../installed/WireTable';

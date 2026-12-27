@@ -1,18 +1,19 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { named } from '../../src/storage/names';
-import { opened } from '../../src/storage/records';
-import type { StoredProject } from '../../src/storage/storedProject';
+import { named } from '../../src/core/stored/names';
+import { opened } from '../../src/core/stored/records';
+import type { StoredProject } from '../../src/core/stored/storedProject';
 import { Shell } from '../../src/webview/App';
-import { editDefinition, editInterface, reviseFrom } from '../../src/webview/lib/instances/revisions';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
+import { editDefinition, editInterface, reviseFrom } from '../../src/core/instances/revisions';
+import type { InstanceDesign } from '../../src/core/instances/types';
 import type { InstanceView } from '../../src/webview/lib/instances/view';
-import { currentRoute, navigate, type Target } from '../../src/webview/lib/router';
-import { emptyProject } from '../../src/webview/model/empty';
+import { currentRoute, navigate } from '../../src/webview/lib/router';
+import type { Target } from '../../src/core/places';
+import { emptyProject } from '../../src/core/model/empty';
 import { useInstances } from '../../src/webview/model/instances';
 import { sampleProject } from '../../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { fromFiles, toFiles } from '../present';
 import { done, threeAdcs, withConfiguration, type Scenario, onEveryBus } from './fixtures';
 

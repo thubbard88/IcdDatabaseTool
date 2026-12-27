@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { FD_SIZES, fdBits } from '../src/webview/lib/protocols/canFd';
-import { flexrayBits, leastSlotMs, parseSlotAddress } from '../src/webview/lib/protocols/flexray';
+import { FD_SIZES, fdBits } from '../src/core/protocols/canFd';
+import { flexrayBits, leastSlotMs, parseSlotAddress } from '../src/core/protocols/flexray';
 import {
   addressCode, addressesClash, addressProblem, emptyLayout, loadOf, loadText, notAssessed, packing, payloadLimit, payloadProblem, sendMs, settingProblem, wireBits, wireParts, type Answer,
-} from '../src/webview/lib/protocols';
-import { busBounds } from '../src/webview/lib/busBound';
-import { busLoad } from '../src/webview/lib/busLoad';
-import { addBus, setBusSetting } from '../src/webview/lib/busEdit';
+} from '../src/core/protocols';
+import { busBounds } from '../src/core/busBound';
+import { busLoad } from '../src/core/busLoad';
+import { addBus, setBusSetting } from '../src/core/busEdit';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Bus, Frame } from '../src/webview/model/types';
+import type { Bus, Frame } from '../src/core/model/types';
 
 /** CAN FD and FlexRay against their published figures (#46). */
 

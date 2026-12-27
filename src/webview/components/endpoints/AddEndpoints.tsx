@@ -1,12 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { variablesAmong } from '../../lib/bindings/counts';
-import { allTargets } from '../../lib/bindings/data';
-import { addEndpoints, COMMON_ENDPOINTS, copyPlan, HOW, keyFor, problemsOf, startSources, type How, type NewEndpoint } from '../../lib/bindings/endpoints';
+import { variablesAmong } from '../../../core/bindings/counts';
+import { allTargets } from '../../../core/bindings/data';
+import { addEndpoints, COMMON_ENDPOINTS, copyPlan, HOW, keyFor, problemsOf, startSources, type How, type NewEndpoint } from '../../../core/bindings/endpoints';
 import { leaving } from '../../lib/openEdits';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Editing } from '../readOnly/Editing';
 import { useUnapplied } from '../Unapplied';
 import '../bindings/bindings.css';

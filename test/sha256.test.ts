@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { afterEach, expect, it } from 'vitest';
-import { canonical, checksum, ownSha256, sha256, sumWith, type Written } from '../src/webview/lib/sha256';
+import { canonical, checksum, ownSha256, sha256, sumWith, type Written } from '../src/core/sha256';
 
 const of = (x: string | Uint8Array) => createHash('sha256').update(x).digest('hex');
 afterEach(() => sumWith(undefined));

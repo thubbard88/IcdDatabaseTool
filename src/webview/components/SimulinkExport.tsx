@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import { baselineProject, exportProblem } from '../lib/baselines';
+import { baselineProject, exportProblem } from '../../core/baselines';
 import { Go } from '../lib/router';
 import { saveBytes } from '../lib/saveFile';
-import { simulinkFiles } from '../lib/simulink/files';
+import { simulinkFiles } from '../../core/simulink/files';
 import { useProject } from '../model/store';
 import { Panel } from './ui';
 import { UntilChecked } from './UntilChecked';

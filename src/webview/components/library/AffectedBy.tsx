@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { QUIET_MS } from '../../lib/analyst';
-import type { InstanceDesign } from '../../lib/instances/types';
+import type { InstanceDesign } from '../../../core/instances/types';
 import { affectedBy, stepsBefore, type Affected } from '../../lib/library/affected';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 
 /** Lines shown of one kind. The rest are counted. */
 const MOST = 100;

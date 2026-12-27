@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
-import { columnOfTarget } from '../src/webview/lib/bindings/columns';
-import { endpointCountAt, endpointCounts } from '../src/webview/lib/bindings/counts';
-import { designAlone } from '../src/webview/lib/bindings/designAlone';
-import { addConfiguration, addTarget } from '../src/webview/lib/bindings/edit';
-import { writeNames } from '../src/webview/lib/bindings/entry';
-import { pathsOfLru } from '../src/webview/lib/bindings/paths';
-import { resolve } from '../src/webview/lib/bindings/resolve';
-import { pathRows } from '../src/webview/lib/bindings/rows';
+import { named } from '../src/core/stored/names';
+import { columnOfTarget } from '../src/core/bindings/columns';
+import { endpointCountAt, endpointCounts } from '../src/core/bindings/counts';
+import { designAlone } from '../src/core/bindings/designAlone';
+import { addConfiguration, addTarget } from '../src/core/bindings/edit';
+import { writeNames } from '../src/core/bindings/entry';
+import { pathsOfLru } from '../src/core/bindings/paths';
+import { resolve } from '../src/core/bindings/resolve';
+import { pathRows } from '../src/core/bindings/rows';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 /* What makes a name quick to enter where there are many LRUs (issue 373): the design is not worked out anew for it. */

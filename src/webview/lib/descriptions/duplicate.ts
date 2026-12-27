@@ -1,10 +1,10 @@
-import type { Frame, PortType, Project, Signal } from '../../model/types';
+import type { Frame, PortType, Project, Signal } from '../../../core/model/types';
 import { placementOf, RAW_TYPES, type RawType } from '../addSignalFrames';
-import { placeOf } from '../frames';
-import { dbcPlace, wireBits } from '../dbc/bits';
-import { codeSpan } from '../encoding';
-import { emptyForm, isNumeric } from '../newSignal';
-import { signalById } from '../routing';
+import { placeOf } from '../../../core/frames';
+import { dbcPlace, wireBits } from '../../../core/dbc/bits';
+import { codeSpan } from '../../../core/encoding';
+import { emptyForm, isNumeric } from '../../../core/newSignal';
+import { signalById } from '../../../core/routing';
 import { benchBus, type SignalPick, type WordDraft } from './entry';
 import { type FrameDraft, type FrameRow } from './frameEntry';
 

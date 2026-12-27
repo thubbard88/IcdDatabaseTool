@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
 import { connected, freePorts, looseEnds, unavailable, type BusDraft, type Connected } from '../../lib/addBus';
-import { busVariant, directionOf, gaps } from '../../lib/ports';
-import { list, plural } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import { busVariant, directionOf, gaps } from '../../../core/ports';
+import { list, plural } from '../../../core/routing';
+import type { Project } from '../../../core/model/types';
 import { SendWith } from '../connections/SendWith';
 import { Panel } from '../ui';
 import { Preview } from './Preview';

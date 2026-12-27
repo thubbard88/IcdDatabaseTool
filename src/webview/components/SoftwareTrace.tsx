@@ -1,8 +1,8 @@
-import { deviceMessages } from '../lib/coverage';
+import { deviceMessages } from '../../core/coverage';
 import { Go } from '../lib/router';
-import { plural, roleOf } from '../lib/routing';
+import { plural, roleOf } from '../../core/routing';
 import { useProject } from '../model/store';
-import type { Message } from '../model/types';
+import type { Message } from '../../core/model/types';
 
 /** The software mapping of a message in every device that publishes or subscribes to it. */
 export function SoftwareTrace({ message }: { message: Message }) {

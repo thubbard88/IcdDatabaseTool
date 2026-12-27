@@ -1,9 +1,9 @@
-import { namesOf, shownValue, stored as inStoredForm } from '../storage/names';
-import { designOfStored, kept, keptDesign } from '../storage/records';
-import { newlyDangling, nowhere } from '../webview/lib/instances/references';
-import { markChanges, unnamedProblem, withMarks } from '../webview/lib/people';
-import { releaseRefusal } from '../webview/lib/releaseRule';
-import type { Project } from '../webview/model/types';
+import { namesOf, shownValue, stored as inStoredForm } from '../core/stored/names';
+import { designOfStored, kept, keptDesign } from '../core/stored/records';
+import { newlyDangling, nowhere } from '../core/instances/references';
+import { markChanges, unnamedProblem, withMarks } from '../core/people';
+import { releaseRefusal } from '../core/releaseRule';
+import type { Project } from '../core/model/types';
 
 /**
  * What the extension host does to every project on its way to storage, whatever

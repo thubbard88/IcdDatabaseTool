@@ -1,5 +1,5 @@
-import { emptyProject } from '../../src/webview/model/empty';
-import type { CodeField, Edited, Layout, LayoutField, Message, Project, Realization, Signal } from '../../src/webview/model/types';
+import { emptyProject } from '../../src/core/model/empty';
+import type { CodeField, Edited, Layout, LayoutField, Message, Project, Realization, Signal } from '../../src/core/model/types';
 
 /** Small designs for the wire codecs, written as a project holds them. */
 

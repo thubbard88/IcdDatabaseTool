@@ -1,16 +1,16 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
-import { designOfStored, kept, withDesign } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { designOfStored, kept, withDesign } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
-import { removeDevice, wire } from '../src/webview/lib/instances/installations';
+import { removeDevice, wire } from '../src/core/instances/installations';
 import { busGuide, beginBus } from '../src/webview/lib/addBusSession';
 import { installGuide } from '../src/webview/lib/installLruSession';
 import { newBus } from '../src/webview/lib/addBus';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { done } from './instances/fixtures';
 import { ADAHRS, installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';

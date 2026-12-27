@@ -1,14 +1,14 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { designOfStored, kept } from '../src/storage/records';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
-import { replacedWhat } from '../src/webview/lib/bindings/replacedNames';
-import { setAside, variablesAside } from '../src/webview/lib/bindings/follow';
-import { beforeReplacing, formOf, replaceProblem, replaceSignal } from '../src/webview/lib/editSignal';
-import { editRecords } from '../src/webview/lib/editRecords';
+import { replacedWhat } from '../src/core/bindings/replacedNames';
+import { setAside, variablesAside } from '../src/core/bindings/follow';
+import { beforeReplacing, formOf, replaceProblem, replaceSignal } from '../src/core/editSignal';
+import { editRecords } from '../src/core/editRecords';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { puffin } from './puffin';
 
 /* Issue 385: a new delay on a committed signal makes a new signal. That must not cost the names of the old one. */

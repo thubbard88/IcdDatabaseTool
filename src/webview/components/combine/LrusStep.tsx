@@ -1,6 +1,6 @@
 import { alike, publishedBy, readBy, withModel } from '../../lib/combine';
-import { deviceName, interfaceRevision } from '../../lib/instances/values';
-import { plural } from '../../lib/routing';
+import { deviceName, interfaceRevision } from '../../../core/instances/values';
+import { plural } from '../../../core/routing';
 import { controlId, Pick, problemOf } from '../guided/fields';
 import { Panel } from '../ui';
 import type { StepProps } from './Combine';

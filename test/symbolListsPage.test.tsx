@@ -1,13 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
-import { columnOfTarget } from '../src/webview/lib/bindings/columns';
-import { addConfiguration, addTarget, changeTarget, setSymbolList } from '../src/webview/lib/bindings/edit';
-import { pathRows } from '../src/webview/lib/bindings/rows';
+import { columnOfTarget } from '../src/core/bindings/columns';
+import { addConfiguration, addTarget, changeTarget, setSymbolList } from '../src/core/bindings/edit';
+import { pathRows } from '../src/core/bindings/rows';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 /* "List of names" on the page of an endpoint, and what it marks in the cells (issue 339). */

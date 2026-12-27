@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
-import { errorCount, runChecks, warningCount } from '../src/webview/lib/checks';
+import type { Project } from '../src/core/model/types';
+import { errorCount, runChecks, warningCount } from '../src/core/checks';
 import { fromFiles, toFiles } from './present';
 
 const report = runChecks(sampleProject());

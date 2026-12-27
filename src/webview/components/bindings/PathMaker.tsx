@@ -1,6 +1,6 @@
-import { availability } from '../../lib/eligibility';
-import type { PathRow } from '../../lib/bindings/rows';
-import { realizationsOf } from '../../lib/lookup';
+import { availability } from '../../../core/eligibility';
+import type { PathRow } from '../../../core/bindings/rows';
+import { realizationsOf } from '../../../core/lookup';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { Mend } from '../installed/Why';

@@ -2,11 +2,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { named, stored } from '../src/storage/names';
+import { named, stored } from '../src/core/stored/names';
 import { setUpTables } from '../src/storage/postgresRepository';
-import { candidateOf, exportProblem, release } from '../src/webview/lib/baselines';
-import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
-import { changeId } from '../src/webview/lib/diff';
+import { candidateOf, exportProblem, release } from '../src/core/baselines';
+import { commitChanges, pendingChanges } from '../src/core/changes';
+import { changeId } from '../src/core/diff';
 import { embedded, postgresStorage } from './postgresServer';
 import { jsonStorage, type AsyncStorage } from './storages';
 import { checked, fromFiles } from './present';

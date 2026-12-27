@@ -1,15 +1,15 @@
-import { busLoad } from '../busLoad';
-import { codegenBuses } from '../codegen';
-import { asProject, trialIds } from '../instances/sharedEdit';
-import { routeChanges } from '../interfaces';
-import type { InstanceDesign } from '../instances/types';
-import { upgradeWith, type Picks } from '../instances/upgrade';
-import { definitionRevision, deviceName, messageLabel } from '../instances/values';
-import { carriesChannels, withBusTypes } from '../protocols';
-import { once } from '../once';
+import { busLoad } from '../../../core/busLoad';
+import { codegenBuses } from '../../../core/codegen';
+import { asProject, trialIds } from '../../../core/instances/sharedEdit';
+import { routeChanges } from '../../../core/interfaces';
+import type { InstanceDesign } from '../../../core/instances/types';
+import { upgradeWith, type Picks } from '../../../core/instances/upgrade';
+import { definitionRevision, deviceName, messageLabel } from '../../../core/instances/values';
+import { carriesChannels, withBusTypes } from '../../../core/protocols';
+import { once } from '../../../core/once';
 import { delayChanges, headerChanges, requirementChanges, type DelayChange, type RequirementChanges } from '../replaceLru';
-import { list } from '../routing';
-import { analogOf, pathsOf } from '../shared';
+import { list } from '../../../core/routing';
+import { analogOf, pathsOf } from '../../../core/shared';
 
 /** What moving LRUs to another revision does beyond the LRUs themselves. */
 export interface Affected {

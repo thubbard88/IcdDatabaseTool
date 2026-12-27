@@ -1,10 +1,10 @@
-import { busOf, frameText, isAnalog, onBus, onLru, onSampling, portOf, txPorts, type Choice, type Link } from '../../lib/endToEndPath';
-import type { SignalPath } from '../../lib/bindings/paths';
-import { placeOf } from '../../lib/frames';
-import { position } from '../../lib/layout';
-import { methodLabel } from '../../lib/sampling';
-import { mappingFor } from '../../lib/sources';
-import type { Project } from '../../model/types';
+import { busOf, frameText, isAnalog, onBus, onLru, onSampling, portOf, txPorts, type Choice, type Link } from '../../../core/endToEndPath';
+import type { SignalPath } from '../../../core/bindings/paths';
+import { placeOf } from '../../../core/frames';
+import { position } from '../../../core/layout';
+import { methodLabel } from '../../../core/sampling';
+import { mappingFor } from '../../../core/sources';
+import type { Project } from '../../../core/model/types';
 import { Mend } from './Mend';
 
 interface Box { title: string; who: string; code?: string; lines: string[]; link?: Link }

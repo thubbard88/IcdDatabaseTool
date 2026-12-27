@@ -6,11 +6,11 @@ import { FORMAT } from '../storage/jsonFiles';
 import { formatFor, LAYOUT } from '../storage/layout';
 import { replaceFile } from '../storage/jsonRepository';
 import { accountOf, type Location } from '../storage/location';
-import { opened, toSend } from '../storage/records';
-import type { StoredProject } from '../storage/storedProject';
-import { GENERATOR } from '../webview/lib/baselines';
-import type { Project } from '../webview/model/types';
-import { deltaOf, fromText, toText, withDelta, type Delta } from '../webview/lib/delta';
+import { opened, toSend } from '../core/stored/records';
+import type { StoredProject } from '../core/stored/storedProject';
+import { GENERATOR } from '../core/baselines';
+import type { Project } from '../core/model/types';
+import { deltaOf, fromText, toText, withDelta, type Delta } from '../core/delta';
 
 /**
  * Edits that are not saved, on disk in the storage that the editor gives the extension, so that they outlive the window.

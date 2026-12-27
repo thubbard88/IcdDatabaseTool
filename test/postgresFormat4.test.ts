@@ -1,13 +1,13 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { checksum } from '../src/model/keys';
+import { checksum } from '../src/core/sha256';
 import { checked } from '../src/storage/checked';
 import { PostgresRepository, setUpTables } from '../src/storage/postgresRepository';
 import { SCHEMA } from '../src/storage/postgresTables';
-import { converted, designOfStored } from '../src/storage/records';
-import type { StoredProject } from '../src/storage/storedProject';
-import { setValue } from '../src/webview/lib/instances/installations';
-import { reviseFrom } from '../src/webview/lib/instances/revisions';
+import { converted, designOfStored } from '../src/core/stored/records';
+import type { StoredProject } from '../src/core/stored/storedProject';
+import { setValue } from '../src/core/instances/installations';
+import { reviseFrom } from '../src/core/instances/revisions';
 import { copy, dice, done, giver, randomOld, storedSample, threeAdcs, withConfiguration } from './instances/fixtures';
 import { servers, type Server } from './postgresServer';
 

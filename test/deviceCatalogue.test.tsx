@@ -1,17 +1,17 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
-import { coverage } from '../src/webview/lib/coverage';
-import { addDevice } from '../src/webview/lib/deviceEdit';
+import { coverage } from '../src/core/coverage';
+import { addDevice } from '../src/core/deviceEdit';
 import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows, type DeviceView } from '../src/webview/lib/deviceCatalogue';
-import { rename } from '../src/webview/lib/rename';
-import { roleOf } from '../src/webview/lib/routing';
-import { checksOf } from '../src/webview/lib/shared';
+import { rename } from '../src/core/rename';
+import { roleOf } from '../src/core/routing';
+import { checksOf } from '../src/core/shared';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { manyDevices } from './largeProject';
 
 const TYPE = { id: 'ICD-LRU-0001', name: 'Flight computer', partNumber: 'P-77', revision: 'B', ports: [] };

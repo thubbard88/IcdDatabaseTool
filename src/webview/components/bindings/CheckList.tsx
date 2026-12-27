@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { LEVEL_WORD, RANK } from '../../lib/bindings/findings';
-import { lastName } from '../../lib/bindings/follow';
-import { checkedWords } from '../../lib/bindings/endpoints';
-import type { Diagnostic } from '../../lib/bindings/resolve';
-import type { Project } from '../../model/types';
+import { LEVEL_WORD, RANK } from '../../../core/bindings/findings';
+import { lastName } from '../../../core/bindings/follow';
+import { checkedWords } from '../../../core/bindings/endpoints';
+import type { Diagnostic } from '../../../core/bindings/resolve';
+import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 
 /** Lists longer than this begin closed, and one LRU shows no more than this many, so that a large project stays quick. */

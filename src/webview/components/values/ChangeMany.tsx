@@ -1,13 +1,13 @@
 import { BindingEffect } from '../bindings/BindingEffect';
 import { ReplacedNames } from '../bindings/ReplacedNames';
 import { useMemo, useState } from 'react';
-import { changeMany, manyAttention, SHARED, type SharedKey } from '../../lib/editSignals';
+import { changeMany, manyAttention, SHARED, type SharedKey } from '../../../core/editSignals';
 import { DELAY_HELP } from '../../lib/hints';
-import { list, plural } from '../../lib/routing';
+import { list, plural } from '../../../core/routing';
 import { useProject } from '../../model/store';
 import { useEdit } from '../instances/SharedGate';
-import type { Message, Signal } from '../../model/types';
-import { calledWithSource } from '../../lib/sources';
+import type { Message, Signal } from '../../../core/model/types';
+import { calledWithSource } from '../../../core/sources';
 import { useChanged, useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
 

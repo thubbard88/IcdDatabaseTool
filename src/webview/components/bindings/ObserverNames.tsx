@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { changeHere } from '../../lib/bindings/columns';
-import { pathRowText, type GridRow } from '../../lib/bindings/rows';
+import { changeHere } from '../../../core/bindings/columns';
+import { pathRowText, type GridRow } from '../../../core/bindings/rows';
 import { useProject } from '../../model/store';
 import { useUnapplied } from '../Unapplied';
-import type { Project, SignalBinding } from '../../model/types';
+import type { Project, SignalBinding } from '../../../core/model/types';
 
 /**
  * The names of a recorder's binding beside the primary one: the earlier ones, in the order in which a recording is

@@ -4,7 +4,7 @@ import { Shell } from '../src/webview/App';
 import { findMessages } from '../src/webview/lib/messageSearch';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 const p = sampleProject();
 const names = (text: string, q: Project = p) => findMessages(q, text).map((m) => m.name);

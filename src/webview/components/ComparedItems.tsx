@@ -1,7 +1,7 @@
-import { labelOf, linesOf } from '../lib/changeLines';
-import type { NameOf } from '../lib/fieldWords';
-import { kindLabel, shownId, showValue, type ChangedItem, type ChangedRow } from '../lib/changes';
-import { idsOf, ITEM_TONE, kindOfItem } from '../lib/replacedSignals';
+import { labelOf, linesOf } from '../../core/changeLines';
+import type { NameOf } from '../../core/fieldWords';
+import { kindLabel, shownId, showValue, type ChangedItem, type ChangedRow } from '../../core/changes';
+import { idsOf, ITEM_TONE, kindOfItem } from '../../core/replacedSignals';
 import { Id } from './ui';
 import './narrowRows.css';
 

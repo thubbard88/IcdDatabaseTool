@@ -1,7 +1,7 @@
 import { Go } from '../lib/router';
-import { list, plural } from '../lib/routing';
-import type { Carried } from '../lib/signalPlaces';
-import type { Signal } from '../model/types';
+import { list, plural } from '../../core/routing';
+import type { Carried } from '../../core/signalPlaces';
+import type { Signal } from '../../core/model/types';
 import { Id, Panel } from './ui';
 
 /** Who sends the signal, and who gets it from each of them. A receiver that a source does not reach stays in its row: another source does not stand in for it. */

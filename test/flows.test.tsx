@@ -1,17 +1,17 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { editRecords } from '../src/webview/lib/editRecords';
-import { edit } from '../src/webview/lib/instances/edit';
+import { editRecords } from '../src/core/editRecords';
+import { edit } from '../src/core/instances/edit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
-import { kept, opened } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { kept, opened } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
-import { boundsWith, flowLines, flowsOf, isOpen, whyOpen } from '../src/webview/lib/flows';
+import { boundsWith, flowLines, flowsOf, isOpen, whyOpen } from '../src/core/flows';
 import { navigate } from '../src/webview/lib/router';
-import { publishersOf, receiversOn, busScreen } from '../src/webview/lib/routing';
-import { topology } from '../src/webview/lib/topology';
+import { publishersOf, receiversOn, busScreen } from '../src/core/routing';
+import { topology } from '../src/core/topology';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 afterEach(cleanup);
 let project: Project;

@@ -1,16 +1,16 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { keptDesign } from '../../src/storage/records';
+import { keptDesign } from '../../src/core/stored/records';
 import { Shell } from '../../src/webview/App';
 import { ADD_MESSAGE, messageGuide } from '../../src/webview/lib/addMessageSession';
-import { planBetween } from '../../src/webview/lib/between/plan';
-import { removeDevice } from '../../src/webview/lib/instances/installations';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import { deviceName, messageLabel } from '../../src/webview/lib/instances/values';
+import { planBetween } from '../../src/core/between/plan';
+import { removeDevice } from '../../src/core/instances/installations';
+import type { InstanceDesign } from '../../src/core/instances/types';
+import { deviceName, messageLabel } from '../../src/core/instances/values';
 import { navigate } from '../../src/webview/lib/router';
 import { sampleProject } from '../../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, done, threeAdcs, withConfiguration } from './fixtures';
 import { projectOf, renumbered } from './project';
 

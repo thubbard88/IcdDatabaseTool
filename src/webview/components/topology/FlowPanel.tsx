@@ -1,12 +1,12 @@
 import { memo, type Ref } from 'react';
-import { flowsWith, isOpen, whyOpen, type Flow } from '../../lib/flows';
+import { flowsWith, isOpen, whyOpen, type Flow } from '../../../core/flows';
 import { Go, select } from '../../lib/router';
-import { busScreen, deviceById, list, plural } from '../../lib/routing';
-import type { Project } from '../../model/types';
+import { busScreen, deviceById, list, plural } from '../../../core/routing';
+import type { Project } from '../../../core/model/types';
 import { rowProps, useRows } from '../inspector/rows';
 import { StatusBadge } from '../interfaces/RouteChanges';
 import { Panel } from '../ui';
-import { calledWithSource } from '../../lib/sources';
+import { calledWithSource } from '../../../core/sources';
 
 const idOf = (p: Project, name: string) => deviceById(p, name)?.uid ?? name;
 

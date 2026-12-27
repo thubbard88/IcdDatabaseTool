@@ -1,5 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react';
-import type { How } from '../src/webview/lib/bindings/endpoints';
+import type { How } from '../src/core/bindings/endpoints';
 
 /** Adds one endpoint of a name of one's own through the form "Add software endpoints", as a person does. */
 export function addEndpoint(name: string, key: string, how: How = 'lru'): void {

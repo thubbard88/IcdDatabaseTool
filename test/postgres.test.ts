@@ -13,10 +13,10 @@ import { NotSetUpError, projectNames, RefusedError, setUpTables, tablesReady, ty
 import { SCHEMA } from '../src/storage/postgresTables';
 import { ConflictError, EMPTY, UnreachableError } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { hasReal, real, servers, type Server } from './postgresServer';
-import { named, stored } from '../src/storage/names';
-import { keptDesign, received, withDesign } from '../src/storage/records';
+import { named, stored } from '../src/core/stored/names';
+import { keptDesign, received, withDesign } from '../src/core/stored/records';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { checked, jsonRepository, postgresRepository, toFiles } from './present';
 

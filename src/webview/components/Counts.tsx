@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { sortFindings, tally } from '../lib/dispositions';
+import { sortFindings, tally } from '../../core/dispositions';
 import { Go } from '../lib/router';
-import { plural } from '../lib/routing';
-import { screenLabel } from '../lib/screens';
-import { healthNow } from '../lib/shared';
+import { plural } from '../../core/routing';
+import { screenLabel } from '../../core/places';
+import { healthNow } from '../../core/shared';
 import { useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
 

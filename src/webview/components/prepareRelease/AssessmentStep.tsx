@@ -1,12 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import type { Finding } from '../../lib/checks';
-import { signedBy, sortFindings, tally } from '../../lib/dispositions';
-import { healthOf } from '../../lib/health';
-import { withBusTypes } from '../../lib/protocols';
+import type { Finding } from '../../../core/checks';
+import { signedBy, sortFindings, tally } from '../../../core/dispositions';
+import { healthOf } from '../../../core/health';
+import { withBusTypes } from '../../../core/protocols';
 import { Go } from '../../lib/router';
-import { plural } from '../../lib/routing';
-import { checksOf, deliveriesOf } from '../../lib/shared';
-import type { Project } from '../../model/types';
+import { plural } from '../../../core/routing';
+import { checksOf, deliveriesOf } from '../../../core/shared';
+import type { Project } from '../../../core/model/types';
 import { HealthCounts } from '../../screens/Health';
 import { Level, Panel } from '../ui';
 

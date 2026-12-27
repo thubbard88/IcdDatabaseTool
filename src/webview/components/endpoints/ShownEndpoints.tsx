@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { Column } from '../../lib/bindings/columns';
-import { list } from '../../lib/routing';
+import type { Column } from '../../../core/bindings/columns';
+import { list } from '../../../core/routing';
 import { ChooseEndpoints } from './ChooseEndpoints';
 import { AddEndpoint } from './AddEndpoint';
 import type { useShownEndpoints } from './useShownEndpoints';

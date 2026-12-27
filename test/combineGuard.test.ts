@@ -1,15 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { combine, newCombination, planOf, withPairs, withPorts, withSetting } from '../src/webview/lib/combine';
-import { toInstances } from '../src/webview/lib/instances/form';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
+import { toInstances } from '../src/core/instances/form';
+import type { InstanceDesign } from '../src/core/instances/types';
 import { copy, giver } from './instances/fixtures';
 import { ADC1, ADC2, ADC3, STATUS, threeCopies } from './instances/threeCopies';
 
 /* The last guard of Combine LRUs. No edit is known that gets as far as this, so one of the steps is made to do something wrong. */
 
 let fault: ((d: InstanceDesign) => void) | undefined;
-vi.mock('../src/webview/lib/instances/consolidate', async (original) => {
-  const real = await original<typeof import('../src/webview/lib/instances/consolidate')>();
+vi.mock('../src/core/instances/consolidate', async (original) => {
+  const real = await original<typeof import('../src/core/instances/consolidate')>();
   return {
     ...real,
     consolidate: (...args: Parameters<typeof real.consolidate>) => {

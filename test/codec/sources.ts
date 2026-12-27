@@ -1,12 +1,12 @@
-import { named } from '../../src/storage/names';
-import { keptDesign, readDesign, withDesign } from '../../src/storage/records';
-import { setFrameFor } from '../../src/webview/lib/frameReach';
-import { release } from '../../src/webview/lib/instances/revisions';
-import type { InstanceDesign, Setting } from '../../src/webview/lib/instances/types';
-import type { SettingValues } from '../../src/webview/lib/instances/values';
+import { named } from '../../src/core/stored/names';
+import { keptDesign, readDesign, withDesign } from '../../src/core/stored/records';
+import { setFrameFor } from '../../src/core/frameReach';
+import { release } from '../../src/core/instances/revisions';
+import type { InstanceDesign, Setting } from '../../src/core/instances/types';
+import type { SettingValues } from '../../src/core/instances/values';
 import { sampleProject } from '../../src/webview/model/sample';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, done, threeAdcs } from '../instances/fixtures';
 
 /** Three LRUs that send one definition, with all recorded that a codec needs. */

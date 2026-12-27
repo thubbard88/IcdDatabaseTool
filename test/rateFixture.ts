@@ -1,5 +1,5 @@
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { CAS, fixture, REF, withSignal } from './timingFixture';
 
 export const OTHER = 'ICD-SIG-7001';

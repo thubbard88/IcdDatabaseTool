@@ -6,11 +6,11 @@ import { EndpointPage, NEWER } from '../components/endpoints/EndpointPage';
 import '../components/endpoints/endpoints.css';
 import { Editing } from '../components/readOnly/Editing';
 import { Page, PageHead, Panel } from '../components/ui';
-import { HOW, howOf, listedEndpoints, movedInList, runsIn, stillOpen, tagOf, variablesShown } from '../lib/bindings/endpoints';
+import { HOW, howOf, listedEndpoints, movedInList, runsIn, stillOpen, tagOf, variablesShown } from '../../core/bindings/endpoints';
 import { Go } from '../lib/router';
-import { plural } from '../lib/routing';
+import { plural } from '../../core/routing';
 import { useProject } from '../model/store';
-import type { Target } from '../model/types';
+import type { Target } from '../../core/model/types';
 
 /** Software › Endpoints: the one list of all software endpoints. With an ID in the address, the page of that one. */
 export function Endpoints({ param, target }: ScreenProps) {

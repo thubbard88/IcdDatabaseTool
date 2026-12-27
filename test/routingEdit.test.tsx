@@ -1,14 +1,15 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { installType, saveType } from '../src/webview/lib/interfaces';
-import { consequences, setRole, setRoles } from '../src/webview/lib/roleEdit';
-import { navigate, type Target } from '../src/webview/lib/router';
-import { publishersOf, roleOf } from '../src/webview/lib/routing';
+import { installType, saveType } from '../src/core/interfaces';
+import { consequences, setRole, setRoles } from '../src/core/roleEdit';
+import { navigate } from '../src/webview/lib/router';
+import type { Target } from '../src/core/places';
+import { publishersOf, roleOf } from '../src/core/routing';
 import { passesFilter } from '../src/webview/lib/routingMatrix';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { manyDevices } from './largeProject';
 
 const AIR = 'ICD-MSG-0142';

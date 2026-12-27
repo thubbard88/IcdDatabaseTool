@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { newImport, withFile } from '../src/webview/lib/dbc/draft';
-import { exportDbc } from '../src/webview/lib/dbc/export';
+import { exportDbc } from '../src/core/dbc/export';
 import { planImport, type Choices, type Plan } from '../src/webview/lib/dbc/import';
-import { parseDbc } from '../src/webview/lib/dbc/parse';
-import { NOT_SUBSCRIBED } from '../src/webview/lib/subscribeGuard';
-import { publishersOf, subscribersOf } from '../src/webview/lib/routing';
-import { runChecks } from '../src/webview/lib/checks';
-import type { Project } from '../src/webview/model/types';
+import { parseDbc } from '../src/core/dbc/parse';
+import { NOT_SUBSCRIBED } from '../src/core/subscribeGuard';
+import { publishersOf, subscribersOf } from '../src/core/routing';
+import { runChecks } from '../src/core/checks';
+import type { Project } from '../src/core/model/types';
 import { canProject, CHOICES, countsIn, dbcText, vectors } from './dbcFixture';
 
 const plan = (p: Project, text: string, choices: Partial<Choices> = {}) => planImport(p, 'BUS', parseDbc(text), { ...CHOICES, ...choices });

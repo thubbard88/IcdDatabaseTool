@@ -1,22 +1,22 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
-import { stored } from '../src/storage/names';
-import { repeated } from '../src/storage/validate';
+import { stored } from '../src/core/stored/names';
+import { repeated } from '../src/core/stored/validate';
 import { Shell } from '../src/webview/App';
-import { candidateOf, release } from '../src/webview/lib/baselines';
-import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
-import { changeId } from '../src/webview/lib/diff';
-import { runChecks, type Finding } from '../src/webview/lib/checks';
-import { coverage, deviceMessages } from '../src/webview/lib/coverage';
-import { mappingOf, messagesAt, messagesWith } from '../src/webview/lib/lookup';
+import { candidateOf, release } from '../src/core/baselines';
+import { commitChanges, pendingChanges } from '../src/core/changes';
+import { changeId } from '../src/core/diff';
+import { runChecks, type Finding } from '../src/core/checks';
+import { coverage, deviceMessages } from '../src/core/coverage';
+import { mappingOf, messagesAt, messagesWith } from '../src/core/lookup';
 import { navigate } from '../src/webview/lib/router';
-import { roleOf } from '../src/webview/lib/routing';
-import { fillMappings, suggestFor } from '../src/webview/lib/suggestMappings';
+import { roleOf } from '../src/core/routing';
+import { fillMappings, suggestFor } from '../src/core/suggestMappings';
 import * as link from '../src/webview/model/host';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { largeProject, manyDevices } from './largeProject';
 
 /* Issue #122: what an edit sets off is quick in a large project, and what leaves the screen never comes from older results. */

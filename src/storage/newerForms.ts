@@ -1,5 +1,5 @@
-import { saysPath } from '../model/integration';
-import type { StoredProject } from './storedProject';
+import { saysPath } from '../core/bindings/data';
+import type { StoredProject } from '../core/stored/storedProject';
 
 /**
  * What of a project an earlier version would misread, so that a project which holds any of it is stored in a newer form

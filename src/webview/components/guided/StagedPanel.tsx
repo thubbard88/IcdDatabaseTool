@@ -1,5 +1,5 @@
-import { editText, type StagedEdit } from '../../lib/guided/hardware';
-import type { Project } from '../../model/types';
+import { editText, type StagedEdit } from '../../../core/hardware';
+import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { controlId } from './fields';
 

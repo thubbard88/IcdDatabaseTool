@@ -1,4 +1,4 @@
-import type { Link } from '../../lib/endToEndPath';
+import type { Link } from '../../../core/endToEndPath';
 import { Go } from '../../lib/router';
 
 /** The link to where an input is changed, with the way back to this page. */

@@ -5,14 +5,14 @@ import { DeleteDiscrete, DiscreteEditor } from '../components/DiscreteEditor';
 import { Rename } from '../components/Rename';
 import { Columns, Id, KeyValue, Panel } from '../components/ui';
 import { HINTS } from '../lib/hints';
-import { readDiscrete } from '../lib/discretes';
-import { nextDiscreteId, notSet, removeDiscrete, saveDiscrete, without, type DiscreteForm } from '../lib/discreteEdit';
-import { rename } from '../lib/rename';
+import { readDiscrete } from '../../core/discretes';
+import { nextDiscreteId, notSet, removeDiscrete, saveDiscrete, without, type DiscreteForm } from '../../core/discreteEdit';
+import { rename } from '../../core/rename';
 import { Go } from '../lib/router';
-import { list } from '../lib/routing';
+import { list } from '../../core/routing';
 import { leaving } from '../lib/openEdits';
 import { useProject } from '../model/store';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { Editing } from '../components/readOnly/Editing';
 
 export function Discretes({ param }: ScreenProps) {

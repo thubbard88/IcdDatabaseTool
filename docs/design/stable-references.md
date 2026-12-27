@@ -4,8 +4,8 @@ Part 2 of issue #47. Built for buses and devices, as the next section says. The 
 
 ## What was built
 
-- **Stored data holds IDs, and the screens and `lib/` read names.** The two are turned into each other in one place, `src/storage/names.ts`: `stored()` and `named()`. So most of the files that read a name did not have to change, and distinct ID types were not needed to find them. A device on screen has its ID in `uid`.
-- **A version from before is brought to IDs in `src/storage/oldNames.ts`**, for a folder, a database and a mixture that a Git merge made. The IDs do not depend on who converts, or on the order of a file. What cannot be read for certain is refused, with the name of the file or record.
+- **Stored data holds IDs, and the screens and `lib/` read names.** The two are turned into each other in one place, `src/core/stored/names.ts`: `stored()` and `named()`. So most of the files that read a name did not have to change, and distinct ID types were not needed to find them. A device on screen has its ID in `uid`.
+- **A version from before is brought to IDs in `src/core/stored/oldNames.ts`**, for a folder, a database and a mixture that a Git merge made. The IDs do not depend on who converts, or on the order of a file. What cannot be read for certain is refused, with the name of the file or record.
 - **`oldNames` in `project.json`** says what each name meant at that moment. Old commits and baselines are read with it and never written again. Those made since are marked `format: 2`.
 - **Differences are always taken between stored forms.** A rename is one changed value, and does not clash with an edit of the same record.
 - **Text that people wrote** and that holds the name of a device or bus, such as "goes to" on a pin, holds `{ICD-DEV-0003}` instead. It is found by name once, when the record is stored.
@@ -51,7 +51,7 @@ The same names are in the committed design, in every baseline snapshot, and in t
 1. `Device` gets `id: 'ICD-DEV-0001'` and `name: 'ADC-1'`. `Port` gets an `id` that is unique within its device, such as `P1`.
 2. Every field in the table above holds an ID. `Port.bus`, `Realization.bus`, `DiscreteLink.bus` and `PinDef[1]` hold a bus ID. The device fields hold a device ID.
 3. `name` becomes a label that can be edited. It stays unique, ignoring case.
-4. The allocator in `src/webview/lib/usedIds.ts` gets a `devices` kind. Port IDs work like frame IDs: numbered within their parent and never reused.
+4. The allocator in `src/core/usedIds.ts` gets a `devices` kind. Port IDs work like frame IDs: numbered within their parent and never reused.
 5. Checks use IDs in finding IDs and in links between screens. Text on screen uses names.
 6. Rename is one edit to one field. Titles are worked out when shown instead of being stored.
 
@@ -59,7 +59,7 @@ About 50 source files read a `.bus` field, and about 40 read a device. Most comp
 
 ## Migration
 
-It would run in `src/storage/migrate.ts` when a folder is loaded, and be written by the next save.
+It would run in `src/core/stored/migrate.ts` when a folder is loaded, and be written by the next save.
 
 1. Give each device an ID, in a fixed order, so that two people who open the same files get the same IDs. The devices that exist only in the committed design or a baseline need one too.
 2. Replace names by IDs in the working copy and the committed design, using one table of names.

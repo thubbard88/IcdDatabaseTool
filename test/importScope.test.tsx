@@ -2,19 +2,19 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { planImport } from '../src/webview/lib/dbc/import';
-import { parseDbc } from '../src/webview/lib/dbc/parse';
+import { parseDbc } from '../src/core/dbc/parse';
 import { dbcBuses } from '../src/webview/lib/dbc/draft';
 import { dbcGuide } from '../src/webview/lib/dbc/session';
-import { exportPackage } from '../src/webview/lib/library/package';
+import { exportPackage } from '../src/core/library/package';
 import { navigate } from '../src/webview/lib/router';
 import { sheetGuide } from '../src/webview/lib/sheets/session';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { canProject, CHOICES, dbcText } from './dbcFixture';
 import { done, threeAdcs } from './instances/fixtures';
-import { editDefinition, editInterface, release, reviseFrom } from '../src/webview/lib/instances/revisions';
+import { editDefinition, editInterface, release, reviseFrom } from '../src/core/instances/revisions';
 import { planCsv, utf8 } from './sheetFixture';
 
 /* Issue #325: each way of importing says what it brings and needs, and none invents a bus. */

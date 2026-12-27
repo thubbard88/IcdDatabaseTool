@@ -1,8 +1,8 @@
-import type { InstanceDesign, InterfaceInput } from '../../lib/instances/types';
-import { definitionRevision } from '../../lib/instances/values';
-import { isNumeric } from '../../lib/newSignal';
+import type { InstanceDesign, InterfaceInput } from '../../../core/instances/types';
+import { definitionRevision } from '../../../core/instances/values';
+import { isNumeric } from '../../../core/newSignal';
 import { takesWords } from '../../lib/descriptions/entry';
-import type { PortType } from '../../model/types';
+import type { PortType } from '../../../core/model/types';
 
 /** What the unit itself needs of an input, by its own document. Closed until somebody states one. */
 export function InputLimits({ design, value: x, ports, onChange }: { design: InstanceDesign; value: InterfaceInput; ports: PortType[]; onChange: (x: InterfaceInput) => void }) {

@@ -1,20 +1,20 @@
-import type { Bus, Frame, Message, Project, Realization, Signal } from '../model/types';
-import { compareDesigns } from './changes';
-import type { Finding } from './checks';
-import { designImpact, movedTerms, type DesignImpact, type PathChange } from './designImpact';
-import { fixedFor, formOf, replacementOf } from './editSignal';
-import { changeMany } from './editSignals';
-import { frameReach, meantFor, reachProblem, setFrameFor, type FrameReach } from './frameReach';
-import { frameAddress, frameName, frameSignals } from './frames';
+import type { Bus, Frame, Message, Project, Realization, Signal } from '../../core/model/types';
+import { compareDesigns } from '../../core/changes';
+import type { Finding } from '../../core/checks';
+import { designImpact, movedTerms, type DesignImpact, type PathChange } from '../../core/designImpact';
+import { fixedFor, formOf, replacementOf } from '../../core/editSignal';
+import { changeMany } from '../../core/editSignals';
+import { frameReach, meantFor, reachProblem, setFrameFor, type FrameReach } from '../../core/frameReach';
+import { frameAddress, frameName, frameSignals } from '../../core/frames';
 import { effectOf, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Problem, type Step, type StepState, type Verdict } from './guided/steps';
-import { isPositive } from './inputFaults';
-import { readNumber } from './newSignal';
-import { receiversOf } from './connections';
-import { busByName, list, messageById, plural, signalById } from './routing';
-import { realizationText } from './sources';
-import type { InputChange } from './timingCandidate';
-import type { PathRef } from './timingSelection';
+import { isPositive } from '../../core/inputFaults';
+import { readNumber } from '../../core/newSignal';
+import { receiversOf } from '../../core/connections';
+import { busByName, list, messageById, plural, signalById } from '../../core/routing';
+import { realizationText } from '../../core/sources';
+import type { InputChange } from '../../core/timingCandidate';
+import type { PathRef } from '../../core/timingSelection';
 
 /**
  * Changing the rate of a signal. The rate it needs and the rate a frame is sent

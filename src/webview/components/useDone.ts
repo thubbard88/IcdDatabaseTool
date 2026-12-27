@@ -1,6 +1,6 @@
 import { useCallback, useContext, useState } from 'react';
 import { Ctx } from '../model/store';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 
 /**
  * The line that says what was done, such as "Undo takes it back". It goes with the next edit and with Undo, after which

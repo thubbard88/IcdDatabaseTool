@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { simulationFiles } from '../src/webview/lib/simulation/files';
+import { simulationFiles } from '../src/core/simulation/files';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Code } from '../src/webview/screens/Code';
 import { complete, released } from './simulinkFixture';
 

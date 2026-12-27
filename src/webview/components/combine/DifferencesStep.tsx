@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useRef } from 'react';
 import { encodingField, KEEP_ENCODING, realizationOf, remedyFor, withEncoding, withSetting, type Slot, type StepId } from '../../lib/combine';
-import type { Comparison, Difference } from '../../lib/instances/consolidate';
-import type { Encoding, InstanceDesign } from '../../lib/instances/types';
-import { definitionRevision, deviceName, messageOf } from '../../lib/instances/values';
+import type { Comparison, Difference } from '../../../core/instances/consolidate';
+import type { Encoding, InstanceDesign } from '../../../core/instances/types';
+import { definitionRevision, deviceName, messageOf } from '../../../core/instances/values';
 import { busName } from '../../lib/combine';
 import { navigate } from '../../lib/router';
-import { list, plural } from '../../lib/routing';
+import { list, plural } from '../../../core/routing';
 import { controlId } from '../guided/fields';
 import { Panel } from '../ui';
 import type { StepProps } from './Combine';

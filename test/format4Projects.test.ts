@@ -3,14 +3,14 @@ import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { checksum } from '../src/model/keys';
+import { checksum } from '../src/core/sha256';
 import { checked } from '../src/storage/checked';
 import { JsonRepository } from '../src/storage/jsonRepository';
-import { converted, designOfStored } from '../src/storage/records';
-import type { StoredProject } from '../src/storage/storedProject';
-import { toInstances, toMessages } from '../src/webview/lib/instances/form';
-import { release } from '../src/webview/lib/instances/revisions';
-import type { Baseline, Revision } from '../src/webview/model/types';
+import { converted, designOfStored } from '../src/core/stored/records';
+import type { StoredProject } from '../src/core/stored/storedProject';
+import { toInstances, toMessages } from '../src/core/instances/form';
+import { release } from '../src/core/instances/revisions';
+import type { Baseline, Revision } from '../src/core/model/types';
 import { copy, done, storedSample, threeAdcs } from './instances/fixtures';
 
 /** Whole projects, opened from a folder of an earlier format, saved and opened again. */

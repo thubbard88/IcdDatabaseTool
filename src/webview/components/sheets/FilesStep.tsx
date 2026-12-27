@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
-import { INFO, NONE, NOT_IN_IT } from '../../lib/sheets/columns';
+import { INFO, NONE, NOT_IN_IT } from '../../../core/sheets/columns';
 import { filesOf, withFiles } from '../../lib/sheets/draft';
-import { readFile, type ReadFile } from '../../lib/sheets/files';
-import { infoOf } from '../../lib/sheets/mapping';
-import { plural } from '../../lib/routing';
+import { readFile, type ReadFile } from '../../../core/sheets/files';
+import { infoOf } from '../../../core/sheets/mapping';
+import { plural } from '../../../core/routing';
 import { controlId, problemOf } from '../guided/fields';
 import { Panel } from '../ui';
 import { LabelSheets } from './LabelSheets';

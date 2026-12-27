@@ -1,12 +1,12 @@
 import { Fragment, memo, useCallback, useDeferredValue, useMemo } from 'react';
-import type { Finding } from '../../lib/checks';
+import type { Finding } from '../../../core/checks';
 import { arrangeDevices, DEFAULT_DEVICE_VIEW, deviceRows, groupBy, passes, type DeviceFilter, type DeviceGroup, type DeviceRow, type DeviceSort, type DeviceView } from '../../lib/deviceCatalogue';
 import { Go, select } from '../../lib/router';
-import { deviceById, plural } from '../../lib/routing';
-import { calledWithSource } from '../../lib/sources';
+import { deviceById, plural } from '../../../core/routing';
+import { calledWithSource } from '../../../core/sources';
 import { AnalysisNote, useAnalysis } from '../../model/analysis';
 import { useProject } from '../../model/store';
-import type { Message } from '../../model/types';
+import type { Message } from '../../../core/model/types';
 import { CatalogueToolbar, GroupRows, SortHeader } from '../CatalogueControls';
 import { Unlisted } from '../inspector/parts';
 import { rowProps, useRows } from '../inspector/rows';

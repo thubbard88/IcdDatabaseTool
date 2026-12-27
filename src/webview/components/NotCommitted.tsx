@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { isLarge, QUIET_MS } from '../lib/analyst';
-import { withBusTypes } from '../lib/protocols';
+import { withBusTypes } from '../../core/protocols';
 import { Go } from '../lib/router';
-import { plural } from '../lib/routing';
-import { pendingOf } from '../lib/shared';
+import { plural } from '../../core/routing';
+import { pendingOf } from '../../core/shared';
 import { useProject } from '../model/store';
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 
 /** How many items Changes lists. In a large project they are counted once typing has stopped for a moment, and the number before stands until then. */
 function useNotCommitted(): number | undefined {

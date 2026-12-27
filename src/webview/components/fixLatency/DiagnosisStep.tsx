@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
-import type { DelayPart } from '../../lib/delayModel';
+import type { DelayPart } from '../../../core/delayModel';
 import { contributors, decides, diagnose, newFix, standing } from '../../lib/fixLatency';
-import { releasedNote } from '../../lib/frameReach';
+import { releasedNote } from '../../../core/frameReach';
 import { fixGuide } from '../../lib/fixLatencySession';
 import { Go } from '../../lib/router';
-import { deliveriesOf } from '../../lib/shared';
-import { refKey } from '../../lib/timingSelection';
-import { unresolvedOf } from '../../lib/unresolved';
+import { deliveriesOf } from '../../../core/shared';
+import { refKey } from '../../../core/timingSelection';
+import { unresolvedOf } from '../../../core/unresolved';
 import { Pick } from '../guided/fields';
 import { BudgetTab } from '../timing/BudgetTab';
 import { Status } from '../timing/Status';

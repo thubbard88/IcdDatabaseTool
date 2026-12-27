@@ -1,14 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
-import { referenceProblems, shapeProblems } from '../src/storage/validate';
-import { attenuation, codesOf, commandCode, compliance, conversionOf, filterPoints, loading, noiseFreeStep, readings, scalingLine } from '../src/webview/lib/analog';
-import { errorBudget } from '../src/webview/lib/analogBudget';
-import { analogDelay, analogPaths, type AnalogDelay } from '../src/webview/lib/analogDelay';
-import { analogItems } from '../src/webview/lib/analog';
-import { outcomeTone } from '../src/webview/lib/timing';
-import type { AnalogChannel, AnalogReceiverEnd, Project, StatedSpan } from '../src/webview/model/types';
+import { named } from '../src/core/stored/names';
+import { referenceProblems, shapeProblems } from '../src/core/stored/validate';
+import { attenuation, codesOf, commandCode, compliance, conversionOf, filterPoints, loading, noiseFreeStep, readings, scalingLine } from '../src/core/analog';
+import { errorBudget } from '../src/core/analogBudget';
+import { analogDelay, analogPaths, type AnalogDelay } from '../src/core/analogDelay';
+import { analogItems } from '../src/core/analog';
+import { outcomeTone } from '../src/core/timing';
+import type { AnalogChannel, AnalogReceiverEnd, Project, StatedSpan } from '../src/core/model/types';
 import { A, analogProject, B, channelA, channelB, channelOf, editChannel, editReceiver, editSignal, editSource, strip, surfaceSignal, trimSignal } from './analogFixture';
 import { fromFiles, toFiles } from './present';
 

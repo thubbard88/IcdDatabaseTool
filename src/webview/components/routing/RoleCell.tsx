@@ -1,8 +1,8 @@
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
-import { STATUS_WORD, type RouteEvaluation } from '../../lib/interfaces';
-import { ROLES } from '../../lib/roleEdit';
-import { list } from '../../lib/routing';
-import type { Device, Message, Role } from '../../model/types';
+import { STATUS_WORD, type RouteEvaluation } from '../../../core/interfaces';
+import { ROLES } from '../../../core/roleEdit';
+import { list } from '../../../core/routing';
+import type { Device, Message, Role } from '../../../core/model/types';
 import { StatusBadge } from '../interfaces/RouteChanges';
 
 const WORD: Record<Role, string> = { '': 'no role', P: 'publishes', S: 'receives' };

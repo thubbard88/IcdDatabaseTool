@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import type { Project } from '../model/types';
+import type { Project } from '../core/model/types';
 import { ConflictError, EMPTY, type ProjectRepository } from './repository';
 
 export interface Copied<P = Project> {

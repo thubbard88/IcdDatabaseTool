@@ -1,18 +1,18 @@
-import type { Project, Signal } from '../model/types';
+import type { Project, Signal } from '../../core/model/types';
 import { allReceivers, draftPublishers, emptyMessage, emptySignal, freshId, messageIdOf, messageProblems, signalIdOf, signalProblems, type Problem } from './addSignal';
-import { draftId, usedIds } from './usedIds';
+import { draftId, usedIds } from '../../core/usedIds';
 import { candidateOf, encodingBasis, framesProblems, nextFrameId, type Draft } from './addSignalFrames';
 import { checkRoutes, routeProblems, type RouteCheck } from './addSignalRoutes';
-import { busLoad } from './busLoad';
-import type { Finding } from './checks';
-import { hasDelay, type ReceiverDelay } from './endToEndDelay';
-import { userOf, withoutVariable } from './signalCatalogue';
-import { withStaged } from './guided/hardware';
+import { busLoad } from '../../core/busLoad';
+import type { Finding } from '../../core/checks';
+import { hasDelay, type ReceiverDelay } from '../../core/endToEndDelay';
+import { userOf, withoutVariable } from '../../core/signalCatalogue';
+import { withStaged } from '../../core/hardware';
 import { effectOf, newlyOpen, routeSubject, type Effect } from './guided/review';
 import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps, type Step, type StepState } from './guided/steps';
-import { busByName, messageById, publishersOf, receiversOn, signalById, subscribersOf } from './routing';
-import { timingPaths, untimed } from './timing';
-import { withoutUnavailable } from './subscribeGuard';
+import { busByName, messageById, publishersOf, receiversOn, signalById, subscribersOf } from '../../core/routing';
+import { timingPaths, untimed } from '../../core/timing';
+import { withoutUnavailable } from '../../core/subscribeGuard';
 
 /** Step 5, and what holds the five steps together: which are done, what is stale, and the one edit at the end. */
 

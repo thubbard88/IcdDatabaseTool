@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react';
-import { takeBack } from '../lib/bindings/edit';
-import { unsavedIntegration, unsavedWords, type Unsaved } from '../lib/bindings/words';
+import { takeBack } from '../../core/bindings/edit';
+import { unsavedIntegration, unsavedWords, type Unsaved } from '../../core/bindings/words';
 import { useProject } from '../model/store';
 import { useReadOnly } from './readOnly/Editing';
 

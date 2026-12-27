@@ -1,7 +1,7 @@
-import type { Description } from '../../lib/descriptions/list';
-import type { Sent } from '../../lib/descriptions/packings';
-import type { InterfaceRevision } from '../../lib/instances/types';
-import { SETTINGS } from '../../lib/instances/values';
+import type { Description } from '../../../core/descriptions/list';
+import type { Sent } from '../../../core/descriptions/packings';
+import type { InterfaceRevision } from '../../../core/instances/types';
+import { SETTINGS } from '../../../core/instances/values';
 import { Go } from '../../lib/router';
 import { SETTING_NAMES } from '../instances/InterfaceEditor';
 import { RevisionState } from '../instances/Revisions';

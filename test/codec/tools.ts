@@ -1,10 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { CodecOptions } from '../../src/webview/lib/codec/cCodec';
-import { dataText, type Codec } from '../../src/webview/lib/codec/codecFiles';
-import { decodeModel, encodeModel, type Values, type Vector } from '../../src/webview/lib/codec/vectors';
-import { bitCounts, mayBeInvalid, rangeCounts, typeCounts, type WireField, type WireFrame } from '../../src/webview/lib/codec/wireFrames';
+import type { CodecOptions } from '../../src/core/codec/cCodec';
+import { dataText, type Codec } from '../../src/core/codec/codecFiles';
+import { decodeModel, encodeModel, type Values, type Vector } from '../../src/core/codec/vectors';
+import { bitCounts, mayBeInvalid, rangeCounts, typeCounts, type WireField, type WireFrame } from '../../src/core/codec/wireFrames';
 import { folder } from './compile';
 
 /** Runs generated Python with a Python that is there, and dissectors with Lua or tshark. */

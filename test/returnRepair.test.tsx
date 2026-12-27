@@ -1,13 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { runChecks } from '../src/webview/lib/checks';
+import { runChecks } from '../src/core/checks';
 import { opened } from '../src/webview/lib/openEdits';
-import { rename } from '../src/webview/lib/rename';
+import { rename } from '../src/core/rename';
 import { beginAt, forgetRecord, navigate, parseHash } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 let store: ReturnType<typeof useProject>;
 const Grab = () => { store = useProject(); return null; };

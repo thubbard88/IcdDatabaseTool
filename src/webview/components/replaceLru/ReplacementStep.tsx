@@ -1,13 +1,13 @@
 import { NEW_TYPE, typeOfDraft } from '../../lib/addLru';
-import { typeOf } from '../../lib/ports';
+import { typeOf } from '../../../core/ports';
 import { deviceOf, inventoryOf, withDevice, withType, withTypeCopy, type ReplaceDraft } from '../../lib/replaceLru';
-import { interfaceFit } from '../../lib/replaceInterface';
-import { list, plural } from '../../lib/routing';
-import type { Device, Project } from '../../model/types';
+import { interfaceFit } from '../../../core/replaceInterface';
+import { list, plural } from '../../../core/routing';
+import type { Device, Project } from '../../../core/model/types';
 import { someOf, TypeFields } from '../addLru/DeviceStep';
 import { controlId, Pick, problemOf, Text } from '../guided/fields';
 import { KeyValue, Panel } from '../ui';
-import { calledWithSource } from '../../lib/sources';
+import { calledWithSource } from '../../../core/sources';
 import { InterfacePanel } from './InterfacePanel';
 import type { StepProps } from './ReplaceLru';
 

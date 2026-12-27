@@ -1,13 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { designOfStored, keptToShow } from '../src/storage/records';
-import { named } from '../src/storage/names';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import { messageOf } from '../src/webview/lib/instances/values';
+import { designOfStored, keptToShow } from '../src/core/stored/records';
+import { named } from '../src/core/stored/names';
+import type { InstanceDesign } from '../src/core/instances/types';
+import { messageOf } from '../src/core/instances/values';
 import { sampleProject } from '../src/webview/model/sample';
 import { useInstances } from '../src/webview/model/instances';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Devices } from '../src/webview/screens/Devices';
 import { installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';

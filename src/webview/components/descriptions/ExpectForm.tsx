@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { takesWords } from '../../lib/descriptions/entry';
 import { takesFrames } from '../../lib/descriptions/frameEntry';
-import { newExpects, type Expects } from '../../lib/expected/carriers';
+import { newExpects, type Expects } from '../../../core/expected/carriers';
 import type { InstanceView } from '../../lib/instances/view';
-import type { DeviceType, PortType } from '../../model/types';
+import type { DeviceType, PortType } from '../../../core/model/types';
 import { Editing } from '../readOnly/Editing';
 import type { Added } from './EntryForm';
 import { Field } from './Field';

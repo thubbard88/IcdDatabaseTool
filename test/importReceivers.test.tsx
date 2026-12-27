@@ -2,13 +2,13 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
 import { planImport, type Choices } from '../src/webview/lib/dbc/import';
-import { parseDbc } from '../src/webview/lib/dbc/parse';
+import { parseDbc } from '../src/core/dbc/parse';
 import { dbcGuide } from '../src/webview/lib/dbc/session';
 import { navigate } from '../src/webview/lib/router';
-import { subscribersOf } from '../src/webview/lib/routing';
+import { subscribersOf } from '../src/core/routing';
 import { ProjectProvider } from '../src/webview/model/store';
-import { addDevice } from '../src/webview/lib/deviceEdit';
-import { attachDevice } from '../src/webview/lib/busEdit';
+import { addDevice } from '../src/core/deviceEdit';
+import { attachDevice } from '../src/core/busEdit';
 import { canProject, CHOICES, dbcText } from './dbcFixture';
 
 /* Issue 374: the receivers that a DBC file names are shown, confirmed, and explained where they cannot be made. */

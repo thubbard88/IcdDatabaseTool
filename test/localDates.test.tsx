@@ -1,13 +1,13 @@
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { localDay } from '../src/webview/lib/day';
-import { signedBy } from '../src/webview/lib/dispositions';
-import type { Disposition } from '../src/webview/model/types';
-import { moment } from '../src/webview/lib/people';
+import { localDay } from '../src/core/day';
+import { signedBy } from '../src/core/dispositions';
+import type { Disposition } from '../src/core/model/types';
+import { moment } from '../src/core/people';
 import { Shell } from '../src/webview/App';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
-import { release, candidateOf } from '../src/webview/lib/baselines';
+import { release, candidateOf } from '../src/core/baselines';
 import { releasable } from './releaseFixture';
 
 /* Issue #297: a time is stored in UTC and read in the time zone of the computer, so that an evening is not the next day. */

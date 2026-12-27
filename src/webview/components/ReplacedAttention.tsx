@@ -1,8 +1,8 @@
 import { useMemo } from 'react';
-import { attentionOf, beforeReplacing } from '../lib/editSignal';
-import { replacedBetween } from '../lib/replacedSignals';
+import { attentionOf, beforeReplacing } from '../../core/editSignal';
+import { replacedBetween } from '../../core/replacedSignals';
 import { useReports } from '../model/analysis';
-import type { Project, Signal } from '../model/types';
+import type { Project, Signal } from '../../core/model/types';
 
 /** What the review of a replacement says needs attention, for one that waits to be committed. */
 export function ReplacedAttention({ project, id }: { project: Project; id: string }) {

@@ -1,11 +1,11 @@
-import type { Project } from '../model/types';
+import type { Project } from '../../core/model/types';
 import { emptySignal, messageIdOf, provisional, signalIdOf, signalOf } from './addSignal';
 import { withProposals, type Draft } from './addSignalFrames';
 import { confirm, newDraft, rebase, reviewOf, STEPS, stepsOf, stepStates, type SignalStart, type StepId } from './addSignalReview';
 import type { SetupTarget } from './addSignalRoutes';
-import { withStaged } from './guided/hardware';
+import { withStaged } from '../../core/hardware';
 import { createGuide, type Made, type Origin, type Place, type Session as Any } from './guided/session';
-import type { View } from './signalCatalogue';
+import type { View } from '../../core/signalCatalogue';
 
 /** The draft of the signal being added. */
 

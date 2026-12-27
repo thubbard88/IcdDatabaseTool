@@ -4,10 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readPlan, readTable, runPlan, type Row } from '../examples/simulation/plan.mjs';
-import { recordsBehind } from '../src/storage/records';
-import { connectionPlan } from '../src/webview/lib/bindings/plan/build';
-import { simulationFiles } from '../src/webview/lib/simulation/files';
-import type { Configuration, Project, SignalBinding } from '../src/webview/model/types';
+import { recordsBehind } from '../src/core/stored/records';
+import { connectionPlan } from '../src/core/bindings/plan/build';
+import { simulationFiles } from '../src/core/simulation/files';
+import type { Configuration, Project, SignalBinding } from '../src/core/model/types';
 import { analogProject } from './analogFixture';
 import { ADC, ADL, ADR, airData, bind, CAS, FCCA, FSW, reference, SAT, SIL, sub } from './bindingsResolverFixture';
 

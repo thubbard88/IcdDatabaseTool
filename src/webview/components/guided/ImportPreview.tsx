@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
-import type { PreviewConflict, PreviewNote, PreviewRow, RowState } from '../../lib/guided/importPreview';
+import type { PreviewConflict, PreviewNote, PreviewRow, RowState } from '../../../core/importPreview';
 import type { Problem } from '../../lib/guided/steps';
 import { pagesOf } from '../../lib/pages';
-import { list, plural } from '../../lib/routing';
+import { list, plural } from '../../../core/routing';
 import { Paged } from '../Paged';
 import { ChipGroup, Panel } from '../ui';
 import { controlId, problemOf } from './fields';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../src/webview/model/sample';
-import { coverage, deviceMessages } from '../src/webview/lib/coverage';
+import { coverage, deviceMessages } from '../src/core/coverage';
 
 const p = sampleProject();
 

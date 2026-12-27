@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { fromRows, partChanges, plain, positions, revisionOf, rowChanges, toParts, toRows, unstorable, type Content } from '../src/storage/postgresRows';
+import { fromRows, partChanges, plain, positions, revisionOf, rowChanges, toParts, toRows, unstorable } from '../src/storage/postgresRows';
+import type { Content } from '../src/core/stored/storedProject';
 import { STEPS } from '../src/storage/postgresTables';
 import { sampleProject } from '../src/webview/model/sample';
 

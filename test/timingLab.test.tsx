@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { applyPreview, compare, previewOf } from '../src/webview/lib/timingCandidate';
-import type { Target } from '../src/webview/lib/router';
+import { applyPreview, compare, previewOf } from '../src/core/timingCandidate';
+import type { Target } from '../src/core/places';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { Timing } from '../src/webview/screens/Timing';
 import { fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';
-import { settled } from '../src/storage/names';
+import { settled } from '../src/core/stored/names';
 
 const frameHz = (p: Project) => p.realizations[0].frames[0].rateHz;
 

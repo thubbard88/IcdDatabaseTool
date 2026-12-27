@@ -2,20 +2,20 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named, stored } from '../src/storage/names';
-import { designOf } from '../src/storage/migrate';
+import { named, stored } from '../src/core/stored/names';
+import { designOf } from '../src/core/stored/migrate';
 import { Shell } from '../src/webview/App';
-import { setAnalogField, addReceiver, receiverSide } from '../src/webview/lib/analogEdit';
-import { candidateOf, release } from '../src/webview/lib/baselines';
-import { commitChanges, discardChanges, fieldOf, natureOf, pendingChanges, pendingItems } from '../src/webview/lib/changes';
-import { impactOf } from '../src/webview/lib/impact';
-import { topology } from '../src/webview/lib/topology';
-import { changeId } from '../src/webview/lib/diff';
+import { setAnalogField, addReceiver, receiverSide } from '../src/core/analogEdit';
+import { candidateOf, release } from '../src/core/baselines';
+import { commitChanges, discardChanges, fieldOf, natureOf, pendingChanges, pendingItems } from '../src/core/changes';
+import { impactOf } from '../src/core/impact';
+import { topology } from '../src/core/topology';
+import { changeId } from '../src/core/diff';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { A, analogProject, B, channelOf, editChannel, editReceiver, surfaceSignal, trimSignal } from './analogFixture';
 import { fromFiles, toFiles } from './present';
-import { snapshotRead } from '../src/storage/records';
+import { snapshotRead } from '../src/core/stored/records';
 
 let project: Project;
 const Grab = () => { project = useProject().project; return null; };
@@ -193,7 +193,7 @@ describe('several receivers on one link', () => {
 });
 
 it('no new text or name uses the short names of converters', () => {
-  const src = join(__dirname, '../src/webview');
+  const src = join(__dirname, '../src');
   const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : /analog/i.test(join(dir, e.name).slice(src.length)) ? [join(dir, e.name)] : []));
   const mine = files(src);
   expect(mine.length).toBeGreaterThan(12);

@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { compareForConsolidation, consolidate, KEEP_ENCODING, separate } from '../../src/webview/lib/instances/consolidate';
-import { instanceFindings } from '../../src/webview/lib/instances/findings';
-import { toInstances, toMessages } from '../../src/webview/lib/instances/form';
-import { dropInterface, makeHardware, makeInterface, setHardware } from '../../src/webview/lib/instances/fromExisting';
-import { pinInterface, setValue } from '../../src/webview/lib/instances/installations';
-import { reachOf } from '../../src/webview/lib/instances/preview';
-import { editDefinition, release } from '../../src/webview/lib/instances/revisions';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import { checksum } from '../../src/model/keys';
-import { generateHeader } from '../../src/webview/lib/codegen';
-import type { Design, Project } from '../../src/webview/model/types';
+import { compareForConsolidation, consolidate, KEEP_ENCODING, separate } from '../../src/core/instances/consolidate';
+import { instanceFindings } from '../../src/core/instances/findings';
+import { toInstances, toMessages } from '../../src/core/instances/form';
+import { dropInterface, makeHardware, makeInterface, setHardware } from '../../src/core/instances/fromExisting';
+import { pinInterface, setValue } from '../../src/core/instances/installations';
+import { reachOf } from '../../src/core/instances/preview';
+import { editDefinition, release } from '../../src/core/instances/revisions';
+import type { InstanceDesign } from '../../src/core/instances/types';
+import { checksum } from '../../src/core/sha256';
+import { generateHeader } from '../../src/core/codegen';
+import type { Design, Project } from '../../src/core/model/types';
 import { copy, dice, done, giver, randomOld, sampleDesign, view, withHardware, type Dice } from './fixtures';
 import { ADC1, ADC2, ADC3, RATES, results, STATUS, threeCopies } from './threeCopies';
 

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { giveAddresses, sharedAddresses } from '../../src/webview/lib/instances/addresses';
-import { membersOf } from '../../src/webview/lib/instances/families';
-import { toInstances } from '../../src/webview/lib/instances/form';
-import { inputsFor, publishOwn, roleProblems, setRolesAt, stepFor } from '../../src/webview/lib/instances/roles';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import { effective, messageLabel } from '../../src/webview/lib/instances/values';
-import { requiredDeliveries } from '../../src/webview/lib/deliveries';
-import { runChecks } from '../../src/webview/lib/checks';
+import { giveAddresses, sharedAddresses } from '../../src/core/instances/addresses';
+import { membersOf } from '../../src/core/instances/families';
+import { toInstances } from '../../src/core/instances/form';
+import { inputsFor, publishOwn, roleProblems, setRolesAt, stepFor } from '../../src/core/instances/roles';
+import type { InstanceDesign } from '../../src/core/instances/types';
+import { effective, messageLabel } from '../../src/core/instances/values';
+import { requiredDeliveries } from '../../src/core/deliveries';
+import { runChecks } from '../../src/core/checks';
 import { done, sampleDesign, threeAdcs, view, withConfiguration } from './fixtures';
 import { withInputs } from './withInputs';
 

@@ -7,13 +7,13 @@ import type { Unsaved } from '../src/extension/keptEdits';
 import { SessionHost } from '../src/extension/session';
 import { replaceFile } from '../src/storage/jsonRepository';
 import type { ToHost, ToWebview } from '../src/storage/messages';
-import { stored } from '../src/storage/names';
-import { historyProblems } from '../src/webview/lib/commits';
-import type { Project } from '../src/webview/model/types';
-import { editDefinition } from '../src/webview/lib/instances/revisions';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import { onTopOf } from '../src/webview/lib/lasting';
-import { keptDesign } from '../src/storage/records';
+import { stored } from '../src/core/stored/names';
+import { historyProblems } from '../src/core/commits';
+import type { Project } from '../src/core/model/types';
+import { editDefinition } from '../src/core/instances/revisions';
+import type { InstanceDesign } from '../src/core/instances/types';
+import { onTopOf } from '../src/core/lasting';
+import { keptDesign } from '../src/core/stored/records';
 import { writeFolder } from './folder';
 import { threeAdcs, type Scenario } from './instances/fixtures';
 import { projectOf } from './instances/project';
@@ -51,7 +51,7 @@ const describeSignal = (text: string, i = 0) => (p: Project): Project => ({ ...p
 const settled = async () => { await act(async () => { while (running.length) await running.shift(); }); };
 const save = async () => { press('Save'); await settled(); };
 
-async function mount(screenId: 'changes' | 'baselines' | 'devices' | 'messages', target?: import('../src/webview/lib/router').Target) {
+async function mount(screenId: 'changes' | 'baselines' | 'devices' | 'messages', target?: import('../src/core/places').Target) {
   vi.resetModules();
   now = undefined!;
   const { navigate } = await import('../src/webview/lib/router');

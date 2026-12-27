@@ -2,7 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { guideAt } from '../lib/guided/session';
 import { answer, inPanel, opened, useQuestion } from '../lib/openEdits';
 import { useRoute } from '../lib/router';
-import { list } from '../lib/routing';
+import { list } from '../../core/routing';
 import { Unfinished } from './inspector/unfinished';
 
 /**

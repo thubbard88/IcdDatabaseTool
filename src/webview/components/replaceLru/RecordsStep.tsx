@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { typeOfDraft } from '../../lib/addLru';
 import { checkedText, deviceOf, factRows, methodIn, rateOf, recordNotes } from '../../lib/replaceLru';
-import { samplingMethods } from '../../lib/sampling';
+import { samplingMethods } from '../../../core/sampling';
 import { Check, Pick, Text } from '../guided/fields';
 import { Panel } from '../ui';
 import type { StepProps } from './ReplaceLru';

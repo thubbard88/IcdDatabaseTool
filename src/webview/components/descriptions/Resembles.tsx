@@ -2,9 +2,9 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 
 import { meaningRows, packedToday, resembling, usedText, type Resembling, type Wire } from '../../lib/descriptions/resembles';
 import type { SignalPick } from '../../lib/descriptions/entry';
 import type { InstanceView } from '../../lib/instances/view';
-import { bracketed } from '../../lib/newSignal';
-import { list, plural } from '../../lib/routing';
-import type { Signal } from '../../model/types';
+import { bracketed } from '../../../core/newSignal';
+import { list, plural } from '../../../core/routing';
+import type { Signal } from '../../../core/model/types';
 import './resembles.css';
 import { Editing } from '../readOnly/Editing';
 

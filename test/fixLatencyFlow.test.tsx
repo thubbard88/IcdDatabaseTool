@@ -1,13 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { settled } from '../src/storage/names';
+import { settled } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { rateGuide } from '../src/webview/lib/changeRateSession';
 import { FIX_LATENCY, fixGuide } from '../src/webview/lib/fixLatencySession';
 import { navigate, parseHash } from '../src/webview/lib/router';
-import { setDeviceSampling } from '../src/webview/lib/sampling';
+import { setDeviceSampling } from '../src/core/sampling';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Device, Project } from '../src/webview/model/types';
+import type { Device, Project } from '../src/core/model/types';
 import { CAS, fixture, REF, withSignal } from './timingFixture';
 import { setFrame } from './setFrame';
 

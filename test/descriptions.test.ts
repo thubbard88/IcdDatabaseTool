@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { named } from '../src/storage/names';
-import { descriptionsOf, findDescription, sharing } from '../src/webview/lib/descriptions/list';
-import { sentBy } from '../src/webview/lib/descriptions/packings';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
-import type { Project } from '../src/webview/model/types';
+import { named } from '../src/core/stored/names';
+import { descriptionsOf, findDescription, sharing } from '../src/core/descriptions/list';
+import { sentBy } from '../src/core/descriptions/packings';
+import type { InstanceDesign } from '../src/core/instances/types';
+import type { Project } from '../src/core/model/types';
 import { described, FCC, ADAHRS } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 

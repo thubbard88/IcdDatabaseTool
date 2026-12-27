@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { toFiles } from '../src/storage/jsonFiles';
-import { kept } from '../src/storage/records';
+import { kept } from '../src/core/stored/records';
 import { exampleProject } from '../src/webview/model/sample';
 
 /** Writes the sample project as JSON files: npm run sample-data -- <folder> */

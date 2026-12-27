@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { dirname, join } from 'node:path';
 import { type FileSet } from '../src/storage/jsonFiles';
 import { layoutOf } from '../src/storage/layout';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { toFiles } from './present';
 
 /** Everything in a data folder, by path with "/" in it, folders within it included. Git's own is left out. */

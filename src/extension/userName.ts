@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { cleanName, nameProblem } from '../webview/lib/people';
+import { cleanName, nameProblem } from '../core/people';
 
 /**
  * The name that is recorded with every change: the setting, else Git's

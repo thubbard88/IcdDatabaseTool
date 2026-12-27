@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { flowsOf } from '../src/webview/lib/flows';
+import { flowsOf } from '../src/core/flows';
 import { laneDrawing, partOf } from '../src/webview/lib/lanes';
 import { navigate } from '../src/webview/lib/router';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { manyDevices } from './largeProject';
 import { installed } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';

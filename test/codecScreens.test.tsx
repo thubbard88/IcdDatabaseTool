@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
 import { ConfirmStep } from '../src/webview/components/prepareRelease/ConfirmStep';
-import { candidateOf, release } from '../src/webview/lib/baselines';
-import { DEFAULT_CODEC } from '../src/webview/lib/codec/cCodec';
+import { candidateOf, release } from '../src/core/baselines';
+import { DEFAULT_CODEC } from '../src/core/codec/cCodec';
 import { newRelease, reviewRelease, type ReleaseDraft } from '../src/webview/lib/prepareRelease';
-import { MANIFEST, releaseFiles, writeRelease } from '../src/webview/lib/releaseFiles';
-import { checksum, sha256 } from '../src/webview/lib/sha256';
+import { MANIFEST, releaseFiles, writeRelease } from '../src/core/releaseFiles';
+import { checksum, sha256 } from '../src/core/sha256';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Baseline, Project } from '../src/webview/model/types';
+import type { Baseline, Project } from '../src/core/model/types';
 import { Code } from '../src/webview/screens/Code';
 import { releasable } from './releaseFixture';
 

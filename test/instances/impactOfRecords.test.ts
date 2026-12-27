@@ -1,17 +1,17 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { keptDesign, readDesign, withDesign } from '../../src/storage/records';
-import { namedDesign, namesOf, stored } from '../../src/storage/names';
-import { pendingItems } from '../../src/webview/lib/changes';
-import { pathsTo, sentBy } from '../../src/webview/lib/connections';
-import { editRecords } from '../../src/webview/lib/editRecords';
-import { impactOf, impactSummary, versionOf } from '../../src/webview/lib/impact';
-import { upgrade } from '../../src/webview/lib/instances/installations';
-import { editDefinition, editInterface, reviseFrom } from '../../src/webview/lib/instances/revisions';
-import { bindPaths } from '../../src/webview/lib/instances/subscriptions';
-import type { Edited, InstanceDesign } from '../../src/webview/lib/instances/types';
+import { keptDesign, readDesign, withDesign } from '../../src/core/stored/records';
+import { namedDesign, namesOf, stored } from '../../src/core/stored/names';
+import { pendingItems } from '../../src/core/changes';
+import { pathsTo, sentBy } from '../../src/core/connections';
+import { editRecords } from '../../src/core/editRecords';
+import { impactOf, impactSummary, versionOf } from '../../src/core/impact';
+import { upgrade } from '../../src/core/instances/installations';
+import { editDefinition, editInterface, reviseFrom } from '../../src/core/instances/revisions';
+import { bindPaths } from '../../src/core/instances/subscriptions';
+import type { Edited, InstanceDesign } from '../../src/core/instances/types';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { dice, done, giver } from './fixtures';
 import { projectOf } from './project';
 import { starts, step } from './randomEdits';

@@ -1,5 +1,5 @@
 import katex from 'katex';
-import { parseRichText } from '../lib/richText';
+import { parseRichText } from '../../core/richText';
 
 /** Typesets one LaTeX expression. A mistake is shown in place, in the error colour, with KaTeX's message as the tooltip. */
 function Math({ tex, display }: { tex: string; display: boolean }) {

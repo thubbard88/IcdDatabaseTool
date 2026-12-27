@@ -1,17 +1,17 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
-import { designOfStored, kept } from '../src/storage/records';
+import { named } from '../src/core/stored/names';
+import { designOfStored, kept } from '../src/core/stored/records';
 import { Shell } from '../src/webview/App';
-import { runChecks } from '../src/webview/lib/checks';
-import { editRecords } from '../src/webview/lib/editRecords';
-import { choicesOf, valueRowsOf } from '../src/webview/lib/endToEndPath';
-import { edit } from '../src/webview/lib/instances/edit';
-import { releaseTogether } from '../src/webview/lib/instances/interfaceEdit';
-import type { InstanceDesign, InterfaceInput } from '../src/webview/lib/instances/types';
+import { runChecks } from '../src/core/checks';
+import { editRecords } from '../src/core/editRecords';
+import { choicesOf, valueRowsOf } from '../src/core/endToEndPath';
+import { edit } from '../src/core/instances/edit';
+import { releaseTogether } from '../src/core/instances/interfaceEdit';
+import type { InstanceDesign, InterfaceInput } from '../src/core/instances/types';
 import { navigate } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { ADAHRS, CAS, installed, twoPaths } from './lruFirstFixture';
 import { fromFiles, toFiles } from './present';
 

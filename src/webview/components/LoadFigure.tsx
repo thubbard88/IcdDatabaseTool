@@ -1,5 +1,5 @@
-import { loadAssumption, type BusLoad } from '../lib/busLoad';
-import type { Bus } from '../model/types';
+import { loadAssumption, type BusLoad } from '../../core/busLoad';
+import type { Bus } from '../../core/model/types';
 
 /** Green only for a whole figure with a limit to be under. Without a message there is nothing that was found to fit. */
 export const loadTone = (bus: Bus, load: BusLoad) => (load.over ? 'error' : !load.rows.length && !load.unassessed ? 'muted' : bus.loadLimitPct === undefined || load.unassessed || load.understated ? 'warn' : 'ok');

@@ -1,20 +1,20 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { Hint } from '../src/webview/components/Hint';
-import { busBounds } from '../src/webview/lib/busBound';
-import { addBus, setBusDraft, setBusSetting } from '../src/webview/lib/busEdit';
-import { busLoad } from '../src/webview/lib/busLoad';
-import { runChecks } from '../src/webview/lib/checks';
-import { generateHeader } from '../src/webview/lib/codegen';
-import { boundsProblems } from '../src/webview/lib/encoding';
-import { frameProblem } from '../src/webview/lib/frames';
+import { busBounds } from '../src/core/busBound';
+import { addBus, setBusDraft, setBusSetting } from '../src/core/busEdit';
+import { busLoad } from '../src/core/busLoad';
+import { runChecks } from '../src/core/checks';
+import { generateHeader } from '../src/core/codegen';
+import { boundsProblems } from '../src/core/encoding';
+import { frameProblem } from '../src/core/frames';
 import { HINTS, settingHint } from '../src/webview/lib/hints';
-import { defaultsOf, protocolNames, settingHelp, valueOf, withBusTypes, type Affects } from '../src/webview/lib/protocols';
-import { saveBusType } from '../src/webview/lib/busTypes';
-import { busByName } from '../src/webview/lib/routing';
+import { defaultsOf, protocolNames, settingHelp, valueOf, withBusTypes, type Affects } from '../src/core/protocols';
+import { saveBusType } from '../src/core/busTypes';
+import { busByName } from '../src/core/routing';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { BusType, Frame, Project } from '../src/webview/model/types';
+import type { BusType, Frame, Project } from '../src/core/model/types';
 import { Connections } from '../src/webview/screens/Connections';
 
 /** Every setting that any protocol declares, and those the example adds. */

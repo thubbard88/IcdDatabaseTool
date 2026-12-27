@@ -12,7 +12,7 @@ import { RefusedError, setUpTables } from '../src/storage/postgresRepository';
 import { SCHEMA } from '../src/storage/postgresTables';
 import { EMPTY, UnreachableError, type Access, type ProjectRepository } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { checked, jsonRepository, postgresRepository } from './present';
 import { hasReal, real, servers, type Server } from './postgresServer';
 import { memoryStorage, type Storage } from './storages';

@@ -1,19 +1,19 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { keptDesign } from '../../src/storage/records';
+import { keptDesign } from '../../src/core/stored/records';
 import { Shell } from '../../src/webview/App';
 import { candidateOf, newRate, problemsByStep, reviewRate, type RateDraft } from '../../src/webview/lib/changeRate';
 import { CHANGE_RATE, rateGuide } from '../../src/webview/lib/changeRateSession';
 import { applyFix, newFix, optionsFor, problemsByStep as fixProblems, reviewFix, type FixDraft } from '../../src/webview/lib/fixLatency';
-import { frameReach } from '../../src/webview/lib/frameReach';
-import type { Setting } from '../../src/webview/lib/instances/types';
+import { frameReach } from '../../src/core/frameReach';
+import type { Setting } from '../../src/core/instances/types';
 import { navigate } from '../../src/webview/lib/router';
-import { timingPaths } from '../../src/webview/lib/timing';
-import { previewOf } from '../../src/webview/lib/timingCandidate';
-import { refOf } from '../../src/webview/lib/timingSelection';
-import { whatIfFaster } from '../../src/webview/lib/timingWhatIf';
+import { timingPaths } from '../../src/core/timing';
+import { previewOf } from '../../src/core/timingCandidate';
+import { refOf } from '../../src/core/timingSelection';
+import { whatIfFaster } from '../../src/core/timingWhatIf';
 import { ProjectProvider, useProject } from '../../src/webview/model/store';
-import type { Project } from '../../src/webview/model/types';
+import type { Project } from '../../src/core/model/types';
 import { copy, threeAdcs } from './fixtures';
 import { projectOf } from './project';
 

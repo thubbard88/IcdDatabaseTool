@@ -1,45 +1,45 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Shell } from '../src/webview/App';
-import { analogPaths } from '../src/webview/lib/analogDelay';
-import { busLoad } from '../src/webview/lib/busLoad';
-import { pendingItems } from '../src/webview/lib/changes';
-import { runChecks } from '../src/webview/lib/checks';
-import { coverage } from '../src/webview/lib/coverage';
-import { diff } from '../src/webview/lib/diff';
-import { impactOf } from '../src/webview/lib/impact';
-import { once } from '../src/webview/lib/once';
-import { projectRequirements } from '../src/webview/lib/requirements';
+import { analogPaths } from '../src/core/analogDelay';
+import { busLoad } from '../src/core/busLoad';
+import { pendingItems } from '../src/core/changes';
+import { runChecks } from '../src/core/checks';
+import { coverage } from '../src/core/coverage';
+import { diff } from '../src/core/diff';
+import { impactOf } from '../src/core/impact';
+import { once } from '../src/core/once';
+import { projectRequirements } from '../src/core/requirements';
 import { navigate } from '../src/webview/lib/router';
-import { catalogueRows, signalTrace } from '../src/webview/lib/signalCatalogue';
-import { timingPaths } from '../src/webview/lib/timing';
+import { catalogueRows, signalTrace } from '../src/core/signalCatalogue';
+import { timingPaths } from '../src/core/timing';
 import { sampleProject } from '../src/webview/model/sample';
-import { designOf } from '../src/storage/migrate';
+import { designOf } from '../src/core/stored/migrate';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { largeProject } from './largeProject';
-import { stored } from '../src/storage/names';
+import { stored } from '../src/core/stored/names';
 
 /** Work on the whole project must not be repeated for each signal, row or render. Calls are counted, so nothing here depends on the speed of the machine. */
 
-vi.mock('../src/webview/lib/timing', async (original) => {
-  const real = await original<typeof import('../src/webview/lib/timing')>();
+vi.mock('../src/core/timing', async (original) => {
+  const real = await original<typeof import('../src/core/timing')>();
   return { ...real, timingPaths: vi.fn(real.timingPaths) };
 });
-vi.mock('../src/webview/lib/analogDelay', async (original) => {
-  const real = await original<typeof import('../src/webview/lib/analogDelay')>();
+vi.mock('../src/core/analogDelay', async (original) => {
+  const real = await original<typeof import('../src/core/analogDelay')>();
   return { ...real, analogPaths: vi.fn(real.analogPaths) };
 });
-vi.mock('../src/webview/lib/checks', async (original) => {
-  const real = await original<typeof import('../src/webview/lib/checks')>();
+vi.mock('../src/core/checks', async (original) => {
+  const real = await original<typeof import('../src/core/checks')>();
   return { ...real, runChecks: vi.fn(real.runChecks) };
 });
-vi.mock('../src/webview/lib/coverage', async (original) => {
-  const real = await original<typeof import('../src/webview/lib/coverage')>();
+vi.mock('../src/core/coverage', async (original) => {
+  const real = await original<typeof import('../src/core/coverage')>();
   return { ...real, coverage: vi.fn(real.coverage) };
 });
-vi.mock('../src/webview/lib/busLoad', async (original) => {
-  const real = await original<typeof import('../src/webview/lib/busLoad')>();
+vi.mock('../src/core/busLoad', async (original) => {
+  const real = await original<typeof import('../src/core/busLoad')>();
   return { ...real, busLoad: vi.fn(real.busLoad) };
 });
 

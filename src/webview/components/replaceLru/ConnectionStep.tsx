@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { LEAVE, kindOfBus, leftOpen, mapField, mappingsOf, portText, TAKE_OFF, type ConnectionState, type Mapping } from '../../lib/replaceLru';
-import { directionOf } from '../../lib/ports';
-import { list, plural } from '../../lib/routing';
+import { directionOf } from '../../../core/ports';
+import { list, plural } from '../../../core/routing';
 import { Check, Pick } from '../guided/fields';
 import { Panel } from '../ui';
 import type { StepProps } from './ReplaceLru';

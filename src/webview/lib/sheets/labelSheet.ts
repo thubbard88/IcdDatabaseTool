@@ -1,14 +1,14 @@
-import type { DeviceType, PortType } from '../../model/types';
+import type { DeviceType, PortType } from '../../../core/model/types';
 import { takesWords } from '../descriptions/entry';
-import { descriptionsOf, newest, targetOf, titleOf } from '../descriptions/list';
+import { descriptionsOf, newest, targetOf, titleOf } from '../../../core/descriptions/list';
 import { readPaste, type Kind } from '../descriptions/table/paste';
-import type { InstanceDesign } from '../instances/types';
-import type { Target } from '../router';
-import type { ReadFile } from './files';
-import { isBlank, shown, type Grid, type GridCell } from './grid';
-import { plural } from '../routing';
-import { sheetOf, type SheetKey } from './columns';
-import { sourcesOf, writtenHere, type Use } from './mapping';
+import type { InstanceDesign } from '../../../core/instances/types';
+import type { Target } from '../../../core/places';
+import type { ReadFile } from '../../../core/sheets/files';
+import { isBlank, shown, type Grid, type GridCell } from '../../../core/sheets/grid';
+import { plural } from '../../../core/routing';
+import { sheetOf, type SheetKey } from '../../../core/sheets/columns';
+import { sourcesOf, writtenHere, type Use } from '../../../core/sheets/mapping';
 
 /**
  * A supplier's table of ARINC 429 labels: one row is a parameter with its label, range, rate and bits, and nothing says

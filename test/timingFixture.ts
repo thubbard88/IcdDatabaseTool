@@ -1,5 +1,5 @@
 import { sampleProject } from '../src/webview/model/sample';
-import type { Device, Project, Realization } from '../src/webview/model/types';
+import type { Device, Project, Realization } from '../src/core/model/types';
 
 /**
  * The controlled case of issues #17, #20 and #21: airspeed in a 135-bit CAN

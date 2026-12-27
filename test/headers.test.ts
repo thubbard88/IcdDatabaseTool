@@ -4,12 +4,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { applyAssignment, proposeAssignment } from '../src/webview/lib/autoAssign';
-import { busIdent, generateHeader, headerBanner, headerFileName, type StructMode } from '../src/webview/lib/codegen';
-import { defaultTemplate, type CodeLanguage } from '../src/webview/lib/codeTemplates';
-import { renderTemplate } from '../src/webview/lib/jinja';
+import { applyAssignment, proposeAssignment } from '../src/core/autoAssign';
+import { busIdent, generateHeader, headerBanner, headerFileName, type StructMode } from '../src/core/codegen';
+import { defaultTemplate, type CodeLanguage } from '../src/core/codeTemplates';
+import { renderTemplate } from '../src/core/jinja';
 import { sampleProject } from '../src/webview/model/sample';
-import type { CodeField, Project } from '../src/webview/model/types';
+import type { CodeField, Project } from '../src/core/model/types';
 import { encodeWord } from './bnrWord';
 import { setFrame } from './setFrame';
 

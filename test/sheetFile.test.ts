@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readFile } from '../src/webview/lib/sheets/files';
-import { LIMITS, shown } from '../src/webview/lib/sheets/grid';
-import { csvFiles } from '../src/webview/lib/sheets/workbook';
-import { readXlsx, writeXlsx, type OutSheet } from '../src/webview/lib/sheets/xlsx';
-import { unzip, zip } from '../src/webview/lib/sheets/zip';
+import { readFile } from '../src/core/sheets/files';
+import { LIMITS, shown } from '../src/core/sheets/grid';
+import { csvFiles } from '../src/core/sheets/workbook';
+import { readXlsx, writeXlsx, type OutSheet } from '../src/core/sheets/xlsx';
+import { unzip, zip } from '../src/core/sheets/zip';
 import { sheetBytes, utf8 } from './sheetFixture';
 
 /* The files themselves (#184): what comes from outside is not trusted, and what goes out is safe to open. */

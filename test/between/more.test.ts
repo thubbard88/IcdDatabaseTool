@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { keptDesign } from '../../src/storage/records';
+import { keptDesign } from '../../src/core/stored/records';
 import { busesFor, firstBus, moreBuses } from '../../src/webview/lib/between/choices';
-import { betweenEdit, packingFor, planBetween, type Between } from '../../src/webview/lib/between/plan';
-import { editRecords } from '../../src/webview/lib/editRecords';
-import { runChecks } from '../../src/webview/lib/checks';
+import { betweenEdit, packingFor, planBetween, type Between } from '../../src/core/between/plan';
+import { editRecords } from '../../src/core/editRecords';
+import { runChecks } from '../../src/core/checks';
 import { restoreDrafts } from '../../src/webview/lib/guided';
-import type { InstanceDesign } from '../../src/webview/lib/instances/types';
-import { carrierBuses } from '../../src/webview/lib/routing';
-import type { Project } from '../../src/webview/model/types';
+import type { InstanceDesign } from '../../src/core/instances/types';
+import { carrierBuses } from '../../src/core/routing';
+import type { Project } from '../../src/core/model/types';
 import { assertStorable } from '../../src/storage/checked';
 import { RA, trial, type Trial } from './fixture';
 

@@ -1,4 +1,4 @@
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 
 /** What the check of tsconfig.door.json has to refuse. If it ever lets one through, that line is an error itself. */
 

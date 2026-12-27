@@ -7,9 +7,9 @@ import { ADD_MESSAGE, messageGuide } from '../src/webview/lib/addMessageSession'
 import { currentDraft, endDraft } from '../src/webview/lib/addSignalSession';
 import { keptText, restoreDrafts } from '../src/webview/lib/guided';
 import { navigate, parseHash } from '../src/webview/lib/router';
-import { realizationsOf } from '../src/webview/lib/routing';
+import { realizationsOf } from '../src/core/routing';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { hardware } from './addSignalFixture';
 
 /* Issue #137 through the whole app: from Messages, a bus and Routing, with what is missing defined on the way. */

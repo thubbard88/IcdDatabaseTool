@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ToHost, ToWebview } from '../src/storage/messages';
-import { emptyProject } from '../src/webview/model/empty';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import { pendingOf } from '../src/webview/lib/shared';
-import type { Project } from '../src/webview/model/types';
+import { pendingOf } from '../src/core/shared';
+import type { Project } from '../src/core/model/types';
 
 let posted: ToHost[];
 let now: { project: Project; dirty: boolean; edits: number; update: (change: (p: Project) => Project) => void };

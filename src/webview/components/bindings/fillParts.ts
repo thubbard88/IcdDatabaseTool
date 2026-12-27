@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import type { Column } from '../../lib/bindings/columns';
-import { conversionText, type Made } from '../../lib/bindings/fill';
+import type { Column } from '../../../core/bindings/columns';
+import { conversionText, type Made } from '../../../core/bindings/fill';
 
 /** What the parts of Fill many share. */
 

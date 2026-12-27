@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { bindingEffect } from '../lib/bindings/follow';
-import { frameAddress, frameName, frameWord } from '../lib/frames';
-import { remove, removalOf } from '../lib/removeRealization';
-import { busByName, list, plural, signalById } from '../lib/routing';
+import { bindingEffect } from '../../core/bindings/follow';
+import { frameAddress, frameName, frameWord } from '../../core/frames';
+import { remove, removalOf } from '../../core/removeRealization';
+import { busByName, list, plural, signalById } from '../../core/routing';
 import { useProject } from '../model/store';
-import { calledWithSource } from '../lib/sources';
+import { calledWithSource } from '../../core/sources';
 import { useEdit } from './instances/SharedGate';
 import { Editing } from './readOnly/Editing';
 

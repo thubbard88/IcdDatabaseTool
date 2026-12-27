@@ -1,21 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { candidateOf, release } from '../src/webview/lib/baselines';
-import { commitChanges, pendingChanges } from '../src/webview/lib/changes';
-import { changeId } from '../src/webview/lib/diff';
-import { cryptoRandom, NUMBERS, numbers } from '../src/webview/lib/newNumbers';
-import { NONE, SHEETS } from '../src/webview/lib/sheets/columns';
-import { readFile } from '../src/webview/lib/sheets/files';
+import { candidateOf, release } from '../src/core/baselines';
+import { commitChanges, pendingChanges } from '../src/core/changes';
+import { changeId } from '../src/core/diff';
+import { cryptoRandom, NUMBERS, numbers } from '../src/core/newNumbers';
+import { NONE, SHEETS } from '../src/core/sheets/columns';
+import { readFile } from '../src/core/sheets/files';
 import { newImport, withFiles, withUses } from '../src/webview/lib/sheets/draft';
-import { infoOf, missingColumns, openColumns, openUnits, propose, readAs, sourcesOf, unread, withColumn } from '../src/webview/lib/sheets/mapping';
-import { rowsOf } from '../src/webview/lib/sheets/rows';
-import { csvFiles, sheetsOf, template, xlsxFile } from '../src/webview/lib/sheets/workbook';
-import { NOT_SUBSCRIBED, withoutUnavailable } from '../src/webview/lib/subscribeGuard';
-import { emptyProject } from '../src/webview/model/empty';
+import { infoOf, missingColumns, openColumns, openUnits, propose, readAs, sourcesOf, unread, withColumn } from '../src/core/sheets/mapping';
+import { rowsOf } from '../src/core/sheets/rows';
+import { csvFiles, sheetsOf, template, xlsxFile } from '../src/core/sheets/workbook';
+import { NOT_SUBSCRIBED, withoutUnavailable } from '../src/core/subscribeGuard';
+import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
-import { designOf } from '../src/storage/migrate';
-import { stored } from '../src/storage/names';
-import type { Project } from '../src/webview/model/types';
-import { storeProblems } from '../src/storage/storable';
+import { designOf } from '../src/core/stored/migrate';
+import { stored } from '../src/core/stored/names';
+import type { Project } from '../src/core/model/types';
+import { storeProblems } from '../src/core/stored/storable';
 import { csvOf, legacyUses, plan, planCsv, sheetBytes, utf8 } from './sheetFixture';
 
 /* What an import makes of a project (#184): the way out and back, and every rule by which a row is taken or not. */

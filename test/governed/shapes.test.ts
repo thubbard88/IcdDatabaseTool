@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Project } from '../../src/model/types';
+import type { Project } from '../../src/core/model/types';
 import { TABLES } from '../../src/storage/postgresTables';
-import { instanceShapeProblems, shapeOf, type Shape } from '../../src/storage/validate';
-import { withDiscreteName } from '../../src/webview/lib/discreteVariables';
+import { instanceShapeProblems, shapeOf, type Shape } from '../../src/core/stored/validate';
+import { withDiscreteName } from '../../src/core/discreteVariables';
 import { withIntegration } from '../integrationFixture';
 import { hasReal } from '../postgresServer';
 import { releasable } from '../releaseFixture';
@@ -27,7 +27,7 @@ describe.skipIf(!hasReal)('what the server takes', () => {
   let project: Record<string, unknown>;
   beforeAll(async () => {
     s = await setting();
-    const { kept } = await import('../../src/storage/records');
+    const { kept } = await import('../../src/core/stored/records');
     project = JSON.parse(JSON.stringify(kept(withDiscreteName(withIntegration(releasable()), 'FCC-A', 'ICD-DSC-0001', { variable: 'dout.healthy', simulation: 'Sim/Healthy' }) as Project)));
   }, 60_000);
   afterAll(() => s?.stop());

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import type { Target } from '../lib/router';
+import type { Target } from '../../core/places';
 
 /** How long after a link the panel may still be on its way to the front. */
 const SOON = 1000;

@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { DeliveriesPanel } from '../src/webview/components/review/DeliveriesPanel';
-import { runChecks } from '../src/webview/lib/checks';
-import { countText, limitedOf, requiredDeliveries, unevenOf, unlimitedText } from '../src/webview/lib/deliveries';
+import { runChecks } from '../src/core/checks';
+import { countText, limitedOf, requiredDeliveries, unevenOf, unlimitedText } from '../src/core/deliveries';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project, Realization } from '../src/webview/model/types';
+import type { Project, Realization } from '../src/core/model/types';
 import { A, analogProject, editChannel, editSignal } from './analogFixture';
 import { largeProject } from './largeProject';
 import { fixture, overloaded, prioritised, REF, withSignal } from './timingFixture';

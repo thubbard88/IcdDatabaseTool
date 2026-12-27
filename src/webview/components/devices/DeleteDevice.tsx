@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ScreenId } from '../../lib/checks';
-import { reviewDelete, type Line } from '../../lib/deleteLru';
-import { removeDevice } from '../../lib/instances/installations';
+import type { ScreenId } from '../../../core/places';
+import { reviewDelete, type Line } from '../../../core/deleteLru';
+import { removeDevice } from '../../../core/instances/installations';
 import type { InstanceView } from '../../lib/instances/view';
 import { Go } from '../../lib/router';
-import { plural } from '../../lib/routing';
+import { plural } from '../../../core/routing';
 import { useOutcome } from '../../model/analysis';
-import type { Device } from '../../model/types';
+import type { Device } from '../../../core/model/types';
 import { Findings } from '../instances/Findings';
 import { Problems } from '../instances/Revisions';
 import '../guided/guided.css';

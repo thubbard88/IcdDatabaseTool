@@ -1,9 +1,9 @@
-import { calledInIds, tag } from '../../../storage/requirementCodes';
+import { calledInIds, tag } from '../../../core/stored/requirementCodes';
 import type { ReactNode } from 'react';
-import { IDENTITY_FIELDS, POWER_FIELDS, setDevicePower, setDeviceSubsystem, setDeviceText, setDeviceTitle, type DeviceText } from '../../lib/deviceEdit';
-import { typeOf } from '../../lib/ports';
+import { IDENTITY_FIELDS, POWER_FIELDS, setDevicePower, setDeviceSubsystem, setDeviceText, setDeviceTitle, type DeviceText } from '../../../core/deviceEdit';
+import { typeOf } from '../../../core/ports';
 import { useProject } from '../../model/store';
-import type { Device } from '../../model/types';
+import type { Device } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { Editing } from '../readOnly/Editing';
 

@@ -1,10 +1,10 @@
-import type { ScreenId } from './checks';
-import type { Project, Signal } from '../model/types';
-import { plural } from './routing';
+import type { ScreenId } from '../../core/places';
+import type { Project, Signal } from '../../core/model/types';
+import { plural } from '../../core/routing';
 import { GROUPS } from './screens';
-import { signalTrace, onWords } from './signalCatalogue';
-import { ownUnit } from './softwareUnit';
-import { outcomeText, outcomeTone } from './timing';
+import { signalTrace, onWords } from '../../core/signalCatalogue';
+import { ownUnit } from '../../core/softwareUnit';
+import { outcomeText, outcomeTone } from '../../core/timing';
 
 /** What each layer of the workbench means. The words are the project's own definitions, kept in one place. */
 

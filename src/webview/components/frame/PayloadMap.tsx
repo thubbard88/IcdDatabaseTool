@@ -1,8 +1,9 @@
 import { Fragment, useRef, useState, type KeyboardEvent } from 'react';
-import { columnNumbers, layoutRows, position, rowBits, type Segment } from '../../lib/layout';
-import { fieldKey, isPlaced, type FrameItem, type Placed } from '../../lib/frameSelection';
+import { columnNumbers, layoutRows, position, rowBits, type Segment } from '../../../core/layout';
+import { fieldKey, isPlaced, type Placed } from '../../lib/frameSelection';
+import type { FrameItem } from '../../../core/fieldDetails';
 import { shade } from '../../lib/shade';
-import type { Layout } from '../../model/types';
+import type { Layout } from '../../../core/model/types';
 
 /**
  * The payload drawn row by row. A field that crosses a row is several segments

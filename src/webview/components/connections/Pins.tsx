@@ -2,14 +2,14 @@ import { useState, type ChangeEvent, type CSSProperties } from 'react';
 import { Chip, ChipGroup, Columns, KeyValue, Panel, PickOne } from '../ui';
 import {
   clearPin, contactIds, duplicateNames, EMPTY_PIN, idRange, importPinsCsv, interfacesOn, lostPins, MAX_CSV_BYTES, place, setPinField, shapeLabel, totalContacts,
-} from '../../lib/connectorFace';
-import { connectorLibrary, EMPTY_TYPE_FORM, FAMILIES, FAMILY_GROUP, findType, validateType, type TypeForm } from '../../lib/connectorTypes';
-import { portsWithoutPins } from '../../lib/pins';
-import { busByName } from '../../lib/routing';
+} from '../../../core/connectorFace';
+import { connectorLibrary, EMPTY_TYPE_FORM, FAMILIES, FAMILY_GROUP, findType, validateType, type TypeForm } from '../../../core/connectorTypes';
+import { portsWithoutPins } from '../../../core/pins';
+import { busByName } from '../../../core/routing';
 import { shade } from '../../lib/shade';
 import { showRecord } from '../../lib/router';
 import { useProject } from '../../model/store';
-import type { Connector, ConnectorType, PinDef, Project } from '../../model/types';
+import type { Connector, ConnectorType, PinDef, Project } from '../../../core/model/types';
 import { differs, useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
 

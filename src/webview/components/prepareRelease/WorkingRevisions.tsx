@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { releaseAll } from '../../lib/instances/revisions';
+import { releaseAll } from '../../../core/instances/revisions';
 import { workingRevisions } from '../../lib/prepareRelease';
 import { releaseGuide } from '../../lib/prepareReleaseSession';
-import { list, plural } from '../../lib/routing';
+import { list, plural } from '../../../core/routing';
 import { useReleaseRevisions } from '../../model/instances';
 import { useProject } from '../../model/store';
-import type { Project } from '../../model/types';
+import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import type { useYourName } from '../YourName';
 import { UntilChecked } from '../UntilChecked';

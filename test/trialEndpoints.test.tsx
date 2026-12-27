@@ -1,23 +1,23 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { named } from '../src/storage/names';
+import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
 import { FillMany } from '../src/webview/components/bindings/FillMany';
-import { columnOfTarget } from '../src/webview/lib/bindings/columns';
-import { endpointCountAt } from '../src/webview/lib/bindings/counts';
-import { addBinding, addConfiguration, addTarget, changeConfiguration, OBSERVED } from '../src/webview/lib/bindings/edit';
-import { writeNames } from '../src/webview/lib/bindings/entry';
-import { leadOf } from '../src/webview/lib/bindings/findings';
-import { BUILT_IN_TARGETS } from '../src/webview/lib/bindings/data';
-import { discreteRows } from '../src/webview/lib/bindings/discretes';
-import { discretesLeft, filled, fillResult, type NameSource } from '../src/webview/lib/bindings/fillMany';
-import { resolvedFor } from '../src/webview/lib/bindings/resolved';
-import { convert } from '../src/webview/lib/bindings/resolve/convert';
-import { pathRows } from '../src/webview/lib/bindings/rows';
-import { discreteVariables } from '../src/webview/lib/discreteVariables';
+import { columnOfTarget } from '../src/core/bindings/columns';
+import { endpointCountAt } from '../src/core/bindings/counts';
+import { addBinding, addConfiguration, addTarget, changeConfiguration, OBSERVED } from '../src/core/bindings/edit';
+import { writeNames } from '../src/core/bindings/entry';
+import { leadOf } from '../src/core/bindings/findings';
+import { BUILT_IN_TARGETS } from '../src/core/bindings/data';
+import { discreteRows } from '../src/core/bindings/discretes';
+import { discretesLeft, filled, fillResult, type NameSource } from '../src/core/bindings/fillMany';
+import { resolvedFor } from '../src/core/bindings/resolved';
+import { convert } from '../src/core/bindings/resolve/convert';
+import { pathRows } from '../src/core/bindings/rows';
+import { discreteVariables } from '../src/core/discreteVariables';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { fromFiles, toFiles } from './present';
 
 /* Issue #381, B1 to B7: what a trial of the software endpoints found. */

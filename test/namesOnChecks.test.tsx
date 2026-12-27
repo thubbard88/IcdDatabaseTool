@@ -2,16 +2,16 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { validate } from '../src/cli/assess';
 import { Shell } from '../src/webview/App';
-import { runChecks } from '../src/webview/lib/checks';
-import { reportCsv, sortFindings } from '../src/webview/lib/dispositions';
+import { runChecks } from '../src/core/checks';
+import { reportCsv, sortFindings } from '../src/core/dispositions';
 import { newlyOpen } from '../src/webview/lib/guided/review';
 import { navigate } from '../src/webview/lib/router';
-import { setBusSetting } from '../src/webview/lib/busEdit';
-import { realizationText } from '../src/webview/lib/sources';
+import { setBusSetting } from '../src/core/busEdit';
+import { realizationText } from '../src/core/sources';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { oneDiffers, onOneBus } from './codec/sources';
 
 /* Issue #252: a row, a link and the second row of tabs say the message and the bus. The ID stands small beside it. */

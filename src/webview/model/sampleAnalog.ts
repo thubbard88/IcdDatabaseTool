@@ -1,4 +1,4 @@
-import type { AnalogChannel, Basis, Bus, Device, DriftTerm, ErrorTerm, Message, Realization, Role, Signal, StatedSpan } from './types';
+import type { AnalogChannel, Basis, Bus, Device, DriftTerm, ErrorTerm, Message, Realization, Role, Signal, StatedSpan } from '../../core/model/types';
 
 /**
  * Two analog links for the example project: a position transducer into a

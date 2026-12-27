@@ -1,18 +1,18 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { pinCsv } from '../src/webview/lib/baselines';
-import { contactIds, importPinsCsv } from '../src/webview/lib/connectorFace';
-import { BUILT_IN_TYPES } from '../src/webview/lib/connectorTypes';
-import { runChecks } from '../src/webview/lib/checks';
-import { reportCsv as checksCsv, sortFindings } from '../src/webview/lib/dispositions';
-import { reportCsv } from '../src/webview/lib/report/reportCsv';
-import { buildReport } from '../src/webview/lib/report/reportModel';
-import { projectRequirements, requirementsCsv } from '../src/webview/lib/requirements';
-import { applyCsv, mappingsToCsv } from '../src/webview/lib/softwareCsv';
-import { deviceMessages } from '../src/webview/lib/coverage';
-import type { SoftwareMapping } from '../src/webview/model/types';
+import { pinCsv } from '../src/core/baselines';
+import { contactIds, importPinsCsv } from '../src/core/connectorFace';
+import { BUILT_IN_TYPES } from '../src/core/connectorTypes';
+import { runChecks } from '../src/core/checks';
+import { reportCsv as checksCsv, sortFindings } from '../src/core/dispositions';
+import { reportCsv } from '../src/core/report/reportCsv';
+import { buildReport } from '../src/core/report/reportModel';
+import { projectRequirements, requirementsCsv } from '../src/core/requirements';
+import { applyCsv, mappingsToCsv } from '../src/core/softwareCsv';
+import { deviceMessages } from '../src/core/coverage';
+import type { SoftwareMapping } from '../src/core/model/types';
 import { sampleProject } from '../src/webview/model/sample';
-import type { Project } from '../src/webview/model/types';
+import type { Project } from '../src/core/model/types';
 import { readCsv } from './pdfReader';
 import { issueInput } from './reportFixture';
 

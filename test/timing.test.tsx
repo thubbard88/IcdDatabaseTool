@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ProjectProvider } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
-import { busCycleMs, timingPaths } from '../src/webview/lib/timing';
-import { whatIfFaster, withFrameRate } from '../src/webview/lib/timingWhatIf';
+import { busCycleMs, timingPaths } from '../src/core/timing';
+import { whatIfFaster, withFrameRate } from '../src/core/timingWhatIf';
 import { Timing } from '../src/webview/screens/Timing';
 
 const setup = (param?: string) => render(<ProjectProvider><Timing param={param} /></ProjectProvider>);

@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { barRoom, barsApart } from '../src/webview/lib/barRows';
-import { designOfStored, keptToShow } from '../src/storage/records';
-import { flowLines, flowsOf } from '../src/webview/lib/flows';
-import type { InstanceDesign } from '../src/webview/lib/instances/types';
+import { designOfStored, keptToShow } from '../src/core/stored/records';
+import { flowLines, flowsOf } from '../src/core/flows';
+import type { InstanceDesign } from '../src/core/instances/types';
 import { FRAME_HEAD, FRAME_PAD, sideBySide } from '../src/webview/lib/redundancyFrames';
-import { BAR_H, CARD_H, CARD_W, CROSS_GAP, LINE_STEP, lineD, topology } from '../src/webview/lib/topology';
+import { BAR_H, CARD_H, CARD_W, CROSS_GAP, LINE_STEP, lineD, topology } from '../src/core/topology';
 import { sampleProject } from '../src/webview/model/sample';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
-import type { Bus, Project } from '../src/webview/model/types';
+import type { Bus, Project } from '../src/core/model/types';
 
 /** The redundant LRUs with 12 buses, all drawn on one line, and every LRU on three of them. */
 export function twelveBuses(): Project {

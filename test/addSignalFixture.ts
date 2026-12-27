@@ -1,12 +1,12 @@
 import type { Draft } from '../src/webview/lib/addSignalFrames';
 import { withProposals } from '../src/webview/lib/addSignalFrames';
 import { newDraft } from '../src/webview/lib/addSignalReview';
-import { addBus } from '../src/webview/lib/busEdit';
-import { installType, saveType, wirePort } from '../src/webview/lib/interfaces';
+import { addBus } from '../src/core/busEdit';
+import { installType, saveType, wirePort } from '../src/core/interfaces';
 import { portOf } from '../src/webview/lib/addSignalSetup';
-import { setDeviceSampling } from '../src/webview/lib/sampling';
+import { setDeviceSampling } from '../src/core/sampling';
 import { sampleProject } from '../src/webview/model/sample';
-import type { DeviceType, PortType, Project } from '../src/webview/model/types';
+import type { DeviceType, PortType, Project } from '../src/core/model/types';
 
 /**
  * The acceptance case of issue #27: ADC-1 sends Probe Heater Current to FCC-A

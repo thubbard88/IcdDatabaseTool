@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import type { Column } from '../../lib/bindings/columns';
-import { isBuiltIn } from '../../lib/bindings/data';
+import type { Column } from '../../../core/bindings/columns';
+import { isBuiltIn } from '../../../core/bindings/data';
 import { useProject } from '../../model/store';
 import { Go } from '../../lib/router';
 import { leaving } from '../../lib/openEdits';
