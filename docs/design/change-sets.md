@@ -307,7 +307,34 @@ Measured with 10,000 signals on one computer: the message for what somebody else
 - **References** are still looked for in the whole design. Only what that made for each record on the way is gone, which was the most garbage of a save.
 - **Left alone:** the check whether a folder is settled, once after opening; IDs and sums, which were not made smaller.
 
-Measured on one computer with other work on it, large project: one save page to page from 0.50 to 0.26 s. Four writers on a folder, 95 % within 3.1 to 5.4 s before and 2.6 to 3.0 s after (budget 3 s). In the embedded PostgreSQL one save from 0.29 to 0.17 s, on top of another one from 0.46 to 0.31 s, and the lock is held for 0.15 s in place of 0.24 s. Four writers on a real server are not measured; CI does that. The memory of one host did not change, 1.1 to 1.2 GB: what fills it is the reading of a whole project from one form into another at each save, and the hash of all texts.
+Measured on one computer with other work on it, large project: one save page to page from 0.50 to 0.26 s. Four writers on a folder, 95 % within 3.1 to 5.4 s before and 2.6 to 3.0 s after (budget 3 s). In the embedded PostgreSQL one save from 0.29 to 0.17 s, on top of another one from 0.46 to 0.31 s, and the lock is held for 0.15 s in place of 0.24 s. Four writers on a real server were measured by CI later: see [Four at once, and a slow network](#four-at-once-and-a-slow-network). The memory of one host did not change, 1.1 to 1.2 GB: what fills it is the reading of a whole project from one form into another at each save, and the hash of all texts.
+
+### Four at once, and a slow network
+
+**Why 95 % took about three times the median.** On GitHub the slowest save of each of the five rounds took 12.0, 5.7, 6.1, 6.1 and 6.3 s with a folder, and 8.3, 3.2, 2.8, 2.6 and 3.0 s with PostgreSQL. So it was the first save after opening. The first program had the lock and at the same time went on holding the history against the design, which is work for a quiet moment. The other three waited for that too. Now this work, and the checksums that are made ahead, stand still while a save of the same window is under way (`inQuiet` in `openProject.ts`).
+
+**It is not the order.** Whoever waits tries again every 25 ms, and no list says who is next. In 120 saves with four programs, somebody who asked later went first in 1 to 6 of 20 saves, and passed one or two others. The last of four waits for three others in any order. The folder stood free for about 10 ms between two saves, and a save has it for 320 to 550 ms, so shorter waits gain next to nothing. Garbage collection took under 60 ms of a save. A fair order needs a new protocol that older versions do not know, so it was not built.
+
+Measured on an Apple M4 Pro, large project, three runs of 20 saves each, median of the runs, and two on the slow cores. "As on Linux" is the same computer with the way that is used there: three threads, and all folders are listed.
+
+| Four programs, folder | Median before | 95 % before | Median now | 95 % now |
+|---|---|---|---|---|
+| On a Mac | 1.2 s | 2.7 s | 1.2 s | 1.75 s |
+| As on Linux | 1.7 s | 3.2 s | 1.7 s | 2.5 s |
+| As on Linux, on the four slow cores | 11.4 s | 22.8 s | 10.4 s | 17.2 s |
+
+What is left is the queue: the last of four waits for three saves, and most of each is the look at 81,112 files, which has to be done with the lock. The first save after opening also takes 0.5 s more, before the lock, to ask whether the folder is settled. On the slow cores that is several seconds, so the first round stays the slowest there. GitHub's computers are between the two, and were not measured with this. By these figures 95 % will come to about 7 to 8 s on the slower ones, and the budget of 6 s is not certain.
+
+**Round trips to a database.** A save of one edit needs 13 of them, and 14 on top of somebody else's. With the lock held it is 6 and 7: the first look at the stamps, the rows of others, the signal, the mark, the project, the stamps again, and `commit`. Before, it was 8 and 9, as each save asked twice more whether the table of integration data is there. The form of the tables says that already. Measured with the embedded engine and a connection that waits:
+
+| Round trip | One save, before | Now | On top of another, before | Now | Lock held on top of another, before | Now |
+|---|---|---|---|---|---|---|
+| 0 ms | 0.16 s | 0.16 s | 0.29 s | 0.29 s | 0.14 s | 0.14 s |
+| 20 ms | 0.58 s | 0.51 s | 0.72 s | 0.66 s | 0.40 s | 0.33 s |
+| 50 ms | 1.10 s | 0.99 s | 1.31 s | 1.18 s | 0.73 s | 0.61 s |
+| 100 ms | 1.91 s | 1.70 s | 2.21 s | 1.98 s | 1.23 s | 1.01 s |
+
+The last of four then waits for about 1.7 s at 20 ms, 3.0 s at 50 ms and 5.0 s at 100 ms. This is worked out from the table and not measured. So 4 s cannot be held at 100 ms. Fewer round trips would need several statements sent without waiting for the answers. The driver can do that since a short time, but it changes what happens on an error or a timeout, so it was left out. A governed project needs more round trips, which were not counted.
 
 ### Proving that no edit is lost
 

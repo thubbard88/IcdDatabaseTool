@@ -71,6 +71,18 @@ export interface Session {
   aside?: Promise<string>;
 }
 
+/**
+ * For work that nobody waits for, done in parts: goes on in a moment, and not while a save is under way. That one can have the
+ * lock on the project, and then everybody else who saves would wait for this work too.
+ */
+export function inQuiet(s: Pick<Session, 'saving' | 'storingAlone'>, goOn: () => void): void {
+  setTimeout(() => {
+    const save = s.saving ?? s.storingAlone;
+    if (save) void save.then(() => inQuiet(s, goOn));
+    else goOn();
+  });
+}
+
 /** The project that a page hands over, or why what it sent cannot be used. */
 export function handedOver(k: Known, { base, project, set: text }: { base: string } & Partial<HandedOver>): { project: Project } | { misfit: string } {
   if (project) return { project: received(project) };

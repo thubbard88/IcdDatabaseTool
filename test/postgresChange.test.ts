@@ -286,6 +286,24 @@ describe.each(servers)('a change on %s', (engine, begin) => {
     expect(seenAt).toContain('insert');
   }, 120_000);
 
+  it('goes to the server and back only a few times while the project is locked, as each takes long over a slow network', async () => {
+    const name = fresh();
+    const asked: string[] = [];
+    const base = await raw(name).save(start(), EMPTY);
+    const r = raw(name, (c) => ({ close: c.close, get lost() { return c.lost; }, query: (sql, values) => { asked.push(sql); return c.query(sql, values); } }));
+    await r.load();
+    const locked = async (text: string, from: string) => {
+      asked.length = 0;
+      const { stored: now } = await r.change(({ project }) => said(project, 0, text), { base: from, known: start() });
+      return { revision: now.revision, sql: asked.slice(asked.findIndex((x) => x.includes('for update'))).map((x) => /^(with p|select '|update \S+|\w+)/.exec(x)![0]) };
+    };
+    const write = [`update ${SCHEMA}.signals`, `update ${SCHEMA}.projects`, 'with p', 'commit'];
+    const alone = await locked('one', base);
+    expect(alone.sql).toEqual(['select', 'with p', ...write]);
+    await raw(name).change(({ project }) => said(project, 1, 'theirs'), { base: alone.revision, known: start() });
+    expect((await locked('two', alone.revision)).sql).toEqual(['select', 'with p', "select '", ...write]);
+  }, 60_000);
+
   it('makes the table of endpoints with the first of them, in the same transaction', async () => {
     const own = await begin();
     try {

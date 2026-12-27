@@ -11,7 +11,7 @@ import type { Project } from '../core/model/types';
 import { Desk, type Pictured, type Ui } from './desk';
 import { cleaned, dealtWith, drafted, firstPlace, goingBack, heardLater, leftOf, movedOn, pageClosed, pageStarted, pendingOf, putBack, takenUp, toKeep, waiting, type Draft } from './heldEdits';
 import { placeIn } from './lastPlace';
-import { alsoKnown, handedOver, isShown, NOTHING_KNOWN, samePage, wentTo, type Session } from './openProject';
+import { alsoKnown, handedOver, inQuiet, isShown, NOTHING_KNOWN, samePage, wentTo, type Session } from './openProject';
 import { askAboutLeft, sameContent } from './leftEdits';
 import { Saving } from './saving';
 import { Storing, type Names } from './storing';
@@ -186,7 +186,7 @@ export class SessionHost {
   private present(s: Session, stored: Stored | undefined) {
     // Not while the page is being filled.
     const shown = stored?.project;
-    if (shown) setTimeout(() => { if (this.active === s) sumsAhead(toSend(shown), (goOn) => void setTimeout(goOn)); }, QUIET_MS);
+    if (shown) setTimeout(() => { if (this.active === s) sumsAhead(toSend(shown), (goOn) => inQuiet(s, goOn)); }, QUIET_MS);
     const back = this.edits.now.restoring;
     this.edits.become(takenUp);
     const base = back?.session.known.versions.get(back.base);

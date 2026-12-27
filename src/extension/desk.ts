@@ -5,7 +5,7 @@ import type { Project } from '../core/model/types';
 import { toSend } from '../core/stored/records';
 import type { ToWebview } from '../storage/messages';
 import { UnreachableError, unknownAccess, type Access, type Stored } from '../storage/repository';
-import { isShown, nowStored, refusedFor, rightsAfter, standingNow, troubleOf, type Session } from './openProject';
+import { inQuiet, isShown, nowStored, refusedFor, rightsAfter, standingNow, troubleOf, type Session } from './openProject';
 import type { SavingNotice } from './savingNotice';
 import type { Location } from '../storage/location';
 import type { UnsavedEdits } from './unsavedEdits';
@@ -121,7 +121,7 @@ export class Desk {
       if (stored && historyWaits(stored.project)) {
         stepHistory(stored.project);
         // Not for one that was closed, or read again since.
-        setTimeout(() => { if (this.active === s && s.doubted === stored) this.doubt(s, stored); });
+        inQuiet(s, () => { if (this.active === s && s.doubted === stored) this.doubt(s, stored); });
         return;
       }
       if (stored) doubt = checkedHistory(stored.project).map((x) => x.text).join(' ');
