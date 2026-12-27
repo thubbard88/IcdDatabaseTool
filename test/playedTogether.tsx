@@ -86,7 +86,7 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
   const watchers = new Map<Who, { look: () => void }>();
   /** Words that are stored, or were written and are to be stored. */
   const living = new Set<string>();
-  /** Every word that was ever stored, and who ever had one in a signal. */
+  /** Every word that was ever stored, and who ever had one in a signal, or put it there. */
   const ever = new Set<string>();
   const wrote = new Map<string, Set<string>>();
   const authorsOf = (x: object) => (JSON.stringify(x).match(WORD) ?? []).map((w) => w.slice(0, 3));
@@ -95,7 +95,7 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
     const [was, is] = [wordsOf(held), wordsOf(project)];
     for (const w of was) if (!is.has(w)) { if (!people[who].seen.has(w)) wrong(`${who} went over what was never on their screen: ${w}`); living.delete(w); }
     for (const w of is) { ever.add(w); if (!was.has(w)) living.add(w); }
-    for (const x of project.signals) wrote.set(x.id, new Set([...wrote.get(x.id) ?? [], ...authorsOf(x)]));
+    for (const x of project.signals) wrote.set(x.id, new Set([...wrote.get(x.id) ?? [], ...authorsOf(x), ...(held.signals.some((y) => y.id === x.id) ? [] : [who])]));
     held = structuredClone(project);
     const state = JSON.stringify(held);
     if (!states.includes(state)) states.push(state);
@@ -115,8 +115,9 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
       const project = make(stored());
       put(who, project);
       const made = { project, revision: revision() };
-      self.known = made.revision;
+      // Not known to it either, so the watch brings it, as with a database.
       if (how === 'lost') throw new UnreachableError('It is not known whether it was stored.');
+      self.known = made.revision;
       await gate('answering');
       return made;
     };
@@ -297,7 +298,7 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
   const design = kept(held);
   for (const s of design.signals) {
     const by = design.lastChanged?.[`signals/${s.id}`]?.by;
-    // Undo during a save takes a word back that is stored by then. So it counts who ever had one there.
+    // Undo during a save takes a word back that is stored by then, or brings a signal back. So it counts who ever did something there.
     const authors = wrote.get(s.id) ?? new Set();
     if (authorsOf(s).length && !authors.has(by ?? '')) wrong(`the change of ${s.id} by ${[...authors].join(' and ')} is marked as by ${by}`);
   }
