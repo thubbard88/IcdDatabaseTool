@@ -156,6 +156,8 @@ const COLLECTIONS: Record<string, Check> = {
     { description: str, maxPayloadBytes: num, overheadBits: num, bitsPerByte: num, address: obj({ kind: oneOf('number', 'text', 'none') }, { noun: str, max: num }) })),
   // Another scheme would give other IDs. Better not to open than to give out wrong ones.
   requirementIds: obj({ scheme: check({ is: 2 }, (v, path, out) => { if (v !== 2) fail(out, path, '2, the only way of making requirement IDs that this version knows', v); }) }, { from: key, codes: record(key) }),
+  // Whether the numbers make sense is a finding in Checks, so that a need that cannot be judged does not stop the project from opening.
+  sourceNeeds: list(obj({ id: key, signalId: key, receiver: key, nominal: num, minimum: num }, { separateBuses: bool, losses: list(oneOf('lru', 'bus', 'connection')), own: list(obj({ device: key, reason: str })) })),
   dispositions: list(disposition),
   targets: list(target),
   signalBindings: list(both(obj({ id: idOf('BND'), target: idOf('TGT'), device: idOf('DEV'), path: key }, {
@@ -199,9 +201,9 @@ const COLLECTIONS: Record<string, Check> = {
   changes: list(any), compare: list(any),
 };
 /** The parts of a project that make up the design itself. */
-export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'] as const;
+export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'sourceNeeds'] as const;
 /** Those a design has only when the project uses them. */
-const OPTIONAL_KEYS = ['samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'] as const;
+const OPTIONAL_KEYS = ['samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'sourceNeeds'] as const;
 const isOptional = (k: string) => (OPTIONAL_KEYS as readonly string[]).includes(k);
 const design = obj(Object.fromEntries(DESIGN_KEYS.filter((k) => !isOptional(k)).map((k) => [k, COLLECTIONS[k]])), Object.fromEntries(OPTIONAL_KEYS.map((k) => [k, COLLECTIONS[k]])));
 COLLECTIONS.committed = design;

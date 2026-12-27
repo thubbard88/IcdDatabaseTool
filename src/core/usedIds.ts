@@ -49,6 +49,7 @@ const referredIds = (d: Partial<Design>): string[] => [
   ...Object.keys(d.roles ?? {}),
   ...(d.mappings ?? []).map((m) => m.signalId ?? m.discreteId),
   ...(d.devices ?? []).map((x) => x.typeId),
+  ...(d.sourceNeeds ?? []).map((n) => n.signalId),
 ].filter((x): x is string => !!x);
 
 function changedIds({ path, before, after }: FieldChange): string[] {
@@ -76,7 +77,7 @@ export function usedIds(p: Project): Set<string> {
     ...Object.keys(p.removedIds ?? {}).filter((id) => !id.startsWith(CODE)),
     ...Object.values(p.oldNames?.devices ?? {}), ...Object.values(p.oldNames?.buses ?? {}),
     // A reference by ID to a device or a bus that is gone.
-    ...[...JSON.stringify([p.roles, p.devices, p.buses, p.realizations, p.mappings, p.connectors, p.discreteLinks, p.committed]).matchAll(/ICD-(?:DEV|BUS)-\d+/g)].map((m) => m[0]),
+    ...[...JSON.stringify([p.roles, p.devices, p.buses, p.realizations, p.mappings, p.connectors, p.discreteLinks, p.sourceNeeds, p.committed]).matchAll(/ICD-(?:DEV|BUS)-\d+/g)].map((m) => m[0]),
   ]);
 }
 

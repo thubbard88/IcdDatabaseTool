@@ -38,6 +38,8 @@ export async function everything(): Promise<Project> {
     // A flight software variable of a discrete.
     const link = next.discreteLinks[0];
     next.mappings.push({ device: next.devices.find((x) => x.id === link.from)!.id, signalId: '', type: '', requirement: '', discreteId: link.discretes[0].id, variable: 'gear_down' });
+    // How many independent sources a display needs.
+    next.sourceNeeds = [{ id: 'ICD-SRC-0001-0001', signalId: next.signals[0].id, receiver: pfd.id, nominal: 2, minimum: 1 }];
     return { design: next, problems: [], notes: [] };
   });
   const p = got.project;

@@ -57,6 +57,8 @@ export function reviewDelete(p: Project, d: InstanceDesign, id: string): DeleteR
     ...own.map((m) => { const on = d.realizations.filter((r) => r.messageId === m.id); return `The message ${label(m.id)}${on.length ? `, sent on ${list(on.map((r) => `${busName(r.bus)} (${r.id})`))}` : ', sent on no bus'}`; }),
     ...(reads.length ? [`What it receives: ${list(reads.map((s) => label(s.messageId)))}`] : []),
     ...(mapped.length ? [`${plural(mapped.length, 'software variable')}: ${variables(mapped)}`] : []),
+    ...(d.sourceNeeds ?? []).filter((n) => n.receiver === id).map((n) => `What it needs of independent sources of ${signal(n.signalId)}`),
+    ...(d.sourceNeeds ?? []).filter((n) => n.receiver !== id && n.own?.some((x) => x.device === id)).map((n) => `That it makes ${signal(n.signalId)} itself, as the need of ${deviceName(d, n.receiver)} says`),
     ...d.connectors.filter((c) => c.dev === id).map((c) => `Its connector ${c.ref}${Object.keys(c.pins).length ? ` with ${plural(Object.keys(c.pins).length, 'pin')}` : ''}`),
     ...d.definitions.filter((x) => !kept.has(x.id)).map((x) => `The definition of ${x.revisions[x.revisions.length - 1].name}, which nothing else sends`),
     'Its identity, power and sampling',

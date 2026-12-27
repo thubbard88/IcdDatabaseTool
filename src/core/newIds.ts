@@ -13,8 +13,8 @@ import { checksum } from './sha256';
 
 /** Not inside a longer ID, and not in a text that only looks like one. */
 const ID = /(?<!name:|[\w-])ICD-(DEV|BUS)-(\d{1,15})(?![\w-])/g;
-/** A subscription is numbered by its message and its device, so it moves with that. */
-const SUBSCRIPTION = /(?<![\w-])(ICD-SUB-[\w.]+?-)(\d{1,15})(?![\w-])/g;
+/** A subscription is numbered by its message and its device, and a need for sources by its signal and its device, so they move with that. */
+const SUBSCRIPTION = /(?<![\w-])(ICD-(?:SUB|SRC)-[\w.]+?-)(\d{1,15})(?![\w-])/g;
 const idsIn = (text: string) => new Set([...text.matchAll(ID)].map((m) => m[0]));
 
 const namesIn = (p: StoredProject) => new Map([...p.committed.devices, ...p.committed.buses, ...p.devices, ...p.buses].map((x) => [x.id, x.name?.toLowerCase()]));

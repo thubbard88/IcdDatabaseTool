@@ -7,6 +7,7 @@ import { explainIssue } from '../interfaces';
 import type { Bus, Frame, Project, Realization } from '../model/types';
 import { withBusTypes } from '../protocols';
 import { busByName, routingIssues, signalById, type RoutingIssue } from '../routing';
+import { sourceLoss, type NeedResult } from '../sourceLoss';
 import { realizationText } from '../sources';
 import { designOfStored, keptToShow } from '../stored/records';
 
@@ -39,6 +40,8 @@ export interface Analysis {
   readonly required: Deliveries;
   /** What does not go right in Routing, with what to do about it. */
   readonly routing: readonly RoutingIssue[];
+  /** Whether each LRU has the independent sources that it needs, one for each need of the design, in its order. */
+  readonly sources: readonly NeedResult[];
   /** Findings about definitions, descriptions and installed LRUs. None in a project from before these. */
   readonly instances: readonly ShownFinding[];
   /** The definitions, descriptions and installed LRUs themselves. Undefined in a project from before these. */
@@ -76,6 +79,7 @@ export function analyse(p: Project, deliveries?: Deliveries): Analysis {
     get sent() { return get('sent', () => sentOf(p, this.frames)); },
     get required() { return get('required', () => deliveries ?? requiredDeliveries(p)); },
     get routing() { return get('routing', () => routingIssues(p).map((i) => explainIssue(p, i))); },
+    get sources() { return get('sources', () => sourceLoss(p, p.sourceNeeds ?? [])); },
     // Without records it is a copy to calculate with, or as from before there were any.
     get instances() { return get('instances', () => (this.design ? shownFindings(p, this.design) : [])); },
     get design() { return get('design', () => (p.records && usesInstances(p.records) ? designOfStored(keptToShow(p)) : undefined)); },
