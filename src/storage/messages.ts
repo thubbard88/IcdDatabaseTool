@@ -87,17 +87,18 @@ export type ToWebview =
    * where it is kept, as text to show, whichever backend keeps it. `place`, the page that
    * was open last, comes with `load`, and once more when it is another one after a check. `unchecked`: it is how the folder was when it was last
    * open here, shown until the folder has been read. Then `checked` follows, or what is stored now as `external`.
+   * `restoring`: `restore` follows, and nothing is shown before that, as an edit made in between would be lost with it.
    * `readOnly`: the project cannot be edited, and why. Without it, it can. `governed`: it is a governed project, and how it stands.
    */
-  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true; place?: PageAddress; readOnly?: string; governed?: Governed } & Kept)
+  | ({ type: 'project'; reason: 'load' | 'external'; session: number; revision: string; project?: Sent; folder?: string; user?: string; unchecked?: true; place?: PageAddress; restoring?: true; readOnly?: string; governed?: Governed } & Kept)
   /** Whether the open project can be edited, or how it is governed, has changed. Both as in `project`. */
   | { type: 'access'; session: number; readOnly?: string; governed?: Governed }
   /** What was shown `unchecked` is what is stored. */
   | { type: 'checked'; session: number }
   /** Put back unsaved edits, made on the project just loaded. */
   | { type: 'restore'; session: number; project: Sent }
-  /** Stored, with the marks of who changed what that the host put on it. `stored` is what is stored when the server of a governed project made something else of it. `over`: revisions by others that it went on from, which can have reached the page during the save and are older than this. */
-  | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged']; stored?: Sent; over?: string[] }
+  /** Stored, with the marks of who changed what that the host put on it. `stored` is what is stored when the server of a governed project made something else of it. `over`: revisions by others that it went on from, which can have reached the page during the save and are older than this. `alone`: the page did not ask, and this is what was stored, and the revision it was made on: a person chose Save when another project was to be opened. */
+  | { type: 'saved'; session: number; version: number; revision: string; lastChanged?: Project['lastChanged']; stored?: Sent; over?: string[]; alone?: { base: string; project: Sent } }
   /**
    * The project that had no place was stored in `folder` as it was at `version`, and has its place there from now on. It is
    * the same opening, so what was edited since, the undo steps and what is being added stay.

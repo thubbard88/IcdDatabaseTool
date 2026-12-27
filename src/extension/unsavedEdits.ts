@@ -11,6 +11,8 @@ export interface EditKeeper {
   /** False when another window took them first, or they are not wanted any more once it comes to that: `still`. */
   adopt(f: Found, still?: () => boolean): Promise<boolean>;
   drop(f: Found): Promise<void>;
+  /** Keeps edits that this window has not on screen, to be found when their project is opened. In the place of `before`, what this gave for earlier ones of them. */
+  leave?(u: Unsaved, before?: Promise<string>): Promise<string>;
 }
 
 /** The one place that holds the unsaved edits of the host. What can become of them is in heldEdits.ts. Whatever changes them goes to disk as well. */

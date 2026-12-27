@@ -26,8 +26,8 @@ export async function askAboutLeft(keeper: EditKeeper, ui: Ui, s: Session, store
         continue;
       }
       const { edits } = f;
-      // They were saved, and the window ended before that was noted.
-      if (stored && sameContent(stored.project, edits.project)) {
+      // They were saved, and the window ended before that was noted. Or what was being saved had been taken back.
+      if ([stored?.project, edits.stored].some((p) => p && sameContent(p, edits.project))) {
         await keeper.drop(f);
         continue;
       }

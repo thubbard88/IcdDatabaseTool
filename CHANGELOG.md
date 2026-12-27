@@ -3,6 +3,10 @@
 ## Not released yet
 
 - **An edit made while another project is being opened is not lost.** When it was asked whether to restore edits that a closed window had left in the other project, an edit made meanwhile went without a word. It is asked about now (#389).
+- **The last edit before another project is shown is kept.** An edit made in that very moment was dropped without a word. Now it is said in one line that it is kept, and you are asked about it when you open the project again (#389).
+- **What you edit right after closing the workbench does not take the place of what is being saved.** Closed with **Save** in the question, and opened again before that was stored, edits could be lost, or come up in another project. The workbench now waits for the save, and shows what it stored (#389).
+- **Edits are shown as saved after Save in the question before another project opens,** also when you stay in the project after all (#389).
+- **What you take back with Undo during a save is asked about** when you close the workbench before the save is done (#389).
 - **Edits are asked about when a commit fails after the workbench was closed twice.** Closed, opened and closed again while the commit was being stored, it asked nothing, and the edits were gone (#389).
 - **Save is not said to have failed when it worked.** Whoever closed the workbench or chose another project while a save was running, and then pressed **Save** in the question, was told that the changes were not saved (#389).
 - **Paste rows reads a column “Bits” right.** A number of bits, such as 15, is no longer taken for a position. Where the program is not sure, it asks. The preview shows the bits of every row (#385).

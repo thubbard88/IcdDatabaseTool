@@ -1,3 +1,4 @@
+import type { Project } from '../core/model/types';
 import type { ToWebview } from '../storage/messages';
 import { ConflictError, EMPTY, whyUnsure, type Stored } from '../storage/repository';
 import type { Result } from './storing';
@@ -21,8 +22,9 @@ export function failureOf(e: unknown): Failure {
 /** Which save an answer is about: the numbers the page gave it. */
 export interface Asked { session: number; version: number }
 
-export const savedMessage = (to: Asked, { revision, project, made, over }: Result): ToWebview =>
-  ({ type: 'saved', ...to, revision, lastChanged: project.lastChanged, ...(made ? { stored: project } : {}), ...(over.length ? { over } : {}) });
+/** `alone`: what was stored without the page having asked, and the revision it was made on. */
+export const savedMessage = (to: Asked, { revision, project, made, over }: Result, alone?: { base: string; project: Project }): ToWebview =>
+  ({ type: 'saved', ...to, ...(alone ? { alone } : {}), revision, lastChanged: project.lastChanged, ...(made ? { stored: project } : {}), ...(over.length ? { over } : {}) });
 
 /** `act`: a commit or a release, of which it is said when it is not known whether it was stored. Of edits it is not, as they are still there. */
 export function refusedMessage(to: Asked, f: Failure, act: boolean): ToWebview {

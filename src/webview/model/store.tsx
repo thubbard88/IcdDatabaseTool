@@ -186,6 +186,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const begin = useCallback((m: Extract<ToWebview, { type: 'project' }>, loaded: Project) => {
     const s = now.current;
     copy.abandoned(s).forEach(carryOut);
+    // An edit is told of once it is drawn, and this one may never be. The host knows whether it was asked about.
+    if (link && s && copy.isUnsaved(s)) link.postMessage({ type: 'draft', session: s.session, version: s.version, base: s.base, project: toSend(s.working) });
     questions.giveUp('The project was opened again before the answer came.');
     setReview({ unchecked: [] });
     // Here and not once it is drawn, so that a link that comes right after is not lost with it.
@@ -201,7 +203,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     place.current = { opening: {}, folder: m.folder };
     setOpening(place.current.opening);
     go(copy.open(loaded, { session: m.session, base: m.revision }, m.unchecked));
-  }, [go, carryOut, questions]);
+  }, [link, go, carryOut, questions]);
 
   /** What the host says, of anything but a project that is open. Gives false for what is about one. */
   const heardAnyway = useCallback((m: ToWebview): boolean => {
@@ -218,8 +220,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     return true;
   }, [setNotice, setSource]);
 
-  const hear = useCallback((m: ToWebview) => {
-    if (heardAnyway(m)) return;
+  const hearOf = useCallback((m: ToWebview) => {
     const s = now.current;
     if (m.type === 'project') {
       // Late, and about another opening.
@@ -260,6 +261,9 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     else if (m.type === 'governed') {
       const next = copy.acted(s, m.id, m.stored && { disk: named(received(m.stored.project)), revision: m.stored.revision }, m.why, about.current);
       if (next) go(next);
+    } else if (m.type === 'saved' && m.alone) {
+      const next = copy.confirmedAlone(s, m.version, { ...m.alone, project: named(received(m.alone.project)) }, { ...m, stored: m.stored && named(received(m.stored)) });
+      if (next) go(next);
     } else if (!copy.isAwaited(s, m.version)) return;
     else if (m.type === 'saved') {
       setSource({ ...about.current, stored: true });
@@ -267,7 +271,25 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     } else if (m.type === 'saveFailed') go(copy.failed(s, m.message, m.unsure, about.current));
     else if (m.project) go(copy.overtaken(s, { disk: named(received(m.project)), revision: m.revision }, about.current));
     else go(copy.gone(s, m.revision));
-  }, [link, put, go, begin, heardAnyway, setNotice, setSource, questions]);
+  }, [link, put, go, begin, setNotice, setSource, questions]);
+
+  /** A project whose unsaved edits are still on their way, and what else was said of it. It is shown with them. */
+  const coming = useRef<ToWebview[]>([]);
+  const hear = useCallback((m: ToWebview) => {
+    if (heardAnyway(m)) return;
+    const [first] = coming.current;
+    if (m.type === 'project' && m.reason === 'load') {
+      coming.current = m.restoring ? [m] : [];
+      if (m.restoring) return;
+    } else if (first && 'session' in m && 'session' in first && m.session === first.session) {
+      coming.current.push(m);
+      if (m.type !== 'restore') return;
+      const all = coming.current;
+      coming.current = [];
+      return all.forEach(hearOf);
+    }
+    hearOf(m);
+  }, [heardAnyway, hearOf]);
 
   useEffect(() => {
     if (!link) return;

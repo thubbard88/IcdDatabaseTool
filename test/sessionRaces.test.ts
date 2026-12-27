@@ -9,7 +9,7 @@ import { SessionHost } from '../src/extension/session';
 import type { EditKeeper } from '../src/extension/unsavedEdits';
 import type { Location } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
-import { UnreachableError } from '../src/storage/repository';
+import { ConflictError, UnreachableError } from '../src/storage/repository';
 import { held, played, type Played } from './playedStorage';
 import { releasable } from './releaseFixture';
 
@@ -156,7 +156,149 @@ describe('choosing a project that a window left edits of', () => {
   });
 });
 
+describe('an edit that comes after its project was left', () => {
+  const KEPT = /^Your last edits of \/a were made while another project was being opened\. They are kept/;
+
+  it('is kept, said in one line, and asked about when the project is opened again', async () => {
+    const { h, draft } = await opened('/a', keeper());
+    const mine = described('mine')(START);
+    await draft(1, mine);
+    answer = () => 'Discard';
+    expect(await h.switchTo(at('/b'))).toBe(true);
+    asked = [];
+    await draft(2, described('late', 1)(mine));
+    await draft(3, described('later', 1)(mine));
+    expect([errors.length, errors[0], asked, h.unsaved]).toEqual([1, expect.stringMatching(KEPT), [], false]);
+    expect(texts(h.shown?.project)).toEqual(['B', 'B']);
+    answer = () => 'Restore';
+    expect(await h.switchTo(at('/a'))).toBe(true);
+    expect(asked).toEqual([expect.stringMatching(/were not saved/)]);
+    expect([texts(last('restore').project as Project), h.unsaved]).toEqual([['mine', 'later'], true]);
+    // Taken over, and not there twice.
+    expect(await keeper().find(at('/a'))).toHaveLength(1);
+  });
+
+  it('is not kept when it says only what was asked about already', async () => {
+    const { h, draft } = await opened('/a', keeper());
+    await draft(1, described('mine')(START));
+    answer = () => 'Discard';
+    await h.switchTo(at('/b'));
+    await draft(1, described('mine')(START));
+    // Another version of the page, but nothing in it that is not stored.
+    await draft(2, structuredClone(START));
+    expect([errors, await keeper().find(at('/a'))]).toEqual([[], []]);
+  });
+
+  it('is kept with a save that the page asked for, and no save is carried out', async () => {
+    const { h, save } = await opened('/a', keeper());
+    await h.switchTo(at('/b'));
+    await save(1, described('mine')(START));
+    expect([last('saveFailed').version, places['/a'].saves, errors]).toEqual([1, 0, [expect.stringMatching(KEPT)]]);
+  });
+
+  it('is said to be lost where there is no place to keep it', async () => {
+    const { h, draft } = await opened();
+    await h.switchTo(at('/b'));
+    await draft(1, described('mine')(START));
+    expect(errors).toEqual([expect.stringMatching(/could not be kept/)]);
+  });
+
+  it('joins the edits that are asked about after closing, and is stored with them', async () => {
+    const { h, draft } = await opened();
+    const mine = described('mine')(START);
+    await draft(1, mine);
+    let first = true;
+    answer = async () => { if (first) await draft(2, described('late', 1)(mine)); first = false; return 'Save'; };
+    await h.closed();
+    expect([asked, errors, h.unsaved]).toEqual([[CLOSED], [], false]);
+    expect(texts(places['/a'].stored()?.project)).toEqual(['mine', 'late']);
+  });
+});
+
+describe('a commit that is being stored', () => {
+  it('is waited for before it is asked about the edits it holds', async () => {
+    const { h, session, base, draft } = await opened();
+    const mine = described('mine')(START);
+    await draft(1, mine);
+    const [slow, reading] = [held(), held()];
+    places['/a'].before = slow.wait;
+    places['/b'].reading = reading.wait;
+    const moving = h.switchTo(at('/b'));
+    await reading.reached;
+    const committing = h.receive({ type: 'save', session, version: 1, base, project: mine, act: 'commit' });
+    await slow.reached;
+    reading.go();
+    setTimeout(slow.go);
+    expect([await moving, asked, errors]).toEqual([true, [], []]);
+    await committing;
+    expect(texts(places['/a'].stored()?.project)).toEqual(['mine', 'was']);
+  });
+});
+
+describe('a page that starts while another project is being read', () => {
+  it('gets that one with a later number, however long before it was begun', async () => {
+    const { h } = await opened();
+    const reading = held();
+    places['/b'].reading = reading.wait;
+    const moving = h.switchTo(at('/b'));
+    await reading.reached;
+    await h.start(at('/a'));
+    const before = last('project').session;
+    reading.go();
+    expect(await moving).toBe(true);
+    // The page drops what is of an opening before the one it has.
+    expect([last('project').folder, last('project').session > before]).toEqual(['/b', true]);
+  });
+});
+
+describe('storage that changes twice while a save is refused', () => {
+  it('is told of as it is, and not as the refusal had it', async () => {
+    const { draft, save } = await opened();
+    const mine = described('mine')(START);
+    await draft(1, mine);
+    places['/a'].put(described('first', 1)(START));
+    // The refusal is on its way with the first change when the watch brings the second.
+    const open = places['/a'].stored()!;
+    places['/a'].before = () => { places['/a'].put(described('second', 1)(START)); places['/a'].tell(); throw new ConflictError(open); };
+    await save(1, mine);
+    expect(texts(last('conflict').project as Project)).toEqual(['was', 'second']);
+  });
+});
+
 describe('closing the workbench', () => {
+  it('and Save, slowly: what is opened meanwhile waits, and shows what was stored', async () => {
+    const { h, draft } = await opened('/a', keeper());
+    await draft(1, described('mine')(START));
+    const slow = held();
+    places['/a'].before = slow.wait;
+    answer = () => 'Save';
+    const closing = h.closed();
+    await slow.reached;
+    const seen = posts.length;
+    const starting = h.start(at('/a'));
+    await new Promise((done) => setTimeout(done, 5));
+    // An edit made on the version before would take the place of those that are being stored.
+    expect(posts.slice(seen)).toEqual([]);
+    slow.go();
+    await Promise.all([closing, starting]);
+    expect([texts(last('project').project as Project), asked, h.unsaved]).toEqual([['mine', 'was'], [CLOSED], false]);
+  });
+
+  it('and Save, which fails after another project was opened: the edits come back, in their own project', async () => {
+    const { h, draft } = await opened('/a', keeper());
+    await draft(1, described('mine')(START));
+    const slow = held();
+    places['/a'].before = async () => { await slow.wait(); throw new Error('disk full'); };
+    answer = () => 'Save';
+    const closing = h.closed();
+    await slow.reached;
+    const starting = h.start(at('/b'));
+    slow.go();
+    await Promise.all([closing, starting]);
+    expect([h.location, texts(last('restore').project as Project), h.unsaved]).toEqual([at('/a'), ['mine', 'was'], true]);
+    expect([places['/b'].saves, texts(h.shown?.project)]).toEqual([0, ['mine', 'was']]);
+  });
+
   it('twice while a commit is being stored, which then fails: still asks about the edits', async () => {
     const k = keeper();
     const { h, session, base, draft } = await opened('/a', k);
@@ -173,6 +315,17 @@ describe('closing the workbench', () => {
     await Promise.all([committing, first, starting, second]);
     expect(asked).toEqual([CLOSED]);
     expect([reopened, h.unsaved]).toEqual([1, true]);
+  });
+
+  it('before the page has heard that its save was stored: a later edit goes on top of it', async () => {
+    const { h, draft, save, base } = await opened();
+    const mine = described('mine')(START);
+    await draft(1, mine);
+    await save(1, mine);
+    await draft(2, described('later', 1)(mine), base);
+    answer = () => 'Save';
+    await h.closed();
+    expect([asked, errors, texts(places['/a'].stored()?.project)]).toEqual([[CLOSED], [], ['mine', 'later']]);
   });
 
   it('during a save, and Save then: does not say that it was not saved when it was', async () => {

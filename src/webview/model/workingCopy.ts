@@ -94,6 +94,8 @@ export const fresh = (p: Project, at: { session: number; base: string }, opened 
 /** What there is before the first edit. */
 export const startOf = (s: State): Project => s.opened ?? s.saved;
 export const isDirty = (s: State): boolean => s.working !== s.saved;
+/** The same as the host has to know it: during a save, what was taken back of it is an edit once it is stored. */
+export const isUnsaved = (s: State): boolean => isDirty(s) || (!!s.saving && s.working !== (s.saving.settling?.from ?? s.saving.project));
 /** The host has not said yet how it went. */
 export const isBusy = (s: State): boolean => !!(s.saving || s.governing);
 
@@ -299,6 +301,12 @@ export function confirmed(s: State, { revision, lastChanged, stored: made, over 
   };
 }
 
+/** The edits up to `version` were stored without a save of the page. Undefined when that is overtaken: a save of the page is under way, or what is stored after it has come in already. */
+export function confirmedAlone(s: State, version: number, alone: { base: string; project: Project }, answer: Parameters<typeof confirmed>[1]): Step | undefined {
+  if (isBusy(s) || s.conflict || s.base !== alone.base || s.version < version) return undefined;
+  return confirmed({ ...s, saving: { version, project: s.version === version ? s.working : alone.project } }, answer);
+}
+
 /** The save was not stored, or it is not known. The edits are as they were. */
 export function failed(s: State, message: string, unsure: boolean | undefined, about: About): Step {
   const { waiting } = s;
@@ -334,7 +342,9 @@ export const actBlocked = (s: State): string | undefined =>
 /** The server has answered. `got` is what is stored now, `why` that it did not do it. Undefined for an answer that nobody waits for. */
 export function acted(s: State, id: number, got: Disk | undefined, why: string | undefined, about: About): Step | undefined {
   if (s.governing?.id !== id) return undefined;
-  const { governing: { done }, waiting } = s;
+  const { governing: { done } } = s;
+  // What comes with a refusal was read last, so what came in before it is behind.
+  const waiting = got && why !== undefined ? undefined : s.waiting;
   const at: State = { ...s, governing: undefined, waiting: undefined };
   // Only the server's part is another one. The edits, and the steps of Undo, stay on top of it.
   let next = got && why === undefined ? step({ ...at, base: got.revision, ...toEach(s, s.saved, got.disk, (p) => overServer(got.disk, s.saved, p)) })

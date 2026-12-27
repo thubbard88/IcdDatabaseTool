@@ -43,6 +43,11 @@ export const offered = (h: Held, draft: Draft): Held => (!h.draft || h.draft.ver
 export const pageStarted = (h: Held): Held => ({ ...h, draft: undefined, restoring: pendingOf(h) });
 /** The page has gone, and it is asked what to do. One that goes with nothing unsaved takes nothing from the question about the one before. */
 export const pageClosed = (h: Held): Held => ({ leaving: pendingOf(h) ?? h.leaving });
+/** The page sent these before it heard that its project was left, and earlier ones are still held. */
+export const heardLater = (h: Held, d: Draft): Held => {
+  const later = (x: Draft | undefined) => (x?.session === d.session && x.version < d.version ? d : x);
+  return { draft: later(h.draft), restoring: later(h.restoring), leaving: later(h.leaving) };
+};
 /** The answer was to go back to them. A save that ended meanwhile can have left none. */
 export const goingBack = (h: Held): Held => ({ ...h, restoring: h.leaving, leaving: undefined });
 /** The answer is that they are given up, or they are stored. */
@@ -59,13 +64,32 @@ export const putBack = (h: Held, back: Draft, s: Session): Held => ({ ...h, draf
 /** Edits made while a save was running, on what it stored. */
 export const onStored = (d: Draft, { given, revision, project, made }: Confirmed): Draft => ({ ...d, base: revision, project: made ? overServer(project, given, d.project) : withMarks(d.project, project.lastChanged) });
 
+/** Edits made while a commit or a release was running, under what it stored. */
+export const onActed = (d: Draft, { given, revision, project, made }: Confirmed): Draft => ({ ...d, base: revision, project: onTopOf(project, made ? overServer(project, given, d.project) : d.project) });
+
+/** One save that was stored: of the edits up to `version`, made on `base`. `alone`: the page did not ask for it, so it can ask for the same. `over` puts later ones on what it stored. */
+export interface Done { base: string; version: number; revision: string; made: boolean; alone: boolean; over: (d: Draft) => Draft }
+export const doneWith = (d: Pick<Draft, 'base' | 'version'>, now: Confirmed, alone: boolean, over = (x: Draft) => onStored(x, now)): Done => ({ base: d.base, version: d.version, revision: now.revision, made: now.made, alone, over });
+/**
+ * What the page says of its edits before it has heard of the saves that were `done`, the oldest first. It holds what they
+ * stored, so nobody is overwritten when it goes on from there.
+ */
+export const overDone = (d: Draft, done: readonly Done[]): Draft => done.reduce((x, s) => (x.base === s.base && (x.version > s.version || (x.version === s.version && s.alone)) ? s.over(x) : x), d);
+/** Those that a page which rests on `base` may not have heard of. A revision can come back, as when somebody goes back to an earlier state, so none is kept for longer. */
+export const unheard = (done: readonly Done[], base: string): readonly Done[] => (done[done.length - 1]?.revision !== base && done.some((s) => s.base === base) ? done : []);
+/** The page has nothing in it that these have not stored. */
+export const isDone = (d: Draft, done: readonly Done[]): boolean => {
+  const at = done.findIndex((s) => s.base === d.base);
+  return at >= 0 && done.slice(at).some((s) => d.version <= s.version);
+};
+
 const after = (d: Draft | undefined, s: Session, version: number, now: Confirmed): Draft | undefined => (d?.session !== s ? d : d.version <= version ? undefined : onStored(d, now));
 
 /**
- * A save is confirmed. Edits made since rest on what it stored, on screen or after closing. Those that wait to be put back
- * stay: what is being read for the page that has started may be older than this save.
+ * A save is confirmed. Edits made since rest on what it stored, wherever they are: a page that starts reads the project only
+ * once nothing is being stored.
  */
-export const saved = (h: Held, s: Session, version: number, now: Confirmed): Held => ({ ...h, draft: after(h.draft, s, version, now), leaving: after(h.leaving, s, version, now) });
+export const saved = (h: Held, s: Session, version: number, now: Confirmed): Held => ({ draft: after(h.draft, s, version, now), restoring: after(h.restoring, s, version, now), leaving: after(h.leaving, s, version, now) });
 
 /** The same for edits that were saved without the page, wherever they are by now: they may have been put back on screen meanwhile. */
 export function savedAlone(h: Held, d: Draft, now: Confirmed): Held {
@@ -82,8 +106,8 @@ const each = (h: Held, change: (d: Draft) => Draft | undefined): Held => {
 };
 
 /** A commit or a release is confirmed, with the edits up to `version`. Later ones stay, under what was committed or released. */
-export const settledOn = (h: Held, s: Session, version: number, { given, revision, project, made }: Confirmed): Held =>
-  each(h, (d) => (d.session !== s ? d : d.version <= version ? undefined : { ...d, base: revision, project: onTopOf(project, made ? overServer(project, given, d.project) : d.project) }));
+export const settledOn = (h: Held, s: Session, version: number, now: Confirmed): Held =>
+  each(h, (d) => (d.session !== s ? d : d.version <= version ? undefined : onActed(d, now)));
 
 /** The server did something at once, on what `was` stored at `base`. All edits stay. */
 export const overAct = (h: Held, s: Session, base: string, was: Project | undefined, now: { revision: string; project: Project }): Held =>

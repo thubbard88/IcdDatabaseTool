@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../src/core/model/types';
-import { cleaned, dealtWith, drafted, firstPlace, goingBack, leftOf, movedOn, offered, overAct, pageClosed, pageStarted, pendingOf, putBack, saved, savedAlone, settledOn, takenUp, toKeep, waiting, type Draft, type Held } from '../src/extension/heldEdits';
+import { cleaned, dealtWith, doneWith, drafted, firstPlace, goingBack, heardLater, isDone, leftOf, movedOn, offered, overAct, overDone, pageClosed, pageStarted, pendingOf, putBack, saved, savedAlone, settledOn, takenUp, toKeep, unheard, waiting, type Draft, type Held } from '../src/extension/heldEdits';
 import { alsoKnown, isShown, madeOn, NOTHING_KNOWN, nowStored, refusedFor, rightsAfter, standingNow, troubleOf, wentTo, type Session } from '../src/extension/openProject';
 import { failureOf, refusedMessage, savedMessage } from '../src/extension/outcome';
 import { onTopOfApproval } from '../src/extension/storing';
@@ -37,9 +37,13 @@ describe('a save that is confirmed', () => {
     const { draft: later } = saved(drafted({}, draft(2, described('later', 1)(mine))), A, 1, stored(mine, marks));
     expect([later?.base, later?.version, later?.project.lastChanged, later?.project.signals[1].description]).toEqual(['v1', 2, marks, 'later']);
   });
-  it('is nothing to the edits of another opening, nor to those that wait for a page', () => {
-    const h: Held = { draft: draft(1, undefined, B), restoring: draft(1) };
+  it('is nothing to the edits of another opening', () => {
+    const h: Held = { draft: draft(1, undefined, B), restoring: draft(1, undefined, B) };
     expect(saved(h, A, 9, stored(START))).toMatchObject(h);
+  });
+  it('counts for those that wait for a page as well: it reads the project after the save', () => {
+    expect(saved({ restoring: draft(1) }, A, 1, stored(START)).restoring).toBeUndefined();
+    expect(saved({ restoring: draft(2) }, A, 1, stored(START)).restoring?.base).toBe('v1');
   });
   it('counts after closing too', () => {
     const h = pageClosed(drafted({}, draft(1)));
@@ -63,6 +67,38 @@ describe('a save that is confirmed', () => {
   it('in a first place leaves later edits there', () => {
     expect(firstPlace(drafted({}, draft(1)), B, 1, stored(START)).draft).toBeUndefined();
     expect(firstPlace(drafted({}, draft(2)), B, 1, stored(START)).draft).toMatchObject({ session: B, base: 'v1', version: 2 });
+  });
+});
+
+describe('what the page says before it has heard', () => {
+  it('that its project was left joins the edits that are still held, when it is later than they are', () => {
+    for (const which of ['draft', 'restoring', 'leaving'] as const) {
+      expect(heardLater({ [which]: draft(1) }, draft(2))[which]?.version).toBe(2);
+      expect(heardLater({ [which]: draft(3) }, draft(2))[which]?.version).toBe(3);
+      expect(heardLater({ [which]: draft(1, undefined, B) }, draft(2))[which]?.session).toBe(B);
+    }
+  });
+  it('that its edits were stored without it goes on from what was stored, as it holds them', () => {
+    const first = doneWith(draft(2), stored(START), true);
+    const next = doneWith(draft(3, undefined, A, 'v1'), { ...stored(START), revision: 'v2' }, false);
+    expect(overDone(draft(3), [first]).base).toBe('v1');
+    // Asked for once more: by a page whose edits were stored without it, but not of one that asked already.
+    expect(overDone(draft(2), [first]).base).toBe('v1');
+    expect(overDone(draft(3, undefined, A, 'v1'), [next]).base).toBe('v1');
+    // Behind by two saves.
+    expect(overDone(draft(4), [first, next]).base).toBe('v2');
+    expect([draft(2), draft(3), draft(4)].map((d) => isDone(d, [first, next]))).toEqual([true, true, false]);
+    expect(overDone(draft(3, undefined, A, 'v7'), [first, next]).base).toBe('v7');
+    expect(isDone(draft(1, undefined, A, 'v7'), [first, next])).toBe(false);
+    expect(overDone(draft(3), []).base).toBe('v0');
+  });
+  it('is over once it rests on what was stored, also when that is a revision of before', () => {
+    const [there, back] = [doneWith(draft(2), stored(START), false), doneWith(draft(3, undefined, A, 'v1'), { ...stored(START), revision: 'v0' }, false)];
+    expect(unheard([there], 'v0')).toEqual([there]);
+    expect(unheard([there], 'v1')).toEqual([]);
+    expect(unheard([there], 'v9')).toEqual([]);
+    expect(unheard([there, back], 'v1')).toEqual([there, back]);
+    expect(unheard([there, back], 'v0')).toEqual([]);
   });
 });
 

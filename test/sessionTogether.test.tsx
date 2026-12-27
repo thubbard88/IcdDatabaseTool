@@ -103,6 +103,30 @@ describe('edits during a save', () => {
     expect(stored()).toEqual(['was', 'was']);
   });
 
+  it('that take back what is being saved are asked about when the workbench is closed meanwhile', async () => {
+    await mount();
+    edit(described('mine'));
+    const slow = held();
+    places['/a'].before = slow.wait;
+    save();
+    act(() => now.undo());
+    expect([now.dirty, host.unsaved]).toEqual([false, true]);
+    here = false;
+    answer = () => { slow.go(); places['/a'].before = undefined; return 'Save'; };
+    await host.closed();
+    expect([asked.length, errors, stored()]).toEqual([1, [], ['was', 'was']]);
+  });
+
+  it('that take back what is being saved are none when the save fails', async () => {
+    await mount();
+    edit(described('mine'));
+    places['/a'].before = () => { throw new Error('disk full'); };
+    save();
+    act(() => now.undo());
+    await settled();
+    expect([now.dirty, host.unsaved]).toEqual([false, false]);
+  });
+
   it('are all still there when the save fails', async () => {
     await mount();
     edit(described('mine'));
@@ -157,6 +181,66 @@ describe('another project', () => {
     expect([now.source, now.project, now.saved, now.dirty, now.notice, now.failed]).toEqual(before);
     await settled();
     expect([now.saving, now.dirty, stored('/b')]).toEqual([false, false, ['in B', 'B']]);
+  });
+});
+
+describe('an edit in the moment another project is shown', () => {
+  it('is told to the host, although it was never drawn, and nothing of it is in the other project', async () => {
+    await mount();
+    const old = now.session;
+    late = [];
+    await host.switchTo(at('/b'));
+    const messages = late;
+    late = undefined;
+    const { update } = now;
+    // As in a click that ends while the project is already on its way: no time to draw in between.
+    act(() => {
+      update(described('last'));
+      for (const m of messages) window.dispatchEvent(new MessageEvent('message', { data: structuredClone(m) }));
+    });
+    await settled();
+    expect(posted.filter((m) => m.type === 'draft' && m.session === old && m.project).map((m) => texts((m as { project: Project }).project))).toEqual([['last', 'was']]);
+    expect([now.source.folder, now.dirty, texts(now.project), stored('/b')]).toEqual(['/b', false, ['B', 'B'], ['B', 'B']]);
+    expect(errors).toEqual([expect.stringMatching(/^Your last edits of \/a were made while another project was being opened/)]);
+  });
+});
+
+describe('Save in the question before another project is opened', () => {
+  const stay = async (between: () => void) => {
+    await mount();
+    edit(described('mine'));
+    let read = 0;
+    places['/b'].reading = () => { if (++read === 2) { between(); throw new Error('gone'); } };
+    answer = () => 'Save';
+    let moved: boolean | undefined;
+    await act(async () => { moved = await host.switchTo(at('/b')); });
+    await settled();
+    expect([moved, stored()]).toEqual([false, ['mine', 'was']]);
+  };
+
+  it('and then staying: the edits are shown as saved', async () => {
+    await stay(() => {});
+    expect([now.dirty, now.edits, host.unsaved, texts(now.project), texts(now.saved)]).toEqual([false, 0, false, ['mine', 'was'], ['mine', 'was']]);
+  });
+
+  it('with an edit since: only that one is unsaved, and it is stored by the next save without a question', async () => {
+    await mount();
+    edit(described('mine'));
+    const slow = held();
+    places['/a'].before = slow.wait;
+    answer = (m) => (asked.length > 1 ? undefined : (void m, 'Save'));
+    let moving: Promise<boolean>;
+    act(() => { moving = host.switchTo(at('/b')); });
+    await slow.reached;
+    edit(described('more'));
+    slow.go();
+    await act(async () => { expect(await moving).toBe(false); });
+    await settled();
+    expect([now.dirty, texts(now.project), texts(now.saved), host.unsaved]).toEqual([true, ['more', 'was'], ['mine', 'was'], true]);
+    places['/a'].before = undefined;
+    save();
+    await settled();
+    expect([now.dirty, now.blocked, stored()]).toEqual([false, false, ['more', 'was']]);
   });
 });
 
@@ -318,6 +402,28 @@ describe('after a crash', () => {
     answer = () => 'Restore';
     await mount();
     expect([now.blocked, now.dirty, texts(now.project), stored()]).toEqual([true, true, ['mine', 'was'], ['theirs', 'was']]);
+  });
+});
+
+describe('edits that are put back', () => {
+  it('are there from the first moment: nothing can be edited that they would take away', async () => {
+    left = [{ file: 'x', time: new Date(), edits: { at: at('/a'), base: 'v0', stored: START, project: described('mine')(START) } }];
+    answer = () => 'Restore';
+    vi.resetModules();
+    const { ProjectProvider, useProject } = await import('../src/webview/model/store');
+    const Spy = () => { now = useProject(); return null; };
+    now = undefined!;
+    home = at('/a');
+    late = [];
+    render(<ProjectProvider><Spy /></ProjectProvider>);
+    await settled();
+    const [first, ...others] = late;
+    late = undefined;
+    expect([first.type, others.map((m) => m.type)]).toEqual(['project', ['restore']]);
+    give(first);
+    expect(now).toBeUndefined();
+    others.forEach(give);
+    expect([now.dirty, now.edits, texts(now.project)]).toEqual([true, 1, ['mine', 'was']]);
   });
 });
 

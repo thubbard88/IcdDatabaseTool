@@ -52,6 +52,12 @@ export interface Session {
   left?: Left;
   /** The save that the page asked for, while it is under way. Never fails. */
   saving?: Promise<void>;
+  /** Its edits are being stored without the page. Never fails. */
+  storingAlone?: Promise<void>;
+  /** The latest version of its edits that the page has told of. What it told before the project was left was asked about. */
+  heard?: number;
+  /** Edits that came after it was left are kept there. */
+  aside?: Promise<string>;
 }
 
 export const NOTHING_KNOWN: Known = { revision: EMPTY, versions: new Map() };
