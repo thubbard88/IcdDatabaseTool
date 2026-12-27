@@ -234,17 +234,17 @@ describe('timing bounds (#13)', () => {
     const bare = network([port('A')], [port('A')], [real('R', 'A')]);
     // Not a pass until the receiver's sampling is known (#21).
     expect(timingPaths(bare)[0].status).toBe('incomplete');
-    expect(runChecks(bare).passing).not.toContain('Every signal with an end-to-end limit is proven to arrive in time');
+    expect(runChecks(bare).passing).not.toContain('Every signal with an end-to-end limit arrives in time, and not by estimate only');
     const p = setDeviceSampling(bare, 'RX', { rateHz: 100 });
     expect(timingPaths(p)[0]).toMatchObject({ status: 'bounded', late: false });
-    expect(runChecks(p).passing).toContain('Every signal with an end-to-end limit is proven to arrive in time');
+    expect(runChecks(p).passing).toContain('Every signal with an end-to-end limit arrives in time, and not by estimate only');
     const full = { ...p, buses: [{ ...p.buses[0], bitRate: 1000 }] };
     expect(timingPaths(full)[0]).toMatchObject({ status: 'overloaded', late: true });
     expect(timingPaths(full)[0].marginMs).toBeUndefined();
     expect(runChecks(full).findings.some((f) => /No limit can be put on the delay/.test(f.text))).toBe(true);
     const two = { ...p, realizations: [real('R', 'A'), real('Q', 'A')] };
     expect(timingPaths(two)[0].status).toBe('estimated');
-    expect(runChecks(two).unassessed.some((u) => /by estimate, not proven/.test(u.text))).toBe(true);
+    expect(runChecks(two).unassessed.some((u) => /by estimate only/.test(u.text))).toBe(true);
     two.realizations.forEach((r, i) => { r.frames[0].address = `0x10${i}`; });
     expect([...busBounds(two, two.buses[0]).values()].every((b) => b.status === 'bounded')).toBe(true);
   });

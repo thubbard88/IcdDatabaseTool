@@ -431,7 +431,7 @@ describe('review', () => {
     const made = withProposals(p, { ...logical(p), routes: { 'FCC-A': ['CAN-A'], 'FCC-B': ['CAN-A'] } });
     const r = reviewOf(p, { ...made, assignments: { 'CAN-A': { ...made.assignments['CAN-A'], address: '0x190' } } });
     expect(r.delays[0].result!.status).toBe('estimated');
-    expect(r.unassessed.some((u) => /by estimate, not proven/.test(u.text))).toBe(true);
+    expect(r.unassessed.some((u) => /by estimate only/.test(u.text))).toBe(true);
   });
 });
 

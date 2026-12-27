@@ -203,7 +203,7 @@ export function compare(p: Project, ref: PathRef, c: Candidate, paths?: TimingPa
     const open = affected.filter((a) => a.after.missing.length);
     if (open.length) cautions.push(`Analysis incomplete: ${list([...new Set(open.flatMap((a) => a.after.missing))])}.`);
     if (receiverChanged) cautions.push(...analogMoves(p, next, ref.receiver));
-    if (affected.some((a) => a.after.byEstimate)) cautions.push('The time on the bus is an estimate, so the delay is not proven.');
+    if (affected.some((a) => a.after.byEstimate)) cautions.push('The time on the bus is an estimate, so the delay is an estimate too.');
   }
   return { changed, next, changes: changed ? inputChanges(p, next, ref) : [], current, candidate, affected, blocking, cautions };
 }

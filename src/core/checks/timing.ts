@@ -146,7 +146,7 @@ export const latency = rule({
         }));
       }
       const guess = limited.filter((x) => x.results.some(byGuess));
-      if (guess.length) unassessed.push({ item, where: 'timing', gap: `${about} estimate`, covers: guess.map((x) => x.signal.name), text: `${plural(guess.length, 'signal')}${onlyTo(guess, byGuess)} ${guess.length === 1 ? 'is' : 'are'} within the end-to-end limit by estimate, not proven: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
+      if (guess.length) unassessed.push({ item, where: 'timing', gap: `${about} estimate`, covers: guess.map((x) => x.signal.name), text: `${plural(guess.length, 'signal')}${onlyTo(guess, byGuess)} ${guess.length === 1 ? 'is' : 'are'} within the end-to-end limit by estimate only: every other frame is taken to go first once. ${guess[0].bound.status === 'unknown' ? guess[0].bound.reason : ''}`.trim() });
       const nowhere = limited.filter((x) => !x.results.length && !x.late);
       if (nowhere.length) unassessed.push({ item, where: 'routing', param: message.id, gap: `${about} no receiver`, covers: nowhere.map((x) => x.signal.name), text: `${plural(nowhere.length, 'signal')} with an end-to-end limit ${nowhere.length === 1 ? 'reaches' : 'reach'} no receiver on this bus, so there is no end-to-end delay to judge.` });
       for (const r of paths.flatMap((x) => x.results)) if (r.sampling.missing.length) { const same = waiting.get(r.receiver); if (same) same.push(r); else waiting.set(r.receiver, [r]); }
@@ -180,7 +180,7 @@ export const delayInputs = rule({
 
 /** Only says when it holds, for buses and analog links together. Where it does not, `latency` and `analog` say why. */
 export const inTime = rule({
-  id: 'in-time', gives: [], says: 'Every signal with an end-to-end limit is proven to arrive in time', needs: ['required'],
+  id: 'in-time', gives: [], says: 'Every signal with an end-to-end limit arrives in time, and not by estimate only', needs: ['required'],
   // Late is also a path on a bus where no subscriber is reached.
   check: ({ p, required }) => ({ holds: !required.paths.some((x) => x.limitMs !== undefined && x.late) && provenInTime(p, required) }),
 });

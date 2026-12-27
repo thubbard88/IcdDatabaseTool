@@ -166,7 +166,7 @@ describe('#21 fixture 4: missing and extreme inputs', () => {
 });
 
 describe('checks', () => {
-  const RULE = 'Every signal with an end-to-end limit is proven to arrive in time';
+  const RULE = 'Every signal with an end-to-end limit arrives in time, and not by estimate only';
   it('lists only the receivers that are late', () => {
     const p = withSignal(fixture({ 'RX-1': { method: 'zoh', rateHz: 200 }, 'RX-2': { method: 'zoh', rateHz: 25 } }), { endToEndMs: 30 });
     const f = runChecks(p).findings.find((x) => x.rule === 'latency')!;

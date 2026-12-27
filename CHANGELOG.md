@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **"Not proven" is said as what it means:** the delay, or the error, is an estimate.
 - **Update supplier ICD** on a description is now **Upgrade LRUs**, the word of the same act in the list of revisions.
 - **The list of LRU types is called LRU type** in the guides for installing and adding an LRU and on the revisions of a description, as on the page of an LRU.
 - **More places say sends, sender and required.** The revisions of a description have the column **Sends**, a discrete or analog end is **A sender** or **A receiver**, the formulas of Generated requirements say sender, and a rate is **required**, no longer needed.

@@ -134,7 +134,7 @@ export function analogChecks(p: Project, paths = analogPaths(p)): AnalogReport {
     }
     if (!path.results.length && path.limitMs !== undefined) note('It reaches no receiver on this link, so there is no delay to judge.');
     const guess = path.limitMs === undefined ? [] : path.results.filter((r) => r.status === 'estimated' && !r.late);
-    if (guess.length) note(`${guess.length < path.results.length ? `To ${list(guess.map((r) => r.receiver))}, within` : 'Within'} its end-to-end limit by estimate, not proven: ${list([...new Set(guess.flatMap((r) => r.estimates))])}.`);
+    if (guess.length) note(`${guess.length < path.results.length ? `To ${list(guess.map((r) => r.receiver))}, within` : 'Within'} its end-to-end limit by estimate only: ${list([...new Set(guess.flatMap((r) => r.estimates))])}.`);
     const open = path.results.filter((r: AnalogDelay) => r.status === 'incomplete');
     if (open.length) note(`Its delay is incomplete: ${list([...new Set(open.flatMap((r) => r.missing))])}.`);
   }
@@ -234,7 +234,7 @@ function channelChecks(p: Project, x: AnalogItem, judge: Judge, skip: (text: str
   for (const r of c.receivers) {
     const b = errorBudget(c, r, signal);
     if (!b.complete) skip(`The error budget to ${r.device} is incomplete: ${list(b.missing)} not stated.`, 'analog-accuracy');
-    if (b.result === 'estimate') skip(`The error at ${r.device} is within the accuracy by estimate, not proven: ${list(b.estimates)}.`, 'analog-accuracy');
+    if (b.result === 'estimate') skip(`The error at ${r.device} is within the accuracy by estimate only: ${list(b.estimates)}.`, 'analog-accuracy');
     const total = (t: { eng?: number }) => (t.eng === undefined ? 'not known' : `${digits(t.eng)}${unit}`);
     const more = { actual: `${total(b.worst)} worst case, ${total(b.rss)} RSS${b.complete ? '' : ', known part'}`, expected: `±${digits(b.limit ?? 0)}${unit}` };
     judge('analog-accuracy', `${c.id}/${r.device}`, ['no-limit', 'incomplete', 'estimate'].includes(b.result) ? null

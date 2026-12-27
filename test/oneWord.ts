@@ -42,6 +42,9 @@ const SAID: [RegExp, string][] = [
   // Review 2, point 9: a rate is required, not needed.
   [/\bthe (\d+(?:\.\d+)?) Hz it needs\b/g, 'the required $1 Hz'],
   [/, needs (\d+(?:\.\d+)?) Hz(?= for its delay|[;.])/g, ', $1 Hz required'],
+  // Review 2, point 23: what is not proven is said to be an estimate.
+  [/by estimate, not proven/g, 'by estimate only'],
+  [/limit is proven to arrive in time/g, 'limit arrives in time, and not by estimate only'],
   [/\bThe subscription of (.+?) is kept(?=, though)/g, '$1 stays a receiver'],
   [/\bThe subscriptions of (.+?) are kept(?=, though)/g, '$1 stay receivers'],
 ];

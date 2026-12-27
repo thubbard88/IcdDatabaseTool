@@ -147,8 +147,8 @@ describe('what is missing', () => {
     expect(cautions.join(' ')).toContain('Analysis incomplete');
   });
 
-  it('calls a delay from an estimated bus time not proven', () => {
-    expect(impactOf(shared(), draft({ frames: { [CAN]: null } })).cautions.join(' ')).toContain('not proven');
+  it('calls a delay from an estimated bus time an estimate', () => {
+    expect(impactOf(shared(), draft({ frames: { [CAN]: null } })).cautions.join(' ')).toContain('those delays are estimates');
   });
 
   it('works with a signal in no frame', () => {

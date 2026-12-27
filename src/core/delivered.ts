@@ -148,7 +148,7 @@ function channelRows(s: Signal, c: AnalogChannel): ValueRow[] {
     rows.push({
       key: 'error', label: `Error at ${r.device}`, ...(b.worst.eng === undefined ? {} : { sent: withUnit(`±${plainNumber(b.worst.eng, 3)}${b.complete ? '' : ' or more'}`, s) }), verdict,
       text: verdict === 'meets' ? `Within the ±${withUnit(String(b.limit), s)} required.` : verdict === 'fails' ? `Does not meet the need: more than ±${withUnit(String(b.limit), s)} at the worst case.`
-        : b.result === 'estimate' ? `Within ±${withUnit(String(b.limit), s)} by estimate, which is not proven.` : b.result === 'no-limit' ? 'No required accuracy is stated.' : 'Some of its error terms are not stated.',
+        : b.result === 'estimate' ? `Within ±${withUnit(String(b.limit), s)} by estimate only.` : b.result === 'no-limit' ? 'No required accuracy is stated.' : 'Some of its error terms are not stated.',
     });
   }
   return rows;
@@ -167,7 +167,7 @@ export function latencyRow(paths: TimingPath[], s: Signal, d: Delivery, skipped:
     key: 'latency', label: 'Slowest arrival', verdict,
     ...(t.status === 'overloaded' ? {} : { sent: `${t.knownDelayMs!.toFixed(1)} ms${t.status === 'incomplete' ? ' or more' : ''}` }),
     text: t.status === 'overloaded' ? 'No limit can be put on it, because the bus is overloaded.' : verdict === 'fails' ? `Does not meet the need: the end-to-end limit is ${limitMs} ms. ${marginText(t)}.` : verdict === 'meets' ? `Within the ${limitMs} ms required.`
-      : t.status === 'incomplete' ? 'Not complete yet. Timing says what is missing.' : limitMs !== undefined ? 'Within the limit by estimate, which is not proven.' : `No end-to-end limit is set, so there is nothing to compare it with.${t.byEstimate ? ' It is an estimate.' : ''}`,
+      : t.status === 'incomplete' ? 'Not complete yet. Timing says what is missing.' : limitMs !== undefined ? 'Within the limit by estimate only.' : `No end-to-end limit is set, so there is nothing to compare it with.${t.byEstimate ? ' It is an estimate.' : ''}`,
   };
 }
 
