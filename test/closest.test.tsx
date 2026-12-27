@@ -22,8 +22,8 @@ const make = (expected: number, signal = 'S1') => {
   return { p: editRecords(project, (d) => ({ design: { ...d, subscriptions: [] }, problems: [], notes: [] })).project, input };
 };
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const assign = (p: ReturnType<typeof make>['p']) => {
-  act(() => navigate('devices', 'READER', { show: 'receives' }));
+const assign = (p: ReturnType<typeof make>['p'], show: 'receives' | null = 'receives') => {
+  act(() => navigate('devices', 'READER', show ? { show } : undefined));
   render(<ProjectProvider initial={p}><Shell /></ProjectProvider>);
   press('Assign Need');
 };
@@ -44,6 +44,16 @@ describe('Assign, where no LRU fits', () => {
     expect(screen.queryByRole('combobox', { name: 'Source for Need' })).toBeNull();
     press(/^Hide differences/);
     expect(screen.queryByRole('table', { name: /sent and expected/ })).toBeNull();
+  });
+  it('has the keyboard on the button of the need again, back from the sender (review 2, point 7)', () => {
+    // As when the LRU is opened from the list, where no link asks for a part of the page.
+    assign(make(0.125).p, null);
+    press(/^Show differences: .*Sent$/);
+    const link = screen.getByRole('link', { name: /^Open the sender/ });
+    act(() => link.focus());
+    fireEvent.click(link);
+    press(/^Back to .* › Receives$/);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Assign Need' }));
   });
   it('says so where nobody sends any of its signals', () => {
     const { p, input } = make(0.5, 'S2');

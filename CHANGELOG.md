@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **The keyboard goes where the next step is** after **Give a name.** on the release of a revision, and on the way back to what an LRU receives from a sender under **Show differences**.
 - **"Not proven" is said as what it means:** the delay, or the error, is an estimate.
 - **Update supplier ICD** on a description is now **Upgrade LRUs**, the word of the same act in the list of revisions.
 - **The list of LRU types is called LRU type** in the guides for installing and adding an LRU and on the revisions of a description, as on the page of an LRU.

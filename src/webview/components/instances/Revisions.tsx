@@ -189,7 +189,8 @@ export function ReleaseForm({ revision: r, problems, note, failed, onRelease, on
   const go = (e: FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (you.problem) return;
+    // The name is what is missing, so the keyboard goes where it is typed.
+    if (you.problem) return void box.current?.querySelector<HTMLInputElement>('input')?.focus();
     you.remember();
     onRelease(cleanName(you.name));
   };
