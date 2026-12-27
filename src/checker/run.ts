@@ -8,7 +8,7 @@ import type { DatabaseLocation } from '../storage/location';
 import { connect } from '../storage/postgresDriver';
 import { RefusedError, UnreachableError } from '../storage/repository';
 import { reportOn, type Report } from './report';
-import { NotChecked, read, record, toCheck, type Checker } from './server';
+import { NotChecked, read, record, stillSays, toCheck, type Checker, type Due } from './server';
 
 /**
  * icd-checker looks once at the governed projects of a database that ask for a second check, hands in a report on each, and ends.
@@ -67,11 +67,13 @@ interface Asked { at: DatabaseLocation; password: string; ca?: string; project?:
 interface Line {
   project: string;
   outcome: 'passes' | 'blocked' | 'not asked for' | 'not checked';
+  /** The check that counts is from an earlier run, and nothing changed since. Then there is no report here. */
+  before?: true;
   revision?: string;
   checksum?: string;
   /** The number under which the server recorded the report. */
   event?: number;
-  /** Why it was not checked, or not recorded. */
+  /** Why it was not checked or not recorded, or what the server says of an earlier check that did not pass. */
   why?: string;
   report?: Report;
 }
@@ -127,25 +129,31 @@ function reasonOf(e: unknown, user: string): string | undefined {
   return undefined;
 }
 
-async function check(c: Connection, name: string, checker: Checker): Promise<Line> {
+async function check(c: Connection, { name, revision, evidence }: Partial<Due> & Pick<Due, 'name'>, checker: Checker): Promise<Line> {
+  // The timer comes often, and most often nothing changed. The same report again would add nothing.
+  if (typeof evidence === 'number') {
+    const why = await stillSays(c, name);
+    return { project: name, outcome: why === null ? 'passes' : 'blocked', before: true, revision, event: evidence, ...(why === null ? {} : { why }) };
+  }
   const reading = await read(c, name);
   const made = reportOn(reading, checker);
   if (!made) return { project: name, outcome: 'not asked for', revision: reading.revision };
   const { checksum, report } = made;
   const said = await record(c, reading, checksum, checker, report);
   const line = { project: name, revision: reading.revision, checksum, report };
-  return said.ok ? { ...line, outcome: report.result, ...(said.event === undefined ? {} : { event: said.event }) } : { ...line, outcome: 'not checked', why: `The server refused the report: ${said.why}` };
+  return said.ok ? { ...line, outcome: report.result, event: said.event } : { ...line, outcome: 'not checked', why: `The server refused the report: ${said.why}` };
 }
 
 const blocking = (r: Report) => r.reasons.filter((x) => x.effect === 'blocks');
 /** In one line, whatever a name holds. */
 const oneLine = (s: string) => s.replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ');
 function said(l: Line): string {
-  const at = l.report ? `${l.project}: ${l.revision}` : l.project;
+  const at = l.revision === undefined ? l.project : `${l.project}: ${l.revision}`;
+  if (l.before) return `${at} was checked already, and nothing changed since. ${l.why ?? 'Nothing in it blocks a release.'}`;
   switch (l.outcome) {
     case 'passes': return `${at} was checked again, and nothing in it blocks a release.`;
     case 'blocked': { const all = blocking(l.report!); return `${at} was checked again, and ${plural(all.length, 'thing')} ${all.length === 1 ? 'blocks' : 'block'} a release. The first: ${all[0].item}: ${all[0].text}`; }
-    case 'not asked for': return `${at}: its release policy asks for no second check.`;
+    case 'not asked for': return `${l.project}: its release policy asks for no second check.`;
     case 'not checked': return `${at} has no new report. ${l.why}`;
   }
 }
@@ -178,13 +186,13 @@ export async function run(args: string[], world: World): Promise<Said> {
     const all = await toCheck(c);
     const mine = asked.project === undefined ? all : all.filter((x) => x.name === asked.project);
     // Asked for by name, it gets a line with the reason in any case.
-    for (const name of mine.length || asked.project === undefined ? mine.map((x) => x.name) : [asked.project]) {
+    for (const one of mine.length || asked.project === undefined ? mine : [{ name: asked.project }]) {
       try {
-        lines.push(await check(c, name, checker));
+        lines.push(await check(c, one, checker));
       } catch (e) {
         // Without the server there is no use in going on. A fault in one project does not keep the others from being checked.
         if (e instanceof UnreachableError) throw e;
-        lines.push({ project: name, outcome: 'not checked', why: reasonOf(e, user) ?? `This is a fault in the checker: ${e instanceof Error ? e.message : String(e)}` });
+        lines.push({ project: one.name, outcome: 'not checked', why: reasonOf(e, user) ?? `This is a fault in the checker: ${e instanceof Error ? e.message : String(e)}` });
         if (reasonOf(e, user) === undefined) faulty = true;
       }
     }
@@ -196,5 +204,6 @@ export async function run(args: string[], world: World): Promise<Said> {
     c?.close();
   }
   const has = (o: Line['outcome']) => lines.some((l) => l.outcome === o);
+  if (!json && !lines.length) return { code: EXIT.ok, stdout: 'No project asks this account for a second check.\n', stderr: '' };
   return answer(faulty ? EXIT.fault : has('not checked') ? EXIT.notChecked : has('blocked') ? EXIT.blocked : EXIT.ok, lines);
 }

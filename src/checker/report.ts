@@ -15,7 +15,7 @@ import { NotChecked, type Checker, type Reading } from './server';
  */
 
 /** What the server keeps. `validation` is what a release says that the checks found, with the accepted warnings under their stored names. */
-export interface Report extends Evaluation { checker: Checker; validation: NonNullable<Baseline['validation']> }
+export interface Report extends Evaluation { validation: NonNullable<Baseline['validation']> }
 
 /** Undefined where the policy of the project asks for no second check. */
 export function reportOn(r: Reading, checker: Checker): { checksum: string; report: Report } | undefined {
@@ -31,7 +31,7 @@ export function reportOn(r: Reading, checker: Checker): { checksum: string; repo
   const subject: Subject = { design: r.design, dispositions: r.dispositions, ...(r.last ? { base: baseOf(r, r.last) } : {}), policy: effective };
   return {
     checksum: sumOf(r.design),
-    report: { ...evaluation(subject, judgeContent(subject), r.revision, { number: r.policyNumber, effective }), checker, validation: validationOf(subject) },
+    report: { ...evaluation(subject, judgeContent(subject), r.revision, { number: r.policyNumber, effective }), validation: validationOf(subject) },
   };
 }
 

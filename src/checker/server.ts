@@ -1,10 +1,9 @@
 import type { Baseline, Disposition } from '../core/model/types';
-import type { Evaluation } from '../core/releaseEvaluation';
 import type { InstanceDesign } from '../core/instances/types';
+import type { Evaluation } from '../core/releaseEvaluation';
 import { instanceShapeProblems } from '../core/stored/validate';
 import type { Connection } from '../storage/connection';
 import { NEEDS_FROM, readNeeds } from '../storage/newerForms';
-import type { Standing } from '../storage/postgresGoverned';
 
 /**
  * All that the checker asks of the database: which projects there are to check, one reading of a project, and the one thing it writes,
@@ -63,11 +62,27 @@ async function needForm(c: Connection): Promise<void> {
   if (form > KNOWN_FORM) throw new NotChecked(`The protection of governed projects in this database is of form ${form}, made by a newer version. This checker knows forms up to ${KNOWN_FORM}. Use a newer one.`);
 }
 
+/** A project that asks for a second check. `evidence` is the number of the check that counts for it as it is now, if there is one. */
+export interface Due { name: string; revision: string; evidence: number | null }
+
 /** The projects that this account is to check. The server notes the time of the question, so that people see when the checker was here last. */
-export async function toCheck(c: Connection): Promise<{ name: string }[]> {
+export async function toCheck(c: Connection): Promise<Due[]> {
   await needForm(c);
-  return (await c.query('select icd_governed.to_check() as list')).rows[0].list as { name: string }[];
+  const said = (await c.query('select icd_governed.to_check() as answer')).rows[0].answer as { ok: true; projects: Due[] } | { ok: false; why: string };
+  if (!said.ok) throw new NotChecked(`The server said: ${said.why} The administrator of the database names an account as a checker.`);
+  return said.projects;
 }
+
+/** What is used of the answer of `icd_governed.standing`. The policy is the one that the server goes by, and not the copy for the screens. */
+interface Standing {
+  project: number; commit: number; policy: number; decisions: number; required: string[]; selfApproval: boolean; releasePolicy: unknown;
+  /** `says`: why the second check does not let the project be released. */
+  recheck: { says: string | null } | null;
+}
+const standingOf = async (c: Connection, name: string) => (await c.query('select icd_governed.standing($1) as standing', [name])).rows[0].standing as Standing | null;
+
+/** What still stands in the way after the check that counts, in the words of the server. Null where it passed. */
+export const stillSays = async (c: Connection, name: string): Promise<string | null> => (await standingOf(c, name))?.recheck?.says ?? null;
 
 const wellFormed = (what: string, key: string, value: unknown): void => {
   const [bad] = instanceShapeProblems(key, value);
@@ -76,30 +91,30 @@ const wellFormed = (what: string, key: string, value: unknown): void => {
 
 export function read(c: Connection, name: string): Promise<Reading> {
   return oneView(c, async () => {
-    const s = (await c.query('select icd_governed.standing($1) as standing', [name])).rows[0].standing as Standing | null;
+    const s = await standingOf(c, name);
     if (!s) throw new NotChecked('There is no such project for this account, or it is not governed. The project manager gives the account the right to check.');
     const all = async (sql: string) => (await c.query(sql, [s.project])).rows;
     const format = Number((await all('select format from icd_workbench.projects where id = $1'))[0].format) - GOVERNED_FROM;
     if (format > NEEDS_FROM) throw new NotChecked(`The project is in format ${format}, made by a newer version of ICD Workbench. This checker knows formats up to ${NEEDS_FROM}. Use a newer one.`);
-    const parts = new Map((await all("select name, value from icd_workbench.project_parts where project_id = $1 and name in ('committed', 'needs', 'oldNames', 'releasePolicy')")).map((r) => [r.name as string, r.value]));
+    const parts = new Map((await all("select name, value from icd_workbench.project_parts where project_id = $1 and name in ('committed', 'needs', 'oldNames')")).map((r) => [r.name as string, r.value]));
     // First, as what is not known here could not be read, or would be read wrongly.
     readNeeds(parts.get('needs') ?? undefined, format, 'The part "needs" of the project');
     const design = parts.get('committed') as InstanceDesign;
     wellFormed('The committed design', 'committed', design);
     const dispositions = (await all('select data from icd_workbench.dispositions where project_id = $1 order by position, record, copy')).map((r) => r.data as Disposition);
     wellFormed('The list of accepted warnings', 'dispositions', dispositions);
-    const last = (await all('select data from icd_workbench.baselines where project_id = $1 order by position, record, copy limit 1'))[0]?.data as Baseline | undefined;
+    const last = (await all('select data from icd_workbench.baselines where project_id = $1 order by position, record collate "C", copy limit 1'))[0]?.data as Baseline | undefined;
     if (last) wellFormed('The last release', 'baselines', [last]);
     const newest = (await all("select data ->> 'rev' as rev from icd_workbench.history where project_id = $1 order by position, record, copy limit 1"))[0];
     return {
       project: s.project, commit: s.commit, policyNumber: s.policy, decisions: s.decisions, revision: (newest?.rev as string | undefined) ?? 'r0', design, dispositions, last,
-      oldNames: (parts.get('oldNames') ?? undefined) as Reading['oldNames'], policy: parts.get('releasePolicy') ?? undefined, approvals: s.required, selfApproval: s.selfApproval,
+      oldNames: (parts.get('oldNames') ?? undefined) as Reading['oldNames'], policy: s.releasePolicy ?? undefined, approvals: s.required, selfApproval: s.selfApproval,
     };
   });
 }
 
 /** What the server says to a report. `why` where it refuses it. */
-export type Answer = { ok: true; event?: number } | { ok: false; why: string };
+export type Answer = { ok: true; event: number } | { ok: false; why: string };
 
 /** The one thing that is written. */
 export async function record(c: Connection, r: Reading, checksum: string, checker: Checker, report: Evaluation): Promise<Answer> {
