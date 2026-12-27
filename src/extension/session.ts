@@ -482,8 +482,8 @@ export class SessionHost {
     this.edits.become(pageClosed);
     if (this.saving.underWay) {
       await this.saving.underWay;
-      // Another workbench may have started and taken them.
-      draft = this.edits.now.leaving;
+      // What is left of them on top of it. Those of a closing before this one are asked about there.
+      draft &&= this.edits.now.leaving;
     }
     if (!draft) return;
     const where = draft.session.label;

@@ -54,6 +54,7 @@ async function opened(path = '/a', keep?: EditKeeper) {
     save: (version: number, project: Project, on = base) => h.receive({ type: 'save', session, version, base: on, project }),
   };
 }
+const CLOSED = 'The ICD Workbench was closed with unsaved changes.';
 const UNSAVED = 'There are unsaved changes.';
 
 describe('choosing another project while a save is under way', () => {
@@ -127,6 +128,24 @@ describe('choosing a project that a window left edits of', () => {
 });
 
 describe('closing the workbench', () => {
+  it('twice while a commit is being stored, which then fails: still asks about the edits', async () => {
+    const k = keeper();
+    const { h, session, base, draft } = await opened('/a', k);
+    const mine = described('mine')(START);
+    await draft(1, mine);
+    const slow = held();
+    places['/a'].before = async () => { await slow.wait(); throw new Error('disk full'); };
+    const committing = h.receive({ type: 'save', session, version: 1, base, project: mine, act: 'commit' });
+    await slow.reached;
+    const first = h.closed();
+    const starting = h.start(at('/a'));
+    const second = h.closed();
+    slow.go();
+    await Promise.all([committing, first, starting, second]);
+    expect(asked).toEqual([CLOSED]);
+    expect([reopened, h.unsaved]).toEqual([1, true]);
+  });
+
   it('during a save that then fails: the edits are still there to be saved', async () => {
     const { h, draft, save } = await opened();
     const mine = described('mine')(START);

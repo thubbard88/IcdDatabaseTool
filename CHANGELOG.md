@@ -3,6 +3,7 @@
 ## Not released yet
 
 - **An edit made while another project is being opened is not lost.** When it was asked whether to restore edits that a closed window had left in the other project, an edit made meanwhile went without a word. It is asked about now (#389).
+- **Edits are asked about when a commit fails after the workbench was closed twice.** Closed, opened and closed again while the commit was being stored, it asked nothing, and the edits were gone (#389).
 - **Paste rows reads a column “Bits” right.** A number of bits, such as 15, is no longer taken for a position. Where the program is not sure, it asks. The preview shows the bits of every row (#385).
 - **A supplier’s table of ARINC 429 labels comes in whole.** **Import spreadsheet** says at the first step where each column goes and what is left out, and **Open in Paste rows** is the main button. **Continue without the words** says what it leaves out (#385).
 - **A new delay on a committed signal keeps its names.** The new signal takes over the names of all software endpoints and recorders, unless its type, unit or values differ. The form lists what goes along and what does not before you apply it, and one Undo takes all of it back. The connection plan of an older baseline stays as it was. The preview says which row is the old signal and which is the new, and offers no copy that the receivers would refuse (#385).

@@ -41,8 +41,8 @@ export const offered = (h: Held, draft: Draft): Held => (!h.draft || h.draft.ver
 
 /** A page has started, and has nothing yet. */
 export const pageStarted = (h: Held): Held => ({ ...h, draft: undefined, restoring: pendingOf(h) });
-/** The page has gone, and it is asked what to do. */
-export const pageClosed = (h: Held): Held => ({ leaving: pendingOf(h) });
+/** The page has gone, and it is asked what to do. One that goes with nothing unsaved takes nothing from the question about the one before. */
+export const pageClosed = (h: Held): Held => ({ leaving: pendingOf(h) ?? h.leaving });
 /** The answer was to go back to them. */
 export const goingBack = (h: Held, draft: Draft): Held => ({ ...h, restoring: draft, leaving: undefined });
 /** The answer is that they are given up, or they are stored. */
