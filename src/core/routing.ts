@@ -1,13 +1,13 @@
-import type { Bus, Design, Device, Message, Project, Realization, Signal } from './model/types';
+import type { Bus, Design, Device, Message, Project, Signal } from './model/types';
 import { connectionsOf, isSent, pathsNamed, pathsTo, portNamed, receiversOf, sentBy, wrongPort } from './connections';
 import { wrongPortText } from './instances/inputPorts';
-import { busByName, deviceById, devicesWith, messageById, realizationsOf, roleOf, signalById } from './lookup';
+import { busByName, deviceById, devicesWith, messageById, realizationsOf, realizationsOn, roleOf, signalById } from './lookup';
 import { screenOf } from './protocols';
 import { endpointsOf, listenersOn, sendersOn, wiringFaults } from './ports';
 
 /** Lookups and publish/subscribe logic shared by most screens. */
 
-export { busByName, deviceById, messageById, realizationsOf, roleOf, signalById };
+export { busByName, deviceById, messageById, realizationsOf, realizationsOn, roleOf, signalById };
 
 /** Messages that still hold a signal another one has replaced. */
 export const retiredInUse = (d: Pick<Design, 'messages' | 'signals'>): { message: Message; signal: Signal }[] => {
@@ -20,9 +20,6 @@ export const busScreen = (p: Project, name: string) => screenOf(busByName(p, nam
 
 export const isAttached = (d: Device, bus: string) => bus !== '' && d.ports.some((port) => port.bus === bus);
 export const devicesOn = (p: Project, bus: string) => p.devices.filter((d) => isAttached(d, bus));
-
-export const realizationsOn = (p: Project, bus: string): Realization[] =>
-  p.realizations.filter((r) => r.bus === bus && !r.example);
 
 /** Wired through a port that may send there. A port with no direction and no role works both ways. */
 export const canTransmit = (p: Project, d: Device, bus: string) => sendersOn(p, d, bus).length > 0;

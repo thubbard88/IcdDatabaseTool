@@ -72,8 +72,10 @@ const hz = (n: number) => `${n} Hz`;
 const NO_LOAD: Load = { pct: 0, bitsPerSecond: 0, framesPerSecond: 0 };
 
 /** The frames of a realization as often as they are really sent: by each of its senders. A place in a schedule is taken once, whoever sends in it. */
-const sentWith = (p: Project, bus: Bus, r: Realization): Frame[] =>
-  (valueOf(delayRule(bus.protocol))?.kind === 'schedule' ? r.frames : Array.from({ length: Math.max(1, sendersOf(p, r).length) }, () => r.frames).flat());
+function sentWith(p: Project, bus: Bus, r: Realization): readonly Frame[] {
+  const senders = sendersOf(p, r).length;
+  return senders < 2 || valueOf(delayRule(bus.protocol))?.kind === 'schedule' ? r.frames : Array.from({ length: senders }, () => r.frames).flat();
+}
 /** Those of them that have a rate and a size to count with. */
 export const framesOf = (p: Project, bus: Bus, r: Realization): Frame[] => sentWith(p, bus, r).filter((f) => !invalidInputs(bus, f).some((x) => x.field === 'rateHz' || x.field === 'payloadBytes'));
 /** Every frame on a bus as often as it is sent. */

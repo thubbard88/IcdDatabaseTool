@@ -102,10 +102,23 @@ function signalDeliveries(p: Project, { paths, untimed: skipped, analog }: Delay
   // Everything is looked up by key: nothing here goes through all paths for one signal.
   const signalOf = new Map(p.signals.map((s) => [s.id, s]));
   const realized = grouped(p.realizations.filter((r) => !r.example), (r) => r.messageId);
-  const results = new Map<string, ReceiverDelay | AnalogDelay>([
-    ...paths.flatMap((x) => x.results.map((r) => [keyOf(x.realization.id, x.frame.id, x.signal.id, r.receiver), r] as const)),
-    ...analog.flatMap((x) => x.results.map((r) => [keyOf(x.realization.id, x.channel.id, x.signal.id, r.receiver), r] as const)),
-  ]);
+  /** By realization and carrier, then by signal, and then by receiver. */
+  const results = new Map<string, Map<string, Map<string, ReceiverDelay | AnalogDelay>>>();
+  // The paths of one carrier follow each other, so its key is not made for each of them.
+  let last: { realization: string; carrier: string; of: Map<string, Map<string, ReceiverDelay | AnalogDelay>> } | undefined;
+  const add = (realization: string, carrier: string, signal: string, all: readonly (ReceiverDelay | AnalogDelay)[]) => {
+    if (last?.realization !== realization || last.carrier !== carrier) {
+      const key = keyOf(realization, carrier);
+      let of = results.get(key);
+      if (!of) results.set(key, (of = new Map()));
+      last = { realization, carrier, of };
+    }
+    let own = last.of.get(signal);
+    if (!own) last.of.set(signal, (own = new Map()));
+    for (const r of all) own.set(r.receiver, r);
+  };
+  for (const x of paths) add(x.realization.id, x.frame.id, x.signal.id, x.results);
+  for (const x of analog) add(x.realization.id, x.channel.id, x.signal.id, x.results);
   const why = new Map(skipped.map((x) => [keyOf(x.realization.id, x.frame.id, x.signal.id), x.reason]));
 
   const signals: SignalDelivery[] = [];
@@ -122,6 +135,7 @@ function signalDeliveries(p: Project, { paths, untimed: skipped, analog }: Delay
         return { realization, bus, frame, holds: signalIds, unclear: ambiguous };
       });
     });
+    const timed = new Map(carriers.map((c) => [c, results.get(keyOf(c.realization.id, (c.frame ?? c.channel)!.id))]));
     const source = sourceOf(p, message.id);
     const reached = connectionsOf(p, message.id).routes.map(({ sources, receiver, paths }) => ({ sources, receiver, by: new Set(paths.map((x) => x.realization)) }));
     for (const id of new Set(message.signalIds)) {
@@ -141,8 +155,9 @@ function signalDeliveries(p: Project, { paths, untimed: skipped, analog }: Delay
           signals.push({ ...common, routes: [], state: unclear ? 'incomplete' : here.length || !by.size ? 'disconnected' : 'not carried', reasons: unclear ? ['No frame is known to carry it'] : [] });
           continue;
         }
-        const routes = ends.map(({ realization, bus, frame, channel }): DeliveryRoute => {
-          const result = results.get(keyOf(realization.id, (frame ?? channel)!.id, id, receiver));
+        const routes = ends.map((c): DeliveryRoute => {
+          const { realization, bus, frame, channel } = c;
+          const result = timed.get(c)?.get(id)?.get(receiver);
           const at = { realization, bus, ...(frame ? { frame } : { channel }), ...(result ? { result } : {}) };
           if (bad) return { ...at, state: 'incomplete', reasons: [invalidInput(bad)] };
           if (result) { const state = stateOf(result); return { ...at, state, reasons: state === 'incomplete' ? result.missing : [] }; }

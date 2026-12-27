@@ -14,9 +14,12 @@ import { DeviceCatalogue } from '../src/webview/components/devices/DeviceCatalog
 import { DEFAULT_DEVICE_VIEW } from '../src/webview/lib/deviceCatalogue';
 import type { Analysis } from '../src/webview/lib/analyst';
 import { commitChanges, pendingChanges } from '../src/core/changes';
-import { checkedHistory, historyWaits, runChecks, stepHistory } from '../src/core/checks';
+import { checkedHistory, historySum, historyWaits, runChecks, stepHistory } from '../src/core/checks';
 import { historyProblems, longHistory } from '../src/core/commits';
 import { changeId } from '../src/core/diff';
+import { sha256, sumLaterWith } from '../src/core/sha256';
+import * as shared from '../src/core/shared';
+import { browserSum } from '../src/webview/lib/browserSum';
 import { useAnalysis } from '../src/webview/model/analysis';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
@@ -135,8 +138,7 @@ describe('until the history has been gone through', () => {
       expect(screen.getAllByText('Not known').length).toBe(p.devices.length);
       expect(screen.queryByText('None')).toBeNull();
       expect(screen.queryByText(/With problems \d/)).toBeNull();
-      act(() => vi.advanceTimersByTime(300));
-      // A key can be taken between any two parts.
+      // It starts at once: nobody types yet. A key can be taken between any two parts.
       for (let i = 0; i < 10; i++) act(() => { vi.advanceTimersToNextTimer(); });
       expect(historyWaits(p)).toBe(true);
       expect(seen.at(-1)!.state).toBe('pending');
@@ -177,7 +179,6 @@ describe('until the history has been gone through', () => {
     vi.useFakeTimers();
     try {
       render(<ProjectProvider initial={p}><Probe /></ProjectProvider>);
-      act(() => vi.advanceTimersByTime(300));
       for (let i = 0; i < 5; i++) act(() => { vi.advanceTimersToNextTimer(); });
       expect(historyWaits(p)).toBe(true);
       act(() => store.update(describeSignal(100, 'typed meanwhile')));
@@ -200,6 +201,89 @@ describe('until the history has been gone through', () => {
     expect(historyWaits(p)).toBe(false);
   }, 30_000);
 
+  describe('with checksums that are worked out beside it', () => {
+    afterEach(() => sumLaterWith(undefined));
+    const through = async (p: Project) => { while (!stepHistory(p)) await historySum(p); return checkedHistory(p); };
+    it('finds the same, for a good history and for one that lost a change', async () => {
+      let asked = 0;
+      sumLaterWith((pieces, known) => { asked++; return browserSum!(pieces, known); });
+      const p = await read();
+      expect(await through(p)).toEqual([]);
+      expect(asked).toBeGreaterThan(10);
+      const bad = { ...p, committed: { ...p.committed, signals: p.committed.signals.map((s, i) => (i === 50 ? { ...s, description: 'by hand' } : s)) } };
+      expect(await through(bad)).toEqual(historyProblems(bad));
+      expect(checkedHistory(bad)).not.toEqual([]);
+    });
+    it('works them out itself where that way fails, and where nobody waited for the answer', async () => {
+      const p = await read();
+      sumLaterWith(() => Promise.reject(new Error('no')));
+      expect(await through(p)).toEqual([]);
+      let answer: (sum: string) => void = () => {};
+      sumLaterWith(() => new Promise((done) => { answer = done; }));
+      const again = { ...p, history: [...p.history] };
+      stepHistory(again);
+      const sum = historySum(again);
+      expect(checkedHistory(again)).toEqual([]);
+      // The answer comes when all is done, and changes nothing.
+      answer('wrong');
+      await sum;
+      expect(checkedHistory(again)).toEqual([]);
+    });
+    it('an answer that comes after an edit, after closing, or not at all is not taken for one about what is on screen', async () => {
+      BY_HAND['a value in an old commit']();
+      const p = await read();
+      const texts = historyProblems(p).map((x) => x.text);
+      const waiting: { yes: () => void; no: () => void }[] = [];
+      sumLaterWith((pieces) => new Promise((done, fail) => { waiting.push({ yes: () => done(sha256(pieces.join(''))), no: () => fail(new Error('no')) }); }));
+      const next = async (how: 'yes' | 'no') => { await act(async () => { waiting.shift()?.[how](); await vi.advanceTimersByTimeAsync(400); }); };
+      seen = [];
+      vi.useFakeTimers();
+      try {
+        const page = render(<ProjectProvider initial={p}><Probe /></ProjectProvider>);
+        act(() => vi.runAllTimers());
+        expect(waiting).toHaveLength(1);
+        act(() => store.update(describeSignal(100, 'typed meanwhile')));
+        await next('yes');
+        expect(seen.at(-1)!.state).toBe('pending');
+        for (let i = 0; i < 100 && seen.at(-1)!.state === 'pending'; i++) await next(i % 2 ? 'yes' : 'no');
+        expect(seen.at(-1)!.state).toBe('current');
+        expect(seen.at(-1)!.results!.project.signals[100].description).toBe('typed meanwhile');
+        expect(found(seen.at(-1)!)).toEqual(texts);
+        page.unmount();
+
+        // Closed while an answer is on its way.
+        const other = { ...p, history: [...p.history] };
+        waiting.length = 0;
+        const second = render(<ProjectProvider initial={other}><Probe /></ProjectProvider>);
+        act(() => vi.runAllTimers());
+        expect(waiting).toHaveLength(1);
+        second.unmount();
+        const times = seen.length;
+        await next('yes');
+        expect(vi.getTimerCount()).toBe(0);
+        expect(seen).toHaveLength(times);
+        expect(historyWaits(other)).toBe(true);
+        expect(checkedHistory(other).map((x) => x.text)).toEqual(texts);
+      } finally { vi.useRealTimers(); }
+    }, 30_000);
+    it('the other parts of the checks go on meanwhile, and there are no results before the history is done', async () => {
+      const p = await read();
+      const waiting: (() => void)[] = [];
+      sumLaterWith((pieces) => new Promise((done) => { waiting.push(() => done(sha256(pieces.join('')))); }));
+      const paths = vi.spyOn(shared, 'deliveriesOf');
+      vi.useFakeTimers();
+      try {
+        render(<ProjectProvider initial={p}><Probe /></ProjectProvider>);
+        act(() => vi.runAllTimers());
+        expect(paths).toHaveBeenCalled();
+        expect(waiting).toHaveLength(1);
+        expect(seen.at(-1)!).toMatchObject({ state: 'pending', results: undefined });
+        for (let i = 0; i < 100 && historyWaits(p); i++) await act(async () => { waiting.shift()?.(); await vi.advanceTimersByTimeAsync(0); });
+        expect(historyWaits(p)).toBe(false);
+        expect(seen.at(-1)!).toMatchObject({ state: 'current', results: { report: runChecks(p) } });
+      } finally { vi.useRealTimers(); paths.mockRestore(); }
+    });
+  });
   it('two histories of one committed design, asked about in turn, both come to an end', async () => {
     const p = await read();
     const other = { ...p, history: p.history.slice(1) };

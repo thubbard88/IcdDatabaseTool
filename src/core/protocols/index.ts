@@ -55,9 +55,27 @@ export function setBusTypes(types: BusType[] | undefined): void { own = entriesO
 export const busTypesInUse = (): object => own;
 /** Does some work with the bus types of one version of a design. */
 export function withBusTypes<T>(types: BusType[] | undefined, work: () => T): T {
-  const was = own;
+  const [was, wasSaid] = [own, said];
   own = entriesOf(types);
-  try { return work(); } finally { own = was; }
+  if (!said || own !== was) said = new Map();
+  try { return work(); } finally { [own, said] = [was, wasSaid]; }
+}
+
+/**
+ * What was already answered about a bus. A run of the checks asks the same of each of a few buses for every frame on it. Only for
+ * as long as one piece of work lasts, with one set of bus types: nothing changes a bus meanwhile, and nothing is kept after it.
+ */
+let said: Map<(bus: BusView) => unknown, Map<BusView, unknown>> | undefined;
+function onceForBus<T>(ask: (bus: BusView) => T): (bus: BusView) => T {
+  return (bus) => {
+    if (!said) return ask(bus);
+    let known = said.get(ask) as Map<BusView, T> | undefined;
+    if (!known) said.set(ask, known = new Map());
+    if (known.has(bus)) return known.get(bus)!;
+    const answer = ask(bus);
+    known.set(bus, answer);
+    return answer;
+  };
 }
 
 /** What a project says about a name goes before what a later version may know under it. */
@@ -156,13 +174,13 @@ function settingsFault(bus: BusView): string | undefined {
 }
 
 /** Why load and timing cannot be worked out for a bus, or undefined when they can. Reads on as "..., so its load is not judged". */
-export function notAssessed(bus: BusView): string | undefined {
+export const notAssessed = onceForBus((bus): string | undefined => {
   if (!carriesFrames(bus)) return `${bus.name} carries no frames`;
   const wire = rule(bus.protocol, 'wire');
   if (wire.status === 'unassessed') return wire.reason.replace(/\.$/, '');
   const [bad] = bus.bitRate ? bitRateFaults(bus) : [];
   return settingsFault(bus) ?? (bad && invalidInput(bad)) ?? (bus.bitRate ? valueOf(rule(bus.protocol, 'conflict'))?.(bus) : `${bus.name} has no bit rate`);
-}
+});
 const assessed = <T>(bus: BusView, next: () => Answer<T>): Answer<T> => { const why = notAssessed(bus); return why ? unassessed(`${why}.`) : next(); };
 
 // ---------------------------------------------------------------------------
@@ -207,10 +225,10 @@ export function limitUnread(bus: BusView): string[] {
 }
 
 /** The largest payload of one frame. This is the only place it comes from. */
-export const payloadLimit = (bus: BusView): Answer<{ bytes: number; why: string }> => then(payloadRule(bus.protocol), (r) => {
+export const payloadLimit = onceForBus((bus): Answer<{ bytes: number; why: string }> => then(payloadRule(bus.protocol), (r) => {
   const open = limitUnread(bus);
   return open.length ? unassessed(`${joined(open)} of ${bus.name} cannot be read.`) : r.limit(bus);
-});
+}));
 
 /** What is wrong with a payload size. One that is not set, or that nothing is known to limit, is not a problem here. */
 export function payloadProblem(bus: BusView, payloadBytes: number | undefined): string | undefined {
