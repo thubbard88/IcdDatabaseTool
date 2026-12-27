@@ -72,6 +72,15 @@ describe('Baselines screen', () => {
     fireEvent.change(screen.getByLabelText('Released by'), { target: { value: 'someone' } });
     fireEvent.click(screen.getByRole('button', { name: 'Confirm release' }));
     expect(screen.getByText(/Released 2\.4 from r118/)).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByText(/Released 2\.4 from r118/));
+  });
+  it('begins at the label, and closed with Escape goes back to the button', () => {
+    render(<ProjectProvider initial={releasable()}><Baselines /></ProjectProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Release baseline 2.4' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Label'));
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.queryByLabelText('Label')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Release baseline 2.4' }));
   });
   it('does not offer what it cannot do', () => {
     render(<ProjectProvider><Baselines /></ProjectProvider>);

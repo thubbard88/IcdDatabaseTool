@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
 import type { Disposition } from '../../core/model/types';
 import { ApprovalsPanel } from '../components/ApprovalsPanel';
@@ -73,6 +73,15 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   useUnapplied('baseline', 'Release', !!candidate && (label !== project.nextRelease || (!you.known && you.typed !== '')));
   const [problem, setProblem] = useState('');
   const [said, setNotice] = useState<{ text: string; id?: string }>();
+  const [labelBox, opener, line] = [useRef<HTMLInputElement>(null), useRef<HTMLButtonElement>(null), useRef<HTMLParagraphElement>(null)];
+  // The focus goes to the first field of the form. Closed without a release, the button that opened it has it again.
+  const asked = useRef(false);
+  useEffect(() => {
+    if (candidate) labelBox.current?.focus();
+    else if (asked.current && document.activeElement === document.body) opener.current?.focus();
+    asked.current = !!candidate;
+  }, [candidate]);
+  useEffect(() => { if (said) line.current?.focus(); }, [said]);
   const notice = said && said.id === project.baselines[0]?.id ? said.text : '';
 
   const open = () => {
@@ -112,9 +121,9 @@ function BaselinesScreen({ param, target }: ScreenProps) {
         <Go to="baselines" param={FILES} className="btn">Import and export</Go>
         {(!readOnly || governed) && <button type="button" className="btn primary" onClick={() => beginRelease(project, { opening, folder: source.folder }, { screen: 'baselines' })}>Prepare a baseline release</button>}
         {governed && <ActButton why={off ?? barred ?? blockedText(blockers)} expanded={!!candidate} onClick={() => { if (!candidate) { say(''); open(); } }}>Release baseline {project.nextRelease}</ActButton>}
-        {!readOnly && !governed && <button type="button" className="btn" disabled={blockers.length > 0 || !!candidate || !!held} title={held} aria-describedby="release-reason" onClick={open}>Release baseline {project.nextRelease}</button>}
+        {!readOnly && !governed && <button ref={opener} type="button" className="btn" disabled={blockers.length > 0 || !!candidate || !!held} title={held} aria-describedby="release-reason" onClick={open}>Release baseline {project.nextRelease}</button>}
       </PageHead>
-      {governed ? releasedLine : <p role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>}
+      {governed ? releasedLine : <p ref={line} tabIndex={-1} role="status" className={notice ? 'ok' : 'sr-only'}>{notice}</p>}
 
       <Columns
         main={
@@ -135,12 +144,13 @@ function BaselinesScreen({ param, target }: ScreenProps) {
                 <form
                   className="callout" aria-label="Release" style={{ marginBottom: 14 }}
                   onSubmit={(e) => { e.preventDefault(); confirm(); }}
+                  onKeyDown={(e) => { if (e.key === 'Escape') setCandidate(undefined); }}
                 >
                   <p>This freezes revision <span className="mono">{candidate.revision}</span>, checksum <span className="mono">{candidate.checksum.slice(0, 12)}</span>. Confirming saves the project at once, with every unsaved edit in it. A release cannot be undone, and its label cannot be changed or used again.</p>
                   {unchanged && <p className="warn" style={{ marginTop: 6 }}>{unchanged}</p>}
                   {approvals.missing.length > 0 && !strict && <p className="warn" style={{ marginTop: 6 }}>Not approved for this content: {list(approvals.missing)}. You can still release. The release will say so.</p>}
                   <div className="row" style={{ alignItems: 'flex-end', marginTop: 10 }}>
-                    <label className="field"><span>Label</span><input value={label} onChange={(e) => { setLabel(e.target.value); setProblem(''); }} /></label>
+                    <label className="field"><span>Label</span><input ref={labelBox} value={label} onChange={(e) => { setLabel(e.target.value); setProblem(''); }} /></label>
                     <NameField label="Released by" you={you} onEdit={() => setProblem('')} />
                     <UntilChecked><button type="submit" className="btn primary" disabled={saving || !!held}>Confirm release</button></UntilChecked>
                     <button type="button" className="btn" onClick={() => setCandidate(undefined)}>Cancel</button>

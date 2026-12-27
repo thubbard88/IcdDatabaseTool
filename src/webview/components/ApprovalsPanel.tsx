@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { approvalBlocker, approvalStates, approve, approvedRevision, askFor, NOT_VERIFIED, removeApproval, roleProblem, stopAsking, underOtherPolicy } from '../../core/approvals';
 import { candidateOf, type Candidate } from '../../core/baselines';
 import { checkedHistory } from '../../core/checks';
@@ -10,6 +10,7 @@ import type { ApprovalRecord, Project } from '../../core/model/types';
 import { ReleaseRule } from './ReleaseRule';
 import { Approvals } from './governed/Approvals';
 import { GovernedPolicy } from './governed/Policy';
+import { useSaid } from './governed/Act';
 import { SecondCheck } from './governed/SecondCheck';
 import type { Target } from '../../core/places';
 import { useArrival } from './useArrival';
@@ -49,6 +50,11 @@ function RecordedApprovals({ target }: { target?: Target }) {
   const [roleError, setRoleError] = useState('');
   useUnapplied('approval', `Record ${open?.role}`, useChanged(open && name, open?.role));
   useUnapplied('approvalRole', 'Approvals', role !== '');
+  const [say, line] = useSaid();
+  // What was said is about the list as it was then. After Undo, or an edit from elsewhere, it goes.
+  const mine = useRef(false);
+  useEffect(() => { if (!mine.current) say(''); mine.current = false; }, [project.approvalRecords, project.approvals]);
+  const did = (change: (p: Project) => Project, text: string) => { mine.current = true; update(change); say(text); };
   const asked = states.filter((s) => s.asked);
   const given = asked.filter((s) => s.current).length;
 
@@ -61,7 +67,7 @@ function RecordedApprovals({ target }: { target?: Target }) {
   const record = () => {
     const result = approve(project, open!.seen, open!.role, cleanName(name), new Date().toISOString());
     if (result.error) return setProblem(result.error);
-    update((p) => approve(p, open!.seen, open!.role, cleanName(name), new Date().toISOString()).project);
+    did((p) => approve(p, open!.seen, open!.role, cleanName(name), new Date().toISOString()).project, `Recorded: ${open!.role}, by ${cleanName(name)}.`);
     setOpen(undefined);
   };
 
@@ -75,6 +81,7 @@ function RecordedApprovals({ target }: { target?: Target }) {
         {held && <p className="warn" style={{ fontSize: 13 }}>{held}</p>}
         <ReleaseRule />
         {blocker && asked.length > 0 && <p id="approval-blocker" className="warn" style={{ fontSize: 13 }}>{blocker}</p>}
+        {line}
         {states.length > 0 && (
           <div className="nr">
             <table className="t" role="table">
@@ -90,16 +97,16 @@ function RecordedApprovals({ target }: { target?: Target }) {
                       {s.earlier.map((r) => (
                         <div key={r.checksum} className="muted" style={{ marginTop: 6 }}>
                           No longer counts, because {underOtherPolicy(project, r) ? 'the release policy is another one now' : 'the design has changed since'}: {givenBy(project, saved, r)}{' '}
-                          <button type="button" className="btn" style={small} aria-label={`Remove the record of ${s.role} for ${r.revision}`} onClick={() => update((p) => removeApproval(p, r))}>Remove</button>
+                          <button type="button" className="btn" style={small} aria-label={`Remove the record of ${s.role} for ${r.revision}`} onClick={() => did((p) => removeApproval(p, r), `Removed the record of ${s.role} for ${r.revision}.`)}>Remove</button>
                         </div>
                       ))}
                     </td>
                     <td role="cell">
                       <div className="row">
                         {s.current
-                          ? <button type="button" className="btn" style={small} aria-label={`Withdraw ${s.role}`} onClick={() => update((p) => removeApproval(p, s.current!))}>Withdraw</button>
+                          ? <button type="button" className="btn" style={small} aria-label={`Withdraw ${s.role}`} onClick={() => did((p) => removeApproval(p, s.current!), `Withdrawn: ${s.role}.`)}>Withdraw</button>
                           : s.asked && <button type="button" className="btn" style={small} disabled={!!blocker} aria-describedby={blocker ? 'approval-blocker' : undefined} aria-label={`Record ${s.role}`} aria-expanded={open?.role === s.role} onClick={() => leaving(() => (open?.role === s.role ? setOpen(undefined) : start(s.role)), 'approval')}>Record</button>}
-                        {s.asked && !s.current && <button type="button" className="btn" style={small} aria-label={`Stop asking for ${s.role}`} onClick={() => { update((p) => stopAsking(p, s.role)); if (open?.role === s.role) setOpen(undefined); }}>Stop asking</button>}
+                        {s.asked && !s.current && <button type="button" className="btn" style={small} aria-label={`Stop asking for ${s.role}`} onClick={() => { did((p) => stopAsking(p, s.role), `${s.role} is not asked for any more.`); if (open?.role === s.role) setOpen(undefined); }}>Stop asking</button>}
                       </div>
                     </td>
                   </tr>
