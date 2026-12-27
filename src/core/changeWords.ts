@@ -6,6 +6,7 @@ import { FIELDS, wordsAlong, type Table } from './fieldWords';
 import type { DefinitionRevision, InstanceDesign, InterfaceRevision, PublishedMessage, Subscription, Transmission } from './instances/types';
 import { inputsOf } from './instances/values';
 import { localDay } from './day';
+import { plural } from './routing';
 
 /**
  * Stored changes in the words of whoever made them. Nothing here is stored: a row says which stored changes are behind
@@ -210,7 +211,8 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
 
     /** What one revision says differently from another, a row for each value. */
     const contrast = (a: AnyRevision, b: AnyRevision) => {
-      const content = ({ id: _i, label: _l, state: _s, released: _r, basedOn: _b, origin: _from, ...x }: AnyRevision) => x;
+      // Which workbook it is from is said by its description.
+      const content = ({ id: _i, label: _l, state: _s, released: _r, basedOn: _b, origin: _from, ...x }: AnyRevision) => { const { supplierSheets: _sheets, ...rest } = x as typeof x & Pick<InterfaceRevision, 'supplierSheets'>; return rest; };
       return diff(content(a), content(b));
     };
     const revisionField = (path: string[]) => {
@@ -308,6 +310,9 @@ export function told(before: InstanceDesign, after: InstanceDesign, changes: Cha
           const cs = [...at(collection, id, 'revisions', revision, 'state'), ...rest.filter((x) => overlap([collection, id, 'revisions', revision, 'released'], x.path) && x.path.length > 4)];
           const state = (s: Side) => { const r = s.revisions.get(revision)?.r; return r && (r.released ? `released by ${r.released.by}, ${localDay(r.released.date)}` : r.state); };
           take(cs, { collection, id, shared: true, field: `${known.r.label} · state`, change: valued([collection, id, 'revisions', revision, 'state'], state(was), state(is)) });
+        } else if (known && inside[0] === 'supplierSheets') {
+          const said = (s: Side) => (s.revisions.get(revision)?.r as InterfaceRevision | undefined)?.supplierSheets?.map((x) => `${x.file}, sheet ${x.sheet}, for ${x.port}: ${plural(x.rows.length, 'row')}${x.left?.length ? `, ${x.left.length} left out` : ''}`).join('; ');
+          take(rest.filter((y) => overlap([collection, id, 'revisions', revision, 'supplierSheets'], y.path) && y.path.length > 4), { collection, id, shared: true, field: `${known.r.label} · sheets of the supplier`, change: valued([collection, id, 'revisions', revision, 'supplierSheets'], said(was), said(is)) });
         } else if (known) revisionRows(collection, id, known.r, [c], [{ ...c, path: inside }]);
         else take([c], asIs(c));
         continue;

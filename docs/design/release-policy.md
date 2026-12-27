@@ -109,6 +109,7 @@ An older program would ignore the policy and release against it, so it has to st
 | `release-policy` | a release policy | #403 |
 | `sources` | how many sources a receiver needs | #406 |
 | `shared-hardware` | electrical properties on a description | #408 |
+| `supplier-source` | where the values from a supplier's workbook are from | #407 |
 
 - **A program refuses a name it does not know**, as it refuses a higher number, before it writes anything or takes a lock: `This project holds shared-hardware, made by a newer version of ICD Workbench.` So each issue can be merged and published alone, and no version 8 or 9 is needed.
 - Versions up to 0.0.30 know numbers up to 6, refuse 7, and leave the folder alone. The save that is the first to write a name asks, as today. Other projects stay in 5 or 6 to the byte.

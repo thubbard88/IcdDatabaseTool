@@ -4,14 +4,15 @@ import { rangeShort } from '../../../core/encoding';
 import { addressTwins, frameAddress, placeOf, wordOn } from '../../../core/frames';
 import { reviseTogether } from '../../../core/instances/revisions';
 import { trialIds } from '../../../core/instances/sharedEdit';
-import type { DefinitionContent, DefinitionRevision, Edited, EncodingFrame, InstanceDesign, NewId } from '../../../core/instances/types';
+import type { DefinitionContent, DefinitionRevision, Edited, EncodingFrame, InstanceDesign, InterfaceRevision, NewId, SupplierSheet } from '../../../core/instances/types';
 import { definitionRevision, interfaceRevision } from '../../../core/instances/values';
 import { emptyForm, plainName, readNumber, type Problems } from '../../../core/newSignal';
 import { isNumeric, layoutSignals } from '../../../core/onWire';
 import { addressNormal } from '../../../core/protocols';
 import { list } from '../../../core/routing';
-import { pointsAfter, saysMore, type Comparison, type Difference, type Gone, type RowResult } from '../../../core/supplier/compare';
-import { addressKey, docPart, portBus, withPoints, type Cells, type Column, type Held } from '../../../core/supplier/held';
+import { pointsAfter, saysMore, saysOf, type Comparison, type Difference, type Gone, type RowResult } from '../../../core/supplier/compare';
+import { addressKey, docPart, heldOn, portBus, withPoints, type Cells, type Column, type Held } from '../../../core/supplier/held';
+import { rowsText, withSheet, type TakenRow } from '../../../core/supplier/kept';
 import { withSource, type Source } from '../../../core/supplier/source';
 import type { ReadCells } from './read';
 import { chosenSignal, enterWord, explicit, takesWords, type MessagePick, type SignalPick, type WordDraft } from '../descriptions/entry';
@@ -86,6 +87,8 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
   }
 
   const fresh: Signal[] = [];
+  /** Signal.id of each row that is new, by FileRow.key. */
+  const signalOf = new Map<string, string>();
   const going: Going[] = [...newOnes()];
 
   /** The rows that are new, as signals that exist: those of the project, and new ones. */
@@ -117,6 +120,7 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
         if (!signal) return [];
         fresh.push(signal);
       }
+      signalOf.set(row.key, signal.id);
       // The resolution that the aircraft requires is not what the supplier sends.
       if (isNumeric(signal.type) && !cells.scale?.trim()) tell('The file gives no scale for it.');
       return [{ key: row.key, name: row.name, signal, cells, address: addressKey(bus, words, words ? cells.label : cells.address), ...(bitsOf(cells.sdi) ? { source: bitsOf(cells.sdi) } : {}), output: x.output, points: docPart(row.doc) }];
@@ -380,7 +384,7 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
   }
   const protocolOf = new Set(x.held.map((h) => h.encoding));
   const done = reviseTogether(d, x.revisionId, {
-    definitions, signals: fresh,
+    definitions, signals: fresh, sheets: (next, made) => withSheet(made.supplierSheets, sheetFor(next, made, x, fresh, signalOf)),
     content: (y) => ({
       ...y, description: withSource(y.description, port.id, x.source),
       outputs: y.outputs.map((o) => {
@@ -391,6 +395,29 @@ export function makeDraft(d: InstanceDesign, x: DraftOrder, newId: NewId): Draft
     }),
   }, newId);
   return { ...done, wrong, short };
+}
+
+/** Which row each value is from, and why rows were left out. The frames have their IDs by now, and a signal can be in another one than before. */
+function sheetFor(d: InstanceDesign, made: InterfaceRevision, x: DraftOrder, fresh: Signal[], signalOf: ReadonlyMap<string, string>): SupplierSheet {
+  const now = heldOn(fresh.length ? { ...x.project, signals: [...x.project.signals, ...fresh] } : x.project, d, made, x.port);
+  const keys = new Set(now.map((h) => h.key));
+  const taken = x.comparison.rows.filter((r) => ['new', 'changed', 'kept', 'same'].includes(r.state));
+  // What stayed in its frame is there by its key. Of the rest each row gets a place of its signal that no other row has.
+  const stays = new Set(taken.flatMap((r) => (r.held && keys.has(r.held.key) ? [r.held.key] : [])));
+  const free = new Map<string, Held[]>();
+  for (const h of now) if (!stays.has(h.key)) free.set(h.signal.id, [...(free.get(h.signal.id) ?? []), h]);
+  const placeFor = (r: RowResult): string | undefined => {
+    if (r.held && stays.has(r.held.key)) return r.held.key;
+    const all = free.get(r.held?.signal.id ?? signalOf.get(r.row.key) ?? '') ?? [];
+    const cells = r.read.cells;
+    const address = addressKey(portBus(x.port), takesWords(x.port), cells.label ?? cells.address);
+    const one = all.find((h) => h.address === address) ?? (all.length === 1 ? all[0] : undefined);
+    if (one) all.splice(all.indexOf(one), 1);
+    return one?.key;
+  };
+  const rows = taken.flatMap((r): TakenRow[] => { const key = placeFor(r); return key === undefined ? [] : [{ key, row: r.row.n, id: r.row.id, ...(r.row.page ? { page: r.row.page } : {}) }]; });
+  const left = x.comparison.rows.flatMap((r) => (r.state === 'out' && r.left?.reason.trim() ? [{ row: r.row.n, ...(r.row.page ? { page: r.row.page } : {}), ...(r.row.id ? { id: r.row.id } : {}), name: r.row.name, says: saysOf(r.row), reason: r.left.reason.trim() }] : []));
+  return { port: x.port.id, ...x.source, rows: rowsText(rows), ...(left.length ? { left } : {}) };
 }
 
 /** What a revision is compared with, and whether it can take a change from here. */

@@ -108,6 +108,8 @@ export const REFERENCES: Described<InstanceDesign> = {
       ...head, name: 'text', description: 'text', typeIds: type,
       outputs: { id: 'own', definition, ports: portType, encodings: { to: 'encoding', among: (x, at) => { const r = x.definitions.get((at.at(-1) as InterfaceOutput).definition); return r && ids(r.encodings); } } },
       inputs: { id: 'own', name: 'text', accepts: definition, ports: portType, resolution: { signalId: signal } },
+      // How a workbook was read then. What it names can be gone since.
+      supplierSheets: { port: 'text', document: 'text', revision: 'text', file: 'text', sheet: 'text', sum: 'text', date: 'text', rows: 'text', left: { page: 'text', id: 'text', name: 'text', says: 'text', reason: 'text' } },
     },
   },
   messages: {
