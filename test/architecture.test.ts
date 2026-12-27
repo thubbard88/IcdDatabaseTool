@@ -111,6 +111,18 @@ describe('the borders between the folders of src', () => {
   });
 });
 
+/** Issue #389: what can become of an open project, a save and unsaved edits is worked out in these, without a page, an editor or a file. docs/design/session.md. */
+const TRANSITIONS = ['extension/heldEdits.ts', 'extension/openProject.ts', 'extension/outcome.ts', 'webview/model/workingCopy.ts', 'webview/model/source.ts', 'webview/model/said.ts'];
+
+describe('the modules that hold only transitions', () => {
+  it('lead to nothing that draws, asks, reads or writes', () => {
+    const seen = new Set<string>();
+    const go = (file: string) => { if (seen.has(file)) return; seen.add(file); for (const i of ALL) if (i.from === file && !i.typeOnly) go(i.to); };
+    TRANSITIONS.forEach((f) => { expect(FILES).toContain(f); go(f); });
+    expect([...seen].filter((f) => !FILES.includes(f)).sort()).toEqual(['node:util']);
+  });
+});
+
 describe('imports that lead back to the file they are in', () => {
   it('are no more than those of today', () => {
     expect(circles(ALL, CIRCLES)).toEqual([]);

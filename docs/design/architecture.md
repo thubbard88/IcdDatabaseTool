@@ -22,7 +22,7 @@ Issue #387. The rules for the model, the checks and the generated code are used 
 
 **The stored form is in the core, reading and writing it is not.** `core/stored/` says what a stored project is: permanent IDs, records, checks, older forms. The core needs it itself, for example for a baseline and its checksum. Which file or table a part goes in, and how a save is made safe, is in `storage`. So the core never imports storage: it is given a project and gives one back.
 
-**Orchestration is in neither.** Opening, saving, conflicts and commits in order are the work of whoever runs the program. Today that is `cli/project.ts`, `extension/session.ts` and `webview/model/store.tsx`. If they are to share it (issue #389), it goes in a folder of its own that may import `core` and `storage`.
+**Orchestration is in neither.** Opening, saving, conflicts and commits in order are the work of whoever runs the program. That is `cli/project.ts`, `extension/session.ts` with the modules around it, and `webview/model/store.tsx` with `workingCopy.ts`. They share no code: the command line tool only reads, and the page may not import storage. So there is no folder for it. [session.md](session.md) says which of them owns which state (issue #389).
 
 **A place is data.** A finding, an edit or a search result says where to go with a `Place` from `core/places.ts`: the part of the workbench, the record, and what to show of it. `webview/lib/router.tsx` makes an address of it, and `webview/lib/screens.ts` knows the menu. The words of a place are in stored findings, so they stay as they are.
 

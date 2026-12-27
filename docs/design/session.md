@@ -4,17 +4,20 @@ Issue #389. The page and its host each hold a part of an open project, and talk 
 
 ## Who owns which state
 
-| State | Owner | Notes |
+| State | Owner | Module |
 |---|---|---|
-| Which project is open: none, starting, open | Host | One *session* is one opening of one project. Its number only grows |
-| What is stored, as far as known: the revision, and the last versions by revision | Host, for each session | The page has a copy: `base` and `saved` |
-| The edits: working copy, steps of Undo, `version` | Page | The host has a copy, the *draft*, so that it can ask before edits are lost |
-| Edits without a page: waiting to be put back, or being asked about after closing | Host | Once they are back on the page, the page owns them |
-| Kept edits on disk, for after a crash | Host, `keptEdits.ts` | Always a copy of what the host holds |
-| The save under way, and what it holds | Page | The host answers each save once |
-| A conflict, and a version that came in during a save | Page | |
-| The rights, how a governed project stands, trouble with storage | Host, for each session | The page shows what it was told last |
-| Notices, the page that is open, drafts of guided workflows | Page | The host keeps the last two as text, and does not read them |
+| Which project is open: none, starting, open | Host. One *session* is one opening of one project. Its number only grows | `extension/session.ts` |
+| What is stored, as far as known: the revision, and the last versions by revision. The rights, trouble with storage, the page that was left | Host, for each session. The page has a copy of what it was told: `base`, `saved` and its *source* | `extension/openProject.ts`, told by `desk.ts` |
+| Edits as the host knows them: the *draft* of the page, those waiting to be put back, and those that are asked about after closing | Host | `extension/heldEdits.ts`, held by `unsavedEdits.ts` |
+| Kept edits on disk, for after a crash | Host. Always a copy of what it holds | `extension/keptEdits.ts`, asked about by `leftEdits.ts` |
+| What is being stored: a save, a commit, a release, an act of the server | Host | `extension/saving.ts`; `storing.ts` is the only way to storage, `outcome.ts` says what became of it |
+| The edits: working copy, steps of Undo, `version`, the save that waits for its answer, a conflict, a version that came in during a save | Page | `webview/model/workingCopy.ts` |
+| Where the project came from, as last told | Page | `webview/model/source.ts` |
+| Notices | Page | `webview/model/said.ts` |
+| Questions to the server that wait for an answer | Page | `webview/model/questions.ts` |
+| The page that is open, drafts of guided workflows | Page. The host keeps both as text, and does not read them | `webview/lib/router.tsx`, `webview/lib/guided` |
+
+`heldEdits`, `openProject`, `outcome`, `workingCopy`, `source` and `said` hold only transitions: what is so and what happened go in, what is so next and what is to be done come out. They know no React, no editor, no file. `test/architecture.test.ts` holds them to it. `session.ts`, `saving.ts` and `store.tsx` keep the state and do what is to be done.
 
 `session` says which opening a message is about. `version` counts the changes to the working copy. `base` is the stored revision that edits were made on.
 
@@ -67,3 +70,28 @@ The page sends one save at a time: `save` with `version`, `base` and the whole p
 | `access`, `storage`, `checked`, `restore`, `savedAs`, `signalDraft` | Dropped | The host sends each in order, and rights and trouble only when they change |
 
 While a button is pressed the page holds back what the host says, in order (`press.ts`).
+
+## What was decided twice, and what was not written down
+
+Before issue #389 these were spread over `session.ts` and `store.tsx`.
+
+| What | Before | Now |
+|---|---|---|
+| What a confirmed save does to the draft | Three ways: for the page, for a commit, for a save without a page. Only the commit reached edits that were being asked about | `saved`, `savedAlone` and `settledOn` in `heldEdits.ts`. A save counts after closing too |
+| Two saves of one project at a time | Not thought of: the second was held against a revision that the first had just replaced, and was said to have failed | A save without the page waits for the one of the page, and saves what is left |
+| When a project is left | The draft was dropped, then it was asked about kept edits. An edit made meanwhile was lost | The draft is dropped in the moment the other project is shown |
+| Closing twice while a commit is stored | The second closing took the edits from the question of the first | It leaves them |
+| What the page was told of the rights and the kind of storage | In React state, and again in four variables | One `Source`; the rest is worked out from it |
+| What a refusal means | Read out of the error in three places | `failureOf` |
+
+Two things stay apart, as they mean different things. A start of the page is overtaken by whatever opens first. A choice of a place is overtaken by the next choice, and by closing.
+
+## Known, and left as it is
+
+- An edit that the page sends in the moment another project is shown there comes too late, and is dropped. The edits before it were asked about.
+- When storage changes twice while the server refuses an act, the page can be told of the older version last. The next change, save or act puts that right, and nothing is written on it.
+- After **Save** in the question before another project opens, when one stays after all, the page still shows those edits as unsaved. The next save finds that they are stored.
+
+## Where change sets go (issue #388)
+
+A save hands over the whole project today. To hand over what changed, these places change and no others: `startSave` and `confirmed` in `workingCopy.ts`, the messages `save` and `saved`, and `Storing` in `storing.ts` with the interface of storage. Who owns what, and what must hold, stays.
