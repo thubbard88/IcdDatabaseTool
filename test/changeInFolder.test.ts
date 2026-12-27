@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,7 +11,7 @@ import { JsonRepository, replaceFile, type RepositoryOptions } from '../src/stor
 import { LAYOUT } from '../src/storage/layout';
 import { whyUnsure } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
-import { readFolder, writeFolder } from './folder';
+import { readFolder, replace, writeFolder } from './folder';
 import { dice } from './instances/fixtures';
 import { byHand, edited, starts } from './randomFolder';
 
@@ -86,7 +86,7 @@ function atStep(n: number, act: (what: string, file: string, half?: () => Promis
 
 describe('an editor, a script or Git changes files without a look at the lock', () => {
   /** In one step. Of a file that is written in place the program can see a half, and then says that it cannot be read and writes nothing. */
-  const put = (at: string, text: string) => { writeFileSync(join(dir, '.by-hand'), text); renameSync(join(dir, '.by-hand'), at); };
+  const put = (at: string, text: string) => { writeFileSync(join(dir, '.by-hand'), text); replace(join(dir, '.by-hand'), at); };
   const edit = (id: string, by: (v: Record<string, unknown>) => void) => { const v = JSON.parse(readFileSync(file(id), 'utf8')) as Record<string, unknown>; by(v); put(file(id), JSON.stringify(v, null, 2) + '\n'); };
   /** In the file that the change writes, in another, in a new one, and one is removed. */
   const byEditor = (n: number) => {

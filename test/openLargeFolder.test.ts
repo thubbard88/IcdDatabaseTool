@@ -1,11 +1,11 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { stored } from '../src/core/stored/names';
 import { sampleProject } from '../src/webview/model/sample';
-import { readFolder, writeFolder } from './folder';
+import { readFolder, replace, writeFolder } from './folder';
 import { jsonRepository, toFiles } from './present';
 
 /**
@@ -30,14 +30,6 @@ afterEach(() => { vi.restoreAllMocks(); rmSync(dir, { recursive: true, force: tr
 /** As if the files had been there for a while, so that one look at them is enough. */
 const later = () => { const now = Date.now(); vi.spyOn(Date, 'now').mockImplementation(() => now + 60_000); };
 const open = async (many?: number) => { try { return JSON.stringify(await jsonRepository(dir, many ? { many } : {}).load()); } catch (e) { return `Not opened: ${(e as Error).message}`; } };
-
-/** Windows does not replace a file while a thread reads it. The program tries again for a while then, and so does this. */
-function replace(from: string, to: string) {
-  for (let n = 0; ; n++) {
-    try { return renameSync(from, to); } catch (e) { if (process.platform !== 'win32' || n === 200) throw e; }
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
-  }
-}
 
 /** Always the same numbers for one seed. */
 function dice(seed: number) {

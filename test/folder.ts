@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { type FileSet } from '../src/storage/jsonFiles';
 import { layoutOf } from '../src/storage/layout';
@@ -19,6 +19,14 @@ export function writeFolder(dir: string, files: FileSet): void {
   for (const [name, text] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
     writeFileSync(join(dir, name), text);
+  }
+}
+
+/** Windows does not replace a file while a thread reads it. The program tries again for a while then, and so does this. */
+export function replace(from: string, to: string): void {
+  for (let n = 0; ; n++) {
+    try { return renameSync(from, to); } catch (e) { if (process.platform !== 'win32' || n === 200) throw e; }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
   }
 }
 
