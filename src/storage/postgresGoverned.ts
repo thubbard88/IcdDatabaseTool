@@ -64,16 +64,19 @@ export const NO_RIGHT = 'This project is governed, and this account has no right
  * one that other rules or another accepted warning ended. The events hold all of them.
  */
 export function asGoverned(content: Content, standing: Standing): Content {
-  const committed = content.committed as InstanceDesign;
-  const now = new Set([checksum(committed), ...sumsBefore(committed)]);
+  const now = sumsOf(content.committed as InstanceDesign);
   const seen = new Set<string>();
   const earlier = (content.approvalRecords ?? []) as ApprovalRecord[];
   const approvalRecords = [...standing.approvals.filter((a) => a.counts || !now.has(a.checksum)), ...earlier.filter((a) => !now.has(a.checksum))]
     // The newest for a role and content.
     .filter((a) => { const key = `${a.role}|${a.checksum}`; return !seen.has(key) && seen.add(key); })
     .map(({ role, name, date, revision, checksum: sum }) => ({ role, name, date, revision, checksum: sum }));
-  return { ...content, baselines: withStates((content.baselines ?? []) as Baseline[]), approvalRecords };
+  return { ...content, baselines: statesOf((content.baselines ?? []) as Baseline[]), approvalRecords };
 }
+/** Of the very same object once: a save looks at the project before and after, and most leave these as they are. */
+const once = <T extends object, R>(work: (x: T) => R) => { const known = new WeakMap<T, R>(); return (x: T): R => { if (!known.has(x)) known.set(x, work(x)); return known.get(x)!; }; };
+const sumsOf = once((committed: InstanceDesign): ReadonlySet<string> => new Set([checksum(committed), ...sumsBefore(committed)]));
+const statesOf = once((baselines: Baseline[]) => withStates(baselines));
 
 /** What the screens are told of it. */
 export const governedOf = (s: Standing): Governed => ({

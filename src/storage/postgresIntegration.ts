@@ -15,8 +15,11 @@ export interface IntegrationRow {
   /** JSON text. */
   data: string;
 }
+/** The same with the record itself in place of its text. */
+export interface ReadRow { kind: string; id: string; value: unknown }
+const readRow = (r: IntegrationRow | ReadRow): unknown => ('value' in r ? r.value : JSON.parse(r.data));
 
-const KINDS: Record<IntegrationKey, string> = { targets: 'target', signalBindings: 'signalBinding', configurations: 'configuration', symbolLists: 'symbolList' };
+export const KINDS: Record<IntegrationKey, string> = { targets: 'target', signalBindings: 'signalBinding', configurations: 'configuration', symbolLists: 'symbolList' };
 const NAMES: Record<IntegrationKey, string> = { targets: 'targets', signalBindings: 'signal bindings', configurations: 'configurations', symbolLists: 'lists of names' };
 /** The row that says in which format the rows are. */
 const MARKER = { kind: 'format', id: 'integration' };
@@ -39,16 +42,16 @@ export function apartMarks(content: Content): { content: Content; marks: Content
 }
 
 /** The lists that the rows make up, or the newer format they are in. */
-export function fromIntegrationRows(rows: IntegrationRow[]): { lists: Content; newer?: number } {
+export function fromIntegrationRows(rows: (IntegrationRow | ReadRow)[]): { lists: Content; newer?: number } {
   const marker = rows.find((r) => r.kind === MARKER.kind);
   if (marker) {
-    const format = (JSON.parse(marker.data) as { format?: unknown } | null)?.format;
+    const format = (readRow(marker) as { format?: unknown } | null)?.format;
     if (typeof format !== 'number' || !Number.isInteger(format) || format < 1) throw new Error('The format of the software endpoints, signal bindings and configurations in the database: expected a whole number from 1 up.');
     if (format > INTEGRATION_FORMAT) return { lists: {}, newer: format };
   }
   const lists: Content = {};
   for (const key of INTEGRATION_KEYS) {
-    const list = rows.filter((r) => r.kind === KINDS[key]).map((r) => JSON.parse(r.data) as { id: string });
+    const list = rows.filter((r) => r.kind === KINDS[key]).map((r) => readRow(r) as { id: string });
     if (list.length) lists[key] = byId(list);
   }
   return { lists };
