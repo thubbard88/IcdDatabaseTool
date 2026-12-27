@@ -1,10 +1,11 @@
 import { APPROVE, AUTHORS, COUNTING, RELEASE, REVOKE } from './protection/approvals';
 import { EVENTS_TABLE, KEEP, RECORD, REFUSALS_KEPT, REFUSED_TABLE, SIGNED, SUMS, VERIFY } from './protection/audit';
-import { COMMIT, DECIDE, GOVERN, GOVERN_IS, PROJECTS_TABLE, PUT_PART, STANDING, TAKE } from './protection/commits';
+import { COMMIT, DECIDE, GOVERN, GOVERN_IS, GOVERN_SAYS_3, PROJECTS_TABLE, PUT_PART, STANDING, TAKE } from './protection/commits';
 import { INTEGRATION_READS_1, INTEGRATION_READS_2, NAMES, READABLE, SHAPE_DATA, SHAPES, SHAPES_ARE, TWICE, UNREADABLE, UNREADABLE_IS } from './protection/readable';
-import { GRANTS, MAY, OWNERS, RIGHTS_TABLE, ROLES, SET_POLICY, SET_RIGHT } from './protection/rolesAndRights';
-import { COMPARED, NOTHING_OF_OTHERS, PROBLEMS, SHAPE, STRUCTURE } from './protection/schemaGuards';
-import { CONTRIBUTORS_TABLE, ROWS, SAVED, WORKING, WROTE, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS } from './protection/workingCopy';
+import { ABOVE_3, GRANTS, MAY, OWNERS, RIGHTS_TABLE, ROLES, SET_POLICY, SET_RIGHT, SHUT_3 } from './protection/rolesAndRights';
+import { COMPARED, NOTHING_OF_OTHERS, PROBLEMS, PROBLEMS_3, SHAPE, SHAPE_ALSO_3, STRUCTURE } from './protection/schemaGuards';
+import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, WORKING, WROTE, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS } from './protection/workingCopy';
+import { type Verb } from './protection/common';
 import { SHAPES_1 } from './postgresShapes1';
 
 /**
@@ -36,9 +37,9 @@ set local row_security = off;`;
 export const ENCODING = `set client_encoding = 'UTF8';`;
 
 /** Sets up what the pieces above need on the tables that are there. One function, in steps. */
-const PROTECT = String.raw`-- Sets up owners, row security, triggers and rights on the tables that are there. It has to run again when a new form of them
+const PROTECT = (verb: Verb, closed: typeof CLOSED_1) => String.raw`-- Sets up owners, row security, triggers and rights on the tables that are there. It has to run again when a new form of them
 -- brings more: the workbench does that in the same transaction. Each governed project then gets an event.
-create function icd_governed.protect() returns void language plpgsql set search_path = pg_catalog, pg_temp as $$
+${verb} function icd_governed.protect() returns void language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
   t record;
   g record;
@@ -50,7 +51,7 @@ ${NOTHING_OF_OTHERS}
 
 ${OWNERS}
 
-${ROWS}
+${ROWS(closed)}
 
 ${GRANTS}
 
@@ -81,12 +82,12 @@ create schema icd_governed;`,
   `${SHAPES_ARE}\n${SHAPE_DATA('create', SHAPES_1)}`, READABLE, NAMES,
   SIGNED, WORKING, TWICE, `${UNREADABLE_IS}\n${UNREADABLE('create', INTEGRATION_READS_1)}`,
   TAKE, RECORD, REFUSALS_KEPT, PUT_PART, AUTHORS, COUNTING,
-  SHAPE, PROBLEMS,
+  SHAPE('create'), PROBLEMS,
   COMMIT, APPROVE, REVOKE, RELEASE, DECIDE, SET_POLICY, SET_RIGHT,
   `${GOVERN_IS}\n${GOVERN('create', '4, 5')}`,
   STANDING, VERIFY,
   KEEP, `${WROTE_IS}\n${WROTE('create', WROTE_INTEGRATION_1)}`, SAVED('create', '1004, 1005'),
-  PROTECT,
+  PROTECT('create', CLOSED_1),
   'select icd_governed.protect();',
 ].join('\n\n')}\n`;
 
@@ -115,7 +116,41 @@ update icd_governed.meta set format = 2;
 select icd_governed.protect();
 `;
 
-const FORMS = [FORM_1, FORM_2];
+/**
+ * Form 3 looks at more of what an account can have: also at roles that it may take on, by however many steps, at rights to settings, and at
+ * rights to the tables of the protection. It says by what an account is above the rules, and tells the administrator what stands in the
+ * way of an approval. And whoever asks which projects are closed to them gets ranges, which do not say what is governed.
+ * No record, rule, right in a project or approval is touched, and nothing that a project may hold is another one.
+ */
+const FORM_3 = String.raw`do $$
+declare
+  t record;
+begin
+  if (select format from icd_governed.meta) is distinct from 2 then raise exception 'This step is for form 2 of the protection, and this database has another. Nothing was changed.'; end if;
+  -- They rest on the function that is made anew below. protect() makes them again, before this transaction ends.
+  for t in select l.polname as name, l.polrelid::regclass as rel from pg_catalog.pg_policy l join pg_catalog.pg_class c on c.oid = l.polrelid where c.relnamespace in ('icd_workbench'::regnamespace, 'icd_governed'::regnamespace) loop
+    execute format('drop policy %I on %s', t.name, t.rel);
+  end loop;
+end $$;
+drop function icd_governed.shut(text);
+
+${SHUT_3}
+
+${ABOVE_3}
+
+${SHAPE('create or replace', SHAPE_ALSO_3)}
+
+${PROBLEMS_3}
+
+${GOVERN('create or replace', '4, 5, 6', GOVERN_SAYS_3)}
+
+${PROTECT('create or replace', CLOSED_3)}
+
+update icd_governed.meta set format = 3;
+select icd_governed.protect();
+`;
+
+const FORMS = [FORM_1, FORM_2, FORM_3];
 /** From this form on the server takes the flight software variable of a discrete, and a list of names. */
 export const TAKES_DISCRETES = 2;
 export const TAKES_LISTS = 2;

@@ -64,7 +64,7 @@ create table icd_governed.rights (
   primary key (project_id, login, what, role)
 );`;
 
-/** Whether an account has a right, and who is above the rules. */
+/** Whether an account has a right, and who is above the rules, as in forms 1 and 2. */
 export const MAY = String.raw`-- Who may do what ------------------------------------------------------------------------------
 
 create function icd_governed.holds(p bigint, who name, who_id oid, wanted text, as_role text default null) returns boolean
@@ -93,6 +93,70 @@ language sql stable security definer set search_path = pg_catalog, pg_temp as $$
   select exists (select from pg_catalog.pg_roles a where a.oid = who and (a.rolsuper or a.rolbypassrls or a.rolcreaterole or a.rolreplication
     or exists (select from pg_catalog.pg_roles g where g.rolname in ('icd_owner', 'pg_execute_server_program', 'pg_write_server_files', 'pg_read_server_files') and pg_has_role(a.oid, g.oid, 'member'))
     or exists (select from pg_catalog.pg_database d where d.datname = current_database() and pg_has_role(a.oid, d.datdba, 'member'))))
+$$;`;
+
+/** Roles of the server that lead past the rules, and what each lets an account do. */
+const LEADS_PAST: Record<string, string> = {
+  icd_owner: 'owns all that is protected',
+  pg_execute_server_program: 'can run programs on the server',
+  pg_write_server_files: 'can write files on the server',
+  pg_read_server_files: 'can read files on the server',
+  pg_create_subscription: 'can have the server write what another server sends',
+  pg_maintain: 'can lock and rebuild every table',
+  pg_write_all_data: 'can write to every table',
+  pg_read_all_data: 'can read every table, also where the server keeps passwords',
+};
+/** Settings that switch off the triggers, or say what the server loads. Others that an administrator allows somebody to set do not matter here. */
+const SETTINGS = ['session_replication_role', 'session_preload_libraries', 'dynamic_library_path', 'allow_system_table_mods'];
+/** Where the server keeps passwords, and values out of every table for its planner. */
+const KEPT_BY_SERVER = ['pg_authid', 'pg_shadow', 'pg_statistic', 'pg_statistic_ext_data'];
+/** Functions that reach the files of the server, for those whom an administrator gives them. */
+const REACH_FILES = ['lo_export', 'lo_import', 'pg_read_binary_file', 'pg_read_file'];
+const quoted = (all: string[]) => all.map((x) => `'${x}'`).join(', ');
+
+/** From form 3 on: who is above the rules, and by what. */
+export const ABOVE_3 = String.raw`-- By what an account is above the rules, in words that follow its name, or null. An account has what it holds itself, and what each role
+-- holds that it belongs to: directly or by way of others, and whether it inherits from that role, may take it on, or may only give it.
+create function icd_governed.above_by(who oid) returns text
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  with taken as (select g.* from pg_catalog.pg_roles a join pg_catalog.pg_roles g on pg_has_role(a.oid, g.oid, 'member') where a.oid = who),
+  found (role, place, what) as (
+    select t.oid, 1, case when t.rolsuper then 'is a superuser' when t.rolbypassrls then 'is not held by row security' when t.rolcreaterole then 'can make and change accounts' else 'can copy the whole server' end
+      from taken t where t.rolsuper or t.rolbypassrls or t.rolcreaterole or t.rolreplication
+    union all select t.oid, 2, n.what from taken t join (values ${Object.entries(LEADS_PAST).map(([k, v]) => `('${k}', '${v}')`).join(', ')}) n (name, what) on n.name = t.rolname
+    union all select t.oid, 3, 'owns this database' from taken t join pg_catalog.pg_database d on d.datdba = t.oid where d.datname = current_database()
+    -- A setting can be given to everybody too.
+    union all select t.oid, 4, format('may set %s%s%s', p.parname, case when a.privilege_type = 'SET' then '' else ' for the whole server' end, case when a.grantee = 0 then ', as everybody may' else '' end)
+      from taken t cross join pg_catalog.pg_parameter_acl p cross join lateral aclexplode(p.paracl) a where a.grantee in (t.oid, 0) and (a.privilege_type <> 'SET' or p.parname in (${quoted(SETTINGS)}))
+    union all select who, 5, 'works with session_replication_role = replica, which switches the triggers off' from pg_catalog.pg_db_role_setting s cross join lateral unnest(s.setconfig) c
+      where s.setrole in (who, 0) and (s.setdatabase = 0 or s.setdatabase = (select d.oid from pg_catalog.pg_database d where d.datname = current_database())) and lower(c) = 'session_replication_role=replica'
+    -- As they were given, so that the role is named that holds the right, and not one that inherits it.
+    union all select t.oid, 6, format('may write to %s%s', c.oid::regclass, case when a.grantee = 0 then ', as everybody may' else '' end) from pg_catalog.pg_class c cross join lateral aclexplode(c.relacl) a join taken t on a.grantee in (t.oid, 0)
+      where c.relnamespace = 'icd_governed'::regnamespace and c.relkind = 'r' and a.privilege_type <> 'SELECT'
+    union all select t.oid, 7, format('may read %s, where the server keeps passwords or values of every table%s', c.relname, case when a.grantee = 0 then ', as everybody may' else '' end)
+      from (select relname, relacl as acl, relnamespace from pg_catalog.pg_class union all select k.relname, b.attacl, k.relnamespace from pg_catalog.pg_attribute b join pg_catalog.pg_class k on k.oid = b.attrelid) c cross join lateral aclexplode(c.acl) a join taken t on a.grantee in (t.oid, 0)
+      where c.relnamespace = 'pg_catalog'::regnamespace and c.relname in (${quoted(KEPT_BY_SERVER)}) and a.privilege_type = 'SELECT'
+    union all select t.oid, 8, format('may call %s, which reaches files on the server%s', f.proname, case when a.grantee = 0 then ', as everybody may' else '' end)
+      from pg_catalog.pg_proc f cross join lateral aclexplode(coalesce(f.proacl, acldefault('f', f.proowner))) a join taken t on a.grantee in (t.oid, 0)
+      where f.pronamespace = 'pg_catalog'::regnamespace and f.proname in (${quoted(REACH_FILES)}))
+  select case when f.role = who then 'it ' else format('it can take on the role %s, which ', r.rolname) end || f.what
+    from found f join pg_catalog.pg_roles r on r.oid = f.role order by f.place, f.role <> who, r.rolname, f.what limit 1
+$$;
+
+create or replace function icd_governed.above(who oid) returns boolean
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select icd_governed.above_by(who) is not null
+$$;`;
+
+/** From form 3 on: which numbers of projects are closed to whoever asks. The policies ask it, so everybody may. */
+export const SHUT_3 = String.raw`-- The numbers of projects that are closed to this login, up to the highest of a governed one: all but those of projects that are not
+-- governed, and of governed ones in which the login has the right. 'none' closes every governed project. A number of a project that was
+-- removed, or never came to be, is among them as well, so that nobody learns from it which governed projects there are.
+create function icd_governed.shut(wanted text) returns int8multirange
+language sql stable security definer set search_path = pg_catalog, pg_temp as $$
+  select coalesce((select int8multirange(int8range(null, max(g.project_id), '[]')) - coalesce((select range_agg(int8range(w.id, w.id, '[]')) from icd_workbench.projects w
+      where w.id <= (select max(project_id) from icd_governed.projects) and (not exists (select from icd_governed.projects x where x.project_id = w.id) or wanted <> 'none' and icd_governed.may(w.id, wanted))), '{}')
+    from icd_governed.projects g having count(*) > 0), '{}')
 $$;`;
 
 /** Changes the rules for approvals. */

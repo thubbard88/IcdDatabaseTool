@@ -22,11 +22,11 @@ The SQL is in `src/storage/protection/`, a module for each question. Each module
 
 `postgresShapes1.ts` holds the data of form 1, and `postgresMoveOver.ts` the two scripts that an administrator runs.
 
-**What is installed is in the repository as text**, in `test/governed/installed`: the SQL of each form, the scripts around it, and what the catalogs of the server say after an installation. `installed.test.ts` compares them to the letter. So a change of the SQL, a right or a policy is a difference in these files. Form 1 is in databases and is never changed. A new rule goes into a new form.
+**What is installed is in the repository as text**, in `test/governed/installed`: the SQL of each form, the scripts around it, and what the catalogs of the server say after an installation. `installed.test.ts` compares them to the letter. So a change of the SQL, a right or a policy is a difference in these files. Forms that databases have are never changed. A new rule goes into a new form: form 1 is the first, form 2 takes more of what a project can hold, and form 3 looks at more of what an account can have.
 
 ## 2. The rules, and the test that tries to break each
 
-`boundaries.test.ts` tries them in form 1, in the form of today, and in a database that was brought from form 1 to it. It runs on the embedded engine and on a real server. The embedded engine has no proof of sign-in, so the name of the session stands for it in these tests. Most of the other files need a real server. CI runs all of them on PostgreSQL 16, 17 and 18. All are in `test/governed`, but for `protectionUpdate.test.ts`, which is in `test`.
+`boundaries.test.ts` tries them in each form, and in a database that was brought from each earlier form to that of today. `roles.test.ts` tries what form 3 looks at, in a new installation and after an update from each earlier form. It runs on the embedded engine and on a real server. The embedded engine has no proof of sign-in, so the name of the session stands for it in these tests. Most of the other files need a real server. CI runs all of them on PostgreSQL 16, 17 and 18. All are in `test/governed`, but for `protectionUpdate.test.ts`, which is in `test`.
 
 | Rule | Module | Test that tries to break it |
 |---|---|---|
@@ -34,6 +34,14 @@ The SQL is in `src/storage/protection/`, a module for each question. Each module
 | Row security and the triggers each hold that alone | `workingCopy.ts`, `audit.ts` | `boundaries.test.ts`: *keeps them with row security alone, and with the triggers alone* |
 | A right belongs to the account that signed in, whatever role it takes | `rolesAndRights.ts` | `boundaries.test.ts`: *goes by the account that signed in, also with the role of somebody else* |
 | A group has no right, and nobody works in a project who belongs to `icd_owner` | `rolesAndRights.ts`, `schemaGuards.ts` | `boundaries.test.ts`: *gives no right to a group, and stops when somebody belongs to icd_owner by way of another role* |
+| An account that can take on a role above the rules is above them too, by however many steps | `rolesAndRights.ts` | `roles.test.ts`: *finds what a role holds that an account may take on, by however many steps* |
+| So is one with a role of the server that leads past the rules, or one that acts for the owner of the database | `rolesAndRights.ts` | `roles.test.ts`: *finds the roles of the server that lead past the rules, also by way of another role* |
+| So is one that may change settings which the protection rests on | `rolesAndRights.ts`, `schemaGuards.ts` | `roles.test.ts`: *finds rights to settings, and settings that somebody works with* |
+| Nobody but `icd_owner` may write the tables of the protection, and a right to do so is named | `schemaGuards.ts`, `rolesAndRights.ts` | `roles.test.ts`: *finds a right to write the tables of the protection, whoever has it, and takes it away* |
+| What the server keeps for itself, and what it calls by its own names, is in the hands of its administrators | `schemaGuards.ts`, `rolesAndRights.ts` | `roles.test.ts`: *finds rights to what the server keeps, and to what it calls its own* |
+| Default rights give nobody anything in the two schemas | `rolesAndRights.ts` | `roles.test.ts`: *leaves no right from what things made later would get by themselves* |
+| The numbers of governed projects are not told to who has no right in them | `rolesAndRights.ts`, `workingCopy.ts` | `roles.test.ts`: *does not say which numbers are those of governed projects* |
+| An update names who is above the rules, and takes no approval away | `schemaGuards.ts`, `postgresProtection.ts` | `roles.test.ts`: *goes through, names it, and leaves the approvals* |
 | Without proof of sign-in there is no right | `rolesAndRights.ts` | `governed.test.ts`: *counts for nothing in a session that gave no proof of who it is* |
 | A new account with an old name has no right | `rolesAndRights.ts` | `governed.test.ts`: *gives no right to a new login with the name of an old one* |
 | A project always has a project manager who can sign in | `rolesAndRights.ts` | `attacks.test.ts`: *keeps a project manager who can sign in* |
@@ -63,9 +71,28 @@ The SQL is in `src/storage/protection/`, a module for each question. Each module
 - **A user calls eleven functions** as a member of `icd_readers`, and two more that are open to everybody, as the policies and the workbench ask them in every project. All thirteen run with the rights of `icd_owner`. The seven that change something ask `may()` before they take the lock and again when they have it.
 - **`may()` goes by `session_user`**, which is the account that signed in. `set role` does not change it. It is false when the server says nothing in `system_user`, which means that it asked for no proof.
 - **The other functions are closed to users.** Those marked "caller" below run with the rights of `icd_owner` too when a function of the owner calls them.
-- **`govern()` and `protect()` are for the administrator.** They run with the rights of whoever calls them.
+- **`govern()`, `protect()` and `faults()` are for the administrator.** The first two run with the rights of whoever calls them. `faults()` says what approvals and releases of a project wait for. Users get the same from `problems()`, for projects in which they have a right.
 - **Search paths.** Every function has the fixed path `pg_catalog, pg_temp`, but for `fits` and `canonical`. These are called for each value, name everything in full but operators, and are called only by functions with that path. With `pg_temp` last, nothing that a user makes comes before something of the server. Tables and functions of the protection are named with their schema.
 - **The scripts** set the same path for their transaction, and switch `row_security` off, so that a policy of somebody else is an error and is not asked.
+
+### Who is above the rules
+
+`above_by()` says it in words, and `above()` whether it says anything. Such an account gets no right in a project. Where it has one already, approvals and releases in that project are refused until an administrator has mended it. Reading and editing go on, and approvals that were given stay and count.
+
+It looks at the account itself and at **every role that it belongs to**: directly or by way of others, whether it inherits from the role, may take it on, or may only give it to somebody. These count:
+
+- A superuser. An account that row security does not hold, that can make accounts, or that can copy the server.
+- `icd_owner`, the owner of the database, and the roles of the server that run programs, reach its files, write or read every table, lock and rebuild every table, or have the server write what another one sends.
+- A right to change a setting for the whole server. A right to set one that says whether triggers run, what the server loads, or whether its own tables can be changed. Also when everybody has that right, and when an account is set up to work without triggers.
+- A right to write a table of the protection.
+- A right to read where the server keeps passwords, or the values that its planner took from every table.
+- A right to call functions that reach files of the server.
+
+`faults()` also names, whoever has it: a right to write a table of the protection, rights of `icd_owner` that it must not have, a trigger that is off in ordinary sessions, a session without triggers, and a right to add to `pg_catalog` or something in it that belongs to somebody who is no superuser. Default rights are not named: `protect()` takes away what they gave.
+
+Each line names the account, the role it comes by, and what the administrator does about it.
+
+**What it does not find:** a function or an extension of the administrator's own that runs with more rights and was opened to users, a server that lets one person sign in as another, and roles for monitoring, which show the statements of others.
 
 ## 4. Where a transaction begins and ends
 
@@ -76,11 +103,13 @@ The SQL is in `src/storage/protection/`, a module for each question. Each module
 
 ## 5. Installation and upgrade
 
-One order, in `postgresProtection.ts`: the roles, and the tables out of the hands of whoever made them. The comparison of the tables with those that ICD Workbench makes. The tables of the protection. The functions. `protect()`, which sets up owners, row security, triggers and rights and keeps a sum over all of it. A later form makes functions anew and calls `protect()` again. The result of an upgrade is the same as that of a new installation, to the letter (`installed.test.ts`).
+One order, in `postgresProtection.ts`: the roles, and the tables out of the hands of whoever made them. The comparison of the tables with those that ICD Workbench makes. The tables of the protection. The functions. `protect()`, which sets up owners, row security, triggers and rights and keeps a sum over all of it. A later form makes functions anew and calls `protect()` again. An update from form 1 goes through form 2, in the same transaction, and each project gets an event for each. The result of an upgrade is the same as that of a new installation, to the letter (`installed.test.ts`).
 
 **An installation stops** when the server is older than PostgreSQL 16 or does not use UTF8, when the tables are missing, of an older form or not as ICD Workbench makes them, when the protection is there already, when `icd_owner` can sign in or has rights it must not have, when somebody else belongs to it, and when a table has a trigger or a rule of somebody else.
 
 **An upgrade stops** when there is no protection, when anything in the two schemas belongs to somebody other than `icd_owner`, when somebody else belongs to that role, when the form is one that was never made, is newer, or is the one of the script, and when the sum over the protection is not the one that was kept. It says which, and that nothing was changed. It does not mend anything by itself: an administrator looks first, and then runs `protect()`.
+
+**An upgrade goes on when an account is above the rules.** At its end it lists what approvals and releases wait for, for each project, also when it only tries. The approvals that count go on counting, also one that such an account gave: whether that one should stand is for the project manager, who can take it back. Once the administrator has mended what is listed, a release goes through on them. A right to write a whole table of the protection is taken away, as by every `protect()`.
 
 **Versions.** The protection has a number of its own, apart from that of the tables. The workbench leaves a database with a newer number alone, and does not save what an older one cannot take.
 
@@ -100,7 +129,7 @@ Made from the catalogs of a server after an installation in the form of today, b
 
 <!-- objects -->
 
-Owner of all 46 functions, of all tables and views, and of both schemas: `icd_owner`.
+Owner of all 48 functions, of all tables and views, and of both schemas: `icd_owner`.
 
 #### Roles
 
@@ -138,7 +167,8 @@ Owner of all 46 functions, of all tables and views, and of both schemas: `icd_ow
 
 | Function | What for | Who may call it | As | Uses | Module |
 |---|---|---|---|---|---|
-| `above` | Whether an account has one of the attributes and memberships that lead past the rules. | the protection itself | owner |   | `rolesAndRights.ts` |
+| `above` | Whether an account is above the rules: whether above_by() says anything. | the protection itself | owner | `above_by` | `rolesAndRights.ts` |
+| `above_by` | By what an account is above the rules, itself or by a role that it may take on, in words. | the protection itself | owner |   | `rolesAndRights.ts` |
 | `approve` | Gives an approval for the committed design. | `icd_readers` | owner | `counting`, `enter`, `is_author`, `may`, `problems`, `projects`, `record`, `refuse`, `refused_act` | `approvals.ts` |
 | `are_roles` | Whether a list of approvals can be a rule. | the protection itself | caller | `look`, `visible` | `readable.ts` |
 | `blank` | Whether a text holds nothing that people see. | the protection itself | caller |   | `readable.ts` |
@@ -148,15 +178,16 @@ Owner of all 46 functions, of all tables and views, and of both schemas: `icd_ow
 | `counting` | The approvals that count now. | `icd_readers` | owner | `events`, `holds`, `is_author`, `may`, `projects` | `approvals.ts` |
 | `decide` | Accepts a warning, or takes that back. | `icd_readers` | owner | `blank`, `enter`, `may`, `projects`, `readable`, `record`, `refuse`, `refused_act`, `shapes`, `signed`, `too_deep` → `dispositions` | `commits.ts` |
 | `enter` | The lock on a project, for an account with a right in it. | the protection itself | caller | `may`, `projects`, `take` | `commits.ts` |
+| `faults` | What is wrong with the setup, in words, for the administrator. | the administrator | owner | `above_by`, `meta`, `rights`, `shape` | `schemaGuards.ts` |
 | `fits` | Whether a value has a shape. | the protection itself | caller | `shapes` | `readable.ts` |
-| `govern` | Makes a project governed, and seals the earlier records. | the administrator | caller | `above`, `are_roles`, `blank`, `checksum`, `is_design`, `projects`, `put_part`, `record`, `rights`, `shapes`, `sum_of`, `unreadable` → `approval_records`, `baselines`, `dispositions`, `history`, `project_parts`, `projects` | `commits.ts` |
+| `govern` | Makes a project governed, and seals the earlier records. | the administrator | caller | `above`, `above_by`, `are_roles`, `blank`, `checksum`, `is_design`, `projects`, `put_part`, `record`, `rights`, `shapes`, `sum_of`, `unreadable` → `approval_records`, `baselines`, `dispositions`, `history`, `project_parts`, `projects` | `commits.ts` |
 | `holds` | Whether an account, by name and number, has a right. | the protection itself | owner | `rights` | `rolesAndRights.ts` |
 | `is_author` | Whether an account wrote any of what the next release would add. | the protection itself | caller | `events`, `projects` | `approvals.ts` |
 | `is_design` | Whether a value is a whole design. | the protection itself | caller | `readable`, `shapes` | `readable.ts` |
 | `keep` | Trigger: refuses each change of a record that stays. | triggers only | owner | `projects` | `audit.ts` |
 | `look` | A text as people see it, to find two that look the same. | the protection itself | caller |   | `readable.ts` |
 | `may` | Whether the account that signed in has a right. Never without proof of who it is. | `icd_readers` | owner | `holds` | `rolesAndRights.ts` |
-| `problems` | What is wrong with the setup, in words. | `icd_readers` | owner | `above`, `may`, `meta`, `rights`, `shape` | `schemaGuards.ts` |
+| `problems` | The same as faults(), for an account with a right in the project. | `icd_readers` | owner | `faults`, `may` | `schemaGuards.ts` |
 | `protect` | Sets up owners, row security, policies, triggers and rights, and keeps the sum over them. | the administrator | caller | `approve`, `commit`, `counting`, `decide`, `events`, `keep`, `may`, `meta`, `problems`, `projects`, `record`, `refused`, `release`, `revoke_approval`, `saved`, `set_policy`, `set_right`, `shape`, `shapes`, `shut`, `standing`, `take`, `verify`, `wrote` → each table, `meta`, `projects` | `postgresProtection.ts` |
 | `put_part` | Writes a part of a project that is closed to users. | the protection itself | caller | → `project_parts` | `commits.ts` |
 | `readable` | Whether a value can be kept and has a shape. | the protection itself | caller | `fits` | `readable.ts` |
@@ -170,7 +201,7 @@ Owner of all 46 functions, of all tables and views, and of both schemas: `icd_ow
 | `set_right` | Gives a right in a project, or takes it away. | `icd_readers` | owner | `above`, `blank`, `enter`, `may`, `projects`, `record`, `refuse`, `refused_act`, `rights`, `visible` | `rolesAndRights.ts` |
 | `shape` | One sum over all that the protection rests on. | the protection itself | owner | `structure`, `sum_of` | `schemaGuards.ts` |
 | `shapes` | The checks of the program, as data. | the protection itself | caller |   | `readable.ts` |
-| `shut` | The governed projects in which the account has no such right. The policies ask it. | everybody | owner | `may`, `projects` | `rolesAndRights.ts` |
+| `shut` | The numbers of projects that are closed to the account, as ranges. The policies ask it. | everybody | owner | `may`, `projects` → `projects` | `rolesAndRights.ts` |
 | `signed` | Puts the account and the time of the server on a record. | the protection itself | caller |   | `audit.ts` |
 | `sound` | Whether a value can be kept: no key twice, no number that the program cannot hold, not too deep. | the protection itself | caller |   | `readable.ts` |
 | `standing` | How a project stands for the account that asks. | everybody | owner | `counting`, `events`, `may`, `meta`, `projects`, `rights` → `approval_records`, `projects` | `commits.ts` |

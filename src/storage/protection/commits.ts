@@ -140,8 +140,16 @@ begin
   end;
 end $$;`;
 
+/** The end of what govern() says of a manager who cannot be one, with the value for each `%` in it, and what it looks at first. */
+const GOVERN_SAYS_1 = { first: '', above: `.', manager` };
+/** From form 3 on it says by what the account is above the rules. New projects get higher numbers, and shut() closes up to the highest of a governed one. */
+export const GOVERN_SAYS_3 = {
+  first: `  if p > coalesce(pg_sequence_last_value(pg_get_serial_sequence('icd_workbench.projects', 'id')::regclass), 0) then raise exception 'The number of this project does not come from the server. Make a copy with "ICD Workbench: Copy Project", and govern that one. Nothing was changed.'; end if;\n`,
+  above: `%.', manager, coalesce(': ' || icd_governed.above_by(a.oid), '')`,
+};
+
 /** For the administrator alone: moves a project over. */
-export const GOVERN = (verb: Verb, forms: string) => String.raw`${verb} function icd_governed.govern(p bigint, manager name, roles text[], allow_self boolean, reason text) returns void
+export const GOVERN = (verb: Verb, forms: string, says = GOVERN_SAYS_1) => String.raw`${verb} function icd_governed.govern(p bigint, manager name, roles text[], allow_self boolean, reason text) returns void
 language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
   content json;
@@ -152,7 +160,7 @@ begin
   if current_setting('transaction_isolation') <> 'read committed' then raise exception 'Run this in a transaction with the isolation level "read committed".'; end if;
   perform from icd_workbench.projects where id = p for update;
   if not found then raise exception 'There is no such project.'; end if;
-  select value into content from icd_workbench.project_parts where project_id = p and name = 'committed';
+${says.first}  select value into content from icd_workbench.project_parts where project_id = p and name = 'committed';
   if not icd_governed.is_design(content) or not exists (select from icd_workbench.projects where id = p and format in (${forms}))
     or not exists (select from icd_workbench.project_parts where project_id = p and name = 'oldNames')
     or exists (select from jsonb_array_elements_text(icd_governed.shapes() -> 'needed') k where not exists (select from icd_workbench.project_parts where project_id = p and name = k)) then
@@ -163,7 +171,7 @@ begin
   if bad is not null then raise exception 'ICD Workbench could not read %. Mend or remove it first. Nothing was changed.', bad; end if;
   if not icd_governed.are_roles(roles) or allow_self is null or icd_governed.blank(reason) then raise exception 'Name at least one approval, say whether people may approve their own work, and give a reason.'; end if;
   select * into a from pg_catalog.pg_roles r where r.rolname = manager;
-  if a.oid is null or not a.rolcanlogin or icd_governed.above(a.oid) then raise exception 'The account % cannot be the project manager: it does not exist, cannot sign in, or is above the rules.', manager; end if;
+  if a.oid is null or not a.rolcanlogin or icd_governed.above(a.oid) then raise exception 'The account % cannot be the project manager: it does not exist, cannot sign in, or is above the rules${says.above}; end if;
   -- The parts that say where the records are. One that is not there yet would leave the records unread.
   insert into icd_workbench.project_parts (project_id, name, kind) select p, x, 'list' from unnest('{history,baselines,dispositions,approvalRecords}'::text[]) x on conflict (project_id, name) do nothing;
   if exists (select from icd_workbench.project_parts where project_id = p and name in ('history', 'baselines', 'dispositions', 'approvalRecords') and kind <> 'list') then raise exception 'The records of this project are not stored as lists. It cannot be governed.'; end if;

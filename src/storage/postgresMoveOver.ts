@@ -93,10 +93,15 @@ ${m.check ? '-- Only tried.\nrollback;' : 'commit;'}
 /** What brings the protection of a database up to date, for the projects that are governed in it already. Changes no record, right or rule. */
 export const protectionUpdateScript = (check = false): string => `${ENCODING}
 -- Brings the protection of governed projects in this database to form ${PROTECTION_FORMAT}.
--- It makes room for two things that form 1 refuses: flight software variables of discretes, and lists of names of software endpoints.
+-- Form 2 takes flight software variables of discretes, and lists of names of software endpoints. Form 3 looks at more of what an account can
+-- have before something is approved or released: also at roles that it may take on, at rights to settings, and at rights to the tables of the
+-- protection. The forms that are missing are put in one after the other.
 -- Made by ICD Workbench. Read it, back up the database, ask everybody to save, and then run it as an administrator of the database.
 -- It is one transaction. It looks first, and when anything is not as it has to be it stops with the reason and changes nothing.
--- It changes no record, right, rule or approval. Each governed project gets an event that says that the protection was set up again.
+-- It changes no record, rule, approval or right in a project. Each governed project gets an event for each form that is put in. A right to
+-- write the tables of the protection, which nobody but icd_owner should have, is taken away.
+-- At the end it lists what approvals and releases in each project wait for, as an account that the rules of this form do not allow. That
+-- takes no approval away: those that count go on counting. Nothing new is approved or released there until it is mended.
 -- It waits for saves that are under way, and while it runs, which takes a moment, reading and saving wait for it.
 -- Afterwards versions of ICD Workbench that know only the form before no longer open the governed projects of this database.${check ? '\n-- THIS ONE ONLY TRIES IT: at the end it takes everything back.' : ''}
 
@@ -128,6 +133,10 @@ ${sql}
 $icd_protection$;
   end if;
 end $icd_put$;`).join('\n')}
+
+-- What approvals and releases wait for, a line for each thing. No line means that there is nothing to do.
+select p.name as project, f.x as approvals_and_releases_wait_for
+from icd_workbench.projects p join icd_governed.projects g on g.project_id = p.id cross join lateral icd_governed.faults(p.id) f (x) order by 1, 2;
 
 select format as protection, (select count(*) from icd_governed.projects) as governed_projects from icd_governed.meta;
 

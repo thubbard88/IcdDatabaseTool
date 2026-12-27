@@ -21,7 +21,8 @@ const FOR: Record<string, string> = {
   'table contributors': 'Who wrote to the working copy since a commit held all of it.',
   'sequence refused_number_seq': 'Numbers the refusals.',
   // Functions
-  above: 'Whether an account has one of the attributes and memberships that lead past the rules.',
+  above: 'Whether an account is above the rules: whether above_by() says anything.',
+  above_by: 'By what an account is above the rules, itself or by a role that it may take on, in words.',
   approve: 'Gives an approval for the committed design.',
   are_roles: 'Whether a list of approvals can be a rule.',
   blank: 'Whether a text holds nothing that people see.',
@@ -31,6 +32,7 @@ const FOR: Record<string, string> = {
   counting: 'The approvals that count now.',
   decide: 'Accepts a warning, or takes that back.',
   enter: 'The lock on a project, for an account with a right in it.',
+  faults: 'What is wrong with the setup, in words, for the administrator.',
   fits: 'Whether a value has a shape.',
   govern: 'Makes a project governed, and seals the earlier records.',
   holds: 'Whether an account, by name and number, has a right.',
@@ -39,7 +41,7 @@ const FOR: Record<string, string> = {
   keep: 'Trigger: refuses each change of a record that stays.',
   look: 'A text as people see it, to find two that look the same.',
   may: 'Whether the account that signed in has a right. Never without proof of who it is.',
-  problems: 'What is wrong with the setup, in words.',
+  problems: 'The same as faults(), for an account with a right in the project.',
   protect: 'Sets up owners, row security, policies, triggers and rights, and keeps the sum over them.',
   put_part: 'Writes a part of a project that is closed to users.',
   readable: 'Whether a value can be kept and has a shape.',
@@ -53,7 +55,7 @@ const FOR: Record<string, string> = {
   set_right: 'Gives a right in a project, or takes it away.',
   shape: 'One sum over all that the protection rests on.',
   shapes: 'The checks of the program, as data.',
-  shut: 'The governed projects in which the account has no such right. The policies ask it.',
+  shut: 'The numbers of projects that are closed to the account, as ranges. The policies ask it.',
   signed: 'Puts the account and the time of the server on a record.',
   sound: 'Whether a value can be kept: no key twice, no number that the program cannot hold, not too deep.',
   standing: 'How a project stands for the account that asks.',
@@ -106,7 +108,7 @@ export function objectsAsText(c: Catalogue): string {
   const caller = (f: FunctionInfo) => {
     if (f.returns === 'trigger') return 'triggers only';
     if (f.grants.some((g) => g.startsWith('public:'))) return 'everybody';
-    return f.grants.length ? f.grants.map((g) => `\`${g.split(':')[0]}\``).join(', ') : ['protect', 'govern'].includes(f.plain) ? 'the administrator' : 'the protection itself';
+    return f.grants.length ? f.grants.map((g) => `\`${g.split(':')[0]}\``).join(', ') : ['protect', 'govern', 'faults'].includes(f.plain) ? 'the administrator' : 'the protection itself';
   };
   /** Tables that share a set of policies or triggers, in words. */
   const grouped = <T extends { table: string }>(all: T[], key: (x: T) => string) => {

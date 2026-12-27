@@ -128,26 +128,32 @@ export const WROTE_IS = String.raw`-- After each statement on a table of the wor
 -- project fail, and hold up a commit until this one has ended. The first argument is 'closed' for a table of records, 'author' for one
 -- whose changes make somebody an author, and otherwise 'edit'. A row that is moved to another project is written in both.`;
 
+/** The condition of a policy: the project of a row is not closed for a right. `id` is the column with its number. */
+type Closed = (id: string, wanted: string) => string;
+export const CLOSED_1: Closed = (id, wanted) => `${id} <> all ((select icd_governed.shut(''${wanted}''))::bigint[])`;
+/** From form 3 on shut() gives ranges. */
+export const CLOSED_3: Closed = (id, wanted) => `not ${id} <@ (select icd_governed.shut(''${wanted}''))`;
+
 /** A step of protect(): row security, policies and triggers of every table, and views that read as whoever asks. */
-export const ROWS = String.raw`  for t in select c.oid, c.relname as name, c.relnamespace::regnamespace as s from pg_catalog.pg_class c where c.relkind = 'r' and c.relnamespace in ('icd_workbench'::regnamespace, 'icd_governed'::regnamespace) loop
+export const ROWS = (closed: Closed) => String.raw`  for t in select c.oid, c.relname as name, c.relnamespace::regnamespace as s from pg_catalog.pg_class c where c.relkind = 'r' and c.relnamespace in ('icd_workbench'::regnamespace, 'icd_governed'::regnamespace) loop
     execute format('alter table %s.%I enable row level security, no force row level security', t.s, t.name);
     for g in select polname as name from pg_catalog.pg_policy where polrelid = t.oid loop execute format('drop policy %I on %s.%I', g.name, t.s, t.name); end loop;
     if t.name = 'meta' then
       execute format('create policy seen on %s.%I for select using (true)', t.s, t.name);
       continue;
     end if;
-    execute format('create policy seen on %s.%I for select using (%I <> all ((select icd_governed.shut(''read''))::bigint[]))', t.s, t.name, case when t.s::text = 'icd_workbench' and t.name = 'projects' then 'id' else 'project_id' end);
+    execute format('create policy seen on %s.%I for select using (${closed('%I', 'read')})', t.s, t.name, case when t.s::text = 'icd_workbench' and t.name = 'projects' then 'id' else 'project_id' end);
     continue when t.s::text = 'icd_governed' or t.name = 'meta';
     editable := case
-      when t.name = 'projects' then 'id <> all ((select icd_governed.shut(''edit''))::bigint[])'
-      when t.name in ('history', 'baselines', 'approval_records', 'dispositions') then 'project_id <> all ((select icd_governed.shut(''none''))::bigint[])'
+      when t.name = 'projects' then '${closed('id', 'edit')}'
+      when t.name in ('history', 'baselines', 'approval_records', 'dispositions') then '${closed('project_id', 'none')}'
       -- A part says in which form a collection is held, so whoever writes the row "baselines" decides what is read as the releases.
-      when t.name = 'project_parts' then 'project_id <> all ((select icd_governed.shut(''none''))::bigint[]) or project_id <> all ((select icd_governed.shut(''edit''))::bigint[])
+      when t.name = 'project_parts' then '${closed('project_id', 'none')} or ${closed('project_id', 'edit')}
         and name not in (' || closed || ')'
-      else 'project_id <> all ((select icd_governed.shut(''edit''))::bigint[])' end;
+      else '${closed('project_id', 'edit')}' end;
     execute format('create policy added on icd_workbench.%I for insert with check (%s)', t.name, editable);
     execute format('create policy changed on icd_workbench.%I for update using (%s) with check (%s)', t.name, editable, editable);
-    execute format('create policy removed on icd_workbench.%I for delete using (%s)', t.name, case when t.name = 'projects' then 'id <> all ((select icd_governed.shut(''none''))::bigint[])' else editable end);
+    execute format('create policy removed on icd_workbench.%I for delete using (%s)', t.name, case when t.name = 'projects' then '${closed('id', 'none')}' else editable end);
     execute format('create or replace trigger keep_all before truncate on icd_workbench.%I for each statement execute function icd_governed.keep()', t.name);
     if t.name = 'projects' then
       create or replace trigger saved before update on icd_workbench.projects for each row execute function icd_governed.saved();
