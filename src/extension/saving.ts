@@ -5,7 +5,7 @@ import { received } from '../core/stored/records';
 import type { ToHost, ToWebview } from '../storage/messages';
 import { UnreachableError } from '../storage/repository';
 import type { Desk } from './desk';
-import { offered, overAct, saved, savedAlone, settledOn, type Draft } from './heldEdits';
+import { leftOf, offered, overAct, saved, savedAlone, settledOn } from './heldEdits';
 import type { Session } from './openProject';
 import { failureOf, refusedMessage, savedMessage, type Asked } from './outcome';
 import type { Storing } from './storing';
@@ -43,10 +43,17 @@ export class Saving {
     if (m.act) return this.settle(this.act(s, m.act, to, m.base, given));
     this.edits.become((h) => offered(h, { session: s, version: m.version, base: m.base, project: given }));
     if (!s.repository) return desk.ui.post({ type: 'saveFailed', ...to, message: NO_FOLDER });
+    const work = this.edited(s, to, m.base, given).finally(() => { if (s.saving === work) s.saving = undefined; });
+    s.saving = work;
+    return work;
+  }
+
+  private async edited(s: Session, to: Asked, base: string, given: Project): Promise<void> {
+    const { desk } = this;
     try {
-      const result = await this.storing.store(s, given, m.base);
+      const result = await this.storing.store(s, given, base);
       desk.rememberOurs(s, { project: result.project, revision: result.revision });
-      this.edits.become((h) => saved(h, s, m.version, { given, ...result }));
+      this.edits.become((h) => saved(h, s, to.version, { given, ...result }));
       if (desk.active !== s) return;
       desk.tell(s);
       desk.ui.show(result.project);
@@ -59,15 +66,17 @@ export class Saving {
     }
   }
 
-  /** Saves edits where they belong, without the page. Gives the reason when it could not. */
-  async saveAlone(d: Draft): Promise<string | undefined> {
+  /** Saves the edits of a project where they belong, without the page. Gives the reason when it could not. A save of the page that is under way comes first: it may store all there is. */
+  async saveAlone(s: Session): Promise<string | undefined> {
     const { desk } = this;
-    const { session: s } = d;
     if (!s.repository) return NO_FOLDER;
+    await s.saving;
+    const d = leftOf(this.edits.now, s);
+    if (!d) return undefined;
     try {
       const result = await this.storing.store(s, d.project, d.base);
       desk.rememberOurs(s, { project: result.project, revision: result.revision });
-      this.edits.become((h) => savedAlone(h, d));
+      this.edits.become((h) => savedAlone(h, d, { given: d.project, ...result }));
       if (desk.active === s) {
         desk.ui.post(savedMessage({ session: s.id, version: d.version }, result));
         desk.ui.show(result.project);

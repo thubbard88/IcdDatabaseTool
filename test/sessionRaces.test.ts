@@ -78,6 +78,35 @@ describe('choosing another project while a save is under way', () => {
     expect(h.unsaved).toBe(false);
   });
 
+  it('and Save there: does not say that it was not saved when it was', async () => {
+    const { h, draft, save } = await opened();
+    const mine = described('mine')(START);
+    await draft(1, mine);
+    const slow = held();
+    places['/a'].before = slow.wait;
+    const saving = save(1, mine);
+    await slow.reached;
+    answer = () => { setTimeout(slow.go); return 'Save'; };
+    const moved = await h.switchTo(at('/b'));
+    await saving;
+    expect([moved, errors]).toEqual([true, []]);
+    expect(texts(places['/a'].stored()?.project)).toEqual(['mine', 'was']);
+  });
+
+  it('keeps an edit that is made during that Save, and can save it as well', async () => {
+    const { h, draft } = await opened();
+    const mine = described('mine')(START);
+    await draft(1, mine);
+    const slow = held();
+    places['/a'].before = slow.wait;
+    answer = () => 'Save';
+    const moving = h.switchTo(at('/b'));
+    await slow.reached;
+    await draft(2, described('later', 1)(mine));
+    slow.go();
+    expect([await moving, errors, asked]).toEqual([true, [], [UNSAVED, UNSAVED]]);
+    expect(texts(places['/a'].stored()?.project)).toEqual(['mine', 'later']);
+  });
 });
 
 describe('choosing a project that a window left edits of', () => {
@@ -144,6 +173,20 @@ describe('closing the workbench', () => {
     await Promise.all([committing, first, starting, second]);
     expect(asked).toEqual([CLOSED]);
     expect([reopened, h.unsaved]).toEqual([1, true]);
+  });
+
+  it('during a save, and Save then: does not say that it was not saved when it was', async () => {
+    const { h, draft, save } = await opened();
+    const mine = described('mine')(START);
+    await draft(1, mine);
+    const slow = held();
+    places['/a'].before = slow.wait;
+    const saving = save(1, mine);
+    await slow.reached;
+    answer = async () => { slow.go(); await saving; return 'Save'; };
+    await h.closed();
+    expect([asked, errors, reopened, h.unsaved]).toEqual([[CLOSED], [], 0, false]);
+    expect(texts(places['/a'].stored()?.project)).toEqual(['mine', 'was']);
   });
 
   it('during a save that then fails: the edits are still there to be saved', async () => {

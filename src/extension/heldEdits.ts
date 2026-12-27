@@ -43,8 +43,8 @@ export const offered = (h: Held, draft: Draft): Held => (!h.draft || h.draft.ver
 export const pageStarted = (h: Held): Held => ({ ...h, draft: undefined, restoring: pendingOf(h) });
 /** The page has gone, and it is asked what to do. One that goes with nothing unsaved takes nothing from the question about the one before. */
 export const pageClosed = (h: Held): Held => ({ leaving: pendingOf(h) ?? h.leaving });
-/** The answer was to go back to them. */
-export const goingBack = (h: Held, draft: Draft): Held => ({ ...h, restoring: draft, leaving: undefined });
+/** The answer was to go back to them. A save that ended meanwhile can have left none. */
+export const goingBack = (h: Held): Held => ({ ...h, restoring: h.leaving, leaving: undefined });
 /** The answer is that they are given up, or they are stored. */
 export const dealtWith = (h: Held): Held => ({ ...h, leaving: undefined });
 /** Another project takes the place of the one that these were of, after they were dealt with. */
@@ -59,15 +59,22 @@ export const putBack = (h: Held, back: Draft, s: Session): Held => ({ ...h, draf
 /** Edits made while a save was running, on what it stored. */
 export const onStored = (d: Draft, { given, revision, project, made }: Confirmed): Draft => ({ ...d, base: revision, project: made ? overServer(project, given, d.project) : withMarks(d.project, project.lastChanged) });
 
-/** The save of the page is confirmed. Edits made since rest on what it stored. */
-export const saved = (h: Held, s: Session, version: number, now: Confirmed): Held =>
-  (h.draft?.session !== s ? h : { ...h, draft: h.draft.version <= version ? undefined : onStored(h.draft, now) });
+const after = (d: Draft | undefined, s: Session, version: number, now: Confirmed): Draft | undefined => (d?.session !== s ? d : d.version <= version ? undefined : onStored(d, now));
 
-/** Edits that were saved without the page are stored, wherever they are by now: they may have been put back on screen meanwhile. */
-export function savedAlone(h: Held, d: Draft): Held {
-  const next = cleaned(h, d.session, d.version);
+/**
+ * A save is confirmed. Edits made since rest on what it stored, on screen or after closing. Those that wait to be put back
+ * stay: what is being read for the page that has started may be older than this save.
+ */
+export const saved = (h: Held, s: Session, version: number, now: Confirmed): Held => ({ ...h, draft: after(h.draft, s, version, now), leaving: after(h.leaving, s, version, now) });
+
+/** The same for edits that were saved without the page, wherever they are by now: they may have been put back on screen meanwhile. */
+export function savedAlone(h: Held, d: Draft, now: Confirmed): Held {
+  const next = saved(h, d.session, d.version, now);
   return pendingOf(next)?.project === d.project ? { ...next, draft: undefined, restoring: undefined } : next;
 }
+
+/** What is left to save of the edits of a session. */
+export const leftOf = (h: Held, s: Session): Draft | undefined => [h.draft, h.restoring, h.leaving].find((d) => d?.session === s);
 
 const each = (h: Held, change: (d: Draft) => Draft | undefined): Held => {
   const of = (d: Draft | undefined) => d && change(d);

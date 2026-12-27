@@ -326,7 +326,7 @@ export class SessionHost {
         if (overtaken()) return false;
         if (choice === 'Discard') dropped = this.pending;
         else if (choice === 'Save') {
-          const failed = this.pending && (await this.saving.saveAlone(this.pending));
+          const failed = await this.saving.saveAlone(from);
           if (overtaken()) return false;
           if (failed) {
             this.ui.error(`Still using ${from.label}: the changes were not saved. ${failed}`);
@@ -490,11 +490,11 @@ export class SessionHost {
     const choice = await this.ui.ask('The ICD Workbench was closed with unsaved changes.',
       `${where ? `Save writes them to ${where}. ` : ''}Discard gives them up. Cancel goes back to the workbench, with the edits still unsaved.`, ...(where ? ['Save', 'Discard'] : ['Discard']));
     if (choice === 'Save') {
-      const failed = await this.saving.saveAlone(draft);
+      const failed = await this.saving.saveAlone(draft.session);
       if (!failed) { this.edits.become(dealtWith); return this.ui.show(draft.project); }
       this.ui.error(`The changes were not saved, so the workbench is being reopened with them. ${failed}`);
     } else if (choice === 'Discard') { this.edits.become(dealtWith); return; }
-    this.edits.become((h) => goingBack(h, draft));
+    this.edits.become(goingBack);
     this.ui.reopen();
   }
 }

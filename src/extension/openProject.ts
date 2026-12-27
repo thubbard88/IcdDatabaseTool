@@ -50,6 +50,8 @@ export interface Session {
   /** A picture is shown, and what is stored has not been read yet. Settles when that is done, or failed. */
   unchecked?: Promise<void>;
   left?: Left;
+  /** The save that the page asked for, while it is under way. Never fails. */
+  saving?: Promise<void>;
 }
 
 export const NOTHING_KNOWN: Known = { revision: EMPTY, versions: new Map() };
