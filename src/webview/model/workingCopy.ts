@@ -2,6 +2,7 @@ import { fixPaths, openedPaths, pathsWritten } from '../../core/bindings/fixPath
 import { withWords, type ShownConflict } from '../../core/changes';
 import { mergeProjects, missingFrom } from '../../core/commits';
 import { conflictId, diff } from '../../core/diff';
+import { shownTogether } from '../../core/together';
 import { releasedChange, releasingChange } from '../../core/instances/edit';
 import { LOOK_IN, NOT_DONE, onlyWrittenDown, onTopOf, overServer, UNSURE, withoutUsed, withWrittenDown, type Act } from '../../core/lasting';
 import { isEmptyProject } from '../../core/model/empty';
@@ -137,8 +138,9 @@ function together(s: State, disk: Project, merged: Project): Pick<State, 'saved'
 /**
  * A newer stored version under what is here, without losing, or silently overwriting, anything edited here. `how`: nobody
  * needs to know; there was no edit; it holds every edit that was here; they were put together; they clash; they could not be.
+ * `overlaps`: a save would have asked about them, or named a record that both edited. `lost`: an edit had no place any more.
  */
-type Under = { state: State; said: string[]; how: 'quiet' | 'taken' | 'holds' | 'together' | 'clash' | 'failed' };
+type Under = { state: State; said: string[]; overlaps?: boolean; lost?: boolean; how: 'quiet' | 'taken' | 'holds' | 'together' | 'clash' | 'failed' };
 function under(as: State, { disk, revision }: Disk, { kind, governed }: About): Under {
   if (governed && !as.conflict && onlyWrittenDown(as.saved, disk)) {
     // Somebody approved or released, which changes nothing that is edited here: no word, and every step of Undo stays.
@@ -156,25 +158,26 @@ function under(as: State, { disk, revision }: Disk, { kind, governed }: About): 
   const settled = { ...s, unchecked: undefined, saving: undefined };
   let merge;
   try {
-    merge = mergeProjects(s.saved, s.working, disk);
+    merge = shownTogether(s.saved, s.working, disk);
   } catch (e) {
     if (!(e instanceof ChangedDirectlyError)) throw e;
     return { how: 'failed', said: [], state: { ...settled, failed: e.message } };
   }
-  const { merged, conflicts, notes } = merge;
+  const { merged, conflicts, notes, twice, both, lost } = merge;
   if (conflicts.length) return { how: 'clash', said: [], state: { ...settled, conflict: { disk, revision } } };
   // One step back leads to the stored version: older steps would undo the other person's work too.
   const { same, ...next } = together(s, disk, merged);
-  return { how: same ? 'holds' : 'together', said: notes, state: { ...settled, ...next, base: revision } };
+  return { how: same ? 'holds' : 'together', said: [...notes, ...twice, ...both], overlaps: twice.length + both.length > 0, lost, state: { ...settled, ...next, base: revision } };
 }
 
 /** Takes in what others stored, and says so. `why`: what does not fit then, as the host found it. */
 export function takeIn(s: State, now: Disk, about: About, why: string[] = []): Step {
-  const { state, said, how } = under(s, now, about);
+  const { state, said, how, overlaps, lost } = under(s, now, about);
   if (how === 'taken') return step(state, said.length ? { do: 'sayChanged', text: said.join(' ') } : undefined);
   if (how !== 'holds' && how !== 'together') return step(state);
   const more = why.filter((x) => !said.join(' ').includes(x));
-  const first = how === 'holds' ? holdsAllText(about.kind) : `${changedText(about.kind)}. Those changes were added to yours${why.length ? '' : '; nothing overlapped'}. Undo goes back to the stored version.`;
+  // What had no place any more is gone, though nothing of the edits is left to save.
+  const first = how === 'holds' ? (lost ? `${changedText(about.kind)}. Nothing is left of your edits to save.` : holdsAllText(about.kind)) : `${changedText(about.kind)}. Those changes were added to yours${why.length || overlaps ? '' : '; nothing overlapped'}. Undo goes back to the stored version.`;
   return step(state, { do: 'sayChanged', text: [first, ...said, ...more].join(' ') });
 }
 
@@ -200,10 +203,10 @@ export const clashes = (s: State): ShownConflict[] => {
 export function resolved(s: State, choices: Record<string, 'local' | 'disk'>): Step | undefined {
   if (!s.conflict) return undefined;
   const { disk, revision } = s.conflict;
-  const { merged, conflicts, notes } = mergeProjects(s.saved, s.working, disk, choices);
+  const { merged, conflicts, notes, twice } = shownTogether(s.saved, s.working, disk, choices);
   if (conflicts.some((c) => !choices[conflictId(c)])) return undefined;
   const { same, ...next } = together(s, disk, merged);
-  return step({ ...s, ...next, base: revision }, { do: 'say', text: [same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.', ...notes].join(' ') });
+  return step({ ...s, ...next, base: revision }, { do: 'say', text: [same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.', ...notes, ...twice].join(' ') });
 }
 
 // Edits.

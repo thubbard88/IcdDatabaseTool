@@ -1,7 +1,7 @@
 import { inWords } from './changeWords';
-import { mergeNoted, missingFrom } from './commits';
+import { mergeNoted, missingFrom, type ProjectMerge } from './commits';
 import { tidied } from './bindings/data';
-import { diff, keyOf, pairsOf, same, valueAt, type Change, type Conflict } from './diff';
+import { conflictId, diff, keyOf, pairsOf, same, valueAt, type Change, type Conflict } from './diff';
 import { labelled } from './fieldWords';
 import { mended, withoutDescription } from './instances/mend';
 import type { InstanceDesign } from './instances/types';
@@ -51,6 +51,19 @@ export function together(base: Project, mine: Project, theirs: Project): Togethe
   const why = [...told.filter((x) => x.asks).map((x) => x.text), ...oneNameTwice(own, stored, now)];
   if (why.length) return { asks: [], why };
   return { project: merged, notes: [...told.map((x) => x.text), ...bothEdited(was, own, stored, now)] };
+}
+
+/**
+ * The same merge where the result stays on the screen as unsaved edits: `mergeProjects`, with what a save would have said or
+ * asked. The next save rests on the stored version already and says nothing of it any more. `twice`: names that two records
+ * have now. `both`: records that both edited. `lost`: an edit had no place any more, and is not in it.
+ */
+export function shownTogether(base: Project, mine: Project, theirs: Project, choose: Record<string, 'local' | 'disk'> = {}): ProjectMerge & { twice: string[]; both: string[]; lost: boolean } {
+  const { merged, conflicts, notes, own } = mergeNoted(base, mine, theirs, choose);
+  const shown = { merged, conflicts, notes: notes.filter((n) => !n.unsaid).map((n) => n.text), lost: notes.some((n) => n.kind === 'value lost' || n.kind === 'names lost' || n.kind === 'integration lost') };
+  if (conflicts.some((c) => !choose[conflictId(c)])) return { ...shown, twice: [], both: [] };
+  const [was, stored, now] = [base, theirs, merged].map(kept);
+  return { ...shown, twice: oneNameTwice(own, stored, now), both: bothEdited(was, own, stored, now, 'kept') };
 }
 
 // ---------------------------------------------------------------------------
@@ -147,7 +160,7 @@ function nameOf(collection: string, x: Obj, id: string, say: (text: string) => s
 const small = (label: string) => (/^\p{Lu}\p{Ll}/u.test(label) ? label[0].toLowerCase() + label.slice(1) : label);
 
 /** One note for each record in which both changed something, and not the same: two fields can belong together, so it is said. */
-function bothEdited(base: StoredProject, mine: StoredProject, theirs: StoredProject, merged: StoredProject): string[] {
+function bothEdited(base: StoredProject, mine: StoredProject, theirs: StoredProject, merged: StoredProject, are: 'stored' | 'kept' = 'stored'): string[] {
   let words: ((text: string) => string) | undefined;
   const say = (text: string) => (words ??= inWords([mine, theirs, base].map(designOfStored)))(text);
   return Object.keys(WORD).flatMap((collection) => {
@@ -177,7 +190,7 @@ function bothEdited(base: StoredProject, mine: StoredProject, theirs: StoredProj
       const id = keyOf(collection, b) ?? key;
       const by = theirs.lastChanged?.[`${collection}/${id}`];
       const who = by && !same(by, base.lastChanged?.[`${collection}/${key}`]) ? by.by : 'someone else';
-      return [`You and ${who} both edited the ${WORD[collection]} ${nameOf(collection, a, key, say)}. Both edits are stored: yours of ${fields(my)}, and the one by ${who} of ${fields(their)}.`];
+      return [`You and ${who} both edited the ${WORD[collection]} ${nameOf(collection, a, key, say)}. Both edits are ${are}: yours of ${fields(my)}, and the one by ${who} of ${fields(their)}.`];
     });
   });
 }

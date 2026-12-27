@@ -326,3 +326,36 @@ describe('questions', () => {
     expect(new Set([...ids, q.number()]).size).toBe(4);
   });
 });
+
+describe('what others stored, coming in under edits before Save is pressed', () => {
+  // The watch brings it within moments, so this is the usual way, and the save after it asks nothing any more.
+  const signal = (id: string, name: string) => (p: Project): Project => ({ ...p, signals: [...p.signals, { id, name, type: 'float' }] });
+  const field = (x: object) => (p: Project): Project => ({ ...p, signals: p.signals.map((s, i) => (i ? s : { ...s, ...x })) });
+  const said = (mine: (p: Project) => Project, theirs: (p: Project) => Project) => { const { state, effects } = copy.arrived(edited(at(), mine), { disk: theirs(START), revision: 'v1' }, {}); return { state, text: effects.map((e) => ('text' in e ? e.text : '')).join(' ') }; };
+
+  it('says that two things have one name now, as a save would', () => {
+    const { state, text } = said(signal('ICD-SIG-777771', '[Same]'), signal('ICD-SIG-777772', '[Same]'));
+    expect(copy.isDirty(state)).toBe(true);
+    expect(text).toMatch(/Those changes were added to yours\. .*Two signals are called \[Same\] now: one is yours/);
+    expect(text).not.toMatch(/nothing overlapped/);
+  });
+  it('names a record that both edited, as two fields can belong together', () => {
+    const { text } = said(field({ unit: 'km/h' }), field({ max: 99 }));
+    expect(text).toMatch(/You and someone else both edited the signal .+\. Both edits are kept: yours of unit, and the one by someone else of maximum\./);
+    expect(text).not.toMatch(/nothing overlapped/);
+  });
+  it('says so after a question was answered, too', () => {
+    const { state } = said((p) => signal('ICD-SIG-777771', '[Same]')(described('mine')(p)), (p) => signal('ICD-SIG-777772', '[Same]')(described('theirs')(p)));
+    const done = copy.resolved(state, Object.fromEntries(copy.clashes(state).map((c) => [conflictId(c), 'local' as const])))!;
+    expect(done.effects).toMatchObject([{ do: 'say', text: expect.stringMatching(/Two signals are called \[Same\] now/) }]);
+  });
+  it('does not say that the stored version holds an edit that had no place any more', () => {
+    const rig = { ...START, targets: [{ id: 'ICD-TGT-777777', name: 'Rig', key: 'rig', kind: 'software' as const }] };
+    const mine = edited(copy.open(rig, { session: 3, base: 'v0' }).state, (p) => ({ ...p, symbolLists: [{ id: 'ICD-TGT-777777', source: 'a.map', symbols: [{ name: 'a' }] }] } as unknown as Project));
+    const { targets: _gone, ...without } = rig;
+    const step = copy.overtaken(saving(mine), { disk: without, revision: 'v1' }, {}, ['The list of names of Rig is not kept, because the endpoint was deleted at the same time.']);
+    const text = step.effects.map((e) => ('text' in e ? e.text : '')).join(' ');
+    expect(text).toMatch(/Nothing is left of your edits to save\. .*not kept, because the endpoint was deleted/);
+    expect(text).not.toMatch(/holds? every edit/);
+  });
+});
