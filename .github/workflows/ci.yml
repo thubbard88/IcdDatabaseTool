@@ -187,10 +187,16 @@ jobs:
           path: ${{ runner.temp }}/smoke/*.png
           if-no-files-found: warn
 
-  # A large project, without a screen. Fails only when something has become several times slower. Not one of the required checks.
+  # A large project and a small one, without a screen. Fails only when something has become much slower. Not one of the
+  # required checks. In two parts side by side, so that neither takes long.
   benchmark:
+    name: benchmark (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [project, people]
     services:
       postgres:
         image: postgres:17.7@sha256:2006493727bd5277eece187319af1ef82b4cf82cf4fc1ed00da0775b646ac2a4
@@ -212,7 +218,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run benchmark -- --check
+      - run: npm run benchmark -- --check --part=${{ matrix.part }}
         env:
           ICD_TEST_POSTGRES: postgres://postgres:only-for-this-job@localhost:5432/postgres
 
