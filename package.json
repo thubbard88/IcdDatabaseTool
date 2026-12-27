@@ -390,6 +390,7 @@
     "smoke": "node scripts/smokeTest.mjs",
     "sample-data": "esbuild scripts/writeSample.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=build/writeSample.js && node build/writeSample.js",
     "sample-sheets": "esbuild scripts/writeSheets.ts --bundle --platform=node --format=esm --log-level=warning --outfile=build/writeSheets.mjs && node build/writeSheets.mjs",
+    "help-pictures": "npm run build:webview && esbuild scripts/helpPictures.ts --bundle --platform=node --format=cjs --packages=external --log-level=warning --outfile=build/helpPictures.cjs && node build/helpPictures.cjs",
     "benchmark": "esbuild scripts/benchmark.ts --bundle --platform=node --format=cjs --packages=external --log-level=warning --outfile=build/benchmark.cjs && node --expose-gc build/benchmark.cjs"
   },
   "dependencies": {
