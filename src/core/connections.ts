@@ -60,7 +60,7 @@ interface Known {
   senders: Map<Device, Map<string, Endpoint[]>>;
   listeners: Map<Device, Map<string, Endpoint[]>>;
   /** Who can send each realization, by name. */
-  sending: Map<Realization, string[]>;
+  sending: Map<Realization, readonly string[]>;
 }
 
 /** By the bus types in use as well: a version can be looked at with those of another one. */
@@ -145,7 +145,7 @@ const outputs = (p: Project, k: Known, d: Device, r: Realization): Endpoint[] =>
   portsOf(k.senders, d, r.bus, () => sendersOn(p, d, r.bus)).filter((e) => sendsBy(p, d, e, r));
 
 /** Each pair of ports that takes a realization from one of these sources to this receiver: the wiring joins them, and no port or path that is named rules them out. */
-export function pairsBetween(p: Project, messageId: string, sources: Device[], receiver: Device): { realization: Realization; from: Endpoint; to: Endpoint }[] {
+export function pairsBetween(p: Project, messageId: string, sources: readonly Device[], receiver: Device): { realization: Realization; from: Endpoint; to: Endpoint }[] {
   const k = knownOf(p);
   return realizationsOf(p, messageId).flatMap((realization) => {
     const { bus } = realization;
@@ -216,7 +216,7 @@ export function barred(p: Project, messageId: string, from: Endpoint, to: Endpoi
 }
 
 /** The realizations that bring a message from any of these sources to this receiver, whatever Routing says about them. */
-export function pathsBetween(p: Project, messageId: string, sources: Device[], receiver: Device): Path[] {
+export function pathsBetween(p: Project, messageId: string, sources: readonly Device[], receiver: Device): Path[] {
   const paths = new Map<Realization, Path>();
   for (const { realization, from, to } of pairsBetween(p, messageId, sources, receiver)) {
     const path = paths.get(realization) ?? { realization, bus: realization.bus, from: [], to: [] };
@@ -260,7 +260,7 @@ export const receiversOf = (p: Project, r: Realization): string[] =>
 export const isSent = (p: Project, r: Realization): boolean => connectionsOf(p, r.messageId).sent.some((x) => isOf(r)(x) && x.senders.length > 0);
 
 /** Everyone who can send this realization, by name. Of two devices with one name the first counts, as in deviceById. Callers share the result and must not change it. */
-export function sendersOf(p: Project, r: Realization): string[] {
+export function sendersOf(p: Project, r: Realization): readonly string[] {
   const { sending } = knownOf(p);
   let names = sending.get(r);
   if (!names) sending.set(r, (names = devicesWith(p, r.messageId, 'P').map((d) => d.id).filter((id) => sentBy(p, r.messageId, id).some((x) => isOf(r)({ realization: x })))));
