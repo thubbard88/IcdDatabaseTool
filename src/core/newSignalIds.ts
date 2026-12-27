@@ -85,6 +85,8 @@ export function withFreeSignalIds(base: StoredProject, local: StoredProject, dis
       let text = JSON.stringify(project).replace(new RegExp(`(?<!name:|[\\w-])${escaped(id)}(?!\\w)`, 'g'), next);
       // A receiver is numbered by its message and its LRU.
       if (kind === 'messages') text = text.replace(new RegExp(`(?<![\\w-])ICD-SUB-${escaped(id.slice(PREFIX.messages.length))}-(?=\\w)`, 'g'), `ICD-SUB-${next.slice(PREFIX.messages.length)}-`);
+      // A need for sources by its signal and its LRU.
+      if (kind === 'signals') text = text.replace(new RegExp(`(?<![\\w-])ICD-SRC-${escaped(id.slice(PREFIX.signals.length))}-(?=\\w)`, 'g'), `ICD-SRC-${next.slice(PREFIX.signals.length)}-`);
       // A release does not name it, and is left as the same record.
       project = { ...withNamesOf(JSON.parse(text) as StoredProject, project), baselines: local.baselines };
       const word = WORD[kind];

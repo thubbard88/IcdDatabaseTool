@@ -36,6 +36,8 @@ const BY = (what: string) => `: ${what}. An administrator of the database takes 
 /** What anybody may call, and what an account in icd_readers may. Everything else is for the protection itself, or for the administrator. */
 const FOR_ALL = ['shut', 'standing'];
 const FOR_READERS = ['approve', 'commit', 'counting', 'decide', 'may', 'problems', 'release', 'revoke_approval', 'set_policy', 'set_right', 'verify'];
+/** The same from form 4 on. What an account may do with them is asked inside. */
+const FOR_CHECKS = ['fitting_evidence', 'record_check', 'to_check'];
 
 const everywhere = ENGINES.flatMap(([engine, inside]) => FORMS.map(([form, n, raised]) => ({ engine, inside, form, n, raised })));
 describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, n, raised }) => {
@@ -81,8 +83,8 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
       expect(after.filter((x) => !before.includes(x)).every((x) => x.startsWith('icd_governed.events ') && x.includes('protected'))).toBe(true);
       expect(before.filter((x) => !after.includes(x))).toEqual([]);
       expect(await standing()).toEqual(stood);
-      // The commits here hold what is not in the working copy, and nobody wrote to that. So an administrator says whose the difference is.
-      for (const project of [p, other.id]) { expect((await s.server.sql('select icd_governed.faults($1) as x', [project])).map((r) => r.x)).toEqual([expect.stringContaining('edits that nobody is noted for')]); await s.settle(project, ['bob']); }
+      // The commits here hold what is not in the working copy, and nobody wrote to that. So an administrator says whose the difference is. From form 3 on that is so before the update.
+      if (n < 3) for (const project of [p, other.id]) { expect((await s.server.sql('select icd_governed.faults($1) as x', [project])).map((r) => r.x)).toEqual([expect.stringContaining('edits that nobody is noted for')]); await s.settle(project, ['bob']); }
     }
     expect((await s.server.sql('select format from icd_governed.meta'))[0].format).toBe(raised ? PROTECTION_FORMAT : n);
     expect(await sound()).toEqual([[], []]);
@@ -91,14 +93,14 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
 
   it('keeps its records from every kind of statement, whoever sends it', async () => {
     const before = await held(s.server);
-    const governed = ['meta', 'projects', 'rights', 'events', 'refused', 'contributors', ...(raised || n >= 3 ? ['tally'] : [])].map((t) => `icd_governed.${t}`);
+    const governed = ['meta', 'projects', 'rights', 'events', 'refused', 'contributors', ...(raised || n >= 3 ? ['tally'] : []), ...(raised || n >= 4 ? ['checkers', 'evidence'] : [])].map((t) => `icd_governed.${t}`);
     // Each table of the protection there is, so that a new one is included.
     expect((await catalogueOf(s.server, s.as)).tables.filter((t) => t.schema === 'icd_governed' && t.kind === 'table').map((t) => `icd_governed.${t.name}`).sort()).toEqual([...governed].sort());
     const refused = async () => (await s.server.sql('select x::text from icd_governed.refused x order by number')).length;
     const wasRefused = await refused();
     const some = 'position, data) select project_id, record, copy, position';
     const ways = [
-      ...governed.flatMap((t) => [`delete from ${t}`, `update ${t} set ${t.endsWith('meta') ? 'format = 9' : 'project_id = project_id'}`, `truncate ${t} cascade`, `merge into ${t} t using (select 1) x on true when matched then delete`, `lock table ${t} in access exclusive mode`]),
+      ...governed.flatMap((t) => [`delete from ${t}`, `update ${t} set ${t.endsWith('meta') ? 'format = 9' : t.endsWith('checkers') ? 'login = login' : 'project_id = project_id'}`, `truncate ${t} cascade`, `merge into ${t} t using (select 1) x on true when matched then delete`, `lock table ${t} in access exclusive mode`]),
       ...RECORDS.map((t) => `icd_workbench.${t}`).flatMap((t) => [`delete from ${t}`, `update ${t} set data = '{}'`, `update ${t} set position = 0, record = record || 'x'`, `truncate ${t}`, `merge into ${t} t using (select 1) x on true when matched then update set data = '{}'`,
         `insert into ${t} (project_id, record, copy, ${some}, '{}' from ${t} on conflict (project_id, record, copy) do update set data = excluded.data`, `insert into ${t} (project_id, record, ${some.replace('record, copy', `'forged' || record`)}, data from ${t}`]),
       `insert into icd_governed.events (project_id, number, data, previous, sum) values (${p}, 9999, '{"action":"approve"}', '', '')`,
@@ -216,7 +218,7 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
       expect(await sound(other.id, who)).toEqual([[], ['This account may not read the project.']]);
       expect(await s.rows(who, 'select * from icd_governed.counting($1)', [other.id])).toEqual([]);
     }
-    const tables = (await catalogueOf(s.server, s.as)).tables.filter((t) => t.kind !== 'sequence' && t.name !== 'meta');
+    const tables = (await catalogueOf(s.server, s.as)).tables.filter((t) => t.kind !== 'sequence' && t.name !== 'meta' && t.name !== 'checkers');
     expect(tables.length).toBeGreaterThan(25);
     for (const t of tables) {
       const [name, id] = [`${t.schema}.${t.name}`, t.schema === 'icd_workbench' && t.name === 'projects' ? 'id' : 'project_id'];
@@ -278,7 +280,7 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
       expect(functions.length).toBeGreaterThan(40);
       const may = async (who: string) => (await s.server.sql(`select distinct f.proname::text as f from pg_proc f where f.pronamespace = 'icd_governed'::regnamespace and has_function_privilege($1, f.oid, 'execute') order by 1`, [who])).map((r) => r.f);
       expect(await may(zoe)).toEqual(FOR_ALL);
-      for (const who of PEOPLE) expect([who, await may(as(who))]).toEqual([who, [...FOR_ALL, ...FOR_READERS].sort()]);
+      for (const who of PEOPLE) expect([who, await may(as(who))]).toEqual([who, [...FOR_ALL, ...FOR_READERS, ...(raised || n >= 4 ? FOR_CHECKS : [])].sort()]);
       for (const t of tables) {
         const rights = await s.server.sql(`select x as what from unnest('{SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER}'::text[]) x where ${t.kind === 'sequence' ? `x in ('SELECT', 'UPDATE') and has_sequence_privilege` : 'has_table_privilege'}($1, $2, x)`, [zoe, `${t.schema}.${t.name}`]);
         expect([t.name, rights.map((r) => r.what)]).toEqual([t.name, t.schema === 'icd_governed' && t.name === 'meta' ? ['SELECT'] : []]);
@@ -379,7 +381,7 @@ describe.each(ENGINES.flatMap(([engine, inside]) => Array.from({ length: PROTECT
     expect(await run(admin, script())).toBe('done');
     expect((await s.server.sql('select format from icd_governed.meta'))[0].format).toBe(PROTECTION_FORMAT);
     expect(await s.rows('eve', 'select role from icd_governed.counting($1)', [id])).toEqual(could);
-    await s.settle(id, ['bob']);
+    if (from < 3) await s.settle(id, ['bob']);
     for (const f of ['problems', 'verify']) expect([f, await s.rows('eve', `select icd_governed.${f}($1) as x`, [id])]).toEqual([f, []]);
     expect(await run(admin, script())).toContain('up to date already. Nothing was changed.');
   }, 120_000);

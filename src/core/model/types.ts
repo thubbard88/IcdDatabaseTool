@@ -1,4 +1,6 @@
 import type { HardwareUse, InstanceDesign, Records } from '../instances/types';
+import type { EffectivePolicy } from '../releasePolicy';
+import type { Evaluation } from './evaluation';
 /**
  * The ICD data model. Three layers, as in the requirements:
  * devices (LRUs and their ports), the logical layer (signals grouped into
@@ -592,6 +594,30 @@ export interface Revision {
   changes?: FieldChange[];
 }
 
+export type LossKind = 'lru' | 'bus' | 'connection';
+
+/**
+ * How many independent sources of a signal one LRU needs (issue #406, docs/design/source-loss.md). At most one for each signal
+ * and LRU. It is a requirement, so it is in the design. LRUs go by permanent ID, also in memory. Only core/sourceNeeds.ts writes one.
+ */
+export interface SourceNeed {
+  /** ICD-SRC-0611-0009: made of the signal and the LRU, so that two people who enter the same need change one record. */
+  id: string;
+  signalId: string;
+  /** The LRU that receives the signal. */
+  receiver: string;
+  /** Independent sources while nothing is lost. */
+  nominal: number;
+  /** Independent sources that have to be left after any one of the losses. From 1 up to `nominal`. */
+  minimum: number;
+  /** While nothing is lost, `nominal` sources each arrive by a bus that none of the others needs. Absent where it is not asked. */
+  separateBuses?: true;
+  /** Which losses are looked at. Without it all of them. An empty list: only the delivery while nothing is lost. */
+  losses?: LossKind[];
+  /** LRUs that receive the signal and send it, and of which somebody states that they make the value themselves. Absent while there are none. */
+  own?: { device: string; reason: string }[];
+}
+
 /**
  * How a design writes the IDs of its generated requirements. Part of the design, so that a release and an earlier commit
  * keep giving the IDs they gave: one without it numbers them by order, as every version up to 0.0.21 did.
@@ -627,6 +653,8 @@ export interface Design {
   busTypes?: BusType[];
   /** Absent on a design whose requirement IDs are numbered by order. */
   requirementIds?: RequirementIds;
+  /** By ID. Absent while there are none. */
+  sourceNeeds?: SourceNeed[];
   /**
    * What is stored of messages, roles and realizations, which are worked out from it: see lib/instances. By ID, whatever
    * the form of the rest. Absent on a design that was put together by hand, and on one from before format 4.
@@ -668,8 +696,27 @@ export interface Baseline {
   validation?: { errors: number; warnings: number; unassessed?: number; accepted?: number; reopened?: number; decisions?: Disposition[] };
   /** Approvals that counted for this content, and roles asked for that had none. Absent on releases made before this was kept. */
   approvals?: { given: ApprovalRecord[]; missing: string[] };
+  /** The release policy it was judged by, in full. Absent on a release of a project without one, as are the next two. */
+  policy?: { number: number; /** Of `effective`. */ checksum: string; effective: EffectivePolicy };
+  /** What was found by that policy, as the workbench that released it reported it, or as the checker did where `checked` is there. */
+  evaluation?: Evaluation;
+  /** The second check by an account of its own (issue 405). Only on a release of a governed project, and `null` on one that asked for none. */
+  checked?: Checked | null;
   /** Absent on baselines recorded before snapshots were kept; those cannot be exported. */
   snapshot?: Design | InstanceDesign;
+}
+
+/** The evidence that a governed release rests on, as the server writes it: section 4 of docs/design/release-policy.md. */
+export interface Checked {
+  /** The account that checked it. */
+  name: string;
+  /** When, in UTC. */
+  date: string;
+  /** The checker, as it said of itself: its version and the checksum of its file. */
+  version: string;
+  sha256: string;
+  /** The number of the event that holds the evidence. */
+  event: number;
 }
 
 /** A warning someone decided to live with. Applies only while the evidence is what they saw. */
@@ -695,6 +742,8 @@ export interface ApprovalRecord {
   revision: string;
   /** Checksum of the committed design it was given for. */
   checksum: string;
+  /** Checksum of the effective release policy it was given under. Absent in a project without one. */
+  policy?: string;
 }
 
 /** Who last saved a change to a record. A recorded name, not proof of who someone is. See core/people.ts. */

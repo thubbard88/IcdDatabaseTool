@@ -1,6 +1,5 @@
 import { fixPaths } from '../core/bindings/fixPaths';
 import { holdsDecision, onlyWrittenDown, withWrittenDown } from '../core/lasting';
-import { emptyProject } from '../core/model/empty';
 import type { Project } from '../core/model/types';
 import { alongPolicy } from '../core/releasePolicy';
 import { othersWork } from '../core/othersWork';
@@ -80,7 +79,7 @@ export class Storing {
     if (overtaken()) throw new Error(ELSEWHERE);
     const from = madeOn(s.known, base);
     const at = new Date().toISOString();
-    const ready = prepareSave(from ?? emptyProject(), project, name, at);
+    const ready = prepareSave(from, project, name, at);
     if ('refused' in ready) throw new Error(ready.refused);
     const lost = lostReferences(from, ready.project);
     if (lost.length) {

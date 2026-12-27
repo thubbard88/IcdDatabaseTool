@@ -2,7 +2,7 @@ import { designRead, keptDesign } from './stored/records';
 import { codesToTellApart } from './stored/requirementCodes';
 import { namedDesign, stored } from './stored/names';
 import type { Design, Project } from './model/types';
-import { baselineDesign } from './baselines';
+import { baselineDesign } from './released';
 import { designAt } from './changes';
 import { pendingCount } from './shared';
 import { designBefore, heads, identityOf, labelOf, latestLabel, Rewind } from './commits';

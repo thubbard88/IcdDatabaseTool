@@ -83,7 +83,8 @@ describe('what is stored', () => {
     const change = (path: string[], after: unknown) => needsOf({ ...plain, history: [{ changes: [{ path, after }] }] });
     expect(change(['connectors', 'x', 'use', 'mode'], 'a')).toEqual(['shared-hardware']);
     expect(change(['connectors', 'x'], d.connectors[0])).toEqual(['shared-hardware']);
-    expect(change(['connectors', 'x', 'pins', '1'], ['a'])).toEqual([]);
+    expect(change(['realizations', 'x', 'channels', 'a', 'source', 'use', 'mode'], 'a')).toEqual(['shared-hardware']);
+    expect(change(['connectors', 'x', 'pins', 'use'], ['a'])).toEqual([]);
   });
 
   it('is in the checksum, and a project without any has the one it had', () => {

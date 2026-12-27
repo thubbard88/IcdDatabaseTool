@@ -13,6 +13,8 @@ import { perSecond } from './sampling';
 import type { Place } from './places';
 import { busByName, messageById, signalById, subscribersOf } from './routing';
 import { checksOf } from './shared';
+import { deviceOf } from './lookup';
+import { needsWithSuccessors, withSourceNeeds } from './sourceNeeds';
 import { idSource, keepRemoved } from './usedIds';
 
 /**
@@ -187,7 +189,8 @@ function redirected(p: Project, to: Successors): Project {
     ...(r.channels ? { channels: r.channels.map((c) => (has(c.signalId) ? { ...c, signalId: to.get(c.signalId!)! } : c)) } : {}),
   }));
   const all = editDescribed(q, (r) => (r.signalIds.some(has) ? withSuccessors(r, to) : r));
-  return { ...all, mappings: p.mappings.map((m) => (has(m.signalId) ? { ...m, signalId: to.get(m.signalId!)! } : m)) };
+  const mapped = { ...all, mappings: p.mappings.map((m) => (has(m.signalId) ? { ...m, signalId: to.get(m.signalId!)! } : m)) };
+  return p.sourceNeeds?.some((n) => has(n.signalId)) ? withSourceNeeds(mapped, needsWithSuccessors(p.sourceNeeds, to)) : mapped;
 }
 
 const specOf = (s: Signal) => Object.fromEntries(SPEC.flatMap((k) => (s[k] === undefined || s[k] === '' || s[k] === false ? [] : [[k, s[k]]])));
@@ -309,6 +312,7 @@ export function replacementOf(p: Project, id: string, form: SignalForm): Replace
     ...channelsWith(p, id).map((x) => `Analog channel of ${x.at}`),
     ...p.realizations.filter((r) => placeOf(r.unassignedLayout, id)).map((r) => `The layout set aside in ${r.id}`),
     ...mappings.map((m) => `Software mapping in ${m.device}${m.variable ? `: ${m.variable}` : ''}`),
+    ...(p.sourceNeeds ?? []).filter((n) => n.signalId === id).map((n) => `What ${deviceOf(p, n.receiver)?.id ?? n.receiver} needs of independent sources`),
     ...VALIDITY.some((k) => old[k]) ? ['Validity, loss and owner, as they are now'] : [],
     ...old.requirements?.length ? [`Requirements ${old.requirements.map((r) => r.id).join(', ')}`] : [],
   ];
@@ -337,6 +341,7 @@ export function signalReferences(p: Project, id: string): Reference[] {
     ...channelsWith(p, id).map((x): Reference => ({ text: `The analog channel of ${x.at} carries it`, screen: 'analog', param: x.r.bus, target: { realization: x.r.id, channel: x.c.id } })),
     ...p.realizations.filter((r) => placeOf(r.unassignedLayout, id)).map((r): Reference => ({ text: `The layout set aside in ${r.id} has a field for it`, screen: 'messages', param: r.messageId, target: { realization: r.id } })),
     ...p.mappings.filter((m) => m.signalId === id).map((m): Reference => ({ text: `Software mapping in ${m.device}${m.variable ? `: ${m.variable}` : ''}`, screen: 'software', param: m.device })),
+    ...(p.sourceNeeds ?? []).filter((n) => n.signalId === id).map((n): Reference => ({ text: `${deviceOf(p, n.receiver)?.id ?? n.receiver} needs independent sources of it`, screen: 'signals', param: id })),
     ...others.flatMap((x): Reference[] => [
       ...(x.replaces === id ? [{ text: `${x.id} replaced it`, screen: 'signals' as const, param: x.id }] : []),
       ...(x.retiredBy === id ? [{ text: `${x.id} was retired in favour of it`, screen: 'signals' as const, param: x.id }] : []),

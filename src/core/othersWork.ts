@@ -16,12 +16,12 @@ export interface OthersWork {
 
 /** What people call a record of each collection. The parts of a message are counted as the message that they belong to. */
 const WORDS: Record<string, string> = {
-  signals: 'signal', devices: 'LRU', buses: 'bus', definitions: 'message', messages: 'message', realizations: 'message', subscriptions: 'receiver',
+  signals: 'signal', devices: 'LRU', buses: 'bus', definitions: 'message', messages: 'message', realizations: 'message', subscriptions: 'receiver', sourceNeeds: 'need for sources',
   interfaces: 'LRU description', deviceTypes: 'LRU type', subsystems: 'subsystem', mappings: 'software variable', signalBindings: 'software variable',
   discreteLinks: 'discrete link', connectors: 'connector', connectorTypes: 'connector type', samplingMethods: 'sampling method', busTypes: 'bus type',
   targets: 'software endpoint', configurations: 'configuration', symbolLists: 'list of names', dispositions: 'accepted warning', approvalRecords: 'approval',
 };
-const MANY: Record<string, string> = { bus: 'buses', 'list of names': 'lists of names' };
+const MANY: Record<string, string> = { bus: 'buses', 'list of names': 'lists of names', 'need for sources': 'needs for sources' };
 /** A part of the project that is one value, such as the label of the next release. */
 const OTHER = 'setting';
 /** How many kinds are named. */

@@ -1,6 +1,6 @@
 import { packageShapeProblems } from '../stored/validate';
 import type { BusType, ConnectorType, DeviceType, LibrarySource, Requirement, Signal } from '../model/types';
-import { inFileName } from '../baselines';
+import { inFileName } from '../released';
 import type { AnyRevision } from '../instances/edit';
 import { BUILT_IN_TYPES } from '../connectorTypes';
 import { hardwareWith } from '../instances/hardware';

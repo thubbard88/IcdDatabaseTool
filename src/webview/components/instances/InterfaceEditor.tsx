@@ -36,7 +36,7 @@ export function InterfaceEditor({ view, revisionId, initial, onDone, onCancel }:
   const [{ content: first, title }] = useState(() => {
     const old = interfaceRevision(design, revisionId);
     if (!old) return { content: { ...emptyInterface(), ...initial }, title: 'New description' };
-    const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, origin: _origin, ...content } = structuredClone(old);
+    const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, origin: _origin, supplierSheets: _sheets, ...content } = structuredClone(old);
     return { content: content as InterfaceContent, title: `Edit ${old.name} ${old.label}` };
   });
   const [x, setX] = useState(first);

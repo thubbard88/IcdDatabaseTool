@@ -1,13 +1,17 @@
 import { APPROVE, AUTHORS, COUNTING, RELEASE, REVOKE } from './protection/approvals';
 import { EVENTS_TABLE, KEEP, RECORD, REFUSALS_KEPT, REFUSED_TABLE, SIGNED, SUMS, VERIFY } from './protection/audit';
-import { COMMIT, COMMIT_IS, COMMIT_WAITS, DECIDE, GOVERN, GOVERN_IS, GOVERN_SAYS_3, PROJECTS_TABLE, PUT_PART, STANDING, TAKE } from './protection/commits';
+import { COMMIT, COMMIT_IS, COMMIT_WAITS, DECIDE, GOVERN, GOVERN_IS, GOVERN_SAYS_3, GOVERN_SAYS_4, PROJECTS_TABLE, PUT_PART, STANDING, TAKE } from './protection/commits';
+import { CHECKERS, CHECKERS_TABLE, EVIDENCE_TABLE, FITTING, RECORD_CHECK, RELEASE_4, REPORT_ERROR, ROWS_4, STANDING_4, TO_CHECK, VERIFY_4 } from './protection/evidence';
+import { POLICY, POLICY_COLUMNS } from './protection/policy';
 import { INTEGRATION_READS_1, INTEGRATION_READS_2, NAMES, READABLE, SHAPE_DATA, SHAPES, SHAPES_ARE, TWICE, UNREADABLE, UNREADABLE_IS } from './protection/readable';
-import { ABOVE_3, GRANTS, GRANTS_3, MAY, OWNERS, RIGHTS_TABLE, ROLES, SET_POLICY, SET_RIGHT, SHUT_3 } from './protection/rolesAndRights';
-import { COMPARED, NOTHING_OF_OTHERS, PROBLEMS, PROBLEMS_3, RIGHTS_3, SHAPE, SHAPE_ALSO_3, STRUCTURE } from './protection/schemaGuards';
+import { ABOVE_3, CALLS_4, GRANTS, GRANTS_3, GRANTS_4, MAY, OWNERS, RIGHT_TO_CHECK, RIGHTS_TABLE, ROLES, SET_POLICY, SET_POLICY_4, SET_RIGHT, SET_RIGHT_4, SHUT_3 } from './protection/rolesAndRights';
+import { COMPARED, FAULTS_4, NOTHING_OF_OTHERS, PROBLEMS, PROBLEMS_3, RIGHTS_3, SHAPE, SHAPE_ALSO_3, SHAPE_ALSO_4, STRUCTURE } from './protection/schemaGuards';
 import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, TALLY, TALLY_FIRST, WORKING, WROTE, WROTE_COUNTS, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS, VIEWS_3 } from './protection/workingCopy';
+import { COMMIT_ASKS, NEEDS, WROTE_NEEDS } from './protection/needs';
 import { COMMIT_NOTES, CONTRIBUTORS_BY_PAIR, MOVED } from './protection/movedAccounts';
 import { type Verb } from './protection/common';
 import { SHAPES_1 } from './postgresShapes1';
+import { SHAPES_2 } from './postgresShapes2';
 
 /**
  * The protection of governed projects (docs/design/governed-projects.md), as
@@ -38,7 +42,7 @@ set local row_security = off;`;
 export const ENCODING = `set client_encoding = 'UTF8';`;
 
 /** Sets up what the pieces above need on the tables that are there. One function, in steps. */
-const PROTECT = (verb: Verb, closed: typeof CLOSED_1, grants = GRANTS(), views = '') => String.raw`-- Sets up owners, row security, triggers and rights on the tables that are there. It has to run again when a new form of them
+const PROTECT = (verb: Verb, closed: typeof CLOSED_1, grants = GRANTS(), views = '', also?: typeof ROWS_4) => String.raw`-- Sets up owners, row security, triggers and rights on the tables that are there. It has to run again when a new form of them
 -- brings more: the workbench does that in the same transaction. Each governed project then gets an event.
 ${verb} function icd_governed.protect() returns void language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
@@ -52,7 +56,7 @@ ${NOTHING_OF_OTHERS}
 
 ${OWNERS}
 
-${ROWS(closed, views)}
+${ROWS(closed, views, also)}
 
 ${grants}
 
@@ -82,11 +86,11 @@ create schema icd_governed;`,
   MAY, SUMS,
   `${SHAPES_ARE}\n${SHAPE_DATA('create', SHAPES_1)}`, READABLE, NAMES,
   SIGNED, WORKING, TWICE, `${UNREADABLE_IS}\n${UNREADABLE('create', INTEGRATION_READS_1)}`,
-  TAKE, RECORD, REFUSALS_KEPT, PUT_PART, AUTHORS, COUNTING,
+  TAKE('create'), RECORD, REFUSALS_KEPT, PUT_PART, AUTHORS, COUNTING,
   SHAPE('create'), PROBLEMS,
-  `${COMMIT_IS}\n${COMMIT('create')}`, APPROVE, REVOKE, RELEASE, DECIDE, SET_POLICY, SET_RIGHT,
+  `${COMMIT_IS}\n${COMMIT('create')}`, APPROVE, REVOKE, RELEASE(), DECIDE, SET_POLICY, SET_RIGHT('create'),
   `${GOVERN_IS}\n${GOVERN('create', '4, 5')}`,
-  STANDING, VERIFY,
+  STANDING('create'), VERIFY('create'),
   KEEP, `${WROTE_IS}\n${WROTE('create', WROTE_INTEGRATION_1)}`, SAVED('create', '1004, 1005'),
   PROTECT('create', CLOSED_1),
   'select icd_governed.protect();',
@@ -103,7 +107,7 @@ begin
   if (select format from icd_governed.meta) is distinct from 1 then raise exception 'This step is for form 1 of the protection, and this database has another. Nothing was changed.'; end if;
 end $$;
 
-${SHAPE_DATA('create or replace', SHAPES)}
+${SHAPE_DATA('create or replace', SHAPES_2)}
 
 ${SAVED('create or replace', '1004, 1005, 1006')}
 
@@ -178,10 +182,82 @@ update icd_governed.meta set format = 3;
 select icd_governed.protect();
 `;
 
-const FORMS = [FORM_1, FORM_2, FORM_3];
+/**
+ * Form 4 holds a governed project to a release policy (docs/design/release-policy.md), where it has one, and takes the report of an account
+ * that can only check. A project without a policy goes on as before. No record, rule, right or approval in a project is touched.
+ */
+const FORM_4 = String.raw`do $$
+begin
+  if (select format from icd_governed.meta) is distinct from 3 then raise exception 'This step is for form 3 of the protection, and this database has another. Nothing was changed.'; end if;
+end $$;
+-- They are made anew below, and take more than before.
+drop function icd_governed.set_policy(bigint, text[], boolean, text);
+drop function icd_governed.release(bigint, integer, text, integer, text, json, text, text);
+-- From here on only the server writes this part. No governed project has a release policy yet, so nothing by that name says one.
+alter table icd_workbench.project_parts disable trigger wrote_gone;
+delete from icd_workbench.project_parts where name = 'releasePolicy' and project_id in (select project_id from icd_governed.projects);
+alter table icd_workbench.project_parts enable trigger wrote_gone;
+
+${POLICY_COLUMNS}
+
+${RIGHT_TO_CHECK}
+
+${CHECKERS_TABLE}
+
+${EVIDENCE_TABLE}
+
+${SHAPE_DATA('create or replace', SHAPES)}
+
+${TAKE('create or replace')}
+
+${POLICY}
+
+${NEEDS}
+
+${COMMIT('create or replace', COMMIT_WAITS, COMMIT_NOTES, COMMIT_ASKS)}
+
+${CHECKERS}
+
+${FITTING}
+
+${REPORT_ERROR}
+
+${TO_CHECK}
+
+${RECORD_CHECK}
+
+${RELEASE(RELEASE_4)}
+
+${SET_POLICY_4}
+
+${SET_RIGHT('create or replace', SET_RIGHT_4)}
+
+${WROTE('create or replace', WROTE_INTEGRATION_2, WROTE_COUNTS, WROTE_NEEDS)}
+
+${SAVED('create or replace', '1004, 1005, 1006, 1007')}
+
+${GOVERN('create or replace', '4, 5, 6, 7', GOVERN_SAYS_4)}
+
+${STANDING('create or replace', STANDING_4)}
+
+${VERIFY('create or replace', VERIFY_4)}
+
+${SHAPE('create or replace', SHAPE_ALSO_4, RIGHTS_3)}
+
+${FAULTS_4}
+
+${PROTECT('create or replace', CLOSED_3, GRANTS(GRANTS_4, CALLS_4), VIEWS_3, ROWS_4)}
+
+update icd_governed.meta set format = 4;
+select icd_governed.protect();
+`;
+
+const FORMS = [FORM_1, FORM_2, FORM_3, FORM_4];
 /** From this form on the server takes the flight software variable of a discrete, and a list of names. */
 export const TAKES_DISCRETES = 2;
 export const TAKES_LISTS = 2;
+/** From this form on it holds a release policy, and takes the reports of a checker. */
+export const TAKES_POLICY = 4;
 
 /** The form of the protection this version knows. It is numbered apart from the tables. */
 export const PROTECTION_FORMAT = FORMS.length;

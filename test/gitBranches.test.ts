@@ -18,6 +18,7 @@ import { addDevice } from '../src/core/deviceEdit';
 import { addMessage, messageForm, type MessageForm } from '../src/core/editMessage';
 import { fixRequirementIds, idRows } from '../src/core/requirementIds';
 import { projectRequirements } from '../src/core/requirements';
+import { setSourceNeed } from '../src/core/sourceNeeds';
 import { keepRemoved } from '../src/core/usedIds';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/core/model/types';
@@ -105,6 +106,21 @@ describe('two branches that each hold a commit', () => {
     expect(next.history[0]).toMatchObject({ rev: 'r120', parents: [identityOf(p!.history[0]), identityOf(p!.history[1])] });
     expect(historyProblems(next)).toEqual([]);
     expect(what(designAt(next, 'r120')!)).toEqual([true, true]);
+  });
+
+  it('and the first needs for independent sources merge into one list, and one need given two ways is settled by hand', async () => {
+    const need = (i: number, minimum: number): Edit => (p) => setSourceNeed(p, { signalId: p.signals[i].id, receiver: p.devices[0].uid!, nominal: 3, minimum }).project!;
+    expect(await branches(commit('Ann', EARLY, need(1, 2)), commit('Ben', LATE, need(2, 2)))).toEqual([]);
+    const { project: p, said, asked } = await open();
+    expect([said, asked]).toEqual([[], []]);
+    expect([p!.sourceNeeds?.length, p!.committed.sourceNeeds?.length, historyProblems(p!), pendingChanges(p!)]).toEqual([2, 2, [], []]);
+    git('checkout', '-qb', 'c');
+    await work('Cat', need(1, 1));
+    git('checkout', '-q', 'main');
+    await work('Dan', need(1, 3));
+    expect(() => git('merge', '-q', '--no-edit', 'c')).toThrow();
+    expect(git('diff', '--name-only', '--diff-filter=U').split('\n').filter(Boolean).filter((x) => x !== 'people.json')).toEqual([expect.stringMatching(/^sourceNeeds\/ICD-SRC-/)]);
+    expect((await open()).failed).toMatch(/sourceNeeds/);
   });
 
   it('on records next to each other merge too, and several commits on each side keep their order', async () => {

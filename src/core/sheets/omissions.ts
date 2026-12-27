@@ -1,4 +1,4 @@
-import { baselineProject, exportProblem } from '../baselines';
+import { baselineProject, exportProblem } from '../released';
 import { toCsv, csvRows } from '../csv';
 import { emptyProject } from '../model/empty';
 import type { Baseline, Project } from '../model/types';
@@ -47,6 +47,7 @@ export const CATEGORIES = {
   endpoints: category('Software endpoints, signal bindings and configurations', 'The sheets have no place for them. Only the variables of Flight software are on the sheet Software.', 'They are missing.'),
   discreteVariables: category('Flight software variables of discretes', 'The sheet Software is for signals. The CSV of Signal bindings has these.', 'They are missing.'),
   unitNeeds: category('Needs of units, strapped IDs and reasons for port changes', 'The sheets have no place for what a unit needs by its own description, for the ID that it is strapped to, or for why the ports of released hardware were changed.', 'They are missing.'),
+  sources: category('How many independent sources an LRU needs', 'The sheets have no place for it.', 'It is missing.'),
   provenance: category('Where records came from', 'The sheets do not say which library package a record came from.', 'The records come without it.'),
   review: category('Commits, releases, approvals and accepted warnings', 'A spreadsheet holds one state of the ICD and no history.', 'There is no history. Nothing is committed, released or approved.'),
   changedBy: category('Who changed what', 'The sheets do not say who saved a record, or when.', 'It is not known.'),
@@ -171,7 +172,7 @@ const mentions = (v: unknown, ids: ReadonlySet<string>): boolean => (typeof v ==
 function ofValue(e: Entry, path: string, c: Context): CategoryId {
   const value = e.value as Obj;
   if (e.in === 'project') return e.id === 'library' ? 'provenance' : e.id === 'requirementIds' ? 'requirementNames' : HISTORY_VALUES.has(e.id) ? 'review' : 'other';
-  if (/(^|\.)(libraryIds|origin)(\.|$)/.test(path)) return 'provenance';
+  if (/(^|\.)(libraryIds|origin|supplierSheets)(\.|$)/.test(path)) return 'provenance';
   if ((e.in === 'devices' || e.in === 'buses') && path === 'code') return 'requirementNames';
   if (e.in === 'realizations' && path.startsWith('unassignedLayout')) return 'oldLayouts';
   if (/inputs\.(minRateHz|timeoutMs|resolution|configurable)|^strapped|^portChanges/.test(path)) return 'unitNeeds';
@@ -186,6 +187,7 @@ function ofRecord(e: Entry, c: Context): CategoryId {
   if (TYPE_LISTS.has(e.in)) return 'types';
   if (ENDPOINTS.has(e.in)) return 'endpoints';
   if (HISTORY.has(e.in)) return 'review';
+  if (e.in === 'sourceNeeds') return 'sources';
   if (e.in === 'lastChanged') return 'changedBy';
   if (e.in === 'mappings' && (e.value as Obj).discreteId !== undefined) return 'discreteVariables';
   if (c.types.has(e.id) || mentions(e.value, c.types)) return 'types';
@@ -219,6 +221,7 @@ function namesOf(p: Project, list: Entry[]): (e: Entry) => string {
     if (e.in === 'mappings') return `${String(x.variable)} at ${of(x.device)}`;
     if (e.in === 'signalBindings') return `${String(x.path)} at ${of(x.device)}`;
     if (e.in === 'subscriptions') return `${of(x.device)} receives ${of(x.messageId)}`;
+    if (e.in === 'sourceNeeds') return `${of(x.signalId)} at ${of(x.receiver)}`;
     if (e.in === 'connectors') return `${String(x.ref)} of ${of(x.dev)}`;
     if (e.in === 'discreteLinks') return `${of(x.from)} to ${of(x.to)}`;
     if (e.in === 'history') return `${e.id}: ${String(x.message)}`;

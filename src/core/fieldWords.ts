@@ -35,6 +35,8 @@ export type Fields<T> = { [K in keyof T]-?: K extends Kept ? Name : K extends 'd
 /** Choices that are words already. */
 const asTheyAre = <T extends string>(...xs: T[]) => Object.fromEntries(xs.map((x) => [x, x])) as unknown as Record<T, string>;
 const KEPT = 'Kept from another version';
+/** There can be thousands, and each is IDs, so they are counted. */
+const SHEET_ROWS = 'Rows taken in';
 const place = { x: 'Across', y: 'Down' } as const;
 
 const basis = { label: 'Basis', choices: { datasheet: 'Datasheet', measured: 'Measured', assumed: 'Assumed' } } satisfies Choice<Basis>;
@@ -156,6 +158,12 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
         outputs: { label: 'Outputs', one: 'Output', parts: { id: 'ID', definition: 'Message', required: 'Required', ports: 'Ports it may be sent through', encodings: 'Encodings it may use', configurable: { label: 'Each LRU may set its own', choices: { address: 'Frame ID and priority', rate: 'Rate and jitter', layout: 'Layout' } } } },
         inputs: { label: 'Needs', one: 'Need', parts: { id: 'ID', name: 'Name', accepts: 'Accepts', required: 'Required', ports: 'Ports it may arrive at', minRateHz: ['Slowest rate it needs', 'Hz'], timeoutMs: ['Times out after', 'ms'], resolution: { label: 'Steps that are enough for it', one: 'Step', parts: { signalId: 'Signal', value: 'Step' } }, configurable: { label: 'ID set on each unit', choices: { address: 'Yes' } } } },
         hardware,
+        supplierSheets: {
+          label: 'Sheets of the supplier', one: 'Sheet', parts: {
+            port: 'Port', document: 'Document', revision: 'Revision of the document', file: 'File', sheet: 'Sheet', sum: 'SHA-256 of the file', date: 'Read on', rows: SHEET_ROWS,
+            left: { label: 'Left out', one: 'Row', parts: { row: 'Row', page: 'Page', id: 'ID of the supplier', name: 'Name', says: 'It says', reason: 'Reason' } },
+          },
+        },
       },
     },
   },
@@ -189,6 +197,10 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     diagram: { label: 'Place on the diagram', parts: { ...place, w: 'Width', kind: { label: 'Drawn as', choices: { bar: 'A bar', link: 'A line between two LRUs', stub: 'A short bar' } }, route: { label: 'Line', choices: { over: 'Over the LRUs', straight: 'Straight' } } } },
   },
   mappings: { device: 'LRU', signalId: 'Signal', discreteId: 'Discrete', variable: 'Software variable', type: 'Software type', unit: 'Software unit', requirement: 'Software requirement', simulation: 'Simulation signal', subscriptionId: 'Source', frameId: 'Path', port: 'Port', unassigned: 'Not assigned to a path', aside: KEPT },
+  sourceNeeds: {
+    id: 'ID', signalId: 'Signal', receiver: 'LRU', nominal: 'Independent sources', minimum: 'Left after any one loss', separateBuses: 'Each by a bus of its own',
+    losses: { label: 'Losses looked at', choices: { lru: 'LRU', bus: 'Bus', connection: 'Connection' } }, own: { label: 'LRUs that make the value themselves', one: 'LRU', parts: { device: 'LRU', reason: 'Reason' } },
+  },
   unplaced: { messageId: 'Message', device: 'LRU', role: 'Role' },
   discreteLinks: {
     bus: 'Link', from: 'From', to: 'To', source: 'Source output', receiver: 'Receiver input',
@@ -298,6 +310,7 @@ export function textOf(word: Word | undefined, v: unknown, key = '', nameOf?: Na
   if (typeof v === 'string') return (word?.choices && Object.hasOwn(word.choices, v) ? word.choices[v] : undefined) ?? (v === '' ? '(blank)' : nameOf?.(key, v) ?? v);
   if (Array.isArray(v)) {
     if (!v.length) return 'None';
+    if (word?.label === SHEET_ROWS) return String(v.length);
     if (word?.columns) return word.columns.flatMap((c, i) => (v[i] === undefined || v[i] === '' ? [] : [line(c, String(v[i]))])).join('\n') || '(blank)';
     // Settings are pairs of a label and a value.
     if (v.every((x) => Array.isArray(x))) return v.map((x) => line(String(x[0]), textOf(undefined, x[1]))).join('\n');

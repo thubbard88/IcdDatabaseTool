@@ -2,6 +2,7 @@ import { settled } from './stored/names';
 import type { Device, Project } from './model/types';
 import type { ScreenId } from './places';
 import { removeConnectors, unsubscribeAll } from './designEdits';
+import { deviceOf } from './lookup';
 import { nameTextProblem } from './rename';
 import { list, messageById, plural, signalById } from './routing';
 import { BAR_H, CARD_H, CARD_W } from './topology';
@@ -125,6 +126,12 @@ export function deviceUses(p: Project, id: string): DeviceUse[] {
     if (c.receivers.some((e) => e.device === id)) say('reads');
   }
   for (const b of p.buses) for (const [label, value] of b.settings) if (value.trim() === id) out.push({ text: `The settings of ${b.name} name it under ${label}`, screen: 'buses', param: b.name });
+  const uid = p.devices.find((d) => d.id === id)?.uid;
+  if (uid !== undefined) for (const n of p.sourceNeeds ?? []) {
+    const name = signalById(p, n.signalId)?.name ?? n.signalId;
+    if (n.receiver === uid) out.push({ text: `It needs independent sources of ${name}`, screen: 'signals', param: n.signalId, own: true });
+    else if (n.own?.some((x) => x.device === uid)) out.push({ text: `The need of ${deviceOf(p, n.receiver)?.id ?? n.receiver} for ${name} says that it makes the value itself`, screen: 'signals', param: n.signalId, own: true });
+  }
   return out;
 }
 

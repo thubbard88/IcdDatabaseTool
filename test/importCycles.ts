@@ -6,7 +6,6 @@
  */
 export const CIRCLES: Record<string, string[]> = {
   'core/analogRequirements.ts': ['core/requirements.ts'],
-  'core/baselines.ts': ['core/approvals.ts'],
   'core/bindings/paths.ts': ['core/bindings/designAlone.ts'],
   'core/bindings/resolve/routes.ts': ['core/bindings/paths.ts', 'core/stored/records.ts'],
   'core/bindings/resolve/values.ts': ['core/bindings/bound.ts', 'core/bindings/paths.ts', 'core/bindings/rows.ts'],

@@ -24,6 +24,8 @@ import { codeOf, setting, type Setting } from './setting';
 const inForm = (n: number) => (sql: string) => sql.replace(protectionForms(), () => protectionForms(n));
 const ENGINES: [string, boolean][] = [['the embedded engine', true], ...(hasReal ? [['a real server', false] as [string, boolean]] : [])];
 const EARLIER = Array.from({ length: PROTECTION_FORMAT - 1 }, (_, i) => i + 1);
+/** Form 3 is the first that counts edits, and that needs the numbers of projects from the server. */
+const BEFORE_3 = EARLIER.filter((n) => n < 3);
 /** What a server from PostgreSQL 16 on keeps for administrators beside those: what it logs and measures, how it writes to disk, and help for whoever develops it. */
 const HARMLESS = new Set(`allow_in_place_tablespaces backtrace_functions commit_delay composite_type_mismatch compute_query_id deadlock_timeout debug_copy_parse_plan_trees debug_deadlocks debug_discard_caches
   debug_raw_expression_coverage_test debug_write_read_parse_plan_trees event_triggers ignore_checksum_failure jit_dump_bitcode lc_messages lo_compat_privileges log_btree_build_stats log_duration log_error_verbosity log_executor_stats
@@ -476,7 +478,7 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
     if (from < PROTECTION_FORMAT) {
       await sql(s.own(protectionUpdateScript()));
       // Edits that nobody is noted for are another matter.
-      await s.settle(id, ['bob']);
+      if (from < 3) await s.settle(id, ['bob']);
     }
     // Who has the name and the number is said, and concluded from neither.
     expect(await faults()).toEqual([expect.stringContaining(`It is not known who ${s.as('ann')} with the number ${n} is here, an author of what is not released yet. Nobody here has the name ${s.as('ann')}, and the number ${n} belongs to ${s.as('anna')}.`)]);
@@ -899,7 +901,7 @@ describe.each(ENGINES.map(([engine, inside]) => ({ engine, inside })))('who wrot
   }
 });
 
-describe.each(ENGINES.flatMap(([engine, inside]) => EARLIER.map((from) => ({ engine, inside, from }))))('an update from form $from with a project whose number did not come from the server, on $engine', ({ inside, from }) => {
+describe.each(ENGINES.flatMap(([engine, inside]) => BEFORE_3.map((from) => ({ engine, inside, from }))))('an update from form $from with a project whose number did not come from the server, on $engine', ({ inside, from }) => {
   const withNumber = async (number: string) => {
     const s = await setting({ embedded: inside, change: inForm(from) });
     const next = `alter table icd_workbench.projects alter column id restart with`;
@@ -943,12 +945,15 @@ describe.each(ENGINES.flatMap(([engine, inside]) => EARLIER.map((from) => ({ eng
   it('goes through, names it, and leaves the approvals', async () => {
     const s = await setting({ embedded: inside, change: inForm(from) });
     const [rita, one] = [s.as('rita'), s.as('one')];
+    const early = from < 3;
     try {
       const { id, name } = await s.governed(releasable());
       await s.usualRights(id);
       expect(await s.commit(id, 'ann', 'c1')).toMatchObject({ ok: true });
       for (const [who, role] of [['rita', 'Systems'], ['rolf', 'Safety']] as const) expect(await s.approve(id, who, role)).toMatchObject({ ok: true });
-      await s.server.sql(`create role ${one} createrole; grant ${one} to ${rita}; grant insert on icd_governed.rights to ${s.as('eve')}`);
+      await s.server.sql(`create role ${one} createrole; grant ${one} to ${rita}`);
+      // From form 3 on such a right stops the update, as the protection is not as it was set up.
+      if (early) await s.server.sql(`grant insert on icd_governed.rights to ${s.as('eve')}`);
       const kept = async () => [await s.server.sql('select * from icd_governed.rights order by login, what, role'), await s.server.sql(`select number, sum, data::text from icd_governed.events where action <> 'protected' order by project_id, number`)];
       const counting = async () => (await s.rows('eve', 'select number, role from icd_governed.counting($1) order by 1', [id]));
       const [before, stood] = [await kept(), await counting()];
@@ -960,9 +965,9 @@ describe.each(ENGINES.flatMap(([engine, inside]) => EARLIER.map((from) => ({ eng
         for (const check of [true, false]) {
           const results = (await admin.query(s.own(protectionUpdateScript(check)))) as unknown as { rows: Record<string, unknown>[] }[];
           const waits = results.flatMap((r) => r.rows).filter((r) => 'approvals_and_releases_wait_for' in r);
-          expect(waits).toHaveLength(2);
+          expect(waits).toHaveLength(early ? 2 : 1);
           // In any order: servers sort words in different ways. The commit here holds what is not in the working copy, and the older form has nobody noted for the difference.
-          for (const x of [`select icd_governed.settle(${id}, `, says]) expect(waits).toContainEqual({ project: name, approvals_and_releases_wait_for: expect.stringContaining(x) });
+          for (const x of [...(early ? [`select icd_governed.settle(${id}, `] : []), says]) expect(waits).toContainEqual({ project: name, approvals_and_releases_wait_for: expect.stringContaining(x) });
           expect((await s.server.sql('select format from icd_governed.meta'))[0].format).toBe(check ? from : PROTECTION_FORMAT);
         }
       } finally { admin.close(); }
@@ -970,9 +975,11 @@ describe.each(ENGINES.flatMap(([engine, inside]) => EARLIER.map((from) => ({ eng
       expect((await s.server.sql(`select has_table_privilege($1, 'icd_governed.rights', 'INSERT') as x`, [s.as('eve')]))[0].x).toBe(false);
       expect(await s.release(id, 'max', '1')).toMatchObject({ ok: false, why: expect.stringContaining(says) });
       await s.server.sql(`revoke ${one} from ${rita}`);
-      expect(await s.release(id, 'max', '1')).toMatchObject({ ok: false, why: expect.stringContaining('edits that nobody is noted for') });
-      expect(await s.commit(id, 'bob', 'c2')).toMatchObject({ ok: false, why: expect.stringContaining('edits that nobody is noted for') });
-      await s.settle(id, ['ann']);
+      if (early) {
+        expect(await s.release(id, 'max', '1')).toMatchObject({ ok: false, why: expect.stringContaining('edits that nobody is noted for') });
+        expect(await s.commit(id, 'bob', 'c2')).toMatchObject({ ok: false, why: expect.stringContaining('edits that nobody is noted for') });
+        await s.settle(id, ['ann']);
+      }
       expect(await counting()).toEqual(stood);
       expect(await s.release(id, 'max', '1')).toMatchObject({ ok: true });
     } finally {

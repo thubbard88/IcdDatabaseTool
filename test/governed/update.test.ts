@@ -14,7 +14,7 @@ import { made } from '../integrationFixture';
 import { hasReal } from '../postgresServer';
 import { checked, postgresRepository } from '../present';
 import { releasable } from '../releaseFixture';
-import { asBefore3, rightsIn } from '../rightsIn';
+import { asBefore, rightsIn } from '../rightsIn';
 import { setting, type Setting, type Who } from './setting';
 
 /**
@@ -110,7 +110,7 @@ describe.skipIf(!hasReal)('a governed project whose protection is brought up to 
     expect(await form()).toBe(PROTECTION_FORMAT);
     // No record, right, rule or approval is another one, and nobody may do more than before.
     expect(await kept()).toEqual(before);
-    expect(asBefore3(await rightsIn(s.server))).toEqual(asBefore3(rights));
+    expect(asBefore(await rightsIn(s.server))).toEqual(asBefore(rights));
     expect(await counting()).toEqual(approvals);
     // The commit of this test holds what is not in the working copy, and nobody was noted for the difference.
     expect(await sound()).toEqual([[expect.stringContaining('edits that nobody is noted for')], []]);

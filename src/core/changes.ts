@@ -71,7 +71,7 @@ export interface ChangedRow {
 const KIND: Record<Collection, string> = {
   signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'LRU', buses: 'Bus', realizations: 'Message on a bus', roles: 'Routing',
   mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type', busTypes: 'Bus type', requirementIds: 'Requirement IDs',
-  definitions: 'Message definition', interfaces: 'LRU description', subscriptions: 'Receiver', unplaced: 'Roles without a message',
+  definitions: 'Message definition', interfaces: 'LRU description', subscriptions: 'Receiver', sourceNeeds: 'Sources needed', unplaced: 'Roles without a message',
 };
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;
@@ -106,6 +106,7 @@ function callerOf(of: AnyDesign): (collection: Collection, id: string) => string
   const deviceName = (id: string) => { const x = devices().get(id); return x ? x.name ?? x.id : id; };
   const busName = (ref: string) => buses().get(ref)?.name ?? ref;
   const named = later(() => { const times = new Map<string, number>(); for (const m of d.messages) times.set(m.name, (times.get(m.name) ?? 0) + 1); return times; });
+  const needs = later(() => byId(d.sourceNeeds ?? []));
   const discretes = later(() => new Map(d.discreteLinks.flatMap((l) => l.discretes.map((x) => [x.id, x.name] as const))));
   /** "ADC-1.AirData_Status" where another message has the name, and its ID where nobody publishes it. */
   const messageName = (id: string) => {
@@ -124,6 +125,7 @@ function callerOf(of: AnyDesign): (collection: Collection, id: string) => string
       case 'definitions': return definitions().get(id)?.revisions.at(-1)?.name;
       case 'interfaces': return interfaces().get(id)?.revisions.at(-1)?.name;
       case 'subscriptions': { const s = subscriptions().get(id); return s && `${messageName(s.messageId) ?? s.messageId} to ${deviceName(s.device)}`; }
+      case 'sourceNeeds': { const n = needs().get(id); return n && `${signals().get(n.signalId)?.name ?? n.signalId} at ${deviceName(n.receiver)}`; }
       case 'subsystems': return d.subsystems.find((s) => s.id === id)?.name;
       case 'buses': return buses().get(id)?.name;
       case 'deviceTypes': return d.deviceTypes?.find((t) => t.id === id)?.name || undefined;
@@ -464,6 +466,9 @@ export function everCalled(p: Project): Map<string, Set<string>> {
   return out;
 }
 
+/** The signal and the LRU of a need for sources, which its ID is made of, so that they are known when it is gone. */
+const needOf = (collection: string, id: string) => { const m = collection === 'sourceNeeds' ? /^ICD-SRC-(\w+)-(\w+)$/.exec(id) : null; return m ? { signalId: `ICD-SIG-${m[1]}`, receiver: `ICD-DEV-${m[2]}` } : undefined; };
+
 /** Revisions that touched a record, newest first. Matches its ID or key, or a name containing the text, also one it no longer has. */
 export function historyOf(p: Project, query: string): Revision[] {
   const q = query.trim().toLowerCase();
@@ -477,10 +482,11 @@ export function historyOf(p: Project, query: string): Revision[] {
     const [collection, id = ''] = c.path;
     const value = (c.after ?? c.before) as { name?: unknown } | undefined;
     const name = nameNow(collection as Collection, id) ?? nameThen(collection as Collection, id) ?? (typeof value?.name === 'string' ? value.name : '');
-    const first = collection === 'devices' ? id : collection === 'mappings' || collection === 'connectors' ? id.slice(0, id.indexOf('|')) : collection === 'buses' || collection === 'discreteLinks' ? id : undefined;
+    const first = collection === 'devices' ? id : collection === 'mappings' || collection === 'connectors' ? id.slice(0, id.indexOf('|')) : collection === 'buses' || collection === 'discreteLinks' ? id : needOf(collection, id)?.receiver;
     // A commit from before devices had IDs goes by what the device was called then.
     const own = first === undefined ? undefined : !h.format && collection !== 'buses' && Object.hasOwn(known, first) ? known[first] : first;
-    return [id, name, ...also(collection, id, value), ...(own === undefined ? [] : [own, ...(names.get(own) ?? [])])].some((x) => x.toLowerCase().includes(q));
+    const signal = needOf(collection, id)?.signalId;
+    return [id, name, ...(signal === undefined ? [] : [signal, nameNow('signals', signal) ?? nameThen('signals', signal) ?? '']), ...also(collection, id, value), ...(own === undefined ? [] : [own, ...(names.get(own) ?? [])])].some((x) => x.toLowerCase().includes(q));
   }));
 }
 

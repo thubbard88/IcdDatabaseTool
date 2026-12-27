@@ -7,6 +7,7 @@ import type { Edited, InstanceDesign, InstalledDevice, NewId, Note, Setting } fr
 import { configurable, definitionRevision, deviceName, deviceOf, fieldsOf, inputsOf, interfaceRevision, messageLabel, messageOf, outputOf, type SettingValues } from './values';
 import { inputIsTaken } from './decisions';
 import { acceptsMessage } from '../expected/source';
+import { needsWithoutDevice } from '../sourceNeeds';
 
 /** The edits of one installation: putting an LRU in, pinning it, what it sends, where it is wired, and taking it out. */
 
@@ -222,4 +223,6 @@ export const removeDevice = (d: InstanceDesign, id: string): Edited => edit(d, (
   if (unplaced?.length) next.unplaced = unplaced; else delete next.unplaced;
   next.mappings = next.mappings.filter((m) => m.device !== id);
   removeHardware(next, id);
+  const needs = needsWithoutDevice(next.sourceNeeds ?? [], id);
+  if (needs.length) next.sourceNeeds = needs; else delete next.sourceNeeds;
 });

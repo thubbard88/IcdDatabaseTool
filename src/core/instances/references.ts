@@ -142,6 +142,8 @@ export const REFERENCES: Described<InstanceDesign> = {
           modes: { id: 'own', name: 'text', scaling: { signalId: signal }, end: { ...sharedEnd, pins: { ...sharedEnd.pins, connector: ownConnector }, settleMs: stated, complianceV: stated, muxMs: stated, acquireMs: stated, senseOhm: stated, onInvalid: 'text' } },
         },
       },
+      // How a workbook was read then. What it names can be gone since.
+      supplierSheets: { port: 'text', document: 'text', revision: 'text', file: 'text', sheet: 'text', sum: 'text', date: 'text', rows: 'text', left: { page: 'text', id: 'text', name: 'text', says: 'text', reason: 'text' } },
     },
   },
   messages: {
@@ -188,6 +190,7 @@ export const REFERENCES: Described<InstanceDesign> = {
     discreteId: 'text',
     subscriptionId: { to: 'receiver', among: (x, [m]) => ({ has: (id) => x.subscriptions.get(id)?.device === (m as { device: string }).device }) },
   },
+  sourceNeeds: { id: 'own', signalId: signal, receiver: device, own: { device, reason: 'text' } },
   // Kept from old data because they lead nowhere.
   unplaced: { messageId: 'text', device: 'text', role: 'text' },
   discreteLinks: { bus, from: device, to: device, source: 'text', receiver: 'text', discretes: { id: 'own', name: 'text', type: 'text', pins: 'text', trueLabel: 'text', falseLabel: 'text', fromWire: wireFrom.wire, toWire: wireTo.wire }, sourceUse: ofSource.use, receiverUse: ofReceiver.use },

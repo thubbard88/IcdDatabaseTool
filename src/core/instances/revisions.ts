@@ -3,15 +3,18 @@ import { hardwareIds } from './hardware';
 import { hardwareProblems } from './hardwareChecks';
 import { settle, moveFrames } from './settle';
 import { allRevisions, edit, revisionSum, type AnyRevision } from './edit';
-import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, InterfaceContent, InterfaceRevision, NewId, RevisionHead } from './types';
+import type { DefinitionContent, DefinitionRevision, Edited, InstanceDesign, InterfaceContent, InterfaceRevision, NewId, RevisionHead, SupplierSheet } from './types';
 import { nextLabel } from './labels';
 import { list } from '../routing';
 import { definitionRevision, interfaceRevision, setHere } from './values';
 
 /** The edits of shared records: definitions, interfaces and their revisions. */
 
-const contentOf = <T extends RevisionHead>(r: T): Omit<T, keyof RevisionHead> => {
-  const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, origin: _origin, ...content } = structuredClone(r);
+/** What a revision keeps through an edit that is not about it. A new revision does not get it. */
+const sheetsOf = (r: InterfaceRevision): Pick<InterfaceRevision, 'supplierSheets'> => (r.supplierSheets ? { supplierSheets: r.supplierSheets } : {});
+
+const contentOf = <T extends RevisionHead & { supplierSheets?: unknown }>(r: T): Omit<T, keyof RevisionHead | 'supplierSheets'> => {
+  const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, origin: _origin, supplierSheets: _sheets, ...content } = structuredClone(r);
   return content;
 };
 const missing = (id: string) => [`There is no revision ${id}.`];
@@ -126,7 +129,7 @@ export const editInterface = (d: InstanceDesign, revisionId: string, change: (co
   const content = change(contentOf(old));
   const problems = [...numberPins(content, owner.id, new Set(owner.revisions.flatMap(pinParts)), newId), ...interfaceProblems(next, content)];
   const { id, label, state, basedOn } = old;
-  owner.revisions[at] = { ...content, id, label, state, ...(basedOn === undefined ? {} : { basedOn }) } as InterfaceRevision;
+  owner.revisions[at] = { ...content, id, label, state, ...(basedOn === undefined ? {} : { basedOn }), ...sheetsOf(old) } as InterfaceRevision;
   if (!problems.length) for (const device of next.devices.filter((x) => x.interfaceRevision === id)) settle(next, device, newId, notes);
   return problems;
 });
@@ -204,6 +207,8 @@ export interface RevisedContent {
   content: (x: InterfaceContent) => InterfaceContent;
   /** Signals that the messages are the first to carry. */
   signals: InstanceDesign['signals'];
+  /** The sheets of a supplier that it is made from, once all new parts have their IDs. */
+  sheets?: (d: InstanceDesign, made: InterfaceRevision) => SupplierSheet[];
 }
 /**
  * A new revision of an interface with the messages that change, as one edit. A released revision gets a new one after it.
@@ -246,8 +251,10 @@ export function reviseTogether(d: InstanceDesign, interfaceId: string, x: Revise
       home.revisions.push({ ...content, id: revision, label: nextLabel(home.revisions, from.label), state: 'working', basedOn: from.id });
     } else {
       revision = from.id;
-      home.revisions[home.revisions.indexOf(from)] = { ...content, id: from.id, label: from.label, state: 'working', ...(from.basedOn === undefined ? {} : { basedOn: from.basedOn }) };
+      home.revisions[home.revisions.indexOf(from)] = { ...content, id: from.id, label: from.label, state: 'working', ...(from.basedOn === undefined ? {} : { basedOn: from.basedOn }), ...sheetsOf(from) };
     }
+    const made = home.revisions.find((r) => r.id === revision)!;
+    if (x.sheets && !problems.length) made.supplierSheets = x.sheets(next, made);
     return problems;
   });
   return done.problems.length || revision === undefined ? done : { ...done, revision };

@@ -125,7 +125,7 @@ const hardware = obj({}, {
 
 const disposition = obj({ finding: key, item: str, text: str, evidence: str, reason: str, reviewer: str, date: str });
 
-const approval = obj({ role: key, name: str, date: str, revision: str, checksum: str });
+const approval = obj({ role: key, name: str, date: str, revision: str, checksum: str }, { policy: str });
 
 /** A permanent ID goes with the name beside it. In an older folder a value of that name can be anything. */
 const namedDevice = either({ like: { id: '^ICD-DEV-[0-9]+$' } }, either({ has: 'name' }, obj({ name: key }, { code: str }), any), any);
@@ -178,6 +178,8 @@ const COLLECTIONS: Record<string, Check> = {
     { description: str, maxPayloadBytes: num, overheadBits: num, bitsPerByte: num, address: obj({ kind: oneOf('number', 'text', 'none') }, { noun: str, max: num }) })),
   // Another scheme would give other IDs. Better not to open than to give out wrong ones.
   requirementIds: obj({ scheme: check({ is: 2 }, (v, path, out) => { if (v !== 2) fail(out, path, '2, the only way of making requirement IDs that this version knows', v); }) }, { from: key, codes: record(key) }),
+  // Whether the numbers make sense is a finding in Checks, so that a need that cannot be judged does not stop the project from opening.
+  sourceNeeds: list(obj({ id: key, signalId: key, receiver: key, nominal: num, minimum: num }, { separateBuses: bool, losses: list(oneOf('lru', 'bus', 'connection')), own: list(obj({ device: key, reason: str })) })),
   dispositions: list(disposition),
   targets: list(target),
   signalBindings: list(both(obj({ id: idOf('BND'), target: idOf('TGT'), device: idOf('DEV'), path: key }, {
@@ -221,9 +223,9 @@ const COLLECTIONS: Record<string, Check> = {
   changes: list(any), compare: list(any),
 };
 /** The parts of a project that make up the design itself. */
-export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'] as const;
+export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'sourceNeeds'] as const;
 /** Those a design has only when the project uses them. */
-const OPTIONAL_KEYS = ['samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds'] as const;
+const OPTIONAL_KEYS = ['samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'sourceNeeds'] as const;
 const isOptional = (k: string) => (OPTIONAL_KEYS as readonly string[]).includes(k);
 const design = obj(Object.fromEntries(DESIGN_KEYS.filter((k) => !isOptional(k)).map((k) => [k, COLLECTIONS[k]])), Object.fromEntries(OPTIONAL_KEYS.map((k) => [k, COLLECTIONS[k]])));
 COLLECTIONS.committed = design;
@@ -232,6 +234,8 @@ const validation = obj({ errors: num, warnings: num }, { unassessed: num, accept
 export const VALIDATION = validation.shape;
 const releaseOf = (snapshot: Check) => obj({ label: key, state: oneOf('Released', 'Superseded') }, {
   format: num, date: str, id: str, revision: str, actor: str, checksum: str, generator: str, validation, approvals: obj({ given: list(approval), missing: list(str) }), snapshot,
+  // What a policy or an evaluation holds is asked by whoever reads it, so that an odd one does not keep the project closed.
+  policy: obj({ number: num, checksum: str, effective: any }), evaluation: obj({ result: oneOf('passes', 'blocked'), reasons: list(any) }), checked: either({ has: 'name' }, obj({ name: str, date: str, version: str, sha256: str, event: num }), any),
 });
 /** A release keeps the form it was made in. */
 const [inInstances, before] = [releaseOf(check('any', (v, path, out) => instanceDesign(v, path, out))), releaseOf(design)];
@@ -255,11 +259,12 @@ const discrete = { id: key, name: str, type: str, pins: str, trueLabel: str, fal
 /** What an input can say of the limits of the unit. All of it may be left out. */
 const limits = { minRateHz: num, timeoutMs: num, resolution: list(obj({ signalId: key, value: num })), configurable: list(oneOf('address')) };
 const frameValues = { label: str, address: str, payloadBytes: num, rateHz: num, signalIds: list(str), layout, priority: num, jitterMs: num, code: obj({}, { name: str, bytes: num, icdId: str }) };
+const supplierSheets = list(obj({ port: key, document: str, revision: str, file: str, sheet: str, sum: str, date: str, rows: list(str) }, { left: list(obj({ row: num, name: str, says: str, reason: str }, { id: str, page: str })) }));
 const RECORD_COLLECTIONS: Record<string, Check> = {
   definitions: list(revised(obj({ ...head, name: str, subsystemId: str, signalIds: list(str), requirements: list(obj({ id: str, title: str }, { url: str })),
     encodings: list(obj({ id: key, frames: list(both(frame, obj({ id: key }))) }, { name: str })) }, { ...headMore, description: str, status: str }))),
   interfaces: list(revised(obj({ ...head, name: str, typeIds: list(str), outputs: list(ends({ definition: key, encodings: list(str), configurable: list(oneOf('address', 'rate', 'layout')) })), inputs: list(ends({ name: str, accepts: list(str) }, limits)) },
-    { ...headMore, description: str, hardware }))),
+    { ...headMore, description: str, hardware, supplierSheets }))),
   messages: list(obj({ id: key, definition: key }, { publisher: key, output: key, code: str, publishersToSettle: list(key) })),
   subscriptions: list(obj({ id: key, messageId: key, device: key }, { input: key, bindings: list(obj({ realizationId: key, port: key })) })),
   devices: both(COLLECTIONS.devices, list(obj({ ports: list(obj({ id: key }, { aside: record(any) })) }, { interfaceRevision: key, redundancy: obj({ group: str, channel: str }), strapped: list(obj({ input: key, address: str })), aside: record(any) }))),

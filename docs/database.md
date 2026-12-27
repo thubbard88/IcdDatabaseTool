@@ -139,7 +139,7 @@ An approval, a release or a right that somebody gives while you edit does not di
 
 ### Bring the protection up to date
 
-The rules that the server holds a governed project to have a form of their own. A later version of ICD Workbench can need a newer one: form 2 takes [flight software variables of discretes](#flight-software-variables-of-discretes) and [lists of names](data-format.md#integrationsymbols) of software endpoints. Form 3 looks at more of what an account can have before something is approved or released. Nothing is brought up to date by itself. Where an update is there, the page **Protection, rights and events** says so. The administrator does it, once for the database, from form 1 or 2:
+The rules that the server holds a governed project to have a form of their own. A later version of ICD Workbench can need a newer one: form 2 takes [flight software variables of discretes](#flight-software-variables-of-discretes) and [lists of names](data-format.md#integrationsymbols) of software endpoints. Form 3 looks at more of what an account can have before something is approved or released. Form 4 can hold a project to a release policy, and can ask for a second check by an account that does nothing else. It also takes [what a project needs by name](#what-a-project-needs), such as how many sources an LRU needs, or which row of a supplier's workbook a value is from. No screen of the workbench sets a policy or a check yet, and a project without a policy goes on as before. Nothing is brought up to date by itself. Where an update is there, the page **Protection, rights and events** says so. The administrator does it, once for the database, from any earlier form:
 
 ```sh
 icd-workbench govern update --check --out try.sql
@@ -171,6 +171,8 @@ In brackets is the way by which the account comes to the role, step by step, wit
 | May read pg_authid, or another table where the server keeps passwords or values | `revoke all on pg_catalog.pg_authid from ann;` also where the right is to single columns |
 | May call a function that reaches files on the server | `revoke all on function pg_catalog.pg_read_file(text) from ann;` with the function as the list names it |
 | It is not known who ann with the number 16390 is here | Say whose account it is: [After the restore](operations.md#after-the-restore), step 4. It comes after a move to another server, and when an account got another name or was removed whose work is not released yet |
+| It checks here, and a checker can do nothing else | Take away the role or the right that the line names. A right in a project is taken back by its project manager |
+| It may check here, and is not named as a checker | `select icd_governed.name_checker('checker', true, 'why');` where it is one. Otherwise the project manager takes the right away |
 | The working copy holds edits that nobody is noted for | See [below](#edits-that-nobody-is-noted-for) |
 
 Then look at the list again. An account can have more than one thing of this kind, and the list names one at a time.
@@ -358,7 +360,7 @@ A flight software variable can be one of a [discrete](data-format.md#software-ma
 
 ### What a project needs
 
-From number 7 on, a project says by name what is in it that earlier versions do not know. The names are the value `needs` in `project_parts`, the same as [`needs` in a folder](data-format.md#version-7). Today there are two: `release-policy`, for a project with a [release policy](data-format.md#release-policyjson), which is the value `releasePolicy` in `project_parts`, and `shared-hardware`, for one whose descriptions say what the [hardware](data-format.md#hardware) of several LRUs is. The tables do not change for either.
+From number 7 on, a project says by name what is in it that earlier versions do not know. The names are the value `needs` in `project_parts`, the same as [`needs` in a folder](data-format.md#version-7). Today there are four. `release-policy` is for a project with a [release policy](data-format.md#release-policyjson), which is the value `releasePolicy` in `project_parts`. `supplier-source` is for one with a [supplier sheet](data-format.md#supplier-sheet) in a description. `sources` is for one that says [how many independent sources](data-format.md#sourceneeds) an LRU needs, which is the value `sourceNeeds` there. `shared-hardware` is for one whose descriptions say what the [hardware](data-format.md#hardware) of several LRUs is. The tables do not change for them.
 
 Where a connector is one of a description, the columns `type` and `gender` of `connectors` are empty, and the record has a `use`. A query for them has to read the description in `interfaces` as well.
 

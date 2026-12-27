@@ -10,12 +10,13 @@ import { isAboutCoverage, sortFindings, type Decided } from './dispositions';
 import { inputAt, neededRate, neededStep } from './expected/limits';
 import { isPositive } from './inputFaults';
 import { messagesAt, messageById } from './lookup';
-import type { Design, Discrete, Disposition, Project, Revision, Signal, SoftwareMapping } from './model/types';
+import type { Design, Discrete, Disposition, Project, Revision, Signal, SoftwareMapping, SourceNeed } from './model/types';
 import { once } from './once';
 import { screenLabel } from './places';
 import { withBusTypes } from './protocols';
 import { replacedBetween } from './replacedSignals';
 import { list, plural } from './routing';
+import { LOSS_KINDS, sourceLoss } from './sourceLoss';
 import { messageText } from './sources';
 import type { AnyDesign } from './stored/records';
 import { deliveriesOf } from './shared';
@@ -98,6 +99,15 @@ const LIMITS: Limit[] = [
   { id: 'accuracy', inUnit: true, of: (s) => s.accuracy, easier: (was, now) => above(now, was), value: (n, s) => `±${plainNumber(n)}${unit(s)}`, gone: (v) => `The needed accuracy of ${v} was removed.`, moved: (was, now) => `The needed accuracy was relaxed from ${was} to ${now}.` },
 ];
 
+/** Where a need for sources cannot be read, Checks names it, and nothing was covered by it. */
+const isJudged = (n: SourceNeed) => [n.nominal, n.minimum].every((x) => Number.isInteger(x) && x >= 1) && n.minimum <= n.nominal;
+const needText = (n: SourceNeed) => {
+  const kinds = LOSS_KINDS.filter((k) => (n.losses ?? LOSS_KINDS).includes(k)).map((k) => (k === 'lru' ? 'LRU' : k));
+  return `${plural(n.nominal, 'source')}${n.separateBuses ? `, each by a bus of its own` : ''}, and ${kinds.length ? `${n.minimum} left after the loss of one ${kinds.length > 1 ? `${kinds.slice(0, -1).join(', ')} or ${kinds.at(-1)}` : kinds[0]}` : 'no loss looked at'}`;
+};
+/** Judged only when a need is told about. */
+const sourceStates = once((p: Project) => new Map(sourceLoss(p, p.sourceNeeds ?? []).map((r, i) => [p.sourceNeeds![i], r.state])));
+
 const hasLimit = (s: Signal | undefined) => !!s && LIMITS.some((l) => isPositive(l.of(s)));
 
 type Wire = { from: string; to: string; x: Discrete };
@@ -164,6 +174,7 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
   signalLimits();
   unitLimits();
   loadLimits();
+  sourceLimits();
   deliveries();
   wires();
   bindings();
@@ -266,6 +277,38 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
     }
   }
 
+  /** How many independent sources an LRU needs. What went with its signal or its LRU is told with that. */
+  function sourceLimits() {
+    if (!old.sourceNeeds) return;
+    const has = new Map((p.sourceNeeds ?? []).map((n) => [`${n.signalId}/${n.receiver}`, n]).reverse() as [string, SourceNeed][]);
+    for (const n of new Map(old.sourceNeeds.map((x) => [`${x.signalId}/${x.receiver}`, x])).values()) {
+      const s = nowOf(n.signalId);
+      if (!isJudged(n) || !s || signalGone(n.signalId) || !lruNow(n.receiver)) continue;
+      const after = has.get(`${s.id}/${seat(n.receiver)}`);
+      if (after && !isJudged(after)) continue;
+      const kinds = (x: SourceNeed) => LOSS_KINDS.filter((k) => (x.losses ?? LOSS_KINDS).includes(k));
+      const own = (x: SourceNeed) => (x.own ?? []).map((o) => o.device);
+      // What a person says of an LRU makes the need easier to meet, whatever the reason is.
+      const stated = after ? own(after).filter((d) => !own(n).map(seat).includes(d)) : [];
+      const looked = after ? kinds(after) : [];
+      const easier = after && (after.nominal < n.nominal || (!!looked.length && !!kinds(n).length && after.minimum < n.minimum) || (!!n.separateBuses && !after.separateBuses) || kinds(n).some((k) => !looked.includes(k)) || !!stated.length);
+      if (after && !easier) continue;
+      const [name, lru] = [signalNamed(n.signalId), lruNamed(n.receiver)];
+      const state = sourceStates(old).get(n) ?? 'unknown';
+      const [from, into] = [needText(n), after ? needText(after) : 'no need'];
+      const values = (x: SourceNeed) => [`${x.nominal}/${x.minimum}`, ...(x.separateBuses ? ['separate'] : []), kinds(x).join('+') || 'none'].join(' ');
+      say(after ? 'coverage-limit-relaxed' : 'coverage-limit-removed', `${n.signalId}/${n.receiver}/sources`, {
+        signals: [name], lrus: [lru], item: `${name.name} at ${lru.name}`, before: from, after: into,
+        text: [
+          after ? `${lru.name} needs less of independent sources of ${name.name}.${from === into ? '' : ` It was ${from}. It is ${into} now.`}` : `${lru.name} has no need for independent sources of ${name.name} any more. It was ${from}.`,
+          ...(stated.length ? [`It is stated now that ${list(stated.map((d) => lruNamed(d).name))} ${stated.length === 1 ? 'makes' : 'make'} the value ${stated.length === 1 ? 'itself' : 'themselves'}.`] : []),
+          state === 'unknown' ? 'Before, it was not known whether it was met.' : `Before, it was ${state}, as modelled.`,
+        ].join(' '),
+        evidence: `${values(n)}, ${state} -> ${after ? values(after) : 'none'}${stated.length ? `, own ${[...stated].sort().join('+')}` : ''}`, target: openSignal(n.signalId),
+      });
+    }
+  }
+
   function deliveries() {
     const worstOf = (all: Covered[]) => all.find((c) => c.verdict === 'Failed') ?? all[0];
     const retired = new Map<string, Covered[]>();
@@ -321,13 +364,14 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
       const why = s.retiredBy ? undefined : signalGone(s.id);
       const all = retired.get(s.id) ?? [];
       const limits = LIMITS.flatMap((l) => { const n = l.of(s); return isPositive(n) ? [`${l.id} ${l.value(n, s)}`] : []; });
-      if (!why || (!all.length && !limits.length)) continue;
+      const needs = (old.sourceNeeds ?? []).filter((n) => n.signalId === s.id && isJudged(n));
+      if (!why || (!all.length && !limits.length && !needs.length)) continue;
       const lrus = distinct(all.map((c) => lruNamed(c.receiver)));
       say('coverage-retired', s.id, {
-        limited: limits.length > 0,
-        signals: [signalNamed(s.id)], lrus, item: signalNamed(s.id).name, before: all.length ? shortOf(worstOf(all)) : list(limits), after: 'retired',
-        text: `${signalNamed(s.id).name} ${why} ${lrus.length ? `It went to ${some(lrus.map((x) => x.name))}.` : 'It had no receiver.'}${limits.length ? ` Its limits went with it: ${list(limits)}.` : ''}${stood(all)}`,
-        evidence: [...limits, ...told(all)].join(' | '), target: nowOf(s.id) ? openSignal(s.id) : { label: screenLabel('signals'), action: 'Open', screen: 'signals' },
+        limited: limits.length > 0 || needs.length > 0,
+        signals: [signalNamed(s.id)], lrus, item: signalNamed(s.id).name, before: all.length ? shortOf(worstOf(all)) : limits.length ? list(limits) : 'independent sources needed', after: 'retired',
+        text: `${signalNamed(s.id).name} ${why} ${lrus.length ? `It went to ${some(lrus.map((x) => x.name))}.` : 'It had no receiver.'}${limits.length ? ` Its limits went with it: ${list(limits)}.` : ''}${needs.length ? ` What ${some(needs.map((n) => lruNamed(n.receiver).name))} needed of independent sources went with it.` : ''}${stood(all)}`,
+        evidence: [...limits, ...told(all), ...needs.map((n) => `sources for ${n.receiver}: ${n.nominal}/${n.minimum}`).sort()].join(' | '), target: nowOf(s.id) ? openSignal(s.id) : { label: screenLabel('signals'), action: 'Open', screen: 'signals' },
       });
     }
     for (const [uid, device] of was.devices) {
@@ -336,13 +380,14 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
       const wires = old.discreteLinks.flatMap((l) => l.discretes.map((x) => ({ ...l, x })));
       const got = [...new Set([...all.map((c) => signalNamed(c.signal.id).name), ...wires.filter((l) => l.to === device.id).map((l) => l.x.name)])];
       const sent = [...old.messages.filter((m) => old.roles[m.id]?.[device.id] === 'P').map((m) => ({ id: m.id, name: messageNamed(m.id) })), ...wires.filter((l) => l.from === device.id).map((l) => l.x)];
-      if (!got.length && !sent.length && !old.mappings.some((m) => m.device === device.id)) continue;
+      const needs = (old.sourceNeeds ?? []).filter((n) => n.receiver === uid && isJudged(n));
+      if (!got.length && !sent.length && !needs.length && !old.mappings.some((m) => m.device === device.id)) continue;
       const passed = old.messages.filter((m) => old.roles[m.id]?.[device.id] === 'P').flatMap((m) => m.signalIds);
       say('coverage-retired', uid, {
-        limited: all.some((c) => hasLimit(c.signal)) || passed.some((id) => hasLimit(was.signals.get(id))),
+        limited: all.some((c) => hasLimit(c.signal)) || passed.some((id) => hasLimit(was.signals.get(id))) || needs.length > 0,
         signals: distinct(all.map((c) => signalNamed(c.signal.id))), lrus: [lruNamed(uid)], item: device.id, before: all.length ? shortOf(worstOf(all)) : sent.length ? `sent ${some(sent.map((x) => x.name))}` : 'in the design', after: 'retired',
-        text: `${device.id} ${removed(uid)}${got.length ? ` It received ${some(got)}.` : ''}${sent.length ? ` It sent ${some(sent.map((x) => x.name))}.` : ''}${stood(all)}`,
-        evidence: [...told(all), ...sent.map((x) => `sent ${x.id}`).sort()].join(' | '), target: { label: screenLabel('devices'), action: 'Open', screen: 'devices' },
+        text: `${device.id} ${removed(uid)}${got.length ? ` It received ${some(got)}.` : ''}${sent.length ? ` It sent ${some(sent.map((x) => x.name))}.` : ''}${needs.length ? ` What it needed of independent sources went with it: ${some(needs.map((n) => signalNamed(n.signalId).name))}.` : ''}${stood(all)}`,
+        evidence: [...told(all), ...needs.map((n) => `sources of ${n.signalId}: ${n.nominal}/${n.minimum}`).sort(), ...sent.map((x) => `sent ${x.id}`).sort()].join(' | '), target: { label: screenLabel('devices'), action: 'Open', screen: 'devices' },
       });
     }
     for (const [about, all] of noReceiver) {
