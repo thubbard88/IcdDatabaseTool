@@ -1,7 +1,6 @@
 import { INTEGRATION_READS_1, INTEGRATION_READS_2, PART_READS, ROW_READS } from './readable';
 import { LIMITS, said } from '../../core/stored/acts';
 import type { Verb } from './common';
-import { POLICY_FROM, POLICY_NEED } from './policy';
 
 /**
  * Who may write to the working copy, and what follows from it? Row security says which rows an account sees and writes. After each
@@ -79,12 +78,6 @@ ${counts.last}    end if;
   return null;
 end $$;`;
 
-/** From form 4 on: from form 7 of a project on it says by name what is in it, and does not open without that. */
-export const WROTE_NEEDS = `      if exists (select from icd_workbench.projects w where w.id = p and w.format % 1000 >= ${POLICY_FROM}) and not exists (select from icd_workbench.project_parts x where x.project_id = p and x.name = 'needs' and json_typeof(x.value) = 'array'
-        and (x.value::jsonb ? '${POLICY_NEED}' or not exists (select from icd_governed.projects g where g.project_id = p and g.release_policy is not null))) then
-        raise exception 'ICD Workbench could not open the project without its part %.', 'needs' using errcode = '22023';
-      end if;\n`;
-
 /** The row of the project itself: its name, its form and who saved it. */
 export const SAVED = (verb: Verb, forms: string) => String.raw`${verb} function icd_governed.saved() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 begin
@@ -148,7 +141,7 @@ export const CLOSED_3: Closed = (id, wanted) => `not ${id} <@ (select icd_govern
  * same each time. So it reads that back here, and the sum over the protection is the same after a restore.
  */
 export const VIEWS_3 = `    execute format('create or replace view icd_workbench.%I as %s', t.name, pg_get_viewdef(format('icd_workbench.%I', t.name)::regclass));\n`;
-export const ROWS = (closed: Closed, views = '', also = { rows: '', keep: '' }) => String.raw`  for t in select c.oid, c.relname as name, c.relnamespace::regnamespace as s from pg_catalog.pg_class c where c.relkind = 'r' and c.relnamespace in ('icd_workbench'::regnamespace, 'icd_governed'::regnamespace) loop
+export const ROWS = (closed: Closed, views = '', also = { rows: '', keep: '', last: '' }) => String.raw`  for t in select c.oid, c.relname as name, c.relnamespace::regnamespace as s from pg_catalog.pg_class c where c.relkind = 'r' and c.relnamespace in ('icd_workbench'::regnamespace, 'icd_governed'::regnamespace) loop
     execute format('alter table %s.%I enable row level security, no force row level security', t.s, t.name);
     for g in select polname as name from pg_catalog.pg_policy where polrelid = t.oid loop execute format('drop policy %I on %s.%I', g.name, t.s, t.name); end loop;
     if t.name = 'meta' then
@@ -187,7 +180,7 @@ ${also.rows}    end if;
 ${also.keep}  -- Without this a view reads as its owner, whom row security does not hold.
   for t in select c.relname as name from pg_catalog.pg_class c where c.relkind = 'v' and c.relnamespace = 'icd_workbench'::regnamespace loop
 ${views}    execute format('alter view icd_workbench.%I set (security_invoker = true)', t.name);
-  end loop;`;
+  end loop;${also.last && `\n${also.last.trimEnd()}`}`;
 
 /** A row of a table with a collection of the design, and one of project_parts, as one number. `k`: the key of the project. */
 const ROW_AS = (k: string, table: string) => `icd_governed.mark(${k}, ${table}, x.record, x.copy, x.position, x.data::text)`;

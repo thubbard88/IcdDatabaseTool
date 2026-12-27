@@ -30,6 +30,10 @@ const FOR: Record<string, string> = {
   confirm: 'Says whose account here a recorded author is. It adds authors, and takes none away.',
   strangers: 'The authors that no account here has the name and the number of, as long as nobody has said whose they are.',
   approve: 'Gives an approval for the committed design.',
+  asks: 'The names for what a design and the changes of a commit hold.',
+  has_need: 'Whether a project holds what a name in its needs stands for.',
+  recorded: 'Whether a record of the project holds that.',
+  needed: 'Trigger: when a transaction ends, holds what a project needs by name and what is in it to each other.',
   are_roles: 'Whether a list of approvals can be a rule.',
   blocking: 'What blocks a release by a report, in words.',
   checks: 'Each second check of a project: whether it is about the project as it is now, and whether it counts.',
@@ -109,6 +113,9 @@ const FOR: Record<string, string> = {
   'trigger wrote_new': 'After rows were added by a user.',
   'trigger wrote_change': 'After rows were changed by a user.',
   'trigger wrote_gone': 'After rows were removed by a user.',
+  'trigger needs_named': 'When a user changed the names of what a project needs.',
+  'trigger needs_sources': 'When a user wrote how many sources an LRU needs.',
+  'trigger needs_supplier_source': 'When a user wrote the record of a sheet of a supplier.',
 };
 
 const MODULES = join(__dirname, '../../src/storage/protection');

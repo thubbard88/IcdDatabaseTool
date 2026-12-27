@@ -55,7 +55,7 @@ export const COMMIT_IS = String.raw`-- What people do --------------------------
 /** From form 3 on a commit waits for an edit that nobody is noted for: it would hold work of somebody who is not among its authors. */
 export const COMMIT_WAITS = `      when icd_governed.unnoted(p) then 'The project holds edits that nobody is noted for. An administrator of the database settles that first. The page "Protection, rights and events" says how.'\n`;
 /** Commits a design. */
-export const COMMIT = (verb: Verb, waits = '', notes = { is: '', first: '', then: '' }) => String.raw`${verb} function icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
+export const COMMIT = (verb: Verb, waits = '', notes = { is: '', first: '', then: '' }, asks = '') => String.raw`${verb} function icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   s icd_governed.projects;
@@ -89,7 +89,7 @@ ${waits}      when length(content::text) > ${LIMITS.design} then 'The design is 
       -- Whether the list is right is not worked out here. The workbench does that, and warns.
       when history_record -> 'changes' is null or json_array_length(history_record -> 'changes') = 0 and now_sum <> s.checksum then 'The commit does not say what it changed.'
       when exists (select from icd_workbench.history h where h.project_id = p and h.record = history_record ->> 'id') then 'There is a commit with this ID.'
-    end;
+${asks}    end;
     if why is not null then perform icd_governed.refuse(why); end if;
     history_record := icd_governed.signed(history_record, 'author', 'date');
     insert into icd_workbench.history (project_id, record, position, data)

@@ -1,6 +1,6 @@
 The catalogs of the embedded engine after an installation. Its version changes with the package.
 
-form 4, shape db532e4336e8f06fceabfb657f14102b0d25bd5c078d4314899d0baf9d0a2bdb
+form 4, shape 951bf993a9fe13f7426bd9b3979e9f23d21d4d91fa60e76f86bbdfe2fc3c2aee
 
 ## Roles
 
@@ -306,6 +306,7 @@ table icd_workbench.interface_revisions: owner icd_owner; row security on; icd_m
   description text made: ((data -> 'revision'::text) ->> 'description'::text)
   PRIMARY KEY (project_id, record, copy)
   FOREIGN KEY (project_id) REFERENCES icd_workbench.projects(id) ON DELETE CASCADE
+  TRIGGER DEFERRABLE INITIALLY DEFERRED
   CREATE UNIQUE INDEX interface_revisions_pkey ON icd_workbench.interface_revisions USING btree (project_id, record, copy)
 table icd_workbench.last_changed: owner icd_owner; row security on; icd_members: DELETE, INSERT, UPDATE; icd_readers: SELECT
   project_id bigint not null
@@ -353,6 +354,8 @@ table icd_workbench.project_parts: owner icd_owner; row security on; icd_members
   name text not null
   kind text not null
   value json
+  TRIGGER DEFERRABLE INITIALLY DEFERRED
+  TRIGGER DEFERRABLE INITIALLY DEFERRED
   CHECK (((kind = 'value'::text) = (value IS NOT NULL)))
   CHECK ((kind = ANY (ARRAY['value'::text, 'list'::text, 'map'::text, 'revised'::text])))
   PRIMARY KEY (project_id, name)
@@ -844,6 +847,8 @@ icd_workbench.integration_records wrote_new, on
   CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.integration_records REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('edit')
 icd_workbench.interface_revisions keep_all, on
   CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.interface_revisions FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.interface_revisions needs_supplier_source, on
+  CREATE CONSTRAINT TRIGGER needs_supplier_source AFTER INSERT OR UPDATE ON icd_workbench.interface_revisions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER <> 'icd_owner'::name) AND (((new.data -> 'revision'::text) -> 'supplierSheets'::text) IS NOT NULL))) EXECUTE FUNCTION icd_governed.needed('supplier-source')
 icd_workbench.interface_revisions wrote_change, on
   CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.interface_revisions REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
 icd_workbench.interface_revisions wrote_gone, on
@@ -876,6 +881,10 @@ icd_workbench.messages wrote_new, on
   CREATE TRIGGER wrote_new AFTER INSERT ON icd_workbench.messages REFERENCING NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
 icd_workbench.project_parts keep_all, on
   CREATE TRIGGER keep_all BEFORE TRUNCATE ON icd_workbench.project_parts FOR EACH STATEMENT EXECUTE FUNCTION icd_governed.keep()
+icd_workbench.project_parts needs_named, on
+  CREATE CONSTRAINT TRIGGER needs_named AFTER INSERT OR UPDATE ON icd_workbench.project_parts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER <> 'icd_owner'::name) AND (new.name = 'needs'::text))) EXECUTE FUNCTION icd_governed.needed()
+icd_workbench.project_parts needs_sources, on
+  CREATE CONSTRAINT TRIGGER needs_sources AFTER INSERT OR UPDATE ON icd_workbench.project_parts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER <> 'icd_owner'::name) AND (new.name = 'sourceNeeds'::text))) EXECUTE FUNCTION icd_governed.needed('sources')
 icd_workbench.project_parts wrote_change, on
   CREATE TRIGGER wrote_change AFTER UPDATE ON icd_workbench.project_parts REFERENCING OLD TABLE AS changed NEW TABLE AS arrived FOR EACH STATEMENT WHEN ((CURRENT_USER <> 'icd_owner'::name)) EXECUTE FUNCTION icd_governed.wrote('author')
 icd_workbench.project_parts wrote_gone, on
@@ -949,6 +958,9 @@ icd_governed.approve(p bigint, seen_commit integer, seen_checksum text, seen_pol
 icd_governed.are_roles(roles text[]) returns boolean
   sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 c8e022e76210a46e3b8efbebb5e27c61f1f797b644f08ef4149ca789d25548b3
+icd_governed.asks(design jsonb, changes jsonb) returns text[]
+  sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 fa19be2a71c232e6c2bd7562bee33358a5c2bcb0b52971c1c7b01f5356c2f385
 icd_governed.authors(p bigint, edits boolean) returns TABLE(login text, id bigint, first bigint, last bigint)
   sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 0e19e26c245624560d97313602926cb10952a2d59095ad2fd6b0ba2304b43cb3
@@ -969,7 +981,7 @@ icd_governed.checksum(v json) returns text
   sha256 4a1e9e673631cef8cbb1846b53ae7592c1f1b08eaa3fb6cdfc65d0f143289638
 icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
   plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
-  sha256 0cb1097665d26d2b4e4612a8398617f9e1d7a9a243ef0b1f1839242565893535
+  sha256 6650c894c8031c070a6ca158909f2de2946725240a138240ad41f5ce7a9360a2
 icd_governed.confirm(answers jsonb, reason text) returns TABLE(project text, authors_before text, authors_after text)
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 30af5abb6fb29f6ca45479b5a23ca28afabb64fff9ef5ad8894f1393f790909c
@@ -1003,6 +1015,9 @@ icd_governed.fitting_evidence(p bigint) returns bigint
 icd_governed.govern(p bigint, manager name, roles text[], allow_self boolean, reason text) returns void
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 4dbaffbe7484e9b502c5218e435c80101fef32274b3531680a47c065dd114f55
+icd_governed.has_need(p bigint, need text) returns boolean
+  sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 9fa89f9a7a6cf6400bd3823a56122d53311c4a6e4b3c5f8e22b5c48faf431096
 icd_governed.hold_policy(p bigint, v json) returns void
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 e56e9a9c103a685cfc7117f49f0be82cc8ed7a1dddbd9a6b67eb12ecba895444
@@ -1039,6 +1054,9 @@ icd_governed.may(p bigint, wanted text, as_role text) returns boolean
 icd_governed.name_checker(who name, named boolean, reason text) returns void
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 6f7230e8effe2e46fca5f8e147b93e5771f8e92915ceac8272fe16e1841cbf42
+icd_governed.needed() returns trigger
+  plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 ea251b9ef934655ca44bd0a60556f761571a1cddfc7f87e488f8a8f2ca153154
 icd_governed.policy_error(v json) returns text
   plpgsql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 baa7792dae91753a8ebbe2484421bc929949bb7430df9349bbd07dcfa1bac0d3
@@ -1053,7 +1071,7 @@ icd_governed.problems(p bigint) returns SETOF text
   sha256 51c1a7dee05d16d5787ca942506fda44b119a5c936431aa952a7d6483fdf2b0b
 icd_governed.protect() returns void
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 7bbaf9f8c884f1fc05cf1d0007d7d05a1dad1b67e4aadce8c1664583318cf463
+  sha256 57aff5025114b54ebd17d382c5be188ec291be76514d73be7a617de67d0618a1
 icd_governed.put_part(p bigint, part text, v json) returns void
   sql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 877a91114003d2978799fd1b28374382a40c4a70a8b47c0b559fa0fc522829a9
@@ -1069,6 +1087,9 @@ icd_governed.record(p bigint, what text, more json) returns bigint
 icd_governed.record_check(p bigint, seen_commit integer, seen_checksum text, seen_policy integer, seen_decisions integer, checker json, report json) returns json
   plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
   sha256 f3745f095fd541997ef5508499fc11867d38efab18216e8f9e0732694ec433a0
+icd_governed.recorded(p bigint, need text) returns boolean
+  sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 9da13a368f4a2bf2d947f1d88f60f28a7f94dd1be60ca197c479df62468c8674
 icd_governed.refuse(why text) returns void
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 c01083352771dcd56da95498ba30cc48836f3b852a77c24ee5156250a63fa8b0
@@ -1158,4 +1179,4 @@ icd_governed.working(p bigint) returns json
   sha256 3b5edd7f1b44715659d7326b4e244ee1d989931b58c287740f011d3b9173beb7
 icd_governed.wrote() returns trigger
   plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 b5e5cd324d179d1fc32248c537c2e04df87b00324a45d7c320d738fbbad36080
+  sha256 fa5ff9a1eb456f7b324d84350bb256ad51e39e74209cf258b80e9cca848e5714

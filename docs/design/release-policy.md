@@ -312,9 +312,24 @@ Form 4 has:
 | Changed | `projects` gets `release_policy` and its checksum. `rights` takes `check`. New `set_policy`, `set_right`, `release`, `standing`, `problems`, `verify`, `saved` (1007). `releasePolicy` is a closed part |
 | New tables | `checkers`, `evidence`. Rows of `evidence` only added, as with `events` |
 | New functions | `name_checker` for the administrator. `to_check`, `record_check`, `fitting_evidence` |
+| New names | `needs` takes `sources` (#406) and `supplier-source` (#407) from a save, and `release-policy` by `set_policy` |
 | Checks of its own | The policy strictly by its keys and values, in SQL. A test tries the same odd policies on both sides |
 
-`set_policy` gets new arguments, so the old one is dropped in the same step. An older program is shut out by the number of the form anyway. A governed project without a policy goes on exactly as before the update. New fields of #406 and #408 need no form of their own: the server takes a field that it does not know, within its limits.
+`set_policy` gets new arguments, so the old one is dropped in the same step. An older program is shut out by the number of the form anyway. A governed project without a policy goes on exactly as before the update. New fields alone need no form of their own: the server takes a field that it does not know, within its limits. A new name in `needs` does.
+
+**The names in `needs` are in the SQL of the form** (`storage/protection/needs.ts`). Form 4 knows `release-policy`, `sources` and `supplier-source`. The server cannot leave it to the program which names there are. With a name that stands for nothing, one account could shut everybody out. Without the name, an earlier version would open the project, and drop at its next save what it does not know. So the server knows what each name stands for, and holds the two to each other when a transaction ends, as a save writes them one after the other:
+
+- A save adds a name when the project holds what it stands for: in the working copy, in what is committed, in a release or in a commit. What needs a name is not stored without it, nor committed.
+- No name is taken away, also when what it stands for is gone.
+- A name that the form does not know is refused, as made by a newer version of ICD Workbench.
+- `release-policy` comes with `set_policy`, as only the server writes a policy.
+- A database with form 1, 2 or 3 takes none of them. The program says so before it writes anything, and that the administrator brings the protection up to date.
+
+Whoever adds something with a name of its own, as #408 does:
+
+1. Give the name its entry in `NEEDS` (`storage/newerForms.ts`), and in `NEEDS_TAKEN` and `HELD` (`storage/protection/needs.ts`). The compiler asks for the last two.
+2. Add it to `CASES` in `test/governed/needs.test.ts`, and record form 4 once more: `npx vitest run test/governed/installed.test.ts test/governed/security.test.ts -u`. The files of forms 1 to 3 stay as they are.
+3. This holds until a version with form 4 is published. From then on form 4 stays to the letter too, and a new name or shape needs a form 5.
 
 ## 5. Building it
 
