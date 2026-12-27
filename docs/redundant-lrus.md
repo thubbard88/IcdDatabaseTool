@@ -131,6 +131,8 @@ When a newer version comes, import it in the same way. Before you do, the previe
 
 The hash of a package shows whether the file was damaged. It does not show who made it, so take files only from where you trust. The design is in [supplier-libraries.md](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/supplier-libraries.md).
 
+If the supplier sends a workbook and no package, press **Compare with a supplier workbook** under **Revisions**. It makes a draft revision of what differs, and you choose the LRUs that move to it as above. A value that one LRU sets for itself stays. [Spreadsheets](spreadsheet.md#the-next-workbook-of-a-supplier) says how.
+
 ## When a wire is cut
 
 On the **Installed LRUs** screen, open ADC-C and set its port CAN1 to **Not wired**. Nothing arrives from ADC-C any more. ADC-L and ADC-R still send, and that does not hide the loss. Checks reports:

@@ -13,9 +13,19 @@ const KEEP = 8;
 export function once<K extends object, V extends object>(work: (key: K) => V): (key: K) => V {
   const done = new WeakMap<K, V>();
   const recent: WeakRef<K>[] = [];
+  // Most ask for the same one hundreds of thousands of times in a row. It is let go of once that work is over, so that it is not held for longer than by the map.
+  let [lastKey, last, letsGo]: [K | undefined, V | undefined, boolean] = [undefined, undefined, false];
+  const forget = () => { lastKey = undefined; last = undefined; letsGo = false; };
+  const keep = (key: K, value: V): V => {
+    lastKey = key;
+    last = value;
+    if (!letsGo) { letsGo = true; void Promise.resolve().then(forget); }
+    return value;
+  };
   return (key) => {
+    if (key === lastKey) return last!;
     const known = done.get(key);
-    if (known) return known;
+    if (known) return keep(key, known);
     const value = work(key);
     done.set(key, value);
     recent.push(new WeakRef(key));
@@ -23,6 +33,6 @@ export function once<K extends object, V extends object>(work: (key: K) => V): (
       const oldest = recent.shift()!.deref();
       if (oldest) done.delete(oldest);
     }
-    return value;
+    return keep(key, value);
   };
 }

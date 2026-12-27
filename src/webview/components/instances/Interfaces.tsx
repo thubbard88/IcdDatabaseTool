@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { waitingIn } from '../../../core/instances/adoption';
 import { encodingLabel } from '../../../core/instances/installed';
 import { releaseTogether, releaseTogetherProblems, workingDefinitions } from '../../../core/instances/interfaceEdit';
@@ -19,6 +19,9 @@ import './installation.css';
 import { leaving } from '../../lib/openEdits';
 import { Editing } from '../readOnly/Editing';
 import { useDone } from '../useDone';
+import { SupplierReview } from '../supplier/SupplierReview';
+import { isBrought, takeFile } from '../../lib/supplier/bring';
+import { portsToCompare } from '../../lib/supplier/ports';
 
 /** LRUs named in a row. The rest are counted. */
 const NAMED = 8;
@@ -43,7 +46,9 @@ export function OneInterface({ view, owner, revision, onRevision, onGone, arrive
   arrive: boolean;
 }) {
   const { design } = view;
-  const [doing, setDoing] = useState<{ what: 'edit' | 'upgrade' | 'export'; id: string }>();
+  const [doing, setDoing] = useState<{ what: 'edit' | 'upgrade' | 'export' | 'supplier'; id: string } | undefined>(() => (isBrought(owner.id) ? { what: 'supplier', id: owner.revisions.at(-1)!.id } : undefined));
+  // A sheet that Import spreadsheet sent here.
+  const [brought, setBrought] = useState(() => takeFile(owner.id));
   const [said, setSaid] = useDone();
   const line = useRef<HTMLParagraphElement>(null);
   // It stands below the header of the description.
@@ -58,11 +63,13 @@ export function OneInterface({ view, owner, revision, onRevision, onGone, arrive
   const done = (text: string) => { setDoing(undefined); setSaid(text); line.current?.focus(); };
   const others = (id: string) => installed(design, owner.revisions.map((x) => x.id)).filter((x) => x.interfaceRevision !== id).length;
   const newest = owner.revisions.at(-1)!;
+  const comparable = useMemo(() => portsToCompare(project, design, newest).ports.length > 0, [project, design, newest]);
   return (
     <section className="stack" aria-label={r.name}>
       <div className="row">
         <h3 ref={heading} tabIndex={-1}>{r.name}</h3>
         {others(newest.id) > 0 && <button type="button" className="btn" title="Compare the revisions, see what is touched, and choose which installed LRUs move" onClick={() => leave(() => { go(newest.id); setDoing({ what: 'upgrade', id: newest.id }); })}>Update supplier ICD</button>}
+        {comparable && <button type="button" className="btn" title="Reads the next workbook of the supplier, shows what differs, and makes a draft revision" onClick={() => leave(() => { go(newest.id); setDoing({ what: 'supplier', id: newest.id }); })}>Compare with a supplier workbook</button>}
         {guided && <Editing><button type="button" className="btn" title="A new revision of a message, the descriptions and the LRUs, as one edit" onClick={() => leave(() => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'descriptions', target: { interface: owner.id, revision: r.id } }, { interface: owner.id }))}>Change message step by step</button></Editing>}
       </div>
       {guided && r.state === 'working' && (
@@ -85,6 +92,7 @@ export function OneInterface({ view, owner, revision, onRevision, onGone, arrive
       {!doing && r.state === 'working' && r === owner.revisions.at(-1) && installed(design, [r.id]).length === 0 && others(r.id) > 0 && <p>No LRU has {r.label} yet. Edit it until it says what is new, and then press <strong>Upgrade LRUs to {r.label}</strong>.</p>}
       {!doing && waiting.length > 0 && <p>Next steps for {waiting.map((x, i) => <span key={x.id}>{i > 0 && ', '}<Go to="messages" target={{ definition: design.definitions.find((y) => y.revisions.includes(x))!.id, revision: x.id }}>{x.name} {x.label}</Go></span>)}, which nobody sends yet.</p>}
       {doing?.what === 'upgrade' && <UpgradeReview key={doing.id} view={view} interfaceId={owner.id} to={doing.id} onCancel={() => setDoing(undefined)} onDone={done} />}
+      {doing?.what === 'supplier' && <SupplierReview key={doing.id} view={view} owner={owner} brought={brought} onCancel={() => { setBrought(undefined); setDoing(undefined); }} onDone={(id, text) => { setBrought(undefined); onRevision(id); done(text); }} />}
       {doing?.what === 'export' && <ExportPackage key={doing.id} design={design} revision={interfaceRevision(design, doing.id)!} onCancel={() => setDoing(undefined)} onDone={done} />}
       {doing?.what === 'edit' ? <InterfaceEditor key={doing.id} view={view} revisionId={doing.id} onCancel={() => setDoing(undefined)} onDone={(_, text) => done(text)} />
         : <Content design={design} revision={interfaceRevision(design, r.id)!} />}
@@ -100,7 +108,7 @@ function Content({ design, revision: r }: { design: InstanceDesign; revision: In
     <div className="stack">
       <p><RevisionState revision={r} />. Runs on {hardware(design, r)}.</p>
       {r.origin && <p>From {r.origin.supplier}{r.origin.source && `, ${r.origin.source}`}{r.origin.label !== r.label && `, where it is ${r.origin.label}`}. <span className="mono muted" style={{ overflowWrap: 'anywhere' }}>{r.origin.id}</span></p>}
-      {r.description && <p>{r.description}</p>}
+      {r.description && <p style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{r.description}</p>}
       <div className="scroll-x">
         <table className="t" aria-label={`Outputs of ${r.label}`} style={{ minWidth: 640 }}>
           <thead><tr><th scope="col">Output</th><th scope="col">Required</th><th scope="col">Ports</th><th scope="col">Encodings</th><th scope="col">Each LRU may set</th></tr></thead>

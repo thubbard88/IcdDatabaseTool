@@ -7,6 +7,10 @@ import './theme.css';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { sumLaterWith } from '../core/sha256';
+import { browserSum } from './lib/browserSum';
+
+sumLaterWith(browserSum);
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

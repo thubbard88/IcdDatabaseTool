@@ -2,7 +2,7 @@ import type { Bus, Frame, Message, Project, Realization, Signal } from './model/
 import { boundsFor, busBounds, type Bounds, type BusBound } from './busBound';
 import { frameBits, framesSent } from './busLoad';
 import { isSent, receiversOf } from './connections';
-import { against, hasDelay, receiverDelay, spare, tooSlow, type Outcome, type ReceiverDelay } from './endToEndDelay';
+import { against, hasDelay, receiverDelay, samplingAt, spare, tooSlow, type Outcome, type ReceiverDelay } from './endToEndDelay';
 import { frameSignals } from './frames';
 import { invalidInput, limitFaults } from './inputFaults';
 import { carriesFrames, delayRule, notAssessed, sendMs, valueOf, wireParts, withBusTypes, type WirePart } from './protocols';
@@ -83,9 +83,9 @@ export function untimedReason(p: Project, bus: Bus, f: Frame, bounds: ReadonlyMa
 
 type Parts = Omit<TimingPath, keyof Outcome | 'results' | 'governing'>;
 
-function withResults(p: Project, parts: Parts): TimingPath {
+function withResults(p: Project, parts: Parts, samplings: ReceiverDelay['sampling'][]): TimingPath {
   const path: TimingPath = { ...parts, results: [], status: 'incomplete', byEstimate: parts.bound.status === 'unknown', late: false, limitMs: parts.signal.endToEndMs };
-  path.results = parts.receivers.map((d) => receiverDelay(p, path, d));
+  path.results = parts.receivers.map((d, i) => receiverDelay(p, path, d, samplings[i]));
   path.governing = path.results.reduce<ReceiverDelay | undefined>((a, b) => (a && (a.knownMs?.worst ?? 0) >= (b.knownMs?.worst ?? 0) ? a : b), undefined);
   if (path.busMs === undefined) return Object.assign(path, { status: 'overloaded', late: true });
   // With no receiver there is no end-to-end delay, only the part up to the bus.
@@ -121,19 +121,22 @@ function pathsIn(p: Project, boundsOf: Bounds): TimingPath[] {
       const bound = bounds.get(frame.id) ?? { status: 'unknown', reason: 'Not analysed.' };
       if (!hasFigure(bus, bound)) continue;
       const busMs = bound.status === 'bounded' ? bound.ms : bound.status === 'unknown' ? bound.ms ?? estimateMs : undefined;
+      // The rest is the same for every signal of the frame.
+      let ofFrame: Pick<Parts, 'alone' | 'periodMs' | 'frameBits' | 'frameMs' | 'wire'> | undefined;
+      let samplings: ReceiverDelay['sampling'][] = [];
       for (const id of frameSignals(p, realization, frame).signalIds) {
         const signal = signalById(p, id);
         if (!signal || !hasDelay(signal) || limitFaults(signal).length) continue;
+        if (!ofFrame) {
+          const periodMs = 1000 / frame.rateHz;
+          ofFrame = { alone: onBus.alone, periodMs, frameBits: frameBits(bus, frame), frameMs: sendMs(bus, [frame]), wire: valueOf(wireParts(bus, frame)) ?? [] };
+          samplings = receivers.map((d) => samplingAt(p, d, periodMs));
+        }
         group.push(withResults(p, {
-          signal, message, ...(source === undefined ? {} : { source }), realization, bus, frame, receivers, busMs, bound,
-          periodMs: 1000 / frame.rateHz,
+          signal, message, ...(source === undefined ? {} : { source }), realization, bus, frame, receivers, busMs, bound, ...ofFrame,
           specifiedMs: signal.latencyMs,
           slow: tooSlow(signal.latencyMs, frame.rateHz),
-          alone: onBus.alone,
-          frameBits: frameBits(bus, frame),
-          frameMs: sendMs(bus, [frame]),
-          wire: valueOf(wireParts(bus, frame)) ?? [],
-        }));
+        }, samplings));
       }
     }
     // Tightest limits first, then the shortest specified delays; the sort is stable, so signal order is kept within them.

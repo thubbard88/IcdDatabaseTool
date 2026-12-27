@@ -8,7 +8,7 @@ import { designOfStored, designRead, INSTANCE_KEYS, isKept, kept, keptDesign, ke
 import type { StoredProject } from './stored/storedProject';
 import { fromOldForm, toOldForm, type OldForm } from './stored/oldNames';
 import type { Design, Project, Revision } from './model/types';
-import { applyChanges, conflictId, diff, inOrderOf, overlapping, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
+import { applyChanges, conflictId, diff, inOrderOf, overlapping, Places, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
 import { mended, withoutDescription } from './instances/mend';
 import { inWords } from './changeWords';
 import { beside, leftBehind, releasedBeside, wrongTogether } from './instances/beside';
@@ -22,7 +22,7 @@ import { withFreeParts } from './newParts';
 import { asksAbout, newlyDangling, referencesOf, type Found } from './instances/references';
 import { noted, type MergeNote } from './mergeNotes';
 import { list } from './routing';
-import { checksum, type Written } from './sha256';
+import { canonicalPieces, checksum, sha256, type Written } from './sha256';
 
 /**
  * The commit records of a project: what tells them apart, how two people's
@@ -48,7 +48,9 @@ export function identityOf(r: Revision): string {
 export const newIdentity = (r: Omit<Revision, 'id' | 'rev' | 'design'>): string => checksum(r).slice(0, 24);
 
 /** The checksum of a design in the form it is given in. Of one with records, as it is in memory, it is that of the records. */
-export const designSum = (d: Design | InstanceDesign, written?: Written): string => checksum(isKept(d) ? Object.fromEntries(INSTANCE_KEYS.flatMap((k) => (d[k] === undefined ? [] : [[k, d[k]]]))) : d.records ? keptDesign(d) : designOf(d as Project), written);
+export const designSum = (d: Design | InstanceDesign): string => checksum(summed(d));
+/** What that checksum is of. */
+const summed = (d: Design | InstanceDesign) => (isKept(d) ? Object.fromEntries(INSTANCE_KEYS.flatMap((k) => (d[k] === undefined ? [] : [[k, d[k]]]))) : d.records ? keptDesign(d) : designOf(d as Project));
 
 const numberOf = (rev: string) => Number(/^r(\d+)$/.exec(rev)?.[1] ?? 0);
 
@@ -150,6 +152,7 @@ export class Rewind {
   private waiting: { form: Form; all: Waiting[] } = { form: 'records', all: [] };
   /** Going back leaves most records as they are, so their texts are written once for all the checksums. */
   private written: Written = new WeakMap();
+  private lists = new WeakMap<object, string[]>();
   constructor(private now: InstanceDesign, private readonly names: Project['oldNames']) {}
   private form(r: Revision): Design | InstanceDesign {
     const form = formOf(r);
@@ -162,16 +165,17 @@ export class Rewind {
     return form === 'ids' ? this.read.now : (this.old ??= toOldForm(this.read.now, this.names)).design;
   }
   /** Whether this is the design that the record left, in the form that the record is in. A version up to 0.0.21 does not know `requirementIds`, and works out the sum without it. */
-  left(r: Revision): boolean {
-    const d = this.form(r);
-    if (designSum(d, this.written) === r.design) return true;
-    const { requirementIds, ...rest } = d;
-    return requirementIds !== undefined && designSum(rest as Design, this.written) === r.design;
+  left(r: Revision, sum = sha256(this.pieces(r).join(''))): boolean {
+    if (sum === r.design) return true;
+    const { requirementIds, ...rest } = this.form(r);
+    return requirementIds !== undefined && checksum(summed(rest as Design), this.written) === r.design;
   }
+  /** The text that the checksum of the design is worked out from, in the form of the record. In pieces, of which most stay the same from one record to the next. */
+  pieces(r: Revision): string[] { return canonicalPieces(summed(this.form(r)), this.written, this.lists); }
   /** The first value a record says it left behind that the design does not hold. */
-  mismatch(r: Revision, but: (c: Change) => boolean = () => false) { return r.changes?.find((c) => !this.has(r, c) && !but(c)); }
+  mismatch(r: Revision, but: (c: Change) => boolean = () => false) { const places = new Places(); return r.changes?.find((c) => !this.has(r, c, places) && !but(c)); }
   /** Whether the design holds what a change of this record left. */
-  has(r: Revision, c: Change): boolean { return same(valueAt(this.form(r), c.path), c.after); }
+  has(r: Revision, c: Change, places?: Places): boolean { return same(valueAt(this.form(r), c.path, '', places), c.after); }
   undo(r: Revision): void {
     if (this.waiting.form !== formOf(r)) this.waiting = { form: formOf(r), all: [] };
     this.put(revertWaiting(this.form(r), r.changes ?? [], this.waiting.all));
@@ -183,6 +187,7 @@ export class Rewind {
     other.read = this.read;
     other.old = this.old;
     other.written = this.written;
+    other.lists = this.lists;
     other.redo({ ...r, changes });
     return other;
   }
@@ -311,8 +316,11 @@ export function historyProblems(p: Project): HistoryProblem[] {
   }
 }
 
-/** The same, with a stop before each checksum of the whole design, for whoever has something else to do in between. */
-export function* historySteps(p: Project): Generator<void, HistoryProblem[], void> {
+/**
+ * The same, with a stop before each checksum of the whole design, for whoever has something else to do in between. Where it
+ * stops with a text, in pieces, the checksum of that can be handed in, from whoever has a faster way. Without one it is worked out here.
+ */
+export function* historySteps(p: Project): Generator<string[] | undefined, HistoryProblem[], string | undefined> {
   const { history, committed, oldNames } = keptToShow(p);
   const out: HistoryProblem[] = [];
   const say = (kind: string, r: Revision, text: string) => out.push({ about: `${kind}/${identityOf(r)}`, text });
@@ -342,14 +350,14 @@ export function* historySteps(p: Project): Generator<void, HistoryProblem[], voi
     if (!r.changes) break;
     if (sums > 0 && r.design && line[i]) {
       sums -= 1;
-      yield;
-      if (!d.left(r)) {
+      const pieces = d.pieces(r);
+      if (!d.left(r, (yield pieces) ?? sha256(pieces.join('')))) {
         say('design', r, `The committed design is not what ${name(r)} left. A change came in without a commit record, or its record was lost.`);
         sums = 0;
       }
     } else if (sums > 0 && r.design) {
       sums -= 1;
-      yield;
+      yield undefined;
       const then = rewindTo({ history, committed, oldNames }, i);
       if (!then && history.slice(i).every((x) => x.changes || !x.parents)) say('version', r, `The design that ${name(r)} left cannot be worked out any more. A change came in without a commit record, or its record was lost.`);
     }

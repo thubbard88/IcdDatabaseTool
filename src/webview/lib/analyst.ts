@@ -1,5 +1,5 @@
 import type { Project } from '../../core/model/types';
-import { historyWaits, stepHistory, type CheckReport } from '../../core/checks';
+import { historySum, historyWaits, stepHistory, type CheckReport } from '../../core/checks';
 import type { Deliveries } from '../../core/deliveries';
 import { withBusTypes } from '../../core/protocols';
 import { analogOf, checksOf, deliveriesOf, pathsOf, untimedOf } from '../../core/shared';
@@ -8,7 +8,8 @@ import { analogOf, checksOf, deliveriesOf, pathsOf, untimedOf } from '../../core
  * The one place that says whether the results on screen belong to the project on screen.
  *
  * In a large project working them out takes too long to do between two key presses. It is then done once typing has
- * stopped for a moment, in steps so that a key pressed meanwhile is not held up, and until then a view has the results of an earlier version and says so. In any other project,
+ * stopped for a moment, in steps so that a key pressed meanwhile is not held up, and until then a view has the results of an earlier version and says so.
+ * Right after opening there is no typing to wait for, and it starts at once. In any other project,
  * and when the first view that shows results opens, they are worked out on the spot. Only a long history is not waited for
  * even then: until it has been held against the design there are no results, and the view says that it is checking. A view that has more to show than
  * the results, such as the properties panel, asks with `canWait`: in a large project it is then never held up by them.
@@ -50,6 +51,10 @@ export class Analyst {
   private opening?: object;
   private wanted?: Project;
   private timer?: ReturnType<typeof setTimeout>;
+  /** The work that is under way. A new object each time, so that an answer that comes after it was stopped is not taken for one to the next. */
+  private run?: { project: Project; /** How many of STEPS are done. */ at: number; history: 'open' | 'summing' | 'done' };
+  /** The opening whose first results were asked for. */
+  private begun?: object;
   private watchers = new Set<() => void>();
   private count = 0;
   /** A view was told to wait, and is to hear when another one could not and had it done. */
@@ -66,6 +71,8 @@ export class Analyst {
 
   private stop() {
     clearTimeout(this.timer);
+    this.timer = undefined;
+    this.run = undefined;
     this.wanted = undefined;
   }
 
@@ -89,27 +96,49 @@ export class Analyst {
     return tried.error === undefined ? { state: 'current', results } : { state: 'failed', results, error: tried.error };
   }
 
-  /** Has it done for the project now on screen, once that has stood for a moment. */
+  /** Has it done for the project now on screen, once that has stood for a moment. What was only just opened has nothing on it yet, and nobody typing. */
   want(project: Project) {
     if (this.wanted === project) return;
     this.stop();
+    const first = this.begun !== this.opening;
+    this.begun = this.opening;
     if (this.tried?.project === project) { if (this.waiting) this.tell(); return; }
     this.wanted = project;
-    this.timer = setTimeout(() => this.step(project, 0), QUIET_MS);
+    this.run = { project, at: 0, history: 'open' };
+    this.next(first ? 0 : QUIET_MS);
   }
 
-  /** One part, then a pause in which a key can be taken. An edit stops the rest. */
-  private step(project: Project, at: number) {
+  /** The next part after a pause in which a key can be taken. An edit stops the rest. */
+  private next(ms = 0) {
+    this.timer = setTimeout(() => { this.timer = undefined; this.step(this.run!); }, ms);
+  }
+
+  /** One part. While a checksum for the history is worked out beside, the others go on. */
+  private step(run: NonNullable<Analyst['run']>) {
+    const { project } = run;
     try {
-      if (!stepHistory(project)) {
-        this.timer = setTimeout(() => this.step(project, at));
-        return;
+      if (run.history === 'open') {
+        if (stepHistory(project)) run.history = 'done';
+        else {
+          const sum = historySum(project);
+          if (sum) {
+            run.history = 'summing';
+            void sum.then(() => {
+              if (this.run !== run) return;
+              run.history = 'open';
+              // With a part to come it is that one's turn, and this one's after it.
+              if (this.timer === undefined) this.step(run);
+            });
+          }
+          return this.next();
+        }
       }
-      if (at < STEPS.length) {
-        withBusTypes(project.busTypes, () => STEPS[at](project));
-        this.timer = setTimeout(() => this.step(project, at + 1));
-        return;
+      if (run.at < STEPS.length) {
+        const part = STEPS[run.at++];
+        withBusTypes(project.busTypes, () => part(project));
+        return this.next();
       }
+      if (run.history === 'summing') return;
     } catch { /* `work` meets the same error and keeps it. */ }
     this.work(project);
     this.tell();

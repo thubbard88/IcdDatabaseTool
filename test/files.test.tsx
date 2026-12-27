@@ -90,7 +90,7 @@ const PLACES: Record<string, string> = {
   'components/WireCodecs.tsx': 'C and C++ headers', 'components/SimulationExport.tsx': 'Simulation file', 'components/library/ExportPackage.tsx': 'Description package', 'components/bindings/ExportPlan.tsx': 'Connection plan', 'components/bindings/RecorderNames.tsx': 'Catalogue of names',
   'components/endpoints/EndpointPage.tsx': 'Variables of one endpoint',
   // Lists about a change that is being made, saved where it is made.
-  'components/combine/NamesStep.tsx': '', 'components/requirements/RequirementIds.tsx': '',
+  'components/combine/NamesStep.tsx': '', 'components/requirements/RequirementIds.tsx': '', 'components/supplier/SupplierReview.tsx': '',
   // The edits that cannot be saved without the right to edit.
   'components/readOnly/ReadOnlyBar.tsx': '',
 };

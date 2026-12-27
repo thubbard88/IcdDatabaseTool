@@ -484,7 +484,8 @@ function proposalFor(p: Project, messageId: string, options: AssignOptions): Pro
     if (!raised.length) continue;
     proposal.raised.push(...raised);
     const note = ' ' + raised.map((r) => `${r.name} is sent at ${hz(r.sentHz)}${r.neededHz ? `, faster than the ${hz(r.neededHz)} it needs,` : ','} ${r.why}.`).join(' ');
-    pr.realization.rateNote = (pr.realization.rateNote ?? '').replace(/, the fastest rate any of its signals needs,/, '') + note;
+    // Not changed in place: it is part of the project in which it was tried out, and results are kept for that.
+    pr.realization = { ...pr.realization, rateNote: (pr.realization.rateNote ?? '').replace(/, the fastest rate any of its signals needs,/, '') + note };
   }
   return proposal;
 }
