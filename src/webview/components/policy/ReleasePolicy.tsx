@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FILE_KINDS, policyIn, PRESETS, RULES, rulingSum, setReleasePolicy, type PolicyValues, type PresetName, type ReleasePolicy, type Rules } from '../../../core/releasePolicy';
+import { FILE_KINDS, policyIn, PRESETS, RULES, rulingSum, setReleasePolicy, type PolicyValues, type PresetName, type ReleasePolicy, type Rule, type Rules } from '../../../core/releasePolicy';
 import { standingOf, standingText } from '../../../core/people';
 import { plural } from '../../../core/routing';
 import { approvalsThatEnd, changed, FILE_WORDS, fileList, levelWords, PRESET_WORDS, policyName, RULE_NAMES, RULE_WORDS, valuesWithout } from '../../lib/releasePolicy';
@@ -8,7 +8,7 @@ import { Editing } from '../readOnly/Editing';
 import { useUnapplied } from '../Unapplied';
 
 /** The rules of a policy, one line each. With `from`, what would change is said. `onChange` makes them a form. */
-function RulesTable({ values, from, onChange }: { values: PolicyValues; from?: PolicyValues; onChange?: (v: PolicyValues) => void }) {
+export function RulesTable({ values, from, onChange, fixed = [] }: { values: PolicyValues; from?: PolicyValues; onChange?: (v: PolicyValues) => void; /** Rules that a form cannot change. */ fixed?: readonly Rule[] }) {
   const other = from ? changed(from, values) : [];
   const now = (text: string) => <div className="warn">Changes. Now: {text}</div>;
   return (
@@ -20,7 +20,7 @@ function RulesTable({ values, from, onChange }: { values: PolicyValues; from?: P
             <tr key={r}>
               <th scope="row">{RULE_WORDS[r]}</th>
               <td>
-                {onChange ? (
+                {onChange && !fixed.includes(r) ? (
                   <select aria-label={RULE_WORDS[r]} value={values.rules[r]} onChange={(e) => onChange({ ...values, rules: { ...values.rules, [r]: e.target.value } as Rules })}>
                     {RULES[r].map((level) => <option key={level} value={level}>{levelWords(r, level)}</option>)}
                   </select>
@@ -51,7 +51,7 @@ function RulesTable({ values, from, onChange }: { values: PolicyValues; from?: P
   );
 }
 
-const ALWAYS = 'With every policy, and without one, errors, uncommitted changes and an empty design block a release.';
+export const ALWAYS = 'With every policy, and without one, errors, uncommitted changes and an empty design block a release.';
 
 /** The policy of the project, or that it cannot be read. Nothing here changes it. */
 export function PolicyShown({ value }: { value: ReturnType<typeof policyIn> & object }) {
@@ -60,6 +60,7 @@ export function PolicyShown({ value }: { value: ReturnType<typeof policyIn> & ob
   return (
     <div className="stack" style={{ gap: 6 }}>
       <p style={{ fontSize: 13 }}><strong>Release policy: {policyName(policy)}.</strong> {policy.preset !== 'own' && PRESET_WORDS[policy.preset][1]}</p>
+      {policy.recheck && <p style={{ fontSize: 13, overflowWrap: 'anywhere' }}>A second check is asked for before a release, with checker {policy.recheck.version}, SHA-256 <span className="mono">{policy.recheck.sha256}</span>.</p>}
       <details>
         <summary>What the release policy does</summary>
         <RulesTable values={policy} />
@@ -69,7 +70,24 @@ export function PolicyShown({ value }: { value: ReturnType<typeof policyIn> & ob
   );
 }
 
-type Choice = PresetName | 'own' | 'none' | '';
+export type Choice = PresetName | 'own' | 'none' | '';
+
+/** One line for each thing that can be chosen. `without` is what "No release policy" is offered with. */
+export function PolicyOptions({ offer, choice, without, onChoose }: { offer: (PresetName | 'own')[]; choice: Choice; without?: string; onChoose: (c: Choice) => void }) {
+  const option = (value: Choice, name: string, what: string) => (
+    <label key={value} className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+      <input type="radio" name="release-policy" checked={choice === value} onChange={() => onChoose(value)} />
+      <span><strong>{name}</strong> <span className="muted">{what}</span></span>
+    </label>
+  );
+  return (
+    <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+      <legend>What blocks a release</legend>
+      {without !== undefined && option('none', 'No release policy', without)}
+      {offer.map((k) => option(k, ...PRESET_WORDS[k]))}
+    </fieldset>
+  );
+}
 
 /** Chooses a preset or own rules. Shows what would change, and applies it as one edit. */
 function Chooser({ onClose }: { onClose: (said?: string) => void }) {
@@ -92,29 +110,19 @@ function Chooser({ onClose }: { onClose: (said?: string) => void }) {
   const apply = () => {
     if (changes && update((p) => setReleasePolicy(p, chosen!))) onClose('The release policy is set. Save the project before you release.');
   };
-  const option = (value: Choice, name: string, what: string) => (
-    <label key={value} className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
-      <input
-        type="radio" name="release-policy" checked={choice === value}
-        onChange={() => {
-          // Own rules start from what was looked at last.
-          if (value === 'own' && values) setOwn(values);
-          setChoice(value);
-        }}
-      />
-      <span><strong>{name}</strong> <span className="muted">{what}</span></span>
-    </label>
-  );
   return (
     <form
       ref={form} className="callout stack" aria-label="Choose a release policy" onSubmit={(e) => { e.preventDefault(); apply(); }}
       onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
     >
-      <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend>What blocks a release</legend>
-        {!found && option('none', 'No release policy', 'As now.')}
-        {(Object.keys(PRESET_WORDS) as (PresetName | 'own')[]).map((k) => option(k, ...PRESET_WORDS[k]))}
-      </fieldset>
+      <PolicyOptions
+        offer={Object.keys(PRESET_WORDS) as (PresetName | 'own')[]} choice={choice} without={found ? undefined : 'As now.'}
+        onChoose={(value) => {
+          // Own rules start from what was looked at last.
+          if (value === 'own' && values) setOwn(values);
+          setChoice(value);
+        }}
+      />
       {found && <p className="muted" style={{ fontSize: 13 }}>A release policy cannot be taken away again. Development blocks nothing more than no policy does.</p>}
       {values && (
         <>

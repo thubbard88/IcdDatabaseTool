@@ -20,7 +20,7 @@ The checks show no error. See [Check](check.md).
 4. Look at the author. If it is not your name, press **Change name**.
 5. Press the blue button **Commit** with the number of changes.
 
-You should see that the changes are committed as r3, and saved. The sample had r1 and r2 already.
+You should see them committed as r3, and saved.
 
 ![The change message, the author and the button Commit](pictures/commit-message.png)
 
@@ -28,7 +28,7 @@ A commit saves everything and cannot be undone. To take something back, commit a
 
 ### If something is listed under Lost coverage
 
-The page says what is no longer covered since the last commit, such as a limit that was removed.
+It names what is no longer covered, such as a removed limit.
 
 - If it was a mistake, press **Open** and put it back.
 - If it is right, press **Accept with a reason**. It opens again when a value changes.
@@ -46,7 +46,7 @@ On **Baselines**, under **Approvals**:
 
 ## Choose what blocks a release
 
-This is optional. On **Baselines**, under **Approvals**, press **Choose a release policy**, pick one and press **Use this policy**, then **Save**. It cancels the approvals. **Prepare a baseline release** then lists what blocks.
+This is optional. On **Baselines**, under **Approvals**, press **Choose a release policy**, pick one and press **Use this policy**, then **Save**. It cancels the approvals. **Prepare a baseline release** then lists what blocks. In a governed project the project manager does it. **Second check** says who goes on.
 
 ## Release a baseline
 

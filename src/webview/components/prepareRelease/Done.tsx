@@ -44,7 +44,7 @@ export function Done() {
         <p className="lede">{source.governed ? 'A release cannot be withdrawn. A later release takes its place.' : 'It is saved and cannot be changed any more.'}</p>
       </div></div>
       <Panel title={`Baseline ${b.label}`}>
-        <KeyValue rows={[['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>], ...(b.policy ? [['Release policy', policyName({ preset: b.policy.effective.preset, number: b.policy.number })] as [string, string], ['Checks', checkedText(b, !!source.governed)] as [string, string]] : [])]} />
+        <KeyValue rows={[['Baseline', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.id}</span>], ['Revision', <span className="mono">{b.revision}</span>], ['Checksum', <span className="mono" style={{ overflowWrap: 'anywhere' }}>{b.checksum}</span>], ...(b.policy ? [['Release policy', policyName({ preset: b.policy.effective.preset, number: b.policy.number })] as [string, string]] : []), ...(b.policy || source.governed ? [['Checks', checkedText(b, !!source.governed)] as [string, string]] : [])]} />
       </Panel>
       {!wanted ? <p>No files were selected.</p> : (
         <Panel title="Files" note={folder && <span className="mono" style={{ overflowWrap: 'anywhere' }}>{folder.path}/{packageFolder(b)}/</span>}>

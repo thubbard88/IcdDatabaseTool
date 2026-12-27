@@ -26,11 +26,12 @@ You need the rights of an administrator of the repository. Agree on it with the 
 
 ```
 /icd/      @your-org/icd-reviewers
+/icd/release-policy.json  @your-org/icd-admins
 /tools/    @your-org/icd-admins
 /.github/  @your-org/icd-admins
 ```
 
-The last two lines matter as much as the first: whoever can change the check can switch it off. One approval from an owner is enough, however many are named on a line. Where two groups have to approve, such as systems and safety, a rule for the branch can ask for a team for each path. That is for repositories of an organisation.
+The second line is for a project with a [release policy](#a-release-policy): a later line counts before an earlier one. The last two lines matter as much as the first: whoever can change the check can switch it off. One approval from an owner is enough, however many are named on a line. Where two groups have to approve, such as systems and safety, a rule for the branch can ask for a team for each path. That is for repositories of an organisation.
 
 **3. Add the check** from [the command line tool](cli.md#check-that-records-were-only-added) and let it run once, so that GitHub knows its name.
 
@@ -64,6 +65,17 @@ git push origin icd-2.4
 `git verify-tag icd-2.4` says later who signed it.
 
 Approvals on the Baselines screen can still be used as [notes](approvals.md#approve). Where proof is needed, the review in the pull request is what counts.
+
+## A release policy
+
+A project can have a release policy, which says what blocks a release. In a folder it is the file `release-policy.json`, and whoever can write the files can change it. So give it owners of its own, as in step 2, and have a required check judge each pull request with the policy of the base branch too. A pull request can then not ease the rules that it is judged by:
+
+```sh
+git worktree add ../base origin/main
+icd-workbench release check icd --policy ../base/icd/release-policy.json
+```
+
+[`release check`](cli.md#check-whether-it-can-be-released) says what each exit code means. A [second check by an account of its own](checker.md) is only for a governed project in a database.
 
 ## One branch removed a message, and the other edited it
 

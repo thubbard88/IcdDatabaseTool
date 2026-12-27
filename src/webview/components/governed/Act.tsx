@@ -83,7 +83,9 @@ export function ActForm({ label, confirm, act, reason, why, done, changed, befor
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
   useEffect(() => {
     // The first box, or else the way out: Enter pressed once too often does nothing that stays.
-    (form.current?.querySelector<HTMLElement>('input, select, textarea') ?? form.current?.querySelector<HTMLElement>('[data-cancel]'))?.focus();
+    const find = (what: string) => form.current?.querySelector<HTMLElement>(what);
+    // Of radio buttons the one that is chosen: an arrow key on another one would choose that.
+    (find('input[type=radio]:checked') ?? find('input, select, textarea') ?? find('[data-cancel]'))?.focus();
     return () => { if (document.activeElement === document.body && opener?.isConnected) opener.focus(); };
   }, [opener]);
   // Something that came in can take the form away while the server works.

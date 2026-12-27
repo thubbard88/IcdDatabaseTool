@@ -11,18 +11,24 @@ import type { Project } from '../../../core/model/types';
 import { HealthCounts } from '../../screens/Health';
 import { Lines } from '../Lines';
 import { Reasons } from '../policy/Reasons';
-import { evaluateRelease } from '../../../core/releaseEvaluation';
+import { evaluateRelease, type Reason } from '../../../core/releaseEvaluation';
+import { checkStanding, missingRoles } from '../../../core/governed';
+import type { Governed } from '../../../core/model/governed';
 import { hasPolicy } from '../../../core/releasePolicy';
 import { LostCoverage } from '../review/LostCoverage';
 import { Level, Panel } from '../ui';
 
+const missing = (role: string): Reason => ({
+  key: `approvals:${role}`, rule: 'approvals', effect: 'blocks', nature: 'failing', item: role, text: 'This approval is missing for the committed design.', mend: 'Somebody with the right to approve it gives it, in step 3 or on Baselines.',
+});
+
 /** Health and Checks for the candidate. Both are worked out where they always are; this only brings them together. */
-export function AssessmentStep({ base, against, unsaved, saved = base, governed }: { base: Project; /** Label of the baseline to compare with, or ''. */ against: string; unsaved?: ReactNode; saved?: Project; governed?: boolean }) {
+export function AssessmentStep({ base, against, unsaved, saved = base, governed }: { base: Project; /** Label of the baseline to compare with, or ''. */ against: string; unsaved?: ReactNode; saved?: Project; governed?: Governed }) {
   const evaluation = useMemo(() => {
     if (!hasPolicy(base) && !hasPolicy(saved)) return undefined;
-    const found = evaluateRelease(base, saved);
+    const found = evaluateRelease(base, saved, undefined, { recheck: checkStanding(governed) });
     // Where the project is governed, the server says which approvals are missing, not the records in the file.
-    return governed ? { ...found, reasons: found.reasons.filter((r) => r.rule !== 'approvals') } : found;
+    return governed ? { ...found, reasons: [...found.reasons.filter((r) => r.rule !== 'approvals'), ...missingRoles(governed).map(missing)] } : found;
   }, [base, saved, governed]);
   const blocking = evaluation?.reasons.filter((r) => r.effect === 'blocks').length ?? 0;
   const report = checksOf(base);

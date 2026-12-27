@@ -161,13 +161,14 @@ describe('choosing a release policy', () => {
     expect(within(rules()).getAllByRole('row').length).toBeGreaterThan(9);
   });
 
-  it('is only shown where the project is governed', async () => {
+  it('is no edit where the project is governed, but an act of the project manager', async () => {
     const p = setReleasePolicy(releasable(), 'integration');
     const governed = { account: 'ann', rights: [], rules: { number: 1, required: [], selfApproval: false }, commits: 0, releases: 0, approvals: [] };
     link = { postMessage: (m) => { if (m.type === 'ready') queueMicrotask(() => act(() => void window.dispatchEvent(new MessageEvent('message', { data: { type: 'project', reason: 'load', session: 1, revision: 'v1', project: stored(p), folder: '/data/icd', governed } as unknown as ToWebview })))); } };
     render(<ProjectProvider><Grab /><ApprovalsPanel /></ProjectProvider>);
     await screen.findByText('Release policy: Integration, number 1.');
-    expect(screen.queryByRole('button', { name: /release policy/i })).toBeNull();
+    const change = button('Change the release policy');
+    expect([change.getAttribute('aria-disabled'), change.title]).toEqual(['true', 'Only a project manager can change this.']);
   });
 });
 
