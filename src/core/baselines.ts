@@ -8,7 +8,7 @@ import { isAboutCoverage, sortFindings, tally } from './dispositions';
 import { lostCoverage, sortCoverage } from './lostCoverage';
 import { nameProblem } from './people';
 import { baselineDesign, candidateOf, GENERATOR, labelProblem, type Candidate } from './released';
-import { blockersIn, evaluateRelease } from './releaseEvaluation';
+import { blockersIn, evaluateRelease, type Standing } from './releaseEvaluation';
 import { hasPolicy, rulingOf, type Numbered } from './releasePolicy';
 
 export * from './released';
@@ -18,13 +18,15 @@ export { blockedText, sameAsLast, type Blocker } from './blockers';
 
 /**
  * What stands in the way of releasing the project as it is now. `stored` is the
- * project as last saved, whose rule on missing approvals holds until another is saved.
+ * project as last saved, whose rule on missing approvals holds until another is saved. `beside`: what the server of a governed
+ * project says of the second check, see `checkStanding`.
  */
-export const releaseBlockers = (p: Project, stored: Project = p): string[] => blockersOf(p, stored).map((x) => x.text);
+export const releaseBlockers = (p: Project, stored: Project = p, beside: Beside = {}): string[] => blockersOf(p, stored, beside).map((x) => x.text);
+type Beside = Pick<Standing, 'recheck'>;
 
 /** The same, with what each is about. With a release policy they are the blocking reasons of the evaluation, put together by kind. */
-export function blockersOf(p: Project, stored: Project = p): Blocker[] {
-  return hasPolicy(p) || hasPolicy(stored) ? blockersIn(evaluateRelease(p, stored)) : plainBlockers(p, stored);
+export function blockersOf(p: Project, stored: Project = p, beside: Beside = {}): Blocker[] {
+  return hasPolicy(p) || hasPolicy(stored) ? blockersIn(evaluateRelease(p, stored, undefined, beside)) : plainBlockers(p, stored);
 }
 
 /** Decisions that hold about what was lost since the last release. Another release has none of them, as it is what the next one is compared with. */
@@ -42,14 +44,14 @@ const following = (label: string) => label.replace(/(\d+)(?!.*\d)/, (n) => Strin
  * here, against the project as it is at this moment; on any failure the
  * project comes back untouched.
  */
-export function release(p: Project, candidate: Candidate, label: string, actor: string, now: string, stored: Project = p): { project: Project; error?: string } {
+export function release(p: Project, candidate: Candidate, label: string, actor: string, now: string, stored: Project = p, beside: Beside = {}): { project: Project; error?: string } {
   const fail = (error: string) => ({ project: p, error });
   const bad = labelProblem(p, label);
   if (bad) return fail(bad);
   if (!actor.trim()) return fail('Say who is releasing it.');
   const badName = nameProblem(actor);
   if (badName) return fail(badName);
-  const evaluation = hasPolicy(p) || hasPolicy(stored) ? evaluateRelease(p, stored) : undefined;
+  const evaluation = hasPolicy(p) || hasPolicy(stored) ? evaluateRelease(p, stored, undefined, beside) : undefined;
   const blockers = (evaluation ? blockersIn(evaluation) : plainBlockers(p, stored)).map((x) => x.text);
   if (blockers.length) return fail(`Not released: ${blockers.join(' and ')}.`);
   const current = candidateOf(p);

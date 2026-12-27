@@ -345,3 +345,18 @@ The screens are built, in `src/webview/components/governed/`, and `test/governed
 - What is unsaved stays unsaved through all of them. An act of somebody else takes no step of Undo.
 - A name that the server checked is told apart from a typed one.
 - The words are "protected against changes by users". No screen says that nobody can change the records, or that an approval is a signature.
+
+### For the screens of the release policy
+
+The connector carries out what [the release policy](release-policy.md) needs in a governed project. `test/governed/policyConnector.test.ts` tries it. The functions are in [governed.ts](../../src/core/governed.ts).
+
+| For | Use |
+|---|---|
+| The policy that holds | `policyIn(project)`. It is in the project, as in any other, and comes from the row of the server |
+| Changing or removing it | `policyBlocker`, `governedPolicy`, `policyProblem`, `weakened`, then `rulesAct` through `govern`. `null` takes it away. Left out, it stays |
+| The second check | `checkState(governed)`: its state, the words of the server, who can go on, and the event of the report. Undefined where none is asked for |
+| The report | The question `report` with that event. `reportDiffers` says where the workbench finds something else |
+| What blocks | `evaluateRelease` and `blockersOf` with `{ recheck: checkStanding(governed) }`. Without that, a policy that asks for a second check always blocks |
+| Naming a checker | `NAME_CHECKER` says how, and `nameCheckerSql` gives the statement. The workbench never runs it |
+
+`selfApproval` of a project is what the server said when it was read. The checksum of the policy is of that too, and it is never stored. A copy of a governed project is an ordinary one: it keeps the policy, without the second check, and its approvals have to be given again.

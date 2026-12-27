@@ -79,7 +79,7 @@ export class Storing {
     if (overtaken()) throw new Error(ELSEWHERE);
     const from = madeOn(s.known, base);
     const at = new Date().toISOString();
-    const ready = prepareSave(from, project, name, at);
+    const ready = prepareSave(from, project, name, at, s.rights.governed);
     if ('refused' in ready) throw new Error(ready.refused);
     const lost = lostReferences(from, ready.project);
     if (lost.length) {
@@ -98,7 +98,7 @@ export class Storing {
       const was = s.known.versions.get(base);
       // What was never stored, and what a person decided about the project that they saw, is held against that very version.
       if (!was || base === EMPTY || act || unknown || holdsDecision(was, ready.project)) return told(await this.write(s, ready.project, base, unknown, notice?.report));
-      return told(await this.change(s, ready.project, base, was, (p, stored) => prepareSave(stored, p, name, at), notice?.report));
+      return told(await this.change(s, ready.project, base, was, (p, stored) => prepareSave(stored, p, name, at, s.rights.governed), notice?.report));
     } catch (e) {
       // All rights are asked for now, so that the page is told that it may only read.
       if (e instanceof NoRightError) await desk.askAccess(s).catch(() => {});

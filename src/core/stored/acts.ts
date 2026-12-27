@@ -19,7 +19,7 @@ export type Act =
   | { kind: 'release'; release: Baseline; next: unknown };
 
 /** The parts that hold what was recorded, and the rules. An edit never reaches them. */
-export const RECORD_PARTS = ['history', 'committed', 'baselines', 'baseline', 'baselineLabel', 'approvalRecords', 'dispositions', 'approvals', 'missingApprovals', 'oldNames'] as const;
+export const RECORD_PARTS = ['history', 'committed', 'baselines', 'baseline', 'baselineLabel', 'approvalRecords', 'dispositions', 'approvals', 'missingApprovals', 'oldNames', 'releasePolicy'] as const;
 const RECORDS: ReadonlySet<string> = new Set(RECORD_PARTS);
 
 /** Without the parts above: what a save may write by itself. */
@@ -180,6 +180,8 @@ function marksOfEdits(stored: Content, target: Content, but: ReadonlySet<string>
  */
 export function tell(stored: Content, target: Content): Told {
   try {
+    // First, as the rule on missing approvals is written along with it.
+    if (!same(stored.releasePolicy, target.releasePolicy)) refuse('What blocks a release is a rule of this governed project, and a save does not change it. Take the edit of the release policy back. Your edits are still in the workbench.');
     if (!same(stored.approvals, target.approvals) || !same(stored.missingApprovals, target.missingApprovals)) refuse('Which approvals are needed, and that a release waits for them, are rules of this governed project. A save does not change them.');
     if (!same(stored.oldNames, target.oldNames)) refuse('The former names of LRUs and buses belong to what is recorded, and a save does not change them.');
     const releases = releasesIn(stored, target);

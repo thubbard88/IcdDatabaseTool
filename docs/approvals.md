@@ -34,6 +34,7 @@ A project manager gives them, each with a reason. An account can have several.
 | Approve | Give one named approval, such as Safety, and take it back |
 | Release | Release a committed design that has all approvals |
 | Project manager | Give and take rights, set which approvals are needed, take back any approval |
+| Check | Record the [second check](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/release-policy.md) of a release, and nothing else. Only for an account that the administrator of the database named as a checker |
 
 The server checks the rights. A project manager can give rights to their own account and can weaken the rules. Each such step is recorded. One account may set the rules, approve and release.
 

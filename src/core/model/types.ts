@@ -866,6 +866,11 @@ export interface Project extends Design {
    * cannot be read. Not part of the design, so it is in no checksum and in no commit. Absent in a project without one.
    */
   releasePolicy?: unknown;
+  /**
+   * Only in a governed project with a release policy: whether people may approve their own work, as the server said when it
+   * was read. The checksum of the policy is of this too, see `effectivePolicy`. It is never stored with a project.
+   */
+  selfApproval?: boolean;
   /** Set when the project first exports a library package. Never changed after that, or the next version would not be recognised where the last one was imported. */
   library?: LibrarySource;
   /** Review decisions. Not part of the design, so they are not pending changes. */

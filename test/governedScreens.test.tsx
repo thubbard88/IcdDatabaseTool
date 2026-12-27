@@ -24,7 +24,7 @@ const THEN = '2030-01-01T10:00:00.000Z';
 const ME = 'ann_account';
 
 let held: { project: Project; number: number };
-let is: { governed: boolean; rights: Governed['rights']; required: string[]; selfApproval: boolean; commits: number; releases: number; approvals: GivenApproval[]; readOnly?: string; rulesNumber: number; oldRules?: true; updateDue?: true };
+let is: { governed: boolean; rights: Governed['rights']; required: string[]; selfApproval: boolean; commits: number; releases: number; approvals: GivenApproval[]; readOnly?: string; rulesNumber: number; oldRules?: true; updateDue?: true; noPolicy?: true };
 let answers: Partial<Answers>;
 let acts: GovernedAct[];
 let asked: Question[];
@@ -42,7 +42,7 @@ let now: ReturnType<typeof import('../src/webview/model/store').useProject>;
 
 const governed = (): Governed => ({
   account: ME, rights: is.rights, rules: { number: is.rulesNumber, required: is.required, selfApproval: is.selfApproval },
-  commits: is.commits, releases: is.releases, approvals: is.approvals, ...(is.oldRules ? { oldRules: is.oldRules } : {}), ...(is.updateDue ? { updateDue: is.updateDue } : {}),
+  commits: is.commits, releases: is.releases, approvals: is.approvals, ...(is.oldRules ? { oldRules: is.oldRules } : {}), ...(is.updateDue ? { updateDue: is.updateDue } : {}), ...(is.noPolicy ? { noPolicy: is.noPolicy } : {}),
 });
 const stored = (): Stored => ({ project: structuredClone(held.project), revision: `v${held.number}`, ...(is.governed ? { governed: governed() } : {}) });
 const access = (): Access => ({ ...(is.readOnly ? { edit: false as const, why: is.readOnly } : { edit: true as const }), ...(is.governed ? { governed: governed() } : {}) });
@@ -735,6 +735,19 @@ describe('the page Protection', () => {
     await press('Give the right');
     expect(acts[2]).toMatchObject({ right: 'read' });
     expect(acts[2]).not.toHaveProperty('role', 'Safety');
+  });
+
+  it('shows the right of a checker, and offers it where the protection knows it', async () => {
+    answers.rights = [{ account: 'robot', right: 'check', role: '', holds: true }];
+    await protection();
+    expect(page()).toContain('Check. May record a second check, and do nothing else.');
+    await press('Give a right');
+    const offered = () => [...(screen.getByLabelText('Right') as HTMLSelectElement).options].map((o) => o.value);
+    expect(offered()).toContain('check');
+    is.noPolicy = true;
+    act(() => tellAccess(access()));
+    await settled();
+    expect(offered()).toEqual(['read', 'edit', 'review', 'release', 'manage']);
   });
 
   it('says while the server is away what cannot be done, and asks again once it is back', async () => {

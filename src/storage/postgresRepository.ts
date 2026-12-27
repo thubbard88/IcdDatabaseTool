@@ -1,4 +1,5 @@
 import type { Answer, AuditSaid, GovernedAct, Question } from '../core/model/governed';
+import type { Baseline } from '../core/model/types';
 import type { InstanceDesign } from '../core/instances/types';
 import type { StoredProject, Content } from '../core/stored/storedProject';
 import { tidied } from '../core/bindings/data';
@@ -365,13 +366,19 @@ const NOT_STORABLE = 'holds a character that a PostgreSQL database cannot store 
 /** The screens name an accepted warning by the names of LRUs and buses, and the server keeps it by their IDs. */
 function inStoredNames(act: GovernedAct, content: Content): GovernedAct {
   if (act.kind !== 'withdraw' && act.kind !== 'release') return act;
+  if (act.kind === 'release') return { ...act, release: decidedInStored(act.release, content) };
+  return { ...act, finding: storedFinding(content)(act.finding) };
+}
+function storedFinding(content: Content): (finding: string) => string {
   const kept = (content.dispositions ?? []) as { finding: string }[];
   const shown = named(opened(content as unknown as StoredProject)).dispositions ?? [];
-  const stored = (finding: string) => kept[shown.findIndex((d) => d.finding === finding)]?.finding ?? finding;
-  if (act.kind === 'withdraw') return { ...act, finding: stored(act.finding) };
-  const { validation } = act.release;
-  if (!validation?.decisions) return act;
-  return { ...act, release: { ...act.release, validation: { ...validation, decisions: validation.decisions.map((d) => ({ ...d, finding: stored(d.finding) })) } } };
+  return (finding) => kept[shown.findIndex((d) => d.finding === finding)]?.finding ?? finding;
+}
+function decidedInStored<R extends Pick<Baseline, 'validation'>>(release: R, content: Content): R {
+  const { validation } = release;
+  if (!validation?.decisions?.length) return release;
+  const stored = storedFinding(content);
+  return { ...release, validation: { ...validation, decisions: validation.decisions.map((d) => ({ ...d, finding: stored(d.finding) })) } };
 }
 
 export class PostgresRepository implements ProjectRepository<StoredProject> {
@@ -654,13 +661,14 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
     if (lists.length && standing.format < TAKES_LISTS) throw new Error(oldRules('lists of names', 'remove the list of names under the endpoint again'));
     const large = lists.find((x) => JSON.stringify(x).length > LIMITS.list);
     if (large) throw new Error(`Nothing was written. The list of names from ${large.file} is longer than a governed project takes: ${said(LIMITS.list)} characters as it is stored. Take a list with fewer names. Your edits are still in the workbench.`);
-    if (!same(held.content.releasePolicy, target.releasePolicy)) throw new Error('Nothing was written. What blocks a release is a rule of this governed project, and a save does not change it. Take the edit of the release policy back. Your edits are still in the workbench.');
+    const told = tell(held.content, target);
+    // Before the names of what is new in it: a release policy is refused as the rule that it is.
+    if (told.refused !== undefined) throw new Error(`Nothing was written. ${told.refused}`);
     // Each name has a form of the protection from which on the server knows it. See protection/needs.ts.
     const more = needsOf(target, held.needs).filter((n) => !held.needs.includes(n) && !takesNeed(standing.format, n));
     if (more.length) throw new Error(oldRules(more.map((n) => needWords(n).what).join(' and '), 'take it out again'));
-    const told = tell(held.content, target);
-    if (told.refused !== undefined) throw new Error(`Nothing was written. ${told.refused}`);
-    const { acts, edit } = told;
+    const { edit } = told;
+    const acts = told.acts.map((a) => (a.kind === 'release' ? { ...a, release: decidedInStored(a.release, target) } : a));
     const edits = by.differs(edit);
     if (edits && !standing.mayEdit) throw new Error(`Nothing was written. This project is governed, and the account "${this.options.user}" has no right to edit it. Your edits are still in the workbench.`);
     const bad = unstorable(acts.map((a): Part => ({ name: a.kind === 'commit' ? `The commit ${a.record.rev}` : a.kind === 'decide' ? 'The accepted warning' : a.kind === 'release' ? 'The release' : 'The approval', kind: 'value', value: JSON.stringify(a) })), {});
