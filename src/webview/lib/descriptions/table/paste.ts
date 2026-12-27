@@ -8,9 +8,9 @@ import { SDI_MEANS, SSM_MEANS, typeOfCell, type Cells, type Col, type Doubts, ty
  * what is in them. A figure is never dropped for a proposal: what cannot be read stays as it was pasted, and its row says why.
  */
 
-export type Kind = 'skip' | 'name' | 'label' | 'address' | 'hexId' | 'decId' | 'sdi' | 'ssm' | 'bits' | 'first' | 'last' | 'width' | 'byte' | 'order' | 'scale' | 'offset' | 'rate' | 'period' | 'unit' | 'min' | 'max' | 'range' | 'type' | 'values';
+export type Kind = 'skip' | 'ask' | 'name' | 'label' | 'address' | 'hexId' | 'decId' | 'sdi' | 'ssm' | 'bits' | 'first' | 'last' | 'width' | 'byte' | 'order' | 'scale' | 'offset' | 'rate' | 'period' | 'unit' | 'min' | 'max' | 'range' | 'type' | 'values';
 
-/** What the drop-down of a column offers, for words or for frames. */
+/** What the drop-down of a column offers, for words or for frames. `ask` is offered only where the program has to ask. */
 export function kinds(words: boolean): [Kind, string][] {
   const own: [Kind, string][] = words ? [['label', 'Label'], ['sdi', 'SDI'], ['ssm', 'SSM']] : [['address', 'ID'], ['hexId', 'ID in hex'], ['decId', 'ID in decimal'], ['order', 'Byte order'], ['byte', 'Start byte']];
   return [
@@ -26,7 +26,7 @@ const HEADINGS: [RegExp, Kind][] = [
   [/endian|byte order|motorola|intel/, 'order'], [/full.?scale|\bdlc\b|payload|^(frame|message|msg) (length|size)/, 'skip'], [/^((start|first) )?byte( (no|number|offset|pos|position))?\.?$/, 'byte'],
   [/^offset/, 'offset'], [/^(no\.?|number) of bits|(sig(nificant|\.)?|data|resolution)\W*bits/, 'width'], [/^lsb (bit|pos)/, 'first'], [/^msb\b/, 'last'],
   [/scale|resolution|factor|lsb value|^lsb$/, 'scale'], [/period|interval|\bms(ec)?\b/, 'period'], [/rate|\bhz\b|frequency/, 'rate'],
-  [/^(start|first)/, 'first'], [/^(last|end|stop)/, 'last'], [/length|width|^size/, 'width'], [/^bits?\b|bit (position|range|field)/, 'bits'],
+  [/^(start|first)/, 'first'], [/^(last|end|stop)/, 'last'], [/length|width|^size|^bits? (count|size|used)/, 'width'], [/^bits?\b|bit (position|range|field)/, 'bits'],
   [/^min/, 'min'], [/^max/, 'max'], [/range/, 'range'], [/^units?$|engineering unit/, 'unit'], [/^type|data type|format/, 'type'], [/values?|states?|enum|meaning/, 'values'],
   [/signal|name|parameter|^data$/, 'name'],
 ];
@@ -85,6 +85,21 @@ function contentKind(column: string[], asWords: boolean, taken: Set<Kind>): Kind
   return 'skip';
 }
 
+/** A heading that says itself that the column holds places: "Bit", "Bit position", "Bits, from-to". */
+const PLACES = /^bit\b|position|range|field|from|numbers?\b|\bno\b/;
+/**
+ * What a column "Bits" holds: the places of the bits, or how many there are. Suppliers write both under one heading, so
+ * the cells and the columns beside it tell. Where they do not, a person is asked.
+ */
+function bitsKind(heading: string, column: string[], beside: (Kind | undefined)[]): Kind {
+  const cells = column.map((x) => x.trim()).filter((x) => x && !NOTHING.test(x));
+  const has = (k: Kind) => beside.includes(k);
+  if (PLACES.test(heading.trim().toLowerCase().replace(/_+/g, ' ')) || !cells.length || cells.some((x) => !/^\d+(\s*bits?)?$/i.test(x))) return 'bits';
+  if (cells.every((x) => /bit/i.test(x))) return has('width') ? 'ask' : 'width';
+  if (has('first') || has('last')) return has('width') ? 'ask' : 'width';
+  return has('width') ? 'bits' : 'ask';
+}
+
 export interface Read {
   /** The heading line, if the first line is one. */
   heading?: string[];
@@ -95,7 +110,8 @@ export interface Read {
   uneven: number[];
 }
 
-export function readPaste(text: string, asWords: boolean): Read {
+/** `mapped`: what a person chose for a column, by its number. */
+export function readPaste(text: string, asWords: boolean, mapped: Record<number, Kind> = {}): Read {
   const { rows: all, loose } = cut(text);
   if (!all.length) return { columns: [], rows: [], words: asWords, uneven: [] };
   const named = all[0].filter((x) => headingKind(x)).length;
@@ -117,12 +133,13 @@ export function readPaste(text: string, asWords: boolean): Read {
     taken.add(k);
     return k;
   });
-  const columns = byHeading.map((k, i) => {
+  const guessed = byHeading.map((k, i) => {
     if (k) return k;
     const guess = contentKind(rows.map((r) => r[i] ?? ''), asWords, taken);
     if (guess !== 'skip') taken.add(guess);
     return guess;
-  });
+  }).map((k, i) => mapped[i] ?? k);
+  const columns = guessed.map((k, i) => (k === 'bits' && mapped[i] === undefined && byHeading[i] ? bitsKind(heading![i], rows.map((r) => r[i] ?? ''), guessed.filter((_, j) => j !== i)) : k));
   const counts = all.map((x) => x.length);
   const usual = heading?.length ?? [...counts].sort((a, b) => counts.filter((x) => x === b).length - counts.filter((x) => x === a).length)[0];
   return { ...(heading ? { heading } : {}), columns, rows, words: asWords, uneven: loose ? rows.flatMap((x, i) => (x.length === usual ? [] : [i])) : [] };
@@ -259,6 +276,7 @@ function lineOf(line: string[], read: Read, s: Signal | undefined, from: 0 | 1):
     if (/motorola|big|msb/i.test(at('order')) || (at('first') && /msb|motorola/i.test(heading('first')))) doubt('row', 'Motorola (big-endian) is entered with Add frame. Leave the row out.');
   }
 
+  if (at('ask')) doubt('row', `“${heading('ask').trim()}” says ${at('ask')}. Choose above that column whether it is the number of bits or the position of a bit.`);
   bitsOf(at, heading, asWords, numeric, from, put, doubt);
   return { cells: out, doubts, notes };
 }
@@ -282,6 +300,8 @@ function bitsOf(at: (k: Kind) => string, heading: (k: Kind) => string, asWords: 
   const bytes = /^bytes?$/i.test(size?.unit ?? '') || (/byte/i.test(heading('width')) && !size?.unit);
   const width = size && (bytes || !size.unit || /^bits?$/i.test(size.unit)) ? Number(size.n) * (bytes ? 8 : 1) : undefined;
   if (at('width') && width === undefined) { put('width', at('width')); doubt(asWords ? start : 'width', `The length in the table is ${at('width')}.`); }
+
+  if (first === undefined && !at('first') && last !== undefined && width !== undefined && last >= width) first = last - width + 1;
 
   if (asWords && numeric) {
     if (last !== undefined && last !== 28 && last !== 29) doubt('first', `The table ends the value at bit ${last}. A number ends at bit 28.`);
