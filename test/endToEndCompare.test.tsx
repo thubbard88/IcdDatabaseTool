@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { named } from '../src/core/stored/names';
 import { Shell } from '../src/webview/App';
@@ -145,8 +145,11 @@ function configured(): Project {
   }
   return p;
 }
-/** What takes part is worked out after the page is painted. */
-const painted = () => act(() => new Promise((done) => setTimeout(done, 50)));
+/** What takes part is worked out after the page is painted, which takes as long as the computer needs. */
+const painted = async () => {
+  await act(() => new Promise((done) => setTimeout(done, 50)));
+  await waitFor(() => expect(screen.queryByText(/^Working out what takes part/)).toBeNull(), { timeout: 20_000 });
+};
 async function choose(name: string) {
   act(() => {
     const select = screen.getByLabelText<HTMLSelectElement>('Configuration');

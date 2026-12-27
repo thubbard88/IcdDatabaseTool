@@ -1,6 +1,6 @@
 # A save hands over what changed
 
-Issue #388. A design. What is built is marked in [Building it](#building-it). Before, a save handed over the whole project, and was refused when anything else had been stored since. In a large project one save took 1.7 s, and four people who saved at once waited up to 8 s, although they edited different things.
+Issue #388. A design. Which packages are built is in [Building it](#building-it). Before, a save handed over the whole project, and was refused when anything else had been stored since. In a large project one save took 1.7 s, and four people who saved at once waited up to 8 s, although they edited different things.
 
 Decided by the owner: two people who edit different things both get their save through, without a second Save. The same thing asks, as today. Two people who each make something new with one name, or give one name to two things, are asked too (2026-12-27). That also holds for two new LRUs or buses with one name that are not equal. The budgets are in [Budgets](#budgets).
 
@@ -228,10 +228,10 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 | 1 | **Measure what people wait for.** See below | `scripts/benchmark.ts`, `benchmark.limits.json`, `ci.yml` | That a lost edit and a second Save make the benchmark fail | Sonnet |
 | 2 | **Page and host send change sets.** The host makes the whole project and saves as today. **Built** | `core/changeSet.ts`, `core/contentSum.ts`, `handOver.ts`, `storage/messages.ts`, `tellHost.ts`, `store.tsx`, `session.ts`, `saving.ts` | Random projects: set and base give the project back exactly, order too. Each wrong set is noticed. `wanted` for draft and save | Opus |
 | 3 | **No second Save.** `together`, `change` with `byWhole` for all storage, `saved` with `onTop`, the notices. **Built** | `core/together.ts`, `core/commits.ts` (kinds of notes), `repository.ts`, `storing.ts`, `heldEdits.ts`, `workingCopy.ts` | One test for each row of the table, both ways. The short way against `mergeProjects`. Two pages with one folder | Opus |
-| 4 | **The folder writes only what changed** | `jsonRepository.ts`, `jsonFiles.ts`, `manyFiles.ts` | The contract for `change`. A change by hand, by Git and by a whole save at each step. A break after each file | Opus |
+| 4 | **The folder writes only what changed. Built** | `jsonRepository.ts`, `jsonFiles.ts`, `manyFiles.ts` | The contract for `change`. A change by hand, by Git and by a whole save at each step. A break after each file | Opus |
 | 5 | **PostgreSQL writes only what changed** | `postgresRepository.ts`, `postgresGoverned.ts` | The contract. Two and four connections on the real server. SQL by hand between the steps. All governed tests as they are. **Built** | Opus |
-| 6 | **Checks before a save look at what was touched** | `prepareSave.ts`, `storing.ts`, `storable.ts`, `checkWritable` in `jsonRepository.ts` | Against the check of everything, on random edits | Sonnet |
-| 7 | **From host to page by change sets**: `project` and `conflict` | `desk.ts`, `openProject.ts`, `source.ts`, `store.tsx` | The page has the base, has it no more, has another one | Sonnet |
+| 6 | **Checks before a save look at what was touched** | `prepareSave.ts`, `storing.ts`, `storable.ts`, `checkWritable` in `jsonRepository.ts`. **Built** | Against the check of everything, on random edits | Sonnet |
+| 7 | **From host to page by change sets**: `project` and `conflict`. **Built** | `desk.ts`, `openProject.ts`, `source.ts`, `store.tsx` | The page has the base, has it no more, has another one | Sonnet |
 
 **Order.** 1 at any time, best first. 2, then 3, as both change `saving.ts` and `store.tsx`. After 3, side by side: 4, 5 and 7. 6 after 4, as both change `jsonRepository.ts`. 4 waits for speed/open. After 3 the owner's decision is in the program, although it is not fast yet. Each of 4, 5 and 6 lowers its limits in the benchmark.
 
@@ -251,6 +251,24 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 - **A signal that was committed while somebody else changed its values** goes through, with a note, as its ID says two things then.
 - **A save on a folder looks once more whether it still has the lock**, before it writes and before it takes anything back.
 
+### What was built otherwise in package 4
+
+- **It writes a file only in a settled folder.** A folder is settled for a project when a whole save of that project would leave every file as it is. What a whole save makes of a file depends on the text that the project gives for it, the text that is stored, and what is not known in it. So in a settled folder a file whose own text is the same stays the same, and only the others are worked out (`changedFiles.ts`). There is no second rule for what a file holds: the places of `layout.ts` write and read themselves, and are told what was there before.
+- **Whether it is settled is asked once, before the lock**, at the first save after opening (0.5 s in the large project). After an edit by hand or a merge in Git it may not be. Then that one save is worked out as a whole.
+- **What a few changed files say is held against the whole:** a project read from them counts only when a save of it would leave these very files. When somebody committed or released, more than 2,000 files differ, or a file has a fault, all is read.
+- **Each file is looked at twice more**, just before the journal and just before it is replaced. When somebody without the lock was there, the save is taken back, their file stays, and it starts again, five times at most.
+- **On Windows a file is looked at again at each try to replace or remove it**, as the program that had it open may have stored something in it before it let go.
+- **A file that turns out to be another one is read the next time, whatever the disk says of its times.** Some network drives and sync tools put back a file with the size and the times that it had. Of a file that is not to be written this is only noticed at the next opening.
+- **A save that is being taken back is taken back to the end**, also by the next opening after a stop. A file that somebody else changed meanwhile stays as it is.
+- **A lock that was left behind is taken away by one program only.** Before, each program that judged it to be left behind moved the lock aside, looked at it, and put it back when it was another one. On a slow machine that could be the new lock of a faster program. Until it was back, a third one could take the folder, and two saved at once. Now whoever takes it away first makes a file that only one can make, and looks again. An older version that works in the same folder still does it the old way.
+- **After more than a second the lock is looked at again** before each file, as a computer that slept may have lost it.
+- **A folder with the time that it had is not listed again** only on APFS, the disk of a Mac. On Linux, on Windows and on a network drive all folders are listed as before. How the folders stand is known from the opening.
+- **Commits, releases and decisions still take `save`**, which works out all files, and goes through the same steps under the lock. So does the watch, which reads all.
+- **The picture of a folder is written in pieces.** As one text it left 75 MB behind with each save.
+- **The rights of all folders** are still asked at each save, now in threads. That is package 6. With four programs at once it is most of the time of the first save, as macOS answers questions about files one after another: each takes four times as long then.
+
+What it relies on: a lock file that only one can create (`wx`), a file that takes the place of another in one step, and the time of the lock by the clock of its own disk. Network drives have the first two when they are mounted as they come. On Windows a file that another program has open cannot be replaced, and it is tried again for two seconds. Between the last look at a file and its new text there is a moment in which nobody without the lock can be kept out.
+
 ### What was built otherwise in package 5
 
 `src/storage/postgresHeld.ts` holds the rows that this host knows, finds out what others wrote since, and writes the rows that differ. `change` in `postgresRepository.ts` has the steps.
@@ -268,6 +286,28 @@ Each package leaves a program that works, and can be merged alone. Tests come fi
 - **A commit, a release and an approval still go through `save`**, which reads all, as they are tied to what was seen.
 
 Measured on the embedded engine, large project, storage alone: one edit 0.22 s in place of 0.48 s, and one on top of what somebody else stored 0.31 s in place of 0.98 s. The lock is held for 0.26 s of that. About 0.1 s of it are the checks of the whole project, which package 6 makes smaller. Four writers at once, on GitHub with a real server: median 1.6 s and 95 % within 4.7 s, in place of 10.2 s and 15.3 s. **That is not yet the budget of 4 s.** With one edit on top of another, on the embedded engine, the lock is held for 0.26 s, and only 0.07 s of that are SQL. The rest is the program: reading the project's shape, the merge, the marks, the checks before a save and the revision. The fourth of four waits for all of it four times. So the benchmark fails from 8 s on, which shows a fall back to whole saves, and package 6 has to bring it to 4 s.
+
+### What was built otherwise in package 7
+
+- **The host goes by what it sent last**, not by what the page reports: a set of `project` starts from the version of the last message to the page, one of `conflict` from the version that the save was made on. The page looks for the base among the version it saved, the one in conflict and the one that waits for a save to end. Where it has none, it asks.
+- **`wanted` from the page has no `of`.** With a `version` it is about `saved` or `conflict`, without one about `project`. What comes again is the whole of what is stored by then, not of what was refused, so that a later version that the page could not use either is not lost.
+- **What comes again can be the version that the page has already**, as a save was confirmed before it, or as somebody went back to that version. Then nothing is taken in, but a conflict with the version in between ends, and so does the check of the folder. Trouble with the storage is told once more after it.
+- **A save that went straight onto its base while the host knew another version** names that one in `over`: somebody had gone back from it, and it can still be on its way to the page.
+- **VS Code keeps the order and doubles nothing.** Messages of the two directions cross, and those to a page that has gone are lost. The random test also loses, doubles and delays sets of `project`. The page may then be behind until the next version comes, and never holds a wrong one after that.
+- **The marks go whole** beside the set, as in `saved`, since no set holds them.
+- **The page says in `ready` that it takes sets.** One of an older build gets whole projects, as it would take a set for a place with nothing stored.
+- **What a server of a governed project made (`governed`) still goes whole.**
+
+Measured with 10,000 signals on one computer: the message for what somebody else stored went from 19 MB to 450 bytes, the time until the page shows it from 2.2 to 1.7 s (the rest is reading the folder), what the page needs of that from 0.35 to 0.11 s. The memory of the host did not change.
+
+### What was built otherwise in package 6
+
+- **Rights.** Before a save, a folder project is asked only about its own folder (`access('save')`). The save then asks about the folders that the files to be written are in, and those above them, before it writes anything, with the same words. So a folder that takes no new file and that the save does not write in no longer refuses it. The watch still asks about all, and shows the project as read only. A project that is read only is asked about all folders before each save, so that it does not count as writable again too soon.
+- **Shape and numbers.** A record, and a list, that was found good is not looked at again (`isSound` in `storable.ts`), at a save and at a read. This rests on records never being changed in place, as their checksums do. What is new is looked at: what is read at opening or after a change by hand, by Git or by an older version, and what an edit made. A new version of the program is a new process, which knows of none. Where anything is not good, everything is looked at again to say what and where.
+- **References** are still looked for in the whole design. Only what that made for each record on the way is gone, which was the most garbage of a save.
+- **Left alone:** the check whether a folder is settled, once after opening; IDs and sums, which were not made smaller.
+
+Measured on one computer with other work on it, large project: one save page to page from 0.50 to 0.26 s. Four writers on a folder, 95 % within 3.1 to 5.4 s before and 2.6 to 3.0 s after (budget 3 s). In the embedded PostgreSQL one save from 0.29 to 0.17 s, on top of another one from 0.46 to 0.31 s, and the lock is held for 0.15 s in place of 0.24 s. Four writers on a real server are not measured; CI does that. The memory of one host did not change, 1.1 to 1.2 GB: what fills it is the reading of a whole project from one form into another at each save, and the hash of all texts.
 
 ### Proving that no edit is lost
 

@@ -7,6 +7,8 @@ export interface Played {
   stored(): Stored | undefined;
   /** Somebody else stores this, past every repository here. The others hear of it with `tell`. */
   put(project: Project | undefined): void;
+  /** Somebody goes back to an earlier state. As in a folder, it has the revision of before. */
+  back(to: Stored): void;
   /** Everybody who watches hears what is stored now, or that storage cannot be reached. */
   tell(): void;
   /** One more opening of it. */
@@ -25,13 +27,16 @@ export interface Played {
 export function played(project: Project | undefined): Played {
   let held = project && structuredClone(project);
   let number = 0;
+  /** No revision is given twice, also after somebody has gone back. */
+  let last = 0;
   const watchers = new Set<{ known: string; look: () => void }>();
   const now = (): Stored | undefined => held && { project: structuredClone(held), revision: `v${number}` };
   const reach = () => { if (p.away) throw new UnreachableError('no answer'); };
   const p: Played = {
     away: false, access: { edit: true }, saves: 0,
     stored: now,
-    put: (next) => { held = next && structuredClone(next); number += 1; },
+    put: (next) => { held = next && structuredClone(next); number = last += 1; },
+    back: (to) => { held = structuredClone(to.project); number = Number(to.revision.slice(1)); },
     tell: () => watchers.forEach((w) => w.look()),
     open: () => {
       const self = { known: '', look: () => {} };
@@ -44,7 +49,7 @@ export function played(project: Project | undefined): Played {
           const s = now();
           if ((s?.revision ?? EMPTY) !== base) throw new ConflictError(s);
           held = structuredClone(given);
-          self.known = `v${number += 1}`;
+          self.known = `v${number = last += 1}`;
           const revision = self.known;
           await p.after?.();
           return revision;

@@ -8,7 +8,7 @@ import { kept } from '../core/stored/records';
 import type { StoredProject } from '../core/stored/storedProject';
 import { together } from '../core/together';
 import { changeIn } from '../storage/byWhole';
-import { ConflictError, EMPTY, type Progress, type Stored } from '../storage/repository';
+import { ConflictError, EMPTY, NoRightError, type Progress, type Stored } from '../storage/repository';
 import type { Desk } from './desk';
 import { madeOn, type Session } from './openProject';
 import { Asks, type Result } from './outcome';
@@ -64,9 +64,11 @@ export class Storing {
       await s.unchecked;
       if (s.unchecked !== undefined) throw new Error(`Nothing was written, because ${s.label} could not be read since the workbench was opened. Your edits are still here.`);
     }
-    // Asked afresh, before any question: a right can have been taken away, or given back, since the last look.
+    // Asked afresh, before any question: a right can have been taken away, or given back, since the last look. A project that
+    // may be edited is asked only what costs little, as storage refuses to write where it may not. One that is read only is
+    // asked for all of it, so that it is not taken to be writable again when it is not.
     if (s.repository?.access) {
-      const access = await desk.askAccess(s);
+      const access = await desk.askAccess(s, s.rights.readOnly === undefined ? 'save' : undefined);
       if (!access.edit) throw new Error(`Nothing was written. ${access.why} Your edits are still here.`);
     }
     const before = this.names.known;
@@ -95,6 +97,10 @@ export class Storing {
       // What was never stored, and what a person decided about the project that they saw, is held against that very version.
       if (!was || base === EMPTY || act || unknown || holdsDecision(was, ready.project)) return await this.write(s, ready.project, base, unknown, notice?.report);
       return await this.change(s, ready.project, base, was, (p, stored) => prepareSave(stored, p, name, at), notice?.report);
+    } catch (e) {
+      // All rights are asked for now, so that the page is told that it may only read.
+      if (e instanceof NoRightError) await desk.askAccess(s).catch(() => {});
+      throw e;
     } finally { notice?.end(); }
   }
 

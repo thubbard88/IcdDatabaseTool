@@ -8,7 +8,7 @@ const [from, to] = (process.env.ICD_COURSES ?? '1-40').split('-').map(Number);
 describe('any course of two people who edit, save, commit, undo and end at one place', () => {
   it('leaves both pages, both hosts and the storage with the same project, and every edit in it', async () => {
     const found: Record<string, { seeds: number[]; log: string }> = {};
-    const all = { onTop: 0, asked: 0, wanted: 0, whole: 0 };
+    const all = { onTop: 0, asked: 0, wanted: 0, whole: 0, told: 0, unfit: 0 };
     for (let seed = from; seed <= to; seed++) {
       const { problems, log, ...how } = await playedTogether(seed);
       for (const k of Object.keys(all) as (keyof typeof all)[]) all[k] += how[k];

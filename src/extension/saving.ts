@@ -36,8 +36,8 @@ export class Saving {
   private readonly stored = new WeakMap<Session, readonly Done[]>();
 
   private numbered = 0;
-  /** The last answer that held others' edits, for a page that could not use it. */
-  private readonly answered = new WeakMap<Session, { version: number; whole: () => ToWebview }>();
+  /** The last answer that held others' edits, for a page that could not use it: sends it once more, whole. */
+  private readonly answered = new WeakMap<Session, { version: number; again: () => void }>();
 
   /** `takeIn` shows what is stored now as a change from outside. */
   constructor(private readonly desk: Desk, private readonly edits: UnsavedEdits, private readonly storing: Storing, private readonly takeIn: (s: Session, stored: Stored) => void) {}
@@ -83,6 +83,14 @@ export class Saving {
   }
 
   /**
+   * What the page is told of a save that went straight onto `on`, while another version `was` known here: somebody had gone
+   * back from that one. It is older than the save, and may be on its way to the page.
+   */
+  private afterGoingBack(result: Result, was: string, on: string[]): Result {
+    return [...on, result.revision, ...result.over].includes(was) ? result : { ...result, over: [...result.over, was] };
+  }
+
+  /**
    * What is stored now, after a refusal that told of `now`. When the watch has brought another version since it was asked,
    * nobody knows which of the two is the later one, so it is read: the page keeps what it is told last.
    */
@@ -124,7 +132,22 @@ export class Saving {
   /** The page could not use what it was told of others' edits, and gets the whole project. */
   again(s: Session, version: number): void {
     const last = this.answered.get(s);
-    if (last?.version === version) this.desk.ui.post(last.whole());
+    if (last?.version === version) last.again();
+  }
+
+  /** Says that nothing was stored. `base` is the version that the save was made on, which the page still has: what came in meanwhile it sets aside. */
+  private refused(s: Session, to: Asked, base: string, reply: ToWebview) {
+    const { desk } = this;
+    if (reply.type !== 'conflict' || desk.active !== s) return desk.ui.post(reply);
+    // Whole, and with what is stored by then: a later version can have been told meanwhile, which the page could not use.
+    // Without the project of now, which would be held until the next save.
+    const { project: _now, set: _set, ...rest } = reply;
+    this.answered.set(s, { version: to.version, again: () => {
+      s.onPage = undefined;
+      const { revision, versions } = s.known;
+      desk.version(s, { ...rest, revision, project: versions.get(revision) });
+    } });
+    desk.version(s, reply, base);
   }
 
   /** What the page of the open project asks to be stored. */
@@ -168,15 +191,17 @@ export class Saving {
       if (desk.active !== s) return;
       desk.tell(s);
       desk.ui.show(shown);
-      const answer = (whole: boolean) => savedMessage(to, result, no, undefined, now.sent === undefined ? undefined : onTopOf(now.sent, given, result, whole));
-      if (now.sent) this.answered.set(s, { version: to.version, whole: () => answer(true) });
+      const answer = (whole: boolean) => savedMessage(to, this.afterGoingBack(result, was, [base, on.base]), no, undefined, now.sent === undefined ? undefined : onTopOf(now.sent, given, result, whole));
+      if (now.sent) this.answered.set(s, { version: to.version, again: () => desk.ui.post(answer(true)) });
+      // What is known now can be later than what was stored, and then the page was told of it, and keeps it.
+      s.onPage = s.known.revision;
       desk.ui.post(answer(false));
       if (later) this.takeIn(s, later);
     } catch (e) {
       if (e instanceof UnreachableError) desk.tell(s, e);
       const f = failureOf(e);
       if (f.how === 'overtaken' && f.now) desk.rememberRefused(s, f.now = await this.newest(s, was, f.now));
-      desk.ui.post(refusedMessage(to, f, false));
+      this.refused(s, to, base, refusedMessage(to, f, false));
     }
   }
 
@@ -212,7 +237,10 @@ export class Saving {
       if (desk.active === s) {
         // The page puts that under its edits as any change from outside, and finds that all of them are in it.
         if (now.sent || d.base.startsWith(SENT)) this.takeIn(s, { project: result.project, revision: result.revision });
-        else desk.ui.post(savedMessage({ session: s.id, version: d.version }, result, no, { base: d.base, project: d.project }));
+        else {
+          s.onPage = s.known.revision;
+          desk.ui.post(savedMessage({ session: s.id, version: d.version }, result, no, { base: d.base, project: d.project }));
+        }
         desk.ui.show(result.project);
       }
       return undefined;
@@ -231,8 +259,9 @@ export class Saving {
   private async act(s: Session, act: Act, to: Asked, base: string, given: Project): Promise<void> {
     const { desk } = this;
     const was = s.known.revision;
+    this.answered.delete(s);
     /** The page is told, or whoever has closed it. */
-    const refuse = (message: string, reply: ToWebview, said = NOT_DONE[act]) => (desk.active === s ? desk.ui.post(reply) : desk.ui.error(`${said}${s.label ? ` It was for ${s.label}.` : ''} ${message}`));
+    const refuse = (message: string, reply: ToWebview, said = NOT_DONE[act]) => (desk.active === s ? this.refused(s, to, base, reply) : desk.ui.error(`${said}${s.label ? ` It was for ${s.label}.` : ''} ${message}`));
     try {
       if (!s.repository) throw new Error(NO_FOLDER);
       await s.storingAlone;
@@ -247,7 +276,8 @@ export class Saving {
       if (!desk.active || desk.active === s) desk.ui.show(shown);
       if (desk.active !== s) return;
       desk.tell(s);
-      desk.ui.post(savedMessage(to, result, no));
+      s.onPage = s.known.revision;
+      desk.ui.post(savedMessage(to, this.afterGoingBack(result, was, [base, on.base]), no));
     } catch (e) {
       if (e instanceof UnreachableError) desk.tell(s, e);
       const f = failureOf(e);
@@ -268,8 +298,10 @@ export class Saving {
     const { desk } = this;
     const before = s.known.revision;
     const reply = (how: Omit<Extract<ToWebview, { type: 'governed' }>, 'type' | 'session' | 'id'>) => {
-      if (desk.active === s) desk.ui.post({ type: 'governed', session: s.id, id, ...how });
-      else if (how.why) desk.ui.error(`${s.label ? `It was for ${s.label}. ` : ''}${how.why}`);
+      if (desk.active === s) {
+        if (how.stored) s.onPage = how.stored.revision;
+        desk.ui.post({ type: 'governed', session: s.id, id, ...how });
+      } else if (how.why) desk.ui.error(`${s.label ? `It was for ${s.label}. ` : ''}${how.why}`);
     };
     try {
       if (!s.repository?.act || !s.rights.governed) throw new Error('This project is not governed.');

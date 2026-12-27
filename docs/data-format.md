@@ -132,7 +132,7 @@ A record with a file of its own is easier: write a new file, and no other change
 
 An open workbench loads the result by itself. If it has unsaved edits, changes to other values are combined with them, and the user chooses where both changed the same value. The new signal then shows on the Changes screen as not committed, last saved by "Not recorded": a script leaves no name.
 
-A script that writes more than one file should hold the lock while it does: create `.icd-lock` in the folder, failing if it exists (`flag: 'wx'` in Node), and delete it afterwards. The workbench waits up to two seconds for it before it says that another program is saving. A lock older than 30 seconds counts as left behind and is removed. The workbench writes in its own lock which program holds it, so that one left by an editor that was stopped does not hold anybody up on the same computer.
+A script that writes more than one file should hold the lock while it does: create `.icd-lock` in the folder, failing if it exists (`flag: 'wx'` in Node), and delete it afterwards. The workbench waits for it before it says that another program is saving: up to two seconds when it opens the project, and up to ten when it saves. A file that is changed without the lock in the middle of a save is not written over. The save then starts again on top of it. Only a change in the very moment between the last look at a file and its new text is not seen, so hold the lock. A lock older than 30 seconds counts as left behind and is removed. The workbench writes in its own lock which program holds it, so that one left by an editor that was stopped does not hold anybody up on the same computer.
 
 Do not change anything in `history/`, `baselines/` or `committed/`, or a file in `definitions/` or `interfaces/` that starts with `sum`: that revision is released. The workbench works out what is not committed by comparing the other files with `committed/`. It reports a commit or a release whose file has changed, and refuses to export from a baseline that no longer matches its checksum.
 
@@ -143,7 +143,7 @@ Do not change anything in `history/`, `baselines/` or `committed/`, or a file in
 | `.icd-lock` | There while something is being saved |
 | `.icd-journal.json` | The old and new text of the files being saved, and the format version of the new text, or 5 when [integration data](#interrupted-saves-of-integration-data) is among them. If a save is interrupted, it is finished from this the next time the folder is opened |
 | `.icd-tmp-<uuid>` | A file on its way to being renamed into place. One that a killed program left is removed by the next save, once it is ten minutes old |
-| `.icd-lock-<uuid>` | A lock that was left behind, on its way out |
+| `.icd-lock-<24 characters>` | There for a moment while a lock that was left behind is taken away, so that only one program does it. Versions up to 0.0.30 give the lock itself such a name, with a longer ending |
 | `.icd-journal-unused-<time>.txt` | What an interrupted save held, when it could not be finished because the files had changed since. The workbench names it in a warning. Delete it when nothing in it is needed |
 
 All but the last are gone when a save ends. None of them belong in Git. A `.gitignore` for the data repository:

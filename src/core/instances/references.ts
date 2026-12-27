@@ -211,30 +211,51 @@ function leading(table: object): [string, object][] {
 }
 const holdsNone = (table: object): boolean => !isReference(table) && leading(table).length === 0;
 
-/** Every reference in a design, or only those that lead nowhere. An empty one is a value that is missing, not a reference. */
+/**
+ * Every reference in a design, or only those that lead nowhere. An empty one is a value that is missing, not a reference.
+ * A save asks this of the whole design, so nothing is made for a record in which nothing is found: the way into it is kept
+ * in one list each for the values and the names, and its key is worked out only for what is given back.
+ */
 export function referencesOf(d: InstanceDesign, which: 'all' | 'dangling' = 'all'): Found[] {
   const index = indexOf(d);
   const out: Found[] = [];
-  const visit = (table: unknown, value: unknown, kind: string, at: readonly object[], record: [string, string]): void => {
+  /** The record and the parts in it on the way to what is looked at. Whoever is given it does not keep it. */
+  const at: object[] = [];
+  const names: string[] = [];
+  let [collection, record]: [string, object] = ['', d];
+  const visit = (table: unknown, value: unknown): void => {
     if (value === undefined || value === null || typeof table !== 'object' || table === null) return;
-    if (Array.isArray(value)) { for (const x of value) visit(table, x, kind, at, record); return; }
+    if (Array.isArray(value)) { for (const x of value) visit(table, x); return; }
     if (isReference(table)) {
-      if (typeof value === 'object') { for (const x of Object.values(value)) visit(table, x, kind, at, record); return; }
+      if (typeof value === 'object') { for (const x of Object.values(value)) visit(table, x); return; }
       if (typeof value !== 'string' || value === '' || (table.only && !table.only.test(value))) return;
       const leads = table.among(index, at)?.has(value) ?? true;
       if (leads && which === 'dangling') return;
       const [owner] = at as { name?: string; variable?: string }[];
       const part = (at.slice(1).reverse() as { id?: string }[]).find((x) => x.id !== undefined)?.id;
-      const item = part ?? (record[0] === 'devices' ? owner.name ?? record[1] : record[0] === 'mappings' ? `Variable ${owner.variable}` : record[1]);
-      out.push({ kind, record, key: [kind, record[1], part ?? '', value].join('/'), item, to: table.to, id: value, leads, typed: !!table.typed });
+      const [kind, key] = [names.join('.'), keyOf(collection, record) ?? ''];
+      const item = part ?? (collection === 'devices' ? owner.name ?? key : collection === 'mappings' ? `Variable ${owner.variable}` : key);
+      out.push({ kind, record: [collection, key], key: [kind, key, part ?? '', value].join('/'), item, to: table.to, id: value, leads, typed: !!table.typed });
       return;
     }
     if (typeof value !== 'object') return;
-    for (const [k, inner] of leading(table)) if ((value as Record<string, unknown>)[k] !== undefined) visit(inner, (value as Record<string, unknown>)[k], kind ? `${kind}.${k}` : k, [...at, value], record);
+    at.push(value);
+    for (const [k, inner] of leading(table)) {
+      const next = (value as Record<string, unknown>)[k];
+      if (next === undefined) continue;
+      names.push(k);
+      visit(inner, next);
+      names.pop();
+    }
+    at.pop();
   };
-  for (const [collection, table] of Object.entries(REFERENCES)) {
-    const records = d[collection as keyof InstanceDesign];
-    for (const x of Array.isArray(records) ? (records as object[]) : []) visit(table, x, collection, [], [collection, keyOf(collection, x) ?? '']);
+  for (const [name, table] of Object.entries(REFERENCES)) {
+    const records = d[name as keyof InstanceDesign];
+    if (!Array.isArray(records)) continue;
+    collection = name;
+    names.push(name);
+    for (const x of records as object[]) { record = x; visit(table, x); }
+    names.pop();
   }
   return out;
 }

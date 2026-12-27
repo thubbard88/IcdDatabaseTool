@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { readdirSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -71,8 +71,8 @@ function place() {
   return {
     dir, killer,
     alive: (steps = Infinity) => { killer.left = steps; killer.steps = 0; killer.dead = false; },
-    /** The lock of a program that is gone is taken over after a while. This is after that while. */
-    later: () => { if (existsSync(join(dir, '.icd-lock'))) utimesSync(join(dir, '.icd-lock'), 1, 1); },
+    /** The lock of a program that is gone is taken over after a while, and so is what it made to take one away. This is after that while. */
+    later: () => { for (const n of readdirSync(dir)) if (n.startsWith('.icd-lock')) utimesSync(join(dir, n), 1, 1); },
     data: () => sorted(Object.fromEntries(Object.entries(readFolder(dir)).filter(([n]) => !/(^|\/)\./.test(n)))),
   };
 }

@@ -43,10 +43,16 @@ export const HISTORY: FolderPlace = {
   owns: (name) => name === EARLIER || /^(x-)?[0-9a-f]{24}\.json$/.test(name),
   needs: [EARLIER],
   fixed: 'a commit',
-  write(records) {
+  write(records, had) {
     const history = records as Revision[];
     const end = ownFiles(history);
-    return { files: { ...Object.fromEntries(history.slice(0, end).map((r) => [commitFile(r.id!), sealed({ commit: r })])), [EARLIER]: sealed({ commits: history.slice(end) }) } };
+    const before = (had?.records ?? []) as Revision[];
+    const from = had ? ownFiles(before) : 0;
+    const own = new Set(before.slice(0, from));
+    const textOf = (r: Revision) => { const name = commitFile(r.id!); return [name, (own.has(r) ? had!.text(name) : undefined) ?? sealed({ commit: r })]; };
+    const earlier = history.slice(end);
+    const still = had && earlier.length === before.length - from && earlier.every((r, i) => r === before[from + i]) ? had.text(EARLIER) : undefined;
+    return { files: { ...Object.fromEntries(history.slice(0, end).map(textOf)), [EARLIER]: still ?? sealed({ commits: earlier }) } };
   },
   // In no order that means anything: `inOrder` finds it from what each commit was made on.
   read(held) {
@@ -100,15 +106,21 @@ export const BASELINES: FolderPlace = {
   needs: [],
   fixed: 'a release',
   index: 'releases',
-  write(records) {
-    const seen = new Map<string, number>();
+  write(records, had) {
     const files: Record<string, string> = {};
     // From the oldest on, so that a release put in front does not give another one a new name.
-    const releases = [...(records as Baseline[])].reverse().map(({ state, ...b }): Listed => {
-      const copy = seen.get(b.label) ?? 0;
-      seen.set(b.label, copy + 1);
-      const file = releaseFile(b.label, copy);
-      files[file] = sealed({ release: b });
+    const named = (list: readonly unknown[]) => {
+      const seen = new Map<string, number>();
+      return [...(list as readonly Baseline[])].reverse().map((release) => {
+        const copy = seen.get(release.label) ?? 0;
+        seen.set(release.label, copy + 1);
+        return { file: releaseFile(release.label, copy), release };
+      });
+    };
+    const before = new Map(named(had?.records ?? []).map((x) => [x.file, x.release]));
+    const releases = named(records).map(({ file, release }): Listed => {
+      const { state, ...b } = release;
+      files[file] = (before.get(file) === release ? had!.text(file) : undefined) ?? sealed({ release: b });
       return { file, state };
     });
     return { files, index: releases.reverse() };

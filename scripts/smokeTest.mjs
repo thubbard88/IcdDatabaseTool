@@ -102,11 +102,18 @@ try {
   const rows = () => win.run(`(() => { const q = document.querySelector('.quick-input-widget'); return q && q.style.display !== 'none' ? { title: q.querySelector('.quick-input-title')?.textContent ?? '', rows: [...q.querySelectorAll('.quick-input-list .monaco-list-row')].map((r) => r.getAttribute('aria-label') ?? r.textContent) } : undefined; })()`);
   const lists = (what, test, ms) => until(what, async () => { const q = await rows(); return q && test(q) && q; }, ms);
   const write = (text) => win.send('Input.insertText', { text });
-  const command = async (title) => {
-    await key('F1');
-    await lists('the Command Palette', (q) => q.rows.length > 0);
-    await write(title);
-    await lists(`the command ${title}`, (q) => q.rows[0]?.includes(`ICD Workbench: ${title}`));
+  // Right after the command before it, the palette can close as a list can (see `ask`), before anything was chosen in it.
+  const command = async (title, tries = 3) => {
+    try {
+      await key('F1');
+      await lists('the Command Palette', (q) => q.rows.length > 0, tries > 1 ? 10000 : undefined);
+      await write(title);
+      await lists(`the command ${title}`, (q) => q.rows[0]?.includes(`ICD Workbench: ${title}`), tries > 1 ? 10000 : undefined);
+    } catch (e) {
+      if (tries === 1 || await rows()) throw e;
+      console.log(`     opened the Command Palette again for ${title}, as it had closed`);
+      return command(title, tries - 1);
+    }
     await key('Enter');
   };
   // As the palette closes, the editor hands the focus back to the page. When that comes late, it closes the list that the

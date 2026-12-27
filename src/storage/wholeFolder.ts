@@ -1,5 +1,5 @@
 import { statfsSync, statSync } from 'node:fs';
-import { Taking, type Entry, type Others, type Part, type Taken } from './manyFiles';
+import { Taking, type Entry, type Others, type Part, type Stands, type Taken } from './manyFiles';
 
 /**
  * Reads a very large project while its folders are still being listed, when it is opened (#357). What is right, and what
@@ -39,7 +39,7 @@ const APFS = 0x1a;
  * The disk of a folder, when the time of a folder on it can be trusted to tell of every file that comes or goes. Known of
  * the disks of a Mac, where listing a folder takes several times as long as asking for its time. Not of FAT or a network folder.
  */
-function tellsOf(folder: string): string | undefined {
+export function tellsOf(folder: string): string | undefined {
   if (process.platform !== 'darwin') return undefined;
   try { return statfsSync(folder).type === APFS ? String(statSync(folder, { bigint: true }).dev) : undefined; } catch { return undefined; }
 }
@@ -67,16 +67,19 @@ export interface WholeOptions {
   /** What is in a folder in a folder, also told in parts. Undefined when it could not be listed. */
   found(folder: string, held: Entry[] | undefined): void;
   got(files: Taken[]): void;
+  /** How a folder in a folder stood before it was listed. Undefined when its time tells nothing. */
+  stands(folder: string, look: string | undefined): void;
 }
 
-export function wholeFolder({ folder, root, many, settledMs, list, found, got }: WholeOptions): Whole {
+export function wholeFolder({ folder, root, many, settledMs, list, found, got, stands }: WholeOptions): Whole {
   let taking: Taking | undefined;
   let waiting: Part[] = [];
   let count = 0;
   let sure = true;
   const folders = new Map<string, Entry[]>();
-  const take = (files: Taken[], nested: number, others: Others) => {
+  const take = (files: Taken[], nested: number, others: Others, folders: Stands) => {
     got(files);
+    for (const [of, look] of folders) stands(of, look);
     sure &&= files.every((x) => x.look);
     for (const { name } of files.slice(0, nested)) { const at = name.lastIndexOf('/'); found(name.slice(0, at), [[name.slice(at + 1), 'other']]); }
     for (const [of, held] of others) found(of, held);

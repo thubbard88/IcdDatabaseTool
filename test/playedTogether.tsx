@@ -63,7 +63,7 @@ interface Person {
   asked: Set<string>;
 }
 
-export interface Together { problems: string[]; log: string[]; onTop: number; asked: number; wanted: number; whole: number }
+export interface Together { problems: string[]; log: string[]; onTop: number; asked: number; wanted: number; whole: number; /** Sets of `project` and `conflict`, and how often a page asked for the whole in the place of a `project`. */ told: number; unfit: number }
 
 export async function playedTogether(seed: number, length = 45): Promise<Together> {
   const pages = await (loaded ??= (async () => ({ Ann: await load(), Ben: await load() }))());
@@ -77,7 +77,9 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
   /** Names that somebody was asked about, also in a program that has ended since. */
   const everAsked = new Set<string>();
   const started = (work: Promise<unknown>) => void work.catch((e: unknown) => failures.push(e));
-  const count = { onTop: 0, asked: 0, wanted: 0, whole: 0 };
+  const count = { onTop: 0, asked: 0, wanted: 0, whole: 0, told: 0, unfit: 0 };
+  /** Of its own, so that the faults of what the hosts send leave the rest of a course as it was. */
+  const otherFault = dice(seed ^ 0x2545f491);
   /** Whether this storage has a `change` of its own, or whole saves have to do. */
   const own = chance(0.5);
   const faulty = chance(0.5);
@@ -172,8 +174,8 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
 
   const hand = (x: Person) => {
     const m = x.toHost.shift()!;
-    if (m.type === 'ready') return started(x.host.start({ kind: 'folder', path: 'shared' }));
-    if (m.type === 'wanted') { count.whole += 1; log.push(`   ${x.who} asks for the whole`); }
+    if (m.type === 'ready') return started(x.host.start({ kind: 'folder', path: 'shared' }, m.sets));
+    if (m.type === 'wanted') { count.whole += 1; if (m.version === undefined) count.unfit += 1; log.push(`   ${x.who} asks for the whole`); }
     if (faulty && !calm && 'set' in m && m.set !== undefined && chance(0.1)) { m.set = damaged(m.set, next); log.push('   damaged on its way'); }
     started(x.host.receive(m));
   };
@@ -181,9 +183,22 @@ export async function playedTogether(seed: number, length = 45): Promise<Togethe
     const m = x.toPage.shift()!;
     if (m.type === 'wanted') count.wanted += 1;
     if (m.type === 'saved' && m.onTop) { count.onTop += 1; if (faulty && m.onTop.set !== undefined && chance(0.2)) { m.onTop.set = damaged(m.onTop.set, next); log.push('   damaged on its way'); } }
+    const versioned = m.type === 'project' || m.type === 'conflict';
+    if (versioned && m.set !== undefined) {
+      count.told += 1;
+      if (faulty && otherFault() < 0.4) { m.set = damaged(m.set, otherFault); log.push('   damaged on its way to the page'); }
+    }
+    const before = x.toHost.length;
     act(() => pages[x.who].way.toPage?.(m));
     look(x);
-    if (m.type !== 'conflict') return;
+    const refused = x.toHost.slice(before).some((y) => y.type === 'wanted');
+    // With no edit and no save under way, what the page shows as stored is the version that the message named.
+    if (versioned && !refused && x.now && !x.now.saving && !x.now.dirty && !x.now.blocked) {
+      const named = states[Number(m.revision.slice(1))];
+      if (named && !sameContent(x.now.saved, JSON.parse(named) as Project)) wrong(`${x.who} shows as ${m.revision} something else than was stored`);
+    }
+    // A save whose answer could not be used still waits.
+    if (m.type !== 'conflict' || refused) return;
     count.asked += 1;
     // Nothing is refused without a reason: something to choose, or something that does not fit.
     if (!x.act && x.edits === x.pressed && !m.why && !x.now!.blocked && x.now!.dirty) wrong(`${x.who} has to save a second time, and nothing says why`);

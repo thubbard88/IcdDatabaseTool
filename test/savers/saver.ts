@@ -2,7 +2,7 @@
  * One program that saves into a data folder, again and again, for severalWriters.test.ts. Writer `k` owns the signal and the
  * LRU at place `k`, and writes one number into both, so a save that is half there shows as two numbers. It tells what it does
  * in lines on its output: "has n" after opening, "saving n" before a save, "stored n" after it, and "fault ..." for what it
- * saw that must not be.
+ * saw that must not be. "dies" comes before it kills itself, as on Windows that looks from outside like any other end with 1.
  *
  * `dieAt`: it kills itself at that file write of the second save that writes, as when the computer stops it in the middle.
  */
@@ -31,12 +31,15 @@ const mine = (p: StoredProject, n: number): StoredProject => ({
   devices: p.devices.map((d, i) => (i === k ? { ...d, title: `saved ${n}` } : d)),
 });
 
+/** Nobody saves again in the same moment. Without this the others, who look for the lock now and then, would hardly get a turn. */
+const pause = () => new Promise((done) => setTimeout(done, 40));
+
 async function main() {
   let saves = 0;
   let writes = 0;
   const repo = new JsonRepository(dir, {
     lockWaitMs: 1000,
-    ...(dieAt ? { replace: async (file: string, text: string) => { if (saves === 2 && ++writes === Number(dieAt)) process.kill(process.pid, 'SIGKILL'); await replaceFile(file, text); } } : {}),
+    ...(dieAt ? { replace: async (file: string, text: string, last?: () => Promise<void>) => { if (saves === 2 && ++writes === Number(dieAt)) { tell('dies'); process.kill(process.pid, 'SIGKILL'); } await replaceFile(file, text, last); } } : {}),
   });
   // While another is saving, or holds the lock because it was killed, it is tried again.
   const patiently = async <T>(work: () => Promise<T>): Promise<T> => {
@@ -52,6 +55,17 @@ async function main() {
   let { project, revision } = opened;
   look(project);
   tell(`has ${seen[k]}`);
+  // As the workbench does it now: what this one changes is put on whatever is stored by then.
+  if (process.env.ICD_SAVER === 'change') for (let n = seen[k] + 1; Date.now() < Number(until); n++) {
+    tell(`saving ${n}`);
+    saves += 1;
+    const { stored } = await patiently(() => repo.change((now) => { look(now.project); return mine(now.project, n); }, { base: revision, known: project }));
+    ({ project, revision } = stored);
+    look(project);
+    if (seen[k] !== n) tell(`fault save ${n} is not in what came back`);
+    tell(`stored ${n}`);
+    await pause();
+  }
   for (let n = seen[k] + 1; Date.now() < Number(until); n++) {
     for (;;) {
       tell(`saving ${n}`);
@@ -71,6 +85,14 @@ async function main() {
     }
     seen[k] = n;
     tell(`stored ${n}`);
+    await pause();
   }
 }
-main().catch((e: Error) => { tell(`fault ${e.message}`); process.exit(1); });
+/** All that is known of the error, in one line, so that the test can say what the program died of. */
+const died = (e: unknown) => {
+  const { stack, code, syscall, path } = e as NodeJS.ErrnoException;
+  tell(`fault ended by ${JSON.stringify({ code, syscall, path, stack: stack ?? String(e) })}`);
+  process.exit(1);
+};
+process.on('uncaughtException', died).on('unhandledRejection', died);
+main().catch(died);

@@ -44,6 +44,10 @@ export interface Session {
   /** What is wrong with the storage, as last told to the webview. */
   trouble?: Trouble;
   watching?: { dispose(): void };
+  /** The revision of the version that the page was given last. What comes next can be said as what differs from it. */
+  onPage?: string;
+  /** Where the page was sent with the last `project`. */
+  placeSent?: PageAddress;
   /** What was last said about its commit history, so that it is not repeated on every reload. */
   warned?: string;
   /** What was last read, and is being held against its history. */

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildSync } from 'esbuild';
@@ -32,11 +32,13 @@ afterAll(() => {
   rmSync(room, { recursive: true, force: true, maxRetries: 20 });
 });
 
-describe('four programs that save into one folder at once', () => {
+/** With a whole save, as every version up to now does it, or with a change. */
+const HOW: Record<string, (k: number) => string> = { 'that save all': () => 'save', 'that save what changed': () => 'change', 'of both kinds': (k) => (k % 2 ? 'save' : 'change'), 'on a slow machine': (k) => (k % 2 ? 'save' : 'change') };
+
+describe.each(Object.entries(HOW))('four programs %s into one folder at once', (name, how) => {
   it('lose no save that was called stored, leave nothing half written, and the folder opens without a fault', async () => {
-    const dir = join(room, 'data');
+    const dir = mkdtempSync(join(room, 'data-'));
     const start = stored(sampleProject());
-    mkdirSync(dir);
     writeFolder(dir, toFiles(start));
     const until = Date.now() + SECONDS * 1000;
     const faults: string[] = [];
@@ -46,10 +48,11 @@ describe('four programs that save into one folder at once', () => {
     /** One life of writer k. Resolves with whether it was killed. */
     const life = (k: number, round: number) => new Promise<boolean>((done) => {
       // Writer 2 stops itself at its first or second file write. Writer 3 is stopped from outside, on the way that writes files together.
-      const child = spawn(process.execPath, [program, dir, String(k), String(WRITERS), String(until), ...(k === 2 ? [String(1 + (round % 2))] : [])], { stdio: ['ignore', 'pipe', 'pipe'] });
+      const child = spawn(process.execPath, [program, dir, String(k), String(WRITERS), String(until), ...(k === 2 ? [String(1 + (round % 2))] : [])], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ICD_SAVER: how(k), ...(name === 'on a slow machine' && { NODE_OPTIONS: `--require=${JSON.stringify(join(__dirname, 'savers/slow.cjs'))}` }) } });
       running.add(child);
       let rest = '';
       let errors = '';
+      let dies = false;
       let stopAt = k === 3 ? 1 + (round % 3) : 0;
       child.stderr.on('data', (x) => { errors += x; });
       child.stdout.on('data', (x) => {
@@ -60,14 +63,17 @@ describe('four programs that save into one folder at once', () => {
           const n = Number(more[0]);
           if (what === 'fault') faults.push(`writer ${k}: ${more.join(' ')}`);
           else if (what === 'saving') { sent[k] = Math.max(sent[k], n); if (stopAt && --stopAt === 0) setTimeout(() => child.kill('SIGKILL'), (round * 7) % 23); }
+          else if (what === 'dies') dies = true;
           else if (what === 'stored') confirmed[k] = Math.max(confirmed[k], n);
           else if (what === 'has' && n < confirmed[k]) faults.push(`writer ${k} opened with ${n} after ${confirmed[k]} was called stored`);
         }
       });
       child.on('close', (code, signal) => {
         running.delete(child);
-        if (signal !== 'SIGKILL' && code !== 0) faults.push(`writer ${k} ended with ${code ?? signal}: ${errors}`);
-        done(signal === 'SIGKILL');
+        // On Windows a program that kills itself ends with 1, and without a signal.
+        const wasKilled = signal === 'SIGKILL' || (dies && process.platform === 'win32' && code === 1);
+        if (!wasKilled && code !== 0) faults.push(`writer ${k} ended with ${code ?? signal}: ${errors || 'nothing on its error output'}`);
+        done(wasKilled);
       });
     });
     await Promise.all(Array.from({ length: WRITERS }, async (_, k) => {

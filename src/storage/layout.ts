@@ -21,6 +21,21 @@ export interface FilePlace { file: string; keys: readonly string[] }
 /** A file of a folder place, by its name within the folder. */
 export interface Held { name: string; text: string; value: unknown }
 
+/**
+ * What the stored files say already, where that is known, for a save that makes only the files that differ
+ * (changedFiles.ts). It may only be given when a whole save of `design` would leave every stored file as it is, but for
+ * those in `anew`. A record that is the same object as there then has the text that is stored.
+ */
+export interface Had {
+  design: Obj;
+  /** Marks that are not the same as they were, by their keys. */
+  remarked: ReadonlySet<string>;
+  /** Files that somebody else wrote since, by their names within the place. They are made all the same, to compare. */
+  anew: ReadonlySet<string>;
+}
+/** The same for a folder with a file for each record of one list. `text` gives none for a file to be made anew. */
+export interface HadList { records: readonly unknown[]; text(name: string): string | undefined }
+
 /** A list of records with one file for each. The order in which a folder is read means nothing, so `read` has to know it from the records or the index. */
 export interface FolderPlace {
   folder: string;
@@ -33,7 +48,7 @@ export interface FolderPlace {
   fixed?: string;
   /** Key in project.json for what the files themselves do not say. */
   index?: string;
-  write(records: unknown[]): { files: Record<string, string>; index?: unknown };
+  write(records: unknown[], had?: HadList): { files: Record<string, string>; index?: unknown };
   /** The records, for each the file in the folder and the place in it to name in a message, and what the user should know. Throws with the file named. */
   read(held: Held[], index: unknown): { records: unknown[]; places: string[]; warnings: string[] };
 }
@@ -51,8 +66,8 @@ export interface RecordsPlace {
   fixed(name: string, text: string): string | undefined;
   /** Collections whose records say in their own file who changed them. */
   marked: readonly string[];
-  /** The files of a design. `stored` are those there now, whose places are kept. Gives back the marks that no file took. */
-  write(design: Obj, stored: Record<string, string>, marks: Obj): { files: Record<string, string>; marks: Obj };
+  /** The files of a design. `stored` are those there now, whose places are kept. Gives back the marks that no file took. With `had`, `still` has the beginnings of names whose files all stay as they are, and which are not in `files`. */
+  write(design: Obj, stored: Record<string, string>, marks: Obj, had?: Had): { files: Record<string, string>; marks: Obj; still?: string[] };
   /** Whether a file that is not to change says the same already, where only its text differs. */
   same(name: string, stored: string, next: string): boolean;
   /** The values that a file can have, to tell others from them. */
