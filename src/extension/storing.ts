@@ -2,6 +2,7 @@ import { fixPaths } from '../core/bindings/fixPaths';
 import { holdsDecision, onlyWrittenDown, withWrittenDown } from '../core/lasting';
 import { emptyProject } from '../core/model/empty';
 import type { Project } from '../core/model/types';
+import { alongPolicy } from '../core/releasePolicy';
 import { othersWork } from '../core/othersWork';
 import { named } from '../core/stored/names';
 import { kept } from '../core/stored/records';
@@ -92,11 +93,13 @@ export class Storing {
     if (conversion && (await desk.ui.ask('This save changes how the project is stored.', `${s.label}\n\n${conversion}`, 'Convert and save')) === undefined) throw new Error(NOT_CONVERTED);
     if (overtaken()) throw new Error(ELSEWHERE);
     const notice = desk.ui.saving?.(conversion !== undefined);
+    // The rule on missing approvals was brought in line with the policy: the page has to be told what is stored.
+    const told = (r: Result): Result => (alongPolicy(project) === project ? r : { ...r, made: true });
     try {
       const was = s.known.versions.get(base);
       // What was never stored, and what a person decided about the project that they saw, is held against that very version.
-      if (!was || base === EMPTY || act || unknown || holdsDecision(was, ready.project)) return await this.write(s, ready.project, base, unknown, notice?.report);
-      return await this.change(s, ready.project, base, was, (p, stored) => prepareSave(stored, p, name, at), notice?.report);
+      if (!was || base === EMPTY || act || unknown || holdsDecision(was, ready.project)) return told(await this.write(s, ready.project, base, unknown, notice?.report));
+      return told(await this.change(s, ready.project, base, was, (p, stored) => prepareSave(stored, p, name, at), notice?.report));
     } catch (e) {
       // All rights are asked for now, so that the page is told that it may only read.
       if (e instanceof NoRightError) await desk.askAccess(s).catch(() => {});

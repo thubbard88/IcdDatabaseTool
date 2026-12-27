@@ -2,6 +2,7 @@ import { namesOf, shownValue, stored as inStoredForm } from '../core/stored/name
 import { designOfStored, kept, keptDesign } from '../core/stored/records';
 import { asksAbout, newlyDangling, nowhere } from '../core/instances/references';
 import { markChanges, unnamedProblem, withMarks } from '../core/people';
+import { alongPolicy } from '../core/releasePolicy';
 import { releaseRefusal } from '../core/releaseRule';
 import type { Project } from '../core/model/types';
 
@@ -11,7 +12,7 @@ import type { Project } from '../core/model/types';
  * a release the project does not allow, and marks who changed what.
  */
 export function prepareSave(before: Project, after: Project, by: string, at: string): { project: Project } | { refused: string } {
-  const [stored, next] = [inStoredForm(before), inStoredForm(after)];
+  const [stored, next] = [inStoredForm(before), alongPolicy(inStoredForm(after))];
   const refused = unnamedProblem(stored, next) ?? releaseRefusal(stored, next);
   return refused ? { refused } : { project: withMarks(next, markChanges(kept(stored), kept(next), by, at).lastChanged) };
 }
