@@ -74,9 +74,9 @@ export function LostCoverage({ before, since, project, readOnly, always }: Props
     </>
   );
   return (
-    <Panel title="Lost coverage" note={`Since ${since}: ${open.length ? `${open.length} open` : 'none open'}${accepted.length ? `, ${accepted.length} accepted` : ''}`}>
+    <Panel title="Lost coverage" note={`Since ${since}: ${open.length ? `${open.length} open` : 'none open'}${accepted.length ? `, ${accepted.length} accepted` : ''}${retired.length ? `, ${retired.length} taken out` : ''}`}>
       <p role="status" className="secondary" style={{ fontSize: 13 }}>{note}</p>
-      {open.length === 0 && <p style={{ fontSize: 13 }}>{accepted.length || retired.length ? 'Nothing is lost without a reason.' : `No limit, receiver, path or variable was lost since ${since}.`}</p>}
+      {open.length === 0 && <p style={{ fontSize: 13 }}>{accepted.length ? 'Every loss was accepted with a reason.' : retired.length ? 'Nothing was lost but what was taken out as a whole.' : `No limit, receiver, path or variable was lost since ${since}.`}</p>}
       <Items label="Lost coverage" items={open} text={line} act={canAccept} />
       <Group title="Accepted" items={accepted}>
         <Items

@@ -3,7 +3,7 @@ import { FORM, namedDesign, stored as inStoredForm } from './stored/names';
 import { idSnapshot } from './stored/oldNames';
 import { keptToShow, namedSnapshot, readDesign, sumsBefore, type AnyDesign } from './stored/records';
 import { emptyProject, isEmptyDesign } from './model/empty';
-import type { Baseline, Design, Project } from './model/types';
+import type { Baseline, Design, Disposition, Project } from './model/types';
 import type { InstanceDesign } from './instances/types';
 import { approvalsAt, approvalsLacking } from './approvals';
 import { designAt } from './changes';
@@ -12,7 +12,8 @@ import { latestLabel } from './commits';
 import { same } from './diff';
 import { checksOf, pendingCount } from './shared';
 import { toCsv, type Cell } from './csv';
-import { sortFindings, tally } from './dispositions';
+import { isAboutCoverage, sortFindings, tally } from './dispositions';
+import { lostCoverage, sortCoverage } from './lostCoverage';
 import { nameProblem } from './people';
 import { blocksRelease } from './releaseRule';
 import { list, plural } from './routing';
@@ -58,6 +59,13 @@ export interface Blocker { kind: 'errors' | 'pending' | 'empty' | 'approvals' | 
 /** In a sentence, or undefined when nothing blocks. */
 export const blockedText = (all: Blocker[]): string | undefined => (!all.length ? undefined : all[0].kind === 'same' ? `N${all[0].text.slice(1)}` : `Blocked by ${list(all.map((x) => x.text))}`);
 
+/** Decisions that hold about what was lost since the last release. Another release has none of them, as it is what the next one is compared with. */
+export function acceptedLosses(p: Project): Disposition[] {
+  const last = p.dispositions?.some((d) => isAboutCoverage(d.finding)) ? p.baselines[0] : undefined;
+  const before = last && baselineDesign(p, last.label);
+  return before ? sortCoverage(lostCoverage(before, keptToShow(p).committed), p.dispositions).accepted.map((a) => a.decision) : [];
+}
+
 /** Whether another release would hold just what the last one does: the content, who approved it and the warnings accepted. */
 export function sameAsLast(p: Project): boolean {
   const last = p.baselines[0];
@@ -65,7 +73,7 @@ export function sameAsLast(p: Project): boolean {
   const decisions = sortFindings(checksOf(p), p.dispositions).accepted.map((a) => a.decision);
   // An old release may not say.
   const { approvals = approvalsAt(p), validation } = last;
-  return same(approvals, approvalsAt(p)) && same(validation?.decisions ?? decisions, decisions);
+  return same(approvals, approvalsAt(p)) && same(validation?.decisions?.filter((d) => !isAboutCoverage(d.finding)) ?? decisions, decisions);
 }
 
 /** The same, with what each is about. */
@@ -115,7 +123,7 @@ export function release(p: Project, candidate: Candidate, label: string, actor: 
     label: name, format: FORM, state: 'Released', date: now, id: `${name}-${current.revision}-${current.checksum.slice(0, 12)}`, revision: current.revision, actor: actor.trim(),
     checksum: current.checksum, generator: GENERATOR,
     // The decisions are copied, so withdrawing one later does not rewrite what was released.
-    validation: { errors, warnings, unassessed: report.unassessed.length, accepted, reopened, decisions: sorted.accepted.map((a) => a.decision) },
+    validation: { errors, warnings, unassessed: report.unassessed.length, accepted, reopened, decisions: [...sorted.accepted.map((a) => a.decision), ...acceptedLosses(p)] },
     approvals: approvalsAt(p),
     snapshot: structuredClone(keptToShow(p).committed),
   };

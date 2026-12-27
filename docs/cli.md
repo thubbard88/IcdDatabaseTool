@@ -52,7 +52,7 @@ A failure is also gone when its limit is gone. `--since 2.4` compares the versio
 icd-workbench validate icd --since 2.4 --fail-on error,unassessed,coverage
 ```
 
-Without `coverage` or one of its rules in `--fail-on`, a loss changes no exit code. Without `--since` both are refused, since there is nothing to compare with. A loss that somebody accepted with a reason does not count, until a value before or after it changes. The decisions are always those of the working copy, also with `--baseline`.
+Without `coverage` or one of its rules in `--fail-on`, a loss changes no exit code. Without `--since` both are refused, since there is nothing to compare with. A loss that somebody accepted with a reason does not count, until a value before or after it changes. With `--baseline`, the decisions that the release holds come first, and then those of the working copy.
 
 ### Compare
 
@@ -320,7 +320,7 @@ A name that the command does not know, a misspelled rule too, ends it with exit 
 
 | Command | Names | Default |
 |---|---|---|
-| `validate` | `error`: an open error, or a critical path that fails. `warning`: an open warning, not one that was accepted. `unassessed`: a critical path that cannot be judged. `estimated`: one that is within its limit by estimate only. `open`: anything else that could not be assessed or is an estimate. `rule:<name>`: an open finding of one rule, such as `rule:lone-device`. `--help` lists the names. Only with `--since`: `coverage`, an open loss of coverage, and `rule:coverage-…` for one kind of it. `rule:coverage-retired` finds signals and LRUs that were taken out, which `coverage` does not | `error,unassessed` |
+| `validate` | `error`: an open error, or a critical path that fails. `warning`: an open warning, not one that was accepted. `unassessed`: a critical path that cannot be judged. `estimated`: one that is within its limit by estimate only. `open`: anything else that could not be assessed or is an estimate. `rule:<name>`: an open finding of one rule, such as `rule:lone-device`. `--help` lists the names. Only with `--since`: `coverage`, an open loss of coverage, and `rule:coverage-…` for one kind of it. `rule:coverage-retired` finds signals, LRUs and buses with a load limit that were taken out, which `coverage` does not | `error,unassessed` |
 | `timing` | `error`, `unassessed`, `estimated` | `error,unassessed` |
 | `diff` | `change`: any difference | `none` |
 | `impact` | `update`: an LRU has to be updated. `unknown`: the effect is not known | `none` |

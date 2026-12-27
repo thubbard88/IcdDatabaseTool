@@ -653,6 +653,7 @@ export interface Baseline {
   /**
    * How the checks stood. `warnings` are the open ones; `reopened` is the part of them accepted before on other evidence.
    * `accepted` is absent on releases made before decisions were kept: `warnings` then counts every warning.
+   * `decisions` also has those about coverage lost since the release before, which `accepted` does not count.
    */
   validation?: { errors: number; warnings: number; unassessed?: number; accepted?: number; reopened?: number; decisions?: Disposition[] };
   /** Approvals that counted for this content, and roles asked for that had none. Absent on releases made before this was kept. */

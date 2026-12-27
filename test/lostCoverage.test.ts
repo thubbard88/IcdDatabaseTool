@@ -50,7 +50,7 @@ describe('what is lost since a baseline', () => {
     expect(coverageOf(q).deliveries.get(`${CAS}/${RX1}`)).toMatchObject({ verdict: 'N/A' });
     expect(since(alone, q)).toMatchObject([{
       id: `coverage-limit-removed:${CAS}/delay`, kind: 'loss', level: 'Warning', before: '100 ms', after: 'no limit', lrus: [{ id: RX1, name: 'RX-1' }], targets: [{ screen: 'signals', param: CAS }],
-      text: 'The 100 ms limit was removed. Before, this delivery took 120.0 ms and failed.',
+      text: 'The 100 ms limit was removed. Before, the delivery to RX-1 took 120.0 ms and failed.',
     }]);
   });
 
@@ -126,6 +126,103 @@ describe('what is lost since a baseline', () => {
   });
 });
 
+describe('what goes away on a side road', () => {
+  const on = (q: Project, id: string, bus: string) => realization(q, id, (r) => ({ ...r, bus }));
+  const texts = (a: Project, b: Project) => since(a, b).map((f) => f.text).join('\n');
+
+  it('finds a path that was moved to the bus of the other one', () => {
+    const [f, ...more] = since(p, on(p, 'R-CAS-B', 'CAN-A'));
+    expect(more).toEqual([]);
+    expect(f).toMatchObject({ id: `coverage-path-lost:${RX1}/R-CAS-B`, kind: 'loss', before: '2 paths on CAN-A and CAN-B', after: '2 paths on CAN-A' });
+    expect(f.text).toBe('The path by AirData on CAN-B is not a path of its own any more. GPS velocity came to RX-1 by 2 paths on CAN-A and CAN-B, and comes by 2 paths on CAN-A now. What stops one of these stops the other too.');
+    // To change places, or to go to a third bus, takes nothing away.
+    expect(ids(p, on(on(p, 'R-CAS-B', 'CAN-A'), 'R-CAS', 'CAN-B')).filter((x) => x.startsWith('coverage-path-lost'))).toEqual([]);
+  });
+
+  it('names an LRU that only sent, and one that was taken out together with what it received', () => {
+    const swapped: Project = {
+      ...p, devices: p.devices.map((d) => (d.id === 'TX' ? { ...d, id: 'TX-9', uid: 'ICD-DEV-0077' } : d)), mappings: p.mappings.filter((m) => m.device !== 'TX'),
+      roles: Object.fromEntries(Object.entries(p.roles).map(([m, row]) => [m, Object.fromEntries(Object.entries(row).map(([d, r]) => [d === 'TX' ? 'TX-9' : d, r]))])),
+    };
+    expect(since(p, swapped)).toMatchObject([{ id: `coverage-retired:${TX}`, kind: 'retired', text: expect.stringMatching(/^TX was removed\. It sent AirData, /) }]);
+    const both: Project = { ...p, signals: [], messages: p.messages.map((m) => ({ ...m, signalIds: [] })), devices: p.devices.filter((d) => d.id !== 'RX-1'), roles: roles(p, { TX: 'P', 'RX-2': 'S' }).roles, mappings: [] };
+    expect(ids(p, both)).toEqual([`coverage-retired:${RX1}`, `coverage-retired:${CAS}`]);
+  });
+
+  it('holds an LRU that was exchanged under its name against the one before it', () => {
+    const uid = 'ICD-DEV-0078';
+    const anew = { ...p, devices: p.devices.map((d) => (d.id === 'RX-1' ? { ...d, uid } : d)) };
+    expect(since(p, anew)).toEqual([]);
+    expect(ids(p, { ...anew, mappings: anew.mappings.filter((m) => m.device !== 'RX-1') })).toEqual([`coverage-binding-lost:${CAS}/${RX1}/software`]);
+    expect(ids(p, roles(anew, { TX: 'P', 'RX-2': 'S' }))).toEqual([`coverage-receiver-lost:${MSG}/${RX1}`]);
+  });
+
+  it('holds a signal that was deleted and made anew under its name against the one before it', () => {
+    const id = 'ICD-SIG-0701';
+    const anew = (change: object): Project => { const q = signal(p, change); return { ...q, signals: q.signals.map((s) => ({ ...s, id })), messages: q.messages.map((m) => ({ ...m, signalIds: m.signalIds.map(() => id) })), mappings: q.mappings.map((m) => ({ ...m, signalId: id })) }; };
+    expect(since(p, anew({}))).toEqual([]);
+    expect(since(p, anew({ endToEndMs: undefined }))).toMatchObject([{ id: `coverage-limit-removed:${CAS}/delay`, kind: 'loss', targets: [{ param: id }] }]);
+    // Under another name nobody can tell. Its limits are named with it.
+    const other = since(p, anew({ endToEndMs: undefined, name: 'Speed' }));
+    expect(other).toMatchObject([{ id: `coverage-retired:${CAS}`, kind: 'retired' }]);
+    expect(other[0].text).toContain('Its limits went with it: delay 100 ms');
+  });
+
+  it('names a signal with a limit that nobody received, and a bus with a load limit', () => {
+    const silent = { ...roles(p, { TX: 'P' }), mappings: [] };
+    const none: Project = { ...silent, signals: [], messages: silent.messages.map((m) => ({ ...m, signalIds: [] })) };
+    expect(since(silent, none)).toMatchObject([{ id: `coverage-retired:${CAS}`, text: expect.stringContaining('It had no receiver. Its limits went with it: delay 100 ms') }]);
+    const limited = { ...p, buses: p.buses.map((b) => ({ ...b, loadLimitPct: 40 })) };
+    const b = limited.buses[1];
+    const instead = (x: Partial<typeof b>): Project => { const name = x.name ?? b.name; return { ...on(limited, 'R-CAS-B', name), buses: [limited.buses[0], { ...b, id: 'ICD-BUS-0999', ...x, name }], devices: limited.devices.map((d) => ({ ...d, ports: d.ports.map((y) => (y.bus === b.name ? { ...y, bus: name } : y)) })) }; };
+    expect(since(limited, instead({ name: 'CAN-C' }))).toMatchObject([{ id: `coverage-retired:${b.id}`, kind: 'retired', text: 'The bus CAN-B was removed, and its load limit of 40% with it.' }]);
+    expect(since(limited, instead({}))).toEqual([]);
+    expect(ids(limited, instead({ loadLimitPct: undefined }))).toEqual([`coverage-limit-removed:${b.id}/load`]);
+  });
+
+  it('compares a limit in another unit', () => {
+    const q = signal(p, { accuracy: 0.5, resolution: '0.5', unit: 'kt' });
+    const to = (unit: string, accuracy?: number, resolution?: string) => ids(q, signal(q, { unit, accuracy, resolution }));
+    expect(to('m/s')).toEqual([`coverage-limit-removed:${CAS}/accuracy`, `coverage-limit-removed:${CAS}/resolution`]);
+    expect(to('m/s', 0.25, '0.25')).toEqual([]);
+    expect(to('m/s', 0.5, '0.25')).toEqual([`coverage-limit-relaxed:${CAS}/accuracy`]);
+    expect(to('kn', 0.5, '0.5')).toEqual([]);
+    expect(to('', 0.5, '0.5')).toEqual([]);
+    expect(texts(q, signal(q, { unit: 'furlong/h', accuracy: 0.5 }))).toContain('The needed accuracy was ±0.5 kt and is ±0.5 furlong/h now. These units cannot be compared, so look whether it is easier.');
+  });
+
+  it('does not call a proven failure mended by an estimate', () => {
+    const noIds = (q: Project): Project => ({ ...q, realizations: q.realizations.map((r) => ({ ...r, frames: r.frames.map(({ address: _a, ...x }) => x) })) });
+    const quick = noIds(signal(alone, { latencyMs: 60 }));
+    expect(since(alone, quick)).toMatchObject([{ id: `coverage-not-verified:${CAS}/${RX1}`, kind: 'loss', before: 'Failed, 120.0 ms', after: 'Estimated, 66.3 ms, by estimate' }]);
+    expect(since(noIds(alone), quick)).toMatchObject([{ kind: 'mended' }]);
+  });
+
+  it('finds a discrete that is gone, and what it is called in software', () => {
+    const wire = (x: object, to = 'RX-1'): Project => ({ ...p, discreteLinks: [{ bus: 'CAN-A', from: 'TX', to, discretes: [{ id: 'ICD-DIS-1', name: 'WOW', ...x }] }] as unknown as Project['discreteLinks'], mappings: [...p.mappings, { device: 'RX-1', signalId: '', discreteId: 'ICD-DIS-1', variable: 'wow', type: '', requirement: '' }] });
+    const q = wire({});
+    expect(since(q, p)).toMatchObject([{ id: `coverage-receiver-lost:ICD-DIS-1/${RX1}`, kind: 'loss', text: 'RX-1 no longer gets the discrete WOW.' }]);
+    expect(ids(q, wire({}, 'RX-2'))).toEqual([`coverage-receiver-lost:ICD-DIS-1/${RX1}`]);
+    expect(ids(q, wire({ name: 'Weight on wheels' }))).toEqual([]);
+    expect(ids(q, { ...wire({ id: 'ICD-DIS-2' }), mappings: p.mappings })).toEqual([`coverage-binding-lost:ICD-DIS-1/${RX1}/software`]);
+  });
+
+  it('follows what an LRU needs by its own description to the message that brings the signal now', () => {
+    const needs = (messageId: string, timeoutMs?: number): Project => {
+      const move = <T extends { messageId: string }>(x: T): T => (x.messageId === MSG ? { ...x, messageId } : x);
+      return {
+        ...p, messages: p.messages.map((m) => (m.id === MSG ? { ...m, id: messageId } : m)), realizations: p.realizations.map(move),
+        roles: Object.fromEntries(Object.entries(p.roles).map(([m, row]) => [m === MSG ? messageId : m, row])), devices: p.devices.map((d) => (d.id === 'RX-1' ? { ...d, interfaceRevision: 'REV-1' } : d)),
+        records: { interfaces: [{ id: 'IF-1', revisions: [{ id: 'REV-1', inputs: [{ id: 'IN-1', ports: [], ...(timeoutMs === undefined ? {} : { timeoutMs }) }] }] }], subscriptions: [{ device: RX1, input: 'IN-1', messageId }], realizations: [], messages: [], definitions: [] } as unknown as Project['records'],
+      };
+    };
+    const lost = (a: Project, b: Project) => lostCoverage(a, b).filter((f) => f.id.endsWith('/timeout')).map((f) => [f.id, f.before, f.after]);
+    expect(lost(needs(MSG, 100), needs('M-NEW'))).toEqual([[`coverage-limit-removed:${MSG}/${RX1}/timeout`, '100 ms', 'none']]);
+    expect(lost(needs(MSG, 100), needs('M-NEW', 200))).toEqual([[`coverage-limit-relaxed:${MSG}/${RX1}/timeout`, '100 ms', '200 ms']]);
+    expect(lost(needs(MSG, 100), needs('M-NEW', 100))).toEqual([]);
+  });
+});
+
 describe('what is no loss', () => {
   it('sets apart a signal and an LRU that were taken out, and says how they stood', () => {
     const q = committed(p);
@@ -152,6 +249,12 @@ describe('variables and steps', () => {
     expect(since(p, { ...p, mappings: p.mappings.filter((m) => m.device !== 'RX-1') })).toMatchObject([{ id: `coverage-binding-lost:${CAS}/${RX1}/software`, before: 'gps_vel', after: 'none' }]);
     expect(since(p, { ...p, mappings: p.mappings.map((m) => ({ ...m, variable: `${m.variable}_2` })) })).toEqual([]);
     expect(ids(p, { ...p, mappings: p.mappings.map((m) => (m.device === 'TX' ? { ...m, variable: ' ' } : m)) })).toEqual([`coverage-binding-lost:${CAS}/${TX}/software`]);
+  });
+
+  it('finds the variable for one of two sources that is gone', () => {
+    const q = redundantExample();
+    const one = { ...q, mappings: q.mappings.filter((m) => m.device !== 'FCC-2' || m.variable !== 'air_1.cas_kt') };
+    expect(lostCoverage(q.committed, one)).toMatchObject([{ rule: 'coverage-binding-lost', text: 'FCC-2 has no flight software variable any more for [Calibrated Airspeed] on CAN-A. It has one for another path.' }]);
   });
 
   it('finds a coarser step, for the receivers that get it there', () => {

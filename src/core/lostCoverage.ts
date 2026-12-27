@@ -10,7 +10,7 @@ import { isAboutCoverage, sortFindings, type Decided } from './dispositions';
 import { inputAt, neededRate, neededStep } from './expected/limits';
 import { isPositive } from './inputFaults';
 import { messagesAt, messageById } from './lookup';
-import type { Design, Disposition, Project, Revision, Signal, SoftwareMapping } from './model/types';
+import type { Design, Discrete, Disposition, Project, Revision, Signal, SoftwareMapping } from './model/types';
 import { once } from './once';
 import { screenLabel } from './places';
 import { withBusTypes } from './protocols';
@@ -18,6 +18,8 @@ import { replacedBetween } from './replacedSignals';
 import { list, plural } from './routing';
 import { messageText } from './sources';
 import type { AnyDesign } from './stored/records';
+import { deliveriesOf } from './shared';
+import { conversion, sameUnit } from './units';
 
 /**
  * What the design no longer covers since an earlier version of it (issue #402): a limit that is gone or easier, a receiver, a
@@ -37,7 +39,7 @@ const ORDER: readonly string[] = [...COVERAGE_RULES, 'coverage-mended'];
 
 export interface Named { id: string; name: string }
 export interface CoverageFinding extends Finding {
-  /** `loss`: nothing explains it. `retired`: the signal or the LRU itself was taken out. `mended`: it failed, and is within the same limit now. */
+  /** `loss`: nothing explains it. `retired`: the signal, the LRU or the bus itself was taken out. `mended`: it failed, and is within the same limit now. */
   kind: 'loss' | 'retired' | 'mended';
   /** What it was and what it is, in few words. */
   before: string;
@@ -67,9 +69,26 @@ const takenOut = once((history: Revision[]) => {
   return out;
 });
 
-interface Limit { id: string; of: (s: Signal) => number | undefined; /** Whether `now` asks less than `was`. */ easier: (was: number, now: number) => boolean; gone: (v: string) => string; moved: (was: string, now: string) => string; value: (n: number, s: Signal) => string; /** In the unit of the signal: a figure in another unit says nothing about it. */ inUnit?: true }
+interface Limit { id: string; of: (s: Signal) => number | undefined; /** Whether `now` asks less than `was`. */ easier: (was: number, now: number) => boolean; gone: (v: string) => string; moved: (was: string, now: string) => string; value: (n: number, s: Signal) => string; /** In the unit of the signal. */ inUnit?: true }
 const unit = (s: Signal) => (s.unit ? ` ${s.unit}` : '');
 const ms = (n: number) => `${n} ms`;
+/** What a difference in the unit of `now` is to be multiplied by, to be one in the unit of `was`. Undefined where nobody can tell. A unit that is not stated is no other one. */
+function inOldUnit(was: Signal, now: Signal): number | undefined {
+  const [a, b] = [was.unit?.trim() ?? '', now.unit?.trim() ?? ''];
+  if (!a || !b || sameUnit(a, b)) return 1;
+  const c = conversion(b, a);
+  return 'problem' in c ? undefined : c.scale;
+}
+/** The one that took the place of each record that is gone: it is new, and has the same name. Only where one name is one record on both sides. */
+function sameName<T>(was: Map<string, T>, now: Map<string, T>, nameOf: (x: T) => string): Map<string, string> {
+  const named = (all: Map<string, T>, but: Map<string, T>) => {
+    const ids = new Map<string, string[]>();
+    for (const [id, x] of all) if (!but.has(id)) push(ids, nameOf(x).trim().toLowerCase(), id);
+    return ids;
+  };
+  const fresh = named(now, was);
+  return new Map([...named(was, now)].flatMap(([name, ids]) => { const to = fresh.get(name); return name && ids.length === 1 && to?.length === 1 ? [[ids[0], to[0]] as const] : []; }));
+}
 const LIMITS: Limit[] = [
   { id: 'delay', of: (s) => s.endToEndMs, easier: (was, now) => above(now, was), value: ms, gone: (v) => `The ${v} limit was removed.`, moved: (was, now) => `The limit was raised from ${was} to ${now}.` },
   { id: 'rate', of: (s) => (s.onChange ? undefined : s.rateHz), easier: (was, now) => above(was, now), value: (n) => `${n} Hz`, gone: (v) => `The needed rate of ${v} was removed.`, moved: (was, now) => `The needed rate was lowered from ${was} to ${now}.` },
@@ -94,12 +113,24 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
 
   // The one that took the place of a signal is that signal here.
   const replaced = replacedBetween({ signals: old.signals } as Design, { signals: p.signals } as Design);
-  const nowOf = (id: string): Signal | undefined => replaced.get(id)?.now ?? now.signals.get(id);
+  // So is a new one of the same name, where the old one is gone: taken out and made anew, or an LRU that was exchanged. What it has not got is lost.
+  const signalAnew = sameName(was.signals, now.signals, (s) => s.name);
+  const lruAnew = sameName(was.devices, now.devices, (d) => d.id);
+  const busAnew = sameName(was.buses, now.buses, (b) => b.name);
+  const nowOf = (id: string): Signal | undefined => replaced.get(id)?.now ?? now.signals.get(signalAnew.get(id) ?? id);
+  const seat = (uid: string) => lruAnew.get(uid) ?? uid;
+  const lruNow = (uid: string) => now.devices.get(seat(uid));
+  const busNow = (id: string) => now.buses.get(busAnew.get(id) ?? id);
   const signalNamed = (id: string): Named => ({ id, name: nowOf(id)?.name ?? was.signals.get(id)?.name ?? id });
-  const lruNamed = (uid: string): Named => ({ id: uid, name: (now.devices.get(uid) ?? was.devices.get(uid))?.id ?? uid });
+  const lruNamed = (uid: string): Named => ({ id: uid, name: (lruNow(uid) ?? was.devices.get(uid))?.id ?? uid });
   const removed = (id: string) => { const h = takenOut(history).get(id); return h ? `was removed in ${labelOf(history, h)}: ${h.message.split('\n')[0].replace(/\.$/, '')}.` : 'was removed.'; };
   /** Why nothing is asked of the signal any more. Undefined while it is in use. */
   const signalGone = (id: string) => { const s = nowOf(id); return s?.retiredBy ? `was retired in favour of ${signalNamed(s.retiredBy).name} (${s.retiredBy}).` : s ? undefined : removed(id); };
+  type Wire = { from: string; to: string; x: Discrete };
+  const wiresOf = (q: Project) => new Map(q.discreteLinks.flatMap((l) => l.discretes.map((x): [string, Wire] => [x.id, { from: l.from, to: l.to, x }])).reverse());
+  const wiresNow = wiresOf(p);
+  const wireAnew = sameName(wiresOf(old), wiresNow, (w) => w.x.name);
+  const wireNow = (id: string) => wiresNow.get(wireAnew.get(id) ?? id);
   const messageNamed = (id: string) => { const q = messageById(p, id) ? p : old; const m = messageById(q, id); return m ? messageText(q, m) : id; };
 
   const openSignal = (id: string): FindingTarget => ({ label: signalNamed(id).name, action: 'Open', screen: 'signals', param: nowOf(id)?.id });
@@ -114,12 +145,13 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
 
   const bySignal = new Map<string, Covered[]>();
   for (const c of was.deliveries.values()) push(bySignal, c.signal.id, c);
-  const nowAt = (c: Covered) => now.deliveries.get(coveredKey(nowOf(c.signal.id)?.id ?? c.signal.id, c.receiver));
+  const nowAt = (c: Covered) => now.deliveries.get(coveredKey(nowOf(c.signal.id)?.id ?? c.signal.id, seat(c.receiver)));
 
   signalLimits();
   unitLimits();
   loadLimits();
   deliveries();
+  wires();
   bindings();
   return found.sort((a, b) => ORDER.indexOf(a.rule) - ORDER.indexOf(b.rule) || compare(a.id, b.id));
 
@@ -132,14 +164,16 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
       for (const l of LIMITS) {
         const [a, b] = [l.of(s), l.of(after)];
         // One that cannot be used is no limit that was removed: Checks names it, and nothing is verified by it.
-        if (!isPositive(a) || (b !== undefined && !(isPositive(b) && l.easier(a, b))) || (l.inUnit && after.unit !== s.unit)) continue;
+        if (!isPositive(a) || (b !== undefined && !isPositive(b))) continue;
+        const by = l.inUnit ? inOldUnit(s, after) : 1;
+        if (b !== undefined && by !== undefined && !l.easier(a, b * by)) continue;
         const [from, into] = [l.value(a, s), b === undefined ? 'no limit' : l.value(b, after)];
         // Only the delay is judged for each receiver by itself.
         const cases = l.id === 'delay' ? to.map((c) => ({ c, d: nowAt(c) })).sort((x, y) => (y.c.delayMs ?? Infinity) - (x.c.delayMs ?? Infinity) || compare(x.c.receiver, y.c.receiver)) : [];
-        const told = !cases.length ? '' : cases.length === 1 ? ` Before, this delivery ${toldOf(cases[0].c)}.`
-          : ` Before, ${cases.slice(0, FEW).map(({ c }) => `the delivery to ${lruNamed(c.receiver).name} ${toldOf(c)}`).join('; ')}${cases.length > FEW ? `; and there were ${cases.length - FEW} more` : ''}.`;
+        const told = !cases.length ? '' : cases.length === 1 ? ` Before, the delivery to ${lruNamed(cases[0].c.receiver).name} ${toldOf(cases[0].c)}.`
+          : ` Before, ${cases.slice(0, FEW).map(({ c }) => `the delivery to ${lruNamed(c.receiver).name} ${toldOf(c)}`).join('; ')}${cases.length > FEW ? `; and ${cases.length - FEW} more` : ''}.`;
         say(b === undefined ? 'coverage-limit-removed' : 'coverage-limit-relaxed', `${s.id}/${l.id}`, {
-          signals: [signalNamed(s.id)], lrus: to.map((c) => lruNamed(c.receiver)), item: signalNamed(s.id).name, before: from, after: into, text: `${b === undefined ? l.gone(from) : l.moved(from, into)}${told}`,
+          signals: [signalNamed(s.id)], lrus: to.map((c) => lruNamed(c.receiver)), item: signalNamed(s.id).name, before: from, after: into, text: `${b === undefined ? l.gone(from) : by === undefined ? `The needed ${l.id} was ${from} and is ${into} now. These units cannot be compared, so look whether it is easier.` : l.moved(from, into)}${told}`,
           evidence: [`${from} -> ${into}`, ...cases.map(({ c, d }) => `${c.receiver}: ${shortOf(c)} -> ${d ? shortOf(d) : 'not asked for'}`).sort()].join(' | '), target: openSignal(s.id),
         });
       }
@@ -154,31 +188,42 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
     for (const [key, covered] of read) {
       const messageId = key.slice(0, key.indexOf('/'));
       const [{ name, receiver }] = covered;
-      const here = now.devices.get(receiver)?.id;
+      const here = lruNow(receiver)?.id;
       if (here === undefined) continue;
-      const [a, b] = [inputAt(old, messageId, name)?.input, inputAt(p, messageId, here)?.input];
-      const pairs = a || b ? covered.flatMap((c) => { const d = nowAt(c); return d?.messages.includes(messageId) ? [{ c, d }] : []; }) : [];
+      const a = inputAt(old, messageId, name)?.input;
+      // By the same message, or by the one that brings the signal in its place.
+      const pairs = covered.flatMap((c) => {
+        const d = nowAt(c);
+        const m = d?.messages.includes(messageId) ? messageId : d?.messages.find((x) => !c.messages.includes(x));
+        const b = m === undefined ? undefined : inputAt(p, m, here)?.input;
+        return d && m !== undefined && (a || b) ? [{ c, d, m, b }] : [];
+      });
       if (!pairs.length) continue;
       const tell = (id: string, what: string, all: { c: Covered; from: string; into?: string }[]) => {
         if (!all.length) return;
         const signals = distinct(all.map((x) => signalNamed(x.c.signal.id)));
         const values = (side: 'from' | 'into') => [...new Set(all.map((x) => x[side] ?? 'none'))].join(', ');
         say(all.every((x) => x.into === undefined) ? 'coverage-limit-removed' : 'coverage-limit-relaxed', `${messageId}/${receiver}/${id}`, {
-          signals, lrus: [lruNamed(receiver)], item: `${messageNamed(messageId)} to ${here}`, before: values('from'), after: values('into'),
+          signals, lrus: [lruNamed(receiver)], item: `${messageNamed(pairs[0].m)} to ${here}`, before: values('from'), after: values('into'),
           text: `${here} asks less of ${id === 'timeout' ? 'this message' : some(signals.map((x) => x.name))} by its own description: the ${what} was ${values('from')} and is ${values('into')}.`,
-          evidence: all.map((x) => `${id === 'timeout' ? messageId : x.c.signal.id}: ${x.from} -> ${x.into ?? 'none'}`).sort().join(' | '), target: { label: here, action: 'Open', screen: 'devices', param: here },
+          evidence: [...new Set(all.map((x) => `${id === 'timeout' ? messageId : x.c.signal.id}: ${x.from} -> ${x.into ?? 'none'}`))].sort().join(' | '), target: { label: here, action: 'Open', screen: 'devices', param: here },
         });
       };
-      if (isPositive(a?.timeoutMs) && (b?.timeoutMs === undefined || (isPositive(b.timeoutMs) && above(b.timeoutMs, a.timeoutMs)))) tell('timeout', 'time after which it takes the value as lost', [{ c: pairs[0].c, from: ms(a.timeoutMs), ...(b?.timeoutMs === undefined ? {} : { into: ms(b.timeoutMs) }) }]);
-      tell('rate', 'needed rate', pairs.flatMap(({ c, d }) => {
-        const [x, y] = [neededRate(old, messageId, name, c.signal), neededRate(p, messageId, here, d.signal)];
+      const wait = a?.timeoutMs;
+      if (isPositive(wait)) tell('timeout', 'time after which it takes the value as lost', pairs.flatMap(({ c, b }) => {
+        const into = b?.timeoutMs;
+        return into === undefined ? [{ c, from: ms(wait) }] : isPositive(into) && above(into, wait) ? [{ c, from: ms(wait), into: ms(into) }] : [];
+      }));
+      tell('rate', 'needed rate', pairs.flatMap(({ c, d, m }) => {
+        const [x, y] = [neededRate(old, messageId, name, c.signal), neededRate(p, m, here, d.signal)];
         const into = y.own || !d.signal.onChange ? y.hz : undefined;
         if ((!x.own && (!y.own || c.signal.onChange)) || !isPositive(x.hz) || (into !== undefined && !(isPositive(into) && above(x.hz, into)))) return [];
         return [{ c, from: `${x.hz} Hz`, ...(into === undefined ? {} : { into: `${into} Hz` }) }];
       }));
-      tell('resolution', 'needed resolution', pairs.flatMap(({ c, d }) => {
-        const [x, y] = [neededStep(old, messageId, name, c.signal), neededStep(p, messageId, here, d.signal)];
-        if ((!x.own && !y.own) || c.signal.unit !== d.signal.unit || x.step === undefined || (y.step !== undefined && !above(y.step, x.step))) return [];
+      tell('resolution', 'needed resolution', pairs.flatMap(({ c, d, m }) => {
+        const [x, y] = [neededStep(old, messageId, name, c.signal), neededStep(p, m, here, d.signal)];
+        const by = inOldUnit(c.signal, d.signal);
+        if ((!x.own && !y.own) || x.step === undefined || (y.step !== undefined && by !== undefined && !above(y.step * by, x.step))) return [];
         return [{ c, from: `${plainNumber(x.step)}${unit(c.signal)}`, ...(y.step === undefined ? {} : { into: `${plainNumber(y.step)}${unit(d.signal)}` }) }];
       }));
     }
@@ -186,8 +231,14 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
 
   function loadLimits() {
     for (const [id, b] of was.buses) {
-      const after = now.buses.get(id);
+      const after = busNow(id);
       const [a, c] = [b.loadLimitPct, after?.loadLimitPct];
+      if (!after && isPositive(a)) {
+        say('coverage-retired', id, {
+          signals: [], lrus: [...was.devices].filter(([, d]) => d.ports.some((port) => port.bus === b.name)).map(([uid]) => lruNamed(uid)), item: b.name, before: `load limit ${a}%`, after: 'retired',
+          text: `The bus ${b.name} was removed, and its load limit of ${a}% with it.`, evidence: `${a}%`, target: { label: screenLabel('buses'), action: 'Open', screen: 'buses' },
+        });
+      }
       if (!after || !isPositive(a) || (c !== undefined && !(isPositive(c) && above(c, a)))) continue;
       const load = (q: Project, x: typeof b) => withBusTypes(q.busTypes, () => busLoad(q, x));
       const [x, y] = [load(old, b), load(p, after)];
@@ -201,20 +252,19 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
   }
 
   function deliveries() {
-    const retired = new Map<string, { why: string; of: 'signal' | 'lru'; all: Covered[] }>();
+    const worstOf = (all: Covered[]) => all.find((c) => c.verdict === 'Failed') ?? all[0];
+    const retired = new Map<string, Covered[]>();
     const noReceiver = new Map<string, { c: Covered; asked: boolean }[]>();
     const noPath = new Map<string, { c: Covered; d: Covered; w: Way }[]>();
     const coarser = new Map<string, { c: Covered; d: Covered; v: Way; from: number; into?: number }[]>();
-    const retire = (id: string, of: 'signal' | 'lru', why: string, c: Covered) => { const had = retired.get(id); if (had) had.all.push(c); else retired.set(id, { why, of, all: [c] }); };
 
     for (const c of was.deliveries.values()) {
       const s = c.signal;
       const d = nowAt(c);
       if (!d) {
-        const why = signalGone(s.id);
-        if (why) retire(s.id, 'signal', why, c);
-        else if (!now.devices.has(c.receiver)) retire(c.receiver, 'lru', removed(c.receiver), c);
-        else push(noReceiver, `${[...new Set(c.messages)].sort().join('+')}/${c.receiver}`, { c, asked: false });
+        // What was taken out as a whole is told below.
+        if (signalGone(s.id)) push(retired, s.id, c);
+        else if (lruNow(c.receiver)) push(noReceiver, `${[...new Set(c.messages)].sort().join('+')}/${c.receiver}`, { c, asked: false });
         continue;
       }
       const arrives = (x: Covered) => x.ways.some((w) => w.arrives);
@@ -224,10 +274,12 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
       const lost = pairs.filter((x) => !x.v);
       for (const { w } of lost) push(noPath, `${c.receiver}/${w.key}`, { c, d, w });
       for (const { w, v } of pairs) {
-        if (!v || s.unit !== d.signal.unit) continue;
+        const by = inOldUnit(s, d.signal);
+        if (!v || by === undefined) continue;
         const from = stepOf(c, w, s);
         if (from === undefined) continue;
-        const into = stepOf(d, v, s);
+        const step = stepOf(d, v, by === 1 ? s : d.signal);
+        const into = step === undefined ? undefined : step * by;
         if (into === undefined || above(into, from)) push(coarser, `${s.id}/${w.key}`, { c, d, v, from, ...(into === undefined ? {} : { into }) });
       }
 
@@ -237,26 +289,49 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
       const common = { signals: [name], lrus: [lru], item: `${name.name} to ${lru.name}`, before: shortOf(c), after: shortOf(d), evidence: `${ms(a)}: ${shortOf(c)} -> ${ms(b)}: ${shortOf(d)}`, target: openTiming(d) };
       const told = `Before, this delivery ${toldOf(c)}. Now it ${toldOf(d, true)}`;
       const judged = d.verdict === 'Verified' || d.verdict === 'Estimated';
-      if ((d.verdict === 'Unassessed' && c.verdict !== 'Unassessed') || (d.verdict === 'Estimated' && c.verdict === 'Verified')) say('coverage-not-verified', coveredKey(s.id, c.receiver), { ...common, text: `${told}.` });
+      // A failure that was proven and is within the limit by estimate only is no proof that it was mended.
+      const proven = c.verdict === 'Verified' || (c.verdict === 'Failed' && c.route?.result?.status === 'bounded');
+      if ((d.verdict === 'Unassessed' && c.verdict !== 'Unassessed') || (d.verdict === 'Estimated' && proven)) say('coverage-not-verified', coveredKey(s.id, c.receiver), { ...common, text: `${told}.` });
       // One that failed by a path that is gone, or by a limit that is easier now, was not mended.
       else if (c.verdict === 'Failed' && judged && !lost.length && (!above(b, a) || (d.delayMs !== undefined && d.delayMs <= a))) say('coverage-mended', coveredKey(s.id, c.receiver), { ...common, text: `${told}. The limit of ${ms(a)} is ${above(b, a) ? 'met too' : a === b ? 'the same' : `${ms(b)} now`}.` });
     }
 
-    for (const [id, { why, of, all }] of retired) {
-      const about = of === 'signal' ? signalNamed(id) : lruNamed(id);
-      const worst = all.find((c) => c.verdict === 'Failed') ?? all[0];
-      const [signals, lrus] = [distinct(all.map((c) => signalNamed(c.signal.id))), distinct(all.map((c) => lruNamed(c.receiver)))];
-      say('coverage-retired', id, {
-        signals, lrus, item: about.name, before: shortOf(worst), after: 'retired',
-        text: `${about.name} ${why} ${of === 'signal' ? `It went to ${some(lrus.map((x) => x.name))}.` : `It received ${some(signals.map((x) => x.name))}.`} Before, ${all.length === 1 ? 'this delivery' : `the delivery of ${signalNamed(worst.signal.id).name} to ${lruNamed(worst.receiver).name}`} ${toldOf(worst)}.`,
-        evidence: all.map((c) => `${coveredKey(c.signal.id, c.receiver)}: ${shortOf(c)}`).sort().join(' | '), target: of === 'signal' && nowOf(id) ? openSignal(id) : { label: screenLabel(of === 'signal' ? 'signals' : 'devices'), action: 'Open', screen: of === 'signal' ? 'signals' : 'devices' },
+    const stood = (all: Covered[]) => {
+      if (!all.length) return '';
+      const worst = worstOf(all);
+      return ` Before, ${all.length === 1 ? 'this delivery' : `the delivery of ${signalNamed(worst.signal.id).name} to ${lruNamed(worst.receiver).name}`} ${toldOf(worst)}.`;
+    };
+    const told = (all: Covered[]) => all.map((c) => `${coveredKey(c.signal.id, c.receiver)}: ${shortOf(c)}`).sort();
+    for (const s of was.signals.values()) {
+      const why = s.retiredBy ? undefined : signalGone(s.id);
+      const all = retired.get(s.id) ?? [];
+      const limits = LIMITS.flatMap((l) => { const n = l.of(s); return isPositive(n) ? [`${l.id} ${l.value(n, s)}`] : []; });
+      if (!why || (!all.length && !limits.length)) continue;
+      const lrus = distinct(all.map((c) => lruNamed(c.receiver)));
+      say('coverage-retired', s.id, {
+        signals: [signalNamed(s.id)], lrus, item: signalNamed(s.id).name, before: all.length ? shortOf(worstOf(all)) : list(limits), after: 'retired',
+        text: `${signalNamed(s.id).name} ${why} ${lrus.length ? `It went to ${some(lrus.map((x) => x.name))}.` : 'It had no receiver.'}${limits.length ? ` Its limits went with it: ${list(limits)}.` : ''}${stood(all)}`,
+        evidence: [...limits, ...told(all)].join(' | '), target: nowOf(s.id) ? openSignal(s.id) : { label: screenLabel('signals'), action: 'Open', screen: 'signals' },
+      });
+    }
+    for (const [uid, device] of was.devices) {
+      if (lruNow(uid)) continue;
+      const all = [...was.deliveries.values()].filter((c) => c.receiver === uid);
+      const wires = old.discreteLinks.flatMap((l) => l.discretes.map((x) => ({ ...l, x })));
+      const got = [...new Set([...all.map((c) => signalNamed(c.signal.id).name), ...wires.filter((l) => l.to === device.id).map((l) => l.x.name)])];
+      const sent = [...old.messages.filter((m) => old.roles[m.id]?.[device.id] === 'P').map((m) => ({ id: m.id, name: messageNamed(m.id) })), ...wires.filter((l) => l.from === device.id).map((l) => l.x)];
+      if (!got.length && !sent.length && !old.mappings.some((m) => m.device === device.id)) continue;
+      say('coverage-retired', uid, {
+        signals: distinct(all.map((c) => signalNamed(c.signal.id))), lrus: [lruNamed(uid)], item: device.id, before: all.length ? shortOf(worstOf(all)) : sent.length ? `sent ${some(sent.map((x) => x.name))}` : 'in the design', after: 'retired',
+        text: `${device.id} ${removed(uid)}${got.length ? ` It received ${some(got)}.` : ''}${sent.length ? ` It sent ${some(sent.map((x) => x.name))}.` : ''}${stood(all)}`,
+        evidence: [...told(all), ...sent.map((x) => `sent ${x.id}`).sort()].join(' | '), target: { label: screenLabel('devices'), action: 'Open', screen: 'devices' },
       });
     }
     for (const [about, all] of noReceiver) {
       const [{ c }] = all;
       const lru = lruNamed(c.receiver);
       const signals = distinct(all.map((x) => signalNamed(x.c.signal.id)));
-      const worst = all.find((x) => x.c.verdict === 'Failed')?.c ?? c;
+      const worst = worstOf(all.map((x) => x.c));
       const asked = all.filter((x) => x.asked);
       const names = (xs: typeof all) => some(distinct(xs.map((x) => signalNamed(x.c.signal.id))).map((x) => x.name));
       const not = all.filter((x) => !x.asked);
@@ -273,10 +348,16 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
       const names = some(signals.map((x) => x.name));
       const one = signals.length === 1;
       const count = (x: Covered) => x.ways.filter((y) => y.arrives).length;
-      const by = `${messageNamed(w.messageId)}${w.arrives ? ` on ${now.buses.get(w.bus)?.name ?? w.busName}` : ''}`;
+      const by = `${messageNamed(w.messageId)}${w.arrives ? ` on ${busNow(w.bus)?.name ?? w.busName}` : ''}`;
+      // As many as before, but what set two of them apart is gone.
+      const [m, n] = [count(c), count(d)];
+      const shared = w.arrives && n >= m;
+      const apart = arrivesOn(c) !== arrivesOn(d) ? (x: Covered) => ` on ${arrivesOn(x)}` : (x: Covered) => ` from ${list([...new Set(x.ways.filter((y) => y.arrives).flatMap((y) => y.senders.split('+')))].map((uid) => lruNamed(uid).name))}`;
+      const paths = (x: Covered) => `${plural(count(x), 'path')}${shared ? apart(x) : ''}`;
       say('coverage-path-lost', about, {
-        signals, lrus: [lru], item: `${messageNamed(w.messageId)} to ${lru.name}`, before: plural(count(c), 'path'), after: plural(count(d), 'path'),
-        text: w.arrives ? `The path by ${by} is gone. ${names} came to ${lru.name} by ${plural(count(c), 'path')}, and ${one ? 'comes' : 'come'} by ${count(d)} now, on ${arrivesOn(d)}.`
+        signals, lrus: [lru], item: `${messageNamed(w.messageId)} to ${lru.name}`, before: paths(c), after: paths(d),
+        text: shared ? `The path by ${by} is not a path of its own any more. ${names} came to ${lru.name} by ${paths(c)}, and ${one ? 'comes' : 'come'} by ${paths(d)} now. What stops one of these stops the other too.`
+          : w.arrives ? `The path by ${by} is gone. ${names} came to ${lru.name} by ${plural(m, 'path')}, and ${one ? 'comes' : 'come'} by ${n} now, on ${arrivesOn(d)}.`
           : `${lru.name} no longer asks for ${by}, which did not arrive before. ${names} still ${one ? 'comes' : 'come'} on ${arrivesOn(d)}.`,
         evidence: all.map((x) => `${x.c.signal.id}: ${plural(count(x.c), 'path')}, ${shortOf(x.c)} -> ${plural(count(x.d), 'path')}, ${shortOf(x.d)}`).sort().join(' | '), target: openRoute(w.messageId, c.receiver, c.signal.id),
       });
@@ -297,23 +378,42 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
     }
   }
 
+  /** Discretes: a wire from one LRU to another, without a message or a limit. */
+  function wires() {
+    const cutNow = new Set(deliveriesOf(p).discretes.flatMap((y) => (y.state === 'disconnected' ? [y.discrete] : [])));
+    for (const { discrete: x, receiver, state } of deliveriesOf(old).discretes) {
+      const [uid, after] = [uidOf(old, receiver), wireNow(x.id)];
+      const here = lruNow(uid)?.id;
+      if (here === undefined) continue;
+      const asked = after?.to === here;
+      if (asked && (!cutNow.has(after.x) || state === 'disconnected')) continue;
+      const name = after?.x.name ?? x.name;
+      say('coverage-receiver-lost', `${x.id}/${uid}`, {
+        signals: [{ id: x.id, name }], lrus: [lruNamed(uid)], item: `${name} to ${here}`, before: state === 'disconnected' ? 'not connected' : 'connected', after: asked ? 'not connected' : 'not a receiver',
+        text: asked ? `${here} still asks for the discrete ${name}, and no wire brings it any more.` : `${here} no longer gets the discrete ${name}.`,
+        evidence: `${state === 'disconnected' ? 'not connected' : 'connected'} -> ${asked ? 'not connected' : 'not asked for'}`, target: { label: here, action: 'Open', screen: 'devices', param: here },
+      });
+    }
+  }
+
   /** The variables that software has for a value, which are part of the ICD. Names beside the ICD are in no baseline. */
   function bindings() {
     const [had, has] = [named(old), named(p)];
-    for (const [key, { uid, device, id, field, names, apart }] of had) {
-      const here = now.devices.get(uid)?.id;
+    for (const { uid, device, id, field, names, apart } of had.values()) {
+      const here = lruNow(uid)?.id;
       const s = was.signals.get(id);
       const after = s && nowOf(id);
       if (here === undefined || (s && (!after || after.retiredBy))) continue;
-      const discrete = p.discreteLinks.filter((l) => l.from === here || l.to === here).flatMap((l) => l.discretes).find((x) => x.id === id);
+      const wire = s ? undefined : wireNow(id);
+      const discrete = wire && [wire.from, wire.to].includes(here) ? wire.x : undefined;
       // With no message, or no wire, there is nothing left to name. That is a loss of its own.
       if (after ? !messagesAt(p, here).some((m) => m.signalIds.includes(after.id)) : !discrete) continue;
-      const got = has.get(after && after.id !== id ? `${uid}/${after.id}/${field}` : key);
+      const got = has.get(`${seat(uid)}/${after?.id ?? discrete!.id}/${field}`);
       const open = after && got && (apart || got.apart) ? unnamed(namedPaths(old, device, id, field), namedPaths(p, here, after.id, field)) : [];
       if (got && !open.length) continue;
       const name = after ? signalNamed(id) : { id, name: discrete!.name };
       // A path went, and the name was set aside until somebody says which path it is for. No file has it meanwhile.
-      const aside = p.mappings.some((m) => m.unassigned && m.device === here && (m.discreteId ?? m.signalId) === (after?.id ?? id) && names.includes(m[field]?.trim() ?? ''));
+      const aside = p.mappings.some((m) => m.unassigned && m.device === here && (m.discreteId ?? m.signalId) === (after ?? discrete)!.id && names.includes(m[field]?.trim() ?? ''));
       const what = field === 'variable' ? 'flight software variable' : 'simulation name';
       const buses = list([...new Set(open.map((x) => x.bus))]);
       say('coverage-binding-lost', `${id}/${uid}/${field === 'variable' ? 'software' : 'simulation'}`, {
@@ -353,23 +453,23 @@ const namedPaths = (p: Project, device: string, signalId: string, field: Field):
 const unnamed = (a: NamedPath[], b: NamedPath[]) => b.filter((x) => !x.name && a.some((y) => y.transmission === x.transmission && y.name));
 
 /**
- * Each way of before with the one that it is now. Another transmission takes the place of one that is gone where it keeps
- * what made that worth having: it is on the same bus, or on one that nothing else brings the signal on, and the same for who sends it.
+ * Each way of before with the one that it is now. The same transmission on the same bus from the same sender is the same way.
+ * Another one, or the same where one of these is another, takes its place where two ways that had a bus or a sender each do not share one now.
  */
 function waysNow(c: Covered, d: Covered): { w: Way; v?: Way }[] {
-  const here = new Map(d.ways.map((x) => [x.key, x]));
-  const before = new Set(c.ways.map((x) => x.key));
-  const kept = d.ways.filter((x) => x.arrives && before.has(x.key));
-  const fresh = d.ways.filter((x) => x.arrives && !before.has(x.key));
+  const fixed = new Map(c.ways.flatMap((w) => { const v = d.ways.find((x) => x.key === w.key && x.bus === w.bus && x.senders === w.senders); return v ? [[w, v] as const] : []; }));
+  const pairs = [...fixed];
+  const fresh = d.ways.filter((x) => x.arrives && ![...fixed.values()].includes(x));
+  const fits = (w: Way, v: Way) => pairs.every(([a, b]) => (v.bus !== b.bus || w.bus === a.bus) && (v.senders !== b.senders || w.senders === a.senders));
   return c.ways.flatMap((w): { w: Way; v?: Way }[] => {
-    const same = here.get(w.key);
+    const same = fixed.get(w);
     if (same) return [{ w, v: same }];
     // It did not arrive and is still asked for: nothing is lost, whatever became of it.
     if (!w.arrives && d.messages.includes(w.messageId)) return [];
-    const at = fresh.findIndex((f) => (f.bus === w.bus || !kept.some((k) => k.bus === f.bus)) && (f.senders === w.senders || !kept.some((k) => k.senders === f.senders)));
-    if (at < 0) return [{ w }];
-    const [v] = fresh.splice(at, 1);
-    kept.push(v);
+    const v = fresh.find((f) => f.key === w.key && fits(w, f)) ?? fresh.find((f) => fits(w, f));
+    if (!v) return [{ w }];
+    fresh.splice(fresh.indexOf(v), 1);
+    pairs.push([w, v]);
     return [{ w, v }];
   });
 }
