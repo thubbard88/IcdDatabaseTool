@@ -41,10 +41,10 @@ const QUIET_MS = 1000;
 /** How many openings that were left are remembered, for what their pages said before they heard of it. */
 const LEFT_KEPT = 5;
 
-/** The page has told of its edits up to this version. */
-const heard = (s: Session, version: number) => {
+/** The page has told of its edits up to this version. Not all of them are held then when it told of them only with a commit, which is held nowhere. */
+const heard = (s: Session, version: number, commits = false) => {
   s.heard = Math.max(s.heard ?? 0, version);
-  if (version >= (s.wanted ?? 0)) s.wanted = undefined;
+  if (!commits && version >= (s.wanted ?? 0)) s.wanted = undefined;
 };
 
 export class SessionHost {
@@ -513,7 +513,7 @@ export class SessionHost {
       }
       const project = this.whole(s, m);
       if (project === 'wanted') return;
-      heard(s, m.version);
+      heard(s, m.version, !!m.act);
       return this.saving.receive(s, m, project);
     }
   }

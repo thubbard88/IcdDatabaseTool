@@ -70,6 +70,7 @@ The host looks at the version of the set, at `base`, at the sum of each record b
 |---|---|
 | A `draft` does not fit | The draft before stays held. The host knows that edits are missing (`wanted` in the session), so it counts as unsaved |
 | A `save`, a commit or a release does not fit | Nothing is stored. The page still waits for its answer, and sends that save again, not the edits made since. Those come as a draft |
+| A draft does not fit, and the commit made on it does | The commit goes on. The edits are still missing, as a commit is held nowhere |
 | `wanted` comes after the save was answered, or about another opening | Dropped |
 | `wanted` for a draft after the whole of that or a later version was sent | Dropped |
 | The files are gone | The page rests on a revision that the host has no project of. The first set is answered with `wanted` |

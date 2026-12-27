@@ -101,7 +101,7 @@ export async function played(seed: number, length = 40): Promise<Course> {
   let toHost: ToHost[] = [];
   /** What the page had when it sent a message, and what it had for those that the host could not use and has not had again. */
   const meantBy = new WeakMap<ToHost, Project>();
-  let unused: { version: number; meant: Project }[] = [];
+  let unused: { session: number; version: number; meant: Project }[] = [];
   const sent = { sets: 0, wholes: 0, wanted: 0 };
   let now: ReturnType<typeof useProject> | undefined;
   let page: { unmount: () => void } | undefined;
@@ -252,9 +252,9 @@ export async function played(seed: number, length = 40): Promise<Course> {
     const commits = m.type === 'save' && !!m.act;
     if (asking) log.push('   the host asks for the whole');
     // Of a project that was left nothing is asked: the page sends the whole by itself.
-    if (asking || broken) { if (!commits) unused.push({ version: m.version, meant }); return; }
-    const had = () => { unused = unused.filter((x) => x.version > m.version); };
-    if (m.project) had();
+    if (asking || broken) { if (!commits) unused.push({ session: m.session, version: m.version, meant }); return; }
+    const had = () => { unused = unused.filter((x) => x.session !== m.session || x.version > m.version); };
+    if (m.project && !commits) had();
     const { draft } = held().now;
     if (commits || draft?.session.id !== m.session || draft.version !== m.version) return;
     had();

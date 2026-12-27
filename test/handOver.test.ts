@@ -102,6 +102,16 @@ describe('the host', () => {
     expect(textOf(kept)?.[0]).toBe('one');
   });
 
+  it('still misses the edits of a draft when a commit made on them arrives and is not stored', async () => {
+    const { host, say, base } = await opened();
+    await say({ type: 'draft', version: 1, set: 'nonsense' });
+    stored.number = 5;
+    await say({ type: 'save', version: 1, act: 'commit', set: setOf(base, words('mine')(base)) });
+    expect([last('conflict')?.version, host.unsaved, kept]).toEqual([1, true, undefined]);
+    await host.closed();
+    expect(said).toEqual([expect.stringMatching(/did not arrive whole/)]);
+  });
+
   it('drops a draft that comes late, behind a later one', async () => {
     const { say, base } = await opened();
     await say({ type: 'draft', version: 2, set: setOf(base, words('two')(base)) });
