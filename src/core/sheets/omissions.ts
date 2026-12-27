@@ -43,7 +43,7 @@ const KEEPS = 'The project keeps it.';
 const category = (title: string, reason: string, intoEmpty: string) => ({ title, reason, intoEmpty, updating: KEEPS });
 
 export const CATEGORIES = {
-  types: category('Bus types, connector types and sampling methods of your own', 'The sheets have no place for their definitions.', 'They are missing, and so is all that needs one of them, such as a bus, its transmissions or a connector. A project that has these definitions takes it.'),
+  types: category('Bus types, connector types and sampling methods of your own', 'The sheets have no place for their definitions.', 'They are missing, and so is all that needs one of them, such as a bus, what is sent on it or a connector. A project that has these definitions takes it.'),
   endpoints: category('Software endpoints, signal bindings and configurations', 'The sheets have no place for them. Only the variables of Flight software are on the sheet Software.', 'They are missing.'),
   discreteVariables: category('Flight software variables of discretes', 'The sheet Software is for signals. The CSV of Signal bindings has these.', 'They are missing.'),
   unitNeeds: category('Needs of units, strapped IDs and reasons for port changes', 'The sheets have no place for what a unit needs by its own description, for the ID that it is strapped to, or for why the ports of released hardware were changed.', 'They are missing.'),
