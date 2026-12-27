@@ -11,7 +11,7 @@ This page is for whoever decides whether to rely on approvals and releases in IC
 | Who can change a commit, approval or release afterwards | Whoever can write the files | Every account that may edit, with SQL too | No user. The administrator of the database can |
 | A name on a commit, approval or release | Typed, not checked | Typed, not checked | The account that signed in, checked by the server |
 | An approval | A note | A note | An act of an account that has the right to give it |
-| A missing approval stops a release | Only if the project says so | Only if the project says so | Always |
+| A missing approval stops a release | Only if the project or its release policy says so | Only if the project or its release policy says so | Always |
 | Approving your own work | Not looked at | Not looked at | Refused, unless the rules allow it |
 | Who holds these rules | The workbench | The workbench | The server, for rights, approvals and release |
 
@@ -34,9 +34,9 @@ A project manager gives them, each with a reason. An account can have several.
 | Approve | Give one named approval, such as Safety, and take it back |
 | Release | Release a committed design that has all approvals |
 | Project manager | Give and take rights, set which approvals are needed, take back any approval |
-| Check | Record the [second check](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/release-policy.md) of a release, and nothing else. Only for an account that the administrator of the database named as a checker |
+| Check | Record the [second check](checker.md) of a release, and nothing else. Only for an account that the administrator of the database named as a checker |
 
-The server checks the rights. A project manager can give rights to their own account and can weaken the rules. Each such step is recorded. One account may set the rules, approve and release.
+The server checks the rights. A project manager also chooses the [release policy](#a-release-policy-and-a-second-check). A project manager can give rights to their own account and can weaken the rules. Each such step is recorded. One account may set the rules, approve and release.
 
 ## Approve
 
@@ -52,11 +52,23 @@ The workbench does not release while there are errors or uncommitted changes, wh
 
 In a governed project the server also demands the right to release, every approval, a database that is set up safely, the committed design and rules that were looked at, a label that was never used, and accepted warnings that it holds itself. It takes the content of the release from the database, not from the caller. A release is not changed or withdrawn. A later one takes its place.
 
-**The server does not run the checks.** Whether there are errors is judged by the workbench of whoever releases.
+**The server does not run the checks.** Whether there are errors is judged by the workbench of whoever releases, unless the release policy asks for a second check.
+
+## A release policy, and a second check
+
+A project can have one **release policy**: it says what blocks a release, beyond errors and uncommitted changes. You choose it under **Release policy** on **Baselines**. A project without one releases as described above.
+
+In a governed project only the project manager chooses it, with a reason. It takes effect at once, cancels all approvals, and is recorded. The screen names what becomes less strict. A policy of a governed project always blocks while an approval is missing.
+
+The policy can ask for a **second check**: a small program, [`icd-checker`](checker.md), checks the committed design again with an account of its own, which can do nothing else. The server then releases nothing until that check has passed, and takes the counts of the release from its report. The panel **Second check** on **Baselines** says how it stands, who goes on, and shows the report. Where the workbench finds something else than the report, it shows both, and the report counts.
+
+Each release says which it was: **Checked again by the account** of the checker, or **Checks as reported by the releasing account. Not checked again**.
+
+The second check does not show that the formulas are right, as the checker has the same code as the workbench. [What you still have to trust](checker.md#what-you-still-have-to-trust).
 
 ## Where the results of the checks come from
 
-A release keeps the numbers of errors and warnings, and the accepted warnings with their reasons. They come from the workbench that made the release. In a governed project the accepted warnings are copied from the records of the server. The numbers are **what the releasing account says**, and the server cannot check them. To check them, copy the project to a folder and run [`validate --baseline`](cli.md#check) on the release. No second program checks a release before it is made.
+A release keeps the numbers of errors and warnings, and the accepted warnings with their reasons. They come from the workbench that made the release. In a governed project the accepted warnings are copied from the records of the server. The numbers are **what the releasing account says**, and the server cannot check them. With a [second check](#a-release-policy-and-a-second-check) they come from the report of the checker instead. To check them afterwards, copy the project to a folder and run [`validate --baseline`](cli.md#check) on the release.
 
 ## What is recorded, and where that ends
 
@@ -94,11 +106,11 @@ In a folder, Git and its host can say who approved and can refuse a change to ol
 | Export of the audit history, and its check in the command line tool | Not released yet | `governed/history.test.ts`, `governedScreens.test.tsx` | No screen for the check |
 | The last audit number in the files of a release, and its check | Not released yet | `governed/releaseMark.test.ts`, `governedScreens.test.tsx` | |
 | Backup and restore of governed projects | Not released yet | `governed/restore.test.ts` | Managed services, an administrator who is not a superuser |
+| Release policy of a governed project | Not released yet | `governed/policyConnector.test.ts`, `governedPolicyScreens.test.tsx` | |
+| Second check before a release | Not released yet | `governed/evidence.test.ts`, `governed/checker.test.ts`, `governedPolicyScreens.test.tsx` | The timers of Linux and Windows with a real installation |
 
 The database tests run on PostgreSQL 16, 17 and 18.
 
 ## Planned, not built
 
-- **A release policy**: each project says what blocks a release, and screens, command line tool and server judge alike. [Design](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/release-policy.md). Nothing in the program uses it yet.
-- **An independent check before a governed release**, by a separate account that can do nothing else. Same design.
 - **Sign-in by certificate or Kerberos.** The connection to the database uses a password.

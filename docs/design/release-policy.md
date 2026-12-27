@@ -1,6 +1,6 @@
 # One release policy, and a second check before a governed release
 
-Issues #403 and #405. **A design, built in part.** In the program, with tests: the record of a policy, the evaluator, the stored form, the release of an ordinary project, its screens, `release check` on the command line, form 4 of the server's protection, the program `icd-checker`, and the connection of the workbench to form 4 (packages 1 to 9 of section 5). Not there yet: the screens for governed projects, their guides, and the review (packages 10 to 12). So "does" and "is" below say what the design asks for. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
+Issues #403 and #405. **A design, built in part.** In the program, with tests: the record of a policy, the evaluator, the stored form, the release of an ordinary project, its screens, `release check` on the command line, form 4 of the server's protection, the program `icd-checker`, the connection of the workbench to form 4, the screens of governed projects and their guides (packages 1 to 11 of section 5). Not there yet: the review (package 12). So "does" and "is" below say what the design asks for. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
 
 **In short.** A project can have one *release policy*: a small record that says what blocks a release. One function in the core judges a candidate by it. The screen, the command line tool, the save and the checker of #405 all call that function. A project without a policy does exactly what it does today. In a governed project the policy belongs to the rules on the server. It can also ask that an account of its own, which can do nothing else, has checked the committed design before anybody releases it.
 
@@ -314,12 +314,12 @@ Form 4 has:
 | Changed | `projects` gets `release_policy` and its checksum. `rights` takes `check`. New `set_policy`, `set_right`, `release`, `standing`, `problems`, `verify`, `saved` (1007). `releasePolicy` is a closed part |
 | New tables | `checkers`, `evidence`. Rows of `evidence` only added, as with `events` |
 | New functions | `name_checker` for the administrator. `to_check`, `record_check`, `fitting_evidence` |
-| New names | `needs` takes `sources` (#406) and `supplier-source` (#407) from a save, and `release-policy` by `set_policy` |
+| New names | `needs` takes `sources` (#406), `supplier-source` (#407) and `shared-hardware` (#408) from a save, and `release-policy` by `set_policy` |
 | Checks of its own | The policy strictly by its keys and values, in SQL. A test tries the same odd policies on both sides |
 
 `set_policy` gets new arguments, so the old one is dropped in the same step. An older program is shut out by the number of the form anyway. A governed project without a policy goes on exactly as before the update. New fields alone need no form of their own: the server takes a field that it does not know, within its limits. A new name in `needs` does.
 
-**The names in `needs` are in the SQL of the form** (`storage/protection/needs.ts`). Form 4 knows `release-policy`, `sources` and `supplier-source`. The server cannot leave it to the program which names there are. With a name that stands for nothing, one account could shut everybody out. Without the name, an earlier version would open the project, and drop at its next save what it does not know. So the server knows what each name stands for, and holds the two to each other when a transaction ends, as a save writes them one after the other:
+**The names in `needs` are in the SQL of the form** (`storage/protection/needs.ts`). Form 4 knows `release-policy`, `sources`, `supplier-source` and `shared-hardware`. The server cannot leave it to the program which names there are. With a name that stands for nothing, one account could shut everybody out. Without the name, an earlier version would open the project, and drop at its next save what it does not know. So the server knows what each name stands for, and holds the two to each other when a transaction ends, as a save writes them one after the other:
 
 - A save adds a name when the project holds what it stands for: in the working copy, in what is committed, in a release or in a commit. What needs a name is not stored without it, nor committed.
 - No name is taken away, also when what it stands for is gone.

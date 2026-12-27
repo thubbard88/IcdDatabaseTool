@@ -263,7 +263,7 @@ Owner of all 78 functions, of all tables and views, and of both schemas: `icd_ow
 | `fits` | Whether a value has a shape. | the protection itself | caller | `shapes` | `readable.ts` |
 | `fitting_evidence` | The newest second check that counts now. | `icd_readers` | owner | `checks`, `may` | `evidence.ts` |
 | `govern` | Makes a project governed, and seals the earlier records. | the administrator | caller | `above`, `above_by`, `are_roles`, `blank`, `checksum`, `effective_policy`, `hold_policy`, `is_design`, `joined`, `policy_error`, `policy_record`, `policy_refused`, `projects`, `put_part`, `record`, `rights`, `shapes`, `sum_of`, `tallied`, `tally`, `unreadable` → `approval_records`, `baselines`, `dispositions`, `history`, `project_parts`, `projects` | `commits.ts` |
-| `has_need` | Whether a project holds what a name in its needs stands for. | the protection itself | caller | `recorded` → `interface_revisions`, `project_parts` | `needs.ts` |
+| `has_need` | Whether a project holds what a name in its needs stands for. | the protection itself | caller | `recorded` → `connectors`, `discrete_links`, `interface_revisions`, `project_parts`, `realizations` | `needs.ts` |
 | `hold_policy` | Writes the release policy where the workbench reads it. | the protection itself | caller | `put_part` → `project_parts`, `projects` | `rolesAndRights.ts` |
 | `holds` | Whether an account, by name and number, has a right. | the protection itself | owner | `rights` | `rolesAndRights.ts` |
 | `is_author` | Whether an account wrote any of what the next release would add. | the protection itself | caller | `authors` | `approvals.ts` |
@@ -281,7 +281,7 @@ Owner of all 78 functions, of all tables and views, and of both schemas: `icd_ow
 | `policy_record` | A release policy as it is kept, with the number of the rules. | the protection itself | caller | `shapes` | `policy.ts` |
 | `policy_refused` | What a governed project does not take in a release policy. | the protection itself | caller |   | `rolesAndRights.ts` |
 | `problems` | The same as faults(), for an account with a right in the project. | `icd_readers` | owner | `faults`, `may` | `schemaGuards.ts` |
-| `protect` | Sets up owners, row security, policies, triggers and rights, and keeps the sum over them. | the administrator | caller | `approve`, `checkers`, `commit`, `counting`, `decide`, `events`, `evidence`, `fitting_evidence`, `keep`, `may`, `meta`, `needed`, `problems`, `projects`, `record`, `record_check`, `refused`, `release`, `revoke_approval`, `saved`, `set_policy`, `set_right`, `shape`, `shapes`, `shut`, `standing`, `take`, `tally`, `to_check`, `verify`, `wrote` → each table, `interface_revisions`, `meta`, `project_parts`, `projects` | `postgresProtection.ts` |
+| `protect` | Sets up owners, row security, policies, triggers and rights, and keeps the sum over them. | the administrator | caller | `approve`, `checkers`, `commit`, `counting`, `decide`, `events`, `evidence`, `fitting_evidence`, `keep`, `may`, `meta`, `needed`, `problems`, `projects`, `record`, `record_check`, `refused`, `release`, `revoke_approval`, `saved`, `set_policy`, `set_right`, `shape`, `shapes`, `shut`, `standing`, `take`, `tally`, `to_check`, `verify`, `wrote` → `connectors`, `discrete_links`, each table, `interface_revisions`, `meta`, `project_parts`, `projects`, `realizations` | `postgresProtection.ts` |
 | `put_part` | Writes a part of a project that is closed to users. | the protection itself | caller | → `project_parts` | `commits.ts` |
 | `readable` | Whether a value can be kept and has a shape. | the protection itself | caller | `fits` | `readable.ts` |
 | `recheck_says` | Why the second check does not let a project be released. | the protection itself | caller | `blocking`, `checkers`, `checks`, `evidence`, `fitting_evidence`, `projects`, `rights` → `projects` | `evidence.ts` |
@@ -335,6 +335,7 @@ Owner of all 78 functions, of all tables and views, and of both schemas: `icd_ow
 | `keep` | Records are not changed or removed. | `keep()` | `icd_governed.events`, `icd_governed.evidence`, `icd_governed.refused`, `approval_records`, `baselines`, `history` |
 | `keep_all` | No table is emptied. | `keep()` | 28 tables |
 | `needs_named` | When a user changed the names of what a project needs. | `needed()` | `project_parts` |
+| `needs_shared_hardware` | When a user wrote hardware that several LRUs share, or that an LRU has it from there. | `needed('shared-hardware')` | `connectors`, `discrete_links`, `interface_revisions`, `realizations` |
 | `needs_sources` | When a user wrote how many sources an LRU needs. | `needed('sources')` | `project_parts` |
 | `needs_supplier_source` | When a user wrote the record of a sheet of a supplier. | `needed('supplier-source')` | `interface_revisions` |
 | `saved` | The row of the project itself. | `saved()` | `projects` |

@@ -7,7 +7,8 @@ import { list } from '../../../core/routing';
 import type { Project } from '../../../core/model/types';
 import { Panel } from '../ui';
 import { Approvals } from '../governed/Approvals';
-import { missingRoles } from '../../../core/governed';
+import { checkAside, missingRoles } from '../../../core/governed';
+import { SecondCheck } from '../governed/SecondCheck';
 import { useProject } from '../../model/store';
 import { localDay } from '../../../core/day';
 
@@ -18,11 +19,11 @@ export function ApprovalsStep({ base, saved }: { base: Project; saved: Project }
   // Without the block only the approvals that are asked for now are named in the release.
   const roles = strict ? rolesAsked(base, saved) : base.approvals;
   const lacking = useMemo(() => approvalsLacking(base, strict ? saved : base), [base, saved, strict]);
-  const blockers = useMemo(() => blockersOf(base, saved), [base, saved]);
   const { governed } = useProject().source;
+  const blockers = useMemo(() => blockersOf(base, saved, { recheck: checkAside(governed) }), [base, saved, !!governed?.check]);
   if (governed) {
     const missing = missingRoles(governed);
-    const stopping = [...blockers.filter((b) => b.kind !== 'approvals').map((b) => b.text[0].toUpperCase() + b.text.slice(1)), ...(missing.length ? [`These approvals are missing: ${list(missing)}.`] : [])];
+    const stopping = [...blockers.filter((b) => b.kind !== 'approvals').map((b) => b.text[0].toUpperCase() + b.text.slice(1)), ...(missing.length ? [`These approvals are missing: ${list(missing)}.`] : []), ...(governed.check?.says ? [governed.check.says] : [])];
     return (
       <div className="as-body">
         <div className="as-main">
@@ -30,6 +31,7 @@ export function ApprovalsStep({ base, saved }: { base: Project; saved: Project }
             {stopping.length ? <ul className="as-list error">{stopping.map((x) => <li key={x}>{x}</li>)}</ul> : <p className="ok">Nothing blocks it.</p>}
             <p className="secondary as-gap" style={{ fontSize: 13 }}>Errors, uncommitted changes, an empty design and a missing approval always block a release.</p>
           </Panel>
+          <SecondCheck g={governed} />
           <Approvals g={governed} />
         </div>
       </div>

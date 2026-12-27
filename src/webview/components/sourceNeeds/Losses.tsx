@@ -7,6 +7,8 @@ import type { SourceNeed } from '../../../core/model/types';
 import { badge, lruName, TONE } from '../../lib/sourceNeeds';
 import { useProject } from '../../model/store';
 import { Editing } from '../readOnly/Editing';
+import { applied } from '../../lib/openEdits';
+import { useUnapplied } from '../Unapplied';
 
 /** Why something is not known, every loss that is judged, and what two or more sources depend on. */
 export function Losses({ result, need, signal, onSettled }: { result: NeedResult; need: SourceNeed; signal: string; onSettled: (text: string) => void }) {
@@ -43,26 +45,34 @@ export function Losses({ result, need, signal, onSettled }: { result: NeedResult
   );
 }
 
+export const settleKey = (need: SourceNeed, source: string): string => `settle ${need.id} ${source}`;
+
 /** A person says that a source makes the value itself, with the reason. */
 function Settle({ need, source, onSettled }: { need: SourceNeed; source: string; onSettled: (text: string) => void }) {
   const { project, update } = useProject();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState('');
+  const key = settleKey(need, source);
+  useUnapplied(key, `Why ${source} makes the value itself`, open && reason.trim() !== '');
+  // What was typed goes with the form.
+  const close = () => { setOpen(false); setReason(''); setProblem(''); };
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const fields = { ...need, own: [...(need.own ?? []).filter((x) => lruName(project, x.device) !== source), { device: source, reason }] };
     const [wrong] = Object.values(sourceNeedProblems(project, fields));
     setProblem(wrong ?? '');
-    if (!wrong && update((p) => setSourceNeed(p, fields).project ?? p)) onSettled(`${source} makes the value itself, as you entered. Undo takes it back.`);
+    if (wrong) return;
+    applied(key);
+    if (update((p) => setSourceNeed(p, fields).project ?? p)) onSettled(`${source} makes the value itself, as you entered. Undo takes it back.`);
   };
   if (!open) return <Editing> <button type="button" className="btn" onClick={() => setOpen(true)}>{source} makes the value itself</button></Editing>;
   return (
-    <form className="row" noValidate onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } }}>
+    <form className="row" noValidate onSubmit={submit} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
       <Editing><label className="field src-reason"><span>Why {source} makes the value itself</span><input type="text" autoFocus value={reason} aria-invalid={!!problem} onChange={(e) => setReason(e.target.value)} /></label></Editing>
       {problem && <span className="error" role="alert">{problem}</span>}
       <Editing><button type="submit" className="btn">Enter the reason</button></Editing>
-      <button type="button" className="btn" onClick={() => setOpen(false)}>Cancel</button>
+      <button type="button" className="btn" onClick={close}>Cancel</button>
     </form>
   );
 }

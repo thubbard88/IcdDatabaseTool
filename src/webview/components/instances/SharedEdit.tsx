@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { sharedPreview, trialIds } from '../../../core/instances/sharedEdit';
 import { reachOf } from '../../../core/instances/preview';
 import type { Edited, InstanceDesign, NewId, Note } from '../../../core/instances/types';
@@ -76,13 +76,15 @@ export const changeAll = (d: InstanceDesign, revisionIds: string[]): string => {
  * What an edit of a shared revision would do, before it is applied: how much it reaches, each transmission with the
  * load of its bus, and the findings that come or go. Applying it is one edit, which one Undo takes back.
  */
-export function SharedEdit({ view, revisionId, edit, onApplied, onCancel }: {
+export function SharedEdit({ view, revisionId, edit, onApplied, onCancel, children }: {
   view: InstanceView;
   /** The revision that is edited, of a definition or an interface. */
   revisionId: string;
   edit: (d: InstanceDesign, newId: NewId) => Edited;
   onApplied: (done: Edited) => void;
   onCancel: () => void;
+  /** What the edit changes, where the caller knows it better. It stands first. */
+  children?: ReactNode;
 }) {
   const d = view.design;
   const tried = useMemo(() => edit(d, trialIds()), [d, edit]);
@@ -101,6 +103,7 @@ export function SharedEdit({ view, revisionId, edit, onApplied, onCancel }: {
     <section className="callout stack shared-edit" aria-label="Preview of the change" onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}>
       <h3 ref={head} tabIndex={-1}>Change {r?.name} {r?.label} ({r?.state})</h3>
       <Problems title="This cannot be done" problems={tried.problems} />
+      {can && children}
       {can && <AlsoExpected cases={expected} refuse={refuse} />}
       {can && <SharedReach before={d} after={tried.design} revisionIds={ids} notes={tried.notes} outcome={outcome} projects={{ from: view.project, to: next }} />}
       <Problems title="Nothing was changed" problems={failed} />

@@ -40,6 +40,17 @@ export const holdsPaths = (content: object): boolean => holds(content, PATHS);
 /** Whether any flight software variable is one of a discrete (#338). */
 export const holdsDiscretes = (content: object): boolean => holds(content, DISCRETES);
 
+/** The hardware of a description, and what an LRU has of it (#408). */
+const HARDWARE: ReadonlySet<string> = new Set(['hardware', 'use', 'sourceUse', 'receiverUse', 'fromWire', 'toWire']);
+/** What lies on the way to one, in a list of records, a record or a part of one. Nothing else is gone through, as there are many frames and pins. */
+const ON_THE_WAY = ['revisions', 'channels', 'source', 'receivers', 'discretes'];
+function saysHardware(v: unknown): boolean {
+  if (Array.isArray(v)) return v.some(saysHardware);
+  if (typeof v !== 'object' || v === null) return false;
+  for (const k of HARDWARE) if ((v as Obj)[k] !== undefined) return true;
+  return ON_THE_WAY.some((k) => saysHardware((v as Obj)[k]));
+}
+
 /** A field of its own in the revisions of descriptions or messages. */
 function ofRevisions(part: string, field: string): Newer {
   const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null;
@@ -63,6 +74,12 @@ export const NEEDS_FROM = 7;
 const NEEDS = {
   // It is no part of the design, so neither a commit nor the content of a release holds one.
   'release-policy': { parts: ['releasePolicy'], inPart: () => true, what: 'a release policy', harm: 'would not know it and release against it' },
+  'shared-hardware': {
+    parts: ['interfaces', 'realizations', 'discreteLinks', 'connectors'], inPart: saysHardware,
+    // A contact of a connector can be called anything.
+    inChange: (c) => (c.path[0] === 'connectors' ? c.path[2] === 'use' : c.path.slice(2).some((k) => HARDWARE.has(k))) || [c.before, c.after].some(saysHardware),
+    what: 'hardware that a description says for several LRUs', harm: 'would not find its values where they were, and lose them with the next save',
+  },
   // Everywhere a description is: in the design, in what is committed, in a release, and in a commit as a whole or as one field.
   'supplier-source': { ...ofRevisions('interfaces', 'supplierSheets'), what: 'which row of a supplier’s workbook each value is from', harm: 'would drop that at their next save' },
   // In the design, so in what is committed and released too. A commit can take the last one out, and still names it.

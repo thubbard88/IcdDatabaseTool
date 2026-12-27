@@ -1,4 +1,5 @@
 import { allRevisions, revisionSum } from './edit';
+import { hardwareFindings } from './hardwareChecks';
 import { list } from '../routing';
 import { arrivesAt, permits, sentOn, wrongPortText } from './inputPorts';
 import { differsText, isMismatch, unknownSsmOnly } from '../expected/compare';
@@ -123,6 +124,8 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
       if (sources.length > 1) say('Error', 'input', device.id, `${device.id}/${i.id}/several`, `${name} has ${sources.length} sources for ${i.name}, which takes one.`, at);
     }
   }
+
+  for (const x of hardwareFindings(d)) say(x.level, x.rule, x.item, x.about, x.text, { devices: [x.device], ...(x.realization ? { realization: x.realization } : {}) });
 
   const look = lookupOf(d);
   // One cause is one finding, however many read the message.

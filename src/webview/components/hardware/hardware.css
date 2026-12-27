@@ -1,0 +1,35 @@
+/* Hardware data of a description, and sharing it. */
+.hw-part { border-top: 1px solid var(--line); padding: 10px 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hw-part > summary, .hw-more > summary { cursor: pointer; overflow-wrap: anywhere; }
+.hw-part > summary:focus-visible, .hw-more > summary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.hw-body { display: flex; flex-direction: column; gap: 12px; padding: 10px 0 0 14px; min-width: 0; }
+.hw-kind, .hw-body h5, .hw-form h4, .hw-form h5, .hw-group h4, .hw-group h5 { margin: 0; }
+.hw-body h5, .hw-form h5, .hw-group h5 { font-size: 13px; font-weight: 600; }
+.hw-form { border: 1px solid var(--accent); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.hw-form h3, .hw-form h4 { font-size: 14px; font-weight: 600; margin: 0; }
+.hw-form h3:focus { outline: none; }
+.hw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); gap: 12px 16px; align-items: start; }
+.hw-grid input, .hw-grid select, .hw-pins input, .hw-pins select { width: 100%; min-width: 0; }
+.hw-pins { max-height: 420px; overflow: auto; }
+.hw-pins .t { min-width: 560px; }
+.hw-set { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.hw-set > legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; }
+.hw-group { border: 1px solid var(--line-strong); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.hw-row { border-top: 1px solid var(--line); padding-top: 10px; }
+.hw-choice { display: flex; align-items: flex-start; gap: 8px; min-height: 28px; font-size: 13px; overflow-wrap: anywhere; }
+.hw-choice input { flex: none; margin-top: 3px; }
+.hw-lru { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 13px; }
+.hw-lru > strong { flex: 0 1 180px; overflow-wrap: anywhere; font-weight: 600; }
+.hw-lru input[type='text'] { flex: 1 1 200px; min-width: 0; }
+.hw-form .as-bar { background: var(--panel); }
+/* What the description of an LRU says of its hardware, and what is set for one LRU (issue 408). */
+.hw-from { display: block; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.hw-from.warn { color: var(--warn); }
+.hw-back { padding: 0; border: 0; background: none; color: var(--accent); font-size: 12px; text-align: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.hw-whom { margin: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.hw-whom > legend { padding: 0 4px; font-size: 12px; color: var(--muted); }
+.hw-whom > label:not(.field) { display: flex; align-items: flex-start; gap: 6px; overflow-wrap: anywhere; }
+.hw-whom .muted { margin-left: 20px; overflow-wrap: anywhere; }
+.hw-head { display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; font-size: 13px; }
+.hw-head p { margin: 0; overflow-wrap: anywhere; }
+.hw-left { max-height: 200px; overflow: auto; overflow-wrap: anywhere; }

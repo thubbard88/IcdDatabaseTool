@@ -5,6 +5,8 @@ import type { LossKind, SourceNeed } from '../../../core/model/types';
 import { KIND_WORDS } from '../../lib/sourceNeeds';
 import { useProject } from '../../model/store';
 import { Editing } from '../readOnly/Editing';
+import { applied } from '../../lib/openEdits';
+import { useUnapplied } from '../Unapplied';
 
 /** What the form is for: a need that is there, or a new one, where one of the two ends is still to be chosen. */
 export interface Asked {
@@ -16,6 +18,9 @@ export interface Asked {
   /** Named in the heading of the form. */
   what: string;
 }
+
+/** Which form it is, for what closes it on the page it stands on. */
+export const needKey = (asked: Asked): string => `need ${asked.need?.id ?? 'new'} ${asked.what}`;
 
 const number = (text: string) => (text.trim() ? Number(text) : NaN);
 
@@ -31,6 +36,10 @@ export function NeedForm({ asked, onDone, onCancel }: { asked: Asked; onDone: (e
   const [problems, setProblems] = useState<NeedProblems>({});
   const form = useRef<HTMLFormElement>(null);
   const id = useId();
+  const key = needKey(asked);
+  const typed = JSON.stringify([chosen, nominal, minimum, apart, losses]);
+  const [first] = useState(typed);
+  useUnapplied(key, `Need for sources: ${asked.what}`, typed !== first);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -46,6 +55,7 @@ export function NeedForm({ asked, onDone, onCancel }: { asked: Asked; onDone: (e
       return;
     }
     const next = setSourceNeed(project, fields).project!;
+    applied(key);
     if (next === project) return onDone(false);
     if (update((p) => setSourceNeed(p, fields).project ?? p)) onDone(true);
   };
@@ -80,7 +90,7 @@ export function NeedForm({ asked, onDone, onCancel }: { asked: Asked; onDone: (e
           {number_('minimum', 'Sources left after any one loss', minimum, setMinimum)}
         </div>
         <label><input type="checkbox" checked={apart} onChange={(e) => setApart(e.target.checked)} /> <span>While nothing is lost, each source needs a bus of its own</span></label>
-        <fieldset className="row">
+        <fieldset className="row src-losses">
           <legend>Losses to look at</legend>
           {LOSS_KINDS.map((k) => (
             <label key={k}><input type="checkbox" checked={losses.includes(k)} onChange={(e) => setLosses(LOSS_KINDS.filter((x) => (x === k ? e.target.checked : losses.includes(x))))} /> Loss of {KIND_WORDS[k]}</label>

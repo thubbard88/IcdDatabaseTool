@@ -8,20 +8,33 @@ import { POLICY_FROM, POLICY_NEED } from './policy';
  */
 
 /** From which form of the protection on the server takes a name. The compiler asks for each name that the workbench knows. */
-export const NEEDS_TAKEN: Record<Need, number> = { [POLICY_NEED]: 4, sources: 4, 'supplier-source': 4 };
+export const NEEDS_TAKEN: Record<Need, number> = { [POLICY_NEED]: 4, sources: 4, 'supplier-source': 4, 'shared-hardware': 4 };
 
 interface Held {
-  /** The table a user writes it to, and what is so of its row `x`. */
-  table: string; row: (x: string) => string;
+  /** The tables a user writes it to, and what is so of a row `x` of each. */
+  places: { table: string; row: (x: string) => string }[];
   /** Where it is in a design as a whole, and in the list of changes of a commit, as paths of jsonpath. */
   design: string; changes: string;
 }
+/** What says that something is of a description (#408). */
+const USES = ['hardware', 'use', 'sourceUse', 'receiverUse', 'fromWire', 'toWire'];
 /** What the names stand for, the same as `NEEDS` of storage/newerForms.ts has it. A release policy is not here, as only the server writes one. */
 const HELD: Record<Exclude<Need, typeof POLICY_NEED>, Held> = {
-  sources: { table: 'project_parts', row: (x) => `${x}.name = 'sourceNeeds'`, design: '$.sourceNeeds', changes: '$[*] ? (@.path[0] == "sourceNeeds")' },
+  sources: { places: [{ table: 'project_parts', row: (x) => `${x}.name = 'sourceNeeds'` }], design: '$.sourceNeeds', changes: '$[*] ? (@.path[0] == "sourceNeeds")' },
   'supplier-source': {
-    table: 'interface_revisions', row: (x) => `${x}.data -> 'revision' -> 'supplierSheets' is not null`, design: '$.interfaces[*].revisions[*].supplierSheets',
+    places: [{ table: 'interface_revisions', row: (x) => `${x}.data -> 'revision' -> 'supplierSheets' is not null` }], design: '$.interfaces[*].revisions[*].supplierSheets',
     changes: '$[*] ? (@.path[0] == "interfaces" && (@.path[4] == "supplierSheets" || exists (@.before.**.supplierSheets) || exists (@.after.**.supplierSheets)))',
+  },
+  // The hardware of a description, and each record of an LRU that has its values from there.
+  'shared-hardware': {
+    places: [
+      { table: 'interface_revisions', row: (x) => `${x}.data -> 'revision' -> 'hardware' is not null` },
+      { table: 'connectors', row: (x) => `${x}.data -> 'use' is not null` },
+      { table: 'discrete_links', row: (x) => `jsonb_path_exists(${x}.data::jsonb, '$ ? (exists (@.sourceUse) || exists (@.receiverUse) || exists (@.discretes[*].fromWire) || exists (@.discretes[*].toWire))')` },
+      { table: 'realizations', row: (x) => `jsonb_path_exists(${x}.data::jsonb, '$.channels[*] ? (exists (@.source.use) || exists (@.receivers[*].use))')` },
+    ],
+    design: `$ ? (${['interfaces[*].revisions[*].hardware', 'connectors[*].use', 'discreteLinks[*].sourceUse', 'discreteLinks[*].receiverUse', 'discreteLinks[*].discretes[*].fromWire', 'discreteLinks[*].discretes[*].toWire', 'realizations[*].channels[*].source.use', 'realizations[*].channels[*].receivers[*].use'].map((x) => `exists (@.${x})`).join(' || ')})`,
+    changes: `$[*] ? (@.path[0] == "connectors" && (@.path[2] == "use" || exists (@.before.use) || exists (@.after.use) || exists (@.before[*].use) || exists (@.after[*].use)) || (@.path[0] == "interfaces" || @.path[0] == "discreteLinks" || @.path[0] == "realizations") && (${USES.map((k) => `exists (@.path[2 to last] ? (@ == "${k}"))`).join(' || ')} || ${USES.flatMap((k) => [`exists (@.before.**.${k})`, `exists (@.after.**.${k})`]).join(' || ')}))`,
   },
 };
 const ALL = Object.entries(HELD);
@@ -46,7 +59,7 @@ $$;
 create function icd_governed.has_need(p bigint, need text) returns boolean language sql stable set search_path = pg_catalog, pg_temp as $$
   select case need
     when '${POLICY_NEED}' then exists (select from icd_workbench.project_parts x where x.project_id = p and x.name = 'releasePolicy')
-${ALL.map(([name, { table, row }]) => `    when '${name}' then exists (select from icd_workbench.${table} x where x.project_id = p and ${row('x')}) or icd_governed.recorded(p, need)`).join('\n')}
+${ALL.map(([name, { places }]) => `    when '${name}' then ${places.map(({ table, row }) => `exists (select from icd_workbench.${table} x where x.project_id = p and ${row('x')})`).join('\n      or ')} or icd_governed.recorded(p, need)`).join('\n')}
   end
 $$;
 
@@ -93,6 +106,6 @@ export const COMMIT_ASKS = `      when exists (select from unnest(icd_governed.a
 /** A step of protect(). Such a trigger cannot be replaced, only made again. */
 export const NEEDS_LAST = [
   { name: 'needs_named', table: 'project_parts', when: `new.name = 'needs'`, says: '' },
-  ...ALL.map(([name, { table, row }]) => ({ name: `needs_${name.replaceAll('-', '_')}`, table, when: row('new'), says: `'${name}'` })),
+  ...ALL.flatMap(([name, { places }]) => places.map(({ table, row }) => ({ name: `needs_${name.replaceAll('-', '_')}`, table, when: row('new'), says: `'${name}'` }))),
 ].map(({ name, table, when, says }) => `  drop trigger if exists ${name} on icd_workbench.${table};
   create constraint trigger ${name} after insert or update on icd_workbench.${table} deferrable initially deferred for each row when (current_user <> 'icd_owner' and ${when}) execute function icd_governed.needed(${says});\n`).join('');

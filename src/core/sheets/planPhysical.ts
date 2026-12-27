@@ -3,8 +3,9 @@ import type { AnalogChannel, AnalogEnd, Bus, CodeField, Connector, Discrete, Dis
 import { makeTag, SIGNAL_COLORS, snake } from '../autoAssign';
 import { contactIds, EMPTY_PIN } from '../connectorFace';
 import { connectorLibrary, findType } from '../connectorTypes';
-import { editEncoding, editTransmission, setConnectors, setDiscreteLinks, transmit } from '../designEdits';
+import { editEncoding, editTransmission, setConnectors, setDiscreteLinks, importedRecord, transmit } from '../designEdits';
 import { same } from '../diff';
+import type { WholeDesign } from '../instances/hardware';
 import { codeEntries, frameAddress, realizationTitle } from '../frames';
 import { overlaps, position } from '../layout';
 import { busByName, messageById, signalById } from '../lookup';
@@ -23,6 +24,32 @@ import { at, isSpan, put } from './rows';
 /** What the rows about frames, wires and connectors do. Each function reads one sheet, or those that are about one record. */
 
 type Hit = { is: string } | { problem: string };
+
+/** The notes of cells whose value a description says, which an import does not write into one LRU. */
+const SHARED = 'Values that a description says';
+/**
+ * A row that gives a record other values, held against what the descriptions say of the LRUs (issue 408). `into` puts what
+ * the row is about into the record, and `out` reads it back. A cell whose value cannot be taken is left out and told, and
+ * the other cells of the row are taken. A row that is new, or of which no cell can be told apart, is refused as a whole.
+ */
+function taken<R extends Connector | DiscreteLink | AnalogChannel, X extends object>(
+  pl: Planner, r: Rec, collection: keyof WholeDesign, record: R | undefined, row: X | undefined, next: X, into: (record: R, x: X) => R, out: (record: R) => X,
+): { record: R; row: X } | { problem: string } {
+  const all = importedRecord(pl.q, collection, record, into(record as R, next));
+  if ('is' in all) return { record: all.is, row: out(all.is) };
+  if (!row || !record) return all;
+  let now = record;
+  let told = false;
+  for (const c of sheetOf(r.sheet).columns) {
+    if (c.path === undefined || same(at(row, c.path), at(next, c.path))) continue;
+    const one = importedRecord(pl.q, collection, now, into(now, put(out(now), c.path, at(next, c.path))));
+    if ('is' in one) { now = one.is; continue; }
+    told = true;
+    r.details = r.details.filter((d) => !d.text.startsWith(`${c.heading}: `));
+    pl.refuse(r, c, SHARED, one.problem);
+  }
+  return told ? { record: now, row: out(now) } : all;
+}
 const keyed = (...xs: (string | number | undefined)[]) => (xs.every((x) => x === undefined) ? undefined : xs.map((x) => (typeof x === 'string' ? plainName(x) : x ?? '')).join('|'));
 
 /** The transmission a row is about: by its ID, or by the message and the bus where these leave only one. */
@@ -404,8 +431,10 @@ export function connectors(pl: Planner) {
     const key = `${d.is}|${ref}`;
     const was = all.get(key);
     const f = pl.fill(r, was, was ?? ({ dev: d.is, ref, type: '', pins: {} } as unknown as Connector), (c) => c.key !== 'ref');
-    if (!pl.close(r, was, f, `${d.is} ${ref}`)) continue;
-    all.set(key, f.next);
+    const got = taken(pl, r, 'connectors', was, was, f.next, (_, x) => x, (x) => x);
+    if ('problem' in got) { pl.out(r, `${d.is} ${ref}`, got.problem); seen.add(key); continue; }
+    if (!pl.close(r, was, was ? { ...f, changed: !same(was, got.row) } : f, `${d.is} ${ref}`)) continue;
+    all.set(key, got.record);
     seen.add(key);
   }
   for (const r of pl.recs('pins', (x) => keyed(pl.text(x, 'lru'), pl.text(x, 'connector'), pl.text(x, 'contact')))) {
@@ -419,9 +448,12 @@ export function connectors(pl: Planner) {
     if (!Object.hasOwn(c.pins, contact) && !(type && contactIds(type).includes(contact))) { pl.out(r, shown, `${type?.label ?? c.type} has no contact ${contact}.`); continue; }
     const was = Object.hasOwn(c.pins, contact) ? c.pins[contact] : undefined;
     const f = pl.fill(r, was && { ...was }, { ...(was ?? EMPTY_PIN) });
-    if (!pl.close(r, was, f, `${d.is} ${c.ref} contact ${contact}`)) continue;
-    const pin = [0, 1, 2, 3, 4].map((i) => (f.next as unknown as Record<string, string>)[i] ?? '') as PinDef;
-    if (pin.some(Boolean)) all.set(key, { ...c, pins: { ...c.pins, [contact]: pin } });
+    const pinOf = (x: object) => [0, 1, 2, 3, 4].map((i) => (x as Record<string, string>)[i] ?? '') as PinDef;
+    const got = taken<Connector, object>(pl, r, 'connectors', c, was && { ...was }, f.next, (x, pin) => ({ ...x, pins: { ...x.pins, [contact]: pinOf(pin) } }), (x) => ({ ...x.pins[contact] }));
+    if ('problem' in got) { pl.out(r, `${d.is} ${c.ref} contact ${contact}`, got.problem); continue; }
+    const pin = pinOf(got.row);
+    if (!pl.close(r, was, was ? { ...f, changed: !same(pinOf(was), pin) } : f, `${d.is} ${c.ref} contact ${contact}`)) continue;
+    if (pin.some(Boolean)) all.set(key, got.record);
   }
   pl.q = setConnectors(pl.q, [...all.values()]);
   pl.stays('connectors', [...had].filter((k) => !seen.has(k)).map((k) => k.replace('|', ' ')));
@@ -453,8 +485,11 @@ export function discretes(pl: Planner) {
     if (name !== undefined) r.cells = new Map(r.cells).set('name', { value: bracketed(name), text: name });
     const f = pl.fill(r, was, was ?? ({ id, name: '', type: '', pins: '', trueLabel: '', falseLabel: '' } as unknown as Discrete));
     for (const k of ['type', 'pins', 'trueLabel', 'falseLabel'] as const) f.next[k] ??= '';
-    if (!pl.close(r, was, f, f.next.name, id)) continue;
-    links.set(bus, { ...link, discretes: was ? link.discretes.map((d) => (d === was ? f.next : d)) : [...link.discretes, f.next] });
+    const put = (l: DiscreteLink, x: Discrete) => ({ ...l, discretes: was ? l.discretes.map((d) => (d.id === id ? x : d)) : [...l.discretes, x] });
+    const got = f.missing.length ? { record: link, row: f.next } : taken(pl, r, 'discreteLinks', link, was, f.next, put, (l) => l.discretes.find((d) => d.id === id)!);
+    if ('problem' in got) { pl.out(r, f.next.name, got.problem, id); seen.add(id); continue; }
+    if (!pl.close(r, was, was ? { ...f, changed: !same(was, got.row) } : f, got.row.name, id)) continue;
+    links.set(bus, got.record);
     seen.add(id);
   }
   for (const r of pl.recs('discreteSettings', (x) => keyed(pl.text(x, 'bus'), pl.text(x, 'end'), pl.text(x, 'setting')))) {
@@ -465,9 +500,15 @@ export function discretes(pl: Planner) {
     if (!link || !end || !setting) { pl.out(r, shown, !link ? `${b.is} has no discretes.` : `${end ? 'Setting' : 'End'} is missing.`); continue; }
     const was = link[end].find(([l]) => l.toLowerCase() === setting.toLowerCase());
     const f = pl.fill(r, was && { value: was[1] }, { value: was?.[1] ?? '' });
-    if (!pl.close(r, was, f, shown)) continue;
-    const pair: [string, string] = [was?.[0] ?? setting, f.next.value ?? ''];
-    links.set(b.is, { ...link, [end]: was ? link[end].map((x) => (x === was ? pair : x)) : [...link[end], pair] });
+    const label = was?.[0] ?? setting;
+    const set = (l: DiscreteLink, x: { value?: string }) => {
+      const pair: [string, string] = [label, x.value ?? ''];
+      return { ...l, [end]: was ? l[end].map((y) => (y[0] === label ? pair : y)) : [...l[end], pair] };
+    };
+    const got = taken<DiscreteLink, { value?: string }>(pl, r, 'discreteLinks', link, was && { value: was[1] }, f.next, set, (l) => ({ value: l[end].find((y) => y[0] === label)?.[1] ?? '' }));
+    if ('problem' in got) { pl.out(r, shown, got.problem); continue; }
+    if (!pl.close(r, was, was ? { ...f, changed: got.row.value !== was[1] } : f, shown)) continue;
+    links.set(b.is, got.record);
   }
   pl.q = setDiscreteLinks(pl.q, [...links.values()]);
   pl.stays('discretes', pl.base.discreteLinks.flatMap((l) => l.discretes).filter((d) => !seen.has(d.id)).map((d) => d.name));
@@ -505,8 +546,10 @@ export function analog(pl: Planner) {
     const f = pl.fill(r, twin?.c, twin?.c ?? ({ id, signalId: sid, receivers: [] } as unknown as AnalogChannel));
     const name = `${signalById(pl.q, sid)?.name ?? sid} on ${real.bus}`;
     if (gap(r, name, f.missing, id)) continue;
-    now.set(id, { r: t.is, c: f.next, was: twin?.was });
-    say(id, r, name, twin, f);
+    const got = twin ? taken(pl, r, 'realizations', twin.c, twin.c, f.next, (_, x) => x, (x) => x) : { record: f.next, row: f.next };
+    if ('problem' in got) { pl.out(r, name, got.problem, id); continue; }
+    now.set(id, { r: t.is, c: got.record, was: twin?.was });
+    say(id, r, name, twin, twin ? { changed: !same(twin.c, got.row) } : f);
   }
 
   /** The channel a row is about, by the ID it has in the file. One of this file is not in the project yet. */
@@ -540,8 +583,10 @@ export function analog(pl: Planner) {
     if (e.end === 'source' && it.c.source && !was) { pl.out(r, name, `The source of ${id} is ${it.c.source.device}. An import does not change that.`, id); continue; }
     const f = pl.fill(r, was, was ?? ({ device: e.lru } as AnalogEnd));
     if (gap(r, name, f.missing, id)) continue;
-    now.set(id, { ...it, c: withEnd(it.c, was, e.end, f.next) });
-    say(id, r, name, was, f);
+    const got = was ? taken<AnalogChannel, AnalogEnd>(pl, r, 'realizations', it.c, was, f.next, (c, x) => withEnd(c, theEnd(c, e), e.end, x), (c) => theEnd(c, e)!) : { record: withEnd(it.c, was, e.end, f.next), row: f.next };
+    if ('problem' in got) { pl.out(r, name, got.problem, id); continue; }
+    now.set(id, { ...it, c: got.record });
+    say(id, r, name, was, was ? { changed: !same(was, got.row) } : f);
   }
   for (const r of pl.recs('figures', (x) => keyed(pl.text(x, 'channel'), pl.text(x, 'end'), pl.text(x, 'lru'), pl.text(x, 'figure')))) {
     const id = channelOf(r);
@@ -558,10 +603,17 @@ export function analog(pl: Planner) {
     const was = old && (span ? { ...old, value: old.worst } : old);
     const f = pl.fill(r, was, was ?? {});
     if (gap(r, name, f.missing, id)) continue;
-    const { worst: _worst, value, nominal, ...rest } = f.next as Record<string, unknown>;
-    const next = put(holder, figure, span ? { ...(nominal === undefined ? {} : { nominal }), worst: value, ...rest } : { value, ...rest });
-    now.set(id, { ...it, c: e.end === 'cable' ? { ...it.c, cable: next } : withEnd(it.c, holder as AnalogEnd, e.end, next as AnalogEnd) });
-    say(id, r, name, old, f);
+    const holderIn = (c: AnalogChannel) => (e.end === 'cable' ? c.cable ?? {} : theEnd(c, e)!);
+    const asRow = (x: Record<string, unknown> | undefined) => (x && (span ? { ...x, value: x.worst } : x)) ?? {};
+    const set = (c: AnalogChannel, row: object) => {
+      const { worst: _worst, value, nominal, ...rest } = row as Record<string, unknown>;
+      const next = put(holderIn(c), figure, span ? { ...(nominal === undefined ? {} : { nominal }), worst: value, ...rest } : { value, ...rest });
+      return e.end === 'cable' ? { ...c, cable: next } : withEnd(c, theEnd(c, e), e.end, next as AnalogEnd);
+    };
+    const got = taken<AnalogChannel, object>(pl, r, 'realizations', it.c, was, f.next, set, (c) => asRow(at(holderIn(c), figure) as Record<string, unknown> | undefined));
+    if ('problem' in got) { pl.out(r, name, got.problem, id); continue; }
+    now.set(id, { ...it, c: got.record });
+    say(id, r, name, old, was ? { changed: !same(was, got.row) } : f);
   }
 
   for (const [id, rows] of told) {

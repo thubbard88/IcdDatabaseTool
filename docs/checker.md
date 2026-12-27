@@ -33,9 +33,9 @@ select icd_governed.name_checker('icd_check', true, 'Second check of releases');
 
 A checker can do nothing else. An account that belongs to `icd_members`, or has another right in a governed project, is refused.
 
-**4. Give it the right to check.** The project manager does this in each project. No other account than a named checker can get this right.
+**4. Give it the right to check.** The project manager does this in each project: **Baselines**, **Rules for approvals**, **Give a right**, and the right **Check**. No other account than a named checker can get this right.
 
-**5. Ask for the check in the release policy.** The project manager enters the version and the SHA-256 from step 1. This ends all approvals that were given, as each change of the policy does. Do it right after a release.
+**5. Ask for the check in the release policy.** The project manager presses **Change the release policy** on **Baselines** (**Choose a release policy** where there is none), ticks **Ask for a second check**, and enters the version and the SHA-256 from step 1. This ends all approvals that were given, as each change of the policy does. Do it right after a release.
 
 **6. Try it by hand:**
 
@@ -145,7 +145,9 @@ A project that was checked, and where nothing changed since, is not worked throu
 | The check needs more memory than Node gives it | The same. `NODE_OPTIONS=--max-old-space-size=8192` gives it more |
 | The certificate could not be verified | Name the root certificate with `--ca` |
 
-**When it does not run, nobody can release.** The workbench then shows when the checker was last there. There is no button for emergencies. The project manager can take the check out of the release policy, which is recorded with a reason, and the release then says that it was not checked again.
+**In the workbench**, the panel **Second check** on **Baselines** says how the check stands and who goes on, and **Show the report** shows what the checker found.
+
+**When it does not run, nobody can release.** The panel then shows when the checker was last there. There is no button for emergencies. The project manager can take the check out of the release policy, which is recorded with a reason, and the release then says that it was not checked again.
 
 ## A new version
 
