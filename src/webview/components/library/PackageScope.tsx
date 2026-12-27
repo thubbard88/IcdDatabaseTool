@@ -15,7 +15,7 @@ export function PackageScope({ pack }: { pack: LibraryPackage }) {
     ['signal', 'signals', c.signals.map((s) => s.id)],
     ['LRU type', 'LRU types', c.deviceTypes.map((t) => t.id)],
     ['bus type', 'bus types', c.busTypes.map((t) => t.name)],
-    ['earlier revision of the interface', 'earlier revisions of the interface', revisions.map((r) => r.id)],
+    ['earlier revision of the description', 'earlier revisions of the description', revisions.map((r) => r.id)],
   ];
   const known = new Set(groups.flatMap(([, , ids]) => ids));
   groups.push(['record that is not in the file', 'records that are not in the file', pack.dependencies.map((x) => x.id).filter((id) => !known.has(id))]);

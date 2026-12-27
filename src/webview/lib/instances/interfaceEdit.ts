@@ -29,7 +29,7 @@ export function withDefinition(d: InstanceDesign, o: InterfaceOutput, definition
 export function interfaceDraftProblems(d: InstanceDesign, x: InterfaceContent): string[] {
   const names = x.inputs.map((i) => i.name.trim().toLowerCase());
   return [
-    ...(x.name.trim() ? [] : ['Give the interface a name.']),
+    ...(x.name.trim() ? [] : ['Give the description a name.']),
     ...(x.typeIds.length ? [] : ['Choose the hardware it runs on.']),
     ...x.outputs.flatMap((o, i) => (!o.definition ? [`Choose the message of output ${i + 1}.`]
       : definitionRevision(d, o.definition)?.encodings.length && !o.encodings.length ? [`Choose an encoding for output ${i + 1}.`] : [])),

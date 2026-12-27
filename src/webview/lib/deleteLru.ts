@@ -52,7 +52,7 @@ export function reviewDelete(p: Project, d: InstanceDesign, id: string): DeleteR
   const pinned = interfaceRevision(d, device.interfaceRevision);
   const kept = new Set(after.definitions.map((x) => x.id));
   const goes = [
-    ...(pinned ? [`Its use of the interface ${pinned.name} ${pinned.label}`] : []),
+    ...(pinned ? [`Its use of the description ${pinned.name} ${pinned.label}`] : []),
     ...(device.redundancy ? [`Its place in the group ${device.redundancy.group}, channel ${device.redundancy.channel}`] : []),
     ...(wired.length ? [`Its wiring: ${list(wired.map((x) => `${x.name} to ${busName(x.bus)}`))}`] : []),
     ...own.map((m) => { const on = d.realizations.filter((r) => r.messageId === m.id); return `The message ${label(m.id)}${on.length ? `, sent on ${list(on.map((r) => `${busName(r.bus)} (${r.id})`))}` : ', sent on no bus'}`; }),
@@ -83,7 +83,7 @@ export function reviewDelete(p: Project, d: InstanceDesign, id: string): DeleteR
   if (pinned) {
     const owner = d.interfaces.find((x) => x.revisions.includes(pinned))!;
     const users = after.devices.filter((x) => owner.revisions.some((r) => r.id === x.interfaceRevision)).map((x) => x.name ?? x.id);
-    stays.push({ text: `The interface ${pinned.name} ${others(users)}.`, screen: 'descriptions', target: { interface: owner.id } });
+    stays.push({ text: `The description ${pinned.name} ${others(users)}.`, screen: 'descriptions', target: { interface: owner.id } });
   }
   for (const x of after.definitions.filter((y) => own.some((m) => y.revisions.some((r) => r.id === m.definition)))) {
     const users = after.messages.filter((m) => x.revisions.some((r) => r.id === m.definition)).map((m) => (m.publisher ? deviceName(after, m.publisher) : m.id));

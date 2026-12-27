@@ -8,7 +8,7 @@ import { confirmInstall, installStates, newInstall, rebaseInstall, reviewInstall
 export const INSTALL_LRU = 'install:lru';
 
 export const installGuide = createGuide<InstallDraft, StepId, InstallStart>({
-  key: 'install-lru', at: { screen: 'devices', param: INSTALL_LRU }, noun: 'installation', doing: 'Installing from an interface', steps: STEPS,
+  key: 'install-lru', at: { screen: 'devices', param: INSTALL_LRU }, noun: 'installation', doing: 'Installing from a description', steps: STEPS,
   start: newInstall, idOf: (d) => d.lrus.map((l) => l.id).join(', '), nameOf: (_base, d) => d.lrus.map((l) => l.name.trim()).filter(Boolean).join(', ') || undefined,
   isIn: (live, d) => d.lrus.some((l) => live.devices.some((x) => x.uid === l.id)),
   confirm: confirmInstall, rebase: rebaseInstall,

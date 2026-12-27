@@ -28,9 +28,9 @@ const interfaceOfLru = (p: Project, d: Device | undefined) =>
 /** The other LRUs of the interface of this one, or why there is none to copy from. */
 export function likeLrus(p: Project, device: string): { lrus: string[]; why?: string } {
   const own = interfaceOfLru(p, deviceById(p, device));
-  if (!own) return { lrus: [], why: `${device} has no interface, so nothing says which of the values of another LRU are like its own.` };
+  if (!own) return { lrus: [], why: `${device} has no description, so nothing says which of the values of another LRU are like its own.` };
   const lrus = p.devices.filter((d) => d.id !== device && interfaceOfLru(p, d) === own).map((d) => d.id);
-  return lrus.length ? { lrus } : { lrus, why: `No other LRU has the interface of ${device}.` };
+  return lrus.length ? { lrus } : { lrus, why: `No other LRU has the description of ${device}.` };
 }
 
 /** The outputs or inputs of the interface by which the value is sent or received, by ID. */
@@ -112,13 +112,13 @@ export function copyPlan(p: Project, c: Column, { device, like, find, replace, o
     const many = inDesign(c) ? 0 : bindingsAt(p, c.target, from.on).length;
     if (many > 1) { leave(`Several fit: ${like} has ${many} bindings here, as after a Git merge. Remove all but one.`); continue; }
     const places = placesInInterface(p, from.row);
-    if (!places.length) { leave(`At ${like} it is not part of the interface, so nothing says what is like it.`); continue; }
+    if (!places.length) { leave(`At ${like} it is not part of the description, so nothing says what is like it.`); continue; }
     const same = mine.filter((x) => x.row.role === from.row.role && x.row.signal.id === from.row.signal.id);
     const placed = same.filter((x) => placesInInterface(p, x.row).some((y) => places.includes(y)));
     const fit = placed.filter((x) => alikePaths(p, there!, from.on, here!, x.on));
     if (!fit.length) {
       leave(!same.length ? `${device} does not ${verb(from.row)} it.`
-        : !placed.length ? (from.row.role === 'Sends' ? `${device} sends it by another output of the interface.` : `${device} does not receive it for the need ${list(places.map((x) => inputName(p, like, x)))}.`)
+        : !placed.length ? (from.row.role === 'Sends' ? `${device} sends it by another output of the description.` : `${device} does not receive it for the need ${list(places.map((x) => inputName(p, like, x)))}.`)
           : `${device} has no path like this one: none in the same frame with a port of the same kind.`);
     } else if (fit.length > 1) {
       const froms = new Set(fit.map((x) => x.row.from ?? 'itself'));

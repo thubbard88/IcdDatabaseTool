@@ -42,7 +42,7 @@ export interface OpenSpeed { key: string; /** The sheet they are on. */ place: s
 export const SPEED = 'speed/';
 export const KEPT = 'Cells that an import does not change';
 const NOUN: Record<Ref, string> = { subsystem: 'subsystem', signal: 'signal', message: 'message', type: 'LRU type', bus: 'bus', lru: 'LRU', transmission: 'transmission', frame: 'frame', channel: 'analog channel',
-  definition: 'message definition', revision: 'revision of a message definition', encoding: 'encoding', sharedFrame: 'frame of a message definition', interface: 'interface', interfaceRevision: 'revision of an interface', output: 'interface output', input: 'need of an interface',
+  definition: 'message definition', revision: 'revision of a message definition', encoding: 'encoding', sharedFrame: 'frame of a message definition', interface: 'description', interfaceRevision: 'revision of a description', output: 'description output', input: 'need of a description',
 };
 const KIND: Partial<Record<Ref, NumberedKind>> = { signal: 'signals', message: 'messages', type: 'deviceTypes', bus: 'buses', lru: 'devices', transmission: 'realizations', definition: 'definitions', interface: 'interfaces' };
 const FORM: Partial<Record<Ref, RegExp>> = { signal: /^ICD-SIG-\d{1,9}$/, message: /^ICD-MSG-\d{1,9}$/, type: /^ICD-LRU-\d{1,9}$/, bus: /^ICD-BUS-\d{1,9}$/, lru: /^ICD-DEV-\d{1,9}$/, transmission: /^ICD-PHY-\d{1,9}$/, definition: /^ICD-DEF-\d{1,9}$/, interface: /^ICD-IFC-\d{1,9}$/ };

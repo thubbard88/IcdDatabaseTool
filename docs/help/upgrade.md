@@ -42,7 +42,7 @@ Now the supplier sends label 213 at 16 Hz.
 1. Press **Upgrade step by step**.
 2. In **Message**, choose ADU_AIR_DATA_429.
 3. At label 213, change the rate from 8 to `16`.
-4. Press **Continue**. The page lists the descriptions that use this message. It calls them interfaces.
+4. Press **Continue**. The page lists the descriptions that use this message.
 5. Press **Continue**. No LRU is ticked yet.
 6. Tick ADU-R. ADU-L stays on 1.1.
 7. Press **Continue to review**.

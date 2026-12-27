@@ -270,7 +270,7 @@ describe('interfaces that are there', () => {
   it('an LRU with an interface of its own has to give it up first', () => {
     let d = done(makeHardware(start(), ADC2, 'ADC-500', giver(7000)));
     d = done(makeInterface(d, ADC2, { name: 'Mine', label: '1' }, giver(8000)));
-    expect(texts(plan(d, permitted(d)))[1]).toEqual(['ADC-2 has an interface already. Take it off first, or start from ADC-2.']);
+    expect(texts(plan(d, permitted(d)))[1]).toEqual(['ADC-2 has a description already. Take it off first, or start from ADC-2.']);
     const off = done(dropInterface(d, ADC2));
     expect(texts(plan(off, permitted(off)))).toEqual({});
   });

@@ -52,7 +52,7 @@ describe('the review', () => {
     const r = review(s.d, s.adcs[0]);
     expect([r.needs, r.problems]).toEqual([[], []]);
     expect(r.goes).toEqual([
-      'Its use of the interface ADC-500 air data 1.2', 'Its place in the group ADC, channel L', 'Its wiring: CAN1 to CAN-A',
+      'Its use of the description ADC-500 air data 1.2', 'Its place in the group ADC, channel L', 'Its wiring: CAN1 to CAN-A',
       expect.stringMatching(/^The message ADC-L\.AirData_Status, sent on CAN-A \(ICD-PHY-\d+\)$/), expect.stringMatching(/^1 software variable: own_cas for /),
       'Its connector J1 with 1 pin', 'Its identity, power and sampling',
     ]);
@@ -60,7 +60,7 @@ describe('the review', () => {
       [expect.stringMatching(/^FCC-1 no longer gets ADC-L\.AirData_Status\. Nothing else brings it that data\. These variables stay without a source: cas for \[[^\]]*\]\. Clear them/), 'software', 'FCC-1'],
       [expect.stringMatching(/^FCC-2 no longer gets ADC-L\.AirData_Status\. It still has ADC-C\.AirData_Status\. These variables stay without a source: cas_l for \[[^\]]*\]\. Clear them/), 'software', 'FCC-2'],
     ]);
-    expect(r.stays.map((x) => x.text)).toEqual(['The interface ADC-500 air data stays for ADC-C and ADC-R.', 'The message definition AirData_Status stays for ADC-C and ADC-R.']);
+    expect(r.stays.map((x) => x.text)).toEqual(['The description ADC-500 air data stays for ADC-C and ADC-R.', 'The message definition AirData_Status stays for ADC-C and ADC-R.']);
   });
 
   it('says so when nothing uses the interface, the bus or the signals any more', () => {
@@ -72,7 +72,7 @@ describe('the review', () => {
     for (const id of s.adcs.slice(0, 2)) d = done(removeDevice(d, id));
     const { stays } = review(d, s.adcs[2]);
     expect(stays.map((x) => x.text)).toEqual([
-      'The interface ADC-500 air data stays, and nothing uses it any more.', 'The message definition AirData_Status stays, and nothing uses it any more.',
+      'The description ADC-500 air data stays, and nothing uses it any more.', 'The message definition AirData_Status stays, and nothing uses it any more.',
       'CAN-C stays, and no LRU is wired to it any more.', expect.stringMatching(/^\d signals stay in the catalogue, and no message carries them any more: /),
     ]);
   });

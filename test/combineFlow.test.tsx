@@ -55,7 +55,7 @@ describe('combining three LRUs', () => {
     const { names } = planFor(p, combineGuide.current()!.draft);
     accept();
     fireEvent.click(applyButton());
-    expect(title()).toBe('ADC-1, ADC-2 and ADC-3 have one interface in the working copy');
+    expect(title()).toBe('ADC-1, ADC-2 and ADC-3 have one description in the working copy');
     expect(now.edits).toBe(1);
     const [before, after] = [designIn(p), designIn(now.project)];
     expect(new Set(after.devices.filter((x) => [ADC1, ADC2, ADC3].includes(x.id)).map((x) => x.interfaceRevision)).size).toBe(1);
@@ -86,7 +86,7 @@ describe('combining three LRUs', () => {
     press('Keep the encoding of ADC-2 on CAN-A');
     expect(screen.getByText('Encoding added')).toBeTruthy();
     next();
-    expect(title()).toBe('Define the interface');
+    expect(title()).toBe('Define the description');
   });
   it('leads to the message whose requirements differ', () => {
     open(project((d) => { d.messages.find((m) => m.id === STATUS[2])!.requirements = []; }), ADC1);

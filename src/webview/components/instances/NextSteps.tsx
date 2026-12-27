@@ -15,7 +15,7 @@ export function NextSteps({ design, revision: r, onGuide }: { design: InstanceDe
   const step = (x: Behind, can: string, does: string) => {
     const last = x.owner.revisions.at(-1)!;
     return x.ready ? <>Upgrade {list(x.lrus)} to <Open of={x} revision={x.ready} />, which {does} it.</>
-      : <>Let the interface of {list(x.lrus)} {can}. {last.state === 'working' ? <>Edit <Open of={x} revision={last} />.</> : <>Make a new revision of <Open of={x} revision={last} />, and edit it.</>}</>;
+      : <>Let the description of {list(x.lrus)} {can}. {last.state === 'working' ? <>Edit <Open of={x} revision={last} />.</> : <>Make a new revision of <Open of={x} revision={last} />, and edit it.</>}</>;
   };
   const steps: [string, ReactNode][] = [
     ...(r.state === 'working' ? [['edit', <>Edit {r.name} {r.label} until it says what is new.</>] as [string, ReactNode]] : []),
@@ -41,7 +41,7 @@ export function ReceiversFirst({ behind }: { behind: Behind[] }) {
       <strong>{list(behind.flatMap((x) => x.lrus))} would get a revision that {behind.length === 1 && behind[0].lrus.length === 1 ? 'it does' : 'they do'} not accept. Upgrade the receivers first.</strong>
       <ul className="edit-list">
         {behind.map((x) => (
-          <li key={x.owner.id}>{x.ready ? <>{list(x.lrus)}: <Open of={x} revision={x.ready} /> accepts it.</> : <>{list(x.lrus)}: no revision of this interface accepts it yet. Make one from <Open of={x} revision={x.owner.revisions.at(-1)!} />.</>}</li>
+          <li key={x.owner.id}>{x.ready ? <>{list(x.lrus)}: <Open of={x} revision={x.ready} /> accepts it.</> : <>{list(x.lrus)}: no revision of this description accepts it yet. Make one from <Open of={x} revision={x.owner.revisions.at(-1)!} />.</>}</li>
         ))}
       </ul>
     </div>

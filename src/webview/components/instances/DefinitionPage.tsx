@@ -108,7 +108,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
       </div>
       <p ref={line} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
       {missing && !missing.box && <p ref={note} tabIndex={-1} className="callout warn" role="status">{missing.said}</p>}
-      <Panel title="Revisions" note={plural(revisions.length, 'revision')} actions={!adoptionOf(d, r.id) && upgradable(d).includes(definition) && <Editing><button type="button" className="btn" title="A new revision, the interfaces and the LRUs, as one edit" onClick={guide}>Upgrade step by step</button></Editing>}>
+      <Panel title="Revisions" note={plural(revisions.length, 'revision')} actions={!adoptionOf(d, r.id) && upgradable(d).includes(definition) && <Editing><button type="button" className="btn" title="A new revision, the descriptions and the LRUs, as one edit" onClick={guide}>Upgrade step by step</button></Editing>}>
         {!adoptionOf(d, r.id) && upgradable(d).includes(definition) && r.state === 'working' && (
           <Editing><div className="row">
             <p>{r.label} is not released, so Upgrade step by step changes it as it is. It makes a new revision only of what is released.</p>
@@ -140,7 +140,7 @@ export function DefinitionPage({ view, definition, messageId, revisionId, asked:
         actions={revisions.length > 1 && all.some((m) => !byInterface(d, m)) && <Editing><button type="button" className="btn" aria-expanded={open?.what === 'move'} onClick={() => leave(() => { setSaid(''); setOpen(open?.what === 'move' ? undefined : { what: 'move', id: r.id }); })}>Move to another revision</button></Editing>}
       >
         {open?.what === 'move' && <MoveReview view={view} definition={definition} to={moveTo} onCancel={() => setOpen(undefined)} onDone={(text, id) => { select(id); setOpen(undefined); setSaid(text); line.current?.focus(); }} />}
-        {behind.length > 0 && <p className="muted">{list(behind.map((m) => nameOf(d, m)))} can send a newer revision, by a revision of {behind.length === 1 ? 'its interface. Upgrade it' : 'their interfaces. Upgrade them'} on <Go to="devices">Installed LRUs</Go>.</p>}
+        {behind.length > 0 && <p className="muted">{list(behind.map((m) => nameOf(d, m)))} can send a newer revision, by a revision of {behind.length === 1 ? 'its description. Upgrade it' : 'their descriptions. Upgrade them'} on <Go to="devices">Installed LRUs</Go>.</p>}
         {!installed.length ? <p className="muted">{expected ? `${capital(expected)}.` : 'No LRU sends this revision.'}</p> : (
           <Installations project={view.project} d={d} revision={r} installed={installed} selected={messageId} open={open?.what === 'one' ? open.id : undefined} onInstance={onInstance} onSet={(id) => leave(() => { setSaid(''); setOpen(open?.what === 'one' && open.id === id ? undefined : { what: 'one', id }); })} />
         )}

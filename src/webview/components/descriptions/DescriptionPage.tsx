@@ -197,7 +197,7 @@ export function DescriptionPage({ view, all, description: x, revision, section, 
         <Panel title="Revisions" note="Release, compare, upgrade LRUs, export for other projects, and every setting in one form">
           <OneInterface
             key={x.owner.id} view={view} owner={x.owner} revision={r!.id} arrive={fromLink()} onRevision={(id) => to('revisions', id)}
-            onGone={() => onOpen(x.type ? { type: x.type.id } : undefined, 'Removed the interface. Undo brings it back.')}
+            onGone={() => onOpen(x.type ? { type: x.type.id } : undefined, 'Removed the description. Undo brings it back.')}
           />
         </Panel>
       ) : none('Revisions'))}</div>

@@ -91,18 +91,18 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
     const pin = pinOf(m.publisher);
     const output = pin?.outputs.find((x) => x.id === m.output);
     if (pin && !output) say('Error', 'interface', m.id, m.id, `${name} is not an output of ${pin.name} ${pin.label}.`, at);
-    if (output && output.definition !== m.definition) say('Error', 'revision', m.id, m.id, `${name} uses another definition revision than the interface of its LRU.`, at);
+    if (output && output.definition !== m.definition) say('Error', 'revision', m.id, m.id, `${name} uses another definition revision than the description of its LRU.`, at);
     const sent = transmissions.get(m.id) ?? [];
     if (!sent.length) say('Warning', 'realization', m.id, m.id, `${name} is not sent on any bus.`, { ...at, known: true });
 
     for (const r of sent) {
       const here: More = { ...at, realization: r.id };
       if (r.encodingId !== undefined && !definition?.encodings.some((e) => e.id === r.encodingId)) say('Error', 'realization', r.id, `${r.id}/missing`, `${r.id} uses an encoding that ${name} does not have.`, here);
-      else if (output && r.encodingId !== undefined && !output.encodings.includes(r.encodingId)) say('Error', 'realization', r.id, `${r.id}/not offered`, `${r.id} uses an encoding that the interface does not offer.`, here);
+      else if (output && r.encodingId !== undefined && !output.encodings.includes(r.encodingId)) say('Error', 'realization', r.id, `${r.id}/not offered`, `${r.id} uses an encoding that the description does not offer.`, here);
       const port = device?.ports.find((x) => x.id === r.port);
       if (r.port !== undefined && !port) say('Error', 'sending port', r.id, `${r.id}/missing`, `${r.id} is sent through the port ${r.port}, which ${nameOf(m.publisher ?? '')} does not have.`, here);
       if (port && port.bus !== r.bus) say('Error', 'sending port', r.id, `${r.id}/wiring`, `${r.id} is sent through ${port.name}, which is not wired to its bus.`, here);
-      if (port && output && !output.ports.includes(port.portId ?? '')) say('Error', 'sending port', r.id, `${r.id}/not offered`, `${r.id} is sent through ${port.name}, which the interface does not use for it.`, here);
+      if (port && output && !output.ports.includes(port.portId ?? '')) say('Error', 'sending port', r.id, `${r.id}/not offered`, `${r.id} is sent through ${port.name}, which the description does not use for it.`, here);
       for (const f of r.frames) if (setHere(f).length) for (const s of notPermitted(d, r, f)) say('Error', 'value', f.id, `${f.id}/${s}`, `${f.id} sets its own ${s}, which is not permitted.`, { ...here, frame: f.id });
     }
   }
@@ -115,7 +115,7 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
     if (!own) continue;
     if (!own.typeIds.includes(device.typeId ?? '')) say('Error', 'hardware', device.id, device.id, `${own.name} ${own.label} does not run on the hardware of ${name}.`, at);
     for (const o of own.outputs) {
-      if (o.required && !published.get(device.id)?.some((m) => m.output === o.id)) say('Error', 'required output', device.id, `${device.id}/${o.id}`, `${name} does not publish ${revisions.get(o.definition)?.name ?? o.id}, which its interface requires.`, at);
+      if (o.required && !published.get(device.id)?.some((m) => m.output === o.id)) say('Error', 'required output', device.id, `${device.id}/${o.id}`, `${name} does not publish ${revisions.get(o.definition)?.name ?? o.id}, which its description requires.`, at);
     }
     for (const i of own.inputs) {
       const sources = heard.get(device.id)?.filter((s) => s.input === i.id) ?? [];
@@ -197,7 +197,7 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
     const read = all.flatMap((s) => messages.get(s.messageId) ?? []);
     for (const [definition, sources] of grouped(read, (m) => definitionOf.get(m.definition))) {
       if (new Set(sources.map((m) => m.definition)).size < 2) continue;
-      say('Warning', 'sources', device, `${device}/${definition}`, `${nameOf(device)} reads different revisions of one message: ${sources.map((m) => `${labelOf(m)} ${revisions.get(m.definition)!.label}`).join(', ')}. It has no interface that says which it can read.`,
+      say('Warning', 'sources', device, `${device}/${definition}`, `${nameOf(device)} reads different revisions of one message: ${sources.map((m) => `${labelOf(m)} ${revisions.get(m.definition)!.label}`).join(', ')}. It has no description that says which it can read.`,
         { devices: [device], message: sources[0].id, evidence: sources.map((m) => `${m.id} ${m.definition}`).sort().join(', ') });
     }
   }
@@ -220,7 +220,7 @@ export function instanceFindings(d: InstanceDesign): InstanceFinding[] {
 
   for (const [group, members] of grouped(d.devices, (x) => x.redundancy?.group)) {
     if (members.some((x) => x.interfaceRevision !== members[0].interfaceRevision || x.typeId !== members[0].typeId)) {
-      say('Warning', 'group', members[0].id, group, `The LRUs of ${group} do not all have the same interface and hardware.`, { devices: members.map((x) => x.id), evidence: members.map((x) => `${x.id} ${x.interfaceRevision ?? 'none'} ${x.typeId ?? 'none'}`).sort().join(', ') });
+      say('Warning', 'group', members[0].id, group, `The LRUs of ${group} do not all have the same description and hardware.`, { devices: members.map((x) => x.id), evidence: members.map((x) => `${x.id} ${x.interfaceRevision ?? 'none'} ${x.typeId ?? 'none'}`).sort().join(', ') });
     }
   }
   return out;

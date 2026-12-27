@@ -29,7 +29,7 @@ const HEAD: Record<StepId, [title: string, lede: string]> = {
   2: ['Check the hardware ports', 'What the replacement can do. Connections are only given to ports that can take them.'],
   3: ['Place every connection', 'Each connection of the old hardware goes to a port of the new, is taken off, or stays open on purpose.'],
   4: ['Check sampling and records', 'Values that were entered for the old hardware. Nothing is taken over before you have looked at it.'],
-  5: ['Review and apply', 'What the replacement does to every connection, route, delay and generated interface.'],
+  5: ['Review and apply', 'What the replacement does to every connection, route, delay and generated description.'],
 };
 
 /** Guided replacement of an LRU, at devices/replace:lru. A command names the device in `target`. */

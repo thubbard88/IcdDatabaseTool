@@ -59,7 +59,7 @@ describe('the redundant example from 50 to 100 Hz', () => {
     expect((screen.getByLabelText('Label of the new revision') as HTMLInputElement).value).toBe('1.3');
     type('Rate (Hz)', '100');
     press('Continue');
-    heading('Let the interfaces send and accept it');
+    heading('Let the descriptions send and accept it');
     expect(screen.getByText('It sends AirData_Status 1.3.')).toBeTruthy();
     expect(screen.getByText('Air data 1 and Air data 2 accept 1.3 besides what they accept now.')).toBeTruthy();
     press('Continue');
@@ -131,7 +131,7 @@ describe('signals and layout', () => {
     expect(screen.getByText('AirData_Status 1.3 was made in the meantime. This upgrade now goes to it.')).toBeTruthy();
     expect(upgradeGuide.current()!.draft.to).toBe(last(made, owner.id));
     press('Continue');
-    heading('Let the interfaces send and accept it');
+    heading('Let the descriptions send and accept it');
   });
 });
 
@@ -233,7 +233,7 @@ describe('what is missing or wrong', () => {
     expect(texts(p, draft(p, { typed: { [rate]: '100' }, label: '1.2' }))[0]).toEqual(['There is a revision 1.2 already. Choose another label.']);
     expect(texts(p, draft(p, { typed: { [rate]: '100' }, ways: { [adc]: { label: '1.2' } } }))[1]).toEqual(['ADC-500 air data: There is a revision 1.2 already. Choose another label.']);
     expect(texts(p, draft(p, { typed: { [rate]: '100' }, on: [] }))).toEqual([[], [], ['Tick at least one LRU.']]);
-    expect(texts(project(byHand), draft(project(byHand)))[0]).toEqual(['Every LRU with an interface is on 1.3 already. Choose another revision, or change a value.']);
+    expect(texts(project(byHand), draft(project(byHand)))[0]).toEqual(['Every LRU with a description is on 1.3 already. Choose another revision, or change a value.']);
     expect(texts(p, draft(p, { typed: { [rate]: '100' } }))).toEqual([[], [], []]);
   });
   it('names receivers that are not ticked, and holds the errors back until they are accepted', () => {

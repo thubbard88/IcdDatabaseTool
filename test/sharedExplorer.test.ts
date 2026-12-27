@@ -89,7 +89,7 @@ describe('Find Object', () => {
 
   it('finds definitions, interfaces and their revisions by name and ID', () => {
     expect(of('Definition').map((e) => [e.name, e.id, e.parent])).toEqual([['AirData_Status', 'ICD-DEF-0001', '1.2 released'], ['AirData_Status 1.2', 'ICD-DEF-0001-R1', 'released · 3 instances']]);
-    expect(index.search('fcc-700 air data').shown[0]).toMatchObject({ kind: 'Interface', id: 'ICD-IFC-0002' });
+    expect(index.search('fcc-700 air data').shown[0]).toMatchObject({ kind: 'Description', id: 'ICD-IFC-0002' });
     expect(index.search('ICD-IFC-0001-R1').shown[0]).toMatchObject({ name: 'ADC-500 air data 1.2', parent: 'released · 3 LRUs' });
   });
 

@@ -12,7 +12,7 @@ import { acceptsMessage } from '../expected/source';
 const noDevice = (id: string) => [`There is no LRU ${id}.`];
 const wrongHardware = (d: InstanceDesign, device: Pick<InstalledDevice, 'typeId'>, name: string, revisionId: string): string[] => {
   const r = interfaceRevision(d, revisionId);
-  if (!r) return [`There is no interface revision ${revisionId}.`];
+  if (!r) return [`There is no description revision ${revisionId}.`];
   if (device.typeId === undefined) return [`${name} has no LRU type yet. Choose its hardware first.`];
   return r.typeIds.includes(device.typeId) ? [] : [`${r.name} ${r.label} does not run on the hardware of ${name}.`];
 };
@@ -47,7 +47,7 @@ export const upgrade = (d: InstanceDesign, devices: string[], revisionId: string
     if (!device) return noDevice(id);
     const problems = wrongHardware(next, device, deviceName(next, id), revisionId);
     if (problems.length) return problems;
-    if (!owner?.revisions.some((r) => r.id === device.interfaceRevision)) return [`${deviceName(next, id)} does not have this interface yet. Give it the interface first.`];
+    if (!owner?.revisions.some((r) => r.id === device.interfaceRevision)) return [`${deviceName(next, id)} does not have this description yet. Give it the description first.`];
     device.interfaceRevision = revisionId;
     settle(next, device, newId, notes);
   }
@@ -95,7 +95,7 @@ export const publishOutput = (d: InstanceDesign, id: string, outputId: string, n
   const device = deviceOf(next, id);
   if (!device) return noDevice(id);
   const o = interfaceRevision(next, device.interfaceRevision)?.outputs.find((x) => x.id === outputId);
-  if (!o) return [`The interface of ${deviceName(next, id)} has no output ${outputId}.`];
+  if (!o) return [`The description of ${deviceName(next, id)} has no output ${outputId}.`];
   if (next.messages.some((m) => m.publisher === id && m.output === outputId)) return [`${deviceName(next, id)} publishes this output already.`];
   if (messageId === undefined) { publish(next, device, o.id, o.definition, newId); return; }
   const m = messageOf(next, messageId);
@@ -111,7 +111,7 @@ export const choosePublisher = (d: InstanceDesign, messageId: string, id: string
   if (!m) return [`There is no message ${messageId}.`];
   if (!device) return noDevice(id);
   if (m.publisher !== undefined) return [`${messageLabel(next, m)} has a publisher already, and takes one. Another LRU publishes a message of its own.`];
-  if (device.interfaceRevision !== undefined) return [`${deviceName(next, id)} publishes what its interface says.`];
+  if (device.interfaceRevision !== undefined) return [`${deviceName(next, id)} publishes what its description says.`];
   if (next.subscriptions.some((s) => s.messageId === messageId && s.device === id)) return [`${deviceName(next, id)} is a receiver of it. End that first.`];
   m.publisher = id;
   delete m.publishersToSettle;
@@ -122,7 +122,7 @@ export const publishDefinition = (d: InstanceDesign, id: string, revisionId: str
   const device = deviceOf(next, id);
   if (!device) return noDevice(id);
   if (!definitionRevision(next, revisionId)) return [`There is no definition revision ${revisionId}.`];
-  if (device.interfaceRevision !== undefined) return [`${deviceName(next, id)} publishes what its interface says.`];
+  if (device.interfaceRevision !== undefined) return [`${deviceName(next, id)} publishes what its description says.`];
   next.messages.push({ id: newId('message'), definition: revisionId, publisher: id, code: codeFor(next, device) });
 });
 
@@ -145,13 +145,13 @@ export const transmit = (d: InstanceDesign, messageId: string, x: NewTransmissio
   const encodingId = x.encodingId ?? output?.encodings[0] ?? (encodings.length === 1 ? encodings[0].id : undefined);
   const encoding = encodings.find((e) => e.id === encodingId);
   if (!encoding) return ['Choose an encoding of the message.'];
-  if (output && !output.encodings.includes(encoding.id)) return ['The interface does not offer this encoding.'];
+  if (output && !output.encodings.includes(encoding.id)) return ['The description does not offer this encoding.'];
   const device = deviceOf(next, m.publisher);
   if (x.port !== undefined) {
     const port = device?.ports.find((y) => y.id === x.port);
     if (!port) return [`${messageLabel(next, m)} has no port ${x.port} to be sent through.`];
     if (port.bus !== x.bus) return [`${port.name} is not wired to this bus.`];
-    if (output && !output.ports.includes(port.portId ?? '')) return [`The interface does not send this message through ${port.name}.`];
+    if (output && !output.ports.includes(port.portId ?? '')) return [`The description does not send this message through ${port.name}.`];
     if (next.deviceTypes?.find((t) => t.id === device?.typeId)?.ports.find((t) => t.id === port.portId)?.direction === 'Receive') return [`${port.name} can only receive.`];
   }
   const id = newId('realization');
@@ -170,7 +170,7 @@ export const setValue = (d: InstanceDesign, frameId: string, setting: Setting, v
   const strange = Object.keys(values ?? {}).filter((k) => !fields.includes(k));
   if (strange.length) return [`${strange.join(', ')} does not belong to the ${setting}.`];
   // One that is not permitted can always be taken back.
-  if (values && !configurable(next, messageOf(next, r.messageId)).includes(setting)) return [`The interface does not let an LRU set its own ${setting}.`];
+  if (values && !configurable(next, messageOf(next, r.messageId)).includes(setting)) return [`The description does not let an LRU set its own ${setting}.`];
   for (const k of fields) delete (f as unknown as Record<string, unknown>)[k];
   Object.assign(f, values satisfies Partial<Frame> | undefined);
 });

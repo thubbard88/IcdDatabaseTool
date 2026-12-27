@@ -120,7 +120,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
   },
   messages: {
     id: 'ID', name: 'Name', subsystemId: 'Subsystem', description: 'Description', signalIds: 'Signals', requirements,
-    definition: 'Definition', publisher: 'Publisher', output: 'Output of the interface', code: 'Ending of names in code', publishersToSettle: 'Publishers to settle',
+    definition: 'Definition', publisher: 'Publisher', output: 'Output of the description', code: 'Ending of names in code', publishersToSettle: 'Publishers to settle',
   },
   subscriptions: { id: 'ID', messageId: 'Message', device: 'LRU', input: 'Need', bindings: { label: 'Paths', one: 'Path', parts: { realizationId: 'Message on a bus', port: 'Port' } } },
   realizations: {
@@ -151,7 +151,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     },
   },
   devices: {
-    id: 'ID', uid: 'Permanent ID', name: 'Name', code: 'Name in requirement IDs', kept: KEPT, title: 'Title', subsystemId: 'Subsystem', typeId: 'LRU type', ports: { label: 'Ports', one: 'Port', parts: port }, interfaceRevision: 'Interface',
+    id: 'ID', uid: 'Permanent ID', name: 'Name', code: 'Name in requirement IDs', kept: KEPT, title: 'Title', subsystemId: 'Subsystem', typeId: 'LRU type', ports: { label: 'Ports', one: 'Port', parts: port }, interfaceRevision: 'Description',
     redundancy: { label: 'Redundancy group', parts: { group: 'Group', channel: 'Channel' } }, strapped: { label: 'Strapped IDs', one: 'Strapped ID', parts: { input: 'Need', address: 'ID this unit is strapped to' } }, supplier: 'Supplier', hardwarePart: 'Hardware part', softwarePart: 'Software part', assuranceLevel: 'Assurance level',
     power: { label: 'Power', parts: { supply: 'Supply', typical: 'Power, typical', maximum: 'Power, maximum', holdUp: 'Hold-up time', powerUp: 'Power-up to first message' } },
     sampling: { label: 'Sampling', plain: true, parts: { method: 'Sampling method', rateHz: ['Sample rate', 'Hz'] } }, diagram: { label: 'Place on the diagram', parts: place }, aside: KEPT,

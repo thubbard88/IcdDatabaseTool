@@ -27,13 +27,13 @@ export const moveInstances = (d: InstanceDesign, messageIds: string[], revisionI
   for (const id of messageIds) {
     const m = messageOf(next, id);
     if (!m) return [`There is no message ${id}.`];
-    if (byInterface(next, m)) return [`${deviceName(next, m.publisher!)} publishes what its interface says. Upgrade its interface.`];
+    if (byInterface(next, m)) return [`${deviceName(next, m.publisher!)} publishes what its description says. Upgrade its description.`];
     if (!owner.revisions.some((r) => r.id === m.definition)) return [`${messageLabel(next, m)} is not of the definition ${to.name}.`];
     if (m.definition === revisionId) continue;
     m.definition = revisionId;
     for (const r of next.realizations.filter((x) => x.messageId === id)) {
       moveFrames(next, r, to, newId, notes);
-      for (const f of r.frames) for (const s of notPermitted(next, r, f)) notes.push({ kind: 'value not permitted', device: m.publisher ?? '', record: f.id, text: `${f.id} sets its own ${s}, which no interface permits for ${to.name} ${to.label}.` });
+      for (const f of r.frames) for (const s of notPermitted(next, r, f)) notes.push({ kind: 'value not permitted', device: m.publisher ?? '', record: f.id, text: `${f.id} sets its own ${s}, which no description permits for ${to.name} ${to.label}.` });
     }
     noteReaders(next, next.subscriptions.filter((s) => s.messageId === id), notes);
   }

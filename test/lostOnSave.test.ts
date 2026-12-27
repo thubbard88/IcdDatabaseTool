@@ -41,7 +41,7 @@ it('is asked about, and writes nothing unless told to', async () => {
   const before = readFolder(dir);
   const { h, last } = await save(lost);
   expect(asked).toHaveLength(1);
-  expect(asked[0]).toMatch(/references that lead nowhere.*ADC-C: Refers to interface revision ICD-IFC-0001-R2, which does not exist/s);
+  expect(asked[0]).toMatch(/references that lead nowhere.*ADC-C: Refers to description revision ICD-IFC-0001-R2, which does not exist/s);
   expect(last).toMatchObject({ type: 'saveFailed', message: expect.stringMatching(/^Nothing was written.*Your edits are still here/) });
   expect(readFolder(dir)).toEqual(before);
   expect(h.unsaved).toBe(true);

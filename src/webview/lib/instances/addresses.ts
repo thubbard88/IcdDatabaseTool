@@ -68,7 +68,7 @@ function refusal(d: InstanceDesign, bus: Bus, r: Transmission): string | undefin
   if (configurable(d, m).includes('address')) return undefined;
   const pinned = deviceOf(d, m?.publisher)?.interfaceRevision !== undefined;
   const name = m?.publisher === undefined ? definitionRevision(d, m?.definition ?? '')?.name ?? r.messageId : deviceName(d, m.publisher);
-  return pinned ? `The interface of ${name} does not let an LRU set its own ${noun}. That takes a new revision of it.` : `No interface for ${name} lets it set its own ${noun}.`;
+  return pinned ? `The description of ${name} does not let an LRU set its own ${noun}. That takes a new revision of it.` : `No description for ${name} lets it set its own ${noun}.`;
 }
 
 /** The next one up, and only then one below. */

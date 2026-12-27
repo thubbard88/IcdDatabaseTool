@@ -20,7 +20,7 @@ import { definitionRevision, deviceName, deviceOf, inputsOf, interfaceRevision }
  */
 
 export type StepId = 1 | 2 | 3 | 4;
-export const STEPS: Step<StepId>[] = [{ id: 1, label: 'What changes' }, { id: 2, label: 'Interfaces' }, { id: 3, label: 'LRUs' }, { id: 4, label: 'Review' }];
+export const STEPS: Step<StepId>[] = [{ id: 1, label: 'What changes' }, { id: 2, label: 'Descriptions' }, { id: 3, label: 'LRUs' }, { id: 4, label: 'Review' }];
 
 /** Which revision of an interface its LRUs go to. `to` is empty for a new one, which gets the label. */
 interface Way { to: string; label: string }
@@ -228,14 +228,14 @@ const labelProblem = (field: string, label: string, revisions: { label: string }
 export function upgradeProblems(x: UpgradeDraft, at: Plan): Problems {
   const { definition, base, isNew, parties, differs, wrong } = at;
   const out: Problems = { 1: [], 2: [], 3: [] };
-  if (!definition || !base) return { ...out, 1: [{ field: 'definition', text: x.definition ? 'No LRU with an interface sends that message any more. Choose another.' : 'Choose the message that changes.' }] };
+  if (!definition || !base) return { ...out, 1: [{ field: 'definition', text: x.definition ? 'No LRU with a description sends that message any more. Choose another.' : 'Choose the message that changes.' }] };
   if (isNew && base.state !== 'released') out[1].push({ field: 'to', text: `${base.name} ${base.label} is not released, so it can be edited as it is. Choose it.` });
   else if (isNew) out[1].push(...labelProblem('label', x.label, definition.revisions));
   out[1].push(...Object.entries(wrong).map(([field, text]) => ({ field, text })));
   if (!Object.keys(wrong).length && !differs) {
     const [first] = Object.values(at.text!.frames).length ? [`${Object.keys(at.text!.frames)[0]} rate`] : ['to'];
     if (isNew) out[1].push({ field: first, text: 'Nothing is new in this revision yet. Change a value, or choose a revision that has the change.' });
-    else if (!parties.length) out[1].push({ field: 'to', text: `Every LRU with an interface is on ${base.label} already. Choose another revision, or change a value.` });
+    else if (!parties.length) out[1].push({ field: 'to', text: `Every LRU with a description is on ${base.label} already. Choose another revision, or change a value.` });
   }
   for (const y of parties) if (!y.way.to) out[2].push(...labelProblem(`label-${y.owner.id}`, y.way.label, y.owner.revisions).map((z) => ({ ...z, text: `${y.from.name}: ${z.text}` })));
   if (parties.some((y) => y.movable.length) && !at.moved.length && !at.refused.length) out[3].push({ field: `lru-${parties.flatMap((y) => y.movable)[0]}`, text: 'Tick at least one LRU.' });
@@ -274,8 +274,8 @@ function inputs(p: Project, x: UpgradeDraft, step: StepId): Record<string, strin
   const { before: d, definition, parties } = planOf(p, x);
   return {
     'the message': JSON.stringify(definition?.revisions),
-    ...(step > 1 ? { 'what changes in it': JSON.stringify([x.definition, x.to, x.label, x.typed]), 'the interfaces and who has them': JSON.stringify([d.interfaces, d.devices.map((y) => [y.id, y.interfaceRevision])]) } : {}),
-    ...(step > 2 ? { 'the revisions of the interfaces': JSON.stringify(parties.map((y) => [y.owner.id, y.way])) } : {}),
+    ...(step > 1 ? { 'what changes in it': JSON.stringify([x.definition, x.to, x.label, x.typed]), 'the descriptions and who has them': JSON.stringify([d.interfaces, d.devices.map((y) => [y.id, y.interfaceRevision])]) } : {}),
+    ...(step > 2 ? { 'the revisions of the descriptions': JSON.stringify(parties.map((y) => [y.owner.id, y.way])) } : {}),
   };
 }
 export const confirmUpgrade = (p: Project, x: UpgradeDraft, step: StepId, so: Confirmed): Confirmed => ({ ...so, [step]: inputs(p, x, step) });

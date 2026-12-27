@@ -27,6 +27,7 @@ const GONE: [word: string, found: RegExp, instead: string][] = [
   ['Define (a page)', /\bDefine (Physical Interface|ports of)\b/, 'Open the ports of'],
   ['bus or link', /\bbus(es)? (or|and) links?\b/i, 'bus, buses'],
   ['input', /\binputs?\b/i, 'need'],
+  ['interface', /\binterfaces?\b/i, 'description, of an LRU'],
 ];
 
 /** Whole files that are not for reading on a screen, or whose words are a format. */
@@ -49,6 +50,7 @@ const ELECTRIC = 'An electrical input: a pin and its circuit.';
 const SAMPLED = 'All that an LRU reads each cycle, at its sample rate. It is not one need.';
 const CALCULATION = 'A value that goes into a calculation.';
 const CODE = 'A name in code or a key, not shown.';
+const PORTS = 'What the ports of two LRUs can do with each other, or the hardware of a bus. It is not a description of an LRU.';
 const SCREEN = 'The name of the screen Analysis › End to end (issue 307), which follows a path. It is not the completeness of a signal.';
 
 /** Single texts: the word, the file ('' for any), the whole or a part of the text, and why it stays. */
@@ -135,6 +137,14 @@ const KEPT: [word: string, file: string, part: string | RegExp, why: string][] =
   ['input', 'src/webview/lib/instances/settle.ts', 'input gone', CODE],
   ['input', 'src/webview/lib/instances/findings.ts', '/no input', CODE],
   ['input', 'src/webview/lib/simulation/gaps.ts', 'an input that reads nothing', 'A text of the simulation export, a file that other programs read.'],
+  ['interface', 'src/webview/components/StartHere.tsx', 'An interface is built in four steps.', 'The interface control data of the aircraft, as in README.md. It is not a description of an LRU.'],
+  ['interface', 'src/webview/components/connections/BusDetail.tsx', 'interface types', PORTS],
+  ['interface', 'src/webview/lib/flows.ts', 'No interfaces of the two LRUs', PORTS],
+  ['interface', 'src/webview/lib/hints.ts', 'interface cards', PORTS],
+  ['interface', 'src/webview/lib/interfaces.ts', /interfaces?/i, PORTS],
+  ['interface', 'src/webview/lib/fieldWords.ts', 'Interface', 'A column of a connector: the bus or link that a pin is part of.'],
+  ['interface', 'src/webview/lib/sheets/planShared.ts', 'Interfaces', 'The name of the sheet Interfaces of the spreadsheet, which is the file format.'],
+  ['interface', 'src/webview/lib/simulation/gaps.ts', 'The interface of the LRU', 'A text of the simulation export, a file that other programs read.'],
 ];
 
 const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((x) => (x.isDirectory() ? files(join(dir, x.name)) : /\.tsx?$/.test(x.name) ? [join(dir, x.name)] : []));

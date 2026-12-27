@@ -79,7 +79,7 @@ A commit, a release and a released revision stay as they are for good. This comp
 | `release-order` | Error | The earlier releases are in another order, which decides what the latest one is |
 | `release-altered` | Error | A new release does not hold what its checksum says |
 | `release-label-reused` | Error | A new release has a label that is there already |
-| `revision-removed`, `revision-changed` | Error | A released revision of a message definition or an interface is gone, is not released any more, or differs in any field |
+| `revision-removed`, `revision-changed` | Error | A released revision of a message definition or a description is gone, is not released any more, or differs in any field |
 | `old-name-changed` | Error | An LRU or bus in commits and releases of data format 1 now means another one |
 | `approval-removed`, `approval-changed` | Warning | An approval that was recorded is gone or different |
 

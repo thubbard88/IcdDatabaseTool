@@ -27,7 +27,7 @@ import { canonical } from './sha256';
 
 export type StepId = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export const STEPS: Step<StepId>[] = [
-  { id: 1, label: 'LRUs' }, { id: 2, label: 'Hardware' }, { id: 3, label: 'Messages' }, { id: 4, label: 'Differences' }, { id: 5, label: 'Interface' }, { id: 6, label: 'Names' }, { id: 7, label: 'Review' },
+  { id: 1, label: 'LRUs' }, { id: 2, label: 'Hardware' }, { id: 3, label: 'Messages' }, { id: 4, label: 'Differences' }, { id: 5, label: 'Description' }, { id: 6, label: 'Names' }, { id: 7, label: 'Review' },
 ];
 
 /** An LRU has nothing that belongs to it. No record has such an ID. */
@@ -247,8 +247,8 @@ function startProblems(d: InstanceDesign, x: CombineDraft): Problem[] {
     const name = deviceName(d, id);
     const several = d.messages.filter((m) => m.publishersToSettle?.includes(id));
     return [
-      ...(id !== x.model && device.interfaceRevision !== undefined ? [say(device.interfaceRevision === model.interfaceRevision ? `${name} has the interface of ${deviceName(d, x.model)} already.` : `${name} has an interface already. Take it off first, or start from ${name}.`, 'others')] : []),
-      ...(device.typeId !== undefined && device.typeId !== type ? [say(`${name} is ${typeName(device.typeId)}, and another of them is ${typeName(type)}. LRUs with one interface have the same hardware. Use Replace on ${name} first.`, 'others')] : []),
+      ...(id !== x.model && device.interfaceRevision !== undefined ? [say(device.interfaceRevision === model.interfaceRevision ? `${name} has the description of ${deviceName(d, x.model)} already.` : `${name} has a description already. Take it off first, or start from ${name}.`, 'others')] : []),
+      ...(device.typeId !== undefined && device.typeId !== type ? [say(`${name} is ${typeName(device.typeId)}, and another of them is ${typeName(type)}. LRUs with one description have the same hardware. Use Replace on ${name} first.`, 'others')] : []),
       ...several.map((m) => say(`${messageLabel(d, m)} has several publishers, ${name} among them. Choose one on Routing first.`, 'others')),
     ];
   });
@@ -288,7 +288,7 @@ function pairProblems(d: InstanceDesign, x: CombineDraft): Problem[] {
         const chosen = own(x.reads, s.id);
         if (chosen === OWN) return [];
         const label = messageLabel(d, messageOf(d, s.messageId)!);
-        if (!inputs.some((i) => i.key === chosen)) return [say(`Say which need of the interface ${name} reads ${label} at.`, readField(s.id))];
+        if (!inputs.some((i) => i.key === chosen)) return [say(`Say which need of the description ${name} reads ${label} at.`, readField(s.id))];
         return reads.some((y) => y !== s && own(x.reads, y.id) === chosen) ? [say(`${name} would read two messages at one need, which takes one. Give ${label} a need of its own.`, readField(s.id))] : [];
       }),
     ];
@@ -408,9 +408,9 @@ export function planOf(start: InstanceDesign, x: CombineDraft, newId: NewId): Pl
   const had = interfaceOf(start, x);
   problems[3] = pairProblems(start, x);
   if (!had) {
-    if (!x.name.trim()) problems[5].push(say('Give the interface a name.', 'name'));
+    if (!x.name.trim()) problems[5].push(say('Give the description a name.', 'name'));
     if (!x.label.trim()) problems[5].push(say('Give the first revision a label, such as 1.0.', 'label'));
-    if (!run(5, makeInterface(d, x.model, { name: x.name.trim() || 'New interface', label: x.label.trim() || '1', configurable: x.settings, optional: x.optional }, newId))) return plan;
+    if (!run(5, makeInterface(d, x.model, { name: x.name.trim() || 'New description', label: x.label.trim() || '1', configurable: x.settings, optional: x.optional }, newId))) return plan;
   }
   const revision = deviceOf(d, x.model)!.interfaceRevision!;
   const outputs = slots.map((s) => ({ key: s.key, output: had ? s.key : messageOf(d, s.key)!.output! }));

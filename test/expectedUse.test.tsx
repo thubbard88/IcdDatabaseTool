@@ -81,7 +81,7 @@ describe('a message that is the same on the wire', () => {
     expect(findings(p).every((f) => f.level === 'Error' && / does not accept .+; it accepts /.test(f.text))).toBe(true);
     expect(findings(p).length).toBeGreaterThan(0);
     const free = without(p, 'FCC-A');
-    expect(availability(free, 'FCC-A', message(free)).reasons[0].text).toMatch(/^No need of FCC-A accepts AirData 1\.0\. Its interface is/);
+    expect(availability(free, 'FCC-A', message(free)).reasons[0].text).toMatch(/^No need of FCC-A accepts AirData 1\.0\. Its description is/);
   });
   it('is told for each path by what differs there', () => {
     const p = without(expecting(twoPaths(), (c) => { c.encodings[0].frames[0].rateHz = 100; c.encodings[1].frames[0].address = '0x321'; }), 'FCC-A');

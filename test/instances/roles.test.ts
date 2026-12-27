@@ -42,7 +42,7 @@ describe('a subscription of an LRU with an interface', () => {
     const full = { messageId: s.messages[2], device: s.fccs[1] };
     expect(inputsFor(s.d, full).why).toBe('Every need of FCC-2 for it has a source: Air data 1 reads ADC-L.AirData_Status; Air data 2 reads ADC-C.AirData_Status. A need takes one source, so end that subscription first.');
     const c = withConfiguration();
-    expect(stepFor(c.d, { messageId: c.messages[0], device: c.adcs[1] }, 'S')).toEqual({ kind: 'refused', why: 'ADC-C has no need for AirData_Status 1.2. Its interface is ADC-500 air data 1.2.' });
+    expect(stepFor(c.d, { messageId: c.messages[0], device: c.adcs[1] }, 'S')).toEqual({ kind: 'refused', why: 'ADC-C has no need for AirData_Status 1.2. Its description is ADC-500 air data 1.2.' });
   });
   it('does not give one input to two messages of the same change', () => {
     const s = withInputs();
@@ -76,7 +76,7 @@ describe('a second publisher', () => {
   });
   it('is not needed where nobody publishes, and a required output stays', () => {
     const s = threeAdcs();
-    expect(stepFor(s.d, { messageId: s.messages[0], device: s.adcs[0] }, '')).toEqual({ kind: 'refused', why: 'The interface of ADC-L requires that it publishes this.' });
+    expect(stepFor(s.d, { messageId: s.messages[0], device: s.adcs[0] }, '')).toEqual({ kind: 'refused', why: 'The description of ADC-L requires that it publishes this.' });
     const old = toInstances(sampleDesign());
     const [m] = old.messages;
     const none = done(setRolesAt(old, [{ messageId: m.id, device: m.publisher! }], ''));
@@ -101,7 +101,7 @@ describe('one address for several LRUs on one bus', () => {
     const s = threeAdcs({ shared: true, configurable: [] });
     const [x] = sharedAddresses(s.d, s.buses[0]);
     expect(x.changes.map((c) => c.to)).toEqual([undefined, undefined]);
-    expect(x.changes[0].why).toContain('The interface of ADC-C does not let an LRU set its own');
+    expect(x.changes[0].why).toContain('The description of ADC-C does not let an LRU set its own');
     const three = threeAdcs();
     expect(three.buses.flatMap((b) => sharedAddresses(three.d, b))).toEqual([]);
   });

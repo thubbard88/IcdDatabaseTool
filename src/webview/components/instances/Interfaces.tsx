@@ -66,7 +66,7 @@ export function OneInterface({ view, owner, revision, onRevision, onGone, arrive
       <div className="row">
         <h3 ref={heading} tabIndex={-1}>{r.name}</h3>
         {others(newest.id) > 0 && <button type="button" className="btn" title="Compare the revisions, see what is touched, and choose which installed LRUs move" onClick={() => leave(() => { go(newest.id); setDoing({ what: 'upgrade', id: newest.id }); })}>Update supplier ICD</button>}
-        {guided && <Editing><button type="button" className="btn" title="A new revision of a message, the interfaces and the LRUs, as one edit" onClick={() => leave(() => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'descriptions', target: { interface: owner.id, revision: r.id } }, { interface: owner.id }))}>Upgrade step by step</button></Editing>}
+        {guided && <Editing><button type="button" className="btn" title="A new revision of a message, the descriptions and the LRUs, as one edit" onClick={() => leave(() => beginUpgrade(project, { opening, folder: source.folder }, { screen: 'descriptions', target: { interface: owner.id, revision: r.id } }, { interface: owner.id }))}>Upgrade step by step</button></Editing>}
       </div>
       {guided && r.state === 'working' && (
         <Editing><div className="row">

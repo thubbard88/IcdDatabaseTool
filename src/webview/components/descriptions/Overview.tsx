@@ -20,7 +20,7 @@ export function Overview({ description: x, revision: r, sent, onRevision }: { de
         {r ? (
           <div className="stack">
             {x.owner!.revisions.length > 1 && <ChipGroup label="Revision" value={r.id} onChange={onRevision} options={x.owner!.revisions.map((y) => ({ value: y.id, label: y.label }))} />}
-            <KeyValue rows={[['Name', r.name], ['Revision', <>{r.label}: <RevisionState revision={r} /></>], ['Interface', <span className="mono">{x.owner!.id}</span>]]} />
+            <KeyValue rows={[['Name', r.name], ['Revision', <>{r.label}: <RevisionState revision={r} /></>], ['Description', <span className="mono">{x.owner!.id}</span>]]} />
             {r.description && <p>{r.description}</p>}
             {r.origin && <p>From {r.origin.supplier}{r.origin.source && `, ${r.origin.source}`}{r.origin.label !== r.label && `, where it is ${r.origin.label}`}. <span className="mono muted" style={{ overflowWrap: 'anywhere' }}>{r.origin.id}</span></p>}
             {sent.length > 0 && (

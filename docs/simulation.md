@@ -24,7 +24,7 @@ A file is made also when the ICD has gaps. They are listed in it.
 | `generator` | The version of the workbench that made it |
 | `source` | The baseline with its ID, revision and checksum, or the working copy with the checksum of its content |
 | `scope` | The whole system, or the ID of one LRU |
-| `lrus` | Each installed LRU with its ports, interface, redundancy group and channel, and how it samples |
+| `lrus` | Each installed LRU with its ports, description, redundancy group and channel, and how it samples |
 | `buses` | Protocol, bit rate and settings |
 | `signals` | Type, unit, range, values, specified delay, end-to-end limit, and what a receiver does with stale and lost data |
 | `messages` | A message as **one LRU publishes it**, with its signals and the software variables of the publisher |

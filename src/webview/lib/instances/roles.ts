@@ -29,7 +29,7 @@ export function inputsFor(d: InstanceDesign, { messageId, device }: RoleAt): { f
   if (free.length) return { free };
   if (!accepting.length) {
     const own = interfaceRevision(d, deviceOf(d, device)?.interfaceRevision);
-    return { free, why: `${name} has no need for ${nameOf(d, messageId)}.${own ? ` Its interface is ${own.name} ${own.label}.` : ''}` };
+    return { free, why: `${name} has no need for ${nameOf(d, messageId)}.${own ? ` Its description is ${own.name} ${own.label}.` : ''}` };
   }
   const taken = accepting.map((i) => `${i.name} reads ${sourcesOf(i).map((s) => { const m = messageOf(d, s.messageId); return m ? messageLabel(d, m) : s.messageId; }).join(', ')}`);
   return { free, why: `Every need of ${name} for it has a source: ${taken.join('; ')}. A need takes one source, so end that subscription first.` };
@@ -53,7 +53,7 @@ function ownProblem(d: InstanceDesign, { messageId, device }: RoleAt): string | 
   const there = d.messages.find((m) => m.publisher === device && m.definition === definition);
   if (there) return `${name} publishes its own already, ${there.id}.`;
   const own = interfaceRevision(d, deviceOf(d, device)?.interfaceRevision);
-  return own && !own.outputs.some((o) => o.definition === definition) ? `${name} publishes what its interface says, and ${own.name} ${own.label} has no output ${nameOf(d, messageId)}.` : undefined;
+  return own && !own.outputs.some((o) => o.definition === definition) ? `${name} publishes what its description says, and ${own.name} ${own.label} has no output ${nameOf(d, messageId)}.` : undefined;
 }
 
 export function stepFor(d: InstanceDesign, at: RoleAt, role: Role): Step {
@@ -88,7 +88,7 @@ function put(d: InstanceDesign, at: RoleAt, role: Role, input?: string): string 
     if (publishes) return undefined;
     if (m.publisher !== undefined) return `${messageLabel(d, m)} has a publisher already, and takes one.`;
     if (m.publishersToSettle?.length) return `${messageLabel(d, m)} has several publishers. Take the role from all but one of them.`;
-    if (pinned) return `${name} publishes what its interface says.`;
+    if (pinned) return `${name} publishes what its description says.`;
     const { publishersToSettle: _none, ...rest } = m;
     d.messages[place] = { ...rest, publisher: device };
     d.subscriptions = others;
@@ -96,7 +96,7 @@ function put(d: InstanceDesign, at: RoleAt, role: Role, input?: string): string 
   }
 
   if (publishes) {
-    if (outputOf(d, m)?.required && m.publisher === device) return `The interface of ${name} requires that it publishes this.`;
+    if (outputOf(d, m)?.required && m.publisher === device) return `The description of ${name} requires that it publishes this.`;
     const { publisher: _was, output: _of, publishersToSettle, ...rest } = m;
     const left = publishersToSettle?.filter((x) => x !== device) ?? [];
     d.messages[place] = { ...rest, ...(left.length === 1 ? { publisher: left[0] } : left.length ? { publishersToSettle: left } : {}) };

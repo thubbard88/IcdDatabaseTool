@@ -46,7 +46,7 @@ function bound(names: 'lru' | 'target' = 'target') {
 describe('copy from a like LRU', () => {
   it('offers the LRUs of the same interface only', () => {
     expect(likeLrus(base, 'ADC-C').lrus).toEqual(['ADC-L', 'ADC-R']);
-    expect(likeLrus(base, 'FCC-1').why).toContain('no interface');
+    expect(likeLrus(base, 'FCC-1').why).toContain('no description');
   });
 
   it('lists what would be made with type, unit and conversion, and leaves another source out', () => {

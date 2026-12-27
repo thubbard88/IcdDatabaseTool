@@ -55,7 +55,7 @@ describe('replacing the hardware of an installed LRU', () => {
   it('says what does not fit, as a finding that has to be accepted', () => {
     const { p, draft } = scene({ ports: [can('X9')] });
     const review = reviewReplacement(p, draft());
-    expect(review.fit!.problems).toEqual(['ADC-500 air data 1.2 is not made for ADC-600.', 'ADC-600 has no port CAN1, where the interface sends AirData_Status.']);
+    expect(review.fit!.problems).toEqual(['ADC-500 air data 1.2 is not made for ADC-600.', 'ADC-600 has no port CAN1, where the description sends AirData_Status.']);
     expect(review.added.find((x) => x.finding.rule === 'instance-hardware')).toMatchObject({ step: 1, finding: { level: 'Error' } });
   });
 
@@ -72,10 +72,10 @@ describe('on screen', () => {
     const { p } = scene();
     act(() => navigate('devices', REPLACE_LRU, { device: 'ADC-L' }));
     render(<ProjectProvider initial={p}><Shell /></ProjectProvider>);
-    expect(screen.queryByText('The interface does not fit this hardware')).toBeNull();
+    expect(screen.queryByText('The description does not fit this hardware')).toBeNull();
     fireEvent.change(screen.getByLabelText('Replacement hardware'), { target: { value: 'ICD-LRU-0501' } });
-    expect(screen.getByText('The interface does not fit this hardware')).toBeTruthy();
+    expect(screen.getByText('The description does not fit this hardware')).toBeTruthy();
     expect(screen.getByText('ADC-500 air data 1.2 is not made for ADC-600.')).toBeTruthy();
-    expect(screen.getByText('ADC-L keeps its interface, its messages and its sources.')).toBeTruthy();
+    expect(screen.getByText('ADC-L keeps its description, its messages and its sources.')).toBeTruthy();
   });
 });

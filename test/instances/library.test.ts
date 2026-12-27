@@ -432,7 +432,7 @@ describe('two people who import the same package', () => {
     const twice = copy(d);
     twice.interfaces.push(JSON.parse(JSON.stringify(d.interfaces[0]).replaceAll(d.interfaces[0].id, 'ICD-IFC-700001').replace(/"id":"([^"]*)\/ICD-IFC-700001/, '"id":"$1/' + d.interfaces[0].id)));
     twice.signals.push({ ...copy(d.signals[0]), id: 'ICD-SIG-700001' });
-    expect(recordProblems(twice).map((x) => x.text)).toEqual(expect.arrayContaining([expect.stringMatching(/^More than one signal is /), expect.stringMatching(/^More than one interface revision is /)]));
+    expect(recordProblems(twice).map((x) => x.text)).toEqual(expect.arrayContaining([expect.stringMatching(/^More than one signal is /), expect.stringMatching(/^More than one description revision is /)]));
     expect(runChecks(projectOf(twice)).findings.filter((f) => /of a supplier library/.test(f.text)).map((f) => f.level)).toEqual(['Error', 'Error']);
   });
 });

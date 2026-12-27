@@ -53,7 +53,7 @@ describe('the page of an installed LRU', () => {
     expect(screen.getByRole('link', { name: 'View description' }).getAttribute('href')).toMatch(/^#\/descriptions\?interface=.*&revision=/);
     // Nothing is marked as usual: one line says what the mark means, and no column or field has a badge.
     expect(text).toContain('Under Sends, a value marked set here is of this LRU alone. The others come from the description.');
-    for (const t of ['Interfaces of ADAHRS-L', 'Sends']) expect(within(table(t)).getAllByRole('columnheader').map((x) => x.textContent).join(' ')).not.toMatch(/Inherited|Installation only/);
+    for (const t of ['Ports of ADAHRS-L', 'Sends']) expect(within(table(t)).getAllByRole('columnheader').map((x) => x.textContent).join(' ')).not.toMatch(/Inherited|Installation only/);
     expect(document.body.textContent).not.toMatch(/Configurable here|Installation only/);
   });
 
@@ -62,15 +62,15 @@ describe('the page of an installed LRU', () => {
     expect(within(table('Sends')).getByRole('row', { name: /AirData/ }).textContent).toContain('0206, 0203, 0205, 0213, 0270');
     expect(document.body.textContent).not.toMatch(/· inherited/);
     expect(document.body.textContent!.match(/ADAHRS-C and ADAHRS-R share/g)).toHaveLength(1);
-    expect(screen.queryByRole('heading', { name: 'Shared interface' })).toBeNull();
-    expect(screen.queryByText(/has the interface/)).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Shared description' })).toBeNull();
+    expect(screen.queryByText(/has the description/)).toBeNull();
     press('Take the description off ADAHRS-L');
     expect(document.activeElement!.textContent).toContain('has no description any more');
   });
 
   it('reads Unconnected on a port that is not wired, and on no other', () => {
     open(opened(installed()), 'ADAHRS-L');
-    const row = (port: string) => within(table('Interfaces of ADAHRS-L')).getByRole('combobox', { name: `Bus for ${port}` }).closest('tr')!;
+    const row = (port: string) => within(table('Ports of ADAHRS-L')).getByRole('combobox', { name: `Bus for ${port}` }).closest('tr')!;
     for (const port of ['A429-TX2', 'CAN1']) expect(within(row(port).cells[5]).getByText('Unconnected'), port).toBeTruthy();
     expect(within(row('A429-TX1').cells[5]).getByText('Connected')).toBeTruthy();
     expect(row('A429-TX1').cells[5].textContent).not.toContain('Unconnected');

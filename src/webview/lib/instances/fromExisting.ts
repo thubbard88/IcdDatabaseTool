@@ -65,9 +65,9 @@ export const makeInterface = (d: InstanceDesign, id: string, x: InterfaceFrom, n
   const device = deviceOf(next, id);
   if (!device) return noDevice(id);
   const name = deviceName(next, id);
-  if (device.interfaceRevision !== undefined) return [`${name} has an interface already.`];
+  if (device.interfaceRevision !== undefined) return [`${name} has a description already.`];
   if (device.typeId === undefined) return [`${name} has no LRU type yet. Choose its hardware first.`];
-  if (!x.name.trim() || !x.label.trim()) return ['Give the interface a name and its revision a label.'];
+  if (!x.name.trim() || !x.label.trim()) return ['Give the description a name and its revision a label.'];
   const unsettled = next.messages.filter((m) => m.publishersToSettle?.includes(id));
   if (unsettled.length) return unsettled.map((m) => `${messageLabel(next, m)} has several publishers. Choose one first.`);
   const published = next.messages.filter((m) => m.publisher === id);
@@ -114,7 +114,7 @@ export const makeInterface = (d: InstanceDesign, id: string, x: InterfaceFrom, n
 export const dropInterface = (d: InstanceDesign, id: string): Edited => edit(d, (next) => {
   const device = deviceOf(next, id);
   if (!device) return noDevice(id);
-  if (device.interfaceRevision === undefined) return [`${deviceName(next, id)} has no interface.`];
+  if (device.interfaceRevision === undefined) return [`${deviceName(next, id)} has no description.`];
   delete device.interfaceRevision;
   for (const m of next.messages) if (m.publisher === id) delete m.output;
   for (const s of next.subscriptions) if (s.device === id) delete s.input;

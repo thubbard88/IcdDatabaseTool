@@ -28,7 +28,7 @@ export function WiresStep({ at, draft, edit, editLru, problems }: StepProps) {
                   const uses = [sends.length && `Sends ${list(sends)}`, reads.length && `Reads ${list(reads)}`].filter(Boolean).join('. ');
                   return (
                     <Pick
-                      key={port.id} field={lruField(l, `wire-${port.id}`)} label={`${port.id}, ${port.protocol}`} value={chosen} problems={problems} hint={uses || 'Not used by the interface'}
+                      key={port.id} field={lruField(l, `wire-${port.id}`)} label={`${port.id}, ${port.protocol}`} value={chosen} problems={problems} hint={uses || 'Not used by the description'}
                       onChange={(bus) => {
                         if (bus === NEW) return edit((d) => withNewBus(at, d, l.id, port));
                         editLru(l.id, (x) => { const { [port.id]: _was, ...wires } = x.wires; return { ...x, wires: bus ? { ...wires, [port.id]: bus } : wires }; });

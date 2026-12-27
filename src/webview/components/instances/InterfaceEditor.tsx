@@ -35,7 +35,7 @@ export function InterfaceEditor({ view, revisionId, initial, onDone, onCancel }:
   const { design } = view;
   const [{ content: first, title }] = useState(() => {
     const old = interfaceRevision(design, revisionId);
-    if (!old) return { content: { ...emptyInterface(), ...initial }, title: 'New interface' };
+    if (!old) return { content: { ...emptyInterface(), ...initial }, title: 'New description' };
     const { id: _id, label: _label, state: _state, released: _released, basedOn: _basedOn, origin: _origin, ...content } = structuredClone(old);
     return { content: content as InterfaceContent, title: `Edit ${old.name} ${old.label}` };
   });
@@ -109,7 +109,7 @@ export function InterfaceEditor({ view, revisionId, initial, onDone, onCancel }:
 
         <Problems title="Nothing was changed" problems={tried && problems.length ? problems : failed} />
         <div className="row">
-          <Editing><button type="submit" className="btn primary">{revisionId === undefined ? 'Make interface' : 'Preview changes'}</button></Editing>
+          <Editing><button type="submit" className="btn primary">{revisionId === undefined ? 'Make description' : 'Preview changes'}</button></Editing>
           <button type="button" className="btn" onClick={onCancel}>Cancel</button>
         </div>
       </form>

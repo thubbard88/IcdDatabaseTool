@@ -16,7 +16,7 @@ A DBC file holds less than an ICD, and in some places other things. This page sa
 | `BU_`, a node | An LRU with a port on the bus. Its comment is the title of the LRU |
 | `BO_`, a message | A message, put on the bus with one frame. The ID is the address of the frame, and the length its payload. Bit 31 of the ID says that it has 29 bits |
 | The sender in `BO_` | The LRU that publishes the message. `Vector__XXX` stands for nobody, and the publisher stays open |
-| Receivers in `SG_` | LRUs that are receivers of the message, where it is available to them: completely defined, accepted by their interface and wired to them. The cycle time and the factors of the file define how often and in what steps it is sent, and are not taken as what is required. So the required rate and resolution of a new signal stay open, and are unassessed. The receivers of a message without a cycle time are listed with what is missing, and not made |
+| Receivers in `SG_` | LRUs that are receivers of the message, where it is available to them: completely defined, accepted by their description and wired to them. The cycle time and the factors of the file define how often and in what steps it is sent, and are not taken as what is required. So the required rate and resolution of a new signal stay open, and are unassessed. The receivers of a message without a cycle time are listed with what is missing, and not made |
 | `SG_`, a signal | A signal in the catalogue, and a field in the layout of the frame with its raw type, scale and offset |
 | Minimum, maximum and unit | Range and unit of the signal. `[0\|0]` means that none is given |
 | `SIG_VALTYPE_` | The raw type `float` or `double` |
@@ -78,11 +78,11 @@ The preview changes nothing. Each of these is a conflict, and the import cannot 
 | A signal needs bits of a field that is only in the project | Take that field out of the frame |
 | The project has another publisher | Change it, or keep it |
 | The LRU has no port on the bus, but free ones that fit | Wire one of them, add one, or leave it |
-| The file changes a message definition that other LRUs send too, or that an interface names | Change it for all of them, or leave the message out |
+| The file changes a message definition that other LRUs send too, or that a description names | Change it for all of them, or leave the message out |
 | Several LRUs could be the node | Say which one it is |
 | Classic frames, on a CAN FD bus | Take them as CAN FD frames |
 
-**A rate or an ID that differs is set for the one LRU**, without a question, where its interface lets it have its own. The preview says so. Elsewhere it belongs to the definition.
+**A rate or an ID that differs is set for the one LRU**, without a question, where its description lets it have its own. The preview says so. Elsewhere it belongs to the definition.
 
 **A released definition is never changed.** A message that would change one is left out, with the reason, and the rest of the file can still be taken over. Make a new revision first. The same goes for two messages of the file that share a definition in the project and differ in the file: the first one counts, and the other is left out.
 

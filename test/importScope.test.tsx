@@ -85,7 +85,7 @@ describe('a supplier package', () => {
     const groups = [...on.querySelectorAll('summary')].map((x) => x.textContent);
     expect(groups).toContain(`${pack!.content.signals.length} signals`);
     expect(groups).toContain('2 message definition revisions');
-    expect(groups).toContain('1 earlier revision of the interface');
+    expect(groups).toContain('1 earlier revision of the description');
     expect(groups.join()).not.toMatch(/not in the file/);
     expect([...on.querySelectorAll('li')]).toHaveLength(pack!.dependencies.length);
     expect(now.project).toBe(p);

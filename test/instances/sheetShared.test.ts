@@ -238,7 +238,7 @@ describe('a released revision', () => {
     ['its name', ['Message definitions', air.id, 'Name', 'Other']], ['its label', ['Message definitions', air.id, 'Revision', '9.9']], ['its description', ['Message definitions', air.id, 'Description', 'Other']],
     ['a rate', ['Definition frames', air.id, 'Rate (Hz)', '99']], ['the name of an encoding', ['Definition frames', air.id, 'Encoding', 'Other']], ['the length of a layout', ['Definition frames', air.id, 'Layout length', '128']],
     ['a scale', ['Definition fields', air.id, 'Scale', '7']], ['the place of a field', ['Definition fields', air.id, 'Start', '60']], ['a colour', ['Definition fields', air.id, 'Colour', '#000000']],
-    ['an interface', ['Interfaces', adc.id, 'Name', 'Other']], ['an output', ['Interface outputs', adc.id, 'Required', 'No']], ['what each LRU can set', ['Interface outputs', adc.id, 'Each LRU can set', 'Rate']],
+    ['a description', ['Interfaces', adc.id, 'Name', 'Other']], ['an output', ['Interface outputs', adc.id, 'Required', 'No']], ['what each LRU can set', ['Interface outputs', adc.id, 'Each LRU can set', 'Rate']],
     ['an input', ['Interface inputs', fcc.id, 'Input', 'Other']], ['its checksum with a value', ['Definition frames', air.id, 'Rate (Hz)', '99'], ['Message definitions', air.id, 'Checksum', 'f'.repeat(64)]],
     ['its state', ['Message definitions', air.id, 'State', 'Working']],
   ] as [string, ...[string, string, string, string][]][])('is not changed by a file that changes %s', async (what, ...changes) => {
@@ -437,7 +437,7 @@ describe('the source of an input', () => {
   it('has to be an input of the receiver, and the source of a variable a message it receives', async () => {
     const got = await planCsv(example, { Routing: `Message ID,LRU,Role,Interface input\n${left.id},FCC-1,Receives,Nothing like it`, Software: `LRU,Signal,Source message ID,Variable\nFCC-1,Calibrated Airspeed,${right.id},x` });
     expect(got.project).toBe(example);
-    expect(got.notes.map((n) => n.text)).toEqual([expect.stringContaining('the interface of FCC-1 has no need of this name'), expect.stringContaining(`FCC-1 does not receive ${right.id}`)]);
+    expect(got.notes.map((n) => n.text)).toEqual([expect.stringContaining('the description of FCC-1 has no need of this name'), expect.stringContaining(`FCC-1 does not receive ${right.id}`)]);
   });
   it('can be one path of several', async () => {
     const d = keptDesign(example);

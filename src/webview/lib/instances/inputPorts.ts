@@ -43,7 +43,7 @@ const either = (xs: string[]) => { const all = [...new Set(xs)]; return all.leng
 export function wrongPortText({ reader, source, input, named, takes, at }: { reader: string; source: string; input: string; named: string[]; takes: SeenPort[]; at: SeenPort[] }): string {
   const bus = either(at.map((x) => x.bus));
   const says = `${reader} takes ${source} for ${input} at ${either(takes.length ? takes.map((x) => x.name) : named)} only, and it would arrive at ${either(at.map((x) => x.name))}, on ${bus}.`;
-  if (!takes.length) return `${says} ${reader} has no such port. Choose another port for ${input} in the interface.`;
+  if (!takes.length) return `${says} ${reader} has no such port. Choose another port for ${input} in the description.`;
   const free = takes.filter((x) => !x.bus);
   if (free.length) return `${says} Wire ${either(free.map((x) => x.name))} of ${reader} to ${bus}.`;
   return `${says} ${takes.map((x) => `${x.name} is wired to ${x.bus}.`).join(' ')} Choose a source on ${either(takes.map((x) => x.bus))}, or wire ${either(takes.map((x) => x.name))} to ${bus} instead.`;
