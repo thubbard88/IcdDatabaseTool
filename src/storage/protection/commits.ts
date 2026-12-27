@@ -167,6 +167,7 @@ export const GOVERN_SAYS_4 = {
 `,
   kept: `  if rules is null then delete from icd_workbench.project_parts where project_id = p and name = 'releasePolicy'; else perform icd_governed.hold_policy(p, rules); end if;\n`,
   event: ['icd_governed.joined(', `, case when rules is not null then json_build_object('releasePolicy', rules) end)`],
+  last: `${GOVERN_SAYS_3.last}  if rules is not null then update icd_governed.projects set release_policy = rules, policy_sum = icd_governed.checksum(icd_governed.effective_policy(rules, roles, allow_self)) where project_id = p; end if;\n`,
 };
 
 /** For the administrator alone: moves a project over. */

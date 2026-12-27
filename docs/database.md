@@ -139,7 +139,7 @@ An approval, a release or a right that somebody gives while you edit does not di
 
 ### Bring the protection up to date
 
-The rules that the server holds a governed project to have a form of their own. A later version of ICD Workbench can need a newer one: form 2 takes [flight software variables of discretes](#flight-software-variables-of-discretes) and [lists of names](data-format.md#integrationsymbols) of software endpoints. Form 3 looks at more of what an account can have before something is approved or released. Nothing is brought up to date by itself. Where an update is there, the page **Protection, rights and events** says so. The administrator does it, once for the database, from form 1 or 2:
+The rules that the server holds a governed project to have a form of their own. A later version of ICD Workbench can need a newer one: form 2 takes [flight software variables of discretes](#flight-software-variables-of-discretes) and [lists of names](data-format.md#integrationsymbols) of software endpoints. Form 3 looks at more of what an account can have before something is approved or released. Form 4 can hold a project to a release policy, and can ask for a second check by an account that does nothing else. No screen of the workbench sets either yet, and a project without a policy goes on as before. Nothing is brought up to date by itself. Where an update is there, the page **Protection, rights and events** says so. The administrator does it, once for the database, from any earlier form:
 
 ```sh
 icd-workbench govern update --check --out try.sql
@@ -171,6 +171,8 @@ In brackets is the way by which the account comes to the role, step by step, wit
 | May read pg_authid, or another table where the server keeps passwords or values | `revoke all on pg_catalog.pg_authid from ann;` also where the right is to single columns |
 | May call a function that reaches files on the server | `revoke all on function pg_catalog.pg_read_file(text) from ann;` with the function as the list names it |
 | It is not known who ann with the number 16390 is here | Say whose account it is: [After the restore](operations.md#after-the-restore), step 4. It comes after a move to another server, and when an account got another name or was removed whose work is not released yet |
+| It checks here, and a checker can do nothing else | Take away what the line names: `revoke icd_members from checker;` or the other right, which the project manager takes back |
+| It may check here, and is not named as a checker | `select icd_governed.name_checker('checker', true, 'why');` where it is one. Otherwise the project manager takes the right away |
 | The working copy holds edits that nobody is noted for | See [below](#edits-that-nobody-is-noted-for) |
 
 Then look at the list again. An account can have more than one thing of this kind, and the list names one at a time.

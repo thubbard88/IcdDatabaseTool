@@ -29,7 +29,7 @@ export function checking(s: Setting) {
   /** Records a check. `over` puts something else in the place of what is true. */
   const check = async (p: number, found: unknown = undefined, { by = 'checker' as Who, checker = CHECKER as unknown, ...over }: { by?: Who; checker?: unknown; commit?: number; checksum?: string; policy?: number; decisions?: number } = {}) => {
     const now = await row(p);
-    return s.call(by, 'record_check', p, over.commit ?? now.commit_no, over.checksum ?? now.checksum, over.policy ?? now.policy_no, over.decisions ?? now.decisions_no, JSON.stringify(checker), JSON.stringify(found ?? await report(p))) as Promise<Answer & { passed?: boolean }>;
+    return s.call(by, 'record_check', p, over.commit ?? now.commit_no, over.checksum ?? now.checksum, over.policy ?? now.policy_no, over.decisions ?? now.decisions_no, JSON.stringify(checker), JSON.stringify(found === undefined ? await report(p) : found)) as Promise<Answer & { passed?: boolean }>;
   };
   const release = async (p: number, label: string, { by = 'max' as Who, found = COUNTS as object, evaluation = undefined as unknown } = {}) => {
     const now = await row(p);
