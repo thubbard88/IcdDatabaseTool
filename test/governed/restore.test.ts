@@ -8,7 +8,8 @@ import { commandsOn, hasTools, toolsFor, type Tools } from '../postgresTools';
 import { checked, postgresRepository } from '../present';
 import { releasable } from '../releaseFixture';
 import { asText, catalogueOf } from './catalogue';
-import { codeOf, PEOPLE, setting, type Setting, type Who } from './setting';
+import { checking } from './checking';
+import { CHECKERS, codeOf, PEOPLE, setting, type Setting, type Who } from './setting';
 
 /** Backup and restore of a database with governed projects, with the commands and statements of docs/operations.md. */
 
@@ -111,7 +112,7 @@ describe.skipIf(!hasTools)('a governed project', () => {
     await root?.query(`drop database if exists ${name}_restored with (force)`);
     // The accounts go after the database, as its own connection does not last through these tests.
     await s?.server.stop();
-    const names = [...PEOPLE, 'icd_members', 'icd_readers', 'icd_owner'].map((x) => s.as(x));
+    const names = [...PEOPLE, ...CHECKERS, 'icd_members', 'icd_readers', 'icd_owner'].map((x) => s.as(x));
     const there = root ? (await rows(root, 'select rolname::text as n from pg_roles where rolname = any ($1::text[])', [names])).map((r) => r.n) : [];
     if (there.length) await root.query(`drop role ${there.join(', ')}`);
     root?.close();
@@ -189,7 +190,7 @@ describe.skipIf(!hasTools)('a governed project', () => {
     for (const x of Object.values(s.at)) x.close();
     await root.query(`drop database if exists ${name}_restored with (force)`);
     await root.query(`drop database ${name} with (force)`);
-    const names = [...PEOPLE, 'icd_members', 'icd_readers', 'icd_owner'].map((x) => s.as(x));
+    const names = [...PEOPLE, ...CHECKERS, 'icd_members', 'icd_readers', 'icd_owner'].map((x) => s.as(x));
     await root.query(`drop role ${names.join(', ')}`);
     expect(tools.refused(restoreWhole)).toMatch(/role "icd_owner_\w+" does not exist/);
     // The server is in use by other tests, so only the lines of these accounts, as the page says.
@@ -237,5 +238,35 @@ describe.skipIf(!hasTools)('a governed project', () => {
       expect(await r.list('eve', 'verify', p)).toEqual([]);
       expect(await attacks(r)).toEqual([]);
     } finally { r.end(); }
+  }, 120_000);
+});
+
+describe.skipIf(!hasTools)('a project with a release policy and a second check', () => {
+  it('has both after a restore, and the check still counts for the same accounts', async () => {
+    const s = await setting();
+    const { database } = s.server.at('');
+    const tools = toolsFor(s.server, database);
+    try {
+      const c = checking(s);
+      await c.name('checker');
+      const { id: p } = await c.ready();
+      const { event } = await c.check(p);
+      expect(event).toBeGreaterThan(0);
+      for (const block of [backUp, restoreBeside]) block.split('\n').forEach((x) => tools.run(x));
+      const what = `select (select shape = icd_governed.shape() from icd_governed.meta) as whole, release_policy::text as policy, policy_sum, (select json_agg(e.* order by e.number)::text from icd_governed.evidence e) as reports,
+        (select json_agg(k.* order by k.login)::text from icd_governed.checkers k) as checkers from icd_governed.projects`;
+      const [admin, eve] = [await s.into(`${database}_restored`), await s.into(`${database}_restored`, 'eve')];
+      try {
+        const was = await s.server.sql(what);
+        expect(was).toEqual([expect.objectContaining({ whole: true })]);
+        expect((await admin.query(what)).rows).toEqual(was);
+        expect((await eve.query('select icd_governed.fitting_evidence($1)::int as n', [p])).rows).toEqual([{ n: event }]);
+        for (const f of ['problems', 'verify']) expect([f, (await eve.query(`select icd_governed.${f}($1)`, [p])).rows]).toEqual([f, []]);
+      } finally { admin.close(); eve.close(); }
+    } finally {
+      await s.server.sql(`drop database if exists ${database}_restored with (force)`);
+      tools.stop();
+      await s.stop();
+    }
   }, 120_000);
 });

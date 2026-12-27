@@ -42,11 +42,10 @@ create table icd_governed.checkers (
 
 export const EVIDENCE_TABLE = String.raw`-- The report of each check, to the letter. The event of the same number says what it is about, and holds its sum. Rows are only ever added.
 create table icd_governed.evidence (
-  project_id bigint not null,
+  project_id bigint not null references icd_governed.projects,
   number bigint not null,
   report json not null,
-  primary key (project_id, number),
-  foreign key (project_id, number) references icd_governed.events (project_id, number)
+  primary key (project_id, number)
 );`;
 
 /** The accounts that may check. */
@@ -71,6 +70,8 @@ declare
   its_number oid;
 begin
   if current_setting('transaction_isolation') <> 'read committed' then raise exception 'Run this in a transaction with the isolation level "read committed".'; end if;
+  -- The checker first, while no project is held: to_check() writes to this row, and its transaction can stay open.
+  perform from icd_governed.checkers c where c.login = who for update;
   perform from icd_workbench.projects w where w.id in (select s.project_id from icd_governed.projects s) order by w.id for share;
   perform from icd_governed.projects s order by s.project_id for update;
   if who is null or named is null or icd_governed.blank(reason) or length(reason) > ${LIMITS.reason} then raise exception 'Name an account, say whether it is a checker, and give a reason of ${said(LIMITS.reason)} characters. Nothing was changed.'; end if;
@@ -124,7 +125,7 @@ $$;
 -- What blocks in a report, as "2 things that block a release: a, b", with the first three by name. Null where nothing does.
 create function icd_governed.blocking(report json) returns text language sql stable set search_path = pg_catalog, pg_temp as $$
   select format('%s: %s%s', case count(*) when 1 then '1 thing that blocks a release' else count(*) || ' things that block a release' end,
-    string_agg(left(coalesce(nullif(r ->> 'item', ''), r ->> 'key'), ${LIMITS.name}), ', ' order by n) filter (where n <= 3), case when count(*) > 3 then ', ...' else '' end)
+    string_agg(left(coalesce(nullif(r ->> 'item', ''), r ->> 'key'), ${LIMITS.name}), ', ' order by n) filter (where n <= 3), case when count(*) > 3 then format(' and %s more', count(*) - 3) else '' end)
   from (select r, row_number() over (order by place) as n from json_array_elements(report -> 'reasons') with ordinality q (r, place) where r ->> 'effect' = 'blocks') b having count(*) > 0
 $$;
 
@@ -140,7 +141,7 @@ begin
   select x.data, v.report into c from icd_governed.checks(p) x left join icd_governed.evidence v on v.project_id = p and v.number = x.number where x.number = icd_governed.fitting_evidence(p);
   if found then
     if (c.data ->> 'passed')::boolean then return null; end if;
-    return format('The independent check of %s found %s.', s.revision, rtrim(icd_governed.blocking(c.report), '.'));
+    return format('The independent check of %s found %s.', s.revision, icd_governed.blocking(c.report));
   end if;
   if exists (select from icd_governed.checks(p) x where x.fits) then return format('The account that checked %s may not do so any more. Run the check with another one.', s.revision); end if;
   select x.data into c from icd_governed.checks(p) x order by x.number desc limit 1;
@@ -169,18 +170,18 @@ begin
   select x.label, x.sum into l from (select 1) o left join icd_governed.last_release(p) x on true;
   return case
     when report -> 'candidate' ->> 'checksum' is distinct from s.checksum then 'The report is about another design.'
-    when (report -> 'policy' ->> 'number')::numeric is distinct from s.policy_no or report -> 'policy' ->> 'checksum' is distinct from s.policy_sum then 'The report goes by another release policy.'
+    when (report -> 'policy' ->> 'number')::numeric is distinct from s.policy_no or report -> 'policy' ->> 'checksum' is distinct from s.policy_sum or report -> 'policy' ->> 'preset' is distinct from s.release_policy ->> 'preset' then 'The report goes by another release policy.'
     when json_typeof(report -> 'base') <> case when l.label is null then 'null' else 'object' end or report -> 'base' ->> 'label' is distinct from l.label or report -> 'base' ->> 'checksum' is distinct from l.sum then 'The report was held against another last release.'
     when (report ->> 'result' = 'blocked') <> (icd_governed.blocking(report) is not null) then 'The report has another result than its reasons give.' end;
 end $$;`;
 
 /** What a checker calls. */
 export const TO_CHECK = String.raw`-- For a checker: the projects that ask for its check, with the number of the check that counts there, if there is one. It notes the time, also where
--- there is nothing to do. It takes no lock on a project.
+-- there is nothing to do. It takes no lock on a project, and does not wait where an administrator is at work on the same checker.
 create function icd_governed.to_check() returns json language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 begin
   if system_user is null or not icd_governed.is_checker(session_user, (select r.oid from pg_catalog.pg_roles r where r.rolname = session_user)) then return json_build_object('ok', false, 'why', 'This account is not a checker.'); end if;
-  update icd_governed.checkers c set last_seen = clock_timestamp() where c.login = session_user;
+  update icd_governed.checkers c set last_seen = clock_timestamp() where c.login in (select x.login from icd_governed.checkers x where x.login = session_user for update skip locked);
   return json_build_object('ok', true, 'projects', (select coalesce(json_agg(json_build_object('project', s.project_id, 'name', w.name, 'commit', s.commit_no, 'revision', s.revision, 'checksum', s.checksum, 'policy', s.policy_no, 'decisions', s.decisions_no,
       'recheck', s.release_policy -> 'recheck', 'evidence', icd_governed.fitting_evidence(s.project_id)) order by s.project_id), '[]')
     from icd_governed.projects s join icd_workbench.projects w on w.id = s.project_id where icd_governed.may(s.project_id, 'check') and json_typeof(s.release_policy -> 'recheck') = 'object'));

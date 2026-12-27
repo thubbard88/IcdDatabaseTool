@@ -1,6 +1,6 @@
 # One release policy, and a second check before a governed release
 
-Issues #403 and #405. **A design, built in part.** The record of a policy, the evaluator, the stored form and the release of an ordinary project (packages 1, 2, 3 and 5 of section 5) are in the program, with tests, as are the screens for ordinary projects (package 6). The independent check is not built. So "does" and "is" below say what the design asks for. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
+Issues #403 and #405. **A design, built in part.** The record of a policy, the evaluator, the stored form and the release of an ordinary project (packages 1, 2, 3 and 5 of section 5) are in the program, with tests, as are the screens for ordinary projects (package 6) and what the server of governed projects does (package 7, in `src/storage/protection`). The program that checks is not built. So "does" and "is" below say what the design asks for. It builds on [governed-projects.md](governed-projects.md), [checks.md](checks.md) and [the command line tool](../cli.md).
 
 **In short.** A project can have one *release policy*: a small record that says what blocks a release. One function in the core judges a candidate by it. The screen, the command line tool, the save and the checker of #405 all call that function. A project without a policy does exactly what it does today. In a governed project the policy belongs to the rules on the server. It can also ask that an account of its own, which can do nothing else, has checked the committed design before anybody releases it.
 
@@ -109,6 +109,7 @@ An older program would ignore the policy and release against it, so it has to st
 | `release-policy` | a release policy | #403 |
 | `sources` | how many sources a receiver needs | #406 |
 | `shared-hardware` | electrical properties on a description | #408 |
+| `supplier-source` | where the values from a supplier's workbook are from | #407 |
 
 - **A program refuses a name it does not know**, as it refuses a higher number, before it writes anything or takes a lock: `This project holds shared-hardware, made by a newer version of ICD Workbench.` So each issue can be merged and published alone, and no version 8 or 9 is needed.
 - Versions up to 0.0.30 know numbers up to 6, refuse 7, and leave the folder alone. The save that is the first to write a name asks, as today. Other projects stay in 5 or 6 to the byte.

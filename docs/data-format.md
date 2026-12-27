@@ -1199,6 +1199,32 @@ What every LRU of one kind sends and receives, defined once. A device names the 
 | `typeIds` | list of text | yes | IDs of the [device types](#device-type) it runs on |
 | `outputs` | list of [outputs](#interface-output) | yes | What it sends |
 | `inputs` | list of [inputs](#interface-input) | yes | What it receives |
+| `supplierSheets` | list of [supplier sheets](#supplier-sheet) | no | Which sheets of a supplier this revision was made from. Only a folder of [version 7](#version-7) has it. A revision that is made from this one does not repeat it: `basedOn` leads there. It is in the checksum of the revision, and not in a library package |
+
+### Supplier sheet
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `port` | text | yes | ID of the [port type](#port-type) that the sheet was compared with |
+| `document` | text | yes | Number of the supplier's document. May be empty |
+| `revision` | text | yes | Its revision. May be empty |
+| `file` | text | yes | Name of the file, without a path |
+| `sheet` | text | yes | Name of the sheet |
+| `sum` | text | yes | SHA-256 of the file |
+| `date` | text | yes | Day it was taken in: `2026-12-27` |
+| `rows` | list of text | yes | One for each signal that a row was found for, sorted: ID of the frame, `/`, ID of the signal, then the row of the sheet, the ID of the supplier and the page of the document, with a tab before each. What is empty at the end is left off. An ID in it may be of something that is gone by now |
+| `left` | list of [rows left out](#row-left-out) | no | New rows that somebody left out |
+
+### Row left out
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `row` | number | yes | Row of the sheet |
+| `page` | text | no | Page of the document |
+| `id` | text | no | ID of the supplier |
+| `name` | text | yes | Name in the sheet |
+| `says` | text | yes | What else the row said. While the next workbook says the same, the row is not asked about again |
+| `reason` | text | yes | Why it was left out |
 
 ### Interface output
 
@@ -1682,6 +1708,7 @@ From this version on the number says little, and names say what matters. `projec
 | Name | Stands for |
 |---|---|
 | `release-policy` | The project has a [release policy](#release-policyjson) |
+| `supplier-source` | A description keeps which row of a supplier's workbook its values are from: a [supplier sheet](#supplier-sheet), also in a commit or a release |
 
 - **Only a folder that holds something from this table goes to version 7.** Every other folder stays in version 5 or 6, byte for byte, and earlier versions go on opening it. The other files are those of version 5.
 - A version that does not know one of the names does not open the folder, and says the name: "This project holds ..., made by a newer version of ICD Workbench." It writes nothing, and it leaves an interrupted save and the lock file alone.

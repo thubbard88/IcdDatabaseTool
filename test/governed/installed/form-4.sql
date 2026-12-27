@@ -26,11 +26,10 @@ create table icd_governed.checkers (
 
 -- The report of each check, to the letter. The event of the same number says what it is about, and holds its sum. Rows are only ever added.
 create table icd_governed.evidence (
-  project_id bigint not null,
+  project_id bigint not null references icd_governed.projects,
   number bigint not null,
   report json not null,
-  primary key (project_id, number),
-  foreign key (project_id, number) references icd_governed.events (project_id, number)
+  primary key (project_id, number)
 );
 
 create or replace function icd_governed.shapes() returns jsonb language sql immutable set search_path = pg_catalog, pg_temp as $$ select $shapes$
@@ -72,7 +71,7 @@ create or replace function icd_governed.shapes() returns jsonb language sql immu
   "committed": {"must":{"signals":{"same":"1"},"subsystems":{"list":{"must":{"id":"key","name":"text"},"may":{"collapsed":"bool"}}},"messages":{"same":"2"},"devices":{"same":"3"},"buses":{"same":"5"},"realizations":{"same":"6"},"mappings":{"same":"20"},"discreteLinks":{"same":"22"},"connectors":{"same":"23"},"connectorTypes":{"same":"24"},"definitions":{"same":"25"},"interfaces":{"same":"27"},"subscriptions":{"same":"28"}},"may":{"samplingMethods":{"same":"29"},"deviceTypes":{"same":"30"},"busTypes":{"same":"31"},"requirementIds":{"must":{"scheme":{"is":2}},"may":{"from":"key","codes":{"map":"key"}}},"unplaced":{"list":{"must":{"messageId":"text"},"may":{"device":"text","role":"text"}}}}},
   "dispositions": {"list":{"must":{"finding":"key","item":"text","text":"text","evidence":"text","reason":"text","reviewer":"text","date":"text"},"may":{}}},
   "removedIds": {"map":"text"},
-  "approvalRecords": {"list":{"must":{"role":"key","name":"text","date":"text","revision":"text","checksum":"text"},"may":{}}},
+  "approvalRecords": {"list":{"must":{"role":"key","name":"text","date":"text","revision":"text","checksum":"text"},"may":{"policy":"text"}}},
   "targets": {"list":{"same":"32"}},
   "signalBindings": {"list":{"same":"33"}},
   "configurations": {"list":{"same":"34"}},
@@ -97,7 +96,7 @@ create or replace function icd_governed.shapes() returns jsonb language sql immu
   "busTypes": {"list":{"must":{"name":"key","base":"key","settings":{"list":{"must":{"name":"key"},"may":{"unit":"text","value":"text","description":"text"}}},"color":"text","fill":"text"},"may":{"description":"text","maxPayloadBytes":"number","overheadBits":"number","bitsPerByte":"number","address":{"must":{"kind":{"oneOf":["number","text","none"]}},"may":{"noun":"text","max":"number"}}}}},
   "requirementIds": {"must":{"scheme":{"is":2}},"may":{"from":"key","codes":{"map":"key"}}},
   "definitions": {"list":{"revised":{"must":{"id":"key","label":"text","state":{"oneOf":["working","released"]},"name":"text","subsystemId":"text","signalIds":{"list":"text"},"requirements":{"list":{"must":{"id":"text","title":"text"},"may":{"url":"text"}}},"encodings":{"list":{"must":{"id":"key","frames":{"list":{"same":"9"}}},"may":{"name":"text"}}}},"may":{"released":{"must":{"by":"text","date":"text","checksum":"text"},"may":{}},"basedOn":"key","aside":{"map":"any"},"origin":{"same":"26"},"description":"text","status":"text"}}}},
-  "interfaces": {"list":{"revised":{"must":{"id":"key","label":"text","state":{"oneOf":["working","released"]},"name":"text","typeIds":{"list":"text"},"outputs":{"list":{"must":{"id":"key","required":"bool","ports":{"list":"text"},"definition":"key","encodings":{"list":"text"},"configurable":{"list":{"oneOf":["address","rate","layout"]}}},"may":{}}},"inputs":{"list":{"must":{"id":"key","required":"bool","ports":{"list":"text"},"name":"text","accepts":{"list":"text"}},"may":{"minRateHz":"number","timeoutMs":"number","resolution":{"list":{"must":{"signalId":"key","value":"number"},"may":{}}},"configurable":{"list":{"oneOf":["address"]}}}}}},"may":{"released":{"must":{"by":"text","date":"text","checksum":"text"},"may":{}},"basedOn":"key","aside":{"map":"any"},"origin":{"same":"26"},"description":"text"}}}},
+  "interfaces": {"list":{"revised":{"must":{"id":"key","label":"text","state":{"oneOf":["working","released"]},"name":"text","typeIds":{"list":"text"},"outputs":{"list":{"must":{"id":"key","required":"bool","ports":{"list":"text"},"definition":"key","encodings":{"list":"text"},"configurable":{"list":{"oneOf":["address","rate","layout"]}}},"may":{}}},"inputs":{"list":{"must":{"id":"key","required":"bool","ports":{"list":"text"},"name":"text","accepts":{"list":"text"}},"may":{"minRateHz":"number","timeoutMs":"number","resolution":{"list":{"must":{"signalId":"key","value":"number"},"may":{}}},"configurable":{"list":{"oneOf":["address"]}}}}}},"may":{"released":{"must":{"by":"text","date":"text","checksum":"text"},"may":{}},"basedOn":"key","aside":{"map":"any"},"origin":{"same":"26"},"description":"text","supplierSheets":{"list":{"must":{"port":"key","document":"text","revision":"text","file":"text","sheet":"text","sum":"text","date":"text","rows":{"list":"text"}},"may":{"left":{"list":{"must":{"row":"number","name":"text","says":"text","reason":"text"},"may":{"id":"text","page":"text"}}}}}}}}}},
   "subscriptions": {"list":{"must":{"id":"key","messageId":"key","device":"key"},"may":{"input":"key","bindings":{"list":{"must":{"realizationId":"key","port":"key"},"may":{}}}}}},
   "unplaced": {"list":{"must":{"messageId":"text"},"may":{"device":"text","role":"text"}}},
   "roles": {"map":{"map":{"oneOf":["P","S",""]}}},
@@ -114,8 +113,8 @@ create or replace function icd_governed.shapes() returns jsonb language sql immu
   "may": {"unassessed":"number","accepted":"number","reopened":"number","decisions":{"same":"36"}}
 },
 "releases": {
-  "now": {"must":{"label":"key","state":{"oneOf":["Released","Superseded"]}},"may":{"format":"number","date":"text","id":"text","revision":"text","actor":"text","checksum":"text","generator":"text","validation":{"same":"37"},"approvals":{"same":"38"},"snapshot":{"same":"40"}}},
-  "before": {"must":{"label":"key","state":{"oneOf":["Released","Superseded"]}},"may":{"format":"number","date":"text","id":"text","revision":"text","actor":"text","checksum":"text","generator":"text","validation":{"same":"37"},"approvals":{"same":"38"},"snapshot":{"must":{"signals":{"same":"1"},"subsystems":{"list":{"must":{"id":"key","name":"text"},"may":{"collapsed":"bool"}}},"messages":{"list":{"must":{"id":"key","name":"text","subsystemId":"text","signalIds":{"list":"text"},"requirements":{"list":{"must":{"id":"text","title":"text"},"may":{"url":"text"}}}},"may":{"description":"text","status":"text"}}},"devices":{"same":"4"},"buses":{"same":"5"},"realizations":{"list":{"must":{"id":"key","messageId":"text","bus":"text","title":"text","frames":{"list":{"same":"10"}}},"may":{"example":"bool","rateNote":"text","note":"text","unassignedLayout":{"same":"7"},"channels":{"same":"11"},"layout":{"same":"7"},"code":{"must":{"id":"text","bytes":"number"},"may":{"name":"text","icdId":"text"}}}}},"roles":{"map":{"map":{"oneOf":["P","S",""]}}},"mappings":{"list":{"when":{"has":"discreteId"},"then":{"same":"21"},"else":{"must":{"device":"key","signalId":"key","variable":"text","type":"text","requirement":"text"},"may":{"simulation":"text","unit":"text"}}}},"discreteLinks":{"same":"22"},"connectors":{"same":"23"},"connectorTypes":{"same":"24"}},"may":{"samplingMethods":{"same":"29"},"deviceTypes":{"same":"30"},"busTypes":{"same":"31"},"requirementIds":{"must":{"scheme":{"is":2}},"may":{"from":"key","codes":{"map":"key"}}}}}}}
+  "now": {"must":{"label":"key","state":{"oneOf":["Released","Superseded"]}},"may":{"format":"number","date":"text","id":"text","revision":"text","actor":"text","checksum":"text","generator":"text","validation":{"same":"37"},"approvals":{"same":"38"},"snapshot":{"same":"40"},"policy":{"must":{"number":"number","checksum":"text","effective":"any"},"may":{}},"evaluation":{"same":"41"},"checked":{"same":"42"}}},
+  "before": {"must":{"label":"key","state":{"oneOf":["Released","Superseded"]}},"may":{"format":"number","date":"text","id":"text","revision":"text","actor":"text","checksum":"text","generator":"text","validation":{"same":"37"},"approvals":{"same":"38"},"snapshot":{"must":{"signals":{"same":"1"},"subsystems":{"list":{"must":{"id":"key","name":"text"},"may":{"collapsed":"bool"}}},"messages":{"list":{"must":{"id":"key","name":"text","subsystemId":"text","signalIds":{"list":"text"},"requirements":{"list":{"must":{"id":"text","title":"text"},"may":{"url":"text"}}}},"may":{"description":"text","status":"text"}}},"devices":{"same":"4"},"buses":{"same":"5"},"realizations":{"list":{"must":{"id":"key","messageId":"text","bus":"text","title":"text","frames":{"list":{"same":"10"}}},"may":{"example":"bool","rateNote":"text","note":"text","unassignedLayout":{"same":"7"},"channels":{"same":"11"},"layout":{"same":"7"},"code":{"must":{"id":"text","bytes":"number"},"may":{"name":"text","icdId":"text"}}}}},"roles":{"map":{"map":{"oneOf":["P","S",""]}}},"mappings":{"list":{"when":{"has":"discreteId"},"then":{"same":"21"},"else":{"must":{"device":"key","signalId":"key","variable":"text","type":"text","requirement":"text"},"may":{"simulation":"text","unit":"text"}}}},"discreteLinks":{"same":"22"},"connectors":{"same":"23"},"connectorTypes":{"same":"24"}},"may":{"samplingMethods":{"same":"29"},"deviceTypes":{"same":"30"},"busTypes":{"same":"31"},"requirementIds":{"must":{"scheme":{"is":2}},"may":{"from":"key","codes":{"map":"key"}}}}},"policy":{"must":{"number":"number","checksum":"text","effective":"any"},"may":{}},"evaluation":{"same":"41"},"checked":{"same":"42"}}}
 },
 "policy": {
   "levels": ["report","settle","block"],
@@ -154,7 +153,7 @@ create or replace function icd_governed.shapes() returns jsonb language sql immu
   "24": {"list":{"must":{"id":"key","label":"text","family":"text","standard":"text","shape":{"oneOf":["D","round","rect"]},"rows":{"list":"number"},"labels":{"oneOf":["numbers","letters","list"]}},"may":{"list":{"list":"text"}}}},
   "25": {"list":{"revised":{"must":{"id":"key","label":"text","state":{"oneOf":["working","released"]},"name":"text","subsystemId":"text","signalIds":{"list":"text"},"requirements":{"list":{"must":{"id":"text","title":"text"},"may":{"url":"text"}}},"encodings":{"list":{"must":{"id":"key","frames":{"list":{"same":"9"}}},"may":{"name":"text"}}}},"may":{"released":{"must":{"by":"text","date":"text","checksum":"text"},"may":{}},"basedOn":"key","aside":{"map":"any"},"origin":{"same":"26"},"description":"text","status":"text"}}}},
   "26": {"must":{"id":"key","label":"text","supplier":"text","hash":"text"},"may":{"source":"text"}},
-  "27": {"list":{"revised":{"must":{"id":"key","label":"text","state":{"oneOf":["working","released"]},"name":"text","typeIds":{"list":"text"},"outputs":{"list":{"must":{"id":"key","required":"bool","ports":{"list":"text"},"definition":"key","encodings":{"list":"text"},"configurable":{"list":{"oneOf":["address","rate","layout"]}}},"may":{}}},"inputs":{"list":{"must":{"id":"key","required":"bool","ports":{"list":"text"},"name":"text","accepts":{"list":"text"}},"may":{"minRateHz":"number","timeoutMs":"number","resolution":{"list":{"must":{"signalId":"key","value":"number"},"may":{}}},"configurable":{"list":{"oneOf":["address"]}}}}}},"may":{"released":{"must":{"by":"text","date":"text","checksum":"text"},"may":{}},"basedOn":"key","aside":{"map":"any"},"origin":{"same":"26"},"description":"text"}}}},
+  "27": {"list":{"revised":{"must":{"id":"key","label":"text","state":{"oneOf":["working","released"]},"name":"text","typeIds":{"list":"text"},"outputs":{"list":{"must":{"id":"key","required":"bool","ports":{"list":"text"},"definition":"key","encodings":{"list":"text"},"configurable":{"list":{"oneOf":["address","rate","layout"]}}},"may":{}}},"inputs":{"list":{"must":{"id":"key","required":"bool","ports":{"list":"text"},"name":"text","accepts":{"list":"text"}},"may":{"minRateHz":"number","timeoutMs":"number","resolution":{"list":{"must":{"signalId":"key","value":"number"},"may":{}}},"configurable":{"list":{"oneOf":["address"]}}}}}},"may":{"released":{"must":{"by":"text","date":"text","checksum":"text"},"may":{}},"basedOn":"key","aside":{"map":"any"},"origin":{"same":"26"},"description":"text","supplierSheets":{"list":{"must":{"port":"key","document":"text","revision":"text","file":"text","sheet":"text","sum":"text","date":"text","rows":{"list":"text"}},"may":{"left":{"list":{"must":{"row":"number","name":"text","says":"text","reason":"text"},"may":{"id":"text","page":"text"}}}}}}}}}},
   "28": {"list":{"must":{"id":"key","messageId":"key","device":"key"},"may":{"input":"key","bindings":{"list":{"must":{"realizationId":"key","port":"key"},"may":{}}}}}},
   "29": {"list":{"must":{"id":"key","label":"text","summary":"text","delay":{"must":{"nominal":"number","worst":"number"},"may":{}},"error":{"must":{"order":"number","nominal":"number","worst":"number"},"may":{}}},"may":{}}},
   "30": {"list":{"must":{"id":"key","name":"text","ports":{"list":{"must":{"id":"key","protocol":"key"},"may":{"variant":"text","direction":{"oneOf":["Transmit","Receive","Bidirectional"]},"rates":{"list":"number"},"electrical":"text","connectorPins":"text","capacity":"number","resource":"text"}}}},"may":{"manufacturer":"text","partNumber":"text","revision":"text","libraryIds":{"list":"key"},"portChanges":{"list":{"must":{"text":"text","reason":"text"},"may":{}}}}}},
@@ -166,8 +165,10 @@ create or replace function icd_governed.shapes() returns jsonb language sql immu
   "36": {"list":{"must":{"finding":"key","item":"text","text":"text","evidence":"text","reason":"text","reviewer":"text","date":"text"},"may":{}}},
   "37": {"must":{"errors":"number","warnings":"number"},"may":{"unassessed":"number","accepted":"number","reopened":"number","decisions":{"same":"36"}}},
   "38": {"must":{"given":{"same":"39"},"missing":{"list":"text"}},"may":{}},
-  "39": {"list":{"must":{"role":"key","name":"text","date":"text","revision":"text","checksum":"text"},"may":{}}},
-  "40": {"must":{"signals":{"same":"1"},"subsystems":{"list":{"must":{"id":"key","name":"text"},"may":{"collapsed":"bool"}}},"messages":{"same":"2"},"devices":{"same":"3"},"buses":{"same":"5"},"realizations":{"same":"6"},"mappings":{"same":"20"},"discreteLinks":{"same":"22"},"connectors":{"same":"23"},"connectorTypes":{"same":"24"},"definitions":{"same":"25"},"interfaces":{"same":"27"},"subscriptions":{"same":"28"}},"may":{"samplingMethods":{"same":"29"},"deviceTypes":{"same":"30"},"busTypes":{"same":"31"},"requirementIds":{"must":{"scheme":{"is":2}},"may":{"from":"key","codes":{"map":"key"}}},"unplaced":{"list":{"must":{"messageId":"text"},"may":{"device":"text","role":"text"}}}}}
+  "39": {"list":{"must":{"role":"key","name":"text","date":"text","revision":"text","checksum":"text"},"may":{"policy":"text"}}},
+  "40": {"must":{"signals":{"same":"1"},"subsystems":{"list":{"must":{"id":"key","name":"text"},"may":{"collapsed":"bool"}}},"messages":{"same":"2"},"devices":{"same":"3"},"buses":{"same":"5"},"realizations":{"same":"6"},"mappings":{"same":"20"},"discreteLinks":{"same":"22"},"connectors":{"same":"23"},"connectorTypes":{"same":"24"},"definitions":{"same":"25"},"interfaces":{"same":"27"},"subscriptions":{"same":"28"}},"may":{"samplingMethods":{"same":"29"},"deviceTypes":{"same":"30"},"busTypes":{"same":"31"},"requirementIds":{"must":{"scheme":{"is":2}},"may":{"from":"key","codes":{"map":"key"}}},"unplaced":{"list":{"must":{"messageId":"text"},"may":{"device":"text","role":"text"}}}}},
+  "41": {"must":{"result":{"oneOf":["passes","blocked"]},"reasons":{"list":"any"}},"may":{}},
+  "42": {"when":{"has":"name"},"then":{"must":{"name":"text","date":"text","version":"text","sha256":"text","event":"number"},"may":{}},"else":"any"}
 }
 }
 $shapes$::jsonb $$;
@@ -290,6 +291,8 @@ declare
   its_number oid;
 begin
   if current_setting('transaction_isolation') <> 'read committed' then raise exception 'Run this in a transaction with the isolation level "read committed".'; end if;
+  -- The checker first, while no project is held: to_check() writes to this row, and its transaction can stay open.
+  perform from icd_governed.checkers c where c.login = who for update;
   perform from icd_workbench.projects w where w.id in (select s.project_id from icd_governed.projects s) order by w.id for share;
   perform from icd_governed.projects s order by s.project_id for update;
   if who is null or named is null or icd_governed.blank(reason) or length(reason) > 10000 then raise exception 'Name an account, say whether it is a checker, and give a reason of at most 10,000 characters. Nothing was changed.'; end if;
@@ -342,7 +345,7 @@ $$;
 -- What blocks in a report, as "2 things that block a release: a, b", with the first three by name. Null where nothing does.
 create function icd_governed.blocking(report json) returns text language sql stable set search_path = pg_catalog, pg_temp as $$
   select format('%s: %s%s', case count(*) when 1 then '1 thing that blocks a release' else count(*) || ' things that block a release' end,
-    string_agg(left(coalesce(nullif(r ->> 'item', ''), r ->> 'key'), 200), ', ' order by n) filter (where n <= 3), case when count(*) > 3 then ', ...' else '' end)
+    string_agg(left(coalesce(nullif(r ->> 'item', ''), r ->> 'key'), 200), ', ' order by n) filter (where n <= 3), case when count(*) > 3 then format(' and %s more', count(*) - 3) else '' end)
   from (select r, row_number() over (order by place) as n from json_array_elements(report -> 'reasons') with ordinality q (r, place) where r ->> 'effect' = 'blocks') b having count(*) > 0
 $$;
 
@@ -358,7 +361,7 @@ begin
   select x.data, v.report into c from icd_governed.checks(p) x left join icd_governed.evidence v on v.project_id = p and v.number = x.number where x.number = icd_governed.fitting_evidence(p);
   if found then
     if (c.data ->> 'passed')::boolean then return null; end if;
-    return format('The independent check of %s found %s.', s.revision, rtrim(icd_governed.blocking(c.report), '.'));
+    return format('The independent check of %s found %s.', s.revision, icd_governed.blocking(c.report));
   end if;
   if exists (select from icd_governed.checks(p) x where x.fits) then return format('The account that checked %s may not do so any more. Run the check with another one.', s.revision); end if;
   select x.data into c from icd_governed.checks(p) x order by x.number desc limit 1;
@@ -386,17 +389,17 @@ begin
   select x.label, x.sum into l from (select 1) o left join icd_governed.last_release(p) x on true;
   return case
     when report -> 'candidate' ->> 'checksum' is distinct from s.checksum then 'The report is about another design.'
-    when (report -> 'policy' ->> 'number')::numeric is distinct from s.policy_no or report -> 'policy' ->> 'checksum' is distinct from s.policy_sum then 'The report goes by another release policy.'
+    when (report -> 'policy' ->> 'number')::numeric is distinct from s.policy_no or report -> 'policy' ->> 'checksum' is distinct from s.policy_sum or report -> 'policy' ->> 'preset' is distinct from s.release_policy ->> 'preset' then 'The report goes by another release policy.'
     when json_typeof(report -> 'base') <> case when l.label is null then 'null' else 'object' end or report -> 'base' ->> 'label' is distinct from l.label or report -> 'base' ->> 'checksum' is distinct from l.sum then 'The report was held against another last release.'
     when (report ->> 'result' = 'blocked') <> (icd_governed.blocking(report) is not null) then 'The report has another result than its reasons give.' end;
 end $$;
 
 -- For a checker: the projects that ask for its check, with the number of the check that counts there, if there is one. It notes the time, also where
--- there is nothing to do. It takes no lock on a project.
+-- there is nothing to do. It takes no lock on a project, and does not wait where an administrator is at work on the same checker.
 create function icd_governed.to_check() returns json language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 begin
   if system_user is null or not icd_governed.is_checker(session_user, (select r.oid from pg_catalog.pg_roles r where r.rolname = session_user)) then return json_build_object('ok', false, 'why', 'This account is not a checker.'); end if;
-  update icd_governed.checkers c set last_seen = clock_timestamp() where c.login = session_user;
+  update icd_governed.checkers c set last_seen = clock_timestamp() where c.login in (select x.login from icd_governed.checkers x where x.login = session_user for update skip locked);
   return json_build_object('ok', true, 'projects', (select coalesce(json_agg(json_build_object('project', s.project_id, 'name', w.name, 'commit', s.commit_no, 'revision', s.revision, 'checksum', s.checksum, 'policy', s.policy_no, 'decisions', s.decisions_no,
       'recheck', s.release_policy -> 'recheck', 'evidence', icd_governed.fitting_evidence(s.project_id)) order by s.project_id), '[]')
     from icd_governed.projects s join icd_workbench.projects w on w.id = s.project_id where icd_governed.may(s.project_id, 'check') and json_typeof(s.release_policy -> 'recheck') = 'object'));
@@ -773,6 +776,7 @@ begin
       union all select 'dispositions', record, copy, data from icd_workbench.dispositions where project_id = p) o) as earlier) x), case when rules is not null then json_build_object('releasePolicy', rules) end));
   insert into icd_governed.tally (project_id) values (p);
   update icd_governed.tally set held = icd_governed.tallied(p) where project_id = p;
+  if rules is not null then update icd_governed.projects set release_policy = rules, policy_sum = icd_governed.checksum(icd_governed.effective_policy(rules, roles, allow_self)) where project_id = p; end if;
 end $$;
 
 -- For the workbench: how a governed project stands for the account that asks. Null for another project, and for one it may not read.

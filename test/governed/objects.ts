@@ -20,6 +20,8 @@ const FOR: Record<string, string> = {
   'table refused': 'What was refused to somebody with a right in the project.',
   'table contributors': 'Who wrote to the working copy since a commit held all of it.',
   'table tally': 'What the design in the working copy of each project adds up to, as far as wrote() saw its changes.',
+  'table checkers': 'The accounts that the administrator named as checkers, for the whole database, and when each was last here.',
+  'table evidence': 'The report of each second check, to the letter. The event of the same number says what it is about.',
   'sequence refused_number_seq': 'Numbers the refusals.',
   // Functions
   above: 'Whether an account is above the rules: whether above_by() says anything.',
@@ -29,6 +31,24 @@ const FOR: Record<string, string> = {
   strangers: 'The authors that no account here has the name and the number of, as long as nobody has said whose they are.',
   approve: 'Gives an approval for the committed design.',
   are_roles: 'Whether a list of approvals can be a rule.',
+  blocking: 'What blocks a release by a report, in words.',
+  checks: 'Each second check of a project: whether it is about the project as it is now, and whether it counts.',
+  does_more: 'What an account can do beside checking, in words.',
+  effective_policy: 'What a release is judged by: the release policy with the approvals that are asked for.',
+  fields_error: 'What a record in a release policy has too much or too little.',
+  fitting_evidence: 'The newest second check that counts now.',
+  hold_policy: 'Writes the release policy where the workbench reads it.',
+  is_checker: 'Whether an account, by name and number, was named as a checker.',
+  joined: 'A record with the fields of another behind its own.',
+  last_release: 'The label and the checksum of the last release.',
+  name_checker: 'Names an account as a checker for the whole database, or ends that.',
+  policy_error: 'Why a release policy cannot be read, in the words of the program.',
+  policy_record: 'A release policy as it is kept, with the number of the rules.',
+  policy_refused: 'What a governed project does not take in a release policy.',
+  recheck_says: 'Why the second check does not let a project be released.',
+  record_check: 'Records what a checker found, passed or not.',
+  report_error: 'Why a report is not about the project as it is now.',
+  to_check: 'The projects that ask for the check of an account, and notes that it was here.',
   blank: 'Whether a text holds nothing that people see.',
   canonical: 'A value as the text that the checksum is made of.',
   checksum: 'The checksum of a design, as the workbench works it out.',
@@ -56,7 +76,7 @@ const FOR: Record<string, string> = {
   release: 'Releases what is committed.',
   revoke_approval: 'Takes an approval back.',
   saved: 'Trigger: a governed project keeps its name and form, and the server fills in who saved.',
-  set_policy: 'Changes which approvals are needed, and whether people may approve their own work.',
+  set_policy: 'Changes which approvals are needed, whether people may approve their own work, and the release policy.',
   set_right: 'Gives a right in a project, or takes it away.',
   settle: 'Names the accounts that may have made edits which nobody is noted for.',
   shape: 'One sum over all that the protection rests on.',
@@ -117,7 +137,7 @@ export function objectsAsText(c: Catalogue): string {
   const caller = (f: FunctionInfo) => {
     if (f.returns === 'trigger') return 'triggers only';
     if (f.grants.some((g) => g.startsWith('public:'))) return 'everybody';
-    return f.grants.length ? f.grants.map((g) => `\`${g.split(':')[0]}\``).join(', ') : ['protect', 'govern', 'faults', 'settle', 'confirm'].includes(f.plain) ? 'the administrator' : 'the protection itself';
+    return f.grants.length ? f.grants.map((g) => `\`${g.split(':')[0]}\``).join(', ') : ['protect', 'govern', 'faults', 'settle', 'confirm', 'name_checker'].includes(f.plain) ? 'the administrator' : 'the protection itself';
   };
   /** Tables that share a set of policies or triggers, in words. */
   const grouped = <T extends { table: string }>(all: T[], key: (x: T) => string) => {

@@ -1,17 +1,27 @@
 import type { Server } from './postgresServer';
 
-/** What form 3 of the protection brings, for nobody but the protection itself. */
-const NEW_IN_3 = /^icd_governed\.(tally$|(above_by|faults|way|mark|tallied|unnoted|settle|authors|strangers|confirm)\()/;
+/** What forms 3 and 4 of the protection bring, for nobody but the protection itself. */
+const NEW = new RegExp(String.raw`^icd_governed\.((tally|checkers|evidence)$|(${['above_by', 'faults', 'way', 'mark', 'tallied', 'unnoted', 'settle', 'authors', 'strangers', 'confirm',
+  'blocking', 'checks', 'does_more', 'effective_policy', 'fields_error', 'hold_policy', 'is_checker', 'joined', 'last_release', 'name_checker', 'policy_error', 'policy_record', 'policy_refused', 'recheck_says', 'report_error'].join('|')})\()`);
+/** What form 4 also opens to whoever reads: a report, and three functions that ask for the right themselves. */
+const TO_READERS = /^icd_governed\.(evidence$|(fitting_evidence|record_check|to_check)\()/;
+const NEW_TABLES = ['tally', 'checkers', 'evidence'];
+/** Two functions take more in form 4. */
+const AS_CALLED = [['set_policy(bigint,text[],boolean,text,json,integer)', 'set_policy(bigint,text[],boolean,text)'], ['release(bigint,integer,text,integer,text,json,text,text,json)', 'release(bigint,integer,text,integer,text,json,text,text)']];
 /**
- * The same without what form 3 of the protection makes in another way for the same rights: how a policy asks for the projects that are
- * closed, and what is new and belongs to its owner alone. A right of anybody else to one of these stays, so that it is seen. What is left is
- * to be the same before and after an update.
+ * The same without what forms 3 and 4 of the protection make in another way for the same rights: how a policy asks for the projects that are
+ * closed, and what is new and belongs to its owner alone, or is for whoever reads. A right of anybody else to one of these stays, so that it
+ * is seen. One more part of a project is closed. What is left is to be the same before and after an update.
  */
-export const asBefore3 = (lines: string[]): string[] => lines
+export const asBefore = (lines: string[]): string[] => lines
   .filter((x) => {
-    const { name, owner, whom, attname, tablename, policyname } = JSON.parse(x) as Record<string, string | undefined>;
-    return !(name !== undefined && NEW_IN_3.test(name) && attname === undefined && whom !== undefined && whom === owner) && !(tablename === 'tally' && policyname === 'seen') && name !== 'icd_governed.tally_pkey';
+    const { name = '', owner, whom, attname, what = '', tablename = '', policyname } = JSON.parse(x) as Record<string, string | undefined>;
+    if (NEW_TABLES.includes(tablename) && policyname === 'seen' || NEW_TABLES.some((t) => name === `icd_governed.${t}_pkey`) || name === 'icd_governed.evidence' && what.startsWith('CREATE TRIGGER keep')) return false;
+    if (attname !== undefined || whom === undefined) return true;
+    return !(whom === owner ? NEW.test(name) || TO_READERS.test(name) : /^icd_readers(_|$)/.test(whom) && ['SELECT', 'EXECUTE'].includes(what) && TO_READERS.test(name));
   })
+  .map((x) => x.replaceAll(", 'releasePolicy'::text", ''))
+  .map((x) => AS_CALLED.reduce((y, [now, then]) => y.replace(now, then), x))
   .map((x) => x.replace(/\((\w+) <> ALL \(\( SELECT icd_governed\.shut\('(\w+)'::text\) AS shut\)(?:::bigint\[\])?\)\)|\(NOT \((\w+) <@ \( SELECT icd_governed\.shut\('(\w+)'::text\) AS shut\)\)\)/g, (_, a, b, c, d) => `<${a ?? c} open for ${b ?? d}>`)).sort();
 
 /** Who may do what in a database, a line each: owners, rights, row security, policies and triggers of both schemas. */
