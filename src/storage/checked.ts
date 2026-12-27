@@ -48,6 +48,17 @@ const place = (key: string, path: string) => (path ? `${key} at ${path}` : key);
  * the result would not be safe to show. Values not known here are left out.
  */
 export function readProject(raw: unknown, where: (key: string, path: string) => string = place): StoredProject {
+  if (typeof raw === 'object' && raw !== null && good.has(raw)) return raw as StoredProject;
+  const project = projectOf(raw, where);
+  // Read once more, it would come out the very same. One in an older form, or without these two, gets its parts in another order.
+  const { definitions, removedIds, approvalRecords } = raw as Partial<StoredProject>;
+  if (definitions && removedIds && approvalRecords) good.add(project);
+  return project;
+}
+/** What was found good here. A backend that reads through this, and `checked` around it, ask the same of one object, and nobody changes a project that was read. */
+const good = new WeakSet<object>();
+
+function projectOf(raw: unknown, where: (key: string, path: string) => string): StoredProject {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new ProjectFileError(`The stored project: expected an object, found ${describe(raw)}.`);
   const values = raw as Record<string, unknown>;
   const present = keysOf(values).filter((k) => values[k] !== undefined);
