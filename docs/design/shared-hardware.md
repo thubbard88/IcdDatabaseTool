@@ -131,6 +131,8 @@ Counted by search, without the sample projects: **96 files** (67 in `core`, 24 i
 - **Import of a spreadsheet** shows whole values and would write them back. A changed shared cell has to be refused with a reason.
 - **Scripts and SQL** see the stored form, so the columns `type` and `gender` of a shared connector are empty. The documentation has to say so.
 
+**As built, spreadsheets.** An export needs no change, as it reads whole values. An import holds each row against the description (`importedRecord` in `designEdits.ts`): a value that the LRU sets for itself already is taken with its reason, any other change of a shared value leaves that cell out and takes the others, and a row that would add one is left out. The import cannot make an own value, as a sheet holds no reason.
+
 ## 6. Work
 
 | | Package | Files | Tests | Agent |

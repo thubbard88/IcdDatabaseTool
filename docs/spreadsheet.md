@@ -111,7 +111,7 @@ A description can say what the connectors, discrete inputs and outputs and analo
 
 An import compares a changed cell with what the description says:
 
-- **A shared value is not taken.** The import names the LRU, the description and what to do. To change it for every LRU, change the description. To change it for one LRU, set it on the page of that LRU, with a reason, where the description allows it.
+- **A shared value is not taken.** The import names the LRU, the description and what to do. To change it for every LRU, change the description. To change it for one LRU, edit it in the workbench, choose **Only** and the name of that LRU and give a reason, where the description allows it.
 - **A value that the LRU already sets for itself is taken,** where the description still allows it. The reason stays. A value that is now what the description says is taken back.
 - **What is of the LRU is taken as before,** such as wires, far ends, pin texts of a discrete and descriptions. The other cells of the same row are taken too.
 

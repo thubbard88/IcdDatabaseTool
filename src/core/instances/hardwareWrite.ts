@@ -253,7 +253,7 @@ export function ownTaken<T extends AnalogChannel | DiscreteLink | Connector>(h: 
       const own = at.use.own?.find((x) => x.field === field);
       const allowed = part.configurable.includes(field);
       if (!own || !allowed) {
-        const what = allowed ? `To change it for ${lru} only, edit it in the workbench, say that it is for ${lru} only, and give a reason. To change it for every LRU, change the description.` : 'The description does not let an LRU have its own value of it. To change it for every LRU, change the description.';
+        const what = allowed ? `To change it for ${lru} only, edit it in the workbench, choose Only ${lru} and give a reason. To change it for every LRU, change the description.` : 'The description does not let an LRU have its own value of it. To change it for every LRU, change the description.';
         return refuse(`${quote(at.kind, change.field)} of ${lru} is said by ${describedIn(unit.revision)}, so an import does not change it. ${what}`);
       }
       out = withUse(out, at, (u) => withOwnValues(part, u, [[field, value]], own.reason));

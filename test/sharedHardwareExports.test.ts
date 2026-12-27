@@ -46,7 +46,8 @@ function pair() {
   return { before: settled(s.p), after: settled(after) };
 }
 /** A checksum is of the stored form, which a shared value is not stored in. */
-const sums = (text: string) => text.replace(/\b[0-9a-f]{8,64}\b/g, 'SUM');
+/** And the time of a report of the working copy is that of the run. */
+const sums = (text: string) => text.replace(/\b[0-9a-f]{8,64}\b/g, 'SUM').replace(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d|\d{4}-\d\d-\d\dT[\d:.]+Z/g, 'TIME');
 const text = (b: Uint8Array | string) => sums(typeof b === 'string' ? b : new TextDecoder().decode(b));
 
 describe('exports of a project with shared hardware', () => {

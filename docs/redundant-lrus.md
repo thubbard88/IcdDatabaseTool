@@ -113,6 +113,30 @@ There are two ways, for two different needs.
 - "FCC-3 does not accept ADC-C.AirData_Status revision 1.3 at Air data 1; it accepts revision 1.2. Rate 100 Hz, expected 50 Hz."
 - As a warning, for as long as they differ: "The LRUs of ADC do not all have the same description and hardware."
 
+## Hardware described once
+
+A description can also say what the box has: its connectors, the inputs and outputs of its discretes, and its analog channels. Then six LRUs of one kind have their thresholds, ranges and pins written once. Each keeps its own wires, signals and far ends.
+
+Take six LRUs of one kind, ADC-1 to ADC-6. Each has connector J1, an enable input and an analog output for the altitude, and each was entered one by one. All six have to be on one description first. If they are not, use **Combine LRUs**.
+
+1. On **Descriptions**, open the description, go to **Physical ports** and press **Share hardware data**. It is under **Hardware data**.
+2. Tick the six LRUs. None is ticked at first. Where an LRU has several records at one port, or none, say under **Which belongs to which** which are the same. A name never decides.
+3. Answer what is open. What is the same in all six is proposed as shared. Where they differ, nothing is chosen. Say ADC-5 reads ground below 1.3 V and the others 1.5 V. Choose 1.5 V. Then ADC-5 takes it, or keeps 1.3 V with a reason, such as "Older part".
+4. Press **Look at the result**. It lists what changes for each LRU. No value changes that nobody chose.
+5. Press **Share for 6 LRUs**. It is one step for **Undo**. On a released revision this makes a new one and moves the LRUs that you ticked. Approvals end, as the design has changed.
+
+An LRU that you did not tick keeps its data. That is no error.
+
+### Later, a new threshold
+
+Make a new revision of the description, change the threshold there, and press **Upgrade LRUs to** that revision. Tick ADC-1 and ADC-2. They get the new value, and the other four do not change. ADC-5 keeps its own 1.3 V when it moves. The review names what no longer fits, such as a level of the other end of a wire.
+
+### A change for one LRU
+
+Where the description allows it, edit the value where you always do, on Discretes, Analog I/O or Connections. Choose **All LRUs that have it from the description** or **Only** and its name. A value for one LRU needs a reason and shows as "set here". **Take back** undoes it. **Keep as own data** gives an LRU all values of a part for itself, without changing one.
+
+Spreadsheets, pin lists and reports show the whole values of each LRU. An import does not write a shared value into one LRU: see [Spreadsheets](spreadsheet.md#hardware-that-a-description-says-once).
+
 ## Take a description from a supplier
 
 A description can go from one project to others as a file, a *library package*. It holds one released revision, with its messages, signals and LRU types, and the revisions it was made from.
@@ -176,6 +200,5 @@ This counts independent sources, as modelled. It does not know of power, cooling
 
 - **A description for one LRU that is there already.** Combine LRUs needs at least two. For the first of a kind, describe it on **Descriptions** with **Add a description** and install LRUs from it.
 - **Two kinds of hardware with one description in Combine LRUs.** All of them have to be the same LRU type there.
-- **Discretes in a description.** A description holds messages. Discrete links are entered for each LRU.
-- **Shared electrical data.** The voltages, currents and converters of an analog channel are entered for each LRU.
+- **Shared hardware for several LRU types.** A description for more than one LRU type cannot say what its hardware is.
 - **Voting.** The workbench does not know which source an LRU selects, or how many it can lose. A redundancy group and a channel are only labels that sort and name LRUs.

@@ -71,7 +71,7 @@ describe('an import of a spreadsheet of shared hardware', () => {
     const p = shared();
     const got = await read(p, 'Discrete_settings', { Bus: 'ENABLE-0', Setting: BELOW }, { Value: '1.2 V' });
     expect(got.project).toBe(p);
-    expect(notes(got)).toMatch(/say that it is for ADC-L only, and give a reason/);
+    expect(notes(got)).toMatch(/choose Only ADC-L and give a reason/);
   });
 
   it('takes a value that the LRU sets for itself, with the reason it has', async () => {
