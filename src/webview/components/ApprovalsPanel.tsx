@@ -11,6 +11,8 @@ import { ReleaseRule } from './ReleaseRule';
 import { Approvals } from './governed/Approvals';
 import { GovernedPolicy } from './governed/Policy';
 import { SecondCheck } from './governed/SecondCheck';
+import type { Target } from '../../core/places';
+import { useArrival } from './useArrival';
 import { Panel } from './ui';
 import { useChanged, useUnapplied } from './Unapplied';
 import { localDay } from '../../core/day';
@@ -25,14 +27,15 @@ const recordedBy = (saved: Project, r: ApprovalRecord) => {
 const givenBy = (p: Project, saved: Project, r: ApprovalRecord) => <>{r.name ? <>{r.name} <span className="muted">{NOT_VERIFIED}</span></> : 'Not recorded'}{recordedBy(saved, r)}, {localDay(r.date)}, for {approvedRevision(p, r)} <span className="mono muted">{r.checksum.slice(0, 12)}</span></>;
 
 /** Who has approved the design as it is now, and who approved something it no longer is. */
-export function ApprovalsPanel() {
+export function ApprovalsPanel({ target }: { target?: Target }) {
   const { governed } = useProject().source;
-  if (!governed) return <RecordedApprovals />;
+  if (!governed) return <RecordedApprovals target={target} />;
   // In a governed project the policy is a rule of the server, so it is changed there and at once.
   return <><GovernedPolicy g={governed} /><SecondCheck g={governed} /><Approvals g={governed} /></>;
 }
 
-function RecordedApprovals() {
+function RecordedApprovals({ target }: { target?: Target }) {
+  const ask = useArrival<HTMLInputElement>(target, target?.show === 'approvals');
   const { project, saved, update, source } = useProject();
   const held = useNoRelease();
   const states = useMemo(() => approvalStates(project), [project]);
@@ -131,7 +134,7 @@ function RecordedApprovals() {
             setRole('');
           }}
         >
-          <label className="field"><span>Ask for another approval</span><input type="text" autoComplete="off" placeholder="Safety approval" value={role} onChange={(e) => { setRole(e.target.value); setRoleError(''); }} /></label>
+          <label className="field"><span>Ask for another approval</span><input ref={ask} type="text" autoComplete="off" placeholder="Safety approval" value={role} onChange={(e) => { setRole(e.target.value); setRoleError(''); }} /></label>
           <button type="submit" className="btn">Add</button>
           {roleError && <span className="error" role="alert">{roleError}</span>}
         </form>

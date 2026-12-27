@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { approvalsLacking, approvalStates, approvedRevision, NOT_VERIFIED, underOtherPolicy } from '../../../core/approvals';
+import { hasPolicy } from '../../../core/releasePolicy';
 import { blocksRelease, rolesAsked } from '../../../core/releaseRule';
 import { Go } from '../../lib/router';
 import { list } from '../../../core/routing';
@@ -73,7 +74,9 @@ export function ApprovalsStep({ base, saved, go }: { base: Project; saved: Proje
                 </tbody>
               </table>
             </div>
-          ) : <p style={{ fontSize: 13 }}>This project asks for no approvals.</p>}
+          ) : !strict ? <p style={{ fontSize: 13 }}>This project asks for no approvals.</p> : (
+            <p className="warn" style={{ fontSize: 13 }}>{hasPolicy(base) || hasPolicy(saved) ? 'The release policy' : 'This project'} blocks a release while an approval is missing, but no approval is asked for. So nobody has to approve this one. <Go to="baselines" target={{ show: 'approvals' }}>Ask for an approval</Go></p>
+          )}
           {lacking.length > 0 && <p className="as-gap" style={{ fontSize: 13 }}>To record {list(lacking)}, open <Go to="baselines">Approvals on Baselines</Go>. This draft is kept, and a bar at the top leads back to it.</p>}
         </Panel>
       </div>

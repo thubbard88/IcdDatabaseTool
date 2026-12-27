@@ -67,7 +67,7 @@ export interface Target {
   tab?: string;
 }
 /** `new` on a guided workflow, `unused` on Signals, `published`, `ports`, `types`, `interfaces` and `receives` on Devices, `new`, `describe` and `package` on Descriptions, `missing`, `incomplete`, `unencoded` and `open-needs` on an LRU description, `report` on Timing, `compare` on Baselines, `files` on Signal bindings and Code, `aside`, `lost` and `fill` on Signal bindings, `simulation` on Code, `overview` and `drawing` on Topology. */
-export type Show = 'word' | 'need' | 'new' | 'describe' | 'package' | 'unused' | 'published' | 'ports' | 'types' | 'interfaces' | 'report' | 'compare' | 'delete' | 'files' | 'simulation' | 'aside' | 'lost' | 'fill' | 'receives' | 'connect' | 'overview' | 'drawing' | 'missing' | 'incomplete' | 'unencoded' | 'open-needs';
+export type Show = 'word' | 'need' | 'new' | 'describe' | 'package' | 'unused' | 'published' | 'ports' | 'types' | 'interfaces' | 'report' | 'compare' | 'delete' | 'files' | 'simulation' | 'aside' | 'lost' | 'fill' | 'receives' | 'connect' | 'overview' | 'drawing' | 'missing' | 'incomplete' | 'unencoded' | 'open-needs' | 'approvals';
 
 /** What an address says of the place it names. */
 export interface Place { screen: ScreenId; param?: string; target?: Target }

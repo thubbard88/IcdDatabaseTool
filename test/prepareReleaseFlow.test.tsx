@@ -224,6 +224,19 @@ describe('a release, step by step', () => {
     expect(button('Release baseline 2.4 and save').disabled).toBe(false);
   });
 
+  it('says when a missing approval would block and none is asked for, and leads to where one is', async () => {
+    await open(setReleasePolicy({ ...releasable(), approvals: [] }, { rules: { ...PRESETS.development.rules, approvals: 'block' }, files: [] }));
+    type('Released by', 'someone');
+    press('Continue');
+    press('Continue');
+    expect(title()).toBe('Check the approvals');
+    expect(page()).toContain('The release policy blocks a release while an approval is missing, but no approval is asked for.');
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    fireEvent.click(screen.getByRole('link', { name: 'Ask for an approval' }));
+    expect(title()).toBe('Baselines');
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Ask for another approval' }));
+  });
+
   it('stops when the design changes during the review, and reviews another revision only when told to', async () => {
     await open({ ...releasable() });
     type('Released by', 'someone');

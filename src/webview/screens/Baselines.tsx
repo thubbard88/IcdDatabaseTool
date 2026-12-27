@@ -192,7 +192,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
               </div>
             </Panel>
 
-            <ApprovalsPanel />
+            <ApprovalsPanel target={target} />
 
             <div ref={compare} tabIndex={-1}>
             <Panel title={against ? `Compare · ${against} to working copy` : 'Compare with the working copy'} actions={param !== undefined && project.baseline && param !== project.baseline ? <Go to="baselines" target={{ show: 'compare' }}>Compare with {project.baseline}</Go> : undefined}>
