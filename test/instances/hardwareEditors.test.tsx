@@ -252,6 +252,22 @@ describe('an analog channel', () => {
     expect(store.project).toBe(p);
   });
 
+  it('asks before a mode that was chosen and not applied is lost', () => {
+    open(ANALOG);
+    const by = button('Change mode of the source of [Calibrated Airspeed] at ADC-L');
+    fireEvent.click(by);
+    fireEvent.click(by);
+    expect([question(), by.getAttribute('aria-expanded')]).toEqual([null, 'false']);
+    fireEvent.click(by);
+    fireEvent.change(form(/^Mode of the source/).getByLabelText('Mode'), { target: { value: NARROW } });
+    openScreen('Code');
+    fireEvent.click(within(question()!).getByRole('button', { name: 'Keep editing' }));
+    expect(form(/^Mode of the source/).getByLabelText<HTMLSelectElement>('Mode').value).toBe(NARROW);
+    fireEvent.click(by);
+    fireEvent.click(within(question()!).getByRole('button', { name: 'Discard the edits' }));
+    expect(main().queryByRole('form', { name: /^Mode of the source/ })).toBeNull();
+  });
+
   it('can keep the values as its own data, and then has the form of before', () => {
     open(ANALOG);
     const range = store.project.realizations.find((r) => r.id === 'ICD-PHY-0710')!.channels![0].source.range;

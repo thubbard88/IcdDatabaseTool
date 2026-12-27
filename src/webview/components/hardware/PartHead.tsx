@@ -11,8 +11,6 @@ import { DescriptionLink } from './Whom';
 import '../analog/analog.css';
 import './hardware.css';
 
-const FORM = 'hardwareUse';
-
 /** Says which part of the description an LRU has at a place and in which mode, with the ways to another mode and out of the description. */
 export function PartHead({ here, label }: { here: Here; /** What this place is called: "J1", "the source". */ label: string }) {
   const [open, setOpen] = useState<'mode' | 'own'>();
@@ -24,7 +22,7 @@ export function PartHead({ here, label }: { here: Here; /** What this place is c
     was.current = !!open;
   }, [open]);
   const { part, mode, modes, device } = here;
-  const toggle = (what: 'mode' | 'own') => (e: { currentTarget: HTMLButtonElement }) => { const from = e.currentTarget; leaving(() => { opener.current = from; setOpen(open === what ? undefined : what); }, FORM); };
+  const toggle = (what: 'mode' | 'own') => (e: { currentTarget: HTMLButtonElement }) => { const from = e.currentTarget; leaving(() => { opener.current = from; setOpen(open === what ? undefined : what); }, 'hardwareUse'); };
   return (
     <div className="hw-head">
       <p ref={heading} tabIndex={-1}>
@@ -47,7 +45,7 @@ function ModeForm({ here, label, onClose }: { here: Here; label: string; onClose
   const view = useInstances();
   const [to, setTo] = useState('');
   const [failed, setFailed] = useState<string[]>([]);
-  useUnapplied(FORM, `Mode of ${label}`, to !== '', onClose);
+  useUnapplied('hardwareUse', `Mode of ${label}`, to !== '', onClose);
   const edit = (d: InstanceDesign): Edited => chooseMode(d, here.at, to);
   const trial = useMemo(() => (to ? chooseMode(view.design, here.at, to) : undefined), [view.design, here.at, to]);
   const id = view.project.devices.find((x) => x.id === here.device);
