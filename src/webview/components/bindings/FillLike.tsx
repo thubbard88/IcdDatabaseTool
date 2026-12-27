@@ -5,6 +5,7 @@ import { rowText } from '../../lib/bindings/rows';
 import { plural } from '../../lib/routing';
 import { useProject } from '../../model/store';
 import { useShown, what, type FillOf } from './fillParts';
+import { Name } from '../Name';
 
 /** Fill many, from a like LRU: what would be copied and what is left out, before anything changes. */
 export function CopyFrom({ column, device, onDone }: FillOf) {
@@ -62,7 +63,7 @@ export function CopyFrom({ column, device, onDone }: FillOf) {
                   {plan.made.map((x) => (
                     <tr key={x.row.key}>
                       <th scope="row">{rowText(x.row)}{x.where && <div className="muted">{x.where}</div>}</th>
-                      <td><span className="mono">{x.path}</span>{x.path !== x.was && <div className="muted">from {x.was}</div>}</td>
+                      <td><span className="mono"><Name of={x.path} /></span>{x.path !== x.was && <div className="muted">from {x.was}</div>}</td>
                       <td>{what(x)}</td>
                     </tr>
                   ))}

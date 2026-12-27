@@ -1,0 +1,2 @@
+/* As wide as the name, up to what a column can be. `anywhere` of a cell around it would let the column shrink to two letters. */
+.name { display: inline-block; width: max-content; max-width: min(32ch, 70cqw); white-space: normal; overflow-wrap: break-word; }

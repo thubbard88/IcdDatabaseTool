@@ -153,7 +153,9 @@
 .bd-names td:nth-child(6) .bd-in { width: 7ch; }
 .bd-names th, .bd-names td { padding-inline: 4px; }
 .bd-fill .row > label.row { flex-wrap: nowrap; align-items: flex-start; }
-.bd-csv-list .t tbody :is(td, th) { overflow-wrap: anywhere; }
+.bd-csv-list .t tbody td { overflow-wrap: anywhere; }
+/* At spaces and hyphens: a signal, and the LRU it is from, is not broken in the middle. */
+.bd-csv-list .t tbody th { overflow-wrap: break-word; }
 /* In a narrow window each name to make is a block: the tick, the signal and the bus in one line, and the name over the whole width. */
 .bd-names-list { container-type: inline-size; }
 @container (max-width: 599px) {

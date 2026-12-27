@@ -40,6 +40,7 @@ import { unusedBuses } from '../../lib/receives';
 import { newUnavailable } from '../../lib/subscribeGuard';
 import { Editing } from '../readOnly/Editing';
 import { useDone } from '../useDone';
+import { Name, Names } from '../Name';
 
 export type Run = (edit: Parameters<InstanceView['run']>[0], said: string) => boolean;
 
@@ -311,11 +312,11 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
   const ports = input?.ports.map((id) => design.deviceTypes?.find((t) => t.id === deviceOf(design, device)?.typeId)?.ports.find((p) => p.id === id)?.id ?? id);
   const first = (
     <th scope="row" role="rowheader" rowSpan={Math.max(1, sources.length) + (choosing === undefined ? 0 : 1)}>
-      {input ? <>{input.name} <span className={input.required ? undefined : 'muted'}>{input.required ? 'required' : 'optional'}</span></> : <span className="error">Its description has no need for this</span>}
+      {input ? <><Name of={input.name} /> <span className={input.required ? undefined : 'muted'}>{input.required ? 'required' : 'optional'}</span></> : <span className="error">Its description has no need for this</span>}
       {ports && ports.length > 0 && <div className="muted">Arrives at {ports.join(' or ')}</div>}
       {(accepts || (input && onChoose)) && (
         <div className="muted">
-          {accepts && <>Accepts {list(accepts) || 'nothing'} </>}
+          {accepts && <>Accepts {accepts.length ? <Names of={accepts} /> : 'nothing'} </>}
           {input && onChoose && <button type="button" className="jump" aria-pressed={chosen === input.id} aria-label={`Show messages for ${input.name}`} onClick={() => onChoose(input.id)}>{chosen === input.id ? 'Show all messages' : 'Show messages'}</button>}
         </div>
       )}
@@ -352,14 +353,14 @@ function NeedRow({ view, project, device, run, need: { input, sources }, chosen,
           <tr key={s.id} role="row" data-place={`need ${s.id}`}>
             {i === 0 && first}
             <td role="cell" data-label="Source">
-              {m ? <Go to="messages" param={m.id}>{source}</Go> : <span className="error">{source} (does not exist)</span>}
+              {m ? <Go to="messages" param={m.id}><Name of={source} /></Go> : <span className="error">{source} (does not exist)</span>}
               {m && <span className="muted"> {definitionRevision(design, m.definition)?.label}</span>}
               {(messageById(project, s.messageId)?.signalIds.length ?? 0) > 0 && <div className="muted">{signalNames(project, messageById(project, s.messageId)!.signalIds)}</div>}
               {m && input && refused && <div className="error">This need does not accept {notAccepted(design, input, m)}</div>}
               {i > 0 && <div className="error">A need takes one source</div>}
             </td>
             <td role="cell" data-label="State">
-              <div>{buses.length && (refused || other.length) ? <span className={refused || verdict!.paths.some((x) => x.compared.rows.some((y) => !y.same && LOST.has(y.field))) ? 'error' : 'warn'}>Arrives on {list(buses)}, but {differs ? 'not as expected' : 'it is not known whether as expected'}{refused ? '' : `: ${other.join(' ')}`}</span> : buses.length ? <span className="ok">Delivered on {list(buses)}</span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</div>
+              <div>{buses.length && (refused || other.length) ? <span className={refused || verdict!.paths.some((x) => x.compared.rows.some((y) => !y.same && LOST.has(y.field))) ? 'error' : 'warn'}>Arrives on <Names of={buses} />, but {differs ? 'not as expected' : 'it is not known whether as expected'}{refused ? '' : `: ${other.join(' ')}`}</span> : buses.length ? <span className="ok">Delivered on <Names of={buses} /></span> : m ? <Go to="topology" param={m.id} target={{ receiver: name }} aria-label={`${source} is not delivered: show on Topology`}><span className="error">Not delivered</span></Go> : <span className="error">Not delivered</span>}</div>
               {unused.map((bus) => <div key={bus} className="muted">Not used here: {name} is not on {bus}</div>)}
               {broken.map(({ r, reasons }) => (
                 <div key={r?.id ?? ''} className="warn">{r && buses.includes(r.bus) && reasons.every((x) => x.kind === 'revision') ? '' : `Unavailable${r ? ` on ${r.bus}` : ''}:`}<Why project={project} lru={name} reasons={reasons} bus={r?.bus} what={`${source}${r ? ` on ${r.bus}` : ''} for ${label}`} back={{ label: `${name} › Receives` }} /></div>
