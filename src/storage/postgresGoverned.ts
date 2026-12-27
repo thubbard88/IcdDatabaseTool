@@ -75,7 +75,7 @@ export function asGoverned(content: Content, standing: Standing): Content {
 
 /** What the screens are told of it. */
 export const governedOf = (s: Standing): Governed => ({
-  ...(s.format < TAKES_LISTS ? { oldRules: true as const } : {}),
+  ...(s.format < TAKES_LISTS ? { oldRules: true as const } : {}), ...(s.format < PROTECTION_FORMAT ? { updateDue: true as const } : {}),
   account: s.account, rights: s.rights, rules: { number: s.policy, required: s.required, selfApproval: s.selfApproval }, commits: s.commit - 1, releases: s.releases,
   approvals: [...s.approvals.map((a) => ({ ...a, verified: true })), ...s.earlier.map(({ role, name, date, revision, checksum: sum }) => ({ role, name, date, revision, checksum: sum, verified: false, counts: false }))],
 });
@@ -95,7 +95,7 @@ async function call(c: Connection, index: number, f: string, ...values: unknown[
 
 /** What `icd_governed.set_right` says of an account that is not there, cannot sign in or is above the rules. */
 const NO_RIGHTS_HERE = 'This account cannot have rights here.';
-const CHECK_ACCOUNT = 'Check that it is spelled exactly as it signs in, capitals included, and that the administrator of the database gave it icd_members, to edit, or icd_readers. An administrator of the database needs a second account.';
+const CHECK_ACCOUNT = 'Check that it is spelled exactly as it signs in, capitals included, and that the administrator of the database gave it icd_members, to edit, or icd_readers. An administrator of the database needs a second account, and so does whoever can act as one by way of a role.';
 
 /** Has the server carry out what is no part of a save. `committed` is the design that was on screen. */
 export async function carryOut(c: Connection, s: Standing, act: GovernedAct, committed: InstanceDesign): Promise<void> {

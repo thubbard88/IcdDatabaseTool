@@ -28,6 +28,8 @@ export interface Governed {
   approvals: GivenApproval[];
   /** The protection in the database is of form 1, which takes no list of names and no flight software variable of a discrete. */
   oldRules?: true;
+  /** There is a newer form of the protection than the one in the database. */
+  updateDue?: true;
 }
 
 /** What the server carries out at once. No save and no Undo has to do with it. */

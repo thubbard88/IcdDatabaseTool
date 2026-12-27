@@ -1,5 +1,12 @@
 import type { Server } from './postgresServer';
 
+/**
+ * The same without what form 3 of the protection makes in another way for the same rights: how a policy asks for the projects that are
+ * closed, and two functions that nobody but the protection calls. What is left is to be the same before and after an update.
+ */
+export const asBefore3 = (lines: string[]): string[] => lines.filter((x) => !/"icd_governed\.(above_by|faults)\(/.test(x))
+  .map((x) => x.replace(/\((\w+) <> ALL \(\( SELECT icd_governed\.shut\('(\w+)'::text\) AS shut\)(?:::bigint\[\])?\)\)|\(NOT \((\w+) <@ \( SELECT icd_governed\.shut\('(\w+)'::text\) AS shut\)\)\)/g, (_, a, b, c, d) => `<${a ?? c} open for ${b ?? d}>`)).sort();
+
 /** Who may do what in a database, a line each: owners, rights, row security, policies and triggers of both schemas. */
 export async function rightsIn(s: Server): Promise<string[]> {
   const ours = `in ('icd_workbench'::regnamespace, 'icd_governed'::regnamespace)`;

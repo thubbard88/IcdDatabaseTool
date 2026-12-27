@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Project } from '../../src/core/model/types';
 import { named } from '../../src/core/stored/names';
 import { protectionUpdateScript } from '../../src/storage/postgresMoveOver';
-import { protectionForms } from '../../src/storage/postgresProtection';
+import { protectionForms, PROTECTION_FORMAT } from '../../src/storage/postgresProtection';
 import type { Connection } from '../../src/storage/postgresRepository';
 import { SCHEMA } from '../../src/storage/postgresTables';
 import { removeSymbolList, setSymbolList } from '../../src/core/bindings/edit';
@@ -14,11 +14,11 @@ import { made } from '../integrationFixture';
 import { hasReal } from '../postgresServer';
 import { checked, postgresRepository } from '../present';
 import { releasable } from '../releaseFixture';
-import { rightsIn } from '../rightsIn';
+import { asBefore3, rightsIn } from '../rightsIn';
 import { setting, type Setting, type Who } from './setting';
 
 /**
- * A database that version 0.0.30 protected (form 1) and that is brought to form 2, with a governed project in it that people work
+ * A database that version 0.0.30 protected (form 1) and that is brought to the form of today, with a governed project in it that people work
  * on (#338). What the script says and refuses is also in test/protectionUpdate.test.ts, on the embedded engine.
  */
 
@@ -78,7 +78,7 @@ describe.skipIf(!hasReal)('a governed project whose protection is brought up to 
   it('takes no list of names before, and says what to do', async () => {
     const before = [await kept(), await integration()];
     const was = await load('ann');
-    expect(was.governed!.oldRules).toBe(true);
+    expect(was.governed).toMatchObject({ oldRules: true, updateDue: true });
     const said = await why(open('ann').save(withList(was.project, 'ICD-TGT-0001', ['a']), was.revision));
     expect(said).toMatch(/^Nothing was written\..*does not take lists of names.*icd-workbench govern update.*Your edits are still in the workbench\.$/);
     expect(await why(put('ann', 'format', 'integration', { format: 3 }))).toContain('could not read');
@@ -107,13 +107,13 @@ describe.skipIf(!hasReal)('a governed project whose protection is brought up to 
       const said = (await runs).sort();
       expect(said).toEqual([expect.stringContaining('up to date already. Nothing was changed.'), 'done']);
     } finally { other.close(); }
-    expect(await form()).toBe(2);
+    expect(await form()).toBe(PROTECTION_FORMAT);
     // No record, right, rule or approval is another one, and nobody may do more than before.
     expect(await kept()).toEqual(before);
-    expect(await rightsIn(s.server)).toEqual(rights);
+    expect(asBefore3(await rightsIn(s.server))).toEqual(asBefore3(rights));
     expect(await counting()).toEqual(approvals);
     expect(await sound()).toEqual([[], []]);
-    expect(await s.events(id, 'protected')).toContainEqual(expect.objectContaining({ protection: 2 }));
+    expect(await s.events(id, 'protected')).toContainEqual(expect.objectContaining({ protection: PROTECTION_FORMAT }));
   }, 30_000);
 
   it('takes lists of names afterwards, changes and removes them, and touches no approval, release or sum with it', async () => {
@@ -123,6 +123,7 @@ describe.skipIf(!hasReal)('a governed project whose protection is brought up to 
     const does = async (who: Who, change: (p: Project) => Project) => { const was = await load(who); return open(who).save(change(was.project), was.revision); };
     const same = async () => { expect(await kept()).toEqual(before); expect(await counting()).toEqual(approvals); expect(await sound()).toEqual([[], []]); };
     expect((await load('ann')).governed!.oldRules).toBeUndefined();
+    expect((await load('ann')).governed!.updateDue).toBeUndefined();
 
     await does('ann', (p) => withList(withList(p, ONE, ['a', 'b']), TWO, ['s']));
     expect((await s.server.sql(`select saved_by from ${SCHEMA}.projects where id = $1`, [id]))[0].saved_by).toBe(s.as('ann'));

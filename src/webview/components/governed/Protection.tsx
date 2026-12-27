@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Answers, Governed, HeldRight, RightName } from '../../../core/model/governed';
-import { eventText, heldText, manageBlocker, PROTECTED, refusalText, RIGHTS, rightText, rolesProblem, RULES_END, selfApprovalText, TAKE_AWAY_ENDS } from '../../../core/governed';
+import { eventText, heldText, manageBlocker, PROTECTED, refusalText, RIGHTS, rightText, rolesProblem, RULES_END, selfApprovalText, TAKE_AWAY_ENDS, UPDATE_DUE } from '../../../core/governed';
 import { leaving } from '../../lib/openEdits';
 import { localMinute } from '../../../core/day';
 import { Go } from '../../lib/router';
@@ -50,6 +50,7 @@ export function Protection({ g }: { g: Governed }) {
       </PageHead>
       <div className="stack" style={{ gap: 20 }}>
         <p className="callout">{PROTECTED}</p>
+        {g.updateDue && <p className="muted">{UPDATE_DUE}</p>}
         <State {...state} />
         <Rights g={g} {...held} onChanged={changed} />
         <Rules g={g} held={held.answer} onChanged={changed} />

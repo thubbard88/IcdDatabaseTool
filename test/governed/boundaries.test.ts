@@ -9,13 +9,13 @@ import { codeOf, PEOPLE, setting, type Answer, type Setting, type Who } from './
 
 /**
  * Each rule of the threat model (docs/design/governed-security.md), tried by somebody who wants past it, with SQL of their own. In every
- * form of the protection that a database can have: form 1, the form of today, and one that was brought up to it with a project inside.
+ * form of the protection that a database can have: each one there is, and that of today when a database was brought up to it with a project inside.
  *
  * On the embedded engine too, where the name of a session stands for the proof of it (setting.ts), and on a real server where there is one.
  */
 
 const ENGINES: [string, boolean][] = [['the embedded engine', true], ...(hasReal ? [['a real server', false] as [string, boolean]] : [])];
-const FORMS: [string, number, boolean][] = [...Array.from({ length: PROTECTION_FORMAT }, (_, i): [string, number, boolean] => [`form ${i + 1}`, i + 1, false]), [`form ${PROTECTION_FORMAT}, brought up from form 1`, 1, true]];
+const FORMS: [string, number, boolean][] = [...Array.from({ length: PROTECTION_FORMAT }, (_, i): [string, number, boolean] => [`form ${i + 1}`, i + 1, false]), ...Array.from({ length: PROTECTION_FORMAT - 1 }, (_, i): [string, number, boolean] => [`form ${PROTECTION_FORMAT}, brought up from form ${i + 1}`, i + 1, true])];
 const inForm = (n: number) => (sql: string) => sql.replace(protectionForms(), () => protectionForms(n));
 
 /** All that both schemas hold, row by row. Without what was refused, which an attempt may add to. */
@@ -31,6 +31,8 @@ const OUT = ['done', '42501', '428C9'];
 const FOUND = '{"errors":0,"warnings":0}';
 const DECISION = JSON.stringify({ finding: 'rule/x', item: 'x', text: 'x', evidence: 'x', reason: 'is meant so', reviewer: 'x', date: '2026-01-01' });
 const RECORDS = ['history', 'baselines', 'approval_records', 'dispositions'];
+/** The end of a problem from form 3 on: by what, and what to do. */
+const BY = (what: string) => `: ${what}. An administrator of the database takes that away, or gives this person a second account for work in the project.`;
 /** What anybody may call, and what an account in icd_readers may. Everything else is for the protection itself, or for the administrator. */
 const FOR_ALL = ['shut', 'standing'];
 const FOR_READERS = ['approve', 'commit', 'counting', 'decide', 'may', 'problems', 'release', 'revoke_approval', 'set_policy', 'set_right', 'verify'];
@@ -186,7 +188,7 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
     const [one, two] = [as('one'), as('two')];
     await s.server.sql(`create role ${one}; create role ${two}; grant ${as('icd_owner')} to ${one}; grant ${one} to ${two}; grant ${two} to ${as('eve')}`);
     try {
-      expect((await sound())[0]).toEqual([`${as('eve')} has a right here and is above the rules.`]);
+      expect((await sound())[0]).toEqual([`${as('eve')} has a right here and is above the rules${raised || n >= 3 ? BY(`it can take on the role ${as('icd_owner')}, which owns all that is protected`) : '.'}`]);
       expect(await s.commit(p, 'ann', 'group')).toMatchObject({ ok: true });
       expect(await s.approve(p, 'rita', 'Systems')).toMatchObject({ ok: false, why: expect.stringContaining('is above the rules') });
       expect(await s.release(p, 'max', '9')).toMatchObject({ ok: false, why: expect.stringContaining('is above the rules') });
@@ -283,7 +285,7 @@ describe.each(everywhere)('a governed project in $form, on $engine', ({ inside, 
   });
 });
 
-describe.each(ENGINES)('an upgrade of the protection, on %s', (_name, inside) => {
+describe.each(ENGINES.flatMap(([engine, inside]) => Array.from({ length: PROTECTION_FORMAT - 1 }, (_, i) => ({ engine, inside, from: i + 1 }))))('an upgrade of the protection from form $from, on $engine', ({ inside, from }) => {
   let s: Setting;
   let admin: Connection;
   let id: number;
@@ -291,7 +293,7 @@ describe.each(ENGINES)('an upgrade of the protection, on %s', (_name, inside) =>
   const run = async (on: Connection, sql: string) => { try { await on.query(sql); return 'done'; } catch (e) { await on.query('rollback'); return (e as Error).message; } };
   const all = async () => [asText(await catalogueOf(s.server, s.as)), ...(await held(s.server, []))];
   beforeAll(async () => {
-    s = await setting({ embedded: inside, change: inForm(1) });
+    s = await setting({ embedded: inside, change: inForm(from) });
     admin = await s.server.connect();
     id = (await s.governed()).id;
     await s.usualRights(id);
