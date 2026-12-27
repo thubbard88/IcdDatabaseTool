@@ -58,6 +58,12 @@ export function hardwareProblems(d: Known, content: Pick<InterfaceContent, 'hard
   return [...new Set(out)];
 }
 
+/** Why the scalings of a description are not final: as for a message, a signal that was replaced is not one to release. */
+export const retiredScalings = (d: Known, content: Pick<InterfaceContent, 'hardware'>): string[] => (content.hardware?.analog ?? []).flatMap((x) => x.modes.flatMap((m) => {
+  const s = m.scaling && d.signals.find((y) => y.id === m.scaling!.signalId);
+  return s?.retiredBy ? [`The scaling of ${x.name} is for the signal ${s.name}, which is retired.`] : [];
+}));
+
 export interface ScalingFinding { level: 'Error' | 'Warning'; about: string; text: string; revision: string; devices: string[] }
 /**
  * Scalings of descriptions for a signal that is not there, or that another one replaced. An edit cannot make the first, but a

@@ -6,7 +6,7 @@ import { connectorsKept, connectorsRead, discreteLinksKept, discreteLinksRead, h
 import { heldAgainst, ownTaken, useChanged, type Say } from './instances/hardwareWrite';
 import { EditRefused } from './instances/refused';
 import { addMessage, addTransmission, messagesRead, realizationsRead, removeMessage as withoutMessage, removeTransmissions, setMessage, setRows, setTransmission } from './instances/present';
-import type { DefinitionRevision, HardwareUse, Records } from './instances/types';
+import type { DefinitionRevision, HardwareUse, InterfaceRevision, Records } from './instances/types';
 
 /**
  * The one door for edits of roles, messages and what they are sent on, and of
@@ -222,6 +222,18 @@ export const editDescribed = (p: Project, change: (r: DefinitionRevision) => Def
   });
   return definitions.every((x, i) => x === d.definitions[i]) ? d : { ...d, definitions };
 });
+
+/** The same for the descriptions of LRUs. What LRUs have of them is read again. */
+export function editDescriptions(p: Project, change: (r: InterfaceRevision) => InterfaceRevision): Project {
+  const old = p.records?.interfaces ?? [];
+  const interfaces = old.map((x) => {
+    const revisions = x.revisions.map((r) => (r.state === 'released' ? r : change(r)));
+    return revisions.every((r, i) => r === x.revisions[i]) ? x : { ...x, revisions };
+  });
+  if (interfaces.every((x, i) => x === old[i])) return p;
+  const q = withWiring(p);
+  return reread(q, q, interfaces);
+}
 
 /** Takes messages that nobody has a role in and that are on no bus from the LRUs. What they are stays as a definition, for a description to take. */
 export function shelve(p: Project, ids: ReadonlySet<string>): Project {

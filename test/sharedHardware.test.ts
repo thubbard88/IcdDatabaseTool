@@ -9,14 +9,14 @@ import { renamePort } from '../src/core/busEdit';
 import { commitChanges, pendingChanges, withWords } from '../src/core/changes';
 import { historyProblems, mergeProjects } from '../src/core/commits';
 import { editHardwareUse, editTransmission, setDiscreteLinks } from '../src/core/designEdits';
-import { deleteSignal, signalReferences } from '../src/core/editSignal';
+import { beforeReplacing, deleteSignal, editSignal, formOf as signalForm, replacementOf, replaceSignal, signalReferences } from '../src/core/editSignal';
 import { changeId, conflictId } from '../src/core/diff';
 import { formOf, removeDiscrete, saveDiscrete } from '../src/core/discreteEdit';
 import { editRecords } from '../src/core/editRecords';
 import { hardwareFindings, scalingFindings } from '../src/core/instances/hardwareChecks';
 import { removeDevice, upgrade } from '../src/core/instances/installations';
 import { instanceFindings } from '../src/core/instances/findings';
-import { editInterface, release, reviseFrom } from '../src/core/instances/revisions';
+import { editInterface, release, releaseProblems, reviseFrom } from '../src/core/instances/revisions';
 import { dropInterface } from '../src/core/instances/fromExisting';
 import type { Edited, HardwareContent, InstanceDesign, NewId } from '../src/core/instances/types';
 import { aroundOf, importPackage } from '../src/core/library/import';
@@ -434,5 +434,66 @@ describe('the signal of a scaling', () => {
     expect(notes.join()).toContain('ADC-500 air data names [Lone], which does not exist.');
     expect(scalingFindings(design(merged))).toEqual([expect.objectContaining({ level: 'Error', text: expect.stringContaining(`5 V, in the description`), revision: I })]);
     expect(runChecks(named(merged)).findings.filter((f) => f.where === 'descriptions').map((f) => f.text)).toEqual([expect.stringContaining(LONE)]);
+  });
+
+  const faster = (p: Project, signal: string) => replaceSignal(p, signal, { ...signalForm(p.signals.find((s) => s.id === signal)!), rateHz: '3' });
+  const scalings = (p: Project) => p.realizations.flatMap((r) => r.channels ?? []).map((c) => c.scaling);
+
+  it('follows a replaced signal in a description in work, and the channels keep it from there', () => {
+    const { p, signal } = sharedProject();
+    const q = faster(p, signal);
+    const by = q.signals.at(-1)!.id;
+    expect(by).not.toBe(signal);
+    expect(hardwareOf(design(q)).analog![0].modes[0].scaling).toEqual({ ...hardwareOf(design(p)).analog![0].modes[0].scaling, signalId: by });
+    const stored = design(q).realizations.flatMap((r) => r.channels ?? []);
+    expect(stored.map((c) => [c.signalId, c.scaling])).toEqual([[by, undefined], [by, undefined], [by, undefined]]);
+    expect(scalings(q)).toEqual(scalings(p));
+    expect(scalings(fromFiles(toFiles(q)))).toEqual(scalings(p));
+    expect(scalingFindings(design(q))).toEqual([]);
+    expect(replacementOf(p, signal, { ...signalForm(p.signals.find((s) => s.id === signal)!), rateHz: '3' })!.follows.filter((x) => x.includes('description'))).toEqual(['What the description ADC-500 air data 1.2 says of it']);
+    // As it was before, for what is compared with it.
+    expect(design(beforeReplacing(q, q.signals.find((s) => s.id === signal)!, by)).interfaces).toEqual(design(p).interfaces);
+  });
+
+  it('stays in a released description, which Checks then says, and no value is lost', () => {
+    const { p, signal } = sharedProject({ released: true });
+    const q = faster(p, signal);
+    expect(design(q).interfaces).toEqual(design(p).interfaces);
+    expect(scalings(q)).toEqual(scalings(p));
+    expect(scalingFindings(design(q))).toEqual([expect.objectContaining({ level: 'Warning', text: expect.stringMatching(new RegExp(`\\(${signal}\\), which was replaced by ${q.signals.at(-1)!.id}\\. .* takes a new revision of it\\.$`)) })]);
+    expect(replacementOf(p, signal, { ...signalForm(p.signals.find((s) => s.id === signal)!), rateHz: '3' })!.attention.join()).toContain('A channel with the new signal does not have it from the description.');
+  });
+
+  it('is found by Checks when one person replaces it while another one enters it', () => {
+    const start = sharedProject();
+    const base = committed(made(start.p, changeHardware((h) => { delete h.analog![0].modes[0].scaling; })));
+    const ann = committed(faster(base, start.signal));
+    const ben = committed(made(base, changeHardware((h) => { h.analog![0].modes[1].scaling = { signalId: start.signal, engLow: 0, engHigh: 1, elecLow: 0, elecHigh: 5 }; })), 'Ben');
+    const { merged, conflicts } = mergeProjects(base, ann, ben);
+    expect(conflicts).toEqual([]);
+    expect(scalingFindings(design(merged)).map((f) => f.level)).toEqual(['Warning']);
+    expect(releaseProblems(design(merged), I).join()).toContain('which is retired');
+  });
+
+  it('keeps its name out of it: a rename changes no description', () => {
+    const { p, signal } = sharedProject();
+    const q = { ...p, committed: { ...p.committed, signals: [] } };
+    const next = editSignal(q, signal, { ...signalForm(q.signals.find((s) => s.id === signal)!), name: 'Other name' });
+    expect(next.signals.find((s) => s.id === signal)!.name).toBe('[Other name]');
+    expect(design(next).interfaces).toEqual(design(p).interfaces);
+    expect(scalings(next)).toEqual(scalings(p));
+  });
+
+  it('goes with the step that a need takes, beside that of a released message', () => {
+    const { d, signal } = sharedHardware();
+    const [old] = d.definitions.filter((x) => x.revisions[0].signalIds.includes(signal));
+    const frozen = { ...copy(old.revisions[0]), id: 'ICD-DEF-0799-R1', state: 'released' as const };
+    d.definitions.push({ id: 'ICD-DEF-0799', revisions: [frozen] });
+    const need = (n: number, accepts: string[]) => ({ id: `ICD-IFC-0700-I${n}`, name: `Air data ${n}`, accepts, required: false, ports: [], resolution: [{ signalId: signal, value: 2 }] });
+    d.interfaces[1].revisions[0].inputs.push(need(1, [old.revisions[0].id]), need(2, [old.revisions[0].id, frozen.id]), need(3, [frozen.id]));
+    const p = projectOf(d);
+    const q = faster(p, signal);
+    const by = q.signals.at(-1)!.id;
+    expect(design(q).interfaces[1].revisions[0].inputs.map((i) => i.resolution!.map((x) => [x.signalId, x.value]))).toEqual([[[by, 2]], [[signal, 2], [by, 2]], [[signal, 2]]]);
   });
 });

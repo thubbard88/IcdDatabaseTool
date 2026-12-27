@@ -1,13 +1,13 @@
 import type { CodeField, Frame, Layout, LayoutField, Project, Signal } from './model/types';
 import { unfitFor } from './bindings/successor';
 import { runChecks, type CheckReport } from './checks';
-import { editDefinition, editDescribed, editEncoding, editTransmission, type OwnPart } from './designEdits';
+import { editDefinition, editDescribed, editDescriptions, editEncoding, editTransmission, type OwnPart } from './designEdits';
 import { same } from './diff';
 import { sortFindings } from './dispositions';
 import { labelWithUnit } from './fieldWords';
 import { codeEntries, frameName, placeOf } from './frames';
 import { bracketed, formProblems, isNumeric, nextSignalId, signalOf, type Problems, type SignalForm } from './newSignal';
-import type { DefinitionRevision } from './instances/types';
+import type { DefinitionRevision, InterfaceRevision } from './instances/types';
 import { signalRequirements } from './requirements';
 import { perSecond } from './sampling';
 import type { Place } from './places';
@@ -175,8 +175,29 @@ export const withSuccessors = (r: DefinitionRevision, to: Successors): Definitio
   ...r, signalIds: r.signalIds.map((x) => to.get(x) ?? x), encodings: r.encodings.map((e) => ({ ...e, frames: e.frames.map((f) => swapFrame(f, to)) })),
 });
 
+/** A description with the new signals in its scalings, and in the steps that its needs take. */
+function describedWith(r: InterfaceRevision, to: Successors, held: (definition: string, by: 'released' | 'working', id: string) => boolean): InterfaceRevision {
+  const analog = r.hardware?.analog;
+  const scaled = analog?.some((x) => x.modes.some((m) => m.scaling && to.has(m.scaling.signalId)));
+  const stepped = r.inputs.some((i) => i.resolution?.some((x) => to.has(x.signalId)));
+  if (!scaled && !stepped) return r;
+  return {
+    ...r,
+    ...(scaled ? { hardware: { ...r.hardware, analog: analog!.map((x) => ({ ...x, modes: x.modes.map((m) => (m.scaling && to.has(m.scaling.signalId) ? { ...m, scaling: { ...m.scaling, signalId: to.get(m.scaling.signalId)! } } : m)) })) } } : {}),
+    // A released message keeps the old signal, so a need that reads it as well keeps that step beside the new one.
+    ...(stepped ? { inputs: r.inputs.map((i) => (i.resolution ? { ...i, resolution: i.resolution.flatMap((x) => {
+      const next = to.get(x.signalId);
+      if (next === undefined || !i.accepts.some((id) => held(id, 'working', x.signalId))) return [x];
+      return [...(i.accepts.some((id) => held(id, 'released', x.signalId)) ? [x] : []), { ...x, signalId: next }];
+    }) } : i)) } : {}),
+  };
+}
+
 /** Every reference to these signals, except the lineage between signals, now leads to the one that takes the place of each. */
-function redirected(p: Project, to: Successors): Project {
+function redirected(given: Project, to: Successors): Project {
+  const revisions = new Map(given.records?.definitions.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
+  // Before the channels: with the new signal they find their scaling in the description, and need none of their own.
+  const p = editDescriptions(given, (r) => describedWith(r, to, (id, state, signal) => { const m = revisions.get(id); return m?.state === state && m.signalIds.includes(signal); }));
   const ids = (xs: string[]) => xs.map((x) => to.get(x) ?? x);
   const has = (id: string | undefined) => id !== undefined && to.has(id);
   const inLayout = (l: Layout | undefined) => !!l?.fields.some((f) => has(f.signalId) || (Array.isArray(f.code) ? f.code : f.code ? [f.code] : []).some((c) => has(c.signalId)));
@@ -295,6 +316,12 @@ export function beforeReplacing(p: Project, old: Signal, by: string): Project {
   return { ...q, signals: q.signals.flatMap((s) => (s.id === by ? [] : [s.id === old.id ? was : s])) };
 }
 
+/** Descriptions whose scaling or step went from the signal to the one that replaced it. */
+function followingDescriptions(p: Project, after: Project, id: string): InterfaceRevision[] {
+  const now = new Map(after.records?.interfaces.flatMap((x) => x.revisions.map((r) => [r.id, r] as const)));
+  return (p.records?.interfaces ?? []).flatMap((x) => x.revisions).filter((r) => now.get(r.id) !== r && namesOfDescription(r).includes(id));
+}
+
 /** What replacing the signal would do, worked out by doing it and comparing. */
 export function replacementOf(p: Project, id: string, form: SignalForm): Replacement | undefined {
   const old = signalById(p, id);
@@ -313,6 +340,7 @@ export function replacementOf(p: Project, id: string, form: SignalForm): Replace
     ...p.realizations.filter((r) => placeOf(r.unassignedLayout, id)).map((r) => `The layout set aside in ${r.id}`),
     ...mappings.map((m) => `Software mapping in ${m.device}${m.variable ? `: ${m.variable}` : ''}`),
     ...(p.sourceNeeds ?? []).filter((n) => n.signalId === id).map((n) => `What ${deviceOf(p, n.receiver)?.id ?? n.receiver} needs of independent sources`),
+    ...followingDescriptions(p, after, id).map((r) => `What the description ${r.name} ${r.label} says of it`),
     ...VALIDITY.some((k) => old[k]) ? ['Validity, loss and owner, as they are now'] : [],
     ...old.requirements?.length ? [`Requirements ${old.requirements.map((r) => r.id).join(', ')}`] : [],
   ];
@@ -327,6 +355,9 @@ export function replacementOf(p: Project, id: string, form: SignalForm): Replace
 export interface Reference extends Place {
   text: string;
 }
+
+/** The signals that a description names itself: those of its scalings, and of the steps that its needs take. */
+const namesOfDescription = (r: InterfaceRevision): string[] => [...(r.hardware?.analog ?? []).flatMap((x) => x.modes.flatMap((m) => (m.scaling ? [m.scaling.signalId] : []))), ...r.inputs.flatMap((i) => (i.resolution ?? []).map((x) => x.signalId))];
 
 /** Everything that refers to a signal. It cannot be deleted while there is any. */
 export function signalReferences(p: Project, id: string): Reference[] {
