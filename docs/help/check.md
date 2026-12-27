@@ -57,6 +57,10 @@ In a real project, first ask the maker of the display if it can read at 20 Hz. A
 
 The warning leaves the open list. The reason is kept, and it is recorded in a release.
 
+## Compare with a baseline
+
+In **Analysis**, **Health**, choose a release under **Compare baseline**. Each figure shows the change, and **Records** shows what is behind it. A figure that is better because a limit or a record was removed says so.
+
 ## If it does not work
 
 - **The result is "Unassessed".** Something is missing, so nobody can tell. This is not a pass. The page names what is missing, with a link to the place where you enter it. Most signals of the sample are like this: they have no specified delay and no end-to-end limit.
