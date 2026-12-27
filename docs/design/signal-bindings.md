@@ -105,6 +105,7 @@ Bus, label, address, bits, rate, names and encoding are never stored in a bindin
 | The message goes out on another bus | A new transmission, so a new path. The old one goes only when its transmission is deleted |
 | **Assign** replaces a transmission on the same bus | Stays where the frame ID and the signal in it are the same. Otherwise gone |
 | The receiver is wired to the bus at another port | Gone, and a new one is there |
+| The signal is replaced, for example by one with another specified delay | Carried to the new signal, unless its type, unit or values differ. A plan for an old baseline uses today's integration data, so there these names are unbound |
 | The LRU is replaced | Carried to the new LRU. Transmissions keep their IDs. A port keeps its ID if a transmission, a chosen path, **a variable or a binding** names it |
 | An input gets another source | The old paths are gone, new ones are there |
 
@@ -112,7 +113,7 @@ Bus, label, address, bits, rate, names and encoding are never stored in a bindin
 
 Three rules:
 
-1. **A name moves only where the thing itself is the same.** That is a replaced LRU, and nothing else. One exception: a flight software variable goes to the successor of a signal that is replaced, because the preview says so and the frame and port are the same, and its path or its mark `unassigned` stays as it is.
+1. **A name moves only where the thing itself is the same.** That is a replaced LRU, and nothing else. One exception: the names of a signal that is replaced go to its successor, because the frame and port are the same and the form lists them before it is applied (#385). A flight software variable always goes, and its path or its mark `unassigned` stays as it is. A signal binding goes where the new signal has the same type, unit and values. Otherwise it would read another value, so it is set aside.
 2. An edit that takes a path away sets its names aside. They are kept as they are. If the path comes back, by Undo or a merge, they attach again, because the key is the same.
 3. Nothing moves to a sibling path, to a new frame or to a new source by itself. The preview of the edit lists old and new path side by side, and **Move these 14 names** does it in one click.
 
@@ -482,7 +483,7 @@ One list, grouped by reason, so that forty rows of one deleted LRU are one line 
 
 | Reason | First choice | Others |
 |---|---|---|
-| The signal was replaced by another | **Move to [the successor]**, for one or all | Remove |
+| The signal was replaced by another, with another type, unit or values | **Move to [the successor]**, for one or all | Remove |
 | The signal is gone | Move to… (a picker of paths of that LRU) | Remove |
 | The LRU no longer sends or receives it | Move to… | Remove |
 | The frame is gone, or no longer carries the signal | The new place of the signal, by name, for one or for all that were in the frame. Never by itself | Another path, Remove |

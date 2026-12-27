@@ -6,7 +6,7 @@ import type { Project } from '../../model/types';
 const Lines = ({ of }: { of: string[] }) => <ul className="edit-list">{of.map((x) => <li key={x}>{x}</li>)}</ul>;
 /** More than this are folded, so that the button below stays in sight. */
 const SHOWN = 12;
-const Names = ({ of, said }: { of: string[]; said: string }) => (of.length > SHOWN ? <details><summary>{said}</summary><Lines of={of} /></details> : <><p>{said}</p><Lines of={of} /></>);
+const Names = ({ of, said }: { of: string[]; said?: string }) => (of.length > SHOWN ? <details><summary>{said ?? `${of.length} names and numbers`}</summary><Lines of={of} /></details> : <>{said && <p>{said}</p>}<Lines of={of} /></>);
 
 /** Before signals are replaced: what goes to the new ones, and what does not. `names` leaves out what the form lists itself. */
 export function ReplacedNames({ before, after, names: only }: { before: Project; after: Project; names?: boolean }) {
@@ -25,7 +25,7 @@ export function ReplacedNames({ before, after, names: only }: { before: Project;
         {lines.length > 0 && <Lines of={lines} />}
         {x.names.length > 0 && <Names of={x.names} said={`${plural(x.names.length, 'name')} in software and recorders`} />}
       </div>}
-      {left.length > 0 && <div><h3 className="warn">Does not go along</h3><Names of={left} said={left.length === 1 ? '1 thing' : `${left.length} things`} /></div>}
+      {left.length > 0 && <div><h3 className="warn">Does not go along</h3><Names of={left} /></div>}
     </div>
   );
 }

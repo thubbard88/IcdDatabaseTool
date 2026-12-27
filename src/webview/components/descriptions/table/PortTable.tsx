@@ -106,7 +106,7 @@ export function PortTable({ view, place, paste: pasting, start = '', onClose, on
   };
   const unsure = (row: TableRow) => !!row.given && !!row.doubts?.row && read.columns.includes('ask');
   const columns: GridColumn<Shown>[] = [...(fresh ? NEW : []), ...(words ? WORD : FRAME)].map(([key, label, width]): GridColumn<Shown> => ({ key, label, width, ...(key === 'type' ? { options: TYPES } : {}) }));
-  if (text) columns.splice(columns.findIndex((c) => c.key === (words ? 'last' : 'width')) + 1, 0, { key: 'bits', label: words ? 'Bits in the word' : 'Bits in the frame' });
+  if (text) columns.splice(columns.findIndex((c) => c.key === (words ? 'last' : 'width')) + 1, 0, { key: 'bits', oneLine: true, label: words ? 'Bits in the word' : 'Bits in the frame' });
   const shownProblem = (row: TableRow, col: Col, value: string) => (tried || value !== '' || row.empty?.includes(col) ? trial.problems[row.key]?.[col] : undefined);
   const cell = (g: { key: string }, col: Shown): GridCell => {
     const i = at.get(g.key)!;

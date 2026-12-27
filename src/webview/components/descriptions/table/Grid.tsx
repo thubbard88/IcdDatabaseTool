@@ -13,6 +13,8 @@ export interface GridColumn<K extends string> {
   options?: [string, string][];
   /** In characters. A box is wider where its text is longer, so that nothing is cut. */
   width?: number;
+  /** Text only, all on one line. */
+  oneLine?: boolean;
   /** Text that goes over several lines, in the width there is left. */
   wrap?: boolean;
 }
@@ -124,7 +126,7 @@ export function Grid<K extends string>({ label, first, columns, rows, cell, onCh
                 <th scope="row">{row.head ?? row.name}{row.note && <div className="muted tbl-why">{row.note}</div>}{row.problem && <div className="error tbl-why" role="alert">{row.problem}</div>}</th>
                 {columns.map((col, c) => {
                   const x = cell(row, col.key);
-                  if (x.text !== undefined) return <td key={col.key} data-col={col.key} className={taken(r, c) ? 'tbl-taken' : undefined}><span className="muted">{x.text}</span></td>;
+                  if (x.text !== undefined) return <td key={col.key} data-col={col.key} className={taken(r, c) ? 'tbl-taken' : undefined}><span className="muted" style={col.oneLine ? { whiteSpace: 'nowrap' } : undefined}>{x.text}</span></td>;
                   const about = {
                     'data-at': `${r} ${c}`, 'aria-label': `${col.label} of ${row.name}`, 'aria-invalid': !!x.problem, title: x.problem, value: x.value,
                     onKeyDown: (e: KeyboardEvent<Box>) => onKeyDown(e, r, c),

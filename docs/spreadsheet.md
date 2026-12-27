@@ -112,6 +112,7 @@ The second step shows every sheet, what it would be read as, and what each colum
 - **A required figure is not guessed.** A supplier writes “Update rate”, “Resolution” and “Accuracy” for what a unit does. On a sheet that the workbench did not write, a rate or a resolution is read as the sent rate or the resolution of the encoding where the same table is read as Frames or Frame fields. Otherwise the column waits until you say what it is, or **Skip this column**. A heading with “Required” in it is read as what the aircraft requires.
 - **Columns** shows for each column an example value, where it goes and what that means. The project has no place for the file and column that a sent figure came from.
 - **Units** are compared where a heading names one: a resolution in m/s is not taken for a signal in kt, and the preview says so. Nothing is converted.
+- **A supplier’s table of ARINC 429 labels**, one row for each parameter with its label, range, rate and bits, goes through **Paste rows** on the description of the unit. The first step says so, shows where each column goes and what is left out, and asks for the port that sends the labels. **Open in Paste rows** then opens the table with the rows in it. The update rate and the resolution are taken as what is sent, not as what the aircraft requires. The accuracy that a supplier states has no place in the project. If the aircraft requires one, enter it at the signal.
 - **What is not read** is listed: columns, sheets, rows above the headings, merged cells.
 
 ## Limits
