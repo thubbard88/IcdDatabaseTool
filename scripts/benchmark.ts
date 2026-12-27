@@ -196,6 +196,8 @@ async function parts(dir: string, server: Awaited<ReturnType<typeof real>>): Pro
   const { project: opened } = (await folder().load())!;
   const v = named(opened);
   const held = heap() - before;
+  // Used after the figure, so that the project the files were made of is not collected while it is taken.
+  if (inFiles.signals.length !== p.signals.length) throw new Error('The signals are not the same in the files.');
   // A new object each time, as after an edit, so that nothing is answered from memory.
   await measure('Checks of the whole project', 20, (i) => runChecks(describe(v, i, 'x')));
   await measure('What is not committed', 20, (i) => { if (pendingChanges(describe(v, i + 200, 'x')).length < 1) throw new Error('Missed an edit.'); });
