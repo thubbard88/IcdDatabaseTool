@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { rmSync } from 'node:fs';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { EXIT } from '../src/cli/result';
 import { run } from '../src/cli/run';
 import { COVERAGE_RULES, lostCoverage, type CoverageFinding } from '../src/core/lostCoverage';
@@ -8,6 +8,9 @@ import { openedPaths } from '../src/core/bindings/fixPaths';
 import { baselineDesign } from '../src/core/baselines';
 import { acceptWarning } from '../src/core/dispositions';
 import type { Project } from '../src/core/model/types';
+import { AssessmentStep } from '../src/webview/components/prepareRelease/AssessmentStep';
+import { QUIET_MS } from '../src/webview/lib/analyst';
+import { confirmRelease, newRelease, releaseStates } from '../src/webview/lib/prepareRelease';
 import { ProjectProvider } from '../src/webview/model/store';
 import { Baselines } from '../src/webview/screens/Baselines';
 import { Changes } from '../src/webview/screens/Changes';
@@ -108,5 +111,34 @@ describe('the screen', () => {
     unmount();
     render(<ProjectProvider initial={more}><Baselines /></ProjectProvider>);
     expect(screen.getByText('No limit, receiver, path or variable was lost since baseline 1.0.')).toBeTruthy();
+  });
+
+  it('waits in a large project until nothing changes, and keeps the list when one is accepted', () => {
+    vi.useFakeTimers();
+    try {
+      const big = (p: Project): Project => ({ ...p, signals: [...p.signals, ...Array.from({ length: 600 }, (_, i) => ({ ...p.signals[0], id: `ICD-SIG-${2000 + i}`, name: `Spare ${i}`, endToEndMs: undefined }))] });
+      const start = asBaseline(storable(big(twoRoutes())));
+      render(<ProjectProvider initial={signal(start, { endToEndMs: undefined })}><Baselines /></ProjectProvider>);
+      expect(screen.getByText('Comparing with baseline 1.0…')).toBeTruthy();
+      act(() => { vi.advanceTimersByTime(QUIET_MS); });
+      fireEvent.click(screen.getByRole('button', { name: /^Accept with a reason: GPS velocity/ }));
+      fireEvent.change(screen.getByLabelText('Reason for accepting GPS velocity'), { target: { value: 'Known' } });
+      fireEvent.change(screen.getByLabelText('Accepted by'), { target: { value: 'Reviewer' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Accept' }));
+      expect(screen.queryByText(/^Comparing/)).toBeNull();
+      expect(screen.getByRole('list', { name: 'Accepted losses' }).textContent).toContain('Known');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('is in the assessment before a release, to read only, and a decision asks for another look at that step', () => {
+    render(<ProjectProvider initial={less}><AssessmentStep base={less} against="1.0" /></ProjectProvider>);
+    const list = screen.getByRole('list', { name: 'Lost coverage' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(list).queryByRole('button')).toBeNull();
+    const draft = { ...newRelease(less), against: '1.0' };
+    const so = confirmRelease(less, draft, 2, confirmRelease(less, draft, 1, {}));
+    expect(releaseStates(less, draft, so, {})[2]).toMatchObject({ changed: [] });
+    const accepted = acceptWarning(less, lostCoverage(baselineDesign(less, '1.0')!, less)[0], 'Known', 'Reviewer', '2026-01-02T00:00:00Z');
+    expect(releaseStates(accepted, draft, so, {})[2].changed).toEqual(['what was decided about lost coverage']);
   });
 });

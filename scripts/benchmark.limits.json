@@ -14,6 +14,7 @@
   "Commit": 2000,
   "The history explains the design": 20000,
   "The design as of the first commit": 250,
+  "Coverage lost since the last commit": 3000,
   "Draft of all requirements": 3500,
   "C header of one LRU": 50,
   "Folder: an edit told to the host": 2000,

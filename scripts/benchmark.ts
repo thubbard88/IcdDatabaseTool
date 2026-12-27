@@ -205,8 +205,11 @@ async function parts(dir: string, server: Awaited<ReturnType<typeof real>>): Pro
   await measure('Commit', 20, (i) => commit(describe(v, i + 200, 'x'), 5000));
   await measure('The history explains the design', 20, (i) => { if (historyProblems(describe(v, i, 'x')).length) throw new Error('It does not.'); });
   await measure('The design as of the first commit', 20, (i) => { if (!designAt(describe(v, i, 'x'), v.history.at(-1)!.rev)) throw new Error('Not found.'); });
-  // As someone who opens the page of the changes: the last commit is worked out once, and each edit again.
-  await measure('Coverage lost since the last commit', 20, (i) => { if (lostCoverage(v.committed, describe(v, i, 'x'), v.history).length) throw new Error('Nothing was lost.'); });
+  // As for someone who has the page of the changes open: the last commit is worked out once, and each edit again. A third of the signals has a limit, and one loses it.
+  const limited = (x: Project['signals']) => x.map((s, i) => (i % 3 ? s : { ...s, endToEndMs: 300 }));
+  const last = { ...v.committed, signals: limited(v.committed.signals) };
+  const later = { ...v, signals: limited(v.signals).map((s, i) => { const { endToEndMs: _limit, ...rest } = s; return i ? s : rest; }) } as Project;
+  await measure('Coverage lost since the last commit', 20, (i) => { if (lostCoverage(last, describe(later, i + 1, 'x'), v.history).length !== 1) throw new Error('One limit was removed.'); });
   await measure('Draft of all requirements', 20, (i) => projectRequirements(describe(v, i, 'x')));
   await measure('C header of one LRU', 20, (i) => { if (!generateHeader(describe(v, i, 'x'), v.devices[i].id, 'c', 'values').context) throw new Error('No header.'); });
   console.log(`\nThe open project takes ${mb(held)}; the most this program used at any moment was ${mb(process.resourceUsage().maxRSS * 1024)}.`);
