@@ -31,7 +31,9 @@ function clean<T extends object>(x: T): T {
 /** The type as typed, and why it cannot be saved as it stands. */
 export function readType(head: DeviceType, rows: Row[]): { type: DeviceType; problems: string[] } {
   const problems: string[] = [];
-  const ports = rows.map(({ port, rates, capacity }) => {
+  const ports = rows.map(({ port, rates, capacity, stored }) => {
+    // Nothing chooses it for a person (review point 14). A stored port keeps what it has.
+    if (!stored && !port.protocol) problems.push(`Choose the protocol of ${port.id.trim() ? `port ${port.id.trim()}` : 'the new port'}.`);
     const parsed = parseRates(rates);
     if (!parsed) problems.push(`${port.id || 'A port'}: ${ratesProblem(rates)}`);
     const most = capacity.trim() ? Number(capacity) : undefined;
@@ -72,7 +74,7 @@ export function PortTable({ rows, onRows, needs }: { rows: Row[]; onRows: (rows:
               return (
                 <tr key={r.key}>
                   <td data-label="Port ID">{r.stored ? <span className="mono">{r.port.id}</span> : <input style={{ width: 110 }} aria-label={`ID of port ${i + 1}`} value={r.port.id} onChange={(e) => setPort(r.key, { id: e.target.value })} />}</td>
-                  <td data-label="Protocol"><select aria-label={`Protocol of ${name}`} value={r.port.protocol} onChange={(e) => setPort(r.key, { protocol: e.target.value })}>{protocolNames().map((x) => <option key={x}>{x}</option>)}{!isKnownProtocol(r.port.protocol) && <option value={r.port.protocol}>{r.port.protocol} (unknown type)</option>}</select></td>
+                  <td data-label="Protocol"><select aria-label={`Protocol of ${name}`} value={r.port.protocol} onChange={(e) => setPort(r.key, { protocol: e.target.value })}>{!r.port.protocol && <option value="">Choose</option>}{protocolNames().map((x) => <option key={x}>{x}</option>)}{!!r.port.protocol && !isKnownProtocol(r.port.protocol) && <option value={r.port.protocol}>{r.port.protocol} (unknown type)</option>}</select></td>
                   <td data-label="Direction">
                     <select aria-label={`Direction of ${name}`} {...need('direction')} value={r.port.direction ?? ''} onChange={(e) => setPort(r.key, { direction: (e.target.value || undefined) as PortType['direction'] })}>
                       <option value="">Not defined</option>{DIRECTIONS.map((x) => <option key={x}>{x}</option>)}

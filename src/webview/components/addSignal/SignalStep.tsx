@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { lookalikes, signalNotes, signalOf, valueCount, type EnumRow, type Problem, type SignalForm } from '../../lib/addSignal';
 import type { Draft } from '../../lib/addSignalFrames';
 import { rangeText } from '../../../core/fieldDetails';
-import { nextRow } from '../../../core/newSignal';
+import { isNumeric, nextRow } from '../../../core/newSignal';
 import { DELAY_HELP, MAX_RATE_HELP } from '../../lib/hints';
 import { signalById } from '../../../core/routing';
 import { perSecond } from '../../../core/sampling';
@@ -42,7 +42,7 @@ export function SignalStep({ base, draft, edit, problems }: StepProps) {
   const alike = f.mode === 'new' ? lookalikes(base, f.name).slice(0, 4) : [];
   const text = (field: keyof SignalForm & string, label: string, more: { hint?: string; numeric?: boolean; rows?: number; wide?: boolean } = {}) =>
     <Text field={field} label={label} value={f[field] as string} onChange={(v) => set({ [field]: v })} problems={problems} {...more} />;
-  const numeric = f.type === 'float' || f.type === 'uint';
+  const numeric = isNumeric(f.type);
   const unit = f.unit.trim() ? `, ${f.unit.trim()}` : '';
 
   return (
@@ -75,6 +75,7 @@ export function SignalStep({ base, draft, edit, problems }: StepProps) {
           <>
             <Panel title="Values">
               <ChipGroup label="Logical type" options={TYPES} value={f.type} onChange={(type) => set({ type, ...(type === 'enum' && !f.enumValues.length ? { enumValues: [nextRow([])] } : {}) })} />
+              {problemOf(problems, 'type').map((x) => <p key={x} id={controlId('type')} tabIndex={-1} className="as-error">{x}</p>)}
               {numeric && (
                 <div className="as-form as-gap">
                   {text('unit', 'Unit, optional')}

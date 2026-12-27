@@ -86,7 +86,7 @@ export const readRequirements = (text: string): Requirement[] =>
   });
 
 export const emptySignal = (): SignalForm => ({
-  mode: 'new', reuse: '', name: '', description: '', type: 'float', unit: '', min: '', max: '', resolution: '', accuracy: '', update: 'periodic', rateHz: '', latencyMs: '', endToEndMs: '',
+  mode: 'new', reuse: '', name: '', description: '', type: '', unit: '', min: '', max: '', resolution: '', accuracy: '', update: 'periodic', rateHz: '', latencyMs: '', endToEndMs: '',
   bandwidthHz: '', maxRate: '', owner: '', requirements: '', positiveDirection: '', validWhen: '', staleMs: '', valueOnLoss: '', enumValues: [], trueMeaning: '', falseMeaning: '',
 });
 export const emptyMessage = (): MessageForm => ({ mode: '', existing: '', name: '', description: '', requirements: '', subsystem: '', newSubsystem: '', publisher: '', receivers: [] });

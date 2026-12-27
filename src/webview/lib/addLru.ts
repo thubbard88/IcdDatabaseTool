@@ -9,7 +9,7 @@ import { applyReviewed, statesOf, type Applied, type Confirmed as ConfirmedSteps
 import { delayFaults, faultSentence, isPositive } from '../../core/inputFaults';
 import { parseRates, ratesProblem, ratesText, routeChanges, type RouteChange } from '../../core/interfaces';
 import { busVariant, endpointsOf, gaps, type Endpoint } from '../../core/ports';
-import { carriesFrames, portFits, protocolNames } from '../../core/protocols';
+import { carriesFrames, portFits } from '../../core/protocols';
 import { busByName, deviceById, devicesOn } from '../../core/routing';
 import { methodChoice, methodLabel, samplingMethods } from '../../core/sampling';
 import { draftId, usedIds } from '../../core/usedIds';
@@ -74,7 +74,7 @@ export const newLru = (p: Project, { name = '', typeId = '' }: LruStart = {}): L
 
 const nextKey = (ports: PortForm[]) => `#${Math.max(0, ...ports.map((x) => Number(x.key.slice(1)))) + 1}`;
 export const blankPort = (ports: PortForm[]): PortForm =>
-  ({ key: nextKey(ports), id: '', protocol: protocolNames()[0], variant: '', direction: '', rates: '', electrical: '', connectorPins: '', capacity: '', resource: '' });
+  ({ key: nextKey(ports), id: '', protocol: '', variant: '', direction: '', rates: '', electrical: '', connectorPins: '', capacity: '', resource: '' });
 /** Another port that can do the same. Its ID and pins are its own. */
 export const portLike = (ports: PortForm[], x: PortForm): PortForm => ({ ...x, key: nextKey(ports), id: '', connectorPins: '' });
 
@@ -181,6 +181,7 @@ export function portProblems(d: TypeForm): Problem[] {
     if (!id) out.push({ field: portField(x.key, 'id'), text: `${name} needs an ID, such as CAN1.` });
     else if (twin !== undefined) out.push({ field: portField(x.key, 'id'), text: `More than one port is called ${twin}. Give each its own ID.` });
     else seen.set(id.toLowerCase(), id);
+    if (!x.protocol) out.push({ field: portField(x.key, 'protocol'), text: `${name}: choose the protocol.` });
     if (hasRates(x.protocol) && !parseRates(x.rates)) out.push({ field: portField(x.key, 'rates'), text: `${name}: ${ratesProblem(x.rates)}` });
     const most = readNumber(x.capacity);
     if (most !== undefined && !(Number.isInteger(most) && most > 0)) out.push({ field: portField(x.key, 'capacity'), text: `${name}: most messages must be a whole number above zero.` });

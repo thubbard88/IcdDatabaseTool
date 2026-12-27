@@ -174,7 +174,7 @@ describe('what is missing', () => {
     const reviewed = () => screen.queryByRole('checkbox', { name: 'I have reviewed what this does to every LRU of this type' });
     define();
     type('What it is', 'Heater monitor'); type('LRU type', '+'); type('Type name', 'Heater monitor unit');
-    press('Add port'); type('ID of port 1', 'CAN X'); press('Stage and return');
+    press('Add port'); type('ID of port 1', 'CAN X'); type('Protocol of CAN X', 'CAN'); press('Stage and return');
     define();
     type('Direction of CAN X', 'Bidirectional'); type('Supported rates of CAN X', '500 kbit/s');
     expect(reviewed()).toBeNull();
@@ -230,7 +230,7 @@ describe('what is missing', () => {
     expect(title()).toBe('Name the LRU and its hardware');
     expect(value('Name')).toBe('HMU-1');
     type('Name', name); type('What it is', 'Heater monitor'); type('Hardware it is', '+'); type('Type name', 'Heater monitor unit'); next();
-    press('Add port'); type('Port ID', 'CAN X'); type('Variants', 'CAN 2.0B'); type('Direction', 'Bidirectional'); type('Supported rates', '500 kbit/s'); next();
+    press('Add port'); type('Port ID', 'CAN X'); type('Protocol', 'CAN'); type('Variants', 'CAN 2.0B'); type('Direction', 'Bidirectional'); type('Supported rates', '500 kbit/s'); next();
     type('Reads its inputs at, Hz', '50'); type('Wire CAN X to', 'CAN-B'); press('Continue to review');
     acceptErrors();
     press('Use it for the message');

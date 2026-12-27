@@ -101,12 +101,16 @@ export function SignalDefinition({ title, note: aside, intro, initial, fixedName
           {fixedName === undefined ? text('name', 'Name', 'For example [Calibrated Airspeed]. Brackets are added for you.') : (
             <div className="field"><span>Name</span><div className="readonly">{fixedName}</div><span className="new-signal-note muted">A replacement keeps the name.</span></div>
           )}
-          <label className="field">
-            <span>Type</span>
-            <select value={form.type} autoFocus={fixedName !== undefined} onChange={(e) => set({ type: e.target.value as Signal['type'] })}>
-              {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-            </select>
-          </label>
+          <div className="field">
+            <label className="field">
+              <span>Type</span>
+              <select value={form.type} autoFocus={fixedName !== undefined} onChange={(e) => set({ type: e.target.value as Signal['type'] })} {...control('type')}>
+                {!form.type && <option value="">Choose</option>}
+                {TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              </select>
+            </label>
+            {note('type')}
+          </div>
         </div>
         {isNumeric(form.type) && (
           <div className="new-signal-grid">

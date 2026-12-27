@@ -30,7 +30,7 @@ const next = () => press('Continue');
 
 const defineSignal = () => {
   press('Add signal');
-  type('Name', 'Probe Heater Current');
+  type('Name', 'Probe Heater Current'); press('Float');
   type('Unit, optional', 'A');
   type(/^Lowest value/, '0');
   type(/^Highest value/, '25');
@@ -174,7 +174,7 @@ describe('hardware that is missing', () => {
     type('LRU type', '+');
     type('Type name', 'Heater monitor unit');
     press('Add port');
-    type('ID of port 1', 'CAN X');
+    type('ID of port 1', 'CAN X'); type('Protocol of CAN X', 'CAN');
     press('Stage and return');
     // The port says nothing about what it can do, so the route is still not known.
     expect(badge('HMU-1')).toBe('Definition missing');

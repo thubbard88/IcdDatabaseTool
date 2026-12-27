@@ -30,7 +30,7 @@ beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); wi
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const number = () => {
-  type('Name of the new signal', 'Radio Height'); type('Unit, if it has one', 'ft'); type('Minimum', '0'); type('Maximum', '2500');
+  type('Name of the new signal', 'Radio Height'); type('Type', 'float'); type('Unit, if it has one', 'ft'); type('Minimum', '0'); type('Maximum', '2500');
   type('Rate (Hz)', '20');
   type('Name of the new message', 'RadioHeight'); type('Name of the new subsystem', 'Radio');
 };
@@ -71,7 +71,7 @@ describe('what an LRU expects', () => {
     fireEvent.click(within(form()).getByLabelText('ID set on each unit'));
     press('Apply and add another', form());
     expect(design().interfaces[0].revisions[0].inputs).toMatchObject([{ minRateHz: 10, timeoutMs: 150, configurable: ['address'] }]);
-    type('Frame ID', '0x322'); type('Rate (Hz)', '20'); type('Name of the new signal', 'Height Rate'); type('Minimum', '0'); type('Maximum', '100');
+    type('Frame ID', '0x322'); type('Rate (Hz)', '20'); type('Name of the new signal', 'Height Rate'); type('Type', 'float'); type('Minimum', '0'); type('Maximum', '100');
     type('Start bit, from 0', '0'); type('Length in bits', '16'); type('Scale, per count', '1');
     press('Apply', form());
     const d = design();

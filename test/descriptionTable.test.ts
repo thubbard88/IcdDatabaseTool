@@ -24,7 +24,7 @@ const settings: TableSettings = { bytes: '8', message };
 /** A description that sends two numbers and a flag on CAN, entered by the single forms. */
 function onCan(): { p: Project; d: InstanceDesign; revisionId: string } {
   let p = saveType(emptyProject(), TYPE);
-  const signal = (name: string, more: object) => ({ id: '', form: { ...emptyForm(), name, ...more }, values: '' });
+  const signal = (name: string, more: object) => ({ id: '', form: { ...emptyForm(), type: 'float' as const, name, ...more }, values: '' });
   const got = enterFrame(p, designOfStored(kept(p)), { type: TYPE, port: port('CAN1') }, {
     address: '0x100', rate: '20', bytes: '8', byteOrder: 'little', message,
     rows: [
