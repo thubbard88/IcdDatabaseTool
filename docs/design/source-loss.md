@@ -1,6 +1,6 @@
 # Enough sources after one loss
 
-Issue #406. A receiver can say how many independent sources of a signal it needs. The workbench then takes away one LRU, bus or connection after the other, and says who has too few left. **Built so far:** the evaluator, `src/core/sourceLoss.ts`, the record with its edits, `src/core/sourceNeeds.ts`, the rule in Checks, `src/core/checks/sources.ts`, lost coverage, and the command `sources` (`src/cli/sources.ts`), whose words are in `src/core/sourceWords.ts`. No screen enters a need yet. It builds on [redundancy.md](redundancy.md).
+Issue #406. A receiver can say how many independent sources of a signal it needs. The workbench then takes away one LRU, bus or connection after the other, and says who has too few left. **Built so far:** the evaluator, `src/core/sourceLoss.ts`, the record with its edits, `src/core/sourceNeeds.ts`, the rule in Checks, `src/core/checks/sources.ts`, lost coverage, and the command `sources` (`src/cli/sources.ts`), whose words are in `src/core/sourceWords.ts`. A need is entered on the page of a signal or of an LRU (`src/webview/components/sourceNeeds/`). It builds on [redundancy.md](redundancy.md).
 
 ## 1. The need
 
