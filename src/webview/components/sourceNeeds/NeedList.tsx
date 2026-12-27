@@ -40,6 +40,9 @@ export function NeedList({ label, lines, add, frame, title }: { label: string; l
     else go();
   };
   const close = () => { setAsked(undefined); setTimeout(() => (opener.current?.isConnected ? opener.current : status.current)?.focus(), 0); };
+  // Under the line whose button opened it. With `add`, or where that line is gone, below all.
+  const under = asked && lines.find((l) => !l.need && l.add && needKey(l.add) === needKey(asked))?.key;
+  const form = asked && <NeedForm key={turn} asked={asked} onCancel={close} onDone={(entered) => { setAsked(undefined); if (entered) say('The need was added. Undo takes it back.'); else close(); }} />;
   if (!has && !add && !said) return null;
 
   return (
@@ -52,12 +55,13 @@ export function NeedList({ label, lines, add, frame, title }: { label: string; l
             <li key={l.key} className="src-need">
               <div>{l.head} <span className="muted">No need for sources</span></div>
               {l.add && <Editing><button type="button" className="btn" aria-label={`Add a need for ${l.what}`} onClick={() => ask(l.add!)}>Add</button></Editing>}
+              {under === l.key && form}
             </li>
           )))}
         </ul>
       )}
       {add && !asked && <Editing><div><button type="button" className={has ? 'btn' : 'btn quiet'} onClick={() => ask(add)}>Add a need for sources</button></div></Editing>}
-      {asked && <NeedForm key={turn} asked={asked} onCancel={close} onDone={(entered) => { setAsked(undefined); if (entered) say('The need was added. Undo takes it back.'); else close(); }} />}
+      {!under && form}
       <p ref={status} tabIndex={-1} aria-live="polite" className={said ? 'ok' : 'sr-only'}>{said}</p>
     </div>
   );

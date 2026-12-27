@@ -9,12 +9,12 @@ import { Panel } from '../ui';
 import { ActButton, useActOff } from './Act';
 
 const STATES: Record<CheckState['state'], [label: string, who: string]> = {
-  passed: ['Passed', 'Who goes on: somebody with the right to release can release.'],
-  failed: ['Failed', 'Who goes on: an account with the right to edit mends and commits. Then whoever looks after the checker runs it, or its timer does.'],
-  old: ['Out of date', 'Who goes on: whoever looks after the checker. Its timer may run it already.'],
-  'no right': ['The account has no right any more', 'Who goes on: a project manager.'],
-  none: ['Not checked', 'Who goes on: whoever looks after the checker. Its timer may run it already.'],
-  'never seen': ['The checker was never here', 'Who goes on: the administrator of the database, then a project manager.'],
+  passed: ['Passed', 'Who acts next: somebody with the right to release can release.'],
+  failed: ['Failed', 'Who acts next: an account with the right to edit mends and commits. Then whoever looks after the checker runs it, or its timer does.'],
+  old: ['Out of date', 'Who acts next: whoever looks after the checker. Its timer may run it already.'],
+  'no right': ['The account has no right any more', 'Who acts next: a project manager.'],
+  none: ['Not checked', 'Who acts next: whoever looks after the checker. Its timer may run it already.'],
+  'never seen': ['The checker was never here', 'Who acts next: the administrator of the database, then a project manager.'],
 };
 
 /** How the second check stands that the release policy asks for. It follows the server by itself. */
