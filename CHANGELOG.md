@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **The protection of governed projects looks at more before something is approved or released.** It also looks at roles that an account may take on, at rights to settings of the server, and at rights to the tables of the protection. It says which account it is, by what, and what the administrator does about it. Who has no right in a project does not learn its number. An administrator brings a database to this form 3 once, with the script of `icd-workbench govern update`, which changes no record and no approval and lists what is to be mended. Until then projects work as before, and the page **Protection, rights and events** says that there is an update (#391).
 - **The keyboard stays where a command or link leads.** Now and then the editor gave the workbench the focus twice, and the row or part just opened, for example a generated requirement from **Find Object**, lost it (#357).
 - **An edit made while another project is being opened is not lost.** When it was asked whether to restore edits that a closed window had left in the other project, an edit made meanwhile went without a word. It is asked about now (#389).
 - **The last edit before another project is shown is kept.** An edit made in that very moment was dropped without a word. Now it is said in one line that it is kept, and you are asked about it when you open the project again (#389).

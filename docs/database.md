@@ -129,24 +129,46 @@ After the right is given, run **Connect to Database** again and choose the proje
 |---|---|
 | The account may read this project but not change it, at a commit by an editor | The account has the right Edit but not `icd_members`: step 5 |
 | Editing needs the right to edit. Ask the project manager | The right Edit in the project is missing: step 6 |
-| This account cannot have rights here | Check the spelling, as it signs in. The account must be able to sign in, and an administrator of the database cannot have rights |
+| This account cannot have rights here | Check the spelling, as it signs in. The account must be able to sign in, and an administrator of the database cannot have rights. Neither can an account that may take on the role of one |
+| The database is not set up safely, at an approval or a release | It names what is wrong and who mends it: [Bring the protection up to date](#bring-the-protection-up-to-date) has the usual cases |
 
 An approval, a release or a right that somebody gives while you edit does not disturb your edits, and a commit at the same moment goes through. The commit ends the approvals, as every commit does.
 
 ### Bring the protection up to date
 
-The rules that the server holds a governed project to have a form of their own. A later version of ICD Workbench can need a newer one: form 2 takes [flight software variables of discretes](#flight-software-variables-of-discretes) and [lists of names](data-format.md#integrationsymbols) of software endpoints. Nothing is brought up to date by itself. The administrator does it, once for the database:
+The rules that the server holds a governed project to have a form of their own. A later version of ICD Workbench can need a newer one: form 2 takes [flight software variables of discretes](#flight-software-variables-of-discretes) and [lists of names](data-format.md#integrationsymbols) of software endpoints. Form 3 looks at more of what an account can have before something is approved or released. Nothing is brought up to date by itself. Where an update is there, the page **Protection, rights and events** says so. The administrator does it, once for the database, from form 1 or 2:
 
 ```sh
 icd-workbench govern update --check --out try.sql
 psql -X -v ON_ERROR_STOP=1 -h <server> -U <administrator> -d icd -f try.sql
 ```
 
-Then the same without `--check`. It changes no record, right, rule or approval, and each governed project gets an event for it.
+Then the same without `--check`. It changes no record, rule, approval or right in a project, and each governed project gets an event for each form.
 
-**Projects may stay open.** The script waits for saves that are under way, and whoever saves while it runs waits for a moment. Ask everybody to save first all the same: a window with version 0.0.30 then says that the project is governed by newer rules, and unsaved edits in it come back only after the update. When the script stops for any reason, nothing of it is kept, and it can be run again. A second run says that all is up to date, and a form that ICD Workbench never made is refused.
+**Look at what it lists.** At the end the script lists for each project what approvals and releases wait for, also with `--check`. No line means that all is well. Most often it is an account that is **above the rules**: one that has a right in the project, and can also do what only an administrator should. The server looks at the account and at every role that it may take on, also by way of another role. An example:
 
-**Afterwards version 0.0.30 no longer opens the governed projects of this database**, so everybody who works on them updates first. Until it is done, all other work in a governed project goes on as before.
+> ann has a right here and is above the rules: it can take on the role dba_group, which is a superuser. An administrator of the database takes that away, or gives this person a second account for work in the project.
+
+| What it says | What the administrator does |
+|---|---|
+| It can take on the role ... | `revoke dba_group from ann;` or a second account for ann, without that role. The project manager then gives the right to the second account and takes it from the first |
+| May set ... | `revoke set on parameter session_replication_role from ann;` with `alter system` instead of `set` where it says "for the whole server", and `from public` where everybody may |
+| Works with session_replication_role = replica | `alter role ann reset session_replication_role;` The same for the database, or for all accounts, where it was set there |
+| May write to a table of the protection | `revoke insert, update, delete on icd_governed.rights from ann;` |
+| May read where the server keeps passwords, or may call a function that reaches files | Take that right away in the same way |
+
+To see the list again at any time:
+
+```sql
+select p.name, f from icd_workbench.projects p join icd_governed.projects g on g.project_id = p.id cross join lateral icd_governed.faults(p.id) f;
+```
+
+**Until it is mended nothing new is approved or released in that project.** Reading, editing and commits go on. No approval is taken away: those that count go on counting, and a release goes through on them afterwards. That is also so for an approval which the listed account gave. The project manager decides whether it should stand, and can take it back with a reason.
+
+
+**Projects may stay open.** The script waits for saves that are under way, and whoever saves while it runs waits for a moment. Ask everybody to save first all the same: a window with an older version then says that the project is governed by newer rules, and unsaved edits in it come back only after the workbench was updated. When the script stops for any reason, nothing of it is kept, and it can be run again. A second run says that all is up to date, and a form that ICD Workbench never made is refused.
+
+**Afterwards versions that know only the forms before no longer open the governed projects of this database**, so everybody who works on them updates first. Until it is done, all other work in a governed project goes on as before.
 
 ## Copy a project in and out
 
