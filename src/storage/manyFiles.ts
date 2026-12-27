@@ -27,7 +27,8 @@ export type Entry = [name: string, kind: 'folder' | 'other'];
 /** What tells one state of a file from another, and when it last changed. */
 export interface Look { look: string; changedMs: number }
 interface Asks {
-  list: Entry[];
+  /** `look` is of the folder, from before it was listed. */
+  list: Look & { held: Entry[] };
   look: Look;
   /** Looked at first, and then read. */
   read: Look & { text: string };
@@ -42,7 +43,7 @@ const seen = (s) => {
   return { look: s.dev + ' ' + s.ino + ' ' + s.size + ' ' + s.mtimeNs + ' ' + s.ctimeNs, changedMs: Number(s.ctimeMs) };
 };
 const can = {
-  list: (folder) => fs.readdirSync(folder, { withFileTypes: true }).map((e) => [e.name, e.isDirectory() ? 'folder' : 'other']),
+  list: (folder) => ({ ...seen(fs.statSync(folder, { bigint: true })), held: fs.readdirSync(folder, { withFileTypes: true }).map((e) => [e.name, e.isDirectory() ? 'folder' : 'other']) }),
   look: (file) => seen(fs.statSync(file, { bigint: true })),
   // Looked at and read as one open file: that takes the fewest calls, and what was seen is of the very file that is read.
   read: (file) => {

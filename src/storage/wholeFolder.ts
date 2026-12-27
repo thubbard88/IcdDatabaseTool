@@ -39,7 +39,7 @@ const APFS = 0x1a;
  * The disk of a folder, when the time of a folder on it can be trusted to tell of every file that comes or goes. Known of
  * the disks of a Mac, where listing a folder takes several times as long as asking for its time. Not of FAT or a network folder.
  */
-function tellsOf(folder: string): string | undefined {
+export function tellsOf(folder: string): string | undefined {
   if (process.platform !== 'darwin') return undefined;
   try { return statfsSync(folder).type === APFS ? String(statSync(folder, { bigint: true }).dev) : undefined; } catch { return undefined; }
 }
