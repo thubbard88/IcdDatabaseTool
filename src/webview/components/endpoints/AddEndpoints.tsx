@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { variablesAmong } from '../../lib/bindings/counts';
 import { allTargets } from '../../lib/bindings/data';
 import { addEndpoints, COMMON_ENDPOINTS, copyPlan, HOW, keyFor, problemsOf, startSources, type How, type NewEndpoint } from '../../lib/bindings/endpoints';
 import { leaving } from '../../lib/openEdits';
@@ -119,7 +120,7 @@ export function AddEndpoints({ onClose, onAdded }: { onClose: () => void; onAdde
                     <td role="cell" data-label="Start from">
                       <select aria-label={`Start new endpoint ${i + 1} from`} value={row.from} onChange={(e) => set(row.at, { from: e.target.value })}>
                         <option value="">Empty</option>
-                        {sources.map((s) => <option key={s.id} value={s.id}>The names of {s.name} ({s.count})</option>)}
+                        {sources.map((s) => <option key={s.id} value={s.id}>The names of {s.name} ({plural(s.count, 'variable')})</option>)}
                       </select>
                       {row.from && <CopyNote project={p} from={row.from} how={row.how} />}
                     </td>
@@ -152,6 +153,7 @@ export function AddEndpoints({ onClose, onAdded }: { onClose: () => void; onAdde
 /** What is copied and what is left out, said before anything is added. */
 function CopyNote({ project, from, how }: { project: Project; from: string; how: How }) {
   const { names, noPath, several, twice } = useMemo(() => copyPlan(project, from, how), [project, from, how]);
+  const copied = variablesAmong(names);
   const left = [
     noPath && `${noPath} without a path or set aside`,
     several && `${several} on a path that has two names`,
@@ -159,7 +161,7 @@ function CopyNote({ project, from, how }: { project: Project; from: string; how:
   ].filter(Boolean);
   return (
     <p className={'ep-note ' + (left.length ? 'warn' : 'muted')}>
-      {plural(names.length, 'variable')} {names.length === 1 ? 'is' : 'are'} copied.{left.length > 0 && ` Left out: ${left.join(', ')}.`}
+      {plural(copied, 'variable')} {copied === 1 ? 'is' : 'are'} copied.{left.length > 0 && ` Left out: ${left.join(', ')}.`}
     </p>
   );
 }

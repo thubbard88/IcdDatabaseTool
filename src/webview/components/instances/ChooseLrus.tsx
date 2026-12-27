@@ -28,10 +28,10 @@ export function ChooseLrus({ view: { design, project }, label, rows, to, trial, 
       <div className="row"><SelectAll every={every} onChange={(on) => onTicked(new Set(on ? rows.map((x) => x.id) : []))} /></div>
       <div className="scroll-x inst-choose">
         <table className="t" aria-label={label}>
-          <thead><tr><th scope="col">LRU</th><th scope="col">Pinned revision</th><th scope="col">Proposed revision</th><th scope="col">Affected receivers</th><th scope="col">Affected bindings</th></tr></thead>
+          <thead><tr><th scope="col">LRU</th><th scope="col">Pinned revision</th><th scope="col">Proposed revision</th><th scope="col">Affected receivers</th><th scope="col">Names that go with it</th></tr></thead>
           <tbody>
             {rows.map((x) => {
-              const { receivers, bindings } = affected.get(x.id)!;
+              const { receivers, bindings, lrus } = affected.get(x.id)!;
               return (
                 <tr key={x.id}>
                   <th scope="row">
@@ -43,7 +43,7 @@ export function ChooseLrus({ view: { design, project }, label, rows, to, trial, 
                   <td>{x.from}</td>
                   <td>{to}</td>
                   <td>{receivers.length ? list(receivers) : <span className="muted">None</span>}</td>
-                  <td>{bindings ? plural(bindings, 'binding') : <span className="muted">None</span>}</td>
+                  <td>{bindings ? `${plural(bindings, 'name')} at ${plural(lrus, 'LRU')}` : <span className="muted">None</span>}</td>
                 </tr>
               );
             })}

@@ -220,7 +220,7 @@ export async function run(w: Workbench) {
   await click('Upgrade LRUs to 1.1');
   await click('ADU-R', { in: '.desc-main', tag: 'input' });
   await see('rate 4 Hz becomes 8 Hz');
-  await take('upgrade-one-lru', '.desc-main :is(h2, h3, h4) :: Upgrade LRUs: ADU-7', '.desc-main tr :: 88 bindings', '.desc-main li :: ADU_AIR_DATA_429 on A429-ADU-R');
+  await take('upgrade-one-lru', '.desc-main :is(h2, h3, h4) :: Upgrade LRUs: ADU-7', '.desc-main tr :: 88 names', '.desc-main li :: ADU_AIR_DATA_429 on A429-ADU-R');
   await click('Upgrade 1 LRU');
   await see('ADU-R is now on ADU-7 Air Data Unit 1.1.');
   await click('Release 1.1', { in: '.desc-main', tag: 'button' });

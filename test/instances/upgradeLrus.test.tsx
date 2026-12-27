@@ -69,15 +69,15 @@ describe('the redundant example from 50 to 100 Hz', () => {
     expect(screen.getAllByRole<HTMLInputElement>('checkbox').filter((x) => x.checked)).toEqual([]);
     expect(screen.getByText('0 of 7 LRUs selected')).toBeTruthy();
     // Beside each LRU, what it affects, before the review (#381).
-    const beside = () => screen.getAllByText(/^Affects \d+ receivers?, \d+ names?$/).map((x) => x.textContent!);
+    const beside = () => screen.getAllByText(/^Affects \d+ receivers?\. \d+ names? at \S+ itself\.$/).map((x) => x.textContent!);
     expect(beside()).toHaveLength(7);
-    expect(beside()).toContain('Affects 2 receivers, 0 names');
-    expect(beside()).toContain('Affects 0 receivers, 6 names');
+    expect(beside()).toContainEqual(expect.stringMatching(/^Affects 2 receivers\. 0 names at /));
+    expect(beside()).toContainEqual(expect.stringMatching(/^Affects 0 receivers\. 6 names at /));
     press('Continue to review');
     expect(screen.getAllByText('Tick at least one LRU.').length).toBeGreaterThan(0);
     press('Select all');
     expect(screen.getByText('7 of 7 LRUs selected')).toBeTruthy();
-    const told = screen.getAllByRole('checkbox').map((x) => { const row = x.closest('label')!; return [row.textContent!.split(' on ')[0], /(\d+) names?$/.exec(row.parentElement!.nextElementSibling!.textContent!)![1]]; });
+    const told = screen.getAllByRole('checkbox').map((x) => { const row = x.closest('label')!; return [row.textContent!.split(' on ')[0], /(\d+) names? at \S+ itself\.$/.exec(row.parentElement!.nextElementSibling!.textContent!)![1]]; });
     press('Continue to review');
     // The numbers of the review agree.
     const touched = screen.getByRole('region', { name: 'Installed LRUs touched' });

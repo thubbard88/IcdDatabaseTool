@@ -7,7 +7,7 @@ import type { InstanceDesign } from './types';
 import { deviceName } from './values';
 
 /** What one row of an upgrade reaches: who receives what it sends and would change, and the names of values that go with that. */
-export interface Affected { receivers: string[]; bindings: number }
+export interface Affected { receivers: string[]; /** The names that go with that, and at how many LRUs they are. */ bindings: number; lrus: number }
 
 /** Something that can be moved to another revision: an LRU with all it sends, or one message. */
 export interface Movable { id: string; messages: string[]; /** Permanent ID, where what the LRU receives can change too. */ lru?: string }
@@ -57,6 +57,6 @@ export function affectedBy(d: InstanceDesign, p: Project, rows: readonly Movable
   return new Map(rows.map(({ id, messages, lru }) => {
     const sent = new Set(messages.filter((m) => !changed || changed.has(m)));
     const names = new Set([...[...sent].flatMap((m) => [...(byMessage.get(m) ?? [])]), ...(lru === undefined ? [] : loses.get(lru) ?? [])]);
-    return [id, { receivers: [...new Set(d.subscriptions.filter((s) => sent.has(s.messageId)).map((s) => deviceName(d, s.device)))], bindings: names.size }];
+    return [id, { receivers: [...new Set(d.subscriptions.filter((s) => sent.has(s.messageId)).map((s) => deviceName(d, s.device)))], bindings: names.size, lrus: new Set([...names].map((b) => idOf.get(b.device) ?? b.device)).size }];
   }));
 }

@@ -186,7 +186,7 @@ function LrusStep({ plan, draft, edit, problems }: StepProps) {
             {movable.map((id) => (
               <div key={id}>
                 <Check field={`lru-${id}`} checked={draft.on.includes(id)} onChange={(on) => tick(id, on)} problems={problems}>{deviceName(d, id)} <span className="muted">on {interfaceRevision(d, d.devices.find((x) => x.id === id)?.interfaceRevision)?.label}</span></Check>
-                <span className="muted">Affects {plural(reach.get(id)?.receivers ?? 0, 'receiver')}, {plural(reach.get(id)?.names ?? 0, 'name')}</span>
+                <span className="muted">Affects {plural(reach.get(id)?.receivers ?? 0, 'receiver')}. {plural(reach.get(id)?.names ?? 0, 'name')} at {deviceName(d, id)} itself.</span>
               </div>
             ))}
           </div>

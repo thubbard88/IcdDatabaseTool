@@ -85,6 +85,13 @@ export function countUnits(p: Project, column: Column, units: readonly GridRow[]
   return out;
 }
 
+/**
+ * How many variables a list of names is, as `countUnits` counts them: the same name on several paths of a signal that is
+ * sent is one, and each path that is received has its own.
+ */
+export const variablesAmong = (names: readonly { device: string; signalId?: string; discreteId?: string; subscriptionId?: string; frameId?: string; port?: string; path: string }[]): number =>
+  new Set(names.map((x) => JSON.stringify([x.device, x.signalId, x.discreteId, x.path, ...(x.subscriptionId === undefined ? [] : [x.subscriptionId, x.frameId, x.port])]))).size;
+
 function countLru(p: Project, column: Column, d: Device, configurationId?: string): EndpointCount {
   const { target } = column;
   const cellOf = readerOf(p, column, configurationId);
