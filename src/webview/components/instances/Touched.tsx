@@ -16,7 +16,7 @@ const counted = (x: TouchedLru) => {
   const aside = x.bindings.filter((y) => y.aside).length;
   return [
     `${plural(x.paths.length, 'path')}${flagged ? `, ${flagged} flagged` : ''}`,
-    x.bindings.length ? `${plural(x.bindings.length, 'name')}${aside ? `, ${aside} set aside` : ''}` : '',
+    x.bindings.length ? `${plural(x.bindings.length, 'name')}${x.paths.length ? ` on ${x.paths.length === 1 ? 'this path' : 'these paths'}` : ''}${aside ? `, ${aside} set aside` : ''}` : '',
     x.unavailable.length ? `${plural(x.unavailable.length, 'subscription')} no longer available` : '',
   ].filter(Boolean).join(' · ');
 };

@@ -16,13 +16,15 @@ export interface ReplacedWhat {
   receivers: string[];
   /** "ahrs.pitch of AHRS-1 in Bench HIL". A recorder channel is one too. */
   names: string[];
+  /** How many of the names are software variables, which are part of the ICD. The others are signal bindings. */
+  inIcd: number;
   requirements: string[];
   /** Each with why, and what to do about it. */
   left: string[];
 }
 
 export function replacedWhat(before: Project, after: Project): ReplacedWhat {
-  const out: ReplacedWhat = { messages: [], receivers: [], names: [], requirements: [], left: [] };
+  const out: ReplacedWhat = { messages: [], receivers: [], names: [], inIcd: 0, requirements: [], left: [] };
   const by = new Map(after.signals.flatMap((s): [string, { old: Signal; now: Signal }][] => {
     const old = s.retiredBy ? signalById(before, s.id) : undefined;
     const now = s.retiredBy ? signalById(after, s.retiredBy) : undefined;
@@ -42,6 +44,7 @@ export function replacedWhat(before: Project, after: Project): ReplacedWhat {
     // With another range the same name can be too small, and Check connections says so only afterwards.
     const [had, has] = [pair.old, pair.now].map((s) => ('path' in was ? convert(s, was as SignalBinding, 'binding').problems : []));
     const worse = has.find((x) => x.level === 'error' && !had.some((y) => y.code === x.code));
+    if (!('path' in was)) out.inIcd++;
     out.names.push(worse ? `${text}. Check it: it ${worse.text}` : text);
   };
   const next = new Map((after.signalBindings ?? []).map((b) => [b.id, b]));

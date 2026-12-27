@@ -48,7 +48,7 @@ function Kinds({ affected: a }: { affected: Affected }) {
     ['Routes', a.routes],
     ['Bus load', a.loads],
     ['Delays', a.delays.map((x) => `${x.signal}, ${x.message}, at ${x.receiver}: ${x.before} becomes ${x.after}`)],
-    ['Software variables', a.mappings],
+    ['Flight software variables', a.mappings],
     ['Generated files', [
       ...a.headers.map((x) => `Header ${x}`),
       ...([['new', r.added], ['changed', r.changed], ['gone', r.removed]] as const).flatMap(([word, ids]) => (ids.length ? [`${plural(ids.length, 'requirement')} ${word}: ${ids.slice(0, 5).join(', ')}${ids.length > 5 ? ` and ${ids.length - 5} more` : ''}`] : [])),

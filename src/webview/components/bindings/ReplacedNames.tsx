@@ -23,7 +23,7 @@ export function ReplacedNames({ before, after, names: only }: { before: Project;
       {(lines.length > 0 || x.names.length > 0) && <div>
         <h3>Goes to the new signal</h3>
         {lines.length > 0 && <Lines of={lines} />}
-        {x.names.length > 0 && <Names of={x.names} said={`${plural(x.names.length, 'name')} in software and recorders`} />}
+        {x.names.length > 0 && <Names of={x.names} said={`${plural(x.names.length, 'name')} in software and recorders: ${[x.inIcd && `${x.inIcd} in the ICD`, x.names.length > x.inIcd && `${plural(x.names.length - x.inIcd, 'signal binding')} beside it`].filter(Boolean).join(' and ')}`} />}
       </div>}
       {left.length > 0 && <div><h3 className="warn">Does not go along</h3><Names of={left} /></div>}
     </div>
