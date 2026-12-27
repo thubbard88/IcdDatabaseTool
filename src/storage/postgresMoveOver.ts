@@ -1,4 +1,6 @@
-import { BEGIN, ENCODING, GOVERNED_TABLES, HELD, LOOK_AT_MEMBERS, LOOK_AT_OWNERS, protectionForms, PROTECTION_FORMAT, protectionSteps } from './postgresProtection';
+import { LOOK_AT_MEMBERS } from './protection/rolesAndRights';
+import { GOVERNED_TABLES, HELD, LOOK_AT_OWNERS } from './protection/schemaGuards';
+import { BEGIN, ENCODING, protectionForms, PROTECTION_FORMAT, protectionSteps } from './postgresProtection';
 
 /** Makes a project of a database governed: what an administrator reads, and then runs with psql or any other tool for PostgreSQL. */
 
