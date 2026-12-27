@@ -98,7 +98,7 @@ psql -X -v ON_ERROR_STOP=1 -h <server> -U <administrator> -d icd -f try.sql
 
 When something is not as it has to be, it says what, and nothing is changed.
 
-**4. Govern the project.** Ask everybody to save, and have the database backed up. Write the script again without `--check`, read it, and run it in the same way. It makes the roles `icd_members` and `icd_readers` where they are not there, and gives `icd_readers` to the manager.
+**4. Govern the project.** Ask everybody to save, and have the database [backed up](operations.md#a-database). Write the script again without `--check`, read it, and run it in the same way. It makes the roles `icd_members` and `icd_readers` where they are not there, and gives `icd_readers` to the manager.
 
 **5. Give each account its role in the database.** `icd_editors` from the steps above is not enough any more: with it alone an edit can be saved, but every commit and every accepted warning is refused.
 
@@ -179,7 +179,7 @@ If the database cannot be reached, the last version read stays on screen, you ar
 
 ## Back up
 
-Have the database backed up by whoever runs the server, and try once that a backup can be restored. **[Running it](operations.md#back-up)** has the commands, how to bring back one project or the whole database, and what to do after a fault.
+Have the database backed up by whoever runs the server, and try once that a backup can be restored. **[Running it](operations.md#back-up)** has the commands, how to bring back one project or the whole database, and what to do after a fault. A database with [governed projects](#make-a-project-governed) needs [more steps](operations.md#a-database-with-governed-projects): the administrator does them, writes down the last sums, and confirms the accounts after a restore on another server. Until the protection is set up again, nobody can approve or release.
 
 For a copy that can be read without a database, copy the project to a folder and commit that folder to Git.
 
