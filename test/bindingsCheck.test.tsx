@@ -179,11 +179,11 @@ describe('where each finding is mended', () => {
     expect(screen.getByRole('dialog', { name: 'Configurations' })).toBeTruthy();
   });
 
-  it('opens the targets for a retired one', () => {
+  it('opens the endpoint that is retired', () => {
     setup(mockup((p) => ({ ...p, targets: p.targets!.map((t) => (t.id === HIL ? { ...t, retired: true } : t)) })));
     choose();
     press('Resolve');
-    expect(screen.getByRole('button', { name: 'Manage targets' }).getAttribute('aria-expanded')).toBe('true');
+    expect(window.location.hash).toBe(`#/endpoints/${HIL}`);
   });
 
   it('leads to Routing for what is missing there', () => {
@@ -199,7 +199,7 @@ describe('where each finding is mended', () => {
   it('lists a binding whose target is gone under Set aside, where it can be removed', () => {
     setup(mockup((p) => ({ ...p, signalBindings: [...p.signalBindings!, bind('ICD-TGT-999999', ADL, CAS, 'orphan')] })));
     const aside = () => within(screen.getByRole('region', { name: 'Set aside' }));
-    expect(aside().getByRole('heading', { name: 'Its target is not there (1)' })).toBeTruthy();
+    expect(aside().getByRole('heading', { name: 'Its endpoint is not there (1)' })).toBeTruthy();
     fireEvent.click(aside().getByRole('button', { name: /^Remove: / }));
     expect(now.signalBindings!.map((b) => b.path)).not.toContain('orphan');
   });

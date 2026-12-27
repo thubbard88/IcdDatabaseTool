@@ -15,10 +15,10 @@ export function KeyPicker({ asked, columns, onAnswer }: { asked: Asked; columns:
   const { row, column, text, prefix, path } = asked;
   return (
     <section
-      className="callout warn stack" role="dialog" aria-label="Which target" aria-modal="false"
+      className="callout warn stack" role="dialog" aria-label="Which endpoint" aria-modal="false"
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onAnswer(); } }}
     >
-      <p>No target has the key <span className="mono">{prefix}</span>. Which target is <span className="mono">{path || text}</span> for, as the name of {pathRowText(row)}?</p>
+      <p>No endpoint has the key <span className="mono">{prefix}</span>. Which endpoint is <span className="mono">{path || text}</span> for, as the name of {pathRowText(row)}?</p>
       <div className="row">
         {path.trim() && columns.map((c, i) => <button key={c.key} type="button" className="btn" autoFocus={i === 0} onClick={() => onAnswer({ column: c, path })}>{c.name}</button>)}
       </div>

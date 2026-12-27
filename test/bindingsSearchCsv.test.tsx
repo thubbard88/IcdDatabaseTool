@@ -86,7 +86,7 @@ describe('the search over all LRUs', () => {
     render(<ProjectProvider initial={several}><Software param="FCC-2" /></ProjectProvider>);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Unbound only' }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find in all LRUs' }), { target: { value: 'zzz' } });
-    expect(screen.getByText(/Nothing matches “zzz” in any LRU\. Searched: signal names and IDs, names in every target/)).toBeTruthy();
+    expect(screen.getByText(/Nothing matches “zzz” in any LRU\. Searched: signal names and IDs, names in every endpoint/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect((screen.getByRole('searchbox', { name: 'Find in all LRUs' }) as HTMLInputElement).value).toBe('');
     expect((screen.getByRole('checkbox', { name: 'Unbound only' }) as HTMLInputElement).checked).toBe(false);
@@ -149,7 +149,7 @@ describe('the CSV', () => {
     expect(read.refused.map((r) => r.row)).toEqual([2, 3, 4, 5, 6, 7, 9, 11]);
     const why = Object.fromEntries(read.refused.map((r) => [r.row, r.why]));
     expect(why[2]).toBe('Does not say which source it is for: ADC-L or ADC-C.');
-    expect(why[3]).toBe('No target has the key nope.');
+    expect(why[3]).toBe('No endpoint has the key nope.');
     expect(why[4]).toContain('measure different things');
     expect(why[5]).toContain('does not know the unit furlongs');
     expect(why[7]).toContain('rows 7 and 9');
@@ -208,7 +208,7 @@ describe('the CSV', () => {
     });
     choose();
     const preview = await screen.findByRole('region', { name: 'CSV import preview' });
-    expect(within(preview).getByRole('table', { name: 'Rows that cannot be applied' }).textContent).toContain('3No target has the key xx.');
+    expect(within(preview).getByRole('table', { name: 'Rows that cannot be applied' }).textContent).toContain('3No endpoint has the key xx.');
     expect(within(preview).getByRole('table', { name: 'Changes of the file' }).textContent).toContain('BENCH_CAS → NEW_PATH');
     expect(document.querySelector('table')!.ownerDocument.body.textContent).not.toContain('Applied');
     fireEvent.click(within(preview).getByRole('button', { name: 'Cancel' }));

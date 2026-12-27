@@ -8,7 +8,8 @@ import { useBindingEditing } from '../components/bindings/useBindingEditing';
 import { boxOf } from '../components/bindings/useDrafts';
 import { CheckList } from '../components/bindings/CheckList';
 import { CsvPreview } from '../components/bindings/CsvPreview';
-import { FillBindings } from '../components/bindings/FillBindings';
+import { FillMany } from '../components/bindings/FillMany';
+import { FILLING } from '../components/bindings/fillParts';
 import { ConnectionPreview } from '../components/bindings/ConnectionPreview';
 import { ExportPlan } from '../components/bindings/ExportPlan';
 import { ResultLine } from '../components/bindings/ResultLine';
@@ -22,6 +23,7 @@ import { useArrival } from '../components/useArrival';
 import { ChipGroup, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { isOf, runOf } from '../lib/bindings/cells';
 import { FLIGHT_SOFTWARE, type Column } from '../lib/bindings/columns';
+import { isObserver } from '../lib/bindings/edit';
 import { valueOf } from '../lib/bindings/bound';
 import { leadOf } from '../lib/bindings/findings';
 import { setAside } from '../lib/bindings/follow';
@@ -34,6 +36,7 @@ import { Go, navigate, showRecord, useRoute, type Route } from '../lib/router';
 import { list, plural } from '../lib/routing';
 import { saveFile } from '../lib/saveFile';
 import { bindingsToCsv } from '../lib/bindings/csv';
+import { leaving } from '../lib/openEdits';
 import { openVariables } from '../lib/sources';
 import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
@@ -106,6 +109,9 @@ export function Software({ param, target }: ScreenProps) {
   const buses = [...new Set(rows.flatMap((r) => busOf(r) ?? []))];
 
   const narrow = useNarrow();
+  /** The LRU for which Fill many is open. */
+  const [filling, setFilling] = useState<string>();
+  const fillButton = useRef<HTMLButtonElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const fileButton = useRef<HTMLButtonElement>(null);
 
@@ -113,7 +119,6 @@ export function Software({ param, target }: ScreenProps) {
   const route = useRoute();
   const [arrived, setArrived] = useView<Route | undefined>('software/arrived', undefined);
   const [editing, setEditing] = useState(false);
-  const [targets, setTargets] = useState<'manage' | 'add'>();
   const [step, setStep] = useView<number>('software/step', 0);
   const [checking, setChecking] = useView<boolean>('software/check', false);
   const checkList = useRef<HTMLDivElement>(null);
@@ -138,7 +143,7 @@ export function Software({ param, target }: ScreenProps) {
   const resolveIt = (d: Diagnostic) => {
     const where = leadOf(project, d);
     if (where === 'configuration') return setEditing(true);
-    if (where === 'target') return setTargets('manage');
+    if (where === 'target') return navigate('endpoints', d.target, undefined, true);
     /** To a cell of any LRU, whatever is filtered or hidden now. */
     const toCell = (name: string, row: string, column: Column) => {
       if (name !== device) pickDevice(name);
@@ -202,7 +207,7 @@ export function Software({ param, target }: ScreenProps) {
   const head = (
     <PageHead
       title="Signal bindings"
-      lede="For one LRU, every path by which it sends or receives a signal, and what software calls the signal there. A path is a signal in one frame at one port. The paths follow from the subscriptions, the wiring and the layouts, and are changed where those are set, such as on Receives of the LRU; the names are entered here. Discretes have names for targets and recorders only."
+      lede="For one LRU, every path by which it sends or receives a signal, and what software calls the signal there. A path is a signal in one frame at one port. The paths follow from the subscriptions, the wiring and the layouts, and are changed where those are set, such as on Receives of the LRU; the names are entered here. Discretes have names for endpoints and recorders only."
     >
       <ConfigurationPicker device={device} editing={editing} onEditing={setEditing} />
       {device && (
@@ -246,7 +251,21 @@ export function Software({ param, target }: ScreenProps) {
       {picker}
       <Panel title={device} note={<span>{countOf(rows)}</span>}>
         {/* Above the grid, so that many names at once is seen before the first is typed. */}
-        {rows.length > 0 && <FillBindings key={device} device={device} listed={new Set(listed.map((r) => r.key))} onSaid={setStatus} />}
+        {rows.length > 0 && (
+          <div className="bd-fill-open">
+            <Editing><button ref={fillButton} type="button" className="btn" aria-expanded={filling === device} onClick={() => { setStatus(''); if (filling === device) leaving(() => setFilling(undefined), FILLING); else setFilling(device); }}>Fill many...</button></Editing>
+          </div>
+        )}
+        {rows.length > 0 && filling === device && (
+          <FillMany
+            key={device}
+            device={device}
+            // An endpoint of one's own comes first: flight software is often named already.
+            endpoint={all.find((c) => c.apart && !isObserver(project, c.target))?.target ?? FLIGHT_SOFTWARE.target}
+            listed={listed.flatMap((r) => (isNoPath(r) ? [] : [r.key]))}
+            onClose={(said) => { setFilling(undefined); setStatus(said ?? ''); fillButton.current?.focus(); }}
+          />
+        )}
         {rows.length === 0 ? (
           <p>Nothing is routed to or from {device}. What it receives is chosen on its Receives page. <Go to="devices" param={device}>Open {device}</Go> · <Go to="routing">Open Routing</Go></p>
         ) : listed.length === 0 ? (
@@ -268,7 +287,7 @@ export function Software({ param, target }: ScreenProps) {
       <div ref={files} tabIndex={-1}>
         <Panel title="Bulk edit">
           <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>
-            The bindings of {device}, of every target, can be filled in from a spreadsheet or a script: a row for each, keyed by signal ID. A file is shown before anything changes.
+            The bindings of {device}, of every endpoint, can be filled in from a spreadsheet or a script: a row for each, keyed by signal ID. A file is shown before anything changes.
           </div>
           <div className="row">
             <span className="with-hint"><Editing><button ref={fileButton} type="button" className="btn" onClick={() => fileRef.current?.click()}>Import CSV</button></Editing><Hint of={HINTS.importCsv} /></span>
@@ -329,7 +348,7 @@ export function Software({ param, target }: ScreenProps) {
         <label className="row"><input type="checkbox" checked={grouped} onChange={(e) => setGrouped(e.target.checked)} /> Group by signal</label>
         {narrow && <button type="button" className="btn" aria-expanded={drawer} onClick={() => setDrawer(!drawer)}>Properties</button>}
         {status && <span ref={statusAt} tabIndex={-1} role="status" className="muted" style={{ marginLeft: 'auto', fontSize: 13 }}>{status}</span>}
-        <TargetBar columns={all} hidden={hidden} onHidden={setHidden} open={targets} onOpen={setTargets} />
+        <TargetBar columns={all} hidden={hidden} onHidden={setHidden} />
       </div>
       {project.integrationNewer === undefined && <ResultLine diagnostics={resolved?.diagnostics} at={step} onStep={setStep} onResolve={resolveIt} onList={showList} />}
       <NotApplied held={held} onGo={toDraft} onDiscard={(place) => drafts.hold(place)} />

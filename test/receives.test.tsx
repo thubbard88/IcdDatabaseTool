@@ -218,9 +218,10 @@ describe('Receives', () => {
     expect(document.activeElement!.getAttribute('aria-label')).toBe(label);
   });
 
-  it('shows the names in software under a subscribed message, once', () => {
+  it('shows the software variables of each subscribed message, once', () => {
     open(opened(installed()));
-    expect(screen.getAllByRole('button', { name: /^Names in software/ })).toHaveLength(3);
+    const table = screen.getByRole('table', { name: 'Software variables of FCC-A' });
+    expect(within(table).getAllByRole('columnheader', { name: /^Receives / })).toHaveLength(3);
   });
 
   it('lists what an LRU without a description receives, and takes a subscription off it', () => {

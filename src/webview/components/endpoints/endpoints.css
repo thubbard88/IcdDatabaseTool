@@ -1,0 +1,134 @@
+/* Software variables: the table that the page of an LRU and that of an endpoint share, and what stands around it. */
+.ep-shown { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.ep-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 4px 0 12px; box-sizing: border-box; border: 1px solid var(--accent); border-radius: 4px; background: var(--selected); color: var(--strong); overflow-wrap: anywhere; }
+.ep-chip button { min-width: 28px; min-height: 28px; border: 0; border-radius: 4px; background: transparent; color: inherit; font-size: 16px; }
+.ep-chip button:hover { background: var(--panel); }
+/* The menu that chooses the endpoints: a line of its own under the chips. */
+.ep-choose { display: contents; }
+.ep-menu { order: 1; flex-basis: 100%; container-type: inline-size; box-sizing: border-box; max-width: 640px; min-width: 0; margin-right: max(0px, 100% - 640px); padding: 10px; border: 1px solid var(--accent); border-radius: 4px; background: var(--ground); }
+.ep-adding { order: 2; }
+.ep-menu > .ep-find { width: 100%; }
+.ep-menu p { margin: 8px 0; font-size: 12px; }
+.ep-menu ul { margin: 0 0 8px; padding: 0; list-style: none; max-height: 360px; overflow-y: auto; }
+.ep-menu li { border-top: 1px solid var(--line); }
+.ep-menu li label { display: grid; grid-template-columns: auto minmax(0, 2fr) 5em minmax(0, 2fr); gap: 4px 10px; align-items: center; min-height: 36px; padding: 2px 6px; overflow-wrap: anywhere; cursor: pointer; }
+.ep-menu li label:focus-within { background: var(--selected); }
+.ep-menu li label:has([aria-disabled]) { cursor: default; }
+.ep-menu li label:has([aria-disabled]) .ep-menu-name { color: var(--muted); }
+.ep-menu-name { font-weight: 600; }
+@container (max-width: 420px) {
+  .ep-menu li label { grid-template-columns: auto minmax(0, 1fr); }
+  .ep-menu li label > :nth-child(n + 3) { grid-column: 2; }
+}
+.ep-name.ep-has { display: flex; gap: 4px; }
+.ep-has > .ep-path { min-width: 0; }
+/* Always there, so that what comes is announced, and without a gap while there is nothing. */
+.ep-live:empty { position: absolute; }
+.ep-note-room { margin: 0; font-size: 13px; line-height: 1.5; }
+.ep-of { display: block; margin-top: 4px; font-weight: 400; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+.ep-of > span { display: block; }
+.ep-counts { justify-content: space-between; align-items: flex-start; font-size: 14px; }
+.ep-counts p { margin: 4px 0; }
+.ep-foot, .ep-foot p { margin: 0; font-size: 13px; line-height: 1.5; }
+.ep-in { margin-bottom: 6px; }
+.ep-in select { max-width: 100%; }
+.ep-said { margin: 0 0 8px; padding: 8px 12px; border: 1px solid var(--ok); border-radius: 4px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.ep-said > :first-child { color: var(--ok); }
+.ep-said.ep-waits-for, .ep-said.ep-no { border-color: var(--warn); }
+.ep-said.ep-waits-for > :first-child { color: var(--warn); }
+.ep-table { container-type: inline-size; min-width: 0; }
+.ep-table .t { table-layout: fixed; }
+.ep-table tbody td, .ep-table tbody th { overflow-wrap: anywhere; }
+.ep-table .bd-mark { display: inline-block; }
+.ep-table .t tbody:not(:last-of-type) > tr:last-child > * { border-bottom: 1px solid var(--line); }
+.ep-group > th { background: var(--ground); font-weight: 600; }
+.ep-paths { font-size: 12px; }
+.ep-paths > div + div { margin-top: 4px; }
+.ep-goes-on > .ep-paths { border-bottom-style: dashed; }
+.ep-cell:focus { outline: none; }
+.ep-name { display: block; width: 100%; box-sizing: border-box; margin: -4px 0 0 -6px; padding: 4px 6px; border: 1px solid transparent; border-radius: 4px; background: transparent; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+.ep-name:not(:disabled):hover { border-color: var(--accent); }
+.ep-name:disabled, .ep-fact:disabled { cursor: not-allowed; }
+.ep-path { font-size: 12px; }
+.ep-add { color: var(--accent); }
+.ep-open { color: var(--warn); font-weight: 600; }
+.ep-away { color: var(--muted); }
+.ep-fact { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-family: var(--mono); text-decoration: underline dotted; text-underline-offset: 2px; overflow-wrap: anywhere; text-align: left; }
+.ep-fact:not(:disabled):hover { color: var(--accent); }
+.btn.ep-too { min-height: 28px; padding: 4px 10px; margin: 0 6px 6px 0; max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.ep-waits .mono { color: var(--muted); }
+.ep-waits .bd-waiting { margin: 0; }
+.ep-more { margin-top: 10px; }
+@container (max-width: 599px) {
+  .ep-table > table, .ep-table > table > tbody { display: block; }
+  .ep-table > table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ep-table > table > tbody > tr { display: block; padding: 10px 0; border-top: 1px solid var(--line); }
+  .ep-table > table > tbody > tr.ep-next { padding-left: 14px; border-top-style: dashed; }
+  .ep-table > table > tbody > tr > *, .ep-table > table.t > tbody:not(:last-of-type) > tr:last-child > * { display: block; padding: 3px 0; border: 0; }
+  .ep-table > table > tbody > tr.ep-group > th { padding: 6px 8px; }
+  .ep-table > table > tbody > tr > td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--muted); }
+}
+
+/* The page of one endpoint. */
+.ep-bar { align-items: flex-end; gap: 12px; }
+.ep-bar .field { flex: 0 1 230px; min-width: 0; }
+.ep-bar .field select, .ep-filling > .field select { width: 100%; min-height: 36px; box-sizing: border-box; }
+.ep-filling > .field { max-width: 280px; }
+.ep-acts { margin-left: auto; }
+.ep-list-of:focus, .ep-filling:focus, .ep-one:focus { outline: none; }
+.ep-list-of, .ep-filling, .ep-one tr[data-line] { scroll-margin-top: 72px; }
+@media (max-width: 760px) { .ep-list-of, .ep-filling, .ep-one tr[data-line] { scroll-margin-top: 136px; } }
+.ep-what { margin: 0; font-size: 14px; }
+.ep-show { justify-content: space-between; }
+.ep-side { margin: 10px 0 0; font-size: 13px; line-height: 1.5; }
+.jump.warn { color: var(--warn); }
+.ep-one table[aria-rowcount] { overflow-anchor: none; }
+@container (min-width: 600px) {
+  .ep-one .t thead th:first-child { width: 29%; }
+  .ep-one .t thead th:nth-child(3) { width: 20%; }
+}
+.ep-one .t tbody .bd-room > td { padding: 0; border: 0; }
+.ep-head-of { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+.ep-fold { min-width: 24px; min-height: 24px; margin: -4px 0 -4px -6px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: inherit; }
+.ep-fold::before { content: '▸'; content: '▸' / ''; }
+.ep-fold[aria-expanded='true']::before { content: '▾'; content: '▾' / ''; }
+.ep-fold:hover { background: var(--selected); }
+@container (max-width: 599px) {
+  .ep-table > table > tbody > tr.bd-room { padding: 0; border: 0; }
+  /* The variable beside its signal, and the message beside the paths. */
+  .ep-one > table > tbody > tr[data-line] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 2px 12px; }
+  .ep-one > table > tbody > tr > .ep-signal::before { content: 'Stands for the signal'; display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+}
+
+/* Software endpoints: the list, the form that adds them, and the Details of one. */
+.ep-form { margin: 12px 0; padding: 14px; border: 1px solid var(--accent); border-radius: 4px; font-size: 13px; }
+.ep-form p { margin: 0; }
+.ep-form h3 { margin: 0; }
+.ep-form input, .ep-form select { min-height: 32px; box-sizing: border-box; max-width: 100%; }
+.ep-form .t input { width: 100%; min-width: 8em; }
+.ep-form .t select { min-width: 12em; }
+.ep-form > fieldset > * { margin-bottom: 12px; }
+.ep-own { align-items: flex-end; }
+.ep-own .field { flex: 1 1 240px; max-width: 360px; }
+.ep-form .ep-note { font-size: 12px; margin-top: 4px; max-width: 28em; }
+.ep-find { min-height: 32px; box-sizing: border-box; width: 240px; max-width: 100%; }
+.ep-list tr.retired td, .ep-list tr.retired th { color: var(--muted); }
+.ep-list .badge { margin-top: 4px; white-space: nowrap; }
+.ep-list .order { white-space: nowrap; }
+/* The list and the rows to add need about 900px as a table. With less, each endpoint is a block of named fields, so that none is out of sight. */
+.ep-wide { container-type: inline-size; }
+@container (max-width: 899px) {
+  .ep-wide :is(table, tbody) { display: block; }
+  .ep-wide thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ep-wide tbody tr { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); gap: 10px 12px; align-items: start; padding-block: 12px; border-bottom: 1px solid var(--line); }
+  .ep-wide tbody tr:last-child { border-bottom: 0; }
+  .ep-wide .t tbody :is(td, th) { padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; }
+  .ep-wide .t td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 4px; font-family: var(--font); font-size: 12px; color: var(--muted); }
+  /* Room for the longest way to run. */
+  .ep-form .ep-wide tbody tr { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); }
+  .ep-wide .t :is(input, select) { width: 100%; min-width: 0; }
+}
+.ep-fields .field { flex: 1 1 200px; max-width: 320px; min-width: 0; }
+.ep-fields input { width: 100%; min-height: 32px; box-sizing: border-box; }
+.ep-kicker { display: flex; gap: 8px; align-items: center; margin: 0; }
+.ep-hint { font-size: 12px; }

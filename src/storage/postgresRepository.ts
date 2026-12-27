@@ -27,7 +27,7 @@ type Stored = StoredAs<StoredProject>;
  */
 
 /** Asked before the save that makes the table for integration data. */
-export const NEW_TABLE = 'Targets, signal bindings and configurations need a new table in the database. This save makes it, which needs the account that created the tables. Everyone who uses this database has to update ICD Workbench, as older versions do not open any project in it afterwards. Back it up first.';
+export const NEW_TABLE = 'Software endpoints, signal bindings and configurations need a new table in the database. This save makes it, which needs the account that created the tables. Everyone who uses this database has to update ICD Workbench, as older versions do not open any project in it afterwards. Back it up first.';
 /** A save that needs a table which the database does not have yet. */
 class NoTable extends Error {}
 
@@ -404,7 +404,7 @@ export class PostgresRepository implements ProjectRepository<StoredProject> {
           return (this.known = saved.revision);
         } catch (e) {
           if (e instanceof NoTable) upgrade = true;
-          else if (upgrade && sqlState(e) === '42501') throw new Error(`Nothing was written. Targets, signal bindings and configurations need a new table in the database, and the account "${this.options.user}" may not make it. Ask whoever has the account that created the tables to run "ICD Workbench: Connect to Database" and choose Update the tables.`);
+          else if (upgrade && sqlState(e) === '42501') throw new Error(`Nothing was written. Software endpoints, signal bindings and configurations need a new table in the database, and the account "${this.options.user}" may not make it. Ask whoever has the account that created the tables to run "ICD Workbench: Connect to Database" and choose Update the tables.`);
           else if (attempt >= ATTEMPTS || !OVERTAKEN.has(sqlState(e))) throw e;
         }
       }

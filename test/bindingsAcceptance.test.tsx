@@ -30,6 +30,8 @@ import { simulationFiles } from '../src/webview/lib/simulation/files';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import type { Project, SignalBinding, SoftwareMapping } from '../src/webview/model/types';
+import { Endpoints } from '../src/webview/screens/Endpoints';
+import { addEndpoint } from './addEndpoint';
 import { Software } from '../src/webview/screens/Software';
 import { ADL, airData, bind, CAS, FCCA, FCCB, FSW, sub } from './bindingsResolverFixture';
 import { readFolder, writeFolder } from './folder';
@@ -167,12 +169,7 @@ describe('a recorder that is added on the page', () => {
   it('is still a recorder with its name after its column was hidden and restored, and after reopening', () => {
     // Saved once, so that the ports have their IDs.
     page(named(fromFiles(toFiles(sampleProject()))));
-    click('+ Add target');
-    const form = within(screen.getByRole('form', { name: 'Add a target' }));
-    fireEvent.change(form.getByLabelText('Name of the new target'), { target: { value: 'Flight test' } });
-    fireEvent.change(form.getByLabelText('Its key'), { target: { value: 'fti' } });
-    fireEvent.change(form.getAllByRole('combobox')[0], { target: { value: 'observer' } });
-    fireEvent.click(form.getByRole('button', { name: 'Add target' }));
+    addEndpoint('Flight test', 'fti', 'recorder');
     const rec = now.targets!.find((t) => t.key === 'fti')!;
     expect([rec.kind, rec.names]).toEqual(['observer', 'target']);
     const row = pathRows(now, 'FCC-A').find((r) => r.signal.id === CAS)!;
@@ -197,8 +194,11 @@ describe('a recorder that is added on the page', () => {
     expect(now.targets!.find((t) => t.id === rec.id)).toMatchObject({ key: 'fti', name: 'Flight test', kind: 'observer' });
     expect(mapping().map((x) => x.slice(0, 5))).toEqual(entered.map((x) => x.slice(0, 5)));
     expect(cellAt(pathRows(now, 'FCC-A').find((r) => r.key === row.key)!, rec.id).textContent).toContain('ADC_L_CAS_KTS');
-    click('Manage targets');
-    expect(screen.getByRole('region', { name: 'Targets' }).textContent).toContain('Recorder · 1 signal binding');
+    cleanup();
+    render(<ProjectProvider initial={now}><Endpoints param={rec.id} /></ProjectProvider>);
+    expect(document.body.textContent).toContain('Recorder, only records');
+    fireEvent.click(screen.getByRole('button', { name: /^Details of / }));
+    expect(screen.getByRole('button', { name: 'Retire, keeps 1 variable' })).toBeTruthy();
   });
 });
 

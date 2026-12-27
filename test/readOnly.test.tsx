@@ -524,8 +524,9 @@ describe('what only looks on the screens of the LRU-first workflow', () => {
     const on: [NonNullable<typeof NEW_ROUTES[number]>, (string | RegExp)[]][] = [
       [['descriptions', undefined, { interface: adahrs.id, revision: adahrs.revisions[0].id, tab: 'sends' }], ['Collapse all', 'Collapse words and frames', /^Contents of port/, /^Details of label/]],
       [['descriptions', undefined, { interface: adahrs.id, revision: adahrs.revisions[1].id, tab: 'revisions' }], ['Update supplier ICD', /^Export /, /^Upgrade LRUs to/]],
-      [['devices', 'FCC-A'], ['Upgrade LRUs', /^Show messages for/, /^Names in software/, /^Subscribed/, /^Available/, /^Unavailable/]],
+      [['devices', 'FCC-A'], ['Upgrade LRUs', /^Show messages for/, 'Choose endpoints', /^Take Flight software off/, /^Subscribed/, /^Available/, /^Unavailable/]],
       [['buses', 'CAN-A'], ['Export DBC', 'Bus types']],
+      [['endpoints', 'ICD-TGT-0001'], ['Export CSV…', /^Open, /, 'All', /^Details of/]],
     ];
     for (const [[to, param, target], names] of on) {
       go(to, param, target);
@@ -541,8 +542,10 @@ describe('what only looks on the screens of the LRU-first workflow', () => {
       [['descriptions', undefined, { interface: adahrs.id, revision: adahrs.revisions[1].id, tab: 'sends' }], [/^Add word on/, /^Add frame on/, /^Duplicate label/]],
       [['descriptions', undefined, { interface: fcc.id, revision: fcc.revisions[1].id, tab: 'needs' }], ['Add an input', /^Edit input/]],
       [['descriptions', undefined, { show: 'new' }], ['Import package']],
-      [['devices', 'FCC-A'], ['Change group', /^Change source of/]],
+      [['devices', 'FCC-A'], ['Change group', /^Change source of/, /^\+ Add variable, /, '+ Add endpoint…']],
       [['buses'], ['Add connection']],
+      [['endpoints'], ['+ Add endpoint…']],
+      [['endpoints', 'ICD-TGT-0001', { device: wide.devices.find((d) => d.id === 'FCC-A')!.uid ?? 'FCC-A' }], [/^\+ Add variable, /, 'Fill many…']],
     ];
     for (const [[to, param, target], names] of off) {
       go(to, param, target);

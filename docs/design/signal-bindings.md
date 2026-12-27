@@ -390,9 +390,9 @@ It takes the place of **Software** in the group Software, under the old address,
 
 | Part | Holds |
 |---|---|
-| Head | Configuration selector, **Manage targets**, **Import / export**, **Check connections** |
+| Head | Configuration selector, **Manage endpoints** (the list on Software › Endpoints, issue #373), **+ Add endpoint…**, **Import / export**, **Check connections** |
 | Filters | LRU, bus, Sends or Receives, target, search over signals, IDs, names and requirements of all LRUs (#267), **Unbound only**, **Not assigned only** |
-| Grid | One LRU. A row for each path: signal with port, bus and frame under it, role, for a received value "from ADC-L", then a column for each target. **Group by signal** puts the paths of one signal together, and is on at first. The head of a group is no row and takes no name. Signal and role stay while the rest scrolls. Each column head counts what is open: "1 unbound" |
+| Grid | One LRU. A row for each path: signal with port, bus and frame under it, role, for a received value "from ADC-L", then a column for each target. **Group by signal** puts the paths of one signal together, and is on at first. The head of a group is no row and takes no name. Signal and role stay while the rest scrolls. Each column head counts what is open: "1 unbound". Where signals that are sent on several paths make that more than the signals to name, it says both: "14 unbound, 8 to name" |
 | Inspector | The selected cell: target, name, type, unit, ICD unit, a worked conversion, requirement, the path (port, bus, frame or label, bits, rate, encoding), links to the route and layout, who changed it last |
 | Preview | The selected path in the chosen configuration: publisher, bus and frame, receivers, each with what it runs as. A switch to the other paths of the signal, which selects their row. Observers as branches |
 | Result line | Ready, or the first reason why not, with **Resolve** to the cell, and "2 of 5" to step through the rest |
@@ -403,7 +403,7 @@ It takes the place of **Software** in the group Software, under the old address,
 |---|---|
 | No LRU in the project | "Add an LRU first", with the link |
 | The LRU sends and receives nothing | "Nothing is routed to or from FCC-A", link to Routing |
-| Only the built-in targets | The grid as Software is today, and one line: "Add a target to name these signals in a simulation or on a bench" |
+| Only the built-in targets | The grid as Software is today, and one line: "Add an endpoint to name these signals in a simulation or on a bench" |
 | No configuration | Preview and result line say "Choose or make a configuration". Bindings can be edited |
 | A filter or search finds nothing | What was searched, and **Clear filters** |
 | A cell without a binding | **+ Bind** in a needed cell of the running target, a quiet dash elsewhere |
@@ -446,6 +446,32 @@ A cell is in one of five states. Each has an icon and words, never colour alone.
 - **Nothing is deleted without a way back.** A target is retired, not deleted. A removed binding comes back with Undo. Removing many asks once, with the number.
 - **Before a design edit applies**, its preview says what it does to signal bindings, in numbers by target. This goes for deleting or retiring a signal, taking it out of a message, deleting or replacing a frame, deleting a bus, wiring a port elsewhere, choosing paths, giving an input another source, removing a receiver, and deleting or replacing an LRU.
 - **After it**, a line under the save bar says "14 signal bindings were set aside", with **Show**. Undo of the edit attaches them again.
+
+### The table on the page of an LRU
+
+The page of every installed LRU has the panel **Software variables** under its messages (issue #373). It shows and edits the same records as Signal bindings, with a column for each software endpoint that is chosen. That choice is one for the pages of all LRUs, and is no part of the project.
+
+- At most four endpoints are shown (`lib/bindings/shown.ts`). The editor keeps the choice for each data folder, as it keeps the configuration that was chosen. An endpoint that is added, or named with its key in a cell, is shown at once: where four are shown, the last column makes room, and the page says so. Undo of the adding brings that column back.
+- The rows are in `lib/bindings/table.ts`, by message. A signal that is sent is one row while its paths have the same name, type and details, or none. Where they differ in an endpoint that is shown, each path has a line, and the endpoints in which they are alike keep one cell over all of them. A signal that is received has a row for each path.
+- What an entry does is in `useNameEntry`, for Signal bindings and this table alike. In this table a new name also gets the type and unit that Fill many would give it (`newTypeAndUnit` in `lib/bindings/namePattern.ts`).
+- A name on one path of a signal that is sent is offered for the other with one button. It is not offered for a receiver, or for a recorder, which has one channel for each name.
+- A change of a cell that stands for several paths is one edit for all of them.
+- "—" says that the configurations that use the endpoint do not run this LRU as it. A name can be typed there all the same. An endpoint that no configuration uses takes names at every LRU.
+- Each count is said once beside the table. With one or two endpoints a line above it says what is open, and the head of a column has a count only where nothing is. With three or four the heads have the counts, and one line leads to what is open in each.
+- A name that is on no path is one line in its cell. **Assign…** opens the paths that it could be for.
+- Entering a name works out only the LRU of the page again. The paths of the design are kept while only names beside the ICD change (`lib/bindings/designAlone.ts`), and the number for the whole aircraft follows a moment later.
+- The head of an endpoint, and its row in **Status**, open the page of that endpoint with the group of this LRU open.
+
+### The page of one endpoint
+
+**Software › Endpoints ›** one of them shows every variable that the endpoint has across the aircraft (issue #373). The records, the rows (`tableGroups`) and the cell are those of the table on the page of an LRU. What the page adds is in `lib/bindings/endpointPage.ts`: search, groups and what a row is listed for.
+
+- **Count what is open for** is the configuration that Signal bindings has too. Before one is chosen, the first that runs the endpoint is taken, for this page only. Flight software is counted without one.
+- Groups are by LRU, by message, or there is one list. A long group begins with ten rows, those with a variable first. LRUs without a variable are one line together, and those that the configuration does not run as the endpoint another. They stay where they are when one of them gets its first variable.
+- All numbers of variables and of what is open are from `counts.ts`. The configuration and the cells are those that it counts by.
+- **Status** has three checks, and none of its own: names used twice (`written-twice`, `read-and-written`, `channel-twice` of the resolver, so only where a configuration runs the endpoint), a type that differs (`type-mismatch`, `range-too-small`, at every LRU), and names that are set aside, which are seen to on Signal bindings.
+- **Export CSV…** writes the file of Signal bindings with the rows of this endpoint at every LRU. An LRU reads its own rows of it.
+- Of more than 300 lines only those in view are drawn, as on Signal bindings.
 
 ### Set aside
 
@@ -534,7 +560,28 @@ The sheet **Software** of a spreadsheet goes by the same rules, with `Frame ID` 
 
 Search finds a name with its path, and the hit opens that row. **Copy from a like LRU** matches the output or input of the shared interface, the frame of the shared encoding and the type of the port. Where two paths fit, it proposes nothing. **Suggest** may show the name of a sibling path as an example, and never fills it in.
 
-**Name by a pattern...** (issue 370) stands above the grid with those two. It names every listed path that has no name from a pattern of `{signal}`, `{bus}`, `{lru}`, `{from}`, `{port}`, `{unit}` and `{message}`, with a type that holds the signal (`float32`, `bool`, `uint8`, `uint16` or larger) and the unit of the ICD. The preview lists every name, each can be changed, and a name that is taken, there twice or not valid in C is refused. Where a word such as `{from}` tells such names apart, a button beside Apply adds it to the pattern. One Apply, one Undo. A column copied from a spreadsheet can also be pasted onto the cells: it goes down from the chosen cell as one edit. Tab goes down the column to the next cell without a name.
+### Fill many
+
+**Fill many...** (issues 370 and 373) makes the variables of one endpoint at one LRU at once. It opens in place (`components/bindings/FillMany.tsx`) and takes the names from:
+
+| From | What it does |
+|---|---|
+| A pattern | Words `{signal}`, `{bus}`, `{lru}`, `{from}`, `{port}`, `{unit}` and `{message}` |
+| A pasted column | One line for each row of the preview, in its order. An empty line leaves its row |
+| A like LRU | As above under Copy from a like LRU |
+| A CSV file | Section 12, read for the chosen endpoint only (`readCsv` with `only`). Rows for other endpoints and other LRUs are counted and left. A file of an earlier version gives only the names of the chosen one of Flight software and Simulation |
+| Another endpoint | The names that it has for the same paths, with type, unit and conversion where they are stated. Where that endpoint has several bindings for a path, after a Git merge, none is chosen. Flight software cannot keep a stated conversion, and the row says so. Flight software and Simulation too |
+| Suggestions | Section 9, each with its reason |
+
+A preview lists what would be written before anything changes, with a tick for each. A name that is taken, there twice or not valid in C is refused and not numbered. Where no type is stated, it is one that holds the signal (`float32`, `boolean`, `uint8`, `uint16` or larger), and the unit is that of the flight software variable of the path, else that of the ICD. A name that is typed on the page of an LRU or of an endpoint gets the same two. For a pattern, a pasted column and another endpoint, **Only paths without a variable** can be unticked: a binding that is there then gets the new name and keeps its type, unit, conversion, requirement and note. Where the page lists only some of the paths, as by a filter, only those are named until **Only the 2 of 4 paths that the page lists** is unticked.
+
+**One name for both buses of a signal that is sent** is a choice of the pattern. `{bus}` and `{port}` are then left out, with the `_`, `.` or `-` before them, and where one path has a name already, the others get it, with its type, unit and conversion. It is off at an LRU that only receives: two paths that are received cannot write one variable. A pasted column and another endpoint may give the paths of one sent signal the same name without the choice. Where a word such as `{from}` tells refused names apart, a button adds it to the pattern.
+
+**Discretes** are named with the paths, by a pattern, a pasted column, another endpoint or a CSV file, where the column takes them. A discrete has no port, unit or message, so those words are left out of its name. A like LRU and the suggestions give a discrete no name, and the form names those that are left out. Flight software and Simulation take no name of a discrete yet (`discretesRefused` in `lib/bindings/fillMany.ts`), and the form says so.
+
+A **recorder** is filled like any endpoint. A name is one channel of its recordings, so it is used once: a name that would be there twice is refused, also for the two buses of a sent signal. A new binding is read from the wire at each update.
+
+One Apply, one Undo. The first 100 rows of a long preview are drawn, and after them those that are refused or take the place of a name, with a button for the rest; all of them are written. Names that were typed or pasted here are kept nowhere until they are applied, so closing the form, taking the names from elsewhere, choosing another endpoint and leaving the page ask first. A column copied from a spreadsheet can also be pasted onto the cells of the grid: it goes down from the chosen cell as one edit. Tab goes down the column to the next cell without a name.
 
 ### Requirement IDs and texts
 

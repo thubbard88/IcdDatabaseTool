@@ -24,7 +24,7 @@ export function enterCell(p: Project, columns: Column[], row: AnyRow, typed: Col
     const found = columns.find((c) => c.target === target.id);
     if (!found) {
       // Every target has a column but a retired one.
-      return { refused: `${target.name} is retired. Restore it under Manage targets.`, column: typed, path };
+      return { refused: `${target.name} is retired. Restore it on the page Endpoints.`, column: typed, path };
     }
     column = found;
     if (!path.trim()) return { refused: `Type a name after ${head}:`, column, path };

@@ -1,6 +1,5 @@
 import { Fragment, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { BindingEffect, useNamesAfterEdit } from '../bindings/BindingEffect';
-import { MessageNames, NamesElsewhere } from '../bindings/MessageNames';
 import { editRecords } from '../../lib/editRecords';
 import { connectionsOf } from '../../lib/connections';
 import { availability } from '../../lib/eligibility';
@@ -89,7 +88,6 @@ export function Installation({ view, project, device, target, apart }: { view: I
           {upgrading && owner && <UpgradeReview view={view} interfaceId={owner.id} devices={[device]} onCancel={() => setUpgrading(false)} onDone={(text) => { setUpgrading(false); tell(text); }} />}
         </div>
       </Panel>
-      <NamesElsewhere device={name} />
       <Sends view={view} project={project} device={device} run={run} target={target} />
       <Receives view={view} project={project} device={device} />
     </>
@@ -149,7 +147,7 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
     <div id="lru-sends" tabIndex={-1} className="jumped"><Panel title="Sends">
       <SendButton view={view} device={device} way="send" />
       <Unsent view={view} device={device} run={run} />
-      <div ref={arrival} tabIndex={-1} className="scroll-x bd-holds-names">
+      <div ref={arrival} tabIndex={-1} className="scroll-x">
         <table className="t" aria-label="Sends" style={{ minWidth: 640 }}>
           <thead><tr><th scope="col">Message</th><th scope="col">Packing</th><th scope="col">Port</th><th scope="col">Bus</th><th scope="col">{id}</th><th scope="col">Rate</th><th scope="col">Received by</th></tr></thead>
           <tbody>
@@ -170,7 +168,6 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
               const bus = busOf(r);
               const from = r?.port === undefined ? undefined : ports.find((p) => p.id === r.port)?.name ?? r.port;
               const wired = bus ? ports.filter((p) => p.bus === bus.id).map((p) => p.name) : [];
-              const last = rows[i + 1]?.message !== m;
               return (
                 <Fragment key={r?.id ?? m.id}>
                 <tr>
@@ -197,7 +194,6 @@ function Sends({ view, project, device, run, target }: PartProps & { target?: Ta
                   ) : <td colSpan={5} className="warn">On no bus yet. <Go to="messages" param={m.id}>Put it on one</Go></td>}
                   <td><Receivers project={project} messageId={m.id} transmission={r} /></td>
                 </tr>
-                {last && <tr aria-label="Names in software"><td colSpan={7}><MessageNames device={deviceName(design, device)} messageId={m.id} what={what?.name ?? m.id} /></td></tr>}
                 </Fragment>
               );
             })}
@@ -263,10 +259,9 @@ function Value({ view, transmission: r, setting, run }: { view: InstanceView; tr
 /** Which need the messages are listed for, and how one is chosen. */
 interface Choosing { chosen?: string; onChoose?: (input: string) => void }
 
-/** Each need of the description with its source, as Receives shows it. `names` puts the names in software under the table, where nothing lists the messages. */
-export function NeedsTable({ view, project, device, run, chosen, onChoose, names }: PartProps & Choosing & { names?: boolean }) {
+/** Each need of the description with its source, as Receives shows it. */
+export function NeedsTable({ view, project, device, run, chosen, onChoose }: PartProps & Choosing) {
   const rows = neededOf(view.design, device);
-  const read = [...new Set(rows.flatMap((x) => x.sources.map((s) => s.messageId)))].flatMap((id) => messageOf(view.design, id) ?? []);
   return (
     <>
       <div className="rcv-table">
@@ -278,11 +273,6 @@ export function NeedsTable({ view, project, device, run, chosen, onChoose, names
           </tbody>
         </table>
       </div>
-      {names && read.length > 0 && (
-        <div className="stack" style={{ marginTop: 12 }}>
-          {read.map((m) => <MessageNames key={m.id} device={deviceName(view.design, device)} messageId={m.id} what={messageLabel(view.design, m)} />)}
-        </div>
-      )}
     </>
   );
 }

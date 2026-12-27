@@ -3,8 +3,9 @@ import { mappingFor } from '../sources';
 import { withVariables, type VariableWrite } from '../softwareCsv';
 import { bindingsAt, valueOf } from './bound';
 import type { Column } from './columns';
+import { discreteEnds } from './discretes';
 import { allTargets } from './data';
-import { addBinding } from './edit';
+import { addBinding, changeBinding, isObserver, OBSERVED } from './edit';
 import { asideOf, bindingsInUse } from './follow';
 import { givenPortIds } from './fixPaths';
 import type { MappingField } from './ofSource';
@@ -52,6 +53,8 @@ export interface Made {
   conversion?: SignalBinding['conversion'];
 }
 
+export const conversionText = ({ scale, offset }: NonNullable<Made['conversion']>): string => `× ${scale} + ${offset}`;
+
 /** Whether the names of a column are in the design, as flight software variables. */
 export const inDesign = (c: Column): boolean => c.fields[0].key === 'variable' || c.fields[0].key === 'simulation';
 
@@ -60,10 +63,6 @@ export const nameAt = (p: Project, c: Column, on: SignalPath): string =>
   (inDesign(c) ? mappingFor(p, on)?.[c.fields[0].key as MappingField] : bindingsAt(p, c.target, on)[0]?.path) ?? '';
 /** Whether the target has something for the path already, which then stays as it is. */
 export const isBound = (p: Project, c: Column, on: SignalPath): boolean => !!nameAt(p, c, on) || (!inDesign(c) && !!bindingsAt(p, c.target, on).length);
-
-/** Columns that can be filled: a recorder's binding also says where and how often it records, which is not made up here. */
-export const fillable = (p: Project, columns: Column[]): Column[] =>
-  columns.filter((c) => allTargets(p).find((t) => t.id === c.target)?.kind !== 'observer');
 
 export const targetOf = (p: Project, c: Column): Target => allTargets(p).find((t) => t.id === c.target)!;
 
@@ -101,7 +100,13 @@ export function pathUsers(p: Project, c: Column, device: string): Map<string, Us
   for (const b of bindingsInUse(p)) {
     if (b.target !== c.target || (!everywhere && b.device !== uid) || asideOf(p, b)) continue;
     const of = values.get(keyOf(b.device, b.signalId, b.subscriptionId));
-    add(b.path, { who: of ? `${of.device.id}, ${of.signal.name}` : b.device, writes: b.subscriptionId !== undefined, one: b });
+    const at = b.discreteId === undefined ? undefined : discreteEnds(p).get(b.discreteId);
+    const own = p.devices.find((d) => idOf(d) === b.device)?.id;
+    const who = of ? `${of.device.id}, ${of.signal.name}` : at && own ? `${own}, ${at.discrete.name}` : b.device;
+    const writes = at ? at.to === own : b.subscriptionId !== undefined;
+    add(b.path, { who, writes, one: b });
+    // A recorder records under these too. They stay when the name changes, so they are never freed.
+    if (isObserver(p, c.target)) for (const x of b.alternates ?? []) add(x, { who, writes, one: {} });
   }
   return out;
 }
@@ -111,10 +116,10 @@ export const takenPaths = (p: Project, c: Column, device: string): Map<string, s
   new Map([...pathUsers(p, c, device)].map(([path, users]) => [path, users[0].who]));
 
 /**
- * Each binding, into the path that is empty. One that cannot be written is left out, and given back. The same project
- * where none can be written.
+ * Each binding, into the path that is empty, or with `replace` also in place of the name that is there. One that cannot
+ * be written is left out, and given back. The same project where none can be written.
  */
-export function written(p: Project, c: Column, made: Made[]): { project: Project; done: number; skipped: Made[] } {
+export function written(p: Project, c: Column, made: Made[], replace = false): { project: Project; done: number; skipped: Made[] } {
   let project = p;
   let done = 0;
   const skipped: Made[] = [];
@@ -123,15 +128,21 @@ export function written(p: Project, c: Column, made: Made[]): { project: Project
   for (const x of made) {
     const paths = x.on ? [x.on] : pathsOfValue(p, valueOf(p, x.row));
     const on = paths.length === 1 ? paths[0] : undefined;
-    if (!on || taken.has(on.key) || isBound(project, c, on)) { skipped.push(x); continue; }
+    if (!on || taken.has(on.key) || (!replace && isBound(project, c, on))) { skipped.push(x); continue; }
     if (inDesign(c)) {
       const had = mappingFor(p, on);
       const more = (f: 'type' | 'unit') => (x[f] && c.fields.some((y) => y.key === f) && !had?.[f] ? { [f]: x[f] } : {});
       variables.push({ device: x.row.device, signalId: x.row.signal.id, path: on, had, change: { [c.fields[0].key]: x.path, ...more('type'), ...more('unit') } });
+    } else if (replace && bindingsAt(project, c.target, on).length) {
+      // The binding stays, with all that it states, and says its path from now on. Of several, as after a Git merge, none is chosen.
+      const [had, ...more] = bindingsAt(project, c.target, on);
+      const r = more.length ? undefined : changeBinding(project, had.id, { path: x.path, frameId: on.frameId, ...(on.port === undefined ? {} : { port: on.port }), unassigned: undefined, via: undefined });
+      if (!r || r.refused !== undefined) { skipped.push(x); continue; }
+      project = r.project;
     } else {
       const { type, unit, conversion } = x;
       const at = { device: on.device, signalId: on.signalId, ...(on.subscriptionId === undefined ? {} : { subscriptionId: on.subscriptionId }), frameId: on.frameId, ...(on.port === undefined ? {} : { port: on.port }) };
-      const r = addBinding(project, { target: c.target, ...at, path: x.path, type, unit, ...(conversion ? { conversion: { ...conversion } } : {}) });
+      const r = addBinding(project, { target: c.target, ...at, path: x.path, type, unit, ...(conversion ? { conversion: { ...conversion } } : {}), ...(isObserver(p, c.target) ? OBSERVED : {}) });
       if (r.refused !== undefined) { skipped.push(x); continue; }
       project = r.project;
     }

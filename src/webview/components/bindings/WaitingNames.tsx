@@ -28,11 +28,11 @@ function choiceText(p: Project, path: SignalPath, all: SignalPath[]): string {
  * The names of one signal that nobody has assigned to a path: at the head of the signal in the grid, where the keyboard
  * passes over them, and again in the inspector, where it does not.
  */
-export function WaitingNames({ project: p, waiting, onAct, passed }: { project: Project; waiting: Waiting[]; onAct: ActOnNames; passed?: boolean }) {
-  return <Editing><ul className="bd-waiting">{waiting.map((x, i) => <One key={isBinding(x.record) ? x.record.id : `v${i}`} project={p} waiting={x} onAct={onAct} tabIndex={passed ? -1 : undefined} />)}</ul></Editing>;
+export function WaitingNames({ project: p, waiting, onAct, passed, inCell }: { project: Project; waiting: Waiting[]; onAct: ActOnNames; passed?: boolean; /** In the cell of its own column, which says the rest. */ inCell?: boolean }) {
+  return <Editing><ul className="bd-waiting">{waiting.map((x, i) => <One key={isBinding(x.record) ? x.record.id : `v${i}`} project={p} waiting={x} onAct={onAct} tabIndex={passed ? -1 : undefined} inCell={inCell} />)}</ul></Editing>;
 }
 
-function One({ project: p, waiting: x, onAct, tabIndex }: { project: Project; waiting: Waiting; onAct: ActOnNames; tabIndex?: number }) {
+function One({ project: p, waiting: x, onAct, tabIndex, inCell }: { project: Project; waiting: Waiting; onAct: ActOnNames; tabIndex?: number; inCell?: boolean }) {
   const { record, choices, free, missing } = x;
   const [picked, setPicked] = useState('');
   const name = nameText(record);
@@ -46,8 +46,8 @@ function One({ project: p, waiting: x, onAct, tabIndex }: { project: Project; wa
   return (
     <li>
       <div>
-        <span aria-hidden="true">?</span> <span className="mono">{name}</span> of {targetName} {choices.length
-          ? <>is not assigned: could be for {choices.map((c) => choiceText(p, c, choices)).join(' or ')}</>
+        <span aria-hidden="true">?</span> <span className="mono">{name}</span> {inCell ? '' : `of ${targetName} `}{choices.length
+          ? inCell ? 'is not assigned to a path' : <>is not assigned: could be for {choices.map((c) => choiceText(p, c, choices)).join(' or ')}</>
           : 'waits: nothing carries this signal here yet'}
       </div>
       {missing.map((m) => <div key={`${m.frameId} ${m.port}`} className="bd-detail">{[m.portName, m.bus].filter(Boolean).join(' · ')} would be a path too, but a fault in the wiring takes it away. {m.reason}</div>)}

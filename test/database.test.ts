@@ -151,7 +151,7 @@ it('offers to add the table for targets and bindings to tables that work without
     const ui: Questions = {
       input: async ({ prompt }) => answers[Object.keys(answers).find((k) => prompt.startsWith(k))!],
       pick: async (_title, choices) => choices[0],
-      ask: async (_m, detail, ...choices) => { expect(detail).toMatch(/targets, signal bindings.*has to update/); expect(choices).toEqual(['Update the tables', 'Show the SQL', 'Not now']); return button; },
+      ask: async (_m, detail, ...choices) => { expect(detail).toMatch(/software endpoints, signal bindings.*has to update/); expect(choices).toEqual(['Update the tables', 'Show the SQL', 'Not now']); return button; },
       showSql: async (sql) => shown.push(sql),
     };
     dial.mockImplementation(() => older.connect());

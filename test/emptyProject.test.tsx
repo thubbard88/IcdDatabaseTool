@@ -175,7 +175,7 @@ describe('a project without an LRU named FCC-A', () => {
     // Of each path one, as each has a name of its own.
     const without = pathRows(p, first).filter((r) => r.path && !r.mapping?.variable).length;
     expect(without).toBeGreaterThanOrEqual(total - mapped);
-    expect(unbound()).toBe(`${without} unbound`);
+    expect(unbound()).toBe(`${without} unbound, ${total - mapped} to name`);
     unmount();
     open('#/devices', p);
     const table = within(screen.getByRole('table', { name: 'LRUs' }));

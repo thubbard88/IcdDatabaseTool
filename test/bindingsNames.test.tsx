@@ -19,6 +19,7 @@ import { pendingChanges } from '../src/webview/lib/changes';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { sampleProject } from '../src/webview/model/sample';
 import type { Project } from '../src/webview/model/types';
+import { Endpoints } from '../src/webview/screens/Endpoints';
 import { Software } from '../src/webview/screens/Software';
 import { loadReadOnly } from '../src/storage/readOnly';
 import { opened } from '../src/storage/records';
@@ -200,7 +201,11 @@ describe('names on the page', () => {
 
   it('tests against a channel list, and imports names after a preview', async () => {
     const { p, target, id } = open();
-    click('Manage targets');
+    // The names of its channels are under the Details of the recorder.
+    cleanup();
+    render(<ProjectProvider initial={now}><Spy /><Endpoints param={target} /></ProjectProvider>);
+    fireEvent.click(screen.getByRole('button', { name: /^Details of / }));
+    click('Names of channels…');
     const give = async (label: string, name: string, text: string) => {
       await act(async () => { fireEvent.change(screen.getByLabelText(label), { target: { files: [new File([text], name)] } }); });
     };

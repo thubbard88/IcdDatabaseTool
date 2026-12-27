@@ -145,10 +145,14 @@ const targetColumn = (t: Target): Column => ({
   },
 });
 
+const columnFor = (t: Target): Column => {
+  const builtIn = t.id === FSW.id ? FLIGHT_SOFTWARE : t.id === SIM.id ? SIMULATION : undefined;
+  return builtIn ? { ...builtIn, name: t.name ?? builtIn.name, prefix: t.key ?? builtIn.prefix } : targetColumn(t);
+};
 /** A column for each target that is not retired, in the order of the targets. */
-export function columnsOf(p: Project): Column[] {
-  return allTargets(p).filter((t) => !t.retired).map((t) => {
-    const builtIn = t.id === FSW.id ? FLIGHT_SOFTWARE : t.id === SIM.id ? SIMULATION : undefined;
-    return builtIn ? { ...builtIn, name: t.name ?? builtIn.name, prefix: t.key ?? builtIn.prefix } : targetColumn(t);
-  });
+export const columnsOf = (p: Project): Column[] => allTargets(p).filter((t) => !t.retired).map(columnFor);
+/** The column of one target, also of a retired one, which no page shows. */
+export function columnOfTarget(p: Project, id: string): Column | undefined {
+  const t = allTargets(p).find((x) => x.id === id);
+  return t && columnFor(t);
 }

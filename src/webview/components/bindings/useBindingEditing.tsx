@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cellsOf, runOf, type Cell } from '../../lib/bindings/cells';
 import { columnMarks } from '../../lib/bindings/configurations';
+import { endpointCountAt } from '../../lib/bindings/counts';
 import { columnsOf, FLIGHT_SOFTWARE, NO_PATH, SIMULATION, type Column } from '../../lib/bindings/columns';
 import { enterCell } from '../../lib/bindings/quickEntry';
 import { resolvedFor } from '../../lib/bindings/resolved';
@@ -16,27 +17,23 @@ import { focusHere } from '../useArrival';
 import { BindingInspector } from './BindingInspector';
 import { BindingsGrid, type At } from './BindingsGrid';
 import './bindings.css';
-import { KeyPicker, type Asked } from './KeyPicker';
 import { useConfiguration } from './useConfiguration';
 import { useDrafts } from './useDrafts';
-import { namesChanged, useSaid } from './useSaid';
+import { useNameEntry } from './useNameEntry';
+import { useSaid } from './useSaid';
 import { WaitingNames, type ActOnNames } from './WaitingNames';
 
 /**
- * Entering names in the grid, for Signal bindings and for the installed LRU alike: the cells of the rows, what an entry
- * does, why one is refused, the inspector, and the names that are not assigned.
+ * Entering names in the grid of Signal bindings: the cells of the rows, the inspector, and the names that are not assigned.
+ * What an entry does, and why one is refused, is in useNameEntry, which the table of software variables has too.
  */
-export function useBindingEditing({ device, rows, view, scoped, label }: {
+export function useBindingEditing({ device, rows, view }: {
   /** The LRU by name. */
   device: string;
   /** Those that the editor is about, whether all are listed or not. */
   rows: GridRow[];
   /** Under which keys the chosen cell and the last refusal are kept while the folder is open. */
   view: string;
-  /** Whether `rows` are only some of the LRU's, so that counts and jumps keep to them. */
-  scoped?: boolean;
-  /** What the grid is called, where a page has several. */
-  label?: string;
 }) {
   const { project, update } = useProject();
   const statusAt = useRef<HTMLSpanElement>(null);
@@ -62,11 +59,8 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
   const cellOf = (row: GridRow, column: Column): Cell => cells.get(row.key)![all.indexOf(column)];
 
   const [drawer, setDrawer] = useState(false);
-  const [status, setStatus] = useSaid();
   /** Where an entry was bound for another column than the one it was typed in. */
   const [bound, setBound] = useSaid();
-  /** Why the last entry was not taken, in the row that it was for. It stays over a visit to Routing. */
-  const [refused, setRefused] = useView<{ row: string; text: string; message?: string } | undefined>(`${view}/refused`, undefined);
   const drafts = useDrafts();
   const [toScroll, setToScroll] = useState<At>();
   const page = useRef<HTMLDivElement>(null);
@@ -87,16 +81,14 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  const commit = (row: GridRow, column: Column, field: string, value: string) => {
-    const why = column.write(project, row, field, value).refused;
-    // The page never refuses without a word.
-    setRefused(why === undefined ? undefined : { row: row.key, text: `${value} was not taken. ${why}` });
-    if (why !== undefined) return;
-    update((p) => column.write(p, row, field, value).project ?? p);
-    setKept(row.key);
-    setStatus('');
-    setBound('');
-  };
+  const { commit: write, enter: enterAt, refused, setRefused, picker, status, setStatus, actOnNames: act } = useNameEntry({
+    view, all,
+    onTaken: ({ rows: [row] }) => { setKept(row.key); setBound(''); },
+    onElsewhere: ({ rows: [row], column }, path) => boundElsewhere(row, column, path),
+    onAnswered: ({ rows: [row], column }) => cellNode({ row: row.key, col: column.key })?.focus(),
+  });
+  const commit = (row: GridRow, column: Column, field: string, value: string) => { write({ rows: [row], column }, field, value); };
+  const enter = (row: GridRow, column: Column, text: string) => enterAt({ rows: [row], column }, text);
   /** Names that were pasted, one for each row from the chosen cell down, as one edit. An empty line leaves its cell. */
   const pasteColumn = (into: GridRow[], column: Column, values: string[]) => {
     const written = (p: typeof project) => {
@@ -123,20 +115,6 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
   const noPath = (row: PathRow) => setRefused({ row: row.key, text: NO_PATH, message: row.messages[0].id });
   const refusalOf = (row: GridRow, column: Column, field: string, value: string) => column.write(project, row, field, value).refused;
 
-  /** An entry in a cell that begins with a key no target has, until a target is chosen. */
-  const [asked, setAsked] = useState<Asked>();
-  const enter = (row: GridRow, column: Column, text: string) => {
-    const entry = enterCell(project, all, row, column, text);
-    if (entry.unknown !== undefined) {
-      setAsked({ row, column, text, prefix: entry.unknown, path: entry.path });
-      return;
-    }
-    setAsked(undefined);
-    if (!entry.column) return;
-    if (entry.refused !== undefined) return setRefused({ row: row.key, text: `${text} was not taken. ${entry.refused}` });
-    commit(row, entry.column, entry.column.fields[0].key, entry.path);
-    if (entry.column !== column) boundElsewhere(row, entry.column, entry.path);
-  };
   const boundElsewhere = (row: GridRow, column: Column, path: string) => {
     const field = column.fields[0].key;
     setBound(`Bound for ${column.name}: ${path}.`, (p) => column.read(p, row, field) === path);
@@ -149,24 +127,12 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
     const frame = requestAnimationFrame(() => cellNode(toScroll)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }));
     return () => cancelAnimationFrame(frame);
   }, [toScroll]);
-  const answered = (to?: { column: Column; path: string }) => {
-    if (!asked) return;
-    setAsked(undefined);
-    if (to) {
-      commit(asked.row, to.column, to.column.fields[0].key, to.path);
-      if (to.column !== asked.column) boundElsewhere(asked.row, to.column, to.path);
-    }
-    cellNode({ row: asked.row.key, col: asked.column.key })?.focus();
-  };
-
   /** One edit of names. Then the focus goes to the first cell that it was about, or to what says what was done. */
   const actOnNames: ActOnNames = (make, done, of, to) => {
-    const made = make(project);
-    if (made.done) update((p) => make(p).project);
-    setStatus([made.done ? `${done}. Undo takes it back.` : '', made.refused].filter(Boolean).join(' '), made.done ? namesChanged(of) : undefined);
+    const made = act(make, done, of);
     const col = to && all.find((c) => c.target === to.target)?.key;
     const own = to && project.devices.find((d) => (d.uid ?? d.id) === to.path.device);
-    if (made.done && col && own?.id === device && (!scoped || rows.some((r) => r.key === rowKeyOf(to.path)))) {
+    if (made.done && col && own?.id === device) {
       setDrawer(false);
       setKept(rowKeyOf(to.path));
       setChosen({ row: rowKeyOf(to.path), col });
@@ -182,11 +148,12 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
     requestAnimationFrame(() => page.current?.querySelector<HTMLElement>(`tr[data-message~="${m.id}"][data-signal="${at}"] [data-col="fsw"]`)?.focus());
   };
 
-  const counted: Waiting[] = waiting.filter((x) => x.lru === device && (!scoped || waitingAt.has(x.value)));
+  const counted: Waiting[] = waiting.filter((x) => x.lru === device);
   const grid = (listed: GridRow[], { grouped, onProperties }: { grouped: boolean; onProperties?: () => void }) => (
     <BindingsGrid
-      device={device} label={label} rows={listed} grouped={grouped} columns={columns} cellOf={cellOf} marks={columnMarks(configuration, lru?.uid ?? device)}
+      device={device} rows={listed} grouped={grouped} columns={columns} cellOf={cellOf} marks={columnMarks(configuration, lru?.uid ?? device)}
       openCount={(c) => ({
+        toName: endpointCountAt(project, c.target, lru?.uid ?? device, configuration?.id)?.open,
         unbound: (run ? c.target === run.target : c.needed) ? rows.filter((r) => cellOf(r, c).state === 'needed').length : undefined,
         waiting: counted.filter((x) => targetOf(x.record) === c.target && (c.key !== SIMULATION.key)).length,
       })}
@@ -225,7 +192,6 @@ export function useBindingEditing({ device, rows, view, scoped, label }: {
     ) : <p className="muted">Select a cell to see its name and its path.</p>;
     return { row, column, node };
   };
-  const picker = asked && <KeyPicker asked={asked} columns={all} onAnswer={answered} />;
 
   return {
     project, all, columns, hidden, setHidden, configuration, resolved, run, cellOf, waiting, waitingAt,

@@ -9,7 +9,7 @@ import type { Target } from '../../model/types';
 const SHOWN = 200;
 type Chosen = { kind: 'channels' | 'names'; file: string; text: string };
 
-/** Of one recorder, under Manage targets: the catalogue of its names, out and in, and the lookup against a channel list. */
+/** Of one recorder, in the Details of its page: the catalogue of its names, out and in, and the lookup against a channel list. */
 export function RecorderNames({ target: t }: { target: Target }) {
   const { project: p, update } = useProject();
   const [chosen, setChosen] = useState<Chosen>();
@@ -29,7 +29,7 @@ export function RecorderNames({ target: t }: { target: Target }) {
   };
 
   return (
-    <div className="stack bd-names-of">
+    <div className="stack">
       <div className="row">
         <button type="button" className="btn" aria-label={`Test against a channel list: ${t.name}`} onClick={() => channelsAt.current?.click()}>Test against a channel list</button>
         <UntilChecked><button type="button" className="btn" aria-label={`Export catalogue of ${t.name}`} onClick={exportIt}>Export catalogue</button></UntilChecked>

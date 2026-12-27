@@ -6,8 +6,8 @@ import { afterEach, beforeEach, vi } from 'vitest';
 afterEach(() => {
   cleanup();
   if (typeof window !== 'undefined') window.location.hash = '';
-  // The configuration that was chosen is remembered beyond the page.
-  if (typeof localStorage !== 'undefined') localStorage.removeItem('icd.configuration');
+  // The configuration that was chosen, and the endpoints that are shown, are remembered beyond the page.
+  if (typeof localStorage !== 'undefined') ['icd.configuration', 'icd.lruEndpoints'].forEach((k) => localStorage.removeItem(k));
 });
 
 // Numbers that are drawn at random count up from 100000 here, so that a test can name the one it gets. What was given out is
