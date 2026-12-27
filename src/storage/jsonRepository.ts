@@ -66,6 +66,8 @@ const STALE_MS = 30_000;
 const LEFT_MS = 10 * 60_000;
 /** The name of a file on its way to its place. */
 const NEW_FILE = /^\.icd-tmp-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+/** What is left of a lock when a program was killed as it took it away. */
+const OLD_LOCK = /^\.icd-lock-[0-9a-f-]{24,36}$/;
 /** How long the folder is waited for by default: a save does it for longer, as somebody else's takes seconds in a large project. */
 const WAIT_MS = 2000;
 const SAVE_WAIT_MS = 10_000;
@@ -574,6 +576,38 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     for (const version of [project?.before, project?.after]) if (typeof version === 'string') checkFileFormat(PROJECT_FILE, version, newest);
   }
 
+  /** What a lock says that was left by a program that stopped. Undefined for one that is believed, and when there is none. */
+  private async stale(name: string): Promise<string | undefined> {
+    const holder = await this.text(name);
+    const age = await fs.stat(this.at(name)).then((s) => Date.now() - s.mtimeMs, () => 0);
+    return holder !== undefined && (age > STALE_MS || leftBehind(holder)) ? holder : undefined;
+  }
+
+  /**
+   * Takes away a lock that was left behind. Several programs can find it at once, and the slower one must not take away the
+   * new lock of the faster one: then two would save at the same time. So whoever takes it away first makes a file that only
+   * one can make, named after this very lock, and looks again. Nobody else removes it then, and so nothing new can come in
+   * its place in between. That file can be left behind too, and is taken away in the same way.
+   */
+  private async takeAway(name: string, token: string): Promise<boolean> {
+    const holder = await this.stale(name);
+    if (holder === undefined) return false;
+    const right = `${LOCK}-${createHash('sha256').update(`${name} ${holder}`).digest('hex').slice(0, 24)}`;
+    try {
+      await patiently(() => fs.writeFile(this.at(right), token, { flag: 'wx' }));
+    } catch (e) {
+      if (code(e) !== 'EEXIST') throw e;
+      return this.takeAway(right, token);
+    }
+    try {
+      if ((await this.stale(name)) !== holder) return false;
+      await patiently(() => fs.rm(this.at(name), { force: true }));
+      return true;
+    } finally {
+      await patiently(() => fs.rm(this.at(right), { force: true })).catch(() => {});
+    }
+  }
+
   private async withLock<T>(work: (held: Holding) => Promise<T>, waitMs = WAIT_MS): Promise<T> {
     if (this.options.readOnly) throw new ReadOnlyError('This folder was opened to read only.');
     const token = `${randomUUID()} ${process.pid} ${HERE}`;
@@ -585,17 +619,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
       } catch (e) {
         if (code(e) !== 'EEXIST') throw e;
       }
-      const holder = await this.text(LOCK);
-      const age = await fs.stat(this.at(LOCK)).then((s) => Date.now() - s.mtimeMs, () => 0);
-      if (holder !== undefined && (age > STALE_MS || leftBehind(holder))) {
-        // Move it away before removing it, and only remove what was judged stale: someone else may have just replaced it.
-        const aside = this.at(`${LOCK}-${randomUUID()}`);
-        await patiently(() => fs.rename(this.at(LOCK), aside)).catch(() => {});
-        const moved = await patiently(() => fs.readFile(aside, 'utf8')).catch(() => undefined);
-        if (moved !== undefined && moved !== holder) await fs.link(aside, this.at(LOCK)).catch(() => {});
-        await patiently(() => fs.rm(aside, { force: true }));
-        continue;
-      }
+      if (await this.takeAway(LOCK, token)) continue;
       if (Date.now() > until) {
         this.busy = true;
         throw new BusyError('Another program is saving to this folder. Try again in a moment.');
@@ -622,7 +646,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
    */
   private async clearLeft(names: string[]): Promise<void> {
     try {
-      const top = (await patiently(() => fs.readdir(this.folder, { withFileTypes: true }))).filter((e) => e.isFile() && NEW_FILE.test(e.name)).map((e) => e.name);
+      const top = (await patiently(() => fs.readdir(this.folder, { withFileTypes: true }))).filter((e) => e.isFile() && (NEW_FILE.test(e.name) || OLD_LOCK.test(e.name))).map((e) => e.name);
       if (!top.length && !names.length) return;
       const lock = await fs.stat(this.at(LOCK));
       await each([...top, ...names], async (name) => {
