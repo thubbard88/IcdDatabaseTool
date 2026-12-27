@@ -31,7 +31,7 @@ create role icd_check login password 'choose-a-long-one' in role icd_readers;
 select icd_governed.name_checker('icd_check', true, 'Second check of releases');
 ```
 
-A checker can do nothing else. An account that belongs to `icd_members`, or has another right in a governed project, is refused.
+A checker can do nothing else. An account that belongs to `icd_members`, or has another right in a governed project, is refused. So is one that somebody else can take on. To have the server end a transaction that the checker leaves open, set a limit for its account: `alter role icd_check set idle_in_transaction_session_timeout = '1min';`.
 
 **4. Give it the right to check.** The project manager does this in each project. No other account than a named checker can get this right.
 
@@ -48,6 +48,15 @@ PGPASSWORD=... /opt/icd-checker/start.sh <sha256> --host db.example.com --databa
 ## The password
 
 It comes from the environment variable `PGPASSWORD`, or from a file that holds only the password: `--password-file <file>`. It is never an argument, as other programs on the computer can read those. On Linux and macOS a file that every account may use is refused.
+
+**When somebody else came to know the password,** have every check of before end together with the password. As the administrator of the database:
+
+1. End the checker: `select icd_governed.name_checker('icd_check', false, 'its password became known');`. That takes its right away in every project, and no check of it counts any more.
+2. Give it a new password, and end its open sessions: `select pg_terminate_backend(pid) from pg_stat_activity where usename = 'icd_check';`.
+3. Name it again: `select icd_governed.name_checker('icd_check', true, 'it has a new password');`. The project manager gives it the right to check again.
+4. Look at the releases that were made since the password could have been known. A release names the check that it rests on. It stays as it is, so make a new one where you doubt it.
+
+The next run checks each project again. A check counts only when it is newer than the last change of its account's right, or of its naming.
 
 The connection is encrypted, except to the same computer. If your organisation issues its own certificates, name the root certificate with `--ca <file>`.
 
@@ -130,6 +139,7 @@ A project that was checked, and where nothing changed since, is not worked throu
 | Message | What to do |
 |---|---|
 | This account is not a checker | Step 3 |
+| The account that checked r12 was named as a checker, or given the right to check, anew since | Nothing. The next run checks again |
 | There is no such project for this account | Step 4. Also when the name is misspelled |
 | This project asks for checker 0.0.40, and this is 0.0.41 | The release policy names another version. Install that one, or have the project manager change the policy |
 | The committed design is not the one that was checked | Somebody committed while it ran. The next run looks at the new design |

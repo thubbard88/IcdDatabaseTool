@@ -236,7 +236,9 @@ It cannot see that a program ran. It can only know **which account** said so, an
 - **A new right, `check`.** It includes reading, and allows `record_check` and nothing more.
 - **Only the administrator of the database names an account as a checker** (`icd_governed.name_checker`), once for the database. A project manager can give the right `check` only to such an account. Otherwise one person could give it to a second account of their own and write the evidence, and nobody would see it.
 - A checker account is in `icd_readers`, not in `icd_members`, and can hold no other right in any project. Anything else is refused by `name_checker` and `set_right`. `problems()` looks again at each release.
-- Taking the right away ends its evidence, as with approvals.
+- Nobody else can take on its account, and it can take on no other. `name_checker` refuses that, and `problems()` names it, as for every account with a right in the project.
+- A change of its right ends its evidence, for good: when the right to check is taken away or given, and when the administrator names the account again or ends that. A right that comes back does not bring an old check with it. The checker looks again, which costs it a minute.
+- The event of the right says who named the account as a checker, when and why, as a project that was governed later has no event of that.
 
 ### What the evidence is bound to
 
@@ -244,20 +246,20 @@ It cannot see that a program ran. It can only know **which account** said so, an
 
 | Bound to | Compared with |
 |---|---|
-| Project and revision | `commit_no`, `revision` |
+| Project and revision | `commit_no`, and the label of the newest commit |
 | Content | `checksum` in the row, and worked out again from the stored design |
 | Accepted warnings | `decisions_no` |
 | Policy | `policy_no`, and the checksum of the effective policy |
 | The last release, which coverage is held against | Its label and checksum. A new release does not change `commit_no` |
 | Checker | `version` and `sha256` are those of `recheck` |
 
-The server works out the result itself: passed when no reason in the report has `blocks`. A failed check is recorded too. The report goes into a new table `icd_governed.evidence`, for good, at most 20,000,000 characters. The event `check` holds its checksum, so `verify` finds a change. The same report for the same state gives back the number of the first and adds nothing.
+The server works out the result itself: passed when no reason in the report has `blocks`. A report that counts errors and names nothing that blocks is refused, as an error always blocks. A failed check is recorded too. The report goes into a new table `icd_governed.evidence`, for good, at most 20,000,000 characters. The event `check` holds its checksum, so `verify` finds a change. The same report for the same state gives back the number of the first and adds nothing.
 
 `version` and `sha256` are what the checker says of itself. They keep out a wrong or old program, not a dishonest account.
 
 ### At the release
 
-`release()` looks for the newest evidence that fits everything in the table above, by an account that still has the right. It has to have passed. The counts and accepted warnings in the release then come from the report and not from the caller. The approvals are looked at as today: the report says nothing about them, so the order of the two is free. Best is the check first, so that reviewers can read it.
+`release()` looks for the newest evidence that fits everything in the table above, whoever made it. It counts while its account has had the right to check, and has been named as a checker, without a change since. It has to have passed. Where the newest does not count, no older one takes its place, and a new check is needed. The counts and accepted warnings in the release then come from the report and not from the caller. The approvals are looked at as today: the report says nothing about them, so the order of the two is free. Best is the check first, so that reviewers can read it.
 
 | State | What the server says |
 |---|---|
@@ -266,6 +268,8 @@ The server works out the result itself: passed when no reason in the report has 
 | Old | `The last independent check was of r11. The design changed since.` Or: the policy, the accepted warnings, the last release |
 | Failed | `The independent check of r12 found 2 things that block a release: <first three>.` |
 | Account without the right | `The account that checked r12 may not do so any more. Run the check with another one.` |
+| Account that was named, or got its right, after the check | `The account that checked r12 was named as a checker, or given the right to check, anew since. Run the check again: icd-checker --project "<name>".` |
+| Released already | `Nothing has changed since the last release, 1.` It goes by the approvals: the same ones are for the same commit, rules and accepted warnings. Only in a project with a release policy |
 | Another checker | Refused already at `record_check`: `This project asks for checker 0.0.40, and this is 0.0.41.` |
 
 - `icd_governed.to_check()` gives the checker its list of projects, and notes the time. So "last seen" is true also when there was nothing to do. It takes no lock on a project.
@@ -312,15 +316,18 @@ Form 4 has:
 | Changed | `projects` gets `release_policy` and its checksum. `rights` takes `check`. New `set_policy`, `set_right`, `release`, `standing`, `problems`, `verify`, `saved` (1007). `releasePolicy` is a closed part |
 | New tables | `checkers`, `evidence`. Rows of `evidence` only added, as with `events` |
 | New functions | `name_checker` for the administrator. `to_check`, `record_check`, `fitting_evidence` |
+| Looked at in every project | Who can take on the account of somebody with a right there. A commit is refused when it spells a number in another way than the program, such as 2.0, as its checksum would be another one |
+| At the update | The list `needs` of each governed project is made from what is in it. The sums over the working copies are worked out anew where they were right. The update stops where a project could not be read afterwards, and names it |
 | New names | `needs` takes `sources` (#406) and `supplier-source` (#407) from a save, and `release-policy` by `set_policy` |
 | Checks of its own | The policy strictly by its keys and values, in SQL. A test tries the same odd policies on both sides |
 
-`set_policy` gets new arguments, so the old one is dropped in the same step. An older program is shut out by the number of the form anyway. A governed project without a policy goes on exactly as before the update. New fields alone need no form of their own: the server takes a field that it does not know, within its limits. A new name in `needs` does.
+`set_policy` gets new arguments, so the old one is dropped in the same step. One of them is the number of the rules that the caller looked at. It is required, so that of two project managers at the same moment the second one is told. An older program is shut out by the number of the form anyway. A governed project without a policy goes on exactly as before the update. New fields alone need no form of their own: the server takes a field that it does not know, within its limits. A new name in `needs` does.
 
 **The names in `needs` are in the SQL of the form** (`storage/protection/needs.ts`). Form 4 knows `release-policy`, `sources` and `supplier-source`. The server cannot leave it to the program which names there are. With a name that stands for nothing, one account could shut everybody out. Without the name, an earlier version would open the project, and drop at its next save what it does not know. So the server knows what each name stands for, and holds the two to each other when a transaction ends, as a save writes them one after the other:
 
 - A save adds a name when the project holds what it stands for: in the working copy, in what is committed, in a release or in a commit. What needs a name is not stored without it, nor committed.
-- No name is taken away, also when what it stands for is gone.
+- No name is taken away, also when what it stands for is gone. One stays too when that was there only for a moment within a transaction. This shuts nobody out, as the program knows the name.
+- A project is not governed while it has a name that the form does not know.
 - A name that the form does not know is refused, as made by a newer version of ICD Workbench.
 - `release-policy` comes with `set_policy`, as only the server writes a policy.
 - A database with form 1, 2 or 3 takes none of them. The program says so before it writes anything, and that the administrator brings the protection up to date.
