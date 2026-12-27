@@ -67,8 +67,10 @@ The project is never copied or changed. Each route is worked out once, as a list
 
 Package 1 needs format 7 itself. Whichever of #403 and #406 is first builds it. Packages 2, 3 and 4 need package 1 and can go side by side, with 2 merged first.
 
-## 7. For the owner
+## 7. Decided by the owner
 
-1. **Is a need that is not met an error?** An error always blocks a release. *Advice: yes.* A need is entered on purpose, as a limit is.
-2. **May a person settle an unknown independence with a reason?** *Advice: yes, by `own`.* Without it, a policy that blocks what is unassessed would block some designs for good.
-3. **Does a different signal count as a source**, such as the airspeed of a standby instrument with its own signal ID? *Advice: not in the first version.* The LRUs should share one signal. A list of signals can be added to the record later.
+On 27 December 2026 the owner accepted the advice on all three points:
+
+1. **A need that is not met is an error**, and so always blocks a release. A need is entered on purpose, as a limit is.
+2. **A person may settle an unknown independence with a reason**, by `own`.
+3. **A different signal does not count as a source** in the first version, such as the airspeed of a standby instrument with its own signal ID. The LRUs should share one signal. A list of signals can be added to the record later.

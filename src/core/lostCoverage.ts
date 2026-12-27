@@ -47,9 +47,11 @@ export interface CoverageFinding extends Finding {
   signals: Named[];
   /** The LRUs concerned. */
   lrus: Named[];
+  /** Of what was taken out: a limit went with it, its own or that of a signal which the LRU sent or received. */
+  limited?: boolean;
 }
 
-interface Made { signals: Named[]; lrus: Named[]; before: string; after: string; item: string; text: string; evidence: string; target: FindingTarget }
+interface Made { limited?: boolean; signals: Named[]; lrus: Named[]; before: string; after: string; item: string; text: string; evidence: string; target: FindingTarget }
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const distinct = (all: Named[]) => [...new Map(all.map((x) => [x.id, x])).values()].sort((a, b) => compare(a.id, b.id));
@@ -96,6 +98,8 @@ const LIMITS: Limit[] = [
   { id: 'accuracy', inUnit: true, of: (s) => s.accuracy, easier: (was, now) => above(now, was), value: (n, s) => `±${plainNumber(n)}${unit(s)}`, gone: (v) => `The needed accuracy of ${v} was removed.`, moved: (was, now) => `The needed accuracy was relaxed from ${was} to ${now}.` },
 ];
 
+const hasLimit = (s: Signal | undefined) => !!s && LIMITS.some((l) => isPositive(l.of(s)));
+
 type Wire = { from: string; to: string; x: Discrete };
 const wiresOf = (q: Project) => new Map(q.discreteLinks.flatMap((l) => l.discretes.map((x): [string, Wire] => [x.id, { from: l.from, to: l.to, x }])).reverse());
 
@@ -125,11 +129,11 @@ export function matchOf(was: Coverage, now: Coverage) {
  */
 export function coverageBetween(was: Coverage, now: Coverage, history: Revision[] = []): CoverageFinding[] {
   const found: CoverageFinding[] = [];
-  const say = (rule: CoverageRule, about: string, { signals, lrus, target, before, after, ...rest }: Made) => {
+  const say = (rule: CoverageRule, about: string, { signals, lrus, target, before, after, limited, ...rest }: Made) => {
     const kind = rule === 'coverage-retired' ? 'retired' : rule === 'coverage-mended' ? 'mended' : 'loss';
     found.push({
       ...finding(rule, about, { ...rest, level: kind === 'mended' ? 'Info' : 'Warning', where: target.screen, devices: distinct(lrus).map((x) => x.name), targets: [target], actual: after, expected: before }),
-      kind, before, after, signals: distinct(signals), lrus: distinct(lrus),
+      kind, before, after, signals: distinct(signals), lrus: distinct(lrus), ...(limited ? { limited } : {}),
     });
   };
   const [old, p] = [was.project, now.project];
@@ -245,6 +249,7 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
       const [a, c] = [b.loadLimitPct, after?.loadLimitPct];
       if (!after && isPositive(a)) {
         say('coverage-retired', id, {
+          limited: true,
           signals: [], lrus: [...was.devices].filter(([, d]) => d.ports.some((port) => port.bus === b.name)).map(([uid]) => lruNamed(uid)), item: b.name, before: `load limit ${a}%`, after: 'retired',
           text: `The bus ${b.name} was removed, and its load limit of ${a}% with it.`, evidence: `${a}%`, target: { label: screenLabel('buses'), action: 'Open', screen: 'buses' },
         });
@@ -319,6 +324,7 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
       if (!why || (!all.length && !limits.length)) continue;
       const lrus = distinct(all.map((c) => lruNamed(c.receiver)));
       say('coverage-retired', s.id, {
+        limited: limits.length > 0,
         signals: [signalNamed(s.id)], lrus, item: signalNamed(s.id).name, before: all.length ? shortOf(worstOf(all)) : list(limits), after: 'retired',
         text: `${signalNamed(s.id).name} ${why} ${lrus.length ? `It went to ${some(lrus.map((x) => x.name))}.` : 'It had no receiver.'}${limits.length ? ` Its limits went with it: ${list(limits)}.` : ''}${stood(all)}`,
         evidence: [...limits, ...told(all)].join(' | '), target: nowOf(s.id) ? openSignal(s.id) : { label: screenLabel('signals'), action: 'Open', screen: 'signals' },
@@ -331,7 +337,9 @@ export function coverageBetween(was: Coverage, now: Coverage, history: Revision[
       const got = [...new Set([...all.map((c) => signalNamed(c.signal.id).name), ...wires.filter((l) => l.to === device.id).map((l) => l.x.name)])];
       const sent = [...old.messages.filter((m) => old.roles[m.id]?.[device.id] === 'P').map((m) => ({ id: m.id, name: messageNamed(m.id) })), ...wires.filter((l) => l.from === device.id).map((l) => l.x)];
       if (!got.length && !sent.length && !old.mappings.some((m) => m.device === device.id)) continue;
+      const passed = old.messages.filter((m) => old.roles[m.id]?.[device.id] === 'P').flatMap((m) => m.signalIds);
       say('coverage-retired', uid, {
+        limited: all.some((c) => hasLimit(c.signal)) || passed.some((id) => hasLimit(was.signals.get(id))),
         signals: distinct(all.map((c) => signalNamed(c.signal.id))), lrus: [lruNamed(uid)], item: device.id, before: all.length ? shortOf(worstOf(all)) : sent.length ? `sent ${some(sent.map((x) => x.name))}` : 'in the design', after: 'retired',
         text: `${device.id} ${removed(uid)}${got.length ? ` It received ${some(got)}.` : ''}${sent.length ? ` It sent ${some(sent.map((x) => x.name))}.` : ''}${stood(all)}`,
         evidence: [...told(all), ...sent.map((x) => `sent ${x.id}`).sort()].join(' | '), target: { label: screenLabel('devices'), action: 'Open', screen: 'devices' },
