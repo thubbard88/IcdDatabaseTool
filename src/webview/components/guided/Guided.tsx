@@ -200,6 +200,8 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
     else if (done) { applying.current = false; setRefused(`Nothing was applied. ${why || 'It would change a definition that is released. Make a new revision first.'}`); }
     else { applying.current = false; setRefused('The project changed just now. Nothing was applied. Check the draft against the project as it is.'); }
   };
+  /** Where a button takes itself away, the keyboard goes on at the title of the step. */
+  const toTitle = () => heading.current?.focus({ preventScroll: true });
   const cancel = () => (modified ? setLeaving(true) : leave(any));
   const shown = tried === step && step !== last ? problems[step] ?? [] : [];
   const [title, lede] = setup ?? heads[step];
@@ -237,18 +239,18 @@ export function Frame<D, S extends number, H, X extends object>({ guide, states,
         <div className="callout warn" role="alert">
           <p>You already have a draft open{name ? `: ${name}` : ''}. Go on with it, or discard it and start a new one.</p>
           <div className="row" style={{ marginTop: 8 }}>
-            <button type="button" className="btn" onClick={() => any.patch({ asked: undefined })}>Go on with this draft</button>
-            <button type="button" className="btn danger" onClick={() => any.open(project, place, s.asked!, any.extras(s))}>Discard it and start new</button>
+            <button type="button" className="btn" onClick={() => { any.patch({ asked: undefined }); toTitle(); }}>Go on with this draft</button>
+            <button type="button" className="btn danger" onClick={() => { any.open(project, place, s.asked!, any.extras(s)); toTitle(); }}>Discard it and start new</button>
           </div>
         </div>
       )}
       {stale && (
         <div className="callout warn" role="alert">
           <p><strong>The project has changed since this draft was checked.</strong> Nothing you entered is lost. Check the draft against the project as it is now before you apply it.</p>
-          <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => guide.recheck(project, place)}>Check against the project now</button>
+          <button type="button" className="btn" style={{ marginTop: 8 }} onClick={() => { guide.recheck(project, place); toTitle(); }}>Check against the project now</button>
         </div>
       )}
-      {s.notes.length > 0 && <div className="callout" role="status">{s.notes.map((n) => <p key={n}>{n}</p>)}<button type="button" className="sig-link" onClick={() => any.patch({ notes: [] })}>Dismiss</button></div>}
+      {s.notes.length > 0 && <div className="callout" role="status">{s.notes.map((n) => <p key={n}>{n}</p>)}<button type="button" className="sig-link" onClick={() => { any.patch({ notes: [] }); toTitle(); }}>Dismiss</button></div>}
       {changed.length > 0 && !setup && <p className="callout warn" role="status">Since you finished this step, {list(changed.map((x) => x.replace(/\bdevice\b/g, 'LRU')))} changed. Your entries are kept. Look them over and continue.</p>}
       {blockedAt && !review?.blocking.length && <p className="callout warn" role="status">Confirm step {blockedAt.id} again before you apply. <button type="button" className="sig-link" onClick={() => go(blockedAt.id)}>Go to step {blockedAt.id}</button></p>}
       {review && review.blocking.length > 0 && (

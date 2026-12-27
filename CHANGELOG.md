@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **The keyboard is at the title of the step** after **Check against the project now** and the other buttons that go away when you press them in a guided workflow.
 - **An estimate that the release policy blocks says what ends it.** The line leads to the very field, such as the frame ID that is missing. On ARINC 429, Ethernet and RS-422, where the order of the frames cannot be recorded, it says so, and names another connection or a rule of your own. Timing, `release check` and `icd-checker` say the same, and so does **Controlled** before you choose it (#403).
 - **Health** says what stands in the way of a release in the same words as **Baselines**.
 - Going back to an older revision is **Move LRUs to** it. The list of LRUs says **Revision now**, and Discretes asks whether a reading is **Acceptable?**.

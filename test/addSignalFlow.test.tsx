@@ -319,6 +319,7 @@ describe('apply', () => {
     expect(screen.getByText(/The project has changed since this draft was checked/)).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Apply to working copy' }) as HTMLButtonElement).disabled).toBe(true);
     press('Check against the project now');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
     expect(screen.getByText('0.00% to 0.26%, limit 40%')).toBeTruthy();
     press('Apply to working copy');
     expect(now.edits).toBe(2);
