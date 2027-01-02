@@ -1,0 +1,38 @@
+{
+  "block": {
+    "id": "ICD-BLK-100001",
+    "name": "air_data",
+    "kind": "parent",
+    "description": "Makes one altitude of the two air data units, and says when they do not agree. Ten times a second is enough for an altitude.",
+    "parent": "ICD-BLK-100000",
+    "rateHz": 10,
+    "ports": [
+      {
+        "id": "ICD-BLK-100001-P100000",
+        "name": "alt_left", "place": 1, "direction": "in", "type": { "base": "float", "unit": "ft" }, "from": "ICD-BLK-100000-P100000", "rateChange": true
+      },
+      {
+        "id": "ICD-BLK-100001-P100001",
+        "name": "alt_right", "place": 2, "direction": "in", "type": { "base": "float", "unit": "ft" }, "from": "ICD-BLK-100000-P100001", "rateChange": true
+      },
+      {
+        "id": "ICD-BLK-100001-P100002",
+        "name": "on_ground", "place": 3, "direction": "in", "type": { "base": "bool" }, "from": "ICD-BLK-100000-P100007", "rateChange": true
+      },
+      {
+        "id": "ICD-BLK-100001-P100003",
+        "name": "altitude", "place": 4, "direction": "out", "type": { "base": "float", "unit": "ft" }, "from": "ICD-BLK-100003-P100004"
+      }
+    ],
+    "highLevel": [
+      {
+        "id": "FCC-HLR-01",
+        "title": "Give one altitude from two air data units"
+      },
+      {
+        "id": "FCC-HLR-02",
+        "title": "Find a disagreement of the air data"
+      }
+    ]
+  }
+}

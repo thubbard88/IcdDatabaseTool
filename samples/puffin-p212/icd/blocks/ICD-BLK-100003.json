@@ -1,0 +1,52 @@
+{
+  "block": {
+    "id": "ICD-BLK-100003",
+    "name": "altitude_select",
+    "kind": "code",
+    "description": "The mean of the two altitudes while they agree. Otherwise the last altitude that was good.",
+    "parent": "ICD-BLK-100001",
+    "source": {
+      "form": "class",
+      "path": "altitude_select.cpp",
+      "symbol": "puffin::AltitudeSelect"
+    },
+    "ports": [
+      {
+        "id": "ICD-BLK-100003-P100000",
+        "name": "alt_left", "place": 1, "direction": "in", "type": { "base": "float", "unit": "ft" }, "from": "ICD-BLK-100001-P100000"
+      },
+      {
+        "id": "ICD-BLK-100003-P100001",
+        "name": "alt_right", "place": 2, "direction": "in", "type": { "base": "float", "unit": "ft" }, "from": "ICD-BLK-100001-P100001"
+      },
+      {
+        "id": "ICD-BLK-100003-P100002",
+        "name": "differs", "place": 3, "direction": "in", "type": { "base": "bool" }, "from": "ICD-BLK-100002-P100003"
+      },
+      {
+        "id": "ICD-BLK-100003-P100003",
+        "name": "disagree", "place": 4, "direction": "in", "type": { "base": "bool" }, "from": "ICD-BLK-100002-P100004"
+      },
+      {
+        "id": "ICD-BLK-100003-P100004",
+        "name": "altitude", "place": 5, "direction": "out", "type": { "base": "float", "unit": "ft" }
+      }
+    ],
+    "lowLevel": [
+      {
+        "id": "FCC-LLR-013",
+        "title": "While they agree, the altitude is the mean of the two"
+      },
+      {
+        "id": "FCC-LLR-014",
+        "title": "Otherwise the altitude is held"
+      }
+    ],
+    "highLevel": [
+      {
+        "id": "FCC-HLR-01",
+        "title": "Give one altitude from two air data units"
+      }
+    ]
+  }
+}

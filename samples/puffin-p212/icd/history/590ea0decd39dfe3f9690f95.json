@@ -1,0 +1,908 @@
+{
+  "sum": "67217eda8d3396c6e40a1b4f5b96440fd46cc92d74bb0972da17117c0910b1b4",
+  "commit": {
+    "rev": "r3",
+    "id": "590ea0decd39dfe3f9690f95",
+    "format": 4,
+    "parents": [
+      "209b3d581e127ff4473f855b"
+    ],
+    "message": "First blocks of the FCC software: air data, autofeather, pitch trim and torque limit.",
+    "author": "Example data",
+    "date": "2026-12-27T09:00:00.000Z",
+    "changes": [
+      {
+        "path": [
+          "blocks",
+          "ICD-BLK-100000"
+        ],
+        "after": {
+          "id": "ICD-BLK-100000",
+          "name": "fcc",
+          "kind": "parent",
+          "ports": [
+            {
+              "id": "ICD-BLK-100000-P100000",
+              "name": "alt_left",
+              "place": 1,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "ft"
+              },
+              "icd": [
+                {
+                  "id": "ICD-BLK-100000-P100000-B100000",
+                  "signal": "ICD-SIG-290698",
+                  "message": "ICD-MSG-666183"
+                }
+              ],
+              "rateChange": true
+            },
+            {
+              "id": "ICD-BLK-100000-P100001",
+              "name": "alt_right",
+              "place": 2,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "ft"
+              },
+              "icd": [
+                {
+                  "id": "ICD-BLK-100000-P100001-B100000",
+                  "signal": "ICD-SIG-290698",
+                  "message": "ICD-MSG-793942"
+                }
+              ],
+              "rateChange": true
+            },
+            {
+              "id": "ICD-BLK-100000-P100002",
+              "name": "airspeed",
+              "place": 3,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "kt"
+              },
+              "description": "From ADU-L only. The trim law needs it to lower its gain at high speed, and a wrong value only changes how fast the trim moves.",
+              "icd": [
+                {
+                  "id": "ICD-BLK-100000-P100002-B100000",
+                  "signal": "ICD-SIG-601160",
+                  "message": "ICD-MSG-666183"
+                }
+              ],
+              "rateChange": true
+            },
+            {
+              "id": "ICD-BLK-100000-P100003",
+              "name": "air_temp",
+              "place": 4,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "degC"
+              },
+              "icd": [
+                {
+                  "id": "ICD-BLK-100000-P100003-B100000",
+                  "signal": "ICD-SIG-813672",
+                  "message": "ICD-MSG-666183"
+                }
+              ],
+              "rateChange": true
+            },
+            {
+              "id": "ICD-BLK-100000-P100004",
+              "name": "pitch_rate",
+              "place": 5,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "deg/s"
+              },
+              "icd": [
+                {
+                  "id": "ICD-BLK-100000-P100004-B100000",
+                  "signal": "ICD-SIG-643095"
+                }
+              ]
+            },
+            {
+              "id": "ICD-BLK-100000-P100005",
+              "name": "torque_left",
+              "place": 6,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "%"
+              },
+              "icd": [
+                {
+                  "id": "ICD-BLK-100000-P100005-B100000",
+                  "signal": "ICD-SIG-954362"
+                }
+              ],
+              "rateChange": true
+            },
+            {
+              "id": "ICD-BLK-100000-P100006",
+              "name": "torque_right",
+              "place": 7,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "%"
+              },
+              "icd": [
+                {
+                  "id": "ICD-BLK-100000-P100006-B100000",
+                  "signal": "ICD-SIG-791698"
+                }
+              ],
+              "rateChange": true
+            },
+            {
+              "id": "ICD-BLK-100000-P100007",
+              "name": "on_ground",
+              "place": 8,
+              "direction": "in",
+              "type": {
+                "base": "bool"
+              },
+              "description": "True when there is weight on the wheels.",
+              "icd": [
+                {
+                  "id": "ICD-BLK-100000-P100007-B100000",
+                  "lru": "ICD-DEV-473691",
+                  "discrete": "ICD-DSC-496532"
+                },
+                {
+                  "id": "ICD-BLK-100000-P100007-B100001",
+                  "lru": "ICD-DEV-667679",
+                  "discrete": "ICD-DSC-978872"
+                }
+              ]
+            },
+            {
+              "id": "ICD-BLK-100000-P100008",
+              "name": "pitch_trim",
+              "place": 9,
+              "direction": "out",
+              "type": {
+                "base": "float",
+                "unit": "deg"
+              },
+              "from": "ICD-BLK-100005-P100003",
+              "icd": [
+                {
+                  "id": "ICD-BLK-100000-P100008-B100000",
+                  "signal": "ICD-SIG-940009"
+                }
+              ]
+            },
+            {
+              "id": "ICD-BLK-100000-P100009",
+              "name": "torque_limit",
+              "place": 10,
+              "direction": "out",
+              "type": {
+                "base": "float",
+                "unit": "%"
+              },
+              "from": "ICD-BLK-100006-P100002",
+              "rateChange": true,
+              "icd": [
+                {
+                  "id": "ICD-BLK-100000-P100009-B100000",
+                  "signal": "ICD-SIG-942284"
+                }
+              ]
+            },
+            {
+              "id": "ICD-BLK-100000-P100010",
+              "name": "autofeather_arm",
+              "place": 11,
+              "direction": "out",
+              "type": {
+                "base": "bool"
+              },
+              "from": "ICD-BLK-100004-P100003",
+              "icd": [
+                {
+                  "id": "ICD-BLK-100000-P100010-B100000",
+                  "signal": "ICD-SIG-401688"
+                }
+              ]
+            }
+          ],
+          "description": "The software of one flight control computer. Both channels, FCC-A and FCC-B, run it. Only a part of the computer is drawn: air data, autofeather, pitch trim and torque limit.",
+          "rateHz": 50,
+          "lrus": [
+            "ICD-DEV-473691",
+            "ICD-DEV-667679"
+          ],
+          "highLevel": [
+            {
+              "id": "FCC-HLR-01",
+              "title": "Give one altitude from two air data units"
+            },
+            {
+              "id": "FCC-HLR-02",
+              "title": "Find a disagreement of the air data"
+            },
+            {
+              "id": "FCC-HLR-03",
+              "title": "Feather the propeller of a failed engine at takeoff"
+            },
+            {
+              "id": "FCC-HLR-04",
+              "title": "Trim the aircraft in pitch"
+            },
+            {
+              "id": "FCC-HLR-05",
+              "title": "Keep the engines inside their torque limit"
+            }
+          ]
+        },
+        "prev": ""
+      },
+      {
+        "path": [
+          "blocks",
+          "ICD-BLK-100001"
+        ],
+        "after": {
+          "id": "ICD-BLK-100001",
+          "name": "air_data",
+          "kind": "parent",
+          "parent": "ICD-BLK-100000",
+          "ports": [
+            {
+              "id": "ICD-BLK-100001-P100000",
+              "name": "alt_left",
+              "place": 1,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "ft"
+              },
+              "from": "ICD-BLK-100000-P100000",
+              "rateChange": true
+            },
+            {
+              "id": "ICD-BLK-100001-P100001",
+              "name": "alt_right",
+              "place": 2,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "ft"
+              },
+              "from": "ICD-BLK-100000-P100001",
+              "rateChange": true
+            },
+            {
+              "id": "ICD-BLK-100001-P100002",
+              "name": "on_ground",
+              "place": 3,
+              "direction": "in",
+              "type": {
+                "base": "bool"
+              },
+              "from": "ICD-BLK-100000-P100007",
+              "rateChange": true
+            },
+            {
+              "id": "ICD-BLK-100001-P100003",
+              "name": "altitude",
+              "place": 4,
+              "direction": "out",
+              "type": {
+                "base": "float",
+                "unit": "ft"
+              },
+              "from": "ICD-BLK-100003-P100004"
+            }
+          ],
+          "description": "Makes one altitude of the two air data units, and says when they do not agree. Ten times a second is enough for an altitude.",
+          "rateHz": 10,
+          "highLevel": [
+            {
+              "id": "FCC-HLR-01",
+              "title": "Give one altitude from two air data units"
+            },
+            {
+              "id": "FCC-HLR-02",
+              "title": "Find a disagreement of the air data"
+            }
+          ]
+        },
+        "prev": "ICD-BLK-100000"
+      },
+      {
+        "path": [
+          "blocks",
+          "ICD-BLK-100002"
+        ],
+        "after": {
+          "id": "ICD-BLK-100002",
+          "name": "altitude_monitor",
+          "kind": "logic",
+          "parent": "ICD-BLK-100001",
+          "ports": [
+            {
+              "id": "ICD-BLK-100002-P100000",
+              "name": "alt_left",
+              "place": 1,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "ft"
+              },
+              "from": "ICD-BLK-100001-P100000"
+            },
+            {
+              "id": "ICD-BLK-100002-P100001",
+              "name": "alt_right",
+              "place": 2,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "ft"
+              },
+              "from": "ICD-BLK-100001-P100001"
+            },
+            {
+              "id": "ICD-BLK-100002-P100002",
+              "name": "on_ground",
+              "place": 3,
+              "direction": "in",
+              "type": {
+                "base": "bool"
+              },
+              "from": "ICD-BLK-100001-P100002"
+            },
+            {
+              "id": "ICD-BLK-100002-P100003",
+              "name": "differs",
+              "place": 4,
+              "direction": "out",
+              "type": {
+                "base": "bool"
+              },
+              "description": "True at once when the two are too far apart. The altitude is held then.",
+              "from": "ICD-BLK-100002-E100002"
+            },
+            {
+              "id": "ICD-BLK-100002-P100004",
+              "name": "disagree",
+              "place": 5,
+              "direction": "out",
+              "type": {
+                "base": "bool"
+              },
+              "description": "True after 2 s, and until the next landing.",
+              "from": "ICD-BLK-100002-E100005"
+            }
+          ],
+          "description": "Two altitudes that must agree. A difference of more than 200 ft for 2 s is a fault, which stays until the next landing.",
+          "logic": {
+            "elements": [
+              {
+                "id": "ICD-BLK-100002-E100000",
+                "kind": "subtract",
+                "from": {
+                  "1": "ICD-BLK-100002-P100000",
+                  "2": "ICD-BLK-100002-P100001"
+                }
+              },
+              {
+                "id": "ICD-BLK-100002-E100001",
+                "kind": "abs",
+                "from": {
+                  "1": "ICD-BLK-100002-E100000"
+                }
+              },
+              {
+                "id": "ICD-BLK-100002-E100002",
+                "kind": "compare",
+                "op": ">",
+                "from": {
+                  "1": "ICD-BLK-100002-E100001"
+                },
+                "name": "too_far",
+                "value": [
+                  "200"
+                ],
+                "description": "Two good air data units differ by much less than 100 ft. 200 ft leaves room for the time between their words.",
+                "type": {
+                  "base": "float",
+                  "unit": "ft"
+                }
+              },
+              {
+                "id": "ICD-BLK-100002-E100003",
+                "kind": "on-delay",
+                "time": {
+                  "value": 2,
+                  "unit": "s"
+                },
+                "from": {
+                  "1": "ICD-BLK-100002-E100002"
+                },
+                "description": "One bad word or a gust at one probe lasts less than 2 s."
+              },
+              {
+                "id": "ICD-BLK-100002-E100004",
+                "kind": "edge",
+                "edge": "rising",
+                "from": {
+                  "1": "ICD-BLK-100002-P100002"
+                },
+                "name": "landed"
+              },
+              {
+                "id": "ICD-BLK-100002-E100005",
+                "kind": "latch",
+                "from": {
+                  "1": "ICD-BLK-100002-E100003",
+                  "2": "ICD-BLK-100002-E100004"
+                },
+                "name": "fault",
+                "description": "The crew must know of the fault also when the two agree again."
+              }
+            ]
+          },
+          "lowLevel": [
+            {
+              "id": "FCC-LLR-011",
+              "title": "The altitudes disagree when they differ by more than 200 ft"
+            },
+            {
+              "id": "FCC-LLR-012",
+              "title": "A disagreement of 2 s latches until the next landing"
+            }
+          ],
+          "highLevel": [
+            {
+              "id": "FCC-HLR-02",
+              "title": "Find a disagreement of the air data"
+            }
+          ]
+        },
+        "prev": "ICD-BLK-100001"
+      },
+      {
+        "path": [
+          "blocks",
+          "ICD-BLK-100003"
+        ],
+        "after": {
+          "id": "ICD-BLK-100003",
+          "name": "altitude_select",
+          "kind": "code",
+          "parent": "ICD-BLK-100001",
+          "ports": [
+            {
+              "id": "ICD-BLK-100003-P100000",
+              "name": "alt_left",
+              "place": 1,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "ft"
+              },
+              "from": "ICD-BLK-100001-P100000"
+            },
+            {
+              "id": "ICD-BLK-100003-P100001",
+              "name": "alt_right",
+              "place": 2,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "ft"
+              },
+              "from": "ICD-BLK-100001-P100001"
+            },
+            {
+              "id": "ICD-BLK-100003-P100002",
+              "name": "differs",
+              "place": 3,
+              "direction": "in",
+              "type": {
+                "base": "bool"
+              },
+              "from": "ICD-BLK-100002-P100003"
+            },
+            {
+              "id": "ICD-BLK-100003-P100003",
+              "name": "disagree",
+              "place": 4,
+              "direction": "in",
+              "type": {
+                "base": "bool"
+              },
+              "from": "ICD-BLK-100002-P100004"
+            },
+            {
+              "id": "ICD-BLK-100003-P100004",
+              "name": "altitude",
+              "place": 5,
+              "direction": "out",
+              "type": {
+                "base": "float",
+                "unit": "ft"
+              }
+            }
+          ],
+          "description": "The mean of the two altitudes while they agree. Otherwise the last altitude that was good.",
+          "source": {
+            "form": "class",
+            "path": "altitude_select.cpp",
+            "symbol": "puffin::AltitudeSelect"
+          },
+          "lowLevel": [
+            {
+              "id": "FCC-LLR-013",
+              "title": "While they agree, the altitude is the mean of the two"
+            },
+            {
+              "id": "FCC-LLR-014",
+              "title": "Otherwise the altitude is held"
+            }
+          ],
+          "highLevel": [
+            {
+              "id": "FCC-HLR-01",
+              "title": "Give one altitude from two air data units"
+            }
+          ]
+        },
+        "prev": "ICD-BLK-100002"
+      },
+      {
+        "path": [
+          "blocks",
+          "ICD-BLK-100004"
+        ],
+        "after": {
+          "id": "ICD-BLK-100004",
+          "name": "takeoff_phase",
+          "kind": "chart",
+          "parent": "ICD-BLK-100000",
+          "ports": [
+            {
+              "id": "ICD-BLK-100004-P100000",
+              "name": "torque_left",
+              "place": 1,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "%"
+              },
+              "description": "Above 60 % an engine is at takeoff power. Below 40 % it is not. The gap keeps the arm from going on and off.",
+              "from": "ICD-BLK-100000-P100005"
+            },
+            {
+              "id": "ICD-BLK-100004-P100001",
+              "name": "torque_right",
+              "place": 2,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "%"
+              },
+              "description": "As torque_left.",
+              "from": "ICD-BLK-100000-P100006"
+            },
+            {
+              "id": "ICD-BLK-100004-P100002",
+              "name": "on_ground",
+              "place": 3,
+              "direction": "in",
+              "type": {
+                "base": "bool"
+              },
+              "from": "ICD-BLK-100000-P100007"
+            },
+            {
+              "id": "ICD-BLK-100004-P100003",
+              "name": "autofeather_arm",
+              "place": 4,
+              "direction": "out",
+              "type": {
+                "base": "bool"
+              }
+            }
+          ],
+          "description": "Arms the autofeather for takeoff. It stays armed when one engine loses power, as that is when it must act.",
+          "chart": {
+            "states": [
+              {
+                "id": "ICD-BLK-100004-S100000",
+                "name": "Ground",
+                "entry": [
+                  {
+                    "id": "ICD-BLK-100004-S100000-A100000",
+                    "port": "ICD-BLK-100004-P100003",
+                    "value": "false"
+                  }
+                ]
+              },
+              {
+                "id": "ICD-BLK-100004-S100001",
+                "name": "Takeoff",
+                "start": "ICD-BLK-100004-S100003",
+                "description": "Both engines were set to takeoff power."
+              },
+              {
+                "id": "ICD-BLK-100004-S100002",
+                "name": "Airborne",
+                "description": "Climb power and later. The autofeather is off.",
+                "entry": [
+                  {
+                    "id": "ICD-BLK-100004-S100002-A100000",
+                    "port": "ICD-BLK-100004-P100003",
+                    "value": "false"
+                  }
+                ]
+              },
+              {
+                "id": "ICD-BLK-100004-S100003",
+                "name": "Confirming",
+                "outer": "ICD-BLK-100004-S100001",
+                "description": "Takeoff power must hold for 1 s, so that a short push of the levers arms nothing.",
+                "entry": [
+                  {
+                    "id": "ICD-BLK-100004-S100003-A100000",
+                    "port": "ICD-BLK-100004-P100003",
+                    "value": "false"
+                  }
+                ]
+              },
+              {
+                "id": "ICD-BLK-100004-S100004",
+                "name": "Armed",
+                "outer": "ICD-BLK-100004-S100001",
+                "description": "The autofeather may act.",
+                "entry": [
+                  {
+                    "id": "ICD-BLK-100004-S100004-A100000",
+                    "port": "ICD-BLK-100004-P100003",
+                    "value": "true"
+                  }
+                ]
+              }
+            ],
+            "transitions": [
+              {
+                "id": "ICD-BLK-100004-T100000",
+                "from": "ICD-BLK-100004-S100000",
+                "to": "ICD-BLK-100004-S100001",
+                "order": 1,
+                "condition": "on_ground && torque_left > 60 && torque_right > 60",
+                "units": {
+                  "ICD-BLK-100004-P100000": "%",
+                  "ICD-BLK-100004-P100001": "%"
+                },
+                "description": "Takeoff power is set on the runway."
+              },
+              {
+                "id": "ICD-BLK-100004-T100001",
+                "from": "ICD-BLK-100004-S100003",
+                "to": "ICD-BLK-100004-S100004",
+                "order": 1,
+                "condition": "duration(torque_left > 60 && torque_right > 60, sec) > 1",
+                "units": {
+                  "ICD-BLK-100004-P100000": "%",
+                  "ICD-BLK-100004-P100001": "%"
+                },
+                "description": "Both engines held takeoff power for 1 s."
+              },
+              {
+                "id": "ICD-BLK-100004-T100002",
+                "from": "ICD-BLK-100004-S100001",
+                "to": "ICD-BLK-100004-S100000",
+                "order": 1,
+                "condition": "on_ground && torque_left < 40 && torque_right < 40",
+                "units": {
+                  "ICD-BLK-100004-P100000": "%",
+                  "ICD-BLK-100004-P100001": "%"
+                },
+                "description": "The takeoff was stopped: the crew took back both levers."
+              },
+              {
+                "id": "ICD-BLK-100004-T100003",
+                "from": "ICD-BLK-100004-S100001",
+                "to": "ICD-BLK-100004-S100002",
+                "order": 2,
+                "condition": "!on_ground && torque_left < 40 && torque_right < 40",
+                "units": {
+                  "ICD-BLK-100004-P100000": "%",
+                  "ICD-BLK-100004-P100001": "%"
+                },
+                "description": "Both levers are back in flight. One engine alone below 40 % is a failed engine, and the arm stays."
+              },
+              {
+                "id": "ICD-BLK-100004-T100004",
+                "from": "ICD-BLK-100004-S100002",
+                "to": "ICD-BLK-100004-S100000",
+                "order": 1,
+                "condition": "on_ground",
+                "description": "Landed."
+              }
+            ],
+            "start": "ICD-BLK-100004-S100000"
+          },
+          "lowLevel": [
+            {
+              "id": "FCC-LLR-021",
+              "title": "Arm after 1 s of takeoff power on both engines"
+            },
+            {
+              "id": "FCC-LLR-022",
+              "title": "Stay armed when one engine alone loses power"
+            }
+          ],
+          "highLevel": [
+            {
+              "id": "FCC-HLR-03",
+              "title": "Feather the propeller of a failed engine at takeoff"
+            }
+          ]
+        },
+        "prev": "ICD-BLK-100003"
+      },
+      {
+        "path": [
+          "blocks",
+          "ICD-BLK-100005"
+        ],
+        "after": {
+          "id": "ICD-BLK-100005",
+          "name": "trim_law",
+          "kind": "code",
+          "parent": "ICD-BLK-100000",
+          "ports": [
+            {
+              "id": "ICD-BLK-100005-P100000",
+              "name": "airspeed",
+              "place": 1,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "kt"
+              },
+              "from": "ICD-BLK-100000-P100002"
+            },
+            {
+              "id": "ICD-BLK-100005-P100001",
+              "name": "pitch_rate",
+              "place": 2,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "deg/s"
+              },
+              "from": "ICD-BLK-100000-P100004"
+            },
+            {
+              "id": "ICD-BLK-100005-P100002",
+              "name": "on_ground",
+              "place": 3,
+              "direction": "in",
+              "type": {
+                "base": "bool"
+              },
+              "from": "ICD-BLK-100000-P100007"
+            },
+            {
+              "id": "ICD-BLK-100005-P100003",
+              "name": "trim_command",
+              "place": 4,
+              "direction": "out",
+              "type": {
+                "base": "float",
+                "unit": "deg"
+              }
+            }
+          ],
+          "description": "Moves the pitch trim against the pitch rate. Slower at high speed, where the same trim does more.",
+          "source": {
+            "form": "class",
+            "path": "trim_law.cpp",
+            "symbol": "puffin::TrimLaw"
+          },
+          "lowLevel": [
+            {
+              "id": "FCC-LLR-031",
+              "title": "On the ground the trim command is 0 deg"
+            },
+            {
+              "id": "FCC-LLR-032",
+              "title": "In flight the trim moves against the pitch rate, inside 15 deg"
+            }
+          ],
+          "highLevel": [
+            {
+              "id": "FCC-HLR-04",
+              "title": "Trim the aircraft in pitch"
+            }
+          ]
+        },
+        "prev": "ICD-BLK-100004"
+      },
+      {
+        "path": [
+          "blocks",
+          "ICD-BLK-100006"
+        ],
+        "after": {
+          "id": "ICD-BLK-100006",
+          "name": "torque_schedule",
+          "kind": "code",
+          "parent": "ICD-BLK-100000",
+          "ports": [
+            {
+              "id": "ICD-BLK-100006-P100000",
+              "name": "altitude",
+              "place": 1,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "ft"
+              },
+              "from": "ICD-BLK-100001-P100003"
+            },
+            {
+              "id": "ICD-BLK-100006-P100001",
+              "name": "air_temp",
+              "place": 2,
+              "direction": "in",
+              "type": {
+                "base": "float",
+                "unit": "degC"
+              },
+              "from": "ICD-BLK-100000-P100003",
+              "rateChange": true
+            },
+            {
+              "id": "ICD-BLK-100006-P100002",
+              "name": "limit",
+              "place": 3,
+              "direction": "out",
+              "type": {
+                "base": "float",
+                "unit": "%"
+              }
+            }
+          ],
+          "description": "The highest torque that the engines may give at this altitude and temperature.",
+          "rateHz": 10,
+          "source": {
+            "form": "function",
+            "path": "torque_schedule.cpp"
+          },
+          "lowLevel": [
+            {
+              "id": "FCC-LLR-041",
+              "title": "The torque limit falls with altitude and hot air"
+            }
+          ],
+          "highLevel": [
+            {
+              "id": "FCC-HLR-05",
+              "title": "Keep the engines inside their torque limit"
+            }
+          ]
+        },
+        "prev": "ICD-BLK-100005"
+      }
+    ],
+    "design": "91118972016edd0fd71ee37df3d85914ec6aa1ea23aa3c565fa51eb130c5dd0b"
+  }
+}

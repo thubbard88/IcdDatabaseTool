@@ -1,0 +1,114 @@
+{
+  "block": {
+    "id": "ICD-BLK-100004",
+    "name": "takeoff_phase",
+    "kind": "chart",
+    "description": "Arms the autofeather for takeoff. It stays armed when one engine loses power, as that is when it must act.",
+    "parent": "ICD-BLK-100000",
+    "ports": [
+      {
+        "id": "ICD-BLK-100004-P100000", "description": "Above 60 % an engine is at takeoff power. Below 40 % it is not. The gap keeps the arm from going on and off.",
+        "name": "torque_left", "place": 1, "direction": "in", "type": { "base": "float", "unit": "%" }, "from": "ICD-BLK-100000-P100005"
+      },
+      {
+        "id": "ICD-BLK-100004-P100001", "description": "As torque_left.",
+        "name": "torque_right", "place": 2, "direction": "in", "type": { "base": "float", "unit": "%" }, "from": "ICD-BLK-100000-P100006"
+      },
+      {
+        "id": "ICD-BLK-100004-P100002",
+        "name": "on_ground", "place": 3, "direction": "in", "type": { "base": "bool" }, "from": "ICD-BLK-100000-P100007"
+      },
+      {
+        "id": "ICD-BLK-100004-P100003",
+        "name": "autofeather_arm", "place": 4, "direction": "out", "type": { "base": "bool" }
+      }
+    ],
+    "chart": {
+      "start": "ICD-BLK-100004-S100000",
+      "states": [
+        {
+          "id": "ICD-BLK-100004-S100000",
+          "name": "Ground",
+          "entry": [
+            {
+              "id": "ICD-BLK-100004-S100000-A100000",
+              "port": "ICD-BLK-100004-P100003", "value": "false"
+            }
+          ]
+        },
+        {
+          "id": "ICD-BLK-100004-S100001", "description": "Both engines were set to takeoff power.",
+          "name": "Takeoff", "start": "ICD-BLK-100004-S100003"
+        },
+        {
+          "id": "ICD-BLK-100004-S100002", "description": "Climb power and later. The autofeather is off.",
+          "name": "Airborne",
+          "entry": [
+            {
+              "id": "ICD-BLK-100004-S100002-A100000",
+              "port": "ICD-BLK-100004-P100003", "value": "false"
+            }
+          ]
+        },
+        {
+          "id": "ICD-BLK-100004-S100003", "description": "Takeoff power must hold for 1 s, so that a short push of the levers arms nothing.",
+          "name": "Confirming", "outer": "ICD-BLK-100004-S100001",
+          "entry": [
+            {
+              "id": "ICD-BLK-100004-S100003-A100000",
+              "port": "ICD-BLK-100004-P100003", "value": "false"
+            }
+          ]
+        },
+        {
+          "id": "ICD-BLK-100004-S100004", "description": "The autofeather may act.",
+          "name": "Armed", "outer": "ICD-BLK-100004-S100001",
+          "entry": [
+            {
+              "id": "ICD-BLK-100004-S100004-A100000",
+              "port": "ICD-BLK-100004-P100003", "value": "true"
+            }
+          ]
+        }
+      ],
+      "transitions": [
+        {
+          "id": "ICD-BLK-100004-T100000", "description": "Takeoff power is set on the runway.",
+          "from": "ICD-BLK-100004-S100000", "to": "ICD-BLK-100004-S100001", "condition": "on_ground && torque_left > 60 && torque_right > 60", "units": { "ICD-BLK-100004-P100000": "%", "ICD-BLK-100004-P100001": "%" }, "order": 1
+        },
+        {
+          "id": "ICD-BLK-100004-T100001", "description": "Both engines held takeoff power for 1 s.",
+          "from": "ICD-BLK-100004-S100003", "to": "ICD-BLK-100004-S100004", "condition": "duration(torque_left > 60 && torque_right > 60, sec) > 1", "units": { "ICD-BLK-100004-P100000": "%", "ICD-BLK-100004-P100001": "%" }, "order": 1
+        },
+        {
+          "id": "ICD-BLK-100004-T100002", "description": "The takeoff was stopped: the crew took back both levers.",
+          "from": "ICD-BLK-100004-S100001", "to": "ICD-BLK-100004-S100000", "condition": "on_ground && torque_left < 40 && torque_right < 40", "units": { "ICD-BLK-100004-P100000": "%", "ICD-BLK-100004-P100001": "%" }, "order": 1
+        },
+        {
+          "id": "ICD-BLK-100004-T100003", "description": "Both levers are back in flight. One engine alone below 40 % is a failed engine, and the arm stays.",
+          "from": "ICD-BLK-100004-S100001", "to": "ICD-BLK-100004-S100002", "condition": "!on_ground && torque_left < 40 && torque_right < 40", "units": { "ICD-BLK-100004-P100000": "%", "ICD-BLK-100004-P100001": "%" }, "order": 2
+        },
+        {
+          "id": "ICD-BLK-100004-T100004", "description": "Landed.",
+          "from": "ICD-BLK-100004-S100002", "to": "ICD-BLK-100004-S100000", "condition": "on_ground", "order": 1
+        }
+      ]
+    },
+    "lowLevel": [
+      {
+        "id": "FCC-LLR-021",
+        "title": "Arm after 1 s of takeoff power on both engines"
+      },
+      {
+        "id": "FCC-LLR-022",
+        "title": "Stay armed when one engine alone loses power"
+      }
+    ],
+    "highLevel": [
+      {
+        "id": "FCC-HLR-03",
+        "title": "Feather the propeller of a failed engine at takeoff"
+      }
+    ]
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "block": {
+    "id": "ICD-BLK-100002",
+    "name": "altitude_monitor",
+    "kind": "logic",
+    "description": "Two altitudes that must agree. A difference of more than 200 ft for 2 s is a fault, which stays until the next landing.",
+    "parent": "ICD-BLK-100001",
+    "ports": [
+      {
+        "id": "ICD-BLK-100002-P100000",
+        "name": "alt_left", "place": 1, "direction": "in", "type": { "base": "float", "unit": "ft" }, "from": "ICD-BLK-100001-P100000"
+      },
+      {
+        "id": "ICD-BLK-100002-P100001",
+        "name": "alt_right", "place": 2, "direction": "in", "type": { "base": "float", "unit": "ft" }, "from": "ICD-BLK-100001-P100001"
+      },
+      {
+        "id": "ICD-BLK-100002-P100002",
+        "name": "on_ground", "place": 3, "direction": "in", "type": { "base": "bool" }, "from": "ICD-BLK-100001-P100002"
+      },
+      {
+        "id": "ICD-BLK-100002-P100003", "description": "True at once when the two are too far apart. The altitude is held then.",
+        "name": "differs", "place": 4, "direction": "out", "type": { "base": "bool" }, "from": "ICD-BLK-100002-E100002"
+      },
+      {
+        "id": "ICD-BLK-100002-P100004", "description": "True after 2 s, and until the next landing.",
+        "name": "disagree", "place": 5, "direction": "out", "type": { "base": "bool" }, "from": "ICD-BLK-100002-E100005"
+      }
+    ],
+    "logic": {
+      "elements": [
+        {
+          "id": "ICD-BLK-100002-E100000",
+          "kind": "subtract", "from": { "1": "ICD-BLK-100002-P100000", "2": "ICD-BLK-100002-P100001" }
+        },
+        {
+          "id": "ICD-BLK-100002-E100001",
+          "kind": "abs", "from": { "1": "ICD-BLK-100002-E100000" }
+        },
+        {
+          "id": "ICD-BLK-100002-E100002", "description": "Two good air data units differ by much less than 100 ft. 200 ft leaves room for the time between their words.",
+          "name": "too_far", "kind": "compare", "op": ">", "value": ["200"], "type": { "base": "float", "unit": "ft" }, "from": { "1": "ICD-BLK-100002-E100001" }
+        },
+        {
+          "id": "ICD-BLK-100002-E100003", "description": "One bad word or a gust at one probe lasts less than 2 s.",
+          "kind": "on-delay", "time": { "value": 2, "unit": "s" }, "from": { "1": "ICD-BLK-100002-E100002" }
+        },
+        {
+          "id": "ICD-BLK-100002-E100004",
+          "name": "landed", "kind": "edge", "edge": "rising", "from": { "1": "ICD-BLK-100002-P100002" }
+        },
+        {
+          "id": "ICD-BLK-100002-E100005", "description": "The crew must know of the fault also when the two agree again.",
+          "name": "fault", "kind": "latch", "from": { "1": "ICD-BLK-100002-E100003", "2": "ICD-BLK-100002-E100004" }
+        }
+      ]
+    },
+    "lowLevel": [
+      {
+        "id": "FCC-LLR-011",
+        "title": "The altitudes disagree when they differ by more than 200 ft"
+      },
+      {
+        "id": "FCC-LLR-012",
+        "title": "A disagreement of 2 s latches until the next landing"
+      }
+    ],
+    "highLevel": [
+      {
+        "id": "FCC-HLR-02",
+        "title": "Find a disagreement of the air data"
+      }
+    ]
+  }
+}

@@ -1,0 +1,99 @@
+[DOCUMENT]
+TITLE: Software requirements of the flight control computer (made up)
+
+[REQUIREMENT]
+UID: FCC-HLR-01
+TITLE: Give one altitude from two air data units
+STATEMENT: The software shall give one pressure altitude from the altitudes of ADU-L and ADU-R.
+
+[REQUIREMENT]
+UID: FCC-HLR-02
+TITLE: Find a disagreement of the air data
+STATEMENT: The software shall find when the two altitudes do not agree, and shall remember it until the next landing.
+
+[REQUIREMENT]
+UID: FCC-HLR-03
+TITLE: Feather the propeller of a failed engine at takeoff
+STATEMENT: The software shall arm the autofeather while the engines give takeoff power.
+
+[REQUIREMENT]
+UID: FCC-HLR-04
+TITLE: Trim the aircraft in pitch
+STATEMENT: The software shall command a pitch trim that reduces the pitch rate in flight.
+
+[REQUIREMENT]
+UID: FCC-HLR-05
+TITLE: Keep the engines inside their torque limit
+STATEMENT: The software shall give the highest torque for the altitude and the air temperature.
+
+[REQUIREMENT]
+UID: FCC-LLR-011
+TITLE: The altitudes disagree when they differ by more than 200 ft
+STATEMENT: The two altitudes disagree when their difference is more than 200 ft.
+RELATIONS:
+- TYPE: Parent
+  VALUE: FCC-HLR-02
+
+[REQUIREMENT]
+UID: FCC-LLR-012
+TITLE: A disagreement of 2 s latches until the next landing
+STATEMENT: A disagreement that lasts 2 s shall stay reported until the next landing.
+RELATIONS:
+- TYPE: Parent
+  VALUE: FCC-HLR-02
+
+[REQUIREMENT]
+UID: FCC-LLR-013
+TITLE: While they agree, the altitude is the mean of the two
+STATEMENT: While the altitudes do not differ and no disagreement is latched, the altitude shall be the mean of the two.
+RELATIONS:
+- TYPE: Parent
+  VALUE: FCC-HLR-01
+
+[REQUIREMENT]
+UID: FCC-LLR-014
+TITLE: Otherwise the altitude is held
+STATEMENT: While the altitudes differ, or a disagreement is latched, the altitude shall keep its last value.
+RELATIONS:
+- TYPE: Parent
+  VALUE: FCC-HLR-01
+
+[REQUIREMENT]
+UID: FCC-LLR-021
+TITLE: Arm after 1 s of takeoff power on both engines
+STATEMENT: On the ground, the autofeather shall arm when both torques are above 60 percent for more than 1 s.
+RELATIONS:
+- TYPE: Parent
+  VALUE: FCC-HLR-03
+
+[REQUIREMENT]
+UID: FCC-LLR-022
+TITLE: Stay armed when one engine alone loses power
+STATEMENT: The autofeather shall stay armed until both torques are below 40 percent.
+RELATIONS:
+- TYPE: Parent
+  VALUE: FCC-HLR-03
+
+[REQUIREMENT]
+UID: FCC-LLR-031
+TITLE: On the ground the trim command is 0 deg
+STATEMENT: With weight on the wheels, the pitch trim command shall be 0 deg.
+RELATIONS:
+- TYPE: Parent
+  VALUE: FCC-HLR-04
+
+[REQUIREMENT]
+UID: FCC-LLR-032
+TITLE: In flight the trim moves against the pitch rate, inside 15 deg
+STATEMENT: In flight the trim command shall move against the pitch rate, and shall stay between -15 deg and 15 deg.
+RELATIONS:
+- TYPE: Parent
+  VALUE: FCC-HLR-04
+
+[REQUIREMENT]
+UID: FCC-LLR-041
+TITLE: The torque limit falls with altitude and hot air
+STATEMENT: The torque limit shall be 100 percent up to 10000 ft, less 2 percent for each 1000 ft above, and less 0.5 percent for each degree that the air is more than 15 degC above the standard temperature.
+RELATIONS:
+- TYPE: Parent
+  VALUE: FCC-HLR-05

@@ -1,5 +1,8 @@
 {
-  "formatVersion": 5,
+  "formatVersion": 7,
+  "needs": [
+    "software-blocks"
+  ],
   "baselineLabel": "Baseline 1.0 + working copy",
   "baseline": "1.0",
   "nextRelease": "1.1",
@@ -185,9 +188,37 @@
   "requirementIds": {
     "scheme": 2
   },
+  "dispositions": [
+    {
+      "finding": "block-signal:ICD-BLK-100000:unread",
+      "item": "fcc",
+      "text": "{ICD-DEV-473691} and {ICD-DEV-667679} receive [Computed Airspeed] in ADU_AIR_DATA_429 from {ICD-DEV-346919}, [Altitude Rate], [Static Air Temperature] in ADU_AIR_DATA_429 from {ICD-DEV-346919}, [Pitch Angle], [Roll Angle], [Magnetic Heading], [Normal Acceleration], [ENG_L_DATA Prop_Speed], [ENG_L_DATA ITT], [ENG_L_DATA Fuel_Flow], [ENG_L_DATA Oil_Pressure], [ENG_R_DATA Prop_Speed], [ENG_R_DATA ITT], [ENG_R_DATA Fuel_Flow], [ENG_R_DATA Oil_Pressure] and [Wheel Speed], and no block of fcc reads them.",
+      "evidence": "ICD-DEV-473691 ICD-SIG-131045, ICD-DEV-473691 ICD-SIG-144189, ICD-DEV-473691 ICD-SIG-182588, ICD-DEV-473691 ICD-SIG-192307, ICD-DEV-473691 ICD-SIG-211910, ICD-DEV-473691 ICD-SIG-339038, ICD-DEV-473691 ICD-SIG-418922, ICD-DEV-473691 ICD-SIG-495679, ICD-DEV-473691 ICD-SIG-597796, ICD-DEV-473691 ICD-SIG-601160 ICD-MSG-793942, ICD-DEV-473691 ICD-SIG-609713, ICD-DEV-473691 ICD-SIG-755933, ICD-DEV-473691 ICD-SIG-813672 ICD-MSG-793942, ICD-DEV-473691 ICD-SIG-884074, ICD-DEV-473691 ICD-SIG-898782, ICD-DEV-473691 ICD-SIG-906083, ICD-DEV-667679 ICD-SIG-131045, ICD-DEV-667679 ICD-SIG-144189, ICD-DEV-667679 ICD-SIG-182588, ICD-DEV-667679 ICD-SIG-192307, ICD-DEV-667679 ICD-SIG-211910, ICD-DEV-667679 ICD-SIG-339038, ICD-DEV-667679 ICD-SIG-418922, ICD-DEV-667679 ICD-SIG-495679, ICD-DEV-667679 ICD-SIG-597796, ICD-DEV-667679 ICD-SIG-601160 ICD-MSG-793942, ICD-DEV-667679 ICD-SIG-609713, ICD-DEV-667679 ICD-SIG-755933, ICD-DEV-667679 ICD-SIG-813672 ICD-MSG-793942, ICD-DEV-667679 ICD-SIG-884074, ICD-DEV-667679 ICD-SIG-898782, ICD-DEV-667679 ICD-SIG-906083",
+      "reason": "Only a part of the software of the FCC is drawn here. The other parts read these signals.",
+      "reviewer": "Example data",
+      "date": "2026-12-27T10:00:00.000Z"
+    }
+  ],
   "oldNames": {
     "devices": {},
     "buses": {}
+  },
+  "blockSettings": {
+    "requirementFiles": [
+      "requirements/fcc.sdoc"
+    ],
+    "requirementLevels": {
+      "by": "id",
+      "high": [
+        "FCC-HLR-"
+      ],
+      "low": [
+        "FCC-LLR-"
+      ]
+    },
+    "sourceRoot": "../software",
+    "generatedFolder": "../software/generated",
+    "bazel": false
   },
   "releases": [
     {

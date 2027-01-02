@@ -1,0 +1,48 @@
+{
+  "block": {
+    "id": "ICD-BLK-100005",
+    "name": "trim_law",
+    "kind": "code",
+    "description": "Moves the pitch trim against the pitch rate. Slower at high speed, where the same trim does more.",
+    "parent": "ICD-BLK-100000",
+    "source": {
+      "form": "class",
+      "path": "trim_law.cpp",
+      "symbol": "puffin::TrimLaw"
+    },
+    "ports": [
+      {
+        "id": "ICD-BLK-100005-P100000",
+        "name": "airspeed", "place": 1, "direction": "in", "type": { "base": "float", "unit": "kt" }, "from": "ICD-BLK-100000-P100002"
+      },
+      {
+        "id": "ICD-BLK-100005-P100001",
+        "name": "pitch_rate", "place": 2, "direction": "in", "type": { "base": "float", "unit": "deg/s" }, "from": "ICD-BLK-100000-P100004"
+      },
+      {
+        "id": "ICD-BLK-100005-P100002",
+        "name": "on_ground", "place": 3, "direction": "in", "type": { "base": "bool" }, "from": "ICD-BLK-100000-P100007"
+      },
+      {
+        "id": "ICD-BLK-100005-P100003",
+        "name": "trim_command", "place": 4, "direction": "out", "type": { "base": "float", "unit": "deg" }
+      }
+    ],
+    "lowLevel": [
+      {
+        "id": "FCC-LLR-031",
+        "title": "On the ground the trim command is 0 deg"
+      },
+      {
+        "id": "FCC-LLR-032",
+        "title": "In flight the trim moves against the pitch rate, inside 15 deg"
+      }
+    ],
+    "highLevel": [
+      {
+        "id": "FCC-HLR-04",
+        "title": "Trim the aircraft in pitch"
+      }
+    ]
+  }
+}

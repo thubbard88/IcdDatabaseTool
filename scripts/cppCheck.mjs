@@ -25,6 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { blockHeaders } from './blockCpp.mjs';
 import { chartCpp } from './chartCpp.mjs';
 import { logicBlocks } from './logicBlockCpp.mjs';
+import { sampleCpp } from './sampleCpp.mjs';
 
 export const STANDARDS = ['c++17', 'c++20'];
 export const FLAGS = ['-Wall', '-Wextra', '-Werror', '-pedantic'];
@@ -56,6 +57,7 @@ export const GENERATORS = [
   blockHeaders,
   chartCpp,
   logicBlocks,
+  sampleCpp,
 ];
 
 export class UsageError extends Error {}

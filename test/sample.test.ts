@@ -10,6 +10,9 @@ import { JsonRepository } from '../src/storage/jsonRepository';
 import { named } from '../src/core/stored/names';
 import { runChecks } from '../src/core/checks';
 import { HELP_PAGES, pageOf } from '../src/webview/lib/help';
+import { blockPath } from '../src/core/blocks/find';
+import { sortFindings } from '../src/core/dispositions';
+import { readSdoc } from '../src/core/requirementsList/sdoc';
 import { SCREENS } from '../src/webview/lib/screens';
 
 /** What a new user is given: the sample aircraft, the walkthrough and the how-to pages (#384). */
@@ -96,5 +99,52 @@ describe('the walkthrough and the how-to pages', () => {
   // The pages are written apart from this: once they are there, all of them are.
   it.skipIf(!existsSync(join(root, 'docs/help/start.md')))('are all in docs/help', () => {
     for (const page of HELP_PAGES) expect(existsSync(join(root, 'docs/help', page)), page).toBe(true);
+  });
+});
+
+describe('the software blocks of the sample aircraft (#453)', () => {
+  const opened = async () => (await inMemory(checked(new JsonRepository(join(from, 'icd')))).load())!.project;
+
+  it('are a program of the FCC with each kind of block, which both channels run', async () => {
+    const p = named(await opened());
+    const blocks = p.blocks!;
+    const root = blocks.filter((b) => b.parent === undefined);
+    expect(root.map((b) => b.name)).toEqual(['fcc']);
+    expect(root[0].lrus).toHaveLength(2);
+    expect(blocks.filter((b) => b.kind === 'code')).toHaveLength(3);
+    // Two levels: one code block lies inside a parent inside the root.
+    expect(new Set(blocks.filter((b) => b.kind === 'code').map((b) => blockPath(p, b.id).length))).toEqual(new Set([2, 3]));
+    expect(blocks.filter((b) => b.kind === 'chart' || b.kind === 'logic').map((b) => b.kind).sort()).toEqual(['chart', 'logic']);
+    for (const b of blocks) expect(b.description?.length, b.name).toBeGreaterThan(20);
+  });
+
+  it('add no open finding, and only one warning, which is accepted with its reason', async () => {
+    const p = named(await opened());
+    const open = (x: typeof p) => sortFindings(runChecks(x), x.dispositions).open.map((f) => f.id).sort();
+    expect(open(p)).toEqual(open({ ...p, blocks: undefined, blockTypes: undefined }));
+    const mine = runChecks(p).findings.filter((f) => f.where === 'blocks');
+    expect(sortFindings({ findings: mine }, p.dispositions)).toMatchObject({ open: [], stale: [] });
+    expect(mine.map((f) => f.rule)).toEqual(['block-signal']);
+  });
+
+  it('have each requirement in the file that ships with the sample, and each low-level one there has an owner', async () => {
+    const p = named(await opened());
+    const [file] = p.blockSettings!.requirementFiles!;
+    const read = readSdoc(readFileSync(join(from, 'icd', file), 'utf8'), file);
+    expect(read.problems).toEqual([]);
+    const owned = p.blocks!.flatMap((b) => b.lowLevel ?? []);
+    const high = new Set(p.blocks!.flatMap((b) => b.highLevel ?? []).map((r) => r.id));
+    expect([...owned.map((r) => r.id), ...high].sort()).toEqual(read.items.map((i) => i.id).sort());
+    const titles = new Map(read.items.map((i) => [i.id, i.title]));
+    for (const b of p.blocks!) for (const r of [...b.lowLevel ?? [], ...b.highLevel ?? []]) expect(r.title, r.id).toBe(titles.get(r.id));
+  });
+
+  it('has each block a place, so that the picture is the same for all', async () => {
+    const p = named(await opened());
+    const drawn = new Map((p.blockPlaces ?? []).map((x) => [x.id, Object.keys(x.at)]));
+    for (const b of p.blocks!) if (b.parent !== undefined) expect(drawn.get(b.parent), b.name).toContain(b.id);
+    for (const b of p.blocks!) {
+      for (const inner of [...b.logic?.elements ?? [], ...b.chart?.states ?? []]) expect(drawn.get(b.id), inner.id).toContain(inner.id);
+    }
   });
 });

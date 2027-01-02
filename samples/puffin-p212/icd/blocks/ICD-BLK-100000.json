@@ -1,0 +1,136 @@
+{
+  "block": {
+    "id": "ICD-BLK-100000",
+    "name": "fcc",
+    "kind": "parent",
+    "description": "The software of one flight control computer. Both channels, FCC-A and FCC-B, run it. Only a part of the computer is drawn: air data, autofeather, pitch trim and torque limit.",
+    "lrus": ["ICD-DEV-473691", "ICD-DEV-667679"],
+    "rateHz": 50,
+    "ports": [
+      {
+        "id": "ICD-BLK-100000-P100000",
+        "name": "alt_left", "place": 1, "direction": "in", "type": { "base": "float", "unit": "ft" }, "rateChange": true,
+        "icd": [
+          {
+            "id": "ICD-BLK-100000-P100000-B100000", "signal": "ICD-SIG-290698", "message": "ICD-MSG-666183"
+          }
+        ]
+      },
+      {
+        "id": "ICD-BLK-100000-P100001",
+        "name": "alt_right", "place": 2, "direction": "in", "type": { "base": "float", "unit": "ft" }, "rateChange": true,
+        "icd": [
+          {
+            "id": "ICD-BLK-100000-P100001-B100000", "signal": "ICD-SIG-290698", "message": "ICD-MSG-793942"
+          }
+        ]
+      },
+      {
+        "id": "ICD-BLK-100000-P100002", "description": "From ADU-L only. The trim law needs it to lower its gain at high speed, and a wrong value only changes how fast the trim moves.",
+        "name": "airspeed", "place": 3, "direction": "in", "type": { "base": "float", "unit": "kt" }, "rateChange": true,
+        "icd": [
+          {
+            "id": "ICD-BLK-100000-P100002-B100000", "signal": "ICD-SIG-601160", "message": "ICD-MSG-666183"
+          }
+        ]
+      },
+      {
+        "id": "ICD-BLK-100000-P100003",
+        "name": "air_temp", "place": 4, "direction": "in", "type": { "base": "float", "unit": "degC" }, "rateChange": true,
+        "icd": [
+          {
+            "id": "ICD-BLK-100000-P100003-B100000", "signal": "ICD-SIG-813672", "message": "ICD-MSG-666183"
+          }
+        ]
+      },
+      {
+        "id": "ICD-BLK-100000-P100004",
+        "name": "pitch_rate", "place": 5, "direction": "in", "type": { "base": "float", "unit": "deg/s" },
+        "icd": [
+          {
+            "id": "ICD-BLK-100000-P100004-B100000", "signal": "ICD-SIG-643095"
+          }
+        ]
+      },
+      {
+        "id": "ICD-BLK-100000-P100005",
+        "name": "torque_left", "place": 6, "direction": "in", "type": { "base": "float", "unit": "%" }, "rateChange": true,
+        "icd": [
+          {
+            "id": "ICD-BLK-100000-P100005-B100000", "signal": "ICD-SIG-954362"
+          }
+        ]
+      },
+      {
+        "id": "ICD-BLK-100000-P100006",
+        "name": "torque_right", "place": 7, "direction": "in", "type": { "base": "float", "unit": "%" }, "rateChange": true,
+        "icd": [
+          {
+            "id": "ICD-BLK-100000-P100006-B100000", "signal": "ICD-SIG-791698"
+          }
+        ]
+      },
+      {
+        "id": "ICD-BLK-100000-P100007", "description": "True when there is weight on the wheels.",
+        "name": "on_ground", "place": 8, "direction": "in", "type": { "base": "bool" },
+        "icd": [
+          {
+            "id": "ICD-BLK-100000-P100007-B100000", "lru": "ICD-DEV-473691", "discrete": "ICD-DSC-496532"
+          },
+          {
+            "id": "ICD-BLK-100000-P100007-B100001", "lru": "ICD-DEV-667679", "discrete": "ICD-DSC-978872"
+          }
+        ]
+      },
+      {
+        "id": "ICD-BLK-100000-P100008",
+        "name": "pitch_trim", "place": 9, "direction": "out", "type": { "base": "float", "unit": "deg" }, "from": "ICD-BLK-100005-P100003",
+        "icd": [
+          {
+            "id": "ICD-BLK-100000-P100008-B100000", "signal": "ICD-SIG-940009"
+          }
+        ]
+      },
+      {
+        "id": "ICD-BLK-100000-P100009",
+        "name": "torque_limit", "place": 10, "direction": "out", "type": { "base": "float", "unit": "%" }, "from": "ICD-BLK-100006-P100002", "rateChange": true,
+        "icd": [
+          {
+            "id": "ICD-BLK-100000-P100009-B100000", "signal": "ICD-SIG-942284"
+          }
+        ]
+      },
+      {
+        "id": "ICD-BLK-100000-P100010",
+        "name": "autofeather_arm", "place": 11, "direction": "out", "type": { "base": "bool" }, "from": "ICD-BLK-100004-P100003",
+        "icd": [
+          {
+            "id": "ICD-BLK-100000-P100010-B100000", "signal": "ICD-SIG-401688"
+          }
+        ]
+      }
+    ],
+    "highLevel": [
+      {
+        "id": "FCC-HLR-01",
+        "title": "Give one altitude from two air data units"
+      },
+      {
+        "id": "FCC-HLR-02",
+        "title": "Find a disagreement of the air data"
+      },
+      {
+        "id": "FCC-HLR-03",
+        "title": "Feather the propeller of a failed engine at takeoff"
+      },
+      {
+        "id": "FCC-HLR-04",
+        "title": "Trim the aircraft in pitch"
+      },
+      {
+        "id": "FCC-HLR-05",
+        "title": "Keep the engines inside their torque limit"
+      }
+    ]
+  }
+}

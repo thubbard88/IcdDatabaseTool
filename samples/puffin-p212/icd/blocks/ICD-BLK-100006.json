@@ -1,0 +1,40 @@
+{
+  "block": {
+    "id": "ICD-BLK-100006",
+    "name": "torque_schedule",
+    "kind": "code",
+    "description": "The highest torque that the engines may give at this altitude and temperature.",
+    "parent": "ICD-BLK-100000",
+    "rateHz": 10,
+    "source": {
+      "form": "function",
+      "path": "torque_schedule.cpp"
+    },
+    "ports": [
+      {
+        "id": "ICD-BLK-100006-P100000",
+        "name": "altitude", "place": 1, "direction": "in", "type": { "base": "float", "unit": "ft" }, "from": "ICD-BLK-100001-P100003"
+      },
+      {
+        "id": "ICD-BLK-100006-P100001",
+        "name": "air_temp", "place": 2, "direction": "in", "type": { "base": "float", "unit": "degC" }, "from": "ICD-BLK-100000-P100003", "rateChange": true
+      },
+      {
+        "id": "ICD-BLK-100006-P100002",
+        "name": "limit", "place": 3, "direction": "out", "type": { "base": "float", "unit": "%" }
+      }
+    ],
+    "lowLevel": [
+      {
+        "id": "FCC-LLR-041",
+        "title": "The torque limit falls with altitude and hot air"
+      }
+    ],
+    "highLevel": [
+      {
+        "id": "FCC-HLR-05",
+        "title": "Keep the engines inside their torque limit"
+      }
+    ]
+  }
+}
