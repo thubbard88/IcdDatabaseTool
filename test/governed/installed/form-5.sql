@@ -4,8 +4,8 @@ begin
 end $$;
 
 -- Whether each part of a block of software, or of a type of one, has an ID that begins with that of what it is in, and each action of a chart
--- sets a port of its own block. Like fits(), it has no path of its own.
-create function icd_governed.own_parts(v jsonb) returns boolean language sql immutable as $$
+-- sets a port of its own block. It is called once for each of them, so unlike fits() it has a path of its own.
+create function icd_governed.own_parts(v jsonb) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
   with found (kind, id, start) as (
     select 'ICD-BLK-', x ->> 'id', (v ->> 'id') || '-P' from pg_catalog.jsonb_path_query(v, '$.ports[*]') x
     union all select 'ICD-BLK-', y ->> 'id', (x ->> 'id') || '-A' from pg_catalog.jsonb_path_query(v, '$.ports[*]') x cross join lateral pg_catalog.jsonb_path_query(x, '$.call.parameters[*]') y

@@ -100,7 +100,7 @@ The SQL is in `src/storage/protection/`, a module for each question. Each module
 - **`may()` goes by `session_user`**, which is the account that signed in. `set role` does not change it. It is false when the server says nothing in `system_user`, which means that it asked for no proof.
 - **The other functions are closed to users.** Those marked "caller" below run with the rights of `icd_owner` too when a function of the owner calls them.
 - **`govern()`, `protect()`, `settle()`, `confirm()`, `name_checker()` and `faults()` are for the administrator.** All but the last run with the rights of whoever calls them. `faults()` says what approvals and releases of a project wait for. Users get the same from `problems()`, for projects in which they have a right.
-- **Search paths.** Every function has the fixed path `pg_catalog, pg_temp`, but for `fits`, `own_parts`, `canonical` and `mark`. These are called for each value or row, name everything in full but operators, and are called only by functions with that path. With `pg_temp` last, nothing that a user makes comes before something of the server. Tables and functions of the protection are named with their schema.
+- **Search paths.** Every function has the fixed path `pg_catalog, pg_temp`, but for `fits`, `canonical` and `mark`. These are called for each value or row, name everything in full but operators, and are called only by functions with that path. With `pg_temp` last, nothing that a user makes comes before something of the server. Tables and functions of the protection are named with their schema.
 - **The scripts** set the same path for their transaction, and switch `row_security` off, so that a policy of somebody else is an error and is not asked.
 
 ### Who is above the rules
