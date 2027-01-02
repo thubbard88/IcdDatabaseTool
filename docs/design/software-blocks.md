@@ -319,16 +319,17 @@ Reason: generated code must be made again from a baseline, to the byte. And a ch
 
 The files of one parent are **not** in a folder of their own: a block that moves to another parent keeps its file, so Git shows one changed line.
 
-Files of blocks and types are written as the other files with one record are (`src/storage/instanceFiles.ts`): two spaces, each field on a line of its own (but for [fields that are one value](#fields-that-are-one-value)), without a number for the place of the record in its list. Not one line for each port: tried with `git merge-file`, 200 times for each row, lists sorted by ID:
+Files of blocks and types are written with two spaces and without a number for the place of the record in its list. Each field of the block itself has a line of its own, but for [fields that are one value](#fields-that-are-one-value). Of an entry of a list, such as a port, the ID is on one line and all else on the next. Tried with `git merge-file`, 200 times for each row, lists sorted by ID:
 
 | Two branches change, in one file | 3 entries | 10 entries | 40 entries |
 |---|---|---|---|
 | two neighbours | merged | merged | merged |
 | one removes an entry, one changes another | merged | merged | merged |
-| each adds an entry | 65 % merged | 84 % | 98 % |
+| each adds an entry | 58 % merged | 83 % | 97 % |
 | two fields of one entry | Git stops | Git stops | Git stops |
+| one replaces an entry by a new one, one changes the old one | Git stops | Git stops | Git stops |
 
-In these trials Git merged right, or stopped. It can merge wrongly where two fields are one value, see below. Different blocks are different files and never meet. Where Git stops, see [Git](#git).
+In these trials Git merged right, or stopped. The last row is why an entry has no line for each field. With such lines Git took the new port for the old one with another ID, and gave it the type or the line that the other person had set on the old one, without a word. Next to the changed line of the ID it stops. Different blocks are different files and never meet. Where Git stops, see [Git](#git).
 
 `block-places.json` has the form of `people.json`: the key on one line, the place on the next, a last line that never changes. As with that file, the workbench reads it with the markers of an unfinished merge in it, and takes the later entry. So places never stop a project from opening.
 
@@ -413,7 +414,7 @@ The shape of the records does most of the work. What was tried on today's `merge
 | a binding | all of a `PortBinding` |
 | a place | `x`, `y`. The stored one wins as a whole |
 
-**Git** knows no such groups. It merged the first example alone, with the file form of today, because an unchanged line lay between the two. It stops when both changed the same line. So in the files of blocks and types **the fields of one value are written on one line**, as far as they are there: `"op": ">", "value": ["50"], "type": { … },`. Only the kind of a block is too large for that. It can be changed only while the block is empty, and contents of another kind are an error (`block-kind`). #428 tests each row with real Git merges.
+**Git** knows no such groups. It merged the first example alone, with the file form of today, because an unchanged line lay between the two. It stops when both changed the same line. So in the files of blocks and types **the fields of one value are written on one line**, as far as they are there: `"op": ">", "value": ["50"], "type": { … }`. Only the kind of a block is too large for that. It can be changed only while the block is empty, and contents of another kind are an error (`block-kind`). #428 tests each row with real Git merges.
 
 ### Each edit right, together wrong
 

@@ -1,4 +1,4 @@
-import type { BlockPlaces, BlockType, Chart, Design, Project, SoftwareBlock } from '../model/types';
+import type { BlockPlaces, BlockSettings, BlockType, Chart, Design, Project, SoftwareBlock } from '../model/types';
 
 /**
  * Every list of a software model is kept by ID, and its place in the list says nothing. An edit keeps it so. A merge puts
@@ -26,19 +26,23 @@ const chartInOrder = (c: Chart): Chart => having(c, {
 const blockInOrder = (b: SoftwareBlock): SoftwareBlock => having(b, {
   ports: sorted(b.ports, (x) => having(x, { icd: some(x.icd), call: x.call && having(x.call, { parameters: sorted(x.call.parameters) }) })),
   chart: b.chart && chartInOrder(b.chart), logic: b.logic && having(b.logic, { elements: sorted(b.logic.elements) }),
+  lowLevel: some(b.lowLevel), highLevel: some(b.highLevel),
   lrus: b.lrus && (b.lrus.every((x, i) => i === 0 || b.lrus![i - 1] <= x) ? b.lrus : [...b.lrus].sort((x, y) => (x < y ? -1 : 1))),
 });
 const typeInOrder = (t: BlockType): BlockType => having(t, { members: some(t.members), values: some(t.values) });
 /** One without any place in it says nothing. */
 const placesInOrder = (xs: BlockPlaces[]): BlockPlaces[] => { const held = xs.filter((x) => Object.keys(x.at).length); return sorted(held.length === xs.length ? xs : held); };
 
-type Held = Partial<Pick<Design, 'blocks' | 'blockTypes'> & Pick<Project, 'blockPlaces'>>;
+type Held = Partial<Pick<Design, 'blocks' | 'blockTypes'> & Pick<Project, 'blockPlaces' | 'blockSettings'>>;
+/** Settings that say nothing. */
+const isNone = (x: BlockSettings | undefined) => !!x && !Object.values(x).some((v) => v !== undefined);
 /** Without a list that is empty: such a design has none. */
 function inOrder<T extends Held>(d: T): T {
-  if (!d.blocks && !d.blockTypes && !d.blockPlaces) return d;
+  if (!d.blocks && !d.blockTypes && !d.blockPlaces && !isNone(d.blockSettings)) return d;
   const next = having<Held>(d, { blocks: some(d.blocks, blockInOrder), blockTypes: some(d.blockTypes, typeInOrder), blockPlaces: d.blockPlaces && placesInOrder(d.blockPlaces) });
-  const empty = (['blocks', 'blockTypes', 'blockPlaces'] as const).filter((k) => next[k]?.length === 0);
-  return (empty.length ? Object.fromEntries(Object.entries(next).filter(([k]) => !(empty as string[]).includes(k))) : next) as T;
+  const empty: string[] = (['blocks', 'blockTypes', 'blockPlaces'] as const).filter((k) => next[k]?.length === 0);
+  if (isNone(next.blockSettings)) empty.push('blockSettings');
+  return (empty.length ? Object.fromEntries(Object.entries(next).filter(([k]) => !empty.includes(k))) : next) as T;
 }
 /** A project, or a design, with its software in order. The very same object when it is. Releases and commits are never touched. */
 export function blocksInOrder<T extends Held & { committed?: Held }>(p: T): T {
