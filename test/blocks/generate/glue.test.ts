@@ -124,10 +124,8 @@ describe('the calling code', () => {
     const call = signature([['count', of('int32'), 'in']]);
     const provider = (n: number, name: string, port: string) => block(n, name, 'code', [in_(port, undefined, { call })], { parent: blockId(1), source: { form: 'class' } });
     expect(leftOut(program([block(1, 'exec', 'parent', []), provider(2, 'a', 'b_c'), provider(3, 'a_b', 'c')]), blockId(1))).toContain('Two entries of Parts would have the name a_b_c.');
-    const maker = block(2, 'maker', 'code', [out('Signals', of('int32'))], { parent: blockId(1) });
-    expect(leftOut(program([block(1, 'exec', 'parent', []), maker]), blockId(1))).toContain('A signal cannot have the name Signals.');
     const root = block(1, 'exec', 'parent', [in_('Parts', undefined, { call, calls: portId(2, 1) })]);
-    expect(leftOut(program([root, provider(2, 'a', 'beep')]), blockId(1))).toContain('A call from outside cannot have the name Parts.');
+    expect(leftOut(program([root, provider(2, 'a', 'beep')]), blockId(1))).toContain('A call port cannot have the name Parts here');
   });
 
   it('is not written for a call from outside with a parameter that would hide the parts', () => {

@@ -6,6 +6,7 @@ import { alike } from '../stored/names';
 import { blockIds, keepRemoved } from '../usedIds';
 import { renameInChart, renameInText, type Renamed } from './chart/rename';
 import { blockById, blockOfPort, blockPath, blocksOf, childrenOf, portById, portsInOrder } from './find';
+import { callNameRefusal, cppNameRefusal as generatorRefusal, takenRefusal } from './generatedNames';
 import { holdsItself, typeById } from './types';
 
 /**
@@ -95,10 +96,17 @@ function blockNameRefusal(p: Project, name: string, parent: string | undefined, 
   return twin && `There is a block ${twin.name} in the same place already. Names that differ only in upper and lower case count as one. Give it another name.`;
 }
 
-export function portNameRefusal(block: SoftwareBlock, name: string, call: boolean, self?: BlockPort): string | undefined {
+/** What the generator would refuse, whatever the other ports are called. */
+function generatedRefusal(block: SoftwareBlock, name: string, port: Pick<BlockPort, 'direction' | 'call'>): string | undefined {
   const advice = cppNameRefusal(name);
   if (advice) return advice;
-  if (call && (name === 'init' || name === 'step')) return `A call port cannot be named ${name}, as each block has a function of that name.`;
+  const why = generatorRefusal(name) ?? (port.call && callNameRefusal(name));
+  return why ? `${name} cannot be used as a name in C++ code: ${why}. Give the port another name.` : takenRefusal(block, name, port);
+}
+
+export function portNameRefusal(block: SoftwareBlock, name: string, port: Pick<BlockPort, 'direction' | 'call'>, self?: BlockPort): string | undefined {
+  const why = generatedRefusal(block, name, port);
+  if (why) return why;
   const twin = block.ports.find((x) => x !== self && x.name === name);
   if (!twin) return undefined;
   return twin.direction === 'out'
@@ -407,7 +415,7 @@ export function addPort(p: Project, blockId: string, { name, direction, type, ca
   const block = blockById(p, blockId);
   if (!block) return refuse(NO_BLOCK);
   if (call && type) return refuse('A call port has no data type. Its parameters have types.');
-  const why = portNameRefusal(block, name, !!call) ?? (type && typeRefusal(p, type));
+  const why = portNameRefusal(block, name, { direction, call }) ?? (type && typeRefusal(p, type));
   if (why) return refuse(why);
   const ids = blockIds(p, from);
   const id = ids(`${blockId}-P`);
@@ -437,7 +445,8 @@ export function setPort(p: Project, portId: string, change: PortChange, from: Nu
     if (hasLine(p, port)) return refuse(`Remove the lines of port ${port.name} before it becomes another kind of port.`);
     if (call && (port.type || port.initial !== undefined || port.optional || port.passesOn || port.icd)) return refuse(`Take away the data type, first value, "optional", "passes on" and ICD signal of port ${port.name} before it becomes a call port.`);
     if (call && usedInside(block, portId)) return refuse(`Block ${block.name} uses the value of port ${port.name} inside. Take that away before it becomes a call port.`);
-    if (call && (port.name === 'init' || port.name === 'step')) return refuse(`A call port cannot be named ${port.name}. Rename it first.`);
+    const why = generatedRefusal(block, port.name, { direction: port.direction, call: change.call });
+    if (why) return refuse(`Rename port ${port.name} first. ${why}`);
   }
   if ('call' in change) {
     const signed = change.call && signature(p, portId, change.call, blockIds(p, from), port.call?.parameters);
@@ -490,7 +499,7 @@ export function renamePort(p: Project, portId: string, name: string): Result {
   if (!port) return refuse(NO_PORT);
   if (port.name === name) return { project: p };
   const block = blockById(p, blockOfPort(portId)!)!;
-  const why = portNameRefusal(block, name, !!port.call, port);
+  const why = portNameRefusal(block, name, port, port);
   if (why) return refuse(why);
   return changed(p, block, renamedIn(withPort(block, port, { ...port, name }), [{ port: port.name, to: name }]), portId);
 }

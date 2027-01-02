@@ -65,6 +65,7 @@ const SCREEN = 'The name of the screen Analysis › End to end (issue 307), whic
 
 /** Single texts: the word, the file ('' for any), the whole or a part of the text, and why it stays. */
 const KEPT: [word: string, file: string, part: string | RegExp, why: string][] = [
+  ['input', 'src/core/blocks/generatedNames.ts', 'Inputs', CODE],
   ['input', 'src/core/blocks/generate/glue.ts', 'Inputs', CODE],
   ['input', 'src/core/blocks/generate/header.ts', 'Inputs', CODE],
   ['publisher', 'src/core/impact.ts', 'Publisher', ROLE],

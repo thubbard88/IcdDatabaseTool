@@ -291,7 +291,7 @@ function find(p: Project): BlockFault[] {
     for (const [name, same] of grouped(b.ports, (x) => x.name)) {
       if (same.length > 1) say('block-name', same.map((x) => x.id).sort().join('/'), `${b.name}.${name}`, `Block ${b.name} has ${same.length} ports with the name ${name}. Give each its own name.`, same[1].id, [b.id]);
       // The twin is said above.
-      const why = portNameRefusal({ ...b, ports: [] }, name, same.some((x) => !!x.call));
+      const why = same.map((x) => portNameRefusal({ ...b, ports: [] }, name, x)).find((x) => x !== undefined);
       if (why) say('block-name', same[0].id, `${b.name}.${name}`, `Port ${b.name}.${name}: ${why}`, same[0].id, [b.id]);
     }
     for (const x of b.ports) {
