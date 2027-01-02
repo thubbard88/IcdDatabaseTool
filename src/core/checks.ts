@@ -3,6 +3,7 @@ import { loadAssumption } from './busLoad';
 import { analog, analogChain } from './checks/analog';
 import { analyse, type Analysis } from './checks/analysis';
 import { blockRules } from './checks/blocks';
+import { blockRequirementRules } from './checks/blockRequirements';
 import { discreteLevels } from './checks/discretes';
 import { address, encoding, overlap, payload, priority, unassignedLayout } from './checks/encoding';
 import { history } from './checks/history';
@@ -32,6 +33,7 @@ export const RULES: readonly Rule[] = [
   load, loneDevice, pinReused, portsUnpinned,
   unmapped, namesUnassigned, instances, header, pathLost, sources, history,
   ...blockRules,
+  ...blockRequirementRules,
 ];
 
 /** Every kind of finding that a rule gives, Finding.rule: the names that `--fail-on rule:<name>` of the command line tool takes. */

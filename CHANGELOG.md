@@ -5,6 +5,7 @@
 - **Checks says what is wrong in the software blocks**: lines, types, names, rates, order and loops. A project without blocks shows nothing new (#432).
 - **A new screen, Blocks, lists the software blocks of a project** and the lines between them, and says all values of a block, port or line. It only reads (#439).
 - **A project can hold the blocks of its software,** with ports, lines, types, charts and logic. There is no screen for them yet. Earlier versions do not open a project that has them, and a governed project in a database does not take them yet (#428).
+- **Checks looks at the requirements of blocks:** a low-level requirement that two blocks own is an error, and a block without the requirements that it needs is a warning (#443).
 - **A new screen, Blocks, lists the software blocks of a project** and the lines between them, and says all values of a block, port or line. It only reads (#439).
 - **A new LRU cannot have the name of a bus, nor a new bus the name of an LRU.** Before, neither could be renamed after that, and a text on a connector did not say which of the two it meant.
 - **The keyboard goes where the next step is** after **Give a name.** on the release of a revision, and on the way back to what an LRU receives from a sender under **Show differences**.
