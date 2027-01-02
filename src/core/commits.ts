@@ -11,6 +11,7 @@ import type { Design, Project, Revision } from './model/types';
 import { applyChanges, conflictId, diff, inOrderOf, overlapping, Places, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
 import { mended, withoutDescription } from './instances/mend';
 import { inWords } from './changeWords';
+import { blocksWrongTogether, IN_COMMITTED, orderOfTheOther, type WrongTogether } from './blocks/merged';
 import { placesMerged } from './blocks/places';
 import { beside, leftBehind, releasedBeside, wrongTogether } from './instances/beside';
 import { called, mergeWhole } from './instances/removedTogether';
@@ -392,6 +393,15 @@ export interface ProjectMerge {
 /** Marks of who changed what are made on saving, so there is never one of our own to combine: the stored ones hold. */
 const withoutCommits = ({ history: _history, committed: _committed, lastChanged: _marks, integrationNewer: _newer, blockPlaces: _places, ...rest }: StoredProject) => ({ ...rest, ...listsOf(rest) });
 
+/**
+ * What a removed block was called last is only a note, by which its number is never given again. Where both removed one and called
+ * it differently, the stored note holds: nobody could answer that question.
+ */
+function goneAsStored<T extends Pick<StoredProject, 'removedIds'>>(local: T, disk: StoredProject): T {
+  const other = Object.entries(local.removedIds ?? {}).filter(([id, name]) => /^ICD-(BLK|BTY)-/.test(id) && (disk.removedIds?.[id] ?? name) !== name);
+  return other.length ? { ...local, removedIds: { ...local.removedIds, ...Object.fromEntries(other.map(([id]) => [id, disk.removedIds![id]])) } } : local;
+}
+
 /** The committed design before, between and after the given newest records, oldest first. Undefined when they do not lead there. */
 export function statesOf(p: StoredProject, newest: Revision[]): InstanceDesign[] | undefined {
   const out = [p.committed];
@@ -504,11 +514,15 @@ export function mergeNoted(before: Project, ours: Project, theirs: Project, choo
   const merged = opened(whole === designOfStored(codes.project) ? codes.project : { ...codes.project, ...whole });
   // One removed something, and the other made something new with it. Each is named, and Checks gives an error for it.
   const settled = conflicts.every((c) => choose[conflictId(c)]);
-  const loose = settled ? newlyDangling(whole, own, disk) : [];
-  // Nothing is new in a committed design that is the stored one.
-  const early = settled && both.committed !== kept(theirs).committed ? newlyDangling(both.committed, own, disk, whole, ...[ours, theirs].map((p) => kept(p).committed)) : [];
   const renumbered = made.own === kept(ours) ? own : designOfStored(made.own);
-  const wrong = wrongTogether(own, disk, whole, renumbered).filter((x) => !loose.length || !/which does not exist\.$/.test(x.text));
+  const blocks = settled ? blocksBeside(kept(before), made.own, kept(theirs), merged) : [];
+  // What a block names and that is gone is said there, with who did it.
+  const inBlocks = (x: Found) => blocks.some((n) => n.about?.some((id) => id === x.record[1] || id.startsWith(`${x.record[1]}-`)) && n.about.some((id) => x.id === id || x.id.startsWith(`${id}-`)));
+  const gone = settled ? newlyDangling(whole, own, disk) : [];
+  const loose = gone.filter((x) => !inBlocks(x));
+  // Nothing is new in a committed design that is the stored one.
+  const early = settled && both.committed !== kept(theirs).committed ? newlyDangling(both.committed, own, disk, whole, ...[ours, theirs].map((p) => kept(p).committed)).filter((x) => !inBlocks(x)) : [];
+  const wrong = wrongTogether(own, disk, whole, renumbered).filter((x) => !gone.length || !/which does not exist\.$/.test(x.text));
   const some = (xs: typeof wrong) => [...xs.slice(0, FIRST).map((x) => x.text), ...(xs.length > FIRST ? [`And ${xs.length - FIRST} more.`] : [])];
   const unfit = [...nowhereIn(loose), ...some(wrong)];
   // With another ID, what led nowhere in our version reads as something new. Of what the two did together, all counts, also what a save by itself does not ask about.
@@ -519,6 +533,7 @@ export function mergeNoted(before: Project, ours: Project, theirs: Project, choo
   const had = new Set(lost.length ? [renumbered, disk].flatMap((d) => { const alone: Note[] = []; withoutDescription(mended(d, alone), [], alone); return alone.map((n) => `${n.kind}/${n.record}`); }) : []);
   const told: MergeNote[] = [
     ...made.told, ...lost.map((n) => ({ kind: 'value lost' as const, text: n.text, caused: had.has(`${n.kind}/${n.record}`) ? [] : [say(n.text)] })), ...missed,
+    ...blocks.map(({ about: _, ...n }) => n),
     ...(unfit.length || caused.length ? [{ kind: 'unfit' as const, text: together, caused: caused.map(say), ...(unfit.length ? {} : { unsaid: true as const }) }] : []),
   ];
   const inCommitted = (x: string) => `In the committed design, ${x} Commit the pending changes to end that.`;
@@ -526,6 +541,32 @@ export function mergeNoted(before: Project, ours: Project, theirs: Project, choo
   told.push(...noted('unfit committed', open.map(inCommitted)).map((n, i) => ({ ...n, caused: i ? [] : by.map((x) => say(inCommitted(x))) })));
   if (!open.length && by.length) told.push({ kind: 'unfit committed', text: inCommitted(by.join(' ')), caused: by.map((x) => say(inCommitted(x))), unsaid: true });
   return { merged, conflicts, notes: [...notes, ...noted('new code', codes.notes), ...told.map((n) => ({ ...n, text: say(n.text) }))], own: made.own };
+}
+
+/** So many faults of the software blocks are asked about one by one. */
+const BLOCKS_ASKED = 12;
+/** What the two did to the software blocks together. Nothing where only one of them touched those, as the result is then what that person had. */
+function blocksBeside(base: StoredProject, own: StoredProject, disk: StoredProject, merged: Project): (MergeNote & { about?: string[] })[] {
+  const untouched = (a: InstanceDesign, b: InstanceDesign) => same(a.blocks, b.blocks) && same(a.blockTypes, b.blockTypes);
+  const out: (MergeNote & { about?: string[] })[] = [];
+  const take = (kind: 'blocks unfit' | 'blocks unfit committed', found: WrongTogether[], how: (text: string) => string = (x) => x, where = '') => {
+    out.push(...found.slice(0, BLOCKS_ASKED).map((x) => ({ kind, text: how(x.text), block: where + x.key, about: x.about })));
+    if (found.length > BLOCKS_ASKED) out.push({ kind, text: how(`And ${found.length - BLOCKS_ASKED} more in the software blocks, see Checks.`), block: where + found[BLOCKS_ASKED].key, about: found.slice(BLOCKS_ASKED).flatMap((x) => x.about) });
+  };
+  const beside = (...d: InstanceDesign[]) => !untouched(d[0], d[1]) && !untouched(d[0], d[2]);
+  let asked: WrongTogether[] = [];
+  if (beside(designOfStored(base), designOfStored(own), designOfStored(disk))) {
+    const [mine, theirs] = [own, disk].map(opened);
+    take('blocks unfit', (asked = blocksWrongTogether(mine, theirs, merged)));
+    out.push(...noted('block order', orderOfTheOther(mine, theirs, merged)));
+  }
+  // What is committed can be released, also while the pending changes put it right.
+  if (beside(base.committed, own.committed, disk.committed)) {
+    const [mine, theirs, both] = [own, disk, kept(merged)].map((p) => opened({ ...p, ...p.committed }));
+    const open = blocksWrongTogether(mine, theirs, both).filter((x) => !asked.some((y) => y.key === x.key));
+    take('blocks unfit committed', open, (text) => `In the committed design: ${text} Commit the pending changes to end that.`, IN_COMMITTED);
+  }
+  return out;
 }
 
 /**
@@ -567,7 +608,7 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
   const [working, committedNow] = [turn(parts.project, base), turn(parts.project.committed, base.committed)];
   const local = working === parts.project && committedNow === parts.project.committed ? parts.project : { ...working, committed: committedNow };
   const one = oneValues(base, local, disk);
-  const work = mergeWhole(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose, [...releasedBeside(base, local, disk), ...listsOfNames(base, disk), ...one.whole], [...sourceUnits(base, local, disk), ...one.units, ...policyUnit(base, local, disk)]);
+  const work = mergeWhole(withoutCommits(base), goneAsStored(withoutCommits(local), disk), withoutCommits(disk), choose, [...releasedBeside(base, local, disk), ...listsOfNames(base, disk), ...one.whole], [...sourceUnits(base, local, disk), ...one.units, ...policyUnit(base, local, disk)]);
   const places = placesMerged(base, local, disk, work.merged);
   const marks = { ...(disk.lastChanged ? { lastChanged: disk.lastChanged } : {}), ...(places.length ? { blockPlaces: places } : {}) };
   const own = parts.project;

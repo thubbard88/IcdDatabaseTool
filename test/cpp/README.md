@@ -1,6 +1,6 @@
 # C++ checks
 
-Do the C++ files compile without warnings, and do they do what is expected? The `block-…` cases compile the block headers that the workbench generates (#433); `block-calls` also compiles and runs the code that calls the blocks (#434). The `chart-…` case runs the traces through the C++ of the charts (#446), the `logic-…` cases run the code of logic blocks (#449). The `stand-in-…` cases are written by hand.
+Do the C++ files compile without warnings, and do they do what is expected? The `block-…` cases compile the block headers that the workbench generates (#433); `block-calls` and `block-handles` also compile and run the code that calls the blocks (#434, #451). The `chart-…` case runs the traces through the C++ of the charts (#446), the `logic-…` cases run the code of logic blocks (#449). The `stand-in-…` cases are written by hand.
 
 ## Run
 

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "icd_blocks/types.hpp"
+#include "icd_blocks/exec/filter/calls.hpp"
 
 namespace icd_blocks::exec::filter {
 

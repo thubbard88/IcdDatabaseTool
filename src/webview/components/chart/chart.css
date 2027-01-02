@@ -1,0 +1,41 @@
+/* A chart on the canvas. Form and words say everything, never colour alone. */
+.ct-state > .bk-frame { stroke-width: 1.5; }
+.ct-state.lit > .bk-frame { stroke: var(--text); stroke-width: 3; }
+.ct-lit { fill: none; stroke: var(--text); stroke-width: 2; stroke-dasharray: 2 3; pointer-events: none; }
+.ct-word { font-size: 11px; font-weight: 700; }
+.ct-row { font-size: 11px; fill: var(--text-2); }
+.ct-edge { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; cursor: crosshair; }
+.ct-stroke { fill: none; stroke: var(--text-2); stroke-width: 1.5; }
+.ct-line:hover .ct-stroke { stroke: var(--accent); }
+/* An inner transition: dashes, and a hollow square at its start. */
+.ct-inner .ct-stroke { stroke-dasharray: 9 3; }
+.ct-line > rect.ct-inner { fill: var(--ground); stroke: var(--text); stroke-width: 1.5; }
+/* A transition without a condition is taken at once: seen before the others. */
+.ct-always .bk-signal { font-weight: 700; }
+.ct-order { cursor: pointer; }
+.ct-order circle { fill: var(--panel); stroke: var(--text); }
+.ct-order text { font-size: 11px; font-weight: 700; }
+.ct-dot { pointer-events: none; }
+.ct-dot circle { fill: var(--text); }
+.ct-dot path { fill: none; stroke: var(--text); stroke-width: 1.5; }
+.cv-scroll svg.ct { font-size: 12px; }
+.cv-scroll svg.ct.far :is(.ct-row, .ct-word, .ct-order, .bk-name-at) { display: none; }
+.cv-scroll svg.ct.tiny .ct-state text { display: none; }
+.cv-scroll svg.ct.far :is(path, rect) { vector-effect: non-scaling-stroke; }
+
+.ct-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ct-form { display: flex; flex-direction: column; gap: 10px; }
+.ct-form label:not(.bk-check) { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.ct-actions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ct-action { display: grid; grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr) auto; gap: 4px 6px; align-items: center; }
+.ct-action > .bk-why, .ct-action > p { grid-column: 1 / -1; margin: 0; }
+.ct-complete { list-style: none; margin: 2px 0 0; padding: 2px; border: 1px solid var(--edge); border-radius: 4px; background: var(--panel); max-height: 160px; overflow: auto; font-size: 13px; }
+.ct-complete li { padding: 4px 8px; cursor: pointer; }
+.ct-complete li[aria-selected="true"] { background: var(--selected); font-weight: 600; text-decoration: underline; }
+.ct-note { margin: 0; font-size: 13px; }
+.ct-run td.lit { font-weight: 700; }
+.ct-form input:not([type="checkbox"]), .ct-form select { min-width: 0; max-width: 100%; }
+.ct-form .bk-field > input { width: 100%; box-sizing: border-box; }
+.ct-action input { width: 100%; box-sizing: border-box; }
+.ct-action select { width: 100%; }
+.ct-action .btn { padding-inline: 8px; }

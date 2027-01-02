@@ -1,7 +1,7 @@
 import type { BlockPort, BlockType, DataType, Project, SoftwareBlock } from '../model/types';
 import { once } from '../once';
 import { list } from '../routing';
-import { callRefusal, cppNameRefusal, ownNameRefusal, portNameRefusal, sourceRefusal, typeFault, typeRefusal, valueRefusal } from './edit';
+import { callRefusal, ownNameRefusal, parameterNameRefusal, portNameRefusal, sourceRefusal, typeFault, typeRefusal, valueRefusal } from './edit';
 import { blockById, blockOfPort, blocksOf, childrenOf, linesOf, portById, rootOf } from './find';
 import type { BaseType } from './logic/basics';
 import { unwritten, written } from './logic/values';
@@ -291,16 +291,16 @@ function find(p: Project): BlockFault[] {
     for (const [name, same] of grouped(b.ports, (x) => x.name)) {
       if (same.length > 1) say('block-name', same.map((x) => x.id).sort().join('/'), `${b.name}.${name}`, `Block ${b.name} has ${same.length} ports with the name ${name}. Give each its own name.`, same[1].id, [b.id]);
       // The twin is said above.
-      const why = portNameRefusal({ ...b, ports: [] }, name, same.some((x) => !!x.call));
+      const why = same.map((x) => portNameRefusal({ ...b, ports: [] }, name, x)).find((x) => x !== undefined);
       if (why) say('block-name', same[0].id, `${b.name}.${name}`, `Port ${b.name}.${name}: ${why}`, same[0].id, [b.id]);
     }
     for (const x of b.ports) {
       const names = grouped(x.call?.parameters ?? [], (a) => a.name);
       const wrong = names.flatMap(([name, same]) => {
-        const why = cppNameRefusal(name);
-        return [...(same.length > 1 ? [`Two parameters have the name ${name}.`] : []), ...(why ? [why] : [])];
+        const why = parameterNameRefusal(b, x, name);
+        return [...(same.length > 1 ? [`Two parameters have the name ${name}. Give one another name.`] : []), ...(why ? [why] : [])];
       });
-      if (wrong.length) say('block-name', `${x.id}/parameters`, dotted(b, x), `Call port ${dotted(b, x)}. ${wrong.join(' ')} Give the parameter another name.`, x.id, [b.id]);
+      if (wrong.length) say('block-name', `${x.id}/parameters`, dotted(b, x), `Call port ${dotted(b, x)}. ${wrong.join(' ')}`, x.id, [b.id]);
     }
   }
 

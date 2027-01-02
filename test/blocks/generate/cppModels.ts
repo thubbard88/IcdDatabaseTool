@@ -169,6 +169,63 @@ export function callingProgram(): Project {
   return program([root, filter, guidance, law, limit, modes, monitor]);
 }
 
+/**
+ * The program of the case block-handles (#451). An opaque type, whose header only the compiler reads, goes through three
+ * blocks and a parent. A class block inside the parent provides two calls: one to two blocks outside the parent at two
+ * rates, and one from outside the program. It calls a block that calls it back, and a function that hand code outside the
+ * program provides. Checks warns of the circle and of the two rates, and the program is written all the same.
+ */
+export function handlesProgram(): Project {
+  const types = [
+    opaque(1, 'Handle', 'queue::Handle', { header: 'queue/handle.hpp' }),
+    enumeration(2, 'Mode', 'uint8', [['Standby', '0'], ['Active', '1']]),
+  ];
+  const [handle, mode, int] = [() => of(typeId(1)), () => of(typeId(2)), () => of('int32')];
+  const read = signature([['scale', int(), 'in'], ['ticks', of('uint64'), 'out']], of('bool'));
+  const poke = signature([['value', int(), 'in']], int());
+  const ping = signature([['mode', mode(), 'in']]);
+  const beep = signature([['count', int(), 'in']]);
+  const root = block(1, 'exec', 'parent', [
+    in_('seed', int()),
+    out('total', int(), { from: portId(6, 4), rateChange: true }),
+    out('beep', undefined, { call: beep }),
+    in_('poke', undefined, { call: poke, calls: portId(4, 5) }),
+  ], { rateHz: 100 });
+  const source = block(2, 'source', 'code', [in_('seed', int(), { from: portId(1, 1) }), out('made', handle())], { parent: blockId(1), source: { form: 'function' } });
+  const relay = block(3, 'relay', 'code', [
+    in_('made', handle(), { from: portId(2, 2) }),
+    out('onward', undefined, { passesOn: portId(3, 1) }),
+    out('read', undefined, { call: read, calls: portId(4, 3) }),
+  ], { parent: blockId(1), source: { form: 'class' } });
+  const stage = block(4, 'stage', 'parent', [
+    in_('queue', handle(), { from: portId(3, 2) }),
+    out('queue_out', handle(), { from: portId(5, 2) }),
+    in_('read', undefined, { call: read, calls: portId(5, 3) }),
+    out('ping', undefined, { call: ping, calls: portId(7, 1) }),
+    in_('poke', undefined, { call: poke, calls: portId(5, 4) }),
+    out('beep', undefined, { call: beep, calls: portId(1, 3) }),
+  ], { parent: blockId(1) });
+  const keeper = block(5, 'keeper', 'code', [
+    in_('queue', handle(), { from: portId(4, 1) }),
+    out('queue_out', handle()),
+    in_('read', undefined, { call: read }),
+    in_('poke', undefined, { call: poke }),
+    out('ping', undefined, { call: ping, calls: portId(4, 4) }),
+    out('beep', undefined, { call: beep, calls: portId(4, 6) }),
+  ], { parent: blockId(4), source: { form: 'class' } });
+  const sink = block(6, 'sink', 'code', [
+    in_('queue', handle(), { from: portId(4, 2), rateChange: true }),
+    out('read', undefined, { call: read, calls: portId(4, 3) }),
+    in_('unused', handle(), { optional: true }),
+    out('total', int()),
+  ], { parent: blockId(1), rateHz: 50, source: { form: 'function' } });
+  const echo = block(7, 'echo', 'code', [
+    in_('ping', undefined, { call: ping }),
+    out('read', undefined, { call: read, calls: portId(4, 3) }),
+  ], { parent: blockId(1), source: { form: 'class' } });
+  return program([root, source, relay, stage, keeper, sink, echo], types);
+}
+
 /** The header of the existing types of `refusedProgram`. With a DRIFTED_ macro it no longer fits what is recorded. */
 const DRIFTING = `// Written by test/blocks/generate/cppModels.ts: a header of hand-written types that can drift from the record.
 #pragma once
@@ -204,6 +261,9 @@ export function filesOf(name: string): Record<string, string> | undefined {
   if (name === 'cases/block-forms') return built(formsProgram(), [...Object.values(BLOCK), blockId(1)]);
   // All that `blocks generate` would write, but for the list and BUILD.bazel: the case has a BUILD.bazel of its own.
   if (name === 'cases/block-calls') return Object.fromEntries(blockFiles(callingProgram(), { source: SOURCE, bazel: false }).files.map((f) => [f.path, f.text]));
+  if (name === 'cases/block-handles') return filesFor(handlesProgram(), [blockId(1)], [1, 2, 3, 4, 5, 6, 7].map(blockId), true);
+  // Hand code against the calls of a signature that has changed.
+  if (name.startsWith('mustNotCompile/block-signature-')) return { ...filesFor(handlesProgram(), [blockId(1)], [1, 2, 3, 4, 5, 6, 7].map(blockId), true), 'queue/handle.hpp': '#pragma once\nnamespace queue {\nclass Handle {};\n}  // namespace queue\n' };
   if (name.startsWith('mustNotCompile/block-')) return { ...built(refusedProgram(), [2, 3, 4].map(blockId)), 'types/nav.hpp': DRIFTING };
   return undefined;
 }

@@ -23,6 +23,7 @@ export const edge: Definition<{ kind: 'edge'; edge: 'rising' | 'falling' | 'both
     },
   },
   need: FIRST_NEED,
+  begins: { edge: 'rising' },
   controls: { edge: { label: 'Which change', choices: EDGES } },
   help: {
     text: 'True at the step at which the value changes: from false to true, from true to false, or both.',

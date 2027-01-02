@@ -178,7 +178,7 @@ describe('ports', () => {
     expect(why(renamePort(p, PORT.navState, 'baro_alt'))).toMatch(/one variable/);
     expect(why(addPort(p, BLOCK.filter, { name: 'pitch', direction: 'out' }))).toMatch(/a port pitch already/);
     expect(why(addPort(p, BLOCK.filter, { name: 'new', direction: 'out' }))).toMatch(/reserved word/);
-    expect(why(addPort(p, BLOCK.filter, { name: 'step', direction: 'in', call: { parameters: [] } }))).toMatch(/cannot be named step/);
+    expect(why(addPort(p, BLOCK.filter, { name: 'step', direction: 'in', call: { parameters: [] } }))).toMatch(/cannot have the name step here/);
     for (const type of [{ base: 'float128' }, { base: 'bool', length: 0 }, { base: TYPE.mode, unit: 'm' }]) expect(why(addPort(p, BLOCK.filter, { name: 'x', direction: 'in', type }))).not.toBe('not refused');
     expect(why(addPort(p, BLOCK.filter, { name: 'x', direction: 'in', type: { base: 'bool' }, call: { parameters: [] } }))).toMatch(/no data type/);
   });

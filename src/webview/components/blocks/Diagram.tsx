@@ -15,10 +15,10 @@ import './diagram.css';
 
 /** The drawing of one parent on the canvas. */
 
-const HINT = 'Arrow keys go from block to block. Enter opens a parent, Space selects. Shift with an arrow key moves the view; plus, minus and 0 zoom.';
-const EDIT_HINT = ' M moves a block, Shift with Space selects several, the menu key or Shift with F10 opens the menu, J joins a line and Delete removes.';
+const HINT = 'Arrow keys go from block to block. Enter opens a parent, a chart or a logic block, Space selects. Shift with an arrow key moves the view; plus, minus and 0 zoom.';
+const EDIT_HINT = ' M moves a block, Shift with Space selects several, the menu key or Shift with F10 opens the menu, J joins a line and Delete removes. Ctrl or Command with C, V and D copies, pastes and duplicates.';
 
-export function BlockDiagram({ drawing, item, marked, editor, label, findings, lineFindings, types, numbers, parents, onSelect, onOpen, onShow, onFinding }: {
+export function BlockDiagram({ drawing, item, marked, editor, label, findings, lineFindings, types, numbers, opened, onSelect, onOpen, onShow, onFinding }: {
   drawing: Drawing;
   /** What is selected: the ID of a block, a port or a line. */
   item?: string;
@@ -35,8 +35,8 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
   numbers: boolean;
   onShow: (choice: { types?: boolean; numbers?: boolean }) => void;
   onFinding: (id: string) => void;
-  /** The blocks that open. */
-  parents: ReadonlySet<string>;
+  /** The blocks that can be opened. */
+  opened: ReadonlySet<string>;
   onSelect: (id: string | undefined, more: boolean) => void;
   onOpen: (id: string) => void;
 }) {
@@ -79,7 +79,7 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
   return (
     <Canvas
       {...editor} around={around} bounds={bounds} label={label} hint={editor.movedWith || editor.onJoin ? HINT + EDIT_HINT : HINT} keys={keys} chosen={chosen}
-      className={numbers ? 'bk-drawing' : 'bk-drawing nonumbers'} opens={(id) => parents.has(id)} onOpen={onOpen}
+      className={numbers ? 'bk-drawing' : 'bk-drawing nonumbers'} opens={(id) => opened.has(id)} onOpen={onOpen}
       onSelect={onSelect}
       note={unnamed > 0 ? `${unnamed === 1 ? 'One signal name has' : `${unnamed} signal names have`} no free place. Select the line to read it, or press List.` : undefined}
       bar={<>

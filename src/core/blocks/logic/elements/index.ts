@@ -35,7 +35,5 @@ type OptionsOf<D> = D extends Definition<infer O> ? O : never;
 /** The kind of each element with its options. */
 export type ElementOptions = OptionsOf<(typeof ELEMENTS)[number]>;
 
-const BY_KIND = new Map<string, Definition<ElementOptions>>(ELEMENTS.map((e) => [e.kind, e as Definition<ElementOptions>]));
-
 /** Nothing for a kind that is not on the list, which data written by hand can have. */
-export const definitionOf = (e: { kind: string }): Definition<ElementOptions> | undefined => BY_KIND.get(e.kind);
+export const definitionOf = (e: { kind: string }): Definition<ElementOptions> | undefined => (ELEMENTS as readonly Definition<ElementOptions>[]).find((d) => d.kind === e.kind);

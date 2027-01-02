@@ -191,6 +191,7 @@ In a CI job, fail when somebody changed the design and did not generate the code
 ```
 
 With `--json`: `check`, `out`, `differences` (each with `path`, `state` and `byHand`), `leftOut` (each with `block`, `name` and `reason`), and without `--check` also `written`, `removed` and `kept`, which are paths below `--out`. With `--fail-on`: `left-out`, which is the default.
+**A project with software blocks** gets one part more, **How the program runs**: what the last commit does to the order of the blocks, their rates and start steps, delays, rate changes, first values and the order of transitions. It is compared with the last baseline and not with the last commit, as nothing is pending after a Git merge. Without a baseline it says so. It changes no result. With `--json` it is `program`: `base` (the label of the baseline, or null), `compared` (false where there is no baseline, or it did not keep its content) and `changes`, each with `parent`, `what` (`order`, `rate`, `delay`, `rate change`, `initial value` or `transition order`), `text` and `blocks`.
 
 ### Write files
 

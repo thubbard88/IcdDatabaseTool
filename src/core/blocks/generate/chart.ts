@@ -14,7 +14,8 @@ import { stepTimeOf } from '../order';
 import { stepsOf, stepsPast } from '../steps';
 import { headerOf } from './header';
 import { CHART_TEMPLATE } from './templates/chart';
-import { banner, commentLine, cppNameRefusal } from './types';
+import { cppNameRefusal } from '../generatedNames';
+import { banner, commentLine } from './types';
 
 /**
  * The C++ of a chart block (#446): its header and one .cpp file. It does, step for step, what chart/step.ts does, and the
