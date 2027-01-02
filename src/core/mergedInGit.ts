@@ -162,6 +162,11 @@ export interface Held {
   unfit: Open[];
 }
 
+/** The notes of what was removed, without those of records that are there. A save leaves them out. */
+function removedOf(p: StoredProject): StoredProject['removedIds'] {
+  const there = new Set(Object.values(designOfStored(p)).flatMap((v) => (Array.isArray(v) ? (v as { id?: string }[]).flatMap((x) => x.id ?? []) : [])));
+  return Object.fromEntries(Object.entries(p.removedIds ?? {}).filter(([id]) => !there.has(id)));
+}
 /** Parts that are no matter of the design, or of which nothing is lost: who changed what, a message being written, where a block is drawn. */
 const LEFT_OUT: ReadonlySet<string> = new Set(['lastChanged', 'commitDraft', 'blockPlaces', 'integrationNewer', 'history', COMMITTED]);
 
@@ -193,7 +198,7 @@ export function heldAgainst(base: Project, ours: Project, theirs: Project, done:
   const shown = new Set<string>(Object.keys(designOfStored(expected)).concat(Object.keys(designOfStored(now))));
   for (const k of new Set([...Object.keys(expected), ...Object.keys(now)])) {
     if (LEFT_OUT.has(k) || shown.has(k)) continue;
-    const list = (p: StoredProject) => (p as unknown as Record<string, unknown>)[k] ?? ((INTEGRATION_KEYS as readonly string[]).includes(k) ? [] : undefined);
+    const list = (p: StoredProject) => (k === 'removedIds' ? removedOf(p) : (p as unknown as Record<string, unknown>)[k]) ?? ((INTEGRATION_KEYS as readonly string[]).includes(k) ? [] : undefined);
     for (const c of diff(list(expected), list(now), [k])) if (!asked(c.path)) differs.push({ key: c.path.join('/'), text: `${say(c.path.join(' › '))}: the rules give ${say(oneLine(c.before)) || 'nothing'}, and the merge has ${say(oneLine(c.after)) || 'nothing'}.` });
   }
   const have = new Map(now.history.map((r) => [identityOf(r), r]));

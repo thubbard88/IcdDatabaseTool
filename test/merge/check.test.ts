@@ -175,6 +175,18 @@ describe('a merge of data with commits', () => {
     for (const [n, t] of sealed) expect(c.files()[n]).toBe(t);
   });
 
+  it('finds nothing wrong where a removed record was brought back by the answer', async () => {
+    const c = await clone(base);
+    const gone: Edit = (p) => ({ ...p, removedIds: { ...p.removedIds, [BLOCK.monitor]: 'monitor' }, blocks: p.blocks!.filter((b) => b.id !== BLOCK.monitor) });
+    await c.branches(gone, block(BLOCK.monitor, (b) => { b.description = 'Ben says so.'; }));
+    let r = await merge(c.icd, '--choose', '1=mine');
+    if (r.unfit.length) r = await merge(c.icd, '--choose', '1=mine', ...r.unfit.flatMap((u: { key: string }) => ['--accept', u.key]));
+    expect(r, JSON.stringify(r)).toMatchObject({ code: 0 });
+    expect((await load(c.icd)).blocks!.some((b) => b.id === BLOCK.monitor)).toBe(true);
+    c.git('add', '-A'); c.git('commit', '-qm', 'merged');
+    expect(await merge(c.icd, '--check')).toMatchObject({ differs: [], neither: [] });
+  });
+
   it('says by whom and when each record was changed, as the two versions have it', async () => {
     const c = await clone(fresh());
     await c.branches(text(1, 'description', 'Ann'), text(1, 'name', 'By Ben'));
