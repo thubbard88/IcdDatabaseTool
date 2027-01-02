@@ -6,8 +6,8 @@ export type { ElementOptions } from './elements';
 
 /**
  * What a logic diagram is made of (#448). docs/design/software-blocks-logic.md gives the meaning of every element.
- * These types are held in memory only. They are plain, so that the stored records of #428 can be turned into them. An element
- * has the stored fields as they are, but for an enumeration, which stands in place of its ID.
+ * logicOf in record.ts makes it from the record. An element has the stored fields as they are, but for an enumeration, which
+ * stands in place of its ID.
  */
 
 /** A port of the block itself. */

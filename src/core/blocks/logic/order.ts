@@ -1,3 +1,4 @@
+import { Lowest } from '../order';
 import { definitionOf } from './elements';
 import type { LogicElement, Source } from './types';
 
@@ -16,21 +17,25 @@ export interface Order {
 /**
  * The order that the data flow gives: an element comes after all that it reads. Of those that are ready, the one with the
  * lowest ID goes first. The place in a list changes nothing. An element that gives what it held reads nothing of this step.
- * To be joined with the order of blocks (#431).
  */
 export function dataOrder(list: readonly LogicElement[], feeds: Feeds): Order {
   const all = byId(list);
   const at = new Map(all.map((e, i) => [e.id, i]));
   const reads = all.map((e) => (definitionOf(e)?.memory?.delayed ? [] : (feeds.get(e.id) ?? [])
     .flatMap((s) => (s && 'element' in s && at.has(s.element) ? [at.get(s.element)!] : []))));
+  /** Who reads each element, and how many lines of each one come from an element that is not placed yet. */
+  const readers: number[][] = all.map(() => []);
+  reads.forEach((list, i) => { for (const r of list) readers[r].push(i); });
+  const waits = reads.map((list) => list.length);
+  const ready = new Lowest();
+  waits.forEach((n, i) => { if (!n) ready.push(i); });
   const done = new Set<number>();
-  const elements: LogicElement[] = [];
-  for (;;) {
-    const next = all.findIndex((_, i) => !done.has(i) && reads[i].every((r) => done.has(r)));
-    if (next < 0) break;
+  while (ready.size) {
+    const next = ready.pop();
     done.add(next);
-    elements.push(all[next]);
+    for (const i of readers[next]) if (!--waits[i]) ready.push(i);
   }
+  const elements = [...done].map((i) => all[i]);
   const left = all.findIndex((_, i) => !done.has(i));
   if (left < 0) return { elements, loop: [] };
   // Everything that is left reads something that is left. Going back along that ends in a loop.

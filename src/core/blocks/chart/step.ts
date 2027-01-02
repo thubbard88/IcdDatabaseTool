@@ -1,14 +1,13 @@
 import { once } from '../../once';
 import type { Scalar, ValueType } from '../logic/basics';
-import { holds, rounded } from '../logic/values';
+import { compared, holds, rounded, type Held } from '../logic/values';
 import { MAX_STEPS, stepsOf, stepsPast } from '../steps';
-import { compare } from './compare';
 import { durationsIn, parts, readValue, type Condition, type Duration } from './condition';
 import { chartFaults } from './faults';
 import { parseCondition } from './parse';
 import { isInner, staysIn, stateTree, type StateTree } from './tree';
 import type { Chart, ChartAction } from './types';
-import { firstValue, kindOf, typeName, valueIn, type Held } from './values';
+import { firstValue, kindOf, typeName, valueIn } from './values';
 
 /**
  * The reference interpreter of a chart: what the generated code (#446) has to do, step for step. The rules R1 to R31 are in
@@ -152,7 +151,7 @@ export function stepChart(chart: Chart, before: ChartMemory, inputs: Readonly<Po
       case 'not': return !go(c.of);
       case 'and': return go(c.left) && go(c.right);
       case 'or': return go(c.left) || go(c.right);
-      case 'compare': return compare(c.op, valueOf(sides.get(c.left)!), valueOf(sides.get(c.right)!));
+      case 'compare': return compared(c.op, valueOf(sides.get(c.left)!), valueOf(sides.get(c.right)!));
       case 'duration': {
         // The steps after the first true one. Times are above 0 (R22), so while the condition is false no time is reached.
         const passed = Math.max(0, holds!(c) - 1);

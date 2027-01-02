@@ -5,15 +5,19 @@ import { isBaseType, isEnumeration, isNumberType, sameType, typeName, written } 
 
 /** The rules on types, units and lengths that the elements and the ports of the block share. Each gives a sentence, or nothing. */
 
-export const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1;
+/** As long as an array can be, and as many ports as a gate can have. More could only be a mistake in the data, and would take for ever. */
+export const MOST = 65_535;
+export const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= MOST;
 const sizeOf = (s: DataType) => (s.length === undefined ? 'one value' : `a vector of ${s.length}`);
 
 /** Checks on what an element or a port states itself. They give what goes after its name. */
 export function typeWrong(type: DataType | undefined): string | undefined {
   if (!type) return 'has no type.';
   const { base, length } = type;
-  if (!isBaseType(base)) return `has the type ${String((base as Partial<Enumeration> | undefined)?.name ?? base)}, which a logic block does not know.`;
-  return length === undefined || isCount(length) ? undefined : 'needs a length that is a whole number, 1 or more.';
+  // logicOf hands on the name of a type that is not for a logic block. One that is gone has none.
+  const name = typeof base === 'string' ? base : (base as Partial<Enumeration> | undefined)?.name;
+  if (!isBaseType(base)) return name ? `has the type ${name}, which a logic block does not know.` : 'has a type that is gone.';
+  return length === undefined || isCount(length) ? undefined : `needs a length that is a whole number from 1 to ${MOST}.`;
 }
 /** A value that is written, for its type. */
 export const cannotHold = (base: BaseType): string => (isEnumeration(base) ? `has a value that ${base.name} does not have.` : `has a value that ${base} cannot hold.`);
