@@ -1,0 +1,144 @@
+// @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { readRequirements, type Rules } from '../src/core/requirementsList/list';
+
+const RULES: Rules = { level: { by: 'id', high: ['HL-'], low: ['LL-'] }, retired: ['Deleted'] };
+const fixture = (file: string) => ({ file, text: readFileSync(`test/fixtures/requirements/${file}`, 'utf8') });
+const read = (file: string, rules: Rules = RULES) => readRequirements([fixture(file)], rules);
+const of = (file: string, text: string, rules: Rules = RULES) => readRequirements([{ file, text }], rules);
+const ids = (r: ReturnType<typeof read>) => r.requirements.map((x) => x.id);
+const lines = (r: ReturnType<typeof read>) => r.problems.map((x) => x.line);
+
+describe('StrictDoc', () => {
+  it('reads the fields, several parents, and passes over unknown fields and texts', () => {
+    const r = read('high.sdoc');
+    expect(r.problems).toEqual([]);
+    expect(r.retired).toBe(1);
+    expect(r.requirements).toEqual([
+      { id: 'HL-1', title: 'Lamp comes on', level: 'high', parents: [], status: 'Active', file: 'high.sdoc' },
+      { id: 'HL-2', title: 'Lamp goes off', level: 'high', parents: [], status: '', file: 'high.sdoc' },
+      { id: 'LL-1', title: 'Timer starts', level: 'low', parents: ['HL-1', 'HL-2'], status: '', file: 'high.sdoc' },
+    ]);
+  });
+
+  it('reports every part of a damaged file', () => {
+    const r = read('damaged.sdoc');
+    expect(ids(r)).toEqual(['D-2', 'D-5']);
+    expect(r.problems.map((x) => [x.line, x.text])).toEqual([
+      [4, 'This block starts with a damaged line. The block is not read.'],
+      [7, 'This requirement has no UID. It is not read.'],
+      [12, 'This line is not understood.'],
+      [14, 'A Parent relation has no VALUE.'],
+      [15, 'The relation type "Cousin" is not known. The relation is not read.'],
+      [18, 'This line is not in a block. It is not read, and neither are the lines up to the next block.'],
+      [20, 'D-4 is in a [LOW_ONE] block, not in a [REQUIREMENT] block. It is not read.'],
+    ]);
+  });
+
+  it('reads the blocks after a text that is never closed', () => {
+    const r = read('unclosed.sdoc');
+    expect(ids(r)).toEqual(['U-1', 'U-2', 'U-3', 'U-4']);
+    expect(lines(r)).toEqual([3, 14]);
+  });
+
+  it('says when a requirement line is inside a text', () => {
+    const r = of('a.sdoc', '[REQUIREMENT]\nUID: A\nSTATEMENT: >>>\ntext\n\n[REQUIREMENT]\nUID: B\n<<<\n');
+    expect(ids(r)).toEqual(['A']);
+    expect(lines(r)).toEqual([6]);
+  });
+
+  it('reads a byte order mark and CRLF', () => {
+    const r = read('crlf.sdoc');
+    expect(r.problems).toEqual([]);
+    expect(r.requirements).toMatchObject([{ id: 'W-1', title: 'Windows', parents: ['HL-1'] }]);
+  });
+
+  it('turns a child relation into a parent of the child', () => {
+    const r = of('a.sdoc', '[REQUIREMENT]\nUID: P\nRELATIONS:\n- TYPE: Child\n  VALUE: C\n- TYPE: Child\n  VALUE: GONE\n\n[REQUIREMENT]\nUID: C\n');
+    expect(r.requirements[1].parents).toEqual(['P']);
+    expect(r.problems).toMatchObject([{ text: 'P names the child GONE, which is in no file that was read.' }]);
+  });
+
+  it('reads composite requirements and says that an included file is not followed', () => {
+    const r = of('a.sdoc', '[[REQUIREMENT]]\nUID: A\n\n[REQUIREMENT]\nUID: B\n\n[[/REQUIREMENT]]\n\n[DOCUMENT_FROM_FILE]\nFILE: more.sdoc\n');
+    expect(ids(r)).toEqual(['A', 'B']);
+    expect(lines(r)).toEqual([9]);
+  });
+});
+
+describe('CSV', () => {
+  it('reads a byte order mark, semicolons, quotes and a quoted line break', () => {
+    const r = read('semicolons.csv');
+    expect(r.problems).toEqual([]);
+    expect(r.retired).toBe(1);
+    expect(r.requirements).toEqual([
+      { id: 'C-1', title: 'Say "ready"; then wait', level: 'high', parents: [], status: '', file: 'semicolons.csv' },
+      { id: 'C-2', title: 'Two lines', level: 'low', parents: ['C-1', 'HL-1'], status: '', file: 'semicolons.csv' },
+    ]);
+  });
+
+  it('reports what it cannot read', () => {
+    const r = read('bad.csv');
+    expect(ids(r)).toEqual(['K-1', 'K-2', 'K-3']);
+    // The column "owner", the open quotation mark, the level "middle" and the row without an ID.
+    expect(lines(r)).toEqual([1, 5, 3, 4]);
+  });
+
+  it('warns where a quotation mark inside a cell joins rows', () => {
+    const r = read('quotes.csv');
+    expect(ids(r)).toEqual(['K-1', 'K-4']);
+    expect(r.problems).toMatchObject([{ line: 2, text: expect.stringContaining('A quotation mark is inside a cell.') }]);
+  });
+
+  it('reports the columns and cells that it leaves out', () => {
+    expect(lines(of('a.csv', 'ID,title\nA,t,extra\n'))).toEqual([2]);
+    expect(of('a.csv', 'name,title\nA,t\n')).toMatchObject({ requirements: [], problems: [{ line: 1 }] });
+  });
+
+  it('takes the level of the column, and the rule when the cell is empty', () => {
+    const r = of('a.csv', 'ID,level\nHL-1,low\nHL-2,\nX-1,\n');
+    expect(r.requirements.map((x) => x.level)).toEqual(['low', 'high', undefined]);
+  });
+});
+
+describe('the list', () => {
+  it('reads empty files without a finding', () => {
+    for (const file of ['empty.sdoc', 'empty.csv']) expect(read(file)).toEqual({ requirements: [], retired: 0, problems: [] });
+  });
+
+  it('keeps both of the same ID and reports it, also when one is retired', () => {
+    const r = readRequirements([{ file: 'a.csv', text: 'ID\nA\nB\n' }, { file: 'b.csv', text: 'ID,status\nA,\nB,Deleted\n' }], RULES);
+    expect(ids(r)).toEqual(['A', 'B', 'A']);
+    expect(r.problems).toEqual([
+      { file: 'b.csv', line: 2, text: 'The ID A is also in a.csv, line 2.' },
+      { file: 'b.csv', line: 3, text: 'The ID B is also in a.csv, line 3.' },
+    ]);
+  });
+
+  it('takes the level from the file or folder, the longest entry first', () => {
+    const level: Rules['level'] = { by: 'file', high: ['req/'], low: ['req/low'] };
+    const at = (file: string) => of(file, 'ID\nA\n', { level, retired: [] }).requirements[0].level;
+    expect([at('req/a.csv'), at('req/low/a.csv'), at('req/lower.csv'), at('other.csv')]).toEqual(['high', 'low', 'high', undefined]);
+  });
+
+  it('says that a file of another kind is not read', () => {
+    expect(of('a.docx', 'text').problems).toHaveLength(1);
+  });
+
+  it('never throws on bad text', () => {
+    const bad = ['[', '[]', ']]\n>>>\n<<<', 'X: >>>', '[REQUIREMENT]\nUID: >>>', 'ID\n"', '\u0000\uFFFD;;;', '[REQUIREMENT]\nRELATIONS:\n  VALUE: x'];
+    for (const text of bad) for (const file of ['a.sdoc', 'a.csv']) expect(() => of(file, text)).not.toThrow();
+  });
+
+  it('reads 2,000 requirements in under 300 ms', () => {
+    const sdoc = Array.from({ length: 2000 }, (_, i) => `[REQUIREMENT]\nUID: LL-${i}\nTITLE: Made up ${i}\nSTATEMENT: >>>\nOne.\nTwo.\n<<<\nRELATIONS:\n- TYPE: Parent\n  VALUE: HL-1\n`).join('\n');
+    const csv = `ID,title,level,parent\n${Array.from({ length: 2000 }, (_, i) => `C-${i},"Made up, ${i}",low,HL-1`).join('\n')}`;
+    for (const [file, text] of [['a.sdoc', sdoc], ['a.csv', csv]]) {
+      const start = performance.now();
+      const r = of(file, text);
+      expect(performance.now() - start).toBeLessThan(300);
+      expect(r.requirements).toHaveLength(2000);
+    }
+  });
+});

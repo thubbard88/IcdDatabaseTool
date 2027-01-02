@@ -1,0 +1,18 @@
+[REQUIREMENT]
+UID: U-1
+STATEMENT: >>>
+This text has no end.
+
+[REQUIREMENT]
+UID: U-2
+STATEMENT: >>>
+This one has.
+<<<
+
+[REQUIREMENT]
+UID: U-3
+STATEMENT: >>>
+No end, and nothing closes after it.
+
+[REQUIREMENT]
+UID: U-4
