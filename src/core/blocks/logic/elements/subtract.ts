@@ -11,7 +11,7 @@ export const subtract = operation({
   cases: [
     {
       says: 'Values of float64, also too large ones and a NaN', options: {}, in: ['float64', 'float64'], out: 'float64',
-      rows: ['1.5 2 | -0.5', '-4 1 | -5', '0.1 0.2 | -0.1', '1.7e308 1.7e308 | 0', '1 2 | -1', 'nan 1 | nan', '1 nan | nan'],
+      rows: ['1.5 2 | -0.5', '-4 1 | -5', '0.1 0.2 | -0.1', '1.7e308 1.7e308 | 0', '1 2 | -1', 'nan 1 | nan', '1 nan | nan', 'inf 1 | inf', 'inf inf | nan', '-inf inf | -inf'],
     },
     {
       says: 'Each result is rounded to float32', options: {}, in: ['float32', 'float32'], out: 'float32',

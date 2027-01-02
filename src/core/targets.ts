@@ -191,7 +191,8 @@ export function addressOf(p: Project, where: ScreenId, item: string): Pick<Place
   }
   if (where === 'blocks') {
     const found = blockItem(p, item);
-    return found ? { target: { ...(found.in === undefined ? {} : { block: found.in }), item } } : {};
+    // After a Git merge the block around it can be gone. Then there is nothing to open around it.
+    return found ? { target: { ...(found.in === undefined || !blockById(p, found.in) ? {} : { block: found.in }), item } } : {};
   }
   if (where === 'signals') return signalById(p, item) ? { param: item } : {};
   if (where === 'messages') {

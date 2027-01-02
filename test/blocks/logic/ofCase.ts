@@ -1,4 +1,4 @@
-import { caseType, type ElementCase } from '../../../src/core/blocks/logic/cases';
+import { caseType, type ElementCase, MODE } from '../../../src/core/blocks/logic/cases';
 import { type Definition, FIRST_NEED, GROUPS } from '../../../src/core/blocks/logic/definition';
 import type { ElementOptions } from '../../../src/core/blocks/logic/elements';
 import { startLogic, stepElements } from '../../../src/core/blocks/logic/evaluate';
@@ -41,6 +41,27 @@ export function wrongIn(d: AnyDefinition, c: AnyCase): string[] {
   });
 }
 
+/** Types of one class are taken or refused together, but for the limits of each, which the comparison with the C++ tries. */
+const CLASSES = ['boolean', 'int8', MODE.name];
+const classOf = (type: string) => { const { base } = caseType(type); return isEnumeration(base) ? MODE.name : base === 'boolean' ? 'boolean' : 'int8'; };
+const mixes = (ports: number): string[][] => (ports ? mixes(ports - 1).flatMap((m) => CLASSES.map((c) => [...m, c])) : [[]]);
+
+/** What the type rule takes and should refuse, or what no case shows. */
+function takes(d: AnyDefinition, cases: readonly AnyCase[]): string[] {
+  const found = new Set<string>();
+  const refused = (c: AnyCase, types: readonly string[]) => typeof d.gives(types.map((t, i) => ({ ...caseType(t), name: `port ${i + 1}` })), optionsOf(d, c), d.name) === 'string';
+  for (const c of cases.filter((x) => x.in.length > 0 && x.in.length <= 3)) {
+    const plain = c.in.map((t) => t.replace(/\[.*/, ''));
+    // Rule 4: vectors that meet have the same length.
+    if (!refused(c, c.in)) c.in.forEach((_, i) => { if (c.in.length > 1 && !refused(c, plain.map((t, n) => `${t}[${n === i ? 2 : 3}]`))) found.add('a rule against vectors of different lengths'); });
+    for (const types of mixes(c.in.length)) {
+      const shown = cases.some((x) => x.in.length === types.length && x.in.every((t, i) => classOf(t) === types[i]));
+      if (!shown && !refused(c, types)) found.add(`a case for (${types.join(', ')}), or a rule against it`);
+    }
+  }
+  return [...found];
+}
+
 const textOf = (v: unknown) => (Array.isArray(v) ? String(v[0]) : String(v));
 
 /** What a definition lacks, in sentences. */
@@ -74,7 +95,7 @@ export function lacks(d: AnyDefinition): string[] {
   // With memory it has fields in C++, without it an expression. A delayed one reads its ports at the end.
   need('fields' in d.cpp === (d.memory !== undefined), 'C++ that remembers, just when the element does');
   need('after' in d.cpp === (d.memory?.delayed !== undefined), 'C++ for the end of the step, just when the element is delayed');
-  return found;
+  return [...found, ...takes(d, cases)];
 }
 
 /** The kinds that a file names: as a text, or as the key of an object. Comments may name them. */

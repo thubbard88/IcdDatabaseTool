@@ -1,6 +1,6 @@
 import { nameAdvice } from '../codeNames';
 import { BASIC_TYPES } from '../model/types';
-import type { BlockEnumValue, BlockKind, BlockPlaces, BlockPort, BlockSource, BlockType, BlockTypeMember, CallParameter, CallSignature, Chart, ChartAction, ChartTransition, DataType, LogicElement, Project, SoftwareBlock } from '../model/types';
+import type { BlockEnumValue, BlockKind, BlockPlaces, BlockPort, BlockSource, BlockType, BlockTypeMember, CallParameter, CallSignature, Chart, ChartAction, ChartTransition, DataType, Design, LogicElement, Project, SoftwareBlock } from '../model/types';
 import { NUMBERS, type Numbers } from '../newNumbers';
 import { alike } from '../stored/names';
 import { blockIds, keepRemoved } from '../usedIds';
@@ -27,6 +27,9 @@ export type Result = { project: Project; id?: string; gone?: Gone[] } | { refuse
 type New<T extends { id: string }> = Omit<T, 'id'> & { id?: string };
 export type NewType = Omit<BlockType, 'id' | 'members' | 'values'> & { members?: New<BlockTypeMember>[]; values?: New<BlockEnumValue>[] };
 export type ChangedType = NewType & { id: string };
+
+/** What a function takes that only reads. So the checks can ask about a copy with other types. */
+type Readable = Pick<Design, 'blocks' | 'blockTypes'>;
 
 const refuse = (refused: string): Result => ({ refused });
 const NO_BLOCK = 'That block is not there any more.';
@@ -76,9 +79,13 @@ const setOnPort = (p: Project, port: BlockPort, next: BlockPort, id = port.id): 
 /** Names that generated code uses itself, so no block can have them (section 6). */
 const OURS = new Set(['std', 'icd_blocks', 'types', 'calls', 'Block', 'In', 'Out', 'Inputs', 'Outputs', 'Parts', 'Signals', 'Last', 'Counters', 'Children']);
 
+/** Why C++ does not take this name. Beside what is refused for the headers of the buses, whose names stay as they are: what belongs to the compiler. */
+export const cppNameRefusal = (name: string): string | undefined =>
+  nameAdvice(name) ?? (/^_[_A-Z]/.test(name) ? `${name} begins like the names of the compiler. Begin with a letter.` : undefined);
+
 /** Why no block can have this name, whatever the other blocks are called. */
 export function ownNameRefusal(name: string): string | undefined {
-  return nameAdvice(name) ?? (OURS.has(name) ? `${name} is used by the generated code. Give the block another name.` : undefined);
+  return cppNameRefusal(name) ?? (OURS.has(name) ? `${name} is used by the generated code. Give the block another name.` : undefined);
 }
 
 function blockNameRefusal(p: Project, name: string, parent: string | undefined, self?: SoftwareBlock): string | undefined {
@@ -89,7 +96,7 @@ function blockNameRefusal(p: Project, name: string, parent: string | undefined, 
 }
 
 export function portNameRefusal(block: SoftwareBlock, name: string, call: boolean, self?: BlockPort): string | undefined {
-  const advice = nameAdvice(name);
+  const advice = cppNameRefusal(name);
   if (advice) return advice;
   if (call && (name === 'init' || name === 'step')) return `A call port cannot be named ${name}, as each block has a function of that name.`;
   const twin = block.ports.find((x) => x !== self && x.name === name);
@@ -101,7 +108,7 @@ export function portNameRefusal(block: SoftwareBlock, name: string, call: boolea
 
 const basic = (base: string): boolean => (BASIC_TYPES as readonly string[]).includes(base);
 
-export function typeRefusal(p: Project, type: DataType): string | undefined {
+export function typeRefusal(p: Readable, type: DataType): string | undefined {
   const own = basic(type.base) ? undefined : typeById(p, type.base);
   if (!basic(type.base) && !own) return 'That data type is not there. Choose another one.';
   if (type.length !== undefined && !(Number.isInteger(type.length) && type.length >= 1 && type.length <= 65535)) return 'The length of an array is a whole number from 1 to 65535.';
@@ -110,7 +117,7 @@ export function typeRefusal(p: Project, type: DataType): string | undefined {
 }
 
 /** true, false, a decimal number, or the ID of a value of an enumeration. */
-function initialRefusal(p: Project, text: string): string | undefined {
+function initialRefusal(p: Readable, text: string): string | undefined {
   if (/^(true|false|-?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?)$/.test(text)) return undefined;
   if (p.blockTypes?.some((t) => t.values?.some((v) => v.id === text))) return undefined;
   return 'A first value is true, false, a number, or a value of an enumeration.';
@@ -353,16 +360,23 @@ export function setOrder(p: Project, blockId: string, order: number | undefined)
   return changed(p, block, patch(block, { order }));
 }
 
+/** Why this cannot be the source of a code block. */
+export function sourceRefusal({ form, path, symbol, target }: BlockSource): string | undefined {
+  if (path && (/^([/~]|[A-Za-z]:)/.test(path) || /[\\\n\r]/.test(path) || path.split('/').includes('..'))) return 'A source path starts at the source root and uses "/". It has no ".." and no "\\".';
+  if (symbol && form === 'function') return 'A function block has no name of its own: the block header fixes it. Take the name away.';
+  if (symbol && !/^[A-Za-z_]\w*(::[A-Za-z_]\w*)*$/.test(symbol)) return 'A class name is written in full, such as nav::Filter.';
+  if (target && /\s/.test(target)) return 'A Bazel label has no spaces, such as //src/nav:nav_filter.';
+  return undefined;
+}
+
 export function setSource(p: Project, blockId: string, source: BlockSource | undefined): Result {
   const block = blockById(p, blockId);
   if (!block) return refuse(NO_BLOCK);
   if (!source) return changed(p, block, patch(block, { source: undefined }));
   if (block.kind !== 'code') return refuse(`Only a code block has a source. Block ${block.name} is a ${block.kind} block.`);
   const { form, path, symbol, target } = source;
-  if (path && (/^([/~]|[A-Za-z]:)/.test(path) || /[\\\n\r]/.test(path) || path.split('/').includes('..'))) return refuse('A source path starts at the source root and uses "/". It has no ".." and no "\\".');
-  if (symbol && form === 'function') return refuse('A function block has no name of its own: the block header fixes it. Take the name away.');
-  if (symbol && !/^[A-Za-z_]\w*(::[A-Za-z_]\w*)*$/.test(symbol)) return refuse('A class name is written in full, such as nav::Filter.');
-  if (target && /\s/.test(target)) return refuse('A Bazel label has no spaces, such as //src/nav:nav_filter.');
+  const why = sourceRefusal(source);
+  if (why) return refuse(why);
   return changed(p, block, patch(block, { source: { form, ...(path && { path }), ...(symbol && { symbol }), ...(target && { target }) } }));
 }
 
@@ -372,7 +386,7 @@ export function setSource(p: Project, blockId: string, source: BlockSource | und
 function signature(p: Project, portId: string, call: CallSignature, ids: (prefix: string) => string, before: CallParameter[] = []): CallSignature | string {
   const names = new Set<string>();
   for (const a of call.parameters) {
-    const why = nameAdvice(a.name) ?? typeRefusal(p, a.type);
+    const why = cppNameRefusal(a.name) ?? typeRefusal(p, a.type);
     if (why) return why;
     if (names.has(a.name)) return `Two parameters have the name ${a.name}. Give one another name.`;
     names.add(a.name);
@@ -657,7 +671,7 @@ function expressionRefusal(text: string): string | undefined {
 function entryNamesRefusal(entries: { name: string; place: number }[], what: string): string | undefined {
   const names = new Set<string>();
   for (const x of entries) {
-    const advice = nameAdvice(x.name);
+    const advice = cppNameRefusal(x.name);
     if (advice) return advice;
     if (names.has(x.name)) return `Two ${what}s have the name ${x.name}. Give one another name.`;
     names.add(x.name);
@@ -667,8 +681,8 @@ function entryNamesRefusal(entries: { name: string; place: number }[], what: str
 }
 
 /** Why this cannot be a type, or undefined. `self` is its ID, where it is there already. */
-export function typeFault(p: Project, t: NewType, self: string | undefined): string | undefined {
-  const advice = nameAdvice(t.name);
+export function typeFault(p: Readable, t: NewType, self: string | undefined): string | undefined {
+  const advice = cppNameRefusal(t.name);
   if (advice) return advice;
   if (t.name === 'std' || t.name === 'icd_blocks') return `${t.name} is used by the generated code. Give the type another name.`;
   const twin = p.blockTypes?.find((x) => x.id !== self && x.name.toLowerCase() === t.name.toLowerCase());

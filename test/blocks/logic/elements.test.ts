@@ -3,10 +3,10 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withElements } from '../../../scripts/logicPage';
-import { type Definition, GROUPS } from '../../../src/core/blocks/logic/definition';
+import { type Definition, type Fed, GROUPS } from '../../../src/core/blocks/logic/definition';
 import { definitionOf, ELEMENTS, type ElementOptions } from '../../../src/core/blocks/logic/elements';
 import { isInteger } from '../../../src/core/blocks/logic/values';
-import { cases } from './cppCases';
+import { cases, variants } from './cppCases';
 import { type AnyDefinition, kindsIn, lacks, wrongIn } from './ofCase';
 
 /** Goes through the one list of elements. It fails when a definition lacks a part, when a case is wrong, and when the page is stale. */
@@ -75,6 +75,9 @@ describe('what these tests find in a definition', () => {
     ['AND', { cases: ofKind('AND').cases.filter((c) => !c.in[0].includes('[')) }, 'a case with one port and a vector'],
     ['on-delay', { cases: ofKind('on-delay').cases.map((c) => ({ ...c, dt: undefined })) }, 'the time of a step in each case'],
     ['add', { face: () => '' }, 'a text on the element for the case "Values of float64, also too large ones and a NaN"'],
+    ['add', { gives: (fed: readonly Fed[]) => ({ base: fed[0].base }) }, 'a rule against vectors of different lengths'],
+    ['add', { gives: (fed: readonly Fed[]) => ({ base: fed[0].base }) }, 'a case for (boolean, int8), or a rule against it'],
+    ['select', { cases: ofKind('select').cases.filter((c) => !c.in.includes('Mode')) }, 'a case for (boolean, Mode, Mode), or a rule against it'],
     ['edge', { cpp: ofKind('add').cpp }, 'C++ that remembers, just when the element does'],
   ] as const)('%s %#', (kind, change, what) => { expect(broken(kind, change)).toContain(what); });
   it('a wrong result, and a wrong type', () => {
@@ -104,6 +107,14 @@ describe('the cases for the comparison with the C++', () => {
     const both = of('compare').filter((c) => isInteger(c.types[0]) && c.title.includes('all ports the same'));
     expect(new Set(both.map((c) => c.types[0])).size).toBe(8);
     for (const c of both) expect(c.code('x')).toMatch(/v2 = v1;[^]*v1 \S+ v2/);
+  });
+  it('a written number is found by its option, also one that no element has yet', () => {
+    const d = ofKind('add'), tried = (options: object) => new Set([...variants(d, { kind: 'add', ...options } as ElementOptions, [{ base: 'int8' }, { base: 'int8' }])].map(([o]) => JSON.stringify(o)));
+    expect(tried({ high: '5' })).toContain('{"kind":"add","high":"-128"}');
+    expect(tried({ high: '5' })).toContain('{"kind":"add","high":"127"}');
+    // A choice from a closed list is no number.
+    expect(variants(ofKind('latch'), { kind: 'latch', wins: 'set' }, [{ base: 'boolean' }, { base: 'boolean' }]).next().value).toBeDefined();
+    expect([...variants(ofKind('latch'), { kind: 'latch', wins: 'set' }, [{ base: 'boolean' }, { base: 'boolean' }])]).toHaveLength(1);
   });
   it('each written number is tried at the limits of every type', () => {
     const written = (kind: string, option: string) => new Set(of(kind).filter((c) => !c.byHand && c.title.includes(`"${option}":`)).map((c) => String(c.types[0] ?? c.gives)));
