@@ -1,0 +1,19 @@
+# 2 s at 0.3 s is 6.67 steps, so 7. Three true steps at the start are forgotten, because a is false again.
+# a is true again from step 6, where 0 has passed. >= is true 7 steps later, at step 13.
+dt 0.3
+in a:boolean
+out done:boolean
+0 | 0
+1 | 0
+1 | 0
+1 | 0
+0 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 1
+1 | 1

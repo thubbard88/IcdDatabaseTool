@@ -1,0 +1,13 @@
+# a is true from step 3. 2 s at 0.5 s is exactly 4 steps: > is true one step later than >=, 5 steps after step 3, at step 8.
+dt 0.5
+in a:boolean
+out done:boolean
+0 | 0
+0 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 1
+1 | 1

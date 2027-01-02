@@ -1,0 +1,26 @@
+# The chart is inner.chart.json. A holds B and C. Inner transition A to C: go. A to D: leave. C to B: back. D to A: !leave.
+# A to C and A to D both have the order 1: they are of two sorts.
+# seen: during of A. inside: during of B and C. at: entry of C. gone: exit of C. Worked out by hand from the rules.
+dt 1
+in n:int32 go:boolean leave:boolean back:boolean
+out mode:int32 seen:int32 inside:int32 at:int32 gone:int32
+# Step 1 goes in: A, B. Step 2: the during actions of A and B.
+1 0 0 0 | 1 0 0 0 0
+2 0 0 0 | 1 2 2 0 0
+# Step 3: go. The during action of A runs, then C is entered. Those of B and C do not run.
+3 1 0 0 | 2 3 2 3 0
+4 0 0 0 | 2 4 4 3 0
+# Step 5: go again. C is active already: it is left and entered again.
+5 1 0 0 | 2 5 4 5 5
+# Step 6: go and back. The inner transition of A is taken, so the one of C is not looked at.
+6 1 0 1 | 2 6 4 6 6
+# Step 7: only back. C to B.
+7 0 0 1 | 1 7 4 6 7
+# Step 8: go and leave. The transition that leaves A is first, and the during action of A does not run.
+8 1 1 0 | 3 7 4 6 7
+9 1 1 0 | 3 7 4 6 7
+# Step 10: back into A. Its inner transition waits for the next step.
+10 1 0 0 | 1 7 4 6 7
+11 1 0 0 | 2 11 4 11 7
+# Step 12: leave and back. A is left from C.
+12 0 1 1 | 3 11 4 11 12

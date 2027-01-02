@@ -1,0 +1,144 @@
+{
+  "ports": [
+    {
+      "name": "run",
+      "direction": "in",
+      "type": "boolean"
+    },
+    {
+      "name": "bad",
+      "direction": "in",
+      "type": "boolean"
+    },
+    {
+      "name": "level",
+      "direction": "in",
+      "type": "float32"
+    },
+    {
+      "name": "mode",
+      "direction": "out",
+      "type": "int32"
+    },
+    {
+      "name": "lamp",
+      "direction": "out",
+      "type": "boolean"
+    }
+  ],
+  "start": "ICD-BLK-000001-S000001",
+  "states": [
+    {
+      "id": "ICD-BLK-000001-S000001",
+      "name": "Off",
+      "entry": [
+        {
+          "id": "ICD-BLK-000001-S000001-A000001",
+          "port": "mode",
+          "value": "0"
+        },
+        {
+          "id": "ICD-BLK-000001-S000001-A000002",
+          "port": "lamp",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "id": "ICD-BLK-000001-S000002",
+      "name": "On",
+      "start": "ICD-BLK-000001-S000003",
+      "entry": [
+        {
+          "id": "ICD-BLK-000001-S000002-A000001",
+          "port": "lamp",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "id": "ICD-BLK-000001-S000003",
+      "name": "Low",
+      "outer": "ICD-BLK-000001-S000002",
+      "entry": [
+        {
+          "id": "ICD-BLK-000001-S000003-A000001",
+          "port": "mode",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "id": "ICD-BLK-000001-S000004",
+      "name": "High",
+      "outer": "ICD-BLK-000001-S000002",
+      "entry": [
+        {
+          "id": "ICD-BLK-000001-S000004-A000001",
+          "port": "mode",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "id": "ICD-BLK-000001-S000005",
+      "name": "Fault",
+      "entry": [
+        {
+          "id": "ICD-BLK-000001-S000005-A000001",
+          "port": "mode",
+          "value": "3"
+        },
+        {
+          "id": "ICD-BLK-000001-S000005-A000002",
+          "port": "lamp",
+          "value": "false"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "ICD-BLK-000001-T000001",
+      "from": "ICD-BLK-000001-S000001",
+      "to": "ICD-BLK-000001-S000002",
+      "condition": "run",
+      "order": 1
+    },
+    {
+      "id": "ICD-BLK-000001-T000002",
+      "from": "ICD-BLK-000001-S000002",
+      "to": "ICD-BLK-000001-S000005",
+      "condition": "duration(bad, sec) >= 0.1",
+      "order": 1
+    },
+    {
+      "id": "ICD-BLK-000001-T000003",
+      "from": "ICD-BLK-000001-S000002",
+      "to": "ICD-BLK-000001-S000001",
+      "condition": "!run",
+      "order": 2
+    },
+    {
+      "id": "ICD-BLK-000001-T000004",
+      "from": "ICD-BLK-000001-S000003",
+      "to": "ICD-BLK-000001-S000004",
+      "condition": "level > 5.5",
+      "order": 1
+    },
+    {
+      "id": "ICD-BLK-000001-T000005",
+      "from": "ICD-BLK-000001-S000004",
+      "to": "ICD-BLK-000001-S000003",
+      "condition": "level <= 5.5 && after(0.25, sec)",
+      "order": 1
+    },
+    {
+      "id": "ICD-BLK-000001-T000006",
+      "from": "ICD-BLK-000001-S000005",
+      "to": "ICD-BLK-000001-S000001",
+      "condition": "after(0.25, sec) && !run",
+      "order": 1
+    }
+  ]
+}
