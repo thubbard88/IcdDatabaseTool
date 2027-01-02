@@ -53,6 +53,8 @@ Issue #357. A project of 10,000 signals has 81,112 files. On a Mac, opening one 
 | The committed copy with the same text as the working file | Compared as bytes. Both are one object | Nobody changes what was read. An edit makes new objects |
 | Look at every file and folder again, after the last one was read | Threads: `again` | Every file stood still from its reading to this look, so there was a moment at which all of them were as read. Otherwise all is read a second time, as in a small project |
 
+A folder is read without its lock. So the files are looked at twice, and the journal is looked for before, between and after. What is the same both times, with no journal in between, is how the folder was at that moment.
+
 A file or folder that changed less than two seconds before it was read is always read twice, as a clock of a file system can stand still. A folder is only asked for its time where that is known to tell of every file that comes or goes, which is on APFS. Elsewhere it is listed again.
 
 **Not done: a copy of the texts outside the project**, by the time and number of each file. It would save the reading when a folder is opened again, but not the first time, and on a network folder such a time can be from before the last change.

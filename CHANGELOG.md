@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Opening a folder no longer shows half of a save that somebody else is making.** It could, in rare cases, when that save began and ended while the folder was being read. What was stored was whole (#388).
 - **A new LRU cannot have the name of a bus, nor a new bus the name of an LRU.** Before, neither could be renamed after that, and a text on a connector did not say which of the two it meant.
 - **The keyboard goes where the next step is** after **Give a name.** on the release of a revision, and on the way back to what an LRU receives from a sender under **Show differences**.
 - **"Not proven" is said as what it means:** the delay, or the error, is an estimate.

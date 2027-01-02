@@ -832,6 +832,10 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
         warning = await this.finish();
       }
       const { files, strays, again: ask } = await this.read(goOn, { got: ahead?.got });
+      // Asked between the two looks at the files, and not only after them: a save can stand still with half of its files
+      // written during both, and end before the last question. What is the same before and after this moment, in which no
+      // save is under way, is how the files were in it.
+      if ((await this.text(JOURNAL)) !== undefined) { goOn(); continue; }
       if (files && ask) {
         // All that is still to be asked of the disk, while the project is put together.
         const asked = ask();
