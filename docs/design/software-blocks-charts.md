@@ -2,7 +2,7 @@
 
 Design for issue #445. This page says exactly what a chart does, as a numbered list of rules. The interpreter in `src/core/blocks/chart/step.ts` is the reference: the generated code (#446) has to do the same, step for step. Each rule has a test with its number in `test/blocks/chart/rules.test.ts`.
 
-Charts are stored, and Checks says their faults. They are not drawn (#447) and not generated (#446) yet. Where `software-blocks.md` (#427) says something else, that page wins, and this one is changed.
+Charts are stored, drawn and changed on the screen Blocks (#447), and Checks says their faults. They are not generated (#446) yet. Where `software-blocks.md` (#427) says something else, that page wins, and this one is changed.
 
 ## 1. Words
 
@@ -231,6 +231,19 @@ Checks gives them as findings of the rule `chart` (`src/core/checks/charts.ts`),
 ## 9. Left out
 
 Parallel states, history junctions, connective junctions, events, graphical functions, actions on transitions, arithmetic in conditions, lists and structs as ports of a chart, `before`, `every`, `at`, `count`, `temporalCount`, `elapsed` and `tick`.
+
+## The picture (#447)
+
+| In the chart | On the screen |
+|---|---|
+| A state | A box with round corners: its name, its actions, and its substates inside |
+| A default transition | A dot with an arrow |
+| A transition | An arrow with `[condition]`. Nothing when it is always true |
+| Its order | A number in a circle at its start, where its state has more than one of its sort |
+| An inner transition | Dashes, a hollow square at its start on the inner side of the edge, and the word `inner` |
+| A transition to an outer state | An arrow that ends on the inner side of that edge. The inspector says that the state is not left (R14) |
+
+The place of a state counts from the left upper corner of the room inside the state around it, so a state takes its substates with it when it moves. Moving a state never puts it into another one: that is chosen in the inspector. A state without a place is put in rows, in the order in which the transitions lead on from the default transition. A state that would lie on another one is drawn below it.
 
 ## 10. Still open
 

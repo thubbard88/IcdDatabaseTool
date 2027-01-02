@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **The chart of a chart block is drawn and changed on the screen Blocks**: states in states, default transitions, transitions with a condition and an order, and entry, during and exit actions. Conditions are checked while you type, and **Try it** runs the chart step by step. Inner transitions look different from those that leave a state (#447).
 - **A new screen, Blocks, shows the software blocks of a project** and the lines between them, as a diagram with zoom and pan or as a list, and says all values of a block, port or line. A line has the form of what it carries, its signal name, and small boxes for a delay, hold and sample; data types can be switched on. Blocks, ports and lines are added, changed, joined, moved and removed there, by mouse or keyboard, each as one step of Undo (#439, #440, #441).
 - **Checks says what is wrong in the software blocks**: lines, types, names, rates, order and loops. A project without blocks shows nothing new (#432).
 - **A project can hold the blocks of its software,** with ports, lines, types, charts and logic. Earlier versions do not open a project that has them, and a governed project in a database does not take them yet (#428).
