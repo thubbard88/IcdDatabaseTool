@@ -1,7 +1,8 @@
 import { blockById, blockPath } from '../core/blocks/find';
-import { blockFiles, compareFiles, isOfAnother, MANIFEST, pathsOf, readManifest, type Manifest } from '../core/blocks/generate/files';
+import { blockFiles, MANIFEST } from '../core/blocks/generate/files';
+import { folderRefusal } from '../core/blocks/sources';
 import { plural } from '../core/routing';
-import { GeneratedFolder } from './output';
+import { compareFolder, FolderRefusal, GeneratedFolder, lastRun, settingPlace, workingSource, writeFolder } from '../storage/generatedFiles';
 import { findBaseline, versionOf, type Opened } from './project';
 import { EXIT, Refusal, section, type Classes, type Result } from './result';
 
@@ -9,31 +10,42 @@ import { EXIT, Refusal, section, type Classes, type Result } from './result';
 
 export const BLOCKS_CLASSES: Classes = { 'left-out': 'failing' };
 
-export interface BlocksChoice { out: string; baseline?: string; check: boolean; intoExisting: boolean; bazel: boolean }
+export interface BlocksChoice { /** Absent: the folder of generated files that the project names. */ out?: string; baseline?: string; check: boolean; intoExisting: boolean; bazel: boolean }
+
+/** Where the project says that the generated files are. Refused where that leads out of what a setting may name. */
+async function storedFolder(o: Opened): Promise<string> {
+  const setting = o.project.blockSettings?.generatedFolder;
+  if (!setting) throw new Refusal(EXIT.usage, 'Name the folder for the generated files with --out, or set the folder of generated files in the project.');
+  const refused = folderRefusal('generatedFolder', setting);
+  const place = refused ? { why: refused } : await settingPlace(o.folder, setting);
+  if ('why' in place) throw new Refusal(EXIT.usage, `${place.why} It is the folder of generated files that the project names. Another one can be named with --out.`);
+  return place.at;
+}
 
 export async function blocksGenerate(o: Opened, choice: BlocksChoice, workbench: string): Promise<Result> {
+  try {
+    return await generate(o, { ...choice, out: choice.out ?? await storedFolder(o) }, workbench);
+  } catch (e) {
+    if (e instanceof FolderRefusal) throw new Refusal(EXIT[e.kind], e.message);
+    throw e;
+  }
+}
+
+async function generate(o: Opened, choice: BlocksChoice & { out: string }, workbench: string): Promise<Result> {
   const { p } = versionOf(o, choice.baseline);
   const baseline = choice.baseline === undefined ? undefined : findBaseline(o, choice.baseline);
   // No time, no person and no path: the same baseline gives the same bytes.
-  const source = baseline ? `baseline ${baseline.label}, revision ${baseline.revision}, checksum ${baseline.checksum}` : `working copy on baseline ${p.baseline || 'none'}`;
+  const source = baseline ? `baseline ${baseline.label}, revision ${baseline.revision}, checksum ${baseline.checksum}` : workingSource(p);
   // Whether BUILD.bazel is wanted is a setting of the project, which a baseline does not hold.
   const made = blockFiles({ ...p, blockSettings: o.project.blockSettings }, { source, bazel: choice.bazel });
 
   const folder = new GeneratedFolder(choice.out, [o.folder]);
-  await folder.check([MANIFEST]);
-  const list = (await folder.read([MANIFEST])).get(MANIFEST);
-  let last: Manifest | undefined;
-  if (list !== undefined) {
-    const read = readManifest(list);
-    if ('why' in read) throw new Refusal(EXIT.invalid, `${MANIFEST} in ${choice.out} cannot be used. ${read.why}`);
-    last = read;
-  }
-  if (isOfAnother(made, last)) throw new Refusal(EXIT.usage, `${choice.out} holds the generated files of another project. Give each project a folder of its own.`);
+  const last = await lastRun(folder, made, choice.out);
   if (!last && !choice.check && !choice.intoExisting && made.files.length && await folder.holdsFiles()) {
     throw new Refusal(EXIT.usage, `${choice.out} holds files and no ${MANIFEST}. Name an empty folder, or add --into-existing.`);
   }
-  await folder.check(pathsOf(made, last));
-  const { differences, write, remove, foreign, manifest } = compareFiles(made, await folder.read(pathsOf(made, last)), last, { workbench, source });
+  const compared = await compareFolder(folder, made, last, { workbench, source });
+  const { differences, write, remove, foreign } = compared;
 
   const leftOut = made.leftOut.map((x) => ({ block: x.block, name: blockById(p, x.block) ? blockPath(p, x.block).join('/') : x.block, reason: x.reason }));
   const hand = (x: { byHand: boolean }) => (x.byHand ? ', changed by hand' : '');
@@ -43,13 +55,7 @@ export async function blocksGenerate(o: Opened, choice: BlocksChoice, workbench:
 
   if (!choice.check && !empty) {
     if (foreign.length) throw new Refusal(EXIT.usage, `Nothing was written. ${choice.out} has files that ICD Workbench did not make, where it would write: ${foreign.join(', ')}. Move them away.`);
-    const listed = new Set(last?.files.map((f) => f.path));
-    // A run that is stopped in the middle must know its new files as its own: they go into the list before they are written.
-    const news = write.filter((f) => made.files.includes(f) && !listed.has(f.path));
-    const first = news.length ? { path: MANIFEST, text: `${JSON.stringify({ ...JSON.parse(manifest.text), files: [...(last?.files ?? []), ...JSON.parse(manifest.text).files.filter((f: { path: string }) => !listed.has(f.path))] }, null, 2)}\n` } : undefined;
-    const listChanged = differences.some((d) => d.path === MANIFEST);
-    const all = [...write, ...(listChanged ? [manifest] : [])];
-    if (all.length || remove.length) await folder.apply(all, remove, first);
+    await writeFolder(folder, made, last, compared);
   }
 
   const kept = differences.filter((d) => d.state === 'no longer generated' && !remove.includes(d.path));

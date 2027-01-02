@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli/run';
@@ -261,20 +261,49 @@ describe('blocks generate', () => {
     expect(files(outside)).toEqual([]);
   });
 
-  it('writes nothing inside the data folder, nor where a file is in the way', async () => {
-    const project = folderOf(model());
-    const inside = await generate(project, join(project, 'gen'));
-    expect(inside.code).toBe(EXIT.usage);
-    expect(inside.said.error).toContain('inside the data folder');
-    expect(existsSync(join(project, 'gen'))).toBe(false);
+  it('writes nothing where the records of the design are, nor in the folder of Git, nor where a file is in the way', async () => {
+    const repo = scratch();
+    const project = join(repo, 'icd');
+    cpSync(folderOf(model()), project, { recursive: true });
+    const before = held(project);
+    for (const [to, why] of [
+      [project, 'the project folder itself'], [repo, 'holds the project folder'], [join(project, 'blocks'), 'data folder'], [join(project, 'History', 'gen'), 'data folder'],
+      [join(project, 'committed'), 'data folder'], [join(repo, '.git', 'gen'), 'folder of Git'],
+    ] as const) {
+      const refused = await generate(project, to, '--into-existing');
+      expect(refused.code, to).toBe(EXIT.usage);
+      expect(refused.said.error, to).toContain(why);
+    }
+    expect(held(project)).toEqual(before);
+    expect(existsSync(join(repo, '.git'))).toBe(false);
+    // Another folder inside the project folder is allowed, and the project reads as before.
+    expect((await generate(project, join(project, 'gen'))).code).toBe(EXIT.ok);
+    expect((await run(['check', project, '--json'])).stdout).not.toContain('gen/');
     const file = join(put(scratch(), { out: 'x' }), 'out');
     expect((await generate(project, file)).said.error).toContain('is a file');
     const to = put(scratch(), { icd_blocks: 'x' });
     expect((await generate(project, to, '--into-existing')).said.error).toContain('is a file, where a folder is to be written');
   });
 
-  it('is refused without --out', async () => {
-    expect((await run(['blocks', 'generate', folderOf(model())])).code).toBe(EXIT.usage);
+  it('takes the folder that the project names without --out, inside the Git repository only', async () => {
+    const withSetting = (generatedFolder: string) => {
+      const repo = scratch();
+      mkdirSync(join(repo, '.git'));
+      cpSync(folderOf({ ...model(), blockSettings: { generatedFolder } }), join(repo, 'icd'), { recursive: true });
+      return repo;
+    };
+    const bare = await run(['blocks', 'generate', folderOf(model())]);
+    expect(bare.code).toBe(EXIT.usage);
+    const repo = withSetting('../gen');
+    expect((await run(['blocks', 'generate', join(repo, 'icd')])).code).toBe(EXIT.ok);
+    expect(files(join(repo, 'gen'))).toEqual(FILES);
+    expect((await run(['blocks', 'generate', join(repo, 'icd'), '--check'])).code).toBe(EXIT.ok);
+    const out = await run(['blocks', 'generate', join(withSetting('../../out'), 'icd'), '--json']);
+    expect(out.code).toBe(EXIT.usage);
+    expect(JSON.parse(out.stdout).error).toContain('outside the Git repository');
+    const plain = folderOf({ ...model(), blockSettings: { generatedFolder: '../gen' } });
+    expect(JSON.parse((await run(['blocks', 'generate', plain, '--json'])).stdout).error).toContain('in no Git repository');
+    expect(existsSync(join(plain, '..', 'gen', 'generated.json'))).toBe(false);
   });
 
   it('refuses a list that it cannot use, such as one that names a file outside the folder', async () => {
