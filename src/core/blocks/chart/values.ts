@@ -15,8 +15,8 @@ export function kindOf({ type, enumeration }: ChartPort): 'boolean' | 'number' |
   return type === 'boolean' ? 'boolean' : 'number';
 }
 
-/** The type as a person knows it: of an enumeration its name, and not the type below it. */
-export const typeName = (p: ChartPort) => p.enumeration?.name ?? p.type;
+/** The type as a person knows it: of an enumeration its name, and not the type below it. An array of one is not one. */
+export const typeName = (p: ChartPort) => (kindOf(p) === 'enumeration' ? p.enumeration!.name : p.type);
 
 export const sameType = (a: ChartPort, b: ChartPort) => a.type === b.type && a.enumeration?.id === b.enumeration?.id;
 

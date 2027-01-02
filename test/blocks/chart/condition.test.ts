@@ -152,6 +152,19 @@ describe('the types in a condition', () => {
     ['duration(after(1, sec), sec) > 2', 'Line 1, column 10: after cannot stand inside duration.'],
   ])('%s', (text, why) => { expect(problems(text)).toEqual([why].flat()); });
 
+  it('two enumerations of one name are two types', () => {
+    const [a, b] = ports('m:Mode k:Mode');
+    expect(parseCondition('m == k', [a, { ...b, enumeration: { ...b.enumeration!, id: 'E9' } }])).toEqual({ problems: ['Line 1, column 3: "m" is Mode and "k" is Mode. Both sides need the same type.'] });
+  });
+
+  it('an array of an enumeration, or one on a type that is not a whole number, is refused by its real type', () => {
+    for (const type of ['uint8[3]', 'float64', 'boolean']) {
+      const port = { ...ports('m:Mode')[0], type };
+      expect(conditionProblems({ kind: 'name', name: 'm', at: { line: 1, column: 1 } }, [port])).toEqual([`Line 1, column 1: "m" has the type ${type}. A condition reads only a boolean, a number or an enumeration.`]);
+      expect(valueProblems({ kind: 'enum', type: 'Mode', name: 'Active', at: { line: 1, column: 1 } }, { ...port, direction: 'out' }, [])).toEqual([`"m" has the type ${type}. A chart sets only a boolean, a number or an enumeration.`]);
+    }
+  });
+
   it('the value of an action has the type and the unit of the out port', () => {
     const say = (value: string, out: string) => { const r = readValue(value); return 'problem' in r ? [r.problem.text] : valueProblems(r.value, ports(`>${out}`)[0], block); };
     for (const [value, out] of [['true', 'z:boolean'], ['a', 'z:boolean'], ['-3', 'z:int8'], ['x', 'z:float32[deg]'], ['2.5', 'z:float64[V]'], ['Mode::Active', 'z:Mode'], ['m', 'z:Mode'], ['18446744073709551615', 'z:uint64']]) expect(say(value, out)).toEqual([]);
