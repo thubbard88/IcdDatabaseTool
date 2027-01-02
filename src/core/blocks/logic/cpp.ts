@@ -45,3 +45,29 @@ export const between = (sign: '+' | '-' | '*') => (a: string, b: string, type: B
 /** The smaller or the larger of two values. A NaN wins over every number, which std::min and std::fmin do not promise. */
 export const oneOf = (sign: '<' | '>') => (a: string, b: string, type: BaseType): string =>
   (isInteger(type) ? `(${a} ${sign} ${b} ? ${a} : ${b})` : `(${a} ${sign} ${b} || std::isnan(${a}) ? ${a} : ${b})`);
+
+/**
+ * How generated code compares two values, for logic and charts. What C++ gives for a NaN is what compareNan in values.ts
+ * says: only != is true. Another answer is changed here and there.
+ */
+export const compareCpp = (op: string, a: string, b: string): string => `(${a} ${op} ${b})`;
+
+/**
+ * Lines for each generated .cpp file, after its includes, so that it computes the same numbers as the diagram. A product
+ * and a sum must not become one operation: GCC does that on ARM unless it is told not to. Clang with -ffp-contract=fast
+ * listens to no line in a file, so the build has to pass -ffp-contract=off, as BUILD.bazel does.
+ */
+export const EXACT_CPP: readonly string[] = [
+  '// Same numbers as the diagram. No -ffast-math. Build with -ffp-contract=off: the pragmas below ask for it too,',
+  '// but clang does not listen to them when it is built with -ffp-contract=fast.',
+  '#include <cfloat>',
+  '#if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)',
+  '#error "Build this file without -ffast-math and -ffinite-math-only."',
+  '#endif',
+  '#if defined(__clang__)',
+  '#pragma clang fp contract(off)',
+  '#elif defined(__GNUC__)',
+  '#pragma GCC optimize("fp-contract=off")',
+  '#endif',
+  'static_assert(FLT_EVAL_METHOD == 0, "float and double have to be computed in their own size");',
+];
