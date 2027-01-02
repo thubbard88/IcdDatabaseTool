@@ -1,5 +1,6 @@
 import type { BlockKind, Project, SoftwareBlock } from '../model/types';
-import { blockById, blocksOf, blockPath, rootOf } from '../blocks/find';
+import { blockById, blocksOf, blockPath, childrenOf, rootOf } from '../blocks/find';
+import { rateOf } from '../blocks/order';
 import { addressOf, blockChain, blockItem } from '../targets';
 import type { finding } from './rule';
 import type { FindingTarget } from './types';
@@ -11,10 +12,13 @@ export const ofKind = (p: Project, kind: BlockKind): SoftwareBlock[] => blocksOf
 interface Fault { kind: string; about: string[]; text: string }
 
 /**
- * Whether another rule says why a block has no rate: `block-rate`, when the rate that counts is no number above 0, and
- * `block-parent`, when the block is in no program.
+ * Whether another rule says why a block has no rate: `block-rate`, when the rate that counts is no number above 0, or when a
+ * block around it has no rate but another block inside that one has. `block-parent`, when the block is in no program.
  */
-export const rateIsSaid = (p: Project, block: SoftwareBlock): boolean => !rootOf(p, block.id) || blockChain(p, block.id).some((b) => b.rateHz !== undefined);
+export const rateIsSaid = (p: Project, block: SoftwareBlock): boolean => !rootOf(p, block.id) || blockChain(p, block.id).some((b) => b.rateHz !== undefined || (b !== block && childrenOf(p, b.id).some((x) => rateOf(p, x.id) !== undefined)));
+
+/** Whether `block-name` says it: a port that is there twice has its name twice. */
+export const twinIsSaid = ({ ports }: SoftwareBlock, id: string): boolean => { const same = ports.filter((x) => x.id === id); return same.length > 1 && same.some((x, i) => same.findIndex((y) => y.name === x.name) !== i); };
 
 /** What `finding` takes after its kind. */
 type Said = [about: string, says: Parameters<typeof finding>[2]];

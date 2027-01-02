@@ -33,9 +33,11 @@ export function chartFaults(given: Chart, dt: number | undefined): ChartFault[] 
   const found: ChartFault[] = [];
   const add = (kind: ChartFaultKind, about: string[], text: string, stops = true) => { found.push({ kind, about, text, stops }); };
   const tree = stateTree(chart);
-  const nameOf = (id: string) => `"${tree.byId.get(id)?.name ?? id}"`;
+  const nameOf = (id: string) => { const s = tree.byId.get(id); return s ? `"${s.name}"` : 'a state that is gone'; };
 
-  for (const id of repeated([...chart.ports, ...chart.states, ...chart.transitions, ...chart.states.flatMap((s) => [...(s.entry ?? []), ...(s.during ?? []), ...(s.exit ?? [])])].map((x) => x.id))) add('same-id', [id], `Two parts of the chart have the ID ${id}.`);
+  // A state that is there twice has its actions twice. That is not said as well.
+  const twins = repeated(chart.states.map((s) => s.id));
+  for (const id of repeated([...chart.ports, ...chart.states, ...chart.transitions, ...chart.states.filter((s, i) => !twins.includes(s.id) || chart.states.findIndex((x) => x.id === s.id) === i).flatMap((s) => [...(s.entry ?? []), ...(s.during ?? []), ...(s.exit ?? [])])].map((x) => x.id))) add('same-id', [id], `Two parts of the chart have the ID ${id}. Each needs its own.`);
   // With an ID that means two things, nothing else can be said for certain.
   if (found.length) return found;
   ports(chart.ports, add);
@@ -46,27 +48,29 @@ export function chartFaults(given: Chart, dt: number | undefined): ChartFault[] 
   const inCircle = new Set<string>();
   for (const s of chart.states) {
     const path = tree.path(s.id);
-    if (s.outer !== undefined && !tree.byId.has(s.outer)) add('outer', [s.id], `State ${nameOf(s.id)} is inside a state that is not in the chart.`);
+    if (s.outer !== undefined && !tree.byId.has(s.outer)) add('outer', [s.id], `State ${nameOf(s.id)} is inside a state that is gone. Move it to where it belongs.`);
     // The path of a state in a circle begins at the state that is directly inside it, and holds the whole circle.
     else if (outerOf(path[0]) === s.id && !inCircle.has(s.id)) {
       for (const id of path) inCircle.add(id);
-      add('outer', [...path].sort(), path.length === 1 ? `State ${nameOf(s.id)} is inside itself.` : `The states ${[...path].sort().map(nameOf).join(' and ')} are inside each other, in a circle.`);
+      add('outer', [...path].sort(), path.length === 1 ? `State ${nameOf(s.id)} is inside itself. Move it to where it belongs.` : `The states ${[...path].sort().map(nameOf).join(' and ')} are inside each other, in a circle. Move one of them to where it belongs.`);
     }
   }
   for (const inside of [undefined, ...chart.states.map((s) => s.id)]) {
     const children = tree.children(inside);
-    for (const name of repeated(children.map((s) => s.name))) add('same-name', children.filter((s) => s.name === name).map((s) => s.id), `Two states at the same level have the name "${name}".`, false);
+    for (const name of repeated(children.map((s) => s.name))) add('same-name', children.filter((s) => s.name === name).map((s) => s.id), `Two states at the same level have the name "${name}". Give each its own name.`, false);
   }
 
-  if (!chart.states.length) add('no-state', [], 'The chart has no state.');
+  // All else, such as transitions without ends, follows from that.
+  if (!chart.states.length) { add('no-state', [], 'The chart has no state. Draw one.'); return found; }
   // A state in the wrong place is not missed a second time at the place where it was.
-  else if (!found.some((f) => f.kind === 'outer')) defaultOf(undefined, chart.start, 'The top level of the chart');
+  if (!found.some((f) => f.kind === 'outer')) defaultOf(undefined, chart.start, 'The top level of the chart');
   for (const s of chart.states) if (!inCircle.has(s.id)) defaultOf(s.id, s.start, `State ${nameOf(s.id)}`);
   function defaultOf(id: string | undefined, start: string | undefined, where: string) {
     const children = tree.children(id);
     const about = id === undefined ? [] : [id];
     if (start === undefined) { if (children.length) add('no-default', about, `${where} has states inside and no default transition. Say which of them is first.`); return; }
-    if (!children.some((s) => s.id === start)) add('wrong-default', about, `The default transition of ${id === undefined ? 'the top level' : `state ${nameOf(id)}`} does not lead to a state directly inside it.`);
+    // Of a state that is in the wrong place, only that is said.
+    if (!children.some((s) => s.id === start) && !found.some((f) => f.kind === 'outer' && f.about.includes(start))) add('wrong-default', about, `The default transition of ${id === undefined ? 'the top level' : `state ${nameOf(id)}`} does not lead to a state directly inside it. Choose one of those.`);
   }
 
   // The interpreter refuses such a step time for every chart (R22), so it is said once and not for each time.
@@ -76,7 +80,7 @@ export function chartFaults(given: Chart, dt: number | undefined): ChartFault[] 
   const waiting: string[] = [];
   for (const t of chart.transitions) {
     const label = `The transition from ${nameOf(t.from)} to ${nameOf(t.to)}`;
-    if (!tree.byId.has(t.from) || !tree.byId.has(t.to)) add('transition-end', [t.id], `${label} starts or ends at a state that is not in the chart.`);
+    if (!tree.byId.has(t.from) || !tree.byId.has(t.to)) add('transition-end', [t.id], `${label} needs a state at both ends. Draw it again, or remove it.`);
     if (!Number.isInteger(t.order) || t.order < 1) add('wrong-order', [t.id], `${label} needs a whole number of 1 or more as its order, not ${t.order}.`);
     const read = parseCondition(t.condition, usable);
     if ('problems' in read) { add('condition', [t.id], `${label} has a wrong condition. ${read.problems.join(' ')}`); continue; }
@@ -87,7 +91,7 @@ export function chartFaults(given: Chart, dt: number | undefined): ChartFault[] 
     if (!isTimed(read.value) || wrongRate) continue;
     if (dt === undefined) { waiting.push(t.id); continue; }
     const longest = parts(read.value).reduce((most, c) => (c.kind === 'duration' || c.kind === 'after' ? Math.max(most, c.seconds) : most), 0);
-    if (stepsOf(longest, dt) > MAX_STEPS) add('time-too-long', [t.id], `${label} waits for ${longest} s. That is more than ${MAX_STEPS} steps of ${dt} s.`);
+    if (stepsOf(longest, dt) > MAX_STEPS) add('time-too-long', [t.id], `${label} waits for ${longest} s. That is more than ${MAX_STEPS} steps of ${dt} s. Use a shorter time or a lower rate.`);
   }
   if (waiting.length) {
     const [only] = chart.transitions.filter((t) => t.id === waiting[0]);
@@ -99,7 +103,7 @@ export function chartFaults(given: Chart, dt: number | undefined): ChartFault[] 
       const sort = chart.transitions.filter((t) => t.from === s.id && isInner(tree, t) === inner);
       for (const order of new Set(sort.map((t) => t.order))) {
         const same = sort.filter((t) => t.order === order);
-        if (same.length > 1) add('same-order', same.map((t) => t.id), `${same.length} ${inner ? 'inner transitions of' : 'transitions that leave'} state ${nameOf(s.id)} have the order ${order}. Nothing says which one is first.`);
+        if (same.length > 1) add('same-order', same.map((t) => t.id), `${same.length} ${inner ? 'inner transitions of' : 'transitions that leave'} state ${nameOf(s.id)} have the order ${order}. Nothing says which one is first. Give each its own order.`);
       }
     }
   }
@@ -107,7 +111,8 @@ export function chartFaults(given: Chart, dt: number | undefined): ChartFault[] 
   const set = new Set<string>();
   for (const s of chart.states) {
     for (const [when, actions] of [['entry', s.entry], ['during', s.during], ['exit', s.exit]] as const) {
-      for (const port of repeated((actions ?? []).map((a) => a.port))) add('action', [s.id], `The ${when} actions of state ${nameOf(s.id)} set "${port}" more than once. Nothing says which value is right.`);
+      // Of a port that is gone, or that has the name of another one, only that is said.
+      for (const port of repeated((actions ?? []).map((a) => a.port))) if (!twice.includes(port) && chart.ports.some((x) => x.name === port)) add('action', [s.id], `The ${when} actions of state ${nameOf(s.id)} set "${port}" more than once. Nothing says which value is right. Keep one.`);
       for (const a of actions ?? []) {
         set.add(a.port);
         const label = `${when === 'during' ? 'A' : 'An'} ${when} action of state ${nameOf(s.id)}`;
@@ -117,12 +122,12 @@ export function chartFaults(given: Chart, dt: number | undefined): ChartFault[] 
       }
     }
   }
-  for (const p of chart.ports) if (p.direction === 'out' && !set.has(p.name)) add('never-assigned', [p.id], `No state sets the out port "${p.name}". It keeps its first value for ever.`, false);
+  for (const p of chart.ports) if (p.direction === 'out' && !set.has(p.name)) add('never-assigned', [p.id], `No state sets the out port "${p.name}". It keeps its first value for ever. Set it in a state, or remove the port.`, false);
 
   // Without a clear tree and default transitions, nobody can say what is reached.
   if (!found.some((f) => ['no-state', 'same-id', 'outer', 'no-default', 'wrong-default', 'transition-end'].includes(f.kind))) {
     const reached = reachable(chart, tree);
-    for (const s of chart.states) if (!reached.has(s.id)) add('unreachable', [s.id], `No way leads to state ${nameOf(s.id)}.`, false);
+    for (const s of chart.states) if (!reached.has(s.id)) add('unreachable', [s.id], `No way leads to state ${nameOf(s.id)}. Draw a transition to it, or remove it.`, false);
   }
   return found;
 }
@@ -142,7 +147,8 @@ function ports(all: ChartPort[], add: (kind: ChartFaultKind, about: string[], te
 
 function actionProblems({ port, value, unit }: ChartAction, all: ChartPort[]): { wrong: string[]; units: string[] } {
   const out = all.find((p) => p.name === port);
-  if (!out) return { wrong: [`The block has no port "${port}".`], units: [] };
+  // The ID of a port that is gone says nothing to a person.
+  if (!out) return { wrong: [NAME.test(port) ? `The block has no port "${port}" that holds a value.` : 'It sets a port that is gone. Choose another one, or remove the action.'], units: [] };
   if (isUntyped(out)) return { wrong: [], units: [] };
   if (out.direction === 'in') return { wrong: [`"${port}" is an in port. A chart sets only out ports.`], units: [] };
   const read = readValue(value);
