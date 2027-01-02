@@ -2,6 +2,7 @@ import { portById, blockOfPort, blockById } from '../../../core/blocks/find';
 import { nameOf } from '../../../core/blocks/names';
 import { rateOf } from '../../../core/blocks/order';
 import { disagreement, kindOf, typeById, typeOfPort, typeText, elementById, type LineKind } from '../../../core/blocks/types';
+import { definitionOf } from '../../../core/blocks/logic/elements';
 import { BASIC_TYPES } from '../../../core/model/types';
 import type { BlockItem } from '../../../core/targets';
 import type { BlockKind, BlockPort, DataType, Project, SoftwareBlock } from '../../../core/model/types';
@@ -10,6 +11,8 @@ import type { BlockLine } from '../../../core/blocks/find';
 /** What the screen Blocks says of blocks, ports and lines. No React, and no ID where there is a name. */
 
 export const KIND: Record<BlockKind, string> = { parent: 'parent block', code: 'code block', chart: 'chart block', logic: 'logic block' };
+/** The kinds of which the inside is a diagram of its own, which a double click, Enter and the menu open. */
+export const OPENS: ReadonlySet<BlockKind> = new Set<BlockKind>(['parent', 'logic']);
 export const LINE_KIND: Record<LineKind, string> = { scalar: 'one value', array: 'array', struct: 'struct', call: 'function call', opaque: 'opaque type', unknown: 'not known, as there is no type' };
 export const direction = (port: Pick<BlockPort, 'direction'>) => (port.direction === 'in' ? 'in port' : 'out port');
 
@@ -23,7 +26,7 @@ export function endName(p: Project, id: string): string {
   const element = elementById(p, id);
   if (!element) return 'a port that is gone';
   const block = blockById(p, id.slice(0, id.lastIndexOf('-')));
-  return `${block?.name ?? 'a block that is gone'}, ${element.name ?? `${element.kind} element`}`;
+  return `${block?.name ?? 'a block that is gone'}, ${element.name ?? definitionOf(element)?.name ?? `${element.kind} element`}`;
 }
 
 /** The signal name as a line shows it: <name> where it arrived from upstream. */

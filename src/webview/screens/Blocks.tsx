@@ -3,7 +3,7 @@ import { BlockDiagram } from '../components/blocks/Diagram';
 import { AGAINST, drawingOf, NO_WAY } from '../components/blocks/drawing';
 import { blockMarks, lineMarks } from '../components/blocks/findings';
 import { lruName, Properties } from '../components/blocks/Properties';
-import { endName, FORM, KIND, lineFacts, lineType, rateWords, signalName, typeWords } from '../components/blocks/words';
+import { endName, FORM, KIND, lineFacts, lineType, OPENS, rateWords, signalName, typeWords } from '../components/blocks/words';
 import { typeOfPort } from '../../core/blocks/types';
 import { Paged } from '../components/Paged';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
@@ -55,14 +55,14 @@ function BlockTable({ label, blocks, item, row, enter, numbers, marks }: { label
           <thead><tr><th scope="col">Name</th><th scope="col">Kind</th>{numbers && <th scope="col">Number</th>}<th scope="col">Rate</th><th scope="col">In ports</th><th scope="col">Out ports</th>{roots && <th scope="col">Runs on</th>}</tr></thead>
           <tbody>
             {shown.map((b) => {
-              const parent = b.kind === 'parent';
-              // Enter opens a parent. A click, or Space, selects it.
-              const onKeyDown = (e: KeyboardEvent) => { if (parent && e.key === 'Enter') { e.preventDefault(); enter(b.id); } };
+              const opens = OPENS.has(b.kind);
+              // Enter opens a parent or a logic block. A click, or Space, selects it.
+              const onKeyDown = (e: KeyboardEvent) => { if (opens && e.key === 'Enter') { e.preventDefault(); enter(b.id); } };
               return (
-                <tr key={b.id} {...row(b.id)} onDoubleClick={parent ? () => enter(b.id) : undefined}>
+                <tr key={b.id} {...row(b.id)} onDoubleClick={opens ? () => enter(b.id) : undefined}>
                   <th scope="row">
-                    <button type="button" className="sig-link" aria-current={b.id === item || undefined} title={parent ? 'Enter opens it. Space shows its values.' : undefined} onKeyDown={onKeyDown}>{b.name}</button>
-                    {parent && <> <Go to="blocks" target={{ block: b.id }} aria-label={`Open ${b.name}`}>Open</Go></>}
+                    <button type="button" className="sig-link" aria-current={b.id === item || undefined} title={opens ? 'Enter opens it. Space shows its values.' : undefined} onKeyDown={onKeyDown}>{b.name}</button>
+                    {opens && <> <Go to="blocks" target={{ block: b.id }} aria-label={`Open ${b.name}`}>Open</Go></>}
                     {marks.has(b.id) && <> <strong>! {marks.get(b.id)}</strong></>}
                   </th>
                   <td>{KIND[b.kind]}</td>
@@ -111,7 +111,7 @@ export function Blocks({ target }: { target?: Target }) {
   const blocks = [...inside].sort(byName);
   const lost = open ? [] : [...blocksWithoutRoot(project.blocks ?? [])].sort(byName);
   const lines = open ? linesOf(project, open.id).map((line) => ({ line, to: endName(project, line.to) })).sort((a, b) => a.to.localeCompare(b.to)) : [];
-  const parents = useMemo(() => new Set((project.blocks ?? []).filter((b) => b.kind === 'parent').map((b) => b.id)), [project.blocks]);
+  const opened = useMemo(() => new Set((project.blocks ?? []).filter((b) => OPENS.has(b.kind)).map((b) => b.id)), [project.blocks]);
   // What is inside a chart or a logic block is no block, and is not drawn yet.
   const drawable = !open || open.kind === 'parent' || inside.length > 0;
   const drawing = drawable && project.blocks?.length ? drawingOf(project, open?.id) : undefined;
@@ -194,7 +194,7 @@ export function Blocks({ target }: { target?: Target }) {
             {drawing && (drawing.boxes.length > 0 || drawing.edges.length > 0) ? (
               <BlockDiagram
                 key={open?.id ?? ''} drawing={edit.preview(drawing)} item={item} marked={edit.marked} editor={edit.editor} label={open ? `Diagram of ${open.name}` : 'Diagram of the root blocks'}
-                findings={marks} lineFindings={ofLines} parents={parents} onOpen={enter}
+                findings={marks} lineFindings={ofLines} opened={opened} onOpen={enter}
                 types={!!view.types} numbers={view.numbers !== false} onShow={(choice) => setView({ ...view, ...choice })}
                 onFinding={(id) => navigate('checks', undefined, { finding: id }, true)} onSelect={edit.onSelect}
               />

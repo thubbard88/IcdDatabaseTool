@@ -163,10 +163,13 @@ describe('the diagram on the screen', () => {
     expect(store.project).toBe(p);
   });
 
-  it('opens a parent by double click, and not a block that is none', () => {
+  it('opens a parent and a logic block by double click, and not a code block', () => {
     open(`#/blocks?block=${BLOCK.exec}`);
-    fireEvent.doubleClick(shape(/^monitor, logic block/));
+    fireEvent.doubleClick(shape(/^nav_filter, code block/));
     expect(address()).toEqual({ block: BLOCK.exec });
+    fireEvent.doubleClick(shape(/^monitor, logic block/));
+    expect(address()).toEqual({ block: BLOCK.monitor });
+    expect(main().getByRole('group', { name: 'Logic diagram of monitor' })).toBeTruthy();
     cleanup();
     open('#/blocks');
     fireEvent.doubleClick(shape(/^exec, parent block/));

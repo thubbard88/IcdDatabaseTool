@@ -12,7 +12,7 @@ import { draw, type Drawing } from './drawing';
 import { EditPanel, type Act } from './Edit';
 import { arranged, candidates, ends, moved, removalOf, starts, takenOut, withPlaces, type Removal } from './editing';
 import { AddBlock, Ask, ConfirmRemoval, Join } from './Forms';
-import { endName } from './words';
+import { endName, OPENS } from './words';
 
 /** The edits of the screen Blocks: what is open at the moment, and what each act of a person does. */
 
@@ -168,7 +168,7 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
       ];
     }
     return [
-      ...(block.kind === 'parent' ? [{ label: 'Open', onDo: () => navigate('blocks', undefined, { block: id }, true) }] : []),
+      ...(OPENS.has(block.kind) ? [{ label: 'Open', onDo: () => navigate('blocks', undefined, { block: id }, true) }] : []),
       { label: 'Rename…', onDo: () => setForm({ form: 'name', id }) },
       { label: 'Set rate…', onDo: () => setForm({ form: 'rate', id }) },
       ...(block.parent === undefined ? [] : [{ label: 'Set order…', onDo: () => setForm({ form: 'order', id }) }]),
