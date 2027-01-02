@@ -1,6 +1,7 @@
 import { PORT_HEIGHT, PORT_WIDTH } from '../../../core/blocks/arrange/sizes';
 import type { Point } from '../../../core/blocks/arrange';
 import { cut, LINE_CHAR, LINE_NAME, type Drawing, type DrawnLine } from './drawing';
+import { repeats, type Marks } from './findings';
 
 /**
  * Where the words of each line stand: its name near the producer, and its small boxes in front of the port that it feeds.
@@ -70,7 +71,7 @@ function boxPlaces(pieces: Piece[], width: number, beside = false): Point[] {
   });
 }
 
-export function placeLabels(d: Drawing, types: boolean, findings: ReadonlyMap<string, { level: string }>): Map<string, Placed> {
+export function placeLabels(d: Drawing, types: boolean, findings: Marks): Map<string, Placed> {
   const taken = new Taken();
   for (const b of d.boxes) taken.add({ x: b.x, y: b.y, w: b.width, h: b.height });
   for (const e of d.edges) {
@@ -97,7 +98,8 @@ export function placeLabels(d: Drawing, types: boolean, findings: ReadonlyMap<st
   // The boxes first: they are shown also where there is no room.
   for (const line of d.lines) {
     const { marks, wrong } = line.facts;
-    const found = findings.get(line.id);
+    // One that says what is marked anyway, as that the types differ, has no word of its own.
+    const found = findings.get(line.id)?.find((m) => !repeats(m, wrong?.text));
     if (!marks.length && !wrong && !found) continue;
     const all = [...marks.map((m) => m.word).filter(Boolean), ...(wrong ? [`! ${wrong.word}`] : []), ...(found ? [`! ${found.level}`] : [])];
     const pieces = piecesOf(line);

@@ -8,6 +8,8 @@ import type { BlockPort, BlockRequirement, PortBinding, Project, SoftwareBlock }
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { KeyValue, Panel } from '../ui';
+import { FindingList } from './FindingList';
+import { saysOrder, type Mark } from './findings';
 import { AGAINST, drawingOf, numbersIn } from './drawing';
 import { direction, endName, FORM, itemName, KIND, lineFacts, LINE_KIND, lineType, notSetWords, rateWords, signalName, typeWords, valueWords } from './words';
 
@@ -23,19 +25,20 @@ interface Props {
   found: BlockItem;
   /** Selects on the open page. */
   pick: (id: string) => void;
-  /** Of the selected line. */
-  finding?: { level: string; id: string };
+  /** The findings about it. */
+  marks?: readonly Mark[];
 }
 
-export function Properties({ found, pick, finding }: Props) {
+export function Properties({ found, pick, marks }: Props) {
   const { project } = useProject();
   const title = found.kind === 'line' ? `Line to ${endName(project, found.line.to)}` : itemName(project, found);
   return (
     <section aria-label="Properties of the selection">
       <Panel title={title}>
-        {found.kind === 'block' && <Block block={found.block} pick={pick} />}
+        {found.kind === 'block' && <Block block={found.block} pick={pick} marks={marks} />}
         {found.kind === 'port' && <Port block={found.block} port={found.port} />}
-        {found.kind === 'line' && <Line found={found} finding={finding} />}
+        {found.kind === 'line' && <Line found={found} marks={marks} />}
+        {found.kind !== 'block' && found.kind !== 'line' && <FindingList marks={marks} />}
         {(found.kind === 'element' || found.kind === 'state' || found.kind === 'transition') && (
           <p>This {found.kind} is inside {KIND[found.block.kind]} {found.block.name}. What is inside is not shown yet.</p>
         )}
@@ -59,10 +62,11 @@ function requirements(list: BlockRequirement[] | undefined): ReactNode {
   });
 }
 
-function Block({ block, pick }: { block: SoftwareBlock; pick: (id: string) => void }) {
+function Block({ block, pick, marks }: { block: SoftwareBlock; pick: (id: string) => void; marks?: readonly Mark[] }) {
   const { project } = useProject();
   const root = block.parent === undefined;
   const { source, logic, chart } = block;
+  const against = !root && drawingOf(project, block.parent).boxes.some((b) => b.id === block.id && b.against);
   return (
     <>
       <KeyValue rows={only([
@@ -73,7 +77,7 @@ function Block({ block, pick }: { block: SoftwareBlock; pick: (id: string) => vo
         root && ['Runs on', block.lrus?.map((uid) => lruName(project, uid)).join(', ') ?? 'no LRU'],
         ['Rate', rateWords(project, block)],
         !root && ['Start step', block.startStep ?? 'not set, so 1'],
-        !root && ['Number, in the order in which they run', `${numbersIn(project, block.parent).get(block.id) ?? 'none'}${drawingOf(project, block.parent).boxes.some((b) => b.id === block.id && b.against) ? `. Warning: ${AGAINST}` : ''}`],
+        !root && ['Number, in the order in which they run', `${numbersIn(project, block.parent).get(block.id) ?? 'none'}${against && !saysOrder(marks, against) ? `. Warning: ${AGAINST}` : ''}`],
         !root && ['Order, as set', block.order ?? 'not set, so it follows the data'],
         block.kind === 'parent' && ['Blocks inside', childrenOf(project, block.id).length],
         block.kind === 'code' && ['Source form', source?.form ?? 'no source yet'],
@@ -86,6 +90,7 @@ function Block({ block, pick }: { block: SoftwareBlock; pick: (id: string) => vo
         ['Low-level requirements', requirements(block.lowLevel)],
         ['High-level requirements', requirements(block.highLevel)],
       ])} />
+      <FindingList marks={marks} />
       <h3>Ports</h3>
       {block.ports.length === 0 && <p className="secondary">No ports.</p>}
       <ul>
@@ -145,7 +150,7 @@ function Port({ block, port }: { block: SoftwareBlock; port: BlockPort }) {
   );
 }
 
-function Line({ found, finding }: { found: Extract<BlockItem, { kind: 'line' }>; finding?: Props['finding'] }) {
+function Line({ found, marks }: { found: Extract<BlockItem, { kind: 'line' }>; marks?: readonly Mark[] }) {
   const { project } = useProject();
   const { line, port, block } = found;
   const facts = lineFacts(project, line);
@@ -161,7 +166,7 @@ function Line({ found, finding }: { found: Extract<BlockItem, { kind: 'line' }>;
         ['Marks', facts.marks.length ? facts.marks.map((m) => <div key={m.text}>{m.text}</div>) : 'none'],
         ['The two ends', facts.wrong?.text ?? 'agree'],
       ]} />
-      {finding && <p><strong>! {finding.level}</strong>: a finding of the checks. <Go to="checks" target={{ finding: finding.id }}>Show in Checks</Go></p>}
+      <FindingList marks={marks} said={facts.wrong?.text} />
       {port && (
         <>
           <h3>{line.call ? 'The port that calls' : 'The port that it feeds'}</h3>

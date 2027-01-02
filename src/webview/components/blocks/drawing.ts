@@ -53,10 +53,10 @@ export interface DrawnBox {
   /** The place in the order in which the blocks run: 2, or 1.2. A root block has none. */
   number?: string;
   rate: string;
-  /** Its set order makes a block run before one whose value it reads, or after one that reads from it. */
+  /** Its set order makes a block run before one whose value it reads. */
   against: boolean;
   ports: DrawnPort[];
-  /** All that the box says, with no name cut. */
+  /** What the box says, with no name cut, but for its findings and `against`. */
   label: string;
 }
 
@@ -80,6 +80,8 @@ export interface Drawing {
   lines: DrawnLine[];
   /** Where a line branches off. */
   dots: Point[];
+  /** Of each line whose receiver runs before its producer, the block whose set order does that. */
+  against: ReadonlyMap<string, string>;
   /** What could not be shown as it is, in words. */
   leftOut: string[];
   bounds: { x: number; y: number; w: number; h: number };
@@ -111,8 +113,12 @@ function draw(p: Project, parentId: string | undefined): Drawing {
   const lines = parent ? linesOf(p, parent.id) : [];
   const facts = new Map(lines.map((l) => [l.id, lineFacts(p, l)]));
   const against = new Set(parent ? resolvedOrder(p, parent.id).against : []);
-  // Only a set order can be against the data, so a block at such a line that has none is not to blame.
-  const wrongOrder = new Set(lines.filter((l) => against.has(l.id)).flatMap((l) => [blockOfPort(l.from)!, blockOfPort(l.to)!]).filter((id) => blockById(p, id)?.order !== undefined));
+  // Only a set order runs a receiver first: its own, or that of the producer. The checks name the same block.
+  const wrongOrder = new Map(lines.filter((l) => against.has(l.id)).map((l) => {
+    const to = blockOfPort(l.to)!;
+    return [l.id, blockById(p, to)?.order !== undefined ? to : blockOfPort(l.from)!];
+  }));
+  const blamed = new Set(wrongOrder.values());
   // Room for the words on lines, beside a block. Not where a person chose places: those are as near as they were put.
   const room = !stored || Object.keys(stored).length === 0;
   const names = new Map<string, number>();
@@ -165,9 +171,9 @@ function draw(p: Project, parentId: string | undefined): Drawing {
       id: x.id, name: x.name, short: cut(x.name, PORT_NAME), out, x: out ? s.width : 0, y: portOffset(s.height, n, list.length),
     }));
     return {
-      id: block.id, block, against: wrongOrder.has(block.id), x: at.blocks[i].x + s.before, y: at.blocks[i].y, width: s.width, height: s.height, name: cut(block.name, NAME), number, rate,
+      id: block.id, block, against: blamed.has(block.id), x: at.blocks[i].x + s.before, y: at.blocks[i].y, width: s.width, height: s.height, name: cut(block.name, NAME), number, rate,
       ports: [...mark(s.ins, false), ...mark(s.outs, true)],
-      label: `${block.name}, ${KIND[block.kind]}${number ? `, number ${number}` : ''}, rate ${rate}, in ports: ${portNames(s.ports, 'in')}, out ports: ${portNames(s.ports, 'out')}${wrongOrder.has(block.id) ? `. Warning: ${AGAINST}` : ''}`,
+      label: `${block.name}, ${KIND[block.kind]}${number ? `, number ${number}` : ''}, rate ${rate}, in ports: ${portNames(s.ports, 'in')}, out ports: ${portNames(s.ports, 'out')}`,
     };
   }).sort((a, b) => byNumber(a.number, b.number) || a.block.name.localeCompare(b.block.name));
 
@@ -198,7 +204,7 @@ function draw(p: Project, parentId: string | undefined): Drawing {
       const said = [
         `Line from ${endName(p, l.from)} to ${to}`, f.name === undefined ? 'function call' : `signal ${f.name}`, f.name === undefined ? undefined : `type ${f.type}`,
         FORM[f.kind], ...f.marks.map((m) => m.text), f.wrong?.text, clean ? undefined : NO_WAY,
-      ].filter(Boolean).join('. ');
+      ].filter((x) => !!x).map((x) => x!.replace(/\.$/, '')).join('. ');
       return [{ id: l.id, from: l.from, facts: f, points, clean, label: said }];
     });
 
@@ -218,7 +224,7 @@ function draw(p: Project, parentId: string | undefined): Drawing {
   const [x, y] = [least(xs) - EDGE, least(ys) - EDGE];
 
   return {
-    boxes, edges, lines: drawn, dots: at.trunks.flatMap((t) => t.dots),
+    boxes, edges, lines: drawn, against: wrongOrder, dots: at.trunks.flatMap((t) => t.dots),
     leftOut: at.leftOut.map((x) => leftOutWords(p, x)),
     bounds: { x, y, w: most(xs) + EDGE - x, h: most(ys) + EDGE - y },
   };

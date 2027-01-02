@@ -4,16 +4,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { linesOf } from '../src/core/blocks/find';
 import { drawingOf, type Drawing } from '../src/webview/components/blocks/drawing';
-import { lineMarks } from '../src/webview/components/blocks/findings';
 import { placeLabels } from '../src/webview/components/blocks/labels';
 import { ArrowHeads, LineStroke } from '../src/webview/components/blocks/Line';
 import { lineFacts } from '../src/webview/components/blocks/words';
 import { Shell } from '../src/webview/App';
 import { currentRoute } from '../src/webview/lib/router';
 import { ProjectProvider } from '../src/webview/model/store';
-import type { Finding } from '../src/core/checks/types';
 import type { BlockPort, Project, SoftwareBlock } from '../src/core/model/types';
 import { BLOCK, PORT, TYPE, withBlocks } from './blocks/fixture';
+import { withRatesMarked } from './blocks/ratesMarked';
 
 /* Issue 440: the forms of lines, their names, types and marks, and the numbers of the blocks. */
 
@@ -134,7 +133,7 @@ describe('what a line says', () => {
     expect(words({ ...p, blocks: p.blocks!.map((b) => (b.id === BLOCK.monitor ? { ...b, rateHz: 200 } : b)) }, PORT.value)).toEqual(['delay', 'hold']);
     const equal = { ...p, blocks: p.blocks!.map((b) => (b.id === BLOCK.monitor ? { ...b, rateHz: 100 } : b)) };
     expect(words(equal, PORT.value)).toEqual(['delay', '']);
-    expect(lineTo(equal, PORT.value).marks[1].text).toMatch(/not needed/);
+    expect(lineTo(equal, PORT.value).marks[1].text).toMatch(/two equal rates/);
     expect(words(p, PORT.modesAlarm)).toEqual([]);
   });
 
@@ -234,19 +233,16 @@ describe('what a line says', () => {
     expect(placeLabels(drawingOf(tight, BLOCK.exec), false, new Map()).get(PORT.value)!.name).toMatchObject({ text: 'baro_alt', shown: false });
   });
 
-  it('finds the findings of a line by its ID', () => {
-    const f = (level: Finding['level'], item: string): Finding => ({ id: `${level} ${item}`, rule: 'x', evidence: '', item, level, text: '', where: 'blocks', devices: [], targets: [{ label: '', action: 'Open', screen: 'blocks', target: { item } }] });
-    expect([...lineMarks([f('Error', PORT.value), f('Warning', PORT.value), f('Error', BLOCK.monitor)])]).toEqual([[PORT.value, { level: 'Error', id: `Error ${PORT.value}` }]]);
-  });
 });
 
 describe('lines on the screen', () => {
-  const free = (): Project => ({ ...withBlocks(), blockPlaces: [] });
+  // The two lines from monitor say hold, and the one to it delay and sample.
+  const free = (): Project => ({ ...withRatesMarked(), blockPlaces: [] });
 
   it('writes the names, and types only when they are switched on, which is kept', () => {
     open(at(''), free());
     expect(names().sort()).toEqual(['alarm', 'baro_alt', 'pitch']);
-    expect(signs()).toEqual(['delay, sample']);
+    expect(signs()).toEqual(['hold', 'hold', 'delay, sample']);
     fireEvent.click(check('Data types'));
     expect(names().sort()).toEqual(['alarm : bool', 'baro_alt : double', 'pitch : double']);
     fireEvent.click(main().getByRole('button', { name: 'List' }));
@@ -277,15 +273,23 @@ describe('lines on the screen', () => {
   });
 
   it('says a set order against the data in words', () => {
-    const p = withBlocks();
+    const p = withRatesMarked();
     // monitor is to run first, and reads what nav_filter makes, without a delay.
     const blocks = p.blocks!.map((b) => (b.id === BLOCK.monitor ? { ...b, order: 1 } : b.id === BLOCK.filter ? { ...b, order: 2 } : b));
     const q = change({ ...p, blocks }, PORT.value, { delayed: undefined });
     open(at(`&item=${BLOCK.monitor}`), q);
-    expect(svg().querySelector('.bd-box.logic')!.textContent).toMatch(/⚠ 1.*order against data/);
-    expect(main().getByRole('region', { name: 'Properties of the selection' }).textContent).toContain('its set order is against the data');
+    const box = svg().querySelector('.bd-box.logic')!;
+    expect(box.textContent).toMatch(/⚠ 1.*! order against data/);
+    // The block is the cause. The checks say it in full, so nothing else says it: not the line either, where the finding leads.
+    const sentence = 'the set order of monitor runs a block before the block that feeds it';
+    const times = (text: string | null) => [text!.split(sentence).length - 1, text!.includes('against the data')];
+    expect(times(box.getAttribute('aria-label'))).toEqual([1, false]);
+    expect(svg().querySelector(`[data-key="line ${PORT.value}"]`)!.getAttribute('aria-label')).not.toContain(sentence);
+    expect(signs()).toEqual(['hold', 'hold', 'sample']);
+    expect(times(main().getByRole('region', { name: 'Properties of the selection' }).textContent)).toEqual([1, false]);
     fireEvent.click(main().getByRole('button', { name: 'List' }));
-    expect(within(main().getByRole('table', { name: 'Blocks inside exec' })).getByRole('row', { name: /monitor.*against the data/ })).toBeTruthy();
+    expect(times(main().getByRole('table', { name: 'Blocks inside exec' }).textContent)).toEqual([1, false]);
+    expect(times(main().getByRole('table', { name: 'Lines inside exec' }).textContent)).toEqual([0, false]);
   });
 
   it('blames no block without a set order for an order against the data', () => {
@@ -303,8 +307,12 @@ describe('lines on the screen', () => {
   });
 
   it('says the form, the marks and what differs in the list and the inspector', () => {
-    open(at(`&item=${PORT.value}`), change(withBlocks(), PORT.value, { type: { base: 'float', unit: 'ft' } }));
-    expect(signs()).toEqual(['delay, sample, ! types differ']);
+    open(at(`&item=${PORT.value}`), change(withRatesMarked(), PORT.value, { type: { base: 'float', unit: 'ft' } }));
+    // The checks find it too. It is one thing, so it is said once, with what the checks add.
+    expect(signs()).toEqual(['hold', 'hold', 'delay, sample, ! types differ']);
+    const once = (text: string | null) => { expect(text!.split('Type: double and float').length).toBe(2); expect(text).toContain('Make both ends the same.'); };
+    once(svg().querySelector(`[data-key="line ${PORT.value}"]`)!.getAttribute('aria-label'));
+    once(main().getByRole('region', { name: 'Properties of the selection' }).textContent);
     const said = main().getByRole('region', { name: 'Properties of the selection' }).textContent;
     expect(said).toContain('thin line');
     expect(said).toContain('delay: reads the value of the last step');
@@ -313,17 +321,31 @@ describe('lines on the screen', () => {
     const row = within(main().getByRole('table', { name: 'Lines inside exec' })).getByRole('row', { name: /baro_alt/ }).textContent;
     expect(row).toContain('sample: the receiver sees the newest value');
     expect(row).toContain('! types differ.');
+    once(row);
   });
 
   it('marks a line with a finding, and opens it', () => {
-    extra.push({ id: 'f1', rule: 'block-line-type', evidence: '', item: 'x', level: 'Error', text: '', where: 'blocks', devices: [], targets: [{ label: '', action: 'Open', screen: 'blocks', target: { block: BLOCK.exec, item: PORT.value } }] });
-    open(at(`&item=${PORT.value}`));
-    expect(signs()).toEqual(['delay, sample, ! Error']);
+    extra.push({ id: 'f1', rule: 'block-line-type', evidence: '', item: 'x', level: 'Error', text: 'What is wrong with the line.', where: 'blocks', devices: [], targets: [{ label: '', action: 'Open', screen: 'blocks', target: { block: BLOCK.exec, item: PORT.value } }] });
+    open(at(`&item=${PORT.value}`), withRatesMarked());
+    expect(signs()).toEqual(['hold', 'hold', 'delay, sample, ! Error']);
     // The small box is for the eye only, so the line says it too.
-    expect(main().getByRole('button', { name: /^Line from nav_filter\.baro_alt.*Error: a finding of the checks$/ })).toBeTruthy();
+    expect(main().getByRole('button', { name: /^Line from nav_filter\.baro_alt.*Error: What is wrong with the line\.$/ })).toBeTruthy();
+    expect(main().getByRole('region', { name: 'Properties of the selection' }).textContent).toContain('! Error. What is wrong with the line.');
     expect(within(main().getByRole('region', { name: 'Properties of the selection' })).getByRole('link', { name: 'Show in Checks' })).toBeTruthy();
-    fireEvent.click(svg().querySelector('.bd-sign')!);
+    fireEvent.click(svg().querySelector('.bd-sign.warn')!);
     expect(currentRoute()).toMatchObject({ screen: 'checks', target: { finding: 'f1' } });
+  });
+
+  it('says a finding of the checks at the line that it is about, and not at the blocks beside it too', () => {
+    // As it is, the fixture has two lines from a slow block to a fast one without the mark.
+    open(at(''));
+    expect(signs()).toEqual(['! Error', '! Error', 'delay', 'sample']);
+    const box = (kind: string) => svg().querySelector(`.bd-box.${kind}`)!;
+    for (const kind of ['chart', 'logic']) expect(box(kind).getAttribute('aria-label')).not.toContain('joins two rates');
+    fireEvent.click(main().getByRole('button', { name: 'List' }));
+    const text = (name: string) => main().getByRole('table', { name }).textContent!;
+    expect(text('Lines inside exec').match(/joins two rates, 25 Hz and 100 Hz/g)).toHaveLength(2);
+    expect(text('Blocks inside exec')).not.toContain('joins two rates');
   });
 
   it('has a key of the forms that a button opens', () => {
