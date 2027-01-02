@@ -304,7 +304,7 @@ export function moveBlock(p: Project, blockId: string, parentId: string | undefi
     const ports = next.ports.map((x) => {
       if (!x.icd) return x;
       gone.push({ id: x.id, what: 'port', text: `Port ${block.name}.${x.name} loses what it is in the ICD.` });
-      return patch(x, { icd: undefined });
+      return patch(x, { icd: undefined, ...(x.from === undefined ? { rateChange: undefined } : {}) });
     });
     next = patch(next, { lrus: undefined, ports });
   }

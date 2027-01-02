@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { bindChoices, icdNames, namesAgree, readersOf, setBinding, variableOf } from '../../src/core/blocks/binding';
+import { bindChoices, icdNames, namesAgree, rateWord, readersOf, setBinding, setRateChange, variableOf } from '../../src/core/blocks/binding';
+import { moveBlock } from '../../src/core/blocks/edit';
+import { handOver } from '../../src/core/designEdits';
+import { withoutLinksTo } from '../../src/core/blocks/bindings';
+import { blockFaults } from '../../src/core/blocks/faults';
+import { blockRules } from '../../src/core/checks/blocks';
 import { judge, runChecks } from '../../src/core/checks';
 import { analyse } from '../../src/core/checks/analysis';
 import { blockSignalRules } from '../../src/core/checks/blockSignals';
@@ -32,7 +37,7 @@ function program(port: Partial<BlockPort> = {}, exec: Partial<SoftwareBlock> = {
     ...base,
     signals: base.signals.map((s) => (s.id === signal.id ? { ...s, ...change } : s)),
     blocks: [
-      { id: EXEC, name: 'exec', kind: 'parent', rateHz: 1, lrus: [uid(receiver)], ports: [{ id: IN, name: 'value', place: 1, direction: 'in', type: own, ...(binding && { icd: [{ id: `${IN}-B200001`, signal: signal.id, ...binding }] }), ...port }], ...exec },
+      { id: EXEC, name: 'exec', kind: 'parent', rateHz: arrives, lrus: [uid(receiver)], ports: [{ id: IN, name: 'value', place: 1, direction: 'in', type: own, ...(binding && { icd: [{ id: `${IN}-B200001`, signal: signal.id, ...binding }] }), ...port }], ...exec },
       { id: LEAF, name: 'filter', kind: 'code', parent: EXEC, source: { form: 'function', path: 'a.cpp' }, ports: [{ id: `${LEAF}-P200001`, name: 'value', place: 1, direction: 'in', type: own, from: IN }], ...leaf },
     ],
   };
@@ -103,11 +108,34 @@ describe('the type and the range', () => {
 
 describe('the rate', () => {
   const fast = arrives * 2;
-  it('is an error when a block reads faster than the signal arrives', () => {
-    const p = program({}, { rateHz: fast });
-    expect(errors(p)).toEqual([`exec.value is read at ${fast} Hz by exec.filter, and ${signal.name} arrives at ${receiver.id} at ${arrives} Hz.`]);
+  const slow = arrives / 2;
+  const MARK = ' Mark the port as a rate change if the newest value that arrived will do.';
+  const marked = (p: Project) => (setRateChange(p, IN, true) as { project: Project }).project;
+
+  it('is an error when a block reads faster or slower than the signal arrives', () => {
+    expect(errors(program({}, { rateHz: fast }))).toEqual([`exec.value is read at ${fast} Hz by exec.filter, and ${signal.name} arrives at ${receiver.id} at ${arrives} Hz.${MARK}`]);
+    expect(errors(program({}, { rateHz: slow }))[0]).toContain(`is read at ${slow} Hz`);
     // A slow block in a fast program is no faster than its own rate.
-    expect(errors(program({}, { rateHz: fast }, { rateHz: fast / 4 }))).toEqual([]);
+    expect(errors(program({}, { rateHz: fast }, { rateHz: arrives }))).toEqual([]);
+    expect(rateWord(program({}, { rateHz: fast }), IN)).toBeUndefined();
+  });
+
+  it('is no finding where the port is marked, and the port shows how', () => {
+    for (const [rate, word] of [[fast, 'hold'], [slow, 'sample']] as const) {
+      const p = marked(program({}, { rateHz: rate }));
+      expect(errors(p)).toEqual([]);
+      expect(found(p).unassessed).toEqual([]);
+      expect(rateWord(p, IN)).toBe(word);
+      // No rule for blocks refuses or warns of a mark on a port without a line.
+      expect(judge(analyse(p), blockRules).findings.filter((f) => f.text.includes('rate change'))).toEqual([]);
+      expect(blockFaults(p, EXEC)).toEqual(blockFaults(program({}, { rateHz: rate }), EXEC));
+    }
+  });
+
+  it('warns of a mark between equal rates, as on a line', () => {
+    const p = marked(program({}, { rateHz: arrives }));
+    expect(found(p).findings.filter((f) => f.id.endsWith(':mark')).map((f) => [f.level, f.text])).toEqual([['Warning', `exec.value is marked as a rate change, and is read at the rate at which ${signal.name} arrives.`]]);
+    expect(rateWord(p, IN)).toBeUndefined();
   });
 
   it('is unassessed where a rate is not known', () => {
@@ -115,6 +143,18 @@ describe('the rate', () => {
     const p = program();
     const silent = { ...p, realizations: p.realizations.map((r) => ({ ...r, frames: r.frames.map((f) => ({ ...f, rateHz: 0 })) })) };
     expect(found(silent).unassessed.map((x) => x.text)).toEqual([`How often ${signal.name} arrives at ${receiver.id} is not known, so the rate of exec.value is not judged.`]);
+  });
+
+  it('takes the mark only on a bound in port of a root, and drops it with the binding', () => {
+    expect(setRateChange(program({}, {}, {}, {}, null), IN, true)).toEqual({ refused: expect.stringContaining('bound to the ICD') });
+    expect(setRateChange(program(), `${LEAF}-P200001`, true)).toEqual({ refused: expect.stringContaining('Only an in port of a root block') });
+    const p = marked(program());
+    expect(setRateChange(p, IN, true)).toEqual({ project: p });
+    expect((setRateChange(p, IN, false) as { project: Project }).project.blocks![0].ports[0]).not.toHaveProperty('rateChange');
+    expect((setBinding(p, IN, undefined, undefined) as { project: Project }).project.blocks![0].ports[0]).not.toHaveProperty('rateChange');
+    expect(withoutLinksTo(p, new Set([signal.id])).blocks![0].ports[0]).not.toHaveProperty('rateChange');
+    const moved = moveBlock({ ...p, blocks: [...p.blocks!, { id: 'ICD-BLK-200008', name: 'above', kind: 'parent', ports: [] }] }, EXEC, 'ICD-BLK-200008');
+    expect((moved as { project: Project }).project.blocks!.find((b) => b.id === EXEC)!.ports[0]).not.toHaveProperty('rateChange');
   });
 });
 
@@ -229,5 +269,32 @@ describe('who reads a port', () => {
     expect(readersOf(program({}, { rateHz: undefined }), IN)[0]).not.toHaveProperty('delaySec');
     const ring = program({}, {}, { kind: 'parent', ports: [{ id: `${LEAF}-P200001`, name: 'value', place: 1, direction: 'in', type: own, from: `${LEAF}-P200001` }] });
     expect(readersOf(ring, IN)).toEqual([]);
+  });
+});
+
+describe('a binding after the data of the ICD changes', () => {
+  const bound = (p: Project) => p.blocks![0].ports[0].icd;
+
+  it('stays when the signal is renamed', () => {
+    const renamed = program({}, {}, {}, { name: 'Renamed' });
+    expect(bound(renamed)).toEqual(bound(program()));
+    expect(errors(renamed)).toEqual([]);
+    expect(icdNames(renamed, renamed.blocks![0].ports[0])[0].name).toBe('Renamed');
+  });
+
+  it('stays when an LRU takes the place of another, and moves with it', () => {
+    const p = program();
+    const after = handOver(p, uid(receiver), 'ICD-DEV-9000');
+    expect(after.blocks![0].lrus).toEqual(['ICD-DEV-9000']);
+    expect(bound(after)).toEqual(bound(p));
+  });
+
+  it('stays when the LRU stops receiving, and Checks says so', () => {
+    const p = program();
+    const row = { ...p.roles[message.id] };
+    delete row[receiver.id];
+    const after = { ...p, roles: { ...p.roles, [message.id]: row } };
+    expect(bound(after)).toEqual(bound(p));
+    expect(errors(after)[0]).toContain(`which ${receiver.id} does not receive`);
   });
 });

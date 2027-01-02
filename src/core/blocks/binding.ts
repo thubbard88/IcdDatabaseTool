@@ -2,10 +2,12 @@ import type { BlockPort, Device, Discrete, Message, PortBinding, Project, Signal
 import { NUMBERS, type Numbers } from '../newNumbers';
 import { publishersOf, subscribersOf } from '../routing';
 import { mappingFor } from '../sources';
+import { unbound } from './bindings';
 import { blockIds } from '../usedIds';
 import type { Result } from './edit';
 import { blockById, blockOfPort, blockPath, blocksOf, portById } from './find';
-import { rateOf, ratioOf } from './order';
+import { rateOf, ratesDiffer, ratioOf } from './order';
+import { pathsByMessage } from '../bindings/paths';
 
 /**
  * Ports of root blocks and the signals of the ICD (#452): what a port can be bound to, the edit that binds it, and who
@@ -141,8 +143,60 @@ export function setBinding(p: Project, portId: string, lru: string | undefined, 
   list.sort((a, b) => (a.id < b.id ? -1 : 1));
   if (JSON.stringify(list) === JSON.stringify(old)) return { project: p };
   const { icd: _old, ...rest } = port;
-  const now: BlockPort = list.length ? { ...rest, icd: list } : rest;
-  return { project: { ...p, blocks: blocksOf(p).map((b) => (b === block ? { ...b, ports: b.ports.map((x) => (x === port ? now : x)) } : b)) } };
+  const now: BlockPort = list.length ? { ...rest, icd: list } : unbound(rest);
+  return { project: { ...p, blocks: blocksOf(p).map((b) => (b === block ? { ...b, ports: b.ports.map((x) => (x === port ? now : x)) } : b)) as Project['blocks'] } };
+}
+
+/**
+ * Marks a bound in port of a root block as a rate change, as a line is marked: the blocks read the newest value that
+ * arrived, although they run faster or slower than it arrives. Checks says a mark that is not needed.
+ */
+export function setRateChange(p: Project, portId: string, on: boolean): Result {
+  const port = portById(p, portId);
+  if (!port) return { refused: 'That port is not there any more.' };
+  if (on && (port.direction !== 'in' || !rootPort(p, portId) || !port.icd?.length)) return { refused: 'Only an in port of a root block that is bound to the ICD takes this mark here. Of a line, it is set on the line.' };
+  if (!!port.rateChange === on) return { project: p };
+  const { rateChange: _old, ...rest } = port;
+  const now: BlockPort = on ? { ...rest, rateChange: true } : rest;
+  return { project: { ...p, blocks: blocksOf(p).map((b) => (b.ports.includes(port) ? { ...b, ports: b.ports.map((x) => (x === port ? now : x)) } : b)) as Project['blocks'] } };
+}
+
+/* ---------- How often a value arrives, and how often it is read ---------- */
+
+export interface Rates {
+  /** The fastest frame that brings the signal to the LRU. Absent: not known. */
+  arrives?: number;
+  /** The blocks that read the port, each with its rate. With none, the program itself. */
+  read: { path?: string; rateHz?: number }[];
+}
+
+export function ratesAt(p: Project, portId: string, lru: Device, signalId: string, messageId?: string): Rates {
+  const messages = messagesFor(p, lru, signalId, 'in').filter((m) => messageId === undefined || m.id === messageId);
+  const frames = messages.flatMap((m) => pathsByMessage(p, lru.id, signalId, m.id).map((path) => p.realizations.find((r) => r.id === path.transmission)?.frames.find((f) => f.id === path.frameId)?.rateHz ?? 0));
+  const arrives = Math.max(0, ...frames.filter((r) => r > 0));
+  const readers = readersOf(p, portId);
+  return { ...(arrives ? { arrives } : {}), read: readers.length ? readers.map((r) => ({ path: r.path, rateHz: r.rateHz })) : [{ rateHz: rateOf(p, blockOfPort(portId) ?? '') }] };
+}
+
+/** The word at a marked port, as on a line: `hold` where a block reads faster than the value arrives, `sample` where slower. */
+export function rateWord(p: Project, portId: string): 'hold' | 'sample' | undefined {
+  const found = rootPort(p, portId);
+  if (!found || found.port.direction !== 'in' || !found.port.rateChange) return undefined;
+  let word: 'sample' | undefined;
+  for (const b of found.port.icd ?? []) {
+    for (const uid of lrusOf(found.block, b)) {
+      const lru = lruByUid(p, uid);
+      if (!lru || b.signal === undefined) continue;
+      const { arrives, read } = ratesAt(p, portId, lru, b.signal, b.message);
+      if (arrives === undefined) continue;
+      for (const { rateHz } of read) {
+        if (rateHz === undefined || !ratesDiffer(rateHz, arrives)) continue;
+        if (rateHz > arrives) return 'hold';
+        word = 'sample';
+      }
+    }
+  }
+  return word;
 }
 
 /** The names of what the port is in the ICD, for the diagram: each with the ID to open it. */

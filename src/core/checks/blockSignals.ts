@@ -1,8 +1,7 @@
-import { discreteOf, lruByUid, lrusOf, messagesFor, readersOf, signalOf, uidOf } from '../blocks/binding';
+import { discreteOf, lruByUid, lrusOf, messagesFor, ratesAt, signalOf, uidOf } from '../blocks/binding';
 import { blockById, blocksOf } from '../blocks/find';
-import { ratesDiffer, rateOf } from '../blocks/order';
+import { ratesDiffer } from '../blocks/order';
 import { typeById } from '../blocks/types';
-import { pathsByMessage } from '../bindings/paths';
 import { subscribersOf, list } from '../routing';
 import { whyNot } from '../subscribeGuard';
 import type { BlockPort, Device, PortBinding, Project, Signal, SoftwareBlock } from '../model/types';
@@ -33,6 +32,8 @@ const find = (p: Project): Said => {
   const writers = new Map<string, string[]>();
   /** Signals that a port of each LRU reads. */
   const read = new Set<string>();
+  /** For each port with a mark for two rates: whether a rate that it was judged against differs. */
+  const marks = new Map<string, { item: string; port: string; signal: string; lru: string; needed: boolean }>();
 
   for (const block of blocks) {
     const root = block.parent === undefined;
@@ -73,6 +74,10 @@ const find = (p: Project): Said => {
     const ids = who.map((x) => x.slice(0, x.indexOf(' ')));
     const names = who.map((x) => x.slice(x.indexOf(' ') + 1));
     say(`${uid}:${id}:writers`, what, `${list(names)} are all bound to ${what} of ${lruName(uid)}. One port writes a value.`, ids[0], [lruName(uid)]);
+  }
+
+  for (const m of marks.values()) {
+    if (!m.needed) say(`${m.port}:mark`, m.item, `${m.item} is marked as a rate change, and is read at the rate at which ${m.signal} arrives.`, m.port, [m.lru], 'Warning');
   }
 
   /* ---------- What is received and read by no block ---------- */
@@ -122,7 +127,7 @@ const find = (p: Project): Said => {
       fail('receives', `${item} is bound to ${s.name}, which ${lru.id} does not ${sends ? 'send' : 'receive'}.${why ? ` ${why}` : ''}`);
     }
     if (kind) fits(s, type!, kind, fail, item, sends);
-    if (!sends && messages.length) rate(s, { block, port, lru }, messages.map((m) => m.id), fail, item);
+    if (!sends && messages.length) rate(s, { block, port, lru }, b.message, fail, item);
   }
 
   function fits(s: Signal, type: NonNullable<BlockPort['type']>, kind: string, fail: (what: string, text: string, level?: 'Error' | 'Warning') => void, item: string, sends: boolean): void {
@@ -158,23 +163,23 @@ const find = (p: Project): Said => {
     }
   }
 
-  function rate(s: Signal, { block, port, lru }: At, messages: string[], fail: (what: string, text: string) => void, item: string): void {
-    const readers = readersOf(p, port.id);
-    // The fastest block that reads it. With none, the program itself.
-    const rates = readers.length ? readers.map((r) => r.rateHz) : [rateOf(p, block.id)];
-    const fastest = Math.max(0, ...rates.filter((r) => r !== undefined));
-    const frames = messages.flatMap((id) => pathsByMessage(p, lru.id, s.id, id).flatMap((path) => {
-      const frame = p.realizations.find((r) => r.id === path.transmission)?.frames.find((f) => f.id === path.frameId);
-      return frame ? [frame.rateHz] : [undefined];
-    }));
-    const arrives = Math.max(0, ...frames.filter((r) => r !== undefined && r > 0) as number[]);
-    const unknown = (text: string) => out.unassessed.push({ item, about: `${item}:${uidOf(lru)}:rate`, text, where: 'blocks' });
-    if (!arrives) return void unknown(`How often ${s.name} arrives at ${lru.id} is not known, so the rate of ${item} is not judged.`);
-    if (!fastest || rates.some((r) => r === undefined)) return void unknown(`A block that reads ${item} has no rate, so it is not judged against ${s.name}.`);
-    if (fastest > arrives && ratesDiffer(fastest, arrives)) {
-      const who = readers.filter((r) => r.rateHz === fastest).map((r) => r.path);
-      fail('rate', `${item} is read at ${fastest} Hz${who.length ? ` by ${list(who)}` : ''}, and ${s.name} arrives at ${lru.id} at ${arrives} Hz.`);
+  function rate(s: Signal, { port, lru }: At, message: string | undefined, fail: (what: string, text: string) => void, item: string): void {
+    const { arrives, read } = ratesAt(p, port.id, lru, s.id, message);
+    const marked = !!port.rateChange;
+    const unknown = (text: string) => { if (!marked) out.unassessed.push({ item, about: `${item}:${uidOf(lru)}:rate`, text, where: 'blocks' }); };
+    if (arrives === undefined) return unknown(`How often ${s.name} arrives at ${lru.id} is not known, so the rate of ${item} is not judged.`);
+    const rates = read.flatMap((r) => (r.rateHz === undefined ? [] : [r.rateHz]));
+    const differ = rates.filter((r) => ratesDiffer(r, arrives));
+    const complete = rates.length === read.length;
+    if (marked) {
+      if (differ.length || complete) marks.set(port.id, { item, port: port.id, signal: s.name, lru: lru.id, needed: differ.length > 0 || !!marks.get(port.id)?.needed });
+      return;
     }
+    if (!differ.length) return complete ? undefined : unknown(`A block that reads ${item} has no rate, so it is not judged against ${s.name}.`);
+    // The faster one first: it reads one value several times. A slower one does not see each value.
+    const worst = Math.max(...differ) > arrives ? Math.max(...differ) : Math.min(...differ);
+    const who = read.flatMap((r) => (r.rateHz === worst && r.path ? [r.path] : []));
+    fail('rate', `${item} is read at ${worst} Hz${who.length ? ` by ${list(who)}` : ''}, and ${s.name} arrives at ${lru.id} at ${arrives} Hz. Mark the port as a rate change if the newest value that arrived will do.`);
   }
 };
 

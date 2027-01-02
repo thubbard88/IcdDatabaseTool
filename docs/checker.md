@@ -188,7 +188,10 @@ These are the rules for the software blocks of a project. They are part of the c
 | `block-name` | Error | A name that C++ does not take. Two blocks in one place whose names differ only in case. Two ports of one block with one name. Two signals with one name in one parent. Two values of one signal that would need one name, such as one delayed once and one delayed twice |
 | `block-type` | Error | A port without a type, or with a type that is gone, also in the signature of a call. A first value that does not fit, or that is missing for an enumeration without the number 0, also where a delay reads an in port of a root block. A fault in a struct, an enumeration or a type that exists in code. Two types with one name |
 
-One cause gives one finding. A loop does not also give a finding for each line, and a port without a type does not also give a difference between two ends. Charts, logic diagrams, calls, signals of the ICD and requirements have rules of their own.
+| `block-signal` | Error | A port of a root block that does not fit its signal or discrete of the ICD: another unit or type, a type that does not hold the range, an enumeration number that one side lacks, an LRU that does not send or receive it, a signal that is gone, two ports that write one signal. A block that reads faster or slower than the signal arrives, unless the port is marked as a rate change. Only a port of a root block is bound, and only a root block names LRUs |
+| `block-signal` | Warning | A signal that an LRU with blocks receives and none of its ports is bound to. Two names for one enumeration number. A rate change on a bound port between equal rates |
+
+One cause gives one finding. A loop does not also give a finding for each line, and a port without a type does not also give a difference between two ends. Charts, logic diagrams, calls and requirements have rules of their own. Where a rate or the largest value of a whole number is not known, `block-signal` says `not assessed`.
 
 ## Rules of charts and logic blocks
 

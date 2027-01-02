@@ -508,6 +508,8 @@ A line joins two rates only where the port that it feeds has `rateChange`. That 
 
 The word follows from the rates and is not stored. In the code both read the same variable, since one program calls all blocks one after the other. `delayed` and `rateChange` can be on one port: the value is then the one at the end of the last step of the parent. The mark on a line between equal rates is a warning. A line to or from a port of the parent compares with the rate of the parent. For a line out of a parent, the producer has the rate of that parent, not of the block deep inside.
 
+**A bound in port of a root** takes the same mark, as the signal of the ICD is what feeds it (#452). Changed because a fast program that reads a slow signal is normal, such as 100 Hz reading 1 Hz, and an error that nobody can accept would be noise. The blocks that read the port are compared with the rate at which the signal arrives at the LRU. Where one is faster or slower, it is an error until the port is marked. Marked, there is no finding, the port shows **hold** (a block reads faster) or **sample** (one reads slower), and the value is the newest that arrived. A mark where all rates are equal is the same warning that a line gets.
+
 ### Names that go downstream
 
 - The producer is a code, chart or logic block, or a root in port. The signal name is the name of that port.
@@ -923,7 +925,7 @@ One file for each subject, so that nobody meets in one file. Each exports a list
 | `checks/charts.ts` | `chart`: the faults of `chartFaults`. A warning: a state that no way leads to, an inner transition that stays true, an out port that is never set | #445 |
 | `checks/logic.ts` | `logic`: the faults of `logicFaults` | #448 |
 | `checks/blockCalls.ts` | `block-call` (not for a root port without a line); a circle of calls is a warning | #451 |
-| `checks/blockSignals.ts` | `block-signal`; a received signal that no block reads is a warning | #452 |
+| `checks/blockSignals.ts` | `block-signal`, also the rate of a bound port: a block that reads it faster or slower than the signal arrives, unless the port has `rateChange`, see [Two rates](#two-rates). Warnings: a received signal that no block reads, an enumeration value with two names, a `rateChange` on a bound port between equal rates | #452 |
 
 **One cause gives one finding.** `chartFaults` and `logicFaults` give all that keeps a block from running. The rules `chart` and `logic` leave out what a rule of #432 says for every kind of block: a block with nothing in it (`block-empty`), names of ports (`block-name`, but for the words of the conditions), a port without a type, or with one that is gone or wrong, and a first value (`block-type`) an enumeration that is wrong itself, also in an element (`block-type`), a port that is there twice (`block-name`), and no rate because the one that is set is wrong, because a block around it has none for another block inside, or because the block is in no program (`block-rate`, `block-parent`).
 
