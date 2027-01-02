@@ -38,6 +38,12 @@ function ownFaults(e: LogicElement): [LogicFaultKind, string][] {
   return checks.flatMap((check): [LogicFaultKind, string][] => { const wrong = check(e); return wrong ? [['option', `${named(e)} ${wrong}`]] : []; });
 }
 
+/** The short text on an element in a diagram. With a wrong option it is the name, so that every diagram can be drawn. */
+export function faceOf(e: LogicElement): string {
+  const definition = definitionOf(e);
+  return !definition ? String((e as { kind: unknown }).kind) : ownFaults(e).length ? definition.name : definition.face(e);
+}
+
 export interface Prepared {
   faults: readonly LogicFault[];
   /** In the order in which they are worked out. */

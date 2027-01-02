@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { ACTIVE, MODE } from '../../../src/core/blocks/logic/cases';
-import { definitionOf } from '../../../src/core/blocks/logic/elements';
-import { logicFaults } from '../../../src/core/blocks/logic/rules';
+import { definitionOf, ELEMENTS } from '../../../src/core/blocks/logic/elements';
+import { faceOf, logicFaults } from '../../../src/core/blocks/logic/rules';
 import type { DataType, ElementOptions, Logic, LogicElement, LogicLine } from '../../../src/core/blocks/logic/types';
 import { build, typeOf } from './build';
 
@@ -245,4 +245,25 @@ describe('enumerations', () => {
     expect(d.face(options)).toBe('== Active');
     expect('own' in d.cpp && d.cpp.own!({ options, types: [MODE], place: 0, dt: 1 })).toBe('types::Mode::Active');
   });
+});
+
+it('nothing that is written by hand or left by a merge makes the faults or the text on an element throw', () => {
+  const anything: unknown[] = [
+    undefined, null, 0, 1.5, NaN, '', '5', 'true', [], ['5'], [null], [1], {}, { value: 1, unit: 's' }, { value: '1', unit: 's' }, { base: null }, { base: {} }, { base: 'word' },
+    { base: 'int8' }, { base: 'int8', length: 2 }, { base: 'int8', unit: 5 }, { base: 'int8', unit: null }, { base: MODE }, { base: { ...MODE, values: [null] } }, { base: { ...MODE, values: [{}] } },
+  ];
+  for (const { kind, options } of ELEMENTS) {
+    // The first three options in every mix. A comparison has one more, which needs one that is right.
+    const [a, b, c] = Object.keys(options).filter((k) => k !== 'op');
+    for (const x of anything) for (const y of b ? anything : [0]) for (const z of c ? anything : [0]) {
+      const e = { id: 'e', kind, op: '==', ...(c && { [c]: z }), ...(b && { [b]: y }), ...(a && { [a]: x }) } as unknown as LogicElement;
+      const logic: Logic = { inputs: [{ id: 'a', name: 'a', type: { base: 'int8' } }], outputs: [], elements: [e], lines: [1, 2, 3].map((at) => ({ id: `l${at}`, from: { port: 'a' }, to: { element: 'e', at } })) };
+      expect(() => { logicFaults(logic, 0.1); faceOf(e); }, JSON.stringify(e)).not.toThrow();
+    }
+  }
+});
+it('an element with a wrong option shows its name, and one of an unknown kind shows the kind', () => {
+  expect(faceOf({ id: 'e', kind: 'on-delay', time: { value: 2, unit: 's' } })).toBe('on 2 s');
+  for (const e of [{ kind: 'on-delay' }, { kind: 'on-delay', time: { value: 2, unit: 'min' } }]) expect(faceOf({ id: 'e', ...e } as LogicElement)).toBe('On delay');
+  expect(faceOf({ id: 'e', kind: 'divide' } as unknown as LogicElement)).toBe('divide');
 });

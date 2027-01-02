@@ -88,5 +88,8 @@ it('the values of a trace are as the evaluator holds them', () => {
   const head = 'dt 1\nin a:int64 v:uint64[2] x:float32\nout y:int8\n';
   expect(readLogicTrace(`${head}-9223372036854775808 [0,18446744073709551615] 0.1 | 5`).rows[0]).toEqual({ line: 4, inputs: { a: -(2n ** 63n), v: [0n, 2n ** 64n - 1n], x: Math.fround(0.1) }, outputs: { y: 5 } });
   for (const row of ['1 [1,2] 1 | 128', '1 [1,2] 1 | 1.5', '1 [-1,2] 1 | 1', '1.5 [1,2] 1 | 1', 'x [1,2] 1 | 1']) expect(() => readLogicTrace(head + row), row).toThrow();
+  // A case with a slip in it must not be read as something else, such as 1.2.3 as a NaN.
+  for (const x of ['1.2.3', '1e400', '0x10', '1e-400']) expect(() => readLogicTrace(`dt 1\nin x:float64\nout y:int8\n${x} | 1`), x).toThrow('Line 4 of the trace: x has to be a number');
+  expect(() => readLogicTrace('dt 1\nin x:int64\nout y:int8\n1.5 | 1')).toThrow('Line 4 of the trace: x has to be a whole number');
   expect(() => readLogicTrace('dt 1\nin a:word\nout y:boolean\n1 | 1')).toThrow('Line 4');
 });

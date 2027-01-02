@@ -15,7 +15,7 @@ export const isValueType = (type: string): type is ValueType => type === 'boolea
 export const isEnumeration = (type: BaseType): type is Enumeration => typeof type === 'object';
 /** What is stored may be written by hand, so nothing is taken for granted. */
 export const isBaseType = (type: unknown): type is BaseType => (typeof type === 'object' && type !== null
-  ? isInteger((type as Enumeration).base) && Array.isArray((type as Enumeration).values)
+  ? isInteger((type as Enumeration).base) && Array.isArray((type as Enumeration).values) && (type as Enumeration).values.every((v) => typeof v === 'object' && v !== null)
   : type === 'boolean' || isNumberType(type as BaseType));
 /** The type of the number that goes along the line. */
 export const carried = (type: BaseType): ValueType => (isEnumeration(type) ? type.base : type);
