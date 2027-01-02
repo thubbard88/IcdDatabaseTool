@@ -6,6 +6,10 @@ import type { ChangedType, Result } from '../../src/core/blocks/edit';
 import { blockById, blockOfPort, blocksOf, portById } from '../../src/core/blocks/find';
 import type { BlockKind, BlockPort, DataType, Project, SoftwareBlock } from '../../src/core/model/types';
 import { numbers } from '../../src/core/newNumbers';
+import { designOf } from '../../src/core/stored/migrate';
+import { stored } from '../../src/core/stored/names';
+import { sampleProject } from '../../src/webview/model/sample';
+import { fromFiles, toFiles } from '../present';
 import { withBlocks } from './fixture';
 
 /*
@@ -130,12 +134,15 @@ function check(name: string, p: Project, r: Result, ever: Set<string>): void {
   // What is the same is the same object, and so is the project when nothing changed.
   for (const [id, x] of was) if (is.has(id) && is.get(id) !== x) expect(isDeepStrictEqual(is.get(id), x), `${id} is a copy`).toBe(false);
   if (q !== p) expect(isDeepStrictEqual(q, p), 'the project is a copy').toBe(false);
-  for (const key of Object.keys(p) as (keyof Project)[]) if (!['blocks', 'blockTypes', 'blockPlaces'].includes(key)) expect(q[key]).toBe(p[key]);
+  for (const key of Object.keys(p) as (keyof Project)[]) if (!['blocks', 'blockTypes', 'blockPlaces', 'removedIds'].includes(key)) expect(q[key]).toBe(p[key]);
   for (const d of q.blockPlaces ?? []) { const old = p.blockPlaces?.find((x) => x.id === d.id); if (old && old !== d) expect(isDeepStrictEqual(old, d)).toBe(false); }
   // Lists by ID. None is there when it is empty.
   for (const list of [q.blocks, q.blockTypes, q.blockPlaces]) if (list) expect(list.length).toBeGreaterThan(0);
   const lists = [q.blocks, q.blockTypes, q.blockPlaces, ...blocksOf(q).map((b) => b.ports), ...portsOf(q).map((x) => x.call?.parameters), ...typesOf(q).flatMap((t) => [t.members, t.values])];
   for (const list of lists) { const ids = (list ?? []).map((x) => x.id); expect(ids.every((id, i) => i === 0 || ids[i - 1] < id), `sorted: ${ids.join()}`).toBe(true); }
+  // What went is noted, by its own ID or that of what it was in.
+  const noted = (id: string): boolean => !!q.removedIds?.[id] || (FORM.test(id.slice(0, id.lastIndexOf('-'))) && noted(id.slice(0, id.lastIndexOf('-'))));
+  expect([...was.keys()].filter((id) => !is.has(id) && !noted(id)), 'IDs that went and are not noted').toEqual([]);
   // New IDs.
   for (const id of is.keys()) if (!was.has(id)) { expect(id).toMatch(FORM); expect(ever.has(id), `${id} was given before`).toBe(false); }
   // Nothing new that leads nowhere, no new line without a meaning, and no block that is inside itself now.
@@ -256,13 +263,17 @@ function broken(p: Project, n: Random): Project {
   return blocks.length ? { ...p, blocks: blocks as Project['blocks'] } : p;
 }
 
+/** A project as it comes from a folder. */
+const clean = ((): Project => { const p = sampleProject(); return fromFiles(toFiles(stored({ ...p, committed: designOf(stored(p)), commitDraft: '' }))); })();
+const kept = (p: Project) => [p.blocks, p.blockTypes, p.blockPlaces, p.removedIds];
+
 describe('random edits', () => {
   it.each(['whole', 'broken'])('keep a %s model in order', (sort) => {
     const done = new Map<string, number>();
     for (let seed = 1; seed <= SEEDS; seed++) {
       const n = randomFrom(seed);
       const from = numbers(n);
-      let p = frozen(withBlocks());
+      let p = frozen(withBlocks(clean));
       const ever = new Set(records(p).keys());
       for (let i = 0; i < EDITS; i++) {
         if (sort === 'broken' && i % 20 === 15) p = frozen(broken(p, n));
@@ -277,6 +288,8 @@ describe('random edits', () => {
           for (const id of records(p).keys()) ever.add(id);
         } catch (e) { throw new Error(`Seed ${seed}, edit ${i}, ${name}: ${(e as Error).message}`, { cause: e }); }
       }
+      // What the edits made can be written and read again.
+      expect(kept(fromFiles(toFiles(p))), `seed ${seed}`).toEqual(kept(p));
     }
     // Each edit was made, and not only refused.
     const all = ['addBlock', 'renameBlock', 'setBlockKind', 'moveBlock', 'removeBlock', 'addPort', 'setPort', 'renamePort', 'movePort', 'removePort', 'joinPorts', 'removeLine', 'setRate', 'setOrder', 'addBlockType', 'renameType', 'setBlockType', 'removeBlockType', 'setPlaces'];
