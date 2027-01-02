@@ -101,7 +101,7 @@ export function placeLabels(d: Drawing, types: boolean, findings: Marks): Map<st
     // One that says what is marked anyway, as that the types differ, has no word of its own.
     const found = findings.get(line.id)?.find((m) => !repeats(m, wrong?.text));
     if (!marks.length && !wrong && !found) continue;
-    const all = [...marks.map((m) => m.word).filter(Boolean), ...(wrong ? [`! ${wrong.word}`] : []), ...(found ? [`! ${found.level}`] : [])];
+    const all = [...marks.map((m) => m.word).filter(Boolean), ...(wrong ? [`! ${wrong.word}`] : []), ...(found ? [`! ${found.word ? `${found.level}, ${found.word}` : found.level}`] : [])];
     const pieces = piecesOf(line);
     const sized = (text: string) => ({ text, width: Math.max(14, text.length * LINE_CHAR + 8) });
     // A mark is of this line alone, so it does not stand where the line runs together with others of its port.

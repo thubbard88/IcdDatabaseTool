@@ -59,6 +59,8 @@ interface Store {
   session: number;
   /** Carries out an edit, as one step that Undo takes back. False when it was refused, with the reason as a notice: it would change a released revision. */
   update: (change: (p: Project) => Project) => boolean;
+  /** The next edit is a step of Undo of its own, also when the keyboard is still in the box of the edit before. For a value that is taken over as a whole. */
+  newStep: () => void;
   /** The same without anything a component puts before `update`, for an edit that was confirmed already. `refused` is told the reason when the answer is false. */
   take: (change: (p: Project) => Project, refused?: (why: string) => void) => boolean;
   /** Commits or releases: stores the edits and what `change` makes of them in one save. Until that is confirmed, nothing on screen has changed. */
@@ -357,6 +359,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     return true;
   }, [put, setNotice]);
   const update = useCallback((change: (p: Project) => Project) => take(change), [take]);
+  const newStep = useCallback(() => { lastTyped.current = null; }, []);
 
   const current = useCallback(() => now.current!.working, []);
 
@@ -450,11 +453,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, session: state.session, update, take, settle, govern, inquire, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, see, resolve, review, setReview, opening, analyst,
+      project: state.working, saved: state.saved, source, session: state.session, update, take, settle, govern, inquire, current, newStep, undo, save, setName, discard, keepPlace, chooseFolder, notice, see, resolve, review, setReview, opening, analyst,
       dirty: copy.isDirty(state), edits: state.past.length, saving: copy.isBusy(state), failed: state.failed,
       conflicts: copy.clashes(state), blocked: !!state.conflict,
     } : null),
-    [state, source, update, take, settle, govern, inquire, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, see, resolve, review, opening, analyst],
+    [state, source, update, take, settle, govern, inquire, current, newStep, undo, save, setName, discard, keepPlace, chooseFolder, notice, see, resolve, review, opening, analyst],
   );
 
   // Not before it is needed: it holds the whole of what is not saved.

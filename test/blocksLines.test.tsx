@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { linesOf } from '../src/core/blocks/find';
 import { drawingOf, type Drawing } from '../src/webview/components/blocks/drawing';
+import { runChecks } from '../src/core/checks';
+import { placeFindings } from '../src/webview/components/blocks/findings';
 import { placeLabels } from '../src/webview/components/blocks/labels';
 import { ArrowHeads, LineStroke } from '../src/webview/components/blocks/Line';
 import { lineFacts } from '../src/webview/components/blocks/words';
@@ -29,8 +31,8 @@ const open = (hash: string, project: Project = withBlocks()) => {
 };
 const main = () => within(screen.getByRole('main'));
 const svg = () => main().getByRole('group', { name: 'Diagram of exec' }).querySelector('svg')!;
-const names = () => [...svg().querySelectorAll('.bd-signal')].map((x) => x.textContent);
-const signs = () => [...svg().querySelectorAll('.bd-sign')].map((x) => x.textContent);
+const names = () => [...svg().querySelectorAll('.bk-signal')].map((x) => x.textContent);
+const signs = () => [...svg().querySelectorAll('.bk-sign')].map((x) => x.textContent);
 const check = (name: string) => main().getByRole('checkbox', { name });
 const at = (hash: string) => `#/blocks?block=${BLOCK.exec}${hash}`;
 
@@ -106,10 +108,10 @@ describe('what a line says', () => {
     const css = readFileSync('src/webview/components/blocks/diagram.css', 'utf8');
     const rule = (selector: string) => css.split(`\n${selector} {`)[1].split('}')[0];
     const width = (selector: string) => Number(/stroke-width: ([\d.]+)/.exec(rule(selector))![1]);
-    const line = width('.bd-form .bd-core');
+    const line = width('.bk-form .bk-core');
     // Line, ground, dashes, ground, line: each as wide as the next. A dash and its space are three times that.
-    expect([width('.bd-form.kind-struct .bd-stroke'), width('.bd-form .bd-gap')]).toEqual([5 * line, 3 * line]);
-    expect(rule('.bd-form .bd-core')).toContain(`stroke-dasharray: ${3 * line} ${3 * line}`);
+    expect([width('.bk-form.kind-struct .bk-stroke'), width('.bk-form .bk-gap')]).toEqual([5 * line, 3 * line]);
+    expect(rule('.bk-form .bk-core')).toContain(`stroke-dasharray: ${3 * line} ${3 * line}`);
     const head = renderToStaticMarkup(<svg><ArrowHeads id="a" /></svg>);
     expect(head).toMatch(new RegExp(`id="a-struct"[^>]*markerWidth="${12 * line}" markerHeight="${13 * line}"`));
   });
@@ -118,12 +120,12 @@ describe('what a line says', () => {
     const css = readFileSync('src/webview/components/blocks/diagram.css', 'utf8');
     const rule = (selector: string) => new RegExp(`\\n${selector.replaceAll('.', '\\.')} \\{([^}]*)\\}`).exec(css)![1];
     const width = (selector: string) => Number(/stroke-width: ([\d.]+)/.exec(rule(selector))![1]);
-    expect(width('.bd-form.kind-array .bd-stroke')).toBeGreaterThan(2 * width('.bd-form path'));
-    expect(width('.bd-form .bd-gap')).toBeLessThan(width('.bd-form.kind-struct .bd-stroke'));
-    expect(rule('.bd-form .bd-gap')).toContain('var(--ground)');
-    expect(rule('.bd-form .bd-core')).toContain('stroke-dasharray');
-    expect(rule('.bd-form.kind-call .bd-stroke')).toContain('stroke-dasharray');
-    for (const kind of ['array', 'struct', 'call']) expect(rule(`.bd-form.kind-${kind} .bd-stroke`)).not.toMatch(/stroke:|color/);
+    expect(width('.bk-form.kind-array .bk-stroke')).toBeGreaterThan(2 * width('.bk-form path'));
+    expect(width('.bk-form .bk-gap')).toBeLessThan(width('.bk-form.kind-struct .bk-stroke'));
+    expect(rule('.bk-form .bk-gap')).toContain('var(--ground)');
+    expect(rule('.bk-form .bk-core')).toContain('stroke-dasharray');
+    expect(rule('.bk-form.kind-call .bk-stroke')).toContain('stroke-dasharray');
+    for (const kind of ['array', 'struct', 'call']) expect(rule(`.bk-form.kind-${kind} .bk-stroke`)).not.toMatch(/stroke:|color/);
   });
 
   it('marks a delay, and hold or sample by the two rates', () => {
@@ -233,6 +235,27 @@ describe('what a line says', () => {
     expect(placeLabels(drawingOf(tight, BLOCK.exec), false, new Map()).get(PORT.value)!.name).toMatchObject({ text: 'baro_alt', shown: false });
   });
 
+  it('marks a loop on all its lines and says it at one of them, and a missing rate change on its line, by the findings of the checks', () => {
+    const p = change(withBlocks(), PORT.value, { delayed: undefined, rateChange: undefined });
+    // monitor feeds nav_filter back, which feeds monitor.
+    const round = change(p, PORT.pitch, { from: PORT.alarm });
+    const found = runChecks(round).findings;
+    expect(found.map((f) => f.rule)).toEqual(expect.arrayContaining(['block-loop', 'block-rate']));
+    const { lines, blocks, items } = placeFindings(round, found, BLOCK.exec, drawingOf(round, BLOCK.exec));
+    const loop = (id: string) => lines.get(id)?.find((m) => m.word === 'loop');
+    const said = [PORT.pitch, PORT.value].map((id) => loop(id)!.text);
+    expect(said.filter((x) => x === 'This line is part of the same loop.')).toHaveLength(1);
+    expect(said.filter((x) => /lead round in a circle without a delay/.test(x))).toHaveLength(1);
+    // The inspector says it in full at each of them. The blocks between the lines are not marked as well.
+    for (const id of [PORT.pitch, PORT.value]) expect(items.get(id)!.some((m) => /lead round in a circle/.test(m.text))).toBe(true);
+    expect([...blocks.values()].flat().filter((m) => m.rule === 'block-loop')).toEqual([]);
+    // Where its lines are not shown, a block has it.
+    expect([...placeFindings(round, found, undefined, undefined).blocks.values()].flat().filter((m) => m.rule === 'block-loop')).toHaveLength(1);
+    // The word stands in the small box of the line.
+    expect([...placeLabels(drawingOf(round, BLOCK.exec), false, lines).values()].flatMap((x) => x.boxes.map((b) => b.text)).join(' ')).toMatch(/! Error, (loop|rates)/);
+    const missing = placeFindings(p, runChecks(p).findings, BLOCK.exec, drawingOf(p, BLOCK.exec)).lines;
+    expect(missing.get(PORT.value)?.[0].word).toBe('rates');
+  });
 });
 
 describe('lines on the screen', () => {
@@ -260,16 +283,25 @@ describe('lines on the screen', () => {
     expect(hidden()).toBe(true);
   });
 
+  it('has a key that closes with Escape, and gives the keyboard back', () => {
+    open(at(''), free());
+    const button = main().getByRole('button', { name: 'Key of the lines' });
+    fireEvent.click(button);
+    fireEvent.keyDown(main().getByText(/A name in angle brackets/), { key: 'Escape' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(button);
+  });
+
   it('says a name without a free place when the line is selected', () => {
     const p = withBlocks();
     const tight = { ...p, blockPlaces: [{ id: BLOCK.exec, at: { [BLOCK.filter]: { x: 0, y: 0 }, [BLOCK.monitor]: { x: 270, y: 0 } } }] };
     open(at(''), tight);
-    expect(svg().querySelector('.bd-said')).toBeNull();
+    expect(svg().querySelector('.bk-said')).toBeNull();
     // That it is not written is said.
     expect(main().getByText(/One signal name has no free place\. Select the line to read it, or press List\./)).toBeTruthy();
     cleanup();
     open(at(`&item=${PORT.value}`), tight);
-    expect(svg().querySelector('.bd-said')!.textContent).toBe('baro_alt');
+    expect(svg().querySelector('.bk-said')!.textContent).toBe('baro_alt');
   });
 
   it('says a set order against the data in words', () => {
@@ -278,7 +310,7 @@ describe('lines on the screen', () => {
     const blocks = p.blocks!.map((b) => (b.id === BLOCK.monitor ? { ...b, order: 1 } : b.id === BLOCK.filter ? { ...b, order: 2 } : b));
     const q = change({ ...p, blocks }, PORT.value, { delayed: undefined });
     open(at(`&item=${BLOCK.monitor}`), q);
-    const box = svg().querySelector('.bd-box.logic')!;
+    const box = svg().querySelector('.bk-box.logic')!;
     expect(box.textContent).toMatch(/⚠ 1.*! order against data/);
     // The block is the cause. The checks say it in full, so nothing else says it: not the line either, where the finding leads.
     const sentence = 'the set order of monitor runs a block before the block that feeds it';
@@ -332,15 +364,15 @@ describe('lines on the screen', () => {
     expect(main().getByRole('button', { name: /^Line from nav_filter\.baro_alt.*Error: What is wrong with the line\.$/ })).toBeTruthy();
     expect(main().getByRole('region', { name: 'Properties of the selection' }).textContent).toContain('! Error. What is wrong with the line.');
     expect(within(main().getByRole('region', { name: 'Properties of the selection' })).getByRole('link', { name: 'Show in Checks' })).toBeTruthy();
-    fireEvent.click(svg().querySelector('.bd-sign.warn')!);
+    fireEvent.click(svg().querySelector('.bk-sign.warn')!);
     expect(currentRoute()).toMatchObject({ screen: 'checks', target: { finding: 'f1' } });
   });
 
   it('says a finding of the checks at the line that it is about, and not at the blocks beside it too', () => {
     // As it is, the fixture has two lines from a slow block to a fast one without the mark.
     open(at(''));
-    expect(signs()).toEqual(['! Error', '! Error', 'delay', 'sample']);
-    const box = (kind: string) => svg().querySelector(`.bd-box.${kind}`)!;
+    expect(signs()).toEqual(['! Error, rates', '! Error, rates', 'delay', 'sample']);
+    const box = (kind: string) => svg().querySelector(`.bk-box.${kind}`)!;
     for (const kind of ['chart', 'logic']) expect(box(kind).getAttribute('aria-label')).not.toContain('joins two rates');
     fireEvent.click(main().getByRole('button', { name: 'List' }));
     const text = (name: string) => main().getByRole('table', { name }).textContent!;

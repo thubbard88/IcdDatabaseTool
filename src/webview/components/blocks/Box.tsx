@@ -7,11 +7,11 @@ import { KIND } from './words';
 
 /** The outline says the kind too: square for code, round corners for a chart, cut corners for logic, two frames for a parent. */
 function Frame({ kind, width: w, height: h }: { kind: BlockKind; width: number; height: number }) {
-  if (kind === 'logic') return <path className="bd-frame" d={`M12 0 H${w - 12} L${w} 12 V${h - 12} L${w - 12} ${h} H12 L0 ${h - 12} V12 Z`} />;
+  if (kind === 'logic') return <path className="bk-frame" d={`M12 0 H${w - 12} L${w} 12 V${h - 12} L${w - 12} ${h} H12 L0 ${h - 12} V12 Z`} />;
   return (
     <>
-      <rect className="bd-frame" width={w} height={h} rx={kind === 'chart' ? 16 : 0} />
-      {kind === 'parent' && <rect className="bd-inner" x={3} y={3} width={w - 6} height={h - 6} />}
+      <rect className="bk-frame" width={w} height={h} rx={kind === 'chart' ? 16 : 0} />
+      {kind === 'parent' && <rect className="bk-inner" x={3} y={3} width={w - 6} height={h - 6} />}
     </>
   );
 }
@@ -30,19 +30,19 @@ export const Box = memo(function Box({ box, selected, tab, port, marks }: { box:
   const level = (first ?? marks?.[0])?.level.toLowerCase() ?? '';
   const label = withFindings(box.against && !order ? `${box.label}. Warning: ${AGAINST}` : box.label, marks);
   return (
-    <g transform={`translate(${box.x} ${box.y})`} className={`bd-item bd-box ${box.block.kind}${selected ? ' selected' : ''}`} data-item={box.id} data-key={`block ${box.id}`} role="button" tabIndex={tab ? 0 : -1} aria-label={label} aria-current={selected || undefined}>
+    <g transform={`translate(${box.x} ${box.y})`} className={`bk-item bk-box ${box.block.kind}${selected ? ' selected' : ''}`} data-item={box.id} data-move={box.id} data-key={`block ${box.id}`} role="button" tabIndex={tab ? 0 : -1} aria-label={label} aria-current={selected || undefined}>
       <title>{label}</title>
       <Frame kind={box.block.kind} width={width} height={height} />
-      <rect className="bd-ring" x={-5} y={-5} width={width + 10} height={height + 10} />
-      {box.number && <text className="bd-number" x={width - 7} y={14} textAnchor="end">{box.against ? '⚠ ' : ''}{box.number}</text>}
+      <rect className="bk-ring" x={-5} y={-5} width={width + 10} height={height + 10} />
+      {box.number && <text className="bk-number" x={width - 7} y={14} textAnchor="end">{box.against ? '⚠ ' : ''}{box.number}</text>}
       <g textAnchor="middle" transform={`translate(${middle} ${height / 2})`}>
-        <text className="bd-name" y={-12}>{box.name}</text>
-        <text className="bd-small" y={4}>{KIND[box.block.kind]}</text>
-        <text className="bd-small" y={19}>{box.rate}</text>
-        {warn && <text className={`bd-finding ${level}`} y={34}>{warn}</text>}
+        <text className="bk-name" y={-12}>{box.name}</text>
+        <text className="bk-small" y={4}>{KIND[box.block.kind]}</text>
+        <text className="bk-small" y={19}>{box.rate}</text>
+        {warn && <text className={`bk-finding ${level}`} y={34}>{warn}</text>}
       </g>
       {/* Only seen from far: see Diagram. */}
-      <text className="bd-far" x={width / 2} y={height / 2} textAnchor="middle" dominantBaseline="central" aria-hidden="true">{box.number ?? box.name.slice(0, 3)}</text>
+      <text className="bk-far" x={width / 2} y={height / 2} textAnchor="middle" dominantBaseline="central" aria-hidden="true">{box.number ?? box.name.slice(0, 3)}</text>
       {ports.map((p, i) => <BlockPortMark key={i} port={p} selected={p.id === port} />)}
     </g>
   );

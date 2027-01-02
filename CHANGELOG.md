@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **A new screen, Blocks, shows the software blocks of a project** and the lines between them, as a diagram with zoom and pan or as a list, and says all values of a block, port or line. A line has the form of what it carries, its signal name, and small boxes for a delay, hold and sample; data types can be switched on. Blocks, ports and lines are added, changed, joined, moved and removed there, by mouse or keyboard, each as one step of Undo (#439, #440, #441).
 - **Checks says what is wrong in the software blocks**: lines, types, names, rates, order and loops. A project without blocks shows nothing new (#432).
 - **A new screen, Blocks, lists the software blocks of a project** and the lines between them, and says all values of a block, port or line. It only reads (#439).
 - **A project can hold the blocks of its software,** with ports, lines, types, charts and logic. There is no screen for them yet. Earlier versions do not open a project that has them, and a governed project in a database does not take them yet (#428).
@@ -10,6 +11,7 @@
 - **Checks looks into charts and logic blocks.** It says what is wrong with a condition, a state, an element or a line, and leads to it (#445, #448).
 - **A new screen, Blocks, lists the software blocks of a project** and the lines between them, and says all values of a block, port or line. It only reads (#439).
 - **A new screen, Blocks, shows the software blocks of a project** and the lines between them, as a diagram with zoom and pan or as a list, and says all values of a block, port or line. A line has the form of what it carries, its signal name, and small boxes for a delay, hold and sample; data types can be switched on. It only reads (#439, #440).
+- **A project can hold the blocks of its software,** with ports, lines, types, charts and logic. Earlier versions do not open a project that has them, and a governed project in a database does not take them yet (#428).
 - **A new LRU cannot have the name of a bus, nor a new bus the name of an LRU.** Before, neither could be renamed after that, and a text on a connector did not say which of the two it meant.
 - **The keyboard goes where the next step is** after **Give a name.** on the release of a revision, and on the way back to what an LRU receives from a sender under **Show differences**.
 - **"Not proven" is said as what it means:** the delay, or the error, is an estimate.

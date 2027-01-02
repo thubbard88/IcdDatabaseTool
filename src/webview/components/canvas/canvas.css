@@ -1,0 +1,13 @@
+.cv { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.cv-keys, .cv-moving { margin: 0; font-size: 12px; }
+.cv-frame { position: relative; min-width: 0; }
+.cv-moving { position: absolute; z-index: 1; top: 8px; left: 8px; max-width: calc(100% - 32px); padding: 4px 8px; font-weight: 600; background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; pointer-events: none; }
+.cv-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--ground); cursor: grab; user-select: none; }
+.cv-scroll:active { cursor: grabbing; }
+/* What stands out over the edge, as a name on the last line, is seen too. */
+.cv-scroll svg { display: block; overflow: visible; fill: var(--text); }
+.cv-rubber { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
+.cv-menu { position: fixed; z-index: 30; min-width: 200px; display: flex; flex-direction: column; padding: 4px; background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; }
+.cv-menu button { text-align: left; background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; padding: 7px 10px; cursor: pointer; }
+.cv-menu button:hover, .cv-menu button:focus { background: var(--selected); }
+.cv-bar { position: relative; }
