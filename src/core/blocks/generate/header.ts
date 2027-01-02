@@ -7,6 +7,7 @@ import { disagreement, typeOfPort } from '../types';
 import { CALLS_TEMPLATE } from './templates/calls';
 import { HEADER_TEMPLATE } from './templates/header';
 import { banner, byPlace, callNameRefusal, commentLine, cppNameRefusal, cppType, initialOf, isBasic, typeReport, typeUseFault, type TypeReport } from './types';
+import { handsOn, producerOf } from './wiring';
 
 /**
  * The block header of each block (section 6 of docs/design/software-blocks.md): the contract between the diagram and the code
@@ -21,6 +22,8 @@ const RESERVED = new Set(['std', 'icd_blocks', 'types', 'calls', 'Block', 'In', 
 
 /** An in port of a root without a first value. Only an optional one can have one, and hand code sets this one before each step. */
 const filledByHand = (x: BlockPort): boolean => x.direction === 'in' && !x.optional && x.initial === undefined;
+/** The port whose first value a member of `Inputs` or `Outputs` starts with. Of an out port of a root, that is the port that makes the signal. */
+const startOf = (p: Project, x: BlockPort): BlockPort => (x.direction === 'out' ? producerOf(p, x.id) ?? x : x);
 const isRootParent = (b: SoftwareBlock): boolean => b.kind === 'parent' && b.parent === undefined;
 /** A code block can hand a value on without a member of its own for it. */
 const passesOn = (b: SoftwareBlock, x: BlockPort): boolean => b.kind === 'code' && x.direction === 'out' && x.passesOn !== undefined;
@@ -28,12 +31,14 @@ const passesOn = (b: SoftwareBlock, x: BlockPort): boolean => b.kind === 'code' 
 /**
  * What the two structs of a block header hold, in their order, which is the order of the braces of whoever calls `step`.
  * `in` has the in ports and the call ports that call. A root parent has no call port in them: its calls are in `Parts`.
+ * An out port that only hands on, of a code block or of a parent inside, has no member.
  */
-export function headerPorts(block: SoftwareBlock): { in: BlockPort[]; out: BlockPort[] } {
+export function headerPorts(p: Project, block: SoftwareBlock): { in: BlockPort[]; out: BlockPort[] } {
   const all = portsInOrder(block).filter((x) => !(x.call && isRootParent(block)));
+  const inner = block.kind === 'parent' && block.parent !== undefined;
   return {
     in: all.filter((x) => (x.call ? x.direction === 'out' : x.direction === 'in')),
-    out: all.filter((x) => !x.call && x.direction === 'out' && !passesOn(block, x)),
+    out: all.filter((x) => !x.call && x.direction === 'out' && !passesOn(block, x) && !(inner && handsOn(p, block, x))),
   };
 }
 
@@ -65,7 +70,7 @@ function localFault(p: Project, block: SoftwareBlock, types: TypeReport): string
   if (!way.length) return 'It is in a block that is gone, or inside itself.';
   for (const b of way) {
     const of = b === block ? 'Its name' : `The name of the block ${b.name} around it`;
-    const why = cppNameRefusal(b.name) ?? (RESERVED.has(b.name) || ['types', 'calls'].includes(b.name.toLowerCase()) ? 'the generated code uses it' : undefined);
+    const why = cppNameRefusal(b.name, true) ?? (RESERVED.has(b.name) || ['types', 'calls'].includes(b.name.toLowerCase()) ? 'the generated code uses it' : undefined);
     if (why) return `${of} cannot be used in C++: ${why}.`;
     if (twins(p, b)) return `${of} is the name of a block beside it too, without regard to case.`;
   }
@@ -103,8 +108,9 @@ function localFault(p: Project, block: SoftwareBlock, types: TypeReport): string
     const bad = typeUseFault(x.type, types);
     if (bad) return `Port ${x.name} ${bad}.`;
     if (root) {
-      const initial = initialOf(p, x.type!, x.initial, types);
-      if ('why' in initial && !filledByHand(x)) return `Port ${x.name} ${initial.why}.`;
+      const start = startOf(p, x);
+      const initial = initialOf(p, x.type!, start.initial, types);
+      if ('why' in initial && !filledByHand(start)) return `Port ${x.name} ${initial.why}.`;
     }
   }
   return undefined;
@@ -143,7 +149,7 @@ const faults = once((p: Project): Map<string, string> => {
     const local = localFault(p, block, types);
     if (local) leave(block, local);
     if (block.parent !== undefined) need(block.id, block.parent, `It holds ${block.name}, which is not generated.`);
-    for (const x of headerPorts(block).in.filter((x) => x.call)) {
+    for (const x of headerPorts(p, block).in.filter((x) => x.call)) {
       const to = providerOf(p, x.id);
       if ('why' in to) leave(block, to.why);
       else if (to.block.id !== block.id) need(to.block.id, block.id, `It calls ${to.block.name}, which is not generated.`);
@@ -188,7 +194,7 @@ export function portText(p: Project, block: SoftwareBlock): string {
     const held = types.byId.get(type.base);
     return [isBasic(type.base) ? type.base : `type:${held?.name ?? ''}`, type.length ?? null, type.unit?.trim() ?? ''];
   };
-  const inside = headerPorts(block);
+  const inside = headerPorts(p, block);
   const held = [...inside.in, ...inside.out];
   const ports = [...held, ...block.ports.filter((x) => !held.includes(x)).sort(byName)].map((x) => [
     x.direction,
@@ -250,7 +256,7 @@ export function headerContext(p: Project, blockId: string, source: string, own: 
   if (why) return { leftOut: why };
   const types = typeReport(p);
   const root = isRootParent(block);
-  const ports = headerPorts(block);
+  const ports = headerPorts(p, block);
   const callIncludes = new Set<string>();
   const member = (x: BlockPort, side: 'in' | 'out'): string => {
     if (x.call) {
@@ -260,7 +266,7 @@ export function headerContext(p: Project, blockId: string, source: string, own: 
     }
     const type = cppType(p, x.type!, types);
     if (root) {
-      const initial = initialOf(p, x.type!, x.initial, types);
+      const initial = initialOf(p, x.type!, startOf(p, x).initial, types);
       return `${type} ${x.name}${!('text' in initial) || initial.text === undefined ? '{}' : ` = ${initial.text}`};${noteOf(p, block, x)}`;
     }
     return `${side === 'in' ? 'const ' : ''}${type}& ${x.name};${noteOf(p, block, x)}`;
@@ -281,7 +287,7 @@ export function headerContext(p: Project, blockId: string, source: string, own: 
     context: {
       banner: banner(`Block ${path.join('/')}`, source),
       standard: [...new Set([...standard, ...(own.includes ?? []).filter((x) => x.startsWith('<'))])].sort(),
-      includes: ['"icd_blocks/types.hpp"', ...[...callIncludes].sort(), ...(own.includes ?? []).filter((x) => !x.startsWith('<'))],
+      includes: [...new Set(['"icd_blocks/types.hpp"', ...[...callIncludes].sort(), ...(own.includes ?? []).filter((x) => !x.startsWith('<'))])],
       namespace: namespaceOf(p, blockId),
       comments,
       isFunction: hand && block.source?.form !== 'class',

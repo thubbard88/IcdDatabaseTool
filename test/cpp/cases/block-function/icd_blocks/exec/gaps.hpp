@@ -21,7 +21,7 @@ class Block {
 
  public:
   Block() = delete;
-  /** Hand code defines this. */
+  /** Hand code defines this. It keeps nothing between steps: what has to be kept is a class block. */
   static void step(const In& in, const Out& out, Ports_86712f44);
 };
 
