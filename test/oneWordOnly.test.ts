@@ -151,6 +151,7 @@ const KEPT: [word: string, file: string, part: string | RegExp, why: string][] =
   ['input', 'src/core/latencyBudget.ts', 'Invalid input', CALCULATION],
   ['input', 'src/core/timingCandidate.ts', /(Invalid|Missing) input/, CALCULATION],
   ['input', 'src/webview/screens/Timing.tsx', 'Invalid input', CALCULATION],
+  ['input', 'src/core/blocks/edit.ts', 'Inputs', 'The name of a struct of the generated C++, which no block can have.'],
   ['input', 'src/core/stored/validate.ts', 'input of ', CODE],
   ['input', 'src/core/codec/python.ts', 'help hex id input', CODE],
   ['input', 'src/core/between/plan.ts', 'input gone', CODE],
