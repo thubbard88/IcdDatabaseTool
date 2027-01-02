@@ -29,6 +29,7 @@ function everyKind(): Project {
     block(3, 'plain', 'code', [in_('zz_plain_in', int(), { from: portId(2, 1) }), out('zz_plain_out', mode()), out('zz_plain_call', undefined, { call, calls: portId(2, 3) }), in_('back', int(), { from: portId(4, 2), delayed: true })], { ...mid, source: { form: 'function' } }),
     block(4, 'keeper', 'code', [in_('zz_keeper_in', mode(), { from: portId(3, 2), delayed: true }), out('zz_keeper_out', int()), out('zz_keeper_call', undefined, { call, calls: portId(2, 3) }), in_('zz_keeper_provides', undefined, { call })], { ...mid, source: { form: 'class' } }),
     block(5, 'deep', 'parent', [], mid),
+    drawn(block(11, 'deepest', 'chart', [], { parent: blockId(5) })),
     block(6, 'late', 'code', [], { ...mid, ...slow, source: { form: 'function' } }),
     drawn(block(7, 'modes', 'chart', [in_('zz_chart_in', int(), { from: portId(1, 1) }), out('zz_chart_out', int())], exec)),
     drawn(block(8, 'logic', 'logic', [in_('zz_logic_in', int(), { from: portId(1, 1) }), out('zz_logic_out', of('bool'))], exec)),
@@ -52,7 +53,7 @@ function declaredIn(b: SoftwareBlock): string[] {
 }
 
 describe('the list of the names that the generated class declares', () => {
-  it.each(blocks.filter((b) => !['deep', 'late', 'reader', 'seldom'].includes(b.name)).map((b) => [b.name, b] as const))('is what stands in the header: %s', (_, b) => {
+  it.each(blocks.filter((b) => !['deep', 'deepest', 'late', 'reader', 'seldom'].includes(b.name)).map((b) => [b.name, b] as const))('is what stands in the header: %s', (_, b) => {
     expect(declaredIn(b)).toEqual([...declaredNames(b)].sort());
   });
 });
@@ -93,8 +94,9 @@ describe.skipIf(version === undefined)('the names that a port cannot have', () =
   const text = ({ x, name }: { x: BlockPort; name: string }) => `${x.name} as ${name}`;
 
   it('are each refused by the compiler, and no other name that the code uses is', { timeout: 300_000 }, async () => {
-    // No call port is named init or step (section 6), also where the code would compile.
-    const all = ports.flatMap(({ b, x }) => NAMES.filter((name) => !(x.call && (name === 'init' || name === 'step'))).map((name) => ({ x, name, taken: takenNames(b, x).includes(name) })));
+    // No call port is named init or step (section 6), also where the code would compile. So it is with a call from outside
+    // named stateFault: the one here has a parameter, so C++ would take it as a second function of that name.
+    const all = ports.flatMap(({ b, x }) => NAMES.filter((name) => !(x.call && (name === 'init' || name === 'step')) && !(x.name === 'zz_root_provides' && name === 'stateFault')).map((name) => ({ x, name, taken: takenNames(b, x).includes(name) })));
     const found = await refused(all);
     expect(all.filter((_, i) => found.has(i)).map(text)).toEqual(all.filter((a) => a.taken).map(text));
     expect(found.size).toBe(16);
