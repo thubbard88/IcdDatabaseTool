@@ -7,7 +7,7 @@ import { currentRoute, href, navigate, parseHash } from '../src/webview/lib/rout
 import { emptyProject } from '../src/core/model/empty';
 import { sampleProject } from '../src/webview/model/sample';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/core/model/types';
+import type { Project, SoftwareBlock } from '../src/core/model/types';
 import { BLOCK, PORT, withBlocks } from './blocks/fixture';
 
 /* Issue 439, the first part: the screen Blocks, its address and the list. */
@@ -203,6 +203,75 @@ describe('the screen Blocks', () => {
     const blocks = p.blocks!.map((b) => (b.id === BLOCK.exec ? { ...b, parent: BLOCK.filter } : b));
     open(`#/blocks?block=${BLOCK.exec}`, { ...p, blocks });
     expect(table('Blocks inside exec').getByRole('row', { name: /nav_filter/ })).toBeTruthy();
+  });
+
+  it('lists the blocks that no root block leads to, as a merge can leave them', () => {
+    const p = withBlocks();
+    // exec and nav_filter are inside each other, modes is inside one that is gone, and no root is left.
+    const parents: Record<string, string> = { [BLOCK.exec]: BLOCK.filter, [BLOCK.modes]: 'ICD-BLK-999999' };
+    const q = { ...p, blocks: p.blocks!.map((b) => (parents[b.id] ? { ...b, parent: parents[b.id] } : b)) };
+    open('#/blocks', q);
+    expect(main().getByText('No root blocks.')).toBeTruthy();
+    const rows = table('Blocks without a root block').getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('button')[0].textContent);
+    // monitor is inside exec, so exec leads to it.
+    expect(rows).toEqual(['exec', 'modes', 'nav_filter']);
+    fireEvent.click(name('modes'));
+    expect(value('Inside')).toBe('a block that is gone');
+    fireEvent.click(name('exec'));
+    expect(value('Inside')).toMatch(/So it is inside itself/);
+    // An ID alone leads to the list that shows it, and not to the parent that is gone.
+    expect(addressOf(q, 'blocks', BLOCK.modes)).toEqual({ target: { item: BLOCK.modes } });
+    cleanup();
+    open('#/blocks', p);
+    expect(main().queryByRole('table', { name: 'Blocks without a root block' })).toBeNull();
+  });
+
+  it('says what a port without a first value begins with, by its type', () => {
+    const p = withBlocks();
+    const first = (id: string, change: object, types = p.blockTypes) => {
+      cleanup();
+      open(`#/blocks?item=${id}`, { ...p, blockTypes: types, blocks: p.blocks!.map((b) => ({ ...b, ports: b.ports.map((x) => (x.id === id ? { ...x, ...change } : x)) })) });
+      return value('Value before the first step');
+    };
+    expect(first(PORT.altitude, { initial: undefined })).toBe('not set, so 0');
+    expect(first(PORT.altitude, { initial: undefined, type: { base: 'bool', length: 3 } })).toBe('not set, so false, for each element');
+    expect(first(PORT.altitude, { initial: '2', type: { base: 'float', length: 3 } })).toBe('2, for each element');
+    expect(first(PORT.altitude, { initial: undefined, type: undefined })).toBe('not set');
+    expect(first(PORT.mode, { initial: undefined })).toBe('not set, so Mode::Standby');
+    const noZero = p.blockTypes!.map((t) => (t.values ? { ...t, values: t.values.map((v) => ({ ...v, number: String(Number(v.number) + 1) })) } : t));
+    expect(first(PORT.mode, { initial: undefined }, noZero)).toBe('not set, and Mode has no value with the number 0');
+    expect(first(PORT.navState, {})).toBe('not set, so as type NavState begins');
+    // The type was changed after the value was chosen. The name is still known, and no ID is shown.
+    expect(first(PORT.mode, { type: { base: 'uint8' } })).toBe('Mode::Standby');
+    cleanup();
+    // A port that passes a value on has none of its own.
+    open(`#/blocks?item=${PORT.handleOut}`, p);
+    expect(value('Passes on')).toBe('queue');
+    expect(properties().queryByText('Value before the first step')).toBeNull();
+  });
+
+  it('shows 2,000 blocks and their lines a page at a time, with what is selected on the page', () => {
+    const p = withBlocks();
+    const id = (n: number) => `ICD-BLK-${200000 + n}`;
+    const many: SoftwareBlock[] = Array.from({ length: 2000 }, (_, n) => ({
+      id: id(n), name: `b${String(n).padStart(4, '0')}`, kind: 'code', parent: BLOCK.exec,
+      ports: [{ id: `${id(n)}-P100001`, name: 'out', place: 1, direction: 'out', type: { base: 'bool' } }, { id: `${id(n)}-P100002`, name: 'in_port', place: 2, direction: 'in', type: { base: 'bool' }, ...(n > 0 && { from: `${id(n - 1)}-P100001` }) }],
+    }));
+    const big = { ...p, blocks: [p.blocks![0], ...many] };
+    open(`#/blocks?block=${BLOCK.exec}&item=${id(1500)}`, big);
+    const rows = (label: string) => table(label).getAllByRole('row').length - 1;
+    expect(rows('Blocks inside exec')).toBe(200);
+    expect(rows('Lines inside exec')).toBe(200);
+    expect(name('b1500').getAttribute('aria-current')).toBe('true');
+    // Turning a page selects nothing, and a selection on it does not turn back.
+    fireEvent.click(main().getAllByRole('button', { name: 'Next page of blocks' })[0]);
+    expect(address()).toEqual({ block: BLOCK.exec, item: id(1500) });
+    fireEvent.click(name('b1700'));
+    expect(name('b1700').getAttribute('aria-current')).toBe('true');
+    // A line that is selected is on the page of the lines. The page of the blocks stays.
+    cleanup();
+    open(`#/blocks?block=${BLOCK.exec}&item=${id(1999)}-P100002`, big);
+    expect(main().getByRole('button', { name: /line to b1999\.in_port/ }).getAttribute('aria-current')).toBe('true');
   });
 
   it('without blocks says what it is for, offers nothing, and changes nothing', () => {

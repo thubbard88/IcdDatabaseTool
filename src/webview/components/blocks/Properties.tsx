@@ -8,7 +8,7 @@ import type { BlockPort, BlockRequirement, PortBinding, Project, SoftwareBlock }
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { KeyValue, Panel } from '../ui';
-import { direction, endName, itemName, KIND, LINE_KIND, lineType, rateWords, signalName, typeWords, valueWords } from './words';
+import { direction, endName, itemName, KIND, LINE_KIND, lineType, notSetWords, rateWords, signalName, typeWords, valueWords } from './words';
 
 /** All values of what is selected, in words. Read only. */
 
@@ -41,7 +41,12 @@ export function Properties({ found, pick }: Props) {
   );
 }
 
-const where = (p: Project, block: SoftwareBlock) => blockChain(p, block.parent).map((b) => b.name).join(' › ') || 'nothing: it is a root block';
+function where(p: Project, block: SoftwareBlock): string {
+  if (block.parent === undefined) return 'nothing: it is a root block';
+  const way = blockChain(p, block.parent);
+  if (!way.length) return 'a block that is gone';
+  return `${way.map((b) => b.name).join(' › ')}${way.includes(block) ? '. So it is inside itself' : ''}`;
+}
 
 function requirements(list: BlockRequirement[] | undefined): ReactNode {
   if (!list?.length) return 'none';
@@ -120,8 +125,9 @@ function portRows(p: Project, block: SoftwareBlock, port: BlockPort): Rows {
     !out && !call && ['Reads the value of the last step', port.delayed ? 'yes' : 'no'],
     !out && !call && ['Rate change', port.rateChange ? 'yes, the line may join two rates here' : 'no'],
     port.passesOn !== undefined && ['Passes on', portById(p, port.passesOn)?.name ?? 'a port that is gone'],
-    !call && (out || port.optional) && [out ? 'Value before the first step' : 'Value without a line',
-      port.initial === undefined ? `not set, so ${type?.base === 'bool' ? 'false' : '0'}` : valueWords(p, type, port.initial)],
+    // A port that passes a value on has no first value of its own.
+    !call && (out ? port.passesOn === undefined || port.initial !== undefined : port.optional) && [out ? 'Value before the first step' : 'Value without a line',
+      port.initial === undefined ? notSetWords(p, type) : valueWords(p, type, port.initial)],
     block.parent === undefined && ['In the ICD', port.icd?.length ? port.icd.map((b) => <div key={b.id}>{binding(p, b)}</div>) : 'not bound'],
   ]);
 }
