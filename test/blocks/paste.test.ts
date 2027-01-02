@@ -65,11 +65,13 @@ describe('copies of blocks', () => {
     expect(fromFiles(toFiles(whole)).blocks).toEqual(r.project.blocks);
   });
 
-  it('stand a little beside the block that they were made of, and can be made of a block that is gone by now', () => {
+  it('stand below all that has a place there, and can be made of a block that is gone by now', () => {
     const removed = (edit.removeBlock(project, BLOCK.filter) as { project: Project }).project;
     const r = paste(removed, [BLOCK.filter], BLOCK.exec, project);
     expect(blockById(r.project, r.id)!.name).toBe('nav_filter');
-    expect(r.project.blockPlaces!.find((d) => d.id === BLOCK.exec)!.at[r.id]).toEqual({ x: 80, y: 80 });
+    const { [r.id]: at, ...others } = r.project.blockPlaces!.find((d) => d.id === BLOCK.exec)!.at;
+    expect(at.x).toBe(project.blockPlaces!.find((d) => d.id === BLOCK.exec)!.at[BLOCK.filter].x);
+    expect(at.y).toBeGreaterThanOrEqual(Math.max(...Object.values(others).map((o) => o.y)) + 160);
   });
 
   it('beside the root blocks have no line between them, as roots have no neighbours', () => {

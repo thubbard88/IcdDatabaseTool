@@ -39,7 +39,8 @@ interface Args {
 }
 
 export interface BlockEditing {
-  /** The buttons, and what was said of the last act. */
+  /** The buttons, and what was said of the last act, which is `status` too. */
+  status: ReactNode;
   bar: ReactNode;
   /** The small forms and the menu, above the views. */
   forms: ReactNode;
@@ -333,6 +334,12 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
     }
   }
 
+  const status = (
+    <>
+      {said && <p className={said.refused ? 'bk-why' : 'secondary'} role={said.refused ? 'alert' : 'status'}>{said.text}</p>}
+      {!!said?.also?.length && <div className="secondary">The copy does not have all:<ul>{said.also.slice(0, 8).map((text, i) => <li key={i}>{text}</li>)}{said.also.length > 8 && <li>And {said.also.length - 8} more.</li>}</ul></div>}
+    </>
+  );
   const bar = (
     <>
       <div className="row" role="group" aria-label="Change the diagram">
@@ -356,8 +363,7 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
         </Editing>
         {marked.size > 1 && <span className="secondary">{marked.size} blocks selected</span>}
       </div>
-      {said && <p className={said.refused ? 'bk-why' : 'secondary'} role={said.refused ? 'alert' : 'status'}>{said.text}</p>}
-      {!!said?.also?.length && <div className="secondary">The copy does not have all:<ul>{said.also.slice(0, 8).map((text, i) => <li key={i}>{text}</li>)}{said.also.length > 8 && <li>And {said.also.length - 8} more.</li>}</ul></div>}
+      {status}
     </>
   );
   const forms = (
@@ -375,14 +381,17 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
     // In a field these keys are for the text.
     if (readOnly || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) || !at.closest('.cv-scroll, table')) return;
     const key = e.key.toLowerCase();
+    // With the keyboard on a block that is not selected, that block is meant, as for Delete.
+    const on = at.closest('[data-key^="block "]')?.getAttribute('data-key')?.slice('block '.length);
+    const meant = on === undefined || chosen.includes(on) ? chosen : [on];
     const here = !open || !!parent;
     // Marked text is copied as always.
-    if (key === 'c' && chosen.length && !String(window.getSelection() ?? '')) copy(chosen);
+    if (key === 'c' && meant.length && !String(window.getSelection() ?? '')) copy(meant);
     else if (key === 'v' && copied && here) pasteHere();
-    else if (key === 'd' && chosen.length && here) duplicate(chosen);
+    else if (key === 'd' && meant.length && here) duplicate(meant);
     else return;
     e.preventDefault();
   };
 
-  return { bar, forms, panel, marked, editor, preview, onSelect, onKeyDown, act };
+  return { bar, status, forms, panel, marked, editor, preview, onSelect, onKeyDown, act };
 }

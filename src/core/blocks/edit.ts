@@ -1147,11 +1147,14 @@ export function pasteBlocks(p: Project, { from, ids, parent }: Copied, numbers: 
   if (drawings.length) project = withPlaceList(project, [...(project.blockPlaces ?? []), ...drawings]);
   if (parent !== undefined) {
     const beside: Record<string, { x: number; y: number }> = {};
-    for (const b of tops) {
+    const placed = tops.flatMap((b) => {
       const at = b.parent === undefined ? undefined : from.blockPlaces?.find((d) => d.id === b.parent)?.at[b.id];
-      const shift = b.parent === parent ? 40 : 0;
-      if (at) beside[to(b.id)] = { x: at.x + shift, y: at.y + shift };
-    }
+      return at ? [{ b, at }] : [];
+    });
+    // Copies beside their originals go below all that has a place there, so that none lies on another.
+    const there = Object.values(p.blockPlaces?.find((d) => d.id === parent)?.at ?? {}).map((at) => at.y);
+    const down = placed.some(({ b }) => b.parent === parent) && there.length ? Math.max(...there) - Math.min(...placed.map(({ at }) => at.y)) + 160 : 0;
+    for (const { b, at } of placed) beside[to(b.id)] = { x: at.x, y: at.y + down };
     const r = setPlaces(project, parent, beside);
     if (!('refused' in r)) project = r.project;
   }

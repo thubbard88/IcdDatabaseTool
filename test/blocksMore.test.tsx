@@ -225,6 +225,12 @@ describe('several blocks', () => {
     expect(names(BLOCK.exec)).toHaveLength(5);
   });
 
+  it('is duplicated by keyboard, the block that the keyboard is on, without selecting it first', () => {
+    open();
+    key(focus(shape(/^modes/)), 'd', { ctrlKey: true });
+    expect(names(BLOCK.exec)).toEqual(['modes', 'modes_2', 'monitor', 'nav_filter']);
+  });
+
   it('is duplicated from the menu, and the keyboard goes to the copy', () => {
     open();
     key(focus(shape(/^modes/)), 'F10', { shiftKey: true });

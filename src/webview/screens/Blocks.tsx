@@ -133,7 +133,7 @@ export function Blocks({ target }: { target?: Target }) {
         <PageHead title="Blocks" lede={LEDE}>
           <div className="row" role="group" aria-label="View">{typesButton}</div>
         </PageHead>
-        <div className="row bk-top">{edit.bar}</div>
+        {edit.status}
         <Types act={edit.act} />
       </Page>
     );
