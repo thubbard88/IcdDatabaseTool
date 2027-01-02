@@ -17,7 +17,7 @@ The options of the script are listed at the top of `scripts/cppCheck.mjs`. `npm 
 `cases/<name>/`:
 
 - `main.cpp`: the test body. It prints what it got.
-- `expected.txt`: what it must print.
+- `expected.txt`: what it must print. It cannot be empty.
 - other `.cpp`, `.h` and `.hpp` files: the block.
 - `BUILD.bazel`: always the same two lines, as in the other cases. It lists no file.
 

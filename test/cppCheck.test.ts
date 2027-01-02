@@ -107,6 +107,26 @@ describe('a case folder', () => {
     expect(() => readCases(folder())).toThrow('There is no case');
   });
 
+  it('has to expect some output, or a program that does nothing would pass', () => {
+    for (const nothing of ['', ' \n\r\n']) expect(() => readCases(rootOf({ 'cases/a': { ...POSITIVE, 'expected.txt': nothing } }))).toThrow('cases/a/expected.txt is empty');
+  });
+
+  it('is not left out without a word when it lies in a wrong place', () => {
+    const good = { 'cases/a': POSITIVE };
+    expect(() => readCases(rootOf({ ...good, 'mustNotCompiles/b': NEGATIVE }))).toThrow('mustNotCompiles is not a folder that is read');
+    expect(() => readCases(rootOf({ ...good, mustNotCompile: NEGATIVE }))).toThrow('mustNotCompile/wrong.cpp is not a folder');
+    expect(readCases(rootOf({ ...good, tools: { 'compare.cpp': '' }, '.vscode': { 'a.json': '' }, cases: { '.DS_Store': '' } })).map((c) => c.name)).toEqual(['cases/a']);
+  });
+
+  it('has no C++ file that nobody compiles', () => {
+    expect(() => readCases(rootOf({ 'cases/a': { ...POSITIVE, 'block.cc': '', 'Other.CPP': '', 'block.hxx': '' } }))).toThrow(/a\/Other\.CPP is not read.*\n.*a\/block\.cc is not read.*\n.*a\/block\.hxx is not read/);
+    expect(() => readCases(rootOf({ 'mustNotCompile/b': { ...NEGATIVE, 'block.cpp': '' } }))).toThrow('mustNotCompile/b/block.cpp is not compiled');
+  });
+
+  it('has no second Bazel file, which would hide the files beside it from Bazel', () => {
+    expect(() => readCases(rootOf({ 'cases/a': { ...POSITIVE, 'BUILD.bazel': '' }, 'cases/a/more': { 'BUILD.bazel': '', 'block.cpp': '' } }))).toThrow('cases/a/more/BUILD.bazel');
+  });
+
   it('stops the script with exit code 2', async () => {
     expect((await checked(folder())).code).toBe(2);
   });

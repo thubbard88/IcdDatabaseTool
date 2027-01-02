@@ -29,6 +29,11 @@ int main(int argc, char** argv) {
   }
   const std::string expected((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
 
+  if (expected.find_first_not_of(" \t\r\n") == std::string::npos) {
+    std::cerr << argv[2] << " is empty: a program that does nothing would pass.\n";
+    return 2;
+  }
+
   const std::string command = '"' + std::string(argv[1]) + '"';
   std::FILE* pipe = popen(command.c_str(), "r");
   if (pipe == nullptr) {

@@ -23,6 +23,12 @@ export const COMPILERS = ['c++', 'g++', 'clang++'];
 export const SOURCE = '.cpp';
 export const HEADERS = ['.h', '.hpp'];
 const FAMILIES = ['gcc', 'clang'];
+/** Each folder of cases, with the files that a case in it must have. */
+const KINDS = { cases: ['main.cpp', 'expected.txt'], mustNotCompile: ['wrong.cpp', 'right.cpp', 'errors.json'] };
+/** Other folders that may lie beside them. */
+const NO_CASES = ['tools'];
+/** Every usual ending of a C++ file, also those that the check does not take. */
+const CPP_FILE = /\.(c|cc|cpp|cxx|c\+\+|h|hh|hpp|hxx|h\+\+)$/i;
 const SHOWN_LINES = 15;
 
 /**
@@ -109,18 +115,38 @@ const filesOf = (folder) => fs.readdirSync(folder, { recursive: true, withFileTy
   .map((x) => path.relative(folder, path.join(x.parentPath, x.name)).replaceAll('\\', '/'))
   .sort();
 
+/** Files of a case that no compiler would see. They would be wrong without anybody knowing. */
+function unseen(kind, files) {
+  const taken = [SOURCE, ...HEADERS];
+  return files.flatMap((f) => {
+    if (CPP_FILE.test(f) && !taken.some((end) => f.endsWith(end))) return [`${f} is not read. C++ files end with ${taken.join(', ')}.`];
+    if (kind === 'mustNotCompile' && f.endsWith(SOURCE) && !KINDS[kind].includes(f)) return [`${f} is not compiled. Only wrong.cpp and right.cpp are.`];
+    if (/\/BUILD(\.bazel)?$/.test(f)) return [`${f} hides the files beside it from Bazel. Only the folder of the case has a BUILD.bazel.`];
+    return [];
+  });
+}
+
 /** The cases of a root folder. Throws with every fault of every case, so that a half case cannot pass as no case. */
 export function readCases(root) {
   const cases = [], faults = [];
-  for (const [kind, needed] of [['cases', ['main.cpp', 'expected.txt']], ['mustNotCompile', ['wrong.cpp', 'right.cpp', 'errors.json']]]) {
+  // Names with a dot first belong to tools, such as .DS_Store. A link to a folder is no folder here: the links of Bazel lie in the root.
+  const entriesOf = (at) => (fs.existsSync(at) ? fs.readdirSync(at, { withFileTypes: true }).filter((x) => !x.name.startsWith('.')) : []);
+  for (const entry of entriesOf(root)) {
+    if (entry.isDirectory() && !(entry.name in KINDS) && !NO_CASES.includes(entry.name)) faults.push(`${entry.name} is not a folder that is read. Cases are in ${Object.keys(KINDS).join(' and ')}.`);
+  }
+  for (const [kind, needed] of Object.entries(KINDS)) {
     const at = path.join(root, kind);
-    if (!fs.existsSync(at)) continue;
-    for (const entry of fs.readdirSync(at, { withFileTypes: true }).filter((x) => x.isDirectory() && !x.name.startsWith('.')).sort((a, b) => a.name.localeCompare(b.name))) {
+    for (const entry of entriesOf(at).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!entry.isDirectory()) { faults.push(`${kind}/${entry.name} is not a folder. Each case has a folder of its own.`); continue; }
       const testCase = { kind, name: `${kind}/${entry.name}`, dir: path.join(at, entry.name) };
       const files = filesOf(testCase.dir);
+      faults.push(...unseen(kind, files).map((fault) => `${testCase.name}/${fault}`));
       const lacks = needed.filter((f) => !files.includes(f));
       if (lacks.length) faults.push(`${testCase.name} has no ${lacks.join(' and no ')}.`);
-      else if (kind === 'mustNotCompile') {
+      else if (kind === 'cases') {
+        // A program that does nothing would pass.
+        if (!fs.readFileSync(path.join(testCase.dir, 'expected.txt'), 'utf8').trim()) faults.push(`${testCase.name}/expected.txt is empty. The program has to print what it got.`);
+      } else {
         try {
           testCase.errors = JSON.parse(fs.readFileSync(path.join(testCase.dir, 'errors.json'), 'utf8'));
           for (const family of FAMILIES) if (typeof testCase.errors[family] !== 'string' || !testCase.errors[family].trim()) faults.push(`${testCase.name}/errors.json has no text for ${family}.`);
