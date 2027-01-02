@@ -8,7 +8,7 @@
 namespace icd_blocks::exec::guidance::law {
 
 class Block {
-  struct Ports_322035e2 {};
+  struct Ports_552551bd {};
   struct In {
     const std::int32_t& value;
     const std::int32_t& previous;
@@ -21,7 +21,7 @@ class Block {
  public:
   Block() = delete;
   /** Hand code defines this. It keeps nothing between steps: what has to be kept is a class block. */
-  static void step(const In& in, const Out& out, Ports_322035e2);
+  static void step(const In& in, const Out& out, Ports_552551bd);
 };
 
 }  // namespace icd_blocks::exec::guidance::law

@@ -26,7 +26,7 @@ std::int32_t Filter::read_clock(const std::int32_t& offset) {
 
 namespace icd_blocks::exec {
 
-void guidance::law::Block::step(const In& in, const Out& out, Ports_322035e2) {
+void guidance::law::Block::step(const In& in, const Out& out, Ports_552551bd) {
   std::cout << step_now << " law reads " << in.value << ' ' << in.previous << '\n';
   out.wanted = in.value + in.previous + in.read_clock.read_clock(100);
 }
