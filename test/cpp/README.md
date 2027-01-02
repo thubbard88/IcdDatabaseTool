@@ -28,7 +28,7 @@ The options of the script are listed at the top of `scripts/cppCheck.mjs`. `npm 
 
 Each header of a case is also compiled by itself. So a header includes what it uses.
 
-Files that the workbench generates are written into a copy of the case before the compile, by the functions in `GENERATORS` in the script: one line for each generator. The list is empty now. Bazel does not run them.
+Files that the workbench generates are written into a copy of the case before the compile, by the functions in `GENERATORS` in the script: one line for each generator. One that writes no file into any case is a failure. The list is empty now. Bazel does not run them.
 
 `mustNotCompile/<name>/`:
 
@@ -36,7 +36,7 @@ Files that the workbench generates are written into a copy of the case before th
 - `right.cpp`: the same without the mistake. It must compile.
 - `errors.json`: a text that the compiler error must have, for `gcc` and for `clang`. Without it, a typing mistake in `wrong.cpp` would pass as success. Name the function in it: clang does not tell which parameter is wrong, and gcc does.
 
-The script stops with exit code 2 when a folder or a C++ file lies where nobody reads it, such as `mustNotCompiles/` or `block.cc`.
+The script stops with exit code 2 when a folder or a C++ file lies where nobody reads it, such as `mustNotCompiles/` or `block.cc`, and when a case has a file without an ending that is not `no-fp-contract`.
 
 Write a body with the namespace in the name (`void standIn::step(...)`). Inside `namespace standIn { }`, other parameters give no error when the file is compiled: they make a second function, and only the linker finds that one is missing.
 

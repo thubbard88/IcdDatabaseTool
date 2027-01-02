@@ -43,6 +43,7 @@ const SHOWN_LINES = 15;
  * Steps that write files into a case before it is compiled, such as headers that the workbench generates.
  * One line for each generator, in alphabetical order. Each gets { testCase, folder, root }.
  * `folder` is a copy of the case in a temporary folder: write there. It runs once for each case.
+ * A generator that writes no file into any case is a failure.
  * Bazel does not run these steps.
  */
 export const GENERATORS = [
@@ -125,13 +126,21 @@ const filesOf = (folder) => fs.readdirSync(folder, { recursive: true, withFileTy
   .map((x) => path.relative(folder, path.join(x.parentPath, x.name)).replaceAll('\\', '/'))
   .sort();
 
-/** Files of a case that no compiler would see. They would be wrong without anybody knowing. */
+const TAKEN = [SOURCE, ...HEADERS];
+/** C++ files with an ending that the check does not take. */
+const notTaken = (files) => files.filter((f) => CPP_FILE.test(f) && !TAKEN.some((end) => f.endsWith(end)))
+  .map((f) => `${f} is not read. C++ files end with ${TAKEN.join(', ')}.`);
+
+/** Files of a case that nobody would look at. They would be wrong without anybody knowing. */
 function unseen(kind, files) {
-  const taken = [SOURCE, ...HEADERS];
   return files.flatMap((f) => {
-    if (CPP_FILE.test(f) && !taken.some((end) => f.endsWith(end))) return [`${f} is not read. C++ files end with ${taken.join(', ')}.`];
+    const wrong = notTaken([f]);
+    if (wrong.length) return wrong;
     if (kind === 'mustNotCompile' && f.endsWith(SOURCE) && !KINDS[kind].includes(f)) return [`${f} is not compiled. Only wrong.cpp and right.cpp are.`];
     if (/\/BUILD(\.bazel)?$/.test(f)) return [`${f} hides the files beside it from Bazel. Only the folder of the case has a BUILD.bazel.`];
+    // A marker with a mistake in its name would leave out the flag. The marker is the only file without an ending.
+    const name = path.posix.basename(f);
+    if (f !== NO_CONTRACT.file && (!name.includes('.') || /^no-|fp.?contract/i.test(name))) return [`${f} is not known. The file for ${NO_CONTRACT.flag} is ${NO_CONTRACT.file}, in the folder of the case.`];
     return [];
   });
 }
@@ -170,6 +179,15 @@ export function readCases(root) {
   if (!cases.length) faults.push(`There is no case in ${root}.`);
   if (faults.length) throw new UsageError(faults.join('\n'));
   return cases;
+}
+
+/** In seconds: a time at which no file is written. */
+const LONG_AGO = 946_684_800;
+/** The files that were written since the last call, or since the folder was made. It sets their time back. */
+function newlyWritten(folder) {
+  const files = filesOf(folder).filter((f) => fs.statSync(path.join(folder, f)).mtimeMs !== LONG_AGO * 1000);
+  for (const f of files) fs.utimesSync(path.join(folder, f), LONG_AGO, LONG_AGO);
+  return files;
 }
 
 const lines = (text) => text.replaceAll('\r\n', '\n');
@@ -254,11 +272,19 @@ export async function check(options, { exec = run, log = console.log, generators
 
     if (missing.length) log(`Not used, because not found or not working: ${missing.join(', ')}.`);
 
+    const wrote = new Set();
     const prepared = await pool(cases, options.jobs, async (testCase) => {
       const source = path.join(temp, 'source', testCase.name);
       try {
         fs.cpSync(testCase.dir, source, { recursive: true });
-        for (const generate of generators) await generate({ testCase, folder: source, root: options.root });
+        newlyWritten(source);
+        for (const generate of generators) {
+          await generate({ testCase, folder: source, root: options.root });
+          const files = newlyWritten(source);
+          if (files.length) wrote.add(generate);
+          const wrong = notTaken(files);
+          if (wrong.length) throw new Error(wrong.join('\n'));
+        }
         return { testCase, source };
       } catch (error) {
         return { testCase, source, fault: `The files could not be made ready: ${error.message}` };
@@ -276,8 +302,11 @@ export async function check(options, { exec = run, log = console.log, generators
       if (fault) log(fault.replace(/^/gm, '      '));
     });
     const failed = results.filter(Boolean).length;
+    // After a fault, the generators behind it did not run.
+    const idle = prepared.some((p) => p.fault) ? [] : generators.filter((generate) => !wrote.has(generate));
+    for (const generate of idle) log(`Failed: the generator ${generate.name || `number ${generators.indexOf(generate) + 1}`} wrote no file into any case.`);
     log(`${results.length} checks, ${failed} failed.`);
-    return failed ? 1 : 0;
+    return failed || idle.length ? 1 : 0;
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;
     log(error.message);

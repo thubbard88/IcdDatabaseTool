@@ -49,7 +49,7 @@ async function checked(root: string, answers: Parameters<typeof standIn>[0] = {}
   const said: string[] = [];
   const temp = folder();
   const { exec, calls } = standIn(answers);
-  const code = await check(parseArgs(['--root', root, ...args]), { exec, log: (text) => said.push(text), temp });
+  const code = await check(parseArgs(['--root', root, ...args]), { exec, log: (text) => said.push(text), generators: [], temp });
   return { code, said: said.join('\n'), calls, temp };
 }
 
@@ -140,6 +140,14 @@ describe('a case folder', () => {
   it('has no C++ file that nobody compiles', () => {
     expect(() => readCases(rootOf({ 'cases/a': { ...POSITIVE, 'block.cc': '', 'Other.CPP': '', 'block.hxx': '' } }))).toThrow(/a\/Other\.CPP is not read.*\n.*a\/block\.cc is not read.*\n.*a\/block\.hxx is not read/);
     expect(() => readCases(rootOf({ 'mustNotCompile/b': { ...NEGATIVE, 'block.cpp': '' } }))).toThrow('mustNotCompile/b/block.cpp is not compiled');
+  });
+
+  it('has no marker for -ffp-contract=off under another name, or the flag would be missing without a word', () => {
+    for (const name of ['no-fp-contact', 'no_fp_contract', 'no-fp-contract.txt', 'No-FP-Contract']) {
+      expect(() => readCases(rootOf({ 'cases/a': { ...POSITIVE, [name]: '' } })), name).toThrow(`cases/a/${name} is not known.`);
+    }
+    expect(() => readCases(rootOf({ 'cases/a': POSITIVE, 'cases/a/more': { [NO_CONTRACT.file]: '' } }))).toThrow('cases/a/more/no-fp-contract is not known.');
+    expect(readCases(rootOf({ 'cases/a': { ...POSITIVE, [NO_CONTRACT.file]: '', 'BUILD.bazel': '', 'model.json': '', '.DS_Store': '' } }))).toHaveLength(1);
   });
 
   it('has no second Bazel file, which would hide the files beside it from Bazel', () => {
@@ -268,6 +276,31 @@ describe('the work', () => {
     const code = await check(parseArgs(['--root', rootOf({ 'cases/a': POSITIVE })]), { exec: standIn().exec, log: (t) => said.push(t), generators: [() => { throw new Error('no template'); }] });
     expect(code).toBe(1);
     expect(said.join('\n')).toContain('The files could not be made ready: no template');
+  });
+
+  it('fails when a generator writes no file into any case, but not when it writes into one of them', async () => {
+    const root = rootOf({ 'cases/a': POSITIVE, 'cases/b': { ...POSITIVE, 'same.hpp': '' } });
+    const tried = async (...generators: Generator[]) => {
+      const said: string[] = [];
+      return { code: await check(parseArgs(['--root', root]), { exec: standIn().exec, log: (t) => said.push(t), generators }), said: said.join('\n') };
+    };
+    const good: Generator = ({ testCase, folder: at }) => { if (testCase.name === 'cases/a') writeFileSync(join(at, 'block.hpp'), ''); };
+    // The same text as before is written too.
+    const again: Generator = ({ testCase, folder: at }) => { if (testCase.name === 'cases/b') writeFileSync(join(at, 'same.hpp'), ''); };
+    const idle: Generator = () => {};
+    expect((await tried(good, again)).code).toBe(0);
+    const { code, said } = await tried(good, idle);
+    expect(code).toBe(1);
+    expect(said).toContain('Failed: the generator idle wrote no file into any case.');
+    expect(said).not.toContain('generator good');
+  });
+
+  it('fails when a generator writes a C++ file that is not compiled', async () => {
+    const said: string[] = [];
+    const wrong: Generator = ({ folder: at }) => writeFileSync(join(at, 'block.cc'), '');
+    const code = await check(parseArgs(['--root', rootOf({ 'cases/a': POSITIVE })]), { exec: standIn().exec, log: (t) => said.push(t), generators: [wrong] });
+    expect(code).toBe(1);
+    expect(said.join('\n')).toContain('block.cc is not read.');
   });
 
   it('stops a program at its time limit', async () => {
