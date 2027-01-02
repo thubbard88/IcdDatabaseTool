@@ -130,9 +130,10 @@ function Workbench() {
   );
 }
 
-export function App() {
+/** `initial`: a project to show without a host, as `npm run dev` does. */
+export function App({ initial }: { initial?: Project }) {
   return (
-    <ProjectProvider>
+    <ProjectProvider initial={initial}>
       <Shell />
     </ProjectProvider>
   );
