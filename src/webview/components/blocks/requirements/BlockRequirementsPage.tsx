@@ -1,5 +1,6 @@
 import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'react';
 import { webAddress } from '../../../../core/requirementLinks';
+import type { RequirementRow } from '../../../../core/blocks/requirements';
 import { assess, blockNames, filtered, levelWords, missingWords, targetOf, viewIn, type Filter, type LevelFilter, type MissingFilter, type View } from '../../../lib/blockRequirements';
 import { pagesOf } from '../../../lib/pages';
 import type { Target } from '../../../../core/places';
@@ -33,7 +34,7 @@ function Turned<T>({ what, rows, page, onPage, most, searched, children }: { wha
 }
 
 export function BlockRequirementsPage({ target, tabs }: { target?: Target; tabs: ReactNode }) {
-  const { project } = useProject();
+  const { project, opening } = useProject();
   const read = useRequirementFiles();
   const { rows, against } = useMemo(() => assess(project, read), [project, read]);
   const names = useMemo(() => blockNames(project), [project]);
@@ -44,12 +45,23 @@ export function BlockRequirementsPage({ target, tabs }: { target?: Target; tabs:
   const search = useDeferredValue(view.search);
   const shown = useMemo(() => filtered(rows, { level: view.level, missing: view.missing, search }, names), [rows, view.level, view.missing, search, names]);
 
-  const [chosen, setChosen] = useState<string>();
+  const [opened, setOpened] = useState<{ id: string; of: object; time: number }>();
   const [found, setFound] = useState(0);
-  const edited = rows.find((r) => r.id === chosen);
+  const chosen = opened?.of === opening ? opened.id : undefined;
+  // An edit can take the last trace of an ID away. It stays open then, with what was done and the means to give it to another block.
+  const edited: RequirementRow | undefined = chosen === undefined ? undefined : rows.find((r) => r.id === chosen) ?? { id: chosen, title: '', levels: [], owners: [], allocated: [] };
   const opener = useRef<HTMLElement>(null);
-  const open = (id: string, from: HTMLElement) => { opener.current = from; setChosen(id); };
-  const close = () => { setChosen(undefined); setTimeout(() => opener.current?.focus()); };
+  const table = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLSpanElement>(null);
+  const open = (id: string, from: HTMLElement) => { opener.current = from; setOpened({ id, of: opening, time: (opened?.time ?? 0) + 1 }); };
+  const close = () => {
+    setOpened(undefined);
+    // What opened it is often gone by then: a finding that was mended, or a row that the filter leaves out now.
+    setTimeout(() => {
+      const row = () => [...(table.current?.querySelectorAll<HTMLElement>('[data-requirement]') ?? [])].find((x) => x.dataset.requirement === chosen);
+      (opener.current?.isConnected ? opener.current : row() ?? heading.current)?.focus();
+    });
+  };
 
   const blocks = (ids: readonly string[]) => (ids.length === 0 ? 'none' : (
     <>
@@ -88,9 +100,9 @@ export function BlockRequirementsPage({ target, tabs }: { target?: Target; tabs:
         )}
       </Panel>
 
-      {edited && <RequirementEditor key={edited.id} row={edited} names={names} onClose={close} />}
+      {edited && <RequirementEditor key={opened!.time} row={edited} names={names} onClose={close} />}
 
-      <Panel title="Requirements" note={shown.length === rows.length ? `${rows.length} requirements` : `${shown.length} of ${rows.length} requirements`}>
+      <Panel title={<span ref={heading} tabIndex={-1}>Requirements</span>} note={shown.length === rows.length ? `${rows.length} requirements` : `${shown.length} of ${rows.length} requirements`}>
         <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px', marginBottom: 14 }}>
           <label className="field" style={{ flex: '1 1 220px' }}>
             <span>Search</span>
@@ -100,7 +112,7 @@ export function BlockRequirementsPage({ target, tabs }: { target?: Target; tabs:
           <ChipGroup label="Missing" options={MISSING} value={view.missing} onChange={(missing) => narrow({ missing })} />
         </div>
         <Turned searched what="requirements" rows={shown} page={view.page} onPage={(page) => setView({ ...view, page })}>{(part) => (
-          <div className="scroll-x">
+          <div className="scroll-x" ref={table}>
             <table className="t" aria-label="Requirements of blocks" style={{ minWidth: 760 }}>
               <thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Level</th><th scope="col">Owner</th><th scope="col">Allocated to</th><th scope="col">Missing</th></tr></thead>
               <tbody>
@@ -109,7 +121,7 @@ export function BlockRequirementsPage({ target, tabs }: { target?: Target; tabs:
                   return (
                     <tr key={r.id} className={r.id === chosen ? 'selected' : undefined}>
                       <th scope="row">
-                        <button type="button" className="sig-link mono" aria-label={`Change who has ${r.id}`} onClick={(e) => open(r.id, e.currentTarget)}>{r.id}</button>
+                        <button type="button" className="sig-link mono" data-requirement={r.id} aria-label={`Change who has ${r.id}`} onClick={(e) => open(r.id, e.currentTarget)}>{r.id}</button>
                         {url && <div><a href={url} target="_blank" rel="noopener noreferrer" title={url} aria-label={`Open ${r.id} outside`}>Open outside</a></div>}
                       </th>
                       <td>{r.title}</td>

@@ -290,3 +290,46 @@ describe('the address of the table of the requirements of blocks', () => {
     expect(ids()).toHaveLength(4);
   });
 });
+
+describe('where the keyboard is after an edit in the table', () => {
+  const wait = () => act(() => new Promise((r) => setTimeout(r, 5)));
+  it('stays at what was done when that took the last trace of an ID away', async () => {
+    const p = withBlocks();
+    const only: Project = { ...p, blocks: p.blocks!.map((b) => (b.id === BLOCK.monitor ? { ...b, lowLevel: [{ id: 'LLR-77' }] } : b)) };
+    open('#/requirements?tab=blocks', only);
+    click('Change who has LLR-77', within(row('LLR-77')));
+    click('Take LLR-77 away from exec.monitor');
+    await wait();
+    expect(document.activeElement?.textContent).toBe('Took LLR-77 away from block exec.monitor. Undo takes this back.');
+    // It can be given to another block from there.
+    choose('Block that owns LLR-77', BLOCK.filter);
+    click('Make it the owner');
+    expect(block(BLOCK.filter).lowLevel!.map((r) => r.id)).toEqual(['LLR-1', 'LLR-77']);
+  });
+  it('goes to the requirement, or to the table, when the button that opened it is gone', async () => {
+    open('#/requirements?tab=blocks');
+    files(listed());
+    fireEvent.click(within(main().getByRole('list', { name: 'Requirements that do not fit' })).getByRole('button', { name: 'Change who has LLR-2' }));
+    choose('Block that owns LLR-2', BLOCK.monitor);
+    click('Make it the owner');
+    click('Close');
+    await wait();
+    expect(document.activeElement).toBe(within(row('LLR-2')).getByRole('button', { name: 'Change who has LLR-2' }));
+    undo();
+    click('No owner');
+    click('Change who has LLR-2', within(row('LLR-2')));
+    choose('Block that owns LLR-2', BLOCK.monitor);
+    click('Make it the owner');
+    click('Close');
+    await wait();
+    expect(document.activeElement?.textContent).toBe('Requirements');
+  });
+  it('goes to the requirement again when its ID is pressed while it is open', () => {
+    open('#/requirements?tab=blocks');
+    click('Change who has LLR-1', within(row('LLR-1')));
+    const again = within(row('LLR-1')).getByRole('button', { name: 'Change who has LLR-1' });
+    again.focus();
+    fireEvent.click(again);
+    expect(document.activeElement?.textContent).toBe('Who has LLR-1');
+  });
+});

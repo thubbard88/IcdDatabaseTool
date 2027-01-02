@@ -17,7 +17,7 @@ export function BlockLink({ id, name }: { id: string; name: string }) {
   return <Go to="blocks" param={param} target={target}>{name}</Go>;
 }
 
-/** Who has one requirement, and the means to change it. Give it the ID of the requirement as key. */
+/** Who has one requirement, and the means to change it. Give it another key each time that it is opened: it takes the keyboard then. */
 export function RequirementEditor({ row, names, onClose }: { row: RequirementRow; names: ReadonlyMap<string, string>; onClose: () => void }) {
   const { act, said } = useRequirementEdit();
   const [page, setPage] = useState(0);
