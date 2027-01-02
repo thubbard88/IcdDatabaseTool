@@ -138,3 +138,16 @@ export function placeLabels(d: Drawing, types: boolean, findings: Marks): Map<st
   }
   return out;
 }
+
+const GAP_TO_EDGE = 4;
+/** The edges of the drawing, wide enough for the small boxes and names beside the blocks too. */
+export function boundsWith(bounds: Drawing['bounds'], placed: ReadonlyMap<string, Placed>): Drawing['bounds'] {
+  let [left, top, right, bottom] = [bounds.x, bounds.y, bounds.x + bounds.w, bounds.y + bounds.h];
+  for (const { boxes, name } of placed.values()) {
+    for (const b of name?.shown ? [...boxes, name] : boxes) {
+      [left, top] = [Math.min(left, b.x - GAP_TO_EDGE), Math.min(top, b.y - GAP_TO_EDGE)];
+      [right, bottom] = [Math.max(right, b.x + b.width + GAP_TO_EDGE), Math.max(bottom, b.y + HEIGHT + GAP_TO_EDGE)];
+    }
+  }
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}

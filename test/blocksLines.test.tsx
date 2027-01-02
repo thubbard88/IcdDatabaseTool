@@ -235,6 +235,16 @@ describe('what a line says', () => {
     expect(placeLabels(drawingOf(tight, BLOCK.exec), false, new Map()).get(PORT.value)!.name).toMatchObject({ text: 'baro_alt', shown: false });
   });
 
+  it('shows the small boxes whole, also where they reach over the left edge of the drawing', () => {
+    // Two marks stand at the in port of the first block.
+    const p = { ...change(withBlocks(), PORT.pitch, { from: PORT.alarm }), blockPlaces: [] };
+    const placed = placeLabels(drawingOf(p, BLOCK.exec), false, placeFindings(p, runChecks(p).findings, BLOCK.exec, drawingOf(p, BLOCK.exec)).lines);
+    const first = Math.min(...[...placed.values()].flatMap((x) => x.boxes.map((b) => b.x)));
+    expect(first).toBeLessThan(drawingOf(p, BLOCK.exec).bounds.x);
+    open(at(''), p);
+    expect(Number(svg().getAttribute('viewBox')!.split(' ')[0])).toBeLessThan(first);
+  });
+
   it('marks a loop on all its lines and says it at one of them, and a missing rate change on its line, by the findings of the checks', () => {
     const p = change(withBlocks(), PORT.value, { delayed: undefined, rateChange: undefined });
     // monitor feeds nav_filter back, which feeds monitor.

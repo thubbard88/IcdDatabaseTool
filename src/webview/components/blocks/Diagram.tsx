@@ -5,7 +5,7 @@ import { Box } from './Box';
 import type { Drawing } from './drawing';
 import type { Marks } from './findings';
 import { Key } from './Key';
-import { placeLabels } from './labels';
+import { boundsWith, placeLabels } from './labels';
 import { ArrowHeads, Line, LineBox, LineName, LineSignal } from './Line';
 import { EdgePort } from './Port';
 import './diagram.css';
@@ -37,8 +37,9 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
   onSelect: (id: string | undefined, more: boolean) => void;
   onOpen: (id: string) => void;
 }) {
-  const { bounds, boxes, edges, lines } = drawing;
+  const { boxes, edges, lines } = drawing;
   const placed = useMemo(() => placeLabels(drawing, types, lineFindings), [drawing, types, lineFindings]);
+  const bounds = useMemo(() => boundsWith(drawing.bounds, placed), [drawing, placed]);
   // The lines of one port have one name, so it is missing only where none of them says it.
   const unnamed = useMemo(() => {
     const named = new Set(lines.filter((l) => placed.get(l.id)!.name?.shown).map((l) => l.from));

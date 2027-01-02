@@ -175,12 +175,13 @@ export function Canvas({ bounds: wanted, label, hint, note, around, keys, chosen
   dragged.current = onDrag;
   useEffect(() => () => dragged.current?.(undefined), []);
   // The content moves under the view when its left or upper edge becomes another one. The view goes with it, so that what was set down stays there.
+  // A view that stands at the edge with nothing in movement stays there, so that a mark which comes later is not out of sight.
   const edge = useRef({ x: bounds.x, y: bounds.y });
   useLayoutEffect(() => {
     const was = edge.current;
     edge.current = { x: bounds.x, y: bounds.y };
-    if (frame.current && was.x !== bounds.x) frame.current.scrollLeft += (was.x - bounds.x) * zoom;
-    if (frame.current && was.y !== bounds.y) frame.current.scrollTop += (was.y - bounds.y) * zoom;
+    if (frame.current && was.x !== bounds.x && (moving || frame.current.scrollLeft > 0)) frame.current.scrollLeft += (was.x - bounds.x) * zoom;
+    if (frame.current && was.y !== bounds.y && (moving || frame.current.scrollTop > 0)) frame.current.scrollTop += (was.y - bounds.y) * zoom;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bounds.x, bounds.y]);
   const setDown = (next: Move) => { setMoving(undefined); onDrag?.(undefined); if (next.dx || next.dy) onDrop?.(next); };
