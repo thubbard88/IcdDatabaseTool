@@ -268,7 +268,9 @@ export function typesHeader(p: Project, rootIds: readonly string[], source: stri
     ...order.flatMap((t) => (t.members ?? []).map((m) => m.type)),
     ...blocksOf(p).filter((b) => rootIds.includes(rootOf(p, b.id)?.id ?? '')).flatMap((b) => b.ports.flatMap((x) => [x.type, x.call?.returns, ...(x.call?.parameters.map((a) => a.type) ?? [])])),
   ].filter((t): t is DataType => t !== undefined);
-  const array = dataTypes.some((t) => t.length !== undefined);
+  // A logic block has vectors that reach no port, and its memory needs `filled` too.
+  const inside = blocksOf(p).filter((b) => rootIds.includes(rootOf(p, b.id)?.id ?? '')).flatMap((b) => b.logic?.elements.map((x) => x.type) ?? []);
+  const array = [...dataTypes, ...inside].some((t) => t?.length !== undefined);
   const ints = dataTypes.some((t) => t.base in INTS) || order.some((t) => t.kind === 'enum');
   const standard = [array && 'array', array && 'cstddef', ints && 'cstdint', order.some((t) => t.cppName !== undefined) && 'type_traits'].filter(Boolean);
   const headers = [...new Set(order.flatMap((t) => (t.header ? [/^<.*>$/.test(t.header) ? t.header : `"${t.header}"`] : [])))].sort(byText);
