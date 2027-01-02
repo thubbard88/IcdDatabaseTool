@@ -1,4 +1,4 @@
-import type { BlockPort, CallSignature, DataType, Project, SoftwareBlock } from '../../model/types';
+import type { BlockEnumValue, BlockPort, CallSignature, DataType, Project, SoftwareBlock } from '../../model/types';
 import { renderTemplate, type Context } from '../../jinja';
 import { once } from '../../once';
 import { sha256 } from '../../sha256';
@@ -6,7 +6,7 @@ import { blockById, blockOfPort, blockPath, blocksOf, childrenOf, portById, port
 import { disagreement, typeOfPort } from '../types';
 import { CALLS_TEMPLATE } from './templates/calls';
 import { HEADER_TEMPLATE } from './templates/header';
-import { banner, byPlace, commentLine, cppNameRefusal, cppType, initialOf, isBasic, typeReport, typeUseFault, type TypeReport } from './types';
+import { banner, byPlace, callNameRefusal, commentLine, cppNameRefusal, cppType, initialOf, isBasic, typeReport, typeUseFault, type TypeReport } from './types';
 import { handsOn } from './wiring';
 
 /**
@@ -20,6 +20,8 @@ import { handsOn } from './wiring';
 /** The names that generated code uses itself. A block cannot have one. */
 const RESERVED = new Set(['std', 'icd_blocks', 'types', 'calls', 'Block', 'In', 'Out', 'Inputs', 'Outputs', 'Parts', 'Signals', 'Last', 'Counters', 'Children']);
 
+/** An in port of a root without a first value. Only an optional one can have one, and hand code sets this one before each step. */
+const filledByHand = (x: BlockPort): boolean => x.direction === 'in' && !x.optional && x.initial === undefined;
 const isRootParent = (b: SoftwareBlock): boolean => b.kind === 'parent' && b.parent === undefined;
 /** A code block can hand a value on without a member of its own for it. */
 const passesOn = (b: SoftwareBlock, x: BlockPort): boolean => b.kind === 'code' && x.direction === 'out' && x.passesOn !== undefined;
@@ -72,14 +74,16 @@ function localFault(p: Project, block: SoftwareBlock, types: TypeReport): string
   }
   const names = new Set<string>();
   const root = isRootParent(block);
-  for (const x of block.ports) {
-    const why = cppNameRefusal(x.name);
+  for (const x of portsInOrder(block)) {
+    const why = cppNameRefusal(x.name) ?? (x.call && callNameRefusal(x.name));
     if (why) return `Port ${x.name} cannot be used as a name in C++: ${why}.`;
     if (names.size === names.add(x.name).size) return `It has two ports with the name ${x.name}.`;
     if (x.call) {
       if (x.name === 'init' || x.name === 'step') return `A call port cannot have the name ${x.name}.`;
       if (block.kind === 'chart' || block.kind === 'logic') return `It is drawn, so it cannot have the call port ${x.name}.`;
       if (x.direction === 'in' && block.kind === 'code' && block.source?.form !== 'class') return `Only a class block can provide a call, such as ${x.name}.`;
+      // The hand code derives from the class of the call, where a function of this name would hide the type.
+      if (x.direction === 'in' && block.kind === 'code' && ['In', 'Out', 'Block'].includes(x.name)) return `A call port cannot have the name ${x.name}.`;
       const parameters = new Set<string>();
       for (const a of x.call.parameters) {
         const bad = cppNameRefusal(a.name);
@@ -103,7 +107,7 @@ function localFault(p: Project, block: SoftwareBlock, types: TypeReport): string
     if (bad) return `Port ${x.name} ${bad}.`;
     if (root) {
       const initial = initialOf(p, x.type!, x.initial, types);
-      if ('why' in initial) return `Port ${x.name} ${initial.why}.`;
+      if ('why' in initial && !filledByHand(x)) return `Port ${x.name} ${initial.why}.`;
     }
   }
   return undefined;
@@ -137,7 +141,8 @@ const faults = once((p: Project): Map<string, string> => {
   const need = (of: string, id: string, why: string) => { const held = needs.get(of); if (held) held.push({ id, why }); else needs.set(of, [{ id, why }]); };
   const title = (b: SoftwareBlock) => blockPath(p, b.id).join('/') || b.name;
   const leave = (b: SoftwareBlock, why: string) => { if (!out.has(b.id)) out.set(b.id, `Block ${title(b)} is not generated. ${why}`); };
-  for (const block of blocksOf(p)) {
+  // By ID, so that of two reasons the same one is given for any order of the list.
+  for (const block of [...blocksOf(p)].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
     const local = localFault(p, block, types);
     if (local) leave(block, local);
     if (block.parent !== undefined) need(block.id, block.parent, `It holds ${block.name}, which is not generated.`);
@@ -159,12 +164,22 @@ const faults = once((p: Project): Map<string, string> => {
   return out;
 });
 
+const byName = (a: { name: string }, b: { name: string }): number => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+/** The values of an enumeration by number, each number as it is usually written. One that is no number, which only damaged data has, stays as it is. */
+function byNumber(values: readonly BlockEnumValue[]): [string, string][] {
+  const number = (v: BlockEnumValue): bigint => (/^-?\d+$/.test(v.number) ? BigInt(v.number) : 0n);
+  const order = (a: BlockEnumValue, b: BlockEnumValue): number => (number(a) < number(b) ? -1 : number(a) > number(b) ? 1 : byName(a, b));
+  return [...values].sort(order).map((v) => [v.name, /^-?\d+$/.test(v.number) ? String(number(v)) : v.number]);
+}
+
 /**
  * The text whose SHA-256 gives the port tag. IT NEVER CHANGES once a version with blocks is published: another text would give
  * another tag, and break the hand code of every block at once. test/expected/blocks/port-tags.txt holds it.
  *
- * It holds the ports in their order, and then every type that they use, by name. Names and no IDs, so that the same block in
- * another project has the same tag.
+ * It holds the ports of `In` and then those of `Out`, each in their order, then by name the ports that are in neither, and then
+ * every type that they use, by name. Names and no IDs, so that the same block in another project has the same tag. What changes
+ * nothing for hand code is not in it: where an out port stands among the in ports, and in which order the values of an
+ * enumeration or the members of an existing struct are shown.
  */
 export function portText(p: Project, block: SoftwareBlock): string {
   const types = typeReport(p);
@@ -176,7 +191,9 @@ export function portText(p: Project, block: SoftwareBlock): string {
     const held = types.byId.get(type.base);
     return [isBasic(type.base) ? type.base : `type:${held?.name ?? ''}`, type.length ?? null, type.unit?.trim() ?? ''];
   };
-  const ports = portsInOrder(block).map((x) => [
+  const inside = headerPorts(p, block);
+  const held = [...inside.in, ...inside.out];
+  const ports = [...held, ...block.ports.filter((x) => !held.includes(x)).sort(byName)].map((x) => [
     x.direction,
     x.name,
     x.call ? null : ref(typeOfPort(p, x)),
@@ -190,11 +207,11 @@ export function portText(p: Project, block: SoftwareBlock): string {
     if (!t || used.has(t.id)) continue;
     used.add(t.id);
     const cppName = t.cppName ?? '';
-    if (t.kind === 'struct') described.push(['struct', t.name, cppName, byPlace(t.members ?? []).map((m) => [m.name, ref(m.type)])]);
-    else if (t.kind === 'enum') described.push(['enum', t.name, t.base, cppName, byPlace(t.values ?? []).map((v) => [v.name, v.number])]);
+    if (t.kind === 'struct') described.push(['struct', t.name, cppName, (cppName ? [...(t.members ?? [])].sort(byName) : byPlace(t.members ?? [])).map((m) => [m.name, ref(m.type)])]);
+    else if (t.kind === 'enum') described.push(['enum', t.name, t.base, cppName, byNumber(t.values ?? [])]);
     else described.push(['opaque', t.name, cppName]);
   }
-  described.sort((a, b) => (String(a[1]) < String(b[1]) ? -1 : String(a[1]) > String(b[1]) ? 1 : 0));
+  described.sort((a, b) => byName({ name: String(a[1]) }, { name: String(b[1]) }));
   return JSON.stringify(['icd-ports-1', ports, described]);
 }
 
@@ -246,8 +263,8 @@ export function headerContext(p: Project, blockId: string, source: string, own: 
     }
     const type = cppType(p, x.type!, types);
     if (root) {
-      const initial = initialOf(p, x.type!, x.initial, types) as { text?: string };
-      return `${type} ${x.name}${initial.text === undefined ? '{}' : ` = ${initial.text}`};${noteOf(p, block, x)}`;
+      const initial = initialOf(p, x.type!, x.initial, types);
+      return `${type} ${x.name}${!('text' in initial) || initial.text === undefined ? '{}' : ` = ${initial.text}`};${noteOf(p, block, x)}`;
     }
     return `${side === 'in' ? 'const ' : ''}${type}& ${x.name};${noteOf(p, block, x)}`;
   };

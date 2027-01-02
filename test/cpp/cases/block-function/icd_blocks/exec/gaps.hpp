@@ -6,6 +6,9 @@
 
 namespace icd_blocks::exec::gaps {
 
+// Is there a gap? ?/
+// Ends with a backslash?/
+// And with ? ?/
 class Block {
   struct Ports_86712f44 {};
   struct In {

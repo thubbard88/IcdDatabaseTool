@@ -40,6 +40,9 @@ export function functionProgram(): Project {
     opaque(5, 'Vector', 'nav::Vec<float, 3>', { header: 'types/nav.hpp', initial: 'nav::Vec<float, 3>{{1.0f, 2.0f, 3.0f}}' }),
     opaque(6, 'ItemRef', 'const nav::Item*', { header: 'types/nav.hpp' }),
     struct(7, 'NavState', [['altitude', of('double', { unit: 'ft' }), '2.5'], ['flags', of('uint8', { length: 4 }), '3'], ['mode', of(mode), valueId(1, 2)], ['wide', of(wide), valueId(2, 1)], ['gain', of('float'), '1'], ['big', of('uint64'), '18446744073709551615'], ['state', of(state)], ['many', of(vector, { length: 2 })]]),
+    opaque(8, 'Raw', 'const void*'),
+    // No value has the number 0, and nobody can choose a first value for a port that hand code fills.
+    enumeration(9, 'Kind', 'uint8', [['Left', '1'], ['Right', '2']]),
   ];
   const mix = block(2, 'mix', 'code', [
     in_('pitch', of('double', { unit: 'deg' }), { from: portId(1, 1) }),
@@ -53,7 +56,7 @@ export function functionProgram(): Project {
     out('nav_state', of(nav)),
     out('vector', of(vector)),
   ], { parent: blockId(1), description: 'Makes one state of all sources.', source: { form: 'function' }, lowLevel: [{ id: 'LLR-1', title: 'Mix the sources' }] });
-  const gaps = block(3, 'gaps', 'code', [in_('value', of('int32'), { from: portId(1, 4) }), out('one', of('int32')), out('two', of('int32'))], { parent: blockId(1) });
+  const gaps = block(3, 'gaps', 'code', [in_('value', of('int32'), { from: portId(1, 4) }), out('one', of('int32')), out('two', of('int32'))], { parent: blockId(1), description: 'Is there a gap??/\nEnds with a backslash?\\\nAnd with ??\\' });
   const root = block(1, 'exec', 'parent', [
     in_('pitch', of('double', { unit: 'deg' })),
     in_('flags', of('uint8', { length: 4 }), { initial: '9' }),
@@ -63,6 +66,9 @@ export function functionProgram(): Project {
     in_('vector', of(vector)),
     out('mode', of(mode)),
     out('least', of('int64'), { initial: '-9223372036854775808' }),
+    in_('raw', of(typeId(8))),
+    in_('kind', of(typeId(9))),
+    out('largest', of('float'), { initial: '3.40282347e+38' }),
   ]);
   return program([root, mix, gaps], types);
 }
