@@ -1,0 +1,12 @@
+/* The elements of a logic block. The rest of the drawing has the styles of the block diagram. */
+.cv-scroll .lg-face { font-size: 13px; font-weight: 600; }
+.lg-again { fill: none; stroke: var(--edge); }
+.lg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.lg-groups { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.lg-groups h3 { margin: 0 0 6px; font-size: 13px; }
+.lg-groups li { display: flex; gap: 4px; align-items: center; }
+.lg-fields { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.lg-fields label:not(.bk-check) { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.lg-help p { margin: 0 0 6px; font-size: 13px; }
+.lg-open { flex-wrap: wrap; }
+.lg-hit { fill: transparent; }

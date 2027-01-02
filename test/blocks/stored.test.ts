@@ -36,6 +36,17 @@ describe('the files', () => {
   it('of a project without blocks say nothing of them', () => {
     expect(JSON.stringify(toFiles(clean))).not.toMatch(/"block|block-|ICD-B(LK|TY)|software-blocks/);
   });
+  it('of a program without call ports and opaque types have no field or word of them', () => {
+    const plain: Project = {
+      ...full,
+      blockTypes: full.blockTypes!.filter((t) => t.kind !== 'opaque'),
+      blocks: full.blocks!.map((b) => ({ ...b, ports: b.ports.filter((x) => !x.call && x.type?.base !== TYPE.queue) })),
+    };
+    const own = (p: Project) => Object.entries(toFiles(p)).filter(([n]) => SOFTWARE.test(n)).map(([, text]) => text).join('');
+    expect(own(full)).toMatch(/"call"|"opaque"/);
+    expect(own(plain)).not.toMatch(/"calls?"|"opaque"/);
+    expect(JSON.parse(toFiles(plain)['project.json']).needs).toEqual(['software-blocks']);
+  });
   it('are one for each block and type and one for all places, and give back the same', () => {
     const files = toFiles(full);
     expect(Object.keys(files).filter((n) => SOFTWARE.test(n)).sort()).toEqual(['block-places.json', ...Object.values(TYPE).map((id) => `block-types/${id}.json`), ...Object.values(BLOCK).map((id) => `blocks/${id}.json`)].sort());

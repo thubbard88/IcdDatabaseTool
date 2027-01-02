@@ -6,6 +6,7 @@ import { alike } from '../stored/names';
 import { blockIds, keepRemoved, usedIds } from '../usedIds';
 import { renameInChart, renameInText, type Renamed } from './chart/rename';
 import { blockById, blockOfPort, blockPath, blocksOf, childrenOf, portById, portsInOrder, rootOf } from './find';
+import { blockNameFault, callNameRefusal, cppNameRefusal as generatorRefusal, parameterNameFault, takenRefusal, typeNameFault } from './generatedNames';
 import { nameOf } from './names';
 import { fullOrder, loops, rateOf, ratesDiffer, resolvedOrder } from './order';
 import { holdsItself, typeById, typeOfPort } from './types';
@@ -78,17 +79,17 @@ const setOnPort = (p: Project, port: BlockPort, next: BlockPort, id = port.id): 
 
 /* ---------- Names and values ---------- */
 
-/** Names that generated code uses itself, so no block can have them (section 6). */
-const OURS = new Set(['std', 'icd_blocks', 'types', 'calls', 'Block', 'In', 'Out', 'Inputs', 'Outputs', 'Parts', 'Signals', 'Last', 'Counters', 'Children']);
+/** What to say of a name at the field where it is typed. `why` comes from generatedNames.ts, as in the generator. */
+const advised = (name: string, why: string | undefined): string | undefined => why && (nameAdvice(name) ?? `${name} cannot be used as a name in C++ code: ${why}. Choose another name.`);
 
-/** Why C++ does not take this name. Beside what is refused for the headers of the buses, whose names stay as they are: what belongs to the compiler. */
-export const cppNameRefusal = (name: string): string | undefined =>
-  nameAdvice(name) ?? (/^_[_A-Z]/.test(name) ? `${name} begins like the names of the compiler. Begin with a letter.` : undefined);
+/** Why no parameter of this call port can have this name. */
+export const parameterNameRefusal = (block: SoftwareBlock, port: Pick<BlockPort, 'direction' | 'call'>, name: string): string | undefined => advised(name, parameterNameFault(block, port, name));
+
+/** Why no member or value can have this name. */
+const cppNameRefusal = (name: string): string | undefined => advised(name, generatorRefusal(name));
 
 /** Why no block can have this name, whatever the other blocks are called. */
-export function ownNameRefusal(name: string): string | undefined {
-  return cppNameRefusal(name) ?? (OURS.has(name) ? `${name} is used by the generated code. Give the block another name.` : undefined);
-}
+export const ownNameRefusal = (name: string): string | undefined => advised(name, blockNameFault(name));
 
 function blockNameRefusal(p: Project, name: string, parent: string | undefined, self?: SoftwareBlock): string | undefined {
   const own = ownNameRefusal(name);
@@ -97,10 +98,14 @@ function blockNameRefusal(p: Project, name: string, parent: string | undefined, 
   return twin && `There is a block ${twin.name} in the same place already. Names that differ only in upper and lower case count as one. Give it another name.`;
 }
 
-export function portNameRefusal(block: SoftwareBlock, name: string, call: boolean, self?: BlockPort): string | undefined {
-  const advice = cppNameRefusal(name);
-  if (advice) return advice;
-  if (call && (name === 'init' || name === 'step')) return `A call port cannot be named ${name}, as each block has a function of that name.`;
+/** What the generator would refuse, whatever the other ports are called. */
+function generatedRefusal(block: SoftwareBlock, name: string, port: Pick<BlockPort, 'direction' | 'call'>): string | undefined {
+  return advised(name, generatorRefusal(name) ?? (port.call && callNameRefusal(name))) ?? takenRefusal(block, name, port);
+}
+
+export function portNameRefusal(block: SoftwareBlock, name: string, port: Pick<BlockPort, 'direction' | 'call'>, self?: BlockPort): string | undefined {
+  const why = generatedRefusal(block, name, port);
+  if (why) return why;
   const twin = block.ports.find((x) => x !== self && x.name === name);
   if (!twin) return undefined;
   return twin.direction === 'out'
@@ -249,6 +254,19 @@ export function setBlockKind(p: Project, blockId: string, kind: BlockKind): Resu
   return noted(p, { project: replaced(p, new Map([[block, { ...rest, kind }]])) });
 }
 
+/**
+ * For the edits inside a block (logic/edit.ts): the record of one block as it is after an edit. What was taken out of it is
+ * noted, and `drawn` are the things that are not drawn inside it any more.
+ */
+export function setInside(p: Project, next: SoftwareBlock, { gone, drawn }: { gone?: Gone[]; drawn?: readonly string[] } = {}): Result {
+  const block = blockById(p, next.id);
+  if (!block) return refuse(NO_BLOCK);
+  if (next === block) return { project: p };
+  const project = replaced(p, new Map([[block, next]]));
+  const without = drawn?.length ? withoutPlaces(project, new Set(), (drawing, key) => drawing === block.id && drawn.includes(key)) : project;
+  return noted(p, { project: without, ...(gone?.length && { gone }) });
+}
+
 export function setBlock(p: Project, blockId: string, change: { description?: string; lrus?: string[] }): Result {
   const block = blockById(p, blockId);
   if (!block) return refuse(NO_BLOCK);
@@ -385,10 +403,10 @@ export function setSource(p: Project, blockId: string, source: BlockSource | und
 /* ---------- Ports ---------- */
 
 /** The signature as it is stored. A parameter keeps the ID that it has in this port. Any other one gets a new ID. */
-function signature(p: Project, portId: string, call: CallSignature, ids: (prefix: string) => string, before: CallParameter[] = []): CallSignature | string {
+function signature(p: Project, block: SoftwareBlock, { id: portId, direction }: Pick<BlockPort, 'id' | 'direction'>, call: CallSignature, ids: (prefix: string) => string, before: CallParameter[] = []): CallSignature | string {
   const names = new Set<string>();
   for (const a of call.parameters) {
-    const why = cppNameRefusal(a.name) ?? typeRefusal(p, a.type);
+    const why = parameterNameRefusal(block, { direction, call }, a.name) ?? typeRefusal(p, a.type);
     if (why) return why;
     if (names.has(a.name)) return `Two parameters have the name ${a.name}. Give one another name.`;
     names.add(a.name);
@@ -409,11 +427,11 @@ export function addPort(p: Project, blockId: string, { name, direction, type, ca
   const block = blockById(p, blockId);
   if (!block) return refuse(NO_BLOCK);
   if (call && type) return refuse('A call port has no data type. Its parameters have types.');
-  const why = portNameRefusal(block, name, !!call) ?? (type && typeRefusal(p, type));
+  const why = portNameRefusal(block, name, { direction, call }) ?? (type && typeRefusal(p, type));
   if (why) return refuse(why);
   const ids = blockIds(p, from);
   const id = ids(`${blockId}-P`);
-  const signed = call && signature(p, id, call, ids);
+  const signed = call && signature(p, block, { id, direction }, call, ids);
   if (typeof signed === 'string') return refuse(signed);
   const place = block.ports.reduce((most, x) => Math.max(most, x.place), 0) + 1;
   const port: BlockPort = { id, name, place, direction, ...(type && { type }), ...(signed && { call: signed }) };
@@ -440,10 +458,11 @@ export function setPort(p: Project, portId: string, change: PortChange, from: Nu
     if (hasLine(p, port)) return refuse(`Remove the lines of port ${port.name} before it becomes another kind of port.`);
     if (call && (port.type || port.initial !== undefined || port.optional || port.passesOn || port.icd)) return refuse(`Take away the data type, first value, "optional", "passes on" and ICD signal of port ${port.name} before it becomes a call port.`);
     if (call && usedInside(block, portId)) return refuse(`Block ${block.name} uses the value of port ${port.name} inside. Take that away before it becomes a call port.`);
-    if (call && (port.name === 'init' || port.name === 'step')) return refuse(`A call port cannot be named ${port.name}. Rename it first.`);
+    const why = generatedRefusal(block, port.name, { direction: port.direction, call: change.call });
+    if (why) return refuse(`Rename port ${port.name} first. ${why}`);
   }
   if ('call' in change) {
-    const signed = change.call && signature(p, portId, change.call, blockIds(p, from), port.call?.parameters);
+    const signed = change.call && signature(p, block, port, change.call, blockIds(p, from), port.call?.parameters);
     if (typeof signed === 'string') return refuse(signed);
     is.call = signed;
   }
@@ -493,7 +512,7 @@ export function renamePort(p: Project, portId: string, name: string): Result {
   if (!port) return refuse(NO_PORT);
   if (port.name === name) return { project: p };
   const block = blockById(p, blockOfPort(portId)!)!;
-  const why = portNameRefusal(block, name, !!port.call, port);
+  const why = portNameRefusal(block, name, port, port);
   if (why) return refuse(why);
   return changed(p, block, renamedIn(withPort(block, port, { ...port, name }), [{ port: port.name, to: name }]), portId);
 }
@@ -685,9 +704,8 @@ function entryNamesRefusal(entries: { name: string; place: number }[], what: str
 
 /** Why this cannot be a type, or undefined. `self` is its ID, where it is there already. */
 export function typeFault(p: Readable, t: NewType, self: string | undefined): string | undefined {
-  const advice = cppNameRefusal(t.name);
+  const advice = advised(t.name, typeNameFault(t.name));
   if (advice) return advice;
-  if (t.name === 'std' || t.name === 'icd_blocks') return `${t.name} is used by the generated code. Give the type another name.`;
   const twin = p.blockTypes?.find((x) => x.id !== self && x.name.toLowerCase() === t.name.toLowerCase());
   if (twin) return `There is a type ${twin.name} already. Names that differ only in upper and lower case count as one. Give it another name.`;
   if (t.members && t.kind !== 'struct') return 'Only a struct has members.';

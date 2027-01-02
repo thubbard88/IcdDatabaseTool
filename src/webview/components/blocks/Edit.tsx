@@ -6,6 +6,7 @@ import type { BlockKind, BlockPort, DataType, SoftwareBlock } from '../../../cor
 import type { BlockItem } from '../../../core/targets';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
+import { useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
 import { CallForm } from './CallForm';
 import { Check, Choice, Field, numberOf, TypeFields, typeOptions, type Act } from './Fields';
@@ -33,6 +34,7 @@ function BlockForm({ block, act, onRemove }: { block: SoftwareBlock; act: Act; o
   const [direction, setDirection] = useState<'in' | 'out'>('in');
   const [type, setType] = useState('double');
   const [why, setWhy] = useState<string>();
+  useUnapplied('new-port', 'New port', port.trim() !== '', () => { setNewPort(''); setWhy(undefined); });
   const { project } = useProject();
   const root = block.parent === undefined;
   const add = () => {

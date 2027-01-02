@@ -50,7 +50,7 @@ To keep the filters and sorting of a table, press **Keep view**. Choose it later
 
 ## I want to…
 
-The pages follow one example: a second attitude unit, AHRS-2, goes into the Puffin. Do the first six pages in order: each uses the result of the one before. Upgrade an LRU stands alone.
+The pages follow one example: a second attitude unit, AHRS-2, goes into the Puffin. Do the first six pages in order: each uses the result of the one before. Draw blocks and logic, and Upgrade an LRU, stand alone.
 
 | I want to… | Page |
 |---|---|
@@ -58,6 +58,7 @@ The pages follow one example: a second attitude unit, AHRS-2, goes into the Puff
 | Put it in the aircraft and wire it | [Install and connect](install-and-connect.md) |
 | Say from which sender an LRU takes its data | [Subscribe to signals](subscribe.md) |
 | Say what the flight software, a SIL or a HIL calls each signal | [Name software variables](software-endpoints.md) |
+| Draw the blocks of the software | [Draw blocks and logic](draw-blocks.md) |
 | Find errors, and check a delay | [Check](check.md) |
 | Freeze a version for others | [Commit and release](commit-and-release.md) |
 | Change an LRU that is in use | [Upgrade an LRU](upgrade.md) |

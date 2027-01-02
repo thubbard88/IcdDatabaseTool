@@ -124,17 +124,15 @@ describe('the calling code', () => {
     const call = signature([['count', of('int32'), 'in']]);
     const provider = (n: number, name: string, port: string) => block(n, name, 'code', [in_(port, undefined, { call })], { parent: blockId(1), source: { form: 'class' } });
     expect(leftOut(program([block(1, 'exec', 'parent', []), provider(2, 'a', 'b_c'), provider(3, 'a_b', 'c')]), blockId(1))).toContain('Two entries of Parts would have the name a_b_c.');
-    const maker = block(2, 'maker', 'code', [out('Signals', of('int32'))], { parent: blockId(1) });
-    expect(leftOut(program([block(1, 'exec', 'parent', []), maker]), blockId(1))).toContain('A signal cannot have the name Signals.');
     const root = block(1, 'exec', 'parent', [in_('Parts', undefined, { call, calls: portId(2, 1) })]);
-    expect(leftOut(program([root, provider(2, 'a', 'beep')]), blockId(1))).toContain('A call from outside cannot have the name Parts.');
+    expect(leftOut(program([root, provider(2, 'a', 'beep')]), blockId(1))).toContain('A call port cannot have the name Parts here');
   });
 
   it('is not written for a call from outside with a parameter that would hide the parts', () => {
     const call = signature([['parts_', of('int32'), 'in']]);
     const provider = block(2, 'a', 'code', [in_('beep', undefined, { call })], { parent: blockId(1), source: { form: 'class' } });
     const root = block(1, 'exec', 'parent', [in_('sound', undefined, { call, calls: portId(2, 1) })]);
-    expect(leftOut(program([root, provider]), blockId(1))).toContain('A parameter of sound, a call from outside, cannot have the name parts_.');
+    expect(leftOut(program([root, provider]), blockId(1))).toContain('Parameter parts_ of sound cannot be used as a name in C++');
   });
 
   it('is not written where two parents keep the same signal, each from its own last step', () => {
@@ -212,5 +210,15 @@ describe('the calling code', () => {
 
   it('uses a type of the project by its name', () => {
     expect(made(fixture(), BLOCK.exec).code).toContain('signals_.nav_state = types::NavState{};');
+  });
+});
+
+describe('the next step after the ports of the ICD (#452)', () => {
+  it('is named in the calling code of a root with a bound port, and only there', () => {
+    const p = fixture();
+    const unbound = { ...p, blocks: p.blocks!.map((b) => ({ ...b, ports: b.ports.map(({ icd: _gone, ...x }) => x) })) };
+    const said = 'The code that fills them from the decoded bus messages is not generated.';
+    expect(made(p, BLOCK.exec).code).toContain(said);
+    expect(made(unbound, BLOCK.exec).code).not.toContain(said);
   });
 });

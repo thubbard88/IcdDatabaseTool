@@ -180,7 +180,7 @@ describe('the screen Blocks', () => {
     expect(addressOf(p, 'blocks', PORT.execAlarm)).toEqual({ target: { block: BLOCK.exec, item: PORT.execAlarm } });
     expect(addressOf(p, 'blocks', PORT.navState)).toEqual({ target: { block: BLOCK.exec, item: PORT.navState } });
     expect(addressOf(p, 'blocks', 'ICD-BLK-999999')).toEqual({});
-    expect(blockItem(p, `${BLOCK.monitor}-E100002`)).toMatchObject({ kind: 'element', name: 'on-delay element', in: BLOCK.monitor });
+    expect(blockItem(p, `${BLOCK.monitor}-E100002`)).toMatchObject({ kind: 'element', name: 'On delay', in: BLOCK.monitor });
     expect(blockItem(p, `${BLOCK.monitor}-E100002.1`)).toMatchObject({ kind: 'line', in: BLOCK.monitor });
     expect(blockItem(p, `${BLOCK.modes}-T100001`)).toMatchObject({ kind: 'transition', name: 'transition from Standby to Active' });
   });

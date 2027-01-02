@@ -59,8 +59,8 @@ export interface Removal {
   edit: (p: Project) => Result;
   /** What goes with it, to show before. */
   gone: Gone[];
-  /** The IDs of the blocks that are removed, to say what requirements lose. */
-  blocks: string[];
+  /** The IDs of the blocks that are removed, if any, to say what requirements lose. */
+  blocks?: string[];
   /** The same for another version of the project. Undefined: nothing of it is there any more. */
   again: (p: Project) => Removal | undefined;
 }
