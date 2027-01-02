@@ -1,0 +1,3 @@
+passed   LLR-7: adds only while enabled
+passed   LLR-7: init() brings back the start
+exec/counter: 2 passed, 0 failed, 0 not run.
