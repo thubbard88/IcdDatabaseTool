@@ -20,9 +20,12 @@ const NONE = new Map<string, Mark>();
 const NO_FINDINGS = new Map();
 const HINT = 'Arrow keys go from block to block. Shift with an arrow key moves the view; plus, minus and 0 zoom. The list beside the diagram says all of it.';
 
+/** What a mark says, on the diagram and to a screen reader. */
+export const saidOf = (mark: Mark | undefined, choose?: boolean) => [mark?.word, choose ? 'choose' : undefined].filter(Boolean).join(', ');
+
 /** The frame of the word at a mark says the same as that of the block. */
 export function Badge({ x, y, mark, choose }: { x: number; y: number; mark?: Mark; /** A question waits here. */ choose?: boolean }) {
-  const words = [mark?.word, choose ? 'choose' : undefined].filter(Boolean).join(', ');
+  const words = saidOf(mark, choose);
   if (!words) return null;
   const change: Change = mark?.change ?? 'changed';
   const width = words.length * 6.6 + (change === 'removed' ? 28 : 14);
@@ -83,7 +86,7 @@ export function ComparePicture({ drawing, bounds, marks = NONE, all, choose, ite
     const mark = marks.get(key);
     return mark ? `cm-is-${mark.change}` : all?.has(key) || choose?.has(key) ? '' : 'cm-same';
   };
-  const said = (label: string, mark: Mark | undefined) => (mark ? `${label}. ${mark.word}` : label);
+  const said = (label: string, key: string) => { const word = saidOf(marks.get(key), choose?.has(key)); return word ? `${label}. ${word}` : label; };
   return (
     <>
       <Canvas
@@ -96,24 +99,26 @@ export function ComparePicture({ drawing, bounds, marks = NONE, all, choose, ite
             {lines.map((l) => { const mark = marks.get(`line ${l.id}`); return (
               <g key={l.id} className={tone(`line ${l.id}`)}>
                 {mark && <path className={`cm-under cm-${mark.change}`} d={l.points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ')} />}
-                <Line line={mark ? { ...l, label: said(l.label, mark) } : l} arrow={arrow} selected={l.id === item} tab={tab === `line ${l.id}`} />
+                <Line line={mark || choose?.has(`line ${l.id}`) ? { ...l, label: said(l.label, `line ${l.id}`) } : l} arrow={arrow} selected={l.id === item} tab={tab === `line ${l.id}`} />
               </g>
             ); })}
             {lines.map((l) => { const { name } = placed.get(l.id)!; return name?.shown && <g key={l.id} className={tone(`line ${l.id}`)}><LineSignal id={l.id} name={name} selected={l.id === item} /></g>; })}
             {drawing.dots.map((p, i) => <circle key={i} className="bk-head" cx={p.x} cy={p.y} r={3} />)}
             {boxes.map((b) => { const mark = marks.get(b.id); return (
               <g key={b.id} className={tone(b.id)}>
-                <Box box={mark ? { ...b, label: said(b.label, mark) } : b} selected={b.id === item} tab={tab === `block ${b.id}`} />
+                <Box box={mark || choose?.has(b.id) ? { ...b, label: said(b.label, b.id) } : b} selected={b.id === item} tab={tab === `block ${b.id}`} />
                 {mark && <g transform={`translate(${b.x} ${b.y})`} className={`cm-${mark.change}`} aria-hidden="true"><Frame mark={mark} w={b.width} h={b.height} /></g>}
               </g>
             ); })}
-            {edges.map((e) => <g key={e.id} className={tone(e.id)}><EdgePort port={e} label={said(e.label, marks.get(e.id))} selected={e.id === item} tab={tab === `port ${e.id}`} /></g>)}
+            {edges.map((e) => <g key={e.id} className={tone(e.id)}><EdgePort port={e} label={said(e.label, e.id)} selected={e.id === item} tab={tab === `port ${e.id}`} /></g>)}
             {lines.flatMap((l) => placed.get(l.id)!.boxes.map((box) => <g key={`${l.id} ${box.text}`} className={tone(`line ${l.id}`)}><LineBox id={l.id} box={box} /></g>))}
             {/* Over all, so that nothing hides a word. */}
             {lines.map((l) => {
+              if (!marks.has(`line ${l.id}`) && !choose?.has(`line ${l.id}`)) return null;
               const at = middle(l.points);
-              // Above the small boxes of the line, where they are in the way.
-              const over = [...placed.values()].flatMap((p) => p.boxes).filter((b) => b.x < at.x + 60 && at.x - 60 < b.x + b.width && b.y < at.y + 10 && at.y - 10 < b.y + 14);
+              // Above the small boxes of the line and the words of a block, where they are in the way.
+              const marked = boxes.filter((b) => marks.has(b.id) || choose?.has(b.id)).map((b) => ({ x: b.x, y: b.y - 20, width: saidOf(marks.get(b.id), choose?.has(b.id)).length * 6.6 + 28 }));
+              const over = [...[...placed.values()].flatMap((p) => p.boxes), ...marked].filter((b) => b.x < at.x + 60 && at.x - 60 < b.x + b.width && b.y < at.y + 10 && at.y - 10 < b.y + 14);
               return <Badge key={l.id} x={at.x - 20} y={over.length ? Math.min(...over.map((b) => b.y)) - 17 : at.y - 7} mark={marks.get(`line ${l.id}`)} choose={choose?.has(`line ${l.id}`)} />;
             })}
             {boxes.map((b) => <Badge key={b.id} x={b.x} y={b.y - 20} mark={marks.get(b.id)} choose={choose?.has(b.id)} />)}
