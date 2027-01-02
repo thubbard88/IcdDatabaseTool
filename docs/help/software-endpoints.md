@@ -60,7 +60,7 @@ You should see "Ready." after step 3. A warning about the serial link SER-LGCU c
 
 ## Blocks
 
-Press **Software**, then **Blocks**. The diagram shows what is inside one parent block. Double click a parent block to see inside it, and click a block or a line to read its values. Press **List** for the same as tables, and **Diagram** to go back. **Fit** shows it all. **Add block** starts a change.
+Press **Software**, then **Blocks**. The diagram shows what is inside one parent block. Double click a parent block to see inside it, and click a block or a line to read its values. Press **List** for the same as tables, and **Diagram** to go back. **Fit** shows it all. **Add block** starts a change. **Types** shows the structs, enumerations and other types of the blocks, and where each is used. Select several blocks with Shift and a click, or Shift and Space, and **Put into a new parent**, **Copy** or **Duplicate** them. **Move to** takes one block to another parent. A copy owns no low-level requirement.
 
 ## If it does not work
 
