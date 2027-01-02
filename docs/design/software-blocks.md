@@ -649,7 +649,7 @@ For a root `exec` with the blocks `nav_filter` (code) and `monitor` (logic), in 
 | `BUILD.bazel` | always new, can be left out | see [Bazel](#bazel) |
 | `generated.json` | always new | the list of files |
 
-Folders follow the nesting of the blocks. So does the namespace: `icd_blocks::exec::nav_filter`. Refused as block names, besides what `codeNames.ts` refuses: `std`, `icd_blocks`, `types`, `calls`, `Block`, `In`, `Out`, `Inputs`, `Outputs`, `Parts`, `Signals`, `Last`, `Counters`, `Children`. (A block `std` inside `exec` would hide the C++ library from all code there.) Generated code names other blocks in full, from `::icd_blocks` on.
+Folders follow the nesting of the blocks. So does the namespace: `icd_blocks::exec::nav_filter`. Refused as block names, besides what `codeNames.ts` refuses: `std`, `icd_blocks`, `types`, `calls`, `Block`, `In`, `Out`, `Inputs`, `Outputs`, `Parts`, `Signals`, `Last`, `Counters`, `Children`. (A block `std` inside `exec` would hide the C++ library from all code there.) A type cannot be named `std`, `icd_blocks`, `icd_detail` or `types`. No name can be a macro of the C library, such as `OVERFLOW`, as `<array>` alone can bring those in. Generated code names other blocks in full, from `::icd_blocks` on.
 
 File names of requirements: each character other than `A-Z a-z 0-9 _ -` becomes `_`. When the name was changed, or differs from another only by case, `_` and the first 6 hex digits of its SHA-256 follow.
 
@@ -695,7 +695,7 @@ class Block {
 
 Hand code: `class AltFilter final : public icd_blocks::exec::alt_filter::Block { … }`.
 
-The **port tag** `Ports_…` has the first 8 hex digits of a SHA-256 over the ports in their order: direction, name, type with unit, all members of structs, base, names and numbers of enumerations, `cppName`, `optional`, call signature. The text that is hashed is fixed by #433 with a recorded answer in `test/expected`, and never changes after a version is published: another text would break the hand code of every block at once. Without the tag, hand code that ignores a new port would still compile. Price: after every change of a port, a person changes this one word in the hand code. That is wanted: they look at it once.
+The **port tag** `Ports_…` has the first 8 hex digits of a SHA-256 over the ports: direction, name, type with unit, all members of structs, base, names and numbers of enumerations, `cppName`, `optional`, call signature. The ports of `In` come first and then those of `Out`, each in their order, then the others by name. What changes nothing for hand code is not in it: an out port that moves past an in port, and the order in which the values of an enumeration or the members of an existing struct are shown. The text that is hashed is fixed by #433 with a recorded answer in `test/expected`, and never changes after a version is published: another text would break the hand code of every block at once. Without the tag, hand code that ignores a new port would still compile. Price: after every change of a port, a person changes this one word in the hand code. That is wanted: they look at it once.
 
 What was tried with Apple clang 21 and GCC 16 (`-std=c++17 -Wall -Wextra -Werror -pedantic`). Both give the same answers:
 
@@ -754,7 +754,7 @@ Every parent is `class Block final`:
 - `struct Last`: one variable, with the signal name, for each signal with a `delayed` receiver, copied at the end of **every** step of the parent, also when the producer did not run. `struct Counters`: one for each block with a ratio above 1. Each group is a struct of its own, so that a signal called `last_pitch` or a block called `signals` meets no name of ours.
 - An optional in port without a line gets a constant with its `initial`.
 
-The **root** block has structs with values and names, which hand code fills: `struct Inputs`, `struct Outputs`, `void step(const Inputs& in, Outputs& out)`. These are also the "one struct of inputs and one of outputs" of #452. Parents inside use `In` and `Out` with references, as leaf blocks do.
+The **root** block has structs with values and names, which hand code fills: `struct Inputs`, `struct Outputs`, `void step(const Inputs& in, Outputs& out)`. An in port that is not optional has no first value, so its member starts as `T{}`, also for an enumeration without the number 0. These are also the "one struct of inputs and one of outputs" of #452. Parents inside use `In` and `Out` with references, as leaf blocks do.
 
 No `new`, `malloc`, `throw`, `std::function`, recursion or global variables.
 

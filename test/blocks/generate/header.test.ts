@@ -113,7 +113,6 @@ describe('the port tag', () => {
     ['a port has another unit', port(base, 2, 0, { type: of('double', { unit: 'ft' }) })],
     ['a port is an array', port(base, 2, 0, { type: of('double', { unit: 'm', length: 2 }) })],
     ['a port can be without a line', port(base, 2, 0, { optional: true })],
-    ['the ports change places', port(port(base, 2, 0, { place: 2 }), 2, 1, { place: 1 })],
     ['a member is renamed', type(1, (t) => ({ ...t, members: t.members!.map((m, i) => (i ? m : { ...m, name: 'how' })) }))],
     ['a value has another number', type(2, (t) => ({ ...t, values: t.values!.map((v, i) => (i ? { ...v, number: '5' } : v)) }))],
     ['a value is renamed', type(2, (t) => ({ ...t, values: t.values!.map((v, i) => (i ? { ...v, name: 'Up' } : v)) }))],
@@ -133,6 +132,44 @@ describe('the port tag', () => {
     const same = port(edited(base, 2, (b) => ({ ...b, description: 'New words', rateHz: 5, name: 'other', ports: b.ports.map((x) => ({ ...x, id: x.id.replace('-P1', '-P9') })) })), 2, 0, { delayed: true, initial: '1' });
     const b = (project: Project) => portTag(project, project.blocks!.find((x) => x.id === blockId(2))!);
     expect(b(same)).toBe(b(base));
+  });
+});
+
+describe('the port tag and what hand code does not see', () => {
+  const types = [
+    enumeration(1, 'Mode', 'uint8', [['Off', '0'], ['On', '1']]),
+    struct(2, 'Held', [['a', of('int8')], ['b', of('bool')]], { header: 'held.hpp', cppName: 'held::Held' }),
+    struct(3, 'Own', [['a', of('int8')], ['b', of('bool')]]),
+  ];
+  const ports = [in_('a', of(typeId(1))), in_('b', of(typeId(2))), out('c', of(typeId(3))), out('d', of('bool'))];
+  const base = one(ports, types);
+  const text = (p: Project) => portText(p, p.blocks!.find((x) => x.id === blockId(2))!);
+  const turnPlaces = (list: { place: number }[]) => list.map((x, i) => ({ ...x, place: list.length - i }));
+  const type = (n: number, change: (t: BlockType) => BlockType): Project => ({ ...base, blockTypes: base.blockTypes!.map((t) => (t.id === typeId(n) ? change(t) : t)) });
+
+  it('stays when an out port moves past an in port, as both structs stay the same', () => {
+    const moved = edited(base, 2, (b) => ({ ...b, ports: b.ports.map((x, i) => ({ ...x, place: [2, 4, 1, 3][i] })) }));
+    expect(made(moved)).toBe(made(base));
+  });
+
+  it('changes when two in ports or two out ports change places', () => {
+    const swap = (i: number, j: number) => edited(base, 2, (b) => ({ ...b, ports: b.ports.map((x, k) => ({ ...x, place: (k === i ? j : k === j ? i : k) + 1 })) }));
+    expect(text(swap(0, 1))).not.toBe(text(base));
+    expect(text(swap(2, 3))).not.toBe(text(base));
+  });
+
+  it('stays when the values of an enumeration are shown in another order', () => {
+    expect(text(type(1, (t) => ({ ...t, values: turnPlaces(t.values!) as typeof t.values })))).toBe(text(base));
+  });
+
+  it('stays when one number is written in another way', () => {
+    expect(text(type(1, (t) => ({ ...t, values: t.values!.map((v) => ({ ...v, number: `0${v.number}` })) })))).toBe(text(base));
+  });
+
+  it('follows the order of the members of a generated struct, and not of one that exists in code', () => {
+    const turned = (t: BlockType) => ({ ...t, members: turnPlaces(t.members!) as typeof t.members });
+    expect(text(type(2, turned))).toBe(text(base));
+    expect(text(type(3, turned))).not.toBe(text(base));
   });
 });
 
@@ -229,8 +266,58 @@ describe('a type that cannot be generated', () => {
   });
 });
 
+describe('the C++ of a type', () => {
+  const typesOf = (ports: Parameters<typeof block>[3], types: BlockType[]) => typesHeader(one(ports, types), [blockId(1)], SOURCE);
+
+  it.each([
+    ['const void*', 'const void*'], ['const char*', 'const char*'], ['void**', 'void**'], ['unsigned int', 'unsigned int'],
+    ['const a::B*', 'const ::a::B*'], ['a::B<int, 2>', '::a::B<int, 2>'], ['constant::B', '::constant::B'],
+  ])('is %s from the root', (cppName, text) => {
+    expect(typesOf([in_('a', of(typeId(1)))], [opaque(1, 'Ref', cppName)]).text).toContain(`using Ref = ${text};`);
+  });
+
+  it('has no type named types, which would hide the namespace of all others', () => {
+    expect(typesOf([in_('a', of(typeId(1)))], [struct(1, 'types', [])]).leftOut[0].reason).toContain('used by the generated code');
+  });
+
+  it.each(['OVERFLOW', 'DOMAIN', 'EIO', 'INT_MAX', 'M_PI', 'BIG_ENDIAN', 'SIGINT'])('has no value %s, a macro that <array> can bring in', (name) => {
+    expect(typesOf([in_('a', of(typeId(1)))], [enumeration(1, 'Kind', 'uint8', [['None', '0'], [name, '1']])]).leftOut[0].reason).toContain('macro');
+  });
+
+  it.each(['ERROR', 'ENABLED', 'SIGNAL', 'M_MAX', 'OVERFLOWED', 'major'])('can have a value %s, which is no such macro', (name) => {
+    expect(typesOf([in_('a', of(typeId(1)))], [enumeration(1, 'Kind', 'uint8', [['None', '0'], [name, '1']])]).leftOut).toEqual([]);
+  });
+});
+
+describe('a first value', () => {
+  const first = (base: string, initial: string) => made(program([block(1, 'exec', 'parent', [out('a', of(base), { initial })])]), 1);
+
+  it.each([['float', '1e-60'], ['double', '1e-999'], ['float', '3.5e38']])('is refused when a %s cannot hold it: %s', (base, text) => {
+    expect(first(base, text)).toContain(`has a first value that is no ${base}`);
+  });
+
+  it.each([['float', '3.40282347e+38', '3.40282347e+38f'], ['float', '1e-45', '1e-45f'], ['float', '0e-99', '0e-99f'], ['double', '0.000', '0.000']])('of a %s can be %s', (base, text, written) => {
+    expect(first(base, text)).toContain(`a = ${written};`);
+  });
+
+  it('is not asked of an in port that hand code fills, as nobody can set one there', () => {
+    const kind = enumeration(1, 'Kind', 'uint8', [['A', '1']]);
+    expect(made(program([block(1, 'exec', 'parent', [in_('a', of(typeId(1)))])], [kind]), 1)).toContain('types::Kind a{};');
+    expect(made(program([block(1, 'exec', 'parent', [in_('a', of(typeId(1)), { optional: true })])], [kind]), 1)).toContain('needs a first value');
+    expect(made(program([block(1, 'exec', 'parent', [out('a', of(typeId(1)))])], [kind]), 1)).toContain('needs a first value');
+  });
+});
+
 describe('a call port', () => {
   const p = classProgram();
+
+  it.each(['In', 'Out', 'Block'])('of a provider cannot be named %s, which its hand code needs as a type', (name) => {
+    expect(made(port(p, 2, 2, { name }), 2)).toContain(`cannot have the name ${name}`);
+  });
+
+  it.each(['major', 'htonl'])('cannot have the name of a macro with parameters: %s', (name) => {
+    expect(made(port(p, 2, 2, { name }), 2)).toContain('macro');
+  });
 
   it.each<[string, Project, string]>([
     ['has no line', port(p, 3, 0, { calls: undefined }), 'has no line'],
@@ -269,6 +356,24 @@ describe('damaged data', () => {
     expect(made(p, 1)).toContain('inside itself');
     expect(made(p, 9)).toBe(`There is no block ${blockId(9)}.`);
     expect(() => typesHeader(p, [blockId(1)], SOURCE)).not.toThrow();
+  });
+
+  it('gives the same reasons for any order of the lists', () => {
+    const p = program([
+      block(1, 'exec', 'parent', []), block(2, 'a', 'code', [in_('x'), in_('y', of('bool', { length: 0 }))], { parent: blockId(1) }), block(3, 'b', 'code', [in_('z')], { parent: blockId(1) }),
+      block(4, 'c', 'code', [in_('k', of(typeId(1)))], { parent: blockId(1) }),
+    ], [enumeration(1, 'Kind', 'uint8', [['A', '300'], ['B', '400']])]);
+    const turned: Project = {
+      ...p, blocks: [...p.blocks!].reverse().map((b) => ({ ...b, ports: [...b.ports].reverse() })),
+      blockTypes: p.blockTypes!.map((t) => ({ ...t, values: [...t.values!].reverse() })),
+    };
+    expect([1, 2, 3, 4].map((n) => made(turned, n))).toEqual([1, 2, 3, 4].map((n) => made(p, n)));
+    expect(typesHeader(turned, [blockId(1)], SOURCE)).toEqual(typesHeader(p, [blockId(1)], SOURCE));
+  });
+
+  it('writes no trigraph into a comment, which GCC refuses at the end of a line with -Wall -Werror', () => {
+    const p = one([in_('a', of('bool', { unit: 'x??/' }))], [], { description: 'really??/\nreally??\\\nwhy???/' });
+    expect(made(p)).not.toContain('??/');
   });
 
   it('writes no comment that ends early or turns the text around', () => {
