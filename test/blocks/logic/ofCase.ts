@@ -77,6 +77,8 @@ export function lacks(d: AnyDefinition): string[] {
   need(!d.memory || d.help?.limits?.trim(), 'a help text about the first step');
   need(d.need === FIRST_NEED || d.need === `logic-element-${d.kind}`, `a need name: "${FIRST_NEED}" or "logic-element-${d.kind}"`);
   need(cases.length && cases.every((c) => c.rows.length), 'cases with rows');
+  const begins = { kind: d.kind, ...d.begins } as ElementOptions;
+  need(d.begins && Object.keys(d.begins).every((k) => options.includes(k)) && Object.values<(o: ElementOptions) => string | undefined>(d.options).every((check) => !check(begins)), 'options to begin with');
   for (const option of options) {
     need(controls[option]?.label.trim(), `a control for the option "${option}"`);
     const used = new Set(cases.flatMap((c) => (Object.hasOwn(c.options, option) ? [textOf((c.options as Record<string, unknown>)[option])] : [])));

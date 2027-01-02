@@ -4,6 +4,7 @@ import { allTargets, BUILT_IN_TARGETS, tidied } from './bindings/data';
 import { conflictId, diff, keyOf, pairsOf, same, valueAt, type Change, type Conflict } from './diff';
 import { labelled } from './fieldWords';
 import { SPEC } from './editSignal';
+import { stillWrong } from './blocks/merged';
 import { wrongTogether } from './instances/beside';
 import { mended, withoutDescription } from './instances/mend';
 import { asksAbout, newlyDangling } from './instances/references';
@@ -37,6 +38,8 @@ export interface Unfit {
   twice?: { key: string; ids: string[] };
   /** Something leads nowhere, or breaks a rule. Nothing is left to ask once nothing does. */
   unfit?: true;
+  /** Something in the software blocks is wrong: the key of blocks/merged.ts. Nothing is left to ask once it is not so any more. */
+  block?: string;
 }
 /** What is said with them, before each. */
 export const DOES_NOT_FIT = 'because the two versions do not fit together. Mend what is named here, or save again to store it as it is.';
@@ -53,7 +56,9 @@ export function stillAsked(questions: readonly Unfit[] | undefined, edits: Proje
     const [d, was] = [now, kept(stored)].map(designOfStored);
     return newlyDangling(d, was).some(asksAbout) || wrongTogether(was, was, d, was).length > 0 || (now.committed !== kept(stored).committed && newlyDangling(now.committed, d, was, kept(stored).committed).some(asksAbout));
   };
-  return questions.filter((q) => (q.twice ? twice(q.twice) : !q.unfit || (unfit ??= faulty())));
+  const keys = questions.flatMap((q) => q.block ?? []);
+  const blocks = keys.length ? stillWrong(edits, keys) : undefined;
+  return questions.filter((q) => (q.block !== undefined ? blocks!.has(q.block) : q.twice ? twice(q.twice) : !q.unfit || (unfit ??= faulty())));
 }
 
 /** What each kind of note means for a save. A new kind does not compile until somebody has said it. */
@@ -68,7 +73,8 @@ const OUTCOME: Record<NoteKind, 'asks' | 'goes through'> = {
   'commit differs': 'goes through', 'release differs': 'goes through', answer: 'goes through', 'left behind': 'goes through',
   // An edit that would be gone.
   'value lost': 'asks', 'names lost': 'asks', 'integration lost': 'asks',
-  unfit: 'asks', 'unfit committed': 'asks',
+  unfit: 'asks', 'unfit committed': 'asks', 'blocks unfit': 'asks', 'blocks unfit committed': 'asks',
+  'block order': 'goes through',
 };
 
 export function together(base: Project, mine: Project, theirs: Project): Together {
@@ -99,6 +105,7 @@ export function shownTogether(base: Project, mine: Project, theirs: Project, cho
   // What an answer to a conflict took away is what that person chose.
   const chosen = conflicts.length > 0;
   const unfit = notes.filter((n) => OUTCOME[n.kind] === 'asks').flatMap((n) => {
+    if (n.block !== undefined) return [{ text: n.text, block: n.block }];
     const mendable = n.kind === 'unfit' || n.kind === 'unfit committed';
     return chosen && !mendable ? [] : (n.caused ?? [n.text]).map((text): Unfit => ({ text, ...(mendable ? { unfit: true } : {}) }));
   });

@@ -25,6 +25,7 @@ export const constant: Definition<Options> = {
   evaluate: (_, at) => valueAt(at),
   cpp: { expression: (_, at) => literal(at.options.type.base, valueAt(at)) },
   need: FIRST_NEED,
+  begins: { type: { base: 'float64' }, value: ['0'] },
   controls: { type: { label: 'Type and unit' }, value: { label: 'Value' } },
   help: {
     text: 'Its value, the same at every step. It can be a number, true or false, a value of an enumeration, or a vector of them.',

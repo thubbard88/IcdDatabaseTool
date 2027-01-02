@@ -9,10 +9,11 @@ import { startChart, stepChart, type PortValue } from '../../../src/core/blocks/
 import { chartCpp } from '../../../src/core/blocks/generate/chart';
 import type { Project, SoftwareBlock } from '../../../src/core/model/types';
 import { BLOCK, withBlocks } from '../fixture';
+import type { Chart } from '../../../src/core/blocks/chart/types';
 import { chartOf, random, shuffled } from '../chart/charts';
 import { blockId } from './programs';
 import { cppTypeOf, inPorts, make, outPorts, projectOf, SOURCE, stateNumber, traceCase, type Made } from './chartModels';
-import { randomChart, randomInputs } from './randomCharts';
+import { comparisons, everyValue, movingChart, movingInputs, randomChart, randomInputs, wildChart } from './randomCharts';
 
 const CASE = resolve('test/cpp/cases/chart-traces');
 
@@ -116,10 +117,11 @@ describe('the C++ of a chart', () => {
 const FULL = Boolean(process.env.CPP_FULL);
 const CHARTS = FULL ? 300 : 60;
 const STEPS = FULL ? 3000 : 400;
+const MOVING = FULL ? 150 : 40;
 const UBSAN = ['-fsanitize=undefined', '-fno-sanitize-recover=all'];
 const COMPILERS = process.platform === 'win32' ? [] : (FULL ? ['clang++', 'g++-16'] : ['c++']).filter((c) => spawnSync(c, ['--version']).status === 0);
 const BUILDS = FULL
-  ? ['c++17', 'c++20'].flatMap((standard) => [['-O0'], ['-O2'], ['-O1', ...UBSAN]].map((flags) => [`-std=${standard}`, ...flags]))
+  ? ['c++17', 'c++20'].flatMap((standard) => [['-O0'], ['-O2'], ['-O1', '-fsanitize=address,undefined', '-fno-sanitize-recover=all']].map((flags) => [`-std=${standard}`, ...flags]))
   : [['-std=c++17', '-O1', ...UBSAN], ['-std=c++20', '-O2']];
 const WARNINGS = ['-Wall', '-Wextra', '-Werror', '-pedantic'];
 
@@ -192,8 +194,11 @@ const readBack = (word: string, like: PortValue): PortValue => {
   return /nan$/.test(word) ? NaN : /inf$/.test(word) ? (word.startsWith('-') ? -Infinity : Infinity) : Number(word);
 };
 
+/** The in ports of a chart at each step: the rows, or what comes after the ones before. */
+type Inputs = Record<string, PortValue>[] | typeof randomInputs;
+
 /** The rows for the program, and what it has to print: the interpreter runs the same charts. */
-function runs(made: Made) {
+function runs(made: Made, inputsOf: readonly Inputs[]) {
   const r = random(5);
   const given: string[] = [];
   const right: { chart: number; step: number; state: number; outputs: PortValue[] }[] = [];
@@ -201,10 +206,12 @@ function runs(made: Made) {
   made.charts.forEach(({ chart, dt, made: one }, n) => {
     let memory = startChart(chart);
     let inputs: Record<string, PortValue> = {};
-    for (let step = 0; step < STEPS; step++) {
-      const again = step > 0 && r.below(97) === 0;
+    const inputsHere = inputsOf[n];
+    for (let step = 0; step < (Array.isArray(inputsHere) ? inputsHere.length : STEPS); step++) {
+      // Rows say a fixed way through the chart, so nothing starts again there.
+      const again = !Array.isArray(inputsHere) && step > 0 && r.below(97) === 0;
       if (again) { memory = startChart(chart); seen.again++; }
-      inputs = randomInputs(r, chart, inputs);
+      inputs = Array.isArray(inputsHere) ? inputsHere[step] : inputsHere(r, chart, inputs);
       memory = stepChart(chart, memory, inputs, dt).memory;
       seen.states.add(`${n} ${memory.active.at(-1)}`);
       given.push(`${n} ${Number(again)} ${inPorts(chart).map((p) => written(inputs[p.name])).join(' ')}`);
@@ -222,7 +229,7 @@ function differences(said: string, right: ReturnType<typeof runs>['right']): str
     if (found.length > 5) return;
     const [at, fault, ...words] = (lines[i] ?? '').split(' ');
     const same = Number(at) === state && fault === '0' && words.length === outputs.length && outputs.every((v, k) => Object.is(readBack(words[k], v), v));
-    if (!same) found.push(`chart ${chart} (seed ${chart + 1}), step ${step}: state ${state} and ${outputs.map(written).join(' ')}, but the C++ says ${lines[i]}`);
+    if (!same) found.push(`chart c${chart}, step ${step}: state ${state} and ${outputs.map(written).join(' ')}, but the C++ says ${lines[i]}`);
   });
   return found;
 }
@@ -251,14 +258,38 @@ describe.skipIf(!COMPILERS.length)('a build that would give other answers', () =
   }, 120_000);
 });
 
+describe.skipIf(!COMPILERS.length)('the warnings that the file of a chart switches off', () => {
+  it('are on again after it, also when another file includes it', () => {
+    inFolder(make([{ name: 'work', chart: movingChart(1), dt: 0.1 }]).files, (folder) => {
+      for (const compiler of COMPILERS) {
+        for (const [after, right] of [['x == x', false], ['x == 1', true]] as const) {
+          writeFileSync(join(folder, 'all.cpp'), `#include "icd_blocks/work.cpp"\nbool after(int x);\nbool after(int x) { return ${after}; }\n`);
+          const ran = spawnSync(compiler, ['-std=c++17', ...WARNINGS, '-I', '.', '-fsyntax-only', 'all.cpp'], { cwd: folder, encoding: 'utf8' });
+          expect(ran.status === 0, `${compiler} ${after}: ${ran.stderr}`).toBe(right);
+        }
+      }
+    });
+  }, 120_000);
+});
+
 describe.skipIf(!COMPILERS.length)('random charts', () => {
   it('give the same states and out ports in C++ as in the interpreter', () => {
     // Also charts in which nothing reads an in port, or there is no port at all: no unused name may be left.
     const empty = [chartOf('', 'A', { A: {} }), chartOf('go:boolean >n:int32', 'A', { A: { during: 'n=5' } }), chartOf('go:boolean', 'A', { A: {}, B: {} }, 'A->B 1: true', 'B->A 1: go'), chartOf('', 'in', { in: {}, goes: {} }, 'in->goes 1: true')];
-    const made = make([...Array.from({ length: CHARTS }, (_, i) => randomChart(i + 1)), ...empty].map((chart, i) => ({ name: `c${i}`, chart, dt: [0.1, 0.03, 0.07][i % 3] })));
-    const { given, right, seen } = runs(made);
-    // The charts do go places.
-    expect(seen.states.size).toBeGreaterThan(CHARTS * 1.3);
+    const walks = [...comparisons(), everyValue()];
+    const all: [Chart, Inputs][] = [
+      ...Array.from({ length: CHARTS }, (_, i): [Chart, Inputs] => [randomChart(i + 1), randomInputs]),
+      ...[...empty, wildChart()].map((chart): [Chart, Inputs] => [chart, randomInputs]),
+      ...Array.from({ length: MOVING }, (_, i): [Chart, Inputs] => [movingChart(i + 1), movingInputs]),
+      ...walks.map(({ chart, rows }): [Chart, Inputs] => [chart, rows]),
+    ];
+    const made = make(all.map(([chart], i) => ({ name: `c${i}`, chart, dt: [0.1, 0.03, 0.07][i % 3] })));
+    const { given, right, seen } = runs(made, all.map(([, inputs]) => inputs));
+    // The charts do go places: these numbers are the states that were active at the end of some step.
+    const visited = (from: number, to: number) => [...seen.states].filter((s) => Number(s.split(' ')[0]) >= from && Number(s.split(' ')[0]) < to).length;
+    const moving = CHARTS + empty.length + 1;
+    expect(visited(0, CHARTS)).toBeGreaterThan(CHARTS * 1.3);
+    expect(visited(moving, moving + MOVING)).toBeGreaterThan(MOVING * 3.5);
     expect(seen.again).toBeGreaterThan(CHARTS);
     inFolder({ ...made.files, 'main.cpp': driver(made) }, (folder) => {
       const sources = ['main.cpp', ...Object.keys(made.files).filter((f) => f.endsWith('.cpp'))];
@@ -276,5 +307,78 @@ describe.skipIf(!COMPILERS.length)('random charts', () => {
         }
       }
     });
-  }, 1_800_000);
+  }, 3_600_000);
+});
+
+// ---- Damaged memory ----
+
+/**
+ * Two objects of one chart. The memory of the first is damaged: its state is a number that no state has. The same step has to
+ * be a first step, so from then on it does what the second does, which starts at that step.
+ */
+function damaged(charts: number): string {
+  const one = (n: number) => `void chart${n}() {
+  using Block = ::icd_blocks::c${n}::Block;
+  Block block, fresh;
+  std::uint32_t seed = ${n + 1}U;
+  const auto next = [&seed]() { seed = seed * 1664525U + 1013904223U; return seed >> 16U; };
+  bool go_1 = true, go_2 = false;
+  std::uint8_t n_1 = 0, n_2 = 0;
+  std::array<std::uint16_t, 6> a{}, b{};
+  const auto step = [&](Block& of, std::array<std::uint16_t, 6>& m) { of.step({go_1, go_2, n_1, n_2}, {m[0], m[1], m[2], m[3], m[4], m[5]}); };
+  for (const std::uint32_t number : {${n + 1000}U, 4294967295U}) {
+    block.init();
+    fresh.init();
+    for (int i = 0; i < 160; ++i) {
+      go_1 = next() % 3U > 0U;
+      go_2 = next() % 3U > 0U;
+      if (next() % 3U == 0U) n_1 = static_cast<std::uint8_t>(next() % 10U);
+      if (next() % 3U == 0U) n_2 = static_cast<std::uint8_t>(next() % 10U);
+      if (i == 60) {
+        // state_ is the first member. Nothing outside the class can write to it but by its bytes.
+        std::memcpy(static_cast<void*>(&block), &number, sizeof number);
+        check(${n}, i, static_cast<std::uint32_t>(block.state()) == number && !block.stateFault());
+      }
+      step(block, a);
+      if (i < 60) continue;
+      step(fresh, b);
+      check(${n}, i, block.stateFault() && !fresh.stateFault() && block.state() != Block::State::NotStarted && block.state() == fresh.state() && a == b);
+    }
+    block.init();
+    check(${n}, 999, !block.stateFault() && block.state() == Block::State::NotStarted);
+  }
+}`;
+  const all = Array.from({ length: charts }, (_, n) => n);
+  return `#include <array>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+${all.map((n) => `#include "icd_blocks/c${n}.hpp"`).join('\n')}
+
+namespace {
+void check(int chart, int step, bool right) { if (!right) std::cout << "chart " << chart << ", step " << step << " differs\\n"; }
+${all.map(one).join('\n')}
+}  // namespace
+
+int main() {
+${all.map((n) => `  chart${n}();`).join('\n')}
+}
+`;
+}
+
+describe.skipIf(!COMPILERS.length)('a chart whose memory was damaged', () => {
+  it('starts again in the same step as after init(), and says so until init() is called', () => {
+    const made = make(Array.from({ length: 8 }, (_, i) => ({ name: `c${i}`, chart: movingChart(i + 1), dt: 0.1 })));
+    inFolder({ ...made.files, 'main.cpp': damaged(8) }, (folder) => {
+      const sources = ['main.cpp', ...Object.keys(made.files).filter((f) => f.endsWith('.cpp'))];
+      for (const compiler of COMPILERS) {
+        for (const flags of BUILDS) {
+          const how = `${compiler} ${flags.join(' ')}`;
+          const built = spawnSync(compiler, [...flags, ...WARNINGS, '-ffp-contract=off', '-I', '.', ...sources, '-o', 'program'], { cwd: folder, encoding: 'utf8' });
+          expect(built.stderr, how).toBe('');
+          expect(spawnSync(join(folder, 'program'), [], { encoding: 'utf8' }).stdout.split('\n').slice(0, 5).join('\n'), how).toBe('');
+        }
+      }
+    });
+  }, 600_000);
 });

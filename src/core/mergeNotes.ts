@@ -18,7 +18,11 @@ export type NoteKind =
   /** Something set by one of the two has no place any more. */
   | 'value lost' | 'names lost' | 'integration lost'
   /** The two versions do not fit together, as they are worked on or as they are committed. */
-  | 'unfit' | 'unfit committed';
+  | 'unfit' | 'unfit committed'
+  /** The software blocks do not fit together, in the same two ways. Each has `block`. */
+  | 'blocks unfit' | 'blocks unfit committed'
+  /** The blocks of a parent run as the other person had them. */
+  | 'block order';
 
 export interface MergeNote {
   kind: NoteKind;
@@ -27,5 +31,7 @@ export interface MergeNote {
   unsaid?: true;
   /** Of what does not fit: only the part that neither of the two versions had by itself. None when all of it was there. */
   caused?: string[];
+  /** Of what does not fit in the software blocks: the `key` of blocks/merged.ts, to see later whether it still holds. */
+  block?: string;
 }
 export const noted = (kind: NoteKind, texts: string[]): MergeNote[] => texts.map((text) => ({ kind, text }));

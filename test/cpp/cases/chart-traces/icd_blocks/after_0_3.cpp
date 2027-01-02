@@ -14,8 +14,10 @@
 #endif
 static_assert(FLT_EVAL_METHOD == 0, "float and double have to be computed in their own size");
 
-// A condition of the diagram can be one that is always true or always false, such as x == x for a whole number.
+// A condition of the diagram can be one that is always true or always false, such as x == x for a whole number. GCC and
+// clang warn of it. That is switched off from here to the end of this file, and for no other file.
 #if defined(__GNUC__)
+#pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wtype-limits"
 #pragma GCC diagnostic ignored "-Wtautological-compare"
 #endif
@@ -34,26 +36,30 @@ void Block::init() {
 }
 
 void Block::step(const In& in, const Out& out) {
-  if (state_ == State::NotStarted) {
-    // The first step only goes in (R2, R3).
-    enter_Wait(in);
-    state_ = State::Wait;
-  } else {
-    switch (state_) {
-      case State::Wait:
-        count_Wait(in);
-        // "Wait" (ICD-BLK-000001-S000001)
-        if (leave_Wait(in)) break;
-        break;
-      case State::Ready:
-        break;
-      default:  // not a state of the chart: the memory was damaged
-        stateFault_ = true;
-        state_ = State::NotStarted;
-        break;
-    }
+  switch (state_) {
+    case State::NotStarted:
+      start(in);
+      break;
+    case State::Wait:
+      count_Wait(in);
+      // "Wait" (ICD-BLK-000001-S000001)
+      if (leave_Wait(in)) break;
+      break;
+    case State::Ready:
+      break;
+    default:  // No state of the chart: the memory was damaged, so none of it is used. This step is a first step.
+      init();
+      stateFault_ = true;
+      start(in);
+      break;
   }
   out.done = out_done;
+}
+
+// The first step only goes in (R2, R3).
+void Block::start(const In& in) {
+  enter_Wait(in);
+  state_ = State::Wait;
 }
 
 // The times of "Wait" (ICD-BLK-000001-S000001), before any transition is looked at (R19).
@@ -85,3 +91,7 @@ void Block::enter_Ready(const In&) {
 }
 
 }  // namespace icd_blocks::after_0_3
+
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { parseSync } from 'vite';
@@ -101,6 +102,14 @@ function circles(imports: Pick<Import, 'from' | 'to'>[], but: Record<string, str
 }
 
 describe('the borders between the folders of src', () => {
+  it('has no two files whose names differ only in upper and lower case, which macOS and Windows take for one', () => {
+    // Asked of Git: such a disk shows only one of them.
+    const files = execFileSync('git', ['ls-files'], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n').filter(Boolean);
+    const small = [...new Set(files)].map((f) => f.toLowerCase());
+    expect(files.length).toBeGreaterThan(0);
+    expect(small.filter((f, i) => small.indexOf(f) !== i)).toEqual([]);
+  });
+
   it('has only folders that a rule is written for', () => {
     expect([...new Set(FILES.map(folderOf))].sort()).toEqual(Object.keys(MAY).sort());
   });

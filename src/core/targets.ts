@@ -1,5 +1,6 @@
 import type { BlockPort, Project, SoftwareBlock } from './model/types';
 import type { Place, ScreenId } from './places';
+import { definitionOf } from './blocks/logic/elements';
 import { blockById, linesOf, portById, blockOfPort, blocksOf, type BlockLine } from './blocks/find';
 import { frameSignals, layoutSignals } from './frames';
 import { busOf, deviceOf, realizationById } from './lookup';
@@ -104,7 +105,7 @@ export function blockItem(p: Project, item: string, open?: string): BlockItem | 
   if (port) return { kind: 'port', block: owner, port, in: shownIn(owner) };
   const inside = { block: owner, in: owner.id };
   const element = owner.logic?.elements.find((x) => x.id === item);
-  if (element) return { ...inside, kind: 'element', name: element.name ?? `${element.kind} element` };
+  if (element) return { ...inside, kind: 'element', name: element.name ?? definitionOf(element)?.name ?? `${element.kind} element` };
   const state = owner.chart?.states.find((x) => x.id === item);
   if (state) return { ...inside, kind: 'state', name: state.name };
   const move = owner.chart?.transitions.find((x) => x.id === item);

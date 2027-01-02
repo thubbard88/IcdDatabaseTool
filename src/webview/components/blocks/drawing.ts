@@ -1,7 +1,8 @@
-import { arrange, type Diagram, type LeftOut, type Point } from '../../../core/blocks/arrange';
+import { arrange, type Arrangement, type Diagram, type LeftOut, type Point } from '../../../core/blocks/arrange';
 import { FARTHEST, PORT_HEIGHT, PORT_WIDTH, portOffset, STUB } from '../../../core/blocks/arrange/sizes';
 import { blockById, blockOfPort, childrenOf, linesOf, portById, portsInOrder, rootOf } from '../../../core/blocks/find';
 import { fullOrder, resolvedOrder } from '../../../core/blocks/order';
+import { icdNames, rateWord } from '../../../core/blocks/binding';
 import { once } from '../../../core/once';
 import type { BlockPort, Project, SoftwareBlock } from '../../../core/model/types';
 import { endName, FORM, KIND, lineFacts, rateWords, type LineFacts } from './words';
@@ -73,10 +74,17 @@ export interface DrawnLine {
 
 export const AGAINST = 'its set order is against the data';
 
+/** A port of the open parent. Of a bound port of a root block: what it is in the ICD, and `hold` or `sample` where it is marked for two rates. */
+export type EdgeMark = DrawnPort & { label: string; icd?: ReturnType<typeof icdNames>; word?: string };
+
+/** What the names of an edge port take beside its shape, away from the diagram. */
+export const edgeNames = (e: EdgeMark) => e.short.length * NAME_CHAR + 6
+  + (e.icd?.length ? [...e.icd.map((x) => cut(x.name, LINE_NAME)), ...(e.word ? [e.word] : [])].join(', ').length * NAME_CHAR + 8 : 0);
+
 export interface Drawing {
   boxes: DrawnBox[];
   /** The ports of the open parent, at the left and the right edge. */
-  edges: (DrawnPort & { label: string })[];
+  edges: EdgeMark[];
   lines: DrawnLine[];
   /** Where a line branches off. */
   dots: Point[];
@@ -84,6 +92,8 @@ export interface Drawing {
   against: ReadonlyMap<string, string>;
   /** What could not be shown as it is, in words. */
   leftOut: string[];
+  /** As `arrange` answered, to hand back to it during a move. */
+  arrangement: Arrangement;
   bounds: { x: number; y: number; w: number; h: number };
 }
 
@@ -105,7 +115,8 @@ export function numbersIn(p: Project, parentId: string | undefined): Map<string,
 
 const portNames = (ports: BlockPort[], direction: 'in' | 'out') => ports.filter((x) => x.direction === direction).map((x) => x.name).join(', ') || 'none';
 
-function draw(p: Project, parentId: string | undefined): Drawing {
+/** With `previous`, for a picture while blocks are moved: lines that nothing came near keep their route. */
+export function draw(p: Project, parentId: string | undefined, previous?: Arrangement): Drawing {
   const parent = parentId === undefined ? undefined : blockById(p, parentId);
   const inside = childrenOf(p, parentId);
   const stored = parentId === undefined ? undefined : p.blockPlaces?.find((x) => x.id === parentId)?.at;
@@ -160,7 +171,7 @@ function draw(p: Project, parentId: string | undefined): Drawing {
     inPorts: own.filter((x) => x.direction === 'in').map((x) => x.id),
     outPorts: own.filter((x) => x.direction === 'out').map((x) => x.id),
   };
-  const at = arrange(diagram);
+  const at = arrange(diagram, previous);
 
   // The answer has the blocks in the order in which they were given, so two with one ID stay apart.
   const boxes: DrawnBox[] = sized.map((s, i) => {
@@ -179,7 +190,11 @@ function draw(p: Project, parentId: string | undefined): Drawing {
 
   const edge = (out: boolean) => (x: Point & { id: string }) => {
     const port = own.find((o) => o.id === x.id)!;
-    return { id: x.id, name: port.name, short: cut(port.name, NAME), out, x: x.x, y: x.y, label: `${port.name}, ${out ? 'out' : 'in'} port of ${parent!.name}` };
+    // Only a port of a root block is a signal of the ICD.
+    const icd = parent!.parent === undefined ? icdNames(p, port) : [];
+    const word = icd.length ? rateWord(p, port.id) : undefined;
+    const label = [`${port.name}, ${out ? 'out' : 'in'} port of ${parent!.name}`, ...(icd.length ? [`in the ICD ${icd.map((y) => y.name).join(', ')}`] : []), ...(word ? [word] : [])].join(', ');
+    return { id: x.id, name: port.name, short: cut(port.name, NAME), out, x: x.x, y: x.y, label, ...(icd.length ? { icd } : {}), ...(word ? { word } : {}) };
   };
   const edges = [...at.inPorts.map(edge(false)), ...at.outPorts.map(edge(true))];
 
@@ -213,7 +228,7 @@ function draw(p: Project, parentId: string | undefined): Drawing {
   const take = (x: number, y: number) => { xs.push(x); ys.push(y); };
   for (const b of boxes) { take(b.x, b.y); take(b.x + b.width, b.y + b.height); }
   for (const e of edges) {
-    const far = PORT_WIDTH + e.short.length * NAME_CHAR + 6;
+    const far = PORT_WIDTH + edgeNames(e);
     take(e.x + (e.out ? far : -far), e.y - PORT_HEIGHT);
     take(e.x, e.y + PORT_HEIGHT);
   }
@@ -226,12 +241,13 @@ function draw(p: Project, parentId: string | undefined): Drawing {
   return {
     boxes, edges, lines: drawn, against: wrongOrder, dots: at.trunks.flatMap((t) => t.dots),
     leftOut: at.leftOut.map((x) => leftOutWords(p, x)),
+    arrangement: at,
     bounds: { x, y, w: most(xs) + EDGE - x, h: most(ys) + EDGE - y },
   };
 }
 
-/** The words of the design page, without its button "Arrange", which is not there yet. */
-export const NO_WAY = 'No free way for this line. Move the blocks apart.';
+/** The words of the design page. */
+export const NO_WAY = 'No free way for this line. Move the blocks apart, or press Arrange.';
 
 /** A sentence for what `arrange` left out, with names and no ID. */
 function leftOutWords(p: Project, x: LeftOut): string {

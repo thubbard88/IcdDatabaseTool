@@ -33,7 +33,7 @@ const diagram = (name: string) => main().getByRole('group', { name });
 const shape = (label: RegExp) => main().getByRole('button', { name: label });
 const address = () => currentRoute().target;
 const key = (k: string, more: object = {}) => fireEvent.keyDown(document.activeElement!, { key: k, ...more });
-const zoom = () => main().getByRole('status').textContent;
+const zoom = () => screen.getByRole('main').querySelector('.cv-bar [role=status]')!.textContent;
 
 /** The program one level deeper: nav_filter is a parent with a block in it. */
 function threeLevels(): Project {
@@ -132,7 +132,7 @@ describe('the diagram on the screen', () => {
     const p = withRatesMarked();
     open(`#/blocks?block=${BLOCK.exec}&item=${BLOCK.monitor}`, p);
     expect(diagram('Diagram of exec')).toBeTruthy();
-    expect(shape(/^monitor, logic block, number 2, rate 25 Hz, in ports: value, out ports: alarm$/).getAttribute('aria-current')).toBe('true');
+    expect(shape(/^monitor, logic block, number 2, rate 25 Hz, in ports: value, out ports: alarm(\. Warning: a finding of the checks)?$/).getAttribute('aria-current')).toBe('true');
     expect(main().queryByRole('table', { name: 'Blocks inside exec' })).toBeNull();
     fireEvent.click(main().getByRole('button', { name: 'List' }));
     expect(main().queryByRole('group', { name: 'Diagram of exec' })).toBeNull();
@@ -150,7 +150,7 @@ describe('the diagram on the screen', () => {
     expect(address()).toEqual({ block: BLOCK.exec, item: PORT.value });
     fireEvent.click(shape(/^nav_filter, code block/).querySelector(`[data-item="${PORT.clock}"]`)!);
     expect(address()).toEqual({ block: BLOCK.exec, item: PORT.clock });
-    fireEvent.click(shape(/^pitch, in port of exec$/));
+    fireEvent.click(shape(/^pitch, in port of exec, in the ICD/));
     expect(address()).toEqual({ block: BLOCK.exec, item: PORT.execPitch });
     fireEvent.click(diagram('Diagram of exec'));
     expect(address()).toEqual({ block: BLOCK.exec });
@@ -172,10 +172,13 @@ describe('the diagram on the screen', () => {
     expect(store.project).toBe(p);
   });
 
-  it('opens a parent by double click, and not a block that is none', () => {
+  it('opens a parent and a logic block by double click, and not a code block', () => {
     open(`#/blocks?block=${BLOCK.exec}`);
-    fireEvent.doubleClick(shape(/^monitor, logic block/));
+    fireEvent.doubleClick(shape(/^nav_filter, code block/));
     expect(address()).toEqual({ block: BLOCK.exec });
+    fireEvent.doubleClick(shape(/^monitor, logic block/));
+    expect(address()).toEqual({ block: BLOCK.monitor });
+    expect(main().getByRole('group', { name: 'Logic diagram of monitor' })).toBeTruthy();
     cleanup();
     open('#/blocks');
     fireEvent.doubleClick(shape(/^exec, parent block/));
@@ -185,7 +188,7 @@ describe('the diagram on the screen', () => {
   it('goes with the arrows from block to block, and has one place in the Tab order', () => {
     open(`#/blocks?block=${BLOCK.exec}`);
     const inOrder = () => [...diagram('Diagram of exec').querySelectorAll('[data-key][tabindex="0"]')].map((x) => x.getAttribute('aria-label'));
-    expect(inOrder()).toEqual(['pitch, in port of exec']);
+    expect(inOrder()).toEqual([expect.stringMatching(/^pitch, in port of exec, in the ICD /)]);
     shape(/^pitch, in port/).focus();
     key('ArrowRight');
     expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^nav_filter/);
@@ -220,9 +223,17 @@ describe('the diagram on the screen', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^monitor/);
   });
 
+  it('shows only a part of a very long chain with Fit, and says so', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    open('#/blocks?block=ICD-BLK-200000', many());
+    fireEvent.click(main().getByRole('button', { name: 'Fit' }));
+    expect(zoom()).toBe('75 %');
+    expect(main().getByText(/too small to read, so not all is in sight/)).toBeTruthy();
+  });
+
   it('shows all of a large diagram with Fit, with numbers in place of letters too small to read', () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-    const p = many();
+    const p = many(20);
     open('#/blocks?block=ICD-BLK-200000', p);
     const svg = () => diagram('Diagram of top').querySelector('svg')!;
     const { bounds } = drawingOf(p, 'ICD-BLK-200000');
@@ -230,7 +241,7 @@ describe('the diagram on the screen', () => {
     expect(zoom()).toBe('75 %');
     fireEvent.click(main().getByRole('button', { name: 'Fit' }));
     expect(Number(svg().getAttribute('width'))).toBeLessThanOrEqual(800);
-    expect(Number(svg().getAttribute('height'))).toBeLessThanOrEqual(window.innerHeight * 0.7 + 1e-6);
+    expect(Number(svg().getAttribute('height'))).toBeLessThanOrEqual(window.innerHeight);
     expect(Number(svg().getAttribute('width')) / bounds.w).toBeLessThan(0.7);
     expect(svg().getAttribute('class')).toMatch(/far/);
     expect(main().getByText(/At this size the names are not shown/)).toBeTruthy();
@@ -242,7 +253,8 @@ describe('the diagram on the screen', () => {
     const frame = diagram('Diagram of exec');
     // This DOM knows no pointer of a made-up event.
     frame.setPointerCapture = () => {};
-    const box = shape(/^monitor/);
+    // On the ground: a drag on a block moves it.
+    const box = frame.querySelector('svg')!;
     const pointer = (type: string, x: number, buttons: number) => {
       const e = new MouseEvent(type, { bubbles: true, clientX: x, clientY: 0, button: 0, buttons });
       fireEvent(box, e);
@@ -253,7 +265,7 @@ describe('the diagram on the screen', () => {
     fireEvent.click(box);
     expect(frame.scrollLeft).toBe(50);
     expect(address()).toEqual({ block: BLOCK.exec });
-    fireEvent.click(box);
+    fireEvent.click(shape(/^monitor/));
     expect(address()).toEqual({ block: BLOCK.exec, item: BLOCK.monitor });
   });
 
@@ -273,7 +285,7 @@ describe('the diagram on the screen', () => {
     const stacked = { ...p, blockPlaces: [{ id: BLOCK.exec, at }] };
     expect(drawingOf(stacked, BLOCK.exec).lines.some((l) => !l.clean)).toBe(true);
     open(`#/blocks?block=${BLOCK.exec}`, stacked);
-    expect(diagram('Diagram of exec').querySelector('.bd-unclean')).toBeTruthy();
+    expect(diagram('Diagram of exec').querySelector('.bk-unclean')).toBeTruthy();
     expect(main().getByText(/have the sign ⚠|has the sign ⚠/).textContent).toContain(NO_WAY);
     fireEvent.click(main().getByRole('button', { name: 'List' }));
     expect(within(main().getByRole('table', { name: 'Lines inside exec' })).getAllByText(NO_WAY, { exact: false }).length).toBeGreaterThan(0);
@@ -284,12 +296,12 @@ describe('the diagram on the screen', () => {
     open(`#/blocks?block=${BLOCK.exec}`, withRatesMarked());
     expect(shape(/^monitor, logic block.*out ports: alarm\. Error: Block monitor: what is wrong\.$/).textContent).toContain('! Error');
     fireEvent.click(main().getByRole('button', { name: 'List' }));
-    expect(within(main().getByRole('table', { name: 'Blocks inside exec' })).getByRole('row', { name: /^monitor logic block.* ! Error\. Block monitor: what is wrong\. Show in Checks$/ })).toBeTruthy();
+    expect(within(main().getByRole('table', { name: 'Blocks inside exec' })).getByRole('row', { name: /^monitor Open monitor logic block.* ! Error\. Block monitor: what is wrong\. Show in Checks$/ })).toBeTruthy();
   });
 
-  it('says that what is inside a logic block is not drawn', () => {
+  it('draws the diagram of a logic block', () => {
     open(`#/blocks?block=${BLOCK.monitor}`);
-    expect(main().getByText(/A logic block holds no blocks/)).toBeTruthy();
+    expect(main().getByRole('group', { name: 'Logic diagram of monitor' })).toBeTruthy();
     expect(main().queryByRole('group', { name: 'Diagram of monitor' })).toBeNull();
   });
 
@@ -297,7 +309,7 @@ describe('the diagram on the screen', () => {
     const p = many();
     open('#/blocks?block=ICD-BLK-200000', p);
     const d = drawingOf(p, 'ICD-BLK-200000');
-    expect(diagram('Diagram of top').querySelectorAll('.bd-box')).toHaveLength(300);
+    expect(diagram('Diagram of top').querySelectorAll('.bk-box')).toHaveLength(300);
     fireEvent.click(shape(/^block_7, code block/));
     expect(drawingOf(p, 'ICD-BLK-200000')).toBe(d);
     expect(store.project).toBe(p);

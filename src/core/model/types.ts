@@ -671,6 +671,8 @@ export interface BlockPort {
   id: string;
   /** A C++ identifier, one in each block. Of an out port it is the variable name, which is the name of the signal. */
   name: string;
+  /** Why it is as it is, for who reads the program later. */
+  description?: string;
   /** Whole, from 1: the order on screen and in code. Of two with one place the lower ID comes first. */
   place: number;
   direction: 'in' | 'out';
@@ -686,7 +688,7 @@ export interface BlockPort {
   optional?: true;
   /** In: reads the value of the last step. */
   delayed?: true;
-  /** In: the line may join two rates here. */
+  /** In: the line may join two rates here. Of a bound in port of a root block, which has no line: the signal may arrive at another rate than it is read. */
   rateChange?: true;
   /** Out, code block: ID of the in port that it hands on unchanged. */
   passesOn?: string;
@@ -756,6 +758,8 @@ export interface ChartState {
   /** <block ID>-Snnnnnn */
   id: string;
   name: string;
+  /** Why it is as it is, for who reads the program later. */
+  description?: string;
   /** ID of the state around it. */
   outer?: string;
   /** The dot inside this state: ID of a substate. */
@@ -769,6 +773,8 @@ export interface ChartAction { id: string; port: string; value: string; unit?: s
 export interface ChartTransition {
   /** <block ID>-Tnnnnnn */
   id: string;
+  /** Why it is as it is, for who reads the program later. */
+  description?: string;
   from: string;
   to: string;
   /** As typed, without [ ]. Absent: always true. */
@@ -784,6 +790,8 @@ export interface LogicElement {
   /** <block ID>-Ennnnnn */
   id: string;
   name?: string;
+  /** Why it is as it is, for who reads the program later. */
+  description?: string;
   /** Any text is stored. Checks says when it is not on the list. */
   kind: string;
   /** Its lines: by port number, from '1', the ID of an in port of the block or of an element. */

@@ -181,6 +181,19 @@ describe('two people at the same time', () => {
     }
   });
 
+  it.each<[string, Edit, Edit]>([
+    ['a port and its type', block(BLOCK.filter, (b) => { b.ports[1].description = 'Why.'; }), block(BLOCK.filter, (b) => { b.ports[1].type = { base: 'float' }; })],
+    ['an element and its number', block(BLOCK.monitor, (b) => { b.logic!.elements[0].description = 'Why.'; }), block(BLOCK.monitor, (b) => { b.logic!.elements[0].value = ['60']; })],
+    ['a transition and its condition', block(BLOCK.modes, (b) => { b.chart!.transitions[0].description = 'Why.'; }), block(BLOCK.modes, (b) => { b.chart!.transitions[0].condition = 'alarm'; })],
+    ['a state and its name', block(BLOCK.modes, (b) => { b.chart!.states[1].description = 'Why.'; }), block(BLOCK.modes, (b) => { b.chart!.states[1].name = 'Running'; })],
+  ])('are not asked about the description of %s', (_what, a, b) => {
+    const { conflicts, merged: got } = merge(a, b);
+    expect(conflicts).toEqual([]);
+    expect(named(got).blocks).toEqual(b(a(base)).blocks);
+    expect(pendingItems(a(base)).flatMap((x) => x.rows).map((x) => [x.nature, x.after])).toEqual([['Documentation', 'Why.']]);
+    expect(text(a(base))).toMatch(/Description/);
+    expect(text(a(base))).not.toMatch(/ICD-/);
+  });
   it('are asked about the kind of a block with what is in it', () => {
     const { conflicts } = merge(block(BLOCK.filter, (b) => { b.kind = 'parent'; delete b.source; }), block(BLOCK.filter, (b) => { b.source!.symbol = 'nav::Other'; }));
     expect(conflicts).toHaveLength(1);

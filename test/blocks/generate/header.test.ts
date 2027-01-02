@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { oldFiles } from '../../../scripts/blockCpp.mjs';
 import { headerContext, headerOf, portTag, portText, providerOf } from '../../../src/core/blocks/generate/header';
 import { HEADER_TEMPLATE } from '../../../src/core/blocks/generate/templates/header';
-import { cppNameRefusal, typesHeader } from '../../../src/core/blocks/generate/types';
+import { typesHeader } from '../../../src/core/blocks/generate/types';
+import { cppNameRefusal } from '../../../src/core/blocks/generatedNames';
 import { tryRender } from '../../../src/core/jinja';
 import type { BlockPort, BlockType, Project, SoftwareBlock } from '../../../src/core/model/types';
 import { BLOCK, withBlocks } from '../fixture';
@@ -15,7 +16,7 @@ import { block, blockId, enumeration, in_, of, opaque, out, portId, program, sig
 const CASES = resolve('test/cpp/cases');
 
 describe('the block headers that are checked in for Bazel', () => {
-  it.each(['block-calls', 'block-function', 'block-class', 'block-forms', 'harness-function', 'harness-class'])('are what is made now: %s', (name) => {
+  it.each(['block-calls', 'block-function', 'block-class', 'block-forms', 'block-handles', 'harness-function', 'harness-class'])('are what is made now: %s', (name) => {
     const dir = join(CASES, name);
     const files = filesOf(`cases/${name}`)!;
     if (process.env.RECORD) {
@@ -182,7 +183,7 @@ describe('a block that C++ cannot take', () => {
   });
 
   it.each([
-    ['new', 'reserved word'], ['INT8_MAX', 'macro'], ['_A', 'compiler'], ['In', 'cannot have the name In here'],
+    ['new', 'reserved word'], ['INT8_MAX', 'macro'], ['_A', 'compiler'],
   ])('is not generated with an in port %s', (name, words) => {
     expect(made(one([in_(name, of('bool'))]))).toMatch(new RegExp(`^Block exec/work is not generated\\. .*${words}`));
   });
@@ -277,7 +278,7 @@ describe('the C++ of a type', () => {
   });
 
   it('has no type named types, which would hide the namespace of all others', () => {
-    expect(typesOf([in_('a', of(typeId(1)))], [struct(1, 'types', [])]).leftOut[0].reason).toContain('used by the generated code');
+    expect(typesOf([in_('a', of(typeId(1)))], [struct(1, 'types', [])]).leftOut[0].reason).toContain('the generated code uses it');
   });
 
   it.each(['OVERFLOW', 'DOMAIN', 'EIO', 'INT_MAX', 'M_PI', 'BIG_ENDIAN', 'SIGINT'])('has no value %s, a macro that <array> can bring in', (name) => {

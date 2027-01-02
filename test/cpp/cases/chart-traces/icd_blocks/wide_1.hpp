@@ -24,7 +24,7 @@ class Block final {
     High = 2,  // "High" (S2)
   };
   State state() const { return state_; }
-  /** True once state_ held no state of the chart, until init(). */
+  /** True once the memory held no state of the chart, until init() is called. That step began the chart again, as after init(). */
   bool stateFault() const { return stateFault_; }
   void init();
   void step(const In& in, const Out& out);
@@ -32,12 +32,13 @@ class Block final {
  private:
   /** The active leaf state. */
   State state_ = State::NotStarted;
-  /** Set when state_ held no state of the chart. The chart then starts again. */
+  /** Set when state_ held no state of the chart, and init() and start() were run because of it. */
   bool stateFault_ = false;
   /** The out port held, which keeps its value until an action sets it (R16). */
   std::uint64_t out_held = static_cast<std::uint64_t>(0U);
   /** The out port seen, which keeps its value until an action sets it (R16). */
   std::int64_t out_seen = static_cast<std::int64_t>(0);
+  void start(const In& in);
   void enter_Low(const In& in);
   bool leave_Low(const In& in);
   void enter_High(const In& in);

@@ -78,9 +78,9 @@ export function BlockRequirements({ block }: { block: SoftwareBlock }) {
           </Editing>
         </form>
       ) : (
-        <p>
+        <div>
           <Editing><button ref={opener} type="button" className="btn" title={readOnly} onClick={() => { opened.current = true; keep(BLANK); }}>Add a requirement</button></Editing>
-        </p>
+        </div>
       )}
     </>
   );

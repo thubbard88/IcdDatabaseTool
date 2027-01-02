@@ -3,10 +3,13 @@ import { BASIC_TYPES } from '../model/types';
 import type { BlockEnumValue, BlockKind, BlockPlaces, BlockPort, BlockSource, BlockType, BlockTypeMember, CallParameter, CallSignature, Chart, ChartAction, ChartTransition, DataType, Design, LogicElement, Project, SoftwareBlock } from '../model/types';
 import { NUMBERS, type Numbers } from '../newNumbers';
 import { alike } from '../stored/names';
-import { blockIds, keepRemoved } from '../usedIds';
+import { blockIds, keepRemoved, usedIds } from '../usedIds';
 import { renameInChart, renameInText, type Renamed } from './chart/rename';
-import { blockById, blockOfPort, blockPath, blocksOf, childrenOf, portById, portsInOrder } from './find';
-import { holdsItself, typeById } from './types';
+import { blockById, blockOfPort, blockPath, blocksOf, childrenOf, portById, portsInOrder, rootOf } from './find';
+import { blockNameFault, callNameRefusal, cppNameRefusal as generatorRefusal, parameterNameFault, takenRefusal, typeNameFault } from './generatedNames';
+import { nameOf } from './names';
+import { fullOrder, loops, rateOf, ratesDiffer, ratioOf, resolvedOrder, stepTimeOf } from './order';
+import { holdsItself, typeById, typeOfPort } from './types';
 
 /**
  * The one door for edits of blocks, ports, lines, types and places (sections 3, 5 and 8 of docs/design/software-blocks.md).
@@ -76,17 +79,17 @@ const setOnPort = (p: Project, port: BlockPort, next: BlockPort, id = port.id): 
 
 /* ---------- Names and values ---------- */
 
-/** Names that generated code uses itself, so no block can have them (section 6). */
-const OURS = new Set(['std', 'icd_blocks', 'types', 'calls', 'Block', 'In', 'Out', 'Inputs', 'Outputs', 'Parts', 'Signals', 'Last', 'Counters', 'Children']);
+/** What to say of a name at the field where it is typed. `why` comes from generatedNames.ts, as in the generator. */
+const advised = (name: string, why: string | undefined): string | undefined => why && (nameAdvice(name) ?? `${name} cannot be used as a name in C++ code: ${why}. Choose another name.`);
 
-/** Why C++ does not take this name. Beside what is refused for the headers of the buses, whose names stay as they are: what belongs to the compiler. */
-export const cppNameRefusal = (name: string): string | undefined =>
-  nameAdvice(name) ?? (/^_[_A-Z]/.test(name) ? `${name} begins like the names of the compiler. Begin with a letter.` : undefined);
+/** Why no parameter of this call port can have this name. */
+export const parameterNameRefusal = (block: SoftwareBlock, port: Pick<BlockPort, 'direction' | 'call'>, name: string): string | undefined => advised(name, parameterNameFault(block, port, name));
+
+/** Why no member or value can have this name. */
+const cppNameRefusal = (name: string): string | undefined => advised(name, generatorRefusal(name));
 
 /** Why no block can have this name, whatever the other blocks are called. */
-export function ownNameRefusal(name: string): string | undefined {
-  return cppNameRefusal(name) ?? (OURS.has(name) ? `${name} is used by the generated code. Give the block another name.` : undefined);
-}
+export const ownNameRefusal = (name: string): string | undefined => advised(name, blockNameFault(name));
 
 function blockNameRefusal(p: Project, name: string, parent: string | undefined, self?: SoftwareBlock): string | undefined {
   const own = ownNameRefusal(name);
@@ -95,10 +98,14 @@ function blockNameRefusal(p: Project, name: string, parent: string | undefined, 
   return twin && `There is a block ${twin.name} in the same place already. Names that differ only in upper and lower case count as one. Give it another name.`;
 }
 
-export function portNameRefusal(block: SoftwareBlock, name: string, call: boolean, self?: BlockPort): string | undefined {
-  const advice = cppNameRefusal(name);
-  if (advice) return advice;
-  if (call && (name === 'init' || name === 'step')) return `A call port cannot be named ${name}, as each block has a function of that name.`;
+/** What the generator would refuse, whatever the other ports are called. */
+function generatedRefusal(block: SoftwareBlock, name: string, port: Pick<BlockPort, 'direction' | 'call'>): string | undefined {
+  return advised(name, generatorRefusal(name) ?? (port.call && callNameRefusal(name))) ?? takenRefusal(block, name, port);
+}
+
+export function portNameRefusal(block: SoftwareBlock, name: string, port: Pick<BlockPort, 'direction' | 'call'>, self?: BlockPort): string | undefined {
+  const why = generatedRefusal(block, name, port);
+  if (why) return why;
   const twin = block.ports.find((x) => x !== self && x.name === name);
   if (!twin) return undefined;
   return twin.direction === 'out'
@@ -150,7 +157,8 @@ function withoutLines(p: Project, blocks: SoftwareBlock[], cut: (end: string, ot
     const ports = b.ports.map((port) => {
       let is = port;
       if (port.from !== undefined && cut(port.id, port.from)) is = noLine(is);
-      if (port.calls !== undefined && cut(port.id, port.calls)) is = patch(is, { calls: undefined });
+      // A mark at a call, which only damaged data has, does not stay without a line.
+      if (port.calls !== undefined && cut(port.id, port.calls)) is = is.from === undefined ? noLine(patch(is, { calls: undefined })) : patch(is, { calls: undefined });
       if (is !== port) { touched = true; gone.push(lineGone(p, port)); }
       return is;
     });
@@ -247,6 +255,19 @@ export function setBlockKind(p: Project, blockId: string, kind: BlockKind): Resu
   return noted(p, { project: replaced(p, new Map([[block, { ...rest, kind }]])) });
 }
 
+/**
+ * For the edits inside a block (logic/edit.ts): the record of one block as it is after an edit. What was taken out of it is
+ * noted, and `drawn` are the things that are not drawn inside it any more.
+ */
+export function setInside(p: Project, next: SoftwareBlock, { gone, drawn }: { gone?: Gone[]; drawn?: readonly string[] } = {}): Result {
+  const block = blockById(p, next.id);
+  if (!block) return refuse(NO_BLOCK);
+  if (next === block) return { project: p };
+  const project = replaced(p, new Map([[block, next]]));
+  const without = drawn?.length ? withoutPlaces(project, new Set(), (drawing, key) => drawing === block.id && drawn.includes(key)) : project;
+  return noted(p, { project: without, ...(gone?.length && { gone }) });
+}
+
 export function setBlock(p: Project, blockId: string, change: { description?: string; lrus?: string[] }): Result {
   const block = blockById(p, blockId);
   if (!block) return refuse(NO_BLOCK);
@@ -268,6 +289,63 @@ function withInside(p: Project, block: SoftwareBlock): Map<string, SoftwareBlock
   // A Map gives also what is added while it is gone through.
   for (const id of found.keys()) for (const b of childrenOf(p, id)) if (!found.has(b.id)) found.set(b.id, b);
   return found;
+}
+
+/** When a block runs first, in seconds after the start. Undefined without the rates that say so. */
+function firstRun(p: Project, block: SoftwareBlock): number | undefined {
+  let at = 0;
+  for (const id of around(p, block)) {
+    const b = blockById(p, id)!;
+    if (b.parent === undefined || (b.startStep ?? 1) === 1) continue;
+    const step = stepTimeOf(p, b.parent);
+    if (step === undefined) return undefined;
+    at += (b.startStep! - 1) * step;
+  }
+  return at;
+}
+/** The block and those around it. Ends where that leads round in a circle. */
+function around(p: Project, block: SoftwareBlock): Set<string> {
+  const way = new Set<string>();
+  for (let at: SoftwareBlock | undefined = block; at && !way.has(at.id); at = at.parent === undefined ? undefined : blockById(p, at.parent)) way.add(at.id);
+  return way;
+}
+
+const ofStep = (steps: string): string => (steps === '0' ? 'of the same step' : steps === '1' ? 'of the step before' : `of ${steps} steps before`);
+
+/**
+ * What a move changes in how the program runs, beside the lines that go: the rate that a block has from its parent, the step at
+ * which it runs first, and for lines and calls that stay, which step a value is of and who calls first.
+ */
+function runsOtherwise(before: Project, after: Project, block: SoftwareBlock, inside: ReadonlyMap<string, SoftwareBlock>): Gone[] {
+  const out: Gone[] = [];
+  const tell = (text: string) => out.push({ id: block.id, what: 'block', text });
+  const moved = blockById(after, block.id)!;
+  const [was, is] = [rateOf(before, block.id), rateOf(after, block.id)];
+  const ms = (s: number) => `${Number((s * 1000).toPrecision(6))} ms`;
+  if (was === undefined ? is !== undefined : is === undefined || ratesDiffer(was, is)) {
+    tell(`Block ${block.name} ${is === undefined ? 'has no rate there' : `runs at ${is} Hz there`}, and ${was === undefined ? 'had no rate before' : `ran at ${was} Hz before`}.${inside.size > 1 ? ' So does what is inside it without a rate of its own.' : ''}`);
+  }
+  const outer = block.rateHz === undefined || moved.parent === undefined ? undefined : rateOf(after, moved.parent);
+  if (outer !== undefined && ratioOf(after, block.id) === undefined) tell(`Block ${block.name} cannot run at ${block.rateHz} Hz there: the rate of the block around it, ${outer} Hz, is no whole multiple of that.`);
+  const [first, now] = [firstRun(before, block), firstRun(after, moved)];
+  if (first !== undefined && now !== undefined && Math.abs(first - now) > 1e-9) tell(`Block ${block.name} runs for the first time ${ms(now)} after the start there, and not ${ms(first)}.`);
+
+  const behaviour = (p: Project) => new Map([...new Set([rootOf(before, block.id)?.id, rootOf(after, block.id)?.id])].flatMap((id) => (id === undefined || !blockById(p, id) ? [] : [...behaviourOf(p, id)])));
+  const [old, next] = [behaviour(before), behaviour(after)];
+  for (const [key, value] of next) {
+    const had = old.get(key);
+    if (had === undefined || had === value) continue;
+    if (key.startsWith('callers of ')) {
+      const both = (list: string, other: string) => list.split(' ').filter((id) => other.split(' ').includes(id)).join(' ');
+      if (both(had, value) !== both(value, had)) tell(`The blocks that call ${endText(after, key.slice('callers of '.length))} run in another order.`);
+      continue;
+    }
+    const [[source, steps], [sourceBefore, stepsBefore]] = [value.split(' '), had.split(' ')];
+    // Another source, or none, is a line that went, which is named.
+    if (source !== sourceBefore || steps === undefined || portById(after, key)?.call) continue;
+out.push({ id: key, what: 'port', text: `${endText(after, key)} reads ${endText(after, source)} ${ofStep(steps)} there, and not ${ofStep(stepsBefore)}.` });
+  }
+  return out;
 }
 
 export function moveBlock(p: Project, blockId: string, parentId: string | undefined): Result {
@@ -304,12 +382,13 @@ export function moveBlock(p: Project, blockId: string, parentId: string | undefi
     const ports = next.ports.map((x) => {
       if (!x.icd) return x;
       gone.push({ id: x.id, what: 'port', text: `Port ${block.name}.${x.name} loses what it is in the ICD.` });
-      return patch(x, { icd: undefined });
+      return patch(x, { icd: undefined, ...(x.from === undefined ? { rateChange: undefined } : {}) });
     });
     next = patch(next, { lrus: undefined, ports });
   }
   const project = replaced(withBlockList(p, cut.blocks), new Map([[moved, next]]));
   const placed = block.parent === undefined ? project : withoutPlaces(project, new Set(), (drawing, key) => drawing === block.parent && key === block.id);
+  gone.push(...runsOtherwise(p, project, block, inside));
   return noted(p, { project: placed, ...(gone.length && { gone }) });
 }
 
@@ -383,10 +462,10 @@ export function setSource(p: Project, blockId: string, source: BlockSource | und
 /* ---------- Ports ---------- */
 
 /** The signature as it is stored. A parameter keeps the ID that it has in this port. Any other one gets a new ID. */
-function signature(p: Project, portId: string, call: CallSignature, ids: (prefix: string) => string, before: CallParameter[] = []): CallSignature | string {
+function signature(p: Project, block: SoftwareBlock, { id: portId, direction }: Pick<BlockPort, 'id' | 'direction'>, call: CallSignature, ids: (prefix: string) => string, before: CallParameter[] = []): CallSignature | string {
   const names = new Set<string>();
   for (const a of call.parameters) {
-    const why = cppNameRefusal(a.name) ?? typeRefusal(p, a.type);
+    const why = parameterNameRefusal(block, { direction, call }, a.name) ?? typeRefusal(p, a.type);
     if (why) return why;
     if (names.has(a.name)) return `Two parameters have the name ${a.name}. Give one another name.`;
     names.add(a.name);
@@ -407,11 +486,11 @@ export function addPort(p: Project, blockId: string, { name, direction, type, ca
   const block = blockById(p, blockId);
   if (!block) return refuse(NO_BLOCK);
   if (call && type) return refuse('A call port has no data type. Its parameters have types.');
-  const why = portNameRefusal(block, name, !!call) ?? (type && typeRefusal(p, type));
+  const why = portNameRefusal(block, name, { direction, call }) ?? (type && typeRefusal(p, type));
   if (why) return refuse(why);
   const ids = blockIds(p, from);
   const id = ids(`${blockId}-P`);
-  const signed = call && signature(p, id, call, ids);
+  const signed = call && signature(p, block, { id, direction }, call, ids);
   if (typeof signed === 'string') return refuse(signed);
   const place = block.ports.reduce((most, x) => Math.max(most, x.place), 0) + 1;
   const port: BlockPort = { id, name, place, direction, ...(type && { type }), ...(signed && { call: signed }) };
@@ -425,22 +504,24 @@ const usedInside = (b: SoftwareBlock, portId: string): boolean => b.ports.some((
   || !!b.logic?.elements.some((e) => Object.values(e.from ?? {}).includes(portId))
   || !!b.chart && chartWithout(b.chart, portId, () => {}) !== b.chart;
 
-type PortChange = { type?: DataType; call?: CallSignature; optional?: true | false; passesOn?: string; initial?: string };
+type PortChange = { description?: string; type?: DataType; call?: CallSignature; optional?: true | false; passesOn?: string; initial?: string };
 
 export function setPort(p: Project, portId: string, change: PortChange, from: Numbers = NUMBERS): Result {
   const port = portById(p, portId);
   if (!port) return refuse(NO_PORT);
   const block = blockById(p, blockOfPort(portId)!)!;
   const is: Partial<BlockPort> = {};
+  if ('description' in change) is.description = change.description || undefined;
   const call = 'call' in change ? !!change.call : !!port.call;
   if (call !== !!port.call) {
     if (hasLine(p, port)) return refuse(`Remove the lines of port ${port.name} before it becomes another kind of port.`);
     if (call && (port.type || port.initial !== undefined || port.optional || port.passesOn || port.icd)) return refuse(`Take away the data type, first value, "optional", "passes on" and ICD signal of port ${port.name} before it becomes a call port.`);
     if (call && usedInside(block, portId)) return refuse(`Block ${block.name} uses the value of port ${port.name} inside. Take that away before it becomes a call port.`);
-    if (call && (port.name === 'init' || port.name === 'step')) return refuse(`A call port cannot be named ${port.name}. Rename it first.`);
+    const why = generatedRefusal(block, port.name, { direction: port.direction, call: change.call });
+    if (why) return refuse(`Rename port ${port.name} first. ${why}`);
   }
   if ('call' in change) {
-    const signed = change.call && signature(p, portId, change.call, blockIds(p, from), port.call?.parameters);
+    const signed = change.call && signature(p, block, port, change.call, blockIds(p, from), port.call?.parameters);
     if (typeof signed === 'string') return refuse(signed);
     is.call = signed;
   }
@@ -490,7 +571,7 @@ export function renamePort(p: Project, portId: string, name: string): Result {
   if (!port) return refuse(NO_PORT);
   if (port.name === name) return { project: p };
   const block = blockById(p, blockOfPort(portId)!)!;
-  const why = portNameRefusal(block, name, !!port.call, port);
+  const why = portNameRefusal(block, name, port, port);
   if (why) return refuse(why);
   return changed(p, block, renamedIn(withPort(block, port, { ...port, name }), [{ port: port.name, to: name }]), portId);
 }
@@ -682,9 +763,8 @@ function entryNamesRefusal(entries: { name: string; place: number }[], what: str
 
 /** Why this cannot be a type, or undefined. `self` is its ID, where it is there already. */
 export function typeFault(p: Readable, t: NewType, self: string | undefined): string | undefined {
-  const advice = cppNameRefusal(t.name);
+  const advice = advised(t.name, typeNameFault(t.name));
   if (advice) return advice;
-  if (t.name === 'std' || t.name === 'icd_blocks') return `${t.name} is used by the generated code. Give the type another name.`;
   const twin = p.blockTypes?.find((x) => x.id !== self && x.name.toLowerCase() === t.name.toLowerCase());
   if (twin) return `There is a type ${twin.name} already. Names that differ only in upper and lower case count as one. Give it another name.`;
   if (t.members && t.kind !== 'struct') return 'Only a struct has members.';
@@ -759,7 +839,7 @@ function withTypeList(p: Project, types: BlockType[]): Project {
 }
 
 /** Where a type is named, in words. */
-function usesOfType(p: Project, type: BlockType): string[] {
+export function usesOfType(p: Project, type: BlockType): string[] {
   const uses: string[] = [];
   const is = (t: DataType | undefined) => t?.base === type.id;
   for (const b of blocksOf(p)) {
@@ -829,4 +909,386 @@ export function removeBlockType(p: Project, typeId: string): Result {
   const uses = [...new Set([...usesOfType(p, old), ...(old.values ?? []).flatMap((v) => usesOfValue(p, old, v))])];
   if (uses.length) return refuse(`Type ${old.name} is in use, so it cannot be removed. It is used by ${listed(uses)}.`);
   return noted(p, { project: withTypeList(p, p.blockTypes!.filter((t) => t !== old)) });
+}
+
+/* ---------- A new parent around blocks ---------- */
+
+/** What is read and of which step, and who does a call: for each port of a block that does work, and each out port of a root. */
+function behaviourOf(p: Project, rootId: string): Map<string, string> {
+  const at = new Map(fullOrder(p, rootId).map((x, i) => [x.block, i]));
+  const owner = (portId: string) => blockById(p, blockOfPort(portId) ?? '')!;
+  const ran = (a: string, b: string) => ((at.get(owner(a).id) ?? -1) < (at.get(owner(b).id) ?? Infinity) ? 'this step' : 'last step');
+  /** Where a block ends in a step: with the last one inside it. */
+  const ends = new Map<string, number>();
+  for (const [id, i] of at) {
+    const seen = new Set<string>();
+    for (let b = blockById(p, id); b && !seen.has(b.id); b = b.parent === undefined ? undefined : blockById(p, b.parent)) { seen.add(b.id); ends.set(b.id, Math.max(ends.get(b.id) ?? -1, i + 0.5)); }
+  }
+  const start = (id: string) => at.get(id) ?? -1;
+  const end = (id: string) => (id === rootId ? Infinity : ends.get(id) ?? -1);
+  /** The in port of a parent that one of its out ports only hands on, without a delay on the way. That is no work of the parent, so it is read whenever the receiver runs. */
+  const handed = (parent: string, from: string | undefined, seen = new Set<string>()): BlockPort | undefined => {
+    for (let next = from; next !== undefined && !seen.has(`${parent} ${next}`);) {
+      seen.add(`${parent} ${next}`);
+      const port = portById(p, next);
+      if (!port) return undefined;
+      const block = owner(next);
+      if (block.id === parent) return port;
+      const q = block.kind === 'parent' ? handed(block.id, port.from, seen) : port.passesOn !== undefined ? portById(p, port.passesOn) : undefined;
+      if (!q || q.delayed) return undefined;
+      next = q.from;
+    }
+    return undefined;
+  };
+  /**
+   * The port that makes the value that a port gets, and from how many steps before. It goes back from the receiver. `scope` is the
+   * parent in which the line lies, and `moment` the place in the step at which the value is taken: an in port of a parent takes
+   * it when the parent begins, an out port when it ends, and one with a delay at the end of the step before.
+   */
+  const made = (sink: BlockPort): string => {
+    const own = owner(sink.id);
+    let [port, scope, moment, steps]: [BlockPort, string, number, number] = sink.direction === 'in' ? [sink, own.parent ?? own.id, start(own.id), 0] : [sink, own.id, end(own.id), 0];
+    const seen = new Set<string>();
+    while (port.from !== undefined && !seen.has(`${scope} ${port.id}`)) {
+      seen.add(`${scope} ${port.id}`);
+      if (port.direction === 'in' && port.delayed) { steps += 1; moment = end(scope); }
+      const source = portById(p, port.from);
+      if (!source) break;
+      const block = owner(source.id);
+      if (block.id === scope) {
+        if (block.parent === undefined) return `${source.id} ${steps}`;
+        [port, scope, moment] = [source, block.parent, start(block.id)];
+      } else if (block.kind === 'parent') {
+        const q = handed(block.id, source.from);
+        if (q) { port = q; continue; }
+        if (end(block.id) > moment) steps += 1;
+        [port, scope, moment] = [source, block.id, end(block.id)];
+      } else if (block.kind === 'code' && source.passesOn !== undefined) {
+        const q = portById(p, source.passesOn);
+        if (!q) break;
+        port = q;
+      } else return `${source.id} ${steps + (start(block.id) > moment ? 1 : 0)}`;
+    }
+    return 'nothing';
+  };
+  const out = new Map<string, string>();
+  const callers = new Map<string, string[]>();
+  for (const b of blocksOf(p)) {
+    if (rootOf(p, b.id)?.id !== rootId) continue;
+    for (const x of b.ports) {
+      const sink = x.direction === 'in' ? b.kind !== 'parent' : b.parent === undefined;
+      if (sink && !x.call && x.from !== undefined) out.set(x.id, made(x));
+      if (b.kind === 'parent' || x.calls === undefined) continue;
+      const seen = new Set<string>();
+      let to = x.calls;
+      for (let next = portById(p, to)?.calls; next !== undefined && !seen.has(next); next = portById(p, next)?.calls) { seen.add(next); to = next; }
+      if (!portById(p, to)) continue;
+      out.set(x.id, `${to} ${ran(x.id, to)}`);
+      callers.set(to, [...(callers.get(to) ?? []), b.id]);
+    }
+  }
+  for (const [to, ids] of callers) out.set(`callers of ${to}`, ids.sort((a, b) => (at.get(a) ?? 0) - (at.get(b) ?? 0)).join(' '));
+  return out;
+}
+
+/**
+ * The first name that nothing else takes: pitch, pitch_2, pitch_3. `taken` asks only whether another one has it: a name that
+ * is wrong by itself, as after a Git merge, would be wrong with a number too.
+ */
+function freeName(name: string, taken: (name: string) => boolean): string {
+  let next = name;
+  for (let n = 2; taken(next); n++) next = `${name.replace(/_+$/, '')}_${n}`;
+  return next;
+}
+
+/** The blocks beside the chosen ones that read from them and feed them again, without a delay. */
+function between(p: Project, parentId: string, chosen: ReadonlySet<string>): string[] {
+  const lines = childrenOf(p, parentId).flatMap((b) => b.ports.filter((x) => x.direction === 'in' && !x.delayed && x.from !== undefined).map((x) => [blockOfPort(x.from!)!, b.id]));
+  const reached = (from: 0 | 1) => {
+    const found = new Set(chosen);
+    for (const id of found) for (const line of lines) if (line[from] === id && line[1 - from] !== parentId) found.add(line[1 - from]);
+    return found;
+  };
+  const [after, before] = [reached(0), reached(1)];
+  return [...after].filter((id) => before.has(id) && !chosen.has(id)).map((id) => blockById(p, id)!.name).sort();
+}
+
+/**
+ * IDs to try for the new block. Of two blocks that nothing puts in an order, the lower ID runs first. So beside any new ID,
+ * some that sort among the neighbours where one of the chosen blocks does. All are drawn at random, as every ID is.
+ */
+function idsFor(p: Project, chosen: SoftwareBlock[], from: Numbers): string[] {
+  const taken = new Set(usedIds(p));
+  const drawn = Array.from({ length: 200 }, () => { const id = from.take('ICD-BLK-', taken); taken.add(id); return id; });
+  const others = childrenOf(p, chosen[0].parent!).filter((b) => !chosen.includes(b)).map((b) => b.id);
+  const place = (id: string) => others.filter((x) => x < id).length;
+  const beside = [...new Set(chosen.map((b) => place(b.id)))].slice(0, 4).flatMap((at) => drawn.find((id) => place(id) === at) ?? []);
+  return [...new Set([drawn[0], ...beside])];
+}
+
+/** The new parent with this set order, and all lines led through its ports. */
+function wrapped(p: Project, chosen: SoftwareBlock[], name: string, order: number | undefined, id: string, from: Numbers): { project: Project; id: string } {
+  const parentId = chosen[0].parent!;
+  const ids = new Set(chosen.map((b) => b.id));
+  const inChosen = (portId: string) => ids.has(blockOfPort(portId) ?? '');
+  const newId = blockIds(p, from);
+  let outer: SoftwareBlock = { id, name, kind: 'parent', parent: parentId, ...(order !== undefined && { order }), ports: [] };
+  const ports = new Map<string, BlockPort>(blocksOf(p).flatMap((b) => b.ports.map((x) => [x.id, x])));
+  const rate = rateOf(p, parentId);
+  const rateAt = (portId: string) => (blockOfPort(portId) === id ? rate : rateOf(p, blockOfPort(portId)!));
+  const differ = (a: string, b: string) => { const [x, y] = [rateAt(a), rateAt(b)]; return x !== undefined && y !== undefined && ratesDiffer(x, y); };
+  const unknown = (a: string, b: string) => rateAt(a) === undefined || rateAt(b) === undefined;
+  const set = (x: BlockPort, change: Partial<BlockPort>) => ports.set(x.id, patch(ports.get(x.id)!, change));
+
+  const made = new Map<string, BlockPort>();
+  /** A port of the new block, made once for each `key`. */
+  const port = (key: string, direction: 'in' | 'out', wanted: string, of: BlockPort, more: Partial<BlockPort>): BlockPort => {
+    const held = made.get(key);
+    if (held) return held;
+    const portId = newId(`${id}-P`);
+    const type = of.call ? undefined : typeOfPort(p, of);
+    const call = of.call && { ...of.call, parameters: sorted(of.call.parameters.map((a) => ({ ...a, id: newId(`${portId}-A`) }))) };
+    const next: BlockPort = {
+      id: portId, direction, place: made.size + 1, name: freeName(wanted, (n) => outer.ports.some((x) => x.name === n) || (!!call && (n === 'init' || n === 'step'))),
+      ...(type && { type }), ...(call && { call }), ...more,
+    };
+    made.set(key, next);
+    outer = { ...outer, ports: [...outer.ports, next] };
+    return next;
+  };
+
+  for (const block of blocksOf(p)) {
+    for (const x of block.ports) {
+      // A value that comes in from beside, or from the parent: one in port for each source, and one for its delayed value.
+      if (x.from !== undefined && portById(p, x.from)) {
+        const source = portById(p, x.from)!;
+        if (ids.has(block.id) && x.direction === 'in' && !inChosen(x.from)) {
+          const late = !!x.delayed;
+          const through = port(`in ${x.from} ${late}`, 'in', nameOf(p, x.id)?.name ?? source.name, source, { from: x.from, ...(late && { delayed: true }) });
+          const outside = differ(x.from, through.id);
+          if (outside) made.set(`in ${x.from} ${late}`, { ...through, rateChange: true });
+          const inside = differ(through.id, x.id) || (!!x.rateChange && !outside && unknown(through.id, x.id));
+          set(x, { from: through.id, delayed: undefined, rateChange: inside || undefined });
+          // Only a neighbour and the parent take a line from outside. What is inside a chosen block stays as it is.
+        } else if (!ids.has(block.id) && inChosen(x.from) && (block.id === parentId ? x.direction === 'out' : block.parent === parentId && x.direction === 'in')) {
+          const through = port(`out ${x.from}`, 'out', source.name, source, { from: x.from });
+          if (differ(x.from, through.id)) made.set(`out ${x.from}`, { ...through, rateChange: true });
+          const outside = differ(through.id, x.id) || (!!x.rateChange && !differ(x.from, through.id) && unknown(through.id, x.id));
+          set(x, { from: through.id, rateChange: outside || undefined });
+        }
+      }
+      if (x.calls !== undefined && portById(p, x.calls)) {
+        const to = portById(p, x.calls)!;
+        const target = blockById(p, blockOfPort(x.calls)!)!;
+        // From a chosen block to a neighbour or out through the parent, and from those into a chosen block.
+        if (ids.has(block.id) && x.direction === 'out' && !ids.has(target.id) && (target.id === parentId ? to.direction === 'out' : target.parent === parentId && to.direction === 'in')) {
+          set(x, { calls: port(`call out ${x.calls}`, 'out', to.name, x.call ? x : to, { calls: x.calls }).id });
+        } else if (!ids.has(block.id) && ids.has(target.id) && to.direction === 'in' && (block.id === parentId ? x.direction === 'in' : block.parent === parentId && x.direction === 'out')) {
+          set(x, { calls: port(`call in ${x.calls}`, 'in', to.name, to.call ? to : x, { calls: x.calls }).id });
+        }
+      }
+    }
+  }
+  // The marks of the outer lines were set after the port was first taken.
+  outer = { ...outer, ports: sorted([...made.values()]) };
+  const blocks = blocksOf(p).map((b) => {
+    const next = b.ports.map((x) => ports.get(x.id) ?? x);
+    const held = next.every((x, i) => x === b.ports[i]) ? b : { ...b, ports: next };
+    return ids.has(b.id) ? { ...held, parent: id } : held;
+  });
+  let project = withBlockList(p, [...blocks, outer]);
+
+  // Where the chosen blocks were, the new one stands. Inside it they keep their places to each other.
+  const drawing = p.blockPlaces?.find((d) => d.id === parentId);
+  const placed = chosen.flatMap((b) => (drawing?.at[b.id] ? [[b.id, drawing.at[b.id]] as const] : []));
+  if (placed.length) {
+    const [x, y] = [Math.min(...placed.map(([, at]) => at.x)), Math.min(...placed.map(([, at]) => at.y))];
+    project = withoutPlaces(project, new Set(), (d, key) => d === parentId && ids.has(key));
+    for (const [parent, places] of [[parentId, { [id]: { x, y } }], [id, Object.fromEntries(placed.map(([key, at]) => [key, { x: at.x - x, y: at.y - y }]))]] as const) {
+      const r = setPlaces(project, parent, places);
+      if (!('refused' in r)) project = r.project;
+    }
+  }
+  return { project, id };
+}
+
+/**
+ * Puts blocks that are in one parent into a new parent block there. The lines that cross its edge go through ports of the new
+ * block, so the signal names stay. Refused where the program would not do the same as before.
+ */
+export function wrapBlocks(p: Project, blockIdsGiven: readonly string[], name: string, from: Numbers = NUMBERS): Result {
+  const chosen = [...new Set(blockIdsGiven)].sort().map((x) => blockById(p, x));
+  if (!chosen.length || chosen.some((b) => !b)) return refuse(chosen.length ? NO_BLOCK : 'Select one or more blocks first.');
+  const blocks = chosen as SoftwareBlock[];
+  const parentId = blocks[0].parent;
+  if (blocks.some((b) => b.parent !== parentId)) return refuse('Select blocks of one parent block.');
+  const parent = parentId === undefined ? undefined : blockById(p, parentId);
+  if (!parent) return refuse('Select blocks inside a parent block. Root blocks are separate programs.');
+  if (parent.kind !== 'parent') return refuse(`Block ${parent.name} is a ${parent.kind} block. Only a parent block holds other blocks.`);
+  const why = blockNameRefusal(p, name, parentId);
+  if (why) return refuse(why);
+  const root = rootOf(p, parentId!);
+  if (!root) return refuse(`Block ${parent.name} has no root block. Move it to where it belongs first.`);
+
+  const before = behaviourOf(p, root.id);
+  /** Lines that lead round in a circle, and lines against the data: the new block must add neither. */
+  const wrong = (q: Project) => {
+    const parents = blocksOf(q).filter((b) => b.kind === 'parent' && rootOf(q, b.id)?.id === root.id);
+    return [parents.reduce((n, b) => n + loops(q, b.id).length, 0), parents.reduce((n, b) => n + resolvedOrder(q, b.id).against.length, 0)];
+  };
+  const had = wrong(p);
+  const orders = blocks.flatMap((b) => b.order ?? []);
+  // Without a set order first. One of the chosen blocks can be needed to keep a block before or after the new one.
+  const tries = orders.length ? [undefined, Math.min(...orders), Math.max(...orders)] : [undefined];
+  let refused = '';
+  const ids = idsFor(p, blocks, from);
+  for (const [order, id] of tries.flatMap((order) => ids.map((id) => [order, id] as const))) {
+    const next = wrapped(p, blocks, name, order, id, from);
+    const worse = wrong(next.project).some((n, i) => n > had[i]);
+    const after = worse ? before : behaviourOf(next.project, root.id);
+    const differs = [...new Set([...before.keys(), ...after.keys()])].find((key) => before.get(key) !== after.get(key));
+    if (!worse && differs === undefined) return noted(p, next);
+    const loop = between(p, parentId!, new Set(blocks.map((b) => b.id)));
+    refused ||= loop.length ? `${listed(loop)} ${loop.length === 1 ? 'reads' : 'read'} from the selected blocks and ${loop.length === 1 ? 'feeds' : 'feed'} them. Select ${loop.length === 1 ? 'it' : 'them'} too.`
+      : worse ? 'The new block would lead the lines round in a circle, or against the data. Select the blocks on the way too.'
+        : `The new block would change the order in which the program runs, at ${endText(p, differs!.replace('callers of ', ''))}. Select the blocks between them too, or change the set orders.`;
+  }
+  return refuse(refused);
+}
+
+/* ---------- Copies ---------- */
+
+/** What is copied: blocks of the project as it was when they were copied, and the parent that gets them. */
+export interface Copied { from: Project; ids: readonly string[]; parent?: string }
+
+/**
+ * Puts copies of blocks, with all inside them, into a parent or beside the root blocks. All IDs are new, and a name that is
+ * taken gets a number. Lines among the copied blocks are kept. `gone` names what the copies do not have.
+ */
+export function pasteBlocks(p: Project, { from, ids, parent }: Copied, numbers: Numbers = NUMBERS): Result & { ids?: string[] } {
+  if (parent !== undefined) {
+    const outer = blockById(p, parent);
+    if (!outer) return refuse(NO_BLOCK);
+    if (outer.kind !== 'parent') return refuse(`Block ${outer.name} is a ${outer.kind} block. Only a parent block holds other blocks.`);
+  }
+  const given = ids.flatMap((x) => blockById(from, x) ?? []);
+  const inner = new Set(given.flatMap((b) => [...withInside(from, b).keys()].slice(1)));
+  const tops = given.filter((b) => !inner.has(b.id));
+  if (!tops.length) return refuse('There is nothing to paste. Copy one or more blocks first.');
+  const all = new Map(tops.flatMap((b) => [...withInside(from, b)]));
+
+  // The types can have changed since the blocks were copied. The text of charts has names, so it gets the new ones.
+  const renamed: Renamed[] = [];
+  const lostNames: Renamed[] = [];
+  for (const t of from.blockTypes ?? []) {
+    const now = typeById(p, t.id);
+    if (!now) { lostNames.push({ type: t.name, to: '?' }); continue; }
+    if (now.name !== t.name) renamed.push({ type: t.name, to: now.name });
+    for (const v of t.values ?? []) {
+      const is = now.values?.find((x) => x.id === v.id);
+      if (!is) lostNames.push({ type: t.name, value: v.name, to: '?' }); else if (is.name !== v.name) renamed.push({ type: t.name, value: v.name, to: is.name });
+    }
+  }
+  const typed = (t: DataType | undefined) => !t || basic(t.base) || !!typeById(p, t.base);
+  const valued = (text: string | undefined) => !text?.startsWith('ICD-') || !!p.blockTypes?.some((t) => t.values?.some((v) => v.id === text));
+  const whole = (b: SoftwareBlock) => b.ports.every((x) => typed(x.type) && valued(x.initial) && typed(x.call?.returns) && (x.call?.parameters ?? []).every((a) => typed(a.type)))
+    && (b.logic?.elements ?? []).every((e) => typed(e.type) && valued(e.start) && (e.value ?? []).every(valued))
+    && renamedIn(b, lostNames) === b;
+  if (![...all.values()].every(whole)) return refuse('A type, or a value of an enumeration, that the copied blocks use is not there any more. Copy them again.');
+
+  const newId = blockIds(p, numbers);
+  const map = new Map<string, string>();
+  const give = (old: string, prefix: string) => { map.set(old, newId(prefix)); };
+  for (const b of all.values()) {
+    give(b.id, 'ICD-BLK-');
+    const own = map.get(b.id)!;
+    for (const x of b.ports) give(x.id, `${own}-P`);
+    for (const e of b.logic?.elements ?? []) give(e.id, `${own}-E`);
+    for (const s of b.chart?.states ?? []) { give(s.id, `${own}-S`); for (const a of [...(s.entry ?? []), ...(s.during ?? []), ...(s.exit ?? [])]) give(a.id, `${map.get(s.id)}-A`); }
+    for (const t of b.chart?.transitions ?? []) give(t.id, `${own}-T`);
+  }
+  const to = (old: string) => map.get(old) ?? old;
+
+  const gone: Gone[] = [];
+  const names = new Map<string, string>();
+  const orders = new Set((parent === undefined ? [] : childrenOf(p, parent)).flatMap((b) => b.order ?? []));
+  const copies = [...all.values()].map((b): SoftwareBlock => {
+    const top = tops.includes(b);
+    const path = blockPath(from, b.id).join('.') || b.name;
+    const lost = (what: 'block' | 'port' | 'line', text: string, id = b.id) => gone.push({ id, what, text });
+    const ports = b.ports.map((x): BlockPort => {
+      const out = { ...x, id: to(x.id) };
+      // A root block has no neighbours: nothing comes into it by a line, and it calls nobody beside it.
+      const alone = top && parent === undefined;
+      if (out.from !== undefined) {
+        if (map.has(out.from) && !(alone && x.direction === 'in')) out.from = to(out.from);
+        else { lost('line', lineGone(from, x).text, x.id); delete out.from; delete out.delayed; delete out.rateChange; }
+      }
+      if (out.calls !== undefined) {
+        if (map.has(out.calls) && !(alone && x.direction === 'out')) out.calls = to(out.calls);
+        else { lost('line', lineGone(from, x).text, x.id); delete out.calls; }
+      }
+      if (out.passesOn !== undefined) out.passesOn = to(out.passesOn);
+      if (out.call) out.call = { ...out.call, parameters: sorted(out.call.parameters.map((a) => ({ ...a, id: newId(`${out.id}-A`) }))) };
+      if (out.icd) { lost('port', `The copy of port ${path}.${x.name} is not bound in the ICD.`, x.id); delete out.icd; }
+      return out;
+    });
+    const next: SoftwareBlock = { ...renamedIn(b, renamed), id: to(b.id), ports: sorted(ports) };
+    if (top) {
+      if (parent === undefined) delete next.parent; else next.parent = parent;
+      const beside = [...childrenOf(p, parent).map((x) => x.name), ...names.values()].map((x) => x.toLowerCase());
+      next.name = freeName(b.name, (n) => beside.includes(n.toLowerCase()));
+      names.set(b.id, next.name);
+      if (next.order !== undefined && (parent === undefined || orders.has(next.order))) { lost('block', `The copy of ${path} has no set order.`); delete next.order; }
+      if (parent === undefined) delete next.startStep;
+      if (next.order !== undefined) orders.add(next.order);
+    } else next.parent = to(b.parent!);
+    if (next.lrus) { lost('block', `The copy of ${path} runs on no LRU.`); delete next.lrus; }
+    if (next.lowLevel?.length) {
+      lost('block', `The copy of ${path} does not own ${listed(next.lowLevel.map((r) => r.id))}. Each low-level requirement has one owner.`);
+      delete next.lowLevel;
+    }
+    if (next.source && (next.source.path || next.source.symbol || next.source.target)) {
+      lost('block', `The copy of ${path} has no source yet. One block is one piece of code.`);
+      next.source = { form: next.source.form };
+    }
+    if (next.logic) next.logic = { ...next.logic, elements: sorted(next.logic.elements.map((e) => ({ ...e, id: to(e.id), ...(e.from && { from: Object.fromEntries(Object.entries(e.from).map(([k, v]) => [k, to(v)])) }) }))) };
+    if (next.chart) {
+      const actions = (list: ChartAction[] | undefined) => list && sorted(list.map((a) => ({ ...a, id: to(a.id), port: to(a.port) })));
+      next.chart = {
+        ...next.chart, ...(next.chart.start !== undefined && { start: to(next.chart.start) }),
+        states: sorted(next.chart.states.map((s) => ({
+          ...s, id: to(s.id), ...(s.outer !== undefined && { outer: to(s.outer) }), ...(s.start !== undefined && { start: to(s.start) }),
+          ...(s.entry && { entry: actions(s.entry) }), ...(s.during && { during: actions(s.during) }), ...(s.exit && { exit: actions(s.exit) }),
+        }))),
+        transitions: sorted(next.chart.transitions.map((t) => ({ ...t, id: to(t.id), from: to(t.from), to: to(t.to), ...(t.units && { units: Object.fromEntries(Object.entries(t.units).map(([k, v]) => [to(k), v])) }) }))),
+      };
+    }
+    return next;
+  });
+  // What goes from a copied block to one that is not copied.
+  for (const b of blocksOf(from)) {
+    if (all.has(b.id)) continue;
+    for (const x of b.ports) if ((x.from !== undefined && map.has(x.from)) || (x.calls !== undefined && map.has(x.calls))) gone.push({ id: x.id, what: 'line', text: lineGone(from, x).text });
+  }
+  let project = withBlockList(p, [...blocksOf(p), ...copies]);
+
+  // The places, inside the copies and beside them.
+  const drawings = (from.blockPlaces ?? []).filter((d) => all.has(d.id)).map((d) => ({ id: to(d.id), at: Object.fromEntries(Object.entries(d.at).map(([k, v]) => [to(k), v]).sort(([a], [b]) => (a < b ? -1 : 1))) }));
+  if (drawings.length) project = withPlaceList(project, [...(project.blockPlaces ?? []), ...drawings]);
+  if (parent !== undefined) {
+    const beside: Record<string, { x: number; y: number }> = {};
+    const placed = tops.flatMap((b) => {
+      const at = b.parent === undefined ? undefined : from.blockPlaces?.find((d) => d.id === b.parent)?.at[b.id];
+      return at ? [{ b, at }] : [];
+    });
+    // Copies beside their originals go below all that has a place there, so that none lies on another.
+    const there = Object.values(p.blockPlaces?.find((d) => d.id === parent)?.at ?? {}).map((at) => at.y);
+    const down = placed.some(({ b }) => b.parent === parent) && there.length ? Math.max(...there) - Math.min(...placed.map(({ at }) => at.y)) + 160 : 0;
+    for (const { b, at } of placed) beside[to(b.id)] = { x: at.x, y: at.y + down };
+    const r = setPlaces(project, parent, beside);
+    if (!('refused' in r)) project = r.project;
+  }
+  const made = tops.map((b) => to(b.id));
+  return { project, id: made[0], ids: made, ...(gone.length && { gone }) };
 }

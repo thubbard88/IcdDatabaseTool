@@ -14,8 +14,10 @@
 #endif
 static_assert(FLT_EVAL_METHOD == 0, "float and double have to be computed in their own size");
 
-// A condition of the diagram can be one that is always true or always false, such as x == x for a whole number.
+// A condition of the diagram can be one that is always true or always false, such as x == x for a whole number. GCC and
+// clang warn of it. That is switched off from here to the end of this file, and for no other file.
 #if defined(__GNUC__)
+#pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wtype-limits"
 #pragma GCC diagnostic ignored "-Wtautological-compare"
 #endif
@@ -37,39 +39,43 @@ void Block::init() {
 }
 
 void Block::step(const In& in, const Out& out) {
-  if (state_ == State::NotStarted) {
-    // The first step only goes in (R2, R3).
-    enter_A(in);
-    enter_A_B(in);
-    enter_A_B_C(in);
-    state_ = State::A_B_C;
-  } else {
-    switch (state_) {
-      case State::A_B_C:
-        count_A(in);
-        // "A" (ICD-BLK-000001-S000001)
-        if (leave_A(in)) break;
-        if (inner_A(in)) break;
-        break;
-      case State::A_B_D:
-        count_A(in);
-        count_A_B_D(in);
-        // "A" (ICD-BLK-000001-S000001)
-        if (leave_A(in)) break;
-        if (inner_A(in)) break;
-        // "D" in "B" in "A" (ICD-BLK-000001-S000004)
-        if (leave_A_B_D(in)) break;
-        break;
-      case State::E:
-        break;
-      default:  // not a state of the chart: the memory was damaged
-        stateFault_ = true;
-        state_ = State::NotStarted;
-        break;
-    }
+  switch (state_) {
+    case State::NotStarted:
+      start(in);
+      break;
+    case State::A_B_C:
+      count_A(in);
+      // "A" (ICD-BLK-000001-S000001)
+      if (leave_A(in)) break;
+      if (inner_A(in)) break;
+      break;
+    case State::A_B_D:
+      count_A(in);
+      count_A_B_D(in);
+      // "A" (ICD-BLK-000001-S000001)
+      if (leave_A(in)) break;
+      if (inner_A(in)) break;
+      // "D" in "B" in "A" (ICD-BLK-000001-S000004)
+      if (leave_A_B_D(in)) break;
+      break;
+    case State::E:
+      break;
+    default:  // No state of the chart: the memory was damaged, so none of it is used. This step is a first step.
+      init();
+      stateFault_ = true;
+      start(in);
+      break;
   }
   out.entered = out_entered;
   out.mode = out_mode;
+}
+
+// The first step only goes in (R2, R3).
+void Block::start(const In& in) {
+  enter_A(in);
+  enter_A_B(in);
+  enter_A_B_C(in);
+  state_ = State::A_B_C;
 }
 
 // The times of "A" (ICD-BLK-000001-S000001), before any transition is looked at (R19).
@@ -158,3 +164,7 @@ void Block::enter_E(const In&) {
 }
 
 }  // namespace icd_blocks::inner_times_0_1
+
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif

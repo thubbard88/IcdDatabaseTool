@@ -84,7 +84,7 @@ describe('the walkthrough and the how-to pages', () => {
     }
   });
 
-  it('lead to every one of the eight pages, each from some place', () => {
+  it('lead to every one of the nine pages, each from some place', () => {
     const places = [...SCREENS.map((s) => pageOf({ screen: s.id })), pageOf({ screen: 'devices', target: { show: 'receives' } }, 'FCC-1'),
       pageOf({ screen: 'descriptions', target: { tab: 'revisions' } })];
     expect([...new Set(places)].sort()).toEqual([...HELP_PAGES].sort());
