@@ -118,10 +118,57 @@ function inexact(types: TypeReport, type: DataType): boolean {
   return held.kind === 'struct' && (held.members ?? []).some((m) => inexact(types, m.type));
 }
 
-/** The comparisons of the structs and enumerations of these ports, and what of them cannot be compared. */
-function compares(types: TypeReport, ports: readonly Port[]): { blocks: { lines: string[] }[]; not: string[] } {
+interface Lines { lines: string[] }
+
+/** The recorded members of a struct. Two records can stand for one C++ struct, and then those of both count. */
+function membersOf(types: TypeReport, held: BlockType): NonNullable<BlockType['members']> {
+  const records = held.cppName === undefined ? [held] : types.order.filter((t) => t.kind === 'struct' && t.cppName === held.cppName);
+  return records.flatMap((t) => byPlace(t.members ?? [])).filter((m, i, all) => all.findIndex((x) => x.name === m.name) === i);
+}
+
+// A port can have the name `std` or `types`, which its alias in a file of cases would hide.
+const fromRoot = (cpp: string): string => cpp.replace(/\bstd::/g, '::std::').replace(/\btypes::/g, '::icd_blocks::types::');
+
+/** How the structs of these ports are written in a case: with every member. A list of a plain struct fills those left out with zeros. */
+function written(p: Project, types: TypeReport, ports: readonly Port[]): Lines[] {
   const done = new Set<string>();
-  const blocks: { lines: string[] }[] = [];
+  const blocks: Lines[] = [];
+  const add = (type: DataType) => {
+    const held = typeOf(types, type);
+    if (held?.kind !== 'struct' || done.has(held.cppName ?? held.id)) return;
+    done.add(held.cppName ?? held.id);
+    const members = membersOf(types, held);
+    for (const m of members) add(m.type);
+    // Nothing is known of an existing struct without a recorded member.
+    if (!members.length) return;
+    const name = `::icd_blocks::types::${held.name}`;
+    const cpp = (m: { type: DataType }) => fromRoot(cppType(p, m.type, types));
+    blocks.push({ lines: [
+      'namespace icd_test {',
+      'template <>',
+      `struct Written<${name}> {`,
+      '  struct AllMembers {',
+      `    AllMembers(${members.map((m, i) => `const Asked<${cpp(m)}>& a${i + 1}`).join(', ')}) {`,
+      ...members.map((m, i) => `      value.${m.name} = Written<${cpp(m)}>::of(a${i + 1});`),
+      '    }',
+      `    template <class U, std::enable_if_t<std::is_same_v<U, ${name}>, int> = 0>`,
+      '    AllMembers(const U& whole) : value(whole) {}',
+      `    ${name} value{};`,
+      '  };',
+      '  using type = AllMembers;',
+      `  static const ${name}& of(const AllMembers& v) { return v.value; }`,
+      '};',
+      '}  // namespace icd_test',
+    ] });
+  };
+  for (const x of ports) add(x.type);
+  return blocks;
+}
+
+/** The comparisons of the structs and enumerations of these ports, and what of them cannot be compared. */
+function compares(types: TypeReport, ports: readonly Port[]): { blocks: Lines[]; not: string[] } {
+  const done = new Set<string>();
+  const blocks: Lines[] = [];
   const not: string[] = [];
   const add = (type: DataType) => {
     const held = typeOf(types, type);
@@ -131,7 +178,7 @@ function compares(types: TypeReport, ports: readonly Port[]): { blocks: { lines:
     if (done.has(key)) return;
     done.add(key);
     const name = `::icd_blocks::types::${held.name}`;
-    const members = held.kind === 'struct' ? byPlace(held.members ?? []) : [];
+    const members = held.kind === 'struct' ? membersOf(types, held) : [];
     for (const m of members) add(m.type);
     const head = ['namespace icd_test {', 'template <>', `struct Compare<${name}, void> {`];
     const tail = ['};', '}  // namespace icd_test'];
@@ -185,13 +232,11 @@ function madeOf(p: Project, blockId: string): Made {
   return { path, name: path.join('/'), ports, checked: ports.outs.filter((x) => comparable(types, x.type)), types };
 }
 
-function typesFile(made: Made, source: string): HarnessFile {
+function typesFile(p: Project, made: Made, source: string): HarnessFile {
   const { path, name, ports, checked, types } = made;
   const namespace = namespaceOf(path);
   const tag = (x: Port) => `::${namespace}::tags::${x.name}`;
-  // A port can have the name `std` or `types`, which its alias here would hide.
-  const full = (x: Port) => x.cpp.replace(/\bstd::/g, '::std::').replace(/\btypes::/g, '::icd_blocks::types::');
-  const { blocks } = compares(types, checked);
+  const { blocks } = compares(types, [...ports.ins, ...checked]);
   const struct = (kind: 'Inputs' | 'Expected', space: 'in' | 'out', all: readonly Port[]): string[] => {
     const of = (x: Port) => `${space}::${x.name}`;
     const list = all.map((x, i) => `const ${of(x)}& a${i + 1}`).join(', ');
@@ -208,11 +253,11 @@ function typesFile(made: Made, source: string): HarnessFile {
     text: renderTemplate(TYPES_HEADER_TEMPLATE, {
       banner: banner(`What a case of block ${name} is made of`, source),
       header: `icd_blocks/${name}.hpp`,
-      compares: blocks,
+      helpers: [...written(p, types, [...ports.ins, ...checked]), ...blocks],
       namespace,
       tags: [...ports.ins, ...checked].map((x) => x.name).filter((x, i, all) => all.indexOf(x) === i),
-      ins: ports.ins.map((x) => `using ${x.name} = ::icd_test::Value<${full(x)}, ${tag(x)}>;`),
-      outs: checked.map((x) => `using ${x.name} = ::icd_test::${inexact(types, x.type) ? 'Near' : 'Exact'}<${full(x)}, ${tag(x)}>;`),
+      ins: ports.ins.map((x) => `using ${x.name} = ::icd_test::Value<${fromRoot(x.cpp)}, ${tag(x)}>;`),
+      outs: checked.map((x) => `using ${x.name} = ::icd_test::${inexact(types, x.type) ? 'Near' : 'Exact'}<${fromRoot(x.cpp)}, ${tag(x)}>;`),
       inputs: struct('Inputs', 'in', ports.ins),
       expected: struct('Expected', 'out', checked),
     }),
@@ -234,6 +279,7 @@ function makeFile(p: Project, block: SoftwareBlock, made: Made): HarnessFile | u
   if (object) {
     lines.push(
       `// Give the object to test. Its class derives from ${own}.`,
+      '// One object is used for all cases. init() comes before each, and has to bring back the start.',
       '// Make it "final", and write "override" on init and step. Include its header above.',
       `// inline auto make() { return ${commentLine(block.source?.symbol || 'YourClass')}{}; }`,
     );
@@ -283,7 +329,7 @@ export function caseFileText(p: Project, blockId: string, file: CaseFile, cases?
   const help = [
     '// One step is one call of the block:  {Inputs{values of all in ports}, Expected{what is expected}},',
     `//   ${commentLine(stepLines(example).map((l) => l.trim()).join(' '))}`,
-    '// An array is {{1, 2, 3}}, or ::all(value). For an out port that a step does not look at: {icd_test::unchecked}.',
+    '// An array is {{1, 2, 3}}, or ::all(value). A struct is {{1, 2, 3}} with all its recorded members in their order. For an out port that a step does not look at: {icd_test::unchecked}.',
     '// A third entry of a step is a function of yours, bool (*)(), that says whether the step was right.',
     '// A case without a step is reported as not run.',
   ];
@@ -301,6 +347,8 @@ export function caseFileText(p: Project, blockId: string, file: CaseFile, cases?
     cases: (cases ?? [{ name: file.id, steps: [] }]).map((c) => ({ name: quoted(c.name), lines: c.steps.flatMap(stepLines) })),
   });
 }
+
+const ONE_OBJECT = '  // One object for all cases, so that an init() that does not bring back the start is found.';
 
 function runnerFile(p: Project, block: SoftwareBlock, made: Made, files: readonly CaseFile[], make: boolean, source: string): HarnessFile {
   const { path, name, ports, checked, types } = made;
@@ -325,12 +373,12 @@ function runnerFile(p: Project, block: SoftwareBlock, made: Made, files: readonl
   if (ports.calls.length) { makeLines.push('  Calls calls{};'); through('calls', 'Calls', 'calls'); }
   if (hand && !object) call.push(`  ${own}::step(${step}, {});`);
   else if (object) {
-    makeLines.push('  auto object = make();', `  ${own}& block = object;`, '  block.init();');
+    makeLines.push(ONE_OBJECT, '  static auto object = make();', `  ${own}& block = object;`, '  block.init();');
     through('block', own, 'block');
     call.push(`  block.step(${step}, {});`);
   } else {
     if (parts.length) makeLines.push('  Objects objects{};', `  ${own} block{objects.parts()};`);
-    else makeLines.push(`  ${own} block{};`);
+    else makeLines.push(ONE_OBJECT, `  static ${own} block{};`);
     makeLines.push('  block.init();');
     through('block', own, 'block');
     if (root) {
@@ -370,6 +418,8 @@ function runnerFile(p: Project, block: SoftwareBlock, made: Made, files: readonl
       make: makeLines,
       take: ports.ins.map((_, i) => `    held.i${i + 1} = step.in.p${i + 1}.value;`),
       arguments: args.join(', '),
+      // A cast lets hand code write to an in port, which is the signal of another block. A root gets a copy.
+      unchanged: root ? [] : ports.ins.flatMap((x, i) => (comparable(types, x.type) ? [`    ::icd_test::unchanged(found, "${x.name}", held.i${i + 1}, step.in.p${i + 1}.value);`] : [])),
       compare: checked.flatMap((x, i) => [`    ran.checked = ran.checked || step.out.p${i + 1}.checked;`, `    ::icd_test::check(found, "${x.name}", held.o${ports.outs.indexOf(x) + 1}, step.out.p${i + 1});`]),
       requirements: files.map((f) => ({ id: quoted(f.id), title: quoted(f.title), cases: f.cases })),
       block: quoted(name),
@@ -390,7 +440,7 @@ export function harnessOf(p: Project, blockId: string, source: string): Harness 
   const cases = casesOf(p, blockId);
   const make = makeFile(p, block, made);
   return {
-    files: [typesFile(made, source), runnerFile(p, block, made, cases, !!make, source)],
+    files: [typesFile(p, made, source), runnerFile(p, block, made, cases, !!make, source)],
     once: [...(make ? [make] : []), ...cases.map((f) => ({ path: f.path, text: caseFileText(p, blockId, f) }))],
   };
 }

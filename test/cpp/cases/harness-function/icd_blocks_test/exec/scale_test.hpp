@@ -6,6 +6,24 @@
 
 namespace icd_test {
 template <>
+struct Written<::icd_blocks::types::Level> {
+  struct AllMembers {
+    AllMembers(const Asked<float>& a1, const Asked<::std::uint8_t>& a2, const Asked<::icd_blocks::types::Mode>& a3) {
+      value.metres = Written<float>::of(a1);
+      value.count = Written<::std::uint8_t>::of(a2);
+      value.mode = Written<::icd_blocks::types::Mode>::of(a3);
+    }
+    template <class U, std::enable_if_t<std::is_same_v<U, ::icd_blocks::types::Level>, int> = 0>
+    AllMembers(const U& whole) : value(whole) {}
+    ::icd_blocks::types::Level value{};
+  };
+  using type = AllMembers;
+  static const ::icd_blocks::types::Level& of(const AllMembers& v) { return v.value; }
+};
+}  // namespace icd_test
+
+namespace icd_test {
+template <>
 struct Compare<::icd_blocks::types::Mode, void> {
   static std::string name(::icd_blocks::types::Mode v) {
     const char* word = "";

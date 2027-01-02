@@ -1,6 +1,7 @@
 // What the tests of the blocks share. Generated from working copy on baseline B1. Do not edit.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -13,6 +14,10 @@
 #include <string>
 #include <type_traits>
 #include <vector>
+
+#if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)
+#error "Compile the tests without -ffast-math and -ffinite-math-only: with them a NaN can pass as any number."
+#endif
 
 namespace icd_test {
 
@@ -88,10 +93,36 @@ void same(Findings& found, const std::string& where, const T& got, const T& want
   Compare<T>::same(found, where, got, want, t);
 }
 
+/** How a value is written in a case. The harness of a block says it for its structs: with every member. */
+template <class T>
+struct Written {
+  using type = T;
+  static const T& of(const T& v) { return v; }
+};
+template <class T>
+using Asked = typename Written<T>::type;
+
+/** An array inside a struct: every element has to be written. */
+template <class T, std::size_t N>
+struct Written<std::array<T, N>> {
+  struct AllElements {
+    template <std::size_t M>
+    AllElements(const Asked<T> (&v)[M]) {
+      static_assert(M == N, "write every element of the array");
+      for (std::size_t i = 0; i < M && i < N; ++i) value[i] = Written<T>::of(v[i]);
+    }
+    template <class U, std::enable_if_t<std::is_same_v<U, std::array<T, N>>, int> = 0>
+    AllElements(const U& whole) : value(whole) {}
+    std::array<T, N> value{};
+  };
+  using type = AllElements;
+  static const std::array<T, N>& of(const AllElements& v) { return v.value; }
+};
+
 /** The value of one in port in one step. Tag is the port, so that the values of two ports cannot change places. */
 template <class T, class Tag>
 struct Value {
-  explicit Value(const T& v) : value(v) {}
+  explicit Value(const Asked<T>& v) : value(Written<T>::of(v)) {}
   T value;
 };
 
@@ -99,13 +130,13 @@ struct Value {
 template <class T, std::size_t N, class Tag>
 struct Value<std::array<T, N>, Tag> {
   template <std::size_t M>
-  explicit Value(const T (&v)[M]) {
+  explicit Value(const Asked<T> (&v)[M]) {
     static_assert(M == N, "write every element of the array, or use all()");
-    for (std::size_t i = 0; i < M && i < N; ++i) value[i] = v[i];
+    for (std::size_t i = 0; i < M && i < N; ++i) value[i] = Written<T>::of(v[i]);
   }
-  static Value all(const T& v) {
+  static Value all(const Asked<T>& v) {
     Value out;
-    out.value.fill(v);
+    out.value.fill(Written<T>::of(v));
     return out;
   }
   std::array<T, N> value{};
@@ -117,7 +148,7 @@ struct Value<std::array<T, N>, Tag> {
 /** What is expected of one out port that is compared exactly: {value}, or {unchecked}. */
 template <class T, class Tag>
 struct Exact {
-  explicit Exact(const T& v) : value(v) {}
+  explicit Exact(const Asked<T>& v) : value(Written<T>::of(v)) {}
   explicit Exact(Unchecked) : checked(false) {}
   T value{};
   bool checked = true;
@@ -127,8 +158,8 @@ struct Exact {
 /** With floats or doubles in it: {value}, {value, tolerance}, {value, tolerance, nanEqual}, or {unchecked}. */
 template <class T, class Tag>
 struct Near {
-  explicit Near(const T& v, double by = 0.0) : value(v), tolerance{by, false} {}
-  Near(const T& v, double by, NanEqual) : value(v), tolerance{by, true} {}
+  explicit Near(const Asked<T>& v, double by = 0.0) : value(Written<T>::of(v)), tolerance{by, false} {}
+  Near(const Asked<T>& v, double by, NanEqual) : value(Written<T>::of(v)), tolerance{by, true} {}
   explicit Near(Unchecked) : checked(false) {}
   T value{};
   bool checked = true;
@@ -138,15 +169,15 @@ struct Near {
 template <class T, std::size_t N, class Tag>
 struct Exact<std::array<T, N>, Tag> {
   template <std::size_t M>
-  explicit Exact(const T (&v)[M]) {
+  explicit Exact(const Asked<T> (&v)[M]) {
     static_assert(M == N, "write every element of the array, or use all()");
-    for (std::size_t i = 0; i < M && i < N; ++i) value[i] = v[i];
+    for (std::size_t i = 0; i < M && i < N; ++i) value[i] = Written<T>::of(v[i]);
   }
   explicit Exact(Unchecked) : checked(false) {}
-  static Exact all(const T& v) {
+  static Exact all(const Asked<T>& v) {
     Exact out{unchecked};
     out.checked = true;
-    out.value.fill(v);
+    out.value.fill(Written<T>::of(v));
     return out;
   }
   std::array<T, N> value{};
@@ -157,14 +188,14 @@ struct Exact<std::array<T, N>, Tag> {
 template <class T, std::size_t N, class Tag>
 struct Near<std::array<T, N>, Tag> {
   template <std::size_t M>
-  explicit Near(const T (&v)[M], double by = 0.0) : tolerance{by, false} { take(v); }
+  explicit Near(const Asked<T> (&v)[M], double by = 0.0) : tolerance{by, false} { take(v); }
   template <std::size_t M>
-  Near(const T (&v)[M], double by, NanEqual) : tolerance{by, true} { take(v); }
+  Near(const Asked<T> (&v)[M], double by, NanEqual) : tolerance{by, true} { take(v); }
   explicit Near(Unchecked) : checked(false) {}
-  static Near all(const T& v, double by = 0.0) {
+  static Near all(const Asked<T>& v, double by = 0.0) {
     Near out{unchecked};
     out.checked = true;
-    out.value.fill(v);
+    out.value.fill(Written<T>::of(v));
     out.tolerance.by = by;
     return out;
   }
@@ -174,9 +205,9 @@ struct Near<std::array<T, N>, Tag> {
 
  private:
   template <std::size_t M>
-  void take(const T (&v)[M]) {
+  void take(const Asked<T> (&v)[M]) {
     static_assert(M == N, "write every element of the array, or use all()");
-    for (std::size_t i = 0; i < M && i < N; ++i) value[i] = v[i];
+    for (std::size_t i = 0; i < M && i < N; ++i) value[i] = Written<T>::of(v[i]);
   }
 };
 
@@ -185,12 +216,19 @@ void check(Findings& found, const char* where, const T& got, const Port& want) {
   if (want.checked) same(found, where, got, want.value, want.tolerance);
 }
 
+/** The block must leave its in ports as they are. */
+template <class T>
+void unchanged(Findings& found, const char* port, const T& now, const T& given) {
+  same(found, "in port " + std::string(port) + ", which the block must not change", now, given, Tolerance{0.0, true});
+}
+
 /** The cases of one requirement. */
 template <class Case>
 struct Requirement {
   const char* id;
   const char* title;
-  std::vector<Case> cases;
+  /** Called after the old report is gone, so that a file of cases that stops the program leaves none. */
+  std::vector<Case> (*cases)();
 };
 
 enum class State { passed, failed, notRun };
@@ -265,33 +303,87 @@ inline std::string report(const std::string& block, const std::vector<Done>& all
   return out.str();
 }
 
+/** The report while the cases run. It stays when the program ends in the middle: a missing report is easily not seen. */
+inline std::string unfinished(const std::string& block, const std::string& at) {
+  const std::string counts = "tests=\"1\" failures=\"0\" errors=\"1\" skipped=\"0\"";
+  return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites " + counts + ">\n  <testsuite name=\"" + xml(block) + "\" " + counts + ">\n    <testcase classname=\"" + xml(block) + "\" name=\"" + xml(at) +
+         "\" time=\"0\">\n      <error message=\"The test ended in the middle, here: the program stopped or did not return. No case of this block has a result.\"/>\n    </testcase>\n  </testsuite>\n</testsuites>\n";
+}
+
+inline bool write(const std::string& to, const std::string& what) {
+  if (to.empty()) return true;
+  std::ofstream file(to, std::ios::binary);
+  file << what;
+  file.close();
+  if (!file) std::cerr << "The report cannot be written to " << to << ".\n";
+  return !file.fail();
+}
+
+/** True while cases run. Code under test that calls exit(0) would otherwise look like a test that passed. */
+inline bool running = false;
+inline void atExit() {
+  if (!running) return;
+  std::cout.flush();
+  std::cerr << "The program was ended in the middle of the test.\n";
+  std::_Exit(1);
+}
+
 /**
  * Runs all cases, prints what came out, and writes the JUnit file to --junit <file> or XML_OUTPUT_FILE. Exit code: 1 when a
- * case failed, 2 when the report cannot be written or the arguments are wrong. A case that was not run changes no exit code.
+ * case failed, 2 when the report cannot be written or the arguments are wrong. A case that was not run changes no exit code,
+ * but with --all-tested, or ICD_BLOCKS_ALL_TESTED=1 in the environment, one of a requirement counts as failed.
  */
 template <class Case, class Run>
 int run(const char* block, const std::vector<Requirement<Case>>& all, Run runCase, const char* notCompared, int argc, char** argv) {
   std::string to;
   if (const char* env = std::getenv("XML_OUTPUT_FILE")) to = env;
+  const char* asked = std::getenv("ICD_BLOCKS_ALL_TESTED");
+  bool allTested = asked != nullptr && std::strcmp(asked, "") != 0 && std::strcmp(asked, "0") != 0;
   for (int i = 1; i < argc; ++i) {
-    if (std::strcmp(argv[i], "--junit") != 0 || i + 1 >= argc) {
-      std::cerr << "The only option is --junit <file>.\n";
+    if (std::strcmp(argv[i], "--all-tested") == 0) {
+      allTested = true;
+    } else if (std::strcmp(argv[i], "--junit") == 0 && i + 1 < argc) {
+      to = argv[++i];
+    } else {
+      std::cerr << "The options are --junit <file> and --all-tested.\n";
       return 2;
     }
-    to = argv[++i];
   }
   // A report of an earlier run must not stay when this one ends in the middle.
-  if (!to.empty()) std::remove(to.c_str());
+  if (!write(to, unfinished(block, "before the first case"))) return 2;
+  running = true;
+  std::atexit(atExit);
 
   std::vector<Done> done;
+  const auto add = [&done, allTested](Done d) {
+    if (allTested && d.state == State::notRun && !d.requirement.empty()) {
+      d.state = State::failed;
+      d.why += " It counts as failed, as it was asked that all is tested.";
+    }
+    const char* word = d.state == State::passed ? "passed " : d.state == State::failed ? "FAILED " : "NOT RUN";
+    std::cout << word << "  " << (d.requirement.empty() ? "" : d.requirement + ": ") << d.name << '\n';
+    if (!d.why.empty()) std::cout << "         " << d.why << '\n';
+    // The next case can stop the program.
+    std::cout.flush();
+    done.push_back(d);
+  };
   std::string untested;
+  std::size_t without = 0;
   for (const Requirement<Case>& r : all) {
     bool tested = false;
-    for (const Case& c : r.cases) {
-      Done d{r.id, c.name, State::notRun, ""};
+    if (!write(to, unfinished(block, std::string(r.id) + ": its file of cases"))) return 2;
+    const std::vector<Case> cases = r.cases();
+    std::vector<std::string> names;
+    for (const Case& c : cases) {
+      // Readers of the report take two results with one name for one.
+      std::string name = c.name;
+      for (int n = 2; std::find(names.begin(), names.end(), name) != names.end(); ++n) name = std::string(c.name) + " (" + std::to_string(n) + ")";
+      names.push_back(name);
+      Done d{r.id, name, State::notRun, ""};
       if (c.steps.empty()) {
         d.why = "Not run: the case has no step.";
       } else {
+        if (!write(to, unfinished(block, d.requirement + ": " + d.name))) return 2;
         const Ran ran = runCase(c);
         tested = tested || ran.checked || !ran.wrong.empty();
         if (!ran.wrong.empty()) {
@@ -303,35 +395,30 @@ int run(const char* block, const std::vector<Requirement<Case>>& all, Run runCas
           d.why = "Not run: no step of the case checks a value.";
         }
       }
-      done.push_back(d);
+      add(d);
     }
-    if (r.cases.empty()) done.push_back(Done{r.id, r.title[0] ? r.title : r.id, State::notRun, "Not run: this requirement has no case."});
-    if (!tested) untested += (untested.empty() ? "" : ", ") + std::string(r.id);
+    if (cases.empty()) add(Done{r.id, r.title[0] ? r.title : r.id, State::notRun, "Not run: this requirement has no case."});
+    if (!tested) {
+      untested += (untested.empty() ? "" : ", ") + std::string(r.id);
+      ++without;
+    }
   }
-  if (all.empty()) done.push_back(Done{"", "no case", State::notRun, "Not run: this block owns no low-level requirement, so it has no case."});
+  if (all.empty()) add(Done{"", "no case", State::notRun, "Not run: this block owns no low-level requirement, so it has no case."});
+  running = false;
 
   std::size_t passed = 0;
   std::size_t failed = 0;
   for (const Done& d : done) {
-    const char* word = d.state == State::passed ? "passed " : d.state == State::failed ? "FAILED " : "NOT RUN";
-    std::cout << word << "  " << (d.requirement.empty() ? "" : d.requirement + ": ") << d.name << '\n';
-    if (!d.why.empty()) std::cout << "         " << d.why << '\n';
     if (d.state == State::passed) ++passed;
     if (d.state == State::failed) ++failed;
   }
   std::cout << block << ": " << passed << " passed, " << failed << " failed, " << done.size() - passed - failed << " not run.\n";
-  if (!untested.empty()) std::cout << "Requirements that no case tested: " << untested << ".\n";
-  if (notCompared[0]) std::cout << "Not compared: " << notCompared << ".\n";
-
-  if (!to.empty()) {
-    std::ofstream file(to, std::ios::binary);
-    file << report(block, done, notCompared);
-    file.close();
-    if (!file) {
-      std::cerr << "The report cannot be written to " << to << ".\n";
-      return 2;
-    }
+  if (without != 0) {
+    std::cout << "Requirements without a result: " << without << " of " << all.size() << ": " << untested << ".\n";
+    if (!allTested) std::cout << "That does not fail this run. With --all-tested, or ICD_BLOCKS_ALL_TESTED=1 in the environment, it does.\n";
   }
+  if (notCompared[0]) std::cout << "Not compared: " << notCompared << ".\n";
+  if (!write(to, report(block, done, notCompared))) return 2;
   return failed ? 1 : 0;
 }
 

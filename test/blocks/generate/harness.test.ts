@@ -13,7 +13,7 @@ import { BLOCK, withBlocks } from '../fixture';
 import { blockPath } from '../../../src/core/blocks/find';
 import { callingProgram, classProgram, functionProgram } from './cppModels';
 import { classHarness, functionHarness, harnessFiles } from './harnessModels';
-import { block, blockId, in_, of, out, portId, program } from './programs';
+import { block, blockId, in_, of, out, portId, program, program as projectOf, struct, typeId } from './programs';
 
 /**
  * The test harness of a block (#437): which files there are, which of them are never written again, and what the compiled
@@ -76,7 +76,7 @@ describe('the files of a harness', () => {
     const last = readManifest(compareFiles(before, new Map(), undefined, about).manifest.text) as Manifest;
     const run = compareFiles(after, disk, last, about);
     expect(run.write.map((f) => f.path).filter((x) => x.startsWith('icd_blocks_cases/'))).toEqual(['icd_blocks_cases/exec/counter/LLR-8.hpp']);
-    expect(text(after, 'icd_blocks_test/exec/counter_test.cpp')).toContain('{"LLR-8", "", cases_LLR_8()},');
+    expect(text(after, 'icd_blocks_test/exec/counter_test.cpp')).toContain('{"LLR-8", "", cases_LLR_8},');
     // The team's files are only asked to be there. What is in them is theirs.
     expect(run.differences.map((d) => d.path).filter((x) => x.startsWith('icd_blocks_cases/'))).toEqual(['icd_blocks_cases/exec/counter/LLR-8.hpp']);
   });
@@ -275,6 +275,12 @@ describe.skipIf(!there)('a compiled harness', () => {
     expect(result.xml).toContain('failures="2"');
   });
 
+  it('finds a body that writes to an in port through a cast', { timeout: 120_000 }, async () => {
+    const result = await ran(await program([['hand.cpp', held('hand.cpp').replace('  out.active', '  const_cast<double&>(in.gain) = 9;\n  out.active')]]));
+    expect(result.code).toBe(1);
+    expect(result.stdout).toContain('step 1, in port gain, which the block must not change: got 9, expected 1.5');
+  });
+
   it('compares within the tolerance, takes a NaN only when asked, and compares whole numbers and enumerations exactly', { timeout: 120_000 }, async () => {
     const cases = held(LLR1)
       .replace('out::ratio{1.333, 0.001}', 'out::ratio{1.3, 0.001}')
@@ -296,7 +302,7 @@ describe.skipIf(!there)('a compiled harness', () => {
     const result = await ran(await program(empty.map((f) => [f.path, f.text] as [string, string])));
     expect(result.code).toBe(0);
     expect(result.stdout).toContain('exec/scale: 0 passed, 0 failed, 3 not run.');
-    expect(result.stdout).toContain('Requirements that no case tested: LLR 3/a, LLR-1, LLR-2.');
+    expect(result.stdout).toContain('Requirements without a result: 3 of 3: LLR 3/a, LLR-1, LLR-2.');
     expect(result.xml).toContain('tests="3" failures="0" errors="0" skipped="3"');
     expect(result.xml.match(/<skipped message="Not run: the case has no step."\/>/g)).toHaveLength(3);
   });
@@ -305,7 +311,7 @@ describe.skipIf(!there)('a compiled harness', () => {
     const none = held(LLR1).replace(/return \{[\s\S]*\n {2}\};/, 'return {};');
     const result = await ran(await program([[LLR1, none]]));
     expect(result.xml).toContain('<skipped message="Not run: this requirement has no case."/>');
-    expect(result.stdout).toContain('Requirements that no case tested: LLR 3/a, LLR-1, LLR-2.');
+    expect(result.stdout).toContain('Requirements without a result: 3 of 3: LLR 3/a, LLR-1, LLR-2.');
   });
 
   it('does not compile with a file of cases that stands empty', { timeout: 120_000 }, async () => {
@@ -320,13 +326,112 @@ describe.skipIf(!there)('a compiled harness', () => {
     expect(result.xml).toContain('<property name="requirement" value="LLR-1"/>');
   });
 
-  it('leaves no report of an earlier run, and refuses an option that it does not know', { timeout: 120_000 }, async () => {
-    const at = await program([['hand.cpp', `#include <cstdlib>\n${held('hand.cpp').replace('out.level.count = 1;', 'std::abort();')}`]]);
+  it('leaves a report that says so when the program stops in the middle, and refuses an option that it does not know', { timeout: 120_000 }, async () => {
+    const at = await program([['hand.cpp', `#include <cstdlib>\n${held('hand.cpp').replace('out.level.count = 1;', 'if (in.value == 2.0f) std::abort();')}`]]);
     writeFileSync(join(at, 'report.xml'), '<testsuites tests="1" failures="0"/>');
     const result = await ran(at);
     expect(result.code).not.toBe(0);
-    expect(result.xml).toBe('');
+    // A report that is missing is easily not seen. This one names the case that stopped the program.
+    expect(result.xml).toContain('tests="1" failures="0" errors="1" skipped="0"');
+    expect(result.xml).toContain('name="LLR-1: in range"');
+    expect(result.xml).toContain('<error message="The test ended in the middle');
+    expect(result.stdout).toContain('NOT RUN  LLR 3/a');
     expect((await ran(at, ['--junit'])).code).toBe(2);
+  });
+
+  it('fails when the code under test ends the program as if all was well, or a file of cases does', { timeout: 120_000 }, async () => {
+    for (const files of [
+      [['hand.cpp', `#include <cstdlib>\n${held('hand.cpp').replace('out.level.count = 1;', 'std::exit(0);')}`]],
+      [[LLR1, held(LLR1).replace('  return {', '  std::exit(0);\n  return {').replace('#include <cmath>', '#include <cmath>\n#include <cstdlib>')]],
+    ] as [string, string][][]) {
+      const result = await ran(await program(files));
+      expect(result.code).toBe(1);
+      expect(result.xml).toContain('errors="1"');
+    }
+  });
+
+  it('counts what was not run as failed when asked, by an option or by the environment', { timeout: 120_000 }, async () => {
+    const at = await program([]);
+    expect((await ran(at)).code).toBe(0);
+    for (const [args, env] of [[['--junit', 'report.xml', '--all-tested'], {}], [['--junit', 'report.xml'], { ICD_BLOCKS_ALL_TESTED: '1' }]] as const) {
+      const result = await ran(at, [...args], env);
+      expect(result.code).toBe(1);
+      expect(result.stdout).toContain('exec/scale: 2 passed, 2 failed, 0 not run.');
+      expect(result.xml).toContain('tests="4" failures="2" errors="0" skipped="0"');
+      expect(result.xml).toContain('<failure message="Not run: the case has no step. It counts as failed, as it was asked that all is tested."/>');
+    }
+    expect((await ran(at, undefined, { ICD_BLOCKS_ALL_TESTED: '0' })).code).toBe(0);
+    // All requirements have a result.
+    const filled = held(LLR1);
+    const all = await program([2, 3].map((n) => {
+      const c = casesOf(functionHarness(), blockId(2)).find((x) => x.id === (n === 2 ? 'LLR-2' : 'LLR 3/a'))!;
+      return [c.path, filled.replace('cases_LLR_1', c.cases)] as [string, string];
+    }));
+    expect((await ran(all, ['--all-tested'])).code).toBe(0);
+  });
+
+  it('gives two cases of one name two names, as a reader of the report takes them for one', { timeout: 120_000 }, async () => {
+    const result = await ran(await program([[LLR1, held(LLR1).replace('"nothing in: the ratio is a NaN"', '"in range"')]]));
+    expect([...result.xml.matchAll(/<testcase [^>]*name="(LLR-1[^"]*)"/g)].map((m) => m[1])).toEqual(['LLR-1: in range', 'LLR-1: in range (2)']);
+  });
+
+  it('does not compile with a struct or an array that lacks a value, and takes a whole one', { timeout: 120_000 }, async () => {
+    const of_ = (level: string) => compile(folder([[LLR1, held(LLR1).replace('{3.0f, 1, types::Mode::Active}', level)]], FUNCTION), ['main.cpp', 'hand.cpp']);
+    for (const short of ['{3.0f, 1}', '{{3.0f, 1}}', '{3.0f}', '{}']) await expect(of_(short), short).rejects.toThrow(/level|Near|AllMembers/);
+    await of_('types::Level{3.0f, 1, types::Mode::Active}');
+    const array = compile(folder([[LLR1, held(LLR1).replace('in::offsets{{1, 2, 3}}', 'in::offsets{{1, 2}}')]], FUNCTION), ['main.cpp', 'hand.cpp']);
+    await expect(array).rejects.toThrow(/write every element/);
+  });
+
+  it('does not compile where the compiler may take a NaN for any number', { timeout: 120_000 }, async () => {
+    const at = folder([], FUNCTION);
+    await expect(run(CXX, ['-std=c++17', '-ffast-math', '-I', '.', '-c', 'main.cpp', '-o', 'main.o'], { cwd: at })).rejects.toThrow(/ffast-math/);
+  });
+
+  it('finds a class block whose init() does not bring back the start', { timeout: 120_000 }, async () => {
+    const CLASS = resolve('test/cpp/cases/harness-class');
+    const hand = readFileSync(join(CLASS, 'hand.hpp'), 'utf8');
+    for (const [text_, code] of [[hand, 0], [hand.replace('    total_ = 0;\n', ''), 1]] as const) {
+      const at = folder([['hand.hpp', text_]], CLASS);
+      await compile(at, ['main.cpp']);
+      const result = await ran(at);
+      expect(result.code, result.stdout).toBe(code);
+    }
+  });
+
+  it('asks for all members, and compares them, of existing structs, also with two records of one struct and arrays inside', { timeout: 120_000 }, async () => {
+    const header = { header: 'nav.hpp', cppName: 'nav::Fix' };
+    const inner = struct(1, 'Inner', [['a', of('float', { length: 2 })], ['b', of('int64')]]);
+    const one = { ...struct(2, 'FixA', [['x', of('double')]]), ...header };
+    const two = { ...struct(3, 'FixB', [['y', of('uint64')]]), ...header };
+    const p = projectOf([
+      block(1, 'exec', 'parent', []),
+      block(2, 'nav', 'code', [
+        in_('fix', of(typeId(2)), { optional: true }), in_('all', of(typeId(1), { length: 2 }), { optional: true }),
+        out('fix_a', of(typeId(2))), out('fix_b', of(typeId(3))), out('echo', of(typeId(1), { length: 2 })),
+      ], { parent: blockId(1), source: { form: 'function' }, lowLevel: [{ id: 'LLR-1' }] }),
+    ], [inner, one, two]);
+    const made = built(p);
+    expect(made.leftOut).toEqual([]);
+    const tag = /struct (Ports_\w+)/.exec(text(made, 'icd_blocks/exec/nav.hpp'))![1];
+    const path = 'icd_blocks_cases/exec/nav/LLR-1.hpp';
+    const step = (fix: string, all: string) => text(made, path).replace('{"LLR-1", {\n', `{"limits", {\n{Inputs{in::fix{{1.0, 2u}}, in::all{{ {{{1, 2}}, 3}, {{{4, 5}}, 6} }}}, Expected{out::fix_a{${fix}, 0.0}, out::fix_b{icd_test::unchecked}, out::echo{${all}}}},\n`);
+    const files = (cases: string): [string, string][] => [
+      ...made.files.map((f) => [f.path, f.text] as [string, string]),
+      ['nav.hpp', '#pragma once\n#include <cstdint>\nnamespace nav { struct Fix { int hidden = 7; double x = 0; std::uint64_t y = 0; }; }\n'],
+      ['hand.cpp', `#include "icd_blocks/exec/nav.hpp"\nvoid icd_blocks::exec::nav::Block::step(const In& in, const Out& out, ${tag}) { out.fix_a = in.fix; out.fix_a.y = 18446744073709551615u; out.echo = in.all; out.echo[1].b = -9223372036854775807 - 1; }\n`],
+      [path, cases],
+    ];
+    const sources = ['icd_blocks_test/exec/nav_test.cpp', 'hand.cpp'];
+    const at = folder(files(step('{1.0, 18446744073709551614u}', '{{{1, 2}}, 3}, {{{4, 5}}, 9223372036854775807}'.replace(/^(.*)$/, '{ $1 }'))));
+    await compile(at, sources);
+    const result = await ran(at);
+    expect(result.stdout).toContain('fix_a.y: got 18446744073709551615, expected 18446744073709551614');
+    expect(result.stdout).toContain('echo[1].b: got -9223372036854775808, expected 9223372036854775807');
+    expect(result.stdout).toContain('Not compared: members of FixA that are not in its record');
+    expect(result.xml).toContain('<property name="not-compared" value="members of FixA that are not in its record');
+    await expect(compile(folder(files(step('{1.0}', '{ {{{1, 2}}, 3}, {{{4, 5}}, 6} }'))), sources)).rejects.toThrow(/fix_a|Near|AllMembers/);
+    await expect(compile(folder(files(step('{1.0, 2u}', '{ {{{1, 2}}, 3}, {{{4}}, 6} }'))), sources)).rejects.toThrow(/write every element/);
   });
 
   it('does not compile with a case that lacks a new in port, or has the ports in an old order', { timeout: 120_000 }, async () => {

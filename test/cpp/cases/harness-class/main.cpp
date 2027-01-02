@@ -24,7 +24,8 @@ void callOnce(Calls& calls, ::icd_blocks::exec::counter::Block& block, Held& hel
 
 ::icd_test::Ran runCase(const Case& c) {
   Calls calls{};
-  auto object = make();
+  // One object for all cases, so that an init() that does not bring back the start is found.
+  static auto object = make();
   ::icd_blocks::exec::counter::Block& block = object;
   block.init();
   Held held{};
@@ -35,6 +36,7 @@ void callOnce(Calls& calls, ::icd_blocks::exec::counter::Block& block, Held& hel
     ++found.step;
     held.i1 = step.in.p1.value;
     callOnce(calls, block, held);
+    ::icd_test::unchanged(found, "enable", held.i1, step.in.p1.value);
     ran.checked = ran.checked || step.out.p1.checked;
     ::icd_test::check(found, "total", held.o1, step.out.p1);
     ran.checked = ran.checked || step.out.p2.checked;
@@ -54,7 +56,7 @@ void callOnce(Calls& calls, ::icd_blocks::exec::counter::Block& block, Held& hel
 int main(int argc, char** argv) {
   using namespace icd_blocks_cases::exec::counter::icd_case;
   const std::vector<::icd_test::Requirement<Case>> all{
-      {"LLR-7", "Add the step while enabled", cases_LLR_7()},
+      {"LLR-7", "Add the step while enabled", cases_LLR_7},
   };
   return ::icd_test::run("exec/counter", all, runCase, "", argc, argv);
 }

@@ -5,5 +5,6 @@ passed   LLR-1: nothing in: the ratio is a NaN
 NOT RUN  LLR-2: LLR-2
          Not run: the case has no step.
 exec/scale: 2 passed, 0 failed, 2 not run.
-Requirements that no case tested: LLR 3/a, LLR-2.
+Requirements without a result: 2 of 3: LLR 3/a, LLR-2.
+That does not fail this run. With --all-tested, or ICD_BLOCKS_ALL_TESTED=1 in the environment, it does.
 Not compared: out port same_handle, as its type is opaque.

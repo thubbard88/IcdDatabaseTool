@@ -47,6 +47,10 @@ void callOnce(Held& held) {
     held.i4 = step.in.p4.value;
     held.i5 = step.in.p5.value;
     callOnce(held);
+    ::icd_test::unchanged(found, "value", held.i1, step.in.p1.value);
+    ::icd_test::unchanged(found, "gain", held.i2, step.in.p2.value);
+    ::icd_test::unchanged(found, "offsets", held.i3, step.in.p3.value);
+    ::icd_test::unchanged(found, "mode", held.i4, step.in.p4.value);
     ran.checked = ran.checked || step.out.p1.checked;
     ::icd_test::check(found, "level", held.o1, step.out.p1);
     ran.checked = ran.checked || step.out.p2.checked;
@@ -70,9 +74,9 @@ void callOnce(Held& held) {
 int main(int argc, char** argv) {
   using namespace icd_blocks_cases::exec::scale::icd_case;
   const std::vector<::icd_test::Requirement<Case>> all{
-      {"LLR 3/a", "Nothing is checked yet", cases_LLR_3_a_8a9620()},
-      {"LLR-1", "Scale the value by \"gain\" & <limit> \?\?/", cases_LLR_1()},
-      {"LLR-2", "", cases_LLR_2()},
+      {"LLR 3/a", "Nothing is checked yet", cases_LLR_3_a_8a9620},
+      {"LLR-1", "Scale the value by \"gain\" & <limit> \?\?/", cases_LLR_1},
+      {"LLR-2", "", cases_LLR_2},
   };
   return ::icd_test::run("exec/scale", all, runCase, "out port same_handle, as its type is opaque", argc, argv);
 }
