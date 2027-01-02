@@ -4,7 +4,7 @@ import { headerOf } from '../../../src/core/blocks/generate/header';
 import { typesHeader } from '../../../src/core/blocks/generate/types';
 import { blockPath } from '../../../src/core/blocks/find';
 import { BLOCK, PORT, withBlocks } from '../fixture';
-import { block, blockId, enumeration, in_, of, opaque, out, portId, program, signature, struct, typeId, valueId } from './programs';
+import { block, blockId, drawn, enumeration, in_, of, opaque, out, portId, program, signature, struct, typeId, valueId } from './programs';
 
 /**
  * The programs whose block headers are compiled in test/cpp (#433). scripts/blockCpp.mjs writes their files before each
@@ -121,11 +121,11 @@ export function refusedProgram(): Project {
 /**
  * The program of the case block-calls: six blocks on two levels and at two rates and more. A class block that hands a value
  * on and provides a call, a parent at half the rate, which starts at step 2, with a function block that calls across it and
- * a logic block whose answer comes back one step later, a chart behind the parent and a monitor at a quarter of the rate.
+ * a chart whose answer comes back one step later, a logic block behind the parent and a monitor at a quarter of the rate.
  */
 export function callingProgram(): Project {
   const [int, read] = [() => of('int32'), signature([['offset', of('int32'), 'in']], of('int32'))];
-  const root = block(1, 'exec', 'parent', [in_('altitude', int()), out('alarm', of('bool'), { from: portId(8, 3), rateChange: true }), out('mode', int(), { from: portId(7, 2) })], { rateHz: 100 });
+  const root = block(1, 'exec', 'parent', [in_('altitude', int()), out('alarm', of('bool'), { from: portId(8, 3), rateChange: true }), out('active', of('bool'), { from: portId(7, 2) })], { rateHz: 100 });
   const filter = block(2, 'filter', 'code', [
     in_('altitude', int(), { from: portId(1, 1) }),
     out('smooth', int()),
@@ -143,14 +143,14 @@ export function callingProgram(): Project {
     out('wanted', int()),
     out('read_clock', undefined, { call: read, calls: portId(3, 3) }),
   ], { parent: blockId(3), source: { form: 'function' } });
-  const limit = block(5, 'limit', 'logic', [in_('wanted', int(), { from: portId(4, 3) }), out('limited', int(), { initial: '7' })], { parent: blockId(3) });
-  const modes = block(7, 'modes', 'chart', [in_('command', int(), { from: portId(3, 2), rateChange: true }), out('state', int(), { initial: '1' })], { parent: blockId(1) });
+  const limit = block(5, 'limit', 'chart', [in_('wanted', int(), { from: portId(4, 3) }), out('limited', int(), { initial: '7' })], { parent: blockId(3) });
+  const modes = block(7, 'modes', 'logic', [in_('command', int(), { from: portId(3, 2), rateChange: true }), out('high', of('bool'), { initial: 'true' })], { parent: blockId(1) });
   const monitor = block(8, 'monitor', 'code', [
     in_('raw', int(), { from: portId(2, 3), rateChange: true }),
-    in_('state', int(), { from: portId(7, 2), rateChange: true }),
+    in_('high', of('bool'), { from: portId(7, 2), rateChange: true }),
     out('alarm', of('bool')),
   ], { parent: blockId(1), rateHz: 25, startStep: 3, source: { form: 'function' } });
-  return program([root, filter, guidance, law, limit, modes, monitor]);
+  return program([root, filter, guidance, law, drawn(limit), drawn(modes), monitor]);
 }
 
 /** The header of the existing types of `refusedProgram`. With a DRIFTED_ macro it no longer fits what is recorded. */

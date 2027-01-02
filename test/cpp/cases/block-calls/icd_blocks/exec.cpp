@@ -8,9 +8,9 @@ Block::Block(const Parts& parts) : parts_(parts) {}
 
 void Block::init() {
   signals_.alarm = bool{};
+  signals_.high = bool{true};
   signals_.limited = std::int32_t{7};
   signals_.smooth = std::int32_t{};
-  signals_.state = std::int32_t{1};
   counters_.guidance = 1;
   counters_.monitor = 2;
   parts_.filter.init();
@@ -25,14 +25,14 @@ void Block::step(const Inputs& in, Outputs& out) {
     counters_.guidance = 2;
   }
   --counters_.guidance;
-  children_.modes.step({signals_.limited}, {signals_.state});
+  children_.modes.step({signals_.limited}, {signals_.high});
   if (counters_.monitor == 0) {
-    ::icd_blocks::exec::monitor::Block::step({in.altitude, signals_.state}, {signals_.alarm}, {});
+    ::icd_blocks::exec::monitor::Block::step({in.altitude, signals_.high}, {signals_.alarm}, {});
     counters_.monitor = 4;
   }
   --counters_.monitor;
   out.alarm = signals_.alarm;
-  out.mode = signals_.state;
+  out.active = signals_.high;
 }
 
 }  // namespace icd_blocks::exec

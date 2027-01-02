@@ -7,10 +7,10 @@
 namespace icd_blocks::exec::monitor {
 
 class Block {
-  struct Ports_02b63ad9 {};
+  struct Ports_a81582bc {};
   struct In {
     const std::int32_t& raw;
-    const std::int32_t& state;
+    const bool& high;
   };
   struct Out {
     bool& alarm;
@@ -19,7 +19,7 @@ class Block {
  public:
   Block() = delete;
   /** Hand code defines this. It keeps nothing between steps: what has to be kept is a class block. */
-  static void step(const In& in, const Out& out, Ports_02b63ad9);
+  static void step(const In& in, const Out& out, Ports_a81582bc);
 };
 
 }  // namespace icd_blocks::exec::monitor

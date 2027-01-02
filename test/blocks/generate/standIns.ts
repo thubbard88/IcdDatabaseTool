@@ -59,7 +59,8 @@ export function cppProgram(p: Project, roots: string[]): { files: Record<string,
         ...calls.map((x) => `  h = h * 31u + in.${x.name}.${providerOf(x).name}(h % 1000u);`),
         ...(isClass ? ['  state = state * 7u + h;', '  h += state;'] : drawn ? ['  std::uint32_t& state = states[this];', '  state = state * 7u + h;', '  h += state;'] : []),
         ...outs.flatMap((x, k) => {
-          const write = isVector(x) ? `for (std::uint32_t i = 0; i < out.${x.name}.size(); ++i) out.${x.name}[i] = h + ${k}u + i;` : `out.${x.name} = h + ${k}u;`;
+          const value = (more: string) => (x.type!.base === 'bool' ? `(h + ${k}u${more}) % 2u != 0u` : `h + ${k}u${more}`);
+          const write = isVector(x) ? `for (std::uint32_t i = 0; i < out.${x.name}.size(); ++i) out.${x.name}[i] = ${value(' + i')};` : `out.${x.name} = ${value('')};`;
           return [k === 0 ? `  ${write}` : `  if (h % 2u) { ${write} }`];
         }),
         ...(data.length ? [] : ['  static_cast<void>(in);']),
@@ -125,8 +126,8 @@ export function cppProgram(p: Project, roots: string[]): { files: Record<string,
       '    for (std::uint32_t t = 1; t <= steps; ++t) {',
       `      ${ns}::Block::Inputs in;`,
       ...inPorts.flatMap((x, i) => (isVector(x)
-        ? [`      for (std::uint32_t i = 0; i < in.${x.name}.size(); ++i) in.${x.name}[i] = ${model * 1009}u + t * 17u + ${i * 5}u + i;`]
-        : [`      in.${x.name} = ${model * 1009}u + t * 17u + ${i * 5}u;`])),
+        ? [`      for (std::uint32_t i = 0; i < in.${x.name}.size(); ++i) in.${x.name}[i] = ${x.type!.base === 'bool' ? `(${model * 1009}u + t * 17u + ${i * 5}u + i) % 2u != 0u` : `${model * 1009}u + t * 17u + ${i * 5}u + i`};`]
+        : [x.type!.base === 'bool' ? `      in.${x.name} = (${model * 1009}u + t * 17u + ${i * 5}u) % 2u != 0u;` : `      in.${x.name} = ${model * 1009}u + t * 17u + ${i * 5}u;`])),
       '      program.step(in, out);',
       '      std::string s = "out";',
       ...outPorts.map((x) => (isVector(x) ? `      for (std::uint32_t v : out.${x.name}) add(s, v);` : `      add(s, out.${x.name});`)),
@@ -146,7 +147,7 @@ export function cppProgram(p: Project, roots: string[]): { files: Record<string,
     const ref = reference(p, rootId, (line) => expected.push(line));
     const cycle = (steps: number) => {
       for (let t = 1; t <= steps; t++) {
-        const out = ref.step(Object.fromEntries(inPorts.map((x, i) => [x.name, Array.from({ length: x.type!.length ?? 1 }, (_, w) => inputOf(model, t, i, w))])));
+        const out = ref.step(Object.fromEntries(inPorts.map((x, i) => [x.name, Array.from({ length: x.type!.length ?? 1 }, (_, w) => (x.type!.base === 'bool' ? inputOf(model, t, i, w) % 2 : inputOf(model, t, i, w)))])));
         expected.push(['out', ...outPorts.flatMap((x) => out[x.name])].join(' '));
         for (const x of outside) if (t % 3 === 0) ref.call(x.name, t);
       }

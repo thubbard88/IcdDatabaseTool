@@ -75,7 +75,7 @@ describe('the calling code', () => {
   it('is not written for a line that no block feeds', () => {
     const passing = (n: number) => block(n, 'around', 'code', [in_('a', of('int32'), { from: portId(n, 2), delayed: true }), out('b', of('int32'), { passesOn: portId(n, 1) })], { parent: blockId(1) });
     const user = block(3, 'user', 'code', [in_('value', of('int32'), { from: portId(2, 2) })], { parent: blockId(1) });
-    expect(leftOut(program([block(1, 'exec', 'parent', []), passing(2), user]), blockId(1))).toContain('goes round through ports that only hand on');
+    expect(leftOut(program([block(1, 'exec', 'parent', []), passing(2), user]), blockId(1))).toContain('only handed round in a circle');
   });
 
   it('keeps one delay in each parent, each with its own value of the last step', () => {

@@ -11,7 +11,7 @@ class Block final {
     const std::int32_t& command;
   };
   struct Out {
-    std::int32_t& state;
+    bool& high;
   };
 
  public:

@@ -13,7 +13,7 @@ const mix = (h: number, x: number): number => (Math.imul(h, 31) + x) >>> 0;
 export const seedOf = (b: SoftwareBlock): number => Number(b.id.slice(-6)) >>> 0;
 export const isVector = (x: BlockPort): boolean => x.type?.length !== undefined;
 const words = (x: BlockPort): number => x.type?.length ?? 1;
-const filled = (x: BlockPort, initial: string | undefined): number[] => Array.from({ length: words(x) }, () => Number(initial ?? 0));
+const filled = (x: BlockPort, initial: string | undefined): number[] => Array.from({ length: words(x) }, () => (initial === 'true' ? 1 : Number(initial ?? 0)));
 
 export interface Reference {
   init(): void;
@@ -147,7 +147,7 @@ export function reference(p: Project, rootId: string, log: (line: string) => voi
     }
     ordered(b).filter((x) => x.direction === 'out' && !x.call && x.passesOn === undefined).forEach((x, k) => {
       // Every port but the first is written only now and then: what it holds has to stay.
-      if (k === 0 || h % 2) it.out.set(x.id, Array.from({ length: words(x) }, (_, i) => (h + k + i) >>> 0));
+      if (k === 0 || h % 2) it.out.set(x.id, Array.from({ length: words(x) }, (_, i) => (x.type!.base === 'bool' ? (h + k + i) % 2 : (h + k + i) >>> 0)));
     });
   };
 

@@ -17,7 +17,7 @@ class Block final {
   };
   struct Outputs {
     bool alarm{};
-    std::int32_t mode{};
+    bool active{};
   };
   struct Parts {
     ::icd_blocks::exec::filter::Block& filter;
@@ -30,9 +30,9 @@ class Block final {
  private:
   struct Signals {
     bool alarm{};
+    bool high = true;
     std::int32_t limited = 7;
     std::int32_t smooth{};
-    std::int32_t state = 1;
   };
   struct Children {
     ::icd_blocks::exec::guidance::Block guidance;

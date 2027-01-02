@@ -68,7 +68,7 @@ function localFault(p: Project, block: SoftwareBlock, types: TypeReport): string
   if (!way.length) return 'It is in a block that is gone, or inside itself.';
   for (const b of way) {
     const of = b === block ? 'Its name' : `The name of the block ${b.name} around it`;
-    const why = cppNameRefusal(b.name) ?? (RESERVED.has(b.name) || ['types', 'calls'].includes(b.name.toLowerCase()) ? 'the generated code uses it' : undefined);
+    const why = cppNameRefusal(b.name, true) ?? (RESERVED.has(b.name) || ['types', 'calls'].includes(b.name.toLowerCase()) ? 'the generated code uses it' : undefined);
     if (why) return `${of} cannot be used in C++: ${why}.`;
     if (twins(p, b)) return `${of} is the name of a block beside it too, without regard to case.`;
   }

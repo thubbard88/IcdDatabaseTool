@@ -1,10 +1,14 @@
 import type { BlockPort, DataType, Project, SoftwareBlock } from '../../model/types';
 import { renderTemplate } from '../../jinja';
 import { once } from '../../once';
+import { CHART_WARNINGS, chartFaults } from '../chart/faults';
+import { chartOf } from '../chart/record';
 import { blockFaults } from '../faults';
 import { blockById, blockOfPort, blockPath, childrenOf, portById, portsInOrder } from '../find';
+import { logicOf } from '../logic/record';
+import { logicFaults } from '../logic/rules';
 import { delaysBefore } from '../names';
-import { ratioOf, resolvedOrder } from '../order';
+import { ratioOf, resolvedOrder, stepTimeOf } from '../order';
 import { typeOfPort } from '../types';
 import { headerOf, headerPorts, type OwnParts } from './header';
 import { GLUE_TEMPLATE } from './templates/glue';
@@ -298,6 +302,18 @@ function codeOf(p: Project, parent: SoftwareBlock, plan: Plan, source: string): 
   });
 }
 
+/**
+ * The first error of a block: of the rules for all blocks, and of the chart or the diagram inside it. The second are asked
+ * too, as a chart without states is only a warning among the first.
+ */
+function errorOf(p: Project, block: SoftwareBlock): string | undefined {
+  const [fault] = blockFaults(p, block.id);
+  if (fault) return fault;
+  if (block.kind === 'chart') return chartFaults(chartOf(p, block.id), stepTimeOf(p, block.id)).find((f) => !CHART_WARNINGS.includes(f.kind))?.text;
+  if (block.kind === 'logic') return logicFaults(logicOf(p, block.id), stepTimeOf(p, block.id))[0]?.text;
+  return undefined;
+}
+
 /** `exec.hpp` and `exec.cpp` of a parent block, and the calls.hpp of a root that calls out of the program. */
 export function glueOf(p: Project, parentId: string, source: string): { header: string; code: string; calls?: string } | { leftOut: string } {
   const parent = blockById(p, parentId);
@@ -308,7 +324,7 @@ export function glueOf(p: Project, parentId: string, source: string): { header: 
   if ('leftOut' in first) return first;
   // An error of the checks in the block or in one that it holds: there is no program to write.
   for (const id of programOf(p, parentId)) {
-    const [fault] = blockFaults(p, id);
+    const fault = errorOf(p, blockById(p, id)!);
     if (fault) return { leftOut: `Block ${blockPath(p, parentId).join('/')} is not generated. ${fault}` };
   }
   const plan = planFor(p, parentId);

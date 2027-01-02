@@ -11,7 +11,7 @@ int main() {
   auto run = [&](std::int32_t steps) {
     for (step_now = 1; step_now <= steps; ++step_now) {
       program.step({20 * step_now}, out);
-      std::cout << step_now << " out " << out.alarm << ' ' << out.mode << '\n';
+      std::cout << step_now << " out " << out.alarm << ' ' << out.active << '\n';
     }
   };
   run(10);

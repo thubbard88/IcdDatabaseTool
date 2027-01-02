@@ -42,12 +42,12 @@ void modes::Block::init() {}
 
 void modes::Block::step(const In& in, const Out& out) {
   std::cout << step_now << " modes reads " << in.command << '\n';
-  out.state = in.command > 120 ? 2 : 1;
+  out.high = in.command > 120;
 }
 
-void monitor::Block::step(const In& in, const Out& out, Ports_02b63ad9) {
-  std::cout << step_now << " monitor reads " << in.raw << ' ' << in.state << '\n';
-  out.alarm = in.raw > 100 && in.state == 2;
+void monitor::Block::step(const In& in, const Out& out, Ports_a81582bc) {
+  std::cout << step_now << " monitor reads " << in.raw << ' ' << in.high << '\n';
+  out.alarm = in.raw > 100 && in.high;
 }
 
 }  // namespace icd_blocks::exec

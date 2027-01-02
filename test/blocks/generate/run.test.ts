@@ -34,7 +34,7 @@ describe('random programs', () => {
   const made = accepted();
 
   it('have no other fault than two delays on one way', () => {
-    for (const reason of [...made.refused, ...made.errors.map((f) => f.text)]) expect(reason).toMatch(/two delays|two variables|delayed on two lines|goes round through ports that only hand on|which is not generated/);
+    for (const reason of [...made.refused, ...made.errors.map((f) => f.text)]) expect(reason).toMatch(/two delays|two variables|delayed on two lines|only handed round in a circle|which is not generated/);
     expect(made.roots.length).toBeGreaterThanOrEqual(50);
   });
 
