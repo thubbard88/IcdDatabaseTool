@@ -62,7 +62,8 @@ export function buildFile(p: Project, files: readonly Text[], source: string, le
     const of = own.slice(0, -'_test'.length);
     // A block can have the name of the test of the block beside it.
     let name = own;
-    while (taken.has(name)) name += '_test';
+    // The program of the test is a file, and where a library lies below its name, Bazel needs a folder there.
+    while (taken.has(name) || [...libraries.keys()].some((x) => x.startsWith(`${name}/`))) name += '_test';
     taken.add(name);
     const header = f.path.replace(/cpp$/, 'hpp');
     const included = [...f.text.matchAll(/^#include "(icd_blocks(?:_test|_cases)\/[^"]+)"$/gm)].map((m) => m[1]);
@@ -79,7 +80,7 @@ export function buildFile(p: Project, files: readonly Text[], source: string, le
       `    name = ${text(name)},`,
       `    srcs = ${list(sorted([f.path, header, 'icd_blocks_test/harness.hpp', ...included]))},`,
       '    includes = ["."],',
-      `    deps = ${list(sorted(deps))},`,
+      `    deps = ${list(labels(deps))},`,
       ')',
     ].join('\n');
   });
