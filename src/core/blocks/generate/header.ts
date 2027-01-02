@@ -7,7 +7,7 @@ import { disagreement, typeOfPort } from '../types';
 import { CALLS_TEMPLATE } from './templates/calls';
 import { HEADER_TEMPLATE } from './templates/header';
 import { banner, byPlace, callNameRefusal, commentLine, cppNameRefusal, cppType, initialOf, isBasic, typeReport, typeUseFault, type TypeReport } from './types';
-import { handsOn } from './wiring';
+import { handsOn, producerOf } from './wiring';
 
 /**
  * The block header of each block (section 6 of docs/design/software-blocks.md): the contract between the diagram and the code
@@ -22,6 +22,8 @@ const RESERVED = new Set(['std', 'icd_blocks', 'types', 'calls', 'Block', 'In', 
 
 /** An in port of a root without a first value. Only an optional one can have one, and hand code sets this one before each step. */
 const filledByHand = (x: BlockPort): boolean => x.direction === 'in' && !x.optional && x.initial === undefined;
+/** The port whose first value a member of `Inputs` or `Outputs` starts with. Of an out port of a root, that is the port that makes the signal. */
+const startOf = (p: Project, x: BlockPort): BlockPort => (x.direction === 'out' ? producerOf(p, x.id) ?? x : x);
 const isRootParent = (b: SoftwareBlock): boolean => b.kind === 'parent' && b.parent === undefined;
 /** A code block can hand a value on without a member of its own for it. */
 const passesOn = (b: SoftwareBlock, x: BlockPort): boolean => b.kind === 'code' && x.direction === 'out' && x.passesOn !== undefined;
@@ -106,8 +108,9 @@ function localFault(p: Project, block: SoftwareBlock, types: TypeReport): string
     const bad = typeUseFault(x.type, types);
     if (bad) return `Port ${x.name} ${bad}.`;
     if (root) {
-      const initial = initialOf(p, x.type!, x.initial, types);
-      if ('why' in initial && !filledByHand(x)) return `Port ${x.name} ${initial.why}.`;
+      const start = startOf(p, x);
+      const initial = initialOf(p, x.type!, start.initial, types);
+      if ('why' in initial && !filledByHand(start)) return `Port ${x.name} ${initial.why}.`;
     }
   }
   return undefined;
@@ -263,7 +266,7 @@ export function headerContext(p: Project, blockId: string, source: string, own: 
     }
     const type = cppType(p, x.type!, types);
     if (root) {
-      const initial = initialOf(p, x.type!, x.initial, types);
+      const initial = initialOf(p, x.type!, startOf(p, x).initial, types);
       return `${type} ${x.name}${!('text' in initial) || initial.text === undefined ? '{}' : ` = ${initial.text}`};${noteOf(p, block, x)}`;
     }
     return `${side === 'in' ? 'const ' : ''}${type}& ${x.name};${noteOf(p, block, x)}`;
