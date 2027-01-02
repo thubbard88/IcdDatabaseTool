@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { BlockDiagram } from '../components/blocks/Diagram';
+import { ChartView } from '../components/chart/ChartView';
 import { AGAINST, drawingOf, NO_WAY } from '../components/blocks/drawing';
 import { blockMarks, lineMarks } from '../components/blocks/findings';
 import { lruName, Properties } from '../components/blocks/Properties';
@@ -185,7 +186,7 @@ export function Blocks({ target }: { target?: Target }) {
       </div>
       {edit.forms}
       <div ref={main} className="bk-main">
-      <Columns
+      {open?.kind === 'chart' && !inside.length ? <ChartView key={open.id} block={open} item={item} shown={shown} list={!!view.list} findings={findings} panel={edit.panel} pick={pick} /> : <Columns
         main={!view.list ? (
           <>
             {drawing && (drawing.boxes.length > 0 || drawing.edges.length > 0) ? (
@@ -261,7 +262,7 @@ export function Blocks({ target }: { target?: Target }) {
         aside={shown
           ? <><Properties found={shown} pick={pick} finding={shown.kind === 'line' ? ofLines.get(shown.line.id) : undefined} />{edit.panel}</>
           : <p className="secondary">Select a block to read all its values.</p>}
-      />
+      />}
       </div>
     </Page>
   );
