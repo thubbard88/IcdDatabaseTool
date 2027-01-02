@@ -43,6 +43,8 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
   const say = (at: number, message: string) => { problems.push({ file, line: at + 1, text: message }); };
   let block: Block | undefined;
   const unread = new Set<string>();
+  /** Names of other blocks without a UID that were reported, such as notes: there can be many. */
+  const noUid = new Set<string>();
   /** The type of the relation that the lines belong to, inside RELATIONS. */
   let relations: { type?: string; at: number; value: boolean } | undefined;
 
@@ -60,7 +62,9 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
     if (!b?.tag || (!counts.has(b.tag) && (HEAD.has(b.tag) || QUIET.has(b.tag)))) return;
     const id = b.fields.get('UID') ?? '';
     if (!counts.has(b.tag)) {
-      say(b.line, id ? `${id} is in a [${b.tag}] block, not in a [REQUIREMENT] block. It is not read.` : `This [${b.tag}] block has no UID. It is not read.`);
+      if (id) say(b.line, `${id} is in a [${b.tag}] block, not in a [REQUIREMENT] block. It is not read.`);
+      else if (!noUid.has(b.tag)) say(b.line, `This [${b.tag}] block has no UID. It is not read. This is said once for each file.`);
+      if (!id) noUid.add(b.tag);
     } else if (!id) say(b.line, b.tag === 'REQUIREMENT' ? 'This requirement has no UID. It is not read.' : `This [${b.tag}] requirement has no UID. It is not read.`);
     else {
       items.push({
@@ -85,7 +89,8 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
       if (missing && header !== undefined) break;
       if (HEADER.test(lines[i])) {
         header ??= i;
-        if (started(lines[i])) inside.push(i);
+        // A block that the user did not name is no requirement, but with a UID it may be one that is lost.
+        if (started(lines[i]) || (!lines[i].includes('/') && /^UID:/.test(lines[i + 1] ?? ''))) inside.push(i);
       } else if (header !== undefined && MULTI.test(lines[i])) { missing = true; break; }
     }
     if (missing) {
@@ -94,7 +99,8 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
       return { value: '', next: header ?? lines.length };
     }
     for (const requirement of inside) {
-      say(requirement, `This [${started(lines[requirement])}] line is inside a text between >>> and <<<. It is not read. Is a <<< missing above it?`);
+      const h = HEADER.exec(lines[requirement])!;
+      say(requirement, `This [${h[1] ?? h[2]}] line is inside a text between >>> and <<<. It is not read. Is a <<< missing above it?`);
     }
     return { value: lines.slice(at + 1, close).join('\n').trim(), next: close + 1 };
   };

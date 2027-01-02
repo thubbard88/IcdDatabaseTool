@@ -99,8 +99,23 @@ describe('other blocks that count as requirements', () => {
 
   it('are named when they have no UID, as every other block is', () => {
     expect(text(of('a.sdoc', '[LOW_LEVEL]\nTITLE: x\n', named))).toEqual(['This [LOW_LEVEL] requirement has no UID. It is not read.']);
-    expect(text(of('a.sdoc', '[LOW_LEVEL]\nTITLE: x\n'))).toEqual(['This [LOW_LEVEL] block has no UID. It is not read.']);
+    expect(text(of('a.sdoc', '[LOW_LEVEL]\nTITLE: x\n'))).toEqual(['This [LOW_LEVEL] block has no UID. It is not read. This is said once for each file.']);
     expect(of('a.sdoc', '[[SECTION]]\nTITLE: x\n\n[TEXT]\nSTATEMENT: x\n\n[[/SECTION]]\n').problems).toEqual([]);
+  });
+
+  it('are said once for each name when they have no UID, as notes and figures are many', () => {
+    const r = of('a.sdoc', '[NOTE]\nSTATEMENT: x\n\n[NOTE]\nSTATEMENT: x\n\n[NOTE]\nUID: N-1\n\n[FIGURE]\nTITLE: x\n');
+    expect(r.problems.map((x) => [x.line, x.text])).toEqual([
+      [1, 'This [NOTE] block has no UID. It is not read. This is said once for each file.'],
+      [7, 'N-1 is in a [NOTE] block, not in a [REQUIREMENT] block. It is not read.'],
+      [10, 'This [FIGURE] block has no UID. It is not read. This is said once for each file.'],
+    ]);
+  });
+
+  it('are seen inside a text with their UID, also when the user did not name them', () => {
+    const r = of('a.sdoc', '[REQUIREMENT]\nUID: A\nSTATEMENT: >>>\ntext\n\n[LOW_LEVEL]\nUID: B\n<<<\n');
+    expect(text(r)).toEqual(['This [LOW_LEVEL] line is inside a text between >>> and <<<. It is not read. Is a <<< missing above it?']);
+    expect(of('a.sdoc', '[REQUIREMENT]\nUID: A\nSTATEMENT: >>>\n[NOTE]\ntext\n<<<\n').problems).toEqual([]);
   });
 
   it('are seen inside a text that is not closed, and after the head of the document', () => {
