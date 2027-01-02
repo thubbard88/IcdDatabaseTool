@@ -22,7 +22,7 @@ Coming from Simulink or Stateflow? Read [what is different](software-blocks-from
 | `icd_blocks/types.hpp` | each run | the structs and enumerations |
 | `icd_blocks/<block>.hpp`, `.cpp` | each run | the header of a block, and the code of parent, chart and logic blocks |
 | `icd_blocks_test/<block>_test.cpp` | each run | the test of a block |
-| `icd_blocks_cases/<block>/…` | once | the test cases and objects, which are yours |
+| `icd_blocks_cases/<block>/…` | once, and `make.hpp` only by you | the test cases and objects, which are yours |
 | `BUILD.bazel`, `generated.json` | each run | the targets, and the list of files |
 
 Do not edit files that are written at each run.

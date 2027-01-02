@@ -523,7 +523,9 @@ So a set order is always kept among the blocks that have one, and nothing is rep
 - Only steps in which both run count, with the rates and the start steps of every level on the way. Two that never meet in one step give no warning.
 - It is none once **both** blocks have a set order, and not the same one: who set it has seen which runs first. Or the person accepts the warning, as any other. So no field is stored for "it is meant".
 - "How the program runs" says when a call that was there before now comes before its provider, or does not any more, also when a merge did it (`executionChanges`, `call`).
-- `callOrders` in `calls.ts` tells it, for both.
+- The sentence says what to do: both get an order, or there is a delay first, where the other block waits for data of the caller.
+- Not followed: a call that a provider makes while it answers another call. The diagram does not say whether it makes it there or in its own step.
+- `callOrders` in `calls.ts` tells it, for both. `callsRandom.test.ts` holds it against random programs that are run.
 
 ### Feedback
 
@@ -673,7 +675,8 @@ For a root `exec` with the blocks `nav_filter` (code) and `monitor` (logic), in 
 | `icd_blocks/exec/nav_filter.hpp` | always new | header of a code block |
 | `icd_blocks/exec/monitor.hpp`, `monitor.cpp` | always new | chart or logic block, with all code |
 | `icd_blocks_test/exec/nav_filter_test.cpp` | always new | test harness of a block, of every kind |
-| `icd_blocks_cases/exec/nav_filter/make.hpp` | **once** | a class block: `make()` gives the object to test. A parent with `Parts`: a struct that holds the objects and gives the `Parts` |
+| `icd_blocks_test/exec/nav_filter_make_example.hpp` | always new | only where the test needs hand code: what belongs in `make.hpp` |
+| `icd_blocks_cases/exec/nav_filter/make.hpp` | **by the team alone** | a class block: `make()` gives the object to test. A parent with `Parts`: a struct that holds the objects and gives the `Parts` |
 | `icd_blocks_cases/exec/nav_filter/<requirement>.hpp` | **once** | the cases of one requirement. They belong to the team |
 | `BUILD.bazel` | always new, can be left out | see [Bazel](#bazel) |
 | `generated.json` | always new | the list of files |
@@ -841,7 +844,7 @@ Each file starts with a banner as the bus headers have: the name of the project,
   "source": "baseline …, revision …, checksum …",
   "roots": ["ICD-BLK-123456"],
   "files": [{ "path": "icd_blocks/exec.hpp", "sha256": "…" }],
-  "once": ["icd_blocks_cases/exec/nav_filter/LLR-1.hpp"],
+  "once": ["icd_blocks_cases/exec/nav_filter/LLR-1.hpp", "icd_blocks_cases/exec/nav_filter/make.hpp"],
   "leftOut": [{ "block": "ICD-BLK-123456", "reason": "…" }]
 }
 ```
@@ -857,7 +860,7 @@ Lists are sorted by path, with `/`. In a Git merge nobody merges generated files
 Not `generate blocks`: `generate <folder>` exists, and would read `blocks` as a folder.
 
 - `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing` and for `no longer used`. Exit codes as in `docs/cli.md`, with 22 for "not the same". A file with two characters at the end of each line, as a checkout on Windows can give it, is the same.
-- **Every run names the blocks whose test runs nothing yet** (see [The harness](#the-harness)), and with `--check` they give exit code 21, `not assessed`, after 22 and 20. `--fail-on left-out` turns that off (#454).
+- **Every run names the blocks whose test runs nothing yet** (see [The harness](#the-harness)), also with `--check`, and ends with exit code 0. `--fail-on left-out,not-tested` gives 21, `not assessed`, after 22 and 20 (#454). A CI job asks with `--check` whether the files are up to date. A team that starts has blocks without hand code for weeks: a check that is red all that time is turned off, and then nobody sees old code. So it is said each time, and is a failure only for who asks for it. For a release there is `ICD_BLOCKS_ALL_TESTED`, which also finds a test that ran and looked at nothing.
 - `--no-tests`, or `blockSettings.tests: false`, writes no harness. What the team wrote stays, stays in `once`, and is not named as unused, as it waits for the tests to come back. Every run says that no block is tested.
 - A run writes all its changes or none. It changes no file that is as it would be written, not even its time. A file that may not be written stops the run.
 - A file that is no longer generated is removed only when it is as it was written. One that was changed by hand stays, stays in `generated.json`, and is named each time.
@@ -907,9 +910,10 @@ Tried outside the repository with Bazel 9.4.0 and `rules_cc` 0.2.14: this layout
 - It includes the header, and the cases. Each case has steps: `Inputs`, expected outputs, a tolerance. `Inputs` has a constructor with one parameter for each in port and no defaults, so a case that lacks a new port does not compile.
 - One file for each owned low-level requirement, with the ID in the name and in the JUnit report. So a new requirement adds a file and touches no other. #437 asked for one file for all, which cannot both belong to the team and grow.
   - #454 asked again, as a block with many requirements has many small files. It stays. With one file the workbench would have to write into a file of the team to add a requirement, or leave it out and only say so. The list of files that no test uses, the runner, the signs in the editor and the C++ cases all go by the file of a requirement. If it is wanted: one file with all cases for a block that has none yet, and a file of its own for each requirement that comes later.
-- **A build of everything does not fail because hand code is not there yet** (#454). A new `make.hpp` holds `#define ICD_BLOCKS_NOT_WRITTEN`. While it does, the harness is a small program that runs nothing, reports each requirement as skipped with the reason, and ends with 0. Who writes `make.hpp` removes the line. So the generated files do not depend on what the team has written, and the same design gives the same bytes. A function block has no `make.hpp`: when it has no Bazel label, its `cc_test` and those of the parents around it get `ICD_BLOCKS_NO_HAND_CODE`, which does the same, as they could not be linked.
-  - Bazel knows only passed and failed, so it shows `PASSED` for such a test, as for a file without steps. That is why the command names these blocks at every run, and why `ICD_BLOCKS_ALL_TESTED` makes them fail, also where the block owns no requirement.
-  - Not chosen: no `cc_test` at all for such a block. Nobody would miss it. And the command would have to read hand code to write `BUILD.bazel`.
+- **A build of everything does not fail because hand code is not there yet** (#454). The workbench never writes a `make.hpp`. It writes an example beside the harness, and the team copies it. So no order of events can write over the file of the team. While it is not there (`__has_include`), the harness is a small program that runs nothing, reports each requirement as skipped with the reason, and ends with 0. The generated files do not depend on what the team has written, and the same design gives the same bytes. `once` in `generated.json` names the file from the start. A function block has no `make.hpp`: when it has no Bazel label, its `cc_test` and those of the parents around it get `ICD_BLOCKS_NO_HAND_CODE`, which does the same, as they could not be linked.
+  - **Bazel shows such a test as `SKIPPED`**, and not as `PASSED`, which an engineer would count. Its `target_compatible_with` asks for a constraint that no platform has. `BUILD.bazel` looks for `make.hpp` with `glob`, so the test runs as soon as the file is there. With `--test_env=ICD_BLOCKS_ALL_TESTED=1`, a `config_setting` takes the constraint away, and the test is built, and fails. Tried with Bazel 8.5.0 and 9.4.0.
+  - Not chosen: `tags = ["manual"]`, or no `cc_test` at all. Then the test is in no list, and nobody misses it. Nor a line in `make.hpp` that the team removes: Bazel cannot read a file to decide.
+  - A test that is built and has no step in any case stays `PASSED` in Bazel, for the same reason. The command names such a block too, and `ICD_BLOCKS_ALL_TESTED` makes its test fail.
 - Enumerations are compared exactly, without a tolerance, and reported by name and number.
 - A case without steps, or with no value that is looked at, is reported as **skipped**, never as passed. A block that owns no low-level requirement has a harness without cases, and it says so.
 - Plain C++ with `main`. Exit code 1 when a case failed. **A skipped case does not fail the run**, as the empty files are there from the first day; the run says how many requirements have no result. A team asks for more with `--all-tested`, or `test --test_env=ICD_BLOCKS_ALL_TESTED=1` in `.bazelrc`: then a skipped case of a requirement is a failure, in the exit code and in the report. An environment variable, as `--test_arg` would also reach the tests that are not ours.

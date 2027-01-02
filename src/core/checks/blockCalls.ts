@@ -1,6 +1,6 @@
 import { calledPorts, callCircles, callOrders, callsOf, type Call, type CallOrder } from '../blocks/calls';
 import { blockById, blocksOf, rootOf } from '../blocks/find';
-import { rateOf, ratesDiffer } from '../blocks/order';
+import { rateOf, ratesDiffer, waitsFor } from '../blocks/order';
 import type { BlockPort, Project, SoftwareBlock } from '../model/types';
 import { list } from '../routing';
 import { addressOf } from '../targets';
@@ -83,9 +83,15 @@ function find(p: Project): Finding[] {
     const callers = few([...new Set(all.map((x) => x.call.caller.name))].sort());
     const one = new Set(all.map((x) => x.call.caller.id)).size === 1;
     const provider = call.provider.name;
+    // An order of one of them alone is not always enough: a block without one can still run while the other waits for its data.
+    // 1 is the lowest that there is.
+    const order = Number.isFinite(from.order) && from.order! > 1 ? `give ${to.name} a lower order than ${from.name}, which has ${from.order}` : `give both an order, and ${to.name} the lower one`;
+    const mend = waitsFor(p, parent, to.id, from.id)
+      ? `If that is not right: ${to.name} waits for data of ${from.name}, so an order alone does not help. Set a delay on a line between them, and ${order}.`
+      : `If that is not right, ${order}.`;
     say('Warning', `${line.id}/order`, dotted(from, line),
       `${callers} ${one ? 'calls' : 'call'} ${dotted(call.provider, call.to)} before ${provider} has run in the same step, as ${from.name} runs before ${to.name} in ${blockById(p, parent)!.name}. `
-      + `What the call reads of ${provider} can then be from before this step. If that is not right, give ${to.name} a lower order than ${from.name}. If it is meant, set the order of both as it is now, or accept this warning.`, line.id);
+      + `What the call reads of ${provider} can then be from before this step. ${mend} If it is meant, set the order of both as it is now, or accept this warning.`, line.id);
   }
 
   for (const circle of callCircles(p)) {

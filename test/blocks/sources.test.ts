@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { folderRefusal, namesToFind, setSourceSettings, visibilityRefusal, sourcePathOf, whereNamed } from '../../src/core/blocks/sources';
+import { mergeProjects } from '../../src/core/commits';
+import type { BlockSettings } from '../../src/core/model/types';
 import { withBlocks } from './fixture';
 import { block, blockId, in_, of, program } from './generate/programs';
 
@@ -84,5 +86,15 @@ describe('who may use the libraries, and whether tests are written', () => {
     expect(set({ sourceRoot: '../x' }, both.project)).toMatchObject({ sourceRoot: '../x', bazelVisibility: ['//a'], tests: false });
     expect(set({ visibility: [], tests: true }, both.project)).toEqual(p.blockSettings);
     expect(setSourceSettings(both.project, { visibility: ['//a'], tests: false })).toEqual({ project: both.project });
+  });
+
+  it('are joined when two people set different ones, and asked for as a whole when both set the same one', () => {
+    const own = (more: BlockSettings) => ({ ...p, blockSettings: { ...p.blockSettings, ...more } });
+    const both = mergeProjects(p, own({ tests: false, retiredStatuses: ['Deleted'] }), own({ bazelVisibility: ['//a'] }));
+    expect([both.conflicts, both.merged.blockSettings]).toEqual([[], { ...p.blockSettings, tests: false, retiredStatuses: ['Deleted'], bazelVisibility: ['//a'] }]);
+    const one = mergeProjects(p, own({ bazelVisibility: ['//visibility:public'] }), own({ bazelVisibility: ['//a'] }));
+    expect(one.conflicts.map((c) => c.path)).toEqual([['blockSettings', 'bazelVisibility']]);
+    // Never a mix, which could open the libraries to everybody without anybody having said so.
+    for (const choice of ['local', 'disk'] as const) expect(mergeProjects(p, own({ bazelVisibility: ['//visibility:public'] }), own({ bazelVisibility: ['//a'] }), { 'blockSettings/bazelVisibility': choice }).merged.blockSettings!.bazelVisibility).toEqual([choice === 'local' ? '//visibility:public' : '//a']);
   });
 });

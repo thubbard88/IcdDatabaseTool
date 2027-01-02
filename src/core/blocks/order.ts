@@ -152,7 +152,7 @@ function placed({ blocks, next }: Graph, of: number[]): number[] {
   return order;
 }
 
-interface Analysis { order: string[]; against: string[]; loops: string[][] }
+interface Analysis { order: string[]; against: string[]; loops: string[][]; /** For each block, those that wait for it. */ next: Map<string, string[]> }
 
 function analyse(p: WithBlocks, parentId: string): Analysis {
   const graph = graphOf(p, parentId);
@@ -168,6 +168,7 @@ function analyse(p: WithBlocks, parentId: string): Analysis {
       .map((g) => g.sort((a, b) => a - b))
       .sort((a, b) => a[0] - b[0])
       .map((g) => g.map((b) => blocks[b].id)),
+    next: new Map(next.map((to, i) => [blocks[i].id, to.map((b) => blocks[b].id)])),
   };
 }
 
@@ -194,6 +195,14 @@ export function resolvedOrder(p: WithBlocks, parentId: string): { order: string[
  * as there can be very many. A block that feeds itself is a group of its own. Sorted by ID, the lists by their first.
  */
 export const loops = (p: WithBlocks, parentId: string): string[][] => analysisOf(p, parentId).loops;
+
+/** Whether lines without a delay lead from one block inside a parent to another, also by way of others. Then no order lets the other run first. */
+export function waitsFor(p: WithBlocks, parentId: string, receiver: string, producer: string): boolean {
+  const { next } = analysisOf(p, parentId);
+  const seen = new Set([producer]);
+  for (const at of seen) for (const to of next.get(at) ?? []) { if (to === receiver) return true; seen.add(to); }
+  return false;
+}
 
 const rates = once((_blocks: SoftwareBlock[]) => new Map<string, number | undefined>());
 /** The rate at which a block runs: its own, or that of the block around it. Undefined where none is said, or what is said is no rate. */

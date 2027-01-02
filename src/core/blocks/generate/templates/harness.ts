@@ -670,14 +670,11 @@ inline std::vector<Case> {{ name }}() {
 }  // namespace {{ namespace }}
 `;
 
-/** make.hpp: the objects that only hand code can make. Written once. */
+/** The example of a make.hpp: the objects that only hand code can make. */
 export const MAKE_TEMPLATE = `{% for l in comments %}
 {{ l }}
 {% endfor %}
 #pragma once
-
-// Without this line the test uses what you wrote below. With it, it says NOT RUN and tests nothing. Remove it when you are done.
-#define {{ notWritten }}
 
 #include "{{ header }}"
 

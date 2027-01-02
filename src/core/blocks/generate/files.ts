@@ -4,7 +4,7 @@ import { blockById, blockPath, blocksOf, rootOf } from '../find';
 import { buildFile, withoutLabel } from './bazel';
 import { chartCpp } from './chart';
 import { errorOf } from './errors';
-import { blockIn, CASES_FOLDER, functionIn, harnessOf, harnessSupport, isNotWritten, REMOVE_LINE } from './harness';
+import { blockIn, CASES_FOLDER, functionIn, harnessOf, harnessSupport, notWritten, type HandFile } from './harness';
 import { glueOf } from './glue';
 import { headerOf, leftOutOf } from './header';
 import { logicCode } from './logic';
@@ -19,13 +19,13 @@ import { typesHeader } from './types';
 export interface GeneratedFile { path: string; text: string }
 export interface LeftOut { block: string; reason: string }
 /** `once`: files that are written when they are not there, and belong to the team from then on. */
-export interface BlockFiles { files: GeneratedFile[]; once: GeneratedFile[]; leftOut: LeftOut[]; /** False when the test programs are left out. */ tests: boolean; /** Blocks whose test cannot be linked with Bazel, as hand code has no label. With BUILD.bazel only. */ noLabel: NotRun[]; /** The root blocks: by them a folder knows whose files it holds. */ roots: string[]; /** The place of each block by its ID, such as `exec/nav_filter`. Also of those that are left out. */ paths: ReadonlyMap<string, string> }
+export interface BlockFiles { files: GeneratedFile[]; once: GeneratedFile[]; /** What only the team writes, and a test waits for. Never written here. */ hand: HandFile[]; leftOut: LeftOut[]; /** False when the test programs are left out. */ tests: boolean; /** Blocks whose test cannot be linked with Bazel, as hand code has no label. With BUILD.bazel only. */ noLabel: NotRun[]; /** The root blocks: by them a folder knows whose files it holds. */ roots: string[]; /** The place of each block by its ID, such as `exec/nav_filter`. Also of those that are left out. */ paths: ReadonlyMap<string, string> }
 /** The test of a block that runs nothing yet, and why. */
 export interface NotRun { block: string; reason: string }
 /** `source` is the text of icd.source. `bazel: false` leaves BUILD.bazel out, `tests: false` the test programs. */
 export interface FileOptions { source: string; bazel?: boolean; tests?: boolean }
 
-interface Made { files: GeneratedFile[]; once?: GeneratedFile[] }
+interface Made { files: GeneratedFile[]; once?: GeneratedFile[]; hand?: HandFile }
 type Generator = (p: Project, block: SoftwareBlock, source: string, path: string) => Made | { leftOut: string };
 
 /** The header of a block, and the calls.hpp of one that has calls. */
@@ -57,7 +57,7 @@ const tested = (generator: Generator): Tested => (p, b, source, path, tests) => 
   const made = generator(p, b, source, path);
   if ('leftOut' in made || !tests) return made;
   const harness = harnessOf(p, b.id, source);
-  return 'leftOut' in harness ? harness : { files: [...made.files, ...harness.files], once: harness.once };
+  return 'leftOut' in harness ? harness : { files: [...made.files, ...harness.files], once: harness.once, hand: harness.hand };
 };
 
 /** One generator for each kind of block. */
@@ -68,7 +68,7 @@ const byPath = (a: { path: string }, b: { path: string }): number => (a.path < b
 export function blockFiles(p: Project, { source, ...choice }: FileOptions): BlockFiles {
   const all = [...blocksOf(p)].filter((b) => blockById(p, b.id) === b).sort((a, b) => (a.id < b.id ? -1 : 1));
   const [bazel, tests] = [choice.bazel !== false && p.blockSettings?.bazel !== false, choice.tests !== false && p.blockSettings?.tests !== false];
-  const out: BlockFiles = { files: [], once: [], leftOut: [], tests, noLabel: [], roots: all.filter((b) => b.parent === undefined).map((b) => b.id), paths: new Map(all.map((b) => [b.id, blockPath(p, b.id).join('/')])) };
+  const out: BlockFiles = { files: [], once: [], hand: [], leftOut: [], tests, noLabel: [], roots: all.filter((b) => b.parent === undefined).map((b) => b.id), paths: new Map(all.map((b) => [b.id, blockPath(p, b.id).join('/')])) };
   if (!all.length) return out;
   const generate = (block: SoftwareBlock) => (GENERATORS[block.kind] ?? tested(header))(p, block, source, ['icd_blocks', ...blockPath(p, block.id)].join('/'), tests);
   // The rules of all blocks, of charts and of logic diagrams are asked for every file. A block with an error is left out.
@@ -100,6 +100,7 @@ export function blockFiles(p: Project, { source, ...choice }: FileOptions): Bloc
       roots.add(root);
       out.files.push(...result.files);
       out.once.push(...(result.once ?? []));
+      if (result.hand) out.hand.push(result.hand);
       const missing = bazel && tests ? withoutLabel(p, block).map((b) => blockPath(p, b.id).join('/')) : [];
       if (missing.length) out.noLabel.push({ block: block.id, reason: `${out.paths.get(block.id)}: the hand code of ${missing.join(', ')} has no Bazel label.` });
     }
@@ -107,7 +108,7 @@ export function blockFiles(p: Project, { source, ...choice }: FileOptions): Bloc
   out.leftOut.sort((a, b) => (a.block < b.block ? -1 : 1));
   if (out.files.length) {
     out.files.push({ path: 'icd_blocks/types.hpp', text: typesHeader(p, [...roots].sort(), source).text }, ...(tests ? [harnessSupport(source)] : []));
-    if (bazel) out.files.push({ path: 'BUILD.bazel', text: buildFile(p, out.files, source, out.leftOut.map((x) => x.reason)) });
+    if (bazel) out.files.push({ path: 'BUILD.bazel', text: buildFile(p, out.files, source, out.leftOut.map((x) => x.reason), out.hand) });
   }
   out.files.sort(byPath);
   out.once.sort(byPath);
@@ -163,7 +164,7 @@ export const isOfAnother = (made: BlockFiles, last: Manifest | undefined): boole
 
 /** The paths of which compareFiles has to know what is on the disk. */
 export const pathsOf = (made: BlockFiles, last: Manifest | undefined): string[] =>
-  [...new Set([MANIFEST, ...made.files.map((f) => f.path), ...made.once.map((f) => f.path), ...(last?.files.map((f) => f.path) ?? []), ...(last?.once ?? [])])].sort();
+  [...new Set([MANIFEST, ...made.files.map((f) => f.path), ...made.once.map((f) => f.path), ...made.hand.map((f) => f.path), ...(last?.files.map((f) => f.path) ?? []), ...(last?.once ?? [])])].sort();
 
 /** `no longer used`: a file of the team that no test includes any more, so its cases are not run. */
 export type FileState = 'different' | 'missing' | 'no longer generated' | 'no longer used';
@@ -195,7 +196,7 @@ export interface Comparison {
 function unusedFiles(made: BlockFiles, disk: ReadonlyMap<string, string>, last: Manifest | undefined, onDisk: (path: string) => string): Difference[] {
   // Without test programs every file of the team waits for them.
   if (!made.tests) return [];
-  const used = new Set(made.once.map((f) => onDisk(f.path)));
+  const used = new Set([...made.once, ...made.hand].map((f) => onDisk(f.path)));
   const leftOut = new Set(made.leftOut.map((x) => x.block));
   const waiting = [...leftOut].map((id) => `${CASES_FOLDER}${made.paths.get(id)}/`);
   const out = new Map<string, Difference>();
@@ -207,7 +208,7 @@ function unusedFiles(made: BlockFiles, disk: ReadonlyMap<string, string>, last: 
     const at = id === undefined ? undefined : made.paths.get(id);
     const cases = functionIn(text);
     const next = path.endsWith('/make.hpp')
-      ? made.once.find((f) => f.path === `${CASES_FOLDER}${at}/make.hpp`)
+      ? made.hand.find((f) => f.block === id)
       // A requirement can also have gone to another block.
       : [...made.once].sort((a, b) => Number(blockIn(b.text) === id) - Number(blockIn(a.text) === id)).find((f) => cases !== undefined && functionIn(f.text) === cases);
     out.set(path, {
@@ -222,18 +223,24 @@ function unusedFiles(made: BlockFiles, disk: ReadonlyMap<string, string>, last: 
   return [...out.values()];
 }
 
-/** The blocks whose make.hpp nobody has written yet, and those without a label. Each is told at every run: a test that is silently absent looks like one that passed. */
+/** A file of cases without its comments: one in which nobody has written a step is as it was made, also when a title has changed since. */
+const codeOf = (text: string): string => plain(text).split('\n').filter((l) => !l.startsWith('//')).join('\n');
+
+/** The blocks whose make.hpp is not there yet, those without a label, and those whose files of cases hold no step. Each is told at every run: a test that is silently absent looks like one that passed. */
 function notRunOf(made: BlockFiles, disk: ReadonlyMap<string, string>): NotRun[] {
-  const waiting = made.once.filter((f) => f.path.endsWith('/make.hpp') && isNotWritten(disk.get(f.path) ?? f.text)).flatMap((f): NotRun[] => {
-    const block = blockIn(f.text);
-    return block === undefined ? [] : [{ block, reason: `${made.paths.get(block)}: not written yet. Write what ${f.path} shows, and remove its line ${REMOVE_LINE}.` }];
-  });
+  const waiting = made.hand.filter((f) => !disk.has(f.path)).map((f): NotRun => ({ block: f.block, reason: `${made.paths.get(f.block)}: ${notWritten(f)}` }));
   // A block can wait for both. It is one block, and is counted once.
   const by = new Map(waiting.map((x) => [x.block, x]));
   for (const x of made.noLabel) {
     const first = by.get(x.block);
     by.set(x.block, first ? { ...first, reason: `${first.reason} Also, ${x.reason.slice(x.reason.indexOf(': ') + 2)}` } : x);
   }
+  const cases = new Map<string, boolean>();
+  for (const f of made.once) {
+    const block = blockIn(f.text);
+    if (block !== undefined) cases.set(block, (cases.get(block) ?? true) && codeOf(disk.get(f.path) ?? f.text) === codeOf(f.text));
+  }
+  for (const [block, empty] of cases) if (empty && !by.has(block)) by.set(block, { block, reason: `${made.paths.get(block)}: no case has a step yet. Write steps into the files in ${CASES_FOLDER}${made.paths.get(block)}.` });
   return [...by.values()].sort((a, b) => (a.reason < b.reason ? -1 : 1));
 }
 
@@ -288,14 +295,15 @@ export function compareFiles(made: BlockFiles, disk: ReadonlyMap<string, string>
 
   differences.push(...unusedFiles(made, disk, last, onDisk));
 
-  const used = new Set(made.once.map((f) => onDisk(f.path)));
+  const used = new Set([...made.once, ...made.hand].map((f) => onDisk(f.path)));
   const manifest: GeneratedFile = {
     path: MANIFEST,
     text: manifestText({
       formatVersion: MANIFEST_VERSION, ...about, roots: made.roots,
       files: [...made.files.map((f) => ({ path: f.path, sha256: sha256(f.text) })), ...kept].sort(byPath),
+      // A make.hpp is in it from the start, so that the list is the same before and after the team writes it.
       // A file of the team stays in the list while it is there, so that it is named until somebody takes it away.
-      once: [...made.once.map((f) => f.path), ...(last?.once ?? []).filter((x) => disk.has(x) && !used.has(onDisk(x)))].sort(), leftOut: made.leftOut,
+      once: [...made.once.map((f) => f.path), ...made.hand.map((f) => f.path), ...(last?.once ?? []).filter((x) => disk.has(x) && !used.has(onDisk(x)))].sort(), leftOut: made.leftOut,
     }),
   };
   const held = disk.get(MANIFEST);

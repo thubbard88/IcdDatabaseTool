@@ -9,7 +9,7 @@ import { EXIT, Refusal, section, type Classes, type Result } from './result';
 
 /** `blocks generate`: writes the generated code of the blocks into a folder, or with --check says how the folder differs. */
 
-export const BLOCKS_CLASSES: Classes = { 'left-out': 'failing', 'not-run': 'unassessed' };
+export const BLOCKS_CLASSES: Classes = { 'left-out': 'failing', 'not-tested': 'unassessed' };
 
 export interface BlocksChoice { out: string; baseline?: string; check: boolean; intoExisting: boolean; bazel: boolean; tests: boolean }
 
@@ -56,7 +56,8 @@ async function generate(o: Opened, choice: BlocksChoice, workbench: string): Pro
   const leftOut = made.leftOut.map((x) => ({ block: x.block, name: blockById(p, x.block) ? blockPath(p, x.block).join('/') : x.block, reason: x.reason }));
   const hand = (x: { byHand: boolean }) => (x.byHand ? ', changed by hand' : '');
   const other = last && last.workbench !== workbench ? [`The files were written by ICD Workbench ${last.workbench}.`] : [];
-  const counts = { 'left-out': leftOut.length, 'not-run': notRun.length };
+  // Without test programs no block is tested, so a setting of the project cannot make that pass.
+  const counts = { 'left-out': leftOut.length, 'not-tested': made.tests ? notRun.length : made.paths.size - leftOut.length };
   const empty = !made.files.length && !last;
 
   if (!choice.check && !empty) {
@@ -73,7 +74,7 @@ async function generate(o: Opened, choice: BlocksChoice, workbench: string): Pro
     return `${d.path}: written${d.byHand ? ', it had been changed by hand' : ''}`;
   });
   return {
-    data: { check: choice.check, out: choice.out, differences, ...(choice.check ? {} : { written: write.map((f) => f.path), removed: remove, kept: kept.map((d) => d.path) }), leftOut, tests: made.tests, notRun },
+    data: { check: choice.check, out: choice.out, differences, ...(choice.check ? {} : { written: write.map((f) => f.path), removed: remove, kept: kept.map((d) => d.path) }), leftOut, tests: made.tests, notTested: notRun },
     text: [
       ...other,
       ...await elsewhere(o, choice.out),

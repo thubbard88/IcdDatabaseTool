@@ -118,7 +118,7 @@ describe('a caller that runs before the block that it calls', () => {
   /** `user` has the lower ID, so it runs first where nothing else says so. */
   const early = (one: Partial<SoftwareBlock> = {}, two: Partial<SoftwareBlock> = {}) => program([exec(), client(2, 'user', [calls('beep', portId(3, 1))], one), horn(3, two)]);
   const TEXT = 'user calls horn.beep before horn has run in the same step, as user runs before horn in exec. What the call reads of horn can then be from before this step. '
-    + 'If that is not right, give horn a lower order than user. If it is meant, set the order of both as it is now, or accept this warning.';
+    + 'If that is not right, give both an order, and horn the lower one. If it is meant, set the order of both as it is now, or accept this warning.';
 
   it('is a warning at the call line, which says what to do, and the program is still written', () => {
     const p = early();
@@ -132,6 +132,20 @@ describe('a caller that runs before the block that it calls', () => {
     expect(said(early({ order: 1 }, { order: 2 }))).toEqual([]);
     // One of them alone, or two equal ones, say nothing of the two.
     for (const p of [early({ order: 1 }), early({ order: 1 }, { order: 1 })]) expect(said(p)).toHaveLength(1);
+  });
+
+  it('says what helps: an order, or a delay where the other block waits for data of this one', () => {
+    expect(said(early({ order: 3 }))[0]).toContain('give horn a lower order than user, which has 3. If it is meant');
+    expect(said(early({ order: 1 }))[0]).toContain('give both an order, and horn the lower one.');
+    const fed = (order?: number, delayed?: boolean, own?: number) => program([
+      exec(), client(2, 'user', [calls('beep', portId(3, 1)), out('a', of('int32'))], { order: own }),
+      server(3, 'horn', [provides('beep'), in_('b', of('int32'), { from: portId(4, 2) })], { order }),
+      client(4, 'between', [in_('a', of('int32'), { from: portId(2, 2), ...(delayed && { delayed }) }), out('b', of('int32'))]),
+    ]);
+    expect(said(fed())[0]).toContain('horn waits for data of user, so an order alone does not help. Set a delay on a line between them, and give both an order, and horn the lower one.');
+    // What it says is right: the order alone changes nothing, and with the delay it does.
+    expect(said(fed(1))).toHaveLength(1);
+    expect(said(fed(1, true, 2))).toEqual([]);
   });
 
   it('can be accepted, until something else calls too early', () => {
@@ -162,7 +176,7 @@ describe('a caller that runs before the block that it calls', () => {
       client(3, 'a', [calls('beep', portId(2, 1))], { parent: blockId(2) }), client(4, 'b', [calls('beep', portId(2, 1))], { parent: blockId(2) }),
       block(5, 'right', 'parent', [in_('beep', undefined, { call, calls: portId(6, 1) })], inside), horn(6, { parent: blockId(5) }),
     ]);
-    expect(said(p)).toEqual([`Warning left.beep: a and b call horn.beep before horn has run in the same step, as left runs before right in exec. What the call reads of horn can then be from before this step. If that is not right, give right a lower order than left. If it is meant, set the order of both as it is now, or accept this warning.`]);
+    expect(said(p)).toEqual([`Warning left.beep: a and b call horn.beep before horn has run in the same step, as left runs before right in exec. What the call reads of horn can then be from before this step. If that is not right, give both an order, and right the lower one. If it is meant, set the order of both as it is now, or accept this warning.`]);
     expect(found(p)[0].targets[0].target).toMatchObject({ item: portId(2, 1) });
     const turned = { ...p, blocks: p.blocks!.map((b) => (b.name === 'right' ? { ...b, order: 1 } : b)) };
     expect(said(turned)).toEqual([]);

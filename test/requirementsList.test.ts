@@ -46,7 +46,17 @@ ${fields.map((f) => `  - TITLE: ${f}\n    TYPE: String\n    REQUIRED: False\n`).
     }
     expect(said(asked('', 'HOW_SHOWN: x'))).toHaveLength(1);
     // A grammar that is in another file was not read, so nobody knows what it declares.
-    expect(said(asked('[GRAMMAR]\nIMPORT_FROM_FILE: other.sgra\n\n', 'HOW_SHOWN: x'))).toHaveLength(1);
+    expect(said(asked('[GRAMMAR]\nIMPORT_FROM_FILE: other.sgra\n\n', 'HOW_SHOWN: x'))).toEqual(['The field "HOW_SHOWN" is not read. Whether the grammar in other.sgra declares it is not known, as that file is not read either. This is said once for each file.']);
+  });
+
+  it('counts for its own file alone, in whatever order the files are read', () => {
+    const one = { file: 'one.sdoc', text: `${grammar('HOW_SHOWN')}[REQUIREMENT]\nUID: LL-1\nHOW_SHOWN: x\nOWNER: y\n` };
+    const two = { file: 'two.sdoc', text: `${grammar('OWNER')}[REQUIREMENT]\nUID: LL-2\nHOW_SHOWN: x\nOWNER: y\n` };
+    for (const files of [[one, two], [two, one]]) {
+      const r = readRequirements(files, RULES);
+      expect(r.problems.map((x) => `${x.file} ${/"(\w+)"/.exec(x.text)![1]}`).sort()).toEqual(['one.sdoc OWNER', 'two.sdoc HOW_SHOWN']);
+      expect(r.requirements).toHaveLength(2);
+    }
   });
 
   it('hides no other problem of that line: text behind RELATIONS, or a second title', () => {

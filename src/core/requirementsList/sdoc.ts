@@ -48,6 +48,8 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
   /** The fields that the grammar of this file declares, by the kind of block. The kind that is being declared. */
   const declared = new Map<string, Set<string>>();
   let declares: Set<string> | undefined;
+  /** A file that the grammar takes its fields from. It is not read. */
+  let imported: string | undefined;
   /** Names of other blocks without a UID that were reported, such as notes: there can be many. */
   const noUid = new Set<string>();
   /** The type of the relation that the lines belong to, inside RELATIONS. */
@@ -80,6 +82,7 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
   };
 
   const declare = (line: string) => {
+    imported ??= /^IMPORT_FROM_FILE: *(\S.*?)\s*$/.exec(line)?.[1];
     const tag = DECLARES.block.exec(line)?.[1];
     if (tag !== undefined) {
       declares = declared.get(tag) ?? new Set();
@@ -180,7 +183,7 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
       if (block.tag && counts.has(block.tag) && !KNOWN.has(name)) {
         if (name === 'RELATIONS' || name === 'REFS') say(i, `There is text behind ${name}: in this line. These relations are not read.`);
         // A field of their own that the authors declared is known to them. One that is not declared can be a wrong letter.
-        else if (!unread.has(name) && !declared.get(block.tag)?.has(name)) { say(i, `The field "${name}" is not read. This is said once for each file.`); unread.add(name); }
+        else if (!unread.has(name) && !declared.get(block.tag)?.has(name)) { say(i, `The field "${name}" is not read${imported === undefined ? '' : `. Whether the grammar in ${imported} declares it is not known, as that file is not read either`}. This is said once for each file.`); unread.add(name); }
       }
       let value = rest.trim();
       if (value === '>>>') ({ value, next: i } = multiline(i));
