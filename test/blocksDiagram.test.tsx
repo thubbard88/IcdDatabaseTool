@@ -296,7 +296,7 @@ describe('the diagram on the screen', () => {
     open(`#/blocks?block=${BLOCK.exec}`, withRatesMarked());
     expect(shape(/^monitor, logic block.*out ports: alarm\. Error: Block monitor: what is wrong\.$/).textContent).toContain('! Error');
     fireEvent.click(main().getByRole('button', { name: 'List' }));
-    expect(within(main().getByRole('table', { name: 'Blocks inside exec' })).getByRole('row', { name: /^monitor logic block.* ! Error\. Block monitor: what is wrong\. Show in Checks$/ })).toBeTruthy();
+    expect(within(main().getByRole('table', { name: 'Blocks inside exec' })).getByRole('row', { name: /^monitor Open monitor logic block.* ! Error\. Block monitor: what is wrong\. Show in Checks$/ })).toBeTruthy();
   });
 
   it('draws the diagram of a logic block', () => {
