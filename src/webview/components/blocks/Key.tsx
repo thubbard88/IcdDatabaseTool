@@ -18,7 +18,7 @@ export function Key() {
         <ul>
           {LINES.map(([kind, what]) => (
             <li key={kind}>
-              <svg aria-hidden="true" width="56" height="12" viewBox="0 0 56 12"><LineStroke d="M2 6 H54" kind={kind} /></svg>
+              <svg aria-hidden="true" width="56" height="12" viewBox="0 0 56 12"><LineStroke points={[{ x: 2, y: 6 }, { x: 54, y: 6 }]} kind={kind} /></svg>
               <span>{FORM[kind]}: {what}</span>
             </li>
           ))}

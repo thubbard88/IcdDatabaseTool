@@ -6,7 +6,7 @@ import { linesOf } from '../src/core/blocks/find';
 import { drawingOf, type Drawing } from '../src/webview/components/blocks/drawing';
 import { lineMarks } from '../src/webview/components/blocks/findings';
 import { placeLabels } from '../src/webview/components/blocks/labels';
-import { LineStroke } from '../src/webview/components/blocks/Line';
+import { ArrowHeads, LineStroke } from '../src/webview/components/blocks/Line';
 import { lineFacts } from '../src/webview/components/blocks/words';
 import { Shell } from '../src/webview/App';
 import { currentRoute } from '../src/webview/lib/router';
@@ -85,14 +85,34 @@ describe('what a line says', () => {
   });
 
   it('draws each form for a level, an upright and a line with two corners, the centre on the same way', () => {
-    for (const d of ['M0 0 L50 0', 'M0 0 L0 50', 'M0 0 L20 0 L20 30 L50 30']) {
-      for (const [kind, paths] of [['scalar', 1], ['array', 1], ['call', 1], ['struct', 3]] as const) {
-        const html = renderToStaticMarkup(<svg><LineStroke d={d} kind={kind} arrow="a" /></svg>);
+    // The way of a line, and where a struct line and an array line stop, so that their sides do not stand out beside the tip.
+    const ways = [
+      [[0, 0, 50, 0], 'M0 0 L44 0', 'M0 0 L46 0'], [[0, 0, 0, 50], 'M0 0 L0 44', 'M0 0 L0 46'],
+      [[0, 0, 20, 0, 20, 30, 50, 30], 'M0 0 L20 0 L20 30 L44 30', 'M0 0 L20 0 L20 30 L46 30'],
+    ] as const;
+    for (const [flat, struct, array] of ways) {
+      const points = flat.flatMap((x, i) => (i % 2 ? [] : [{ x, y: flat[i + 1] }]));
+      const all = points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
+      for (const [kind, drawn] of [['scalar', [all]], ['array', [array]], ['call', [all]], ['struct', [struct, struct, struct]]] as const) {
+        const html = renderToStaticMarkup(<svg><LineStroke points={points} kind={kind} arrow="a" /></svg>);
         expect(html).toContain(`kind-${kind}`);
-        // The drawn paths and the one of the arrowhead, all on the same way.
-        expect(html.match(new RegExp(`d="${d}"`, 'g'))).toHaveLength(paths + 1);
+        // The drawn paths, and the one of the arrowhead, which goes up to the port.
+        expect([...html.matchAll(/ d="([^"]*)"/g)].map((m) => m[1])).toEqual([...drawn, all]);
+        expect(html).toContain(kind === 'struct' ? 'url(#a-struct)' : 'url(#a)');
       }
     }
+  });
+
+  it('draws a struct line in the measures of a nonvirtual bus in Simulink', () => {
+    const css = readFileSync('src/webview/components/blocks/diagram.css', 'utf8');
+    const rule = (selector: string) => css.split(`\n${selector} {`)[1].split('}')[0];
+    const width = (selector: string) => Number(/stroke-width: ([\d.]+)/.exec(rule(selector))![1]);
+    const line = width('.bd-form .bd-core');
+    // Line, ground, dashes, ground, line: each as wide as the next. A dash and its space are three times that.
+    expect([width('.bd-form.kind-struct .bd-stroke'), width('.bd-form .bd-gap')]).toEqual([5 * line, 3 * line]);
+    expect(rule('.bd-form .bd-core')).toContain(`stroke-dasharray: ${3 * line} ${3 * line}`);
+    const head = renderToStaticMarkup(<svg><ArrowHeads id="a" /></svg>);
+    expect(head).toMatch(new RegExp(`id="a-struct"[^>]*markerWidth="${12 * line}" markerHeight="${13 * line}"`));
   });
 
   it('tells the forms apart by width and dashes, and by no colour', () => {
@@ -299,6 +319,8 @@ describe('lines on the screen', () => {
     extra.push({ id: 'f1', rule: 'block-line-type', evidence: '', item: 'x', level: 'Error', text: '', where: 'blocks', devices: [], targets: [{ label: '', action: 'Open', screen: 'blocks', target: { block: BLOCK.exec, item: PORT.value } }] });
     open(at(`&item=${PORT.value}`));
     expect(signs()).toEqual(['delay, sample, ! Error']);
+    // The small box is for the eye only, so the line says it too.
+    expect(main().getByRole('button', { name: /^Line from nav_filter\.baro_alt.*Error: a finding of the checks$/ })).toBeTruthy();
     expect(within(main().getByRole('region', { name: 'Properties of the selection' })).getByRole('link', { name: 'Show in Checks' })).toBeTruthy();
     fireEvent.click(svg().querySelector('.bd-sign')!);
     expect(currentRoute()).toMatchObject({ screen: 'checks', target: { finding: 'f1' } });

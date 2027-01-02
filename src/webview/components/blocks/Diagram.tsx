@@ -3,7 +3,7 @@ import { Box } from './Box';
 import type { Drawing } from './drawing';
 import { Key } from './Key';
 import { placeLabels } from './labels';
-import { Line, LineBox, LineName } from './Line';
+import { ArrowHeads, Line, LineBox, LineName } from './Line';
 import { EdgePort } from './Port';
 import './diagram.css';
 
@@ -187,10 +187,8 @@ export function BlockDiagram({ drawing, item, label, findings, lineFindings, typ
         <svg
           className={[zoom < FAR && 'far', zoom < TINY && 'tiny', !numbers && 'nonumbers'].filter(Boolean).join(' ') || undefined} style={{ '--bd-zoom': zoom } as CSSProperties}
           width={bounds.w * zoom} height={bounds.h * zoom} viewBox={`${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`}>
-          <defs>
-            <marker id={arrow} orient="auto" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="9" refY="5"><path className="bd-head" d="M0 0 L9 5 L0 10 Z" /></marker>
-          </defs>
-          {lines.map((l) => <Line key={l.id} line={l} arrow={arrow} name={placed.get(l.id)!.name} selected={l.id === item} tab={tab === `line ${l.id}`} />)}
+          <ArrowHeads id={arrow} />
+          {lines.map((l) => <Line key={l.id} line={l} arrow={arrow} name={placed.get(l.id)!.name} finding={lineFindings.get(l.id)?.level} selected={l.id === item} tab={tab === `line ${l.id}`} />)}
           {drawing.dots.map((p, i) => <circle key={i} className="bd-head" cx={p.x} cy={p.y} r={3} />)}
           {boxes.map((b, i) => (
             <Box key={i} box={b} selected={b.id === item} tab={tab === `block ${b.id}`} port={b.ports.some((x) => x.id === item) ? item : undefined} finding={findings.get(b.id)} />
