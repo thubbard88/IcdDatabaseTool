@@ -1,0 +1,13 @@
+﻿[DOCUMENT]
+TITLE: CRLF
+
+[REQUIREMENT]
+UID: W-1
+TITLE: Windows
+STATEMENT: >>>
+Two
+lines
+<<<
+RELATIONS:
+- TYPE: Parent
+  VALUE: HL-1

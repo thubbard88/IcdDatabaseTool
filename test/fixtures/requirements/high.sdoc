@@ -1,0 +1,62 @@
+[DOCUMENT]
+TITLE: Made-up high level requirements
+OPTIONS:
+  ENABLE_MID: False
+
+[GRAMMAR]
+ELEMENTS:
+- TAG: REQUIREMENT
+  FIELDS:
+  - TITLE: UID
+    TYPE: String
+    REQUIRED: True
+  RELATIONS:
+  - TYPE: Parent
+
+[[SECTION]]
+TITLE: Lamp
+
+[TEXT]
+STATEMENT: >>>
+An example, not a requirement:
+
+    [REQUIREMENT]
+    UID: EXAMPLE-1
+<<<
+
+[REQUIREMENT]
+UID: HL-1
+STATUS: Active
+TITLE: Lamp comes on
+STATEMENT: >>>
+The lamp shall come on.
+
+UID: NOT-A-FIELD
+<<<
+COLOUR_OF_THE_DAY: blue
+
+[REQUIREMENT]
+UID: HL-2
+TITLE: >>>
+Lamp goes
+off
+<<<
+
+[REQUIREMENT]
+UID: HL-3
+STATUS: deleted
+TITLE: Old rule
+
+[REQUIREMENT]
+UID: LL-1
+TITLE: Timer starts
+RELATIONS:
+- TYPE: Parent
+  VALUE: HL-1
+  ROLE: Refines
+- TYPE: File
+  PATH: timer.c
+- TYPE: Parent
+  VALUE: HL-2
+
+[[/SECTION]]
