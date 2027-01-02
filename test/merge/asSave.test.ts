@@ -14,7 +14,7 @@ import { clone, merge, saved, unmarked, type Clone } from './clone';
 const read = async (folder: string) => (await jsonRepository(folder).load())!.project;
 /** The three versions, read from what Git has checked out. */
 async function three(c: Clone): Promise<{ base: Project; ours: Project; theirs: Project; files: Record<string, string> }> {
-  const at = async (commit: string) => { const to = `${c.top}/../${c.top.split('/').pop()}-${commit.replace(/\W/g, '')}`; c.git('worktree', 'add', '-q', '--detach', to, commit); try { const icd = `${to}/my icd`; return { p: await read(icd), files: Object.fromEntries(Object.entries(readFolder(icd)).filter(([n]) => !/(^|\/)\./.test(n))) }; } finally { c.git('worktree', 'remove', '--force', to); } };
+  const at = async (commit: string) => { const to = `${c.top}-${commit.replace(/\W/g, '')}`; c.git('worktree', 'add', '-q', '--detach', to, commit); try { const icd = `${to}/my icd`; return { p: await read(icd), files: Object.fromEntries(Object.entries(readFolder(icd)).filter(([n]) => !/(^|\/)\./.test(n))) }; } finally { c.git('worktree', 'remove', '--force', to); } };
   const [b, o, t] = [await at('main~1'), await at('main'), await at('ann')];
   return { base: b.p, ours: o.p, theirs: t.p, files: t.files };
 }

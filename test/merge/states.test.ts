@@ -2,6 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Project } from '../../src/core/model/types';
 import { block } from '../blocks/edits';
@@ -38,7 +39,7 @@ async function refuses(c: { top: string }, folder: string, words: RegExp, ...arg
 }
 const tried = (f: () => unknown) => { try { f(); } catch { /* Git stops with an error. */ } };
 /** A file of Git's own for the test, run by a program that leaves a trace. */
-const trace = (top: string, name: string) => { const at = join(top, '..', `${top.split('/').pop()}-${name}`); onTestFinished(() => rmSync(at, { force: true })); return at; };
+const trace = (top: string, name: string) => { const at = `${top}-${name}`; onTestFinished(() => rmSync(at, { force: true })); return at; };
 
 describe('a merge that stopped', () => {
   it('for two fields of one port is finished without a question, and Git\'s own files stay as they are', async () => {
@@ -189,7 +190,7 @@ describe('what it does not do is said, and nothing is written', () => {
 
     const short = trace(c.top, 'short');
     onTestFinished(() => rmSync(short, { recursive: true, force: true }));
-    c.git('clone', '-q', '--depth', '2', '--no-single-branch', `file://${c.top}`, short);
+    c.git('clone', '-q', '--depth', '2', '--no-single-branch', pathToFileURL(c.top).href, short);
     const git = gitIn(short);
     for (const [k, v] of [['user.name', 'test'], ['user.email', 'test@example.invalid']]) git('config', k, v);
     c.git('commit', '-q', '--allow-empty', '-m', 'x');
