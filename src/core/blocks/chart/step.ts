@@ -21,7 +21,10 @@ export interface ChartMemory {
   active: string[];
   /** For each active state: how many steps ago it was entered. */
   since: Record<string, number>;
-  /** For each transition out of an active state: for each duration() in its text, for how many steps its condition has been true. */
+  /**
+   * For each transition out of an active state: for each duration() in its text, at how many steps without a break its condition
+   * has been true. 0 is false now. 1 is true for the first time, when no time has passed yet (R18).
+   */
   held: Record<string, number[]>;
   /** Every out port, with the value that it has now. */
   outputs: PortValues;
@@ -73,11 +76,8 @@ function readInputs(chart: Chart, given: Readonly<PortValues>): PortValues {
   return values;
 }
 
-/** Times in a chart are above 0 (R22), so a tiny one takes one step and not none: after 0 steps a duration would be true while its condition is false. */
-const reaches = (seconds: number, dt: number) => Math.max(1, stepsToReach(seconds, dt));
-
-/** One more step. It stops above the longest time, so that it never runs over (R21). */
-const more = (steps: number) => Math.min(steps + 1, MAX_STEPS + 1);
+/** One more step. It stops above the longest time, so that it never runs over (R21). A duration needs one more: its first true step is 1. */
+const more = (steps: number) => Math.min(steps + 1, MAX_STEPS + 2);
 
 /**
  * One step of a chart.
@@ -104,7 +104,7 @@ export function step(chart: Chart, before: ChartMemory | undefined, inputs: Read
   const enter = (id: string) => {
     active.push(id);
     since[id] = 0;
-    for (const t of out.get(id)!) if (t.durations.length) held[t.id] = t.durations.map(() => 0);
+    for (const t of out.get(id)!) if (t.durations.length) held[t.id] = t.durations.map((d) => (isTrue(d.of) ? 1 : 0));
     run(tree.byId.get(id)!.entry);
   };
   const leave = (id: string) => {
@@ -134,11 +134,12 @@ export function step(chart: Chart, before: ChartMemory | undefined, inputs: Read
         return compare(c.op, number(c.left), number(c.right), nan);
       }
       case 'duration': {
-        const steps = holds!(c);
-        const reached = c.op === '>=' || c.op === '<' ? steps >= reaches(c.seconds, dt) : steps >= stepsToPass(c.seconds, dt);
+        // The steps after the first true one. Times are above 0 (R22), so while the condition is false no time is reached.
+        const passed = Math.max(0, holds!(c) - 1);
+        const reached = c.op === '>=' || c.op === '<' ? passed >= stepsToReach(c.seconds, dt) : passed >= stepsToPass(c.seconds, dt);
         return c.op === '>=' || c.op === '>' ? reached : !reached;
       }
-      case 'after': return activeFor >= reaches(c.seconds, dt);
+      case 'after': return activeFor >= stepsToReach(c.seconds, dt);
       case 'number': throw new Error('A number is not a condition.');
     }
   };

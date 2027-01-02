@@ -1,4 +1,4 @@
-# 2 s at 0.5 s is exactly 4 steps: >= is true at the fourth.
+# a is true for the first time at step 3, where 0 has passed. 2 s at 0.5 s is exactly 4 steps: >= is true 4 steps later, at step 7.
 dt 0.5
 in a:boolean
 out done:boolean
@@ -7,6 +7,6 @@ out done:boolean
 1 | 0
 1 | 0
 1 | 0
-1 | 1
+1 | 0
 1 | 1
 1 | 1

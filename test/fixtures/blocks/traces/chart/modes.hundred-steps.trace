@@ -36,19 +36,19 @@ out mode:int32 lamp:boolean
 1 0 3 | 1 1
 1 0 3 | 1 1
 1 0 3 | 1 1
+# Steps 30 to 33: bad at 4 steps, so 0.09 s have passed. 0.1 s at 0.03 s is 3.33, so 4 steps after the first. Step 34 ends the count.
+1 1 3 | 1 1
+1 1 3 | 1 1
+1 1 3 | 1 1
+1 1 3 | 1 1
 1 0 3 | 1 1
-# Steps 31 to 33: bad for 3 steps. 0.1 s at 0.03 s is 3.33, so 4 steps. Step 34 starts the count again.
+# Steps 35 to 39: bad, for the first time at step 35. Fault 4 steps later, at step 39.
 1 1 3 | 1 1
-1 1 3 | 1 1
-1 1 3 | 1 1
-1 0 3 | 1 1
-# Steps 35 to 38: bad for 4 steps. Fault at the fourth.
 1 1 3 | 1 1
 1 1 3 | 1 1
 1 1 3 | 1 1
 1 1 3 | 3 0
-# Steps 39 to 50: the time in Fault is over at step 47, but run is still on.
-1 0 3 | 3 0
+# Steps 40 to 50: the time in Fault is over at step 48, but run is still on.
 1 0 3 | 3 0
 1 0 3 | 3 0
 1 0 3 | 3 0
@@ -84,12 +84,12 @@ out mode:int32 lamp:boolean
 1 0 3 | 1 1
 # Step 71: run is off. Off.
 0 0 3 | 0 0
-# Step 72: bad is true in the step that enters On. That step does not count.
+# Step 72: bad is true in the step that enters On. 0 has passed there.
 1 1 3 | 1 1
 1 1 3 | 1 1
 1 1 3 | 1 1
 1 1 3 | 1 1
-# Step 76: the fourth step of bad, and run is off at the same time. Fault has the lower number, so it is first.
+# Step 76: 4 steps later, and run is off at the same time. Fault has the lower number, so it is first.
 0 1 3 | 3 0
 # Steps 77 to 84: 1 to 8 steps in Fault. Step 85 is the ninth.
 0 0 3 | 3 0
@@ -101,7 +101,7 @@ out mode:int32 lamp:boolean
 0 0 3 | 3 0
 0 0 3 | 3 0
 0 0 3 | 0 0
-# Steps 86 to 90: level is NaN. NaN > 5.5 is false under both answers to the open question.
+# Steps 86 to 90: level is NaN. NaN > 5.5 is false.
 1 0 nan | 1 1
 1 0 nan | 1 1
 1 0 nan | 1 1

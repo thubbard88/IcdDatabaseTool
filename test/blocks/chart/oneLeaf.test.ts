@@ -52,8 +52,8 @@ it('there is always exactly one active leaf, counters belong to active states on
       expect(active, where).toEqual(path);
       expect(Object.keys(state.since).sort(), where).toEqual([...active].sort());
       expect(Object.keys(state.held).sort(), where).toEqual(chart.transitions.filter((t) => active.includes(t.from) && t.condition.includes('duration')).map((t) => t.id).sort());
-      // A condition cannot have been true for longer than its state has been active.
-      for (const t of chart.transitions) for (const n of state.held[t.id] ?? []) expect(n, where).toBeLessThanOrEqual(state.since[t.from]);
+      // A condition cannot have been true for longer than its state has been active. Its first true step is 1, and the step that enters is 0.
+      for (const t of chart.transitions) for (const n of state.held[t.id] ?? []) expect(n, where).toBeLessThanOrEqual(state.since[t.from] + 1);
       expect(step(other, before, inputs, 0.1).state, where).toEqual(state);
       if (before && before.active.at(-1) !== active.at(-1)) moved++;
       if (active.length > 2) nested++;

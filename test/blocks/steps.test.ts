@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { MAX_STEPS, stepsToPass, stepsToReach } from '../../src/core/blocks/steps';
 
 describe('a time as whole steps', () => {
-  it.each([[2, 0.01, 200, 201], [2, 0.3, 7, 7], [0.1, 0.03, 4, 4], [0.3, 0.1, 3, 4], [0.7, 0.1, 7, 8], [1, 1 / 3, 3, 4], [1, 1 / 60, 60, 61], [0.001, 1, 1, 1], [1e-12, 1, 0, 1]])(
-    '%d s at %d s is reached after %i steps and passed after %i', (seconds, dt, reach, pass) => {
+  it.each([[2, 0.01, 200, 201], [2, 0.3, 7, 7], [0.1, 0.03, 4, 4], [0.3, 0.1, 3, 4], [0.7, 0.1, 7, 8], [1, 1 / 3, 3, 4], [1, 1 / 60, 60, 61], [0.001, 1, 1, 1], [1e-12, 1, 1, 1]])(
+    '%d s at %d s is reached %i steps after the first one, and passed %i steps after it', (seconds, dt, reach, pass) => {
       expect([stepsToReach(seconds, dt), stepsToPass(seconds, dt)]).toEqual([reach, pass]);
     });
 

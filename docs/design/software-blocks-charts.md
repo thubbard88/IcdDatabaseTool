@@ -44,11 +44,11 @@ This is the early part of #445. Charts are not stored, not in Checks, not drawn 
 
 ### Time
 
-- **R17** `after(n, unit)` is true when the source state has been active for n or longer. The step that enters the state counts as 0, the next step as 1.
-- **R18** `duration(c, unit)` is how long `c` has been true without a break while the source state was active. It belongs to the source state of its transition. The first step at which `c` is true counts as 1. The step that enters the state does not count. When `c` is false the count goes to 0. When the state is left the count is forgotten. A change of substates does not touch it.
-- **R19** At the start of each step, every `duration` of every active state is counted, before any transition is looked at. It is counted also when `&&` or `||` does not need it, and when a transition before it is taken.
+- **R17** Time passes between steps. `after(n, unit)` is true when the source state has been active for n or longer. At the step that enters the state 0 has passed, and k steps later k × dt.
+- **R18** `duration(c, unit)` is how long `c` has been true without a break while the source state was active. It belongs to the source state of its transition. At the first step at which `c` is true 0 has passed, and k steps later k × dt. The step that enters the state can be that first step. When `c` is false the count starts again. When the state is left the count is forgotten. A change of substates does not touch it.
+- **R19** At the start of each step, every `duration` of every active state is counted, before any transition is looked at. For a state that is entered, this happens when it is entered. It is counted also when `&&` or `||` does not need it, and when a transition before it is taken.
 - **R20** Each `duration` in a condition has a count of its own.
-- **R21** Times are counted in whole steps. A time T is reached at the first number of steps k with k × dt ≥ T. So it is rounded up, and it is always at least one step. Section 3 has the exact steps. A count stops above 100,000,000 steps and never runs over.
+- **R21** Times are counted in whole steps. A time T is reached k steps after the first one (R17, R18), where k is the smallest number with k × dt ≥ T. So it is rounded up, and it is always at least one step. Section 3 has the exact steps. A count stops above 100,000,000 steps and never runs over.
 - **R22** A time is a number above 0 and no more than 100,000,000 steps. A time of 0 and a negative time are refused when the condition is read. A duration is compared with `>`, `>=`, `<` or `<=` and a number, never with `==` or `!=`. A time cannot stand inside a duration. `dt` is the same at every step. With a `dt` that is missing, 0, negative or not finite, the interpreter stops with an error, also for a chart without times.
 
 ### Values
@@ -66,14 +66,16 @@ This is the early part of #445. Charts are not stored, not in Checks, not drawn 
 
 ## 3. The exact step of a time
 
-steps = max(0, ceil(T / dt − tolerance)), in `src/core/blocks/steps.ts`, with a tolerance of 1e-9 × max(1, T / dt). The tolerance takes away the error of the division, so that 2 s at 0.01 s is 200 steps and not 201. Logic blocks (#448) use the same formula.
+k = ceil(T / dt − tolerance), and at least 1 for a time above 0, in `src/core/blocks/steps.ts`, with a tolerance of 1e-9 × max(1, T / dt). The tolerance takes away the error of the division, so that 2 s at 0.01 s is 200 steps and not 201. Logic blocks (#448) use the same formula.
 
-Why up: a time in a requirement is most often "at least". Rounded up, the chart never acts before the time is over. It can be late by less than one step.
+k counts the steps **after** the first one. So 2 s at 0.01 s is reached 200 steps after the first true step, which is the 201st true step. To count the first true step as a whole step time would be one step too early: between 200 steps lie only 199 step times.
+
+Why up: a time in a requirement is most often "at least". Rounded up, the chart never acts before the time is over, except for the tolerance: a billionth of the time, or of a step. It can be late by less than one step.
 
 | T = 2 s | 0.01 s | 0.5 s | 0.3 s (6.67 steps) |
 |---|---|---|---|
-| `duration(c, sec) >= 2` is true at this step of a true `c` | 200 | 4 | 7 |
-| `duration(c, sec) > 2` | 201 | 5 | 7 |
+| `duration(c, sec) >= 2` is true this many steps after the first step with a true `c` | 200 | 4 | 7 |
+| `duration(c, sec) > 2`, the same | 201 | 5 | 7 |
 | `after(2, sec)` is true this many steps after the step that entered | 200 | 4 | 7 |
 
 `<` is the opposite of `>=`, and `<=` is the opposite of `>`. With `>`, one step more is needed only when dt divides the time evenly. Write `>=` for "at least".
@@ -83,7 +85,7 @@ What the functions of `steps.ts` do with odd values:
 | Given | Answer |
 |---|---|
 | A time of 0 | 0 steps, never -0. A chart refuses such a time before (R22) |
-| A time above 0, but less than a billionth of a step | 0 steps. A chart makes it 1 (R21), or a duration would be true while its condition is false |
+| A time above 0, but less than a billionth of a step | 1 step. The tolerance never takes a whole step away |
 | A negative time, NaN or infinity | An error |
 | A step time that is missing, 0, negative, NaN or infinity | An error, for every time |
 
@@ -114,7 +116,6 @@ Refused on purpose, because it is easy to read it wrong:
    - `false`: every comparison with NaN is false, `!=` too. The generated code then needs a test for NaN.
 
    With both, `!(x > 5)` is **true** for NaN. If a NaN must never lead to a transition, a third rule is needed: a condition with a NaN in it is false as a whole.
-2. **The first step of a duration (R18).** We count the step at which `c` becomes true as one step time. Stateflow's text reads as 0 there (section 6, line 1). Ours is then one step earlier.
 
 ## 6. Stateflow
 
@@ -133,7 +134,7 @@ Where our meaning differs, or where the documentation leaves it open:
 
 | | Here | Stateflow |
 |---|---|---|
-| 1. First step at which the condition of a duration is true | Counts as one step time (R18). `duration(c, sec) >= 2` at 0.5 s is true at the fourth true step | "Time that has elapsed since" the condition became true, which reads as 0 at that step, so true at the fifth. Where `c` was true already when the state was entered, both readings give the same step |
+| 1. First step at which the condition of a duration is true | 0 has passed (R18). `duration(c, sec) >= 2` at 0.5 s is true at the fifth true step | We read it the same way: "time that has elapsed since" the condition became true is 0 at that step. No page gives an example that counts the steps |
 | 2. Out ports that are not set | Keep their value (R16) | The chart parameter "Initialize outputs every time chart wakes up" is on by default [5]: the out ports go back to their first value at every step. Ours is the behaviour with the parameter off |
 | 3. Default transition is missing | The chart does not run (R4) | With a single substate, the page on entering a state reads as if that one is entered [6]. Otherwise an error while it runs, if that check is on [7] |
 | 4. Default transition with a condition or through a junction | Not possible (R4) | Possible [7] |

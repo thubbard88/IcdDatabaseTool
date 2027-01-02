@@ -136,11 +136,11 @@ describe('time', () => {
   });
 
   it('R18: duration counts while its source state is active, and goes back to 0 when the condition is false or the state is left', () => {
-    // True from step 2: 1, 2, 3.
-    expect(at('duration(a, sec) >= 3', '0111111')).toBe(4);
-    // Step 1 enters the state, so it does not count although the condition is true.
+    // True for the first time at step 2, where 0 has passed. 3 have passed at step 5.
+    expect(at('duration(a, sec) >= 3', '0111111')).toBe(5);
+    // True already at step 1, which enters the state: 0 has passed there.
     expect(at('duration(a, sec) >= 3', '1111111')).toBe(4);
-    expect(at('duration(a, sec) >= 3', '0110111')).toBe(7);
+    expect(at('duration(a, sec) >= 3', '01101111')).toBe(8);
     // B is not active at first, so its count does not run although a is true all the time.
     const other = chartOf('a:boolean b:boolean', 'A', { A: {}, B: {}, C: {} }, 'A->B 1: b', 'B->A 2: b', 'B->C 1: duration(a, sec) >= 2');
     expect(leaves(other, on({ a: '1111111', b: '0001000' }))).toBe('A A A B B C C');
@@ -153,7 +153,7 @@ describe('time', () => {
     expect(at('b && duration(a, sec) >= 3', '0111111', 1, '0000010')).toBe(6);
     expect(at('(b || duration(a, sec) >= 3) && !b', '01111', 1, '01110')).toBe(5);
     const outer = chartOf('a:boolean b:boolean', 'A', { A: { start: 'X' }, 'A/X': {}, 'A/Y': {}, B: {} }, 'X->Y 1: b', 'Y->X 1: b', 'A->B 1: duration(a, sec) >= 4');
-    expect(leaves(outer, on({ a: '011111', b: '011100' }))).toBe('X Y X Y B B');
+    expect(leaves(outer, on({ a: '011111', b: '011100' }))).toBe('X Y X Y Y B');
     // Transition 1 goes back into A and is looked at first. The duration of transition 2 goes on: A is not left.
     const before = chartOf('a:boolean b:boolean', 'A', { A: { start: 'X' }, 'A/X': {}, B: {} }, 'A->X 1: b', 'A->B 2: duration(a, sec) >= 3');
     expect(leaves(before, on({ a: '01111', b: '01110' }))).toBe('X X X X B');
@@ -161,27 +161,31 @@ describe('time', () => {
 
   it('R20: several durations in one condition count each for itself', () => {
     const both = 'duration(a, sec) >= 2 && duration(b, sec) >= 3';
-    expect(at(both, '0111111', 1, '0001111')).toBe(6);
-    expect(at(both, '0111011', 1, '0011111')).toBe(7);
+    expect(at(both, '0111111', 1, '0001111')).toBe(7);
+    expect(at(both, '01110111', 1, '00111111')).toBe(8);
     expect(run(timed(both), on({ a: '0110', b: '0111' })).map((s) => s.held['A->B 1'])).toEqual([[0, 0], [1, 1], [2, 2], [0, 3]]);
   });
 
   it('R21: a time is rounded up to whole steps, and the count stops above the longest time', () => {
     const a = '0'.concat('1'.repeat(12));
-    // 2 s at 0.3 s is 6.67 steps: true at the seventh step of a true condition, which is step 8 here.
-    expect(['>= 2', '> 2'].map((c) => at(`duration(a, sec) ${c}`, a, 0.3))).toEqual([8, 8]);
-    // 2 s at 0.5 s is 4 steps: "at least" at the fourth, "more than" at the fifth.
-    expect(['>= 2', '> 2'].map((c) => at(`duration(a, sec) ${c}`, a, 0.5))).toEqual([5, 6]);
+    // a is true from step 2. 2 s at 0.3 s is 6.67 steps: true 7 steps after that, at step 9.
+    expect(['>= 2', '> 2'].map((c) => at(`duration(a, sec) ${c}`, a, 0.3))).toEqual([9, 9]);
+    // 2 s at 0.5 s is 4 steps: "at least" 4 steps after step 2, "more than" 5 steps after it.
+    expect(['>= 2', '> 2'].map((c) => at(`duration(a, sec) ${c}`, a, 0.5))).toEqual([6, 7]);
     expect([0.3, 0.5].map((dt) => at('after(2, sec)', a, dt))).toEqual([8, 5]);
     // "<" is the opposite of ">=", and "<=" of ">".
-    expect(['< 2', '<= 2'].map((c) => at(`a && !(duration(a, sec) ${c})`, a, 0.5))).toEqual([5, 6]);
+    expect(['< 2', '<= 2'].map((c) => at(`a && !(duration(a, sec) ${c})`, a, 0.5))).toEqual([6, 7]);
     // The same time in another unit, and seconds without a unit.
-    expect(['a, msec) >= 2000', 'a, usec) >= 2000000', 'a) >= 2'].map((c) => at(`duration(${c}`, a, 0.5))).toEqual([5, 5, 5]);
+    expect(['a, msec) >= 2000', 'a, usec) >= 2000000', 'a) >= 2'].map((c) => at(`duration(${c}`, a, 0.5))).toEqual([6, 6, 6]);
     // A time above 0 takes at least one step, however short it is.
-    expect(['a, usec) >= 1e-9', 'a, usec) > 1e-9'].map((c) => at(`duration(${c}`, '00011'))).toEqual([4, 4]);
+    expect(['a, usec) >= 1e-9', 'a, usec) > 1e-9'].map((c) => at(`duration(${c}`, '000111'))).toEqual([5, 5]);
     expect(at('after(1e-9, usec)', '000')).toBe(2);
-    const long = { active: ['A'], since: { A: MAX_STEPS + 1 }, held: { 'A->B 1': [MAX_STEPS + 1] }, outputs: {} };
+    const long = { active: ['A'], since: { A: MAX_STEPS + 2 }, held: { 'A->B 1': [MAX_STEPS + 2] }, outputs: {} };
     expect(step(timed('duration(a, sec) < 2 && b'), long, { a: t, b: f }, 1).state).toEqual(long);
+    // The longest time is still reached: "more than" is one step after "at least".
+    const almost = { ...long, held: { 'A->B 1': [MAX_STEPS] } };
+    for (const [c, leaf] of [['>=', 'B'], ['>', 'A']]) expect(step(timed(`duration(a, sec) ${c} ${MAX_STEPS}`), almost, { a: t, b: f }, 1).state.active).toEqual([leaf]);
+    expect(step(timed(`duration(a, sec) > ${MAX_STEPS}`), { ...long, held: { 'A->B 1': [MAX_STEPS + 1] } }, { a: t, b: f }, 1).state.active).toEqual(['B']);
   });
 
   it('R22: a time that makes no sense is refused', () => {
@@ -222,7 +226,7 @@ describe('values', () => {
     expect([when('float32', 'x != 5', NaN), when('float32', 'x != 5', NaN, 'ieee'), when('float32', 'x != 5', NaN, 'false')]).toEqual([t, t, f]);
     // NaN also ends a duration.
     const chart = chartOf('x:float32', 'A', { A: {}, B: {} }, 'A->B 1: duration(x > 5) >= 2');
-    for (const nan of ['ieee', 'false'] as const) expect(leaves(chart, [6, 6, NaN, 6, 6].map((x) => ({ x })), 1, nan)).toBe('A A A A B');
+    for (const nan of ['ieee', 'false'] as const) expect(leaves(chart, [6, 6, NaN, 6, 6, 6].map((x) => ({ x })), 1, nan)).toBe('A A A A A B');
   });
 
   it('R26: "!" goes before comparisons, then "&&", then "||"', () => {

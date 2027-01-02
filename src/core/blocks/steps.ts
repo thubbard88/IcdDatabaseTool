@@ -2,6 +2,11 @@
  * Time as whole steps. A timed condition counts steps and never adds up seconds, so that no error can grow.
  * A time is rounded up to whole steps: it is never reached early. The only exception is the small tolerance below.
  *
+ * Time passes between steps. At the first step at which a condition is true, or at which a state is entered, 0 has passed.
+ * n steps AFTER it, n × dt has passed. So 2 s at 0.01 s is reached 200 steps after the first one, which is the 201st step.
+ * The functions here give n, the steps after the first one.
+ *
+ * - A time above 0 takes at least 1 step, however short it is.
  * - A time of 0 is reached after 0 steps.
  * - A negative time, and one that is not a finite number, is refused with an error.
  * - A step time that is missing, 0, negative or not a finite number is refused with an error.
@@ -19,14 +24,14 @@ function ratioOf(seconds: number, dt: number | undefined): number {
   return seconds / dt;
 }
 
-/** The first number of steps k with k × dt >= seconds: 200 for 2 s at 0.01 s, 7 for 2 s at 0.3 s. */
+/** The steps after the first one until n × dt >= seconds: 200 for 2 s at 0.01 s, 7 for 2 s at 0.3 s. */
 export function stepsToReach(seconds: number, dt: number | undefined): number {
   const ratio = ratioOf(seconds, dt);
-  // Infinity minus its own tolerance is NaN. The max also turns the -0 that a time of 0 gives into 0.
-  return ratio === Infinity ? ratio : Math.max(0, Math.ceil(ratio - tolerance(ratio)));
+  // Infinity minus its own tolerance is NaN. The tolerance must not take a whole step away, so a short time takes 1 step.
+  return ratio === Infinity ? ratio : Math.max(seconds > 0 ? 1 : 0, Math.ceil(ratio - tolerance(ratio)));
 }
 
-/** The first number of steps k with k × dt > seconds: 201 for 2 s at 0.01 s, 7 for 2 s at 0.3 s. */
+/** The steps after the first one until n × dt > seconds: 201 for 2 s at 0.01 s, 7 for 2 s at 0.3 s. */
 export function stepsToPass(seconds: number, dt: number | undefined): number {
   const ratio = ratioOf(seconds, dt);
   return Math.floor(ratio + tolerance(ratio)) + 1;
