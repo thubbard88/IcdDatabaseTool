@@ -11,19 +11,19 @@ export const min = operation({
   },
   cases: [
     {
-      says: 'Values of float64, also too large ones and a NaN', options: {}, in: ['float64', 'float64'], out: 'float64',
-      rows: ['1.5 2 | 1.5', '-4 1 | -4', '0.1 0.2 | 0.1', '1.7e308 1.7e308 | 1.7e308', '1 2 | 1', 'nan 1 | nan', '1 nan | nan'],
+      says: 'Values of float64, also infinite ones and a NaN', options: {}, in: ['float64', 'float64'], out: 'float64',
+      rows: ['1.5 2 | 1.5', '-4 1 | -4', '0.1 0.2 | 0.1', '1.7e308 1.7e308 | 1.7e308', '1 2 | 1', 'nan 1 | nan', '1 nan | nan', 'inf 1 | 1', '-inf 1 | -inf', 'nan -inf | nan'],
     },
     {
-      says: 'Each result is rounded to float32', options: {}, in: ['float32', 'float32'], out: 'float32',
+      says: 'Values of float32', options: {}, in: ['float32', 'float32'], out: 'float32',
       rows: ['1.5 2 | 1.5', '16777216 1 | 1', '3.4028234663852886e38 3.4028234663852886e38 | 3.4028234663852886e38'],
     },
     {
-      says: 'Integers with a sign wrap around', options: {}, in: ['int8', 'int8'], out: 'int8',
+      says: 'Integers with a sign', options: {}, in: ['int8', 'int8'], out: 'int8',
       rows: ['5 -3 | -3', '100 100 | 100', '-128 1 | -128'],
     },
     {
-      says: 'Integers without a sign wrap around', options: {}, in: ['uint8', 'uint8'], out: 'uint8',
+      says: 'Integers without a sign', options: {}, in: ['uint8', 'uint8'], out: 'uint8',
       rows: ['5 3 | 3', '3 5 | 3', '200 100 | 100'],
     },
   ],

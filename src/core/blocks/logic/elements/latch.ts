@@ -6,7 +6,7 @@ import { written } from '../values';
 interface Options { kind: 'latch'; wins?: 'reset' | 'set'; start?: string }
 
 /** Every row of the truth table, from both states. */
-const TABLE = ['0 0', '0 1', '1 1', '0 0', '1 0', '0 0', '1 1', '0 1'];
+const TABLE = ['0 0', '0 1', '1 1', '0 0', '1 0', '0 0', '1 1', '0 1', '1 0', '1 0'];
 const after = (gives: string) => TABLE.map((row, i) => `${row} | ${gives[i]}`);
 
 const now = (v: readonly Scalar[], { wins }: Options, held: Scalar | undefined): boolean => {
@@ -39,10 +39,10 @@ export const latch: Definition<Options> = {
     limits: 'Before the first step it is false, or what the option says. The result is that of the same step.',
   },
   cases: [
-    { says: 'Every row, from both states', options: { wins: 'reset' }, in: ['boolean', 'boolean'], out: 'boolean', rows: after('00001100') },
-    { says: 'Every row, from both states', options: { wins: 'set' }, in: ['boolean', 'boolean'], out: 'boolean', rows: after('00111110') },
-    { says: 'The value before the first step', options: { start: 'true' }, in: ['boolean', 'boolean'], out: 'boolean', rows: after('10001100') },
-    { says: 'The value before the first step', options: { start: 'false' }, in: ['boolean', 'boolean'], out: 'boolean', rows: after('00001100') },
+    { says: 'Every row, from both states', options: { wins: 'reset' }, in: ['boolean', 'boolean'], out: 'boolean', rows: after('0000110011') },
+    { says: 'Every row, from both states', options: { wins: 'set' }, in: ['boolean', 'boolean'], out: 'boolean', rows: after('0011111011') },
+    { says: 'The value before the first step', options: { start: 'true' }, in: ['boolean', 'boolean'], out: 'boolean', rows: after('1000110011') },
+    { says: 'The value before the first step', options: { start: 'false' }, in: ['boolean', 'boolean'], out: 'boolean', rows: after('0000110011') },
     { says: 'A vector: each place by itself, with one reset for all', options: {}, in: ['boolean[3]', 'boolean'], out: 'boolean[3]', rows: ['[0,1,0] 0 | [0,1,0]', '[1,0,0] 0 | [1,1,0]', '[0,0,1] 1 | [0,0,0]', '[0,0,0] 0 | [0,0,0]'] },
   ],
 };

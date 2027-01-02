@@ -6,12 +6,12 @@ export const add = operation({
   help: {
     text: 'Port 1 + port 2. The result keeps the type and the unit.',
     formula: 'a + b',
-    limits: `${NAN_GOES_ON} Integers wrap around: in int8, 100 + 100 gives -56. Use a wider type where a sum may be too large.`,
+    limits: `${NAN_GOES_ON} Infinity plus minus infinity is a NaN. Integers wrap around: in int8, 100 + 100 gives -56. Use a wider type where a sum may be too large.`,
   },
   cases: [
     {
       says: 'Values of float64, also too large ones and a NaN', options: {}, in: ['float64', 'float64'], out: 'float64',
-      rows: ['1.5 2 | 3.5', '-4 1 | -3', '0.1 0.2 | 0.30000000000000004', '1.7e308 1.7e308 | inf', '1 2 | 3', 'nan 1 | nan', '1 nan | nan'],
+      rows: ['1.5 2 | 3.5', '-4 1 | -3', '0.1 0.2 | 0.30000000000000004', '1.7e308 1.7e308 | inf', '1 2 | 3', 'nan 1 | nan', '1 nan | nan', 'inf 1 | inf', 'inf -inf | nan'],
     },
     {
       says: 'Each result is rounded to float32', options: {}, in: ['float32', 'float32'], out: 'float32',

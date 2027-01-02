@@ -82,6 +82,26 @@ export function delaysBefore(p: WithBlocks, portId: string): number {
   return count;
 }
 
+/**
+ * The circles in which ports only hand a value on, so that nothing makes it. A `delayed` port does not end one, as it hands on
+ * too. Each is a list of port IDs, sorted, the circles by their first.
+ */
+export function handedRound(p: WithBlocks): string[][] {
+  const out: string[][] = [];
+  const done = new Set<string>();
+  for (const b of blocksOf(p)) {
+    for (const x of b.ports) {
+      const way: string[] = [];
+      const here = new Set<string>();
+      let at: string | typeof PRODUCER | undefined = x.id;
+      while (typeof at === 'string' && !done.has(at) && !here.has(at)) { here.add(at); way.push(at); at = before(p, at); }
+      if (typeof at === 'string' && here.has(at)) out.push(way.slice(way.indexOf(at)).sort());
+      way.forEach((id) => done.add(id));
+    }
+  }
+  return out.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+}
+
 function work(p: WithBlocks, lineId: string): SignalName | undefined {
   const line = lineAt(p, lineId);
   // A call has no signal.

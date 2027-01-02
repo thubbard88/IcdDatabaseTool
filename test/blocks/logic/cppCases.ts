@@ -1,6 +1,6 @@
 import { caseType } from '../../../src/core/blocks/logic/cases';
 import { CPP_TYPES, cppType } from '../../../src/core/blocks/logic/cpp';
-import type { At } from '../../../src/core/blocks/logic/definition';
+import type { At, Control } from '../../../src/core/blocks/logic/definition';
 import { ELEMENTS, type ElementOptions } from '../../../src/core/blocks/logic/elements';
 import { logicFaults, prepare } from '../../../src/core/blocks/logic/rules';
 import type { BaseType, DataType, Enumeration, LogicElement, NumberType, Scalar } from '../../../src/core/blocks/logic/types';
@@ -140,21 +140,18 @@ function asText(type: BaseType, v: Scalar): string | undefined {
   if (isEnumeration(type)) return type.values.find((x) => x.number === String(v))?.id;
   return typeof v === 'number' && !Number.isFinite(v) ? undefined : Object.is(v, -0) ? '-0' : String(v);
 }
-/** The options of LogicElement that hold written values. They are fields of the stored record, and no kinds. */
-const WRITTEN = ['value', 'start', 'tolerance'] as const;
-
-/** The options of a case, and the same with every other type of number, and with the limits of the type as each written value. */
-function* variants(options: ElementOptions, fed: readonly DataType[]): Generator<[ElementOptions, DataType[]]> {
-  const own = (options as { type?: DataType }).type;
+/** The options of a case, and the same with every other type of number, and with the limits of the type as each written value. An option that is text, and no choice from a list, is a written value. */
+export function* variants(d: AnyDefinition, options: ElementOptions, fed: readonly DataType[]): Generator<[ElementOptions, DataType[]]> {
+  const own = (options as { type?: DataType }).type, controls = d.controls as Record<string, Control | undefined>;
   const numbers = [...(own ? [own] : []), ...fed].filter((t) => isNumberType(t.base));
   for (const base of numbers.length ? NUMBERS : [undefined]) {
     const as = (t: DataType): DataType => (base && isNumberType(t.base) ? { ...t, base } : t);
     const typed = { ...options, ...(own && { type: as(own) }) } as ElementOptions, feeds = fed.map(as);
     yield [typed, feeds];
     const type = (own ? as(own) : feeds[0])?.base;
-    for (const field of WRITTEN) {
+    for (const field of Object.keys(typed)) {
       const now = (typed as Record<string, unknown>)[field];
-      if (type === undefined || !isWrittenIn(now)) continue;
+      if (field === 'kind' || type === undefined || !isWrittenIn(now) || controls[field]?.choices) continue;
       for (const v of limits(type)) { const text = asText(type, v); if (text !== undefined) yield [{ ...typed, [field]: Array.isArray(now) ? [text] : text } as ElementOptions, feeds]; }
     }
   }
@@ -182,7 +179,7 @@ export function cases(): CppCase[] {
       const options = optionsOf(d, c), fed = c.in.map(caseType), shapes = shapesFor(d, options, fed);
       if (!shapes) throw new Error(`The case "${c.says}" of ${d.kind} is refused by the rules.`);
       for (let place = 0; place < (shapes.gives.length ?? 1); place++) keep(caseOf(d, { options, types: shapes.types, place, dt: c.dt ?? 1 }, shapes.gives.base, { says: c.says, rows: rowsAt(d, c, place) }));
-      for (const [o, f] of variants(options, fed)) add(o, f);
+      for (const [o, f] of variants(d, options, fed)) add(o, f);
     }
     if (d.ports === 'inputs') for (const inputs of [1, 2, 3, 8]) add({ kind: d.kind, inputs } as ElementOptions, Array.from({ length: inputs }, () => ({ base: 'boolean' })));
   }

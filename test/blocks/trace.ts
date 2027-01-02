@@ -21,14 +21,15 @@ export interface Trace<V = PortValue> { dt: number; in: TracePort[]; out: TraceP
 export type ReadValue<V> = (type: string, text: string) => V | undefined;
 
 const NUMBERS: Record<string, number> = { nan: NaN, inf: Infinity, '-inf': -Infinity };
-
+const DECIMAL = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/;
 const WHOLE = new Set(['int64', 'uint64']);
 
 const readValue: ReadValue<PortValue> = (type, text) => {
   if (type === 'boolean') return text === '1' ? true : text === '0' ? false : undefined;
   if (WHOLE.has(type)) return /^-?\d+$/.test(text) ? BigInt(text) : undefined;
-  const n = Object.hasOwn(NUMBERS, text) ? NUMBERS[text] : text === '' ? NaN : Number(text);
-  return Number.isNaN(n) && text !== 'nan' ? undefined : n;
+  if (Object.hasOwn(NUMBERS, text)) return NUMBERS[text];
+  // Number() also reads 0x10 and Infinity, and makes 1e400 infinite.
+  return DECIMAL.test(text) && Number.isFinite(Number(text)) ? Number(text) : undefined;
 };
 
 /** `read` is for those who hold a value in another way, such as an int64 as a bigint. */

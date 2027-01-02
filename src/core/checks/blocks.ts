@@ -1,4 +1,3 @@
-import { blockById } from '../blocks/find';
 import { faultsOf, type BlockRule } from '../blocks/faults';
 import type { Project } from '../model/types';
 import { addressOf } from '../targets';
@@ -7,13 +6,7 @@ import type { FindingTarget } from './types';
 
 /** The software model. What is wrong is worked out in blocks/faults.ts, which the generator asks too. */
 
-function open(p: Project, label: string, at: string | undefined): FindingTarget {
-  const address = at === undefined ? {} : addressOf(p, 'blocks', at);
-  // A block whose parent is gone has nothing to open around it.
-  const { block, ...rest } = address.target ?? {};
-  const target = block !== undefined && !blockById(p, block) ? rest : address.target;
-  return { label, action: 'Open', screen: 'blocks', ...(target ? { target } : {}) };
-}
+const open = (p: Project, label: string, at: string | undefined): FindingTarget => ({ label, action: 'Open', screen: 'blocks', ...(at === undefined ? {} : addressOf(p, 'blocks', at)) });
 
 const blockRule = (id: BlockRule): Rule => rule({
   id,
