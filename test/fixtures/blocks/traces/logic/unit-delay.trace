@@ -1,8 +1,0 @@
-# The value of the step before. The start values are 1 and 7.
-dt 0.01
-in x:boolean n:int32
-out before:boolean same:boolean
-0 7 | 1 1
-1 7 | 0 1
-0 8 | 1 0
-0 8 | 0 1

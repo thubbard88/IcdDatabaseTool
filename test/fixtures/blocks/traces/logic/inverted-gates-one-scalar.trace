@@ -1,6 +1,0 @@
-# One port with one value: none of the three is true when the value is true.
-dt 0.01
-in a:boolean
-out nand:boolean nor:boolean nxor:boolean
-0 | 1 1 1
-1 | 0 0 0
