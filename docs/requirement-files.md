@@ -2,7 +2,7 @@
 
 The workbench can read a list of requirements from files, to say which ones no block of software has. The files stay the source: the list is not stored in the project.
 
-There is no screen for the setting yet, and no table that shows the list. The host reads the files and tells the page, and `icd-workbench validate` [reads them too](cli.md#requirements-of-blocks).
+The setting is on **Requirements**, in the part **Of software blocks**, as **Requirement files**. The table beside it shows what is missing. In the editor the host reads the files, and `icd-workbench validate` [reads them too](cli.md#requirements-of-blocks).
 
 ## The setting
 
@@ -35,7 +35,7 @@ A project in PostgreSQL has no folder, so no files are read and nothing is asses
 
 | File | Read as |
 |---|---|
-| `.sdoc` | StrictDoc. `[REQUIREMENT]` blocks, and blocks with the names that the user gives, such as `[LOW_LEVEL]`. Fields `UID`, `TITLE`, `STATUS`, and `RELATIONS` to parents and children |
+| `.sdoc` | StrictDoc. `[REQUIREMENT]` blocks, and blocks with the names that the user gives, such as `[LOW_LEVEL]`. Fields `UID`, `TITLE`, `STATUS`, and `RELATIONS` to parents and children. A field that the `[GRAMMAR]` of the same file declares for that kind of block is passed over without a word. One that is not declared there is reported, as it can be a wrong letter. A grammar that is imported from another file is not read |
 | `.csv` | A table with the columns ID, title, level, parent, and status if wanted. Commas, semicolons or tabs. Several parents, or both levels, in one cell have `;` or `,` between them |
 
 The level of a requirement is high, low or both. A rule says it: starts of the ID, or files and folders. The longest entry that fits wins: with `req` as high and `req/low` as low, a file in `req/low` is low only. It is both when the longest entries of both lists are equally long, such as the same entry in both. A level in a CSV file that is not the level by the rule wins, and is reported.
