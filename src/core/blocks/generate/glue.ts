@@ -55,6 +55,8 @@ const reset = (p: Project, what: string, v: Variable): string =>
 interface Plan {
   /** The lines of Parts: name and C++ type. Empty: the block needs none. */
   parts: Map<string, string>;
+  /** The names of the blocks inside whose constructor takes parts of its own. A call port of a root can have the name of one that takes none. */
+  takesParts: Set<string>;
   signals: Map<string, Variable>;
   last: Map<string, Variable>;
   /** By the name of a block inside: its start and its ratio. */
@@ -73,7 +75,7 @@ interface Plan {
 class Refused extends Error {}
 
 function planOf(p: Project, parent: SoftwareBlock): Plan {
-  const plan: Plan = { parts: new Map(), signals: new Map(), last: new Map(), counters: new Map(), calls: [], outs: [], functions: [], headers: new Set(), sources: new Set() };
+  const plan: Plan = { parts: new Map(), takesParts: new Set(), signals: new Map(), last: new Map(), counters: new Map(), calls: [], outs: [], functions: [], headers: new Set(), sources: new Set() };
   const root = parent.parent === undefined;
   const namespace = namespaceOf(p, parent.id);
   const types = typeReport(p);
@@ -97,7 +99,10 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
         part(`${b.name}_${x.name}`, `::${namespaceOf(p, b.id)}::calls::Call_${x.name}&`);
         plan.headers.add(fileOf(p, b.id, '/calls.hpp'));
       }
-    } else if (b.kind === 'parent' && planned(p).of(b).parts.size) part(b.name, `::${namespaceOf(p, b.id)}::Block::Parts`);
+    } else if (b.kind === 'parent' && planned(p).of(b).parts.size) {
+      part(b.name, `::${namespaceOf(p, b.id)}::Block::Parts`);
+      plan.takesParts.add(b.name);
+    }
     (b.kind === 'code' && !isObject(b) ? plan.sources : plan.headers).add(header);
   }
 
@@ -179,6 +184,8 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
     for (const x of portsInOrder(parent).filter((x) => x.call && x.direction === 'in' && x.calls !== undefined)) {
       if (x.name === 'Block' || x.name.endsWith('_') || ['Inputs', 'Outputs', 'Parts', 'Signals', 'Last', 'Counters', 'Children'].includes(x.name)) throw new Refused(`A call from outside cannot have the name ${x.name}.`);
       const parameters = byPlace(x.call!.parameters);
+      // It would hide the member through which the call goes on.
+      if (parameters.some((a) => a.name === 'parts_')) throw new Refused(`A parameter of ${x.name}, a call from outside, cannot have the name parts_.`);
       const target = callee(x);
       plan.functions.push({
         result: x.call!.returns ? cppType(p, x.call!.returns, types) : 'void',
@@ -237,7 +244,6 @@ const struct = (name: string, lines: string[]): string[] => [`  struct ${name} {
 /** The lines that the block header of a parent has beside its ports. */
 function ownParts(p: Project, parent: SoftwareBlock, plan: Plan): OwnParts {
   const children = [...childrenOf(p, parent.id)].sort(ids).filter(isMember);
-  const needsParts = children.some((b) => plan.parts.has(b.name));
   const publicLines: string[] = [];
   if (plan.parts.size) publicLines.push(...struct('Parts', [...plan.parts].map(([name, type]) => `    ${type} ${name};`)), '  explicit Block(const Parts& parts);');
   for (const f of plan.functions) publicLines.push('  /** A call from outside. Only between two steps. */', `  ${f.result} ${f.name}(${f.parameters});`);
@@ -248,7 +254,7 @@ function ownParts(p: Project, parent: SoftwareBlock, plan: Plan): OwnParts {
   if (plan.counters.size) privateLines.push(...struct('Counters', byName(plan.counters).map(([name, c]) => `    std::uint32_t ${name} = ${c.start};`)));
   if (plan.parts.size) privateLines.push('  Parts parts_;');
   if (plan.signals.size) privateLines.push('  Signals signals_{};');
-  if (children.length) privateLines.push(`  Children children_${needsParts ? '' : '{}'};`);
+  if (children.length) privateLines.push(`  Children children_${plan.takesParts.size ? '' : '{}'};`);
   if (plan.last.size) privateLines.push('  Last last_{};');
   if (plan.counters.size) privateLines.push('  Counters counters_{};');
   const all = [...plan.signals.values(), ...plan.last.values()];
@@ -260,9 +266,9 @@ function codeOf(p: Project, parent: SoftwareBlock, plan: Plan, source: string): 
   const root = parent.parent === undefined;
   const children = [...childrenOf(p, parent.id)].sort(ids).filter(isMember);
 
-  const built = children.map((b) => (plan.parts.has(b.name) ? `::${namespaceOf(p, b.id)}::Block{parts.${b.name}}` : `::${namespaceOf(p, b.id)}::Block{}`));
+  const built = children.map((b) => (plan.takesParts.has(b.name) ? `::${namespaceOf(p, b.id)}::Block{parts.${b.name}}` : `::${namespaceOf(p, b.id)}::Block{}`));
   const constructor = plan.parts.size
-    ? [`Block::Block(const Parts& parts) : parts_(parts)${children.some((b) => plan.parts.has(b.name)) ? `, children_{${built.join(', ')}}` : ''} {}`]
+    ? [`Block::Block(const Parts& parts) : parts_(parts)${plan.takesParts.size ? `, children_{${built.join(', ')}}` : ''} {}`]
     : [];
 
   const init = [
@@ -285,8 +291,8 @@ function codeOf(p: Project, parent: SoftwareBlock, plan: Plan, source: string): 
   // After what leaves the parent, so that a delayed value that goes out is still that of the step before.
   step.push(...byName(plan.last).map(([name, v]) => `  last_.${name} = ${v.now};`));
 
-  /** What a function does not use, said, so that no compiler warns. */
-  const unused = (lines: string[], names: string[]) => names.filter((n) => !lines.some((l) => new RegExp(`(?<![.\\w])${n}\\b`).test(l))).map((n) => `  static_cast<void>(${n});`);
+  /** What a function does not use, said, so that no compiler warns. A use is `in.`, and not the `::in::` of a block with that name. */
+  const unused = (lines: string[], names: string[]) => names.filter((n) => !lines.some((l) => !l.startsWith('  //') && new RegExp(`(?<![.:\\w])${n}\\.`).test(l))).map((n) => `  static_cast<void>(${n});`);
 
   return renderTemplate(GLUE_TEMPLATE, {
     banner: banner(`The calling code of block ${blockPath(p, parent.id).join('/')}`, source),
