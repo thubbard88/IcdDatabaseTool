@@ -17,7 +17,7 @@ class Block final {
   };
   struct Outputs {
     bool alarm{};
-    bool active{};
+    bool active = true;
   };
   struct Parts {
     ::icd_blocks::exec::filter::Block& filter;

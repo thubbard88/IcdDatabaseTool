@@ -19,13 +19,17 @@ void Block::init() {
 }
 
 void Block::step(const Inputs& in, Outputs& out) {
+  // 1 filter
   parts_.filter.step({in.altitude}, {signals_.smooth}, {});
+  // 2 guidance: every 2 steps, first at step 2
   if (counters_.guidance == 0) {
     children_.guidance.step({signals_.smooth, parts_.filter_read_clock}, {signals_.limited});
     counters_.guidance = 2;
   }
   --counters_.guidance;
+  // 3 modes
   children_.modes.step({signals_.limited}, {signals_.high});
+  // 4 monitor: every 4 steps, first at step 3
   if (counters_.monitor == 0) {
     ::icd_blocks::exec::monitor::Block::step({in.altitude, signals_.high}, {signals_.alarm}, {});
     counters_.monitor = 4;

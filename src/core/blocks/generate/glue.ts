@@ -2,14 +2,13 @@ import type { BlockPort, DataType, Project, SoftwareBlock } from '../../model/ty
 import { renderTemplate } from '../../jinja';
 import { once } from '../../once';
 import { blockById, blockOfPort, blockPath, childrenOf, portById, portsInOrder } from '../find';
-import { delaysBefore } from '../names';
 import { ratioOf, resolvedOrder } from '../order';
 import { typeOfPort } from '../types';
 import { errorOf } from './errors';
 import { headerOf, headerPorts, type OwnParts } from './header';
 import { GLUE_TEMPLATE } from './templates/glue';
 import { banner, byPlace, cppType, initialOf, programOf, typeReport } from './types';
-import { producerOf, sourceOf, type Found, type Source } from './wiring';
+import { producerOf, sourceOf, valueAt, type Found, type Source } from './wiring';
 
 /**
  * The code that calls the blocks inside a parent (section 6 of docs/design/software-blocks.md): `exec.hpp` and `exec.cpp`.
@@ -52,6 +51,8 @@ const reset = (p: Project, what: string, v: Variable): string =>
 interface Plan {
   /** The lines of Parts: name and C++ type. Empty: the block needs none. */
   parts: Map<string, string>;
+  /** The names of the blocks inside whose constructor takes parts of its own. A call port of a root can have the name of one that takes none. */
+  takesParts: Set<string>;
   signals: Map<string, Variable>;
   last: Map<string, Variable>;
   /** By the name of a block inside: its start and its ratio. */
@@ -66,11 +67,18 @@ interface Plan {
   sources: Set<string>;
 }
 
+/** The number of a block on the diagram, as `fullOrder` gives it: 2.1 is the first in the second block of the root. */
+function numberOf(p: Project, block: SoftwareBlock): string {
+  const places: number[] = [];
+  for (let b: SoftwareBlock | undefined = block; b?.parent !== undefined; b = blockById(p, b.parent)) places.unshift(resolvedOrder(p, b.parent).order.indexOf(b.id) + 1);
+  return places.join('.');
+}
+
 /** Only a sentence: why the calling code of a parent cannot be written. */
 class Refused extends Error {}
 
 function planOf(p: Project, parent: SoftwareBlock): Plan {
-  const plan: Plan = { parts: new Map(), signals: new Map(), last: new Map(), counters: new Map(), calls: [], outs: [], functions: [], headers: new Set(), sources: new Set() };
+  const plan: Plan = { parts: new Map(), takesParts: new Set(), signals: new Map(), last: new Map(), counters: new Map(), calls: [], outs: [], functions: [], headers: new Set(), sources: new Set() };
   const root = parent.parent === undefined;
   const namespace = namespaceOf(p, parent.id);
   const types = typeReport(p);
@@ -94,7 +102,10 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
         part(`${b.name}_${x.name}`, `::${namespaceOf(p, b.id)}::calls::Call_${x.name}&`);
         plan.headers.add(fileOf(p, b.id, '/calls.hpp'));
       }
-    } else if (b.kind === 'parent' && planned(p).of(b).parts.size) part(b.name, `::${namespaceOf(p, b.id)}::Block::Parts`);
+    } else if (b.kind === 'parent' && planned(p).of(b).parts.size) {
+      part(b.name, `::${namespaceOf(p, b.id)}::Block::Parts`);
+      plan.takesParts.add(b.name);
+    }
     (b.kind === 'code' && !isObject(b) ? plan.sources : plan.headers).add(header);
   }
 
@@ -111,7 +122,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
     const type = producer && typeOfPort(p, producer);
     if (!producer || !type) throw new Refused(`Nothing is known about the signal of the port ${port.name}.`);
     const now = `signals_.${producer.name}`;
-    variable(plan.signals, 'Signals', producer.name, { of: `${producer.id}/${delaysBefore(p, port.id)}`, type, initial: producer.initial, now });
+    variable(plan.signals, 'Signals', producer.name, { of: valueAt(p, port.id), type, initial: producer.initial, now });
     return now;
   };
 
@@ -124,7 +135,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
     if (!producer || !type) throw new Refused(`Nothing is known about the signal of the port ${source.port.name}.`);
     const now = current(source, type);
     if (!count || source.from === 'constant') return now;
-    variable(plan.last, 'Last', producer.name, { of: now, type, initial: producer.initial, now });
+    variable(plan.last, 'Last', producer.name, { of: valueAt(p, source.port.id), type, initial: producer.initial, now });
     return `last_.${producer.name}`;
   };
   const current = (source: Source, type: DataType): string => {
@@ -176,6 +187,8 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
     for (const x of portsInOrder(parent).filter((x) => x.call && x.direction === 'in' && x.calls !== undefined)) {
       if (x.name === 'Block' || x.name.endsWith('_') || ['Inputs', 'Outputs', 'Parts', 'Signals', 'Last', 'Counters', 'Children'].includes(x.name)) throw new Refused(`A call from outside cannot have the name ${x.name}.`);
       const parameters = byPlace(x.call!.parameters);
+      // It would hide the member through which the call goes on.
+      if (parameters.some((a) => a.name === 'parts_')) throw new Refused(`A parameter of ${x.name}, a call from outside, cannot have the name parts_.`);
       const target = callee(x);
       plan.functions.push({
         result: x.call!.returns ? cppType(p, x.call!.returns, types) : 'void',
@@ -234,7 +247,6 @@ const struct = (name: string, lines: string[]): string[] => [`  struct ${name} {
 /** The lines that the block header of a parent has beside its ports. */
 function ownParts(p: Project, parent: SoftwareBlock, plan: Plan): OwnParts {
   const children = [...childrenOf(p, parent.id)].sort(ids).filter(isMember);
-  const needsParts = children.some((b) => plan.parts.has(b.name));
   const publicLines: string[] = [];
   if (plan.parts.size) publicLines.push(...struct('Parts', [...plan.parts].map(([name, type]) => `    ${type} ${name};`)), '  explicit Block(const Parts& parts);');
   for (const f of plan.functions) publicLines.push('  /** A call from outside. Only between two steps. */', `  ${f.result} ${f.name}(${f.parameters});`);
@@ -245,7 +257,7 @@ function ownParts(p: Project, parent: SoftwareBlock, plan: Plan): OwnParts {
   if (plan.counters.size) privateLines.push(...struct('Counters', byName(plan.counters).map(([name, c]) => `    std::uint32_t ${name} = ${c.start};`)));
   if (plan.parts.size) privateLines.push('  Parts parts_;');
   if (plan.signals.size) privateLines.push('  Signals signals_{};');
-  if (children.length) privateLines.push(`  Children children_${needsParts ? '' : '{}'};`);
+  if (children.length) privateLines.push(`  Children children_${plan.takesParts.size ? '' : '{}'};`);
   if (plan.last.size) privateLines.push('  Last last_{};');
   if (plan.counters.size) privateLines.push('  Counters counters_{};');
   const all = [...plan.signals.values(), ...plan.last.values()];
@@ -257,9 +269,9 @@ function codeOf(p: Project, parent: SoftwareBlock, plan: Plan, source: string): 
   const root = parent.parent === undefined;
   const children = [...childrenOf(p, parent.id)].sort(ids).filter(isMember);
 
-  const built = children.map((b) => (plan.parts.has(b.name) ? `::${namespaceOf(p, b.id)}::Block{parts.${b.name}}` : `::${namespaceOf(p, b.id)}::Block{}`));
+  const built = children.map((b) => (plan.takesParts.has(b.name) ? `::${namespaceOf(p, b.id)}::Block{parts.${b.name}}` : `::${namespaceOf(p, b.id)}::Block{}`));
   const constructor = plan.parts.size
-    ? [`Block::Block(const Parts& parts) : parts_(parts)${children.some((b) => plan.parts.has(b.name)) ? `, children_{${built.join(', ')}}` : ''} {}`]
+    ? [`Block::Block(const Parts& parts) : parts_(parts)${plan.takesParts.size ? `, children_{${built.join(', ')}}` : ''} {}`]
     : [];
 
   const init = [
@@ -275,6 +287,7 @@ function codeOf(p: Project, parent: SoftwareBlock, plan: Plan, source: string): 
     // A code block takes its port tag too.
     const line = `${to}({${ins.join(', ')}}, {${outs.join(', ')}}${block.kind === 'code' ? ', {}' : ''});`;
     const counter = plan.counters.get(block.name);
+    step.push(`  // ${numberOf(p, block)} ${block.name}${counter ? `: every ${counter.ratio} steps, first at step ${counter.start + 1}` : ''}`);
     if (!counter) step.push(`  ${line}`);
     else step.push(`  if (counters_.${block.name} == 0) {`, `    ${line}`, `    counters_.${block.name} = ${counter.ratio};`, '  }', `  --counters_.${block.name};`);
   }
@@ -282,8 +295,8 @@ function codeOf(p: Project, parent: SoftwareBlock, plan: Plan, source: string): 
   // After what leaves the parent, so that a delayed value that goes out is still that of the step before.
   step.push(...byName(plan.last).map(([name, v]) => `  last_.${name} = ${v.now};`));
 
-  /** What a function does not use, said, so that no compiler warns. */
-  const unused = (lines: string[], names: string[]) => names.filter((n) => !lines.some((l) => new RegExp(`(?<![.\\w])${n}\\b`).test(l))).map((n) => `  static_cast<void>(${n});`);
+  /** What a function does not use, said, so that no compiler warns. A use is `in.`, and not the `::in::` of a block with that name. */
+  const unused = (lines: string[], names: string[]) => names.filter((n) => !lines.some((l) => !l.startsWith('  //') && new RegExp(`(?<![.:\\w])${n}\\.`).test(l))).map((n) => `  static_cast<void>(${n});`);
 
   return renderTemplate(GLUE_TEMPLATE, {
     banner: banner(`The calling code of block ${blockPath(p, parent.id).join('/')}`, source),

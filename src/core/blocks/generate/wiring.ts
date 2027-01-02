@@ -81,3 +81,22 @@ export function producerOf(p: Project, portId: string): BlockPort | undefined {
   }
   return undefined;
 }
+
+/**
+ * Which value of its signal a port gives, as a text: the port that makes it, and the parent of each delay on the way. Two ports
+ * with one text always have the same value. The number of delays is not enough: two parents that each keep the value of their
+ * last step do not step at the same moment.
+ */
+export function valueAt(p: Project, portId: string): string {
+  const producer = producerOf(p, portId);
+  const delays: string[] = [];
+  const seen = new Set<string>();
+  for (let at: string | undefined = portId; at !== undefined && at !== producer?.id && !seen.has(at);) {
+    seen.add(at);
+    const port = portById(p, at);
+    const block = blockById(p, blockOfPort(at) ?? '');
+    if (port?.direction === 'in' && port.delayed) delays.push(block?.parent ?? '');
+    at = port?.direction === 'out' && block?.kind === 'code' ? port.passesOn : port?.from;
+  }
+  return [producer?.id ?? portId, ...delays].join(' ');
+}
