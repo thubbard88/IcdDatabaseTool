@@ -189,3 +189,27 @@ describe('the work', () => {
     expect(ended.code).not.toBe(0);
   });
 });
+
+/** Bazel builds the same case folders. What both have to know is held together here. */
+describe('the Bazel module in test/cpp', () => {
+  const read = (file: string) => readFileSync(join(REPOSITORY, file), 'utf8').replaceAll('\r\n', '\n');
+  const listed = (text: string) => [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+
+  it('has the flags of the script', () => {
+    expect(listed(/^FLAGS = \[(.*)\]$/m.exec(read('flags.bzl'))![1])).toEqual(FLAGS);
+  });
+
+  it('takes the sources that the script takes', () => {
+    const rule = read('cpp.bzl');
+    const globs = [...rule.matchAll(/native\.glob\(\[([^\]]*)\]/g)].map((m) => listed(m[1]));
+    expect(globs).toEqual([[`**/*${SOURCE}`], HEADERS.map((end) => `**/*${end}`)]);
+  });
+
+  it('builds every case that has to run, and no file is listed by hand', () => {
+    const cases = readCases(REPOSITORY);
+    const built = cases.filter((c) => existsSync(join(c.dir, 'BUILD.bazel')));
+    // The cases that must not compile are of the script alone.
+    expect(built.map((c) => c.name)).toEqual(cases.filter((c) => c.kind === 'cases').map((c) => c.name));
+    for (const c of built) expect(read(`${c.name}/BUILD.bazel`), c.name).toBe('load("//:cpp.bzl", "cpp_case")\n\ncpp_case()\n');
+  });
+});
