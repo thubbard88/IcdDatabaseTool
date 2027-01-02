@@ -2,10 +2,12 @@ import type { Project } from './model/types';
 import { loadAssumption } from './busLoad';
 import { analog, analogChain } from './checks/analog';
 import { analyse, type Analysis } from './checks/analysis';
+import { chartRules } from './checks/charts';
 import { discreteLevels } from './checks/discretes';
 import { address, encoding, overlap, payload, priority, unassignedLayout } from './checks/encoding';
 import { history } from './checks/history';
 import { instances, invalidInput, range, reference, retiredSignal, uniqueSignal } from './checks/references';
+import { logicRules } from './checks/logic';
 import { loneDevice, onePublisher, pathLost, pinReused, portsUnpinned, routing, subscriptionUnavailable, transmitters, wiredPorts } from './checks/routing';
 import type { Rule } from './checks/rule';
 import { codeName, header, namesUnassigned, unmapped } from './checks/software';
@@ -30,6 +32,8 @@ export const RULES: readonly Rule[] = [
   analog, analogChain, discreteLevels, inTime,
   load, loneDevice, pinReused, portsUnpinned,
   unmapped, namesUnassigned, instances, header, pathLost, sources, history,
+  ...chartRules,
+  ...logicRules,
 ];
 
 /** Every kind of finding that a rule gives, Finding.rule: the names that `--fail-on rule:<name>` of the command line tool takes. */

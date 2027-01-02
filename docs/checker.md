@@ -163,6 +163,15 @@ A project that was checked, and where nothing changed since, is not worked throu
 
 Build it, put it beside the old one, change the release policy, and then the SHA-256 in the timer. As the change ends all approvals, do it right after a release. If the projects of one database ask for two versions, run a timer for each. Each says of the projects of the other that they ask for another checker, and ends with 30.
 
+## Rules of charts and logic blocks
+
+These look into the software blocks of a project. The report has the same findings as Checks, and each opens the state, transition, element or port on **Blocks**.
+
+| Rule | Error | Warning |
+|---|---|---|
+| `chart` | A chart without a clear meaning: a condition or an action that is wrong, two transitions with one order, a missing default transition, a number that was written for another unit, two states at one level with one name, a time in a block without a rate | A state that no way leads to. A transition into a state that is taken again at every step. An out port that no state sets |
+| `logic` | A logic block that cannot be worked out: a line that is missing or begins nowhere, types, units or lengths that do not match, a loop without a unit delay, a number that reaches an out port, an element that is not on the list, a time in a block without a rate | None |
+
 ## What you still have to trust
 
 The check shows that an account which can only check looked at exactly this design, by exactly this policy, and that nothing changed until the release. It does not show that the formulas are right: the checker has the same code as the workbench, so a fault is in both. Nor does it show that an estimate is a good one, or that the reason for an accepted warning is true.

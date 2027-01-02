@@ -4,7 +4,7 @@ Issue #427, for the plan in #426. A design. Only the meaning of charts (#445) an
 
 **In one paragraph.** A project gets one more part: blocks of software. A block is a piece of hand-written C++, a state machine, a logic diagram, or a parent that holds other blocks. The blocks are in the design, so they are in commits, checksums and baselines. From them the workbench writes C++: one header for each block, the code that calls the blocks in order, and all code of charts and logic blocks. Hand code that does not match the diagram does not compile. Two people can change one diagram: what fits is put together, and what does not is asked, on the diagram. A project without blocks is not changed by a single byte.
 
-The numbered rules of meaning are in two pages of their own: [software-blocks-charts.md](software-blocks-charts.md) (#445) and [software-blocks-logic.md](software-blocks-logic.md) (#448). They come with those issues. This page has the records, the shared rules and the files.
+The numbered rules of meaning are in two pages of their own: [software-blocks-charts.md](software-blocks-charts.md) (#445) and [software-blocks-logic.md](software-blocks-logic.md) (#448). This page has the records, the shared rules and the files.
 
 ## 1. The problem
 
@@ -240,7 +240,7 @@ Root blocks are not joined by lines. They are separate programs, and what passes
 | Order in lists | **Means nothing, in any list.** All are kept sorted by ID: by every edit, after every merge, and when written. What has an order has a number for it (`place`, `order`), and equal numbers go by ID, compared by character code |
 | Text with names | Conditions and actions hold port names **as typed**, because text that does not parse is kept too. `renamePort` rewrites the name in the same edit, in all conditions and actions of that block. After a merge that left an old name, Checks finds it |
 | Initial values and constants | Text: `true`, `false`, a decimal number, or for an enumeration the **ID** of a value. No `nan` or `inf`. Absent is zero or `false`, and the inspector says "not set, so 0". Of an enumeration, absent is the value with the number 0. Where there is none, it is an error until one is chosen |
-| Whole numbers | Exact in all 64 bits, in charts **and** in logic. The evaluators hold `int64` and `uint64` as `bigint`, as `logic/basics.ts` does. Charts refuse numbers beyond 2^53 today (rule R28): #445 changes that when it is joined |
+| Whole numbers | Exact in all 64 bits, in charts **and** in logic. The evaluators hold `int64` and `uint64` as `bigint`, as `logic/basics.ts` does. Charts hold them in the same way (rule R28) |
 | Arrays | A fixed length, 1 to 65,535. `float[1]` is not `float`. A list of changing length is a struct with an array and a count. `initial` is for each element |
 | A struct as `initial` | Not possible on a port. Its members have initial values of their own, or the type has one |
 | A requirement that is high and low level | In `requirementLevels` the longest entry that fits an ID or a file wins. When the longest of both lists are equally long, such as the same entry in both, the requirement is both: owned by one block, and allocated to any. #443 and #444 hold the level as a list |
@@ -564,7 +564,7 @@ The help text of `compare`, `add`, `subtract`, `negate`, `abs` and `multiply` sa
 
 ### One definition for each element
 
-Evaluator and rules (#448), generator (#449), palette and inspector (#450), checks and docs read **one list**: `ELEMENTS` in `src/core/blocks/logic/elements/index.ts`. Each entry is a file `elements/<kind>.ts`. The type is in `logic/definition.ts` and is built (#448), but for the last part:
+Evaluator and rules (#448), generator (#449), palette and inspector (#450), checks and docs read **one list**: `ELEMENTS` in `src/core/blocks/logic/elements/index.ts`. Each entry is a file `elements/<kind>.ts`. The type is in `logic/definition.ts`:
 
 ```ts
 /** O: the kind, and the options that it uses. An option has the name and the form of the field of LogicElement. */
@@ -573,16 +573,15 @@ interface Definition<O extends { kind: string }> {
   group: 'Gates' | 'Comparison' | 'Values' | 'Memory and time' | 'Arithmetic';
   name: string;                                  // on screen: "On delay"
   face(options: O): string;                      // "> 50", "on 2 s"
-  ports: number | 'inputs';                      // how many in ports. 'inputs': the option with this name says it
+  ports: number | 'inputs' | ((options: O) => number);  // how many in ports. 'inputs': the option with this name says it
   noPort?(at: number): string | undefined;       // help about a line to a port that is not there
   options: { [K in Exclude<keyof O, 'kind'>]-?: (options: O) => string | undefined };  // each option with its check
-  gives(fed: readonly Fed[], options: O, it: string): Shape | string;  // the type rule: what comes out, or a sentence
+  gives(fed: readonly Fed[], options: O, it: string): DataType | string;  // the type rule: what comes out, or a sentence
   gathers?: true;                                // one port: all values of the vector give one value
   time?(options: O): number;                     // in seconds. Then the block needs a rate
   evaluate(v: readonly Scalar[], at: At<O>, held: Scalar | undefined): Scalar;  // for single values
   memory?: Memory<O>;                            // start, next, and `delayed` for one that may be in a loop
   cpp: CppExpression<O> | CppMemory<O>;          // one expression, or fields and the lines of a step
-  // Still to come, with the second part of #448:
   need: string;                                  // the need name with which it can be stored; see below. Text, as the core cannot import `Need` from src/storage
   portNames?: readonly string[];                 // "set", "reset". Absent: 1, 2, 3
   controls: { [K in Exclude<keyof O, 'kind'>]-?: { label: string; choices?: readonly string[] } };  // for the inspector (#450)
@@ -607,9 +606,9 @@ interface ElementCase<O> { says: string; options: Omit<O, 'kind'>; dt?: number; 
 4. Give it `need: 'logic-element-<kind>'` once a version with blocks is published.
 5. Run the element tests, `npm run cpp-check`, and the script that writes the docs.
 
-So it is **one new file and one entry in the list**. Today it takes two new files and three changed ones, and the trace, the diagram and the table by hand go away with the second part of #448. One that needs a field that `LogicElement` does not have also changes the stored shape (`change-stored-data`).
+So it is **one new file and one entry in the list**. One that needs a field that `LogicElement` does not have also changes the stored shape (`change-stored-data`).
 
-**What #448 changes when it is joined**, so that the options are the stored fields and nothing is turned over by hand: `by` of `multiply` is `value`; `time` has its unit; `compare` takes a constant as `value`, with its `type`; `type` is a `DataType`; numbers are text, read by `written`. Types of `enum` come in.
+**The options are the stored fields**, so nothing is turned over by hand: numbers are text, read by `written`, a time has its unit, and `type` is a `DataType` with the enumeration itself in place of its ID. `logicOf` does no more than that, and makes the lines from `from`.
 
 #### A new element and stored data
 
@@ -872,15 +871,15 @@ Core code is in `src/core/blocks/`, with `chart/` and `logic/` below it. These f
 |---|---|---|
 | `find.ts` | `blocksOf(p)`, `blockById(p, id)`, `childrenOf(p, id)`, `blockOfPort(portId)`, `portById(p, id)`, `portsInOrder(block)`, `rootOf(p, id)`, `blockPath(p, id): string[]`, `linesOf(p, parentId): { id, from, to, call }[]` | #428 |
 | `edit.ts` | each `(p, …) => { project: Project; id?: string; gone?: Gone[] } \| { refused: string }`: `addBlock renameBlock setBlockKind moveBlock removeBlock whatGoesWith addPort setPort renamePort movePort removePort joinPorts removeLine setRate setOrder setSource setBlock addBlockType setBlockType removeBlockType setPlaces`. Parameters below | #429 |
-| `types.ts` | `kindOf(p, lineId): 'scalar' \| 'array' \| 'struct' \| 'call' \| 'opaque' \| 'unknown'` (of the port that the line comes from. With a `length` it is `array`, whatever the base; `unknown` without a type), `typeText(p, type)`, `disagreement(p, lineId): string \| undefined`, `holdsItself(p, typeId)`, `typeById(p, id)`, `valueOf(p, type, name)` of an enumeration, `valueTypeOf(p, type)`. Kind `scalar` also for an enumeration | #430 |
+| `types.ts` | `kindOf(p, lineId): 'scalar' \| 'array' \| 'struct' \| 'call' \| 'opaque' \| 'unknown'` (of the port that the line comes from. With a `length` it is `array`, whatever the base; `unknown` without a type), `typeText(p, type)`, `disagreement(p, lineId): string \| undefined`, `holdsItself(p, typeId)`, `typeById(p, id)`, `valueOf(p, type, name)` of an enumeration, `valueTypeOf(p, type)`, `enumerationOf(p, type)`. Kind `scalar` also for an enumeration | #430 |
 | `names.ts` | `nameOf(p, lineId): { name: string; upstream: boolean; producer: string } \| undefined` | #430 |
-| `order.ts` | `resolvedOrder(p, parentId): { order: string[]; against: string[] }` (`order`: block IDs. `against`: IDs of lines against the data, without those of a loop), `loops(p, parentId): string[][]` (the IDs of the blocks, sorted: one list for each group that lead round in a circle, not one for each circle, as there can be very many), `rateOf(p, blockId): number \| undefined`, `ratioOf(p, blockId): number \| undefined` (steps of the parent for one of the block; undefined when it is no whole number or a rate is missing), `rateCrossings(p, parentId): string[]` (IDs of lines without the mark), `fullOrder(p, rootId): { block: string; number: string }[]` (without the root) | #431 |
+| `order.ts` | `resolvedOrder(p, parentId): { order: string[]; against: string[] }` (`order`: block IDs. `against`: IDs of lines against the data, without those of a loop), `loops(p, parentId): string[][]` (the IDs of the blocks, sorted: one list for each group that lead round in a circle, not one for each circle, as there can be very many), `rateOf(p, blockId): number \| undefined`, `stepTimeOf(p, blockId): number \| undefined` (1 / rate, the `dt` of charts and logic), `ratioOf(p, blockId): number \| undefined` (steps of the parent for one of the block; undefined when it is no whole number or a rate is missing), `rateCrossings(p, parentId): string[]` (IDs of lines without the mark), `fullOrder(p, rootId): { block: string; number: string }[]` (without the root) | #431 |
 | `faults.ts` | `blockFaults(p, blockId): string[]`: errors that keep a block from being generated. Rules and generator both use it | #432 |
 | `merged.ts` | `blocksWrongTogether`, `executionChanges` | proposed issue A |
 | `steps.ts` | `stepsOf`, `stepsPast`, `MAX_STEPS` | #445 |
 | `arrange/` | `arrange(diagram)`, without knowledge of blocks | #442 |
-| `chart/parse.ts`, `step.ts`, `faults.ts` | `chartOf(p, blockId): Chart`, `parseCondition(text, ports)`, `startChart(chart): ChartMemory`, `stepChart(chart, memory, inputs, dt): { memory; outputs }`, `chartFaults(chart, dt): ChartFault[]` | #445 |
-| `logic/` | `logicOf(p, blockId): Logic`, `startLogic(logic, dt): LogicMemory`, `stepLogic(logic, memory, inputs, dt): { memory; outputs }`, `logicFaults(logic, dt): LogicFault[]`, `ELEMENTS` with one file for each element in `logic/elements/` | #448 |
+| `chart/record.ts`, `parse.ts`, `step.ts`, `faults.ts` | `chartOf(p, blockId): Chart`, `parseCondition(text, ports)`, `startChart(chart): ChartMemory`, `stepChart(chart, memory, inputs, dt): { memory; outputs }`, `chartFaults(chart, dt): ChartFault[]` | #445 |
+| `logic/` | `logicOf(p, blockId): Logic` in `record.ts`, `startLogic(logic, dt): LogicMemory`, `stepLogic(logic, memory, inputs, dt): { memory; outputs }`, `logicFaults(logic, dt): LogicFault[]`, `ELEMENTS` with one file for each element in `logic/elements/` | #448 |
 | `requirements.ts` | `requirementRows(p, list?)`, `setRequirements(p, …)`, `againstList(p, list)` | #443 |
 | `generate/header.ts`, `types.ts` | `headerOf(p, blockId, source)`, `typesHeader(p, rootIds, source)` | #433 |
 | `generate/glue.ts` | `glueOf(p, parentId, source)` | #434 |
@@ -923,10 +922,12 @@ One file for each subject, so that nobody meets in one file. Each exports a list
 |---|---|---|
 | `checks/blocks.ts` | `block-port-line` (in port without a line), `block-port-unread` (warning), `block-line-type`, `block-line-place` (a line between blocks that are no neighbours, or from nothing), `block-parent` (no parent, or inside itself), `block-loop`, `block-rate` (also the start step), `block-order` (against the data; equal set orders), `block-source` (warning: no path, or class without a name), `block-empty` (warning), `block-kind` (contents of another kind), `block-name`, `block-type` (the rules of [enumerations](#enumerations) and [existing types](#types-that-exist-in-hand-written-code), a first value that does not fit its type) | #432 |
 | `checks/blockRequirements.ts` | `block-requirement-owner`, `block-requirement-none` (warning) | #443 |
-| `checks/charts.ts` | `chart` | #445 |
-| `checks/logic.ts` | `logic` | #448 |
+| `checks/charts.ts` | `chart`: the faults of `chartFaults`. A warning: a state that no way leads to, an inner transition that stays true, an out port that is never set | #445 |
+| `checks/logic.ts` | `logic`: the faults of `logicFaults` | #448 |
 | `checks/blockCalls.ts` | `block-call` (not for a root port without a line); a circle of calls is a warning | #451 |
 | `checks/blockSignals.ts` | `block-signal`; a received signal that no block reads is a warning | #452 |
+
+**One cause gives one finding.** `chartFaults` and `logicFaults` give all that keeps a block from running. The rules `chart` and `logic` leave out what a rule of #432 says for every kind of block: a block with nothing in it (`block-empty`), names of ports (`block-name`, but for the words of the conditions), a port without a type, or with one that is gone or wrong, and a first value (`block-type`) and no rate because the one that is set is wrong or the block is in no program (`block-rate`, `block-parent`).
 
 `applies` is false without blocks, so such a project shows nothing new. A name that differs only by case is an error, since Windows and macOS would write one file.
 
@@ -991,7 +992,7 @@ Every issue may add tests, one line to `CHANGELOG.md` under "Not released yet" a
 - `test/oneWordOnly.test.ts`: each adds its own words, in alphabetical order.
 - `generate/glue.ts`: #434, then #452, then #451. Not at the same moment.
 
-The early parts use shapes of their own. When they are joined to #428 they read the records of this page: `float32` is stored as `float`, `float64` as `double`, `boolean` as `bool`, and the lines of a logic diagram are `from` of an element or out port. New in them then: enumerations, 64-bit numbers in charts, the units of typed numbers, and for logic what stands under [One definition for each element](#one-definition-for-each-element). `logic/steps.ts` goes away for `steps.ts`. In logic, `startMemory`, `step` and `logicProblems` become `startLogic`, `stepLogic` and `logicFaults`.
+**From the records to the evaluators**: `chartOf` and `logicOf`. `float` is `float32` there, `double` is `float64`, and `bool` is `boolean` (`valueTypeOf`). An enumeration comes whole, with its values (`enumerationOf`). An action names its port by name and not by ID, and the lines of a logic diagram are a list, made from `from`. Call ports are left out. A type that they do not know keeps its name, so that the fault can say it.
 
 The pilot (#454) needs: a Bazel 8 or 9 workspace with `rules_cc`, `--out` inside it, `target` on each code block, and `-std=c++17` in `.bazelrc`.
 
