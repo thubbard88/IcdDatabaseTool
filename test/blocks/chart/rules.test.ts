@@ -46,6 +46,8 @@ describe('which transition is taken', () => {
     expect(leaves(chartOf('a:boolean', 'A', inner, 'A->D 10: a', 'A->E 2: a'), on({ a: '01' }))).toBe('B E');
     // A lower number never puts an inner transition before one that leaves the state.
     expect(leaves(chartOf('a:boolean b:boolean', 'A', inner, 'A->C 1: a', 'A->D 2: b'), on({ a: '0111', b: '0001' }))).toBe('B C C D');
+    // Also when it ends more than one level inside.
+    expect(leaves(chartOf('a:boolean b:boolean', 'A', { ...inner, 'A/C': { start: 'F' }, 'C/F': {} }, 'A->F 1: a', 'A->D 2: b'), on({ a: '0111', b: '0001' }))).toBe('B F F D');
     // Among the inner ones the lowest number is first, and they come before the transitions of the state inside.
     expect(leaves(chartOf('a:boolean', 'A', { ...inner, 'A/F': {} }, 'A->C 3: a', 'A->F 2: a', 'B->D 1: a'), on({ a: '01' }))).toBe('B F');
     // A transition to the state itself leaves it, so it comes before an inner one.
@@ -168,6 +170,8 @@ describe('time', () => {
     // True already at step 1, which enters the state: 0 has passed there.
     expect(at('duration(a, sec) >= 3', '1111111')).toBe(4);
     expect(at('duration(a, sec) >= 3', '01101111')).toBe(8);
+    // While a is false the duration is 0, which is less than any time.
+    expect(['< 3', '<= 3'].map((c) => at(`duration(a, sec) ${c}`, '000'))).toEqual([2, 2]);
     // B is not active at first, so its count does not run although a is true all the time.
     const other = chartOf('a:boolean b:boolean', 'A', { A: {}, B: {}, C: {} }, 'A->B 1: b', 'B->A 2: b', 'B->C 1: duration(a, sec) >= 2');
     expect(leaves(other, on({ a: '1111111', b: '0001000' }))).toBe('A A A B B C C');
@@ -233,6 +237,8 @@ describe('values', () => {
     expect(when('float32', '0.1 == x', 0.1)).toBe(true);
     expect(when('float64', 'x > 0.1', Math.fround(0.1))).toBe(true);
     expect(run(chartOf('>y:float32', 'A', { A: { entry: 'y=0.1' } }), none(1))[0].outputs.y).toBe(Math.fround(0.1));
+    // The value of an in port too.
+    expect(run(chartOf('x:float32 >y:float32', 'A', { A: { entry: 'y=x' } }), [{ x: 0.1 }])[0].outputs.y).toBe(Math.fround(0.1));
   });
 
   it('R24: the six comparisons', () => {

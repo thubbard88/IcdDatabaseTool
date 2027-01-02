@@ -54,7 +54,7 @@ This is the early part of #445. Charts are not stored, not in Checks, not drawn 
 ### Time
 
 - **R17** Time passes between steps. `after(n, unit)` is true when the source state has been active for n or longer. At the step that enters the state 0 has passed, and k steps later k × dt.
-- **R18** `duration(c, unit)` is how long `c` has been true without a break while the source state was active. It belongs to the source state of its transition. At the first step at which `c` is true 0 has passed, and k steps later k × dt. The step that enters the state can be that first step. When `c` is false the count starts again. When the state is left the count is forgotten. A change of substates does not touch it.
+- **R18** `duration(c, unit)` is how long `c` has been true without a break while the source state was active. It belongs to the source state of its transition. At the first step at which `c` is true 0 has passed, and k steps later k × dt. The step that enters the state can be that first step. When `c` is false the count starts again: the duration is 0, so `duration(c, sec) < 2` is true. When the state is left the count is forgotten. A change of substates does not touch it.
 - **R19** At the start of each step, every `duration` of every active state is counted, before any transition is looked at. For a state that is entered, this happens when it is entered. It is counted also when `&&` or `||` does not need it, and when a transition before it is taken.
 - **R20** Each `duration` in a condition has a count of its own.
 - **R21** Times are counted in whole steps. A time T is reached k steps after the first one (R17, R18), where k is the smallest number with k × dt ≥ T. So it is rounded up, and it is always at least one step. Section 3 has the exact steps. A count stops above 100,000,000 steps and never runs over.
@@ -62,7 +62,7 @@ This is the early part of #445. Charts are not stored, not in Checks, not drawn 
 
 ### Values
 
-- **R23** A number in the text takes the type of the port that it is compared with, or that it is given to. For a float32 port, `0.1` is the nearest float32 and not the nearest float64.
+- **R23** A number in the text takes the type of the port that it is compared with, or that it is given to. For a float32 port, `0.1` is the nearest float32 and not the nearest float64. The value of a float32 in port is rounded in the same way.
 - **R24** A comparison needs two numbers of the same type and the same unit. Nothing is converted.
 - **R25** With NaN, every comparison is false and only `!=` is true, as in C++. Decided by the owner on 2027-01-01, see section 5.
 - **R26** `!` goes before comparisons, comparisons before `&&`, and `&&` before `||`, as in C++. Conditions change nothing, and durations are counted before (R19). So nobody can see whether the second side of `&&` or `||` was worked out.
@@ -148,25 +148,26 @@ What the documentation says:
 - The order for one active state is R5: 1. "The set of outer flow charts execute. If this action causes a state transition, execution stops." 2. "During actions and valid on-event actions are performed." 3. "The set of inner flow charts execute. If this action does not cause a state transition, the active children execute, starting at step 1." [12] So a step takes one transition at most, and after an inner one the states inside are not looked at (R6).
 - Inner are all transitions "that originate on a state and reside entirely within that state". Outer ones "reside at least partially outside that state". [13]
 - "Because it is an inner transition, the chart does not execute the exit and entry actions for state A." "For a state with a valid inner transition, an active substate can be exited and reentered immediately." [14] The example there runs the during actions of A, then the exit and the entry actions of the substate that was active already, and then the chart sleeps. This is R14.
-- When a transition is taken, "the states that are the immediate substates of the parent of the transition path exit". [13] We read the parent of an inner transition as its source. So a substate between the source and a deeper target is left and entered again too (R14).
+- When a transition is taken, "the states that are the immediate substates of the parent of the transition path exit". [13] The parent is "the lowest level state or chart that contains the source and destination of the transition". [15] An inner transition does not leave its source, so we read its parent as the source itself. So a substate between the source and a deeper target is left and entered again too (R14).
+- The same again on the page about inner transitions: "an active substate can exit and reenter when the transition condition for that substate is valid." [16] Its example wakes up by an event. Our chart wakes up at every step, so with a condition that stays true it happens at every step.
+- The times of the source go on (R14, R18): a count starts again "every time that the associated state reactivates" [1], and the source of an inner transition stays active.
 
 Where the documentation is silent, and what we chose:
 
-- **One numbering or two.** It says that the transitions of one source are numbered in the order in which they are drawn [9]. It does not say whether inner and outer ones share the numbers. Here each sort has its own (R7). The steps are the same either way, because the outer ones always come first.
-- **A transition to an own substate that is drawn from the outer edge.** By [13] it is an outer one when a part of it lies outside the state. No page says what it then leaves. Here the drawing says nothing: each transition from a state to a state inside it is an inner one.
-- **A target deeper inside, in a substate that is active.** No example shows it. We follow the sentence on the immediate substates above. The page on leaving a state only says that a state is left that "is not a superstate of the destination state" [8], which can be read the other way.
-- **Times.** No page says what `after` and `duration` on an inner transition count after it was taken. As its source stays active, here they go on (R14, R18).
+- **One numbering or two.** It says that the transitions of one source are numbered in the order in which they are drawn [9]. It does not say whether inner and outer ones share the numbers. One picture speaks for two numberings: a state with one outer and one inner transition shows no numbers, and a state with two outer ones shows 1 and 2 [14]. Here each sort has its own (R7). The steps are the same either way, because the outer ones always come first.
+- **A transition to an own substate that is drawn from the outer edge.** By [13] it is an outer one when a part of it lies outside the state. What it then leaves is not clear: an outer transition "exits the source state" [4], but the flow chart for leaving a state does not leave a source that holds the target [8]. Here the drawing says nothing: each transition from a state to a state inside it is an inner one.
+- **A target deeper inside, in a substate that is active.** No example shows it. We follow the sentence on the immediate substates above. The flow chart for leaving a state [8] does not help: it goes from the source outwards and does not show the substates at all.
 
 Where our meaning differs, or where the documentation leaves it open:
 
 | | Here | Stateflow |
 |---|---|---|
-| 1. First step at which the condition of a duration is true | 0 has passed (R18). `duration(c, sec) >= 2` at 0.5 s is true at the fifth true step | We read it the same way: "time that has elapsed since" the condition became true is 0 at that step. No page gives an example that counts the steps |
+| 1. First step at which the condition of a duration is true | 0 has passed (R18). `duration(c, sec) >= 2` at 0.5 s is true at the fifth true step | We read it the same way: "time that has elapsed since" the condition became true is 0 at that step. An entry action can read a duration [1], so the step that enters counts too. No page gives an example that counts the steps |
 | 2. Out ports that are not set | Keep their value (R16) | The chart parameter "Initialize outputs every time chart wakes up" decides: on, the out ports go back to their first value at every step. Off, they keep their value, as here. The documentation gives two answers about the default: on in the chart parameters [5], off in the programming interface [10] and for state transition tables [11] |
-| 3. Default transition is missing | The chart does not run (R4) | With a single substate, the page on entering a state reads as if that one is entered [6]. Otherwise an error while it runs, if that check is on [7] |
+| 3. Default transition is missing | The chart does not run (R4) | A single substate is entered "regardless of whether a default transition is present" [12], [6]. Otherwise an error while it runs, if that check is on [7] |
 | 4. Default transition with a condition or through a junction | Not possible (R4) | Possible [7] |
 | 5. Transition from a state to its own substate | Always an inner transition (R5, R14) | An inner transition when it lies inside the state. Drawn from the outer edge, we did not find a clear sentence: see above |
-| 6. Transition from a substate to its outer state | The outer state is not left (R14) | The same when it ends at the inner edge [9]. At the outer edge we did not find a clear sentence |
+| 6. Transition from a substate to its outer state | The outer state is not left (R14) | The same when it ends at the inner edge: "the parent remains active, and exit and entry actions of the parent are not executed" [9]. **Different** when it ends at the outer edge: by the flow chart for leaving a state [8], the outer state is left too, and then entered again. Nothing here does the same from one substate alone |
 | 7. A condition reads an out port or local data | Not possible (R27) | Possible. But the condition of `duration` "does not support expressions that depend on local or output data" [3] |
 | 8. Same order | The chart does not run (R7) | Cannot happen: the editor numbers them again [9] |
 | 9. Comparison of a duration | Only with `>`, `>=`, `<`, `<=` and a number above 0 (R22) | `duration` is a number, and can also be stored in an action [1] |
@@ -191,12 +192,16 @@ Sources, all by The MathWorks:
 12. [Stateflow Semantics](https://www.mathworks.com/help/stateflow/ug/what-do-semantics-mean-for-stateflow-charts.html), "Execute an Active State"
 13. [Group and Execute Transitions](https://www.mathworks.com/help/stateflow/ug/process-for-grouping-and-executing-transitions.html)
 14. [Process Events in States Containing Inner Transitions](https://www.mathworks.com/help/stateflow/ug/inner-transition-examples.html)
+15. [Transition Between Operating Modes](https://www.mathworks.com/help/stateflow/ug/transitions.html)
+16. [Control Chart Execution by Using Inner Transitions](https://www.mathworks.com/help/stateflow/ug/inner-transitions.html)
 
 ## 7. Decided, and take care
 
 - Decided by the owner: state machines as in Stateflow. So a transition from a state to its own substate is an inner transition (R5, R14).
 - Out ports that no action sets keep their value (R16). Stateflow can do both.
 - `after(2, sec)` on an inner transition stays true after 2 s, because its source is not left (R14). The target is then left and entered again at every step, and the transitions of the states inside are never looked at. Most often a transition between the substates is meant.
+- This holds for every inner transition with a condition that stays true. `chartFaults` does not warn about it yet.
+- The step that takes an inner transition has run the during actions of its source already. The step that takes a transition out of the state has not (R10). When such a during action and an entry action inside set the same out port, the entry action wins (R11, R15), but only at the step that enters.
 - A chain of three always-true transitions takes three steps (R6).
 
 ## 8. What a chart finds wrong with itself
