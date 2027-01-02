@@ -64,6 +64,27 @@ describe('the files', () => {
     expect(blocksInOrder(other).blocks).toEqual(full.blocks);
     expect(blocksInOrder(full)).toBe(full);
   });
+  it('have requirements by ID too, whoever added them first', () => {
+    const [a, b] = [{ id: 'LLR-2' }, { id: 'LLR-1', title: 'First' }];
+    const of = (x: SoftwareBlock['lowLevel']) => block(full, BLOCK.filter, (y) => ({ ...y, lowLevel: x, highLevel: x }));
+    expect(toFiles(of([a, b]))).toEqual(toFiles(of([b, a])));
+    expect(blocksInOrder(of([a, b])).blocks![1]).toMatchObject({ lowLevel: [b, a], highLevel: [b, a] });
+  });
+  it('are those of a project without blocks where a list or the settings are empty', async () => {
+    const empty = { blocks: [], blockTypes: [], blockPlaces: [{ id: BLOCK.exec, at: {} }], blockSettings: {} };
+    for (const [k, v] of [...Object.entries(empty), ['blockPlaces', []]]) expect(toFiles({ ...clean, [k as string]: v } as Project), String(k)).toEqual(toFiles(clean));
+    expect(toFiles({ ...clean, committed: { ...clean.committed, blocks: [], blockTypes: [] } } as unknown as Project)).toEqual(toFiles(clean));
+    const dir = mkdtempSync(join(tmpdir(), 'icd-blocks-'));
+    try {
+      const repo = checked(jsonRepository(dir));
+      await repo.save(clean, EMPTY);
+      const before = readFolder(dir);
+      const got = (await repo.load())!;
+      expect(await repo.conversion!({ ...got.project, ...empty } as Project)).toBeUndefined();
+      await repo.save({ ...got.project, ...empty } as Project, got.revision);
+      expect(readFolder(dir)).toEqual(before);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
   it('keep what this version does not know, in every record and every place', async () => {
     let n = 0;
     const keep = new Set(['at', 'units', 'from']);

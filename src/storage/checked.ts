@@ -120,11 +120,11 @@ export function checked(repository: ProjectRepository<StoredProject>): ProjectRe
     async save(project, base, unknown, progress, made) {
       assertStorable(project);
       // What is new in its place is governed by nobody yet.
-      return repository.save(alongPolicy((base === EMPTY ? asOrdinary : withoutRules)(project)), base, unknown, progress, made && ((stored) => made(accept(stored)))).catch(conflict);
+      return repository.save(blocksInOrder(alongPolicy((base === EMPTY ? asOrdinary : withoutRules)(project))), base, unknown, progress, made && ((stored) => made(accept(stored)))).catch(conflict);
     },
     ...(repository.change && {
       change: async (work: Work<StoredProject>, options: ChangeOptions<StoredProject>) => {
-        const done = await repository.change!((stored, seen) => { const next = work(seen ? stored : accept(stored), seen); assertStorable(next); return alongPolicy(withoutRules(next)); }, options).catch(conflict);
+        const done = await repository.change!((stored, seen) => { const next = work(seen ? stored : accept(stored), seen); assertStorable(next); return blocksInOrder(alongPolicy(withoutRules(next))); }, options).catch(conflict);
         return { ...done, stored: accept(done.stored) };
       },
     }),
