@@ -1,0 +1,45 @@
+// Block after_0_5. Generated from working copy on baseline B1. Do not edit.
+#pragma once
+
+#include <cstdint>
+#include "icd_blocks/types.hpp"
+
+namespace icd_blocks::after_0_5 {
+
+class Block final {
+  struct In {
+    const bool& a;
+  };
+  struct Out {
+    bool& done;
+  };
+
+ public:
+  /** The active leaf state. NotStarted before the first step. */
+  enum class State : std::uint32_t {
+    NotStarted = 0,
+    Wait = 1,  // "Wait" (ICD-BLK-000001-S000001)
+    Ready = 2,  // "Ready" (ICD-BLK-000001-S000002)
+  };
+  State state() const { return state_; }
+  /** True once state_ held no state of the chart, until init(). */
+  bool stateFault() const { return stateFault_; }
+  void init();
+  void step(const In& in, const Out& out);
+
+ private:
+  /** The active leaf state. */
+  State state_ = State::NotStarted;
+  /** Set when state_ held no state of the chart. The chart then starts again. */
+  bool stateFault_ = false;
+  /** The out port done, which keeps its value until an action sets it (R16). */
+  bool out_done = false;
+  /** Steps since "Wait" (ICD-BLK-000001-S000001) was entered, for after(): it stops at 4, 2 s at a step of 0.5 s. */
+  std::uint32_t since_Wait = 0U;
+  void count_Wait(const In& in);
+  void enter_Wait(const In& in);
+  bool leave_Wait(const In& in);
+  void enter_Ready(const In& in);
+};
+
+}  // namespace icd_blocks::after_0_5
