@@ -3,7 +3,8 @@ import { expect, it } from 'vitest';
 import { chartFindings } from '../../../src/core/blocks/chart/findings';
 import { step, type ChartMemory, type PortValues } from '../../../src/core/blocks/chart/step';
 import type { Chart, ChartState } from '../../../src/core/blocks/chart/types';
-import { random, shuffled } from './charts';
+import { random, run, shuffled } from './charts';
+import { secondRun } from './second';
 
 /** Random charts and random values. A failure names the seed of its chart. */
 
@@ -62,4 +63,19 @@ it('there is always exactly one active leaf, counters belong to active states on
   // The charts do something.
   expect(moved).toBeGreaterThan(1000);
   expect(nested).toBeGreaterThan(1000);
+});
+
+it('a second interpreter, which looks back instead of counting, gives the same states and out ports', () => {
+  // dt is 0.1 s or 0.03 s. All times in CONDITIONS are whole milliseconds, so a time is ms / dt in whole numbers.
+  let moved = 0;
+  for (let seed = 1001; seed <= 1400; seed++) {
+    const r = random(seed);
+    const chart = randomChart(r);
+    const dt = r.of([100, 30]);
+    const rows = Array.from({ length: 80 }, (): PortValues => ({ a: r.below(8) > 0, b: r.below(3) === 0, x: r.of([1, 3, 4, 5, NaN]), y: r.of([2, 4, NaN]) }));
+    const first = run(chart, rows, dt / 1000).map(({ active, outputs }) => ({ active, outputs }));
+    expect(first, `seed ${seed}`).toEqual(secondRun(chart, rows, (seconds) => [Math.round(seconds * 1000), dt]));
+    first.forEach((s, k) => { if (k && s.active.at(-1) !== first[k - 1].active.at(-1)) moved++; });
+  }
+  expect(moved).toBeGreaterThan(1000);
 });

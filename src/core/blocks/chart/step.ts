@@ -1,7 +1,7 @@
 import { once } from '../../once';
 import { fits } from '../../units';
 import { MAX_STEPS, stepsToPass, stepsToReach } from '../steps';
-import { compare, NAN_RULE, type NanRule } from './compare';
+import { compare } from './compare';
 import { durationsIn, parseCondition, parseValue, parts, type Condition, type Duration, type Value } from './condition';
 import { isBoolean } from './conditionTypes';
 import { chartFindings } from './findings';
@@ -87,9 +87,8 @@ const more = (steps: number) => Math.min(steps + 1, MAX_STEPS + 2);
  * One step of a chart.
  * @param before What the step before gave back, or nothing for the first step.
  * @param dt The step time of the block in seconds. It has to be the same at every step.
- * @param nan Only for tests of the open question about NaN.
  */
-export function step(chart: Chart, before: ChartMemory | undefined, inputs: Readonly<PortValues>, dt: number, nan: NanRule = NAN_RULE): { state: ChartMemory; outputs: PortValues } {
+export function step(chart: Chart, before: ChartMemory | undefined, inputs: Readonly<PortValues>, dt: number): { state: ChartMemory; outputs: PortValues } {
   const { tree, ports, out, values, longest } = ready(chart);
   // Refuses a wrong step time and a time of too many steps now, and not when a condition is first looked at.
   if (stepsToReach(longest, dt) > MAX_STEPS) throw new RangeError(`${longest} s is more than ${MAX_STEPS} steps of ${dt} s.`);
@@ -135,7 +134,7 @@ export function step(chart: Chart, before: ChartMemory | undefined, inputs: Read
       case 'compare': {
         const type = [c.left, c.right].map((x) => x.kind === 'port' && ports.get(x.name)!.type).find(Boolean) || undefined;
         const number = (x: Condition) => (x.kind === 'port' ? now[x.name] as number : asType(type, (x as Extract<Value, { kind: 'number' }>).value));
-        return compare(c.op, number(c.left), number(c.right), nan);
+        return compare(c.op, number(c.left), number(c.right));
       }
       case 'duration': {
         // The steps after the first true one. Times are above 0 (R22), so while the condition is false no time is reached.

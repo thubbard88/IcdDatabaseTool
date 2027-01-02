@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { compare, NAN_RULE } from '../../../src/core/blocks/chart/compare';
+import { compare } from '../../../src/core/blocks/chart/compare';
 import { chartFindings } from '../../../src/core/blocks/chart/findings';
 import { step, type PortValues } from '../../../src/core/blocks/chart/step';
 import type { Chart } from '../../../src/core/blocks/chart/types';
@@ -197,7 +197,7 @@ describe('time', () => {
 });
 
 describe('values', () => {
-  const when = (type: string, condition: string, x: number, nan?: 'ieee' | 'false') => leaves(chartOf(`x:${type}`, 'A', { A: {}, B: {} }, `A->B 1: ${condition}`), [{ x }, { x }], 1, nan) === 'A B';
+  const when = (type: string, condition: string, x: number) => leaves(chartOf(`x:${type}`, 'A', { A: {}, B: {} }, `A->B 1: ${condition}`), [{ x }, { x }]) === 'A B';
 
   it('R23: a number in a condition has the type of the port that it is compared with', () => {
     // 0.1 as float32 is a little more than 0.1 as float64.
@@ -215,18 +215,20 @@ describe('values', () => {
     expect([compare('==', 0, -0), compare('<', -0, 0), compare('<', 1, Infinity)]).toEqual([true, false, true]);
   });
 
-  it('R25: NaN in a comparison, with both answers to the open question', () => {
-    expect(NAN_RULE).toBe('ieee');
+  it('R25: every comparison with NaN is false, only != is true, as in C++', () => {
     for (const op of ['<', '<=', '==', '>=', '>'] as const) {
-      for (const nan of ['ieee', 'false'] as const) {
-        expect([compare(op, NaN, 5, nan), compare(op, 5, NaN, nan), compare(op, NaN, NaN, nan)]).toEqual([f, f, f]);
-        expect([when('float32', `x ${op} 5`, NaN, nan), when('float32', `!(x ${op} 5)`, NaN, nan)]).toEqual([f, t]);
-      }
+      expect([compare(op, NaN, 5), compare(op, 5, NaN), compare(op, NaN, NaN)]).toEqual([f, f, f]);
+      expect([when('float32', `x ${op} 5`, NaN), when('float32', `!(x ${op} 5)`, NaN)]).toEqual([f, t]);
     }
-    expect([when('float32', 'x != 5', NaN), when('float32', 'x != 5', NaN, 'ieee'), when('float32', 'x != 5', NaN, 'false')]).toEqual([t, t, f]);
+    expect([compare('!=', NaN, 5), compare('!=', 5, NaN), compare('!=', NaN, NaN), when('float32', 'x != 5', NaN)]).toEqual([t, t, t, t]);
+    // How a person catches NaN. The design page shows these conditions.
+    for (const type of ['float32', 'float64']) {
+      expect([NaN, 6, 4, Infinity].map((x) => when(type, 'x != x', x))).toEqual([t, f, f, f]);
+      expect([NaN, 6, 4].map((x) => when(type, 'x == x && !(x > 5)', x))).toEqual([f, f, t]);
+    }
     // NaN also ends a duration.
     const chart = chartOf('x:float32', 'A', { A: {}, B: {} }, 'A->B 1: duration(x > 5) >= 2');
-    for (const nan of ['ieee', 'false'] as const) expect(leaves(chart, [6, 6, NaN, 6, 6, 6].map((x) => ({ x })), 1, nan)).toBe('A A A A A B');
+    expect(leaves(chart, [6, 6, NaN, 6, 6, 6].map((x) => ({ x })))).toBe('A A A A A B');
   });
 
   it('R26: "!" goes before comparisons, then "&&", then "||"', () => {

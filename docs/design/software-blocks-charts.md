@@ -55,7 +55,7 @@ This is the early part of #445. Charts are not stored, not in Checks, not drawn 
 
 - **R23** A number in the text takes the type of the port that it is compared with, or that it is given to. For a float32 port, `0.1` is the nearest float32 and not the nearest float64.
 - **R24** A comparison needs two numbers of the same type and the same unit. Nothing is converted.
-- **R25** NaN in a comparison: an **open question to the owner**, see section 5. Until then as in C++: every comparison is false, only `!=` is true.
+- **R25** With NaN, every comparison is false and only `!=` is true, as in C++. Decided by the owner on 2027-01-01, see section 5.
 - **R26** `!` goes before comparisons, comparisons before `&&`, and `&&` before `||`, as in C++. Conditions change nothing, and durations are counted before (R19). So nobody can see whether the second side of `&&` or `||` was worked out.
 - **R27** A condition reads only the in ports, as they are at this step. It cannot read an out port.
 - **R28** A value of an in port that is missing or does not fit its type stops the interpreter: 300 for an int8, 1.5 for an int32, 1e39 for a float32. It is never guessed and never cut. A float port can hold NaN and infinity. A whole number beyond 2^53 is refused too, because the interpreter cannot hold it exactly.
@@ -109,13 +109,19 @@ Refused on purpose, because it is easy to read it wrong:
 - `!duration(c, sec) > 2`. In C++ the `!` belongs to the duration. Write `!(duration(c, sec) > 2)`.
 - `flag == true`. Write `flag` or `!flag`.
 
-## 5. Open questions to the owner
+## 5. NaN: decided
 
-1. **NaN in a comparison (R25).** The answer is one constant, `NAN_RULE` in `src/core/blocks/chart/compare.ts`. Both answers are tested:
-   - `ieee` (now): as C++ does it. `x != 5` is true when x is NaN.
-   - `false`: every comparison with NaN is false, `!=` too. The generated code then needs a test for NaN.
+Decided by the owner on 2027-01-01, for the time being, for charts and logic blocks alike: NaN is compared as in C++. Every comparison is false, only `!=` is true. `compare` in `src/core/blocks/chart/compare.ts` is the one function that compares. Whoever wants NaN handled draws it.
 
-   With both, `!(x > 5)` is **true** for NaN. If a NaN must never lead to a transition, a third rule is needed: a condition with a NaN in it is false as a whole.
+So `!(x > 5)` is **true** when x is NaN, and can lead to a transition. The language can catch it, because only NaN is not equal to itself:
+
+| To write | Condition |
+|---|---|
+| x is NaN | `x != x` |
+| x has been NaN for half a second | `duration(x != x, sec) >= 0.5` |
+| x is a number, and not above 5 | `x == x && !(x > 5)` |
+
+A transition `x != x` to a state of its own, with priority 1, catches NaN before the others are looked at. For the generated code (#446): a compiler option such as `-ffast-math` lets the compiler take `x != x` away. The code must not be built with it.
 
 ## 6. Stateflow
 

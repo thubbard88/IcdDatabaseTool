@@ -1,5 +1,4 @@
 import { step, type ChartMemory, type PortValues } from '../../../src/core/blocks/chart/step';
-import type { NanRule } from '../../../src/core/blocks/chart/compare';
 import type { Chart, ChartPort, ChartState } from '../../../src/core/blocks/chart/types';
 
 /** Short ways to write a chart in a test. */
@@ -29,13 +28,13 @@ export const chartOf = (portText: string, start: string | undefined, stateList: 
   ({ ports: ports(portText), start, states: states(stateList), transitions: transitions(...list) });
 
 /** Runs a chart and gives the state after each step. */
-export function run(chart: Chart, rows: PortValues[], dt = 1, nan?: NanRule): ChartMemory[] {
+export function run(chart: Chart, rows: PortValues[], dt = 1): ChartMemory[] {
   let state: ChartMemory | undefined;
-  return rows.map((row) => (state = step(chart, state, row, dt, nan).state));
+  return rows.map((row) => (state = step(chart, state, row, dt).state));
 }
 
 /** The active leaf after each step, as one text: "A A B". */
-export const leaves = (chart: Chart, rows: PortValues[], dt?: number, nan?: NanRule) => run(chart, rows, dt, nan).map((s) => s.active.at(-1)).join(' ');
+export const leaves = (chart: Chart, rows: PortValues[], dt?: number) => run(chart, rows, dt).map((s) => s.active.at(-1)).join(' ');
 
 /** Numbers that are the same for the same seed. */
 export function random(seed: number) {
