@@ -3,7 +3,7 @@ import type { At, Definition } from '../../../src/core/blocks/logic/definition';
 import { definitionOf, ELEMENTS, type ElementOptions } from '../../../src/core/blocks/logic/elements';
 import { logicProblems, prepare } from '../../../src/core/blocks/logic/rules';
 import type { NumberType, Scalar, Shape, Source, ValueType } from '../../../src/core/blocks/logic/types';
-import { holds, isFloat } from '../../../src/core/blocks/logic/values';
+import { holds, isFloat, isInteger } from '../../../src/core/blocks/logic/values';
 import { DIAGRAMS } from './diagrams';
 
 /**
@@ -73,10 +73,12 @@ const reads = (types: readonly ValueType[]) => types.map((t, i) => `    const ${
 
 function caseOf(d: Definition<ElementOptions>, at: At<ElementOptions>, gives: ValueType, same: boolean, begin: 0 | -1): CppCase {
   const { types } = at, { cpp, memory } = d;
-  const title = `${d.kind} ${JSON.stringify(at.options, (_, v) => (typeof v === 'bigint' ? `${v}` : v))} of (${types.join(', ')})${same ? ', all ports the same' : ''}${memory ? ` at ${at.dt} s, begins with ${types.map((t) => String(limits(t).at(begin))).join(', ')}` : ''}`;
-  const v = same ? types.map(() => 'v1') : names(types);
+  const title = `${d.kind} ${JSON.stringify(at.options, (_, v) => (typeof v === 'bigint' ? `${v}` : Object.is(v, -0) ? '-0' : v))}${at.place ? ` at place ${at.place + 1}` : ''} of (${types.join(', ')})${same ? ', all ports the same' : ''}${memory ? ` at ${at.dt} s, begins with ${types.map((t) => String(limits(t).at(begin))).join(', ')}` : ''}`;
+  // A compiler warns when one integer is compared with itself. Then each port gets a name of its own, as the generator (#449) has to do.
+  const copied = same && isInteger(types[0]);
+  const v = same && !copied ? types.map(() => 'v1') : names(types);
   const open = (name: string) => `static void ${name}(${types.length ? '' : '[[maybe_unused]] '}const std::uint64_t* in, std::size_t rows, std::uint64_t* out) {`;
-  const loop = ['  for (std::size_t row = 0; row < rows; ++row) {', ...(same ? reads(types.slice(0, 1)).map((l) => l.replace('* 1 ', `* ${types.length} `)) : reads(types))];
+  const loop = ['  for (std::size_t row = 0; row < rows; ++row) {', ...(same ? reads(types.slice(0, 1)).map((l) => l.replace('* 1 ', `* ${types.length} `)) : reads(types)), ...(copied ? types.slice(1).map((t, i) => `    const ${CPP_TYPES[t]} v${i + 2} = v1;`) : [])];
   const code = (name: string) => {
     if ('expression' in cpp) {
       const text = cpp.expression(v, at);
@@ -108,14 +110,15 @@ function shapesFor(options: ElementOptions, fed: readonly Shape[]): { types: Val
   return { types: together ? Array.from({ length: fed[0].length ?? 1 }, () => fed[0].type) : fed.map((s) => s.type), gives: prepare(logic).shapes.get('e')!.type };
 }
 
-/** Options at the limits of each type, which the traces do not need: constants, multipliers and start values. */
+/** What the traces do not need: gates with few and many ports, and options at the limits of each type. */
 function more(): [ElementOptions, Shape[]][] {
-  return [...NUMBERS, 'boolean' as const].flatMap((type) => limits(type).filter((v) => typeof v !== 'number' || Number.isFinite(v)).flatMap((value): [ElementOptions, Shape[]][] => [
+  const gates = ELEMENTS.filter((d) => d.ports === 'inputs').flatMap(({ kind }) => [1, 2, 3, 8].map((inputs): [ElementOptions, Shape[]] => [{ kind, inputs } as ElementOptions, Array.from({ length: inputs }, () => ({ type: 'boolean' }))]));
+  return [...gates, ...[...NUMBERS, 'boolean' as const].flatMap((type) => limits(type).filter((v) => typeof v !== 'number' || Number.isFinite(v)).flatMap((value): [ElementOptions, Shape[]][] => [
     [{ kind: 'constant', type, value }, []],
     [{ kind: 'unit-delay', type, start: value }, [{ type }]],
     ...(typeof value === 'boolean' ? [] : [[{ kind: 'multiply', by: value }, [{ type }]] as [ElementOptions, Shape[]]]),
     ...(isFloat(type) && (value as number) > 0 ? (['==', '!='] as const).map((op): [ElementOptions, Shape[]] => [{ kind: 'compare', op, tolerance: value as number }, [{ type }, { type }]]) : []),
-  ]));
+  ]))];
 }
 
 export function cases(): CppCase[] {
@@ -124,6 +127,7 @@ export function cases(): CppCase[] {
     const shapeOf = (s: Source): Shape => { const { type, length } = 'port' in s ? logic.inputs.find((p) => p.id === s.port)! : shapes.get(s.element)!; return { type, length }; };
     return logic.elements.map(({ id, name: _, ...options }): [ElementOptions, Shape[]] => [options as ElementOptions, feeds.get(id)!.map((s) => shapeOf(s!))]);
   });
+  // By what is tried, and not by the C++: when that forgets an option, two cases have the same C++, and one of them is wrong.
   const found = new Map<string, CppCase>();
   const add = (options: ElementOptions, fed: Shape[]) => {
     const shapes = shapesFor(options, fed), d = definitionOf(options)!;
@@ -131,9 +135,9 @@ export function cases(): CppCase[] {
     const { types, gives } = shapes, places = d.ports === 0 && 'value' in options && Array.isArray(options.value) ? options.value.length : 1;
     for (let place = 0; place < places; place++) for (const dt of d.time ? [0.5, 0.3] : [0.5]) {
       const at = { options, types, place, dt };
-      // Two lines from one source are a normal thing to draw: a != a finds a NaN. A compiler only warns of it for integers.
-      const twice = types.length > 1 && !d.memory && types.every((t) => t === types[0] && (t === 'boolean' || isFloat(t)));
-      for (const same of twice ? [false, true] : [false]) for (const begin of d.memory ? [0, -1] as const : [0] as const) { const c = caseOf(d, at, gives, same, begin); found.set(`${begin} ${c.code('x')}`, c); }
+      // Two lines from one source are a normal thing to draw: a != a finds a NaN.
+      const twice = types.length > 1 && !d.memory && types.every((t) => t === types[0]);
+      for (const same of twice ? [false, true] : [false]) for (const begin of d.memory ? [0, -1] as const : [0] as const) { const c = caseOf(d, at, gives, same, begin); found.set(`${begin} ${c.title}`, c); }
     }
   };
   for (const [options, fed] of [...drawn, ...more()]) {

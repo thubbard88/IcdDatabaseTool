@@ -1,9 +1,10 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type Definition, GROUPS } from '../../../src/core/blocks/logic/definition';
 import { definitionOf, ELEMENTS, type ElementOptions } from '../../../src/core/blocks/logic/elements';
+import { isInteger } from '../../../src/core/blocks/logic/values';
 import { cases } from './cppCases';
 import { DIAGRAMS } from './diagrams';
 
@@ -62,4 +63,25 @@ it('no other file names an element or asks for its kind', () => {
     expect(code, file).not.toMatch(quoted);
     expect(code, file).not.toMatch(/\.kind\s*[!=]==|switch\s*\(/);
   }
+});
+
+describe('the cases for the comparison with the C++', () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  const of = (kind: string) => cases().filter((c) => c.kind === kind);
+
+  // Two cases whose C++ is the same by mistake, for example when it forgets an option, must both be tried. Only one of them is wrong.
+  it.each(LIST.filter((d) => Object.keys(d.options).length || d.time).map((d) => d.kind))('%s: a case stays when its C++ is the same as that of another', (kind) => {
+    const { cpp } = definitionOf({ kind })!, before = of(kind).length;
+    if ('expression' in cpp) vi.spyOn(cpp, 'expression').mockReturnValue('false');
+    else { vi.spyOn(cpp, 'fields').mockReturnValue([]); vi.spyOn(cpp, 'lines').mockReturnValue([]); if (cpp.after) vi.spyOn(cpp, 'after').mockReturnValue([]); }
+    expect(of(kind).length).toBe(before);
+  });
+  it.each(LIST.filter((d) => d.ports === 'inputs').map((d) => d.kind))('%s is tried with 1, 2, 3 and 8 ports', (kind) => {
+    expect([...new Set(of(kind).map((c) => c.types.length))]).toEqual(expect.arrayContaining([1, 2, 3, 8]));
+  });
+  it('one integer that goes to both ports is tried too, with a name for each port', () => {
+    const both = of('compare').filter((c) => isInteger(c.types[0]) && c.title.includes('all ports the same'));
+    expect(new Set(both.map((c) => c.types[0])).size).toBe(8);
+    for (const c of both) expect(c.code('x')).toMatch(/v2 = v1;[^]*v1 \S+ v2/);
+  });
 });
