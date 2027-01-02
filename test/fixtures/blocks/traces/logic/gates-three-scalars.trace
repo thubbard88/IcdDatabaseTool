@@ -1,0 +1,12 @@
+# XOR is true when an odd number are true, so three true values give true.
+dt 0.01
+in a:boolean b:boolean c:boolean
+out and:boolean or:boolean xor:boolean
+0 0 0 | 0 0 0
+0 0 1 | 0 1 1
+0 1 0 | 0 1 1
+0 1 1 | 0 1 0
+1 0 0 | 0 1 1
+1 0 1 | 0 1 0
+1 1 0 | 0 1 0
+1 1 1 | 1 1 1

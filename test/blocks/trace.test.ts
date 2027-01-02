@@ -1,0 +1,38 @@
+// @vitest-environment node
+import { describe, expect, it } from 'vitest';
+import { readTrace } from './trace';
+
+const HEAD = 'dt 0.01\nin a:boolean x:float32 v:boolean[3]\nout y:float64 w:int32[2]\n';
+
+describe('the reader of traces', () => {
+  it('reads comments, ports, lists, NaN and infinity', () => {
+    const t = readTrace(`# first\n${HEAD}\n1 3.5 [1,0,1] | nan [1,-2]\n0 -inf [0,0,0] | 1e3 [0,0]\n`);
+    expect(t).toEqual({
+      dt: 0.01,
+      in: [{ name: 'a', type: 'boolean' }, { name: 'x', type: 'float32' }, { name: 'v', type: 'boolean', length: 3 }],
+      out: [{ name: 'y', type: 'float64' }, { name: 'w', type: 'int32', length: 2 }],
+      rows: [
+        { line: 6, inputs: { a: true, x: 3.5, v: [true, false, true] }, outputs: { y: NaN, w: [1, -2] } },
+        { line: 7, inputs: { a: false, x: -Infinity, v: [false, false, false] }, outputs: { y: 1000, w: [0, 0] } },
+      ],
+    });
+  });
+
+  it('reads a block without in ports', () => {
+    expect(readTrace('dt 1\nin\nout y:boolean\n| 1').rows).toEqual([{ line: 4, inputs: {}, outputs: { y: true } }]);
+  });
+
+  it.each([
+    [`${HEAD}1 3.5 [1,0,1] nan [1,2]`, /Line 4 .*one "\|"/],
+    [`${HEAD}1 3.5 | 1 [1,2]`, /2 values for 3 ports/],
+    [`${HEAD}2 3.5 [1,0,1] | 1 [1,2]`, /a is a boolean/],
+    [`${HEAD}1 x [1,0,1] | 1 [1,2]`, /x has to be a number/],
+    [`${HEAD}1 1 [1,0] | 1 [1,2]`, /v needs 3 values, not 2/],
+    [`${HEAD}1 1 1 | 1 [1,2]`, /v has to be a list/],
+    [`${HEAD}dt 1`, /a second dt/],
+    ['dt 0', /dt needs one number/],
+    ['in a', /not <name>:<type>/],
+    ['1 | 1', /before the rows/],
+    ['dt 1', /needs dt, in and out/],
+  ])('refuses a damaged trace %#', (text, why) => { expect(() => readTrace(text)).toThrow(why); });
+});

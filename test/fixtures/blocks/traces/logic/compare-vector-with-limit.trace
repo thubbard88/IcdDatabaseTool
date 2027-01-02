@@ -1,0 +1,6 @@
+# The limit is used for each value. An OR with one port then gives one value.
+dt 0.01
+in v:float64[3] limit:float64
+out each:boolean[3] one:boolean
+[1,2,3] 2 | [0,0,1] 1
+[1,2,2] 2 | [0,0,0] 0

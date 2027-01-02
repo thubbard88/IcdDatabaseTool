@@ -1,0 +1,195 @@
+/**
+ * Reads the requirements of one StrictDoc file (.sdoc). The form is described in
+ * the StrictDoc user guide (https://strictdoc.readthedocs.io). Only [REQUIREMENT]
+ * and [[REQUIREMENT]] blocks are requirements. It never throws: what it does not
+ * understand is in `problems`.
+ */
+import type { Found, Item, Problem } from './types';
+
+const HEADER = /^(?:\[\[\/?([A-Z][A-Z0-9_]*)\]\]|\[\/?([A-Z][A-Z0-9_]*)\])\s*$/;
+const FIELD = /^([A-Z][A-Za-z0-9_-]*):(?: (.*))?$/;
+const MULTI = /^[A-Z][A-Za-z0-9_-]*: >>>\s*$/;
+const CLOSE = /^<<<\s*$/;
+
+/** Blocks that hold no requirement and need no word. */
+const QUIET = new Set(['SECTION', 'TEXT']);
+/** Fields that StrictDoc itself has and that the list does not need. Any other field is reported. */
+const KNOWN = new Set(['UID', 'TITLE', 'STATUS', 'MID', 'TAGS', 'STATEMENT', 'RATIONALE', 'COMMENT']);
+/** What a relation may hold, by its type. */
+const PARTS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['Parent', ['VALUE', 'ROLE']], ['Child', ['VALUE', 'ROLE']],
+  ['File', ['ROLE', 'FORMAT', 'PATH', 'ELEMENT', 'ID', 'LINE_RANGE', 'HASH']],
+]);
+/** Blocks with a form of their own. A blank line ends them. */
+const HEAD = new Set(['DOCUMENT', 'GRAMMAR']);
+
+interface Block {
+  /** Not there in a damaged block, which was reported where it starts. */
+  tag?: string;
+  line: number;
+  fields: Map<string, string>;
+  parents: string[];
+  children: string[];
+}
+
+export function readSdoc(text: string, file: string): Found {
+  const lines = text.replace(/^\uFEFF+/, '').split(/\r\n|\r|\n/);
+  const items: Item[] = [];
+  const problems: Problem[] = [];
+  const say = (at: number, message: string) => { problems.push({ file, line: at + 1, text: message }); };
+  let block: Block | undefined;
+  const unread = new Set<string>();
+  /** The type of the relation that the lines belong to, inside RELATIONS. */
+  let relations: { type?: string; at: number; value: boolean } | undefined;
+
+  const endRelation = () => {
+    if (relations && (relations.type === 'Parent' || relations.type === 'Child') && !relations.value) {
+      say(relations.at, `A ${relations.type} relation has no VALUE.`);
+    }
+    if (relations) relations = { at: relations.at, value: false };
+  };
+  const end = () => {
+    endRelation();
+    relations = undefined;
+    const b = block;
+    block = undefined;
+    if (!b?.tag || HEAD.has(b.tag) || QUIET.has(b.tag)) return;
+    const id = b.fields.get('UID') ?? '';
+    if (b.tag !== 'REQUIREMENT') {
+      if (id) say(b.line, `${id} is in a [${b.tag}] block, not in a [REQUIREMENT] block. It is not read.`);
+    } else if (!id) say(b.line, 'This requirement has no UID. It is not read.');
+    else {
+      items.push({
+        id, title: b.fields.get('TITLE') ?? '', status: b.fields.get('STATUS') ?? '',
+        parents: b.parents, children: b.children, line: b.line + 1,
+      });
+    }
+  };
+
+  /** The numbers of the lines that close a text, to find the next one fast. */
+  const closes = lines.flatMap((l, i) => (CLOSE.test(l) ? [i] : []));
+  let nextClose = 0;
+
+  /** The text that starts with >>> at line `at`, and the line to go on with. */
+  const multiline = (at: number): { value: string; next: number } => {
+    while (nextClose < closes.length && closes[nextClose] <= at) nextClose++;
+    const close = closes[nextClose] ?? lines.length;
+    let header: number | undefined;
+    const inside: number[] = [];
+    let missing = close === lines.length;
+    for (let i = at + 1; i < close; i++) {
+      if (missing && header !== undefined) break;
+      if (HEADER.test(lines[i])) {
+        header ??= i;
+        if (/^\[\[?REQUIREMENT\]/.test(lines[i])) inside.push(i);
+      } else if (header !== undefined && MULTI.test(lines[i])) { missing = true; break; }
+    }
+    if (missing) {
+      // The text ends before the next block, so that the blocks after it are read.
+      say(at, 'The text that starts with >>> here is not closed with <<<. The lines up to the next block are not read.');
+      return { value: '', next: header ?? lines.length };
+    }
+    for (const requirement of inside) {
+      say(requirement, 'This [REQUIREMENT] line is inside a text between >>> and <<<. It is not read. Is a <<< missing above it?');
+    }
+    return { value: lines.slice(at + 1, close).join('\n').trim(), next: close + 1 };
+  };
+
+  for (let i = 0; i < lines.length;) {
+    const line = lines[i];
+    if (line.trim() === '') { end(); i++; continue; }
+
+    const header = HEADER.exec(line);
+    if (header) {
+      end();
+      const tag = header[1] ?? header[2];
+      if (line.includes('/')) { i++; continue; }
+      block = { tag, line: i, fields: new Map(), parents: [], children: [] };
+      if (tag === 'DOCUMENT_FROM_FILE') {
+        say(i, 'A [DOCUMENT_FROM_FILE] block is not followed. The file that it names must be read too.');
+        block.tag = undefined;
+      }
+      i++;
+      continue;
+    }
+    if (line.startsWith('[')) {
+      end();
+      say(i, 'This block starts with a damaged line. The block is not read.');
+      block = { line: i, fields: new Map(), parents: [], children: [] };
+      i++;
+      continue;
+    }
+    if (block?.tag && HEAD.has(block.tag)) {
+      if (!/^\s*\[*REQUIREMENT\]/.test(line)) { i++; continue; }
+      end();
+    }
+
+    const field = FIELD.exec(line);
+    if (!block) {
+      say(i, 'This line is not in a block. It is not read, and neither are the lines up to the next block.');
+      block = { line: i, fields: new Map(), parents: [], children: [] };
+      i = field?.[2]?.trim() === '>>>' ? multiline(i).next : i + 1;
+      continue;
+    }
+
+    if (field) {
+      endRelation();
+      relations = undefined;
+      const [, name, rest = ''] = field;
+      if ((name === 'RELATIONS' || name === 'REFS') && rest.trim() === '') {
+        relations = { at: i, value: false };
+        i++;
+        continue;
+      }
+      const at = i;
+      if (name === 'UID' && block.tag && block.fields.has('UID')) {
+        say(i, `A second UID, ${rest.trim()}, is in the block of ${block.fields.get('UID')}. Is a [REQUIREMENT] line missing above it? It is not read, and neither are the lines up to the next block.`);
+        end();
+        block = { line: i, fields: new Map(), parents: [], children: [] };
+      }
+      if (block.tag === 'REQUIREMENT' && !KNOWN.has(name)) {
+        if (name === 'RELATIONS' || name === 'REFS') say(i, `There is text behind ${name}: in this line. These relations are not read.`);
+        else if (!unread.has(name)) say(i, `The field "${name}" is not read. This is said once for each file.`);
+        unread.add(name);
+      }
+      let value = rest.trim();
+      if (value === '>>>') ({ value, next: i } = multiline(i));
+      else i++;
+      if (name === 'UID' || name === 'TITLE' || name === 'STATUS') {
+        value = value.replace(/\s*\n\s*/g, ' ');
+        if (block.fields.has(name)) { if (block.tag) say(at, `${name} is here a second time. The first one counts.`); }
+        else block.fields.set(name, value);
+      }
+      continue;
+    }
+
+    if (relations) {
+      const type = /^- TYPE:(.*)$/.exec(line);
+      const more = /^ +([A-Z_]+):(.*)$/.exec(line);
+      if (type) {
+        endRelation();
+        relations = { type: type[1].trim(), at: i, value: false };
+        if (block.tag && !PARTS.has(relations.type!)) {
+          say(i, `The relation type "${relations.type}" is not known. The relation is not read.`);
+        }
+        i++;
+        continue;
+      }
+      if (more && relations.type !== undefined) {
+        const value = more[2].trim();
+        if (more[1] === 'VALUE' && value && (relations.type === 'Parent' || relations.type === 'Child')) {
+          (relations.type === 'Parent' ? block.parents : block.children).push(value);
+          relations.value = true;
+        }
+        const parts = PARTS.get(relations.type);
+        if (block.tag && parts && !parts.includes(more[1])) say(i, `${more[1]} does not belong in a ${relations.type} relation. It is not read.`);
+        i++;
+        continue;
+      }
+    }
+    if (block.tag) say(i, 'This line is not understood.');
+    i++;
+  }
+  end();
+  return { items, problems };
+}

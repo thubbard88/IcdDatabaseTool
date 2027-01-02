@@ -1,0 +1,23 @@
+# The chart is inner-times.chart.json. A holds B, and B holds C and D. Worked out by hand from the rules.
+# Inner transition A to D, order 1: duration(go, sec) >= 0.25, so 3 steps. A to E, order 2: after(1, sec), so 10 steps.
+# D to C: after(0.2, sec), so 2 steps. entered: the n at which B was entered.
+dt 0.1
+in n:int32 go:boolean
+out mode:int32 entered:int32
+1 0 | 1 1
+# Step 2: go is true for the first time.
+2 1 | 1 1
+3 1 | 1 1
+4 1 | 1 1
+# Step 5: 3 steps later. C and B are left, B and D are entered. A is not left, so its times go on.
+5 1 | 2 5
+# Steps 6 and 7: the duration is still reached. B and D are left and entered again at each step, so the time in D starts again.
+6 1 | 2 6
+7 1 | 2 7
+8 0 | 2 7
+# Step 9: 2 steps after D was entered. Back to C. B is not left.
+9 0 | 1 7
+10 1 | 1 7
+# Step 11: 10 steps after A was entered. E.
+11 1 | 3 7
+12 1 | 3 7

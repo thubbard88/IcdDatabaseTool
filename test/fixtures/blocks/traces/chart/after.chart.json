@@ -1,0 +1,41 @@
+{
+  "ports": [
+    {
+      "name": "a",
+      "direction": "in",
+      "type": "boolean"
+    },
+    {
+      "name": "done",
+      "direction": "out",
+      "type": "boolean"
+    }
+  ],
+  "start": "ICD-BLK-000001-S000001",
+  "states": [
+    {
+      "id": "ICD-BLK-000001-S000001",
+      "name": "Wait"
+    },
+    {
+      "id": "ICD-BLK-000001-S000002",
+      "name": "Ready",
+      "entry": [
+        {
+          "id": "ICD-BLK-000001-S000002-A000001",
+          "port": "done",
+          "value": "true"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "ICD-BLK-000001-T000001",
+      "from": "ICD-BLK-000001-S000001",
+      "to": "ICD-BLK-000001-S000002",
+      "condition": "after(2, sec)",
+      "order": 1
+    }
+  ]
+}

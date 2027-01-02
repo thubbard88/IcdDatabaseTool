@@ -1,0 +1,7 @@
+# NOT of a vector is a vector. It never gives one value for all.
+dt 0.01
+in s:boolean v:boolean[3]
+out ns:boolean nv:boolean[3]
+0 [0,0,0] | 1 [1,1,1]
+1 [1,0,1] | 0 [0,1,0]
+1 [1,1,1] | 0 [0,0,0]

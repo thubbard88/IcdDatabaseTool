@@ -1,0 +1,12 @@
+# Each value is what the operation has to give. The constant is 2.5. The last row has wrong values only.
+dt 0.01
+in a:float64 b:float64 add:float64 sub:float64 neg:float64 abs:float64 min:float64 max:float64 mul:float64
+out add_ok:boolean sub_ok:boolean neg_ok:boolean abs_ok:boolean min_ok:boolean max_ok:boolean mul_ok:boolean
+1.5 2 3.5 -0.5 -1.5 1.5 1.5 2 3.75 | 1 1 1 1 1 1 1
+-4 1 -3 -5 4 4 -4 1 -10 | 1 1 1 1 1 1 1
+0.1 0.2 0.30000000000000004 -0.1 -0.1 0.1 0.1 0.2 0.25 | 1 1 1 1 1 1 1
+# A result that is too large is infinite.
+1.7e308 1.7e308 inf 0 -1.7e308 1.7e308 1.7e308 1.7e308 inf | 1 1 1 1 1 1 1
+1 2 4 4 4 4 4 4 4 | 0 0 0 0 0 0 0
+# Every result that a NaN goes into is a NaN, and a NaN is not equal to anything.
+nan 1 1 1 1 1 1 1 1 | 0 0 0 0 0 0 0

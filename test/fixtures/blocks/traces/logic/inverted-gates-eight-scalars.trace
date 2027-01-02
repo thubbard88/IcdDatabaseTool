@@ -1,0 +1,16 @@
+# 0 to 8 true values, then some at other places.
+dt 0.01
+in a:boolean b:boolean c:boolean d:boolean e:boolean f:boolean g:boolean h:boolean
+out nand:boolean nor:boolean nxor:boolean
+0 0 0 0 0 0 0 0 | 1 1 1
+1 0 0 0 0 0 0 0 | 1 0 0
+1 1 0 0 0 0 0 0 | 1 0 1
+1 1 1 0 0 0 0 0 | 1 0 0
+1 1 1 1 0 0 0 0 | 1 0 1
+1 1 1 1 1 0 0 0 | 1 0 0
+1 1 1 1 1 1 0 0 | 1 0 1
+1 1 1 1 1 1 1 0 | 1 0 0
+1 1 1 1 1 1 1 1 | 0 0 1
+0 0 0 0 0 0 0 1 | 1 0 0
+0 1 0 1 0 1 0 1 | 1 0 1
+0 1 1 0 0 0 0 1 | 1 0 0

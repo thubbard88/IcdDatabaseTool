@@ -1,0 +1,14 @@
+# An option of a float32 is the nearest float32 to what was written. Written here: a constant 0.1, times 0.1, and tolerances of 0.1 and 1.
+# The float32 nearest to 0.1 is 0.100000001490116.
+dt 0.01
+in a:float32 b:float32 product:float32
+out is_constant:boolean product_ok:boolean near_tenth:boolean near_one:boolean
+# The difference is the float32 0.1, a little more than 0.1 itself. It is not over the tolerance.
+0.1 0 0.010000000707805157 | 1 1 1 1
+# 9 x 0.100000001490116 = 0.900000013411045. Nearest: 0.90000003576. With 0.1 itself it would be 0.89999997616.
+9 0 0.9000000357627869 | 0 1 0 0
+9 0 0.8999999761581421 | 0 0 0 0
+# 1 + 2^-25 is over 1, but rounded to float32 the difference is just 1.
+1 -2.9802322387695312e-8 0.10000000149011612 | 0 1 0 1
+# The next float32 above 1 is over it.
+1.0000001192092896 0 0.10000001639127731 | 0 1 0 0
