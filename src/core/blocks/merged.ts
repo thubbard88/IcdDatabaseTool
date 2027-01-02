@@ -82,6 +82,14 @@ function turned(was: string[], now: string[]): [first: string, second: string][]
   const at = new Map(was.map((id, i) => [id, i]));
   return now.flatMap((id, i): [string, string][] => (i && at.get(now[i - 1])! > at.get(id)! ? [[now[i - 1], id]] : []));
 }
+/** Two blocks that run in an order that neither of the two versions had. Those that run one right after the other, where there are any. */
+function neverSeen(now: string[], own: string[], other: string[]): [first: string, second: string][] {
+  if (same(now, own) || same(now, other)) return [];
+  const [x, y] = [own, other].map((order) => { const at = new Map(order.map((id, i) => [id, i])); return now.map((id) => at.get(id)!); });
+  const isNew = (i: number, j: number) => x[i] > x[j] && y[i] > y[j];
+  const near = now.flatMap((id, i): [string, string][] => (i && isNew(i - 1, i) ? [[now[i - 1], id]] : []));
+  return near.length ? near : now.flatMap((id, i) => now.slice(i + 1).flatMap((next, k): [string, string][] => (isNew(i, i + 1 + k) ? [[id, next]] : [])));
+}
 const runs = (pairs: [string, string][]): string => some(pairs.map(([a, b]) => `${a} now runs before ${b}`));
 
 /** Faults that do not come from what is typed in an element: a line of it is missing, or leads from something that is gone. */
@@ -186,7 +194,7 @@ function deeds(rule: string, ids: string[], mine: Software, theirs: Software, me
 }
 
 /**
- * Faults of the result that neither version has by itself, and for each parent an order of its blocks that neither had.
+ * Faults of the result that neither version has by itself, and two blocks of one parent that run in an order that neither had.
  * They are asked as "does not fit together". What was wrong in the same way in one of the two before is no matter of the merge.
  */
 export function blocksWrongTogether(mine: Project, theirs: Project, merged: Project): WrongTogether[] {
@@ -231,13 +239,13 @@ export function blocksWrongTogether(mine: Project, theirs: Project, merged: Proj
   for (const parent of parentsIn(merged)) {
     if (asked.has(parent)) continue;
     const [now, own, other] = orders(parent, merged, mine, theirs);
-    if (same(now, own) || same(now, other)) continue;
-    const [a, b] = [turned(own, now), turned(other, now)];
+    const pairs = neverSeen(now, own, other);
+    if (!pairs.length) continue;
     out.push({
-      ...wrong(['order', parent, ...[a[0], b[0]].map((x) => x.join('<'))].join('/'),
-        `In ${parent}, the blocks run in an order now that neither of you had. Against yours, ${runs(a)}. Against that of the other person, ${runs(b)}.${deeds('block-order', childrenOf(merged, parent).map((x) => x.id), mine, theirs, merged)} If this order is not right, set the order of these blocks.`,
+      ...wrong(['order', parent, ...pairs.slice(0, SAID).map((x) => x.join('<'))].join('/'),
+        `In ${parent}, blocks run in an order now that neither of you had: ${runs(pairs)}.${deeds('block-order', childrenOf(merged, parent).map((x) => x.id), mine, theirs, merged)} If this order is not right, set the order of these blocks.`,
         [parent]),
-      blocks: [...new Set([parent, ...a.flat(), ...b.flat()])],
+      blocks: [...new Set([parent, ...pairs.flat()])],
     });
   }
   return out;
@@ -259,16 +267,16 @@ export function stillWrong(p: Project, keys: readonly string[]): Set<string> {
     if (!key.startsWith('order/')) return (errors ??= errorsOf(p)).has(key);
     const [, parent, ...pairs] = key.split('/');
     const at = new Map(resolvedOrder(p, parent).order.map((id, i) => [id, i]));
-    return pairs.every((pair) => { const [a, b] = pair.split('<').map((id) => at.get(id)); return a !== undefined && b !== undefined && a < b; });
+    return pairs.some((pair) => { const [a, b] = pair.split('<').map((id) => at.get(id)); return a !== undefined && b !== undefined && a < b; });
   }));
 }
 
-/** For each parent that now runs its blocks as the other person had them, and not as we did: a sentence. */
+/** For each parent that now runs some of its blocks as the other person had them, and not as we did: a sentence. Not where that is asked about. */
 export function orderOfTheOther(mine: Project, theirs: Project, merged: Project): string[] {
   const say = naming(merged);
   return parentsIn(merged).flatMap((parent) => {
     const [now, own, other] = orders(parent, merged, mine, theirs);
-    if (same(now, own) || !same(now, other)) return [];
+    if (same(now, own) || neverSeen(now, own, other).length) return [];
     const set = now.some((id) => blockById(mine, id)!.order !== blockById(merged, id)!.order);
     return [say(`The other person${set ? '' : "'s lines"} changed the order in ${parent}: ${runs(turned(own, now))}.`)];
   });

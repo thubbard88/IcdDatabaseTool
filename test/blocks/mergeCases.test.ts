@@ -115,6 +115,18 @@ describe('two people change one model', () => {
     }
   });
 
+  it('where each two blocks run as one of the two had them, it is said and not asked, and a question goes once no such two are left', () => {
+    const [quiet, asks] = ROWS.slice(-2);
+    for (const [a, b, said] of [[quiet.one, quiet.other, 'd now runs before c'], [quiet.other, quiet.one, 'b now runs before a and a now runs before d']] as const) {
+      const r = together(base, a(base), b(base));
+      expect('notes' in r && r.notes.filter((n) => n.includes('the order in'))).toEqual([`The other person changed the order in tasks: ${said}.`]);
+    }
+    const stored = asks.other(base);
+    const shown = shownTogether(base, asks.one(base), stored);
+    expect(stillAsked(shown.asks, shown.merged, stored)).toHaveLength(1);
+    expect(stillAsked(shown.asks, by((p) => edit.setOrder(p, TASKS.b, undefined))(by((p) => edit.setOrder(p, TASKS.c, undefined))(shown.merged)), stored)).toEqual([]);
+  });
+
   it('an order that came from the other person is said, and ours is not', () => {
     const order: Edit = inTurn(by((p) => edit.setOrder(p, TASKS.d, 1)), by((p) => edit.setOrder(p, TASKS.a, 2)));
     const words = by((p) => edit.setBlock(p, TASKS.b, { description: 'x' }));

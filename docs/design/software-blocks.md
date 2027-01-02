@@ -440,7 +440,10 @@ type ExecutionChange = { parent: string; what: 'order' | 'rate' | 'delay' | 'rat
 
 - The order is that of mine: nothing is said.
 - It is that of theirs: a note. "The other person's lines changed the order in exec: monitor now runs before nav_filter."
-- It is **neither**: **asks**. Nobody has seen this order.
+- It is **neither**, but any two blocks run in it as one of the two people had them: a note as well, and no question. An example: one person's line puts A before B, and the other's puts C before D.
+- **Two blocks run in an order that neither person had**: **asks**. It names those two. An example: A reads from C and from D, and B stands between. One person takes out the line from C, the other the line from D. Both still had B before A, and now A runs before B.
+
+It asks about any two blocks, and not only where a line or a call joins them. Blocks can also touch each other through a handle or a queue, and the tool does not look into those.
 
 **Changes** gets a part "How the program runs" for the pending changes, from `executionChanges`. So it is seen again before a commit. After a Git merge of two branches that were both committed, nothing is pending. So the step before a release, and `release check`, compare with the **last baseline** and not with the last commit. Without a baseline they say so.
 
@@ -1031,7 +1034,7 @@ Speed: the limits in the issues hold for 2,000 blocks and 10,000 lines. Results 
 | 7 | Blocks belong to LRUs, and a program can run in several. Right? | Yes, see part 3 | Publishing #428 | **Stored** |
 | 8 | Enumerations, and types that exist in a header, in the first version? | Yes. C++ code commonly uses `enum class` for states and reasons, and the signals of the ICD have enumerations too | Publishing #428. It is built so | **Stored**: to take them out again, or to add them later |
 | 9 | Two people move one block on the diagram. Whose place wins, without a question? | The stored one | Nothing | Cheap |
-| 10 | A merge gives an execution order that neither person had. Ask before it is saved? | Yes. Nobody has seen this order | Nothing | Cheap |
+| 10 | After a merge two blocks run in an order that neither person had. Ask before it is saved? | Yes. Nobody has seen these two run so. Where any two run as one of the people had them, a note is enough | Nothing | Cheap |
 | 11 | For Git: a merge command, and no merge driver? | Yes. A driver sees one file at a time and is not run by hosts | Issue C | Cheap |
 | 12 | The diagram is SVG by hand, as Topology. No graph library. Confirm | Yes | Nothing | Costly after #441 |
 | 13 | A CI job that compiles and runs generated C++ with GCC and clang, by the script and by Bazel. Confirm | Yes. Files that must not compile are checked by the script only. You decide whether the job is required | The workflow file of #438 | Cheap |

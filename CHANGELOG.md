@@ -2,7 +2,7 @@
 
 ## Not released yet
 
-- **Two people can change one software model.** A save asks when the two do not fit together: a circle of blocks, one name for two signals, a number in the old unit, two equal orders, or an order that neither had. It says what each of the two did (#462).
+- **Two people can change one software model.** A save asks when the two do not fit together: a circle of blocks, one name for two signals, a number in the old unit, two equal orders, or two blocks that run in an order that neither person had. It says what each of the two did (#462).
 - **Changes has a part "How the program runs"** for the software blocks: order, rates, delays and first values. `release check` and the step with the assessment before a release say the same, compared with the last baseline (#462).
 - **The chart of a chart block is drawn and changed on the screen Blocks**: states in states, default transitions, transitions with a condition and an order, and entry, during and exit actions. Conditions are checked while you type, and **Try it** runs the chart step by step. Inner transitions look different from those that leave a state. A state and a transition can say in a description why they are as they are (#447).
 - **A logic block is drawn and edited on Blocks.** Open it, place elements from a list with a search, join them, set their values, and see what comes out step by step under **Try it** (#450).

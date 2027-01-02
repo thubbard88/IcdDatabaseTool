@@ -222,16 +222,15 @@ export function wrongIn(m: Model): Set<string> {
 }
 
 export interface OrderSeen { parent: string; mine: string[]; theirs: string[]; now: string[]; /** Two blocks that stand in an order that neither had. */ pairs: [string, string][] }
-/** The parents in which the blocks that both versions have run in an order that neither had. */
+/** The parents in which two blocks that both versions have run in an order that neither had. */
 export function newOrders(mine: Model, theirs: Model, merged: Model): OrderSeen[] {
   const [a, b, c] = [mine, theirs, merged].map(read);
   return [...c.blocks.values()].filter((p) => p.kind === 'parent' && a.blocks.has(p.id) && b.blocks.has(p.id)).flatMap((p) => {
     const orders = [a, b, c].map((r) => orderIn(r, p.id));
     const common = orders[2].filter((x) => orders[0].includes(x) && orders[1].includes(x));
     const [x, y, z] = orders.map((o) => o.filter((id) => common.includes(id)));
-    if (text(z) === text(x) || text(z) === text(y)) return [];
     const pairs = z.flatMap((p1, i) => z.slice(i + 1).filter((p2) => x.indexOf(p1) > x.indexOf(p2) && y.indexOf(p1) > y.indexOf(p2)).map((p2): [string, string] => [p1, p2]));
-    return [{ parent: p.id, mine: x, theirs: y, now: z, pairs }];
+    return pairs.length ? [{ parent: p.id, mine: x, theirs: y, now: z, pairs }] : [];
   });
 }
 export interface Judged { both: string[]; faults: string[]; orders: OrderSeen[]; union: Flat }
