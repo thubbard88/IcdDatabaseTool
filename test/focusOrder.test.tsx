@@ -16,7 +16,7 @@ beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); })
 afterEach(() => { cleanup(); rateGuide.end(); vi.restoreAllMocks(); });
 
 const PAGES = ['philosophy', 'signals', 'signals/ICD-SIG-0611', 'signals?signal=ICD-SIG-0611', 'messages/ICD-MSG-0142', 'devices', 'devices/ADC-1', 'devices?device=ADC-1', 'buses/CAN-A', 'discretes', 'connectors', 'topology',
-  'routing', 'routing/ICD-MSG-0142?receiver=FCC-A', 'timing/ICD-SIG-0611', 'software', 'requirements', 'code', 'health', 'health/latency?verdict=Failed', 'checks', 'changes', 'baselines'];
+  'routing', 'routing/ICD-MSG-0142?receiver=FCC-A', 'timing/ICD-SIG-0611', 'software', 'requirements', 'blocks', 'code', 'health', 'health/latency?verdict=Failed', 'checks', 'changes', 'baselines'];
 
 describe('Tab', () => {
   it.each(PAGES)('has a named place for every stop, none out of the order of the page and none that cannot be seen: %s', (hash) => {

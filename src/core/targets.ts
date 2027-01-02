@@ -1,14 +1,16 @@
-import type { Project } from './model/types';
+import type { BlockPort, Project, SoftwareBlock } from './model/types';
 import type { Place, ScreenId } from './places';
+import { blockById, linesOf, portById, blockOfPort, type BlockLine } from './blocks/find';
 import { frameSignals, layoutSignals } from './frames';
 import { busOf, deviceOf, realizationById } from './lookup';
+import { once } from './once';
 import { recordsOf } from './sharedRecords';
 import { busByName, deviceById, messageById, roleOf, signalById } from './routing';
 
 /** Whether the exact record a link names still exists. Any screen can ask before it opens one. */
 
 export interface MissingPart {
-  kind: 'message' | 'signal' | 'device' | 'bus' | 'discrete' | 'channel' | 'item' | 'realization' | 'frame' | 'field' | 'definition' | 'interface' | 'revision';
+  kind: 'message' | 'signal' | 'device' | 'bus' | 'discrete' | 'channel' | 'block' | 'item' | 'realization' | 'frame' | 'field' | 'definition' | 'interface' | 'revision';
   id: string;
   /** A sentence saying what is missing. */
   text: string;
@@ -34,6 +36,73 @@ function exists(p: Project, kind: Kind, id: string): boolean {
   return p.discreteLinks.some((l) => l.discretes.some((d) => d.id === id));
 }
 
+/** What the item of an address of Blocks stands for. `in` is the parent that shows it. Without one, that is the list of root blocks, which also has the blocks whose parent is gone. */
+export type BlockItem = { in?: string; block: SoftwareBlock } & (
+  | { kind: 'block' }
+  | { kind: 'port'; port: BlockPort }
+  /** `port` is the one that the line feeds, or that calls. A line into an element of a logic block has none. */
+  | { kind: 'line'; line: BlockLine; port?: BlockPort }
+  | { kind: 'element' | 'state' | 'transition'; name: string }
+);
+
+/** The block and those around it, from the outermost inwards. It stops where a parent is gone, or inside itself. */
+export function blockChain(p: Project, id: string | undefined): SoftwareBlock[] {
+  const out: SoftwareBlock[] = [];
+  for (let at = id === undefined ? undefined : blockById(p, id); at && !out.includes(at); at = at.parent === undefined ? undefined : blockById(p, at.parent)) out.unshift(at);
+  return out;
+}
+
+/**
+ * The blocks that no root block leads to, by ID: the parent is gone, or the block is inside itself. A Git merge can leave both.
+ * Of a block further inside one of them only the outer one is here, as it leads to the rest.
+ */
+export const blocksWithoutRoot = once((blocks: SoftwareBlock[]): SoftwareBlock[] => {
+  const seen = new Set<SoftwareBlock>();
+  const found = new Set<SoftwareBlock>();
+  for (const b of blocks) {
+    const way: SoftwareBlock[] = [];
+    let at: SoftwareBlock | undefined = b;
+    while (at && !seen.has(at)) {
+      seen.add(at);
+      way.push(at);
+      const outer: SoftwareBlock | undefined = at.parent === undefined ? undefined : blockById({ blocks }, at.parent);
+      if (at.parent !== undefined && !outer) found.add(at);
+      at = outer;
+    }
+    // Back at a block of this same way: from there on it goes round.
+    if (at && way.includes(at)) way.slice(way.indexOf(at)).forEach((x) => found.add(x));
+  }
+  return blocks.filter((b) => found.has(b));
+});
+
+/**
+ * A line has the ID of the port that it feeds. So the ID of such a port is the line where `open`, the parent on screen, shows
+ * it, and the port elsewhere. Without `open` it is the line.
+ */
+export function blockItem(p: Project, item: string, open?: string): BlockItem | undefined {
+  const block = blockById(p, item);
+  // A parent that is gone shows nothing. The list of root blocks does.
+  const shownIn = (b: SoftwareBlock) => (b.parent !== undefined && blockById(p, b.parent) ? b.parent : undefined);
+  if (block) return { kind: 'block', block, in: shownIn(block) };
+  const port = portById(p, item);
+  const owner = blockById(p, port ? blockOfPort(item)! : /^(ICD-BLK-\d+)-/.exec(item)?.[1] ?? '');
+  if (!owner) return undefined;
+  const within = open === undefined ? [owner.parent, owner.id] : [open];
+  for (const at of within) {
+    const line = at === undefined ? undefined : linesOf(p, at).find((x) => x.id === item);
+    if (line) return { kind: 'line', block: owner, port, line, in: at };
+  }
+  if (port) return { kind: 'port', block: owner, port, in: shownIn(owner) };
+  const inside = { block: owner, in: owner.id };
+  const element = owner.logic?.elements.find((x) => x.id === item);
+  if (element) return { ...inside, kind: 'element', name: element.name ?? `${element.kind} element` };
+  const state = owner.chart?.states.find((x) => x.id === item);
+  if (state) return { ...inside, kind: 'state', name: state.name };
+  const move = owner.chart?.transitions.find((x) => x.id === item);
+  const named = (id: string) => owner.chart!.states.find((x) => x.id === id)?.name ?? 'a state that is gone';
+  return move ? { ...inside, kind: 'transition', name: `transition from ${named(move.from)} to ${named(move.to)}` } : undefined;
+}
+
 /** The parts of a link that lead nowhere, outermost first. Empty when all of it still resolves. */
 export function missingParts(p: Project, { screen, param, target: t = {} }: Place): MissingPart[] {
   const out: MissingPart[] = [];
@@ -47,6 +116,11 @@ export function missingParts(p: Project, { screen, param, target: t = {} }: Plac
   if (t.realization && !realization) gone('realization', t.realization);
   const about = kinds?.[0] === 'message' && param ? messageById(p, param) : undefined;
   if (realization && about && realization.messageId !== about.id) moved('realization', realization.id, `${realization.id} no longer belongs to ${about.name}.`);
+
+  if (screen === 'blocks') {
+    if (t.block && !blockById(p, t.block)) gone('block', t.block, true);
+    if (t.item && !blockItem(p, t.item)) gone('item', t.item);
+  }
 
   if (t.message && !messageById(p, t.message)) gone('message', t.message);
   else if (t.message && realization && realization.messageId !== t.message) moved('realization', realization.id, `${realization.id} no longer belongs to ${messageById(p, t.message)!.name}.`);
@@ -94,6 +168,10 @@ export function addressOf(p: Project, where: ScreenId, item: string): Pick<Place
     const [key, all] = where === 'messages' ? ['definition' as const, recordsOf(p)?.definitions] : ['interface' as const, recordsOf(p)?.interfaces];
     const owner = all?.find((x) => x.id === item || x.revisions.some((r) => r.id === item));
     if (owner) return { target: { [key]: owner.id, ...(owner.id === item ? {} : { revision: item }) } };
+  }
+  if (where === 'blocks') {
+    const found = blockItem(p, item);
+    return found ? { target: { ...(found.in === undefined ? {} : { block: found.in }), item } } : {};
   }
   if (where === 'signals') return signalById(p, item) ? { param: item } : {};
   if (where === 'messages') {
