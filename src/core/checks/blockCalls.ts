@@ -1,5 +1,5 @@
-import { callCircles, callsOf, type Call } from '../blocks/calls';
-import { blockById, blocksOf } from '../blocks/find';
+import { calledPorts, callCircles, callsOf, type Call } from '../blocks/calls';
+import { blocksOf, rootOf } from '../blocks/find';
 import { rateOf, ratesDiffer } from '../blocks/order';
 import type { BlockPort, Project, SoftwareBlock } from '../model/types';
 import { list } from '../routing';
@@ -21,8 +21,7 @@ function find(p: Project): Finding[] {
     out.push(finding('block-call', about, { item, level, text, where: 'blocks', devices: [], targets: [{ label: item, action: 'Open', screen: 'blocks', ...addressOf(p, 'blocks', at) }] }));
   const dotted = (b: SoftwareBlock, port: BlockPort) => `${b.name}.${port.name}`;
   const calls = callsOf(p);
-  /** The ports that a call line ends at, or goes through. */
-  const called = new Set<string>(blocksOf(p).flatMap((b) => b.ports.flatMap((x) => (x.calls === undefined ? [] : [x.calls]))));
+  const called = calledPorts(p);
 
   for (const b of blocksOf(p)) {
     const ports = b.ports.filter((x) => x.call);
@@ -32,8 +31,8 @@ function find(p: Project): Finding[] {
       for (const x of ports) say('Error', x.id, dotted(b, x), `Block ${b.name} is a ${b.kind} block, so it cannot have the call port ${x.name}. Remove the port.`, x.id);
       continue;
     }
-    // What a root has without a line leaves the program, or comes from outside. Of a block whose parent is gone, that is said.
-    const inner = b.parent !== undefined && !!blockById(p, b.parent);
+    // What a root has without a line leaves the program, or comes from outside. Of a block that is in no program, that is said.
+    const inner = b.parent !== undefined && !!rootOf(p, b.id);
     for (const x of ports) {
       if (x.direction === 'in' && b.kind === 'code' && b.source?.form !== 'class') {
         say('Error', x.id, dotted(b, x), `Only a class block can provide a call, such as ${dotted(b, x)}. Make ${b.name} a class block, or remove the port.`, x.id);
@@ -54,6 +53,8 @@ function find(p: Project): Finding[] {
     if (held) held.push(c); else byProvider.set(c.provider, [c]);
   }
   for (const [provider, all] of byProvider) {
+    // A function block keeps nothing. That it cannot provide is said above.
+    if (provider.source?.form !== 'class') continue;
     /** By rate: the names of the blocks that call at it. */
     const rates: [number, Set<string>][] = [];
     for (const c of all) {

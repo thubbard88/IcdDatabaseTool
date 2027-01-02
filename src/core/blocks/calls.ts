@@ -1,5 +1,6 @@
 import type { BlockPort, Design, SoftwareBlock } from '../model/types';
 import { once } from '../once';
+import { callRefusal } from './edit';
 import { blockById, blockOfPort, blocksOf, portById } from './find';
 import { groupsOf } from './order';
 
@@ -12,7 +13,7 @@ type WithBlocks = Pick<Design, 'blocks'>;
  */
 
 export interface Call {
-  /** The block that calls, and its call port. It is no parent: a parent only hands a call on. */
+  /** The code block that calls, and its call port. It is no parent: a parent only hands a call on. */
   caller: SoftwareBlock;
   from: BlockPort;
   /** The code block that provides the call, and its call port. */
@@ -20,36 +21,54 @@ export interface Call {
   to: BlockPort;
 }
 
-/** Every call from a block that does work to a code block. A call that leaves the program, or ends nowhere, is not in it. */
-export const callsOf = once((p: WithBlocks): Call[] => {
-  const ownerOf = (port: BlockPort) => blockById(p, blockOfPort(port.id) ?? '');
+const ownerOf = (p: WithBlocks, port: BlockPort): SoftwareBlock | undefined => blockById(p, blockOfPort(port.id) ?? '');
+
+/** Where the call line of a port leads. Undefined without a line, and for one that cannot be, which `block-line-place` says. */
+function nextOf(p: WithBlocks, port: BlockPort): BlockPort | undefined {
+  const to = port.calls === undefined ? undefined : portById(p, port.calls);
+  const [a, b] = [ownerOf(p, port), to && ownerOf(p, to)];
+  return to && a && b && !callRefusal(port, a, to, b) ? to : undefined;
+}
+
+interface Reached { calls: Call[]; ports: Set<string> }
+const reached = once((p: WithBlocks): Reached => {
+  const calls: Call[] = [];
+  const ports = new Set<string>();
   /** By port ID: where its line ends, so that a long chain is walked once. */
   const ends = new Map<string, BlockPort | undefined>();
   const endOf = (from: BlockPort): BlockPort | undefined => {
     const way: string[] = [];
-    let port: BlockPort | undefined = from;
     const seen = new Set<string>();
+    let port: BlockPort | undefined = from;
     while (port?.calls !== undefined && !ends.has(port.id) && !seen.has(port.id)) {
       seen.add(port.id);
       way.push(port.id);
-      port = portById(p, port.calls);
+      port = nextOf(p, port);
+      if (port) ports.add(port.id);
     }
     const end = port && ends.has(port.id) ? ends.get(port.id) : port && seen.has(port.id) ? undefined : port;
     for (const id of way) ends.set(id, end);
     return end;
   };
-  const out: Call[] = [];
-  for (const caller of blocksOf(p)) {
-    if (caller.kind === 'parent') continue;
-    for (const from of caller.ports) {
+  for (const b of blocksOf(p)) {
+    // A drawn block cannot call, and a parent only hands on what comes from a block inside or, at a root, from outside.
+    const root = b.kind === 'parent' && b.parent === undefined;
+    if (b.kind !== 'code' && !root) continue;
+    for (const from of b.ports) {
       if (!from.call || from.calls === undefined) continue;
       const to = endOf(from);
-      const provider = to && ownerOf(to);
-      if (to?.call && to.direction === 'in' && provider?.kind === 'code') out.push({ caller, from, provider, to });
+      const provider = to && ownerOf(p, to);
+      if (!root && to?.direction === 'in' && provider?.kind === 'code') calls.push({ caller: b, from, provider, to });
     }
   }
-  return out;
+  return { calls, ports };
 });
+
+/** Every call from a code block to a code block. A call that leaves the program, or ends nowhere, is not in it. */
+export const callsOf = (p: WithBlocks): Call[] => reached(p).calls;
+
+/** The ports that a call of a block, or one from outside, goes through or ends at. */
+export const calledPorts = (p: WithBlocks): ReadonlySet<string> => reached(p).ports;
 
 /**
  * One circle of calls for each group of blocks that call each other, as the calls that lead round it, from the lowest ID

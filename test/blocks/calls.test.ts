@@ -141,6 +141,43 @@ describe('a circle of calls', () => {
   });
 });
 
+describe('what follows from another finding', () => {
+  const rules = (p: Project) => runChecks(p).findings.filter((f) => /^block-(call|line-place|parent)$/.test(f.rule)).map((f) => `${f.rule} ${f.item}`);
+
+  it('is not said: a line that cannot be is no call, so it closes no circle', () => {
+    expect(rules(program([exec(), server(2, 'a', [provides('beep'), calls('next', portId(2, 1))])]))).toEqual(['block-line-place a.next']);
+    const far = program([exec(), block(2, 'mid', 'parent', [], inside), server(3, 'a', [provides('beep'), calls('next', portId(4, 1))], { parent: blockId(2) }), server(4, 'b', [provides('beep'), calls('next', portId(3, 1))])]);
+    expect(rules(far)).toEqual(['block-line-place a.next', 'block-line-place b.next']);
+  });
+
+  it('is not said: no two rates of a provider that is no class block, and none by a chart, which cannot call', () => {
+    const fast = client(3, 'fast', [calls('beep', portId(2, 1))]);
+    expect(rules(program([exec(), server(2, 'horn', undefined, { source: { form: 'function' } }), fast, client(4, 'slow', [calls('beep', portId(2, 1))], { rateHz: 50 })]))).toEqual(['block-call horn.beep']);
+    expect(rules(program([exec(), server(2, 'horn'), fast, block(4, 'modes', 'chart', [calls('beep', portId(2, 1))], { ...inside, rateHz: 50 })]))).toEqual(['block-call modes.beep']);
+  });
+
+  it('is not said: nothing of the call ports of blocks that are inside each other', () => {
+    expect(rules(program([exec(), block(2, 'a', 'parent', [calls('beep')], { parent: blockId(3) }), block(3, 'b', 'parent', [calls('beep')], { parent: blockId(2) })]))).toEqual(['block-parent a']);
+  });
+});
+
+describe('a parent inside that only another parent hands a call to', () => {
+  const blocks = [block(2, 'mid', 'parent', [in_('beep', undefined, { call, calls: portId(3, 1) })], inside), block(3, 'deep', 'parent', [provides('beep')], { parent: blockId(2) }), client(4, 'spare', [], { parent: blockId(3) })];
+
+  it('is a warning while no block calls, as the program is written', () => {
+    const p = program([exec(), ...blocks]);
+    expect(said(p).map((x) => x.split(':')[0])).toEqual(['Warning deep.beep']);
+    expect(glueOf(p, blockId(1), 'a test')).toHaveProperty('code');
+  });
+
+  it('is an error when a block calls, or a call from outside comes in, as it is not written', () => {
+    for (const p of [program([exec(), ...blocks, client(5, 'user', [calls('beep', portId(2, 1))])]), program([exec([in_('wake', undefined, { call, calls: portId(2, 1) })]), ...blocks])]) {
+      expect(said(p).map((x) => x.split(':')[0])).toEqual(['Error deep.beep']);
+      expect(glueOf(p, blockId(1), 'a test')).toHaveProperty('leftOut');
+    }
+  });
+});
+
 describe('a project without call ports', () => {
   it('has nothing of these rules', () => {
     const p = program([exec(), client(2, 'user', [out('x', of('bool'))])]);
