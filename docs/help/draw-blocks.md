@@ -44,6 +44,10 @@ Press **Data types** to read the types on the lines.
 
 Press **Undo** until `flight_log` is gone. The sample is as before.
 
+## When two people changed the same thing
+
+The workbench asks at the top of the screen, with a list beside a diagram of **Base**, **Mine**, **Stored** and **Result**. Answer each with **Keep mine** or **Keep the stored one**. Below each stands what is different with it, and first what becomes an error. Then press **See the result**, **Use this** and **Save**.
+
 ## If it does not work
 
 - **The port is under "These do not fit".** Each entry says why: a type or a unit differs. Nothing is converted. Set the same unit.

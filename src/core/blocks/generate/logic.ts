@@ -176,7 +176,8 @@ function elementCode({ e, definition, gives, operands, variable, unused, dt }: E
   const members = new Map(fields.map((f) => [f.name, name(`${variable}_${f.name}`)]));
   for (const f of fields) {
     const member = members.get(f.name)!;
-    made.members.push(`  ${length === undefined ? f.type : `std::array<${f.type}, ${length}>`} ${member}{};`);
+    // The same start at the member and in init(), so that a forgotten init() changes nothing.
+    made.members.push(length === undefined ? `  ${f.type} ${member} = ${f.start};` : `  std::array<${f.type}, ${length}> ${member} = types::icd_detail::filled<${f.type}, ${length}>(${f.start});`);
     made.init.push(`  ${length === undefined ? `${member} = ${f.start}` : `${member}.fill(${f.start})`};`);
   }
   const field = (index: string) => (f: string) => (length === undefined ? members.get(f)! : `${members.get(f)!}[${index}]`);

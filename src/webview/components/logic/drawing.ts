@@ -61,7 +61,10 @@ export interface Show {
   types: boolean;
   /** What each source gave at the last step of "Try it", by its ID. */
   values?: ReadonlyMap<string, string>;
+  /** No element is smaller than this, by its ID: several versions are drawn in one size. */
+  least?: ReadonlyMap<string, Size>;
 }
+export interface Size { width: number; height: number }
 
 const finite = (p: { x: number; y: number } | undefined) => (p && Math.abs(p.x) <= FARTHEST && Math.abs(p.y) <= FARTHEST ? { x: p.x, y: p.y } : undefined);
 
@@ -75,24 +78,28 @@ export function faceWith(p: Project, blockId: string, elementId: string): string
   return unit && definitionOf(element) && face !== elementName(element) ? `${face} ${unit}` : face;
 }
 
-export function drawLogic(p: Project, block: SoftwareBlock, { types, values }: Show, moved?: Record<string, { x: number; y: number }>, previous?: Arrangement): LogicDrawing {
+const sizedOf = (p: Project, block: SoftwareBlock) => elementsOf(block).map((e) => {
+  const definition = definitionOf(e);
+  const count = Math.min(MOST_DRAWN, portCount(e) ?? 0);
+  const label = Array.from({ length: count }, (_, i) => definition?.portNames?.[i] ?? (count > 1 ? String(i + 1) : ''));
+  const face = cut(faceWith(p, block.id, e.id), LONGEST_FACE);
+  const sub = cut(e.name || (face === elementName(e) ? '' : elementName(e)), 24);
+  const left = count ? Math.max(0, ...label.map((x) => x.length)) * SMALL_CHAR + 16 : 8;
+  const width = Math.ceil((left + 16 + Math.max(56, face.length * CHAR, sub.length * SMALL_CHAR)) / 10) * 10;
+  const height = Math.max(LEAST_HEIGHT, (count + 1) * PORT_STEP);
+  return { e, count, label, face, sub, width, height };
+});
+/** How large each element is drawn, by its ID. */
+export const sizesOf = (p: Project, block: SoftwareBlock): Map<string, Size> => new Map(sizedOf(p, block).map(({ e, width, height }) => [e.id, { width, height }]));
+
+export function drawLogic(p: Project, block: SoftwareBlock, { types, values, least: atLeast }: Show, moved?: Record<string, { x: number; y: number }>, previous?: Arrangement): LogicDrawing {
   const logic = logicOf(p, block.id);
   const stored = moved ?? p.blockPlaces?.find((x) => x.id === block.id)?.at;
   const names = namesIn(p, block);
   const own = portsInOrder(block).filter((x) => !x.call);
   const elements = elementsOf(block);
 
-  const sized = elements.map((e) => {
-    const definition = definitionOf(e);
-    const count = Math.min(MOST_DRAWN, portCount(e) ?? 0);
-    const label = Array.from({ length: count }, (_, i) => definition?.portNames?.[i] ?? (count > 1 ? String(i + 1) : ''));
-    const face = cut(faceWith(p, block.id, e.id), LONGEST_FACE);
-    const sub = cut(e.name || (face === elementName(e) ? '' : elementName(e)), 24);
-    const left = count ? Math.max(0, ...label.map((x) => x.length)) * SMALL_CHAR + 16 : 8;
-    const width = Math.ceil((left + 16 + Math.max(56, face.length * CHAR, sub.length * SMALL_CHAR)) / 10) * 10;
-    const height = Math.max(LEAST_HEIGHT, (count + 1) * PORT_STEP);
-    return { e, count, label, face, sub, width, height };
-  });
+  const sized = sizedOf(p, block).map((s) => { const least = atLeast?.get(s.e.id); return least ? { ...s, width: Math.max(s.width, least.width), height: Math.max(s.height, least.height) } : s; });
   const ids = new Set(elements.map((e) => e.id));
   const end = (id: string) => (ids.has(id) ? { block: id, port: `${id}.out` } : { port: id });
   const again = (id: string) => !!definitionOf(elements.find((e) => e.id === id) ?? { kind: '' })?.memory?.delayed;

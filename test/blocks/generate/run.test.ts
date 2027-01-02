@@ -38,7 +38,7 @@ describe('random programs', () => {
     expect(made.roots.length).toBeGreaterThanOrEqual(50);
   });
 
-  it.skipIf(!there)('run as the reference says, also after init(), with -O2 and with the check for undefined behaviour', { timeout: 300_000 }, async () => {
+  it.skipIf(!there)('run as the reference says, before any init() and after it, with -O2 and with the check for undefined behaviour', { timeout: 300_000 }, async () => {
     const { files, expected } = cppProgram(made.p, made.roots);
     const at = mkdtempSync(join(tmpdir(), 'icd-glue-cpp-'));
     try {

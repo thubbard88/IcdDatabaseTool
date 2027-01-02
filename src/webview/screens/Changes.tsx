@@ -3,6 +3,7 @@ import { BindingEffect } from '../components/bindings/BindingEffect';
 import { Go } from '../lib/router';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { OnDiagram } from '../components/blocks/compare/OnDiagram';
 import { HowItRuns } from '../components/blocks/HowItRuns';
 import { keptToShow } from '../../core/stored/records';
 import { DESIGN_KEYS } from '../../core/stored/validate';
@@ -323,14 +324,17 @@ function History() {
   const [comparing, setComparing] = useState(false);
   const shown = historyOf(project, query);
   const marked = useMemo(() => markedItems(project, saved, query), [project, saved, query]);
-  const at = (ref: string) => (ref === WORKING ? project : designAt(project, ref));
   const label = (r: Revision) => labelOf(project.history, r);
   const title = (ref: string) => {
     if (ref === WORKING) return 'Working copy';
     const r: Revision | undefined = project.history[findRevision(project.history, ref)];
     return r ? label(r) : 'That revision';
   };
-  const [a, b] = comparing ? [at(from), at(to)] : [undefined, undefined];
+  // Once for each choice: to rebuild a version takes long, and the diagram keeps what it has drawn of it.
+  const [a, b] = useMemo(() => {
+    const at = (ref: string) => (ref === WORKING ? project : designAt(project, ref));
+    return comparing ? [at(from), at(to)] : [undefined, undefined];
+  }, [project, comparing, from, to]);
   const options = (caption: string, value: string, set: (v: string) => void) => (
     <label className="field">
       <span>{caption}</span>
@@ -375,7 +379,7 @@ function History() {
         </div>
         {comparing && (!a || !b
           ? <p className="warn" style={{ marginTop: 12 }}>{title(!a ? from : to)} cannot be rebuilt: a later commit did not record what it changed.</p>
-          : <ItemList items={comparedOf(a, b)} nameOf={namesFrom(a, b)} before={title(from)} after={title(to)} />)}
+          : <><ItemList items={comparedOf(a, b)} nameOf={namesFrom(a, b)} before={title(from)} after={title(to)} /><OnDiagram project={project} before={a} after={b} names={[title(from), title(to)]} /></>)}
       </Panel>}
     </>
   );

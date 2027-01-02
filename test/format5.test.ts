@@ -187,9 +187,11 @@ describe('a folder that version 0.0.27 wrote', () => {
       const id = start.project.signals[0].id;
       const describe_ = (text: unknown) => ({ ...start.project, signals: start.project.signals.map((s) => (s.id === id ? { ...s, description: text } : s)) }) as Project;
       for (const text of ['Kept from before', 5]) {
-        const mine = new KeptEdits(kept, { waitMs: 0 } as never);
+        const mine = new KeptEdits(kept, { waitMs: 0, quietMs: 0, beatMs: 5 } as never);
         mine.hold(() => ({ at, base: start.revision, stored: start.project, project: describe_(text) }) as never);
-        await mine.flush();
+        // This window has ended. One that is still there writes its set again when somebody takes it away, and the next round
+        // would find that one. It looks every 3 s in the program, which a slow computer needs for a round, and here at once.
+        await mine.dispose();
         const set = readdirSync(kept).filter((n) => !n.includes('.stored'))[0];
         const v = JSON.parse(readFileSync(join(kept, set), 'utf8'));
         expect(v.projectFormat).toBe(5);

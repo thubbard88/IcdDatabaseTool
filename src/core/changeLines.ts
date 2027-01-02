@@ -97,6 +97,8 @@ export const labelOf = (r: ChangedRow): string => (r.shared ? r.field : labelled
 const BESIDE: Record<string, string> = {
   history: 'Commit', baselines: 'Release', baselineLabel: 'Baseline it is based on', baseline: 'Baseline it is based on', nextRelease: 'Next release', approvals: 'Approvals asked for', approvalRecords: 'Approval given', dispositions: 'Accepted warning',
   missingApprovals: 'Rule on missing approvals', releasePolicy: 'Release policy', commitDraft: 'Commit message being written', library: 'Name this project exports libraries under',
+  blockSettings: 'Settings of the blocks', sourceRoot: 'Folder of the source files', generatedFolder: 'Folder of the generated files', bazel: 'Writes BUILD.bazel', requirementFiles: 'Requirement files', requirementBlocks: 'More StrictDoc blocks that are requirements',
+  requirementLevels: 'Level of a requirement', by: 'Follows from', high: 'High level', low: 'Low level', retiredStatuses: 'Statuses of a retired requirement',
 };
 
 /** A clash of two edits, whose path has names already: what it is about, and a value of it as the forms show it. */
@@ -104,7 +106,7 @@ export function clashWords(path: readonly string[], nameOf?: NameOf): { label: s
   const early = path[0] === 'committed' || path[0] === 'Committed';
   const [first, name, ...field] = early ? path.slice(1) : path;
   const collection = collectionOf(first);
-  if (!collection) return { label: [BESIDE[path[0]] ?? path[0], ...path.slice(1)].join(' › '), text: showValue };
+  if (!collection) return { label: [BESIDE[path[0]] ?? path[0], ...path.slice(1).map((x) => (path[0] === 'blockSettings' ? BESIDE[x] ?? x : x))].join(' › '), text: showValue };
   // What Changes calls a value can have several parts in one text.
   const { label, word } = labelled([collection, name, ...field.flatMap((x) => x.split(' › '))]);
   return { label: [...(early ? ['Committed'] : []), kindLabel(collection), name, label].filter(Boolean).join(' › '), text: (v) => (word ? textOf(word, v, field.at(-1), nameOf) : showValue(v)) };

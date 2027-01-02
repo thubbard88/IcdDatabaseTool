@@ -1,4 +1,4 @@
-import { memo, useId, useMemo } from 'react';
+import { memo, useId, useMemo, type ReactNode } from 'react';
 import { PORT_HEIGHT, PORT_WIDTH } from '../../../core/blocks/arrange/sizes';
 import { Canvas, type Editor } from '../canvas/Canvas';
 import type { Drawing, DrawnPort } from '../blocks/drawing';
@@ -51,7 +51,7 @@ const Box = memo(function Box({ box, selected, tab, item, finding }: { box: Draw
   );
 });
 
-export function LogicCanvas({ drawing, item, faults, editor, label, types, onShow, onSelect }: {
+export function LogicCanvas({ drawing, item, faults, editor, label, types, onShow, onSelect, over, bar }: {
   drawing: LogicDrawing;
   /** The ID of an element, a port or a line. */
   item?: string;
@@ -62,6 +62,9 @@ export function LogicCanvas({ drawing, item, faults, editor, label, types, onSho
   types: boolean;
   onShow: (choice: { types: boolean }) => void;
   onSelect: (id: string | undefined) => void;
+  /** For a comparison: drawn over all, and in place of the controls of the editor. */
+  over?: ReactNode;
+  bar?: ReactNode;
 }) {
   const { bounds, elements, edges, lines } = drawing;
   const marks = useMemo(() => new Map(lines.flatMap((l) => {
@@ -85,7 +88,7 @@ export function LogicCanvas({ drawing, item, faults, editor, label, types, onSho
   return (
     <Canvas
       {...editor} className="bk-drawing" bounds={bounds} label={label} hint={editor.movedWith ? HINT + EDIT_HINT : HINT} keys={keys} chosen={chosen} onSelect={onSelect}
-      bar={<><label className="bk-check"><input type="checkbox" checked={types} onChange={(e) => onShow({ types: e.target.checked })} /> Data types</label><Key /></>}
+      bar={bar ?? <><label className="bk-check"><input type="checkbox" checked={types} onChange={(e) => onShow({ types: e.target.checked })} /> Data types</label><Key /></>}
     >
       {({ tab, focused }) => (
         <g>
@@ -98,6 +101,7 @@ export function LogicCanvas({ drawing, item, faults, editor, label, types, onSho
           {edges.filter((e) => faults.has(e.id) && !marks.has(e.id)).map((e) => <text key={e.id} className="bk-finding error" x={e.out ? e.x : e.x - PORT_WIDTH} y={e.y + PORT_HEIGHT + 10}>! Error</text>)}
           {lines.flatMap((l, i) => placed.get(l.id)!.boxes.map((box) => <LineBox key={`${lineKeys[i]} ${box.text}`} id={l.id} box={box} />))}
           {lines.map((l, i) => { const { name } = placed.get(l.id)!; return name && (l.id === item || focused === `line ${l.id}`) && <LineName key={lineKeys[i]} id={l.id} name={name} />; })}
+          {over}
         </g>
       )}
     </Canvas>
