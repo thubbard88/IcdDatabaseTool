@@ -29,7 +29,7 @@ export const multiply: Definition<{ kind: 'multiply'; value: readonly string[] }
   cases: [
     {
       says: 'Values of float64, also too large ones and a NaN', options: { value: ['2.5'] }, in: ['float64'], out: 'float64',
-      rows: ['1.5 | 3.75', '-4 | -10', '0.1 | 0.25', '1.7e308 | inf', '1 | 2.5', 'nan | nan'],
+      rows: ['1.5 | 3.75', '-4 | -10', '0.1 | 0.25', '1.7e308 | inf', '1 | 2.5', 'nan | nan', '-inf | -inf'],
     },
     {
       says: 'Each result is rounded to float32', options: { value: ['3'] }, in: ['float32'], out: 'float32',

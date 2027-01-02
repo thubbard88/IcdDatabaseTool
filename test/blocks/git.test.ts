@@ -12,7 +12,7 @@ import { designOf } from '../../src/core/stored/migrate';
 import { keepRemoved } from '../../src/core/usedIds';
 import { jsonRepository } from '../present';
 import { block, ONE, type, type Edit } from './edits';
-import { BLOCK, TYPE, withBlocks } from './fixture';
+import { BLOCK, PORT, TYPE, withBlocks } from './fixture';
 
 /** Two people who work in Git, each on a branch of their own, with no settings for the merge. What is one value may never come out as half of each. */
 
@@ -68,6 +68,35 @@ describe('Git stops at each thing that is one value', () => {
       git('checkout', '-m', stopped[0]);
     }
   });
+});
+
+/** With a line for each field, what one changed in an entry that the other replaced went to the new one without a word. */
+describe('Git never gives one entry what was changed in another', () => {
+  const again = <T extends { id: string }>(xs: T[], at: number, id: string, change: Partial<T> = {}): void => { const was = xs[at]; xs[at] = { ...(JSON.parse(JSON.stringify(was).split(was.id).join(id)) as T), ...change }; };
+  it.each<[string, Edit, Edit]>([
+    ['a port', block(BLOCK.monitor, (b) => again(b.ports, 0, `${BLOCK.monitor}-P100000`, { name: 'other' })), block(BLOCK.monitor, (b) => { delete b.ports[0].from; })],
+    ['a port with the same name', block(BLOCK.filter, (b) => again(b.ports, 5, `${BLOCK.filter}-P999999`)), block(BLOCK.filter, (b) => { b.ports[5].direction = 'in'; })],
+    ['a port that is called', block(BLOCK.filter, (b) => again(b.ports, 3, `${PORT.clock.slice(0, -6)}100003`)), block(BLOCK.filter, (b) => { b.ports[3].call!.returns = { base: 'int8' }; })],
+    ['an element', block(BLOCK.monitor, (b) => again(b.logic!.elements, 1, `${BLOCK.monitor}-E999999`)), block(BLOCK.monitor, (b) => { b.logic!.elements[1].from = { 1: PORT.value }; })],
+    ['a transition', block(BLOCK.modes, (b) => again(b.chart!.transitions, 1, `${BLOCK.modes}-T999999`)), block(BLOCK.modes, (b) => { b.chart!.transitions[1].order = 7; })],
+    ['a state', block(BLOCK.modes, (b) => again(b.chart!.states, 1, `${BLOCK.modes}-S999999`, { name: 'Other' })), block(BLOCK.modes, (b) => { b.chart!.states[1].during![0].value = 'Mode::Standby'; })],
+    ['a member', type(TYPE.navState, (t) => again(t.members!, 1, `${TYPE.navState}-M999999`, { name: 'other' })), type(TYPE.navState, (t) => { t.members![1].type = { base: 'float' }; })],
+    ['a value', type(TYPE.mode, (t) => again(t.values!, 1, `${TYPE.mode}-V999999`, { name: 'Other' })), type(TYPE.mode, (t) => { t.values![1].description = 'In the air'; })],
+  ])('%s that one replaced and the other changed', async (_what, a, b) => {
+    expect(await merged(a, b)).toHaveLength(1);
+    expect(await merged(b, a)).toHaveLength(1);
+  });
+});
+
+it('Git stops where two added ports next to each other, and both can be kept', async () => {
+  const port = (n: string, name: string): Edit => block(BLOCK.filter, (b) => { b.ports.push({ id: `${BLOCK.filter}-P${n}`, name, place: 9, direction: 'in' }); });
+  const [file] = await merged(port('999997', 'one'), port('999998', 'two'));
+  expect(file).toBe(`blocks/${BLOCK.filter}.json`);
+  await expect(repo().load()).rejects.toThrow(file);
+  // Lines that both ports have alike are outside of Git's question, so the whole ports are taken from the two branches.
+  const [ours, theirs] = ['2', '3'].map((n) => JSON.parse(git('show', `:${n}:${file}`)) as { block: { ports: unknown[] } });
+  writeFileSync(join(dir, file), JSON.stringify({ block: { ...ours.block, ports: [...ours.block.ports, theirs.block.ports.at(-1)] } }));
+  expect((await load()).blocks!.find((b) => b.id === BLOCK.filter)!.ports.slice(-2).map((x) => x.name)).toEqual(['one', 'two']);
 });
 
 describe('Git goes through', () => {

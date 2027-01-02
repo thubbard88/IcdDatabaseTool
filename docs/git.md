@@ -115,6 +115,18 @@ Each LRU has a file of its own for its flight software variables, [`software/<LR
 
 Keep the lines of both, with a comma between them, remove the three lines of Git, and do the same in the other file if Git stopped there too. Every line but the last one before `] }` ends in a comma, and no line is there twice. Two lines can have the same `place`. Where both lines are for the same signal, source and path, they are two names for one value: keep one of them. Then open the folder in the workbench, which names a file that is not right, before you `git add` and commit.
 
+## Blocks of software
+
+Each [block](data-format.md#blocks) and each type has a file of its own, and each port, element and state in it has lines of its own. Branches that change different blocks, or different ports of one block, merge by themselves. So do branches that each add a block, and the places on the diagram.
+
+Git stops where both branches changed one thing, and names the file in `blocks/` or `block-types/`. All that is said of one port, element or transition is on one line, and so is the rate of a block with its start step. So Git also stops where both changed two fields of one port. Take the line of one branch, and never put a line together from both. Where a block that is committed differs, Git also stops at the file of the same name in `committed/`: settle both the same way. The workbench does not open the folder before that, and says which file it is.
+
+Git can also stop where both branches added a port, an element or a state, and the two came next to each other in the file. Keep both, each one whole, with a comma between them. Lines that both have alike stand only once, outside the lines of Git, so look that each has all of its own.
+
+Two edits can merge and still not fit: one branch removed a block that the other joined a line to. The folder then opens, and the line leads nowhere. Look at the blocks that both branches touched before you commit the merge.
+
+`block-places.json` only says where blocks are drawn. If Git stops there, take either side, or `git add` it as it is: of two places for one block the later one counts.
+
 ## What remains open
 
 - **Administrators of the repository** can change the rules, and GitHub itself is trusted. Keep a copy of the tags and the repository elsewhere if that matters.

@@ -319,16 +319,17 @@ Reason: generated code must be made again from a baseline, to the byte. And a ch
 
 The files of one parent are **not** in a folder of their own: a block that moves to another parent keeps its file, so Git shows one changed line.
 
-Files of blocks and types are written as the other files with one record are (`src/storage/instanceFiles.ts`): two spaces, each field on a line of its own (but for [fields that are one value](#fields-that-are-one-value)), without a number for the place of the record in its list. Not one line for each port: tried with `git merge-file`, 200 times for each row, lists sorted by ID:
+Files of blocks and types are written with two spaces and without a number for the place of the record in its list. Each field of the block itself has a line of its own, but for [fields that are one value](#fields-that-are-one-value). Of an entry of a list, such as a port, the ID is on one line and all else on the next. Tried with `git merge-file`, 200 times for each row, lists sorted by ID:
 
 | Two branches change, in one file | 3 entries | 10 entries | 40 entries |
 |---|---|---|---|
 | two neighbours | merged | merged | merged |
 | one removes an entry, one changes another | merged | merged | merged |
-| each adds an entry | 65 % merged | 84 % | 98 % |
+| each adds an entry | 58 % merged | 83 % | 97 % |
 | two fields of one entry | Git stops | Git stops | Git stops |
+| one replaces an entry by a new one, one changes the old one | Git stops | Git stops | Git stops |
 
-In these trials Git merged right, or stopped. It can merge wrongly where two fields are one value, see below. Different blocks are different files and never meet. Where Git stops, see [Git](#git).
+In these trials Git merged right, or stopped. The last row is why an entry has no line for each field. With such lines Git took the new port for the old one with another ID, and gave it the type or the line that the other person had set on the old one, without a word. Next to the changed line of the ID it stops. Different blocks are different files and never meet. Where Git stops, see [Git](#git).
 
 `block-places.json` has the form of `people.json`: the key on one line, the place on the next, a last line that never changes. As with that file, the workbench reads it with the markers of an unfinished merge in it, and takes the later entry. So places never stop a project from opening.
 
@@ -413,7 +414,7 @@ The shape of the records does most of the work. What was tried on today's `merge
 | a binding | all of a `PortBinding` |
 | a place | `x`, `y`. The stored one wins as a whole |
 
-**Git** knows no such groups. It merged the first example alone, with the file form of today, because an unchanged line lay between the two. It stops when both changed the same line. So in the files of blocks and types **the fields of one value are written on one line**, as far as they are there: `"op": ">", "value": ["50"], "type": { … },`. Only the kind of a block is too large for that. It can be changed only while the block is empty, and contents of another kind are an error (`block-kind`). #428 tests each row with real Git merges.
+**Git** knows no such groups. It merged the first example alone, with the file form of today, because an unchanged line lay between the two. It stops when both changed the same line. So in the files of blocks and types **the fields of one value are written on one line**, as far as they are there: `"op": ">", "value": ["50"], "type": { … }`. Only the kind of a block is too large for that. It can be changed only while the block is empty, and contents of another kind are an error (`block-kind`). #428 tests each row with real Git merges.
 
 ### Each edit right, together wrong
 
@@ -564,7 +565,7 @@ The help text of `compare`, `add`, `subtract`, `negate`, `abs` and `multiply` sa
 
 ### One definition for each element
 
-Evaluator and rules (#448), generator (#449), palette and inspector (#450), checks and docs read **one list**: `ELEMENTS` in `src/core/blocks/logic/elements/index.ts`. Each entry is a file `elements/<kind>.ts`. The type is in `logic/definition.ts`:
+Evaluator and rules (#448), generator (#449), palette and inspector (#450), checks and docs read **one list**: `ELEMENTS` in `src/core/blocks/logic/elements/index.ts`. Each entry is a file `elements/<kind>.ts`. The type is in `logic/definition.ts` and is built (#448):
 
 ```ts
 /** O: the kind, and the options that it uses. An option has the name and the form of the field of LogicElement. */
@@ -572,7 +573,7 @@ interface Definition<O extends { kind: string }> {
   kind: O['kind'];                               // as stored; never changes
   group: 'Gates' | 'Comparison' | 'Values' | 'Memory and time' | 'Arithmetic';
   name: string;                                  // on screen: "On delay"
-  face(options: O): string;                      // "> 50", "on 2 s"
+  face(options: O): string;                      // "> 50", "on 2 s". Screens call faceOf(element), which also takes wrong options
   ports: number | 'inputs' | ((options: O) => number);  // how many in ports. 'inputs': the option with this name says it
   noPort?(at: number): string | undefined;       // help about a line to a port that is not there
   options: { [K in Exclude<keyof O, 'kind'>]-?: (options: O) => string | undefined };  // each option with its check
@@ -595,20 +596,12 @@ interface ElementCase<O> { says: string; options: Omit<O, 'kind'>; dt?: number; 
 - The rules are given for single values. Vectors, and one or many ports of a gate, are done once for all. NAND, NOR and NXOR are AND, OR and XOR of all values, and NOT after it. What several elements share is in `families.ts`.
 - **`cases` replace a trace and a diagram for each element.** They are worked out by hand from the rule: every row of the truth table, the first step, the limits. They are used four times: as test of the evaluator, as test of the compiled C++, as table in the docs, and for the "Try it" example. Traces in files stay for diagrams of several elements, such as the fault monitor.
 - **The list of elements and their tables on the logic page are written from the definitions by a script**, and a test fails when they are stale. Nobody writes them by hand.
-- **A test fails when a definition lacks a part**: no help text, no case for an option, a `cpp` that gives another answer than `evaluate` for its cases and for random values, two definitions of one kind.
+- **A test fails when a definition lacks a part**: no help text, no case for an option or for a class of type that it takes, no rule against vectors of different lengths, a `cpp` that gives another answer than `evaluate` for its cases and for random values, two definitions of one kind.
 - No other file may compare `kind` with a text. A test searches for that.
 
-**To add an element:**
+**To add an element**, the owner decides it first. The list is closed in this sense: nobody else adds to it. The steps are in [How to add an element](software-blocks-logic.md#9-how-to-add-an-element), and only there. It is **one new file and one entry in the list**. One that needs a field that `LogicElement` does not have also changes the stored shape (`change-stored-data`).
 
-1. The owner decides it. The list is closed in this sense: nobody else adds to it.
-2. Write `elements/<kind>.ts`, with its help and its cases.
-3. Add it to `ELEMENTS`, at its place in the palette.
-4. Give it `need: 'logic-element-<kind>'` once a version with blocks is published.
-5. Run the element tests, `npm run cpp-check`, and the script that writes the docs.
-
-So it is **one new file and one entry in the list**. One that needs a field that `LogicElement` does not have also changes the stored shape (`change-stored-data`).
-
-**The options are the stored fields**, so nothing is turned over by hand: numbers are text, read by `written`, a time has its unit, and `type` is a `DataType` with the enumeration itself in place of its ID. `logicOf` does no more than that, and makes the lines from `from`.
+The options are the stored fields, so nothing is turned over by hand. Only an enumeration stands in place of its ID.
 
 #### A new element and stored data
 

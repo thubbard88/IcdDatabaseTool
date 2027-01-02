@@ -16,6 +16,9 @@ A project can also be kept in a [PostgreSQL database](database.md). The records 
 | [`sourceNeeds/`](#sourceneeds) | one file for each LRU that needs a number of independent sources of a signal. Absent in a project without one |
 | [`devices/`](#devices) | one file for each device (LRU), with its ports |
 | [`interfaces/`](#interfaces) | one file for each revision of an interface: what every LRU of one kind sends and receives |
+| [`blocks/`](#blocks) | one file for each block of software, with its ports and lines, and its chart or logic. Absent in a project without one |
+| [`block-types/`](#block-types) | one file for each type of the blocks that is not a basic one. Absent in a project without one |
+| [`block-places.json`](#block-placesjson) | an object: where the blocks are drawn. No part of the design. Absent when there is nothing |
 | [`unplaced.json`](#unplacedjson) | an object: what belongs to no message. Absent when there is nothing |
 | [`buses.json`](#busesjson) | a list of buses and links |
 | [`software/`](#software) | one file for each device: the flight software variable and requirement for each signal in it |
@@ -61,8 +64,14 @@ To get a folder to look at, run `npm run sample-data -- <folder>` in this reposi
 | Device type | `ICD-LRU-0001` | `id` |
 | Device | `ICD-DEV-0004` | `id`, never its name `FCC-A` |
 | Subsystem | any text, such as `air` | `id` |
+| Block | `ICD-BLK-100001` | `id` |
+| Port, element, state, transition of a block | the ID of the block with `-P100001`, `-E100001`, `-S100001`, `-T100001` | `id` |
+| Parameter and ICD link of a port | the ID of the port with `-A100001`, `-B100001` | nothing |
+| Action of a state | the ID of the state with `-A100001` | nothing |
+| Type of blocks | `ICD-BTY-100001` | `id` |
+| Member and value of a type | the ID of the type with `-M100001`, `-V100001` | `id` of a value |
 
-An ID is never given out twice, also after its record is gone, because a requirements database or released code may still name it. A new record gets **a random number of six digits**, from 100000 to 999999: `ICD-DEV-482137`. Two people who each add a device in a copy of their own then get different IDs, and nobody has to ask what is free. IDs with four digits are from before that and stay as they are. A frame or a channel goes on counting within its realization: `-F1`, `-F2`.
+An ID is never given out twice, also after its record is gone, because a requirements database or released code may still name it. A new record gets **a random number of six digits**, from 100000 to 999999: `ICD-DEV-482137`. Two people who each add a device in a copy of their own then get different IDs, and nobody has to ask what is free. IDs with four digits are from before that and stay as they are. A frame or a channel goes on counting within its realization: `-F1`, `-F2`. In blocks and their types each part has six random digits as well.
 
 When a script adds a record, draw such a number, and draw again if it is found **anywhere in the folder**, folders within it included: `history/`, `baselines/`, `committed/` and `removed/` hold IDs that are no longer in use. The number says nothing about when a record was made. The order of the list does, or the `place` of a record with a file of its own: put a new record at the end.
 
@@ -303,6 +312,7 @@ A save that touches `integration/symbols/` writes 6 for the same reason: version
 | `deviceTypes` | list of [device types](#device-type) | no | Hardware definitions: the part and ports of an LRU description. Forms call one an LRU type |
 | `busTypes` | list of [bus types](#bus-type) | no | Kinds of bus this project defines itself |
 | `requirementIds` | [requirement IDs](#requirement-ids) | no | How the IDs of generated requirements are made. Without it, by the order of messages, as up to version 0.0.21 |
+| `blockSettings` | [block settings](#block-settings) | no | Where the code of the blocks and their requirements are. No part of the design |
 | `dispositions` | list of [dispositions](#disposition) | no | Warnings somebody accepted, with the reason |
 | `oldNames` | [old names](#old-names) | yes | What devices and buses were called before references held IDs. Only a folder of format 1 lacks it. Leave it as it is |
 | `releases` | list of [listed releases](#listed-release) | no | The releases in [`baselines/`](#baselines), newest first. Written by the workbench. A release that is not in it is still shown, with a warning |
@@ -488,6 +498,23 @@ Who approved what. A note in a file that others can edit, not a signature. It co
 | `reason` | text | yes | Why it is acceptable |
 | `reviewer` | text | yes | Who decided |
 | `date` | text | yes | ISO 8601 date and time |
+
+### Block settings
+
+Paths are from the project folder on, with `/`.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `sourceRoot` | text | no | Where the code written by hand is |
+| `generatedFolder` | text | no | Where generated code goes |
+| `bazel` | `false` | no | No `BUILD.bazel` is written |
+| `requirementFiles` | list of text | no | Files with requirements |
+| `requirementBlocks` | list of text | no | StrictDoc blocks that count as requirements, beside `REQUIREMENT` |
+| `requirementLevels` | object | no | Which requirements are high-level and which low-level |
+| `requirementLevels.by` | `id` or `file` | yes | What the patterns are held against |
+| `requirementLevels.high` | list of text | yes |  |
+| `requirementLevels.low` | list of text | yes |  |
+| `retiredStatuses` | list of text | no | A requirement with one of these is not in use |
 
 ## `release-policy.json`
 
@@ -1375,6 +1402,301 @@ Fields are named so: `type`, `gender` and `pins.5.name` (or `port`, `use`, `dire
 
 A use whose part is not in the revision, and an own value that is not allowed, has no reason or cannot stand in its field, open and are errors in Checks. Scripts and queries see what is stored: read the description as well where a record has a use.
 
+## `blocks/`
+
+The software as blocks. A block without a `parent` is one program, and the others are inside another block. The file has the ID of the block as its name. The folder is there only in a project that has a block, and brings it to [version 7](#version-7). The page [software blocks](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/software-blocks.md) says what the fields mean in the program.
+
+```json
+{
+  "block": {
+    "id": "ICD-BLK-100003",
+    "name": "monitor",
+    "kind": "logic",
+    "parent": "ICD-BLK-100001",
+    "rateHz": 25, "startStep": 2,
+    "ports": [
+      {
+        "id": "ICD-BLK-100003-P100001",
+        "name": "value", "place": 1, "direction": "in", "type": { "base": "double", "unit": "ft" }, "from": "ICD-BLK-100002-P100002", "delayed": true, "rateChange": true
+      },
+      {
+        "id": "ICD-BLK-100003-P100002",
+        "name": "alarm", "place": 2, "direction": "out", "type": { "base": "bool" }, "from": "ICD-BLK-100003-E100002"
+      }
+    ],
+    "logic": {
+      "elements": [
+        {
+          "id": "ICD-BLK-100003-E100001",
+          "name": "too_high", "kind": "compare", "op": ">", "value": ["50"], "type": { "base": "double", "unit": "ft" }, "from": { "1": "ICD-BLK-100003-P100001" }
+        },
+        {
+          "id": "ICD-BLK-100003-E100002",
+          "kind": "on-delay", "time": { "value": 2, "unit": "s" }, "from": { "1": "ICD-BLK-100003-E100001" }
+        }
+      ]
+    }
+  }
+}
+```
+
+- **Every list is sorted by ID**, and the workbench sorts it when it reads the folder. An order that means something is a number: `place` of a port, `order` of a block or a transition. So there is no `place` beside `block`, as in the other folders. Two people who each add a port often add it at different places of the file, as the IDs are random.
+- **Of a port, an element and every other entry of a list, the ID is on one line and all else on the next**, and so are fields of the block that are one value together, as `rateHz` and `startStep` above. Git merges line by line. It would otherwise take half of a value from each of two people, or give a new port what somebody changed in the one that was there before. A script keeps these lines. A file with other line breaks opens as well.
+- Who last changed a block is in [`people.json`](#peoplejson), not in the file.
+- A reference is an ID, never a name. Only the text of a chart, `value` and `condition`, has names of ports in it.
+
+### Software block
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-BLK-100003`, with six digits |
+| `name` | text | yes | A C++ name, one under each parent |
+| `kind` | `parent`, `code`, `chart`, `logic` | yes | It holds other blocks, is written by hand, or is drawn as a chart or as logic |
+| `description` | text | no |  |
+| `parent` | text, not empty | no | ID of the block that it is inside |
+| `lrus` | list of text | no | Of a block without a parent: IDs of the devices that run it |
+| `rateHz` | number | no | More than 0. Without it the rate of the parent |
+| `startStep` | number | no | The step of the parent at which it runs first. A whole number, 1 or more. Without it 1 |
+| `order` | number | no | When it runs among its neighbours. Without it, as the lines ask |
+| `ports` | list of [block ports](#block-port) | yes | May be empty |
+| `source` | [block source](#block-source) | no | Of a code block |
+| `chart` | [chart](#chart) | no | Of a chart block |
+| `logic` | [logic diagram](#logic-diagram) | no | Of a logic block |
+| `lowLevel` | list of [block requirements](#block-requirement) | no | Low-level requirements that it owns |
+| `highLevel` | list of [block requirements](#block-requirement) | no | High-level requirements that it has a part in |
+
+### Block port
+
+A line between blocks is no record. It is the field `from` of the port that receives the value.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | The ID of the block with `-P` and six digits |
+| `name` | text | yes | A C++ name, one in each block. Of an out port the name of the signal |
+| `place` | number | yes | The order on screen and in code. Of two with the same number the lower ID comes first |
+| `direction` | `in` or `out` | yes |  |
+| `type` | [data type](#data-type) | no | Without it, not set yet. A call port has none |
+| `from` | text, not empty | no | The line: ID of the port, or of the element of logic, that the value comes from |
+| `calls` | text, not empty | no | The line of a call port: ID of the next port on the way to the function |
+| `call` | [call signature](#call-signature) | no | Makes it a call port. `out` calls, `in` provides the function |
+| `optional` | `true` | no | Of an in port: it may have no line |
+| `delayed` | `true` | no | Of an in port: it reads the value of the last step |
+| `rateChange` | `true` | no | Of an in port: its line may join two rates |
+| `passesOn` | text, not empty | no | Of an out port of a code block: ID of the in port that it hands on unchanged |
+| `initial` | text | no | The value before the first step, or without a line. Of an enumeration the ID of a value |
+| `icd` | list of [port bindings](#port-binding) | no | Of a block without a parent: what of the ICD the port is |
+
+### Data type
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `base` | text | yes | `bool`, `int8` to `int64`, `uint8` to `uint64`, `float`, `double`, or the ID of a [type](#block-type) |
+| `length` | number | no | Makes it an array of so many |
+| `unit` | text | no | Such as `deg` |
+
+### Block source
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `form` | `function` or `class` | yes |  |
+| `path` | text | no | The file, from `sourceRoot` on, with `/` |
+| `symbol` | text | no | Of a class its full name |
+| `target` | text | no | Bazel label of the library with it |
+
+### Call signature
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `parameters` | list of [call parameters](#call-parameter) | yes | May be empty |
+| `returns` | [data type](#data-type) | no | Without it nothing comes back |
+
+### Call parameter
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | The ID of the port with `-A` and six digits |
+| `name` | text | yes |  |
+| `place` | number | yes | The order in the call |
+| `type` | [data type](#data-type) | yes |  |
+| `direction` | `in` or `out` | yes |  |
+
+### Port binding
+
+It has a `signal` or a `discrete`. When that, the message or the device is deleted, the workbench takes the binding out.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | The ID of the port with `-B` and six digits |
+| `lru` | text, not empty | no | ID of a device. Without it, the same for all that run the block |
+| `signal` | text, not empty | no | ID of a signal |
+| `message` | text, not empty | no | ID of the message, where it must be a certain one |
+| `discrete` | text, not empty | no | ID of a discrete |
+
+### Block requirement
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | As the requirements tool has it |
+| `title` | text | no |  |
+| `url` | text | no |  |
+
+### Chart
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `start` | text, not empty | no | ID of the state that it starts in |
+| `states` | list of [chart states](#chart-state) | yes | May be empty |
+| `transitions` | list of [chart transitions](#chart-transition) | yes | May be empty |
+
+### Chart state
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | The ID of the block with `-S` and six digits |
+| `name` | text | yes |  |
+| `outer` | text, not empty | no | ID of the state around it |
+| `start` | text, not empty | no | ID of the state inside it that it starts in |
+| `entry` | list of [chart actions](#chart-action) | no | What is done when it is entered |
+| `during` | list of [chart actions](#chart-action) | no | What is done in each step while it stays |
+| `exit` | list of [chart actions](#chart-action) | no | What is done when it is left |
+
+### Chart action
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | The ID of the state with `-A` and six digits |
+| `port` | text, not empty | yes | ID of the port of the same block that is set |
+| `value` | text | yes | As typed |
+| `unit` | text | no | The unit in which the numbers in `value` were typed |
+
+### Chart transition
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | The ID of the block with `-T` and six digits |
+| `from` | text, not empty | yes | ID of a state |
+| `to` | text, not empty | yes | ID of a state |
+| `condition` | text | no | As typed. Without it always true |
+| `units` | object | no | By the ID of a port, the unit in which the numbers beside it in `condition` were typed |
+| `order` | number | yes | Which one is looked at first, of those that leave one state |
+
+### Logic diagram
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `elements` | list of [logic elements](#logic-element) | yes | May be empty |
+
+### Logic element
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | The ID of the block with `-E` and six digits |
+| `name` | text | no |  |
+| `kind` | text, not empty | yes | Such as `AND`, `compare`, `latch` or `on-delay`. A kind that is not known is kept |
+| `from` | object | no | Its lines: by the number of the in port, from `1`, the ID of a port of the block or of an element |
+| `inputs` | number | no | Of a gate: how many in ports it has |
+| `op` | `==`, `!=`, `<`, `<=`, `>`, `>=` | no | Of `compare` |
+| `value` | list of text | no | Of `constant`, `multiply` and `compare`: one entry, or one for each element of an array |
+| `tolerance` | text | no | Of `compare` |
+| `type` | [data type](#data-type) | no | What the number is, with its unit |
+| `start` | text | no | Of `unit-delay` and `latch`: the value before the first step |
+| `wins` | `reset` or `set` | no | Of `latch`. Without it `reset` |
+| `edge` | `rising`, `falling` or `both` | no | Of `edge` |
+| `time` | object | no | Of `on-delay` and `off-delay` |
+| `time.value` | number | yes |  |
+| `time.unit` | `ms` or `s` | yes |  |
+
+## `block-types/`
+
+The types of blocks that are not basic ones: structs, enumerations, and types that only hand-written code knows. The file has the ID of the type as its name.
+
+```json
+{
+  "type": {
+    "id": "ICD-BTY-100002",
+    "name": "Mode",
+    "kind": "enum",
+    "base": "uint8",
+    "values": [
+      {
+        "id": "ICD-BTY-100002-V100001",
+        "name": "Standby", "number": "0",
+        "place": 1
+      },
+      {
+        "id": "ICD-BTY-100002-V100002",
+        "name": "Active", "number": "1",
+        "place": 2,
+        "description": "In use"
+      }
+    ]
+  }
+}
+```
+
+### Block type
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | `ICD-BTY-100002`, with six digits |
+| `name` | text | yes | A C++ name, one in the project |
+| `kind` | `struct`, `enum` or `opaque` | yes | What is in an `opaque` one is not known |
+| `description` | text | no |  |
+| `members` | list of [block type members](#block-type-member) | no | Of a struct |
+| `base` | text | no | Of an enumeration: what it is stored as, `int8` to `uint64` |
+| `values` | list of [block enum values](#block-enum-value) | no | Of an enumeration |
+| `header` | text | no | The type is there in code already: what to include. An opaque one such as `void*` needs none |
+| `cppName` | text | no | Its full C++ name |
+| `target` | text | no | Bazel label of the library with the header |
+| `initial` | text | no | A C++ expression for its first value. Without it `T{}` |
+
+### Block type member
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | The ID of the type with `-M` and six digits |
+| `name` | text | yes |  |
+| `place` | number | yes | The order in the struct |
+| `type` | [data type](#data-type) | yes |  |
+| `initial` | text | no |  |
+
+### Block enum value
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | The ID of the type with `-V` and six digits |
+| `name` | text | yes |  |
+| `place` | number | yes | The order on screen and in code |
+| `number` | text | yes | A whole number, as text |
+| `description` | text | no |  |
+
+## `block-places.json`
+
+Where the blocks are drawn. It is no part of the design: it is in no commit and no release, and moving a block needs no approval.
+
+```json
+{
+  "ICD-BLK-100001/ICD-BLK-100002":
+    { "x": 40, "y": 40 },
+  "ICD-BLK-100001/ICD-BLK-100003":
+    { "x": 360, "y": 40 },
+  "ICD-BLK-100003/ICD-BLK-100003-E100001":
+    { "x": 20, "y": 30 },
+  "~end": null
+}
+```
+
+Each entry goes by the block that is drawn inside, and what is drawn in it. It has a line for the key and one for the place, so that branches which move two blocks merge by themselves. The last line is always `"~end": null`. Where two branches moved one block, the later entry counts as a whole. The workbench reads the file also with the lines of Git in it, and the next save writes it properly. A file that cannot be read never keeps the project closed: the blocks are arranged anew.
+
+### Block places
+
+How the workbench holds them: the places inside one block.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text, not empty | yes | ID of the block that is drawn inside |
+| `at` | object | yes | By the ID of what is drawn in it, its `x` and `y` |
+
 ## `unplaced.json`
 
 What belongs to no message, from older or damaged data. It is kept, because the checksums of old commits cover it, and reported on the Checks screen where it means something. The file is absent when there is nothing.
@@ -1758,6 +2080,8 @@ What `snapshot` of a baseline from before format 4 holds: the design by collecti
 | `busTypes` | as in [`project.json`](#projectjson) | no | |
 | `requirementIds` | as in [`project.json`](#projectjson) | no | A baseline without it goes on giving the IDs it gave |
 | `sourceNeeds` | list of [source needs](#source-need) | no | |
+| `blocks` | list of [software blocks](#software-block) | no | |
+| `blockTypes` | list of [block types](#block-type) | no | |
 
 ### Message
 
@@ -1839,6 +2163,7 @@ From this version on the number says little, and names say what matters. `projec
 | `shared-hardware` | A description says what its [hardware](#hardware) is, or an LRU [uses](#hardware-use) that. It counts in the design, in what is committed, in a commit and in a release |
 | `supplier-source` | A description keeps which row of a supplier's workbook its values are from: a [supplier sheet](#supplier-sheet), also in a commit or a release |
 | `sources` | The design, a commit or a release says [how many independent sources](#sourceneeds) an LRU needs |
+| `software-blocks` | The project has [blocks of software](#blocks), their types, places or [settings](#block-settings), or a commit or a release has blocks or types |
 
 - **Only a folder that holds something from this table goes to version 7.** Every other folder stays in version 5 or 6, byte for byte, and earlier versions go on opening it. The other files are those of version 5.
 - A version that does not know one of the names does not open the folder, and says the name: "This project holds ..., made by a newer version of ICD Workbench." It writes nothing, and it leaves an interrupted save and the lock file alone.
