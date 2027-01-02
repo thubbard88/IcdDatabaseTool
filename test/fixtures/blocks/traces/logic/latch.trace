@@ -1,0 +1,20 @@
+# Every row of the truth table, from both states. The third latch starts as true.
+dt 0.01
+in set:boolean reset:boolean
+out reset_wins:boolean set_wins:boolean starts_true:boolean
+# nothing: keeps the start value
+0 0 | 0 0 1
+# reset
+0 1 | 0 0 0
+# both, from false
+1 1 | 0 1 0
+# nothing: keeps
+0 0 | 0 1 0
+# set
+1 0 | 1 1 1
+# nothing: keeps
+0 0 | 1 1 1
+# both, from true
+1 1 | 0 1 0
+# reset
+0 1 | 0 0 0

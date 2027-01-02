@@ -1,0 +1,7 @@
+# A time of 0 s changes nothing.
+dt 0.5
+in x:boolean
+out on:boolean off:boolean
+0 | 0 0
+1 | 1 1
+0 | 0 0

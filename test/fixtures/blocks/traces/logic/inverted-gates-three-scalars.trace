@@ -1,0 +1,12 @@
+# NXOR counts the true values: 0 and 2 are even, 1 and 3 are odd. It does not ask whether all are equal.
+dt 0.01
+in a:boolean b:boolean c:boolean
+out nand:boolean nor:boolean nxor:boolean
+0 0 0 | 1 1 1
+0 0 1 | 1 0 0
+0 1 0 | 1 0 0
+0 1 1 | 1 0 1
+1 0 0 | 1 0 0
+1 0 1 | 1 0 1
+1 1 0 | 1 0 1
+1 1 1 | 0 0 0

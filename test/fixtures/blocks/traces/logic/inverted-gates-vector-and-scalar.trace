@@ -1,0 +1,8 @@
+# The one value goes with each place of the vector.
+dt 0.01
+in v:boolean[3] s:boolean
+out nand:boolean[3] nor:boolean[3] nxor:boolean[3]
+[0,0,1] 1 | [1,1,0] [0,0,0] [0,0,1]
+[0,0,1] 0 | [1,1,1] [1,1,0] [1,1,0]
+[1,1,1] 1 | [0,0,0] [0,0,0] [1,1,1]
+[0,0,0] 0 | [1,1,1] [1,1,1] [1,1,1]
