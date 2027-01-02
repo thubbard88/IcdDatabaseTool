@@ -85,12 +85,13 @@ function AddTransition({ project, block, from, onDo, onClose }: { project: Proje
   const chart = chartOf(project, block.id);
   const [source, setFrom] = useState(from ?? states[0]?.id ?? '');
   const [target, setTo] = useState(states.find((s) => s.id !== (from ?? states[0]?.id))?.id ?? states[0]?.id ?? '');
-  const condition = useRef('');
+  /** What was typed, also after the field is left. Without it the transition would be always true. */
+  const [condition, setCondition] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const [why, setWhy] = useState<string>();
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const refused = onDo(source, target, input.current?.value ?? condition.current);
+    const refused = onDo(source, target, input.current?.value ?? condition);
     if (refused === undefined) onClose(); else setWhy(refused);
   };
   const options = states.map((s) => <option key={s.id} value={s.id}>{s.name}</option>);
@@ -101,8 +102,8 @@ function AddTransition({ project, block, from, onDo, onClose }: { project: Proje
         <Editing>
           <label>From <select name="first" value={source} onChange={(e) => setFrom(e.target.value)}>{options}</select></label>
           <label>To <select value={target} onChange={(e) => setTo(e.target.value)}>{options}</select></label>
-          <ConditionInput value="" words={completions(chart)} inputRef={input} check={(draft) => checkCondition(draft, undefined, chart.ports)}
-            onDo={(text) => { condition.current = text; return undefined; }} />
+          <ConditionInput value={condition} words={completions(chart)} inputRef={input} check={(draft) => checkCondition(draft, undefined, chart.ports)}
+            onDo={(text) => { setCondition(text.trim()); return undefined; }} />
           <div className="row"><button type="submit" className="btn primary">Add</button><button type="button" className="btn" onClick={onClose}>Cancel</button></div>
         </Editing>
       </form>

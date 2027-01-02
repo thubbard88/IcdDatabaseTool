@@ -114,6 +114,18 @@ describe('drawing a chart by keyboard', () => {
     expect(store.project.blockPlaces).toEqual(empty().blockPlaces);
   });
 
+  it.each(['Enter', 'the button'])('keeps the condition that was typed when %s adds the transition', (how) => {
+    open();
+    press('Add transition');
+    const box = dialog().getByRole<HTMLInputElement>('combobox', { name: /^Condition/ });
+    type(box, 'alarm');
+    // As a browser does it: Enter goes to the field first, and the button takes the focus from it.
+    if (how === 'Enter') enter(box); else fireEvent.blur(box);
+    expect(box.value).toBe('alarm');
+    if (how === 'Enter') fireEvent.submit(box.closest('form')!); else fireEvent.click(dialog().getByRole('button', { name: 'Add' }));
+    expect(chart().transitions.filter((t) => t.id !== GO && t.id !== `${ID}-T100002`).map((t) => t.condition)).toEqual(['alarm']);
+  });
+
   it('stores the places of all states with the first edit, in the same step', () => {
     open();
     addState('Third');
