@@ -9,6 +9,8 @@ import type { PortValue } from '../../src/core/blocks/chart/step';
  *     in fast:boolean speed:float32 votes:boolean[3]
  *     out on:boolean
  *     1 3.5 [1,0,1] | 0
+ *
+ * An int64 and a uint64 are a bigint. A value of an enumeration is its number, and its type is the one below it.
  */
 
 export type TraceValue = PortValue | PortValue[];
@@ -57,6 +59,7 @@ export function readTrace(text: string): Trace {
 function valueOf(text: string, { name, type, length }: TracePort, fail: (why: string) => never): TraceValue {
   const one = (x: string): PortValue => {
     if (type === 'boolean') return x === '1' ? true : x === '0' ? false : fail(`${name} is a boolean and has to be 0 or 1, not "${x}".`);
+    if (type === 'int64' || type === 'uint64') return /^-?\d+$/.test(x) ? BigInt(x) : fail(`${name} has to be a whole number, not "${x}".`);
     const n = Object.hasOwn(NUMBERS, x) ? NUMBERS[x] : x === '' ? NaN : Number(x);
     return Number.isNaN(n) && x !== 'nan' ? fail(`${name} has to be a number, not "${x}".`) : n;
   };

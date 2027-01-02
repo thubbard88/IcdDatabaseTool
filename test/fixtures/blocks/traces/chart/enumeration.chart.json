@@ -1,0 +1,135 @@
+{
+  "ports": [
+    {
+      "id": "P1",
+      "name": "wanted",
+      "direction": "in",
+      "type": "uint8",
+      "enumeration": {
+        "id": "E1",
+        "name": "Mode",
+        "values": [
+          {
+            "id": "V1",
+            "name": "Standby",
+            "number": "1"
+          },
+          {
+            "id": "V2",
+            "name": "Active",
+            "number": "2"
+          },
+          {
+            "id": "V3",
+            "name": "Failed",
+            "number": "200"
+          }
+        ]
+      }
+    },
+    {
+      "id": "P2",
+      "name": "mode",
+      "direction": "out",
+      "type": "uint8",
+      "enumeration": {
+        "id": "E1",
+        "name": "Mode",
+        "values": [
+          {
+            "id": "V1",
+            "name": "Standby",
+            "number": "1"
+          },
+          {
+            "id": "V2",
+            "name": "Active",
+            "number": "2"
+          },
+          {
+            "id": "V3",
+            "name": "Failed",
+            "number": "200"
+          }
+        ]
+      },
+      "initial": "V1"
+    },
+    {
+      "id": "P3",
+      "name": "echo",
+      "direction": "out",
+      "type": "uint8",
+      "enumeration": {
+        "id": "E1",
+        "name": "Mode",
+        "values": [
+          {
+            "id": "V1",
+            "name": "Standby",
+            "number": "1"
+          },
+          {
+            "id": "V2",
+            "name": "Active",
+            "number": "2"
+          },
+          {
+            "id": "V3",
+            "name": "Failed",
+            "number": "200"
+          }
+        ]
+      },
+      "initial": "V3"
+    }
+  ],
+  "start": "S1",
+  "states": [
+    {
+      "id": "S1",
+      "name": "Waiting",
+      "entry": [
+        {
+          "id": "S1-A1",
+          "port": "mode",
+          "value": "Mode::Standby"
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "name": "Running",
+      "entry": [
+        {
+          "id": "S2-A1",
+          "port": "mode",
+          "value": "Mode::Active"
+        }
+      ],
+      "during": [
+        {
+          "id": "S2-A2",
+          "port": "echo",
+          "value": "wanted"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "T1",
+      "from": "S1",
+      "to": "S2",
+      "condition": "wanted == Mode::Active",
+      "order": 1
+    },
+    {
+      "id": "T2",
+      "from": "S2",
+      "to": "S1",
+      "condition": "wanted != Mode::Active && wanted != Mode::Failed",
+      "order": 1
+    }
+  ]
+}

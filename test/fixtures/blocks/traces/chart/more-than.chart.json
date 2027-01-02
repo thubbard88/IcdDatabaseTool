@@ -1,11 +1,13 @@
 {
   "ports": [
     {
+      "id": "P1",
       "name": "a",
       "direction": "in",
       "type": "boolean"
     },
     {
+      "id": "P2",
       "name": "done",
       "direction": "out",
       "type": "boolean"

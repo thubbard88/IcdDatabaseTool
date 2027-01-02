@@ -1,46 +1,55 @@
 {
   "ports": [
     {
+      "id": "P1",
       "name": "n",
       "direction": "in",
       "type": "int32"
     },
     {
+      "id": "P2",
       "name": "go",
       "direction": "in",
       "type": "boolean"
     },
     {
+      "id": "P3",
       "name": "leave",
       "direction": "in",
       "type": "boolean"
     },
     {
+      "id": "P4",
       "name": "back",
       "direction": "in",
       "type": "boolean"
     },
     {
+      "id": "P5",
       "name": "mode",
       "direction": "out",
       "type": "int32"
     },
     {
+      "id": "P6",
       "name": "seen",
       "direction": "out",
       "type": "int32"
     },
     {
+      "id": "P7",
       "name": "inside",
       "direction": "out",
       "type": "int32"
     },
     {
+      "id": "P8",
       "name": "at",
       "direction": "out",
       "type": "int32"
     },
     {
+      "id": "P9",
       "name": "gone",
       "direction": "out",
       "type": "int32"

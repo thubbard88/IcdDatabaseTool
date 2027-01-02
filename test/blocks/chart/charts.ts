@@ -1,12 +1,19 @@
 import { startChart, stepChart, type ChartMemory, type PortValues } from '../../../src/core/blocks/chart/step';
-import type { Chart, ChartPort, ChartState } from '../../../src/core/blocks/chart/types';
+import type { Chart, ChartEnumeration, ChartPort, ChartState } from '../../../src/core/blocks/chart/types';
 
 /** Short ways to write a chart in a test. */
 
-/** "a:boolean x:float32[deg] >y:int32": ports, with ">" before an out port. */
-export const ports = (text: string): ChartPort[] => text.split(' ').filter(Boolean).map((p) => {
-  const [, out, name, type, unit] = /^(>?)(\w+):(\w+)(?:\[(.+)\])?$/.exec(p)!;
-  return { name, direction: out ? 'out' : 'in', type, ...(unit ? { unit } : {}) };
+/** An enumeration of the tests. It has no value with the number 0. */
+export const MODE: ChartEnumeration = { id: 'E1', name: 'Mode', values: [{ id: 'V1', name: 'Standby', number: '1' }, { id: 'V2', name: 'Active', number: '2' }, { id: 'V3', name: 'Failed', number: '200' }] };
+/** Another one with a value of the same name, and with a 0. */
+export const PUMP: ChartEnumeration = { id: 'E2', name: 'Pump', values: [{ id: 'V4', name: 'Off', number: '0' }, { id: 'V5', name: 'Standby', number: '1' }] };
+const ENUMERATIONS = [MODE, PUMP];
+
+/** "a:boolean x:float32[deg] >y:int32=5 m:Mode": ports, with ">" before an out port, and "=" before its first value. The IDs are P1, P2, and so on. */
+export const ports = (text: string): ChartPort[] => text.split(' ').filter(Boolean).map((p, i) => {
+  const [, out, name, type, unit, initial] = /^(>?)(\w+):(\w+)(?:\[(.+)\])?(?:=(.+))?$/.exec(p)!;
+  const enumeration = ENUMERATIONS.find((e) => e.name === type);
+  return { id: `P${i + 1}`, name, direction: out ? 'out' : 'in', type: enumeration ? 'uint8' : type, ...(unit && { unit }), ...(enumeration && { enumeration }), ...(initial && { initial }) };
 });
 
 type Said = Partial<Pick<ChartState, 'start'>> & { entry?: string; during?: string; exit?: string };

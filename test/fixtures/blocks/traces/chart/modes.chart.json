@@ -1,26 +1,31 @@
 {
   "ports": [
     {
+      "id": "P1",
       "name": "run",
       "direction": "in",
       "type": "boolean"
     },
     {
+      "id": "P2",
       "name": "bad",
       "direction": "in",
       "type": "boolean"
     },
     {
+      "id": "P3",
       "name": "level",
       "direction": "in",
       "type": "float32"
     },
     {
+      "id": "P4",
       "name": "mode",
       "direction": "out",
       "type": "int32"
     },
     {
+      "id": "P5",
       "name": "lamp",
       "direction": "out",
       "type": "boolean"
