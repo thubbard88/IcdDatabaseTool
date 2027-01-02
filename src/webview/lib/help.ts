@@ -23,7 +23,7 @@ export const PAGE_OF: Record<ScreenId, HelpPage> = {
   descriptions: 'describe-an-lru.md', signals: 'describe-an-lru.md', messages: 'describe-an-lru.md',
   devices: 'install-and-connect.md', buses: 'install-and-connect.md', connectors: 'install-and-connect.md', discretes: 'install-and-connect.md', analog: 'install-and-connect.md', topology: 'install-and-connect.md',
   routing: 'subscribe.md',
-  endpoints: 'software-endpoints.md', software: 'software-endpoints.md', code: 'software-endpoints.md',
+  endpoints: 'software-endpoints.md', software: 'software-endpoints.md', code: 'software-endpoints.md', blocks: 'software-endpoints.md',
   endtoend: 'check.md', health: 'check.md', checks: 'check.md', timing: 'check.md', requirements: 'check.md',
   changes: 'commit-and-release.md', baselines: 'commit-and-release.md',
 };

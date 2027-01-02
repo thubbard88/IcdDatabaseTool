@@ -21,7 +21,7 @@ export const GROUPS: ScreenGroup[] = [
   },
   { id: 'catalogue', label: 'Catalogue', screens: [at('signals'), at('messages'), at('routing')] },
   { id: 'analysis', label: 'Analysis', screens: [at('endtoend'), at('health'), at('checks'), at('timing')] },
-  { id: 'software', label: 'Software', screens: [at('endpoints'), at('software'), at('requirements'), at('code')] },
+  { id: 'software', label: 'Software', screens: [at('endpoints'), at('software'), at('requirements'), at('blocks'), at('code')] },
   { id: 'release', label: 'Release', screens: [at('changes'), at('baselines')] },
 ];
 
