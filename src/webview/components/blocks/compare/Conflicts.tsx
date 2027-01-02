@@ -49,13 +49,19 @@ export function BlockConflicts({ base, mine, stored, conflicts, choices, onChoos
   };
 
   // The stored version can change while a person reads. That is said, and what was answered about old values is asked again.
-  const [changed, setChanged] = useState(0);
+  const [changed, setChanged] = useState<number>();
   const seen = useRef<{ stored: Project; keys: Set<string> }>({ stored, keys: new Set(questions.map((q) => q.key)) });
   useEffect(() => {
-    if (seen.current.stored !== stored) setChanged(questions.filter((q) => !seen.current.keys.has(q.key)).length);
+    if (seen.current.stored !== stored) {
+      setChanged(questions.filter((q) => !seen.current.keys.has(q.key)).length);
+      // What was read of the result holds no more: it is asked for again before it can be used.
+      setShown((x) => (x === RESULT ? 1 : x));
+    }
     seen.current = { stored, keys: new Set(questions.map((q) => q.key)) };
   }, [stored, questions]);
 
+  // A question that comes back takes the result away, and the person is at their own version again.
+  const view = shown === RESULT && !all ? 1 : shown;
   const result = useMemo(() => (all ? resultOf(base, mine, stored, byId) : undefined),
     // The answers are all that `byId` is made of.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -85,7 +91,7 @@ export function BlockConflicts({ base, mine, stored, conflicts, choices, onChoos
     if (next) { pick(next.key); setTo(next.key); } else setTo(null);
   };
 
-  const consequences = useMemo(() => SIDES.map(([side]) => effects(base, mine, stored, current, { ...byId, [current.id]: side })),
+  const does = useMemo(() => effects(base, mine, stored, current, byId),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [base, mine, stored, current.key, JSON.stringify(byId)]);
 
@@ -94,11 +100,11 @@ export function BlockConflicts({ base, mine, stored, conflicts, choices, onChoos
   return (
     <section aria-label="Questions about the blocks" className="cm-view" style={{ marginTop: 12 }}>
       <h3 style={{ margin: 0 }}>Blocks: {plural(questions.length, 'question')}</h3>
-      <p role="status" aria-live="polite" className={changed ? 'warn' : 'sr-only'} style={{ margin: 0 }}>
-        {changed ? `The stored version changed again. ${changed === 1 ? '1 question is new or asks about other values' : `${changed} questions are new or ask about other values`}. Your other answers are kept.` : ''}
+      <p role="status" aria-live="polite" className={changed === undefined ? 'sr-only' : 'warn'} style={{ margin: 0 }}>
+        {changed === undefined ? '' : `The stored version changed again. ${!changed ? 'The questions are the same' : changed === 1 ? '1 question is new or asks about other values' : `${changed} questions are new or ask about other values`}. Your ${changed ? 'other ' : ''}answers are kept. What they do can be different now, so look at the result again.`}
       </p>
       <div className="cm-cols">
-        <Diagrams versions={versions} places={places} shown={shown} onShow={setShown} parent={parent} onParent={(p) => { setTurned(p); setItem(undefined); }}
+        <Diagrams versions={versions} places={places} shown={view} onShow={setShown} parent={parent} onParent={(p) => { setTurned(p); setItem(undefined); }}
           item={item ?? current.item} onItem={(id) => {
             setItem(id);
             const q = questions.find((x) => x.item === id) ?? questions.find((x) => id !== undefined && x.blocks.includes(id));
@@ -109,23 +115,26 @@ export function BlockConflicts({ base, mine, stored, conflicts, choices, onChoos
           <div className="cm-detail" role="group" aria-label={current.title}>
             <h3>{current.title}</h3>
             <p style={{ margin: 0, fontSize: 13 }}><strong>You:</strong> {sentence(current.mine)}<br /><strong>The other person:</strong> {sentence(current.theirs)}</p>
-            {SIDES.map(([side, label], i) => (
+            {does.both.length > 0 && <><p style={{ margin: '8px 0 0', fontSize: 13 }}><strong>Whichever you keep, this does not fit together:</strong></p><ul aria-label="With either answer">{does.both.map((text) => <li key={text}>{text}</li>)}</ul></>}
+            {current.blocks.length === 0 && <p className="muted" style={{ margin: '8px 0 0', fontSize: 13 }}>No block uses it, so the diagram does not show it.</p>}
+            {SIDES.map(([side, label]) => (
               <div key={side} className="cm-choice">
                 <button type="button" className="btn" aria-pressed={choices[current.key] === side} aria-describedby={`cm-does-${side}`} onClick={() => answer(current, side)}>{label}</button>
-                <ul id={`cm-does-${side}`} aria-label={`What "${label}" does`}>{consequences[i].map((text, n) => <li key={n}>{text}</li>)}</ul>
+                <ul id={`cm-does-${side}`} aria-label={`What "${label}" does`}>{does[side].wrong.map((text) => <li key={text} className="cm-wrong">! Error: {text}</li>)}{does[side].so.map((text) => <li key={text}>{text}</li>)}</ul>
               </div>
             ))}
+            {open.some((q) => q !== current) && <p className="muted" style={{ margin: '8px 0 0', fontSize: 13 }}>Worked out with the stored one for each other question that is not answered yet.</p>}
           </div>
           <div>
             <button ref={see} type="button" className="btn" disabled={!all} onClick={() => setShown(RESULT)}>See the result</button>{' '}
             <span className="muted" role="status">{open.length ? `${plural(open.length, 'question')} left` : otherOpen ? `Answer the ${plural(otherOpen, 'other value')} above` : 'All answered'}</span>
           </div>
-          {shown === RESULT && result && (
+          {view === RESULT && result && (
             <div className="cm-result">
               <h3>How the program runs, compared with the stored version</h3>
               {result.runs.length ? <ul aria-label="How the program runs">{result.runs.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="muted">The blocks run as in the stored version.</p>}
-              <h3 style={{ marginTop: 10 }}>What does not fit</h3>
-              {result.wrong.length ? <ul aria-label="What does not fit">{result.wrong.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="muted">Nothing that neither version had by itself.</p>}
+              <h3 style={{ marginTop: 10 }}>What is wrong, and was not in the stored version</h3>
+              {result.wrong.length ? <ul aria-label="What is wrong">{result.wrong.map((x, i) => <li key={i}>{x}</li>)}</ul> : <p className="muted">Nothing.</p>}
               <div style={{ marginTop: 10 }}><button type="button" className="btn primary" onClick={() => onUse(byId)}>Use this</button> <span className="muted">Nothing is stored until you press Save. Undo brings the questions back.</span></div>
             </div>
           )}

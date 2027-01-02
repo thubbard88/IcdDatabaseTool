@@ -30,9 +30,9 @@ export function Comparison({ project, before, after, names }: {
   const [chosen, setChosen] = useState<string>();
   const [turned, setTurned] = useState<string>();
   const [item, setItem] = useState<string>();
-  const parent = turned ?? found.find((x) => `${x.parent} ${x.item}` === chosen)?.parent ?? firstParent([a, b]);
+  const parent = turned ?? found.find((x) => x.key === chosen)?.parent ?? firstParent([a, b]);
   const pick = (key: string) => {
-    const x = found.find((d) => `${d.parent} ${d.item}` === key)!;
+    const x = found.find((d) => d.key === key)!;
     setChosen(key);
     setTurned(x.parent);
     setItem(x.item);
@@ -43,7 +43,7 @@ export function Comparison({ project, before, after, names }: {
       <div className="cm-side">
         <div>
           <h3>What differs</h3>
-          {found.length ? <PickList label="What differs" items={found.map((x) => ({ key: `${x.parent} ${x.item}`, text: x.text }))} at={chosen} onPick={pick} />
+          {found.length ? <PickList label="What differs" items={found} at={chosen} onPick={pick} />
             : <p className="muted">The blocks are the same in both.</p>}
         </div>
         <div className="cm-result">

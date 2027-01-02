@@ -78,7 +78,7 @@ function orders(parent: string, ...versions: Software[]): string[][] {
   return versions.map((d) => resolvedOrder(d, parent).order.filter((id) => inside.every((x) => x.has(id))));
 }
 /** Two neighbours of the new order that ran the other way round before. There is one whenever the orders differ. */
-function turned(was: string[], now: string[]): [first: string, second: string][] {
+export function turned(was: string[], now: string[]): [first: string, second: string][] {
   const at = new Map(was.map((id, i) => [id, i]));
   return now.flatMap((id, i): [string, string][] => (i && at.get(now[i - 1])! > at.get(id)! ? [[now[i - 1], id]] : []));
 }
@@ -90,7 +90,7 @@ function neverSeen(now: string[], own: string[], other: string[]): [first: strin
   const near = now.flatMap((id, i): [string, string][] => (i && isNew(i - 1, i) ? [[now[i - 1], id]] : []));
   return near.length ? near : now.flatMap((id, i) => now.slice(i + 1).flatMap((next, k): [string, string][] => (isNew(i, i + 1 + k) ? [[id, next]] : [])));
 }
-const runs = (pairs: [string, string][]): string => some(pairs.map(([a, b]) => `${a} now runs before ${b}`));
+export const runs = (pairs: [string, string][]): string => some(pairs.map(([a, b]) => `${a} now runs before ${b}`));
 
 /** Faults that do not come from what is typed in an element: a line of it is missing, or leads from something that is gone. */
 const OF_LINES: readonly string[] = ['no-line', 'line-end'];
@@ -123,6 +123,12 @@ const ABOUT: Record<string, readonly string[]> = {
 
 const small = (label: string) => (/^\p{Lu}\p{Ll}/u.test(label) ? label[0].toLowerCase() + label.slice(1) : label);
 const isPart = (v: unknown) => typeof v === 'object' && v !== null;
+/** Fields with a text in the words of a person. It stands in quotes within a sentence, so that it is seen where it begins and ends. */
+const TYPED: ReadonlySet<string> = new Set(['description', 'title', 'condition']);
+export const inQuotes = (field: string | undefined, v: unknown): boolean => typeof v === 'string' && (TYPED.has(field ?? '') || /\s|[.!?;,]$/.test(v) || v === '');
+/** With a full stop, and not with a second one where a text in quotes ends in its own. */
+export const ended = (text: string): string => (/[.!?]"?$/.test(text) ? text : `${text}.`);
+const plainList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
 /** One change as what a person did: "moved modes into monitor". IDs are still in it. */
 export function deed({ path, before, after }: Change): string {
   const [collection, id, ...rest] = path;
@@ -135,9 +141,10 @@ export function deed({ path, before, after }: Change): string {
   if (field === 'delayed') return after ? `let ${owner} read the value of the last step` : `took away the delay of ${owner}`;
   if (field === 'rateChange') return after ? `marked the line to ${owner} as a rate change` : `took away the rate change of the line to ${owner}`;
   if (field === 'from' && rest[0] === 'ports') return after === undefined ? `took away the line to ${owner}` : `joined ${String(after)} to ${owner}`;
+  if (field === 'lrus' && plainList(after)) return `let ${id} run on ${after.length ? after.join(', ') : 'no LRU'}`;
   const { label: words, word } = labelled(path);
   const own = small(words);
-  const shown = (v: unknown) => `${Array.isArray(v) ? v.join(', ') : String(v)}${typeof v === 'number' && word?.unit ? ` ${word.unit}` : ''}`;
+  const shown = (v: unknown) => `${Array.isArray(v) ? v.join(', ') : inQuotes(field, v) ? `"${String(v)}"` : String(v)}${typeof v === 'number' && word?.unit ? ` ${word.unit}` : ''}`;
   const plain = (v: unknown) => !isPart(v) || (Array.isArray(v) && !v.some(isPart));
   // A field of the block itself does not say of which block it is.
   const label = rest.length === 1 ? `the ${own} of ${id}` : own;
@@ -190,7 +197,7 @@ function deeds(rule: string, ids: string[], mine: Software, theirs: Software, me
   // What made a block wait can also lie further up, so then all its neighbours are looked at.
   const around = (found: string[], from: Software) => (found.length || rule !== 'block-order' ? found : did(from, new Set(ids.flatMap((id) => childrenOf(merged, blockById(merged, ownerOf(id))?.parent).map((x) => x.id)))));
   const [ours, others] = [around(did(theirs), theirs), around(did(mine), mine)];
-  return [...(ours.length ? [` You ${some(ours)}.`] : []), ...(others.length ? [` The other person ${some(others)}.`] : [])].join('');
+  return [...(ours.length ? [` ${ended(`You ${some(ours)}`)}`] : []), ...(others.length ? [` ${ended(`The other person ${some(others)}`)}`] : [])].join('');
 }
 
 /**
@@ -251,6 +258,22 @@ export function blocksWrongTogether(mine: Project, theirs: Project, merged: Proj
   return out;
 }
 const parentsIn = (d: Software): string[] => [...new Set(blocksOf(d).flatMap((b) => (b.parent === undefined ? [] : [b.parent])))].sort();
+
+/** The errors of each of two versions that the other does not have, in names. For a choice between the two: what becomes wrong by it. */
+export function errorsApart(a: Project, b: Project): [WrongTogether[], WrongTogether[]] {
+  const say = naming(a, b);
+  const names = new Set([a, b].flatMap((d) => [...namesOfSoftware(d).values()].map((x) => x.own)));
+  // What is only called otherwise is the same error.
+  const bare = (f: Fault) => f.text.replace(/[\p{L}_][\p{L}\p{N}_]*/gu, (x) => (names.has(x) ? '*' : x));
+  const [x, y] = [errorsOf(a), errorsOf(b)];
+  const only = (d: Project, own: Map<string, Fault>, other: Map<string, Fault>) => [...own.values()].flatMap((f): WrongTogether[] => {
+    const had = other.get(f.id);
+    if (had && (had.text === f.text || bare(had) === bare(f))) return [];
+    const ids = idsIn(f.id);
+    return [{ key: f.id, text: say(`${f.rule === 'chart' || f.rule === 'logic' ? `In ${ids[0]}: ` : ''}${f.text}`), about: [...new Set([...ids, ...idsIn(f.text)])], blocks: [...new Set(ids.map(ownerOf).filter((id) => blockById(d, id)))], lines: ids.filter((id) => portById(d, id)?.from !== undefined) }];
+  });
+  return [only(a, x, y), only(b, y, x)];
+}
 
 /** Before the key of what is wrong in the committed design. */
 export const IN_COMMITTED = 'committed/';

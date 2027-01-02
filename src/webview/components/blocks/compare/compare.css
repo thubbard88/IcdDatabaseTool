@@ -2,8 +2,7 @@
 .cm-view { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cm-versions .btn[aria-checked='true'] { border-width: 3px; border-color: var(--text); font-weight: 600; background: var(--selected); }
 .cm-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
-@media (max-width: 800px) { .cm-versions .btn[aria-checked='true'] { border-width: 3px; border-color: var(--text); font-weight: 600; background: var(--selected); }
-.cm-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 800px) { .cm-cols { grid-template-columns: minmax(0, 1fr); } }
 .cm-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
 .cm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow: auto; }
 .cm-list button { width: 100%; justify-content: flex-start; text-align: left; white-space: normal; height: auto; }
@@ -12,6 +11,8 @@
 .cm-detail h3, .cm-side h3 { margin: 0 0 6px; font-size: 14px; }
 .cm-choice { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
 .cm-choice ul, .cm-detail ul, .cm-result ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+/* What becomes wrong stands first, with a word before it. */
+.cm-choice .cm-wrong { color: var(--error); list-style: none; margin-left: -18px; font-weight: 600; }
 .cm-choice button[aria-pressed='true'] { border-width: 3px; border-color: var(--text); font-weight: 600; }
 
 /* Pale, and still readable: thinner colour for the forms, the second colour for the words. */

@@ -7,8 +7,9 @@ import { chartPicture, logicPicture } from '../../src/webview/components/blocks/
 import { conflictId } from '../../src/core/diff';
 import { shownTogether } from '../../src/core/together';
 import type { Project } from '../../src/core/model/types';
-import { asking, differences, effects, questionsOf, resultOf } from '../../src/webview/components/blocks/compare/describe';
+import { asking, differences, effects, questionsOf, resultOf, sentence, type Question } from '../../src/webview/components/blocks/compare/describe';
 import { changedParents, marksIn, pictureOf } from '../../src/webview/components/blocks/compare/versions';
+import { edgeNames } from '../../src/webview/components/blocks/drawing';
 import { block } from './edits';
 import { BLOCK, PORT } from './fixture';
 import { by, inTurn, base, TASKS } from './mergeRows';
@@ -18,6 +19,7 @@ import { by, inTurn, base, TASKS } from './mergeRows';
 const mine: Project = inTurn(block(BLOCK.monitor, (b) => { b.ports[0].from = PORT.execPitch; }), by((p) => edit.removeBlock(p, TASKS.b)))(base);
 const stored: Project = inTurn(block(BLOCK.monitor, (b) => { b.ports[0].from = PORT.navState; }), by((p) => edit.setBlock(p, TASKS.b, { description: 'Kept by them.' })))(base);
 
+const said = (b: Project, m: Project, s: Project, q: Question, side: 'local' | 'disk', choices = {}) => { const does = effects(b, m, s, q, choices); return [...does[side].wrong, ...does[side].so].join('\n'); };
 const asked = (b: Project, m: Project, s: Project) => questionsOf(b, m, s, shownTogether(b, m, s).conflicts);
 const places = (d: ReturnType<ReturnType<typeof pictureOf>['drawing']>) => new Map(d.boxes.map((x) => [x.id, [x.x, x.y, x.width, x.height]]));
 
@@ -44,6 +46,14 @@ describe('one arrangement for all versions', () => {
     expect(changedParents([base, moved])).toEqual([]);
   });
 
+  it('has room in a block for the longest name of any version', () => {
+    const long = 'a_block_with_a_much_longer_name';
+    const named = block(BLOCK.filter, (b) => { b.name = long; })(base);
+    const width = (versions: Project[]) => pictureOf(versions, BLOCK.exec, []).drawing(0).boxes.find((b) => b.id === BLOCK.filter)!.width;
+    expect(width([base, named])).toBe(width([named]));
+    expect(width([base, named])).toBeGreaterThan(width([base]));
+  });
+
   it('draws what only the version before has, where it was', () => {
     const picture = pictureOf([base, mine], TASKS.tasks, [base]);
     const d = picture.drawing(1, 0);
@@ -65,6 +75,28 @@ describe('what is marked', () => {
     expect(at(TASKS.crate)).toEqual(['moved from box']);
     const line = marksIn(base, block(BLOCK.monitor, (b) => { delete b.ports[0].delayed; })(base), BLOCK.exec);
     expect([...line]).toEqual([[`line ${PORT.value}`, { change: 'changed', word: 'changed' }]]);
+  });
+
+  it('marks a rate change at a port of a program, which no line feeds, and a block whose line inside leads from elsewhere', () => {
+    const at = base.blocks!.find((b) => b.id === BLOCK.exec)!.ports.find((x) => x.direction === 'in')!.id;
+    const own = block(BLOCK.exec, (b) => { const x = b.ports.find((y) => y.id === at)!; if (x.rateChange) delete x.rateChange; else x.rateChange = true; })(base);
+    expect(marksIn(base, own, BLOCK.exec).get(at)?.word).toBe('changed');
+    const logic = block(BLOCK.monitor, (b) => { b.ports.find((x) => x.direction === 'out')!.from = `${BLOCK.monitor}-E100001`; })(base);
+    expect(marksIn(base, logic, BLOCK.exec).get(BLOCK.monitor)?.word).toBe('changed inside');
+  });
+
+  it('has room at the edge for the names that a port has in the ICD', () => {
+    const own = pictureOf([base], BLOCK.exec, [base]);
+    for (const e of own.drawing(0).edges) if (!e.out && e.icd) expect(e.x - own.bounds.x).toBeGreaterThan(edgeNames(e));
+    expect(own.drawing(0).edges.some((e) => e.icd)).toBe(true);
+  });
+
+  it('lists a new port and its line as two things', () => {
+    const id = `${BLOCK.exec}-P900001`;
+    const next = block(BLOCK.exec, (b) => { b.ports.push({ id, name: 'extra', place: 9, direction: 'out', type: { base: 'double' }, from: PORT.altitude }); })(base);
+    const at = differences(base, next).filter((x) => x.item === id);
+    expect(at.map((x) => x.text)).toEqual(expect.arrayContaining(['Port exec.extra: new.', 'Line to exec.extra: new.']));
+    expect(new Set(at.map((x) => x.key)).size).toBe(at.length);
   });
 
   it('is listed in names, without an ID', () => {
@@ -89,23 +121,71 @@ describe('each question', () => {
 
   it('says what each answer does to lines, order and rate, by the rules of the merge', () => {
     const [line, removal] = questions;
-    const does = (q: typeof line, side: 'local' | 'disk') => effects(base, mine, stored, q, { [q.id]: side }).join('\n');
+    const does = (q: typeof line, side: 'local' | 'disk') => said(base, mine, stored, q, side);
     expect(does(line, 'local')).toContain('monitor.value is fed by exec.pitch');
     expect(does(line, 'disk')).toContain('monitor.value is fed by nav_filter.nav_state');
-    expect(does(line, 'disk')).toContain('Order in exec: 1 nav_filter, 2 monitor, 3 modes.');
-    expect(does(line, 'disk')).toContain('monitor runs at 25 Hz, from step 2.');
+    // Both run in one order and at one rate, and read the last step, so neither answer says it.
+    expect(does(line, 'disk') + does(line, 'local')).not.toMatch(/Order in|runs at|last step|rate change/);
+    const [late, now] = [mine, block(BLOCK.monitor, (b) => { delete b.ports[0].delayed; })(stored)];
+    const other = asked(base, late, now).find((q) => q.item === PORT.value)!;
+    expect(said(base, late, now, other, 'local')).toContain('monitor.value reads the value of the last step.');
+    expect(said(base, late, now, other, 'disk')).toContain('monitor.value reads the value of this step.');
     expect(does(removal, 'local')).toContain('b is removed');
     expect(does(removal, 'disk')).not.toContain('b is removed');
+  });
+
+  it('says first what becomes an error by an answer, also one that a person had by themselves', () => {
+    const does = effects(base, mine, stored, questions[0], {});
+    expect(does.local.wrong.join('\n')).toMatch(/^The line from exec\.pitch to monitor\.value has ends that differ/);
+    expect(does.disk.wrong.join('\n')).not.toMatch(/exec\.pitch/);
+    expect(resultOf(base, mine, stored, { [questions[0].id]: 'local', [questions[1].id]: 'disk' }).wrong.join('\n')).toMatch(/exec\.pitch to monitor\.value has ends that differ/);
+  });
+
+  it('says the order where the two answers give another one', () => {
+    const two = block(TASKS.d, (b) => { b.order = 2; })(base);
+    const [m, s] = [4, 1].map((n) => block(TASKS.c, (b) => { b.order = n; })(two));
+    const q = asked(two, m, s)[0];
+    expect(said(two, m, s, q, 'local')).toMatch(/The order of c is 4\.[^]*Order in tasks: 1 d, 2 c/);
+    expect(said(two, m, s, q, 'disk')).toMatch(/The order of c is 1\.[^]*Order in tasks: 1 c, 2 d/);
+  });
+
+  it('has what a person typed in quotes, with one full stop', () => {
+    const text = `${questions[1].theirs.join()}`;
+    expect(text).toBe('set the description of b to "Kept by them."');
+    expect(sentence(questions[1].theirs)).toBe('set the description of b to "Kept by them."');
+    expect(sentence(['a', 'b'])).toBe('a; b.');
+  });
+
+  it('asks about requirements, descriptions, LRUs and types, and each answer says its value', () => {
+    const edits = (n: string): Project => inTurn(
+      block(BLOCK.filter, (b) => { b.description = `Of ${n}`; b.lowLevel![0].title = `Title ${n}`; }),
+      block(BLOCK.exec, (b) => { b.lrus = [base.devices[n === 'one' ? 1 : 2].uid!]; }),
+      (p) => ({ ...p, blockTypes: p.blockTypes!.map((t, i) => (i ? t : { ...t, description: `Type ${n}` })) as Project['blockTypes'] }),
+    )(base);
+    const [m, s] = [edits('one'), edits('two')];
+    const all = asked(base, m, s);
+    expect(all).toHaveLength(4);
+    const text = all.map((q) => [q.title, ...q.mine, said(base, m, s, q, 'local')].join('\n')).join('\n');
+    for (const x of ['"Of one"', '"Title one"', '"Type one"', `exec runs on ${base.devices[1].id}.`, 'Which LRUs run exec?', 'requirement LLR-1 of nav_filter: which title?']) expect(text).toContain(x);
+    expect(text).not.toMatch(/ICD-|undefined/);
+  });
+
+  it('shows a question about the line to an out port of a parent inside that parent, at the line', () => {
+    const out = base.blocks!.find((b) => b.id === BLOCK.exec)!.ports.find((x) => x.direction === 'out' && x.from)!;
+    const to = (id: string) => block(BLOCK.exec, (b) => { b.ports.find((x) => x.id === out.id)!.from = id; })(base);
+    const q = asked(base, to(PORT.altitude), to(PORT.navState))[0];
+    expect([q.parent, q.item]).toEqual([BLOCK.exec, out.id]);
+    expect([...asking([base], [q], BLOCK.exec)]).toEqual([`line ${out.id}`]);
   });
 
   it('says of a removed block what goes with it, its requirements too', () => {
     const gone = by((p) => edit.removeBlock(p, BLOCK.filter))(base);
     const changed = by((p) => edit.setBlock(p, BLOCK.filter, { description: 'Theirs.' }))(base);
     const q = asked(base, gone, changed)[0];
-    const text = effects(base, gone, changed, q, { [q.id]: 'local' }).join('\n');
+    const text = said(base, gone, changed, q, 'local');
     expect(text).toContain('nav_filter is removed, and its requirements LLR-1, HLR-1 with it.');
     expect(text).toMatch(/monitor\.value has no line|is gone/);
-    expect(effects(base, gone, changed, q, { [q.id]: 'disk' }).join('\n')).toContain('Requirements of nav_filter: LLR-1, HLR-1.');
+    expect(said(base, gone, changed, q, 'disk')).toContain('Requirements of nav_filter: LLR-1, HLR-1.');
     expect(text).not.toMatch(/ICD-|undefined/);
   });
 
@@ -213,9 +293,9 @@ describe('inside a chart and a logic block', () => {
     expect(at).toEqual(expect.arrayContaining([[BLOCK.modes, active], [BLOCK.monitor, high]]));
     const state = questions.find((q) => q.item === active)!;
     expect([...asking(versions, [state], BLOCK.modes)]).toEqual([active]);
-    expect(effects(base, own, other, state, { [state.id]: 'disk' }).join(' ')).toContain('State Running is there.');
+    expect(said(base, own, other, state, 'disk')).toContain('The name of modes.Working_with_a_much_longer_name is Running.');
     expect(questions.map((q) => q.title)).toContain('monitor.too_high: which value?');
-    expect(effects(base, own, other, questions.find((q) => q.item === high)!, { [questions.find((q) => q.item === high)!.id]: 'disk' }).join(' ')).toContain('monitor.too_high does: > 90 ft.');
+    expect(said(base, own, other, questions.find((q) => q.item === high)!, 'disk')).toContain('monitor.too_high does: > 90 ft.');
     expect(JSON.stringify(questions.map((q) => [q.title, q.mine, q.theirs, effects(base, own, other, q, {})]))).not.toMatch(/ICD-|undefined/);
   });
 });

@@ -35,7 +35,7 @@ Under **Try it**, type 100 for baro and press **Step** several times. The table 
 
 ## When two people changed the same thing
 
-The workbench asks at the top of the screen, with a list beside a diagram of **Base**, **Mine**, **Stored** and **Result**. Answer each with **Keep mine** or **Keep the stored one**. Then press **See the result**, **Use this** and **Save**.
+The workbench asks at the top of the screen, with a list beside a diagram of **Base**, **Mine**, **Stored** and **Result**. Answer each with **Keep mine** or **Keep the stored one**. Below each stands what is different with it, and first what becomes an error. Then press **See the result**, **Use this** and **Save**.
 
 ## If it does not work
 

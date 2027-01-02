@@ -453,7 +453,7 @@ The conflict view is the diagram itself. It is used for three things: a question
 
 - **One arrangement for all.** Base, mine and theirs are drawn from one arrangement of all blocks that any of them has, with the places stored now as fixed. So a block stands at the same place in each, and only real changes move the eye.
 - Switch: **Base**, **Mine**, **Stored**, **Result** (two versions: **Before**, **After**). Blocks and lines without a change are pale. Changed ones have a word at the box: `new`, `removed`, `changed`, `moved to …`. New has a double frame, removed a crossed one, changed a thick one. Never by colour alone. A moved place is not marked.
-- **One choice for each conflict**, on the block or line: "Keep mine", "Keep the stored one". Under each stands what it does: "monitor.value is fed by baro_alt. Order: 1 nav_filter, 2 monitor."
+- **One choice for each conflict**, on the block or line: "Keep mine", "Keep the stored one". Under each stands what it does: first what becomes an error by it, also one that a person had by themselves, and then "monitor.value is fed by baro_alt. Order: 1 nav_filter, 2 monitor." What is so with both answers is not repeated.
 - Beside it a **list** of all conflicts, in the order of the blocks. Up and Down go through it, and the diagram follows. Everything can be done from the list.
 - Charts and logic diagrams are shown in the same way.
 - **Result** shows the merged diagram with `executionChanges` and what does not fit. Only then "Use this". It is one `update`, so one Undo goes back to the questions. Nothing is stored until Save.
