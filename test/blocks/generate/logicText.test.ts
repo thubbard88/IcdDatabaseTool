@@ -68,6 +68,23 @@ it('gives the same bytes for lists in another order', () => {
   }
 });
 
+it('names an element that feeds two out ports after the first by place, however the ports are listed', () => {
+  const logic = build({ a: 'boolean' }, { e: [{ kind: 'NOT' }, 'a'] }, { y: ['boolean', 'e'], z: ['boolean', 'e'] });
+  const p = one({ ...logic, elements: [{ ...logic.elements[0], name: '' }] });
+  const mixed = edited(p, (b) => ({ ...b, ports: [...b.ports].reverse() }));
+  expect(codeOf(p)).toContain('const bool y = (!in.a);');
+  expect(codeOf(mixed)).toBe(codeOf(p));
+});
+
+it('names an element with the lowest ID among those whose type cannot be generated, however they are listed', () => {
+  const type = typeOf('boolean[2]');
+  const logic = build({}, { a: [{ kind: 'constant', type }], b: [{ kind: 'constant', type }] }, {});
+  const p = edited(one(logic), (b) => ({ ...b, logic: { elements: b.logic!.elements.map((e) => ({ ...e, type: { base: 'bool', length: 0 } })) } }));
+  const mixed = edited(p, (b) => ({ ...b, logic: { elements: [...b.logic!.elements].reverse() } }));
+  expect(codeOf(p)).toContain('Element a has');
+  expect(codeOf(mixed)).toBe(codeOf(p));
+});
+
 it('names a variable after its element, or the out port that it feeds, or its kind and number', () => {
   const not: ElementOptions = { kind: 'NOT' };
   const logic = build({ in_: 'boolean' }, { a: [not, 'in_'], b: [not, 'in_'], c: [not, 'in_'], d: [not, 'in_'], e: [not, 'in_'] }, { y: ['boolean', 'b'] });

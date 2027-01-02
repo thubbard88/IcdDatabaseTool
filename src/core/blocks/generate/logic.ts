@@ -1,17 +1,18 @@
-import type { Project } from '../../model/types';
+import type { BlockPort, Project } from '../../model/types';
 import { renderTemplate } from '../../jinja';
 import { blockFaults } from '../faults';
 import { blockById, blockPath } from '../find';
 import { cppType, EXACT_CPP } from '../logic/cpp';
 import type { At, CppExpression, CppMemory, Definition } from '../logic/definition';
 import { definitionOf } from '../logic/elements';
+import { byId } from '../logic/order';
 import { logicOf } from '../logic/record';
 import { logicFaults, prepare } from '../logic/rules';
-import type { BaseType, ElementOptions, Logic, LogicElement, Source } from '../logic/types';
+import type { BaseType, ElementOptions, LogicElement, Source } from '../logic/types';
 import { isFloat } from '../logic/values';
 import { stepTimeOf } from '../order';
 import { stepsOf } from '../steps';
-import { headerContext, headerOf } from './header';
+import { headerContext, headerOf, headerPorts } from './header';
 import { LOGIC_TEMPLATE } from './templates/logic';
 import { banner, commentLine, cppNameRefusal, typeReport, typeUseFault } from './types';
 
@@ -46,11 +47,11 @@ function namer() {
 }
 type Namer = ReturnType<typeof namer>;
 
-/** The variable of each element: its own name, or that of the first out port that it feeds, or its kind and number. */
-function variables(logic: Logic, elements: readonly LogicElement[], ends: ReadonlyMap<string, Source>, name: Namer): Map<string, string> {
-  const byId = [...elements].sort((a, b) => (a.id < b.id ? -1 : 1));
+/** The variable of each element: its own name, or that of the first out port that it feeds, or its kind and number. `outs` is in the order of the places. */
+function variables(outs: readonly BlockPort[], elements: readonly LogicElement[], ends: ReadonlyMap<string, Source>, name: Namer): Map<string, string> {
+  const inOrder = byId(elements);
   const feeds = new Map<string, string>();
-  for (const port of logic.outputs) {
+  for (const port of outs) {
     const from = ends.get(port.id);
     if (from && 'element' in from && !feeds.has(from.element)) feeds.set(from.element, port.name);
   }
@@ -58,7 +59,7 @@ function variables(logic: Logic, elements: readonly LogicElement[], ends: Readon
   const number = (id: string) => /\d+$/.exec(id)?.[0] ?? plain(id) ?? '';
   // Names that a person gave come first, so that no other takes one of them away.
   for (const wish of [(e: LogicElement) => plain(e.name), (e: LogicElement) => plain(feeds.get(e.id)), (e: LogicElement) => `${e.kind.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${number(e.id)}`]) {
-    for (const e of byId) {
+    for (const e of inOrder) {
       const wished = out.has(e.id) ? undefined : wish(e);
       if (wished) out.set(e.id, name(wished, number(e.id)));
     }
@@ -124,11 +125,11 @@ function elementCode({ e, definition, gives, operands, variable, unused, dt }: E
     made.step.push(`  const ${typeOfValues(o.base, o.length)} ${copy} = ${o.name};`);
     return { ...o, name: copy };
   });
-  const values = (index: number | string) => (gathered ? range(ports[0].length!).map((k) => at(ports[0], `${k}U`)) : ports.map((o) => at(o, index)));
   const unusedMark = unused ? '[[maybe_unused]] ' : '';
   const type = typeOfValues(gives.base, gives.length);
   const result = (index: string) => (gives.length === undefined ? variable : `${variable}[${index}]`);
 
+  const values = (index: number | string) => (gathered ? range(ports[0].length!).map((k) => at(ports[0], `${k}U`)) : ports.map((o) => at(o, index)));
   if ('expression' in definition.cpp) {
     const cpp: CppExpression<ElementOptions> = definition.cpp;
     const n = gives.length;
@@ -172,7 +173,7 @@ function elementCode({ e, definition, gives, operands, variable, unused, dt }: E
 /** Why an element has a type that generated code cannot use. */
 function typeFault(p: Project, blockId: string): string | undefined {
   const types = typeReport(p);
-  for (const e of blockById(p, blockId)?.logic?.elements ?? []) {
+  for (const e of byId(blockById(p, blockId)?.logic?.elements ?? [])) {
     const why = e.type && typeUseFault(e.type, types);
     if (why) return `Element ${e.name ?? e.id} ${why}.`;
   }
@@ -196,7 +197,9 @@ export function logicCode(p: Project, blockId: string, source: string): { header
 
   const { elements, feeds, shapes, ends } = prepare(logic);
   const name = namer();
-  const variable = variables(logic, elements, ends, name);
+  // By their places, and not as the lists stand, which a Git merge can change.
+  const outPorts = headerPorts(blockById(p, blockId)!).out;
+  const variable = variables(outPorts, elements, ends, name);
   const inPorts = new Map(logic.inputs.map((x) => [x.id, x]));
   const operand = (s: Source): Operand => {
     if ('port' in s) { const port = inPorts.get(s.port)!; return { name: `in.${port.name}`, base: port.type!.base, length: port.type!.length }; }
@@ -221,8 +224,7 @@ export function logicCode(p: Project, blockId: string, source: string): { header
     if (made.after.length) all.after.push(comment, ...made.after);
   }
 
-  const outs = logic.outputs.length ? ['  // Out ports', ...[...blockById(p, blockId)!.ports].sort((a, b) => a.place - b.place || (a.id < b.id ? -1 : 1))
-    .filter((x) => x.direction === 'out' && !x.call).map((x) => `  out.${x.name} = ${operand(ends.get(x.id)!).name};`)] : [];
+  const outs = outPorts.length ? ['  // Out ports', ...outPorts.map((x) => `  out.${x.name} = ${operand(ends.get(x.id)!).name};`)] : [];
   const step = [...all.step, ...(all.after.length ? ['  // What is kept for the next step', ...all.after] : []), ...outs];
   const text = step.join('\n');
   const head = headerOf(p, blockId, source, { includes: all.members.length ? ['<array>', '<cstdint>'] : [], privateLines: all.members });
