@@ -1,0 +1,928 @@
+# Block diagrams of the software
+
+Issue #427, for the plan in #426. A design. Nothing of it is built when this page is written. Every later issue of the plan works from this page. **Where an issue and this page differ, the page wins.** The differences are listed in [What this page changes](#what-this-page-changes-in-the-issues).
+
+**In one paragraph.** A project gets one more part: blocks of software. A block is a piece of hand-written C++, a state machine, a logic diagram, or a parent that holds other blocks. The blocks are in the design, so they are in commits, checksums and baselines. From them the workbench writes C++: one header for each block, the code that calls the blocks in order, and all code of charts and logic blocks. Hand code that does not match the diagram does not compile. Two people can change one diagram: what fits is put together, and what does not is asked, on the diagram. A project without blocks is not changed by a single byte.
+
+The numbered rules of meaning are in two pages of their own: [software-blocks-charts.md](software-blocks-charts.md) (#445) and [software-blocks-logic.md](software-blocks-logic.md) (#448). They come with those issues. This page has the records, the shared rules and the files.
+
+## 1. The problem
+
+Today the wiring of a program is written by hand: an "executive" that calls components in a fixed order and passes data. A drawing of it is a second truth, and the two drift apart. The workbench knows which signals reach an LRU, but not what the software does with them.
+
+- **The diagram owns the structure**: ports, wiring, rates, execution order, state machines and simple logic.
+- **C++ owns what a code block does inside.**
+- **The workbench generates** the header of every block, the calling code, and all code of chart and logic blocks.
+
+It does **not** try to be a tool for general model-based design. No filters, integrators, lookup tables, trigonometry or control laws: these are code blocks. No simulation of a whole model. No reading of C++ to find ports. No threads, and no asynchronous messages. No claim about certification.
+
+The first use: model the wiring of an existing executive as blocks, generate the calling code, and compare it with the hand-written one (#454).
+
+### Decided by the owner
+
+From #426, unchanged:
+
+1. Three kinds of leaf block: **code** (hand-written C++; the diagram is a view of it), **chart** (state machine; generated), **logic** (logic diagram; generated). A parent block holds only other blocks. All kinds get the same generated interface header.
+2. A block stands for a function, a class, or a parent with sub-blocks. A block is one low-level-requirement component. Each low-level requirement is owned by exactly one block. High-level requirements are allocated to blocks many to many.
+3. Lines as in Simulink: scalar thin; array or list thick; struct (nonvirtual bus) two thin lines with a dashed centre; function call dashed. All lines are one way.
+4. A signal's name is the variable name that the producer instantiates. Names go downstream and are shown as `<name>` where they arrived from upstream. Data types can be switched on in the view (`name : type`).
+5. Rate and execution order are set on the block (right click). The order is a small number in the corner of the block, as in Simulink. Sub-blocks have an order of their own.
+6. State machines as in Stateflow: `[condition]` on transitions; a transition can require that a condition has been true for a time; substates; a dot for where to start. The workbench generates the code.
+7. Logic blocks use a closed list: AND, OR, NOT, XOR; comparators; select; latch; edge detect; on and off time delay; unit delay; constants; add, subtract, negate, abs, min, max; multiply by a constant. Their outputs are booleans, and arithmetic is allowed only on the way to a comparison. Division, signal times signal, filters, integrators, lookup tables and trigonometry stay in code blocks.
+8. A gate has one or many inputs, by an option. With one vector input it gives one value for the whole vector; with several inputs it works element by element. The generated code gives the same results as the Simulink Logical Operator block.
+9. Arithmetic in logic blocks: the same type on both inputs, no hidden conversion, units must match. Equivalence with Simulink is promised for logic, not for integer arithmetic.
+10. Call-style ports are modelled as function-call lines. Queues and handles are opaque types carried on a signal.
+11. From SCADE: a feedback loop needs an explicit delay; one fixed execution order; two rates connect only through an explicit rate change.
+12. A block opens its source. A block whose code or header is stale is flagged. Each block gets a generated test harness, traced to its low-level requirements.
+
+Decided on 2027-01-01:
+
+13. The C++ that uses the generated files is built with **Bazel**.
+14. Bazel is for the C++ code only. ICD Workbench itself keeps npm.
+15. Signals and the block model need a clear way to handle merge conflicts. See [Two people change one model](#two-people-change-one-model).
+16. **NaN**: "NaN as false is fine for the time being." A comparison is as in C++: with a NaN only `!=` is true. The same for charts and logic.
+17. **Integer overflow**: "Wrap around is fine for now." "This kind of logic should be explicitly added." The tool adds no hidden protection. Who wants a NaN or an overflow handled draws it.
+18. **NAND, NOR and NXOR** are on the closed list, with those of item 7.
+19. **New elements**: "It should be straight forward to add new blocks as these have a simple translation to code." See [One definition for each element](#one-definition-for-each-element). Only the owner adds to the list.
+
+### How it looks
+
+- In ports are left on the block, out ports right, each with its name. The order number is in the top right corner: `1`, `2`, and `1.1`, `1.2` for the blocks inside. It is shown after the order has been resolved.
+- Every line ends in an arrowhead. Its label is the variable name. With types on: `nav_state : NavState`, `flags : uint8[64]`.
+- A chart: a state is a box with round corners. A state can hold substates. A transition drawn from the edge of an outer state leaves from any of them. A dot with an arrow marks where to start, also inside an outer state. `[condition]` stands on the arrow, for example `[duration(low_pressure, sec) > 2]`.
+- A logic block: a gate with three ports shows three. Examples: `a > 50 AND b < 10`, then ON DELAY 2 s, gives `alarm`. OR over a `bool[8]` gives `any_fault`. `abs(a - b) > limit`, ON DELAY 2 s, LATCH, gives `fault`.
+
+## 2. Words
+
+Proposed text for the table in `CLAUDE.md` (#453 puts it in):
+
+| On screen | In the code, never on screen |
+|---|---|
+| block | `SoftwareBlock` (the name `Block` is taken in `core/descriptions/find.ts`) |
+| block inside, parent block | child |
+| port, in port, out port | input, output, inport, outport |
+| line | connection, wire, edge, link (between blocks) |
+| signal name (of a line) | variable, label |
+| block header | interface header |
+| code block, chart block, logic block | leaf |
+| rate | sample time, period |
+| order | priority, sequence |
+| rate change | rate transition |
+| delay (on a line) | `delayed`, unit delay, z-1, memory |
+| chart | state machine, flow chart |
+| state, substate, outer state | superstate, parent state, node |
+| transition | edge |
+| element (of a logic block) | operator, primitive |
+| gate | AND, OR, NOT, XOR, NAND, NOR, NXOR only; not for other elements |
+| generated code | glue, executive |
+
+`test/oneWordOnly.test.ts` already refuses "input" and "interface" on screen. So screens say "in port" and "block header". It gets new words to refuse, each with the word to use: `inport`, `outport`, `sub-block` (block inside), `superstate` (outer state), `state machine` and `flow chart` (chart), `rate transition` (rate change), `interface header` (block header), `glue` (generated code). #439 adds the first, and each issue adds those of its own subject. Do not add "output", "link", "connection", "edge", "priority" or "node" as such: they are right elsewhere on screen. "Block" stays allowed as a verb ("blocks a release").
+
+Generated C++ may use `In`, `Out` and `glue`. A template folder gets an entry with a reason in the `FILES` list of that test.
+
+## 3. Records and IDs
+
+All shapes are stored by **#428 at once**, also those that are used later. Reason: a named need of the storage format may not be made wider once a version with it is published (`src/storage/newerForms.ts`). **Publish no version with blocks before the shape of charts and elements is final.** After that, a new field needs a new need name. So does a new kind of element, see [below](#a-new-element-and-stored-data).
+
+In `src/core/model/types.ts`:
+
+```ts
+/** In the design. Both lists are absent when empty. */
+interface Design { /* … */ blocks?: SoftwareBlock[]; blockTypes?: BlockType[] }
+/** Beside the design, in Project. Absent when empty. */
+interface Project { /* … */ blockPlaces?: BlockPlaces[]; blockSettings?: BlockSettings }
+
+type BlockKind = 'parent' | 'code' | 'chart' | 'logic';
+
+interface SoftwareBlock {
+  id: string;                     // ICD-BLK-nnnnnn
+  name: string;                   // a C++ identifier; one under each parent, also without regard to case
+  kind: BlockKind;
+  description?: string;
+  parent?: string;                // ID of a parent block. Absent: a root block, which is one program
+  lrus?: string[];                // root only: permanent IDs (Device.uid) of the LRUs that run it
+  rateHz?: number;                // more than 0. Absent: the rate of its parent
+  order?: number;                 // whole, from 1, among its neighbours. Absent: follows the data
+  ports: BlockPort[];
+  source?: BlockSource;           // kind code only
+  chart?: Chart;                  // kind chart only
+  logic?: LogicDiagram;           // kind logic only
+  lowLevel?: BlockRequirement[];  // owned
+  highLevel?: BlockRequirement[]; // allocated
+}
+
+interface BlockPort {
+  id: string;                     // <block ID>-Pnnnnnn
+  name: string;                   // a C++ identifier; one in each block. Of an out port: the variable name
+  place: number;                  // whole, from 1: the order on screen and in code. Equal: the lower ID first
+  direction: 'in' | 'out';
+  type?: DataType;                // absent: not set yet. Never set for a call port
+  from?: string;                  // THE LINE that feeds this port: ID of the port, or of the logic element, it comes from
+  calls?: string;                 // the line of a call port: ID of the next port on the way to the provider
+  call?: CallSignature;           // a call port: 'out' calls, 'in' provides
+  optional?: true;                // in: may have no line
+  delayed?: true;                 // in: reads the value of the last step
+  rateChange?: true;              // in: the line may join two rates here
+  passesOn?: string;              // out, code block: ID of the in port that it hands on unchanged
+  initial?: string;               // out: value before the first step. optional in: value without a line
+  icd?: PortBinding[];            // root only
+}
+
+interface DataType { base: string; length?: number; unit?: string }  // base: a basic type, or the ID of a BlockType
+// Basic types: bool int8 uint8 int16 uint16 int32 uint32 int64 uint64 float double
+
+interface BlockSource {
+  form: 'function' | 'class';
+  path?: string;                  // relative to the source root, with /
+  symbol?: string;                // class: its full name. function: absent, the header fixes it
+  target?: string;                // Bazel label of the library with this code, for example //src/nav:nav_filter
+}
+
+interface CallSignature { parameters: CallParameter[]; returns?: DataType }  // the function has the name of the port
+interface CallParameter { id: string; name: string; place: number; type: DataType; direction: 'in' | 'out' }  // <port ID>-Annnnnn
+
+interface PortBinding { id: string; lru?: string; signal?: string; message?: string; discrete?: string }  // <port ID>-Bnnnnnn
+interface BlockRequirement { id: string; title?: string; url?: string }  // id: as the requirements tool has it
+
+interface BlockType {
+  id: string;                     // ICD-BTY-nnnnnn
+  name: string;                   // a C++ identifier; one in the project
+  kind: 'struct' | 'opaque';
+  description?: string;
+  members?: BlockTypeMember[];    // struct
+  header?: string;                // opaque: what to include, for example queue/handle.hpp
+  cppName?: string;               // opaque: full C++ name
+}
+interface BlockTypeMember { id: string; name: string; place: number; type: DataType; initial?: string }  // <type ID>-Mnnnnnn
+
+interface Chart { start?: string; states: ChartState[]; transitions: ChartTransition[] }  // start: the dot
+interface ChartState {
+  id: string;                     // <block ID>-Snnnnnn
+  name: string;
+  outer?: string;                 // ID of the state around it
+  start?: string;                 // the dot inside this state: ID of a substate
+  entry?: ChartAction[]; during?: ChartAction[]; exit?: ChartAction[];
+}
+interface ChartAction { id: string; port: string; value: string }  // <state ID>-Annnnnn; an out port; value as typed
+interface ChartTransition {
+  id: string;                     // <block ID>-Tnnnnnn
+  from: string; to: string;
+  condition?: string;             // as typed, without [ ]. Absent: always true
+  order: number;                  // whole, from 1: which is tried first among those that leave one state
+}
+
+interface LogicDiagram { elements: LogicElement[] }
+interface LogicElement {
+  id: string;                     // <block ID>-Ennnnnn
+  name?: string;
+  kind: string;                   // see below. Any text is stored; Checks says when it is not on the list
+  from?: Record<string, string>;  // ITS LINES: port number, from '1', to the ID of an in port or element
+  ports?: number;                 // gates but NOT: how many in ports, from 1
+  op?: '==' | '!=' | '<' | '<=' | '>' | '>=';   // compare
+  value?: string[];               // constant, multiply, compare: one entry, or one for each element of a vector
+  tolerance?: string;             // compare: == and != on float and double only
+  type?: DataType;                // constant, unit-delay
+  start?: string;                 // unit-delay, latch: the value before the first step
+  wins?: 'reset' | 'set';         // latch. Absent: reset
+  edge?: 'rising' | 'falling' | 'both';         // edge
+  time?: { value: number; unit: 'ms' | 's' };   // on-delay, off-delay
+}
+
+interface BlockPlaces { id: string; at: Record<string, { x: number; y: number }> }  // id: block; keys: what is drawn inside it
+interface BlockSettings {
+  sourceRoot?: string; generatedFolder?: string;  // relative to the project folder, with /
+  bazel?: false;                  // absent: BUILD.bazel is written
+  requirementFiles?: string[];
+  requirementLevels?: { by: 'id' | 'file'; high: string[]; low: string[] };
+  retiredStatuses?: string[];
+}
+```
+
+Element kinds: `AND OR XOR NAND NOR NXOR NOT compare select latch edge on-delay off-delay unit-delay constant add subtract min max negate abs multiply`. A `compare` with `value` has one in port and shows `> 50` on its face. Without it, it has two.
+
+### A line is a field of the port that it feeds
+
+There is no list of lines. Each port that receives something says where it comes from, in `from`. So it is not possible to store two lines to one port, and two people who do that change **one field**, which the merge already asks about. A line never points from a block that is gone, and most lines of two people are in different files.
+
+The line has a permanent ID all the same: the ID of the port that it feeds. For a logic element it is `<element ID>.<port number>`. It is never the place in a list. Code sees lines through one function: `linesOf(p, parentId): { id, from, to, call }[]`.
+
+| Port | `from` is | The line lies in |
+|---|---|---|
+| in port of a block | an out port of a neighbour, or an in port of the parent | the parent |
+| **out** port of a parent | an out port of a block inside, or one of its own in ports | the parent itself |
+| out port of a logic block | an element, or an in port | the logic diagram |
+| in port of a root, out port of a code or chart block | not allowed | |
+
+A call port is the other way round, as many callers can call one provider. The caller stores `calls`: a provider among its neighbours, or a call port of its parent. A parent that provides a call stores `calls` to the block inside that does it.
+
+Root blocks are not joined by lines. They are separate programs, and what passes between them is a signal of the ICD.
+
+### Rules for IDs and references
+
+| Question | Answer |
+|---|---|
+| How is a number given? | Six random digits by `newNumbers.ts`, for **every** ID above, also of inner parts. Two Git branches then hardly ever give one ID twice. Should they, `withFreeIds` gives one of them another, as today. Removed numbers are not given again (`removedIds`) |
+| In memory | References are permanent IDs in memory **and** as stored, as `SourceNeed.receiver` is today. `src/core/stored/names.ts` is not changed. Block names are not unique in a project, so a name could not stand for a block |
+| The block of a port | The part of the ID before `-P`: `blockOfPort(id)`. An inner ID that does not begin with the ID of its record is a damaged record |
+| A block is moved or renamed | No ID changes |
+| Order in lists | **Means nothing, in any list.** All are kept sorted by ID: by every edit, after every merge, and when written. What has an order has a number for it (`place`, `order`), and equal numbers go by ID, compared by character code |
+| Text with names | Conditions and actions hold port names **as typed**, because text that does not parse is kept too. `renamePort` rewrites the name in the same edit, in all conditions and actions of that block. After a merge that left an old name, Checks finds it |
+| Initial values and constants | Text, so that 64-bit values stay exact: `true`, `false`, or a decimal number. No `nan` or `inf`. Absent is zero or `false`, and the inspector says "not set, so 0" |
+| Arrays | A fixed length, 1 to 65,535. `float[1]` is not `float`. A list of changing length is a struct with an array and a count. `initial` is for each element |
+| A struct as `initial` | Not possible. Its members have initial values of their own |
+| Enumerations | Not in the first version. Use `uint8` and a comment, or an opaque type |
+
+### Signals, LRUs, endpoints
+
+- A root block names the **LRUs** that run it, not software endpoints. Redundant LRUs run the same program, so it is a list. Endpoints (`targets`) are beside the design, so a baseline would hold a reference to nothing. The owner also wants the names of SIL, HIL and recorders outside the ICD.
+- A port of a root block has at most one `PortBinding` for each LRU, with either `signal` (and `message` if it must be a certain frame) or `discrete`. `lru` absent: the same for all LRUs of the block. `lru` is a `Device.uid`.
+- Deleting a signal, discrete, message or LRU removes the binding or the entry in `lrus`, and the preview says so, as for the other references in `src/core/instances/`. Replacing a signal moves the binding to the new one, as `needsWithSuccessors` does.
+
+### What is refused, and what is found
+
+An **edit** refuses what has no meaning. **Opening** a project does not: after a Git merge it must open, and Checks says what is wrong. Only a damaged shape (wrong type of a field, an unknown `BlockKind`, an inner ID of another block) is refused on opening, with file, record and field. No function may hang on wrong data, for example on a parent that is inside itself.
+
+## 4. Where it is stored
+
+### Blocks and types: inside the design
+
+**Choice:** `blocks` and `blockTypes` are parts of the design. They are in commits, `designSum`, Changes, releases and baselines.
+
+Reason: generated code must be made again from a baseline, to the byte. And a changed wiring is a changed design: approvals given for the old one must end.
+
+### Places: beside the design
+
+**Found:** `device.diagram` is **inside** the checksum today. An LRU moved by 5 px gives a change in Changes, another `designSum`, and so new approvals. (Tried in a test that was not kept.) So it is no example to follow.
+
+**Choice:** `blockPlaces` is beside the design, and in the project, so that a team shares it. Moving a block is no change of the design and ends no approval. A move can never hide a change of the design, as the two are in different files and on different screens.
+
+- **Opening a diagram never makes a change to save.** Blocks without a place are arranged for the view only (`arrange`, #442).
+- **The first edit inside a parent stores the places of all its blocks**, in the same `update`, so with one Undo. From then on a new block does not move the others. Without this it would: in a trial with 50 random blocks, only 36 to 45 % stayed where they were after one block with a line was added (#458).
+- **A block without a place among blocks with one** (after a merge, or an import): the others stay, and it gets a free place by `arrange`, which takes given places as fixed. It is stored with the next edit in that parent.
+- **A baseline** holds no places. It is drawn with the places that its blocks have today, by ID, and the rest is arranged.
+- **Routes of lines are worked out, never stored.** A route follows from the places and the lines. Stored, each would be one more thing to conflict, and wrong after every move. A line without a free way comes back with `clean: false`. It is drawn the short way, with a sign and the words "No free way for this line. Move the blocks apart, or press Arrange." It is no finding. It is not dashed: that means a call.
+
+`blockSettings` is beside the design too: it says where files are on disk, not what the program is.
+
+### The folder
+
+| Path | Holds |
+|---|---|
+| `blocks/ICD-BLK-nnnnnn.json` | one block with its ports, chart or logic |
+| `block-types/ICD-BTY-nnnnnn.json` | one type |
+| `block-places.json` | all places |
+| `committed/blocks/…`, `committed/block-types/…` | as for every list of the design |
+| `project.json`, key `blockSettings` | the settings |
+
+The files of one parent are **not** in a folder of their own: a block that moves to another parent keeps its file, so Git shows one changed line.
+
+Files of blocks and types are written as the other files with one record are (`src/storage/instanceFiles.ts`): two spaces, each field on a line of its own, without a number for the place of the record in its list. Not one line for each port: tried with `git merge-file`, 200 times for each row, lists sorted by ID:
+
+| Two branches change, in one file | 3 entries | 10 entries | 40 entries |
+|---|---|---|---|
+| two neighbours | merged | merged | merged |
+| one removes an entry, one changes another | merged | merged | merged |
+| each adds an entry | 65 % merged | 84 % | 98 % |
+| two fields of one entry | Git stops | Git stops | Git stops |
+
+No result was wrong: Git merged right, or stopped. Different blocks are different files and never meet. Where Git stops, see [Git](#git).
+
+`block-places.json` has the form of `people.json`: the key on one line, the place on the next, a last line that never changes. As with that file, the workbench reads it with the markers of an unfinished merge in it, and takes the later entry. So places never stop a project from opening.
+
+New file `src/storage/blockFiles.ts`, entered in `src/storage/layout.ts` for all forms from 4 on, as the release policy is.
+
+### Older versions
+
+One new need in `NEEDS` of `src/storage/newerForms.ts`: **`software-blocks`**, present when any of the four parts is. An older version then refuses the project before it takes a lock, and says to update. It must: it would release a baseline without the blocks. No new format number. A project without the four parts is written byte for byte as before.
+
+### PostgreSQL
+
+**No new table.** Each of the four parts is one value in `project_parts`, by its key, as `sourceNeeds` is. A new table would raise `meta.format`, and older versions would then refuse the **whole database**, also the projects without blocks.
+
+Price: a change of one block writes the value of all. #428 measures this with 2,000 blocks and writes the number into `docs/database.md`.
+
+**Governed server:** every need must have a protection form (`NEEDS_TAKEN` in `src/storage/protection/needs.ts`), and published forms are never edited. So blocks need **form 5**, and the owner of a server runs `icd-workbench govern update` once. Until then a governed server refuses a project with blocks, with that sentence. `blocks` and `blockTypes` need the right to edit the design. `blockPlaces` and `blockSettings` need the right to edit data beside it.
+
+### Checks and the release
+
+Errors always block a release, and warnings go by the rule `warnings`, as today. What is not known is `unassessed`. **`src/core/releasePolicy.ts` is not changed**: its rules are classes of findings, not one for each check.
+
+## Two people change one model
+
+Owner, 2027-01-01: signals and the block model need a clear way to handle merge conflicts, as tools with diagrams often handle them poorly.
+
+There is **one merge**: `mergeProjects` in `src/core/commits.ts`, sorted by `together` (see [change-sets.md](change-sets.md)). It works on records by permanent ID, down to the field. Blocks add no second engine. They add their lists and words to the tables that exist, and one file: `src/core/blocks/merged.ts`.
+
+The shape of the records does most of the work. What was tried on today's `merge` with records of this form: two lines to one port gives one question about one field. A rename and a new line, two new ports, and two ports of one element go through. A list that one person put in another order was one question about the whole list: that is why every order is a number.
+
+### Cases
+
+"Both kept" goes through, with a line that says what the other person did. "Asks" means as today: nothing is stored until the person who saves second has looked. "Error" is a finding that blocks a release.
+
+| One | The other | Outcome |
+|---|---|---|
+| joins a line to an in port | joins another line to it | **Asks**: which line? |
+| renames a signal (an out port) | joins it somewhere | Both kept. The line knows the ID |
+| removes a block | changes it, or joins a line into it | **Asks**: keep the block, or remove it with the change |
+| removes a block | joins a line from it to another block | **Asks**: bring the block back, or take the line out |
+| sets order 2 on a block | sets order 3 on the same block | **Asks** |
+| sets order 2 on a block | sets order 2 on another block of that parent | **Asks**, as it does not fit together. Until one is changed the lower ID runs first, and it is an error |
+| changes a member of a struct | changes another member | Both kept. The port tag of each block that uses it changes, so hand code is looked at |
+| changes a member | changes the same field of it | **Asks** |
+| changes a type | changes the same field of that type | **Asks** |
+| moves a block into another parent | changes its lines | Both kept. A line to a block that is no neighbour any more does not fit: **asks** |
+| moves A into B | moves B into A | **Asks**, as neither can be inside the other. Only the two moves are shown |
+| changes a transition | removes its state | **Asks**: keep the state, or remove both |
+| adds a transition with order 1 | adds another with order 1 from the same state | **Asks**. Until one is changed it is an error, and the chart does not run and is not generated |
+| adds a block `monitor` | adds a block `monitor` under the same parent | **Asks**, as decided on 2026-12-27 for other names: the same thing, or give one another name |
+| gives one signal name | gives the same name to another signal in that parent | **Asks**. It would be one variable |
+| puts ports in another order | adds a port | Both kept |
+| renames a port of a chart | writes a condition with the old name | **Asks**, as the condition does not fit |
+| moves a block on the diagram | moves the same block | Both kept, **the stored place wins**, no question |
+| moves a block on the diagram | removes it, or changes it | The place goes with the block. No question |
+| presses Arrange | moves blocks | As above, block by block |
+
+**Why the stored place wins:** it is what all others see already, and in a list where both changed the order, theirs counts today too. A place says nothing about the program, and a person who wants theirs moves the block again. A place never holds up a save, a merge or a release. In Git the later entry wins.
+
+### Each edit right, together wrong
+
+Two edits that fit as records can give a wrong model: a loop, a signal name twice, a new order. So these run on the **result**, before anything is stored:
+
+```ts
+// src/core/blocks/merged.ts
+/** Faults of the result that neither version has by itself. Asked as "does not fit together". */
+blocksWrongTogether(mine, theirs, merged): { text: string; blocks: string[]; lines: string[] }[]
+/** What is different in how the program runs. */
+executionChanges(before, after): ExecutionChange[]
+type ExecutionChange = { parent: string; what: 'order' | 'rate' | 'delay' | 'rate change' | 'initial value' | 'transition order'; text: string; blocks: string[] }
+```
+
+`blocksWrongTogether` uses the same faults as Checks (`blockFaults`, `loops`, `resolvedOrder().against`, `chartFaults`, `logicFaults`). `together.ts` adds them to what it asks.
+
+**The resolved order.** Ties go by permanent ID, never by the place in a list. So two branches with the same blocks and lines give the same order. But a merge can still change it, because there are more lines. Then, for each parent, over the blocks that both versions have:
+
+- The order is that of mine: nothing is said.
+- It is that of theirs: a note. "The other person's lines changed the order in exec: monitor now runs before nav_filter."
+- It is **neither**: **asks**. Nobody has seen this order.
+
+**Changes** gets a part "How the program runs" for the pending changes, from `executionChanges`. So it is seen again before a commit and a release, also after a merge that Git made alone. `release check` prints it too.
+
+### Asking, on the diagram
+
+The conflict view is the diagram itself. It is used for three things: a question at a save, a stopped Git merge, and the **comparison of two versions** for a review (a baseline and now, two commits). The last one is the same view without choices.
+
+- **One arrangement for all.** Base, mine and theirs are drawn from one arrangement of all blocks that any of them has, with the places stored now as fixed. So a block stands at the same place in each, and only real changes move the eye.
+- Switch: **Base**, **Mine**, **Stored**, **Result** (two versions: **Before**, **After**). Blocks and lines without a change are pale. Changed ones have a word at the box: `new`, `removed`, `changed`, `moved to …`. New has a double frame, removed a crossed one, changed a thick one. Never by colour alone. A moved place is not marked.
+- **One choice for each conflict**, on the block or line: "Keep mine", "Keep the stored one". Under each stands what it does: "monitor.value is fed by baro_alt. Order: 1 nav_filter, 2 monitor."
+- Beside it a **list** of all conflicts, in the order of the blocks. Up and Down go through it, and the diagram follows. Everything can be done from the list.
+- Charts and logic diagrams are shown in the same way.
+- **Result** shows the merged diagram with `executionChanges` and what does not fit. Only then "Use this". It is one `update`, so one Undo goes back to the questions. Nothing is stored until Save.
+- Questions about other data stay in the list of today, on the same page.
+
+### Git
+
+| State | What happens |
+|---|---|
+| Git merged alone | The project opens. Nobody was asked, so Checks and "How the program runs" say what came out. The CI job of the project runs `icd-workbench check` and `release check` |
+| Git stopped in a block or type file | The project is refused by name, as today for every such file. Nothing is overwritten |
+| Git stopped in `block-places.json` | Opens. `git add` is all that is needed |
+| One branch removed a block, the other changed it | Git stops and keeps the file. As today for other records |
+
+**A merge command, and not a merge driver.** Advice:
+
+`icd-workbench merge <folder>` in a folder where `git merge` has stopped. It reads the three versions from Git (the common commit, ours, theirs), runs `mergeProjects`, and writes the result when nothing is open. Otherwise it prints each conflict with the names of block, port and signal, and takes answers: `--choose <number>=mine|theirs`. It never runs `git add` or `git commit`.
+
+A driver is called for **one file** at a time. It cannot see that a line leads to a block that is gone, or that two blocks have one name. It must be set up in every clone, and hosts do not run it when a button merges ([commit-storage.md](commit-storage.md) left it out for this). The command sees the whole project, gives the same answer as a save, and solves the two cases in which Git stops needlessly (two fields of one entry, two entries added side by side).
+
+Later the editor can offer the same on a folder that it refuses: "Finish the merge here", with the conflict view.
+
+## 5. Execution
+
+### Rate
+
+- `rateHz` is set on a block. Without it, a block has the rate of its parent.
+- The rate of the root is the rate at which the program calls `step`.
+- The rate of a parent divided by the rate of a block inside must be a whole number (slack `1e-9`, relative). So a block is never faster than its parent.
+- The step time is `dt = 1 / rate` in seconds.
+- All blocks of a parent start at the first step: a block with a ratio of 4 runs at steps 1, 5, 9.
+- No rate up to the root: allowed for blocks without time. Time in a chart or logic block, or a rate inside, is then a finding.
+
+### Order
+
+**Resolved order** is the order in which a parent calls the blocks inside. It is worked out by `resolvedOrder`, and never stored.
+
+1. A line makes its producer run before its receiver, unless the in port is `delayed`. Call lines do not count, nor do lines from or to ports of the parent. A block inside that is itself a parent counts as one block.
+2. Repeat until all are placed. *Ready* is a block whose producers are all placed, and, if it has a set order, for which no block with a lower set order is left. Take the ready block with the lowest set order; then those without one, the lowest ID first.
+3. If none is ready, take the block with the lowest set order that is left, or without one the lowest ID.
+4. Every line whose receiver was placed before its producer is reported: as part of a **loop** when it lies on a circle of lines without a delay, otherwise as **against the data**.
+
+So a set order is always kept among the blocks that have one, and nothing is repaired silently. The number in the corner is the **place** in the resolved order (1, 2, 3 …), not the number that was typed. The inspector shows both. Blocks inside have `<number of the parent>.<place>`. The root has no number.
+
+### Feedback
+
+A loop needs an in port that is `delayed`: "reads the value of the last step". It is drawn as a small box on the line in front of the port. This is the explicit delay of decision 11.
+
+- The value is the one that the variable had at the end of the last step **of the parent**. In the first step it is the initial value.
+- It does not depend on the order of the two blocks.
+- A unit delay **inside** a logic block breaks a loop only inside that block. The block is called once with all its in ports, so the calling code cannot see inside. A loop between blocks always needs the mark on the port.
+
+### Two rates
+
+A line joins two rates only where the in port has `rateChange`, drawn as a small box on the line with the word:
+
+- **hold**, when the producer is slower: the receiver sees the last value until there is a new one.
+- **sample**, when the producer is faster: the receiver sees the newest value when it runs.
+
+The word follows from the rates and is not stored. In the code both read the same variable, since one program calls all blocks one after the other. `delayed` and `rateChange` can be on one port: the value is then the one at the end of the last step of the parent. The mark on a line between equal rates is a warning. A line to or from a port of the parent compares with the rate of the parent. For a line out of a parent, the producer has the rate of that parent, not of the block deep inside.
+
+### Names that go downstream
+
+- The producer is a code, chart or logic block, or a root in port. The signal name is the name of that port.
+- A parent passes every signal on unchanged, in both directions. The name of its own port is only the name in its header.
+- A code block passes on only through an out port with `passesOn`. It gets no variable and no member in the header: the calling code hands on the variable of the producer. The type is that of the in port.
+- A name is shown as `<name>` on every line that does not start at the producer itself.
+- Two different signals with one name inside one parent are an **error**: they would be one variable.
+
+### Time in steps
+
+One file for charts, logic and generated C++: `src/core/blocks/steps.ts`.
+
+**Time passes between steps.** At the first step at which a condition is true, or at which a state is entered, 0 has passed. `n` steps later, `n * dt` has passed. A time `T` is reached at the first step at which `n * dt >= T`. So it is never reached early, and it can be late by less than one step.
+
+```ts
+/** Steps AFTER the first one until a time is reached. */
+stepsOf(time, dt) = Math.max(0, Math.ceil(time / dt - 1e-9 * Math.max(1, time / dt)))
+/** Steps after the first one until more than the time has passed. */
+stepsPast(time, dt) = Math.floor(time / dt + 1e-9 * Math.max(1, time / dt)) + 1
+```
+
+The tolerance takes away only the rounding error of the division. A time of more than 100,000,000 steps is refused, where it could come to a whole step.
+
+| 2 s at 0.01 s | Is so for the first time |
+|---|---|
+| on delay | 200 steps after the first true step: at the 201st true step in a row |
+| `duration(c, sec) >= 2` | the same |
+| `duration(c, sec) > 2` | 201 steps after it: at the 202nd |
+| `after(2, sec)` | 200 steps after the step that entered the state |
+
+This is what Stateflow describes: the time that has passed since the condition became true. The early parts of #445 and #448 were first built one step shorter. Their code, traces and pages (rules R18 and R21, and 10 and 24) follow this rule when they join.
+
+### Charts, in short
+
+The rules are in the [charts page](software-blocks-charts.md). What others rely on: one active leaf state. The first step only enters. Transitions are tried from the outermost active state inwards, in their `order`, and at most one is taken in a step. Two with one `order` are an error: nothing breaks the tie in silence. Exit actions run from inside out, entry actions from outside in. One list of actions sets a port at most once, so their order means nothing. An out port keeps its value until an action sets it (question 20). The value of an action is a literal, or the name of an in port of the same type.
+
+Left out: parallel states, history, events, junctions, graphical functions, actions on transitions.
+
+### Logic, in short
+
+The rules are in the [logic page](software-blocks-logic.md). What others rely on: out ports are `bool` or a vector of `bool`. Gates take `bool` only. Nothing is converted. Elements are worked out after all that they read, ties by ID. A loop needs a unit delay.
+
+### A NaN, and an overflow
+
+Nothing is hidden, and nothing is added behind the back of the person (items 16 and 17):
+
+- **NaN.** `<`, `<=`, `>`, `>=` and `==` are false when one side is a NaN, and `!=` is true. So the monitor `abs(a - b) > limit` does **not** report a sensor that gives NaN. Who wants that draws it: `a != a` is true only for a NaN. Put it with an OR before the delay.
+- **Overflow.** Integers wrap. In `int8`, `100 - (-100)` gives -56, whose size 56 is not above a limit of 100. Who wants that handled uses a wider type for the port, or compares both values first.
+
+The help text of `compare`, `add`, `subtract`, `negate`, `abs` and `multiply` says this with these examples. Each rule is **one function**, in TypeScript and in the C++ helpers, and charts and logic use the same one, as the answer may change later. Signed overflow is undefined in C++: the generated code computes in an unsigned type of at least 32 bits and brings the result back by its bits. (Tried with `-fsanitize=undefined` for `int32` and `int8`.) The logic traces have a case at both limits of each type.
+
+### One definition for each element
+
+Evaluator (#448), generator (#449), palette and inspector (#450), checks and docs read **one list**: `ELEMENTS` in `src/core/blocks/logic/elements.ts`. Each entry is a file `src/core/blocks/logic/elements/<kind>.ts`:
+
+```ts
+interface ElementDefinition {
+  kind: string;                                  // as stored
+  need: Need;                                    // since which need name it can be stored; see below
+  name: string;                                  // on screen: "On delay"
+  group: 'gates' | 'compare' | 'time' | 'memory' | 'arithmetic' | 'constants';
+  ports: string[] | { from: number; to: number };  // names of the in ports, or how many a person can choose
+  options: ElementOption[];                      // which fields of LogicElement, their control, limits and default
+  type(e, ins: Shape[]): Shape | { wrong: string };            // the type rule: what comes out, or a sentence
+  memory: 'none' | ((e, out: Shape) => MemoryField[]);         // with start values
+  breaksLoop?: true;                             // what comes out does not need what goes in at this step
+  evaluate(e, ins: Value[], memory, context): { out: Value; memory };
+  cpp(e, ins: string[], out: string, context): string[];       // the statements; a line of text each
+  face(e): string;                               // "> 50", "ON DELAY 2 s"
+  help: { text: string; formula?: string; limits?: string };   // what happens at the limits and at the first step
+  cases: ElementCase[];                          // truth table, or steps with what goes in and comes out
+}
+```
+
+- For a gate, `evaluate` and `cpp` are given for two scalars. Vectors, and one or many ports, are done once for all gates. NAND, NOR and NXOR are AND, OR and XOR of all values, and NOT after it.
+- `cases` are used four times: as test of the evaluator, as test of the compiled C++, as table in the docs, and for the "Try it" example.
+- The table of elements in the docs is written from the list by a script, and a test fails when it is stale.
+- **A test fails when a definition lacks a part**: no help text, a case for an option missing, a `cpp` that gives another answer than `evaluate` for its cases and for random values, two definitions of one kind.
+- No other file may compare `kind` with a text. A test searches for that.
+
+**To add an element:**
+
+1. The owner decides it. The list is closed in this sense: nobody else adds to it.
+2. Write `elements/<kind>.ts`, with its cases.
+3. Add one line to `ELEMENTS`, at its place in the palette.
+4. Give it `need: 'logic-element-<kind>'` once a version with blocks is published.
+5. Run the element tests and `npm run cpp-check`, and write the docs table with the script.
+
+That is all when the element uses fields that `LogicElement` has. One that needs a new field also changes the stored shape (`change-stored-data`).
+
+#### A new element and stored data
+
+An older version must refuse a project with an element that it does not know: it cannot run, check or generate it, and would leave the block out of a release without a word. So each element that comes after the first published version has a need name of its own, `logic-element-<kind>`, which is written into the project only when the element is used in it. `holds` in `newerForms.ts` gets it from the definition. Old projects, and new ones without the element, still open in older versions.
+
+On a governed server each need name must be known to the protection form. #428 part b lets form 5 take every name that begins with `logic-element-`, as the shape of the data stays the same. Otherwise each new element would need another `govern update`. If that cannot be done, #428 says so.
+
+An unknown kind without its need name can only come from a file that was written by hand. It opens, and is an error in Checks.
+
+### What is claimed about Simulink
+
+| Claimed | Not claimed |
+|---|---|
+| AND, OR, NOT, XOR, NAND, NOR and NXOR on booleans give the results that the public documentation of the Logical Operator block describes, for scalars and vectors. NXOR is true when an even number is true. One difference: a vector of length 1 stays a vector here | Integer arithmetic |
+| | NaN. Gates take only `bool`, and the documentation says nothing for them |
+| The notation of charts, and `duration` and `after`, follow the documentation of Stateflow | That a chart behaves as Stateflow does in every step. The charts page lists the differences |
+| | Anything run in MATLAB or Simulink. **Nothing was.** |
+
+## 6. Generated files
+
+C++ only, `-std=c++17`. Namespace `icd_blocks`, so that it cannot meet the `icd::<bus>` of the bus headers.
+
+### Names
+
+For a root `exec` with the blocks `nav_filter` (code) and `monitor` (logic), in the folder that the user gives:
+
+| File | Written | Holds |
+|---|---|---|
+| `icd_blocks/types.hpp` | always new | every struct once, each after those that it uses, then by name; includes of opaque types |
+| `icd_blocks/exec.hpp`, `exec.cpp` | always new | the parent: its class, and the calls |
+| `icd_blocks/exec/nav_filter.hpp` | always new | header of a code block |
+| `icd_blocks/exec/monitor.hpp`, `monitor.cpp` | always new | chart or logic block, with all code |
+| `icd_blocks_test/exec/nav_filter_test.cpp` | always new | test harness of a leaf block |
+| `icd_blocks_cases/exec/nav_filter/make.hpp` | **once** | class blocks: `make()` gives the object to test |
+| `icd_blocks_cases/exec/nav_filter/<requirement>.hpp` | **once** | the cases of one requirement. They belong to the team |
+| `BUILD.bazel` | always new, can be left out | see [Bazel](#bazel) |
+| `generated.json` | always new | the list of files |
+
+Folders follow the nesting of the blocks. So does the namespace: `icd_blocks::exec::nav_filter`. Refused as block names, besides what `codeNames.ts` refuses: `types`, `calls`, `Block`, `In`, `Out`, `Inputs`, `Outputs`, `Parts`, `Signals`.
+
+File names of requirements: each character other than `A-Z a-z 0-9 _ -` becomes `_`. When the name was changed, or differs from another only by case, `_` and the first 6 hex digits of its SHA-256 follow.
+
+### The header of a block
+
+**The rule:** hand code that does not match the diagram must not compile, however it is written. A free function cannot do this. Inside `namespace … { }` a wrong parameter list makes a second function, which compiles. So every block is a class with the name `Block`, and its types are not public.
+
+A **function** block:
+
+```cpp
+namespace icd_blocks::exec::nav_filter {
+class Block {
+  struct Ports_1a2b3c4d {};
+  struct In { const double& pitch; const std::array<std::uint8_t, 64>& flags; };
+  struct Out { types::NavState& nav_state; };
+ public:
+  Block() = delete;
+  /** Hand code defines this. */
+  static void step(const In& in, const Out& out, Ports_1a2b3c4d);
+};
+}
+```
+
+Hand code: `void icd_blocks::exec::nav_filter::Block::step(const In& in, const Out& out, Ports_1a2b3c4d) { … }`.
+
+A **class** block:
+
+```cpp
+namespace icd_blocks::exec::alt_filter {
+class Block {
+ protected:
+  struct Ports_5e6f7a8b {};
+  struct In { const types::NavState& nav_state; };
+  struct Out { double& altitude; };
+  Block() = default; ~Block() = default;
+  Block(const Block&) = default; Block& operator=(const Block&) = default;
+ public:
+  virtual void init() = 0;
+  virtual void step(const In& in, const Out& out, Ports_5e6f7a8b) = 0;
+};
+}
+```
+
+Hand code: `class AltFilter final : public icd_blocks::exec::alt_filter::Block { … }`.
+
+The **port tag** `Ports_…` has the first 8 hex digits of a SHA-256 over the ports in their order: direction, name, type with unit, all members of structs, `optional`, call signature. Without it, hand code that ignores a new port would still compile. Price: after every change of a port, a person changes this one word in the hand code. That is wanted: they look at it once.
+
+What was tried with `c++` (Apple clang 21, `-std=c++17 -Wall -Wextra -Werror -pedantic`):
+
+| Hand code | Answer |
+|---|---|
+| right, by full name or inside the namespace | compiles and runs |
+| `In&` in place of `const In&` | refused: no such declaration in `Block` |
+| old port tag (a port added, removed, renamed, other type) | refused: unknown type |
+| a free function that uses `In` or `Block::In` | refused: unknown type, or private |
+| writes to an in port; binds it to a `float&` | refused |
+| class: wrong `step` with `override` | refused |
+| class: wrong `step` **without** `override` | refused at the class when it is `final` (clang). Otherwise where an object of it is made |
+| a free function with types of its own | **compiles**. It has nothing to do with the block. The linker then misses `Block::step` |
+
+So two cases are left: the last one, and a class without `override`. The harness catches both, as it calls `Block::step` and makes the object: it does not build. `make.hpp` is written with a comment that asks for `final` and `override`. #433 tries the same table with GCC, whose text also names the wrong parameter.
+
+The virtual call of a class block is asked for by the model: the person chose "class". Nothing else is virtual, except call ports.
+
+The comments of a header: units, description, requirement IDs, and for root ports the ICD signal with its ID.
+
+### The calling code
+
+Every parent is `class Block final`:
+
+- `struct Signals`: one variable for each signal that is produced inside, with the signal name, and its initial value.
+- One member for each chart, logic and parent block inside.
+- `struct Parts`, when there are class blocks at any depth: references to the objects that hand code makes. The constructor takes it. Without such blocks the constructor takes nothing.
+- `init()`: all signals and counters to their start, then `init()` of each block in the resolved order.
+- `step(...)`: **one** function, at the rate of the parent. Calls in the resolved order. A block with ratio n is called when its counter is 0. Not one function for each rate: these could be called in a wrong order, and there is one fixed order.
+- A variable `last_<name>` for each signal with a `delayed` receiver, copied at the end of the step.
+- An optional in port without a line gets a constant with its `initial`.
+
+The **root** block has structs with values and names, which hand code fills: `struct Inputs`, `struct Outputs`, `void step(const Inputs& in, Outputs& out)`. These are also the "one struct of inputs and one of outputs" of #452. Parents inside use `In` and `Out` with references, as leaf blocks do.
+
+No `new`, `malloc`, `throw`, `std::function`, recursion or global variables.
+
+A block with an error is not generated. Nor is a parent of it. In the text shown, and in `generated.json`, stands each such block with its reason.
+
+### Call ports
+
+A port that provides a call `read_clock` gives `class read_clock` in the namespace `<block>::calls`, with one pure virtual function of that name and a protected destructor that is not virtual. The class of the hand code derives from it too. Only class blocks can provide. The calling block gets a reference to it: a function block as one more member of `In`, a class block the same way, so that the calling code connects them and hand code does not. In `Parts` there is one entry for each provider. A call happens inside the step of the caller and does not change the resolved order.
+
+### Banner and bytes
+
+Each file starts with a banner as the bus headers have: the name of the project, `icd.source` (`baseline <id>, revision <r>, checksum <sum>`, or `working copy on baseline <id>`), "Generated. Do not edit." Files of the kind "once" say "Written once. It is yours." No time, no person, no path, no version of the workbench: the last is only in `generated.json`.
+
+**The same baseline gives the same bytes**, on every system: UTF-8, `\n`, a fixed order, no number that depends on a language setting. A newer workbench can write other bytes. `generated.json` then shows the version, and `--check` says so.
+
+```json
+{
+  "formatVersion": 1,
+  "workbench": "0.0.31",
+  "source": "baseline …, revision …, checksum …",
+  "files": [{ "path": "icd_blocks/exec.hpp", "sha256": "…" }],
+  "once": ["icd_blocks_cases/exec/nav_filter/LLR-1.hpp"],
+  "leftOut": [{ "block": "ICD-BLK-123456", "reason": "…" }]
+}
+```
+
+Lists are sorted by path, with `/`. In a Git merge nobody merges generated files: generate them again.
+
+### The command
+
+`icd-workbench blocks generate <folder> --out <folder> [--baseline <id>] [--check] [--into-existing] [--no-bazel]`
+
+Not `generate blocks`: `generate <folder>` exists, and would read `blocks` as a folder.
+
+- `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing`. Exit codes as in `docs/cli.md`, with one new code for "not the same".
+- Nothing is written outside `--out`. Only files that the last `generated.json` lists under `files` are deleted. Files under `once` are never written again and never deleted.
+- A folder with other files and no `generated.json` is refused without `--into-existing`. With it, a file that is there and would be written is still refused, and named.
+- A link inside `--out` that leads out of it is not followed.
+
+### Bazel
+
+`BUILD.bazel` in the `--out` folder, written unless `--no-bazel` or `blockSettings.bazel` is `false`. All else is the same with and without it.
+
+```python
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+package(default_visibility = ["//visibility:public"])
+cc_library(
+    name = "exec",
+    srcs = ["icd_blocks/exec.cpp"],
+    hdrs = ["icd_blocks/exec.hpp"],
+    includes = ["."],
+    deps = [":exec/monitor", ":exec/nav_filter", ":types", "//src/nav:nav_filter"],
+)
+cc_library(name = "exec/nav_filter", hdrs = ["icd_blocks/exec/nav_filter.hpp"], includes = ["."], deps = [":types"])
+cc_library(name = "types", hdrs = ["icd_blocks/types.hpp"], includes = ["."])
+```
+
+| Question | Answer |
+|---|---|
+| Targets | One for the types, one for each block, with the path of the block as its name. The library of a parent holds the calling code. One `cc_test` for each harness, `exec/nav_filter_test`. Sorted by name, and so are all lists |
+| Include paths | `includes = ["."]`, so that `#include "icd_blocks/…"` is the same with Bazel and with a plain `-I`. An include path from the root of the workspace would put the folder of the user into the files, and the same baseline would give other bytes |
+| Hand code | `BlockSource.target` is the label of the library with the hand code. It depends on `:exec/nav_filter`, and `:exec` depends on it. Without a label there is a comment, and the program that links must name the library itself |
+| How the files reach Bazel | **Written by the command before Bazel runs, checked in**, and held by `--check` in the CI job of the team. Reviewers see the generated code, and a build needs neither Node nor the project. A Bazel rule that calls the command would need both inside the sandbox. We do not write one. Question 3 |
+| Harness | A `cc_test`. It writes JUnit XML to the path in `XML_OUTPUT_FILE`, as the Bazel test encyclopedia asks. Without Bazel: `--junit <file>` |
+| Flags | C++17 is set by the team (`.bazelrc`). Only chart and logic libraries have `copts = ["-ffp-contract=off"]`. MSVC does not know it |
+| Version | Bazel 8 and 9 with `MODULE.bazel` and `rules_cc`. Question 2 |
+
+Tried outside the repository with Bazel 9.4.0 and `rules_cc` 0.2.14: this layout with a function block, its hand code and a `cc_test` builds and passes, and the XML of the test is the one that Bazel keeps. Chart and logic libraries and their flag were not tried.
+
+**Finding a source** (#436): `BlockSource.path` is a path below the source root, which for Bazel is the folder with `MODULE.bazel`. A pasted label `//src/nav:nav_filter.cpp` becomes `src/nav/nav_filter.cpp`, by its text only. A label of another repository (`@…`) is refused as a path. The workbench never runs Bazel.
+
+### The harness
+
+- It includes the header, and the cases. Each case has steps: `Inputs`, expected outputs, a tolerance. `Inputs` has a constructor with one parameter for each in port and no defaults, so a case that lacks a new port does not compile.
+- One file for each owned low-level requirement, with the ID in the name and in the JUnit report. So a new requirement adds a file and touches no other. #437 asked for one file for all, which cannot both belong to the team and grow.
+- A case without steps is reported as **skipped**, never as passed.
+- Plain C++ with `main`. Exit code 1 when a case failed.
+
+## 7. How we know that generated code is right
+
+1. **A reference in TypeScript** for charts and logic is the measure. Every numbered rule of the two pages has a test with its number.
+2. **Traces** in plain text, `test/fixtures/blocks/traces/<chart|logic>/*.trace`, run through both. Lines with `#` are comments. `dt <seconds>`, `in <name>:<type> …`, `out <name>:<type> …`, then one row for each step: `<in> | <expected out>`. A boolean is 0 or 1, a vector `[1,0,1]`, NaN `nan`. For a chart, `out state:state` gives the name of the active leaf state.
+3. **Random** charts and logic diagrams run through both, with the seed in the message.
+4. **Files that must not compile**, each with a right twin, so that a typing mistake is not taken for success.
+5. **Each generated header is compiled by itself.** One that no `.cpp` includes would otherwise never be compiled, and the job would stay green.
+6. **Recorded answers** in `test/expected/blocks/` for the text of the files.
+
+The check is `npm run cpp-check` (`scripts/cppCheck.mjs`, #438) over `test/cpp/`, which is also a Bazel module of its own. CI runs the script with **GCC and clang**: clang does not name a wrong parameter, so only GCC shows that a file was refused for the right reason. Bazel runs the cases that must work. Those that must **not** compile are run by the script only, and that is enough: they test our templates and not the code of a team, every change of a template passes the script, and Bazel has no simple way to expect that a compile fails. Each later issue adds a folder `test/cpp/cases/<name>/` and its line in `GENERATORS`.
+
+**Code that gives the same numbers:** one local variable for each element, never two operations in one expression, no `-ffast-math`, and `static_assert(FLT_EVAL_METHOD == 0)`.
+
+**Not covered:**
+
+- What hand code does inside. The harness is a frame; the cases are written by the team.
+- That a diagram is what the requirements mean.
+- A target computer: another compiler, processor or rounding mode. MSVC, until it has its own job.
+- Time: whether a step fits into its period. Threads and interrupts.
+- A mistake that the reference and the generator share, because one page was read twice in the same wrong way.
+- MISRA or other static analysis. Any equality with Simulink beyond the table above.
+
+## 8. The packages
+
+Core code is in `src/core/blocks/`, with `chart/` and `logic/` below it. These functions are the seams. Their names and answers are fixed here. `p` is a `Project`.
+
+| File | Functions | By |
+|---|---|---|
+| `find.ts` | `blocksOf(p)`, `blockById(p, id)`, `childrenOf(p, id)`, `blockOfPort(portId)`, `portById(p, id)`, `portsInOrder(block)`, `rootOf(p, id)`, `blockPath(p, id): string[]`, `linesOf(p, parentId): { id, from, to, call }[]` | #428 |
+| `edit.ts` | each `(p, …) => { project: Project; id?: string; gone?: Gone[] } \| { refused: string }`: `addBlock renameBlock setBlockKind moveBlock removeBlock whatGoesWith addPort setPort renamePort movePort removePort joinPorts removeLine setRate setOrder setSource setBlock addBlockType setBlockType removeBlockType setPlaces` | #429 |
+| `types.ts` | `kindOf(p, lineId): 'scalar' \| 'array' \| 'struct' \| 'call' \| 'opaque' \| 'unknown'`, `typeText(p, type)`, `disagreement(p, lineId): string \| undefined`, `holdsItself(p, typeId)` | #430 |
+| `names.ts` | `nameOf(p, lineId): { name: string; upstream: boolean; producer: string } \| undefined` | #430 |
+| `order.ts` | `resolvedOrder(p, parentId): { order: string[]; against: string[] }`, `loops(p, parentId): string[][]`, `rateOf(p, blockId): number \| undefined`, `ratioOf(p, blockId)`, `rateCrossings(p, parentId): string[]`, `fullOrder(p, rootId): { block: string; number: string }[]` | #431 |
+| `faults.ts` | `blockFaults(p, blockId): string[]`: errors that keep a block from being generated. Rules and generator both use it | #432 |
+| `merged.ts` | `blocksWrongTogether`, `executionChanges` | proposed issue A |
+| `steps.ts` | `stepsOf`, `stepsPast` | #445 |
+| `arrange/` | `arrange(diagram)`, without knowledge of blocks | #442 |
+| `chart/parse.ts`, `step.ts`, `faults.ts` | `parseCondition(text, ports)`, `startChart(chart)`, `stepChart(chart, memory, inputs, dt)`, `chartFaults(block)` | #445 |
+| `logic/` | `startLogic(logic)`, `stepLogic(logic, memory, inputs, dt)`, `logicFaults(block)`, `ELEMENTS` with one file for each element in `logic/elements/` | #448 |
+| `requirements.ts` | `requirementRows(p, list?)`, `setRequirements(p, …)`, `againstList(p, list)` | #443 |
+| `generate/header.ts`, `types.ts` | `headerOf(p, blockId, source)`, `typesHeader(p, rootIds, source)` | #433 |
+| `generate/glue.ts` | `glueOf(p, parentId, source)` | #434 |
+| `generate/files.ts` | `blockFiles(p, options): { files: GeneratedFile[]; once: GeneratedFile[]; leftOut: LeftOut[] }` with `GeneratedFile = { path: string; text: string }`; `compareFiles(files, onDisk)` | #435 |
+| `generate/bazel.ts` | `buildFile(p, files)` | #435 |
+| `generate/harness.ts` | `harnessOf(p, blockId, source)`, `casesOf(p, blockId)` | #437 |
+| `generate/chart.ts`, `logic.ts` | `chartCode(p, blockId, source)`, `logicCode(p, blockId, source)` | #446, #449 |
+| `generate/templates/*.ts` | one file for each template, used through `jinja.ts`. `CodeLanguage` in `codeTemplates.ts` stays as it is | each |
+
+Every generator answers `{ text: string } | { leftOut: string }`; those with a header and a `.cpp` file answer `{ header: string; code: string } | { leftOut: string }`. Templates of a user are state of the Code screen only, as today.
+
+Edits that are not in the table belong to their subject: `chart/edit.ts` (#447), `logic/edit.ts` (#450), `calls.ts` (#451), `binding.ts` (#452), all in the form of `edit.ts`.
+
+### The checks
+
+One file for each subject, so that nobody meets in one file. Each exports a list, and `src/core/checks.ts` has one line for each list.
+
+| File | Rule IDs (errors unless noted) | By |
+|---|---|---|
+| `checks/blocks.ts` | `block-port-line` (in port without a line), `block-port-unread` (warning), `block-line-type`, `block-line-place` (a line between blocks that are no neighbours, or from nothing), `block-parent` (no parent, or inside itself), `block-loop`, `block-rate`, `block-order` (against the data; equal set orders), `block-source` (warning: no path, or class without a name), `block-empty` (warning), `block-name`, `block-type` | #432 |
+| `checks/blockRequirements.ts` | `block-requirement-owner`, `block-requirement-none` (warning) | #443 |
+| `checks/charts.ts` | `chart` | #445 |
+| `checks/logic.ts` | `logic` | #448 |
+| `checks/blockCalls.ts` | `block-call`; a circle of calls is a warning | #451 |
+| `checks/blockSignals.ts` | `block-signal`; a received signal that no block reads is a warning | #452 |
+
+`applies` is false without blocks, so such a project shows nothing new. A name that differs only by case is an error, since Windows and macOS would write one file.
+
+**A list of requirements from files is not part of the checks.** The findings of a project must be the same on every computer, in the server and for a baseline. Files outside the project would break that. So `againstList` is a function of its own. The table of #443 and the command line show its answer, and say "not assessed" without a list. It does not touch a release. (Question 5.)
+
+### What each issue may touch
+
+Every issue may add tests, one line to `CHANGELOG.md` under "Unreleased" and its own part of `docs/cli.md`, `docs/checker.md` or `docs/data-format.md`. A, B and C are proposed issues. Their text is in the pull request of this page.
+
+| Issue | After | May touch |
+|---|---|---|
+| #428 part a | #427 | `src/core/model`, `src/core/stored`, `src/core/diff.ts`, `together.ts` (words, names), and the files that list parts of a project (the compiler names most of them), `src/core/instances`, `src/core/newIds.ts`, `usedIds.ts`, `src/core/blocks/find.ts`, `src/storage/{layout,blockFiles,newerForms,checked,jsonFiles}.ts`, `docs/data-format.md`, `docs/git.md` |
+| #428 part b | part a | `src/storage/postgres*`, `src/storage/protection`, `test/governed`, `docs/database.md`, `docs/install.md` |
+| #429 | #428a | `src/core/blocks/edit.ts`, `types/oneDoor.ts` |
+| #430 | #428a | `src/core/blocks/types.ts`, `names.ts` |
+| #431 | #428a | `src/core/blocks/order.ts` |
+| #432 | #430, #431, first part of #439 | `src/core/blocks/faults.ts`, `src/core/checks/blocks.ts`, one line in `src/core/checks.ts` |
+| A: merge rules | #429, #431, #432 | `src/core/blocks/merged.ts`, `src/core/together.ts`, `commits.ts`, `src/core/instances/beside.ts`, `src/webview/screens/Changes.tsx` (one part) |
+| B: conflict and comparison view | A, #441 | `src/webview/components/blocks/compare`, `src/webview/model`, one entry on Changes and on Baselines |
+| C: merge command | A | `src/cli`, `docs/git.md` |
+| #433 | #430, #432 | `src/core/blocks/generate/{header,types}.ts`, their templates, `test/cpp`, `scripts/cppCheck.mjs` (its generator) |
+| #434 | #431, #433 | `generate/glue.ts`, its template, `test/cpp` |
+| #435 | #434 | `generate/{files,bazel}.ts`, `src/cli` |
+| #436 | #435, #439 | `src/storage/messages.ts`, `src/extension`, `src/webview/screens/Code.tsx`, `src/webview/components/blocks/source` |
+| #437 | #433, #435, #443 core | `generate/harness.ts`, its templates, `test/cpp`, one line in `generate/files.ts` |
+| #438 | nothing; its last part after #433 | `test/cpp`, `scripts/cppCheck.mjs`, one workflow, `package.json` (script only), the skill `run-and-test` |
+| #439 | #430, #431 | `src/core/places.ts`, `targets.ts`, `src/webview/lib/{screens,help,selection}.ts`, `src/webview/App.tsx`, `src/webview/screens/Blocks.tsx`, `src/webview/components/blocks`, `src/extension/sidebarTree.ts` |
+| #440 | #439 | `src/webview/components/blocks/{Line,Key,Box}.tsx` |
+| #441 | #429, #440, #442 | `src/webview/components/canvas` (new, without knowledge of blocks), `src/webview/components/blocks` |
+| #442 | nothing; joined to the screen after #439 | `src/core/blocks/arrange`, then one button in `components/blocks` |
+| #443 | #428a; the table after #439 | `src/core/blocks/requirements.ts`, `src/core/checks/blockRequirements.ts`, `src/webview/screens/Requirements.tsx`, `src/webview/components/blocks/requirements` |
+| #444 | readers: nothing; rest after #443 | `src/core/requirementsList`, `src/extension`, `src/cli`, `src/storage/messages.ts` |
+| #445 | pure part: nothing; rest after #428a, #430 | `src/core/blocks/chart`, `src/core/blocks/steps.ts`, `src/core/checks/charts.ts`, its docs page |
+| #446 | #433, #438, #445 | `generate/chart.ts`, its template, `test/cpp`, one line in `generate/files.ts` |
+| #447 | #441, #445 | `src/webview/components/chart`, `src/core/blocks/chart/edit.ts` |
+| #448 | pure part: nothing; rest after #428a, #430 | `src/core/blocks/logic`, `src/core/checks/logic.ts`, its docs page, the script for its table |
+| #449 | #433, #438, #448 | `generate/logic.ts`, its template, `cpp` in `logic/elements/*.ts`, `test/cpp`, one line in `generate/files.ts` |
+| #450 | #441, #448 | `src/webview/components/logic`, `src/core/blocks/logic/edit.ts` |
+| #451 | #434, #441 | `src/core/blocks/calls.ts`, `src/core/checks/blockCalls.ts`, `generate/{header,glue}.ts`, `components/blocks` |
+| #452 | #432, #434, #439 | `src/core/blocks/binding.ts`, `src/core/checks/blockSignals.ts`, the core files and screen of End to end, `generate/glue.ts` (comments only) |
+| #453 | all but #454 | `samples`, `scripts`, `docs/help`, `docs`, `README.md`, `CLAUDE.md`, `.claude/skills` |
+| #454 | #434, #435, #436, #444, #451 | nothing in this repository |
+| #455 | each | reviews; tests |
+
+**At the same moment:**
+
+1. Now, without records: #438, #442, the readers of #444, the pure parts of #445 and #448. And #428 part a, which all others wait for.
+2. After #428a: #428b, #429, #430, #431, #443 (core). Then the rest of #445 and #448, which need #430.
+3. After #430 and #431: the first part of #439, then #432.
+4. After #432: #433, #440, A. Beside them the rest of #439, #443 and #444.
+5. After #433: #434, #446, #449. After A: C. After #440: #441.
+6. After #434: #435, #452. After #435: #436, #437. After #441: #447, #450, #451, B.
+7. #453, #454.
+
+**Shared files.** Most collisions are in six places:
+
+- `places.ts`, `screens.ts`: only #439. It joins a **first small pull request** early: the `ScreenId` `blocks`, the address (`block` = the open parent, `item` = what is selected) and the list view. Findings of #432 and later need the address. Charts and logic diagrams open on the same screen, by the same address. No more screen IDs.
+- `checks.ts`: one line for each file of rules, in the order of the table above.
+- `generate/files.ts`: #435 makes one list with a line for each generator. Until then #446 and #449 leave their line out, and #435 puts it in.
+- `messages.ts`: #436 and #444 each add one message. The second one to join takes in the other.
+- `test/oneWordOnly.test.ts`: each adds its own words, in alphabetical order.
+- `generate/glue.ts`: #434, then #452, then #451. Not at the same moment.
+
+The early parts use shapes of their own. When they are joined to #428 they take the shapes of this page: `float32` is stored as `float`, `float64` as `double`, `boolean` as `bool`, and the lines of a logic diagram are `from` of an element or out port. Their rules do not change, but for the steps of a time, NAND, NOR and NXOR, and the list of definitions. `logic/steps.ts` goes away for `steps.ts`.
+
+The pilot (#454) needs: a Bazel 8 or 9 workspace with `rules_cc`, `--out` inside it, `target` on each code block, and `-std=c++17` in `.bazelrc`.
+
+Speed: the limits in the issues hold for 2,000 blocks and 10,000 lines. Results that are asked often are kept with `once.ts`.
+
+### Tests that #428 and A owe
+
+- Each row of [Cases](#cases), in both directions, as a save and, where it can happen there, as a Git merge of real files.
+- Random pairs of edits by two people: the same model, whichever saves first, but for places. Lists sorted by ID afterwards.
+- The seven tests of `change-stored-data`.
+
+## 9. Questions for the owner
+
+"Cheap" means: work goes on with the advice, and another answer later changes a few files. "Stored" means: after a version is published, another answer needs new stored data.
+
+| # | Question | Advice | Blocked until answered | Later change |
+|---|---|---|---|---|
+| 1 | Are in ports `const` in the block header? | Yes. Otherwise a block can change the data of another | Nothing | Cheap until teams have hand code, then every block changes |
+| 2 | Which Bazel, and with Bzlmod? | `MODULE.bazel` only. Bazel 8 and 9; we test with 9.4.0. Bazel 9 is the active version, 8 is in maintenance until December 2027, and 7 ended in December 2026 | Nothing | Cheap |
+| 3 | How do generated files reach Bazel: checked in, or made by a Bazel rule? | Written by the command, checked in, and held by `--check`. Reviewers see them, and the build needs no Node | Nothing | Cheap: a rule can be added |
+| 4 | C++ only, or C too? Which standard? | C++ only, C++17, which our tests use already | Nothing | C would be a second set of templates |
+| 5 | May a requirement file, which is outside the project, hold back a release? | Not now. The same project would give two answers on two computers. Show it in the table and by the command line | Nothing | Cheap to add as an own check in CI |
+| 6 | The producer and a receiver can name one signal differently. Which name counts? | The producer's. The receiver's name is only the name of its port | Nothing | Cheap |
+| 7 | Blocks belong to LRUs, and a program can run in several. Right? | Yes, see part 3 | Publishing #428 | **Stored** |
+| 8 | No enumerations in the first version? | Yes, leave them out | Nothing | **Stored**: a new need name |
+| 9 | Two people move one block on the diagram. Whose place wins, without a question? | The stored one | Nothing | Cheap |
+| 10 | A merge gives an execution order that neither person had. Ask before it is saved? | Yes. Nobody has seen this order | Nothing | Cheap |
+| 11 | For Git: a merge command, and no merge driver? | Yes. A driver sees one file at a time and is not run by hosts | Issue C | Cheap |
+| 12 | The diagram is SVG by hand, as Topology. No graph library. Confirm | Yes | Nothing | Costly after #441 |
+| 13 | A CI job that compiles and runs generated C++ with GCC and clang, by the script and by Bazel. Confirm | Yes. Files that must not compile are checked by the script only. You decide whether the job is required | The workflow file of #438 | Cheap |
+| 14 | Name and place of the screen? | One screen, "Blocks", in the workspace Software, before "Code" | Nothing | Cheap until it is published: addresses stay |
+| 15 | Where are generated files written, and may the workbench write into a source tree? | Into one folder that the team names. Only on a click or by the command. Never into another folder, never over a hand-written file | The button of #436. The command of #435 is not blocked | Cheap |
+| 16 | A governed server needs `icd-workbench govern update` once before it takes blocks. Agreed? | Yes. Without it, such a server refuses only projects with blocks | Publishing #428 part b | **Stored** |
+| 17 | May the user name other StrictDoc blocks as requirements, such as `[LOW_LEVEL]`? | Yes | Nothing | Cheap (a setting; if it is stored, answer before #428 is published) |
+| 18 | The level in a CSV file differs from the level rule. Which counts? | The file, and the difference is reported | Nothing | Cheap |
+| 19 | Does a `Parent` relation with any role count as a parent? | Yes | Nothing | Cheap |
+| 20 | An out port of a chart that no action sets in a step: does it keep its value? In Stateflow the chart parameter "Initialize outputs every time chart wakes up" is on by default, and sets it back at each step | Yes, keep it. A person sees in the chart when it changes. It is the behaviour of Stateflow with that parameter off | Publishing #446 | Cheap before the first release, then it changes the behaviour of programs |
+
+Answered on 2027-01-01 and now under [Decided](#decided-by-the-owner): NaN, overflow, NAND, NOR and NXOR, Bazel for C++ only.
+
+## What this page changes in the issues
+
+| Issue | It says | This page |
+|---|---|---|
+| #427 | Places "as `device.diagram`, if that is in no checksum" | It is in the checksum. Places are beside the design |
+| #428 | Lines are records: from one out port to one in port, never two out ports | A line is the field `from` of the port that it feeds. Ports of the parent are ends too, otherwise nothing gets in or out of a parent |
+| #428 | References are names in memory, through `names.ts` | Permanent IDs in memory. #429 says the same |
+| #428 | PostgreSQL rows | Values in `project_parts`, no table |
+| #428 | Contents of charts and logic come later | All shapes at once. Also the fields that #430, #431, #432, #434, #443, #451 and #452 need and #428 does not list. #443, #445, #448 and #451 change no stored data |
+| #428, #452 | A block belongs to an LRU or a software endpoint | LRUs only |
+| #428, #429, #431 | Nothing on merges | Lists sorted by ID, orders as numbers, the cases above |
+| #431 | A unit delay of a logic block breaks a loop | Only inside that block. Between blocks: the mark on the port |
+| #431 | Ties by the stored position in the list | By ID |
+| #432, #444 | Put each rule into the release policy; "error by policy" | The policy has classes, not rules. It is not changed |
+| #433 | A function that hand code defines; a class with a virtual `step`. #434 wants no virtual call | `Block::step` for functions. Virtual only for class blocks and call ports, which the model asks for |
+| #433, #438 | Headers are compiled | Each by itself, with GCC and clang |
+| #434 | A `step` function for each rate | One, with counters |
+| #433, #434, #435, #437, #438, #454 | Nothing on Bazel; #438 names CMake | See [Bazel](#bazel). No CMake |
+| #435 | `generate blocks` | `blocks generate` |
+| #437 | One file of cases that is never overwritten and gets a new case | One file for each requirement |
+| #438 | After #433 only, but uses the command of #435 | The script calls the core until #435 is there |
+| #439 | Shows findings of #432 without waiting for it | The first part of #439 comes before #432, the findings after |
+| #439, #442 | Places from the arrangement until there are stored ones | Also: opening stores nothing, a block without a place, `clean: false` |
+| #441 | "Open source" in the menu | #436 adds it, and its text |
+| #441 | Places "as the design page says" | The first edit inside a parent stores all its places |
+| #443, #444 | Rule 4 is a check with `unassessed` | A function of its own, outside the checks |
+| #445, #448 | How time is counted was open | 0 has passed at the first true step |
+| #448 | A closed list, an entry in `docs/` for each element, two answers for NaN. NAND, NOR and NXOR open | One definition for each element, and the docs table written from it. NaN as C++, wrap. NAND, NOR and NXOR are in |
+| #449 | A context builder that knows the elements; the NaN answer in a helper | `cpp` of each definition. Helpers for NaN and for wrapping without undefined behaviour |
+| #450 | A palette with the elements of #448, and options by hand | Palette, options and faces come from the definitions. Nothing in the screen names an element |
+| #445, #448 | Stored lists with lines | No list of lines. Equal orders of transitions go by ID and are an error |
+| #452 | Changes the calling code, but does not wait for #434 | Waits for #434 |
+| #453 | Waits for four issues | Also for #436, #437, #443, #444, #447, #450, #451 |
+| several | "inputs", "interface header" on screen | "in port", "block header" |
+
+## Left out
+
+Parallel states and events, enumerations, lists of changing length, signals between root blocks, more than one thread, C, MSVC, writing the code between decoded bus messages and the root (the next step after #452), reading C++, running Bazel or tests from the editor, hidden protection against NaN or overflow, a Git merge driver, finishing a stopped Git merge in the editor (after B and C).
