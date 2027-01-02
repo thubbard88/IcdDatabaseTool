@@ -208,6 +208,38 @@ describe('random diagrams', () => {
 
 describe('speed', () => {
   it.each([['placed by the program', 0], ['with a third of the blocks placed by a person', 33]])('arranges 300 blocks and 1,000 lines, %s', (_name, share) => {
+
+  const at = (x: number, y: number) => ({ place: { x, y } });
+  // `b` is 100 wide and 60 high, from 200,0. `l0` is no line of it.
+  const e = diagram([block('a', 1, 1, at(0, 500)), block('b', 1, 1, at(200, 0)), block('c', 1, 1, at(900, 500)), block('f', 1, 1, at(0, 900))], ['a.0 > c.0', 'f.0 > out:y', 'a.0 > b.0']);
+  const drawn = (...lines: [number, number][][]) => {
+    const made = arrange(e);
+    return { ...made, lines: made.lines.map((l, i) => ({ ...l, points: (lines[i] ?? [[5000 + i * 50, 5000], [5010 + i * 50, 5000]]).map(([x, y]) => ({ x, y })) })) };
+  };
+
+  it.each<[string, [number, number][]]>([
+    ['through it', [[100, 30], [400, 30]]], ['upright through it', [[250, -50], [250, 100]]], ['all inside it', [[220, 30], [260, 30]]], ['into it', [[100, 30], [220, 30]]],
+    ['along its upper edge', [[100, 0], [400, 0]]], ['along its right edge', [[300, -50], [300, 100]]], ['up to its edge', [[100, 30], [200, 30]]], ['a point inside it', [[250, 30], [250, 30]]],
+  ])('find a line that lies at a block: %s', (_name, points) => {
+    expect(crossings(e, drawn(points))).toEqual(['line l0 crosses block b']);
+  });
+
+  it('find no fault in a line beside a block', () => {
+    expect(crossings(e, drawn([[100, -5], [400, -5]]))).toEqual([]);
+  });
+
+  it('find a line through the mark of a port of the parent', () => {
+    const made = arrange(e);
+    const { x, y } = made.outPorts[0];
+    expect(crossings(e, drawn([[x + 5, y - 50], [x + 5, y + 50]]))).toEqual(['line l0 crosses port y']);
+  });
+
+  it.each<[string, [number, number][]]>([
+    ['the same way', [[0, 2000], [100, 2000]]], ['the other way', [[100, 2000], [0, 2000]]], ['in part', [[90, 2000], [300, 2000]]],
+    ['all inside', [[40, 2000], [60, 2000]]], ['end to end', [[100, 2000], [200, 2000]]],
+  ])('find two lines on each other: %s', (_name, points) => {
+    expect(sharedParts(e, drawn([[0, 2000], [100, 2000]], points))).toEqual(['lines l0 and l1 lie on each other']);
+  });
     const d = randomDiagram(7, 300, 1000, share as number);
     expect(d.lines.length).toBeGreaterThan(700);
     arrange(d);

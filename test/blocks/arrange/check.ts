@@ -1,15 +1,24 @@
 import type { Arrangement, Diagram, Point } from '../../../src/core/blocks/arrange';
-import { portOffset } from '../../../src/core/blocks/arrange/sizes';
+import { PORT_HEIGHT, PORT_WIDTH, portOffset } from '../../../src/core/blocks/arrange/sizes';
 
 /** What can be wrong with an arranged picture. Each function gives a text for each fault. */
 
 const parts = (points: Point[]) => points.slice(1).map((b, i) => [points[i], b] as const);
 
+/** A line that runs through a block or the mark of a port of the parent, or touches one. Only its two ends may touch, each at its own block. */
 export function crossings(d: Diagram, a: Arrangement): string[] {
-  return a.lines.flatMap((l) => parts(l.points).flatMap(([p, q]) => d.blocks.flatMap((b, i) => {
-    const { x, y } = a.blocks[i];
-    const inside = Math.max(p.x, q.x) > x + 0.5 && Math.min(p.x, q.x) < x + b.width - 0.5 && Math.max(p.y, q.y) > y + 0.5 && Math.min(p.y, q.y) < y + b.height - 0.5;
-    return inside ? [`line ${l.id} crosses block ${b.id}`] : [];
+  const rects = [
+    ...d.blocks.map((b, i) => ({ id: b.id, text: `block ${b.id}`, x: a.blocks[i].x, y: a.blocks[i].y, width: b.width, height: b.height })),
+    ...a.inPorts.map((p) => ({ id: `in:${p.id}`, text: `port ${p.id}`, x: p.x - PORT_WIDTH, y: p.y - PORT_HEIGHT / 2, width: PORT_WIDTH, height: PORT_HEIGHT })),
+    ...a.outPorts.map((p) => ({ id: `out:${p.id}`, text: `port ${p.id}`, x: p.x, y: p.y - PORT_HEIGHT / 2, width: PORT_WIDTH, height: PORT_HEIGHT })),
+  ];
+  return a.lines.flatMap((l, n) => parts(l.points).flatMap(([p, q], i, all) => rects.flatMap((r) => {
+    const { from, to } = d.lines[n];
+    const own = (i === 0 && r.id === (from.block ?? `in:${from.port}`)) || (i === all.length - 1 && r.id === (to.block ?? `out:${to.port}`));
+    // Less than nothing for the own block, so that the end may touch it. A little more than nothing for the others.
+    const room = own ? -0.5 : 0.5;
+    const hit = Math.max(p.x, q.x) > r.x - room && Math.min(p.x, q.x) < r.x + r.width + room && Math.max(p.y, q.y) > r.y - room && Math.min(p.y, q.y) < r.y + r.height + room;
+    return hit ? [`line ${l.id} crosses ${r.text}`] : [];
   })));
 }
 
@@ -19,7 +28,7 @@ export function sharedParts(d: Diagram, a: Arrangement): string[] {
     const [lo, hi] = [level ? Math.min(p.x, q.x) : Math.min(p.y, q.y), level ? Math.max(p.x, q.x) : Math.max(p.y, q.y)];
     return { id: l.id, from: `${d.lines[n].from.block ?? ''}.${d.lines[n].from.port}`, level, at: level ? p.y : p.x, lo, hi };
   }));
-  return all.flatMap((s, i) => all.slice(i + 1).filter((t) => t.from !== s.from && t.level === s.level && Math.abs(t.at - s.at) < 1 && Math.min(s.hi, t.hi) - Math.max(s.lo, t.lo) > 0.5)
+  return all.flatMap((s, i) => all.slice(i + 1).filter((t) => t.from !== s.from && t.level === s.level && Math.abs(t.at - s.at) < 1 && Math.min(s.hi, t.hi) - Math.max(s.lo, t.lo) >= 0)
     .map((t) => `lines ${s.id} and ${t.id} lie on each other`));
 }
 
