@@ -17,6 +17,7 @@ description: Build, start and test ICD Workbench, choose the right tests for a c
 | Build the package | `npm run package` |
 | Drive the package in a throwaway editor | `npm run smoke -- stable` (after `npm run package`) |
 | Write a sample folder | `npm run sample-data -- <new folder>` |
+| Compile and run the C++ cases in `test/cpp`, as C++17 and C++20. Skipped without a compiler | `npm run cpp-check` (see `test/cpp/README.md`) |
 | Measure speed | `npm run benchmark -- --check --part=people` (or `project`) |
 
 `npm run package` also fails when a file would ship that is not on the list in `scripts/checkPackage.mjs`.
