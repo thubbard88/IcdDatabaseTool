@@ -16,6 +16,8 @@ const IN_FORM_4 = [POLICY_NEED, 'sources', 'supplier-source', 'shared-hardware']
 const IN_FORM_5 = [...IN_FORM_4, 'software-blocks'] as const satisfies readonly Need[];
 /** The parts of a project that are software as blocks. */
 const BLOCK_PARTS = ['blocks', 'blockTypes', 'blockPlaces', 'blockSettings'] satisfies (keyof Project)[];
+/** What is in each of them when it says something. The workbench does not store one that is empty, so that one needs no name. */
+const SAID_IN: Record<(typeof BLOCK_PARTS)[number], string> = { blocks: '[*]', blockTypes: '[*]', blockPlaces: '[*].at.*', blockSettings: '.*' };
 /** Those that are beside the design: where a block is drawn, and where files are. They are in no commit, so whoever writes them is no author of the design. */
 export const BESIDE_DESIGN = ['blockPlaces', 'blockSettings'] satisfies (typeof BLOCK_PARTS)[number][];
 
@@ -47,8 +49,8 @@ const HELD: Record<Exclude<Need, typeof POLICY_NEED>, Held> = {
   },
   // Software as blocks (#428). Two of the four parts are beside the design, so no commit of the program holds those, but one that somebody puts together could.
   'software-blocks': {
-    places: [{ table: 'project_parts', row: (x) => `${x}.name in (${BLOCK_PARTS.map((k) => `'${k}'`).join(', ')})` }],
-    design: `$ ? (${BLOCK_PARTS.map((k) => `exists (@.${k})`).join(' || ')})`, changes: `$[*] ? (${BLOCK_PARTS.map((k) => `@.path[0] == "${k}"`).join(' || ')})`,
+    places: [{ table: 'project_parts', row: (x) => `case ${x}.name ${BLOCK_PARTS.map((k) => `when '${k}' then jsonb_path_exists(${x}.value::jsonb, '$${SAID_IN[k]}')`).join(' ')} end` }],
+    design: `$ ? (${BLOCK_PARTS.map((k) => `exists (@.${k}${SAID_IN[k]})`).join(' || ')})`, changes: `$[*] ? (${BLOCK_PARTS.map((k) => `@.path[0] == "${k}"`).join(' || ')})`,
   },
 };
 /** What a form knows: the names, and what each but the release policy stands for. */

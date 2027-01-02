@@ -217,6 +217,17 @@ describe.each(ENGINES)('blocks in a governed project, on %s', (_engine, inside) 
     expect(await run(needs, form, ...PARTS.map((k) => () => insert(k, given[k])))).toBe('done');
   });
 
+  it('that say nothing need no name, as the workbench does not store them', async () => {
+    const { id, name } = await make();
+    for (const [k, v] of [['blocks', []], ['blockTypes', []], ['blockPlaces', []], ['blockPlaces', [{ id: BLOCK.exec, at: {} }]], ['blockSettings', {}]] as [string, unknown][]) {
+      expect([k, [...needsOf({ [k]: v })], (await s.server.sql('select icd_governed.asks($1::jsonb, null) as a', [JSON.stringify({ [k]: v })]))[0].a]).toEqual([k, [], []]);
+      const done = await outcome(s.at.ann.query(`insert into icd_workbench.project_parts (project_id, name, kind, value) values ($1, $2, 'value', $3)`, [id, k, JSON.stringify(v)]).then(() => {}));
+      expect([k, done]).toEqual([k, 'done']);
+      expect((await loadIn(s, name)).project).not.toHaveProperty(k);
+      await s.at.ann.query('delete from icd_workbench.project_parts where project_id = $1 and name = $2', [id, k]);
+    }
+  });
+
   it('take the name of an element of logic that comes later, with an element of that kind and not without', async () => {
     const { id } = await holding();
     const later = block(BLOCK.monitor, (b) => { b.logic!.elements[0].kind = 'later'; })(full).blocks!;

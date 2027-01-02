@@ -1,6 +1,6 @@
 The catalogs of the embedded engine after an installation. Its version changes with the package.
 
-form 5, shape 9423574e607e32de17ff634e214aee3d30749c3be1b9d5a1bef6e45c1312041c
+form 5, shape 47b0abe3b6a054c83b3be14279ef046024c4276a7f2427e9d0ea0332991696c8
 
 ## Roles
 
@@ -895,7 +895,14 @@ icd_workbench.project_parts keep_all, on
 icd_workbench.project_parts needs_named, on
   CREATE CONSTRAINT TRIGGER needs_named AFTER INSERT OR UPDATE ON icd_workbench.project_parts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER <> 'icd_owner'::name) AND (new.name = 'needs'::text))) EXECUTE FUNCTION icd_governed.needed()
 icd_workbench.project_parts needs_software_blocks, on
-  CREATE CONSTRAINT TRIGGER needs_software_blocks AFTER INSERT OR UPDATE ON icd_workbench.project_parts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER <> 'icd_owner'::name) AND (new.name = ANY (ARRAY['blocks'::text, 'blockTypes'::text, 'blockPlaces'::text, 'blockSettings'::text])))) EXECUTE FUNCTION icd_governed.needed('software-blocks')
+  CREATE CONSTRAINT TRIGGER needs_software_blocks AFTER INSERT OR UPDATE ON icd_workbench.project_parts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER <> 'icd_owner'::name) AND
+        CASE new.name
+            WHEN 'blocks'::text THEN jsonb_path_exists((new.value)::jsonb, '$[*]'::jsonpath)
+            WHEN 'blockTypes'::text THEN jsonb_path_exists((new.value)::jsonb, '$[*]'::jsonpath)
+            WHEN 'blockPlaces'::text THEN jsonb_path_exists((new.value)::jsonb, '$[*]."at".*'::jsonpath)
+            WHEN 'blockSettings'::text THEN jsonb_path_exists((new.value)::jsonb, '$.*'::jsonpath)
+            ELSE NULL::boolean
+        END)) EXECUTE FUNCTION icd_governed.needed('software-blocks')
 icd_workbench.project_parts needs_sources, on
   CREATE CONSTRAINT TRIGGER needs_sources AFTER INSERT OR UPDATE ON icd_workbench.project_parts DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (((CURRENT_USER <> 'icd_owner'::name) AND (new.name = 'sourceNeeds'::text))) EXECUTE FUNCTION icd_governed.needed('sources')
 icd_workbench.project_parts wrote_change, on
@@ -975,7 +982,7 @@ icd_governed.are_roles(roles text[]) returns boolean
   sha256 c8e022e76210a46e3b8efbebb5e27c61f1f797b644f08ef4149ca789d25548b3
 icd_governed.asks(design jsonb, changes jsonb) returns text[]
   sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 7995430e85f013214e7bb8f56511bd895fcd636f0857d13b240d853a6dfdb8fe
+  sha256 8a09d1a7f2781e5d8c56a1889299f32389529867657b90ac72e2ec642d16e7af
 icd_governed.authors(p bigint, edits boolean) returns TABLE(login text, id bigint, first bigint, last bigint)
   sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 0e19e26c245624560d97313602926cb10952a2d59095ad2fd6b0ba2304b43cb3
@@ -1035,7 +1042,7 @@ icd_governed.govern(p bigint, manager name, roles text[], allow_self boolean, re
   sha256 7177083a780b065a1f61e75d6890d86bd8434e990cfb86fea575a66548f30281
 icd_governed.has_need(p bigint, need text) returns boolean
   sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 e075202423c4bf9fc9f29a59aabccf4fb6bd436a908c1ac9bcafdf31b1caef43
+  sha256 848199931348e272c2a3f169df2bd3ec05ddc101754d24f1ec0bca18dd1d0b59
 icd_governed.hold_policy(p bigint, v json) returns void
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 ad6c316c72102eaabec9a57ee47e00a74b01cf8b41e5fe550cc59ab95c9e0693
@@ -1095,7 +1102,7 @@ icd_governed.problems(p bigint) returns SETOF text
   sha256 51c1a7dee05d16d5787ca942506fda44b119a5c936431aa952a7d6483fdf2b0b
 icd_governed.protect() returns void
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 6f1c0bda59929ba720fd778c06422ed1341f455a43e1cdb5e8f4c1479e288241
+  sha256 df4d1bc3e852a1228515723b25754e87ce55110631a060526fcc4c6847df6782
 icd_governed.put_part(p bigint, part text, v json) returns void
   sql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 877a91114003d2978799fd1b28374382a40c4a70a8b47c0b559fa0fc522829a9
