@@ -102,7 +102,7 @@ function Tabs({ of }: { of: Of }) {
 export function Requirements(props: ScreenProps) {
   const { project } = useProject();
   if (!project.blocks?.length && !project.blockSettings?.requirementFiles?.length) return <SignalRequirements {...props} />;
-  if (props.target?.tab === 'blocks') return <BlockRequirementsPage tabs={<Tabs of="blocks" />} />;
+  if (props.target?.tab === 'blocks') return <BlockRequirementsPage target={props.target} tabs={<Tabs of="blocks" />} />;
   return <SignalRequirements {...props} tabs={<Tabs of="signals" />} />;
 }
 

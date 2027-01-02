@@ -1,8 +1,9 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'react';
 import { webAddress } from '../../../../core/requirementLinks';
-import { assess, blockNames, EVERY, filtered, levelWords, missingWords, type Filter, type LevelFilter, type MissingFilter } from '../../../lib/blockRequirements';
+import { assess, blockNames, filtered, levelWords, missingWords, targetOf, viewIn, type Filter, type LevelFilter, type MissingFilter, type View } from '../../../lib/blockRequirements';
 import { pagesOf } from '../../../lib/pages';
-import { cameBack, keepView, viewOf } from '../../../lib/router';
+import type { Target } from '../../../../core/places';
+import { select } from '../../../lib/router';
 import { useRequirementFiles } from '../../../model/requirementFiles';
 import { useProject } from '../../../model/store';
 import { Paged } from '../../Paged';
@@ -24,7 +25,6 @@ const MISSING: { value: MissingFilter; label: string }[] = [
 const NAMED = 5;
 /** Each finding is some lines long, and the table comes after them. */
 const FINDINGS = 10;
-const VIEW = 'block-requirements';
 
 function Turned<T>({ what, rows, page, onPage, most, searched, children }: { what: string; rows: T[]; page: number; onPage: (x: number) => void; most?: number; searched?: boolean; children: (rows: T[]) => ReactNode }) {
   const pages = pagesOf([rows.length], most);
@@ -32,13 +32,14 @@ function Turned<T>({ what, rows, page, onPage, most, searched, children }: { wha
   return <Paged what={what} searched={searched} pages={pages} page={now} onPage={onPage}>{children(pages[now].flatMap((s) => rows.slice(s.from, s.to)))}</Paged>;
 }
 
-export function BlockRequirementsPage({ tabs }: { tabs: ReactNode }) {
+export function BlockRequirementsPage({ target, tabs }: { target?: Target; tabs: ReactNode }) {
   const { project } = useProject();
   const read = useRequirementFiles();
   const { rows, against } = useMemo(() => assess(project, read), [project, read]);
   const names = useMemo(() => blockNames(project), [project]);
-  const [view, setView] = useState<Filter & { page: number }>(() => (cameBack() ? viewOf<Filter & { page: number }>(VIEW) : undefined) ?? { ...EVERY, page: 0 });
-  useEffect(() => keepView(VIEW, view), [view]);
+  // In the address, so that Back, a reload and the last session open the same rows.
+  const view = useMemo(() => viewIn(target), [target]);
+  const setView = (next: View) => select(targetOf(next));
   const narrow = (change: Partial<Filter>) => setView({ ...view, ...change, page: 0 });
   const search = useDeferredValue(view.search);
   const shown = useMemo(() => filtered(rows, { level: view.level, missing: view.missing, search }, names), [rows, view.level, view.missing, search, names]);

@@ -257,3 +257,36 @@ describe('a setting that somebody else has a part in', () => {
     expect(store.project.blockSettings).toMatchObject({ requirementFiles: ['requirements'], requirementLevels: { high: ['SYS-'], low: ['LLR-'] } });
   });
 });
+
+describe('the address of the table of the requirements of blocks', () => {
+  const many = (): RequirementRead => {
+    const text = `ID,Title\n${Array.from({ length: 5000 }, (_, i) => `LLR-${String(i + 10000)},Number ${i}`).join('\n')}\n`;
+    const list = readRequirements([{ file: 'r/many.csv', text }], { level: { by: 'id', high: [], low: ['LLR-'] }, retired: [] });
+    return { ...listed(), list, files: ['r/many.csv'], problems: list.problems };
+  };
+  it('has the filters, the search and the page, and opens them again', () => {
+    open('#/requirements?tab=blocks');
+    files(many());
+    expect(ids()).toHaveLength(200);
+    click('No owner');
+    click('Low level');
+    fireEvent.change(main().getByRole('searchbox'), { target: { value: 'LLR-1' } });
+    fireEvent.click(main().getAllByRole('button', { name: 'Next page of requirements' })[0]);
+    const at = window.location.hash;
+    expect(at).toBe('#/requirements?tab=blocks&level=low&missing=owner&search=LLR-1&page=2');
+    const shown = ids();
+    expect(shown).toHaveLength(200);
+    cleanup();
+    open(at);
+    expect(ids()).toEqual(shown);
+    expect((main().getByRole('searchbox') as HTMLInputElement).value).toBe('LLR-1');
+    // A filter begins at the first page again.
+    click('Every level');
+    expect(window.location.hash).toBe('#/requirements?tab=blocks&missing=owner&search=LLR-1');
+  });
+  it('shows a page for an address that says nonsense', () => {
+    open('#/requirements?tab=blocks&level=toString&missing=x&page=-3');
+    files(listed());
+    expect(ids()).toHaveLength(4);
+  });
+});
