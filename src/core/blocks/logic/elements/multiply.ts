@@ -18,8 +18,12 @@ export const multiply: Definition<{ kind: 'multiply'; value: readonly string[] }
     ?? (value.length !== 1 && value.length !== fed[0].length ? `${it} has ${value.length} constants, and ${fed[0].name} is not a vector of ${value.length}. Give one constant, or one for each place.` : undefined)
     ?? sized(fed, fed[0]),
   evaluate: ([a], { options, types, place }) => arithmetic(product, types[0], a, writtenAt(types[0], options.value, place)),
-  cpp: { expression: ([a], { options, types, place }) => product.cpp(a, literal(types[0], writtenAt(types[0], options.value, place)), types[0]) },
+  cpp: {
+    own: ({ options, types, place }) => literal(types[0], writtenAt(types[0], options.value, place)),
+    expression: ([a], { types }, own) => product.cpp(a, own, types[0]),
+  },
   need: FIRST_NEED,
+  begins: { value: ['1'] },
   controls: { value: { label: 'Constant' } },
   help: {
     text: 'Port 1 × a constant. The constant has the type of port 1 and no unit, so the result keeps the type and the unit. Two signals cannot be multiplied: that is a code block.',

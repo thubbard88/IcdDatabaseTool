@@ -15,7 +15,9 @@ const now = (v: readonly Scalar[], { wins }: Options, held: Scalar | undefined):
 };
 
 export const latch: Definition<Options> = {
-  kind: 'latch', group: 'Memory and time', name: 'Latch', face: () => 'latch',
+  kind: 'latch', group: 'Memory and time', name: 'Latch', 
+  // Only what is not as usual.
+  face: ({ wins, start }) => `latch${wins === 'set' ? ', set wins' : ''}${start === 'true' ? ', starts true' : ''}`,
   ports: 2,
   portNames: ['set', 'reset'],
   options: {
@@ -33,6 +35,7 @@ export const latch: Definition<Options> = {
     },
   },
   need: FIRST_NEED,
+  begins: {},
   controls: { wins: { label: 'When both are true', choices: ['reset', 'set'] }, start: { label: 'Before the first step', choices: ['false', 'true'] } },
   help: {
     text: 'True from set until reset. An option says which of the two wins when both are true. Without it, reset wins.',

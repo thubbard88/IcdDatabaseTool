@@ -1,7 +1,7 @@
 import { stepsOf } from '../steps';
 import type { Scalar } from './basics';
 import { literal } from './cpp';
-import { type Definition, FIRST_NEED } from './definition';
+import { type CppExpression, type Definition, FIRST_NEED } from './definition';
 import { booleans, isCount, lengthProblem, MOST, notNumber, pairProblem, sized } from './shapeRules';
 import { arithmetic, type Operation } from './values';
 
@@ -16,24 +16,25 @@ const GATHERS = 'With one port, a vector gives one value for all of it. With sev
 export const NAN_GOES_ON = 'A NaN that goes in gives a NaN, and a comparison with it is false, but for !=.';
 
 /** A gate that combines any number of booleans into one: what it gives, and the same in C++. */
-export function gate<K extends string>(own: Own<{ kind: K; inputs: number }>, of: (values: readonly boolean[]) => boolean, cpp: (v: readonly string[]) => string): Definition<{ kind: K; inputs: number }> {
+export function gate<K extends string>(own: Own<{ kind: K; inputs: number }>, of: (values: readonly boolean[]) => boolean, cpp: (v: readonly string[]) => string, loop: CppExpression<unknown>['loop']): Definition<{ kind: K; inputs: number }> {
   return {
     need: FIRST_NEED, ...own, help: { limits: GATHERS, ...own.help }, group: 'Gates', name: own.kind, face: () => own.kind,
     ports: 'inputs',
     options: { inputs: ({ inputs }) => (isCount(inputs) ? undefined : `needs a whole number of ports, from 1 to ${MOST}.`) },
     controls: { inputs: { label: 'Number of ports' } },
+    begins: { inputs: 2 },
     gathers: true,
     // One port: a vector gives one value. Several ports: value by value.
     gives: (fed, _, it) => { const all = booleans(fed, it); return fed.length === 1 && typeof all !== 'string' ? { base: 'boolean' } : all; },
     evaluate: (v) => of(v as readonly boolean[]),
-    cpp: { expression: cpp },
+    cpp: { expression: cpp, loop },
   };
 }
 
 /** Arithmetic on one number, or on two of the same type and unit. The result keeps both. */
 export function operation<K extends string>({ face, ...own }: Named<{ kind: K }>, ports: 1 | 2, of: Operation): Definition<{ kind: K }> {
   return {
-    need: FIRST_NEED, ...own, group: 'Arithmetic', face: () => face, ports, options: {}, controls: {},
+    need: FIRST_NEED, ...own, group: 'Arithmetic', face: () => face, ports, options: {}, controls: {}, begins: {},
     gives: (fed, _, it) => notNumber(it, fed) ?? (ports === 2 ? pairProblem(it, fed) : undefined) ?? lengthProblem(it, fed) ?? sized(fed, fed[0]),
     evaluate: (v, { types }) => arithmetic(of, types[0], v[0], v[ports - 1]),
     cpp: { expression: (v, { types }) => of.cpp(v[0], v[ports - 1], types[0]) },
@@ -64,6 +65,7 @@ export function timeDelay<K extends string>({ face, ...own }: Named<{ kind: K; t
     // Written by hand it can be anything, also no time at all.
     options: { time: ({ time }: { time?: Partial<Time> }) => (Number.isFinite(time?.value) && time!.value! >= 0 && Object.hasOwn(UNITS, time!.unit ?? '') ? undefined : 'needs a time of 0 or more, in ms or s.') },
     controls: { time: { label: 'Time' } },
+    begins: { time: { value: 1, unit: 's' } },
     gives: (fed, _, it) => booleans(fed, it),
     time: ({ time }) => secondsOf(time),
     evaluate: ([value], { options, dt }, held) => { const all = most(options, dt); return count(value, held, all) >= all ? !until : until; },

@@ -5,9 +5,9 @@ import { plural } from '../core/routing';
 /**
  * 1 is also what Node itself ends with when it cannot run a program, so it stands for a fault and never for a result.
  */
-export const EXIT = { ok: 0, fault: 1, usage: 2, failing: 20, unassessed: 21, invalid: 30 } as const;
+export const EXIT = { ok: 0, fault: 1, usage: 2, failing: 20, unassessed: 21, stale: 22, invalid: 30 } as const;
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
-export const OUTCOME: Record<ExitCode, string> = { 0: 'ok', 1: 'fault', 2: 'usage', 20: 'failing', 21: 'not assessed', 30: 'invalid' };
+export const OUTCOME: Record<ExitCode, string> = { 0: 'ok', 1: 'fault', 2: 'usage', 20: 'failing', 21: 'not assessed', 22: 'not the same', 30: 'invalid' };
 
 /** The command cannot be carried out, for a reason that is no fault of the tool. */
 export class Refusal extends Error {
@@ -32,12 +32,15 @@ export interface Result {
   fault?: boolean;
   /** Fails whatever --fail-on names: a package that lacks what its release policy asks for. */
   incomplete?: boolean;
+  /** A check found that files in a folder are not what would be written now. */
+  stale?: boolean;
 }
 
 /** Something known to be wrong comes before something nobody can tell. */
 export function exitCode(r: Result, failOn: string[], classes: Classes): ExitCode {
   if (r.fault) return EXIT.fault;
   if (r.incomplete) return EXIT.failing;
+  if (r.stale) return EXIT.stale;
   const hit = failOn.filter((c) => r.counts[c]);
   if (hit.some((c) => (classes[c] ?? 'failing') === 'failing')) return EXIT.failing;
   return hit.length || failOn.some((c) => r.unjudged?.includes(c)) ? EXIT.unassessed : EXIT.ok;

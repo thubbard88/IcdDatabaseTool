@@ -1,6 +1,6 @@
 import type { BaseType, Comparison, DataType, Scalar } from '../basics';
 import { ACTIVE, type ElementCase, MODE } from '../cases';
-import { literal } from '../cpp';
+import { compareCpp, literal } from '../cpp';
 import { type Definition, type Fed, FIRST_NEED } from '../definition';
 import { lengthProblem, notNumber, pairProblem, sized, typeWrong, valuesWrong } from '../shapeRules';
 import { compared, compareNan, isEnumeration, isFloat, OPS, rounded, shown, typeName, written, writtenAt } from '../values';
@@ -13,7 +13,8 @@ interface Options { kind: 'compare'; op: Comparison; value?: readonly string[]; 
 const hasNumber = ({ value, tolerance }: Options) => value !== undefined || tolerance !== undefined;
 
 export const compare: Definition<Options> = {
-  kind: 'compare', group: 'Comparison', name: 'Comparison', face: ({ op, value, type }) => (value && type ? `${op} ${shown(type, value)}` : op),
+  kind: 'compare', group: 'Comparison', name: 'Comparison', 
+  face: ({ op, value, type, tolerance }) => `${op}${value && type ? ` ${shown(type, value)}` : ''}${tolerance === undefined ? '' : ` ± ${tolerance}`}`,
   ports: ({ value }) => (value === undefined ? 2 : 1),
   noPort: (at) => (at === 2 ? 'compares with the value that is written in it, so it has no port 2.' : undefined),
   options: {
@@ -37,15 +38,15 @@ export const compare: Definition<Options> = {
   evaluate: ([a, b], { options, types, place }) => result(options, types[0], a, b ?? writtenAt(types[0], options.value!, place)),
   cpp: {
     own: ({ options: { value }, types, place }) => value && literal(types[0], writtenAt(types[0], value, place)),
-    // C++ gives for a NaN what compareNan says: != is true, and all others are false.
     expression: ([a, second], { options: { op, tolerance }, types }, own) => {
       const b = second ?? own, size = tolerance === undefined ? 0 : written(types[0], tolerance)!;
-      if (!size) return `(${a} ${op} ${b})`;
+      if (!size) return compareCpp(op, a, b);
       const near = `(${a} == ${b} || std::fabs(${a} - ${b}) <= ${literal(types[0], size)})`;
       return op === '==' ? near : `(!${near})`;
     },
   },
   need: FIRST_NEED,
+  begins: { op: '>' },
   controls: {
     op: { label: 'Comparison', choices: OPS },
     value: { label: 'Compare with' },

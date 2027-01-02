@@ -3,10 +3,11 @@ import { renderTemplate, type Context } from '../../jinja';
 import { once } from '../../once';
 import { sha256 } from '../../sha256';
 import { blockById, blockOfPort, blockPath, blocksOf, childrenOf, portById, portsInOrder } from '../find';
+import { blockNameFault, callNameRefusal, cppNameRefusal, parameterNameFault, takenRefusal } from '../generatedNames';
 import { disagreement, typeOfPort } from '../types';
 import { CALLS_TEMPLATE } from './templates/calls';
 import { HEADER_TEMPLATE } from './templates/header';
-import { banner, byPlace, callNameRefusal, commentLine, cppNameRefusal, cppType, initialOf, isBasic, typeReport, typeUseFault, type TypeReport } from './types';
+import { banner, byPlace, commentLine, cppType, initialOf, isBasic, typeReport, typeUseFault, type TypeReport } from './types';
 import { handsOn, producerOf } from './wiring';
 
 /**
@@ -16,9 +17,6 @@ import { handsOn, producerOf } from './wiring';
  * A block that C++ cannot take is left out with a sentence, and so are the blocks that hold it or call it. The errors of the
  * checks (block faults) are not looked at here: whoever writes files asks for them.
  */
-
-/** The names that generated code uses itself. A block cannot have one. */
-const RESERVED = new Set(['std', 'icd_blocks', 'types', 'calls', 'Block', 'In', 'Out', 'Inputs', 'Outputs', 'Parts', 'Signals', 'Last', 'Counters', 'Children']);
 
 /** An in port of a root without a first value. Only an optional one can have one, and hand code sets this one before each step. */
 const filledByHand = (x: BlockPort): boolean => x.direction === 'in' && !x.optional && x.initial === undefined;
@@ -70,7 +68,7 @@ function localFault(p: Project, block: SoftwareBlock, types: TypeReport): string
   if (!way.length) return 'It is in a block that is gone, or inside itself.';
   for (const b of way) {
     const of = b === block ? 'Its name' : `The name of the block ${b.name} around it`;
-    const why = cppNameRefusal(b.name, true) ?? (RESERVED.has(b.name) || ['types', 'calls'].includes(b.name.toLowerCase()) ? 'the generated code uses it' : undefined);
+    const why = blockNameFault(b.name);
     if (why) return `${of} cannot be used in C++: ${why}.`;
     if (twins(p, b)) return `${of} is the name of a block beside it too, without regard to case.`;
   }
@@ -80,15 +78,14 @@ function localFault(p: Project, block: SoftwareBlock, types: TypeReport): string
     const why = cppNameRefusal(x.name) ?? (x.call && callNameRefusal(x.name));
     if (why) return `Port ${x.name} cannot be used as a name in C++: ${why}.`;
     if (names.size === names.add(x.name).size) return `It has two ports with the name ${x.name}.`;
+    const taken = takenRefusal(block, x.name, x);
+    if (taken) return taken;
     if (x.call) {
-      if (x.name === 'init' || x.name === 'step') return `A call port cannot have the name ${x.name}.`;
       if (block.kind === 'chart' || block.kind === 'logic') return `It is drawn, so it cannot have the call port ${x.name}.`;
       if (x.direction === 'in' && block.kind === 'code' && block.source?.form !== 'class') return `Only a class block can provide a call, such as ${x.name}.`;
-      // The hand code derives from the class of the call, where a function of this name would hide the type.
-      if (x.direction === 'in' && block.kind === 'code' && ['In', 'Out', 'Block'].includes(x.name)) return `A call port cannot have the name ${x.name}.`;
       const parameters = new Set<string>();
       for (const a of x.call.parameters) {
-        const bad = cppNameRefusal(a.name);
+        const bad = parameterNameFault(block, x, a.name);
         if (bad) return `Parameter ${a.name} of ${x.name} cannot be used as a name in C++: ${bad}.`;
         if (parameters.size === parameters.add(a.name).size) return `${x.name} has two parameters with the name ${a.name}.`;
       }
@@ -97,9 +94,6 @@ function localFault(p: Project, block: SoftwareBlock, types: TypeReport): string
         if (bad) return `The call port ${x.name} ${bad}.`;
       }
     }
-    // A struct of the header cannot have a member with its own name.
-    const struct = x.call && x.direction === 'out' ? (root ? undefined : 'In') : x.direction === 'in' ? (root ? 'Inputs' : 'In') : root ? 'Outputs' : 'Out';
-    if (x.name === struct) return `A port cannot have the name ${x.name} here.`;
     if (x.call) continue;
     if (passesOn(block, x)) {
       if (!block.ports.some((o) => o.id === x.passesOn && o.direction === 'in' && !o.call)) return `Port ${x.name} passes on a port that is gone.`;
@@ -115,6 +109,9 @@ function localFault(p: Project, block: SoftwareBlock, types: TypeReport): string
   }
   return undefined;
 }
+
+/** Why the block header of this block cannot be written, whatever it calls or holds. Checks asks it, as most of this is in no rule for blocks. */
+export const headerRefusal = (p: Project, block: SoftwareBlock): string | undefined => localFault(p, block, typeReport(p));
 
 /** Where the line of a call port ends: the block and port that provide the call. A root port without a line ends at the root. */
 export function providerOf(p: Project, portId: string): { block: SoftwareBlock; port: BlockPort } | { why: string } {
@@ -135,8 +132,11 @@ export function providerOf(p: Project, portId: string): { block: SoftwareBlock; 
   return { why: `The call port ${name} has no line to a block that provides the call.` };
 }
 
-/** By block ID: why a block is not generated. The blocks that hold it or call it are not generated either. */
-const faults = once((p: Project): Map<string, string> => {
+/**
+ * By block ID: why a block is left out. A reason reaches the blocks that hold it and those that call it. `also` gives what
+ * else keeps a block from being generated, such as an error of the checks.
+ */
+export function leftOutOf(p: Project, also?: (block: SoftwareBlock) => string | undefined): Map<string, string> {
   const types = typeReport(p);
   const out = new Map<string, string>();
   /** By block ID: who cannot be generated without it, and why. */
@@ -146,7 +146,7 @@ const faults = once((p: Project): Map<string, string> => {
   const leave = (b: SoftwareBlock, why: string) => { if (!out.has(b.id)) out.set(b.id, `Block ${title(b)} is not generated. ${why}`); };
   // By ID, so that of two reasons the same one is given for any order of the list.
   for (const block of [...blocksOf(p)].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
-    const local = localFault(p, block, types);
+    const local = localFault(p, block, types) ?? also?.(block);
     if (local) leave(block, local);
     if (block.parent !== undefined) need(block.id, block.parent, `It holds ${block.name}, which is not generated.`);
     for (const x of headerPorts(p, block).in.filter((x) => x.call)) {
@@ -165,7 +165,8 @@ const faults = once((p: Project): Map<string, string> => {
     }
   }
   return out;
-});
+}
+const faults = once((p: Project) => leftOutOf(p));
 
 const byName = (a: { name: string }, b: { name: string }): number => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 /** The values of an enumeration by number, each number as it is usually written. One that is no number, which only damaged data has, stays as it is. */
@@ -272,6 +273,8 @@ export function headerContext(p: Project, blockId: string, source: string, own: 
     return `${side === 'in' ? 'const ' : ''}${type}& ${x.name};${noteOf(p, block, x)}`;
   };
   const inMembers = ports.in.map((x) => member(x, 'in'));
+  // Hand code derives from the classes of the calls that it provides, so its block header brings them.
+  if (block.kind === 'code' && portsInOrder(block).some((x) => x.call && x.direction === 'in')) callIncludes.add(`"${callsFile(p, block.id)}"`);
   const outMembers = ports.out.map((x) => member(x, 'out'));
   const requirements = (what: string, list: SoftwareBlock['lowLevel']) =>
     [...(list ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1)).map((r) => `${what} ${r.id}${r.title ? `: ${r.title}` : ''}`);

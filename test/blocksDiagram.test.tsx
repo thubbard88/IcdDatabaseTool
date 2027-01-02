@@ -132,7 +132,7 @@ describe('the diagram on the screen', () => {
     const p = withRatesMarked();
     open(`#/blocks?block=${BLOCK.exec}&item=${BLOCK.monitor}`, p);
     expect(diagram('Diagram of exec')).toBeTruthy();
-    expect(shape(/^monitor, logic block, number 2, rate 25 Hz, in ports: value, out ports: alarm$/).getAttribute('aria-current')).toBe('true');
+    expect(shape(/^monitor, logic block, number 2, rate 25 Hz, in ports: value, out ports: alarm(\. Warning: a finding of the checks)?$/).getAttribute('aria-current')).toBe('true');
     expect(main().queryByRole('table', { name: 'Blocks inside exec' })).toBeNull();
     fireEvent.click(main().getByRole('button', { name: 'List' }));
     expect(main().queryByRole('group', { name: 'Diagram of exec' })).toBeNull();
@@ -150,7 +150,7 @@ describe('the diagram on the screen', () => {
     expect(address()).toEqual({ block: BLOCK.exec, item: PORT.value });
     fireEvent.click(shape(/^nav_filter, code block/).querySelector(`[data-item="${PORT.clock}"]`)!);
     expect(address()).toEqual({ block: BLOCK.exec, item: PORT.clock });
-    fireEvent.click(shape(/^pitch, in port of exec$/));
+    fireEvent.click(shape(/^pitch, in port of exec, in the ICD/));
     expect(address()).toEqual({ block: BLOCK.exec, item: PORT.execPitch });
     fireEvent.click(diagram('Diagram of exec'));
     expect(address()).toEqual({ block: BLOCK.exec });
@@ -172,10 +172,13 @@ describe('the diagram on the screen', () => {
     expect(store.project).toBe(p);
   });
 
-  it('opens a parent by double click, and not a block that is none', () => {
+  it('opens a parent and a logic block by double click, and not a code block', () => {
     open(`#/blocks?block=${BLOCK.exec}`);
-    fireEvent.doubleClick(shape(/^monitor, logic block/));
+    fireEvent.doubleClick(shape(/^nav_filter, code block/));
     expect(address()).toEqual({ block: BLOCK.exec });
+    fireEvent.doubleClick(shape(/^monitor, logic block/));
+    expect(address()).toEqual({ block: BLOCK.monitor });
+    expect(main().getByRole('group', { name: 'Logic diagram of monitor' })).toBeTruthy();
     cleanup();
     open('#/blocks');
     fireEvent.doubleClick(shape(/^exec, parent block/));
@@ -185,7 +188,7 @@ describe('the diagram on the screen', () => {
   it('goes with the arrows from block to block, and has one place in the Tab order', () => {
     open(`#/blocks?block=${BLOCK.exec}`);
     const inOrder = () => [...diagram('Diagram of exec').querySelectorAll('[data-key][tabindex="0"]')].map((x) => x.getAttribute('aria-label'));
-    expect(inOrder()).toEqual(['pitch, in port of exec']);
+    expect(inOrder()).toEqual([expect.stringMatching(/^pitch, in port of exec, in the ICD /)]);
     shape(/^pitch, in port/).focus();
     key('ArrowRight');
     expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^nav_filter/);
@@ -293,12 +296,12 @@ describe('the diagram on the screen', () => {
     open(`#/blocks?block=${BLOCK.exec}`, withRatesMarked());
     expect(shape(/^monitor, logic block.*out ports: alarm\. Error: Block monitor: what is wrong\.$/).textContent).toContain('! Error');
     fireEvent.click(main().getByRole('button', { name: 'List' }));
-    expect(within(main().getByRole('table', { name: 'Blocks inside exec' })).getByRole('row', { name: /^monitor logic block.* ! Error\. Block monitor: what is wrong\. Show in Checks$/ })).toBeTruthy();
+    expect(within(main().getByRole('table', { name: 'Blocks inside exec' })).getByRole('row', { name: /^monitor Open monitor logic block.* ! Error\. Block monitor: what is wrong\. Show in Checks$/ })).toBeTruthy();
   });
 
-  it('says that what is inside a logic block is not drawn', () => {
+  it('draws the diagram of a logic block', () => {
     open(`#/blocks?block=${BLOCK.monitor}`);
-    expect(main().getByText(/A logic block holds no blocks/)).toBeTruthy();
+    expect(main().getByRole('group', { name: 'Logic diagram of monitor' })).toBeTruthy();
     expect(main().queryByRole('group', { name: 'Diagram of monitor' })).toBeNull();
   });
 

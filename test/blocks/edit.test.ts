@@ -92,6 +92,11 @@ describe('blocks', () => {
     expect(done(removeBlock(round, BLOCK.exec)).project.blocks).toBeUndefined();
     expect(why(moveBlock(round, BLOCK.filter, BLOCK.exec))).toBe('not refused');
   });
+  it('leaves no mark behind when a call line goes that a merge has left one at', () => {
+    const marked = { ...p, blocks: p.blocks!.map((b) => (b.id === BLOCK.modes ? { ...b, ports: [...b.ports, { id: `${BLOCK.modes}-P100009`, name: 'ask', place: 9, direction: 'out' as const, call: { parameters: [] }, calls: PORT.clock, delayed: true as const }] } : b)) };
+    const left = port(done(removePort(marked, PORT.clock)).project, `${BLOCK.modes}-P100009`);
+    expect(left).toEqual({ id: `${BLOCK.modes}-P100009`, name: 'ask', place: 9, direction: 'out', call: { parameters: [] } });
+  });
   it('takes out the lines to old neighbours when a block moves, and names them', () => {
     const other = withRoot();
     const r = done(moveBlock(frozen(other.project), BLOCK.monitor, other.id));
@@ -178,7 +183,7 @@ describe('ports', () => {
     expect(why(renamePort(p, PORT.navState, 'baro_alt'))).toMatch(/one variable/);
     expect(why(addPort(p, BLOCK.filter, { name: 'pitch', direction: 'out' }))).toMatch(/a port pitch already/);
     expect(why(addPort(p, BLOCK.filter, { name: 'new', direction: 'out' }))).toMatch(/reserved word/);
-    expect(why(addPort(p, BLOCK.filter, { name: 'step', direction: 'in', call: { parameters: [] } }))).toMatch(/cannot be named step/);
+    expect(why(addPort(p, BLOCK.filter, { name: 'step', direction: 'in', call: { parameters: [] } }))).toMatch(/cannot have the name step here/);
     for (const type of [{ base: 'float128' }, { base: 'bool', length: 0 }, { base: TYPE.mode, unit: 'm' }]) expect(why(addPort(p, BLOCK.filter, { name: 'x', direction: 'in', type }))).not.toBe('not refused');
     expect(why(addPort(p, BLOCK.filter, { name: 'x', direction: 'in', type: { base: 'bool' }, call: { parameters: [] } }))).toMatch(/no data type/);
   });

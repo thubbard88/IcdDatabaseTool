@@ -101,7 +101,7 @@ describe('the screen Blocks', () => {
   it('lists the blocks and lines of the open parent with names', () => {
     open(`#/blocks?block=${BLOCK.exec}`);
     const blocks = table('Blocks inside exec');
-    expect(blocks.getByRole('row', { name: /monitor logic block 2 25 Hz value alarm/ })).toBeTruthy();
+    expect(blocks.getByRole('row', { name: /monitor( ! (Error|Warning))? logic block 2 25 Hz value alarm/ })).toBeTruthy();
     expect(blocks.getByRole('row', { name: /nav_filter( ! (Error|Warning))? code block 1 100 Hz, as its parent pitch, read_clock, queue baro_alt, nav_state, queue_out/ })).toBeTruthy();
     const lines = table('Lines inside exec');
     expect(lines.getByRole('row', { name: /baro_alt.*nav_filter\.baro_alt monitor\.value double, ft/ })).toBeTruthy();
@@ -180,7 +180,7 @@ describe('the screen Blocks', () => {
     expect(addressOf(p, 'blocks', PORT.execAlarm)).toEqual({ target: { block: BLOCK.exec, item: PORT.execAlarm } });
     expect(addressOf(p, 'blocks', PORT.navState)).toEqual({ target: { block: BLOCK.exec, item: PORT.navState } });
     expect(addressOf(p, 'blocks', 'ICD-BLK-999999')).toEqual({});
-    expect(blockItem(p, `${BLOCK.monitor}-E100002`)).toMatchObject({ kind: 'element', name: 'on-delay element', in: BLOCK.monitor });
+    expect(blockItem(p, `${BLOCK.monitor}-E100002`)).toMatchObject({ kind: 'element', name: 'On delay', in: BLOCK.monitor });
     expect(blockItem(p, `${BLOCK.monitor}-E100002.1`)).toMatchObject({ kind: 'line', in: BLOCK.monitor });
     expect(blockItem(p, `${BLOCK.modes}-T100001`)).toMatchObject({ kind: 'transition', name: 'transition from Standby to Active' });
   });
@@ -297,7 +297,7 @@ describe('the screen Blocks', () => {
     const p = sampleProject();
     open('#/blocks', p);
     expect(main().getByText(/This project has no blocks/)).toBeTruthy();
-    expect(main().queryAllByRole('button').filter((b) => !b.classList.contains('lede-more')).map((b) => b.textContent)).toEqual(['Add block']);
+    expect(main().queryAllByRole('button').filter((b) => !b.classList.contains('lede-more')).map((b) => b.textContent)).toEqual(['Types', 'Add block']);
     expect(store.project).toBe(p);
     expect(runChecks(p).findings.filter((f) => f.where === 'blocks')).toEqual([]);
     cleanup();

@@ -31,20 +31,6 @@ void guidance::law::Block::step(const In& in, const Out& out, Ports_552551bd) {
   out.wanted = in.value + in.previous + in.read_clock.read_clock(100);
 }
 
-void guidance::limit::Block::init() {}
-
-void guidance::limit::Block::step(const In& in, const Out& out) {
-  std::cout << step_now << " limit reads " << in.wanted << '\n';
-  out.limited = in.wanted > 150 ? 150 : in.wanted;
-}
-
-void modes::Block::init() {}
-
-void modes::Block::step(const In& in, const Out& out) {
-  std::cout << step_now << " modes reads " << in.command << '\n';
-  out.high = in.command > 120;
-}
-
 void monitor::Block::step(const In& in, const Out& out, Ports_a81582bc) {
   std::cout << step_now << " monitor reads " << in.raw << ' ' << in.high << '\n';
   out.alarm = in.raw > 100 && in.high;

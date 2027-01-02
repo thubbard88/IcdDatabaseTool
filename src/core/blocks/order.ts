@@ -72,7 +72,7 @@ function graphOf(p: WithBlocks, parentId: string): Graph {
  * The groups of blocks that lead round in a circle (strongly connected, after Tarjan, without recursion). `of` is the number
  * of the group of each block: two blocks are on one circle exactly when they have the same.
  */
-function groupsOf(next: number[][]): { of: number[]; groups: number[][] } {
+export function groupsOf(next: number[][]): { of: number[]; groups: number[][] } {
   const of = next.map(() => -1);
   const found = next.map(() => -1);
   const low = next.map(() => 0);

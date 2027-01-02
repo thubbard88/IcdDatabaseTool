@@ -29,6 +29,7 @@ export function Key() {
             </li>
           ))}
         </ul>
+        <p>A dot: one line goes to more than one port. Lines that cross without a dot are not joined.</p>
         <p>A name in angle brackets, as &lt;pitch&gt;, comes from further up.</p>
         <p>A small box on a line stands in front of the port that it feeds. Delay: reads the value of the last step. Hold: the receiver sees the last value until there is a new one. Sample: the receiver sees the newest value when it runs. A box without a word: a rate change between equal rates, or rates that are not set.</p>
       </div>

@@ -2,7 +2,7 @@
 
 This page gives the meaning of every element of a logic block (#448). The evaluator in `src/core/blocks/logic/` follows it, and the generated C++ (#449) has to give the same results. The rules have numbers, so that a test, a comment or a review can name one.
 
-Logic diagrams are stored, and Checks says their faults by the rule `logic`, each with the way to the element or port. All are errors, as the block cannot run with them. They are not drawn (#450) and not generated (#449) yet. `logicOf` makes a diagram from the records, and `logicFaults` says what is wrong with it: one cause gives one fault. Where the design page of #427 says something else, that page wins.
+Logic diagrams are stored, and Checks says their faults by the rule `logic`, each with the way to the element or port. All are errors, as the block cannot run with them. The screen Blocks draws and edits them (#450). They are not generated (#449) yet. `logicOf` makes a diagram from the records, and `logicFaults` says what is wrong with it: one cause gives one fault. Where the design page of #427 says something else, that page wins.
 
 > **Not compared with Simulink by a run.** The gates follow the text of the [Logical Operator block](https://www.mathworks.com/help/simulink/slref/logicaloperator.html) (MathWorks, read for R2026b on 2027-01-01). No test was run in MATLAB.
 
@@ -169,6 +169,11 @@ The owner decides it first, because the list is closed. Then:
    - **Memory** is one value for each place: a count, or a value of the type that the element gives. Without a value before the first step, `start` gives nothing and `held` is then `undefined`. Write the rule once, as a function that `evaluate` and `next` both call.
    - **C++ with memory** may have more fields than that, such as one that says whether there was a step before. Each field needs a start: `literal(type, unwritten(type)!)` is the zero of any type. `cpp.ts` has what integers and constants need.
    - **An option** has the name and the form of a field of `LogicElement` in `software-blocks.md`. No test says so when it has not: then the stored form changes first (`change-stored-data`).
+   - **What a newly placed element begins with** (`begins`): its options, so that no check finds anything wrong. Without it the screen could not place it.
+   - **The screen** (#450) needs nothing more: the palette, the face, the ports, the controls, the help and "Try it" come from the definition. It draws a control by the field name of the option.
+     - A number that has a unit is `value`, `tolerance` or `start`, with `type` beside it. Only of these the screen asks again when the unit of the port changes (`NUMBER_OPTIONS` in `logic/edit.ts`). Another name needs an entry there.
+     - In `choices`, the first is what holds when nothing is stored.
+     - `face` says each option that changes what comes out, or two elements that do different things look the same. It leaves the unit out: the screen writes it after the face, so a number comes last.
    - **The need**: `FIRST_NEED`. Once a version with blocks is published, it is `'logic-element-<kind>'`.
 3. **Work out its `cases` by hand** from the rule, and never copy them from `evaluate`. When `evaluate` and `cpp` have the same mistake, only a case finds it. So write a case for every row of the truth table, with memory **from each state**, the first step, the limits of an integer, infinite values and a NaN, a vector, and each choice of each option.
 4. **Add it to `ELEMENTS` in `elements/index.ts`**, at its place in the palette: one import and one name.
@@ -196,6 +201,9 @@ So it is one new file and one entry in the list, and the page that the script wr
 - **Integers** are computed in an unsigned type of 32 or 64 bits, because a signed overflow is undefined behaviour, and `uint16_t` times `uint16_t` is computed as `int`. The way back to a signed type keeps the low bits: a rule from C++20 on, and before that a promise of GCC, Clang and MSVC.
 - **Floating point** needs strict IEEE 754: no `-ffast-math`, and no joining of a multiplication and an addition into one operation (`-ffp-contract=off`). GCC on arm64 joins them without this flag, over several statements and with `-std=c++17` too: then `a * 0.1 - b > 0` gives true where b is just a × 0.1 and the evaluator gives false. The script looks at one element at a time, so it cannot find this. Rule 29 rounds after each operation, so `FLT_EVAL_METHOD` has to be 0.
 - The sign of a zero can differ between the evaluator and the C++ in min and max. No element can tell 0 from −0.
+- **A whole diagram** is one class. `step` has one variable for each element, named by the element, by the out port that it feeds, or by its kind and number, with a comment that has its ID. Vectors are loops with fixed bounds, also one port of a gate with a vector: the definition says the loop in `cpp.loop`. A new element that gathers and has none gets one expression over all places, which is right for short vectors only. What delayed elements keep is written after all others. The header declares the fields of the memory, and `init` gives each its start.
+- **Each `.cpp` file** refuses `-ffast-math` with `#error`, and switches the joining of operations off by a pragma, which GCC and clang follow. Clang built with `-ffp-contract=fast` ignores it, and no line in a file can find that out. So the build passes `-ffp-contract=off`, as `BUILD.bazel` does.
+- `test/blocks/generate/logic.test.ts` compiles all traces and 500 random diagrams of 200 steps into one program. With `LOGIC_CPP_ALL=1 GXX=g++-16` it does so with both compilers, as C++17 and C++20.
 - The traces in `test/fixtures/blocks/traces/logic/` are there to be run against the C++ as well. `test/blocks/logic/diagrams.ts` has the diagram of each.
 
 ## 11. The elements one by one

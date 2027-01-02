@@ -1,14 +1,10 @@
 import type { BlockPort, DataType, Project, SoftwareBlock } from '../../model/types';
 import { renderTemplate } from '../../jinja';
 import { once } from '../../once';
-import { CHART_WARNINGS, chartFaults } from '../chart/faults';
-import { chartOf } from '../chart/record';
-import { blockFaults } from '../faults';
 import { blockById, blockOfPort, blockPath, childrenOf, portById, portsInOrder } from '../find';
-import { logicOf } from '../logic/record';
-import { logicFaults } from '../logic/rules';
-import { ratioOf, resolvedOrder, stepTimeOf } from '../order';
+import { ratioOf, resolvedOrder } from '../order';
 import { typeOfPort } from '../types';
+import { errorOf } from './errors';
 import { headerOf, headerPorts, type OwnParts } from './header';
 import { GLUE_TEMPLATE } from './templates/glue';
 import { banner, byPlace, cppType, initialOf, programOf, typeReport } from './types';
@@ -89,7 +85,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
   const order = resolvedOrder(p, parent.id).order.map((id) => blockById(p, id)!);
 
   const part = (name: string, type: string) => {
-    if (plan.parts.has(name) || name === 'Parts') throw new Refused(`Two entries of Parts would have the name ${name}. Give a block or a call port another name.`);
+    if (plan.parts.has(name)) throw new Refused(`Two entries of Parts would have the name ${name}. Give a block or a call port another name.`);
     plan.parts.set(name, type);
   };
   if (root) {
@@ -113,8 +109,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
     (b.kind === 'code' && !isObject(b) ? plan.sources : plan.headers).add(header);
   }
 
-  const variable = (into: Map<string, Variable>, what: 'Signals' | 'Last', name: string, v: Variable) => {
-    if (name === what) throw new Refused(`A signal cannot have the name ${name}.`);
+  const variable = (into: Map<string, Variable>, name: string, v: Variable) => {
     const held = into.get(name);
     if (held && held.of !== v.of) throw new Refused(`It would need two variables with the name ${name}, for two values of one signal. Give a block on the way an out port of its own.`);
     into.set(name, v);
@@ -126,7 +121,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
     const type = producer && typeOfPort(p, producer);
     if (!producer || !type) throw new Refused(`Nothing is known about the signal of the port ${port.name}.`);
     const now = `signals_.${producer.name}`;
-    variable(plan.signals, 'Signals', producer.name, { of: valueAt(p, port.id), type, initial: producer.initial, now });
+    variable(plan.signals, producer.name, { of: valueAt(p, port.id), type, initial: producer.initial, now });
     return now;
   };
 
@@ -139,7 +134,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
     if (!producer || !type) throw new Refused(`Nothing is known about the signal of the port ${source.port.name}.`);
     const now = current(source, type);
     if (!count || source.from === 'constant') return now;
-    variable(plan.last, 'Last', producer.name, { of: valueAt(p, source.port.id), type, initial: producer.initial, now });
+    variable(plan.last, producer.name, { of: valueAt(p, source.port.id), type, initial: producer.initial, now });
     return `last_.${producer.name}`;
   };
   const current = (source: Source, type: DataType): string => {
@@ -189,10 +184,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
 
   if (root) {
     for (const x of portsInOrder(parent).filter((x) => x.call && x.direction === 'in' && x.calls !== undefined)) {
-      if (x.name === 'Block' || x.name.endsWith('_') || ['Inputs', 'Outputs', 'Parts', 'Signals', 'Last', 'Counters', 'Children'].includes(x.name)) throw new Refused(`A call from outside cannot have the name ${x.name}.`);
       const parameters = byPlace(x.call!.parameters);
-      // It would hide the member through which the call goes on.
-      if (parameters.some((a) => a.name === 'parts_')) throw new Refused(`A parameter of ${x.name}, a call from outside, cannot have the name parts_.`);
       const target = callee(x);
       plan.functions.push({
         result: x.call!.returns ? cppType(p, x.call!.returns, types) : 'void',
@@ -246,6 +238,16 @@ function planFor(p: Project, blockId: string): Plan | string {
   return done.get(blockId)!;
 }
 
+/**
+ * Why the calling code of a parent cannot be written, though no block has an error: only the generator knows this. Checks
+ * asks it for a parent that is not left out. Nothing when the reason is a block inside, which says it itself.
+ */
+export function glueRefusal(p: Project, parentId: string): string | undefined {
+  const plan = planFor(p, parentId);
+  const inside = childrenOf(p, parentId).some((c) => c.kind === 'parent' && typeof planned(p).done.get(c.id) === 'string');
+  return typeof plan === 'string' && !inside ? plan : undefined;
+}
+
 const struct = (name: string, lines: string[]): string[] => [`  struct ${name} {`, ...lines, '  };'];
 
 /** The lines that the block header of a parent has beside its ports. */
@@ -296,6 +298,8 @@ function codeOf(p: Project, parent: SoftwareBlock, plan: Plan, source: string): 
     else step.push(`  if (counters_.${block.name} == 0) {`, `    ${line}`, `    counters_.${block.name} = ${counter.ratio};`, '  }', `  --counters_.${block.name};`);
   }
   step.push(...plan.outs);
+  // What the next step after the software blocks has to write (#452): the code that joins the bus messages to these structs.
+  if (root && parent.ports.some((x) => x.icd?.length)) step.unshift('  // in and out hold ports of the ICD. The code that fills them from the decoded bus messages is not generated.');
   // After what leaves the parent, so that a delayed value that goes out is still that of the step before.
   step.push(...byName(plan.last).map(([name, v]) => `  last_.${name} = ${v.now};`));
 
@@ -313,18 +317,6 @@ function codeOf(p: Project, parent: SoftwareBlock, plan: Plan, source: string): 
     step: [...unused(step, ['in', 'out']), ...step],
     functions: plan.functions.map((f) => ({ head: `${f.result} Block::${f.name}(${f.parameters})`, body: `  ${f.call}` })),
   });
-}
-
-/**
- * The first error of a block: of the rules for all blocks, and of the chart or the diagram inside it. The second are asked
- * too, as a chart without states is only a warning among the first.
- */
-function errorOf(p: Project, block: SoftwareBlock): string | undefined {
-  const [fault] = blockFaults(p, block.id);
-  if (fault) return fault;
-  if (block.kind === 'chart') return chartFaults(chartOf(p, block.id), stepTimeOf(p, block.id)).find((f) => !CHART_WARNINGS.includes(f.kind))?.text;
-  if (block.kind === 'logic') return logicFaults(logicOf(p, block.id), stepTimeOf(p, block.id))[0]?.text;
-  return undefined;
 }
 
 /** `exec.hpp` and `exec.cpp` of a parent block, and the calls.hpp of a root that calls out of the program. */

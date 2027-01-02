@@ -13,7 +13,7 @@ import { fromFiles, toFiles } from '../present';
 import { withBlocks } from './fixture';
 
 /*
- * Issue #429: random edits of random models, also broken ones as a Git merge can leave them. What must hold after every edit
+ * Issues #429 and #441: random edits of random models, also broken ones as a Git merge can leave them. What must hold after every edit
  * is worked out here by itself, and not by the functions of edit.ts. A failure names the seed. SEEDS=500 runs more of them.
  */
 
@@ -119,10 +119,10 @@ const insideItself = (p: Project, id: string): boolean => {
   return false;
 };
 
-const FORM = /^ICD-(BLK-\d{6}(-P\d{6}(-A\d{6})?)?|BTY-\d{6}(-[MV]\d{6})?)$/;
+const FORM = /^ICD-(BLK-\d{6}(-P\d{6}(-A\d{6})?|-S\d{6}(-A\d{6})?|-[ET]\d{6})?|BTY-\d{6}(-[MV]\d{6})?)$/;
 const news = (after: string[], before: string[]) => { const had = new Set(before); return after.filter((x) => !had.has(x)); };
 
-function check(name: string, p: Project, r: Result, ever: Set<string>): void {
+function check(name: string, p: Project, r: Result, ever: Set<string>, sort = 'whole'): void {
   if ('refused' in r) {
     expect(Object.keys(r)).toEqual(['refused']);
     expect(r.refused).toMatch(/^[^]{8,}\.$/);
@@ -146,8 +146,11 @@ function check(name: string, p: Project, r: Result, ever: Set<string>): void {
   // New IDs.
   for (const id of is.keys()) if (!was.has(id)) { expect(id).toMatch(FORM); expect(ever.has(id), `${id} was given before`).toBe(false); }
   // Nothing new that leads nowhere, no new line without a meaning, and no block that is inside itself now.
-  expect(news(dangling(q), dangling(p)), 'references to what is gone').toEqual([]);
-  expect(news(wrongLines(q), wrongLines(p)).map((id) => `${id} ${wrongLine(q, portById(q, id)!)}`), 'lines without a meaning').toEqual([]);
+  // A copy of what was broken, and a line led through a new block, are broken in the same way at other places.
+  if (sort === 'whole' || (name !== 'pasteBlocks' && name !== 'wrapBlocks')) {
+    expect(news(dangling(q), dangling(p)), 'references to what is gone').toEqual([]);
+    expect(news(wrongLines(q), wrongLines(p)).map((id) => `${id} ${wrongLine(q, portById(q, id)!)}`), 'lines without a meaning').toEqual([]);
+  }
   expect(news(blocksOf(q).filter((b) => insideItself(q, b.id)).map((b) => b.id), blocksOf(p).filter((b) => insideItself(p, b.id)).map((b) => b.id))).toEqual([]);
   // All that went is named, and nothing else.
   const gone = r.gone ?? [];
@@ -158,7 +161,8 @@ function check(name: string, p: Project, r: Result, ever: Set<string>): void {
       const now = is.get(x.id) as BlockPort | undefined;
       if (!now) expect(named('port', x.id), `port ${x.id} in gone`).toBe(true);
       const line = x.from ?? x.calls;
-      if (line !== undefined && (now?.from ?? now?.calls) !== line) expect(named('line', x.id), `line ${x.id} in gone`).toBe(true);
+      // A line that crosses the edge of a new parent stays, through a port of it.
+      if (line !== undefined && (now?.from ?? now?.calls) !== line && !(name === 'wrapBlocks' && (now?.from ?? now?.calls) !== undefined)) expect(named('line', x.id), `line ${x.id} in gone`).toBe(true);
       if (now && x.passesOn !== undefined && now.passesOn === undefined && name !== 'setPort') expect(named('port', x.id), `passes on ${x.id} in gone`).toBe(true);
       if (now && x.icd && !now.icd) expect(named('port', x.id)).toBe(true);
     }
@@ -179,7 +183,7 @@ function check(name: string, p: Project, r: Result, ever: Set<string>): void {
 const NAMES = ['alpha', 'beta', 'gamma', 'Delta', 'alarm', 'mode', 'x1', 'class', 'Mode', 'Standby', 'step', 'a b'];
 const KINDS: BlockKind[] = ['parent', 'parent', 'code', 'chart', 'logic'];
 
-function randomEdit(p: Project, n: Random, from: ReturnType<typeof numbers>): [string, Result] {
+function randomEdit(p: Project, first: Project, n: Random, from: ReturnType<typeof numbers>): [string, Result] {
   const one = <T,>(list: readonly T[]): T => list[n(list.length)];
   const maybe = <T,>(x: T): T | undefined => (n(3) ? x : undefined);
   const block = () => (n(40) && blocksOf(p).length ? one(blocksOf(p)).id : 'ICD-BLK-999999');
@@ -191,7 +195,29 @@ function randomEdit(p: Project, n: Random, from: ReturnType<typeof numbers>): [s
   const known = portsOf(p).flatMap((x) => x.call?.parameters ?? []);
   const call = () => ({ parameters: Array.from({ length: n(3) }, (_, i) => ({ id: n(2) && known.length ? one(known).id : '', name: `p${i}`, place: i + 1, type: type(), direction: one(['in', 'out'] as const) })), returns: maybe(type()) });
   const entry = (i: number) => ({ name: `e${i}`, place: i + 1 });
-  switch (n(22)) {
+  switch (n(26)) {
+    case 22: case 23: {
+      const parents = blocksOf(p).filter((b) => b.kind === 'parent' && blocksOf(p).some((x) => x.parent === b.id));
+      if (!parents.length) return ['none', { project: p }];
+      const outer = one(parents).id;
+      const chosen = blocksOf(p).filter((b) => b.parent === outer && n(2)).map((b) => b.id);
+      return ['wrapBlocks', edit.wrapBlocks(p, chosen, name(), from)];
+    }
+    case 24: case 25: {
+      // Else the model only grows.
+      if (blocksOf(p).length > 30) return ['none', { project: p }];
+      // Now and then from an earlier state, as a person pastes after more edits.
+      const taken = n(4) ? p : first;
+      const ids = [0, 1].slice(n(2)).map(() => (blocksOf(taken).length ? one(blocksOf(taken)).id : 'ICD-BLK-999999'));
+      const r = edit.pasteBlocks(p, { from: taken, ids, parent: maybe(block()) }, from);
+      if ('project' in r) {
+        // No requirement gets a second owner.
+        const owned = (x: Project) => blocksOf(x).flatMap((b) => b.lowLevel?.map((q) => q.id) ?? []).sort();
+        expect(owned(r.project)).toEqual(owned(p));
+        expect(r.project.blocks!.length).toBeGreaterThan(blocksOf(p).length);
+      }
+      return ['pasteBlocks', r];
+    }
     case 0: case 1: return ['addBlock', edit.addBlock(p, { name: name(), kind: one(KINDS), parent: maybe(block()) }, from)];
     case 2: return ['renameBlock', edit.renameBlock(p, block(), name())];
     case 3: return ['setBlockKind', edit.setBlockKind(p, block(), one(KINDS))];
@@ -274,14 +300,15 @@ describe('random edits', () => {
       const n = randomFrom(seed);
       const from = numbers(n);
       let p = frozen(withBlocks(clean));
+      const first = p;
       const ever = new Set(records(p).keys());
       for (let i = 0; i < EDITS; i++) {
         if (sort === 'broken' && i % 20 === 15) p = frozen(broken(p, n));
         let name = '?';
         try {
-          const [made, r] = randomEdit(p, n, from);
+          const [made, r] = randomEdit(p, first, n, from);
           name = made;
-          check(name, p, r, ever);
+          check(name, p, r, ever, sort);
           if ('refused' in r) continue;
           if (r.project !== p) done.set(name, (done.get(name) ?? 0) + 1);
           p = frozen(r.project);
@@ -292,7 +319,7 @@ describe('random edits', () => {
       expect(kept(fromFiles(toFiles(p))), `seed ${seed}`).toEqual(kept(p));
     }
     // Each edit was made, and not only refused.
-    const all = ['addBlock', 'renameBlock', 'setBlockKind', 'moveBlock', 'removeBlock', 'addPort', 'setPort', 'renamePort', 'movePort', 'removePort', 'joinPorts', 'removeLine', 'setRate', 'setOrder', 'addBlockType', 'renameType', 'setBlockType', 'removeBlockType', 'setPlaces'];
+    const all = ['addBlock', 'renameBlock', 'setBlockKind', 'moveBlock', 'removeBlock', 'addPort', 'setPort', 'renamePort', 'movePort', 'removePort', 'joinPorts', 'removeLine', 'setRate', 'setOrder', 'addBlockType', 'renameType', 'setBlockType', 'removeBlockType', 'setPlaces', 'wrapBlocks', 'pasteBlocks'];
     expect(all.filter((name) => !done.get(name))).toEqual([]);
   }, 120_000);
 });

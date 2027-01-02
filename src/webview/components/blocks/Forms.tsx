@@ -1,8 +1,13 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Editing } from '../readOnly/Editing';
+import { useChanged, useUnapplied } from '../Unapplied';
+import { RequirementsLost } from './requirements/RequirementsLost';
 import type { Candidate, Removal } from './editing';
 
 /** The small forms of the edits. Each stands where the person is, and says there why something was refused. */
+
+/** The key of the one form that is open above the views. */
+export const FORM_KEY = 'block-form';
 
 /** Opens with the keyboard in it, closes with Escape, and gives the keyboard back when it was not moved on. */
 function Box({ title, alert, onClose, children }: { title: string; alert?: boolean; onClose: () => void; children: ReactNode }) {
@@ -30,6 +35,7 @@ const Why = ({ why }: { why?: string }) => (why === undefined ? null : <p classN
 /** One value, asked for: a name, a rate or an order. `onDo` answers why it was refused, or nothing when it was done. */
 export function Ask({ title, label, initial, onDo, onClose }: { title: string; label: string; initial: string; onDo: (text: string) => string | undefined; onClose: () => void }) {
   const [text, setText] = useState(initial);
+  useUnapplied(FORM_KEY, title, useChanged(text), onClose);
   const [why, setWhy] = useState<string>();
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -53,6 +59,7 @@ export function Ask({ title, label, initial, onDo, onClose }: { title: string; l
 export function AddBlock({ where, onDo, onClose }: { where: string; onDo: (name: string, kind: 'parent' | 'code' | 'chart' | 'logic') => string | undefined; onClose: () => void }) {
   const [name, setName] = useState('');
   const [kind, setKind] = useState<'parent' | 'code' | 'chart' | 'logic'>('code');
+  useUnapplied('block-form', 'New block', useChanged([name, kind]), onClose);
   const [why, setWhy] = useState<string>();
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -80,8 +87,9 @@ export function ConfirmRemoval({ removal, again, onDo, onClose }: { removal: Rem
   return (
     <Box title={removal.title} alert onClose={onClose}>
       {again && <p className="bk-why" role="alert">The project has changed since this was shown. Look at it again.</p>}
-      <p>This goes with it:</p>
-      <ul>{removal.gone.map((g) => <li key={`${g.what} ${g.id}`}>{g.text}</li>)}</ul>
+      <p>This goes, or changes, with it:</p>
+      <ul>{removal.gone.map((g, i) => <li key={i}>{g.text}</li>)}</ul>
+      {removal.blocks && <RequirementsLost blocks={removal.blocks} />}
       <div className="row">
         <Editing><button type="button" className="btn danger" onClick={onDo}>{removal.button}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Keep it</button>
@@ -137,6 +145,41 @@ export function Join({ starts, from, backwards, targets, onFrom, onDo, onClose }
       )}
       </Editing>
       <Why why={why} />
+      <div className="row"><button type="button" className="btn" onClick={onClose}>Cancel</button></div>
+    </Box>
+  );
+}
+
+/** "Move to": where a block goes, and what it loses on the way. */
+export function MoveTo({ name, places, preview, onDo, onClose }: {
+  name: string;
+  places: { id: string; text: string }[];
+  /** What the move would take away, or why it is refused. */
+  preview: (to: string) => { gone: { id: string; what: string; text: string }[]; why?: string };
+  onDo: (to: string) => string | undefined;
+  onClose: () => void;
+}) {
+  const [to, setTo] = useState(places[0]?.id);
+  useUnapplied(FORM_KEY, `Move block ${name}`, useChanged(to), onClose);
+  const [refused, setRefused] = useState<string>();
+  const now = to === undefined ? undefined : preview(to);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const why = onDo(to!);
+    if (why === undefined) onClose(); else setRefused(why);
+  };
+  return (
+    <Box title={`Move block ${name}`} onClose={onClose}>
+      {to === undefined ? <p>There is no other place for it. Add a parent block first.</p> : (
+        <>
+          <form onSubmit={submit}>
+            <Editing><label>To <select name="first" value={to} onChange={(e) => { setTo(e.target.value); setRefused(undefined); }}>{places.map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}</select></label></Editing>
+            {!!now?.gone.length && <><p>This goes, or changes, with the move:</p><ul>{now.gone.map((g, i) => <li key={i}>{g.text}</li>)}</ul></>}
+            <div className="row"><Editing><button type="submit" className="btn primary">Move</button></Editing></div>
+          </form>
+        </>
+      )}
+      <Why why={refused ?? now?.why} />
       <div className="row"><button type="button" className="btn" onClick={onClose}>Cancel</button></div>
     </Box>
   );

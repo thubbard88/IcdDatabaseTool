@@ -51,6 +51,11 @@ export interface CppExpression<O> {
    * name as `own`. Written in place, GCC warns of some, such as an unsigned value >= 0U.
    */
   own?(at: At<O>): string | undefined;
+  /**
+   * For an element that gathers: the same for a vector as a loop over its places, so that a long vector is no long line,
+   * which clang cannot compile. `next` takes the value so far and one place. `end` gives the result from the last value.
+   */
+  loop?: { start: string; next(so: string, value: string): string; end?(so: string): string };
   expression(v: readonly string[], at: At<O>, own: string): string;
 }
 
@@ -115,6 +120,8 @@ export interface Definition<O extends { kind: string }> {
   /** The need name of the storage format. It is text, because the core does not know the storage. */
   need: string;
   controls: { readonly [K in Exclude<keyof O, 'kind'>]-?: Control };
+  /** The options with which a newly placed element begins (#450). No check may find anything wrong with them. */
+  begins: Readonly<Omit<O, 'kind'>>;
   help: Help;
   /**
    * Worked out by hand from the rule, never copied from `evaluate`: every row of the truth table, the first step, the limits,
