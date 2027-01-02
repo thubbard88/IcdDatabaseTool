@@ -1,13 +1,20 @@
 #include "altitude_select.hpp"
 
+#include <algorithm>
+
 namespace puffin {
 
-void AltitudeSelect::init() { held_ = 0.0F; }
+void AltitudeSelect::init() { altitude_ = 0.0F; }
 
 void AltitudeSelect::step(const In& in, const Out& out, Ports_e1c05640) {
-  // `differs` is true at once, so a bad value does not move the mean during the 2 s before `disagree`.
-  if (!in.differs && !in.disagree) held_ = 0.5F * (in.alt_left + in.alt_right);
-  out.altitude = held_;
+  if (in.disagree) {
+    // Nobody knows which unit is wrong. The higher altitude gives the lower torque limit.
+    altitude_ = std::max(in.alt_left, in.alt_right);
+  } else if (!in.differs) {
+    altitude_ = 0.5F * (in.alt_left + in.alt_right);
+  }
+  // Otherwise they differ for less than 2 s, and the last altitude stays.
+  out.altitude = altitude_;
 }
 
 }  // namespace puffin

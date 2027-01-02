@@ -12,7 +12,7 @@ namespace icd_blocks::fcc {
 // The software of one flight control computer. Both channels, FCC-A and FCC-B, run it. Only a part of the computer is drawn: air data, autofeather, pitch trim and torque limit.
 // High-level requirement FCC-HLR-01: Give one altitude from two air data units
 // High-level requirement FCC-HLR-02: Find a disagreement of the air data
-// High-level requirement FCC-HLR-03: Feather the propeller of a failed engine at takeoff
+// High-level requirement FCC-HLR-03: Arm the autofeather for takeoff
 // High-level requirement FCC-HLR-04: Trim the aircraft in pitch
 // High-level requirement FCC-HLR-05: Keep the engines inside their torque limit
 class Block final {

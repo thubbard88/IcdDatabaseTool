@@ -19,7 +19,7 @@
         "name": "on_ground", "place": 3, "direction": "in", "type": { "base": "bool" }, "from": "ICD-BLK-100001-P100002"
       },
       {
-        "id": "ICD-BLK-100002-P100003", "description": "True at once when the two are too far apart. The altitude is held then.",
+        "id": "ICD-BLK-100002-P100003", "description": "True at once when the two are more than 200 ft apart. The altitude is held then.",
         "name": "differs", "place": 4, "direction": "out", "type": { "base": "bool" }, "from": "ICD-BLK-100002-E100002"
       },
       {
@@ -50,7 +50,7 @@
           "name": "landed", "kind": "edge", "edge": "rising", "from": { "1": "ICD-BLK-100002-P100002" }
         },
         {
-          "id": "ICD-BLK-100002-E100005", "description": "The crew must know of the fault also when the two agree again.",
+          "id": "ICD-BLK-100002-E100005", "description": "The fault stays when the two agree again: one unit was wrong, and nobody knows which.",
           "name": "fault", "kind": "latch", "from": { "1": "ICD-BLK-100002-E100003", "2": "ICD-BLK-100002-E100004" }
         }
       ]
@@ -58,11 +58,11 @@
     "lowLevel": [
       {
         "id": "FCC-LLR-011",
-        "title": "The altitudes disagree when they differ by more than 200 ft"
+        "title": "The altitudes differ when they are more than 200 ft apart"
       },
       {
         "id": "FCC-LLR-012",
-        "title": "A disagreement of 2 s latches until the next landing"
+        "title": "A difference of 2 s is a disagreement until the next landing"
       }
     ],
     "highLevel": [

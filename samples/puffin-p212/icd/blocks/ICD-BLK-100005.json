@@ -5,6 +5,7 @@
     "kind": "code",
     "description": "Moves the pitch trim against the pitch rate. Slower at high speed, where the same trim does more.",
     "parent": "ICD-BLK-100000",
+    "rateHz": 50,
     "source": {
       "form": "class",
       "path": "trim_law.cpp",

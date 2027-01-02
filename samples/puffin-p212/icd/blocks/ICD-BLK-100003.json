@@ -3,7 +3,7 @@
     "id": "ICD-BLK-100003",
     "name": "altitude_select",
     "kind": "code",
-    "description": "The mean of the two altitudes while they agree. Otherwise the last altitude that was good.",
+    "description": "The mean of the two altitudes while they agree. While they differ, the last one that was good. After a disagreement, the higher one.",
     "parent": "ICD-BLK-100001",
     "source": {
       "form": "class",
@@ -39,7 +39,11 @@
       },
       {
         "id": "FCC-LLR-014",
-        "title": "Otherwise the altitude is held"
+        "title": "While they differ, the altitude is held"
+      },
+      {
+        "id": "FCC-LLR-015",
+        "title": "After a disagreement, the altitude is the higher one"
       }
     ],
     "highLevel": [

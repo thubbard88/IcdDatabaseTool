@@ -85,8 +85,8 @@ void Block::enter_Ground(const In&) {
 // The transitions that leave "Ground" (ICD-BLK-100004-S100000), by their order. True when one is taken.
 bool Block::leave_Ground(const In& in) {
   // Transition ICD-BLK-100004-T100000, order 1, from "Ground" to "Takeoff":
-  //   on_ground && torque_left > 60 && torque_right > 60
-  if (in.on_ground && (in.torque_left > 60.0F) && (in.torque_right > 60.0F)) {
+  //   on_ground && torque_left > 80 && torque_right > 80
+  if (in.on_ground && (in.torque_left > 80.0F) && (in.torque_right > 80.0F)) {
     // enters "Takeoff" (ICD-BLK-100004-S100001), then "Confirming" in "Takeoff" (ICD-BLK-100004-S100003)
     enter_Takeoff_Confirming(in);
     state_ = State::Takeoff_Confirming;
@@ -98,16 +98,16 @@ bool Block::leave_Ground(const In& in) {
 // The transitions that leave "Takeoff" (ICD-BLK-100004-S100001), by their order. True when one is taken.
 bool Block::leave_Takeoff(const In& in) {
   // Transition ICD-BLK-100004-T100002, order 1, from "Takeoff" to "Ground":
-  //   on_ground && torque_left < 40 && torque_right < 40
-  if (in.on_ground && (in.torque_left < 40.0F) && (in.torque_right < 40.0F)) {
+  //   on_ground && torque_left < 70 && torque_right < 70
+  if (in.on_ground && (in.torque_left < 70.0F) && (in.torque_right < 70.0F)) {
     // enters "Ground" (ICD-BLK-100004-S100000)
     enter_Ground(in);
     state_ = State::Ground;
     return true;
   }
   // Transition ICD-BLK-100004-T100003, order 2, from "Takeoff" to "Airborne":
-  //   !on_ground && torque_left < 40 && torque_right < 40
-  if (!in.on_ground && (in.torque_left < 40.0F) && (in.torque_right < 40.0F)) {
+  //   !on_ground && torque_left < 70 && torque_right < 70
+  if (!in.on_ground && (in.torque_left < 70.0F) && (in.torque_right < 70.0F)) {
     // enters "Airborne" (ICD-BLK-100004-S100002)
     enter_Airborne(in);
     state_ = State::Airborne;
@@ -118,8 +118,8 @@ bool Block::leave_Takeoff(const In& in) {
 
 // The times of "Confirming" in "Takeoff" (ICD-BLK-100004-S100003), before any transition is looked at (R19).
 void Block::count_Takeoff_Confirming(const In& in) {
-  // transition ICD-BLK-100004-T100001: duration(torque_left > 60 && torque_right > 60, sec) > 1
-  if ((in.torque_left > 60.0F) && (in.torque_right > 60.0F)) {
+  // transition ICD-BLK-100004-T100001: duration(torque_left > 80 && torque_right > 80, sec) > 1
+  if ((in.torque_left > 80.0F) && (in.torque_right > 80.0F)) {
     if (held_ICD_BLK_100004_T100001_1 < 52U) ++held_ICD_BLK_100004_T100001_1;
   } else {
     held_ICD_BLK_100004_T100001_1 = 0U;
@@ -128,16 +128,16 @@ void Block::count_Takeoff_Confirming(const In& in) {
 
 // Entering "Confirming" in "Takeoff" (ICD-BLK-100004-S100003): its times start, then its entry actions.
 void Block::enter_Takeoff_Confirming(const In& in) {
-  // transition ICD-BLK-100004-T100001: duration(torque_left > 60 && torque_right > 60, sec) > 1
+  // transition ICD-BLK-100004-T100001: duration(torque_left > 80 && torque_right > 80, sec) > 1
   held_ICD_BLK_100004_T100001_1 = 0U;
-  if ((in.torque_left > 60.0F) && (in.torque_right > 60.0F)) held_ICD_BLK_100004_T100001_1 = 1U;
+  if ((in.torque_left > 80.0F) && (in.torque_right > 80.0F)) held_ICD_BLK_100004_T100001_1 = 1U;
   out_feather_arm = false;
 }
 
 // The transitions that leave "Confirming" in "Takeoff" (ICD-BLK-100004-S100003), by their order. True when one is taken.
 bool Block::leave_Takeoff_Confirming(const In& in) {
   // Transition ICD-BLK-100004-T100001, order 1, from "Confirming" to "Armed":
-  //   duration(torque_left > 60 && torque_right > 60, sec) > 1
+  //   duration(torque_left > 80 && torque_right > 80, sec) > 1
   if (held_ICD_BLK_100004_T100001_1 >= 52U) {
     // enters "Armed" in "Takeoff" (ICD-BLK-100004-S100004)
     enter_Takeoff_Armed(in);

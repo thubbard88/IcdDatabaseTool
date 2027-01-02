@@ -3,9 +3,10 @@ takeoff power for 1 s                        arm=0 trim=  0.00 deg limit=100.00 
 takeoff power for a little more than 1 s     arm=1 trim=  0.00 deg limit=100.00 %
 one engine fails after liftoff               arm=1 trim=  0.00 deg limit= 96.00 %
 pitch rate 2 deg/s for 0.5 s more            arm=1 trim= -0.37 deg limit= 96.00 %
-both engines below 40 %                      arm=0 trim= -0.37 deg limit= 96.00 %
-right altitude 500 ft high for 3 s           arm=0 trim= -0.37 deg limit= 96.00 %
-both agree again at 20 000 ft                arm=0 trim= -0.37 deg limit= 96.00 %
+both engines at climb power, 65 %            arm=0 trim= -0.37 deg limit= 96.00 %
+right altitude 500 ft high for 1 s           arm=0 trim= -0.37 deg limit= 96.00 %
+right altitude 500 ft high for 3 s           arm=0 trim= -0.37 deg limit= 95.00 %
+both agree again at 20 000 ft                arm=0 trim= -0.37 deg limit= 79.69 %
 landed                                       arm=0 trim=  0.00 deg limit=100.00 %
 in flight again at 20 000 ft                 arm=0 trim=  0.00 deg limit= 80.00 %
 after init(), the start again                arm=0 trim=  0.00 deg limit= 80.00 %

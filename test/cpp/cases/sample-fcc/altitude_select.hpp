@@ -11,7 +11,7 @@ class AltitudeSelect final : public icd_blocks::fcc::air_data::altitude_select::
   void step(const In& in, const Out& out, Ports_e1c05640) override;
 
  private:
-  float held_ = 0.0F;  // ft. The last altitude on which both units agreed; 0 until there was one.
+  float altitude_ = 0.0F;  // ft. What was given last; 0 until both units agreed once.
 };
 
 }  // namespace puffin

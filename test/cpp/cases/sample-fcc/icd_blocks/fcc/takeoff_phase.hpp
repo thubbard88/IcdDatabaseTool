@@ -9,7 +9,7 @@ namespace icd_blocks::fcc::takeoff_phase {
 // Arms the autofeather for takeoff. It stays armed when one engine loses power, as that is when it must act.
 // Low-level requirement FCC-LLR-021: Arm after 1 s of takeoff power on both engines
 // Low-level requirement FCC-LLR-022: Stay armed when one engine alone loses power
-// High-level requirement FCC-HLR-03: Feather the propeller of a failed engine at takeoff
+// High-level requirement FCC-HLR-03: Arm the autofeather for takeoff
 class Block final {
   struct In {
     const float& torque_left;  // %

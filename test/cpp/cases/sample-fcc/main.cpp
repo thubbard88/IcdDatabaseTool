@@ -47,14 +47,15 @@ int main() {
   run(fcc, in, out, 25, "pitch rate 2 deg/s for 0.5 s more");
   in.pitch_rate = 0.0F;
 
-  // Both levers back: climb power.
-  in.torque_left = 35.0F;
-  in.torque_right = 35.0F;
-  run(fcc, in, out, 5, "both engines below 40 %");
+  // The left engine runs again, and both levers are back: climb power.
+  in.torque_left = 65.0F;
+  in.torque_right = 65.0F;
+  run(fcc, in, out, 5, "both engines at climb power, 65 %");
 
-  // The right unit is wrong for 3 s, then both agree at 20 000 ft. The fault stays, so the altitude is held.
+  // The right unit is wrong. For 2 s the altitude is held, then the higher one is taken, as the fault stays.
   in.alt_right = 12500.0F;
-  run(fcc, in, out, 150, "right altitude 500 ft high for 3 s");
+  run(fcc, in, out, 50, "right altitude 500 ft high for 1 s");
+  run(fcc, in, out, 100, "right altitude 500 ft high for 3 s");
   in.alt_left = 20000.0F;
   in.alt_right = 20000.0F;
   run(fcc, in, out, 50, "both agree again at 20 000 ft");

@@ -5,9 +5,10 @@
 
 namespace icd_blocks::fcc::air_data::altitude_select {
 
-// The mean of the two altitudes while they agree. Otherwise the last altitude that was good.
+// The mean of the two altitudes while they agree. While they differ, the last one that was good. After a disagreement, the higher one.
 // Low-level requirement FCC-LLR-013: While they agree, the altitude is the mean of the two
-// Low-level requirement FCC-LLR-014: Otherwise the altitude is held
+// Low-level requirement FCC-LLR-014: While they differ, the altitude is held
+// Low-level requirement FCC-LLR-015: After a disagreement, the altitude is the higher one
 // High-level requirement FCC-HLR-01: Give one altitude from two air data units
 class Block {
  protected:

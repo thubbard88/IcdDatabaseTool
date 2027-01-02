@@ -13,8 +13,8 @@ STATEMENT: The software shall find when the two altitudes do not agree, and shal
 
 [REQUIREMENT]
 UID: FCC-HLR-03
-TITLE: Feather the propeller of a failed engine at takeoff
-STATEMENT: The software shall arm the autofeather while the engines give takeoff power.
+TITLE: Arm the autofeather for takeoff
+STATEMENT: The software shall arm the autofeather when both engines give takeoff power on the ground, and shall keep it armed until both are back from takeoff power.
 
 [REQUIREMENT]
 UID: FCC-HLR-04
@@ -28,16 +28,16 @@ STATEMENT: The software shall give the highest torque for the altitude and the a
 
 [REQUIREMENT]
 UID: FCC-LLR-011
-TITLE: The altitudes disagree when they differ by more than 200 ft
-STATEMENT: The two altitudes disagree when their difference is more than 200 ft.
+TITLE: The altitudes differ when they are more than 200 ft apart
+STATEMENT: The monitor shall report that the altitudes differ while they are more than 200 ft apart.
 RELATIONS:
 - TYPE: Parent
   VALUE: FCC-HLR-02
 
 [REQUIREMENT]
 UID: FCC-LLR-012
-TITLE: A disagreement of 2 s latches until the next landing
-STATEMENT: A disagreement that lasts 2 s shall stay reported until the next landing.
+TITLE: A difference of 2 s is a disagreement until the next landing
+STATEMENT: When the altitudes differ for 2 s, the monitor shall report a disagreement, and shall keep it until the next landing.
 RELATIONS:
 - TYPE: Parent
   VALUE: FCC-HLR-02
@@ -52,8 +52,16 @@ RELATIONS:
 
 [REQUIREMENT]
 UID: FCC-LLR-014
-TITLE: Otherwise the altitude is held
-STATEMENT: While the altitudes differ, or a disagreement is latched, the altitude shall keep its last value.
+TITLE: While they differ, the altitude is held
+STATEMENT: While the altitudes differ and no disagreement is latched, the altitude shall keep its last value.
+RELATIONS:
+- TYPE: Parent
+  VALUE: FCC-HLR-01
+
+[REQUIREMENT]
+UID: FCC-LLR-015
+TITLE: After a disagreement, the altitude is the higher one
+STATEMENT: While a disagreement is latched, the altitude shall be the higher of the two, as it gives the lower torque limit.
 RELATIONS:
 - TYPE: Parent
   VALUE: FCC-HLR-01
@@ -61,7 +69,7 @@ RELATIONS:
 [REQUIREMENT]
 UID: FCC-LLR-021
 TITLE: Arm after 1 s of takeoff power on both engines
-STATEMENT: On the ground, the autofeather shall arm when both torques are above 60 percent for more than 1 s.
+STATEMENT: On the ground, the autofeather shall arm when both torques are above 80 percent for more than 1 s.
 RELATIONS:
 - TYPE: Parent
   VALUE: FCC-HLR-03
@@ -69,7 +77,7 @@ RELATIONS:
 [REQUIREMENT]
 UID: FCC-LLR-022
 TITLE: Stay armed when one engine alone loses power
-STATEMENT: The autofeather shall stay armed until both torques are below 40 percent.
+STATEMENT: The autofeather shall stay armed until both torques are below 70 percent.
 RELATIONS:
 - TYPE: Parent
   VALUE: FCC-HLR-03
@@ -85,7 +93,7 @@ RELATIONS:
 [REQUIREMENT]
 UID: FCC-LLR-032
 TITLE: In flight the trim moves against the pitch rate, inside 15 deg
-STATEMENT: In flight the trim command shall move against the pitch rate, and shall stay between -15 deg and 15 deg.
+STATEMENT: In flight the trim command shall move by 0.5 deg against each degree of pitch change, above 150 kt less by 150 kt divided by the airspeed, and shall stay between -15 deg and 15 deg.
 RELATIONS:
 - TYPE: Parent
   VALUE: FCC-HLR-04
@@ -93,7 +101,7 @@ RELATIONS:
 [REQUIREMENT]
 UID: FCC-LLR-041
 TITLE: The torque limit falls with altitude and hot air
-STATEMENT: The torque limit shall be 100 percent up to 10000 ft, less 2 percent for each 1000 ft above, and less 0.5 percent for each degree that the air is more than 15 degC above the standard temperature.
+STATEMENT: The torque limit shall be 100 percent up to 10000 ft, less 2 percent for each 1000 ft above, and less 0.5 percent for each degree that the air is more than 15 degC above the standard temperature. The standard temperature is 15 degC at 0 ft, less 1.9812 degC for each 1000 ft. The limit shall not be below 0 percent.
 RELATIONS:
 - TYPE: Parent
   VALUE: FCC-HLR-05
