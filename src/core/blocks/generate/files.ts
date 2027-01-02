@@ -92,7 +92,7 @@ export function blockFiles(p: Project, { source, bazel }: FileOptions): BlockFil
   out.leftOut.sort((a, b) => (a.block < b.block ? -1 : 1));
   if (out.files.length) {
     out.files.push({ path: 'icd_blocks/types.hpp', text: typesHeader(p, [...roots].sort(), source).text });
-    if (bazel !== false && p.blockSettings?.bazel !== false) out.files.push({ path: 'BUILD.bazel', text: buildFile(p, out.files, source) });
+    if (bazel !== false && p.blockSettings?.bazel !== false) out.files.push({ path: 'BUILD.bazel', text: buildFile(p, out.files, source, out.leftOut.map((x) => x.reason)) });
   }
   out.files.sort(byPath);
   out.once.sort(byPath);
@@ -128,21 +128,23 @@ const isMade = (path: unknown): boolean => isBelow(path) && /^(BUILD\.bazel|icd_
 /** What generated.json holds, or why it cannot be used. A path that is none of ours makes all of it unusable. */
 export function readManifest(text: string): Manifest | { why: string } {
   let read: unknown;
-  try { read = JSON.parse(text); } catch { return { why: 'It is no JSON.' }; }
+  try { read = JSON.parse(text); } catch { return { why: /^<<<<<<< /m.test(text) ? 'It holds both sides of a Git merge. Take the file of one side, and run the command again.' : 'It is no JSON.' }; }
   const m = read as Partial<Manifest> | null;
   if (!m || typeof m !== 'object' || typeof m.formatVersion !== 'number') return { why: 'It is not a list of generated files.' };
   if (m.formatVersion > MANIFEST_VERSION) return { why: 'A newer version of ICD Workbench wrote it. Use that version.' };
   if (!Array.isArray(m.files) || !m.files.every((f) => f && isMade(f.path) && typeof f.sha256 === 'string')) return { why: 'Its list of files is damaged.' };
-  return { ...m, roots: Array.isArray(m.roots) ? m.roots : [], once: Array.isArray(m.once) ? m.once.filter(isBelow) : [], leftOut: Array.isArray(m.leftOut) ? m.leftOut : [] } as Manifest;
+  // By them a run knows that the files are those of this project. Without them it would take away those of another.
+  if (!Array.isArray(m.roots) || !m.roots.length || !m.roots.every((id) => typeof id === 'string')) return { why: 'Its list of root blocks is damaged.' };
+  return { ...m, once: Array.isArray(m.once) ? m.once.filter(isBelow) : [], leftOut: Array.isArray(m.leftOut) ? m.leftOut : [] } as Manifest;
 }
 
 const manifestText = (m: Manifest): string => `${JSON.stringify(m, null, 2)}\n`;
 
 export interface About { workbench: string; source: string }
 
-/** Whether the files in the folder are those of another project: it has root blocks, and none of them is here. */
+/** Whether the files in the folder are those of another project: none of its root blocks is here. Also for a project without blocks. */
 export const isOfAnother = (made: BlockFiles, last: Manifest | undefined): boolean =>
-  !!last?.roots?.length && made.roots.length > 0 && !last.roots.some((id) => made.roots.includes(id));
+  !!last && !last.roots.some((id) => made.roots.includes(id));
 
 /** The paths of which compareFiles has to know what is on the disk. */
 export const pathsOf = (made: BlockFiles, last: Manifest | undefined): string[] =>
@@ -169,24 +171,30 @@ const plain = (text: string): string => text.replaceAll('\r\n', '\n');
 
 /**
  * How the generated files stand against the folder. `disk` has the text of each file of pathsOf that is there. `last` is
- * what generated.json of the last run says: only what it lists is the workbench's to change or to take away.
+ * what generated.json of the last run says: only what it lists is the workbench's to change or to take away. `spelled` has
+ * the name on the disk of each file that is there in other case: on macOS and Windows that is the same file.
  */
-export function compareFiles(made: BlockFiles, disk: ReadonlyMap<string, string>, last: Manifest | undefined, about: About): Comparison {
+export function compareFiles(made: BlockFiles, disk: ReadonlyMap<string, string>, last: Manifest | undefined, about: About, spelled: ReadonlyMap<string, string> = new Map()): Comparison {
   const listed = new Map(last?.files.map((f) => [f.path, f.sha256]));
-  // On macOS and Windows a path that differs only in case is the same file.
-  const known = new Set(last?.files.map((f) => f.path.toLowerCase()));
+  const onDisk = (path: string) => spelled.get(path) ?? path;
+  /** By the name on the disk: the checksum of each file that is ours. */
+  const ours = new Map(last?.files.map((f) => [onDisk(f.path), f.sha256]));
   const wanted = new Set(made.files.map((f) => f.path));
   const differences: Difference[] = [];
   const write: GeneratedFile[] = [];
   const remove: string[] = [];
   const foreign: string[] = [];
   const kept: { path: string; sha256: string }[] = [];
-  const changed = (path: string, text: string) => listed.has(path) && sha256(plain(text)) !== listed.get(path);
+  const changed = (path: string, text: string) => ours.has(onDisk(path)) && sha256(plain(text)) !== ours.get(onDisk(path));
+  /** By the name on the disk: whether a file that is wanted there is written again. */
+  const again = new Map<string, boolean>();
 
   for (const file of made.files) {
     const held = disk.get(file.path);
-    if (held !== undefined && plain(held) === file.text) continue;
-    if (held !== undefined && !known.has(file.path.toLowerCase())) foreign.push(file.path);
+    const same = held !== undefined && plain(held) === file.text;
+    if (held !== undefined) again.set(onDisk(file.path), !same);
+    if (same) continue;
+    if (held !== undefined && !ours.has(onDisk(file.path))) foreign.push(file.path);
     differences.push({ path: file.path, state: held === undefined ? 'missing' : 'different', byHand: held !== undefined && changed(file.path, held) });
     write.push(file);
   }
@@ -197,11 +205,13 @@ export function compareFiles(made: BlockFiles, disk: ReadonlyMap<string, string>
   }
   for (const [path, sum] of listed) {
     const held = disk.get(path);
-    if (wanted.has(path) || held === undefined) continue;
+    // Under its old name it is the file of a block that was renamed only in case, and that is as it has to be.
+    if (wanted.has(path) || held === undefined || again.get(onDisk(path)) === false) continue;
     const byHand = changed(path, held);
     differences.push({ path, state: 'no longer generated', byHand });
     // One that was changed by hand stays, and stays in the list, so that it is named until somebody takes it away.
-    if (byHand) kept.push({ path, sha256: sum });
+    // Where a wanted file takes its place, it goes, so that the new one gets its own case.
+    if (byHand && !again.has(onDisk(path))) kept.push({ path, sha256: sum });
     else remove.push(path);
   }
 

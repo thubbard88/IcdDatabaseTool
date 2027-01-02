@@ -754,7 +754,7 @@ The **root** block has structs with values and names, which hand code fills: `st
 
 No `new`, `malloc`, `throw`, `std::function`, recursion or global variables.
 
-A block with an error is not generated. Nor is a parent of it. In the text shown, and in `generated.json`, stands each such block with its reason.
+A block with an error is not generated. Nor is a parent of it. In the text shown, in `generated.json` and at the top of `BUILD.bazel` stands each such block with its reason. Its files from an earlier run are removed.
 
 ### Call ports
 
@@ -793,8 +793,8 @@ Not `generate blocks`: `generate <folder>` exists, and would read `blocks` as a 
 - `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing`. Exit codes as in `docs/cli.md`, with 22 for "not the same". A file with two characters at the end of each line, as a checkout on Windows can give it, is the same.
 - A run writes all its changes or none. It changes no file that is as it would be written, not even its time. A file that may not be written stops the run.
 - A file that is no longer generated is removed only when it is as it was written. One that was changed by hand stays, stays in `generated.json`, and is named each time.
-- `generated.json` holds the IDs of the root blocks. A folder whose root blocks are all unknown to the project is refused: it is that of another project.
-- Nothing is written outside `--out`. Only files that the last `generated.json` lists under `files` are deleted. Files under `once` are never written again and never deleted.
+- `generated.json` holds the IDs of the root blocks. A folder whose root blocks are all unknown to the project is refused: it is that of another project. So is any such folder for a project without blocks.
+- Nothing is written outside `--out`. Only files that the last `generated.json` lists under `files` are deleted. A list that names a file which the workbench does not make is refused. Files under `once` are never written again and never deleted.
 - A folder with other files and no `generated.json` is refused without `--into-existing`. With it, a file that is there and would be written is still refused, and named.
 - A link inside `--out` that leads out of it is not followed.
 
