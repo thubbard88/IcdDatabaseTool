@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **`blocks generate` also writes a test program for each block,** with a file of cases for each low-level requirement that is yours to fill and is never written over. Its JUnit report names the requirement of each case, and a case without values is reported as skipped, not passed A file of cases that no test uses any more, as after a block was renamed, is named with the place where its cases belong, and `--check` fails for it. `--all-tested` counts what was not run as failed (#437).
 - **A port of a software block can be a signal of the ICD.** Checks holds its unit, type, range and rate against the signal, and nothing is converted. The binding is chosen in the values of the port, and the diagram of the root block names the signal at its edge. Where an LRU receives the signal from several LRUs, Checks asks which one the port reads. **End to end** names the block that makes a value and the blocks that read it, and says beside the total that the time inside the software is not in it (#452).
 - **Two people can change one software model.** A save asks when the two do not fit together: a circle of blocks, one name for two signals, a number in the old unit, two equal orders, or two blocks that run in an order that neither person had. It says what each of the two did (#462).
 - **Changes has a part "How the program runs"** for the software blocks: order, rates, delays and first values. `release check` and the step with the assessment before a release say the same, compared with the last baseline (#462).

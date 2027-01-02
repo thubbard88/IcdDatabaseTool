@@ -160,6 +160,23 @@ icd-workbench blocks generate <folder> --out <folder> [--baseline <label>] [--ch
 
 It writes the C++ of the software blocks of a project: the types, a header for each block, the calling code of parent blocks, and the code of chart and logic blocks. [The design](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/software-blocks.md) says which files there are, and what hand code has to define. With them go `generated.json`, the list of the files with their checksums, and `BUILD.bazel`, unless `--no-bazel` is given or the project turns it off.
 
+**Tests.** Each block also gets a test program, `icd_blocks_test/<block>_test.cpp`: plain C++ with `main`, and in `BUILD.bazel` a `cc_test`. Beside it are the files that are yours, below `icd_blocks_cases/<block>/`:
+
+- `<requirement>.hpp`, one for each low-level requirement that the block owns: its cases. Each step of a case is one call of the block, with a value for every in port and what is expected of every out port. A new port makes the file stop compiling until you have written it in.
+- `make.hpp`, where the test needs objects that only your code can make: the object of a class block, and stand-ins for calls. The test does not compile until you have written it.
+
+A run writes these files when they are not there, and never again. A requirement that is added later gets a new file. When a block is renamed or moved, or a requirement goes to another block, there are new and empty files at the new place. **The old files stay as they are and are not run any more.** A run names each of them as `no longer used`, with the block it was for and where its cases belong, and `--check` fails until they are gone. Move your cases over by hand, and remove the old file. The tool never moves, changes or removes a file of yours. It knows the block by the line `// For block …` in the file, so leave that line in. Helper files of your own without this line are never named.
+
+Run a test with `bazel test`, or compile it with the generated files and your code. `--junit <file>` writes a JUnit XML report with the requirement ID of each case; Bazel gets the report without it. The exit code is 1 when a case failed, and 2 when the report cannot be written. **A case without a step, or with no value that is looked at, is `NOT RUN`, and `skipped` in the report. It does not change the exit code, so a run that passes can have tested nothing, and Bazel shows `PASSED`.** The last lines say how many requirements have no result, and which. To count such a case as failed, give `--all-tested`, or for all tests of a Bazel workspace this line in `.bazelrc`:
+
+```
+test --test_env=ICD_BLOCKS_ALL_TESTED=1
+```
+
+A block that owns no low-level requirement does not fail by it. When the program is ended in the middle or does not return, the report has one `error` that names the case. Bazel shows `FAILED` or `TIMEOUT`. Members of an existing struct that its record leaves out, and opaque values, are not compared, and the run says so. In a case a struct is written with all its recorded members, or it does not compile.
+
+What a passed case does not show: -0 is the same as 0. An out port that the block never writes keeps its first value, as in the program, so a case that expects that value passes. A function block that keeps something in a `static` can pass. A write outside the memory of the block is found only when it changes something that is compared: run the tests also with `--copt=-fsanitize=address --linkopt=-fsanitize=address`.
+
 Write the files, and check them in with your code:
 
 ```sh
@@ -174,12 +191,13 @@ A run changes only the files that differ, so a build does not start again withou
 | The files of another project, so none of its root blocks is in this one | Refuses. Each project has a folder of its own. A project that has no blocks any more is refused too: remove its old files yourself |
 | A file that is not in `generated.json`, where one is to be written | Refuses, and names it |
 | A file that is no longer generated | Removes it. One that was changed by hand stays, and is named |
+| A file of cases, or a `make.hpp`, that no test uses any more | Leaves it, and names it each time |
 | A file that may not be written, or a link that leads out of the folder | Refuses. Nothing is changed |
 | No room for all files | Stops. Nothing is changed |
 
 A block with an error is left out, and so are the blocks that hold it or call it. Each is listed with its reason, and the exit code is 20. The files of the other blocks are written. Those that a left-out block had from an earlier run are removed, so a build that needs them fails, and no old code is taken for new. The reason is in `generated.json` and at the top of `BUILD.bazel`, which Bazel names when a library is missing.
 
-`--check` writes nothing. It names each file that is `different`, `missing` or `no longer generated`, and ends with exit code 22 when there is one. With `--baseline` the files say which release they are from, and are the same bytes on every system.
+`--check` writes nothing. It names each file that is `different`, `missing`, `no longer generated` or `no longer used`, and ends with exit code 22 when there is one. With `--baseline` the files say which release they are from, and are the same bytes on every system.
 
 In a CI job, fail when somebody changed the design and did not generate the code again:
 
@@ -188,7 +206,7 @@ In a CI job, fail when somebody changed the design and did not generate the code
 - run: bazel test //...
 ```
 
-With `--json`: `check`, `out`, `differences` (each with `path`, `state` and `byHand`), `leftOut` (each with `block`, `name` and `reason`), and without `--check` also `written`, `removed` and `kept`, which are paths below `--out`. With `--fail-on`: `left-out`, which is the default.
+With `--json`: `check`, `out`, `differences` (each with `path`, `state` and `byHand`, and with `no longer used` also `why`), `leftOut` (each with `block`, `name` and `reason`), and without `--check` also `written`, `removed` and `kept`, which are paths below `--out`. With `--fail-on`: `left-out`, which is the default.
 
 ### Write files
 

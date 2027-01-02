@@ -67,6 +67,7 @@ const SCREEN = 'The name of the screen Analysis › End to end (issue 307), whic
 const KEPT: [word: string, file: string, part: string | RegExp, why: string][] = [
   ['input', 'src/core/blocks/generatedNames.ts', 'Inputs', CODE],
   ['input', 'src/core/blocks/generate/glue.ts', 'Inputs', CODE],
+  ['input', 'src/core/blocks/generate/harness.ts', 'Inputs', CODE],
   ['publisher', 'src/core/impact.ts', 'Publisher', ROLE],
   ['output of an LRU', 'src/core/analogCode.ts', 'The output is held', ELECTRIC],
   ['output of an LRU', 'src/core/analogEdit.ts', 'the output can drive', ELECTRIC],

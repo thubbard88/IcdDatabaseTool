@@ -812,9 +812,10 @@ Lists are sorted by path, with `/`. In a Git merge nobody merges generated files
 
 Not `generate blocks`: `generate <folder>` exists, and would read `blocks` as a folder.
 
-- `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing`. Exit codes as in `docs/cli.md`, with 22 for "not the same". A file with two characters at the end of each line, as a checkout on Windows can give it, is the same.
+- `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing` and for `no longer used`. Exit codes as in `docs/cli.md`, with 22 for "not the same". A file with two characters at the end of each line, as a checkout on Windows can give it, is the same.
 - A run writes all its changes or none. It changes no file that is as it would be written, not even its time. A file that may not be written stops the run.
 - A file that is no longer generated is removed only when it is as it was written. One that was changed by hand stays, stays in `generated.json`, and is named each time.
+- **A file of the kind "once" that no test uses any more is named by every run, and `--check` fails for it** (`no longer used`): its block was renamed or moved, or does not own the requirement any more. Its cases are not run, and nobody would see it. Each has the ID of its block in a line, `// For block ICD-BLK-123456. …`, so it is named with that block, its new name, and the file where its cases belong. Found by `once` of the last `generated.json`, and by that line in every `.hpp` below `icd_blocks_cases/`, as a Git merge can lose the list. It is never moved, changed or removed, and stays in `once` while it is there. The files of a block that is left out are not named: they are used again when it is mended.
 - `generated.json` holds the IDs of the root blocks. A folder whose root blocks are all unknown to the project is refused: it is that of another project. So is any such folder for a project without blocks.
 - Nothing is written outside `--out`. Only files that the last `generated.json` lists under `files` are deleted. A list that names a file which the workbench does not make is refused. Files under `once` are never written again and never deleted.
 - A folder with other files and no `generated.json` is refused without `--into-existing`. With it, a file that is there and would be written is still refused, and named.
@@ -859,8 +860,13 @@ Tried outside the repository with Bazel 9.4.0 and `rules_cc` 0.2.14: this layout
 - It includes the header, and the cases. Each case has steps: `Inputs`, expected outputs, a tolerance. `Inputs` has a constructor with one parameter for each in port and no defaults, so a case that lacks a new port does not compile.
 - One file for each owned low-level requirement, with the ID in the name and in the JUnit report. So a new requirement adds a file and touches no other. #437 asked for one file for all, which cannot both belong to the team and grow.
 - Enumerations are compared exactly, without a tolerance, and reported by name and number.
-- A case without steps is reported as **skipped**, never as passed. A block that owns no low-level requirement has a harness without cases, and it says so.
-- Plain C++ with `main`. Exit code 1 when a case failed.
+- A case without steps, or with no value that is looked at, is reported as **skipped**, never as passed. A block that owns no low-level requirement has a harness without cases, and it says so.
+- Plain C++ with `main`. Exit code 1 when a case failed. **A skipped case does not fail the run**, as the empty files are there from the first day; the run says how many requirements have no result. A team asks for more with `--all-tested`, or `test --test_env=ICD_BLOCKS_ALL_TESTED=1` in `.bazelrc`: then a skipped case of a requirement is a failure, in the exit code and in the report. An environment variable, as `--test_arg` would also reach the tests that are not ours.
+- **A struct is written with every recorded member**, or it does not compile. A list for a plain C++ struct fills missing members with zeros, and the case then tests something else than it says.
+- **The report is there before the first case**, with one error that names the case that runs. So a program that crashes, ends itself or never returns leaves a report that says so. Code under test that calls `exit(0)` gives exit code 1. After `_Exit(0)` only the report, and the file that Bazel asks for (`TEST_PREMATURE_EXIT_FILE`), show it.
+- A block without `Parts` is one object for all cases, with `init()` before each, so an `init()` that does not bring back the start is found. With `Parts`, objects are new for each case.
+- A block that changes its in ports through a cast fails.
+- It does not compile with `-ffast-math`, which lets a NaN pass as any number.
 
 ## 7. How we know that generated code is right
 
@@ -879,7 +885,7 @@ Cases for #433 and #434: an enumeration, and for an existing type a header in `t
 
 **Not covered:**
 
-- What hand code does inside. The harness is a frame; the cases are written by the team.
+- What hand code does inside. The harness is a frame; the cases are written by the team. It does not find -0 in place of 0, an out port that is never written where its first value is expected, something that a function block keeps in a `static`, nor a write outside its memory that changes nothing that is compared.
 - That a diagram is what the requirements mean.
 - A target computer: another compiler, processor or rounding mode. MSVC, until it has its own job.
 - Time: whether a step fits into its period. Threads and interrupts.
