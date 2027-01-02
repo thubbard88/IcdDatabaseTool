@@ -115,7 +115,7 @@ function BlockForm({ block, act, onRemove }: { block: SoftwareBlock; act: Act; o
 
 function Marks({ line, port, act }: { line: string; port: BlockPort; act: Act }) {
   const { project } = useProject();
-  const mark = (marks: { delayed?: boolean; rateChange?: boolean }, said: string) => act(said, (p) => joinPorts(p, portById(p, line)!.from!, line, marks));
+  const mark = (marks: { delayed?: boolean; rateChange?: boolean }, said: string) => act(said, (p) => joinPorts(p, portById(p, line)?.from ?? '', line, marks));
   return (
     <>
       {port.direction === 'in' && <Check label="Delay: reads the value of the last step" checked={!!port.delayed} onDo={(delayed) => mark({ delayed }, `${delayed ? 'Put a delay on' : 'Took the delay off'} the line to ${port.name}`)} />}
