@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Conflict } from '../../../../core/diff';
 import type { Project } from '../../../../core/model/types';
+import { named } from '../../../../core/stored/names';
 import { plural } from '../../../../core/routing';
 import { asking, effects, questionsOf, resultOf, sentence, type Question } from './describe';
 import { Diagrams, type Shown } from './Diagrams';
@@ -68,7 +69,8 @@ export function BlockConflicts({ base, mine, stored, conflicts, choices, onChoos
     [all, base, mine, stored, JSON.stringify(byId)]);
   const versions = useMemo((): Shown[] => [
     { name: 'Base', project: base }, { name: 'Mine', project: mine }, { name: 'Stored', project: stored },
-    { name: 'Result', project: result?.merged, why: result ? undefined : 'Answer every question first.' },
+    // A merge gives the stored form. The rate of an ICD signal at a port is looked up by name.
+    { name: 'Result', project: result && named(result.merged), why: result ? undefined : 'Answer every question first.' },
   ], [base, mine, stored, result]);
   // The places that are stored now are fixed, so that a block stands where all others see it.
   const places = useMemo(() => [stored, mine, base], [stored, mine, base]);

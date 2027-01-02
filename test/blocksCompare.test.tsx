@@ -6,6 +6,7 @@ import * as edit from '../src/core/blocks/edit';
 import { sampleProject } from '../src/webview/model/sample';
 import { block } from './blocks/edits';
 import { BLOCK, PORT } from './blocks/fixture';
+import { puffin } from './puffin';
 import { base, by, inTurn, TASKS } from './blocks/mergeRows';
 
 /** Issue 463: two people change one block diagram. The second one to save is asked, on the diagram and in a list. */
@@ -125,6 +126,22 @@ describe('two people change one block diagram', () => {
     click('Discard changes');
     fireEvent.click(screen.getByRole('button', { name: 'Discard 1 unsaved edit' }));
     expect([from(), now.dirty, screen.queryByRole('region', { name: 'Questions about the blocks' })]).toEqual([PORT.navState, false, null]);
+  });
+
+  it('shows the result also where ports are signals of the ICD that arrive at another rate', async () => {
+    const aircraft = await puffin();
+    const id = aircraft.blocks!.find((b) => b.name === 'torque_schedule')!.id;
+    const startAt = (step: number) => by((p) => edit.setRate(p, id, 10, step));
+    await mount(aircraft);
+    act(() => void now.update(startAt(2)));
+    load(startAt(3)(aircraft), 'external', 'r2');
+    expect(questions().map((x) => x.textContent)).toEqual(['torque_schedule: which start step? not answered']);
+    for (const name of ['Base', 'Mine', 'Stored']) { fireEvent.click(version(name)); expect(screen.getByRole('group', { name: `${name}: Blocks in fcc` })).toBeTruthy(); }
+    click('Keep mine');
+    click('See the result');
+    expect(screen.getByRole('group', { name: 'Result: Blocks in fcc' }).textContent).toContain('[Pressure Altitude]');
+    click('Use this');
+    expect(now.project.blocks!.find((b) => b.id === id)!.startStep).toBe(2);
   });
 
   it('never takes out what others stored by an Undo during a save', async () => {
