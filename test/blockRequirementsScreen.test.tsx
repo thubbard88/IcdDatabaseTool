@@ -352,3 +352,15 @@ describe('what the table does not know', () => {
     expect(cells('SYS-9')).toEqual(['Some other', 'high, as the blocks have it', 'none', 'exec.monitor', 'not known, as the files do not say its level']);
   });
 });
+
+describe('what is typed for one project', () => {
+  it('is not in the form of another one with the same block IDs', () => {
+    const at = `#/blocks?block=${BLOCK.exec}&item=${BLOCK.monitor}`;
+    open(at);
+    click('Add a requirement');
+    type('Requirement ID', 'LLR-55');
+    cleanup();
+    open(at);
+    expect(main().queryByRole('textbox', { name: 'Requirement ID' })).toBeNull();
+  });
+});
