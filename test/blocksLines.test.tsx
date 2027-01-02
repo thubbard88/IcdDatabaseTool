@@ -137,6 +137,10 @@ describe('what a line says', () => {
     const other = change(p, PORT.value, { type: { base: 'float', unit: 'm' } });
     expect(lineTo(other, PORT.value).wrong).toMatchObject({ word: 'types differ' });
     expect(lineTo(change(p, PORT.value, { type: undefined }), PORT.value).wrong?.word).toBe('not checked');
+    // A type that is gone cannot be compared, so nobody knows that they differ.
+    expect(lineTo(change(p, PORT.value, { type: { base: 'ICD-BTY-999999' } }), PORT.value).wrong?.word).toBe('not checked');
+    // One end is a call port and the other is not: that is known.
+    expect(lineTo(change(p, PORT.altitude, { type: undefined, call: { parameters: [] } }), PORT.value).wrong?.word).toBe('ends differ');
   });
 
   it('puts no name or box on a block or on another, with and without types', () => {

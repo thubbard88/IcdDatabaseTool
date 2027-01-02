@@ -94,6 +94,13 @@ function rateMark(p: Project, line: BlockLine): { word: string; text: string } {
     : { word: 'sample', text: 'sample: the receiver sees the newest value when it runs. A value that is there for one step only can be lost' };
 }
 
+/** Whether the type of an end is set, and is there. A call port has a signature instead. */
+function hasType(p: Project, port: BlockPort | undefined): boolean {
+  if (port?.call) return true;
+  const base = port && typeOfPort(p, port)?.base;
+  return base !== undefined && ((BASIC_TYPES as readonly string[]).includes(base) || typeById(p, base) !== undefined);
+}
+
 /** All that a line says, the same on the drawing, in the list and in the inspector. */
 export function lineFacts(p: Project, line: BlockLine): LineFacts {
   const from = portById(p, line.from);
@@ -103,13 +110,13 @@ export function lineFacts(p: Project, line: BlockLine): LineFacts {
   if (!line.call && to?.delayed) marks.push({ word: 'delay', text: 'delay: reads the value of the last step' });
   if (!line.call && from && to?.rateChange) marks.push(rateMark(p, line));
   const text = disagreement(p, line.id);
-  const checked = line.call || (from !== undefined && to !== undefined && typeOfPort(p, from) !== undefined && typeOfPort(p, to) !== undefined);
+  const calls = line.call || !!from?.call || !!to?.call;
   return {
     kind: kindOf(p, line.id),
     ...(line.call ? {} : { name: signalName(p, line) }),
     type: line.call ? 'function call' : type ? typeText(p, typeOfPort(p, type)) : 'no type',
     marks,
-    ...(text === undefined ? {} : { wrong: { word: line.call ? 'ends differ' : checked ? 'types differ' : 'not checked', text } }),
+    ...(text === undefined ? {} : { wrong: { word: calls ? 'ends differ' : hasType(p, from) && hasType(p, to) ? 'types differ' : 'not checked', text } }),
   };
 }
 
