@@ -43,6 +43,7 @@ const GONE: [word: string, found: RegExp, instead: string][] = [
 const FILES: [path: RegExp, why: string][] = [
   [/^src\/core\/report\//, 'The latency report: scripts may read the CSV, and the PDF defines its words.'],
   [/^src\/core\/sheets\/columns\.ts$/, 'Spreadsheet headings and the other names they are read by: the file format.'],
+  [/^src\/core\/blocks\/generate\/templates\//, 'Generated C++: a header of a block has the structs In, Out, Inputs and Outputs.'],
   [/^src\/core\/(analogR|r)equirements\.ts$/, 'Generated requirements are a contract for others.'],
   [/^src\/(storage|core\/stored)\/(postgres\w+|protection\/\w+|migrate|oldNames|layout|records|recordFiles|instanceFiles|keyOrder|order)\.ts$/, 'Names in files and in the database.'],
 ];
@@ -64,6 +65,8 @@ const SCREEN = 'The name of the screen Analysis › End to end (issue 307), whic
 
 /** Single texts: the word, the file ('' for any), the whole or a part of the text, and why it stays. */
 const KEPT: [word: string, file: string, part: string | RegExp, why: string][] = [
+  ['input', 'src/core/blocks/generate/glue.ts', 'Inputs', CODE],
+  ['input', 'src/core/blocks/generate/header.ts', 'Inputs', CODE],
   ['publisher', 'src/core/impact.ts', 'Publisher', ROLE],
   ['output of an LRU', 'src/core/analogCode.ts', 'The output is held', ELECTRIC],
   ['output of an LRU', 'src/core/analogEdit.ts', 'the output can drive', ELECTRIC],

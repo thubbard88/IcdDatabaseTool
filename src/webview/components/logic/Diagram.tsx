@@ -6,6 +6,7 @@ import { Key } from '../blocks/Key';
 import { placeLabels } from '../blocks/labels';
 import { ArrowHeads, Line, LineBox, LineName, LineSignal } from '../blocks/Line';
 import { EdgePort } from '../blocks/Port';
+import type { Mark as Finding } from '../blocks/findings';
 import type { DrawnElement, LogicDrawing } from './drawing';
 import '../blocks/diagram.css';
 import './logic.css';
@@ -66,7 +67,7 @@ export function LogicCanvas({ drawing, item, faults, editor, label, types, onSho
   const marks = useMemo(() => new Map(lines.flatMap((l) => {
     const end = /^(.*)\.\d+$/.exec(l.id)?.[1] ?? l.id;
     // A fault of an element is at its box. One of an out port is at its line.
-    return faults.has(end) && end === l.id ? [[l.id, { level: 'Error', id: l.id }] as const] : [];
+    return faults.has(end) && end === l.id ? [[l.id, [{ id: l.id, rule: 'logic', level: 'Error', text: faults.get(l.id)!.replace(/^Error: /, '') }] satisfies Finding[]] as const] : [];
   })), [lines, faults]);
   const placed = useMemo(() => placeLabels({ boxes: elements, edges, lines } as unknown as Drawing, false, marks), [elements, edges, lines, marks]);
   const arrow = `${useId().replace(/:/g, '')}-arrow`;
@@ -89,7 +90,7 @@ export function LogicCanvas({ drawing, item, faults, editor, label, types, onSho
       {({ tab, focused }) => (
         <g>
           <ArrowHeads id={arrow} />
-          {lines.map((l, i) => <Line key={lineKeys[i]} line={l} arrow={arrow} finding={marks.get(l.id)?.level} selected={l.id === item} tab={tab === `line ${l.id}`} />)}
+          {lines.map((l, i) => <Line key={lineKeys[i]} line={l} arrow={arrow} marks={marks.get(l.id)} selected={l.id === item} tab={tab === `line ${l.id}`} />)}
           {lines.map((l, i) => { const { name } = placed.get(l.id)!; return name?.shown && <LineSignal key={lineKeys[i]} id={l.id} name={name} selected={l.id === item} />; })}
           {drawing.dots.map((p, i) => <circle key={i} className="bk-head" cx={p.x} cy={p.y} r={3} />)}
           {elements.map((b, i) => <Box key={boxKeys[i]} box={b} selected={b.id === item} tab={tab === `element ${b.id}`} item={item} finding={faults.get(b.id)} />)}

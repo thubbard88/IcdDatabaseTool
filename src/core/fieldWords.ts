@@ -144,7 +144,7 @@ const EXISTING = { header: 'Header file', cppName: 'Full C++ name', target: 'Baz
 const logicElements = {
   label: 'Elements', one: 'Element',
   parts: {
-    id: 'ID', name: 'Name', kind: 'Kind', from: { label: 'Lines', one: 'Line to port' }, inputs: 'Number of in ports', op: { label: 'Comparison', choices: { '==': '=', '!=': '≠', '<': '<', '<=': '≤', '>': '>', '>=': '≥' } },
+    id: 'ID', name: 'Name', description: 'Description', kind: 'Kind', from: { label: 'Lines', one: 'Line to port' }, inputs: 'Number of in ports', op: { label: 'Comparison', choices: { '==': '=', '!=': '≠', '<': '<', '<=': '≤', '>': '>', '>=': '≥' } },
     value: 'Value', tolerance: 'Tolerance', type: dataType('Type of the value'), start: 'Value before the first step', wins: { label: 'When both are true', choices: { reset: 'Reset wins', set: 'Set wins' } },
     edge: { label: 'Edge', choices: { rising: 'Rising', falling: 'Falling', both: 'Both' } }, time: { label: 'Time', parts: { value: 'Time', unit: { label: 'Unit', choices: { ms: 'ms', s: 's' } } } },
   },
@@ -222,7 +222,7 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
     ports: {
       label: 'Ports', one: 'Port',
       parts: {
-        id: 'ID', name: 'Name', place: 'Place', direction, type: dataType('Type'), from: 'Line from', calls: 'Calls', call: { label: 'Call', parts: { parameters: { label: 'Parameters', one: 'Parameter', parts: { id: 'ID', name: 'Name', place: 'Place', type: dataType('Type'), direction } }, returns: dataType('Gives back') } },
+        id: 'ID', name: 'Name', description: 'Description', place: 'Place', direction, type: dataType('Type'), from: 'Line from', calls: 'Calls', call: { label: 'Call', parts: { parameters: { label: 'Parameters', one: 'Parameter', parts: { id: 'ID', name: 'Name', place: 'Place', type: dataType('Type'), direction } }, returns: dataType('Gives back') } },
         optional: 'May have no line', delayed: 'Reads the value of the last step', rateChange: 'Rate change', passesOn: 'Passes on', initial: 'Initial value',
         icd: { label: 'In the ICD', one: 'Link to the ICD', parts: { id: 'ID', lru: 'LRU', signal: 'Signal', message: 'Message', discrete: 'Discrete' } },
       },
@@ -232,8 +232,8 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
       label: 'Chart', plain: true,
       parts: {
         start: 'Starts in',
-        states: { label: 'States', one: 'State', parts: { id: 'ID', name: 'Name', outer: 'Outer state', start: 'Starts in', entry: blockActions('On entry'), during: blockActions('While in it'), exit: blockActions('On exit') } },
-        transitions: { label: 'Transitions', one: 'Transition', parts: { id: 'ID', from: 'From', to: 'To', condition: 'Condition', units: { label: 'Units the numbers were written in', one: 'Port' }, order: 'Order' } },
+        states: { label: 'States', one: 'State', parts: { id: 'ID', name: 'Name', description: 'Description', outer: 'Outer state', start: 'Starts in', entry: blockActions('On entry'), during: blockActions('While in it'), exit: blockActions('On exit') } },
+        transitions: { label: 'Transitions', one: 'Transition', parts: { id: 'ID', description: 'Description', from: 'From', to: 'To', condition: 'Condition', units: { label: 'Units the numbers were written in', one: 'Port' }, order: 'Order' } },
       },
     },
     logic: { label: 'Logic', plain: true, parts: { elements: logicElements } },

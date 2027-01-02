@@ -246,4 +246,12 @@ describe('the view', () => {
     rerender(at(-90));
     expect(frame.scrollLeft).toBe(140);
   });
+
+  it('shows what comes later to the left of the drawing, as a mark of the checks, when the view stands at the edge', () => {
+    const at = (x: number) => <Canvas bounds={{ x, y: x, w: 2000, h: 60 }} label="Dots" hint="" keys={[]} onSelect={() => {}}>{() => null}</Canvas>;
+    const { rerender } = render(at(0));
+    rerender(at(-90));
+    const frame = screen.getByRole('group', { name: 'Dots' });
+    expect([frame.scrollLeft, frame.scrollTop]).toEqual([0, 0]);
+  });
 });

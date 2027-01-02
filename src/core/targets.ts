@@ -1,10 +1,10 @@
 import type { BlockPort, Project, SoftwareBlock } from './model/types';
-import { once } from './once';
 import type { Place, ScreenId } from './places';
 import { definitionOf } from './blocks/logic/elements';
 import { blockById, linesOf, portById, blockOfPort, blocksOf, type BlockLine } from './blocks/find';
 import { frameSignals, layoutSignals } from './frames';
 import { busOf, deviceOf, realizationById } from './lookup';
+import { once } from './once';
 import { recordsOf } from './sharedRecords';
 import { busByName, deviceById, messageById, roleOf, signalById } from './routing';
 

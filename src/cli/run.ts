@@ -17,6 +17,7 @@ import { Output } from './output';
 import { findBaseline, open, versionOf, type Opened } from './project';
 import { EXIT, exitCode, OUTCOME, Refusal, type Classes, type ExitCode, type Result } from './result';
 import { records, RECORDS_CLASSES } from './records';
+import { withRequirements } from './requirements';
 import { sources, SOURCES_CLASSES } from './sources';
 import { verify, VERIFY_CLASSES } from './verify';
 
@@ -73,12 +74,13 @@ const madeOf = (v: Values, o: Opened) => (one(v, 'baseline') === undefined ? `wo
 
 export const COMMANDS: Record<string, Command> = {
   validate: {
-    usage: 'validate <folder> [--baseline <label>] [--since <label>]', what: 'Runs every check, as Checks does, and says which critical paths are not proven. With --since also what is no longer covered since that baseline', options: { baseline: text, since: text }, classes: VALIDATE_CLASSES, failOn: ['error', 'unassessed'],
+    usage: 'validate <folder> [--baseline <label>] [--since <label>]', what: 'Runs every check, as Checks does, and says which critical paths are not proven. With --since also what is no longer covered since that baseline. Holds the requirements of blocks against the requirement files', options: { baseline: text, since: text }, classes: VALIDATE_CLASSES, failOn: ['error', 'unassessed'],
     run: async (folder, v) => {
       const opened = await open(folder);
       const chosen = versionOf(opened, one(v, 'baseline'));
       const since = one(v, 'since');
-      return { result: since === undefined ? validate(chosen) : validateSince(chosen, opened, since), opened, version: about(chosen) };
+      const checked = since === undefined ? validate(chosen) : validateSince(chosen, opened, since);
+      return { result: await withRequirements(checked, opened, one(v, 'baseline')), opened, version: about(chosen) };
     },
   },
   timing: { usage: 'timing <folder> [--baseline <label>]', what: 'The delay of every signal to every LRU against its end-to-end limit', options: { baseline: text }, classes: TIMING_CLASSES, failOn: ['error', 'unassessed'], run: assessed(timing) },

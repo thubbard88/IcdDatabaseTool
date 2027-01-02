@@ -5,6 +5,7 @@ import { doubledKey, unmerged } from './jsonText';
 import { likeStored } from './keyOrder';
 import { allPlaces, CHANGES_FILE, formFor, hasFilesOf, isFile, isFolder, isRecords, LAYOUT, layoutOf, POLICY_FILE, prefixOf, PROJECT_FILE, type Form, type Held, type Layout, type Obj, type Place, type RecordsPlace } from './layout';
 import { designOf } from '../core/stored/migrate';
+import { blocksInOrder } from '../core/stored/blocksInOrder';
 import { INTEGRATION_KEYS } from '../core/bindings/data';
 import { PLACES_FILE, readPlaces } from './blockFiles';
 import { markKeys, PEOPLE_FILE, readPeople, writePeople } from './peopleFile';
@@ -114,7 +115,7 @@ const frozenIn = (files: FileSet, layout: Layout): Set<string> => new Set(layout
  */
 export function toFiles(given: StoredProject | Project, layout: Layout = LAYOUT, stored: FileSet = {}): FileSet {
   assertStorable(given);
-  const project = given as unknown as Obj;
+  const project = blocksInOrder(given as Project) as unknown as Obj;
   const shared = isShared(project);
   if (shared !== layout.places.some((p) => isRecords(p) && p !== INTEGRATION)) throw new ProjectFileError(`Format ${layout.format} of the folder cannot hold this form of the project.`);
   const committed = (project.committed ?? designOf(given as Project)) as Obj;
@@ -306,8 +307,8 @@ export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Ex
       if (own && isObj(value) && !('sum' in value)) {
         const laid = (x: unknown) => own.p.format?.(own.name, x) ?? write(x);
         const like = laid(likeStored(value, now));
-        // What a Git merge left in the places of blocks is read, but not kept.
-        return [name, like === laid(now) && (name !== PLACES_FILE || isJson(old)) ? old : like];
+        // What a Git merge left in the places of blocks is read, but not kept, and neither is a place that could not be read.
+        return [name, like === laid(now) && (name !== PLACES_FILE || (isJson(old) && !(now as Obj).partly)) ? old : like];
       }
       if (name === PEOPLE_FILE) {
         // Places without a mark are no reason to write. What a Git merge left in the file is read, but not kept.

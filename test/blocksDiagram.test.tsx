@@ -4,10 +4,11 @@ import { Shell } from '../src/webview/App';
 import { currentRoute } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
 import { drawingOf, NO_WAY } from '../src/webview/components/blocks/drawing';
-import { blockMarks } from '../src/webview/components/blocks/findings';
+import { placeFindings } from '../src/webview/components/blocks/findings';
 import type { Finding } from '../src/core/checks/types';
 import type { Project, SoftwareBlock } from '../src/core/model/types';
 import { BLOCK, PORT, withBlocks } from './blocks/fixture';
+import { withRatesMarked } from './blocks/ratesMarked';
 
 /* Issue 439, the second part: the diagram of the screen Blocks. */
 
@@ -32,7 +33,7 @@ const diagram = (name: string) => main().getByRole('group', { name });
 const shape = (label: RegExp) => main().getByRole('button', { name: label });
 const address = () => currentRoute().target;
 const key = (k: string, more: object = {}) => fireEvent.keyDown(document.activeElement!, { key: k, ...more });
-const zoom = () => main().getByRole('status').textContent;
+const zoom = () => screen.getByRole('main').querySelector('.cv-bar [role=status]')!.textContent;
 
 /** The program one level deeper: nav_filter is a parent with a block in it. */
 function threeLevels(): Project {
@@ -112,15 +113,23 @@ describe('what the diagram shows', () => {
     expect(drawingOf({ ...p, blocks }, BLOCK.exec).boxes.map((b) => b.number)).toEqual(['1', '2', '3']);
   });
 
-  it('marks a block by the worst finding that leads to it or to a port of it', () => {
+  it('puts each finding in one place: at the line that is shown, or else at the block', () => {
     const f = (level: Finding['level'], item: string, at: Finding['where'] = 'blocks'): Finding => ({ id: item + level, rule: 'x', evidence: '', item, level, text: '', where: at, devices: [], targets: [{ label: '', action: 'Open', screen: at, target: { block: BLOCK.exec, item } }] });
-    expect([...blockMarks(withBlocks(), [f('Warning', PORT.value), f('Error', BLOCK.monitor), f('Warning', BLOCK.monitor), f('Info', BLOCK.modes), f('Error', BLOCK.filter, 'checks')])]).toEqual([[BLOCK.monitor, 'Error']]);
+    const p = withBlocks();
+    const all = [f('Warning', PORT.value), f('Warning', BLOCK.monitor), f('Error', BLOCK.monitor), f('Info', BLOCK.modes), f('Error', BLOCK.filter, 'checks'), f('Warning', PORT.mode)];
+    const short = (m: ReadonlyMap<string, readonly { level: string }[]>) => [...m].map(([id, marks]) => [id, ...marks.map((x) => x.level)]);
+    const inside = placeFindings(p, all, BLOCK.exec, drawingOf(p, BLOCK.exec));
+    // The worst first. The port mode has no line, so it counts for its block.
+    expect(short(inside.blocks)).toEqual([[BLOCK.monitor, 'Error', 'Warning'], [BLOCK.modes, 'Warning']]);
+    expect(short(inside.lines)).toEqual([[PORT.value, 'Warning']]);
+    // Where that line is not shown, the block has it.
+    expect(short(placeFindings(p, [f('Warning', PORT.value)], undefined, undefined).blocks)).toEqual([[BLOCK.monitor, 'Warning']]);
   });
 });
 
 describe('the diagram on the screen', () => {
   it('is what the screen starts with, and the list is one click away with the same address', () => {
-    const p = withBlocks();
+    const p = withRatesMarked();
     open(`#/blocks?block=${BLOCK.exec}&item=${BLOCK.monitor}`, p);
     expect(diagram('Diagram of exec')).toBeTruthy();
     expect(shape(/^monitor, logic block, number 2, rate 25 Hz, in ports: value, out ports: alarm$/).getAttribute('aria-current')).toBe('true');
@@ -283,11 +292,11 @@ describe('the diagram on the screen', () => {
   });
 
   it('marks a block with a finding by a word, and in the list too', () => {
-    extra.push({ id: 'x', rule: 'block-name', evidence: '', item: 'monitor', level: 'Error', text: '', where: 'blocks', devices: [], targets: [{ label: '', action: 'Open', screen: 'blocks', target: { block: BLOCK.exec, item: BLOCK.monitor } }] });
-    open(`#/blocks?block=${BLOCK.exec}`);
-    expect(shape(/^monitor, logic block.*Error: a finding of the checks$/).textContent).toContain('! Error');
+    extra.push({ id: 'x', rule: 'block-name', evidence: '', item: 'monitor', level: 'Error', text: 'Block monitor: what is wrong.', where: 'blocks', devices: [], targets: [{ label: '', action: 'Open', screen: 'blocks', target: { block: BLOCK.exec, item: BLOCK.monitor } }] });
+    open(`#/blocks?block=${BLOCK.exec}`, withRatesMarked());
+    expect(shape(/^monitor, logic block.*out ports: alarm\. Error: Block monitor: what is wrong\.$/).textContent).toContain('! Error');
     fireEvent.click(main().getByRole('button', { name: 'List' }));
-    expect(within(main().getByRole('table', { name: 'Blocks inside exec' })).getByRole('row', { name: /monitor ! Error logic block/ })).toBeTruthy();
+    expect(within(main().getByRole('table', { name: 'Blocks inside exec' })).getByRole('row', { name: /^monitor logic block.* ! Error\. Block monitor: what is wrong\. Show in Checks$/ })).toBeTruthy();
   });
 
   it('draws the diagram of a logic block', () => {

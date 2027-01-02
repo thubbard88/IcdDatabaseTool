@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { check, COMPILERS, type Exec, FLAGS, type Generator, HEADERS, identify, NO_CONTRACT, parseArgs, pool, readCases, type Result, run, SOURCE, STANDARDS } from '../scripts/cppCheck.mjs';
+import { check, COMPILERS, type Exec, FLAGS, type Generator, GENERATORS, HEADERS, identify, NO_CONTRACT, OPTIMIZED, parseArgs, pool, readCases, type Result, run, SOURCE, STANDARDS } from '../scripts/cppCheck.mjs';
+import { oldFiles } from '../scripts/blockCpp.mjs';
 
 /* Issue #438: what scripts/cppCheck.mjs decides. No compiler is needed here: it is stood in for. `npm run cpp-check` compiles. */
 
@@ -166,14 +167,17 @@ describe('a case that has to run', () => {
   it('is compiled as C++17 and as C++20 with the flags and all its sources, and passes with the expected output', async () => {
     const { code, calls } = await checked(root());
     expect(code).toBe(0);
-    expect(builds(calls).map((c) => c.args.slice(0, FLAGS.length + 1))).toEqual([['-std=c++17', ...FLAGS], ['-std=c++20', ...FLAGS]]);
+    // Each standard is built twice: without optimization, and with it.
+    // Two cases run side by side, so the order is not fixed.
+    expect(builds(calls).map((c) => [...c.args.slice(0, FLAGS.length + 1), c.args.includes(OPTIMIZED)].join(' ')).sort())
+      .toEqual(['c++17', 'c++20'].flatMap((standard) => [false, true].map((optimized) => [`-std=${standard}`, ...FLAGS, optimized].join(' '))));
     for (const build of builds(calls)) expect(build.args.filter((a) => a.endsWith(SOURCE))).toEqual(['block.cpp', 'main.cpp']);
   });
 
   it('has the flag against joined operations only when it asks for it', async () => {
     const { calls } = await checked(rootOf({ 'cases/plain': POSITIVE, 'cases/chart': { ...POSITIVE, [NO_CONTRACT.file]: '' } }));
     const of = (name: string) => builds(calls).filter((c) => c.cwd.endsWith(name)).map((c) => c.args.includes(NO_CONTRACT.flag));
-    expect([of('chart'), of('plain')]).toEqual([[true, true], [false, false]]);
+    expect([of('chart'), of('plain')]).toEqual([[true, true, true, true], [false, false, false, false]]);
   });
 
   it('has each header compiled by itself, and fails when one does not compile', async () => {
@@ -182,6 +186,7 @@ describe('a case that has to run', () => {
     const { exec } = standIn();
     const said: string[] = [];
     const code = await check(parseArgs(['--root', root]), {
+      generators: [],
       log: (text) => said.push(text),
       exec: async (program, args, options) => {
         const alone = args.find((a) => /alone\d+\.cpp$/.test(a));
@@ -266,7 +271,7 @@ describe('the work', () => {
     const code = await check(parseArgs(['--root', root]), { exec, log: () => {}, generators: [header, source] });
     expect([code, ran]).toEqual([0, ['header cases/a', 'source']]);
     // Two compilers, two standards: each builds what was written, and compiles the new header by itself.
-    expect(calls.filter((c) => c.args.includes('generated.cpp'))).toHaveLength(4);
+    expect(calls.filter((c) => c.args.includes('generated.cpp'))).toHaveLength(8);
     expect(calls.filter((c) => c.args.some((a) => a.endsWith('alone0.cpp')))).toHaveLength(4);
     expect(readdirSync(join(root, 'cases/a')).sort()).toEqual(['expected.txt', 'main.cpp']);
   });
@@ -303,6 +308,26 @@ describe('the work', () => {
     expect(said.join('\n')).toContain('block.cc is not read.');
   });
 
+  it('fails when only the optimized program prints something else', async () => {
+    const said: string[] = [];
+    const { exec, calls } = standIn();
+    const code = await check(parseArgs(['--root', rootOf({ 'cases/a': POSITIVE })]), {
+      generators: [],
+      log: (t) => said.push(t),
+      exec: async (program, args, options) => (program.endsWith(`program${OPTIMIZED}`) ? result({ stdout: '3\n' }) : exec(program, args, options)),
+    });
+    expect(calls.length).toBeGreaterThan(0);
+    expect(code).toBe(1);
+    expect(said.join('\n')).toContain('The output, with -O2, is not that of expected.txt.');
+  });
+
+  it('writes the block headers, and names the files that are checked in and are old (#433)', () => {
+    expect(GENERATORS.map((g) => g.name)).toContain('blockHeaders');
+    const dir = rootOf({ 'icd_blocks': { 'types.hpp': 'now\r\n', 'gone.hpp': '', 'old.hpp': 'before\n' } });
+    expect(oldFiles(dir, { 'icd_blocks/types.hpp': 'now\n', 'icd_blocks/old.hpp': 'now\n', 'icd_blocks/new.hpp': '' }))
+      .toEqual(['icd_blocks/old.hpp is old.', 'icd_blocks/new.hpp is missing.', 'icd_blocks/gone.hpp is no longer generated.']);
+  });
+
   it('stops a program at its time limit', async () => {
     const ended = await run(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { cwd: tmpdir(), timeout: 0.2 });
     expect(ended.timedOut).toBe(true);
@@ -320,6 +345,7 @@ describe('the Bazel module in test/cpp', () => {
     expect(value('STANDARDS')).toEqual(STANDARDS);
     expect(value('FLAGS')).toEqual(FLAGS);
     expect([value('NO_CONTRACT_FILE'), value('NO_CONTRACT_FLAG')]).toEqual([[NO_CONTRACT.file], [NO_CONTRACT.flag]]);
+    expect(value('OPTIMIZED')).toEqual([OPTIMIZED]);
   });
 
   it('takes the sources that the script takes', () => {

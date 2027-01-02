@@ -90,7 +90,7 @@ function rateMark(p: Project, line: BlockLine): { word: string; text: string } {
   const read = owner === undefined ? undefined : rateOf(p, owner);
   if (made === undefined || read === undefined) return { word: '', text: 'rate change: a rate is not set, so it is not known if the value is held or sampled' };
   if (Math.abs(made - read) <= 1e-9 * Math.max(made, read)) {
-    return { word: '', text: handedOn ? 'rate change: the block that makes the value and the block that reads it have one rate' : 'rate change between two equal rates. It is not needed' };
+    return { word: '', text: handedOn ? 'rate change: the block that makes the value and the block that reads it have one rate' : 'rate change between two equal rates' };
   }
   return made < read
     ? { word: 'hold', text: 'hold: the receiver sees the last value until there is a new one' }

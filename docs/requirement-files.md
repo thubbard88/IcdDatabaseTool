@@ -2,7 +2,34 @@
 
 The workbench can read a list of requirements from files, to say which ones no block of software has. The files stay the source: the list is not stored in the project.
 
-Only the readers are built. There is no setting, command or table for them yet.
+There is no screen for the setting yet, and no table that shows the list. The host reads the files and tells the page, and `icd-workbench validate` [reads them too](cli.md#requirements-of-blocks).
+
+## The setting
+
+The key `blockSettings` of `project.json`:
+
+| Field | What it says |
+|---|---|
+| `requirementFiles` | Files, folders and patterns, relative to the project folder, with `/`. Of a folder every `.csv` and `.sdoc` file in it and below it is read. `*` stands for a part of a name, `**` for any number of folders |
+| `requirementLevels` | `by` (`id` or `file`), `high`, `low` |
+| `requirementBlocks` | StrictDoc blocks that count beside `[REQUIREMENT]` |
+| `retiredStatuses` | A requirement with one of these statuses is left out and counted |
+
+## Which files are read
+
+**Only files inside the project folder**, the folder with `project.json`. A project can come from somebody else, so its settings must not make your computer read other files.
+
+- A path that is absolute or has `..` is refused. A link that leads out of the folder is not followed.
+- Names that start with `.` are passed over by `*`, `**` and in a folder. Name such a folder to read it.
+- Upper and lower case of names must be as on disk.
+- At most 1,000 entries in the setting, 500 files, 5 MiB for one file, 32 MiB for all, and 100,000 files and folders looked at. At most 200,000 requirements. A file must be UTF-8.
+- At most 1,000 problems of one file are listed, and 10,000 in all. The last entry says how many more there are.
+
+What is not read is always reported, with its name. So are: a pattern that fits nothing, a level entry that fits no requirement, and requirements without a level.
+
+In the editor the files are read again when one of them or the setting changes, and by **ICD Workbench: Refresh**.
+
+A project in PostgreSQL has no folder, so no files are read and nothing is assessed against them. Copy it to a folder to assess it.
 
 ## What is read
 
