@@ -23,7 +23,7 @@ export function randomSoftware(seed: number): { blocks?: SoftwareBlock[]; blockT
       id: e, kind: pick(['AND', 'compare', 'not known']), ...maybe({ name: word() }), ...maybe({ from: { 1: `${id}-P111111`, 2: e, 10: e } }), ...maybe({ inputs: 3 }), ...maybe({ op: pick(['==', '<'] as const) }), ...maybe({ value: [word(), word()] }),
       ...maybe({ tolerance: word() }), ...maybe({ type: type() }), ...maybe({ start: word() }), ...maybe({ wins: 'set' as const }), ...maybe({ edge: 'both' as const }), ...maybe({ time: { value: num(), unit: 'ms' as const } }),
     });
-    const requirements = () => Array.from({ length: below(3) }, () => ({ id: `R-${below(99)}`, ...maybe({ title: word() }), ...maybe({ url: word() }) }));
+    const requirements = () => [...new Set(Array.from({ length: below(3) }, () => `R-${10 + below(89)}`))].sort().map((r) => ({ id: r, ...maybe({ title: word() }), ...maybe({ url: word() }) }));
     return {
       id, name: word(), kind: pick(['parent', 'code', 'chart', 'logic']), ports: some(`${id}-P`, 5, port), ...maybe({ description: word() }), ...maybe({ parent: 'ICD-BLK-111111' }), ...maybe({ lrus: ['ICD-DEV-0001', 'ICD-DEV-0002'] }),
       ...maybe({ rateHz: num() }), ...maybe({ startStep: num() }), ...maybe({ order: num() }), ...maybe({ source: { form: pick(['function', 'class'] as const), ...maybe({ path: word() }), ...maybe({ symbol: word() }), ...maybe({ target: word() }) } }),
@@ -42,6 +42,6 @@ export function randomSoftware(seed: number): { blocks?: SoftwareBlock[]; blockT
   const places = some('ICD-BLK-', 3, (id) => ({ id, at: Object.fromEntries(ids('ICD-BLK-', 4).map((k) => [k, { x: num(), y: num() }])) })).filter((x) => Object.keys(x.at).length);
   return {
     ...(blocks.length ? { blocks } : {}), ...(blockTypes.length ? { blockTypes } : {}), ...(places.length ? { blockPlaces: places } : {}),
-    ...maybe({ blockSettings: { ...maybe({ sourceRoot: '../code' }), ...maybe({ bazel: false as const }), ...maybe({ requirementFiles: [word(), word()] }), ...maybe({ requirementLevels: { by: 'file' as const, high: [word()], low: [] } }) } }),
+    ...maybe({ blockSettings: { generatedFolder: word(), ...maybe({ sourceRoot: '../code' }), ...maybe({ bazel: false as const }), ...maybe({ requirementFiles: [word(), word()] }), ...maybe({ requirementLevels: { by: 'file' as const, high: [word()], low: [] } }) } }),
   };
 }
