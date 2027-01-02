@@ -18,13 +18,15 @@ export function withRatesMarked(over?: Project): Project {
   };
 }
 
+/** FCC-A of the sample, by its permanent ID. */
+const FCC_A = 'ICD-DEV-0004';
+
 /** The same, and the port pitch is bound to a signal in its unit that the LRU receives. So it has no error, and can be released. */
 export function releasableBlocks(over: Project): Project {
   const p = withRatesMarked(over);
-  const lru = p.devices.find((d) => d.id === 'FCC-A')!.uid!;
   const message = p.messages.find((m) => m.name === 'SurfacePos_Left')!;
   const [exec, ...rest] = p.blocks!;
   const [pitch, ...others] = exec.ports;
-  const icd = [{ ...pitch.icd![0], lru, signal: message.signalIds[0], message: message.id }];
-  return { ...p, blocks: [{ ...exec, lrus: [lru], ports: [{ ...pitch, icd }, ...others] }, ...rest] };
+  const icd = [{ ...pitch.icd![0], lru: FCC_A, signal: message.signalIds[0], message: message.id }];
+  return { ...p, blocks: [{ ...exec, lrus: [FCC_A], ports: [{ ...pitch, icd }, ...others] }, ...rest] };
 }
