@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **Checks looks at the calls between software blocks**: a call port without a line, a call that only a class block can provide, calls that go round in a circle, and a provider that is called at two rates (#451).
 - **Checks says what is wrong in the software blocks**: lines, types, names, rates, order and loops. A project without blocks shows nothing new (#432).
 - **A new screen, Blocks, lists the software blocks of a project** and the lines between them, and says all values of a block, port or line. It only reads (#439).
 - **A project can hold the blocks of its software,** with ports, lines, types, charts and logic. There is no screen for them yet. Earlier versions do not open a project that has them, and a governed project in a database does not take them yet (#428).

@@ -272,6 +272,8 @@ export function headerContext(p: Project, blockId: string, source: string, own: 
     return `${side === 'in' ? 'const ' : ''}${type}& ${x.name};${noteOf(p, block, x)}`;
   };
   const inMembers = ports.in.map((x) => member(x, 'in'));
+  // Hand code derives from the classes of the calls that it provides, so its block header brings them.
+  if (block.kind === 'code' && portsInOrder(block).some((x) => x.call && x.direction === 'in')) callIncludes.add(`"${callsFile(p, block.id)}"`);
   const outMembers = ports.out.map((x) => member(x, 'out'));
   const requirements = (what: string, list: SoftwareBlock['lowLevel']) =>
     [...(list ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1)).map((r) => `${what} ${r.id}${r.title ? `: ${r.title}` : ''}`);
