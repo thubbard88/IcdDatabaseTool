@@ -351,6 +351,9 @@ int run(const char* block, const std::vector<Requirement<Case>>& all, Run runCas
   }
   // A report of an earlier run must not stay when this one ends in the middle.
   if (!write(to, unfinished(block, "before the first case"))) return 2;
+  // Bazel fails a test that leaves this file, also one that ended with std::_Exit(0).
+  const char* early = std::getenv("TEST_PREMATURE_EXIT_FILE");
+  if (early != nullptr) std::ofstream(early) << "The test ended in the middle.\n";
   running = true;
   std::atexit(atExit);
 
@@ -419,6 +422,7 @@ int run(const char* block, const std::vector<Requirement<Case>>& all, Run runCas
   }
   if (notCompared[0]) std::cout << "Not compared: " << notCompared << ".\n";
   if (!write(to, report(block, done, notCompared))) return 2;
+  if (early != nullptr) std::remove(early);
   return failed ? 1 : 0;
 }
 

@@ -350,6 +350,14 @@ describe.skipIf(!there)('a compiled harness', () => {
     }
   });
 
+  it('leaves the file by which Bazel knows a program that ended too early, and removes it at the end', { timeout: 120_000 }, async () => {
+    for (const [body, left] of [['', false], ['std::_Exit(0);', true]] as const) {
+      const at = await program([['hand.cpp', `#include <cstdlib>\n${held('hand.cpp').replace('out.level.count = 1;', `out.level.count = 1; ${body}`)}`]]);
+      await ran(at, undefined, { TEST_PREMATURE_EXIT_FILE: 'early' });
+      expect(existsSync(join(at, 'early'))).toBe(left);
+    }
+  });
+
   it('counts what was not run as failed when asked, by an option or by the environment', { timeout: 120_000 }, async () => {
     const at = await program([]);
     expect((await ran(at)).code).toBe(0);

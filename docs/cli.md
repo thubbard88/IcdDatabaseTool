@@ -167,7 +167,15 @@ It writes the C++ of the software blocks of a project: the types, a header for e
 
 A run writes these files when they are not there, and never again. A requirement that is added later gets a new file. When a block is renamed or moved, or a requirement goes to another block, there are new and empty files at the new place. **The old files stay as they are and are not run any more.** A run names each of them as `no longer used`, with the block it was for and where its cases belong, and `--check` fails until they are gone. Move your cases over by hand, and remove the old file. The tool never moves, changes or removes a file of yours. It knows the block by the line `// For block …` in the file, so leave that line in. Helper files of your own without this line are never named.
 
-Run a test with `bazel test`, or compile it with the generated files and your code. `--junit <file>` writes a JUnit XML report with the requirement ID of each case; Bazel gets the report without it. The exit code is 1 when a case failed, and 2 when the report cannot be written. **A case without a step, or with no value that is looked at, is `NOT RUN`, and `skipped` in the report. It does not change the exit code, so a run that passes can have tested nothing:** read the last lines, which name the requirements that no case tested. Members of an existing struct that its record leaves out, and opaque values, are not compared, and the run says so.
+Run a test with `bazel test`, or compile it with the generated files and your code. `--junit <file>` writes a JUnit XML report with the requirement ID of each case; Bazel gets the report without it. The exit code is 1 when a case failed, and 2 when the report cannot be written. **A case without a step, or with no value that is looked at, is `NOT RUN`, and `skipped` in the report. It does not change the exit code, so a run that passes can have tested nothing, and Bazel shows `PASSED`.** The last lines say how many requirements have no result, and which. To count such a case as failed, give `--all-tested`, or for all tests of a Bazel workspace this line in `.bazelrc`:
+
+```
+test --test_env=ICD_BLOCKS_ALL_TESTED=1
+```
+
+A block that owns no low-level requirement does not fail by it. When the program is ended in the middle or does not return, the report has one `error` that names the case. Bazel shows `FAILED` or `TIMEOUT`. Members of an existing struct that its record leaves out, and opaque values, are not compared, and the run says so. In a case a struct is written with all its recorded members, or it does not compile.
+
+What a passed case does not show: -0 is the same as 0. An out port that the block never writes keeps its first value, as in the program, so a case that expects that value passes. A function block that keeps something in a `static` can pass. A write outside the memory of the block is found only when it changes something that is compared: run the tests also with `--copt=-fsanitize=address --linkopt=-fsanitize=address`.
 
 Write the files, and check them in with your code:
 
