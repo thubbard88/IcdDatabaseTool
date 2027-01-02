@@ -175,12 +175,12 @@ export function Blocks({ target }: { target?: Target }) {
       )}
       {unclean.size > 0 && <p className="callout warn">{unclean.size === 1 ? 'One line has' : `${unclean.size} lines have`} the sign ⚠. {NO_WAY}</p>}
       <div className="row bk-top">
-      <nav aria-label="Blocks above" className="row">
-        {open && <Go to="blocks">Root blocks</Go>}
-        {way.slice(0, -1).map((b) => <Fragment key={b.id}><span aria-hidden="true">›</span><Go to="blocks" target={{ block: b.id }}>{b.name}</Go></Fragment>)}
-        {open && <span aria-hidden="true">›</span>}
-        <span ref={here} tabIndex={-1} aria-current="location"><strong>{open ? open.name : 'Root blocks'}</strong></span>
-      </nav>
+        <nav aria-label="Blocks above" className="row">
+          {open && <Go to="blocks">Root blocks</Go>}
+          {way.slice(0, -1).map((b) => <Fragment key={b.id}><span aria-hidden="true">›</span><Go to="blocks" target={{ block: b.id }}>{b.name}</Go></Fragment>)}
+          {open && <span aria-hidden="true">›</span>}
+          <span ref={here} tabIndex={-1} aria-current="location"><strong>{open ? open.name : 'Root blocks'}</strong></span>
+        </nav>
         {edit.bar}
       </div>
       {edit.forms}
