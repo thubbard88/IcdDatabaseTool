@@ -24,9 +24,11 @@ export function focusHere(el: HTMLElement | null | undefined): () => void {
     if (!taken || !document.activeElement || document.activeElement === document.body) take();
     taken = true;
   };
-  const stop = () => { window.removeEventListener('focus', back); clearTimeout(timer); };
+  // Kept here, as the page can be gone when the time is up.
+  const page = window;
+  const stop = () => { page.removeEventListener('focus', back); clearTimeout(timer); };
   const timer = setTimeout(stop, SOON);
-  window.addEventListener('focus', back);
+  page.addEventListener('focus', back);
   return (before = stop);
 }
 

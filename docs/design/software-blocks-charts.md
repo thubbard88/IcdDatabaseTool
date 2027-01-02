@@ -2,7 +2,7 @@
 
 Design for issue #445. This page says exactly what a chart does, as a numbered list of rules. The interpreter in `src/core/blocks/chart/step.ts` is the reference: the generated code (#446) has to do the same, step for step. Each rule has a test with its number in `test/blocks/chart/rules.test.ts`.
 
-Charts are stored, and Checks says their faults. They are not drawn (#447) and not generated (#446) yet. Where `software-blocks.md` (#427) says something else, that page wins, and this one is changed.
+Charts are stored, drawn and changed on the screen Blocks (#447), and Checks says their faults. Their C++ is made by `src/core/blocks/generate/chart.ts` (#446). Where `software-blocks.md` (#427) says something else, that page wins, and this one is changed.
 
 ## 1. Words
 
@@ -221,10 +221,10 @@ Sources, all by The MathWorks:
 
 `chartFaults` in `src/core/blocks/chart/faults.ts`. With a fault marked **stops**, the meaning is not clear and the interpreter refuses to run. One cause gives one fault: states that are inside each other in a circle are one, so are all transitions that wait on a block without a rate, so is a port without a type for all that reads it, and with an ID that is there twice, or without any state, nothing else is said.
 
-Checks gives them as findings of the rule `chart` (`src/core/checks/charts.ts`), each with the way to the state, transition or port. All are errors but three, which a person can want: a state that no way leads to, an inner transition whose condition stays true, and an out port that no state sets. What the rules for all blocks say already is left out there, see [the checks](software-blocks.md#the-checks).
+Checks gives them as findings of the rule `chart` (`src/core/checks/charts.ts`), each with the way to the state, transition or port. All are errors but four, which a person can want: a state that no way leads to, an inner transition whose condition stays true, a transition that is always true and keeps others from being taken, and an out port that no state sets. What the rules for all blocks say already is left out there, see [the checks](software-blocks.md#the-checks).
 
 - **stops**: no state; two parts with one ID; a state inside itself or inside a state that is not there; a missing or wrong default transition; a transition to or from a state that is not there; the same order twice in one sort of one state, or one that is not a whole number of 1 or more; a condition that cannot be read, names an unknown port, or has wrong types or units; a number that was written for another unit (R31); an out port without a usable first value (R16); a wrong action, or a port set twice in one list; a port name that is used twice or is a word of the language; a port without a type, or with one that is gone or wrong itself; a time of too many steps; a step time that is 0, negative or not finite.
-- Others: a state that no way leads to; an inner transition whose condition stays true by itself (section 7); an out port that no state sets; a timed condition on a block without a rate; two states at one level with the same name.
+- Others: a state that no way leads to; an inner transition whose condition stays true by itself (section 7); a transition that is always true and stands before others, which are never taken: the later ones of its state and sort, and when it leaves its state also the inner ones and those of the states inside (R5); an out port that no state sets; a timed condition on a block without a rate; two states at one level with the same name.
 
 "No way leads to" looks only at the transitions, not at whether a condition can ever be true.
 
@@ -232,12 +232,43 @@ Checks gives them as findings of the rule `chart` (`src/core/checks/charts.ts`),
 
 Parallel states, history junctions, connective junctions, events, graphical functions, actions on transitions, arithmetic in conditions, lists and structs as ports of a chart, `before`, `every`, `at`, `count`, `temporalCount`, `elapsed` and `tick`.
 
+## The picture (#447)
+
+| In the chart | On the screen |
+|---|---|
+| A state | A box with round corners: its name, its actions, and its substates inside |
+| A default transition | A dot with an arrow |
+| A transition | An arrow with `[condition]`. One without a condition says `always true` in bold, without brackets: it is taken as soon as it is looked at |
+| Its order | A number in a circle at its start, where its state has more than one of its sort |
+| An inner transition | Dashes, a hollow square at its start on the inner side of the edge, and the word `inner` |
+| A transition to an outer state | An arrow that ends on the inner side of that edge. The inspector says that the state is not left (R14) |
+
+The place of a state counts from the left upper corner of the room inside the state around it, so a state takes its substates with it when it moves. Moving a state never puts it into another one: that is chosen in the inspector. A state without a place is put in rows, in the order in which the transitions lead on from the default transition. A state that would lie on another one is drawn below it.
+
+Two lines do not run on each other. Numbers and words keep clear of states, arrowheads and each other where there is room. `test/blocks/chart/picture.test.tsx` reads random charts back from what is drawn, and runs them against `stepChart`.
+
 ## 10. Still open
 
 | Open | Why, and who |
 |---|---|
-| `out state:state` in a trace | The files have no such column yet. The tests of the generated code (#446) can add it |
+| Who reads `stateFault()` | The chart block has the function. The generated parent (#434) does not hand it on yet |
+| `out state:state` in a trace | The files have no such column yet. The tests of the generated code (#446) compare the state with that of the interpreter instead |
 
 ## 11. Traces
 
 `test/fixtures/blocks/traces/chart` has each chart as `<chart>.chart.json`, and for it files `<chart>.<case>.trace` with the values at each step and what has to come out. They were worked out by hand from the rules. `inner` and `inner-times` are about inner transitions, `enumeration` is about R30, and `wide` about whole numbers of 64 bits. A value of an enumeration is its number, and its type is the one below it. `test/blocks/trace.ts` reads them. The tests of the generated code (#446) use the same files.
+
+## 12. The C++ (#446)
+
+A chart block gives its block header and one `.cpp` file. The class has `enum class State` with one value for each leaf state, `state()`, and `stateFault()`.
+
+- **One state is one `case`**, and each transition is one `if` in one function of its source. A case calls the functions of its states from the outermost to the leaf. So a transition of an outer state is in one place, and not copied into each substate. A comment has the ID, the names and the condition as typed.
+- **Times are counts of steps**, worked out from the step time of the block. A count stops at the number that the condition asks for.
+- **Numbers are those that are held** (R23), and not the typed text.
+- **Out ports are kept in the class** and written at every step, so `init()` brings back their first values.
+- **Damaged memory.** When the active state is a number that no state has, the chart uses none of its memory. It does in this same step what `init()` and a first step do (R2, R3): every out port gets its first value (R16), every count starts again, and the entry actions of the default states run. So after each step the chart is in a state of the diagram, and no out port keeps a value that nobody can explain. `stateFault()` is true from then on, until `init()` is called. What was wrong before is not known, so the chart does not go on as if nothing had happened: whoever calls the block reads `stateFault()` and decides what the system does. This finds only a wrong state. A memory that holds another state of the chart, or 0, which is the value before the first step, or a wrong count, looks right and is not found.
+- A chart with a fault that is an error (section 8) is not generated.
+- The file refuses `-ffast-math`. A chart has no arithmetic, so no joined multiplication and addition can change it.
+- A condition that is always true or always false is allowed (`x == x` for a whole number). GCC and clang warn of it (`-Wtype-limits`, `-Wtautological-compare`). These two are switched off from behind the includes to the end of that one `.cpp` file, so that the `if` stays as it was drawn. Every other warning stays on. That a condition can never be true is a fault of the diagram, and the code is not where a person would look for it: Checks does not say it yet.
+
+`test/cpp/cases/chart-traces` runs the traces through this C++. `test/blocks/generate/chart.test.ts` runs random charts against the interpreter, every comparison with every limit of every type, and a chart whose memory was damaged.

@@ -93,12 +93,12 @@ export class SessionHost {
     return !!toKeep(this.edits.now) || this.active?.wanted !== undefined;
   }
   /** What the open workbench shows, unsaved edits included. Undefined while it is closed, still loading, or could not read its data. The same object until it changes. */
-  get shown(): { at?: Location; project: Project } | undefined {
+  get shown(): { session: number; at?: Location; project: Project } | undefined {
     const s = this.active;
     if (!s || !isShown(s)) return undefined;
     const { draft } = this.edits.now;
     const project = draft?.session === s ? draft.project : s.known.versions.get(s.known.revision);
-    return { at: s.at, project: project ?? NOTHING };
+    return { session: s.id, at: s.at, project: project ?? NOTHING };
   }
 
   private session(at: Location | undefined, repository: ProjectRepository | undefined): Session {

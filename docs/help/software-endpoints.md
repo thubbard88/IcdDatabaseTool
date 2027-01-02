@@ -58,10 +58,6 @@ A recorder or a bench of your own is added in the same way.
 
 You should see "Ready." after step 3. A warning about the serial link SER-LGCU can stay: its encoding is not in the sample.
 
-## Read the blocks
-
-Press **Software**, then **Blocks**. Press **Open** beside a parent block to see inside it, and a name to read its values.
-
 ## If it does not work
 
 - **"Not ready."** A signal has no name in the endpoint of one LRU. The line names the signal and the LRU. Press **Resolve** beside it.

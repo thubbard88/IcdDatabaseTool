@@ -33,6 +33,7 @@ import { exportFile } from './exportFile';
 import { noLinks } from './notice';
 import { workbenchPage } from './page';
 import { Pictures } from './pictures';
+import { RequirementFiles } from './requirements';
 import { Places } from './places';
 import { KeptEdits } from './keptEdits';
 import { LastPlaces } from './lastPlace';
@@ -93,6 +94,15 @@ const questions: Questions = {
 function watchFolder(folder: string, onEvent: () => void): vscode.Disposable {
   // The folders by their own names too: one that is removed whole does not report each file in it.
   const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), watchPattern()));
+  watcher.onDidChange(onEvent);
+  watcher.onDidCreate(onEvent);
+  watcher.onDidDelete(onEvent);
+  return watcher;
+}
+
+/** Every file below a folder: for the requirement files, which can have any place in it. */
+function watchAll(folder: string, onEvent: () => void): vscode.Disposable {
+  const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(folder), '**'));
   watcher.onDidChange(onEvent);
   watcher.onDidCreate(onEvent);
   watcher.onDidDelete(onEvent);
@@ -222,6 +232,7 @@ export function activate(context: vscode.ExtensionContext): void {
       find.drop();
       latest = project ?? emptyProject();
       sidebar.refresh();
+      requirements.look();
     },
     reopen: () => open(),
   }, person, {
@@ -229,6 +240,8 @@ export function activate(context: vscode.ExtensionContext): void {
     get: () => context.workspaceState.get<string>(SIGNAL_DRAFT),
     set: (text) => void context.workspaceState.update(SIGNAL_DRAFT, text),
   }, keptEdits, new LastPlaces(context.workspaceState), pictures);
+
+  const requirements: RequirementFiles = new RequirementFiles(() => host.shown, send, watchAll);
 
   /** A how-to page of the package, as Markdown is shown: its links and pictures are beside it. */
   const openHelp = async (page: HelpPage) => {
@@ -274,6 +287,7 @@ export function activate(context: vscode.ExtensionContext): void {
         if (message.type === 'ready') {
           await person.refresh();
           await host.start(currentLocation(), message.sets);
+          requirements.fresh();
           started = true;
           if (pending) send({ type: 'navigate', ...pending });
           pending = undefined;
@@ -319,6 +333,8 @@ export function activate(context: vscode.ExtensionContext): void {
           // An edit: what was searched is out of date.
           if (message.type === 'draft') find.drop();
           await host.receive(message);
+          // The setting can be among the edits.
+          if (message.type === 'draft' || message.type === 'save') requirements.look();
         }
       } catch (e) {
         send({ type: 'error', message: (e as Error).message });
@@ -329,6 +345,7 @@ export function activate(context: vscode.ExtensionContext): void {
     panel.onDidDispose(() => {
       panel = undefined;
       find.drop();
+      requirements.dispose();
       void host.closed();
     }, null, context.subscriptions);
   };
@@ -460,7 +477,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     status,
     tree,
-    vscode.commands.registerCommand('icdWorkbench.refresh', () => { latest = undefined; sidebar.refresh(); if (panel) void host.refresh(); }),
+    vscode.commands.registerCommand('icdWorkbench.refresh', () => { latest = undefined; sidebar.refresh(); if (panel) { void host.refresh(); requirements.look(true); } }),
     vscode.commands.registerCommand('icdWorkbench.open', (screen?: string, param?: string, target?: Record<string, string>) => {
       // A step of the walkthrough is done once its screen, or the part of one that it names, was asked for.
       if (typeof screen === 'string') void vscode.commands.executeCommand('setContext', `icdWorkbench.opened.${target?.show ?? screen}`, true);

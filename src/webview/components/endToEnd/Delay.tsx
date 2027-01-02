@@ -1,6 +1,7 @@
 import { columnOf } from '../../../core/analogDelay';
 import { delaySteps, partOf, plain, type DelayPart, type PartValue } from '../../../core/delayModel';
 import { isAnalog, onBus, onSampling, onSignal, type Choice, type Link } from '../../../core/endToEndPath';
+import { softwareNote } from '../../../core/endToEndBlocks';
 import { delayText, marginText } from '../../../core/timing';
 import type { Project } from '../../../core/model/types';
 import { DelayOutcome, Status } from '../timing/Status';
@@ -31,6 +32,7 @@ export function Delay({ project, choice }: { project: Project; choice: Choice })
   const r = choice.route?.result;
   if (!r) return <p className="warn">No delay is worked out for this path{choice.signal.latencyMs === undefined ? ', and the signal has no specified delay' : ''}. It is unassessed. What is missing is listed under Result.</p>;
   const total = isAnalog(r) ? undefined : delaySteps(r).filter(([label]) => label === 'End-to-end delay' || label === 'Margin').map(([, text]) => text);
+  const outside = softwareNote(project, choice);
   return (
     <>
       <p><Status outcome={r} /> <DelayOutcome outcome={r} /></p>
@@ -53,7 +55,7 @@ export function Delay({ project, choice }: { project: Project; choice: Choice })
               <th scope="row">End to end</th>
               <td className="mono">{delayText(r)}</td>
               <td className="mono">{ms(r.nominalMs)}</td>
-              <td>{total?.map((t) => <div key={t}>{t}</div>)}<div>Margin: {marginText(r)}</div></td>
+              <td>{total?.map((t) => <div key={t}>{t}</div>)}<div>Margin: {marginText(r)}</div>{outside && <div>Not in this figure: {outside}</div>}</td>
               <td><Mend link={onSignal(choice, 'endToEndMs')} about="End-to-end limit" /></td>
             </tr>
           </tbody>

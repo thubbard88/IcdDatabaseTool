@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { nothingListed, runsSince, type RunsSince } from '../core/blocks/runs';
 import { evaluateRelease, type Reason } from '../core/releaseEvaluation';
 import { policyIn, presetPolicy, PRESETS, readReleasePolicy, rulingOf, type Numbered, type PresetName, type ReleasePolicy } from '../core/releasePolicy';
 import { plural } from '../core/routing';
@@ -37,6 +38,10 @@ export async function givenPolicy(from: string): Promise<Given> {
 
 const HEADINGS: [Reason['effect'], string][] = [['blocks', 'Blocks the release'], ['accepted', 'Accepted'], ['reported', 'Listed, and does not block'], ['optional', 'Optional files that are not made']];
 
+function runsText(runs: RunsSince): string[] {
+  return section(runs.changes.length ? `How the program runs, compared with baseline ${runs.base}` : 'How the program runs', runs.changes.length ? runs.changes.map((x) => x.text) : [nothingListed(runs)]);
+}
+
 export async function releaseCheck(o: Opened, asked: string | undefined): Promise<Result> {
   const own = policyIn(o.project);
   if (own?.error !== undefined) throw new Refusal(EXIT.invalid, `${o.folder}: ${own.error}`);
@@ -52,6 +57,7 @@ export async function releaseCheck(o: Opened, asked: string | undefined): Promis
   const e = { ...judged, result: of('blocks').length ? 'blocked' : 'passes', reasons };
   const nothingNew = reasons.find((r) => r.key === NOTHING_NEW);
   const blocking = of('blocks');
+  const runs = runsSince(o.project);
   const sources = {
     project: own ? { number: own.policy.number, preset: own.policy.preset } : null,
     given: given ? { from: given.from, number: given.number, preset: given.policy.preset } : null,
@@ -64,10 +70,11 @@ export async function releaseCheck(o: Opened, asked: string | undefined): Promis
     ...(nothingNew ? [nothingNew.text] : []),
   ];
   return {
-    data: { ...e, sources, summary: Object.fromEntries(HEADINGS.map(([effect]) => [effect, of(effect).length])) },
+    data: { ...e, ...(runs && { program: runs }), sources, summary: Object.fromEntries(HEADINGS.map(([effect]) => [effect, of(effect).length])) },
     text: [
       '', ...said,
       ...HEADINGS.flatMap(([effect, title]) => section(title, of(effect).flatMap((r) => [r.key, `  ${r.item}: ${r.text}`, ...(effect === 'blocks' ? [`  ${r.mend}`] : [])]))),
+      ...(runs ? runsText(runs) : []),
       '', blocking.length ? `The release is blocked by ${plural(blocking.length, 'reason')}.` : 'Nothing blocks the release.',
     ],
     counts: { failing: blocking.filter((r) => r.nature === 'failing').length, unassessed: blocking.filter((r) => r.nature === 'unassessed').length },

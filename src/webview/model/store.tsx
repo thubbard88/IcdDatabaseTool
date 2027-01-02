@@ -16,6 +16,7 @@ import { sumsAhead } from '../../core/contentSum';
 import { named } from '../../core/stored/names';
 import { received, toSend } from '../../core/stored/records';
 import type { Answers, GovernedAct, Question } from '../../core/model/governed';
+import { keepRequirementFiles } from './requirementFiles';
 import type { PageAddress, ToWebview } from '../../storage/messages';
 import { CutOff } from '../components/CutOff';
 import { handoverLink, pageRun, watchHost } from './cutOff';
@@ -58,6 +59,8 @@ interface Store {
   session: number;
   /** Carries out an edit, as one step that Undo takes back. False when it was refused, with the reason as a notice: it would change a released revision. */
   update: (change: (p: Project) => Project) => boolean;
+  /** The next edit is a step of Undo of its own, also when the keyboard is still in the box of the edit before. For a value that is taken over as a whole. */
+  newStep: () => void;
   /** The same without anything a component puts before `update`, for an edit that was confirmed already. `refused` is told the reason when the answer is false. */
   take: (change: (p: Project) => Project, refused?: (why: string) => void) => boolean;
   /** Commits or releases: stores the edits and what `change` makes of them in one save. Until that is confirmed, nothing on screen has changed. */
@@ -200,6 +203,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     // Whole: it cannot be asked for once this project is left.
     if (s && copy.isUnsaved(s)) over?.send({ type: 'draft', session: s.session, version: s.version, base: s.base, asks: s.unasked }, s.working);
     questions.giveUp('The project was opened again before the answer came.');
+    keepRequirementFiles(undefined);
     setReview({ unchecked: [] });
     // Here and not once it is drawn, so that a link that comes right after is not lost with it.
     const same = m.folder !== undefined && m.folder === place.current.folder;
@@ -221,6 +225,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const heardAnyway = useCallback((m: ToWebview): boolean => {
     const s = now.current;
     if (m.type === 'error') setError(m.message);
+    else if (m.type === 'requirementFiles') keepRequirementFiles(m.read);
     else if (m.type === 'user') setSource({ ...about.current, user: m.user });
     else if (m.type === 'navigate') {
       const to = routeOf(m);
@@ -354,6 +359,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     return true;
   }, [put, setNotice]);
   const update = useCallback((change: (p: Project) => Project) => take(change), [take]);
+  const newStep = useCallback(() => { lastTyped.current = null; }, []);
 
   const current = useCallback(() => now.current!.working, []);
 
@@ -447,11 +453,11 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
 
   const store = useMemo<Store | null>(
     () => (state ? {
-      project: state.working, saved: state.saved, source, session: state.session, update, take, settle, govern, inquire, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, see, resolve, review, setReview, opening, analyst,
+      project: state.working, saved: state.saved, source, session: state.session, update, take, settle, govern, inquire, current, newStep, undo, save, setName, discard, keepPlace, chooseFolder, notice, see, resolve, review, setReview, opening, analyst,
       dirty: copy.isDirty(state), edits: state.past.length, saving: copy.isBusy(state), failed: state.failed,
       conflicts: copy.clashes(state), blocked: !!state.conflict,
     } : null),
-    [state, source, update, take, settle, govern, inquire, current, undo, save, setName, discard, keepPlace, chooseFolder, notice, see, resolve, review, opening, analyst],
+    [state, source, update, take, settle, govern, inquire, current, newStep, undo, save, setName, discard, keepPlace, chooseFolder, notice, see, resolve, review, opening, analyst],
   );
 
   // Not before it is needed: it holds the whole of what is not saved.

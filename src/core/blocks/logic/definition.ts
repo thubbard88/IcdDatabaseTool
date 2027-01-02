@@ -120,6 +120,8 @@ export interface Definition<O extends { kind: string }> {
   /** The need name of the storage format. It is text, because the core does not know the storage. */
   need: string;
   controls: { readonly [K in Exclude<keyof O, 'kind'>]-?: Control };
+  /** The options with which a newly placed element begins (#450). No check may find anything wrong with them. */
+  begins: Readonly<Omit<O, 'kind'>>;
   help: Help;
   /**
    * Worked out by hand from the rule, never copied from `evaluate`: every row of the truth table, the first step, the limits,

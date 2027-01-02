@@ -14,7 +14,8 @@ import { stepTimeOf } from '../order';
 import { stepsOf } from '../steps';
 import { headerContext, headerOf, headerPorts } from './header';
 import { LOGIC_TEMPLATE } from './templates/logic';
-import { banner, commentLine, cppNameRefusal, typeReport, typeUseFault } from './types';
+import { cppNameRefusal } from '../generatedNames';
+import { banner, commentLine, typeReport, typeUseFault } from './types';
 
 /**
  * The block header and the code of a logic block (#449). The code does what logic/evaluate.ts does, and reads like code

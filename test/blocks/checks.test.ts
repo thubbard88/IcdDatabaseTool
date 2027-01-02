@@ -84,7 +84,7 @@ describe('block-line-type', () => {
     const call = (base: string) => ({ parameters: [{ id: 'x-A1', name: 't', place: 1, type: { base }, direction: 'in' as const }] });
     const p = (caller: string) => inExec([
       block(2, 'a', 'code', [['f', 'out', { call: call(caller), calls: pid(3, 1) }]]),
-      block(3, 'b', 'code', [['f', 'in', { call: call('int8') }]]),
+      block(3, 'b', 'code', [['f', 'in', { call: call('int8') }]], { source: { form: 'class', path: 'src/b.cpp', symbol: 'B' } }),
     ]);
     expect(found(p('int8'))).toEqual([]);
     expect(rules(p('int16'))).toEqual(['block-line-type']);
@@ -263,7 +263,9 @@ describe('what no rule said, or said twice', () => {
   it.each(['__x', '_Foo'])('is an error for the name %s, which belongs to the compiler', (name) => {
     expect(found(inExec([a({ name }), b()]))).toMatchObject([{ rule: 'block-name', level: 'Error' }]);
     expect(found(inExec([a(), b({ name })]))).toMatchObject([{ rule: 'block-name', level: 'Error' }]);
-    expect(rules(inExec([a({ name: '_x' }), b({ name: 'y__z' })]))).toEqual([]);
+    expect(rules(inExec([a({ name: '_x' }), b({ name: '_y' })]))).toEqual([]);
+    // The generator refuses this one too.
+    expect(found(inExec([a(), b({ name: 'y__z' })]))).toMatchObject([{ rule: 'block-name', level: 'Error' }]);
   });
   it('warns of a source path or class name that cannot be', () => {
     const p = (source: SoftwareBlock['source']) => found(inExec([a({ source }), b()]));
@@ -271,7 +273,7 @@ describe('what no rule said, or said twice', () => {
     expect(p({ form: 'class', path: 'a.cpp', symbol: 'nav Filter;' })).toMatchObject([{ rule: 'block-source' }]);
   });
   it('counts a port as read only by a line that is there', () => {
-    const call = block(3, 'c', 'code', [['f', 'in', { call: { parameters: [] }, from: pid(2, 1) }]]);
+    const call = block(3, 'c', 'code', [['f', 'in', { call: { parameters: [] }, from: pid(2, 1) }]], { source: { form: 'class', path: 'src/c.cpp', symbol: 'C' } });
     expect(rules(inExec([a(), call]))).toEqual(['block-port-unread']);
   });
   it('says of a line that cannot be only that, and not its rates too', () => {

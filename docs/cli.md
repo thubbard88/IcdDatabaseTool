@@ -20,7 +20,7 @@ The results are those of an evaluation tool. Verify them independently before yo
 
 - No command writes to the data folder. It takes no lock, and brings an older folder up to date in memory only.
 - When a save to the folder was interrupted, the tool says so and stops with exit code 30. Open the folder in the workbench, which finishes the save. A save that is under way is waited for, about two seconds.
-- `generate`, `export`, `simulation`, `connections`, `names export`, `govern`, `govern update` and `govern history` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
+- `blocks generate`, `generate`, `export`, `simulation`, `connections`, `names export`, `govern`, `govern update` and `govern history` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
 - A folder that is missing, damaged, half merged or written by a newer version is refused. Nothing is guessed.
 
 The commands that take a `<folder>` read folders only. A project in a PostgreSQL database has to be copied to a folder first, with **ICD Workbench: Copy Project**. Only [`govern history` and `govern verify`](#export-the-audit-history-of-a-governed-project) connect to a database, and they only read it.
@@ -53,6 +53,19 @@ icd-workbench validate icd --since 2.4 --fail-on error,unassessed,coverage
 ```
 
 Without `coverage` or one of its rules in `--fail-on`, a loss changes no exit code. Without `--since` both are refused, since there is nothing to compare with. A loss that somebody accepted with a reason does not count, until a value before or after it changes. With `--baseline`, the decisions that the release holds come first, and then those of the working copy.
+
+#### Requirements of blocks
+
+For a project with software blocks, `validate` also reads the [requirement files](requirement-files.md) that the project names, and holds the requirements of the blocks against them: a requirement that no block has, one that the files do not have, and a level that differs. It lists the problems of the files, with file and line. `release check` does not look at them.
+
+| `--fail-on` | Fails for |
+|---|---|
+| `requirements` | Any such finding (exit code 20). Without one, whatever is `not assessed` below (exit code 21): files that were not all read, no files named, or `--baseline`. Not by default |
+| `unassessed` | Also: the project names requirement files, and they were not all read, or hold no requirement (exit code 21). By default |
+
+Where the project names no files, or with `--baseline` (the files are those of today), the text says `not assessed` and why, and the exit code changes only with `--fail-on requirements`.
+
+With `--json`: `requirements`, absent for a project without blocks, with `assessed` (true only when all named files were read and held against the blocks), `missing` (why not), `files`, `retired`, `findings` (`kind`: `uncovered`, `unknown` or `level`; `id`, `text`, `blocks`) and `problems` (`file`, `line`, `text`; an empty file and line 0 are about the setting; `more`: this entry stands for so many that are not listed).
 
 ### Independent sources after one loss
 
@@ -136,6 +149,46 @@ The exit code is 20 when something known to be wrong blocks, 21 when only what i
 **`--policy` can only make the check stricter.** It takes `development`, `integration`, `controlled`, or a file that holds a policy as `release-policy.json` does. Of each rule the stricter level counts, and the files of both are asked for. In a project without a policy the given one counts. The names of the approvals are those of the checked folder. There is no setting and no environment variable that changes the policy. To try a weaker one, use a copy of the project without one.
 
 With `--json`: `policy` (`number`, `preset`, `checksum` of the rules that were judged by, or null without a policy; the number is 0 for a preset in a project without one), `sources` (`project`: `number` and `preset` of its own policy; `given`: `from` what `--policy` named, `number` and `preset`; each null when there is none), `candidate` (`revision`, `checksum`), `base` (`label`, `checksum`, or null when there is no release to compare with), `result` (`passes` or `blocked`), `reasons`, each with `key`, `rule`, `effect`, `nature` (`failing` or `unassessed`), `item`, `text`, `mend` and, where there is one, the `place` in the workbench (`screen`, `param`, `target`, whose fields, such as `show`, `box` and `field`, depend on the screen), and `summary` with the number of reasons by effect.
+
+**A project with software blocks** gets one part more, **How the program runs**: what the last commit does to the order of the blocks, their rates and start steps, delays, rate changes, first values and the order of transitions. It is compared with the last baseline and not with the last commit, as nothing is pending after a Git merge. Without a baseline it says so. It changes no result. With `--json` it is `program`: `base` (the label of the baseline, or null), `compared` (false where there is no baseline, or it did not keep its content) and `changes`, each with `parent`, `what` (`order`, `rate`, `delay`, `rate change`, `initial value` or `transition order`), `text` and `blocks`.
+
+### Generate the code of software blocks
+
+```
+icd-workbench blocks generate <folder> --out <folder> [--baseline <label>] [--check] [--into-existing] [--no-bazel]
+```
+
+It writes the C++ of the software blocks of a project: the types, a header for each block, the calling code of parent blocks, and the code of chart and logic blocks. [The design](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/software-blocks.md) says which files there are, and what hand code has to define. With them go `generated.json`, the list of the files with their checksums, and `BUILD.bazel`, unless `--no-bazel` is given or the project turns it off.
+
+Write the files, and check them in with your code:
+
+```sh
+icd-workbench blocks generate icd --out gen
+```
+
+A run changes only the files that differ, so a build does not start again without need. Do not edit the files: the next run writes over them, and says so. In a Git merge, do not merge them: take the files of one side, `generated.json` too, and generate them again. With Bazel, `--out` is a folder below the one with `MODULE.bazel`, as Bazel refuses the include path of these libraries at the root of a workspace. Hand code is in packages of its own, outside `--out`. It writes only below `--out`:
+
+| In the folder | What the run does |
+|---|---|
+| Files, and no `generated.json` | Refuses. With `--into-existing` it writes, but never over one of these files |
+| The files of another project, so none of its root blocks is in this one | Refuses. Each project has a folder of its own. A project that has no blocks any more is refused too: remove its old files yourself |
+| A file that is not in `generated.json`, where one is to be written | Refuses, and names it |
+| A file that is no longer generated | Removes it. One that was changed by hand stays, and is named |
+| A file that may not be written, or a link that leads out of the folder | Refuses. Nothing is changed |
+| No room for all files | Stops. Nothing is changed |
+
+A block with an error is left out, and so are the blocks that hold it or call it. Each is listed with its reason, and the exit code is 20. The files of the other blocks are written. Those that a left-out block had from an earlier run are removed, so a build that needs them fails, and no old code is taken for new. The reason is in `generated.json` and at the top of `BUILD.bazel`, which Bazel names when a library is missing.
+
+`--check` writes nothing. It names each file that is `different`, `missing` or `no longer generated`, and ends with exit code 22 when there is one. With `--baseline` the files say which release they are from, and are the same bytes on every system.
+
+In a CI job, fail when somebody changed the design and did not generate the code again:
+
+```yaml
+- run: icd-workbench blocks generate icd --out gen --check
+- run: bazel test //...
+```
+
+With `--json`: `check`, `out`, `differences` (each with `path`, `state` and `byHand`), `leftOut` (each with `block`, `name` and `reason`), and without `--check` also `written`, `removed` and `kept`, which are paths below `--out`. With `--fail-on`: `left-out`, which is the default.
 
 ### Write files
 
@@ -382,6 +435,7 @@ With `--json` it gives `release` (`baseline`, `revision`, `checksum`), `project`
 | 0 | `ok` | Nothing that `--fail-on` names was found |
 | 20 | `failing` | Something is wrong: a check fails, something known to be wrong blocks a release, a critical path is over its limit, a header or a connection plan is not ready, a release file was changed, a commit or a release is gone, an exported audit history was changed, or it or the manifest of a release does not agree with the database |
 | 21 | `not assessed` | Nothing is known to be wrong, but critical paths cannot be judged, only what is not assessed blocks a release, or whether the audit history matches a release cannot be told |
+| 22 | `not the same` | With `blocks generate --check`: a generated file is not what would be written |
 | 30 | `invalid` | The project, release policy, baseline, release, database or exported audit history cannot be read or used |
 | 2 | `usage` | The command is not written correctly, or names a baseline, bus or configuration that is not there |
 | 1 | `fault` | The tool itself failed, or could not write a file. Node ends with 1 too when it cannot run the tool |
@@ -399,6 +453,7 @@ A name that the command does not know, a misspelled rule too, ends it with exit 
 | `connections` | `not-ready`: the plan has an error | `not-ready` |
 | `names resolve` | `unresolved`: a name is not resolved | `unresolved` |
 | `generate` | `not-ready` | `not-ready` |
+| `blocks generate` | `left-out`: a block, and what holds or calls it, is not generated | `left-out` |
 | `export` | `skipped`: a file was not made because it is not ready. `no-audit`: the number of the audit history was asked for and is missing | `none` |
 | `records` | `error`, `warning`: an approval is gone or was changed | `error` |
 | `release verify` | `error`, `warning`, `omitted`: a file was skipped or left out | `error` |

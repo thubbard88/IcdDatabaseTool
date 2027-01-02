@@ -159,6 +159,10 @@ A project that was checked, and where nothing changed since, is not worked throu
 
 **When it does not run, nobody can release.** The panel then shows when the checker was last there. There is no button for emergencies. The project manager can take the check out of the release policy, which is recorded with a reason, and the release then says that it was not checked again.
 
+## Requirements of blocks
+
+The checker judges the design, so it also finds a low-level requirement that two blocks own. It warns of a block without the requirements that it needs, and of two blocks that own IDs which differ only in upper and lower case, such as `LLR-1` and `llr-1`. It does not read requirement files. Files outside the project are not the same on every computer. So whether each requirement of your files has a block is **not assessed** by the checker, and a report that passes says nothing about it.
+
 ## A new version
 
 Build it, put it beside the old one, change the release policy, and then the SHA-256 in the timer. As the change ends all approvals, do it right after a release. If the projects of one database ask for two versions, run a timer for each. Each says of the projects of the other that they ask for another checker, and ends with 30.
@@ -180,11 +184,16 @@ These are the rules for the software blocks of a project. They are part of the c
 | `block-order` | Error | A set order that runs a block before the block that feeds it. Two blocks with one set order. A set order that is no whole number from 1, or that a root block has |
 | `block-source` | Warning | A code block without a source path, or a class without a name. A path or a name that cannot be |
 | `block-empty` | Warning | A parent block with no blocks inside, a chart with no states, a logic diagram with no elements and no line to an out port |
+| `block-code` | Error | A block whose code cannot be written, though no other rule finds an error in its program: for example a call that is provided by a block that is no class, two values of one signal, or two names that meet in `Parts` |
 | `block-kind` | Error | A block with contents of another kind, such as a code block with a chart |
-| `block-name` | Error | A name that C++ does not take. Two blocks in one place whose names differ only in case. Two ports of one block with one name. Two signals with one name in one parent. Two values of one signal that would need one name, such as one delayed once and one delayed twice |
+| `block-name` | Error | A name that C++ does not take, or that is a macro of the C++ library, such as `NULL`. A call port with a name that the generated code uses, such as `In` or `step`. Two blocks in one place whose names differ only in case. Two ports of one block with one name. Two signals with one name in one parent. Two values of one signal that would need one name, such as one delayed once and one delayed twice |
 | `block-type` | Error | A port without a type, or with a type that is gone, also in the signature of a call. A first value that does not fit, or that is missing for an enumeration without the number 0, also where a delay reads an in port of a root block. A fault in a struct, an enumeration or a type that exists in code. Two types with one name |
+| `block-signal` | Error | A port of a root block that does not fit its signal or discrete of the ICD: another unit or type, a type that does not hold the range, an enumeration number that one side lacks, an LRU that does not send or receive it, a signal that is gone, two ports that write one signal. A block that reads faster or slower than the signal arrives, by its slowest or its fastest way, unless the port is marked as a rate change. Only a port of a root block is bound, and only a root block names LRUs |
+| `block-signal` | Warning | Signals that an LRU with blocks receives and no block reads: one finding for each program, which names them. One signal more or less opens an accepted one again. A port bound to a signal that the LRU receives from several LRUs, without the message that says which one. A float whose steps are coarser than the resolution of the signal. Two names for one enumeration number. A rate change on a bound port between equal rates |
+| `block-call` | Error | A call port that calls has no line. A call is provided by a block that is not a class block, or a chart or logic block has a call port. A parent inside is called and no block inside answers |
+| `block-call` | Warning | A parent inside has a call port that no block inside answers and no block calls. A block that provides calls is called at two rates. Calls that go round in a circle, with the path |
 
-One cause gives one finding. A loop does not also give a finding for each line, and a port without a type does not also give a difference between two ends. Charts, logic diagrams, calls, signals of the ICD and requirements have rules of their own.
+One cause gives one finding. A loop does not also give a finding for each line, and a port without a type does not also give a difference between two ends. Charts, logic diagrams, calls and requirements have rules of their own. Where the rate of one way or the largest value of a whole number is not known, `block-signal` says `not assessed`. A port states no range of its own, so what an out port can send beyond the range of its signal is not judged.
 
 ## Rules of charts and logic blocks
 

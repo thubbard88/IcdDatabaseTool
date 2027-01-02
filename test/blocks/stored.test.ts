@@ -36,6 +36,17 @@ describe('the files', () => {
   it('of a project without blocks say nothing of them', () => {
     expect(JSON.stringify(toFiles(clean))).not.toMatch(/"block|block-|ICD-B(LK|TY)|software-blocks/);
   });
+  it('of a program without call ports and opaque types have no field or word of them', () => {
+    const plain: Project = {
+      ...full,
+      blockTypes: full.blockTypes!.filter((t) => t.kind !== 'opaque'),
+      blocks: full.blocks!.map((b) => ({ ...b, ports: b.ports.filter((x) => !x.call && x.type?.base !== TYPE.queue) })),
+    };
+    const own = (p: Project) => Object.entries(toFiles(p)).filter(([n]) => SOFTWARE.test(n)).map(([, text]) => text).join('');
+    expect(own(full)).toMatch(/"call"|"opaque"/);
+    expect(own(plain)).not.toMatch(/"calls?"|"opaque"/);
+    expect(JSON.parse(toFiles(plain)['project.json']).needs).toEqual(['software-blocks']);
+  });
   it('are one for each block and type and one for all places, and give back the same', () => {
     const files = toFiles(full);
     expect(Object.keys(files).filter((n) => SOFTWARE.test(n)).sort()).toEqual(['block-places.json', ...Object.values(TYPE).map((id) => `block-types/${id}.json`), ...Object.values(BLOCK).map((id) => `blocks/${id}.json`)].sort());
@@ -46,13 +57,13 @@ describe('the files', () => {
   it('have the fields of one value on one line, and no place in the list', () => {
     const files = toFiles(full);
     const [monitor, chart, mode, queue] = [files[`blocks/${BLOCK.monitor}.json`], files[`blocks/${BLOCK.modes}.json`], files[`block-types/${TYPE.mode}.json`], files[`block-types/${TYPE.queue}.json`]].map((x) => x.split('\n').map((l) => l.trim()));
-    expect(monitor).toContain(`"kind": "compare", "op": ">", "value": ["50"], "type": { "base": "double", "unit": "ft" },`);
-    expect(monitor).toContain(`"from": "${PORT.altitude}", "delayed": true, "rateChange": true`);
+    expect(monitor).toContain(`"name": "too_high", "kind": "compare", "op": ">", "value": ["50"], "type": { "base": "double", "unit": "ft" }, "from": { "1": "${PORT.value}" }`);
+    expect(monitor).toContain(`"name": "value", "place": 1, "direction": "in", "type": { "base": "double", "unit": "ft" }, "from": "${PORT.altitude}", "delayed": true, "rateChange": true`);
     expect(monitor).toContain('"rateHz": 25, "startStep": 2,');
-    expect(chart).toContain(`"type": { "base": "${TYPE.mode}" }, "initial": "${TYPE.mode}-V100001"`);
-    expect(chart).toContain(`"from": "${BLOCK.modes}-S100001", "to": "${BLOCK.modes}-S100002", "condition": "duration(alarm, sec) > 2",`);
+    expect(chart).toContain(`"name": "mode", "place": 2, "direction": "out", "type": { "base": "${TYPE.mode}" }, "initial": "${TYPE.mode}-V100001"`);
+    expect(chart).toContain(`"from": "${BLOCK.modes}-S100001", "to": "${BLOCK.modes}-S100002", "condition": "duration(alarm, sec) > 2", "order": 1`);
     expect(chart).toContain(`"port": "${PORT.mode}", "value": "Mode::Standby"`);
-    expect(mode).toContain('"name": "Standby", "number": "0",');
+    expect(mode).toContain('"name": "Standby", "place": 1, "number": "0"');
     expect(queue).toContain('"header": "queue/handle.hpp", "cppName": "queue::Handle", "target": "//src/queue:handle", "initial": "queue::Handle{nullptr}"');
     expect(monitor[1]).toBe('"block": {');
     expect(files['block-places.json']).toMatch(/^\{\n {2}"ICD-BLK-100001\/ICD-BLK-100002":\n {4}\{ "x": 40, "y": 40 \},\n[\s\S]*\n {2}"~end": null\n\}\n$/);
@@ -63,6 +74,47 @@ describe('the files', () => {
     expect(toFiles(other)).toEqual(toFiles(full));
     expect(blocksInOrder(other).blocks).toEqual(full.blocks);
     expect(blocksInOrder(full)).toBe(full);
+  });
+  it('have requirements by ID too, whoever added them first', () => {
+    const [a, b] = [{ id: 'LLR-2' }, { id: 'LLR-1', title: 'First' }];
+    const of = (x: SoftwareBlock['lowLevel']) => block(full, BLOCK.filter, (y) => ({ ...y, lowLevel: x, highLevel: x }));
+    expect(toFiles(of([a, b]))).toEqual(toFiles(of([b, a])));
+    expect(blocksInOrder(of([a, b])).blocks![1]).toMatchObject({ lowLevel: [b, a], highLevel: [b, a] });
+  });
+  it('are those of a project without blocks where a list or the settings are empty', async () => {
+    const empty = { blocks: [], blockTypes: [], blockPlaces: [{ id: BLOCK.exec, at: {} }], blockSettings: {} };
+    for (const [k, v] of [...Object.entries(empty), ['blockPlaces', []]]) expect(toFiles({ ...clean, [k as string]: v } as Project), String(k)).toEqual(toFiles(clean));
+    expect(toFiles({ ...clean, committed: { ...clean.committed, blocks: [], blockTypes: [] } } as unknown as Project)).toEqual(toFiles(clean));
+    const dir = mkdtempSync(join(tmpdir(), 'icd-blocks-'));
+    try {
+      const repo = checked(jsonRepository(dir));
+      await repo.save(clean, EMPTY);
+      const before = readFolder(dir);
+      const got = (await repo.load())!;
+      expect(await repo.conversion!({ ...got.project, ...empty } as Project)).toBeUndefined();
+      await repo.save({ ...got.project, ...empty } as Project, got.revision);
+      expect(readFolder(dir)).toEqual(before);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  it('keep what this version does not know, in every record and every place', async () => {
+    let n = 0;
+    const keep = new Set(['at', 'units', 'from']);
+    const more = (v: unknown): unknown => (Array.isArray(v) ? v.map(more) : typeof v === 'object' && v !== null ? { ...Object.fromEntries(Object.entries(v).map(([k, x]) => [k, keep.has(k) ? x : more(x)])), [`later${n++}`]: { deep: [0, false, '', []] } } : v);
+    const files = Object.fromEntries(Object.entries(toFiles(full)).map(([name, text]) => [name, /^(blocks|block-types)\//.test(name) ? JSON.stringify(more(JSON.parse(text))) : name === 'block-places.json' ? text.replaceAll(' }', ', "width": 90 }') : text]));
+    const dir = mkdtempSync(join(tmpdir(), 'icd-blocks-'));
+    try {
+      const repo = checked(jsonRepository(dir));
+      await repo.save(full, EMPTY);
+      for (const [name, text] of Object.entries(files)) if (SOFTWARE.test(name)) writeFileSync(join(dir, name), text);
+      const got = (await repo.load())!;
+      const edited = { ...got.project, blocks: got.project.blocks!.map((b) => ({ ...b, description: 'x' })), blockTypes: got.project.blockTypes!.map((t) => ({ ...t, description: 'x' })), blockPlaces: got.project.blockPlaces!.map((x, i) => (i ? { ...x, at: {} } : x)) } as Project;
+      await repo.save(commit(edited), got.revision);
+      const after = readFolder(dir);
+      const text = Object.entries(after).filter(([name]) => SOFTWARE.test(name) && !name.startsWith('committed/')).map(([, t]) => t).join('');
+      expect(n).toBeGreaterThan(30);
+      expect(Array.from({ length: n }, (_, i) => `"later${i}":`).filter((k) => !text.includes(k))).toEqual([]);
+      expect(after['block-places.json'].match(/"width": 90/g)).toHaveLength(2);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
   it('give back random software to the byte', () => {
     for (let seed = 1; seed <= 200; seed++) {
@@ -86,6 +138,9 @@ describe('a damaged record', () => {
     ['a value of another type', `block-types/${TYPE.mode}.json`, (t) => t.replace(`"id": "${TYPE.mode}-V100001"`, `"id": "${TYPE.queue}-V100001"`), /block-types\/ICD-BTY-100002\.json at type\.values\[0\]\.id: expected/],
     ['an action by the name of its port', `blocks/${BLOCK.modes}.json`, (t) => t.replace(`"port": "${PORT.mode}"`, '"port": "mode"'), /chart\.states\[0\]\.entry\[0\]\.port: expected the ID of a port of this block/],
     ['an action on the port of another block', `blocks/${BLOCK.modes}.json`, (t) => t.replace(`"port": "${PORT.mode}"`, `"port": "${PORT.alarm}"`), /chart\.states\[0\]\.entry\[0\]\.port: expected the ID of a port of this block/],
+    ...(['optional', 'delayed', 'rateChange'] as const).flatMap((k) => [false, 'true', 1, null].map((v): [string, string, (t: string) => string, RegExp] => [`${k} ${JSON.stringify(v)}`, monitor, (t) => t.replace(/"delayed": true, "rateChange": true/, `"${k}": ${JSON.stringify(v)}`), new RegExp(`^blocks/ICD-BLK-100003\\.json at block\\.ports\\[0\\]\\.${k}: expected true, or no such field, found`)])),
+    ...[true, 'false', 0].map((v): [string, string, (t: string) => string, RegExp] => [`bazel ${JSON.stringify(v)}`, 'project.json', (t) => t.replace('"blockSettings": {', `"blockSettings": { "bazel": ${JSON.stringify(v)},`), /^project\.json at blockSettings\.bazel: expected false, or no such field, found/]),
+    ['a description that is no text', monitor, (t) => t.replace('"description": "From the flight test."', '"description": 5'), /ICD-BLK-100003\.json at block\.logic\.elements\[0\]\.description: expected text/],
     ['the record of another file', monitor, (t) => t.replace(`"id": "${BLOCK.monitor}"`, '"id": "ICD-BLK-100009"'), /does not hold the record it is named after, but ICD-BLK-100009/],
     ['no record', monitor, () => '{}', /blocks\/ICD-BLK-100003\.json has no "block"/],
     ['half a file', monitor, (t) => t.slice(0, 200), /blocks\/ICD-BLK-100003\.json is not valid JSON/],
@@ -113,6 +168,29 @@ describe('the places', () => {
     expect(placeOf(JSON.stringify({ [key]: { x: 7, y: 8 } }, null, 2))).toEqual({ x: 7, y: 8 });
     // What can be read is kept.
     expect(read(text.replace('"x": 40', '"x": "far"'))![0].at).toEqual({ [BLOCK.monitor]: blockPlaces()[0].at[BLOCK.monitor] });
+  });
+});
+
+describe('places that could not be read', () => {
+  it('are written properly by the next save, as the warning says', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'icd-blocks-'));
+    try {
+      const file = join(dir, 'block-places.json');
+      await checked(jsonRepository(dir)).save(full, EMPTY);
+      writeFileSync(file, readFileSync(file, 'utf8').replace('"x": 40', '"x": "far"'));
+      const got = (await checked(jsonRepository(dir)).load())!;
+      expect(got.warning).toMatch(/block-places\.json could not be read in full/);
+      await checked(jsonRepository(dir)).save({ ...got.project, commitDraft: 'Something else' }, got.revision);
+      expect(readFileSync(file, 'utf8')).not.toContain('far');
+      expect((await checked(jsonRepository(dir)).load())!.warning).toBeUndefined();
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  it('do not take longer the more there are in one block', () => {
+    const at = (count: number) => toFiles({ ...full, blockPlaces: [{ id: BLOCK.exec, at: Object.fromEntries(Array.from({ length: count }, (_, i) => [`ICD-BLK-${100000 + i}`, { x: i, y: 1 }])) }] } as Project)['block-places.json'];
+    const files = { ...toFiles(full), 'block-places.json': at(20_000) };
+    const start = performance.now();
+    expect(Object.keys(fromFiles(files).blockPlaces![0].at)).toHaveLength(20_000);
+    expect(performance.now() - start).toBeLessThan(10_000);
   });
 });
 

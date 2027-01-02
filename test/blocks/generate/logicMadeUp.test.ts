@@ -18,7 +18,7 @@ vi.mock('../../../src/core/blocks/logic/elements', async (original) => {
   interface Ceiling { kind: 'ceiling'; value: readonly string[] }
   const at = (o: Ceiling, type: 'int16', place: number) => written(type, o.value[o.value.length === 1 ? 0 : place]) as number;
   const ceiling: Definition<Ceiling> = {
-    kind: 'ceiling', group: 'Arithmetic', name: 'Ceiling', face: () => 'ceiling', ports: 1, options: { value: () => undefined },
+    kind: 'ceiling', group: 'Arithmetic', name: 'Ceiling', face: () => 'ceiling', ports: 1, options: { value: () => undefined }, begins: { value: [] },
     gives: (fed) => sized(fed, fed[0]),
     evaluate: ([a], { options, place }) => Math.min(a as number, at(options, 'int16', place)),
     cpp: {
@@ -35,7 +35,7 @@ vi.mock('../../../src/core/blocks/logic/elements', async (original) => {
   };
   /** True from the step after an odd number of true values. It reads its port when the step is over. */
   const toggle: Definition<{ kind: 'toggle' }> = {
-    kind: 'toggle', group: 'Memory and time', name: 'Toggle', face: () => 'toggle', ports: 1, options: {},
+    kind: 'toggle', group: 'Memory and time', name: 'Toggle', face: () => 'toggle', ports: 1, options: {}, begins: {},
     gives: () => ({ base: 'boolean' }),
     evaluate: (_, __, held) => held!,
     memory: { holds: 'result', start: () => true, next: ([v], _, held) => (v ? !held : held!), delayed: () => ({ base: 'boolean' }) },

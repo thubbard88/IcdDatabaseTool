@@ -23,6 +23,7 @@ export const multiply: Definition<{ kind: 'multiply'; value: readonly string[] }
     expression: ([a], { types }, own) => product.cpp(a, own, types[0]),
   },
   need: FIRST_NEED,
+  begins: { value: ['1'] },
   controls: { value: { label: 'Constant' } },
   help: {
     text: 'Port 1 × a constant. The constant has the type of port 1 and no unit, so the result keeps the type and the unit. Two signals cannot be multiplied: that is a code block.',

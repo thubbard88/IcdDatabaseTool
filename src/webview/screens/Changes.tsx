@@ -3,6 +3,7 @@ import { BindingEffect } from '../components/bindings/BindingEffect';
 import { Go } from '../lib/router';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
+import { HowItRuns } from '../components/blocks/HowItRuns';
 import { keptToShow } from '../../core/stored/records';
 import { DESIGN_KEYS } from '../../core/stored/validate';
 import { ImpactPanel } from '../components/ImpactPanel';
@@ -232,6 +233,7 @@ export function Changes({ param }: ScreenProps) {
                 </Panel>
                 <ImpactPanel key={current.key} project={reviewed} items={shown} title={`Impact of ${current.name}`} />
                 <LostCoverage before={reviewed.committed} since={baseRev ?? 'the last commit'} project={reviewed} />
+                <HowItRuns project={reviewed} since={baseRev ?? 'the last commit'} />
               </>
             ) : (
               <Panel title="Nothing to review">

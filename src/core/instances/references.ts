@@ -212,13 +212,13 @@ export const REFERENCES: Described<InstanceDesign> = {
   blocks: {
     id: 'own', name: 'text', description: 'text', parent: block, lrus: device, lowLevel: requirements, highLevel: requirements, source: { path: 'text', symbol: 'text', target: 'text' },
     ports: {
-      id: 'own', name: 'text', type: blockType, from: lineStart, calls: blockPort, passesOn: blockPort, initial: enumValue,
+      id: 'own', name: 'text', description: 'text', type: blockType, from: lineStart, calls: blockPort, passesOn: blockPort, initial: enumValue,
       call: { parameters: { id: 'own', name: 'text', type: blockType }, returns: blockType },
       icd: { id: 'own', lru: device, signal, message, discrete: { to: 'discrete', among: (x) => x.discretes } satisfies Reference as Reference },
     },
     // What is typed in a chart is a text, which Checks reads. The ports that have a unit there are named by key.
-    chart: { start: chartState, states: { id: 'own', name: 'text', outer: chartState, start: chartState, entry: blockAction, during: blockAction, exit: blockAction }, transitions: { id: 'own', from: chartState, to: chartState, condition: 'text', units: 'text' } },
-    logic: { elements: { id: 'own', name: 'text', kind: 'text', from: lineStart, value: enumValue, tolerance: 'text', type: blockType, start: enumValue } },
+    chart: { start: chartState, states: { id: 'own', name: 'text', description: 'text', outer: chartState, start: chartState, entry: blockAction, during: blockAction, exit: blockAction }, transitions: { id: 'own', description: 'text', from: chartState, to: chartState, condition: 'text', units: 'text' } },
+    logic: { elements: { id: 'own', name: 'text', description: 'text', kind: 'text', from: lineStart, value: enumValue, tolerance: 'text', type: blockType, start: enumValue } },
   },
   blockTypes: {
     id: 'own', name: 'text', description: 'text', base: 'text', header: 'text', cppName: 'text', target: 'text', initial: 'text',

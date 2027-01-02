@@ -22,6 +22,7 @@ export function gate<K extends string>(own: Own<{ kind: K; inputs: number }>, of
     ports: 'inputs',
     options: { inputs: ({ inputs }) => (isCount(inputs) ? undefined : `needs a whole number of ports, from 1 to ${MOST}.`) },
     controls: { inputs: { label: 'Number of ports' } },
+    begins: { inputs: 2 },
     gathers: true,
     // One port: a vector gives one value. Several ports: value by value.
     gives: (fed, _, it) => { const all = booleans(fed, it); return fed.length === 1 && typeof all !== 'string' ? { base: 'boolean' } : all; },
@@ -33,7 +34,7 @@ export function gate<K extends string>(own: Own<{ kind: K; inputs: number }>, of
 /** Arithmetic on one number, or on two of the same type and unit. The result keeps both. */
 export function operation<K extends string>({ face, ...own }: Named<{ kind: K }>, ports: 1 | 2, of: Operation): Definition<{ kind: K }> {
   return {
-    need: FIRST_NEED, ...own, group: 'Arithmetic', face: () => face, ports, options: {}, controls: {},
+    need: FIRST_NEED, ...own, group: 'Arithmetic', face: () => face, ports, options: {}, controls: {}, begins: {},
     gives: (fed, _, it) => notNumber(it, fed) ?? (ports === 2 ? pairProblem(it, fed) : undefined) ?? lengthProblem(it, fed) ?? sized(fed, fed[0]),
     evaluate: (v, { types }) => arithmetic(of, types[0], v[0], v[ports - 1]),
     cpp: { expression: (v, { types }) => of.cpp(v[0], v[ports - 1], types[0]) },
@@ -64,6 +65,7 @@ export function timeDelay<K extends string>({ face, ...own }: Named<{ kind: K; t
     // Written by hand it can be anything, also no time at all.
     options: { time: ({ time }: { time?: Partial<Time> }) => (Number.isFinite(time?.value) && time!.value! >= 0 && Object.hasOwn(UNITS, time!.unit ?? '') ? undefined : 'needs a time of 0 or more, in ms or s.') },
     controls: { time: { label: 'Time' } },
+    begins: { time: { value: 1, unit: 's' } },
     gives: (fed, _, it) => booleans(fed, it),
     time: ({ time }) => secondsOf(time),
     evaluate: ([value], { options, dt }, held) => { const all = most(options, dt); return count(value, held, all) >= all ? !until : until; },

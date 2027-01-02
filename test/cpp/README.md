@@ -1,6 +1,6 @@
 # C++ checks
 
-Do the C++ files compile without warnings, and do they do what is expected? The `block-…` cases compile the block headers that the workbench generates (#433), the `logic-…` cases the code of logic blocks (#449). The `stand-in-…` cases are written by hand.
+Do the C++ files compile without warnings, and do they do what is expected? The `block-…` cases compile the block headers that the workbench generates (#433); `block-calls` and `block-handles` also compile and run the code that calls the blocks (#434, #451). The `chart-…` case runs the traces through the C++ of the charts (#446), the `logic-…` cases run the code of logic blocks (#449). The `stand-in-…` cases are written by hand.
 
 ## Run
 
@@ -14,7 +14,7 @@ The script and Bazel compile every case as C++17 and as C++20, with `-Wall -Wext
 
 CI needs GCC and clang. On macOS `c++` and `g++` are clang. So name a real GCC, for example from Homebrew: `npm run cpp-check -- --require --compilers g++-16,clang++`.
 
-The options of the script are listed at the top of `scripts/cppCheck.mjs`. `npm test` does not compile any of these files.
+The options of the script are listed at the top of `scripts/cppCheck.mjs`. `npm test` does not compile any of the files in this folder.
 
 ## One folder is one case
 
@@ -30,7 +30,9 @@ Each header of a case is also compiled by itself. So a header includes what it u
 
 Files that the workbench generates are written into a copy of the case before the compile, by the functions in `GENERATORS` in the script: one line for each generator. One that writes no file into any case is a failure. Bazel does not run them.
 
-So the generated files of a case in `cases/` are checked in, for Bazel, and the script fails when one of them is not what is generated now. For the block headers (`scripts/blockCpp.mjs`, with the programs in `test/blocks/generate/cppModels.ts`) record them again with `RECORD=1 npx vitest run test/blocks/generate`, and read the difference. For the cases `logic-…` (`scripts/logicBlockCpp.mjs`, with `test/blocks/generate/logicCases.ts`) the command is the same. The cases in `mustNotCompile/` get theirs at each run, and have none checked in.
+`npm test` also compiles random programs with their calling code and holds what they do against a reference in TypeScript (`test/blocks/generate/run.test.ts`). It skips without a compiler, but for the build server.
+
+So the generated files of a case in `cases/` are checked in, for Bazel, and the script fails when one of them is not what is generated now. For the block headers (`scripts/blockCpp.mjs`, with the programs in `test/blocks/generate/cppModels.ts`), the charts (`scripts/chartCpp.mjs`, with `chartModels.ts`) and the logic blocks (`scripts/logicBlockCpp.mjs`, with `logicCases.ts`) record them again with `RECORD=1 npx vitest run test/blocks/generate`, and read the difference. The cases in `mustNotCompile/` get theirs at each run, and have none checked in.
 
 `mustNotCompile/<name>/`:
 

@@ -5,6 +5,7 @@ import { version } from '../../package.json';
 import { CHECK_CLASSES, releaseCheck } from './check';
 import { about, timing, TIMING_CLASSES, needsSince, validate, VALIDATE_CLASSES, validateSince } from './assess';
 import { diff, DIFF_CLASSES, impact, IMPACT_CLASSES, sides } from './compare';
+import { BLOCKS_CLASSES, blocksGenerate } from './blocks';
 import { candidateOf } from '../core/baselines';
 import { FINDING_RULES } from '../core/checks';
 import { COVERAGE_RULES } from '../core/lostCoverage';
@@ -17,6 +18,7 @@ import { Output } from './output';
 import { findBaseline, open, versionOf, type Opened } from './project';
 import { EXIT, exitCode, OUTCOME, Refusal, type Classes, type ExitCode, type Result } from './result';
 import { records, RECORDS_CLASSES } from './records';
+import { withRequirements } from './requirements';
 import { sources, SOURCES_CLASSES } from './sources';
 import { verify, VERIFY_CLASSES } from './verify';
 
@@ -73,12 +75,13 @@ const madeOf = (v: Values, o: Opened) => (one(v, 'baseline') === undefined ? `wo
 
 export const COMMANDS: Record<string, Command> = {
   validate: {
-    usage: 'validate <folder> [--baseline <label>] [--since <label>]', what: 'Runs every check, as Checks does, and says which critical paths are not proven. With --since also what is no longer covered since that baseline', options: { baseline: text, since: text }, classes: VALIDATE_CLASSES, failOn: ['error', 'unassessed'],
+    usage: 'validate <folder> [--baseline <label>] [--since <label>]', what: 'Runs every check, as Checks does, and says which critical paths are not proven. With --since also what is no longer covered since that baseline. Holds the requirements of blocks against the requirement files', options: { baseline: text, since: text }, classes: VALIDATE_CLASSES, failOn: ['error', 'unassessed'],
     run: async (folder, v) => {
       const opened = await open(folder);
       const chosen = versionOf(opened, one(v, 'baseline'));
       const since = one(v, 'since');
-      return { result: since === undefined ? validate(chosen) : validateSince(chosen, opened, since), opened, version: about(chosen) };
+      const checked = since === undefined ? validate(chosen) : validateSince(chosen, opened, since);
+      return { result: await withRequirements(checked, opened, one(v, 'baseline')), opened, version: about(chosen) };
     },
   },
   timing: { usage: 'timing <folder> [--baseline <label>]', what: 'The delay of every signal to every LRU against its end-to-end limit', options: { baseline: text }, classes: TIMING_CLASSES, failOn: ['error', 'unassessed'], run: assessed(timing) },
@@ -98,6 +101,16 @@ export const COMMANDS: Record<string, Command> = {
       const wanted = { buses: (v.bus as string[] | undefined) ?? [], langs: lang === 'both' ? ['c' as const, 'cpp' as const] : [lang], mode: choice(v, 'members', MEMBERS, 'values'), drafts: v.drafts === true };
       const opened = await open(folder);
       return { result: await generate(opened, one(v, 'baseline'), wanted, await outputOf(v, folder)), opened, version: madeOf(v, opened) };
+    },
+  },
+  'blocks generate': {
+    usage: 'blocks generate <folder> --out <folder> [--baseline <label>] [--check] [--into-existing] [--no-bazel]', what: 'The C++ of the software blocks. With --check nothing is written, and exit code 22 says that the folder is not what would be written', options: { baseline: text, out: text, check: flag, 'into-existing': flag, 'no-bazel': flag }, classes: BLOCKS_CLASSES, failOn: ['left-out'],
+    run: async (folder, v) => {
+      const out = one(v, 'out');
+      if (!out) throw new Refusal(EXIT.usage, 'Name the folder for the generated files with --out.');
+      const opened = await open(folder);
+      const choice = { out, baseline: one(v, 'baseline'), check: v.check === true, intoExisting: v['into-existing'] === true, bazel: v['no-bazel'] !== true };
+      return { result: await blocksGenerate(opened, choice, version), opened, version: madeOf(v, opened) };
     },
   },
   export: {
@@ -219,7 +232,8 @@ Rules that validate takes as rule:<name>:
 ${FINDING_RULES.join(', ').replace(/(.{1,100})(?: |$)/g, '  $1\n')}
 And with --since, as the class coverage does for all but coverage-retired:
 ${COVERAGE_RULES.join(', ').replace(/(.{1,100})(?: |$)/g, '  $1\n')}
-Exit codes: 0 nothing fails, 20 something fails, 21 a critical path is not assessed, 30 the project or release cannot be used,
+Exit codes: 0 nothing fails, 20 something fails, 21 a critical path is not assessed, 22 generated files are not what would be written,
+30 the project or release cannot be used,
 2 the command is not written correctly, 1 the tool itself failed or could not write a file.
 `;
 
@@ -271,7 +285,7 @@ export async function run(argv: string[]): Promise<Ran> {
   try {
     if (argv.includes('--version')) return { code: EXIT.ok, stdout: `${version}\n`, stderr: '' };
     if (!argv.length || argv.includes('--help')) return { code: argv.length ? EXIT.ok : EXIT.usage, stdout: HELP, stderr: '' };
-    const words = argv[0] === 'release' || argv[0] === 'names' || (argv[0] === 'govern' && ['update', 'history', 'verify'].includes(argv[1])) ? 2 : 1;
+    const words = argv[0] === 'release' || argv[0] === 'names' || argv[0] === 'blocks' || (argv[0] === 'govern' && ['update', 'history', 'verify'].includes(argv[1])) ? 2 : 1;
     const asked = argv.slice(0, words).join(' ');
     const command = Object.hasOwn(COMMANDS, asked) ? COMMANDS[asked] : undefined;
     if (!command) return stop(EXIT.usage, `There is no command "${asked}". There is ${Object.keys(COMMANDS).join(', ')}. See --help.`);
