@@ -27,7 +27,7 @@ const elements = (how: (all: LogicElement[]) => LogicElement[], from = p) => cha
 const noRate = (from = p): Project => ({ ...from, blocks: from.blocks!.map(({ rateHz: _, startStep: __, ...b }) => b) });
 const active = `${BLOCK.modes}-S100002`;
 const [high, late] = [`${BLOCK.monitor}-E100001`, `${BLOCK.monitor}-E100002`];
-const NO_TIME = ['Error exec/modes: The transition from "Standby" to "Active" waits for a time, but the block has no rate. Give the block a rate.', `Error exec/monitor: On delay "${late}" needs the rate of the block. Give the block a rate.`];
+const NO_TIME = ['Error exec/modes: The transition from "Standby" to "Active" waits for a time, but the block has no rate. Give the block a rate.', `Error exec/monitor: On delay "on 2 s" needs the rate of the block. Give the block a rate.`];
 
 it('a right program has no finding, and a project without blocks is not even asked', () => {
   expect(found(p)).toEqual([]);
@@ -81,7 +81,7 @@ describe('a logic block', () => {
   });
   it('an element that is not on the list, and one that is gone', () => {
     expect(says(elements((all) => [{ ...all[0], kind: 'divide' }, all[1]]))).toEqual(['Error exec/monitor: Element "too_high" is of the kind "divide", which a logic block does not have. Use a code block for it.']);
-    expect(says(elements((all) => [all[1]]))).toEqual([`Error exec/monitor: Port 1 of On delay "${late}" has a line that begins at no in port and no element of the block. Draw the line again.`]);
+    expect(says(elements((all) => [all[1]]))).toEqual([`Error exec/monitor: Port 1 of On delay "on 2 s" has a line that begins at no in port and no element of the block. Draw the line again.`]);
   });
 });
 

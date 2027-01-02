@@ -33,6 +33,7 @@ export const latch: Definition<Options> = {
     },
   },
   need: FIRST_NEED,
+  begins: {},
   controls: { wins: { label: 'When both are true', choices: ['reset', 'set'] }, start: { label: 'Before the first step', choices: ['false', 'true'] } },
   help: {
     text: 'True from set until reset. An option says which of the two wins when both are true. Without it, reset wins.',

@@ -46,6 +46,7 @@ export const compare: Definition<Options> = {
     },
   },
   need: FIRST_NEED,
+  begins: { op: '>' },
   controls: {
     op: { label: 'Comparison', choices: OPS },
     value: { label: 'Compare with' },

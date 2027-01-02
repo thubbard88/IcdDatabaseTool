@@ -30,6 +30,7 @@ export const unitDelay: Definition<Options> = {
     after: ([value], field) => [`${field('before')} = ${value};`],
   },
   need: FIRST_NEED,
+  begins: { type: { base: 'boolean' } },
   controls: { type: { label: 'Type and unit' }, start: { label: 'Before the first step' } },
   help: {
     text: 'The value of the step before. A loop needs one. It states its type, length and unit, and what arrives has to be just that.',

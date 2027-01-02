@@ -585,6 +585,7 @@ interface Definition<O extends { kind: string }> {
   need: string;                                  // the need name with which it can be stored; see below. Text, as the core cannot import `Need` from src/storage
   portNames?: readonly string[];                 // "set", "reset". Absent: 1, 2, 3
   controls: { [K in Exclude<keyof O, 'kind'>]-?: { label: string; choices?: readonly string[] } };  // for the inspector (#450)
+  begins: Omit<O, 'kind'>;                       // the options of a newly placed element (#450)
   help: { text: string; formula?: string; limits?: string };  // what happens at the limits and at the first step
   cases: readonly ElementCase<O>[];
 }
