@@ -1,0 +1,200 @@
+import { arrange, type Diagram, type LeftOut, type Point } from '../../../core/blocks/arrange';
+import { FARTHEST, PORT_HEIGHT, PORT_WIDTH, portOffset } from '../../../core/blocks/arrange/sizes';
+import { blockById, blockOfPort, childrenOf, linesOf, portById, portsInOrder, rootOf } from '../../../core/blocks/find';
+import { fullOrder, resolvedOrder } from '../../../core/blocks/order';
+import { once } from '../../../core/once';
+import type { BlockPort, Project, SoftwareBlock } from '../../../core/model/types';
+import { endName, KIND, rateWords, signalName } from './words';
+
+/**
+ * What the diagram of one parent block shows, and where (issue 439). No React. The places and the routes come from
+ * `arrange`. Nothing here changes the project: blocks without a stored place are arranged for the view only.
+ */
+
+/** A name longer than this is cut on the drawing. The label of the box and the inspector have all of it. */
+const NAME = 18;
+const PORT_NAME = 12;
+/** About the width of one letter of a name, and of a port name. */
+const NAME_CHAR = 7.5;
+const PORT_CHAR = 6.5;
+/** Between two ports of one side, and the least height of a box: name, kind, rate and a finding. */
+const PORT_STEP = 24;
+const LEAST_HEIGHT = 80;
+/** Room for "parent block" and for a rate, between the port names. */
+const LEAST_MIDDLE = 128;
+const EDGE = 24;
+
+export const cut = (text: string, most: number) => (text.length > most ? `${text.slice(0, most - 1)}…` : text);
+
+export interface DrawnPort {
+  id: string;
+  name: string;
+  short: string;
+  out: boolean;
+  /** On a block, from its left upper corner. Of a port of the parent, where its line starts or ends. */
+  x: number;
+  y: number;
+}
+
+export interface DrawnBox {
+  id: string;
+  block: SoftwareBlock;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  name: string;
+  /** The place in the order in which the blocks run: 2, or 1.2. A root block has none. */
+  number?: string;
+  rate: string;
+  ports: DrawnPort[];
+  /** All that the box says, with no name cut. */
+  label: string;
+}
+
+export interface DrawnLine {
+  id: string;
+  points: Point[];
+  /** False where no way was found that keeps away from all blocks and lines. */
+  clean: boolean;
+  label: string;
+}
+
+export interface Drawing {
+  boxes: DrawnBox[];
+  /** The ports of the open parent, at the left and the right edge. */
+  edges: (DrawnPort & { label: string })[];
+  lines: DrawnLine[];
+  /** Where a line branches off. */
+  dots: Point[];
+  /** What could not be shown as it is, in words. */
+  leftOut: string[];
+  bounds: { x: number; y: number; w: number; h: number };
+}
+
+const finite = (p: { x: number; y: number } | undefined) => (p && Math.abs(p.x) <= FARTHEST && Math.abs(p.y) <= FARTHEST ? { x: p.x, y: p.y } : undefined);
+
+/** 1.2 before 1.10. Root blocks have no number. */
+const byNumber = (a = '', b = '') => a.localeCompare(b, 'en', { numeric: true });
+
+/** The number in the corner of each block inside a parent. */
+export function numbersIn(p: Project, parentId: string | undefined): Map<string, string> {
+  if (parentId === undefined) return new Map();
+  const root = rootOf(p, parentId);
+  const full = new Map(root ? fullOrder(p, root.id).map((x) => [x.block, x.number]) : []);
+  // A parent that has no root, which only damaged data has, still says the place among its own.
+  return new Map(resolvedOrder(p, parentId).order.map((id, i) => [id, full.get(id) ?? `${i + 1}`]));
+}
+
+const portNames = (ports: BlockPort[], direction: 'in' | 'out') => ports.filter((x) => x.direction === direction).map((x) => x.name).join(', ') || 'none';
+
+function draw(p: Project, parentId: string | undefined): Drawing {
+  const parent = parentId === undefined ? undefined : blockById(p, parentId);
+  const inside = childrenOf(p, parentId);
+  const stored = parentId === undefined ? undefined : p.blockPlaces?.find((x) => x.id === parentId)?.at;
+  const numbers = numbersIn(p, parentId);
+
+  const sized = inside.map((block) => {
+    const ports = portsInOrder(block);
+    const ins = ports.filter((x) => x.direction === 'in');
+    const outs = ports.filter((x) => x.direction === 'out');
+    const side = (list: BlockPort[]) => Math.max(0, ...list.map((x) => cut(x.name, PORT_NAME).length)) * PORT_CHAR + 14;
+    const [left, right] = [side(ins), side(outs)];
+    const width = Math.ceil((left + right + Math.max(LEAST_MIDDLE, cut(block.name, NAME).length * NAME_CHAR)) / 10) * 10;
+    const height = Math.max(LEAST_HEIGHT, (Math.max(ins.length, outs.length) + 1) * PORT_STEP);
+    return { block, ports, ins, outs, width, height, middle: left + (width - left - right) / 2 };
+  });
+
+  const own = parent ? portsInOrder(parent) : [];
+  const lines = parent ? linesOf(p, parent.id) : [];
+  const ref = (id: string) => {
+    const owner = blockOfPort(id);
+    return owner !== undefined && owner === parent?.id ? { port: id } : { block: owner ?? '', port: id };
+  };
+  const diagram: Diagram = {
+    blocks: sized.map((s) => {
+      const place = finite(stored?.[s.block.id]);
+      return { id: s.block.id, width: s.width, height: s.height, inPorts: s.ins.map((x) => x.id), outPorts: s.outs.map((x) => x.id), ...(place ? { place } : {}) };
+    }),
+    lines: lines.map((l) => ({ id: l.id, from: ref(l.from), to: ref(l.to), delayed: !l.call && portById(p, l.to)?.delayed === true })),
+    inPorts: own.filter((x) => x.direction === 'in').map((x) => x.id),
+    outPorts: own.filter((x) => x.direction === 'out').map((x) => x.id),
+  };
+  const at = arrange(diagram);
+
+  // The answer has the blocks in the order in which they were given, so two with one ID stay apart.
+  const boxes: DrawnBox[] = sized.map((s, i) => {
+    const { block } = s;
+    const number = numbers.get(block.id);
+    const rate = rateWords(p, block);
+    const mark = (list: BlockPort[], out: boolean): DrawnPort[] => list.map((x, n) => ({
+      id: x.id, name: x.name, short: cut(x.name, PORT_NAME), out, x: out ? s.width : 0, y: portOffset(s.height, n, list.length),
+    }));
+    return {
+      id: block.id, block, x: at.blocks[i].x, y: at.blocks[i].y, width: s.width, height: s.height, name: cut(block.name, NAME), number, rate,
+      ports: [...mark(s.ins, false), ...mark(s.outs, true)],
+      label: `${block.name}, ${KIND[block.kind]}${number ? `, number ${number}` : ''}, rate ${rate}, in ports: ${portNames(s.ports, 'in')}, out ports: ${portNames(s.ports, 'out')}`,
+    };
+  }).sort((a, b) => byNumber(a.number, b.number) || a.block.name.localeCompare(b.block.name));
+
+  const edge = (out: boolean) => (x: Point & { id: string }) => {
+    const port = own.find((o) => o.id === x.id)!;
+    return { id: x.id, name: port.name, short: cut(port.name, NAME), out, x: x.x, y: x.y, label: `${port.name}, ${out ? 'out' : 'in'} port of ${parent!.name}` };
+  };
+  const edges = [...at.inPorts.map(edge(false)), ...at.outPorts.map(edge(true))];
+
+  const routes = new Map(at.lines.map((l) => [l.id, l]));
+  const drawn: DrawnLine[] = lines
+    .map((l) => ({ l, to: endName(p, l.to) }))
+    .sort((a, b) => a.to.localeCompare(b.to))
+    .flatMap(({ l, to }) => {
+      const route = routes.get(l.id);
+      if (!route) return [];
+      const what = l.call ? 'function call' : `signal ${signalName(p, l)}`;
+      return [{ id: l.id, points: route.points, clean: route.clean, label: `Line from ${endName(p, l.from)} to ${to}, ${what}${route.clean ? '' : `. ${NO_WAY}`}` }];
+    });
+
+  const xs: number[] = [];
+  const ys: number[] = [];
+  const take = (x: number, y: number) => { xs.push(x); ys.push(y); };
+  for (const b of boxes) { take(b.x, b.y); take(b.x + b.width, b.y + b.height); }
+  for (const e of edges) {
+    const far = PORT_WIDTH + e.short.length * NAME_CHAR + 6;
+    take(e.x + (e.out ? far : -far), e.y - PORT_HEIGHT);
+    take(e.x, e.y + PORT_HEIGHT);
+  }
+  for (const l of drawn) for (const point of l.points) take(point.x, point.y);
+  // Not Math.min(...xs): a large diagram has more points than a call takes.
+  const least = (list: number[]) => list.reduce((a, b) => Math.min(a, b), list[0] ?? 0);
+  const most = (list: number[]) => list.reduce((a, b) => Math.max(a, b), list[0] ?? 0);
+  const [x, y] = [least(xs) - EDGE, least(ys) - EDGE];
+
+  return {
+    boxes, edges, lines: drawn, dots: at.trunks.flatMap((t) => t.dots),
+    leftOut: at.leftOut.map((x) => leftOutWords(p, x)),
+    bounds: { x, y, w: most(xs) + EDGE - x, h: most(ys) + EDGE - y },
+  };
+}
+
+export const NO_WAY = 'No free way for this line. Move the blocks apart, or press Arrange.';
+
+/** A sentence for what `arrange` left out, with names and no ID. */
+function leftOutWords(p: Project, x: LeftOut): string {
+  const reason = x.reason.replace(/ICD-BLK-\d+/g, (id) => blockById(p, id)?.name ?? 'that is gone');
+  if (x.kind === 'block') return `Block ${blockById(p, x.id)?.name ?? 'that is gone'} is there twice: ${reason}`;
+  if (x.kind === 'port') return `Port ${portById(p, x.id)?.name ?? 'that is gone'} is there twice: ${reason}`;
+  const line = portById(p, x.id);
+  const from = line?.calls !== undefined ? line.calls : line?.from;
+  const names = line?.calls !== undefined ? `from ${endName(p, x.id)} to ${endName(p, line.calls)}` : `from ${from === undefined ? 'nothing' : endName(p, from)} to ${endName(p, x.id)}`;
+  return `The line ${names} is not drawn. ${reason}`;
+}
+
+const kept = once((_p: Project) => new Map<string, Drawing>());
+
+/** Worked out once for each version of the project and each parent: to open a parent again costs nothing. */
+export function drawingOf(p: Project, parentId: string | undefined): Drawing {
+  const all = kept(p);
+  let found = all.get(parentId ?? '');
+  if (!found) all.set(parentId ?? '', (found = draw(p, parentId)));
+  return found;
+}

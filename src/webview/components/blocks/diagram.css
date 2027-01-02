@@ -1,0 +1,29 @@
+/* The diagram of the blocks inside one parent. Selected is a thick frame on another ground, and focus a broken ring: never colour alone. */
+.bd { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.bd-keys { margin: 0; font-size: 12px; }
+.bd-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--line); border-radius: 6px; background: var(--ground); cursor: grab; user-select: none; }
+.bd-scroll:active { cursor: grabbing; }
+.bd-scroll svg { display: block; fill: var(--text); font-size: 12px; }
+.bd-item { cursor: pointer; outline: none; }
+.bd-port { cursor: pointer; }
+.bd-frame { fill: var(--panel); stroke: var(--edge); stroke-width: 1.5; }
+.bd-inner { fill: none; stroke: var(--edge); }
+.bd-item:hover > .bd-frame { stroke: var(--accent); }
+.bd-item.selected > .bd-frame { fill: var(--selected); stroke: var(--text); stroke-width: 3.5; }
+.bd-ring { fill: none; stroke: none; }
+.bd-item:focus-visible > .bd-ring { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 3; }
+.bd-scroll .bd-name { font-size: 13px; font-weight: 600; }
+.bd-small, .bd-port text { fill: var(--text-2); font-size: 11px; }
+.bd-number { font-size: 11px; font-weight: 600; }
+.bd-finding { font-size: 11px; font-weight: 600; fill: var(--warn); }
+.bd-finding.error { fill: var(--error); }
+.bd-mark { fill: var(--text-2); }
+.bd-port.selected .bd-mark { fill: var(--panel); stroke: var(--text); stroke-width: 3; }
+.bd-port.selected text { fill: var(--text); font-weight: 600; text-decoration: underline; }
+.bd-stroke { fill: none; stroke: var(--text-2); stroke-width: 1.5; }
+.bd-hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; }
+.bd-head { fill: var(--text-2); stroke: none; }
+.bd-line:hover .bd-stroke { stroke: var(--accent); }
+.bd-line.selected .bd-stroke { stroke: var(--text); stroke-width: 4; }
+.bd-line:focus-visible > .bd-ring { stroke: var(--accent); stroke-width: 9; stroke-dasharray: 5 3; }
+.bd-unclean { fill: var(--warn); font-size: 15px; font-weight: 700; }

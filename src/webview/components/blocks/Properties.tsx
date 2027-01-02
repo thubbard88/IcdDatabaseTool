@@ -8,6 +8,7 @@ import type { BlockPort, BlockRequirement, PortBinding, Project, SoftwareBlock }
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { KeyValue, Panel } from '../ui';
+import { numbersIn } from './drawing';
 import { direction, endName, itemName, KIND, LINE_KIND, lineType, rateWords, signalName, typeWords, valueWords } from './words';
 
 /** All values of what is selected, in words. Read only. */
@@ -63,9 +64,9 @@ function Block({ block, pick }: { block: SoftwareBlock; pick: (id: string) => vo
         ['Description', block.description ?? 'none'],
         ['Inside', where(project, block)],
         root && ['Runs on', block.lrus?.map((uid) => lruName(project, uid)).join(', ') ?? 'no LRU'],
-        ['Rate', rateWords(block)],
+        ['Rate', rateWords(project, block)],
         !root && ['Start step', block.startStep ?? 'not set, so 1'],
-        // The number in the resolved order goes beside this one (issue 431).
+        !root && ['Number, in the order in which they run', numbersIn(project, block.parent).get(block.id) ?? 'none'],
         !root && ['Order, as set', block.order ?? 'not set, so it follows the data'],
         block.kind === 'parent' && ['Blocks inside', childrenOf(project, block.id).length],
         block.kind === 'code' && ['Source form', source?.form ?? 'no source yet'],

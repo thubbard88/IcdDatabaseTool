@@ -1,5 +1,6 @@
 import { portById, blockOfPort, blockById } from '../../../core/blocks/find';
 import { nameOf } from '../../../core/blocks/names';
+import { rateOf } from '../../../core/blocks/order';
 import { typeById, typeOfPort, typeText, elementById, type LineKind } from '../../../core/blocks/types';
 import type { BlockItem } from '../../../core/targets';
 import type { BlockKind, BlockPort, DataType, Project, SoftwareBlock } from '../../../core/model/types';
@@ -46,8 +47,13 @@ export function valueWords(p: Project, type: DataType | undefined, value: string
   return found ? `${held.name}::${found.name}` : 'a value that is gone';
 }
 
-/** "100 Hz", or how the rate follows. */
-export const rateWords = (block: SoftwareBlock) => (block.rateHz !== undefined ? `${block.rateHz} Hz` : block.parent === undefined ? 'not set' : 'as its parent');
+/** "25 Hz", or what follows: "100 Hz, as its parent". */
+export function rateWords(p: Project, block: SoftwareBlock): string {
+  if (block.rateHz !== undefined) return `${block.rateHz} Hz`;
+  if (block.parent === undefined) return 'not set';
+  const rate = rateOf(p, block.id);
+  return rate === undefined ? 'not set' : `${rate} Hz, as its parent`;
+}
 
 export function itemName(p: Project, found: BlockItem): string {
   switch (found.kind) {

@@ -19,7 +19,11 @@ function Spy() {
 }
 const open = (hash: string, project: Project = withBlocks()) => {
   act(() => { window.location.hash = hash; window.dispatchEvent(new HashChangeEvent('hashchange')); });
-  return render(<ProjectProvider initial={project}><Spy /><Shell /></ProjectProvider>);
+  const shown = render(<ProjectProvider initial={project}><Spy /><Shell /></ProjectProvider>);
+  // This file is about the list. The diagram is in blocksDiagram.test.tsx.
+  const list = screen.queryByRole('button', { name: 'List' });
+  if (list) fireEvent.click(list);
+  return shown;
 };
 const main = () => within(screen.getByRole('main'));
 const table = (name: string) => within(main().getByRole('table', { name }));
@@ -97,8 +101,8 @@ describe('the screen Blocks', () => {
   it('lists the blocks and lines of the open parent with names', () => {
     open(`#/blocks?block=${BLOCK.exec}`);
     const blocks = table('Blocks inside exec');
-    expect(blocks.getByRole('row', { name: /monitor logic block 25 Hz 2/ })).toBeTruthy();
-    expect(blocks.getByRole('row', { name: /nav_filter code block as its parent 6/ })).toBeTruthy();
+    expect(blocks.getByRole('row', { name: /monitor logic block 2 25 Hz value alarm/ })).toBeTruthy();
+    expect(blocks.getByRole('row', { name: /nav_filter code block 1 100 Hz, as its parent pitch, read_clock, queue baro_alt, nav_state, queue_out/ })).toBeTruthy();
     const lines = table('Lines inside exec');
     expect(lines.getByRole('row', { name: /baro_alt.*nav_filter\.baro_alt monitor\.value double, ft/ })).toBeTruthy();
     expect(lines.getByRole('row', { name: /monitor\.alarm modes\.alarm bool/ })).toBeTruthy();
@@ -113,6 +117,8 @@ describe('the screen Blocks', () => {
     expect(value('Kind')).toBe('code block');
     expect(value('Inside')).toBe('exec');
     expect(value('Order, as set')).toBe('1');
+    expect(value('Number, in the order in which they run')).toBe('1');
+    expect(value('Rate')).toBe('100 Hz, as its parent');
     expect(value('Start step')).toBe('not set, so 1');
     expect(value('Source file')).toBe('src/nav/nav_filter.cpp');
     expect(value('Bazel label')).toBe('//src/nav:nav_filter');
