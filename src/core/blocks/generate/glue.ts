@@ -7,13 +7,12 @@ import { blockFaults } from '../faults';
 import { blockById, blockOfPort, blockPath, childrenOf, portById, portsInOrder } from '../find';
 import { logicOf } from '../logic/record';
 import { logicFaults } from '../logic/rules';
-import { delaysBefore } from '../names';
 import { ratioOf, resolvedOrder, stepTimeOf } from '../order';
 import { typeOfPort } from '../types';
 import { headerOf, headerPorts, type OwnParts } from './header';
 import { GLUE_TEMPLATE } from './templates/glue';
 import { banner, byPlace, cppType, initialOf, programOf, typeReport } from './types';
-import { producerOf, sourceOf, type Found, type Source } from './wiring';
+import { producerOf, sourceOf, valueAt, type Found, type Source } from './wiring';
 
 /**
  * The code that calls the blocks inside a parent (section 6 of docs/design/software-blocks.md): `exec.hpp` and `exec.cpp`.
@@ -115,7 +114,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
     const type = producer && typeOfPort(p, producer);
     if (!producer || !type) throw new Refused(`Nothing is known about the signal of the port ${port.name}.`);
     const now = `signals_.${producer.name}`;
-    variable(plan.signals, 'Signals', producer.name, { of: `${producer.id}/${delaysBefore(p, port.id)}`, type, initial: producer.initial, now });
+    variable(plan.signals, 'Signals', producer.name, { of: valueAt(p, port.id), type, initial: producer.initial, now });
     return now;
   };
 
@@ -128,7 +127,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
     if (!producer || !type) throw new Refused(`Nothing is known about the signal of the port ${source.port.name}.`);
     const now = current(source, type);
     if (!count || source.from === 'constant') return now;
-    variable(plan.last, 'Last', producer.name, { of: now, type, initial: producer.initial, now });
+    variable(plan.last, 'Last', producer.name, { of: valueAt(p, source.port.id), type, initial: producer.initial, now });
     return `last_.${producer.name}`;
   };
   const current = (source: Source, type: DataType): string => {
