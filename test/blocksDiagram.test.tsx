@@ -233,7 +233,8 @@ describe('the diagram on the screen', () => {
     const frame = diagram('Diagram of exec');
     // This DOM knows no pointer of a made-up event.
     frame.setPointerCapture = () => {};
-    const box = shape(/^monitor/);
+    // On the ground: a drag on a block moves it.
+    const box = frame.querySelector('svg')!;
     const pointer = (type: string, x: number, buttons: number) => {
       const e = new MouseEvent(type, { bubbles: true, clientX: x, clientY: 0, button: 0, buttons });
       fireEvent(box, e);
@@ -244,7 +245,7 @@ describe('the diagram on the screen', () => {
     fireEvent.click(box);
     expect(frame.scrollLeft).toBe(50);
     expect(address()).toEqual({ block: BLOCK.exec });
-    fireEvent.click(box);
+    fireEvent.click(shape(/^monitor/));
     expect(address()).toEqual({ block: BLOCK.exec, item: BLOCK.monitor });
   });
 

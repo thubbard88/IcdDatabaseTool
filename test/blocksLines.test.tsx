@@ -21,7 +21,8 @@ import { BLOCK, PORT, TYPE, withBlocks } from './blocks/fixture';
 const extra = vi.hoisted(() => [] as unknown[]);
 vi.mock('../src/core/dispositions', async (original) => {
   const real = await original<typeof import('../src/core/dispositions')>();
-  return { ...real, sortFindings: (...of: Parameters<typeof real.sortFindings>) => { const s = real.sortFindings(...of); return { ...s, open: [...s.open, ...(extra as typeof s.open)] }; } };
+  // The findings of the real rules about blocks are left out here, as they have tests of their own.
+  return { ...real, sortFindings: (...of: Parameters<typeof real.sortFindings>) => { const s = real.sortFindings(...of); return { ...s, open: [...s.open.filter((f) => !f.rule.startsWith('block-')), ...(extra as typeof s.open)] }; } };
 });
 
 const open = (hash: string, project: Project = withBlocks()) => {

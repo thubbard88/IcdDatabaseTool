@@ -71,7 +71,7 @@ describe('the screen Blocks', () => {
     expect(document.activeElement?.textContent).toBe('exec');
     fireEvent.keyDown(name('nav_filter'), { key: 'Enter' });
     expect(here()).toBe('nav_filter');
-    expect(table('Blocks inside nav_filter').getByRole('row', { name: /deep code block/ })).toBeTruthy();
+    expect(table('Blocks inside nav_filter').getByRole('row', { name: /^deep( ! (Error|Warning))? code block/ })).toBeTruthy();
     // The names above lead back. A link is followed by Enter, which the browser turns into a click.
     fireEvent.click(above().getByRole('link', { name: 'exec' }));
     expect(here()).toBe('exec');
@@ -102,7 +102,7 @@ describe('the screen Blocks', () => {
     open(`#/blocks?block=${BLOCK.exec}`);
     const blocks = table('Blocks inside exec');
     expect(blocks.getByRole('row', { name: /monitor logic block 2 25 Hz value alarm/ })).toBeTruthy();
-    expect(blocks.getByRole('row', { name: /nav_filter code block 1 100 Hz, as its parent pitch, read_clock, queue baro_alt, nav_state, queue_out/ })).toBeTruthy();
+    expect(blocks.getByRole('row', { name: /nav_filter( ! (Error|Warning))? code block 1 100 Hz, as its parent pitch, read_clock, queue baro_alt, nav_state, queue_out/ })).toBeTruthy();
     const lines = table('Lines inside exec');
     expect(lines.getByRole('row', { name: /baro_alt.*nav_filter\.baro_alt monitor\.value double, ft/ })).toBeTruthy();
     expect(lines.getByRole('row', { name: /monitor\.alarm modes\.alarm bool/ })).toBeTruthy();
@@ -292,11 +292,11 @@ describe('the screen Blocks', () => {
     expect(properties().getByRole('heading', { name: 'Line to exec.alarm' })).toBeTruthy();
   });
 
-  it('without blocks says what it is for, offers nothing, and changes nothing', () => {
+  it('without blocks says what it is for, offers only to add one, and changes nothing', () => {
     const p = sampleProject();
     open('#/blocks', p);
     expect(main().getByText(/This project has no blocks/)).toBeTruthy();
-    expect(main().queryAllByRole('button').filter((b) => !b.classList.contains('lede-more'))).toEqual([]);
+    expect(main().queryAllByRole('button').filter((b) => !b.classList.contains('lede-more')).map((b) => b.textContent)).toEqual(['Add block']);
     expect(store.project).toBe(p);
     expect(runChecks(p).findings.filter((f) => f.where === 'blocks')).toEqual([]);
     cleanup();

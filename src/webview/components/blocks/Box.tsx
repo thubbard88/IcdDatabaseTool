@@ -25,7 +25,7 @@ export const Box = memo(function Box({ box, selected, tab, port, finding }: { bo
   const warn = finding ? `! ${finding}` : box.against ? '! order against data' : undefined;
   const label = finding ? `${box.label}. ${finding}: a finding of the checks` : box.label;
   return (
-    <g transform={`translate(${box.x} ${box.y})`} className={`bd-item bd-box ${box.block.kind}${selected ? ' selected' : ''}`} data-item={box.id} data-key={`block ${box.id}`} role="button" tabIndex={tab ? 0 : -1} aria-label={label} aria-current={selected || undefined}>
+    <g transform={`translate(${box.x} ${box.y})`} className={`bd-item bd-box ${box.block.kind}${selected ? ' selected' : ''}`} data-item={box.id} data-move={box.id} data-key={`block ${box.id}`} role="button" tabIndex={tab ? 0 : -1} aria-label={label} aria-current={selected || undefined}>
       <title>{label}</title>
       <Frame kind={box.block.kind} width={width} height={height} />
       <rect className="bd-ring" x={-5} y={-5} width={width + 10} height={height + 10} />

@@ -1,4 +1,4 @@
-import { arrange, type Diagram, type LeftOut, type Point } from '../../../core/blocks/arrange';
+import { arrange, type Arrangement, type Diagram, type LeftOut, type Point } from '../../../core/blocks/arrange';
 import { FARTHEST, PORT_HEIGHT, PORT_WIDTH, portOffset } from '../../../core/blocks/arrange/sizes';
 import { blockById, blockOfPort, childrenOf, linesOf, portById, portsInOrder, rootOf } from '../../../core/blocks/find';
 import { fullOrder, resolvedOrder } from '../../../core/blocks/order';
@@ -82,6 +82,8 @@ export interface Drawing {
   dots: Point[];
   /** What could not be shown as it is, in words. */
   leftOut: string[];
+  /** As `arrange` answered, to hand back to it during a move. */
+  arrangement: Arrangement;
   bounds: { x: number; y: number; w: number; h: number };
 }
 
@@ -101,7 +103,8 @@ export function numbersIn(p: Project, parentId: string | undefined): Map<string,
 
 const portNames = (ports: BlockPort[], direction: 'in' | 'out') => ports.filter((x) => x.direction === direction).map((x) => x.name).join(', ') || 'none';
 
-function draw(p: Project, parentId: string | undefined): Drawing {
+/** With `previous`, for a picture while blocks are moved: lines that nothing came near keep their route. */
+export function draw(p: Project, parentId: string | undefined, previous?: Arrangement): Drawing {
   const parent = parentId === undefined ? undefined : blockById(p, parentId);
   const inside = childrenOf(p, parentId);
   const stored = parentId === undefined ? undefined : p.blockPlaces?.find((x) => x.id === parentId)?.at;
@@ -151,7 +154,7 @@ function draw(p: Project, parentId: string | undefined): Drawing {
     inPorts: own.filter((x) => x.direction === 'in').map((x) => x.id),
     outPorts: own.filter((x) => x.direction === 'out').map((x) => x.id),
   };
-  const at = arrange(diagram);
+  const at = arrange(diagram, previous);
 
   // The answer has the blocks in the order in which they were given, so two with one ID stay apart.
   const boxes: DrawnBox[] = sized.map((s, i) => {
@@ -214,12 +217,13 @@ function draw(p: Project, parentId: string | undefined): Drawing {
   return {
     boxes, edges, lines: drawn, dots: at.trunks.flatMap((t) => t.dots),
     leftOut: at.leftOut.map((x) => leftOutWords(p, x)),
+    arrangement: at,
     bounds: { x, y, w: most(xs) + EDGE - x, h: most(ys) + EDGE - y },
   };
 }
 
-/** The words of the design page, without its button "Arrange", which is not there yet. */
-export const NO_WAY = 'No free way for this line. Move the blocks apart.';
+/** The words of the design page. */
+export const NO_WAY = 'No free way for this line. Move the blocks apart, or press Arrange.';
 
 /** A sentence for what `arrange` left out, with names and no ID. */
 function leftOutWords(p: Project, x: LeftOut): string {

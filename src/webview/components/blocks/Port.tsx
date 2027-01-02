@@ -6,7 +6,7 @@ import type { DrawnPort } from './drawing';
 export function BlockPortMark({ port, selected }: { port: DrawnPort; selected: boolean }) {
   const { x, y, out } = port;
   return (
-    <g className={`bd-port${selected ? ' selected' : ''}`} data-item={port.id}>
+    <g className={`bd-port${selected ? ' selected' : ''}`} data-item={port.id} data-join={out ? 'from' : 'to'}>
       <title>{`${port.name}, ${out ? 'out' : 'in'} port`}</title>
       <rect className="bd-mark" x={out ? x - 7 : x} y={y - 3.5} width={7} height={7} />
       <text x={out ? x - 11 : x + 11} y={y + 4} textAnchor={out ? 'end' : 'start'}>{port.short}</text>
@@ -18,7 +18,7 @@ export function BlockPortMark({ port, selected }: { port: DrawnPort; selected: b
 export const EdgePort = memo(function EdgePort({ port, label, selected, tab }: { port: DrawnPort; label: string; selected: boolean; tab: boolean }) {
   const [x, y, h] = [port.out ? port.x : port.x - PORT_WIDTH, port.y - PORT_HEIGHT / 2, PORT_HEIGHT / 2];
   return (
-    <g className={`bd-item bd-edge${selected ? ' selected' : ''}`} data-item={port.id} data-key={`port ${port.id}`} role="button" tabIndex={tab ? 0 : -1} aria-label={label} aria-current={selected || undefined}>
+    <g className={`bd-item bd-edge${selected ? ' selected' : ''}`} data-item={port.id} data-join={port.out ? 'to' : 'from'} data-key={`port ${port.id}`} role="button" tabIndex={tab ? 0 : -1} aria-label={label} aria-current={selected || undefined}>
       <title>{label}</title>
       <path className="bd-frame" d={`M${x} ${y} h${PORT_WIDTH - h} l${h} ${h} l${-h} ${h} h${h - PORT_WIDTH} z`} />
       <rect className="bd-ring" x={x - 4} y={y - 4} width={PORT_WIDTH + 8} height={PORT_HEIGHT + 8} />

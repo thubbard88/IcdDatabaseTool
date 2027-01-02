@@ -1,9 +1,5 @@
 /* The diagram of the blocks inside one parent. Selected is a thick frame on another ground, and focus a broken ring: never colour alone. */
-.bd { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.bd-keys { margin: 0; font-size: 12px; }
-.bd-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--line); border-radius: 6px; background: var(--ground); cursor: grab; user-select: none; }
-.bd-scroll:active { cursor: grabbing; }
-.bd-scroll svg { display: block; fill: var(--text); font-size: 12px; }
+.cv-scroll svg { font-size: 12px; }
 .bd-item { cursor: pointer; outline: none; }
 .bd-port { cursor: pointer; }
 .bd-frame { fill: var(--panel); stroke: var(--edge); stroke-width: 1.5; }
@@ -12,7 +8,7 @@
 .bd-item.selected > .bd-frame { fill: var(--selected); stroke: var(--text); stroke-width: 3.5; }
 .bd-ring { fill: none; stroke: none; }
 .bd-item:focus-visible > .bd-ring { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 3; }
-.bd-scroll .bd-name { font-size: 13px; font-weight: 600; }
+.cv-scroll .bd-name { font-size: 13px; font-weight: 600; }
 .bd-small, .bd-port text { fill: var(--text-2); font-size: 11px; }
 .bd-number { font-size: 11px; font-weight: 600; }
 .bd-finding { font-size: 11px; font-weight: 600; fill: var(--warn); }
@@ -35,7 +31,7 @@
 .bd-line.selected > .bd-ring { stroke: var(--text); stroke-width: 14; opacity: 0.3; }
 .bd-line:focus-visible > .bd-ring { stroke: var(--accent); stroke-width: 12; stroke-dasharray: 5 3; opacity: 1; }
 /* The outline that the themes put around what is current or has the keyboard is a box. Around a line it would cross others. */
-.bd-scroll .bd-item.bd-line:is([aria-current], :focus-visible) { outline: none; }
+.cv-scroll .bd-item.bd-line:is([aria-current], :focus-visible) { outline: none; }
 .bd-signal { font-size: 11px; paint-order: stroke; stroke: var(--ground); stroke-width: 3; }
 .bd-line.selected .bd-signal { font-weight: 600; }
 .bd-sign rect, .bd-said rect { fill: var(--panel); stroke: var(--edge); }
@@ -44,7 +40,7 @@
 .bd-sign.warn rect { stroke: var(--warn); stroke-width: 2; }
 .bd-said rect { stroke: var(--text); }
 .bd-unclean { fill: var(--warn); font-size: 15px; font-weight: 700; }
-.bd-scroll svg.nonumbers :is(.bd-number, .bd-far) { display: none; }
+.cv-scroll svg.nonumbers :is(.bd-number, .bd-far) { display: none; }
 .bd-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .bd-key-box { display: contents; }
 .bd-key { flex-basis: 100%; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 13px; }
@@ -54,8 +50,17 @@
 .bd-key p { margin: 8px 0 0; }
 .bd-far { display: none; }
 /* Seen from far, letters would be grey dust: a box keeps its number, in letters of 9 px on screen, and lines stay 1 px. */
-.bd-scroll svg.far :is(text, .bd-port, .bd-mark, .bd-sign, .bd-said) { display: none; }
-.bd-scroll svg.far .bd-far { display: inline; font-size: calc(9px / var(--bd-zoom)); font-weight: 600; }
-.bd-scroll svg.tiny .bd-far { display: none; }
-.bd-scroll svg.far :is(path, rect) { vector-effect: non-scaling-stroke; }
+.cv-scroll svg.far :is(text, .bd-port, .bd-mark, .bd-sign, .bd-said) { display: none; }
+.cv-scroll svg.far .bd-far { display: inline; font-size: calc(9px / var(--cv-zoom)); font-weight: 600; }
+.cv-scroll svg.tiny .bd-far { display: none; }
+.cv-scroll svg.far :is(path, rect) { vector-effect: non-scaling-stroke; }
 .bd-unclean { fill: var(--warn); font-size: 15px; font-weight: 700; }
+/* The forms of the edits. */
+.bd-form-box h3 { margin: 0 0 8px; }
+.bd-form-box form, .bd-form-box .row { align-items: center; }
+.bd-choices { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow: auto; }
+.bd-why { margin: 4px 0 0; color: var(--error); font-weight: 600; }
+.bd-edit { display: flex; flex-direction: column; gap: 10px; }
+.bd-edit label:not(.bd-check) { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.bd-add { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line-strong); border-radius: 4px; }
+.bd-main { display: contents; }

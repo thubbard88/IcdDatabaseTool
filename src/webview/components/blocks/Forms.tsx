@@ -1,0 +1,142 @@
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { Editing } from '../readOnly/Editing';
+import type { Candidate, Removal } from './editing';
+
+/** The small forms of the edits. Each stands where the person is, and says there why something was refused. */
+
+/** Opens with the keyboard in it, closes with Escape, and gives the keyboard back when it was not moved on. */
+function Box({ title, alert, onClose, children }: { title: string; alert?: boolean; onClose: () => void; children: ReactNode }) {
+  const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  useEffect(() => {
+    (box.current?.querySelector<HTMLElement>('[name="first"]') ?? box.current?.querySelector<HTMLElement>('button'))?.focus();
+    return () => {
+      const now = document.activeElement;
+      if ((!now || now === document.body) && opener?.isConnected) opener.focus();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <div ref={box} className="callout bd-form-box" role={alert ? 'alertdialog' : 'dialog'} aria-labelledby={id} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+      <h3 id={id}>{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+const Why = ({ why }: { why?: string }) => (why === undefined ? null : <p className="bd-why" role="alert">{why}</p>);
+
+/** One value, asked for: a name, a rate or an order. `onDo` answers why it was refused, or nothing when it was done. */
+export function Ask({ title, label, initial, onDo, onClose }: { title: string; label: string; initial: string; onDo: (text: string) => string | undefined; onClose: () => void }) {
+  const [text, setText] = useState(initial);
+  const [why, setWhy] = useState<string>();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const refused = onDo(text.trim());
+    if (refused === undefined) onClose(); else setWhy(refused);
+  };
+  return (
+    <Box title={title} onClose={onClose}>
+      <form className="row" onSubmit={submit}>
+        <Editing>
+          <label>{label} <input name="first" value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => e.target.select()} /></label>
+          <button type="submit" className="btn primary">OK</button>
+        </Editing>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+      </form>
+      <Why why={why} />
+    </Box>
+  );
+}
+
+export function AddBlock({ where, onDo, onClose }: { where: string; onDo: (name: string, kind: 'parent' | 'code' | 'chart' | 'logic') => string | undefined; onClose: () => void }) {
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState<'parent' | 'code' | 'chart' | 'logic'>('code');
+  const [why, setWhy] = useState<string>();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const refused = onDo(name.trim(), kind);
+    if (refused === undefined) onClose(); else setWhy(refused);
+  };
+  return (
+    <Box title={`Add a block ${where}`} onClose={onClose}>
+      <form className="row" onSubmit={submit}>
+        <Editing>
+          <label>Name <input name="first" value={name} onChange={(e) => setName(e.target.value)} /></label>
+          <label>Kind <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+            <option value="code">code block</option><option value="chart">chart block</option><option value="logic">logic block</option><option value="parent">parent block</option>
+          </select></label>
+          <button type="submit" className="btn primary">Add</button>
+        </Editing>
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+      </form>
+      <Why why={why} />
+    </Box>
+  );
+}
+
+export function ConfirmRemoval({ removal, onDo, onClose }: { removal: Removal; onDo: () => void; onClose: () => void }) {
+  return (
+    <Box title={`Remove ${removal.what}?`} alert onClose={onClose}>
+      <p>This goes with it:</p>
+      <ul>{removal.gone.map((g) => <li key={`${g.what} ${g.id}`}>{g.text}</li>)}</ul>
+      <div className="row">
+        <Editing><button type="button" className="btn danger" onClick={onDo}>Remove</button></Editing>
+        <button type="button" className="btn" onClick={onClose}>Keep it</button>
+      </div>
+    </Box>
+  );
+}
+
+/** "Join to": the ports at which a line from `from` can end. `backwards`: from which it can start. Without `from`, the start is chosen first. */
+export function Join({ starts, from, backwards, targets, onFrom, onDo, onClose }: {
+  starts: { id: string; text: string }[];
+  from?: { id: string; text: string };
+  backwards?: boolean;
+  targets: Candidate[];
+  onFrom: (id: string) => void;
+  onDo: (to: string, delayed?: boolean) => string | undefined;
+  onClose: () => void;
+}) {
+  const [why, setWhy] = useState<string>();
+  const join = (to: string, delayed?: boolean) => {
+    const refused = onDo(to, delayed);
+    if (refused === undefined) onClose(); else setWhy(refused);
+  };
+  const fit = targets.filter((x) => x.why === undefined);
+  const rest = targets.filter((x) => x.why !== undefined);
+  return (
+    <Box title={!from ? 'Join a line from…' : backwards ? `Join ${from.text} from…` : `Join ${from.text} to…`} onClose={onClose}>
+      <Editing>
+      {!from && (starts.length === 0 ? <p>No port here can start a line. Add an out port first.</p> : (
+        <ul className="bd-choices">{starts.map((x) => <li key={x.id}><button type="button" className="btn" onClick={() => onFrom(x.id)}>{x.text}</button></li>)}</ul>
+      ))}
+      {from && (
+        <>
+          {fit.length === 0 ? <p>No port here fits.</p> : (
+            <ul className="bd-choices" aria-label="Ports that fit">
+              {fit.map((x) => <li key={x.id}><button type="button" className="btn" onClick={() => join(x.id)}>{x.text}</button> <span className="secondary">{x.type}</span></li>)}
+            </ul>
+          )}
+          {rest.length > 0 && (
+            <>
+              <h4>These do not fit</h4>
+              <ul className="bd-choices" aria-label="Ports that do not fit">
+                {rest.map((x) => (
+                  <li key={x.id}>
+                    {x.text} <span className="secondary">{x.type}. {x.why}</span>
+                    {x.anyway && <> <button type="button" className="btn" aria-label={`${x.anyway.label}: ${x.text}`} onClick={() => join(x.id, x.anyway!.delayed)}>{x.anyway.label}</button></>}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+      </Editing>
+      <Why why={why} />
+      <div className="row"><button type="button" className="btn" onClick={onClose}>Cancel</button></div>
+    </Box>
+  );
+}
