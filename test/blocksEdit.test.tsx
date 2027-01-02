@@ -437,7 +437,7 @@ describe('without the right to edit', () => {
     render(<fresh.ProjectProvider><Now /><app.Shell /></fresh.ProjectProvider>);
     act(() => void window.dispatchEvent(new MessageEvent('message', { data: { type: 'project', reason: 'load', session: 1, revision: 'r1', project: withBlocks(), folder: '/work/icd', name: 'icd', kind: 'folder', user: 'Ann', readOnly: why } as ToWebview })));
     vi.unstubAllGlobals();
-    for (const name of ['Add block', 'Arrange', 'Arrange selected', 'Remove block', 'Add port']) expect(button(name).matches(':disabled'), name).toBe(true);
+    for (const name of ['Add block', 'Arrange', 'Arrange selected', 'Remove block', 'Add port', 'Put into a new parent', 'Move to', 'Copy', 'Paste', 'Duplicate']) expect(button(name).matches(':disabled'), name).toBe(true);
     expect(field('Rate in Hz').matches(':disabled')).toBe(true);
     const monitor = shape(/^monitor/);
     key(monitor, 'Delete');
@@ -447,6 +447,11 @@ describe('without the right to edit', () => {
     expect(main().queryByRole('menu')).toBeNull();
     expect(main().queryByText(/^Moving\./)).toBeNull();
     expect(screen.getAllByText(why, { exact: false }).length).toBeGreaterThan(0);
+    for (const k of ['c', 'v', 'd']) key(monitor, k, { ctrlKey: true });
+    act(() => { fireEvent.click(button('Types')); });
+    for (const name of ['Add type']) expect(button(name).matches(':disabled'), name).toBe(true);
+    act(() => { fireEvent.click(main().getByRole('button', { name: 'Mode' })); });
+    for (const name of ['Remove type', 'Add value', 'Remove value Active']) expect(button(name).matches(':disabled'), name).toBe(true);
     expect(now.edits).toBe(0);
   });
 });

@@ -152,7 +152,8 @@ function withoutLines(p: Project, blocks: SoftwareBlock[], cut: (end: string, ot
     const ports = b.ports.map((port) => {
       let is = port;
       if (port.from !== undefined && cut(port.id, port.from)) is = noLine(is);
-      if (port.calls !== undefined && cut(port.id, port.calls)) is = patch(is, { calls: undefined });
+      // A mark at a call, which only damaged data has, does not stay without a line.
+      if (port.calls !== undefined && cut(port.id, port.calls)) is = is.from === undefined ? noLine(patch(is, { calls: undefined })) : patch(is, { calls: undefined });
       if (is !== port) { touched = true; gone.push(lineGone(p, port)); }
       return is;
     });

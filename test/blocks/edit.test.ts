@@ -92,6 +92,11 @@ describe('blocks', () => {
     expect(done(removeBlock(round, BLOCK.exec)).project.blocks).toBeUndefined();
     expect(why(moveBlock(round, BLOCK.filter, BLOCK.exec))).toBe('not refused');
   });
+  it('leaves no mark behind when a call line goes that a merge has left one at', () => {
+    const marked = { ...p, blocks: p.blocks!.map((b) => (b.id === BLOCK.modes ? { ...b, ports: [...b.ports, { id: `${BLOCK.modes}-P100009`, name: 'ask', place: 9, direction: 'out' as const, call: { parameters: [] }, calls: PORT.clock, delayed: true as const }] } : b)) };
+    const left = port(done(removePort(marked, PORT.clock)).project, `${BLOCK.modes}-P100009`);
+    expect(left).toEqual({ id: `${BLOCK.modes}-P100009`, name: 'ask', place: 9, direction: 'out', call: { parameters: [] } });
+  });
   it('takes out the lines to old neighbours when a block moves, and names them', () => {
     const other = withRoot();
     const r = done(moveBlock(frozen(other.project), BLOCK.monitor, other.id));
