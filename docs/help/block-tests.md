@@ -43,7 +43,7 @@ You should see "1 passed, 0 failed, 0 not run".
 
 ## What a passed run does not say
 
-A case without a step is **NOT RUN**, and the run still ends well. Give `--all-tested` to count it as failed. A pass says only that these values came out. It says nothing about what you did not try, or about the computer in the aircraft.
+A case without a step is `NOT RUN`, and the run still ends well. Give `--all-tested` to count it as failed. A pass says only that these values came out. It says nothing about what you did not try, or about the computer in the aircraft.
 
 ## If it does not work
 

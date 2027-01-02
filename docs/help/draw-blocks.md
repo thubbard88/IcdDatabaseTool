@@ -48,6 +48,6 @@ Press **Undo** until `flight_log` is gone. The sample is as before.
 
 - **The port is under "These do not fit".** Each entry says why: a type or a unit differs. Nothing is converted. Set the same unit.
 - **A port can have only one line.** Remove the old line first, with **Remove line**.
-- **A block shows an error.** A new code block has no source file and no requirement yet. Select it and read the sentences under the diagram.
+- **A block shows a warning or an error.** A new code block has no requirement yet. Select it and read the sentences under the diagram.
 
 Next page: [Rates and order](block-rates.md)

@@ -9,8 +9,9 @@ async function main() {
   for (const old of readdirSync(TO)) rmSync(path.join(TO, old));
   const began = performance.now();
   // Two copies of the sample: the first pages commit and release, which the pages of the blocks do not expect.
-  for (const pages of [run, runBlocks]) {
-    const w = await openWorkbench();
+  // The blocks get a window as high as a screen: a diagram takes the height of the window.
+  for (const [pages, size] of [[run, undefined], [runBlocks, { width: 1900, height: 1100 }]] as const) {
+    const w = await openWorkbench(size);
     try { await pages(w); } finally { await w.close(); }
   }
   console.log(`${readdirSync(TO).length} pictures in ${TO}, in ${Math.round((performance.now() - began) / 1000)} s.`);

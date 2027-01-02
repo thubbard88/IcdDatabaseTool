@@ -15,7 +15,7 @@ A **block** is one piece of the software. Blocks are joined by lines, as in a bl
 
 - **The diagram owns the structure.** Which blocks there are, their ports, the lines, the rates and the order.
 - **Your C++ owns what a code block does.** The workbench never reads or changes it.
-- **The workbench writes the rest**: a header for each block, the code that calls the blocks in order, and all code of chart and logic blocks.
+- **The workbench writes the rest:** a header for each block, the code that calls the blocks in order, and all code of chart and logic blocks.
 
 If your code does not match the diagram, it does not compile. See [Generate the code](block-code.md).
 

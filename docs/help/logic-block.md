@@ -20,8 +20,8 @@ The sample is open. See [What a block is](software-blocks.md).
 
 1. Under **Try it**, type `12000` in `alt_left` and `12500` in `alt_right`.
 2. Press **Step**. The table shows that `differs` is true at once.
-3. Click in the field `alt_right`, and hold Enter down until **Step** 21 is done.
-4. `disagree` is now true.
+3. Click in the field `alt_right`, and hold Enter down until the line under the fields says that step 21, or a later one, is done.
+4. `disagree` is now true: 2 s of steps of 100 ms have passed.
 5. Type `12000` in `alt_right`, and press **Step**.
 
 You should see `differs` false and `disagree` still true: the latch holds.

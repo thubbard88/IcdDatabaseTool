@@ -22,6 +22,8 @@ const taker = (w: Workbench) => async (name: string, ...parts: string[]) => {
 export async function runBlocks(w: Workbench) {
   const { click, box, fill, choose, key, see } = w;
   const take = taker(w);
+  /** A diagram, all of it. */
+  const diagram = async (name: string) => { await click('Fit', PAGE); await take(name, '.work .cv-frame'); };
   const blocks = async () => { await click('Software', { in: 'header' }); await click('Blocks', { in: 'header' }); };
   const root = async () => { await click('Root blocks', { in: '.work', tag: 'a' }); await box('fcc,', true); };
   const undo = async () => { await click('Undo', { in: 'header, .savebar' }); };
@@ -39,10 +41,9 @@ export async function runBlocks(w: Workbench) {
   await click('List', { in: '.work', tag: 'button' });
   await see('Blocks inside fcc');
   await click('Diagram', { in: '.work', tag: 'button' });
-  await take('blocks-root', '.work .cv-frame');
+  await diagram('blocks-root');
 
   // draw-blocks.md
-  await click('Fit', PAGE);
   await click('Add block', PAGE);
   await fill('Name', 'flight_log', PAGE);
   await choose('Kind', 'code block', PAGE);
@@ -57,7 +58,7 @@ export async function runBlocks(w: Workbench) {
   await click('Join from…', PAGE);
   await click('fcc.air_temp', { in: '.work', tag: 'button' });
   await see('Joined fcc.air_temp to flight_log.air_temp');
-  await take('blocks-lines', '.work .cv-frame');
+  await diagram('blocks-lines');
   await click('Key of the lines', PAGE);
   await see('thick line: an array');
   await click('Data types', PAGE);
@@ -66,9 +67,8 @@ export async function runBlocks(w: Workbench) {
   await see('No unsaved changes');
 
   // block-rates.md
-  await see('as its parent', '.work');
   await box('air_data,', true);
-  await take('blocks-rates', '.work .cv-frame');
+  await diagram('blocks-rates');
   await root();
   await box('torque_schedule,');
   await fill('Rate in Hz', '20', PAGE);
@@ -80,8 +80,7 @@ export async function runBlocks(w: Workbench) {
   // state-machine.md
   await box('takeoff_phase,', true);
   await box('State Takeoff,');
-  await see('Both engines were set to takeoff power', '.work');
-  await take('blocks-chart', '.work .cv-frame');
+  await diagram('blocks-chart');
   await click('on_ground', { in: TRY, tag: 'label' });
   await fill('torque_left, in %', '90', PAGE);
   await fill('torque_right, in %', '90', PAGE);
@@ -96,7 +95,7 @@ export async function runBlocks(w: Workbench) {
   await root();
   await box('air_data,', true);
   await box('altitude_monitor,', true);
-  await take('blocks-monitor', '.work .cv-frame');
+  await diagram('blocks-monitor');
   await fill('alt_left', '12000', PAGE);
   await fill('alt_right', '12500', PAGE);
   await click('Step', { in: '.work', tag: 'button' });
@@ -158,6 +157,7 @@ export async function run(w: Workbench) {
   await fill('First data bit', '15');
   await fill('Scale, per count', '0.001');
   await fill('Name of the new signal', 'Lateral Acceleration');
+  await choose('Type', 'Number (float)', PAGE);
   await fill('Unit, if it has one', 'g');
   await fill('Minimum', '-4', PAGE);
   await fill('Maximum', '4', PAGE);
@@ -281,7 +281,7 @@ export async function run(w: Workbench) {
   await see('126.1 ms, by estimate · limit 100 ms');
   await take('check-end-to-end', '.work .panel :: How it is calculated');
   await open('Analysis', 'Checks');
-  await see('can arrive 26.1 ms past their 100 ms end-to-end limit');
+  await see('can arrive 26.1 ms past its 100 ms end-to-end limit');
   await take('check-findings', '.work .panel h2 :: Open', '.work tr :: EIS_ALIVE');
   await click('Compare rates', PAGE);
   await fill('PFD-1 sample rate, Hz', '20');

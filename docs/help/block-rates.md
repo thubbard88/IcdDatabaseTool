@@ -9,7 +9,7 @@ The sample is open. See [Draw blocks and lines](draw-blocks.md).
 ## Read the sample
 
 1. Press **Software**, then **Blocks**, and double click `fcc`.
-2. Look below the name of each block. It says how often the block runs. `fcc` runs at 50 Hz. A block without a rate of its own runs **as its parent**. `air_data` and `torque_schedule` run at 10 Hz.
+2. Look below the name of each block. It says how often the block runs. `fcc` runs at 50 Hz. A block without a rate of its own runs "as its parent". `air_data` and `torque_schedule` run at 10 Hz.
 3. Look at the top right corner of each block. The number is the place in the order: 1 runs first.
 4. Double click `air_data`. Its blocks are numbered 1.1 and 1.2.
 
