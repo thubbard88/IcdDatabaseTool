@@ -485,8 +485,8 @@ Later the editor can offer the same on a folder that it refuses: "Finish the mer
 
 1. A line makes its producer run before its receiver, unless the in port is `delayed`. Call lines do not count, nor do lines from or to ports of the parent. A block inside that is itself a parent counts as one block.
 2. Repeat until all are placed. *Ready* is a block whose producers are all placed, and, if it has a set order, for which no block with a lower set order is left. Take the ready block with the lowest set order; then those without one, the lowest ID first.
-3. If none is ready, take the block with the lowest set order that is left, or without one the lowest ID.
-4. Every line whose receiver was placed before its producer is reported: as part of a **loop** when it lies on a circle of lines without a delay, otherwise as **against the data**.
+3. If none is ready, take the block with the lowest set order that is left. If none with a set order is left, take the lowest ID among the blocks that wait only for blocks of their own loop. Blocks are in one loop when lines without a delay lead from each to the other, as `loops` gives them. So what only reads from a loop runs after the blocks that it reads from.
+4. Every line whose receiver was placed before its producer is reported: as part of a **loop** when it lies on a circle of lines without a delay, otherwise as **against the data**. Only a set order can cause the second: without set orders there is no such line, also beside a loop.
 
 So a set order is always kept among the blocks that have one, and nothing is repaired silently. The number in the corner is the **place** in the resolved order (1, 2, 3 …), not the number that was typed. The inspector shows both. Blocks inside have `<number of the parent>.<place>`. The root has no number.
 

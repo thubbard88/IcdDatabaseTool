@@ -98,10 +98,15 @@ describe('loops', () => {
     expect(loops(p, id(0))).toEqual([[id(1), id(2), id(3)], [id(5), id(6)]]);
   });
 
-  it('is not repaired: a line out of the loop that runs backwards is against the data', () => {
-    // The page takes the lowest ID when none is ready, here 1, which reads from the loop of 2 and 3.
-    const p = model(root(), block(1, 0, [2]), block(2, 0, [3]), block(3, 0, [2]));
-    expect(resolvedOrder(p, id(0))).toEqual({ order: [id(1), id(2), id(3)], against: [into(1)] });
+  it('runs what only reads from a loop after the block that it reads from, whatever its ID', () => {
+    // 1 reads from the loop of 2 and 3. 4 and 5 are a loop, in which 4 reads from 6, which feeds itself. So 5 waits only for its own loop, and 4 does not.
+    const p = model(root(), block(1, 0, [2]), block(2, 0, [3]), block(3, 0, [2]), block(4, 0, [5, 6]), block(5, 0, [4]), block(6, 0, [6]));
+    expect(resolvedOrder(p, id(0))).toEqual({ order: [2, 1, 3, 5, 6, 4].map(id), against: [] });
+  });
+
+  it('takes a set order before it looks for a loop, and reports the line that this turns round', () => {
+    const p = model(root(), block(1, 0, [2], { order: 1 }), block(2, 0, [3]), block(3, 0, [2]));
+    expect(resolvedOrder(p, id(0))).toEqual({ order: [1, 2, 3].map(id), against: [into(1)] });
   });
 });
 
@@ -203,16 +208,6 @@ function slow(blocks: SoftwareBlock[], parent: string) {
     const from = blockWith(x.from);
     return from.parent === parent && from.ports.find((y) => y.id === x.from)!.direction === 'out' ? [{ id: x.id, from: from.id, to: b.id }] : [];
   }));
-  const placed: string[] = [];
-  const left = () => inside.filter((b) => !placed.includes(b));
-  const lowest = (list: string[]) => [...list].sort((a, b) => (set(a) ?? Infinity) - (set(b) ?? Infinity) || (a < b ? -1 : 1))[0];
-  while (left().length) {
-    // 2. Ready: all producers placed, and no block with a lower set order left.
-    const ready = left().filter((b) => lines.every((l) => l.to !== b || placed.includes(l.from))
-      && (set(b) === undefined || left().every((o) => (set(o) ?? Infinity) >= set(b)!)));
-    // 3. If none is ready, the lowest set order that is left, or without one the lowest ID.
-    placed.push(lowest(ready.length ? ready : left()));
-  }
   const reaches = (from: string) => {
     const seen = new Set<string>();
     const next = lines.filter((l) => l.from === from).map((l) => l.to);
@@ -220,6 +215,18 @@ function slow(blocks: SoftwareBlock[], parent: string) {
     return seen;
   };
   const reach = new Map(inside.map((b) => [b, reaches(b)]));
+  const placed: string[] = [];
+  const left = () => inside.filter((b) => !placed.includes(b));
+  const lowest = (list: string[]) => [...list].sort((a, b) => (set(a) ?? Infinity) - (set(b) ?? Infinity) || (a < b ? -1 : 1))[0];
+  while (left().length) {
+    // 2. Ready: all producers placed, and no block with a lower set order left.
+    const ready = left().filter((b) => lines.every((l) => l.to !== b || placed.includes(l.from))
+      && (set(b) === undefined || left().every((o) => (set(o) ?? Infinity) >= set(b)!)));
+    // 3. If none is ready, the lowest set order that is left. Without one, the lowest ID of those that wait only for blocks of their own loop.
+    const ordered = left().filter((b) => set(b) !== undefined);
+    const inLoop = left().filter((b) => lines.every((l) => l.to !== b || placed.includes(l.from) || reach.get(b)!.has(l.from)));
+    placed.push(lowest([ready, ordered, inLoop].find((list) => list.length)!));
+  }
   // 4. Receiver placed before its producer, and not on a circle.
   const against = lines.filter((l) => placed.indexOf(l.to) < placed.indexOf(l.from) && !reach.get(l.to)!.has(l.from)).map((l) => l.id).sort();
   const circles = inside.filter((b) => reach.get(b)!.has(b)).map((b) => inside.filter((o) => reach.get(b)!.has(o) && reach.get(o)!.has(b)));
@@ -238,7 +245,7 @@ function random(seed: number) {
 }
 
 /** A parent with up to `most` blocks, some of them parents themselves. With `free`, there is no loop and no set order. */
-function randomModel(seed: number, free: boolean, most = 8): SoftwareBlock[] {
+function randomModel(seed: number, free: boolean, most = 8, orders = !free): SoftwareBlock[] {
   const pick = random(seed);
   const count = 1 + pick(most);
   // The IDs and the direction of the data have nothing to do with each other.
@@ -255,7 +262,7 @@ function randomModel(seed: number, free: boolean, most = 8): SoftwareBlock[] {
       return { from: out(sources[pick(sources.length)]), ...(pick(5) === 0 && { delayed: true }) };
     });
     const parent = pick(6) === 0;
-    blocks.push(block(n, 0, ins, { ...(parent && { kind: 'parent' }), ...(!free && pick(3) === 0 && { order: 1 + pick(4) }) }));
+    blocks.push(block(n, 0, ins, { ...(parent && { kind: 'parent' }), ...(orders && pick(3) === 0 && { order: 1 + pick(4) }) }));
     if (parent) blocks.push(block(n + 1000, n, [{ from: into(n) }]));
   });
   return blocks;
@@ -292,6 +299,17 @@ describe('random small models', () => {
       const want = slow(blocks, id(0));
       expect({ seed, ...resolvedOrder({ blocks }, id(0)), loops: loops({ blocks }, id(0)) }).toEqual({ seed, order: want.order, against: want.against, loops: want.loops });
     }
+  });
+
+  it('without set orders, have no line against the data, however many loops there are', () => {
+    let looped = 0;
+    for (let seed = 1; seed <= 3000; seed++) {
+      const blocks = randomModel(seed, false, 12, false);
+      const want = slow(blocks, id(0));
+      expect({ seed, ...resolvedOrder({ blocks }, id(0)) }).toEqual({ seed, order: want.order, against: [] });
+      looped += want.loops.length ? 1 : 0;
+    }
+    expect(looped).toBeGreaterThan(1000);
   });
 
   it('without loops and set orders, put every producer before its receivers', () => {

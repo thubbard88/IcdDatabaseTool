@@ -107,21 +107,25 @@ function groupsOf(next: number[][]): { of: number[]; groups: number[][] } {
   return { of, groups };
 }
 
-/** Steps 2 and 3 of section 5: the blocks in the order in which they run. */
-function placed({ blocks, next }: Graph): number[] {
+/** Steps 2 and 3 of section 5: the blocks in the order in which they run. `of` is the loop of each block, as `groupsOf` gives it. */
+function placed({ blocks, next }: Graph, of: number[]): number[] {
   const set = blocks.map((b) => (Number.isFinite(b.order) ? b.order! : undefined));
   /** How many lines of each block come from one that is not placed yet. */
   const waits = blocks.map(() => 0);
-  for (const to of next.flat()) waits[to]++;
+  /** Of these, the lines that come from outside its own loop. */
+  const waitsOutside = blocks.map(() => 0);
+  next.forEach((list, from) => { for (const to of list) { waits[to]++; if (of[from] !== of[to]) waitsOutside[to]++; } });
   // The blocks with a set order, the lowest order first and of equal ones the lowest ID. Only those with the lowest order that is left may run.
   const ordered = blocks.map((_, i) => i).filter((i) => set[i] !== undefined).sort((a, b) => set[a]! - set[b]! || a - b);
   const done = blocks.map(() => false);
   const [readySet, readyFree] = [new Lowest(), new Lowest()];
-  /** The first of `ordered` that is not placed, the end of those with its order, and the first block without a set order that may be left. */
-  let [first, end, free] = [0, 0, 0];
+  /** Without a set order, and waiting at most for its own loop. Some are placed already. */
+  const inLoop = new Lowest();
+  /** The first of `ordered` that is not placed, and the end of those with its order. */
+  let [first, end] = [0, 0];
   let current: number | undefined;
   const order: number[] = [];
-  blocks.forEach((_, i) => { if (set[i] === undefined && !waits[i]) readyFree.push(i); });
+  blocks.forEach((_, i) => { if (set[i] === undefined) { if (!waits[i]) readyFree.push(i); if (!waitsOutside[i]) inLoop.push(i); } });
   while (order.length < blocks.length) {
     while (first < ordered.length && done[ordered[first]]) first++;
     if (first < ordered.length && first >= end) {
@@ -133,10 +137,12 @@ function placed({ blocks, next }: Graph): number[] {
     else if (readyFree.size) b = readyFree.pop();
     // Nothing is ready: the set orders say otherwise than the lines, or there is a loop.
     else if (first < ordered.length) b = ordered[first];
-    else { while (done[free] || set[free] !== undefined) free++; b = free; }
+    // Only loops are left, and what waits for them. There is always a loop that waits for no other.
+    else do b = inLoop.pop(); while (done[b]);
     done[b] = true;
     order.push(b);
     for (const to of next[b]) {
+      if (of[b] !== of[to] && !--waitsOutside[to] && set[to] === undefined) inLoop.push(to);
       if (--waits[to] || done[to]) continue;
       if (set[to] === undefined) readyFree.push(to);
       else if (set[to] === current) readySet.push(to);
@@ -151,7 +157,7 @@ function analyse(p: WithBlocks, parentId: string): Analysis {
   const graph = graphOf(p, parentId);
   const { blocks, lines, next } = graph;
   const { of, groups } = groupsOf(next);
-  const order = placed(graph);
+  const order = placed(graph, of);
   const place = blocks.map(() => 0);
   order.forEach((b, i) => { place[b] = i; });
   return {
@@ -175,7 +181,7 @@ function analysisOf(p: WithBlocks, parentId: string): Analysis {
 /**
  * The order in which a parent runs the blocks inside, which is never stored. A producer runs before its receiver, unless the
  * in port is `delayed`. A set order is always kept among the blocks that have one. `against` has the IDs of the lines whose
- * receiver runs before the producer, without those that are part of a loop.
+ * receiver runs before the producer, without those that are part of a loop. Only a set order can cause one.
  */
 export function resolvedOrder(p: WithBlocks, parentId: string): { order: string[]; against: string[] } {
   const { order, against } = analysisOf(p, parentId);
