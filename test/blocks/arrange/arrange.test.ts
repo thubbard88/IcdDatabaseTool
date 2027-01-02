@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { arrange, type Diagram } from '../../../src/core/blocks/arrange';
-import { crossings, faults, sharedParts } from './check';
+import { badShapes, crossings, faults, overlaps, sharedParts } from './check';
 import { block, diagram, randomDiagram, shuffled } from './models';
 
 const chain = diagram([block('a'), block('b'), block('c')], ['in:u > a.0', 'a.0 > b.0', 'b.0 > c.0', 'c.0 > out:y']);
@@ -148,8 +148,91 @@ describe('lines', () => {
     expect(a.trunks[0].points.length).toBeGreaterThan(3);
   });
 
-  it('says which line has no end', () => {
-    expect(() => arrange(diagram([block('a')], ['a.0 > b.0']))).toThrow('Line l0');
+  it('keeps the ports of the parent in the given order, not in the order of their consumers', () => {
+    const d = diagram([block('a'), block('b')], ['in:z > b.0', 'in:u > a.0', 'a.0 > out:q', 'b.0 > out:c']);
+    const { inPorts, outPorts } = arrange(d);
+    expect(inPorts.map((p) => p.id)).toEqual(['z', 'u']);
+    expect(inPorts[0].y).toBeLessThan(inPorts[1].y);
+    expect(outPorts[0].y).toBeLessThan(outPorts[1].y);
+    expect(faults(d, arrange(d))).toEqual([]);
+  });
+});
+
+describe('what a Git merge can leave', () => {
+  const left = (d: Diagram) => arrange(d).leftOut.map((x) => `${x.kind} ${x.id}: ${x.reason}`);
+  const drawn = (d: Diagram) => arrange(d).lines.map((l) => l.id);
+
+  it('leaves out a line whose port is not there, and names it', () => {
+    const d = diagram([block('a'), block('b')], ['a.0 > b.0', 'a.0 > gone.0', 'b.5 > a.0']);
+    d.lines.push({ id: 'p', from: { port: 'no' }, to: { block: 'a', port: 'i0' }, delayed: false });
+    expect(drawn(d)).toEqual(['l0']);
+    expect(left(d)).toEqual([
+      'line l1: There is no port at its end "to".', 'line l2: There is no port at its end "from".', 'line p: There is no port at its end "from".',
+    ]);
+  });
+
+  it('draws no line of an id that two lines have', () => {
+    const d = diagram([block('a'), block('b'), block('c')], ['a.0 > b.0', 'a.0 > c.0']);
+    d.lines[1].id = 'l0';
+    expect(drawn(d)).toEqual([]);
+    expect(left(d)).toEqual(['line l0: Two lines have this ID.']);
+  });
+
+  it('shows both blocks of one id at their own places, and no line to them', () => {
+    const d = diagram([block('a'), block('b'), block('b', 1, 1, { width: 140 }), block('c')], ['a.0 > b.0', 'a.0 > c.0']);
+    const a = arrange(d);
+    expect(a.blocks[1]).not.toEqual(a.blocks[2]);
+    expect(overlaps(d, a)).toEqual([]);
+    expect(drawn(d)).toEqual(['l1']);
+    expect(left(d)).toEqual(['block b: Two blocks have this ID.', 'line l0: The block at its end "to" has an ID that two blocks have.']);
+    expect(byIds(shuffled(d, 5)).lines).toEqual(byIds(d).lines);
+  });
+
+  it('draws no line to a port id that is there twice', () => {
+    const d = diagram([block('a', 1, 1, { outPorts: ['o0', 'o0'] }), block('b')], ['a.0 > b.0', 'in:u > a.0']);
+    d.inPorts.push('u');
+    expect(drawn(d)).toEqual([]);
+    expect(arrange(d).inPorts).toHaveLength(1);
+    expect(left(d)).toEqual([
+      'line l0: The port at its end "from" has an ID that is there twice.', 'line l1: The port at its end "from" has an ID that is there twice.',
+      'port o0: Two ports of block a have this ID.', 'port u: Two ports of the parent have this ID.',
+    ]);
+  });
+});
+
+describe('a block that is dragged', () => {
+  /** All blocks have the places of an arrangement, and then one of them is moved. */
+  const dragged = (seed: number, dx: number, dy: number) => {
+    const made = randomDiagram(seed, 30, 60);
+    const places = arrange(made).blocks;
+    const before: Diagram = { ...made, blocks: made.blocks.map((b, i) => ({ ...b, place: { x: places[i].x, y: places[i].y } })) };
+    const after: Diagram = { ...before, blocks: before.blocks.map((b, i) => (i === seed % 30 ? { ...b, place: { x: b.place!.x + dx, y: b.place!.y + dy } } : b)) };
+    return { before, after };
+  };
+
+  it('keeps the lines that the move does not touch, and the others are right', () => {
+    let same = 0, all = 0;
+    for (let seed = 1; seed <= 100; seed++) {
+      const { before, after } = dragged(seed, (seed % 7) * 40 - 120, (seed % 5) * 60 - 120);
+      const first = arrange(before);
+      const next = arrange(after, first);
+      const clean = new Set(next.lines.filter((l) => l.clean).map((l) => l.id));
+      const bad = [...crossings(after, next), ...sharedParts(after, next), ...badShapes(after, next)].filter((t) => !t.split(' ').some((w) => /^l\d+$/.test(w) && !clean.has(w)));
+      expect(bad, `seed ${seed}`).toEqual([]);
+      all += next.lines.length;
+      same += next.lines.filter((l, i) => JSON.stringify(l) === JSON.stringify(first.lines[i])).length;
+    }
+    expect(same / all).toBeGreaterThan(0.7);
+  });
+
+  it('keeps every route when nothing moved, also one that a new arrangement would draw differently', () => {
+    const { before } = dragged(3, 0, 0);
+    const first = arrange(before);
+    const bent = structuredClone(first);
+    const line = bent.lines.find((l) => l.clean && l.points.length === 4)!;
+    line.points[1].x += 1;
+    line.points[2].x += 1;
+    expect(arrange(before, bent).lines).toEqual(bent.lines);
   });
 });
 
@@ -267,13 +350,37 @@ describe('random diagrams', () => {
 });
 
 describe('speed', () => {
-  // The limit of the issue is 300 ms. It is not met with many placed blocks: there some lines have no free route, and the
-  // search for one takes longer. The computers of CI are several times slower.
-  it.each([['placed by the program', 0, 300], ['with a third of the blocks placed by a person', 33, 1000]])('arranges 300 blocks and 1,000 lines, %s', (_name, share, limit) => {
-    const d = randomDiagram(7, 300, 1000, share, 7);
-    expect(d.lines).toHaveLength(1000);
+  // The limit of the issue is 300 ms, for one desk computer. The computers of CI are several times slower.
+  const time = (run: () => unknown) => {
     // The best of a few runs, because other programs use the computer too.
-    const times = Array.from({ length: 4 }, () => { const start = performance.now(); arrange(d); return performance.now() - start; });
-    expect(Math.min(...times)).toBeLessThan(process.env.CI ? 5 * limit : limit);
-  }, 30_000);
+    const times = Array.from({ length: 4 }, () => { const start = performance.now(); run(); return performance.now() - start; });
+    return Math.min(...times);
+  };
+  const most = (limit: number) => (process.env.CI ? 5 * limit : limit);
+  const large = (share: number) => randomDiagram(7, 300, 1000, share, 7);
+  /** The normal case after a person edited: every block has the place of an earlier arrangement, a few were moved. */
+  const edited = (missing: number) => {
+    const d = large(0);
+    const places = arrange(d).blocks;
+    return { ...d, blocks: d.blocks.map((b, i) => (i < missing ? b : { ...b, place: { x: places[i].x + (i % 33 ? 0 : 90), y: places[i].y + (i % 33 ? 0 : 70) } })) };
+  };
+
+  it.each<[string, () => Diagram, number]>([
+    ['placed by the program', () => large(0), 300],
+    ['all with the places of an earlier arrangement, a few moved', () => edited(0), 300],
+    ['the same with one new block', () => edited(1), 300],
+    // Blocks close to each other at places of their own: some lines have no free route, and more rounds are tried.
+    ['with a third of the blocks close together', () => large(33), 700],
+  ])('arranges 300 blocks and 1,000 lines, %s', (_name, make, limit) => {
+    const d = make();
+    expect(d.lines).toHaveLength(1000);
+    expect(time(() => arrange(d))).toBeLessThan(most(limit));
+  }, 60_000);
+
+  it('routes only a part anew while a block is dragged', () => {
+    const d = edited(0);
+    const first = arrange(d);
+    const moved = { ...d, blocks: d.blocks.map((b, i) => (i === 40 ? { ...b, place: { x: b.place!.x + 30, y: b.place!.y + 30 } } : b)) };
+    expect(time(() => arrange(moved, first))).toBeLessThan(most(100));
+  }, 60_000);
 });

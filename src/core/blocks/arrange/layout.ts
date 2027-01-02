@@ -5,6 +5,7 @@ import { BESIDE_PLACED, COLUMN_GAP, LANE, portOffset, ROW_GAP, STUB } from './si
  * Where the blocks stand. Data flows from left to right: a block stands one column to the right of the last of its
  * producers, and the rows of a column are ordered by the barycentre method, in three passes: from the left, from the
  * right, and from the left again. Equal things keep the order of the nodes and lines, which the caller sorts by id.
+ * The ports of the parent are not ordered so: they keep the order of the nodes.
  */
 
 export type Role = 'block' | 'in' | 'out';
@@ -64,6 +65,7 @@ function rowsOf(nodes: Node[], edges: Edge[], column: number[], count: number): 
   const [left, right] = [beside('left'), beside('right')];
   for (const [of, order] of [[left, columns], [right, [...columns].reverse()], [left, columns]] as const) {
     for (const c of order) {
+      if (c.length && nodes[c[0]].role !== 'block') continue;
       const at = new Map(c.map((v) => [v, of[v].length ? of[v].reduce((n, [u, part]) => n + row[u] + part, 0) / of[v].length : row[v] + 0.5]));
       c.sort((a, b) => at.get(a)! - at.get(b)! || row[a] - row[b]);
       number(c);

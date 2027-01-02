@@ -28,9 +28,9 @@ export interface ArrangeLine { id: string; from: PortRef; to: PortRef; /** It pa
 export interface Diagram {
   blocks: ArrangeBlock[];
   lines: ArrangeLine[];
-  /** The ports of the parent block, which stand at the left edge. */
+  /** The ports of the parent block, which stand at the left edge, from the top. */
   inPorts: string[];
-  /** The ports of the parent block, which stand at the right edge. */
+  /** The ports of the parent block, which stand at the right edge, from the top. */
   outPorts: string[];
 }
 
@@ -56,7 +56,15 @@ export interface Trunk {
   dots: Point[];
 }
 
+/**
+ * Something that the picture could not show as it is. A Git merge can leave such things, and they must not stop the
+ * picture. A `line` is not drawn. A `block` or a `port` has an ID that is there twice.
+ */
+export interface LeftOut { kind: 'block' | 'line' | 'port'; id: string; reason: string }
+
 export interface Arrangement {
+  /** Sorted by kind and ID. */
+  leftOut: LeftOut[];
   blocks: (Point & { id: string })[];
   /** Where the line of each port of the parent block starts or ends. */
   inPorts: (Point & { id: string })[];

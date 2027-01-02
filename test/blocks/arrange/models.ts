@@ -39,14 +39,14 @@ export function randomOf(seed: number): (below: number) => number {
   };
 }
 
-/** The same diagram with its lists in another order. The ports of a block keep theirs. */
+/** The same diagram with its lists in another order. The ports keep theirs, of a block and of the parent. */
 export function shuffled(d: Diagram, seed: number): Diagram {
   const random = randomOf(seed);
   const mixed = <T>(list: T[]) => {
     const rest = [...list];
     return list.map(() => rest.splice(random(rest.length), 1)[0]);
   };
-  return { blocks: mixed(d.blocks), lines: mixed(d.lines), inPorts: mixed(d.inPorts), outPorts: mixed(d.outPorts) };
+  return { blocks: mixed(d.blocks), lines: mixed(d.lines), inPorts: d.inPorts, outPorts: d.outPorts };
 }
 
 /** `lines` lines from any out port to in ports that are still free, so there can be fewer. `placed` is the share, in percent, of the blocks with a place of a person. `most` is the most in ports of a block. */
