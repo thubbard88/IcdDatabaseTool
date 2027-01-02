@@ -233,10 +233,10 @@ These are two new files and three changed ones. The evaluator, the order, the ru
 ## 10. For the generator (#449)
 
 - **Each definition has its C++17** in `cpp`. Without memory it is one expression that has just the type of the result. With memory it is the fields, their start, and the lines of a step. A unit delay also has lines for the end of the step. They need `<cstdint>` and `<cmath>`.
-- **Give each result a name**: an expression may write a value more than once, so a value has to be a name or a literal.
+- **Give each result a name**, constants too: an expression may write a value more than once. A literal in place gives the same value, but GCC with `-Wextra` warns of some, for example an unsigned value `>= 0U`.
+- **Give each port a name of its own when one integer is led to two ports** of an element: `const std::int8_t v2 = v1;`. `v1 == v1` on integers does not compile with `-Wall -Werror`, in comparisons, min and max, with GCC and Clang. With the second name it does. The script compiles it that way.
 - **`node scripts/logicCpp.mjs`** compiles the C++ of every element, runs it on limits and random values, and compares it with the evaluator, with `-fsanitize=undefined` and once more with `-O2`. It takes a few seconds. Without a compiler it says that it compared nothing.
 - **Integers** are computed in an unsigned type of 32 or 64 bits, because a signed overflow is undefined behaviour, and `uint16_t` times `uint16_t` is computed as `int`. The way back to a signed type keeps the low bits: a rule from C++20 on, and before that a promise of GCC, Clang and MSVC.
-- **Floating point** needs strict IEEE 754: no `-ffast-math`, and no joining of a multiplication and an addition into one operation (`-ffp-contract=off`). Rule 29 rounds after each operation, so `FLT_EVAL_METHOD` has to be 0.
+- **Floating point** needs strict IEEE 754: no `-ffast-math`, and no joining of a multiplication and an addition into one operation (`-ffp-contract=off`). GCC on arm64 joins them without this flag, over several statements and with `-std=c++17` too: then `a * 0.1 - b > 0` gives true where b is just a × 0.1 and the evaluator gives false. The script looks at one element at a time, so it cannot find this. Rule 29 rounds after each operation, so `FLT_EVAL_METHOD` has to be 0.
 - The sign of a zero can differ between the evaluator and the C++ in min and max. No element can tell 0 from −0.
-- When one integer is led to both ports of a comparison, min or max, a compiler with `-Wall` warns that a value is compared with itself. For floating point it does not.
 - The traces in `test/fixtures/blocks/traces/logic/` are there to be run against the C++ as well. `test/blocks/logic/diagrams.ts` has the diagram of each.

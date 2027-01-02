@@ -41,7 +41,8 @@ export interface Memory<O> {
 /**
  * The translation to C++17 for an element without memory: one expression, in brackets or otherwise whole, that has just
  * the type of the result. `v` are the values, one from each port, or all values of the vector where `gathers` applies.
- * Each is a name or a literal, because it may be written more than once. So the generator (#449) gives each result a name.
+ * Each is a name, because it may be written more than once. So the generator (#449) gives each result a name, and a second
+ * one to an integer that goes to two ports: compilers warn when a value is compared with itself.
  */
 export interface CppExpression<O> { expression(v: readonly string[], at: At<O>): string }
 
