@@ -352,7 +352,7 @@ describe('blocks generate', () => {
     const left = '.0a1b2c3d-1111-2222-3333-0123456789ab-2.icd-part';
     put(join(repo, 'old'), { [left]: 'x', 'mine.icd-part': 'x' });
     const checked = await run(['blocks', 'generate', project, '--out', join(repo, 'old'), '--check']);
-    expect(checked.stdout).toContain(`Remove them: ${left}.`);
+    expect(checked.stdout).toContain(`left these files in the folder: ${left}. One can hold the old text`);
     expect(existsSync(join(repo, 'old', left))).toBe(true);
   });
 

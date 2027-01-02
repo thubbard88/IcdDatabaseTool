@@ -177,7 +177,7 @@ The project can name a folder for generated files, which the editor writes (**Re
 | The files of another project, so none of its root blocks is in this one | Refuses. Each project has a folder of its own. A project that has no blocks any more is refused too: remove its old files yourself |
 | A file that is not in `generated.json`, where one is to be written | Refuses, and names it |
 | A file that is no longer generated | Removes it. One that was changed by hand stays, and is named |
-| Files ending in `.icd-part`, left by a run that was stopped | Names them. Remove them yourself |
+| Files ending in `.icd-part`, left by a run that was stopped | Names them. Another run can be writing them, or one can hold the old text of a file that you changed. Look at them, and when no run is at work, remove them |
 | A file that may not be written, or a link that leads out of the folder | Refuses. Nothing is changed |
 | No room for all files | Stops. Nothing is changed |
 

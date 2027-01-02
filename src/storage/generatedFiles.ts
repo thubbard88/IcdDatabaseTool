@@ -26,6 +26,9 @@ export async function realPlace(at: string): Promise<string> {
   } catch (e) {
     const up = path.dirname(at);
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT' || up === at) throw e;
+    // A link to a place that is not there yet leads there all the same: it can be made at any moment.
+    const to = await fs.readlink(at).catch(() => undefined);
+    if (to !== undefined) return realPlace(path.resolve(await realPlace(up), to));
     return path.join(await realPlace(up), path.basename(at));
   }
 }
@@ -87,9 +90,9 @@ const OF_NOBODY = /^(\.DS_Store|Thumbs\.db|desktop\.ini)$|\.icd-part$/;
 const OUR_PART = /^\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}-\d+\.icd-part$/;
 /**
  * What to say of them. They are named and not removed: a second run could be writing them now, and after a run that could
- * not put a file back, one of them holds its old text.
+ * not put a file back, one of them holds its old text. So the person looks before they go.
  */
-export const leftLine = (left: readonly string[]): string[] => (left.length ? [`A run that was stopped left these files in the folder. Remove them: ${left.join(', ')}.`] : []);
+export const leftLine = (left: readonly string[]): string[] => (left.length ? [`Another run is writing now, or one was stopped and left these files in the folder: ${left.join(', ')}. One can hold the old text of a file that you changed. Look at them, and when no run is at work, remove them.`] : []);
 const gone = (e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return undefined; throw e; };
 
 /**
@@ -97,14 +100,20 @@ const gone = (e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return und
  * inside it. The folder itself can be a link. `projects` are data folders: see refusedPlace.
  */
 export class GeneratedFolder {
-  constructor(private readonly folder: string, private readonly projects: string[], private readonly choose = 'with --out') {}
+  /**
+   * `root`: where the folder really is, when the caller has judged that place already. Else it is what the first check finds.
+   * From then on only this place is read and written, so a link that is changed afterwards leads nowhere else.
+   */
+  constructor(private readonly folder: string, private readonly projects: string[], private readonly choose = 'with --out', private root?: string) {}
 
-  private at(name: string): string { return path.join(this.folder, ...name.split('/')); }
+  private at(name: string): string { return path.join(this.root ?? this.folder, ...name.split('/')); }
   private refuse(text: string): FolderRefusal { return new FolderRefusal('usage', text); }
 
   /** Refuses a place inside a data folder, a link that leads out, and a folder or a file where the other is needed. */
   async check(names: readonly string[]): Promise<void> {
     const root = await realPlace(path.resolve(this.folder)).catch(() => { throw this.refuse(`${this.folder} cannot be used as a folder. Choose another place ${this.choose}.`); });
+    this.root ??= root;
+    if (root !== this.root) throw this.refuse(this.moved());
     if ((await fs.stat(root).catch(gone))?.isFile()) throw this.refuse(`${this.folder} is a file. Name a folder ${this.choose}.`);
     const held = await Promise.all(this.projects.map((p) => realPlace(path.resolve(p))));
     for (const name of ['', ...names]) {
@@ -129,6 +138,14 @@ export class GeneratedFolder {
     }
   }
 
+  private moved(): string { return `${this.folder} leads to another place than a moment ago. Look at it, and try again.`; }
+
+  /** Once more, right before a file is changed: whether its folder is still in this place, with the links as they are now. */
+  private async still(name: string): Promise<void> {
+    const [root, folder] = [await realPlace(this.at('')), await realPlace(path.dirname(this.at(name)))];
+    if (root !== this.root || !within(root, folder)) throw new Error(this.moved());
+  }
+
   /** The text of each of these files that is there. */
   async read(names: readonly string[]): Promise<Map<string, string>> {
     const found = new Map<string, string>();
@@ -141,18 +158,18 @@ export class GeneratedFolder {
 
   /** Whether there is anything in the folder that somebody put there. */
   async holdsFiles(): Promise<boolean> {
-    return ((await fs.readdir(this.folder).catch(gone)) ?? []).some((name) => !OF_NOBODY.test(name));
+    return ((await fs.readdir(this.at('')).catch(gone)) ?? []).some((name) => !OF_NOBODY.test(name));
   }
 
   /** What a stopped run left in the folder, by name. */
   async leftParts(): Promise<string[]> {
-    return ((await fs.readdir(this.folder).catch(gone)) ?? []).filter((name) => OUR_PART.test(name)).sort();
+    return ((await fs.readdir(this.at('')).catch(gone)) ?? []).filter((name) => OUR_PART.test(name)).sort();
   }
 
   /** Of these files that are there, those whose name on the disk differs in case: by the given name, the one on the disk. */
   async spelled(names: readonly string[]): Promise<Map<string, string>> {
     const found = new Map<string, string>();
-    const root = await realPlace(path.resolve(this.folder));
+    const root = await realPlace(path.resolve(this.at('')));
     for (const name of names) {
       const way = path.relative(root, await realPlace(this.at(name))).split(path.sep).join('/');
       if (way !== name && way.toLowerCase() === name.toLowerCase()) found.set(name, way);
@@ -161,11 +178,13 @@ export class GeneratedFolder {
   }
 
   private async move(part: string, name: string): Promise<void> {
+    await this.still(name);
     await fs.mkdir(path.dirname(this.at(name)), { recursive: true });
     await patiently(() => fs.rename(part, this.at(name)));
   }
 
   private async take(name: string): Promise<void> {
+    await this.still(name);
     await patiently(() => fs.rm(this.at(name), { force: true }));
     // The folders that it leaves empty go too, but never the folder itself.
     for (let up = path.posix.dirname(name); up !== '.'; up = path.posix.dirname(up)) {
@@ -191,14 +210,17 @@ export class GeneratedFolder {
    */
   async apply(write: readonly { path: string; text: string }[], remove: readonly string[], first?: { path: string; text: string }): Promise<void> {
     const touched = [...new Set([...(first ? [first.path] : []), ...remove, ...write.map((f) => f.path)])];
+    // The place is judged again: it can have been changed since it was compared.
+    this.root ??= await realPlace(path.resolve(this.folder));
+    for (const name of touched) await this.still(name);
     const closed = await this.closed(touched);
     if (closed.length) throw new Error(`Nothing was changed. These files or folders may not be written: ${closed.join(', ')}.`);
 
     // The first folder that is made here, so that a run that fails leaves none behind.
-    const made = await fs.mkdir(this.folder, { recursive: true });
+    const made = await fs.mkdir(this.at(''), { recursive: true });
     const run = randomUUID();
     const parts: string[] = [];
-    const part = (): string => { const at = path.join(this.folder, `.${run}-${parts.length}.icd-part`); parts.push(at); return at; };
+    const part = (): string => { const at = path.join(this.at(''), `.${run}-${parts.length}.icd-part`); parts.push(at); return at; };
     const copies = new Map<string, string>();
     const texts = new Map<{ path: string; text: string }, string>();
     const done = new Set<string>();
@@ -226,8 +248,8 @@ export class GeneratedFolder {
       throw new Error(stuck.length ? `The run stopped in the middle. ${why} These files could not be put back: ${stuck.join(', ')}.` : `Nothing was changed. ${why}`);
     } finally {
       for (const at of parts) if (!stuck.some((x) => x.includes(at))) await patiently(() => fs.rm(at, { force: true })).catch(() => undefined);
-      // Only folders that this run made, and only while they are empty.
-      if (made !== undefined) for (let at = path.resolve(this.folder); within(path.resolve(made), at); at = path.dirname(at)) if (!(await fs.rmdir(at).then(() => true, () => false))) break;
+      // Only folders that this run made, and only while they are empty. Windows can name the made one in its long form, \\?\.
+      if (made !== undefined) for (let at = path.resolve(this.at('')); within(path.toNamespacedPath(path.resolve(made)), path.toNamespacedPath(at)); at = path.dirname(at)) if (!(await fs.rmdir(at).then(() => true, () => false))) break;
     }
   }
 }
