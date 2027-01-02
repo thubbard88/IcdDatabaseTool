@@ -3,7 +3,7 @@
 ## Not released yet
 
 - **Two people can change one software model.** A save asks when the two do not fit together: a circle of blocks, one name for two signals, a number in the old unit, two equal orders, or an order that neither had. It says what each of the two did (#462).
-- **Changes has a part "How the program runs"** for the software blocks: order, rates, delays and first values. `release check` says the same, compared with the last baseline (#462).
+- **Changes has a part "How the program runs"** for the software blocks: order, rates, delays and first values. `release check` and the step with the assessment before a release say the same, compared with the last baseline (#462).
 - **Checks says what is wrong in the software blocks**: lines, types, names, rates, order and loops. A project without blocks shows nothing new (#432).
 - **Checks looks into charts and logic blocks.** It says what is wrong with a condition, a state, an element or a line, and leads to it (#445, #448).
 - **A new screen, Blocks, lists the software blocks of a project** and the lines between them, and says all values of a block, port or line. It only reads (#439).

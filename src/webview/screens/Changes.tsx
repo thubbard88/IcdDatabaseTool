@@ -3,7 +3,7 @@ import { BindingEffect } from '../components/bindings/BindingEffect';
 import { Go } from '../lib/router';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { ScreenProps } from '../App';
-import { executionChanges } from '../../core/blocks/merged';
+import { HowItRuns } from '../components/blocks/HowItRuns';
 import { keptToShow } from '../../core/stored/records';
 import { DESIGN_KEYS } from '../../core/stored/validate';
 import { ImpactPanel } from '../components/ImpactPanel';
@@ -21,7 +21,7 @@ import type { NameOf } from '../../core/fieldWords';
 import { idsOf, ITEM_TONE, joinReplaced, kindOfItem } from '../../core/replacedSignals';
 import { comparedOf, pendingOf } from '../../core/shared';
 import { designBefore, findRevision, identityOf, labelOf, latestLabel } from '../../core/commits';
-import { changeId, same } from '../../core/diff';
+import { changeId } from '../../core/diff';
 import { pagesOf, pageWith, type Slice } from '../lib/pages';
 import { cleanName, latest, moment, nameProblem, NOT_RECORDED, standingsIn, standingText } from '../../core/people';
 import { markOf, standingSaid } from '../../core/governed';
@@ -30,7 +30,7 @@ import { list, plural } from '../../core/routing';
 import { renameNote } from '../../core/rename';
 import { useView } from '../lib/useView';
 import { useProject } from '../model/store';
-import type { Project, Revision } from '../../core/model/types';
+import type { Revision } from '../../core/model/types';
 import { useUnapplied } from '../components/Unapplied';
 import { UntilChecked } from '../components/UntilChecked';
 import { Editing, useReadOnly } from '../components/readOnly/Editing';
@@ -420,24 +420,5 @@ function ItemList({ items: given, nameOf, before, after }: { items: ChangedItem[
       ))}
     </div>
     </Paged>
-  );
-}
-
-/** So many are listed before a person asks for all. */
-const RUNS_FIRST = 20;
-/** What the pending changes do to the order, the rates and the first values of the software blocks. Nothing where no block or type was changed. */
-function HowItRuns({ project, since }: { project: Project; since: string }) {
-  const { committed, blocks, blockTypes } = project;
-  const touched = committed.blocks !== blocks || committed.blockTypes !== blockTypes;
-  const found = useMemo(() => (touched && !(same(committed.blocks, blocks) && same(committed.blockTypes, blockTypes)) ? executionChanges(committed, { blocks, blockTypes }) : undefined), [touched, committed, blocks, blockTypes]);
-  const [all, setAll] = useState(false);
-  if (!found) return null;
-  const listed = all ? found : found.slice(0, RUNS_FIRST);
-  return (
-    <Panel title="How the program runs" note={`Compared with ${since}`}>
-      {!found.length && <p className="muted">The blocks run as before.</p>}
-      {found.length > 0 && <ul aria-label="How the program runs" style={{ margin: 0, paddingLeft: 18 }}>{listed.map((x, i) => <li key={i}>{x.text}</li>)}</ul>}
-      {listed.length < found.length && <button type="button" className="btn" style={{ marginTop: 10 }} onClick={() => setAll(true)}>Show all {found.length}</button>}
-    </Panel>
   );
 }

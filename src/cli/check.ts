@@ -1,7 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { executionChanges, type ExecutionChange } from '../core/blocks/merged';
-import type { Project } from '../core/model/types';
-import { baselineDesign } from '../core/released';
+import { nothingListed, runsSince, type RunsSince } from '../core/blocks/runs';
 import { evaluateRelease, type Reason } from '../core/releaseEvaluation';
 import { policyIn, presetPolicy, PRESETS, readReleasePolicy, rulingOf, type Numbered, type PresetName, type ReleasePolicy } from '../core/releasePolicy';
 import { plural } from '../core/routing';
@@ -40,21 +38,8 @@ export async function givenPolicy(from: string): Promise<Given> {
 
 const HEADINGS: [Reason['effect'], string][] = [['blocks', 'Blocks the release'], ['accepted', 'Accepted'], ['reported', 'Listed, and does not block'], ['optional', 'Optional files that are not made']];
 
-/**
- * How the program of the blocks runs, against the last baseline. After a Git merge of two branches nothing is pending, and nobody
- * was asked, so this is where it is seen. Undefined in a project without blocks.
- */
-function runsSince(p: Project): { base: string | null; compared: boolean; changes: ExecutionChange[] } | undefined {
-  const last = p.baselines[0];
-  const before = last && baselineDesign(p, last.label);
-  if (!p.committed.blocks?.length && !before?.blocks?.length) return undefined;
-  return { base: last?.label ?? null, compared: !!before, changes: before ? executionChanges(before, p.committed) : [] };
-}
-function runsText(runs: NonNullable<ReturnType<typeof runsSince>>): string[] {
-  const said = runs.base === null ? ['There is no baseline yet, so there is nothing to compare with.']
-    : !runs.compared ? [`Baseline ${runs.base} did not keep its content, so there is nothing to compare with.`]
-      : runs.changes.length ? runs.changes.map((x) => x.text) : [`As in baseline ${runs.base}.`];
-  return section(runs.compared && runs.changes.length ? `How the program runs, compared with baseline ${runs.base}` : 'How the program runs', said);
+function runsText(runs: RunsSince): string[] {
+  return section(runs.changes.length ? `How the program runs, compared with baseline ${runs.base}` : 'How the program runs', runs.changes.length ? runs.changes.map((x) => x.text) : [nothingListed(runs)]);
 }
 
 export async function releaseCheck(o: Opened, asked: string | undefined): Promise<Result> {

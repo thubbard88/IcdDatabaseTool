@@ -8,6 +8,7 @@ import type { Project, SoftwareBlock } from '../../src/core/model/types';
 import { together } from '../../src/core/together';
 import { sampleProject } from '../../src/webview/model/sample';
 import { ProjectProvider } from '../../src/webview/model/store';
+import { AssessmentStep } from '../../src/webview/components/prepareRelease/AssessmentStep';
 import { Changes } from '../../src/webview/screens/Changes';
 import { folderOf } from '../cliFolder';
 import { releasable } from '../releaseFixture';
@@ -92,6 +93,30 @@ describe('in release check', () => {
     const { text, json } = await check(clean(sampleProject()));
     expect(text).not.toContain('How the program runs');
     expect(json).not.toHaveProperty('program');
+  });
+});
+
+describe('before a release, in the step with the assessment', () => {
+  const step = (p: Project) => render(<ProjectProvider initial={p}><AssessmentStep base={p} against="" /></ProjectProvider>);
+  const title = 'How the program runs';
+  const only = clean({ ...releasable(), approvals: [], baselines: [], blocks: base.blocks!.filter((b) => b.id.startsWith('ICD-BLK-2')) } as unknown as Project);
+  it('compares what is committed with the last baseline, though nothing is pending', () => {
+    const none = step(only);
+    expect(screen.getByText('There is no baseline yet, so there is nothing to compare with.')).toBeTruthy();
+    none.unmount();
+    const { project } = release(only, candidateOf(only), '1.0', 'someone', '2026-05-06T07:08:09Z');
+    const as = step(project);
+    expect(screen.getByText('As in baseline 1.0.')).toBeTruthy();
+    as.unmount();
+    // What two branches committed, and then a change that is not committed and no part of the release.
+    const merged = clean(block(TASKS.guard, (b) => { b.ports[0].delayed = true; })(project));
+    step(by((p) => edit.setRate(p, TASKS.tasks, 20))(merged));
+    expect(within(screen.getByRole('list', { name: title })).getAllByRole('listitem').map((x) => x.textContent)).toEqual(['guard.height reads the value of the last step now.']);
+    expect(screen.getByText('Compared with baseline 1.0')).toBeTruthy();
+  });
+  it('is not there in a project without blocks', () => {
+    step(clean(sampleProject()));
+    expect(screen.queryByText(title)).toBeNull();
   });
 });
 
