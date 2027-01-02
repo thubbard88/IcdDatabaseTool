@@ -40,8 +40,35 @@ export function holds(type: BaseType, value: unknown): value is Scalar {
   return whole >= least && whole <= most;
 }
 
-const WHOLE = /^-?\d+$/;
-const DECIMAL = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+/** The sign, the digits before and after the point, and the exponent. */
+const DECIMAL = /^(-?)(?=\.?\d)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/;
+
+/** What a text is in a type, or a whole sentence that says why it is nothing. */
+export type Held = { value: Scalar } | { why: string };
+
+/**
+ * A decimal number in the type: the one place that reads a number that a person typed, for charts and logic alike. Whole numbers
+ * are exact in all 64 bits, also when they are written as 3e3. Nothing is ever cut: what the type cannot hold is refused.
+ */
+export function numberIn(type: NumberType, text: string): Held {
+  const [, sign, before, after = '', exponent = '0'] = DECIMAL.exec(text) ?? [];
+  const near = Number(text);
+  if (before === undefined || !Number.isFinite(near)) return { why: `"${text}" is not a decimal number that can be used.` };
+  const digits = (before + after).replace(/^0+/, '');
+  if (!isInteger(type)) {
+    const held = rounded(type, near);
+    if (!Number.isFinite(held)) return { why: `${text} is too large for ${type}.` };
+    return held === 0 && digits ? { why: `${text} is so small that it would be 0 in ${type}.` } : { value: held };
+  }
+  // The digits without the point, and how many zeros follow them. Below 0, so many digits have to be zeros and are taken away.
+  const zeros = Number(exponent) - after.length;
+  if (digits && zeros < 0 && !(digits.length > -zeros && /^0+$/.test(digits.slice(zeros)))) return { why: `${text} is not a whole number, but ${type} holds only whole numbers.` };
+  const size = !digits ? 0n : zeros < 0 ? BigInt(digits.slice(0, zeros)) : BigInt(digits) * 10n ** BigInt(zeros);
+  const whole = sign ? -size : size;
+  // What wraps to another number does not fit. Typed numbers are refused then, and never wrapped.
+  const held = wrapped(type, whole);
+  return BigInt(held as number | bigint) === whole ? { value: held } : { why: `${text} does not fit into ${type}.` };
+}
 
 /**
  * A value that is written in an element, as the type holds it. It is stored as text: true, false, a decimal number, or
@@ -52,15 +79,8 @@ export function written(type: BaseType, text: unknown): Scalar | undefined {
   if (typeof text !== 'string') return undefined;
   if (isEnumeration(type)) return written(type.base, type.values.find((v) => v.id === text)?.number);
   if (type === 'boolean') return text === 'true' ? true : text === 'false' ? false : undefined;
-  if (isInteger(type)) {
-    if (!WHOLE.test(text)) return undefined;
-    const held = INTEGERS[type].bits === 64 ? BigInt(text) : Number(text);
-    // Without the sign of "-0", which no integer has.
-    return holds(type, held) ? held || (typeof held === 'bigint' ? 0n : 0) : undefined;
-  }
-  if (!DECIMAL.test(text)) return undefined;
-  const held = rounded(type, Number(text));
-  return Number.isFinite(held) && (held !== 0 || !/[1-9]/.test(text.split(/e/i)[0])) ? held : undefined;
+  const held = numberIn(type, text);
+  return 'value' in held ? held.value : undefined;
 }
 
 /** The value where none is written: false, 0, or the value of an enumeration with the number 0. Nothing when there is no such value. */
@@ -83,6 +103,14 @@ export function shown({ base }: Pick<DataType, 'base'>, texts: readonly string[]
  * != is true and every other comparison is false. Only here. Another answer also needs a change in the C++ of elements/compare.ts.
  */
 export const compareNan = (op: Comparison): boolean => op === '!=';
+
+const COMPARISONS: Record<Comparison, (a: Scalar, b: Scalar) => boolean> = {
+  '==': (a, b) => a === b, '!=': (a, b) => a !== b, '<': (a, b) => a < b, '<=': (a, b) => a <= b, '>': (a, b) => a > b, '>=': (a, b) => a >= b,
+};
+export const OPS = Object.keys(COMPARISONS) as readonly Comparison[];
+
+/** The only place that compares two values, for charts and logic alike. Both have the same type, and an enumeration is its number. */
+export const compared = (op: Comparison, a: Scalar, b: Scalar): boolean => (Number.isNaN(a) || Number.isNaN(b) ? compareNan(op) : COMPARISONS[op](a, b));
 
 /** A result in floating point, as the type holds it. */
 export const rounded = (type: BaseType, exact: number) => (type === 'float32' ? Math.fround(exact) : exact);

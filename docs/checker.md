@@ -186,6 +186,15 @@ These are the rules for the software blocks of a project. They are part of the c
 
 One cause gives one finding. A loop does not also give a finding for each line, and a port without a type does not also give a difference between two ends. Charts, logic diagrams, calls, signals of the ICD and requirements have rules of their own.
 
+## Rules of charts and logic blocks
+
+These look into the software blocks of a project. The report has the same findings as Checks, and each opens the state, transition, element or port on **Blocks**.
+
+| Rule | Error | Warning |
+|---|---|---|
+| `chart` | A chart without a clear meaning: a condition or an action that is wrong, two transitions with one order, a missing default transition, a number that was written for another unit, two states at one level with one name, a time in a block without a rate | A state that no way leads to. A transition into a state that is taken again at every step. An out port that no state sets |
+| `logic` | A logic block that cannot be worked out: a line that is missing or begins nowhere, types, units or lengths that do not match, a loop without a unit delay, a number that reaches an out port, an element that is not on the list, a time in a block without a rate | None |
+
 ## What you still have to trust
 
 The check shows that an account which can only check looked at exactly this design, by exactly this policy, and that nothing changed until the release. It does not show that the formulas are right: the checker has the same code as the workbench, so a fault is in both. Nor does it show that an estimate is a good one, or that the reason for an accepted warning is true.

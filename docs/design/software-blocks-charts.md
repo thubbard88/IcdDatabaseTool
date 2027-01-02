@@ -2,7 +2,7 @@
 
 Design for issue #445. This page says exactly what a chart does, as a numbered list of rules. The interpreter in `src/core/blocks/chart/step.ts` is the reference: the generated code (#446) has to do the same, step for step. Each rule has a test with its number in `test/blocks/chart/rules.test.ts`.
 
-Charts are not stored, not in Checks, not drawn and not generated yet: see [section 10](#10-still-open). Where `software-blocks.md` (#427) says something else, that page wins, and this one is changed.
+Charts are stored, and Checks says their faults. They are not drawn (#447) and not generated (#446) yet. Where `software-blocks.md` (#427) says something else, that page wins, and this one is changed.
 
 ## 1. Words
 
@@ -132,7 +132,7 @@ Refused on purpose, because it is easy to read it wrong:
 
 ## 5. NaN: decided
 
-Decided by the owner on 2027-01-01, for the time being, for charts and logic blocks alike: NaN is compared as in C++. Every comparison is false, only `!=` is true. `compareNan` in `src/core/blocks/logic/values.ts` is the one function that says it, for both. Whoever wants NaN handled draws it.
+Decided by the owner on 2027-01-01, for the time being, for charts and logic blocks alike: NaN is compared as in C++. Every comparison is false, only `!=` is true. `compareNan` in `src/core/blocks/logic/values.ts` is the one function that says it, for both. Beside it, `compared` compares and `numberIn` reads a typed number, also for both. Whoever wants NaN handled draws it.
 
 So `!(x > 5)` is **true** when x is NaN, and can lead to a transition. The language can catch it, because only NaN is not equal to itself:
 
@@ -212,16 +212,18 @@ Sources, all by The MathWorks:
 - Decided by the owner: state machines as in Stateflow. So a transition from a state to its own substate is an inner transition (R5, R14).
 - Out ports that no action sets keep their value (R16). Stateflow can do both.
 - `after(2, sec)` on an inner transition stays true after 2 s, because its source is not left (R14). The target is then left and entered again at every step, and the transitions of the states inside are never looked at. Most often a transition between the substates is meant.
-- This holds for every inner transition with a condition that stays true. `chartFaults` warns when that follows from the condition alone: it is always true, or it waits with `after` and needs no in port. It does **not** warn about `A->C [a]`, or about one with `duration`: both can stay true for a long time too, but nobody can say so without knowing the in ports, and a person can want it as a reset.
+- This holds for every inner transition with a condition that stays true. `chartFaults` warns when that follows from the condition alone: it is always true, or it waits with `after` and then stays true, as in `after(2, sec)` and in `after(2, sec) || a`: once the time is over, `a` changes nothing. It does **not** warn about `A->C [a]`, or about one with `duration`: both can stay true for a long time too, but nobody can say so without knowing the in ports, and a person can want it as a reset.
 - Settled: a transition from a substate to its outer state does not leave the outer state (R14). Stateflow leaves it when the arrow ends at the outer edge, see line 6 of the table in section 6. So a chart that is copied by hand from there can act differently. The editor (#447) says it in words. To start the outer state again, draw a transition from the outer state to itself (R13).
 - The step that takes an inner transition has run the during actions of its source already. The step that takes a transition out of the state has not (R10). When such a during action and an entry action inside set the same out port, the entry action wins (R11, R15), but only at the step that enters.
 - A chain of three always-true transitions takes three steps (R6).
 
 ## 8. What a chart finds wrong with itself
 
-`chartFaults` in `src/core/blocks/chart/faults.ts`. With a fault marked **stops**, the meaning is not clear and the interpreter refuses to run.
+`chartFaults` in `src/core/blocks/chart/faults.ts`. With a fault marked **stops**, the meaning is not clear and the interpreter refuses to run. One cause gives one fault: states that are inside each other in a circle are one, so are all transitions that wait on a block without a rate, so is a port without a type for all that reads it, and with an ID that is there twice, or without any state, nothing else is said.
 
-- **stops**: no state; two parts with one ID; a state inside itself or inside a state that is not there; a missing or wrong default transition; a transition to or from a state that is not there; the same order twice in one sort of one state, or one that is not a whole number of 1 or more; a condition that cannot be read, names an unknown port, or has wrong types or units; a number that was written for another unit (R31); an out port without a usable first value (R16); a wrong action, or a port set twice in one list; a port name that is used twice or is a word of the language; a time of too many steps; a step time that is 0, negative or not finite.
+Checks gives them as findings of the rule `chart` (`src/core/checks/charts.ts`), each with the way to the state, transition or port. All are errors but three, which a person can want: a state that no way leads to, an inner transition whose condition stays true, and an out port that no state sets. What the rules for all blocks say already is left out there, see [the checks](software-blocks.md#the-checks).
+
+- **stops**: no state; two parts with one ID; a state inside itself or inside a state that is not there; a missing or wrong default transition; a transition to or from a state that is not there; the same order twice in one sort of one state, or one that is not a whole number of 1 or more; a condition that cannot be read, names an unknown port, or has wrong types or units; a number that was written for another unit (R31); an out port without a usable first value (R16); a wrong action, or a port set twice in one list; a port name that is used twice or is a word of the language; a port without a type, or with one that is gone or wrong itself; a time of too many steps; a step time that is 0, negative or not finite.
 - Others: a state that no way leads to; an inner transition whose condition stays true by itself (section 7); an out port that no state sets; a timed condition on a block without a rate; two states at one level with the same name.
 
 "No way leads to" looks only at the transitions, not at whether a condition can ever be true.
@@ -232,14 +234,9 @@ Parallel states, history junctions, connective junctions, events, graphical func
 
 ## 10. Still open
 
-What the early part left to the join with [software-blocks.md](software-blocks.md) and is settled now, is in the rules above. This is left:
-
 | Open | Why, and who |
 |---|---|
-| `chartOf(p, blockId)`, the rule `chart` in `checks/charts.ts`, and the tests of stored charts | They need the records (#428) and `valueTypeOf` (#430). `chartOf` gives each port its ID, name, direction, the type in the words of `src/core/units.ts`, its unit and its first value. For an enumeration the type is the one below it, and `enumeration` has the ID, the name and the values with their numbers |
-| `port` of an action | Settled: in the record (#428) it is the **permanent ID** of the out port. In this code it is the name, and `chartOf` turns the ID into the name. Not built yet. `renameInChart` is right for both: an ID is never the name of a port, so it stays as it is |
 | `out state:state` in a trace | The files have no such column yet. The tests of the generated code (#446) can add it |
-| The six comparisons are written twice: `chart/compare.ts` and `logic/elements/compare.ts`. Reading a typed number as its type too, once `logic/values.ts` takes text | What a NaN gives is one function already. The rest can become one when #448 is joined |
 
 ## 11. Traces
 
