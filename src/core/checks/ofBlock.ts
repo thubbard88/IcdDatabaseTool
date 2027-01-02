@@ -1,20 +1,11 @@
-import type { BlockKind, Project, SoftwareBlock } from '../model/types';
-import { blockById, blocksOf, blockPath, rootOf } from '../blocks/find';
-import { addressOf, blockChain, blockItem } from '../targets';
+import type { Project, SoftwareBlock } from '../model/types';
+import { blockPath } from '../blocks/find';
+import { addressOf, blockItem } from '../targets';
 import type { finding } from './rule';
 import type { FindingTarget } from './types';
 
-/** The blocks of one kind. Of two with one ID, which only damaged data has, the first counts. */
-export const ofKind = (p: Project, kind: BlockKind): SoftwareBlock[] => blocksOf(p).filter((b) => b.kind === kind && blockById(p, b.id) === b);
-
 /** What a fault of a chart and one of a logic diagram have in common. */
 interface Fault { kind: string; about: string[]; text: string }
-
-/**
- * Whether another rule says why a block has no rate: `block-rate`, when the rate that counts is no number above 0, and
- * `block-parent`, when the block is in no program.
- */
-export const rateIsSaid = (p: Project, block: SoftwareBlock): boolean => !rootOf(p, block.id) || blockChain(p, block.id).some((b) => b.rateHz !== undefined);
 
 /** What `finding` takes after its kind. */
 type Said = [about: string, says: Parameters<typeof finding>[2]];
