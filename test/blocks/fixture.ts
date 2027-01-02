@@ -74,7 +74,7 @@ export const blockPlaces = (): BlockPlaces[] => [
   { id: BLOCK.exec, at: { [BLOCK.filter]: { x: 40, y: 40 }, [BLOCK.monitor]: { x: 360, y: 40 } } },
   { id: BLOCK.monitor, at: { [`${BLOCK.monitor}-E100001`]: { x: 20, y: 30 } } },
 ];
-export const blockSettings = (): BlockSettings => ({ sourceRoot: '../code', generatedFolder: '../code/generated', requirementFiles: ['requirements/low.sdoc'], requirementLevels: { by: 'id', high: ['HLR-*'], low: ['LLR-*'] } });
+export const blockSettings = (): BlockSettings => ({ sourceRoot: '../code', generatedFolder: '../code/generated', requirementFiles: ['requirements/low.sdoc'], requirementLevels: { by: 'id', high: ['HLR-'], low: ['LLR-'] } });
 
 /** The sample with that program. The root runs on the first LRU, and its ports are signals of the ICD. */
 export function withBlocks(p: Project = sampleProject()): Project {

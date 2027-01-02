@@ -33,6 +33,32 @@ export const blockRequirementOwner = rule({
   },
 });
 
+/** IDs count as written, and the files are not read here. So this is a warning: most likely one of them is a slip. */
+export const blockRequirementCase = rule({
+  id: 'block-requirement-case', applies: hasBlocks,
+  check: ({ p }) => {
+    const spellings = new Map<string, Set<string>>();
+    for (const b of blocksOf(p)) {
+      for (const r of b.lowLevel ?? []) {
+        const key = r.id.toLowerCase();
+        const held = spellings.get(key);
+        if (held) held.add(r.id); else spellings.set(key, new Set([r.id]));
+      }
+    }
+    return { findings: [...spellings].sort(([a], [b]) => (a < b ? -1 : 1)).flatMap(([key, set]) => {
+      const ids = [...set].sort();
+      const owners = [...new Set(ids.flatMap((id) => ownersOf(p, id)))].sort((a, b) => (a.id < b.id ? -1 : 1));
+      if (ids.length < 2 || owners.length < 2) return [];
+      return [finding('block-requirement-case', key, {
+        item: ids[0], level: 'Warning', where: 'blocks', devices: [],
+        text: `${list(ids.map((id) => `${list(ownersOf(p, id).map((b) => named(p, b)))} owns ${id}`))}. These IDs differ only in upper and lower case, and count as two. If they are one requirement, correct the ID and keep one owner.`,
+        evidence: `${ids.join(', ')}: ${owners.map((b) => b.id).join(', ')}`,
+        targets: owners.map((b) => toBlock(p, b)),
+      })];
+    }) };
+  },
+});
+
 /** A block that is not a parent owns at least one low-level requirement. A parent inside a parent with high-level ones has some too. */
 export const blockRequirementNone = rule({
   id: 'block-requirement-none', applies: hasBlocks,
@@ -49,4 +75,4 @@ export const blockRequirementNone = rule({
   }) }),
 });
 
-export const blockRequirementRules = [blockRequirementOwner, blockRequirementNone];
+export const blockRequirementRules = [blockRequirementOwner, blockRequirementCase, blockRequirementNone];

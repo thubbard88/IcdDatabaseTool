@@ -207,9 +207,9 @@ h1, h2, h3, p { margin: 0; }
 .panel-head .note { font-size: 13px; color: var(--muted); }
 .scroll-x { overflow-x: auto; scroll-padding-block: 8px; }
 /* A box that scrolls shows its bar, also where the system hides bars until one scrolls: else what is off the edge is not known of. */
-.scroll-x, .tbl-box, .matrix-box, .bd-scroll { scrollbar-color: auto; }
-:is(.scroll-x, .tbl-box, .matrix-box, .bd-scroll)::-webkit-scrollbar { width: 10px; height: 10px; }
-:is(.scroll-x, .tbl-box, .matrix-box, .bd-scroll)::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background: var(--muted) padding-box; }
+.scroll-x, .tbl-box, .matrix-box, .bd-scroll, .cv-scroll { scrollbar-color: auto; }
+:is(.scroll-x, .tbl-box, .matrix-box, .bd-scroll, .cv-scroll)::-webkit-scrollbar { width: 10px; height: 10px; }
+:is(.scroll-x, .tbl-box, .matrix-box, .bd-scroll, .cv-scroll)::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 6px; background: var(--muted) padding-box; }
 /* The ports of an LRU type need 1240px as a table. With less, each port is a block of named fields, so that none is out of sight. */
 .port-table { container-type: inline-size; margin-top: 12px; }
 @container (max-width: 1239px) {
