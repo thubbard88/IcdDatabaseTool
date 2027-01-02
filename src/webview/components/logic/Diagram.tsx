@@ -1,4 +1,5 @@
 import { memo, useId, useMemo } from 'react';
+import { PORT_HEIGHT, PORT_WIDTH } from '../../../core/blocks/arrange/sizes';
 import { Canvas, type Editor } from '../canvas/Canvas';
 import type { Drawing, DrawnPort } from '../blocks/drawing';
 import { Key } from '../blocks/Key';
@@ -19,6 +20,8 @@ function Mark({ port, selected }: { port: DrawnPort; selected: boolean }) {
   return (
     <g className={`bk-port${selected ? ' selected' : ''}`} data-item={port.id} data-for={out ? undefined : `line ${port.id}`} data-join={out ? 'from' : 'to'}>
       <title>{out ? 'out port' : `in port ${port.name}`}</title>
+      {/* A wider part than the small mark takes the pointer, or a press beside the mark would move the element. */}
+      <rect className="lg-hit" x={out ? x - 10 : x - 8} y={y - 9} width={out ? 18 : 22 + port.short.length * 6} height={18} />
       <rect className="bk-mark" x={out ? x - 7 : x} y={y - 3.5} width={7} height={7} />
       {port.short && <text x={x + 11} y={y + 4}>{port.short}</text>}
     </g>
@@ -90,6 +93,7 @@ export function LogicCanvas({ drawing, item, faults, editor, label, types, onSho
           {drawing.dots.map((p, i) => <circle key={i} className="bk-head" cx={p.x} cy={p.y} r={3} />)}
           {elements.map((b, i) => <Box key={boxKeys[i]} box={b} selected={b.id === item} tab={tab === `element ${b.id}`} item={item} finding={faults.get(b.id)} />)}
           {edges.map((e) => <EdgePort key={e.id} port={e} label={faults.has(e.id) ? `${e.label}. ${faults.get(e.id)}` : e.label} selected={e.id === item} tab={tab === `port ${e.id}`} />)}
+          {edges.filter((e) => faults.has(e.id) && !marks.has(e.id)).map((e) => <text key={e.id} className="bk-finding error" x={e.out ? e.x : e.x - PORT_WIDTH} y={e.y + PORT_HEIGHT + 6}>! Error</text>)}
           {lines.flatMap((l) => placed.get(l.id)!.boxes.map((box) => <LineBox key={`${l.id} ${box.text}`} id={l.id} box={box} />))}
           {lines.map((l) => { const { name } = placed.get(l.id)!; return name && (l.id === item || focused === `line ${l.id}`) && <LineName key={l.id} id={l.id} name={name} />; })}
         </g>

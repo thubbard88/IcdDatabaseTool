@@ -119,7 +119,9 @@ describe('the fault monitor', () => {
       const r = stepLogic(logic, memory, { [ports.a]: Number(a), [ports.b]: 0, [ports.reset]: reset }, 0.5);
       memory = r.memory;
       want.push(String(r.outputs[ports.fault]));
-      got.push(within(panel.getByRole('table', { name: 'Values' })).getByRole('row', { name: /^latch/ }).querySelector('td')!.textContent!);
+      got.push(within(panel.getByRole('table', { name: 'Values' })).getByRole('row', { name: /^latch/ }).querySelectorAll('td')[1].textContent!);
+      // The out port is said by its name too.
+      expect(within(panel.getByRole('table', { name: 'Values' })).getByRole('row', { name: /^fault out port/ }).querySelectorAll('td')[1].textContent).toBe(want.at(-1));
     }
     expect(got).toEqual(want);
     // 2 s at 0.5 s are 4 steps: the fault comes at the fifth, and the latch holds it until reset.
@@ -202,6 +204,70 @@ describe('a number and its unit', () => {
     expect(store.edits).toBe(1);
     press('The same time, 1000 ms', inspector());
     expect(elements(made.block).find((e) => e.id === delay.id)!.time).toEqual({ value: 1000, unit: 'ms' });
+  });
+});
+
+describe('"Try it" and the picture', () => {
+  /** reset goes through a second element, whose ID can come first, to an out port. */
+  const chain = () => {
+    const made = empty();
+    const two = done(addElement(made.p, made.block, 'NOT'));
+    const one = done(addElement(two.p, made.block, 'NOT'));
+    let p = done(setElement(one.p, made.block, one.id, { name: 'first' })).p;
+    p = done(setElement(p, made.block, two.id, { name: 'second' })).p;
+    p = done(joinLogic(p, made.block, made.ports.reset, { element: one.id, at: 1 })).p;
+    p = done(joinLogic(p, made.block, one.id, { element: two.id, at: 1 })).p;
+    return { ...made, p: done(joinLogic(p, made.block, two.id, { port: made.ports.fault })).p, one: one.id, two: two.id };
+  };
+  const table = () => within(main().getByRole('heading', { name: 'Try it' }).closest('section')!).getByRole('table', { name: 'Values' });
+  const cells = () => within(table()).getAllByRole('row').slice(1).map((r) => [...r.children].map((c) => c.textContent));
+
+  it('has the in ports first, then the elements as they run, then the out ports, each with its type and unit', () => {
+    const { p, block } = chain();
+    open(p, block);
+    expect(cells().map((r) => [r[0], r[1], r[3]])).toEqual([
+      ['a', 'in port', 'double, deg'], ['b', 'in port', 'double, deg'], ['reset', 'in port', 'bool'],
+      ['first', 'NOT', 'bool'], ['second', 'NOT', 'bool'], ['fault', 'out port', 'bool'],
+    ]);
+    press('Step');
+    expect(cells().slice(3).map((r) => r[2])).toEqual(['true', 'false', 'false']);
+    expect(main().getByText('Step 1 is done. It ran at 0 s, and the next one runs at 0.5 s.')).toBeTruthy();
+  });
+
+  it('says no time where the block has no rate', () => {
+    const { p, block } = chain();
+    open({ ...p, blocks: p.blocks!.map((b) => { const { rateHz: _, ...rest } = b; return b.id === block || b.id === BLOCK.exec ? rest as typeof b : b; }) }, block);
+    press('Step');
+    expect(main().getByText('Step 1 is done.')).toBeTruthy();
+  });
+
+  it('goes on after an element was moved', () => {
+    const { p, block, one } = chain();
+    open(p, block);
+    press('Step');
+    const box = within(picture()).getByRole('button', { name: /^first, NOT/ });
+    key(box, 'm'); key(box, 'ArrowRight'); key(box, 'Enter');
+    expect(store.project.blockPlaces!.find((d) => d.id === block)!.at[one]).toBeTruthy();
+    expect(main().getByText(/^Step 1 is done/)).toBeTruthy();
+  });
+
+  it('marks an out port without a line on the picture, and says what is wrong when it is selected', () => {
+    const { p, block, ports } = empty();
+    open(p, block);
+    expect(picture().textContent).toContain('! Error');
+    go(block, ports.fault);
+    expect(inspector().getByText('Port "fault" has no line.')).toBeTruthy();
+  });
+
+  it('J at a line goes to the choice of the port that it ends at, and an element without ports says so', () => {
+    const { p, block, ports } = empty();
+    const gate = done(addElement(p, block, 'AND'));
+    const number = done(addElement(done(joinLogic(gate.p, block, ports.reset, { element: gate.id, at: 2 })).p, block, 'constant'));
+    open(number.p, block);
+    key(within(picture()).getByRole('button', { name: /^Line from reset to port 2/ }), 'j');
+    expect((document.activeElement as HTMLSelectElement).labels![0].textContent).toMatch(/^Port 2 comes from/);
+    key(within(picture()).getByRole('button', { name: /^0, Constant/ }), 'j');
+    expect(main().getByRole('alert').textContent).toBe('0 has no in port, so no line ends there.');
   });
 });
 

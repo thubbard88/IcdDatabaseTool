@@ -9,3 +9,4 @@
 .lg-fields label:not(.bk-check) { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .lg-help p { margin: 0 0 6px; font-size: 13px; }
 .lg-open { flex-wrap: wrap; }
+.lg-hit { fill: transparent; }

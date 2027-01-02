@@ -33,7 +33,7 @@ export function PortFields({ block, port, names, faults, act, onRemove }: { bloc
           <Text label="Unit" value={type?.unit ?? ''} onDo={(unit) => typed(part({ unit: unit.trim() }))} />
           {out && (
             <Choice
-              name="first-source" label="Comes from" value={port.from ?? ''}
+              name="source-1" label="Comes from" value={port.from ?? ''}
               options={[['', 'nothing'], ...block.ports.filter((x) => x.direction === 'in' && !x.call).map((x): [string, string] => [x.id, x.name]), ...elementsOf(block).map((e): [string, string] => [e.id, names.get(e.id)!])]}
               onDo={(source) => act(source ? `Joined ${names.get(source)} to ${port.name}` : `Removed the line to ${port.name}`, (p) => (source ? joinLogic(p, block.id, source, { port: port.id }) : removeLogicLine(p, block.id, port.id)))}
             />

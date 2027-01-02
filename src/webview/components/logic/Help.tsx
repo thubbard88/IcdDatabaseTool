@@ -14,7 +14,7 @@ interface Example {
   says: string;
   element: LogicElement;
   types: readonly DataType[];
-  dt: number;
+  dt: number | undefined;
   rows?: ReturnType<typeof rowsOf>;
 }
 
@@ -28,11 +28,11 @@ function alone({ element, types }: Example): Logic {
 const exampleOf = (definition: Definition<ElementOptions>, i: number): Example => {
   const c = definition.cases[i];
   const element = { id: 'e', kind: definition.kind, ...c.options } as LogicElement;
-  return { says: `${c.says}: ${faceOf(element)}`, element, types: c.in.map(caseType), dt: c.dt ?? 1, rows: rowsOf(c) };
+  return { says: `${c.says}: ${faceOf(element)}`, element, types: c.in.map(caseType), dt: c.dt, rows: rowsOf(c) };
 };
 
 /** `own` is a placed element with what is fed into it, when all of that is known. */
-export function ElementHelp({ definition, own }: { definition: Definition<ElementOptions>; own?: { element: LogicElement; types: readonly DataType[]; dt: number } }) {
+export function ElementHelp({ definition, own }: { definition: Definition<ElementOptions>; own?: { element: LogicElement; types: readonly DataType[]; dt: number | undefined } }) {
   const all = useMemo(() => [
     ...(own ? [{ says: 'This element, with its options', ...own }] as Example[] : []),
     ...definition.cases.map((_, i) => exampleOf(definition, i)),

@@ -11,7 +11,8 @@ import { valueText } from './words';
 
 export const REFERENCE = 'This runs the reference in the workbench, not the generated code.';
 
-export interface Shown { label: string; source: Source; shape: DataType | undefined }
+/** One row: a port or an element by its name, what it is, and the type with the unit of its value. */
+export interface Shown { label: string; source: Source; shape: DataType | undefined; what?: string; type?: string }
 
 /** A longer vector is not filled in to begin with. */
 const FILLED = 64;
@@ -30,11 +31,12 @@ function Input({ name, type, text, onText }: { name: string; type: DataType; tex
   return <label>{name}{type.length === undefined ? '' : ` (${type.length} values with commas)`}<input value={text} onChange={(e) => onText(e.target.value)} /></label>;
 }
 
-interface Ran { of: Logic; dt: number; memory?: LogicMemory; step: number; values: readonly string[] }
+interface Ran { of: Logic; dt: number | undefined; memory?: LogicMemory; step: number; values: readonly string[] }
 
 export function TryIt({ logic, dt, shows, filled, onValues, children }: {
   logic: Logic;
-  dt: number;
+  /** The time of a step. Undefined where there is none, and then no time is said. */
+  dt: number | undefined;
   shows: readonly Shown[];
   /** What to put into the in ports, by port ID. A new object fills the fields again. */
   filled?: Readonly<Record<string, string>>;
@@ -51,7 +53,10 @@ export function TryIt({ logic, dt, shows, filled, onValues, children }: {
   const now = ran && ran.of === logic && ran.dt === dt ? ran : undefined;
   const values = now?.values;
   useEffect(() => { if (!values) onValues?.(undefined); }, [values, onValues]);
+  const at = (steps: number) => `${Number((steps * dt!).toPrecision(12))} s`;
   const textOf = (id: string, type: DataType) => texts[id] ?? begins(type);
+
+  const [kinds, types] = [shows.some((x) => x.what), shows.some((x) => x.type)];
 
   const step = (e: FormEvent) => {
     e.preventDefault();
@@ -62,7 +67,8 @@ export function TryIt({ logic, dt, shows, filled, onValues, children }: {
       given[port.id] = value;
     }
     try {
-      const done = stepElements(logic, now?.memory ?? startLogic(logic, dt), given, dt);
+      // Without a rate there is no element with a time, or else there would be an error. So the 1 is never used.
+      const done = stepElements(logic, now?.memory ?? startLogic(logic, dt ?? 1), given, dt ?? 1);
       const next = shows.map(({ source, shape }) => { const list = done.of(source); return valueText(shape, shape?.length === undefined ? list[0] : list); });
       setRan({ of: logic, dt, memory: done.memory, step: (now?.step ?? 0) + 1, values: next });
       onValues?.(new Map(shows.map(({ source }, i) => ['port' in source ? source.port : source.element, next[i]])));
@@ -80,12 +86,12 @@ export function TryIt({ logic, dt, shows, filled, onValues, children }: {
         <button type="button" className="btn" disabled={!now} onClick={() => setRan(undefined)}>Start again</button>
       </form>
       {why !== undefined && <p className="bk-why" role="alert">{why}</p>}
-      <p className="secondary" role="status">{now ? `After step ${now.step}, at ${Number(((now.step - 1) * dt).toPrecision(12))} s.` : 'No step yet.'}</p>
+      <p className="secondary" role="status">{now ? `Step ${now.step} is done.${dt === undefined ? '' : ` It ran at ${at(now.step - 1)}, and the next one runs at ${at(now.step)}.`}` : 'No step yet.'}</p>
       {shows.length > 0 && (
         <div className="scroll-x">
           <table className="t" aria-label="Values">
-            <thead><tr><th scope="col">Line from</th><th scope="col">Value</th></tr></thead>
-            <tbody>{shows.map((x, i) => <tr key={'port' in x.source ? x.source.port : x.source.element}><th scope="row">{x.label}</th><td>{values?.[i] ?? '–'}</td></tr>)}</tbody>
+            <thead><tr><th scope="col">Name</th>{kinds && <th scope="col">What it is</th>}<th scope="col">Value</th>{types && <th scope="col">Type and unit</th>}</tr></thead>
+            <tbody>{shows.map((x, i) => <tr key={i}><th scope="row">{x.label}</th>{kinds && <td>{x.what}</td>}<td>{values?.[i] ?? '–'}</td>{types && <td>{x.type}</td>}</tr>)}</tbody>
           </table>
         </div>
       )}

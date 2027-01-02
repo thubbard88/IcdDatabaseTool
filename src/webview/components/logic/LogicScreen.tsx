@@ -1,9 +1,10 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { blockById, portById } from '../../../core/blocks/find';
+import { blockById, portById, portsInOrder } from '../../../core/blocks/find';
 import { removePort, type Result } from '../../../core/blocks/edit';
-import { addElement, elementsOf, joinLogic, removeElements, removeLogicLine, type End } from '../../../core/blocks/logic/edit';
+import { addElement, elementsOf, joinLogic, portCount, removeElements, removeLogicLine, type End } from '../../../core/blocks/logic/edit';
 import { logicOf } from '../../../core/blocks/logic/record';
 import { logicFaults, prepare } from '../../../core/blocks/logic/rules';
+import type { DataType, Source } from '../../../core/blocks/logic/types';
 import { stepTimeOf } from '../../../core/blocks/order';
 import { blockChain, shownItem } from '../../../core/targets';
 import type { Project, SoftwareBlock } from '../../../core/model/types';
@@ -25,7 +26,7 @@ import { LogicLists } from './Lists';
 import { Palette } from './Palette';
 import { arranged, moved, withPlaces } from './places';
 import { type Shown, TryIt } from './TryIt';
-import { namesIn, portWords } from './words';
+import { elementName, namesIn, portWords, shapeWords } from './words';
 import '../blocks/diagram.css';
 import './logic.css';
 
@@ -43,10 +44,16 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
   const readOnly = useReadOnly();
   const [view, setView] = useView<{ list?: boolean; types?: boolean }>('blocks', {});
   const names = useMemo(() => namesIn(project, block), [project, block]);
-  const logic = useMemo(() => logicOf(project, block.id), [project, block.id]);
+  // The ports in the order of the picture, which means nothing to the evaluator. Made anew only when the block or a type changes, so a move or an edit elsewhere does not begin "Try it" again.
+  const { blockTypes } = project;
+  const logic = useMemo(() => logicOf({ blocks: [{ ...block, ports: portsInOrder(block) }], blockTypes }, block.id), [block, blockTypes]);
   const dt = stepTimeOf(project, block.id);
   const faults = useMemo(() => logicFaults(logic, dt), [logic, dt]);
-  const marked = useMemo(() => new Map(faults.flatMap((f) => f.about.map((id) => [id, `Error: ${f.text}`] as const))), [faults]);
+  const marked = useMemo(() => {
+    const all = new Map<string, string>();
+    for (const f of faults) for (const id of f.about) all.set(id, `${all.has(id) ? `${all.get(id)} ` : 'Error: '}${f.text}`);
+    return all;
+  }, [faults]);
 
   const elements = elementsOf(block);
   // A line has the ID of the port that it ends at.
@@ -68,7 +75,8 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
   const [menu, setMenu] = useState<{ id: string; at: { x: number; y: number } }>();
   const [move, setMove] = useState<{ ids: string[]; dx: number; dy: number }>();
   const [values, setValues] = useState<ReadonlyMap<string, string>>();
-  const [focus, setFocus] = useState<{ id?: string; source?: boolean }>();
+  /** `source`: the in port whose choice of where it comes from gets the keyboard. */
+  const [focus, setFocus] = useState<{ id?: string; source?: number }>();
   const main = useRef<HTMLDivElement>(null);
   const aside = useRef<HTMLDivElement>(null);
   const here = useRef<HTMLSpanElement>(null);
@@ -76,7 +84,7 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
   useEffect(() => { if (!cameBack()) here.current?.focus(); }, []);
   useEffect(() => {
     if (!focus) return;
-    if (focus.source) { aside.current?.querySelector<HTMLElement>('[name="first-source"]')?.focus(); return; }
+    if (focus.source) { aside.current?.querySelector<HTMLElement>(`[name="source-${focus.source}"]`)?.focus(); return; }
     const at = main.current;
     const found = focus.id === undefined ? undefined : at?.querySelector<HTMLElement>(`[data-key$=" ${focus.id}"]`);
     (found ?? at?.querySelector<HTMLElement>('.cv-scroll') ?? here.current)?.focus();
@@ -181,11 +189,18 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
     tell(act(`Joined ${names.get(from)} to ${toName}`, (p) => joinLogic(p, block.id, from, to)));
   };
 
-  /** To the choice of where the selection comes from. */
-  const toSource = (id: string) => { selectItem(id); setFocus({ source: true }); };
+  /** To the choice of where an element or an out port comes from. For a line: that of the port that it ends at. */
+  const toSource = (id: string) => {
+    const end = logic.lines.find((l) => l.id === id)?.to;
+    const at = end && 'element' in end ? end : { element: id, at: 1 };
+    const e = elements.find((x) => x.id === at.element);
+    if (e ? !portCount(e) : block.ports.some((x) => x.id === id && x.direction === 'in')) { tell(`${names.get(id)} has no in port, so no line ends there.`); return; }
+    selectItem(at.element);
+    setFocus({ source: at.at });
+  };
 
   const menuItems = (id: string): MenuItem[] => [
-    ...(elements.some((e) => e.id === id) || block.ports.some((x) => x.id === id && x.direction === 'out') ? [{ label: 'Join from…', onDo: () => toSource(id) }] : []),
+    ...(elements.some((e) => e.id === id && portCount(e)) || block.ports.some((x) => x.id === id && x.direction === 'out') ? [{ label: 'Join from…', onDo: () => toSource(id) }] : []),
     { label: logic.lines.some((l) => l.id === id) ? 'Remove line' : block.ports.some((x) => x.id === id) ? 'Remove port' : 'Remove element', onDo: () => remove(id) },
   ];
 
@@ -219,12 +234,15 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
     : shownNow;
 
   const shows = useMemo((): Shown[] => {
-    const { shapes } = prepare(logic);
+    // In ports first, then the elements in the order in which they are worked out, then what the block gives.
+    const { shapes, elements: inOrder, ends } = prepare(logic);
+    const row = (label: string, what: string, source: Source, shape: DataType | undefined): Shown => ({ label, what, source, shape, type: shapeWords(project, shape) });
     return [
-      ...elements.map((e) => ({ label: names.get(e.id)!, source: { element: e.id }, shape: shapes.get(e.id) })),
-      ...logic.inputs.map((x) => ({ label: x.name, source: { port: x.id }, shape: x.type })),
+      ...logic.inputs.map((x) => row(x.name, 'in port', { port: x.id }, x.type)),
+      ...inOrder.map((e) => row(names.get(e.id)!, elementName(e), { element: e.id }, shapes.get(e.id))),
+      ...logic.outputs.flatMap((x) => { const from = ends.get(x.id); return from ? [row(x.name, 'out port', from, x.type)] : []; }),
     ];
-  }, [logic, elements, names]);
+  }, [logic, names, project]);
   const onValues = useCallback((next: ReadonlyMap<string, string> | undefined) => setValues((was) => (next === undefined && was === undefined ? was : next)), []);
 
   const way = blockChain(project, block.id);
@@ -304,7 +322,7 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
                   ? <p className="secondary">It can run when the diagram has no errors.</p>
                   : !elements.length && !block.ports.length
                     ? <p className="secondary">There is nothing to run yet.</p>
-                    : <TryIt logic={logic} dt={dt ?? 1} shows={shows} onValues={onValues} />}
+                    : <TryIt logic={logic} dt={dt} shows={shows} onValues={onValues} />}
               </Panel>
             </>
           )}
