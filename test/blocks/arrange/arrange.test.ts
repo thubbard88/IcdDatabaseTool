@@ -225,6 +225,14 @@ describe('a block that is dragged', () => {
     expect(same / all).toBeGreaterThan(0.7);
   });
 
+  it('routes the lines anew that a block covers when it only gets larger', () => {
+    const d = diagram([
+      block('a', 1, 1, { place: { x: 0, y: 200 } }), block('b', 1, 1, { place: { x: 200, y: 0 } }), block('c', 1, 1, { place: { x: 400, y: 200 } }),
+    ], ['a.0 > c.0']);
+    const larger = { ...d, blocks: d.blocks.map((b) => (b.id === 'b' ? { ...b, height: 300 } : b)) };
+    expect(faults(larger, arrange(larger, arrange(d)))).toEqual([]);
+  });
+
   it('keeps every route when nothing moved, also one that a new arrangement would draw differently', () => {
     const { before } = dragged(3, 0, 0);
     const first = arrange(before);
@@ -256,7 +264,7 @@ describe('where no free route can be', () => {
     expect(a.lines.map((l) => l.clean)).toEqual([false, true]);
     expect(a.lines[0].points.length).toBeGreaterThan(1);
     expect(a.trunks[0].points).toEqual([]);
-    expect(a.blocks[1]).toEqual({ id: 'b', x: 50, y: 10 });
+    expect(a.blocks[1]).toEqual({ id: 'b', x: 50, y: 10, width: 100, height: 60 });
   });
 
   it('marks a line whose port a block covers', () => {

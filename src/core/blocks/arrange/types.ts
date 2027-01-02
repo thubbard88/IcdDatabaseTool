@@ -65,7 +65,8 @@ export interface LeftOut { kind: 'block' | 'line' | 'port'; id: string; reason: 
 export interface Arrangement {
   /** Sorted by kind and ID. */
   leftOut: LeftOut[];
-  blocks: (Point & { id: string })[];
+  /** With the sizes that they were given, so that a later call sees which blocks changed. */
+  blocks: (Point & { id: string; width: number; height: number })[];
   /** Where the line of each port of the parent block starts or ends. */
   inPorts: (Point & { id: string })[];
   outPorts: (Point & { id: string })[];

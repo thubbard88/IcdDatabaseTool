@@ -14,9 +14,9 @@ export type { ArrangeBlock, ArrangeLine, Arrangement, Diagram, LeftOut, Point, P
  * given. The answer has blocks, ports and lines in the order of the given lists, and names in `leftOut` what it could
  * not show.
  *
- * `previous`, for dragging: the answer for the same diagram before blocks were moved. A line whose ends are where they
- * were, and that no moved block comes near, keeps its route; only the others are routed. This is much faster, but the
- * picture can differ from the one without `previous`. So ask once without it when the drag ends.
+ * `previous`, for dragging: the answer for the diagram before blocks were moved. A line whose ends are where they were,
+ * and that no block with another place or size comes near, keeps its route; only the others are routed. This is much
+ * faster, but the picture can differ from the one without `previous`. So ask once without it when the drag ends.
  */
 export function arrange(given: Diagram, previous?: Arrangement): Arrangement {
   const { d, leftOut } = usable(sortedById(given));
@@ -73,7 +73,7 @@ export function arrange(given: Diagram, previous?: Arrangement): Arrangement {
   const outs = new Map(d.outPorts.map((id, i) => [id, inAt(firstOut + i, 0)]));
   return {
     leftOut,
-    blocks: given.blocks.map((b) => ({ id: b.id, x: blocks.get(b)!.x, y: blocks.get(b)!.y })),
+    blocks: given.blocks.map((b) => ({ id: b.id, x: blocks.get(b)!.x, y: blocks.get(b)!.y, width: b.width, height: b.height })),
     inPorts: d.inPorts.map((id) => ({ id, ...ins.get(id)! })),
     outPorts: d.outPorts.map((id) => ({ id, ...outs.get(id)! })),
     lines: given.lines.flatMap(({ id }) => (routed.has(id) ? [{ id, ...routed.get(id)! }] : [])),
@@ -131,15 +131,16 @@ const MOVED_NEAR = STUB + CLEAR;
 /** For each wire, the route that it had before and can keep. */
 function kept(previous: Arrangement, d: Diagram, rects: Rect[], wires: Wire[]): (Point[] | undefined)[] {
   const stood = new Set([
-    ...previous.blocks.map((b) => `block ${b.id} ${b.x} ${b.y}`),
+    ...previous.blocks.map((b) => `block ${b.id} ${b.x} ${b.y} ${b.width} ${b.height}`),
     ...previous.inPorts.map((p) => `in ${p.id} ${p.x} ${p.y}`),
     ...previous.outPorts.map((p) => `out ${p.id} ${p.x} ${p.y}`),
   ]);
   const keys = [
-    ...d.blocks.map((b, i) => `block ${b.id} ${rects[i].x} ${rects[i].y}`),
+    ...d.blocks.map((b, i) => `block ${b.id} ${rects[i].x} ${rects[i].y} ${b.width} ${b.height}`),
     ...d.inPorts.map((id, i) => `in ${id} ${rects[d.blocks.length + i].x + PORT_WIDTH} ${rects[d.blocks.length + i].y + PORT_HEIGHT / 2}`),
     ...d.outPorts.map((id, i) => `out ${id} ${rects[d.blocks.length + d.inPorts.length + i].x} ${rects[d.blocks.length + d.inPorts.length + i].y + PORT_HEIGHT / 2}`),
   ];
+  // Also a block that is new or has another size.
   const moved = rects.filter((_, i) => !stood.has(keys[i]));
   const old = new Map(previous.lines.map((l) => [l.id, l]));
   const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
