@@ -49,6 +49,8 @@ describe('which transition is taken', () => {
   it('R6: the first true transition is taken, and only one in a step', () => {
     expect(leaves(chartOf('', 'A', { A: {}, B: {}, C: {} }, 'A->B 1: true', 'B->C 1: true', 'C->A 1: true'), none(5))).toBe('A B C A B');
     expect(leaves(chartOf('a:boolean b:boolean', 'A', { A: {}, B: {}, C: {} }, 'A->B 1: a', 'A->C 2: b'), on({ a: '00', b: '01' }))).toBe('A C');
+    // The outer state goes to C. C was just entered, so its own transition waits for the next step.
+    expect(leaves(chartOf('a:boolean', 'A', { A: { start: 'B' }, 'A/B': {}, 'A/C': {} }, 'A->C 1: a', 'C->B 1: true'), on({ a: '0100' }))).toBe('B C B B');
   });
 
   it('R7: two transitions of one state with the same priority stop the chart', () => {

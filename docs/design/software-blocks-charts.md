@@ -121,7 +121,7 @@ So `!(x > 5)` is **true** when x is NaN, and can lead to a transition. The langu
 | x has been NaN for half a second | `duration(x != x, sec) >= 0.5` |
 | x is a number, and not above 5 | `x == x && !(x > 5)` |
 
-A transition `x != x` to a state of its own, with priority 1, catches NaN before the others are looked at. For the generated code (#446): a compiler option such as `-ffast-math` lets the compiler take `x != x` away. The code must not be built with it.
+A transition `x != x` to a state of its own, with priority 1, catches NaN before the other transitions out of the same state. Those of an outer state come first (R5). For the generated code (#446): a compiler option such as `-ffast-math` lets the compiler take `x != x` away. The code must not be built with it.
 
 ## 6. Stateflow
 
@@ -141,10 +141,10 @@ Where our meaning differs, or where the documentation leaves it open:
 | | Here | Stateflow |
 |---|---|---|
 | 1. First step at which the condition of a duration is true | 0 has passed (R18). `duration(c, sec) >= 2` at 0.5 s is true at the fifth true step | We read it the same way: "time that has elapsed since" the condition became true is 0 at that step. No page gives an example that counts the steps |
-| 2. Out ports that are not set | Keep their value (R16) | The chart parameter "Initialize outputs every time chart wakes up" is on by default [5]: the out ports go back to their first value at every step. Ours is the behaviour with the parameter off |
+| 2. Out ports that are not set | Keep their value (R16) | The chart parameter "Initialize outputs every time chart wakes up" decides: on, the out ports go back to their first value at every step. Off, they keep their value, as here. The documentation gives two answers about the default: on in the chart parameters [5], off in the programming interface [10] and for state transition tables [11] |
 | 3. Default transition is missing | The chart does not run (R4) | With a single substate, the page on entering a state reads as if that one is entered [6]. Otherwise an error while it runs, if that check is on [7] |
 | 4. Default transition with a condition or through a junction | Not possible (R4) | Possible [7] |
-| 5. Transition from a state to its own substate | One kind. It does not leave the outer state, and has its place among the other priorities. The during actions of the outer state do not run in that step (R10, R14) | An inner transition does not leave the state, and is looked at after the outer ones and after the during actions [4]. For one drawn from the outer edge, we did not find a clear sentence. The page on leaving a state only says that exit actions run for a state that "is not a superstate of" the target [8] |
+| 5. Transition from a state to its own substate | One kind. It does not leave the outer state, and has its place among the other priorities. The during actions of the outer state do not run in that step (R10, R14) | An inner transition does not leave the state, and is looked at after the outer ones and after the during actions [4]. Ours is this transition in what is left and entered, but not in when it is looked at: here it can come before an outer one, and the during actions of the outer state are left out. For one drawn from the outer edge, we did not find a clear sentence. The page on leaving a state only says that exit actions run for a state that "is not a superstate of" the target [8]. See the open question in section 7 |
 | 6. Transition from a substate to its outer state | The outer state is not left (R14) | The same when it ends at the inner edge [9]. At the outer edge we did not find a clear sentence |
 | 7. A condition reads an out port or local data | Not possible (R27) | Possible. But the condition of `duration` "does not support expressions that depend on local or output data" [3] |
 | 8. Same priority | The chart does not run (R7) | Cannot happen: the editor numbers them again [9] |
@@ -165,8 +165,13 @@ Sources, all by The MathWorks:
 7. [Use Default Transitions to Specify Initial Substate Activity](https://www.mathworks.com/help/stateflow/ug/default-transitions.html)
 8. [Exit a State](https://www.mathworks.com/help/stateflow/ug/chart-exit-actions.html)
 9. [Evaluate Transitions](https://www.mathworks.com/help/stateflow/ug/evaluate-transitions.html)
+10. [Stateflow.Chart](https://www.mathworks.com/help/stateflow/api/stateflow.chart.html)
+11. [State Transition Table](https://www.mathworks.com/help/stateflow/ref/statetransitiontable.html)
 
-## 7. Take care
+## 7. Open questions, and take care
+
+- **Open, for the owner: a transition from a state to its own substate (R5, R10, R14).** Advice: as an inner transition of Stateflow. Then it is looked at after every transition that leaves the state, and after the during actions of the state. Now it has its place among the other priorities, so with a lower number it hides a transition that leaves the state.
+- **Open, for the owner: out ports that no action sets (R16).** Advice: keep the value, as now. Stateflow can do both.
 
 - `after(2, sec)` on a transition from an outer state to its own substate stays true after 2 s, because the outer state is not left (R14). The substate is then left and entered again at every step.
 - A chain of three always-true transitions takes three steps (R6).
