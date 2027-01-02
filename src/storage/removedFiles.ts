@@ -41,7 +41,7 @@ const storedGroup = (text: string): Group | undefined => {
 };
 
 /** Collections whose records are looked for by an ID that was removed. */
-const HOLDERS = ['signals', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'deviceTypes'] as const;
+const HOLDERS = ['signals', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'deviceTypes', 'blocks', 'blockTypes'] as const;
 
 /** Records that are noted as removed, and are there: brought back in the workbench, or by the way a Git merge was settled. */
 export function backAgain(project: Obj): string[] {

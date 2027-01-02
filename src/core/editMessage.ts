@@ -107,7 +107,7 @@ export function editMessage(p: Project, id: string, f: MessageForm): Project {
   return same(m, message) ? p : editDefinition(project, m, () => message);
 }
 
-/** Everything that refers to a message. It cannot be deleted while there is any. */
+/** Everything that refers to a message and has to go first. Links of software ports are not here: they go with it, as `linksLost` says. */
 export function messageReferences(p: Project, id: string): Reference[] {
   return [
     ...p.realizations.filter((r) => r.messageId === id).map((r): Reference => ({ text: `It is on ${r.bus} (${r.id})${r.example ? ' (example)' : ''}`, screen: 'messages', param: id, target: { realization: r.id } })),

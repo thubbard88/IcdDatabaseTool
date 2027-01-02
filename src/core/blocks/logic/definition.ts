@@ -92,7 +92,7 @@ export interface Definition<O extends { kind: string }> {
   group: Group;
   /** The name in the palette and in sentences. */
   name: string;
-  /** The short text on the element in a diagram. */
+  /** The short text on the element in a diagram. Screens ask `faceOf` in rules.ts, which calls it only when no option is wrong. */
   face(options: O): string;
   /** How many ports it has. 'inputs': the option with this name says it. */
   ports: number | 'inputs' | ((options: O) => number);

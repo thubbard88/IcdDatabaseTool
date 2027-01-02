@@ -1,5 +1,8 @@
 import { applyChanges, conflictId, diff, keyOf, merge, same, valueAt, type Change, type Conflict } from '../diff';
+import { withoutLinksTo } from '../blocks/bindings';
+import type { SoftwareBlock } from '../model/types';
 import { list, plural } from '../routing';
+import { blocksInOrder } from '../stored/blocksInOrder';
 
 /**
  * One person removes a record, and the other edits it or a part of what belongs to it. A message is several records: what
@@ -15,7 +18,7 @@ const at = (path: string[]) => path.join('/');
 
 const COLLECTIONS = [
   'signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'devices', 'buses', 'mappings', 'discreteLinks', 'connectors',
-  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'sourceNeeds', 'targets', 'signalBindings', 'configurations', 'symbolLists',
+  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'sourceNeeds', 'blocks', 'blockTypes', 'targets', 'signalBindings', 'configurations', 'symbolLists',
 ] as const;
 /** Records that are named by words, and the field that holds such a name. */
 const NAMED: Record<string, string> = { subsystemId: 'subsystems', protocol: 'busTypes', method: 'samplingMethods' };
@@ -70,6 +73,8 @@ function belongsTo(path: string[], value: unknown): { needs: string[]; follows: 
     case 'sourceNeeds': return { needs: of('signalId', 'receiver'), follows: [] };
     case 'mappings': return { needs: of('device', 'signalId'), follows: [...of('subscriptionId', 'frameId', 'discreteId'), ...port] };
     case 'signalBindings': return { needs: of('target'), follows: [...of('device', 'signalId', 'subscriptionId', 'frameId', 'discreteId'), ...port] };
+    // One inside a block that is gone is in no program.
+    case 'blocks': return { needs: of('parent'), follows: [] };
     case 'symbolLists': return { needs: of('id'), follows: [] };
     case 'discreteLinks': return { needs: of('bus', 'from', 'to'), follows: [] };
     case 'connectors': return { needs: of('dev'), follows: [] };
@@ -200,7 +205,13 @@ export interface Kept<T> {
  * `merge`, where a record that one removed and the other changed goes or comes back with all that belongs to it. `choose`
  * is as there, or gives the side for each question.
  */
-export function mergeWhole<T extends object>(start: T, local: T, disk: T, choose: Record<string, 'local' | 'disk'> | ((c: Conflict) => 'local' | 'disk'), whole: string[][] = [], units: string[][][] = []): Kept<T> {
+export function mergeWhole<T extends object>(...versions: Parameters<typeof wholeOf<T>>): Kept<T> {
+  const made = wholeOf(...versions);
+  // What came is put behind what was before it in its own list, which is not always its place.
+  return { ...made, merged: blocksInOrder(made.merged) };
+}
+
+function wholeOf<T extends object>(start: T, local: T, disk: T, choose: Record<string, 'local' | 'disk'> | ((c: Conflict) => 'local' | 'disk'), whole: string[][] = [], units: string[][][] = []): Kept<T> {
   // Both made the first record of a kind: two records, and no question about the list.
   const lists = COLLECTIONS.filter((k) => (start as Obj)[k] === undefined && Array.isArray((local as Obj)[k]) && Array.isArray((disk as Obj)[k]));
   const base = lists.length ? { ...start, ...Object.fromEntries(lists.map((k) => [k, []])) } : start;
@@ -307,7 +318,7 @@ function finished<T extends object>(merged: T, settled: Settled[], base: object)
       });
       if (!changed) continue;
       next = { ...next, [k]: left };
-      if (k === 'sourceNeeds' && !left.length) delete (next as Obj)[k];
+      if (['sourceNeeds', 'blocks', 'blockTypes'].includes(k) && !left.length) delete (next as Obj)[k];
       ids = present();
       more = true;
     }
@@ -354,7 +365,7 @@ const fits = new WeakMap<object, (collection: string, x: Obj) => boolean>();
 const SAID = 12;
 const WORDS: [collection: string, one: string, many: string][] = [
   ['signals', 'signal', 'signals'], ['devices', 'LRU', 'LRUs'], ['buses', 'bus', 'buses'], ['deviceTypes', 'LRU type', 'LRU types'], ['interfaces', 'description', 'descriptions'], ['definitions', 'message definition', 'message definitions'],
-  ['messages', 'message', 'messages'], ['realizations', 'message on a bus', 'messages on a bus'], ['subscriptions', 'receiver', 'receivers'], ['sourceNeeds', 'need for sources', 'needs for sources'], ['mappings', 'software variable', 'software variables'],
+  ['messages', 'message', 'messages'], ['realizations', 'message on a bus', 'messages on a bus'], ['subscriptions', 'receiver', 'receivers'], ['sourceNeeds', 'need for sources', 'needs for sources'], ['blocks', 'block', 'blocks'], ['blockTypes', 'type of blocks', 'types of blocks'], ['mappings', 'software variable', 'software variables'],
   ['signalBindings', 'name at a software endpoint', 'names at software endpoints'], ['symbolLists', 'list of names', 'lists of names'], ['targets', 'software endpoint', 'software endpoints'], ['discreteLinks', 'discrete link', 'discrete links'], ['connectors', 'connector', 'connectors'],
 ];
 
@@ -419,6 +430,13 @@ function cleared(collection: string, x: Obj, missing: (id: string) => boolean): 
       const own = only(next.own, (o) => !lacks(o.device));
       if (own !== next.own) { if ((own as unknown[]).length) next.own = own; else delete next.own; }
       break;
+    }
+    case 'blocks': {
+      const lost = new Set([...texts(next.lrus), ...objects(next.ports).flatMap((port) => objects(port.icd)).flatMap((b) => texts([b.lru, b.signal, b.message, b.discrete]))].filter(missing));
+      if (!lost.size) break;
+      dropped.push(`what ${x.id as string} has to do with ${list([...lost])}`);
+      const { blocks } = withoutLinksTo({ blocks: [next as unknown as SoftwareBlock] }, lost);
+      return { record: blocks![0] as unknown as Obj, dropped };
     }
     case 'devices': {
       drop('interfaceRevision', (v) => `the description of ${x.id as string} (${v} is removed)`);

@@ -1,5 +1,7 @@
 import { namesOf, shownValue, stored as inStoredForm } from '../core/stored/names';
 import { designOfStored, kept, keptDesign } from '../core/stored/records';
+import { inWords } from '../core/changeWords';
+import { isSoftware } from '../core/blocks/words';
 import { asksAbout, newlyDangling, nowhere } from '../core/instances/references';
 import { markChanges, unnamedProblem, withMarks } from '../core/people';
 import { emptyProject } from '../core/model/empty';
@@ -36,5 +38,6 @@ export function lostReferences(before: Project | undefined, after: Project): str
   const names = namesOf(next, next);
   const known = before ? [keptDesign(before), keptDesign(before.committed)] : [keptDesign(next.committed)];
   const [design, committed] = [designOfStored(kept(next)), keptDesign(next.committed)];
-  return [...new Set([...newlyDangling(design, ...known), ...newlyDangling(committed, ...known)].filter(asksAbout).map((x) => nowhere(x, (id) => String(shownValue(names, id)))))];
+  const say = inWords([design, committed, ...known]);
+  return [...new Set([...newlyDangling(design, ...known), ...newlyDangling(committed, ...known)].filter(asksAbout).map((x) => nowhere(x, isSoftware({ path: x.record }) ? say : (id) => String(shownValue(names, id)))))];
 }

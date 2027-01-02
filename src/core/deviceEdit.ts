@@ -1,4 +1,5 @@
 import { settled } from './stored/names';
+import { linksTo } from './blocks/bindings';
 import type { Device, Project } from './model/types';
 import type { ScreenId } from './places';
 import { removeConnectors, unsubscribeAll } from './designEdits';
@@ -134,6 +135,8 @@ export function deviceUses(p: Project, id: string): DeviceUse[] {
     if (n.receiver === uid) out.push({ text: `It needs independent sources of ${name}`, screen: 'signals', param: n.signalId, own: true });
     else if (n.own?.some((x) => x.device === uid)) out.push({ text: `The need of ${deviceOf(p, n.receiver)?.id ?? n.receiver} for ${name} says that it makes the value itself`, screen: 'signals', param: n.signalId, own: true });
   }
+  // There is no screen for software yet.
+  if (uid !== undefined) { const { runs, ports } = linksTo(p, new Set([uid])); for (const x of runs) out.push({ text: `It runs the software ${x}`, screen: 'devices', param: uid, own: true }); for (const x of ports) out.push({ text: `The software port ${x} has a link for it`, screen: 'devices', param: uid, own: true }); }
   return out;
 }
 

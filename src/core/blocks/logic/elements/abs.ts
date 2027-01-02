@@ -11,11 +11,11 @@ export const abs = operation({
   },
   cases: [
     {
-      says: 'Values of float64, also too large ones and a NaN', options: {}, in: ['float64'], out: 'float64',
-      rows: ['1.5 | 1.5', '-4 | 4', '0.1 | 0.1', '1.7e308 | 1.7e308', '1 | 1', 'nan | nan'],
+      says: 'Values of float64, also infinite ones and a NaN', options: {}, in: ['float64'], out: 'float64',
+      rows: ['1.5 | 1.5', '-4 | 4', '0.1 | 0.1', '1.7e308 | 1.7e308', '1 | 1', 'nan | nan', '-inf | inf'],
     },
     {
-      says: 'Each result is rounded to float32', options: {}, in: ['float32'], out: 'float32',
+      says: 'Values of float32', options: {}, in: ['float32'], out: 'float32',
       rows: ['1.5 | 1.5', '16777216 | 16777216', '3.4028234663852886e38 | 3.4028234663852886e38'],
     },
     {
@@ -23,7 +23,7 @@ export const abs = operation({
       rows: ['5 | 5', '100 | 100', '-128 | -128'],
     },
     {
-      says: 'Integers without a sign wrap around', options: {}, in: ['uint8'], out: 'uint8',
+      says: 'Integers without a sign stay as they are', options: {}, in: ['uint8'], out: 'uint8',
       rows: ['5 | 5', '3 | 3', '200 | 200'],
     },
     {

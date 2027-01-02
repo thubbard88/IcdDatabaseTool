@@ -19,9 +19,10 @@ const WORDS: Record<string, string> = {
   signals: 'signal', devices: 'LRU', buses: 'bus', definitions: 'message', messages: 'message', realizations: 'message', subscriptions: 'receiver', sourceNeeds: 'need for sources',
   interfaces: 'LRU description', deviceTypes: 'LRU type', subsystems: 'subsystem', mappings: 'software variable', signalBindings: 'software variable',
   discreteLinks: 'discrete link', connectors: 'connector', connectorTypes: 'connector type', samplingMethods: 'sampling method', busTypes: 'bus type',
+  blocks: 'block', blockTypes: 'type of blocks',
   targets: 'software endpoint', configurations: 'configuration', symbolLists: 'list of names', dispositions: 'accepted warning', approvalRecords: 'approval',
 };
-const MANY: Record<string, string> = { bus: 'buses', 'list of names': 'lists of names', 'need for sources': 'needs for sources' };
+const MANY: Record<string, string> = { bus: 'buses', 'list of names': 'lists of names', 'need for sources': 'needs for sources', 'type of blocks': 'types of blocks' };
 /** A part of the project that is one value, such as the label of the next release. */
 const OTHER = 'setting';
 /** How many kinds are named. */

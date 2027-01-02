@@ -1,6 +1,6 @@
 import { caseType, type ElementCase } from '../../../src/core/blocks/logic/cases';
 import type { Scalar, Value } from '../../../src/core/blocks/logic/types';
-import { carried, holds, isBaseType, rounded } from '../../../src/core/blocks/logic/values';
+import { carried, holds, isBaseType, written } from '../../../src/core/blocks/logic/values';
 import { readTrace, type Trace } from '../trace';
 
 /** One value of a trace, as the evaluator holds it: 64-bit integers as a bigint, and a float32 rounded. */
@@ -8,9 +8,7 @@ function readScalar(type: string, text: string): Scalar | undefined {
   if (!isBaseType(type)) return undefined;
   if (type === 'boolean') return text === '1' ? true : text === '0' ? false : undefined;
   const special = { nan: NaN, inf: Infinity, '-inf': -Infinity }[text];
-  if (special === undefined && !/^-?[\d.]+(e[+-]?\d+)?$/i.test(text)) return undefined;
-  const value = type === 'int64' || type === 'uint64' ? BigInt(text) : rounded(type, special ?? Number(text));
-  return holds(type, value) ? value : undefined;
+  return special !== undefined && holds(type, special) ? special : written(type, text);
 }
 
 export const readLogicTrace = (text: string): Trace<Scalar> => readTrace(text, readScalar);

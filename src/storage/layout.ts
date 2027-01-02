@@ -1,4 +1,5 @@
 import { DESIGN_KEYS, RECORD_KEYS } from '../core/stored/validate';
+import { BLOCK_PLACES, BLOCKS } from './blockFiles';
 import { RECORDS } from './instanceFiles';
 import { INTEGRATION } from './integrationFiles';
 import { PEOPLE_FILE } from './peopleFile';
@@ -105,7 +106,7 @@ export const PROJECT_FILE = 'project.json';
 /** The release policy (#403), in a file of its own so that CODEOWNERS can give it owners of its own. Absent without one. */
 export const POLICY_FILE = 'release-policy.json';
 const POLICY: FilePlace = { file: POLICY_FILE, keys: ['releasePolicy'] };
-const PROJECT_KEYS_HELD = ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'approvalRecords', 'missingApprovals', 'library', 'commitDraft', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'dispositions', 'removedIds', 'oldNames'];
+const PROJECT_KEYS_HELD = ['baselineLabel', 'baseline', 'nextRelease', 'approvals', 'approvalRecords', 'missingApprovals', 'library', 'commitDraft', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'dispositions', 'removedIds', 'oldNames', 'blockSettings'];
 
 /** The project as it is worked on, up to form 3. */
 const WORKING: FilePlace[] = [
@@ -138,7 +139,8 @@ export const committedPlaces = (working: readonly Place[]): Place[] => working.f
 const SPLIT: Layout = { format: 3, places: [...WORKING, ...committedPlaces(WORKING), HISTORY, BASELINES, INTEGRATION, PEOPLE] };
 
 const GONE = ['messages.json', 'devices.json', 'realizations.json', 'routing.json'];
-const SHARED: Place[] = [...WORKING.filter((p) => !GONE.includes(p.file)).map((p) => (p.file === PROJECT_FILE ? { ...p, keys: p.keys.filter((k) => !REMOVED.keys.includes(k)) } : p)), { file: 'subsystems.json', keys: ['subsystems'] }, RECORDS];
+/** Blocks of software (#428) have their place in each of these forms. So files that a Git merge left beside an older project.json are not passed over. */
+const SHARED: Place[] = [...WORKING.filter((p) => !GONE.includes(p.file)).map((p) => (p.file === PROJECT_FILE ? { ...p, keys: p.keys.filter((k) => !REMOVED.keys.includes(k)) } : p)), { file: 'subsystems.json', keys: ['subsystems'] }, RECORDS, BLOCKS, BLOCK_PLACES];
 const INSTANCES: Layout = { format: 4, places: [...SHARED, ...committedPlaces(SHARED), REMOVED_4, HISTORY, BASELINES, INTEGRATION, PEOPLE] };
 
 const EACH_LRU: Place[] = [...SHARED.filter((p) => !isFile(p) || p.file !== 'software.json'), SOFTWARE];
