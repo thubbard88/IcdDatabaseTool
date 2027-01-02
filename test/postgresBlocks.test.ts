@@ -2,7 +2,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { candidateOf, release } from '../src/core/baselines';
 import { commitChanges, designAt, pendingChanges } from '../src/core/changes';
 import { changeId } from '../src/core/diff';
@@ -23,6 +23,8 @@ import { releasable } from './releaseFixture';
 
 /** Software as blocks in PostgreSQL (#428): four values in `project_parts`, and no table of their own. Of a governed project see test/governed/blocks.test.ts. */
 
+// Each makes projects in a database, which takes its time on a busy computer.
+vi.setConfig({ testTimeout: 60_000 });
 const PARTS = ['blockPlaces', 'blockSettings', 'blockTypes', 'blocks'];
 const clean = fromFiles(toFiles(stored(releasable())));
 const full = fromFiles(toFiles(withBlocks(clean)));
@@ -105,7 +107,7 @@ describe.each(servers)('software as blocks, on %s', (engine, start) => {
       await open(name).save(p, (await load(name)).revision);
       expect(toFiles((await load(name)).project), `seed ${seed}`).toEqual(toFiles(p));
     }
-  }, 60_000);
+  });
 
   it('of two people who change different blocks are both stored, and one value asks', async () => {
     const name = fresh();
@@ -189,7 +191,7 @@ describe.each(servers)('software as blocks, on %s', (engine, start) => {
     const ids = Object.values(BLOCK);
     await Promise.all(ids.map(async (id) => { for (let round = 1; round <= 5; round++) await change(name, await load(name), described(id, `round ${round}`)); }));
     expect((await load(name)).project.blocks!.map((b) => b.description)).toEqual(ids.map(() => 'round 5'));
-  }, 60_000);
+  });
 
   it('are stored whole or not at all', async () => {
     const name = fresh();

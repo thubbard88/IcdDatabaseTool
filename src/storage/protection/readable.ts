@@ -152,6 +152,7 @@ begin
   end if;
   return false;
 end $$;`;
+
 /** From form 5 on: also what no shape by itself can say of a block of software, or of a type of one. The program has it in `ownParts` and `ownActions` of core/stored/validate.ts. */
 export const FITS_5 = String.raw`-- Whether each part of a block of software, or of a type of one, has an ID that begins with that of what it is in, and each action of a chart
 -- sets a port of its own block. Like fits(), it has no path of its own.
@@ -172,6 +173,7 @@ ${['entry', 'during', 'exit'].map((k) => `    union all select 'ICD-BLK-', z.id,
 $$;
 
 ${FITS('create or replace', `\n      when 'ownParts' then icd_governed.own_parts(v)`)}`;
+
 /** Whether a value can be read, and can be kept. */
 export const READABLE = String.raw`${FITS('create')}
 

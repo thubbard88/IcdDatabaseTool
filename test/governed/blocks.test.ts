@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { approve } from '../../src/core/approvals';
 import { candidateOf, release } from '../../src/core/baselines';
 import { commitChanges, pendingChanges } from '../../src/core/changes';
@@ -22,6 +22,8 @@ import { setting, type Setting, type Who } from './setting';
 
 /** Software as blocks in a governed project (#428), from form 5 of the protection on. Blocks and types are of the design. Where they are drawn, and where their files are, is beside it. */
 
+// Each makes projects in a database, which takes its time on a busy computer.
+vi.setConfig({ testTimeout: 60_000 });
 const ENGINES = [['the embedded engine', true], ...(hasReal ? [['a real server', false] as const] : [])] as const;
 const PARTS = ['blocks', 'blockTypes', 'blockPlaces', 'blockSettings'] as const;
 const clean = fromFiles(toFiles(stored(releasable())));
@@ -319,7 +321,7 @@ describe.each(Array.from({ length: PROTECTION_FORMAT - 1 }, (_, i) => i + 1).fil
     expect([(await s.rows('eve', 'select number from icd_governed.counting($1)', [id])).length, await lines(s, 'problems', id), await lines(s, 'verify', id)]).toEqual([1, [], []]);
     await saveIn(s, name, 'ann', (p) => commit(withSoftware(p)));
     expect((await loadIn(s, name)).project.committed.blocks).toEqual(full.blocks);
-  }), 60_000);
+  }));
 
   it('can hold blocks that SQL put there: after the update the project says so, and waits until somebody is named', () => from(form, async (s) => {
     const { id, name } = await s.governed(clean);
@@ -339,5 +341,5 @@ describe.each(Array.from({ length: PROTECTION_FORMAT - 1 }, (_, i) => i + 1).fil
     expect((await loadIn(s, name)).project.blocks).toEqual(full.blocks);
     await saveIn(s, name, 'bob', commit);
     expect((await s.events(id, 'commit')).at(-1)!.authors.map((x: { login: string }) => x.login).sort()).toEqual([s.as('ann'), s.as('bob')].sort());
-  }), 60_000);
+  }));
 });
