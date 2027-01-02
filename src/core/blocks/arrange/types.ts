@@ -1,0 +1,66 @@
+/**
+ * What the arrangement of a block diagram takes and gives (issue 442). The types are its own: the stored records of
+ * blocks (issue 428) are not there yet, and the command line may need a picture too.
+ *
+ * x goes right and y goes down. A place is the left upper corner of a block.
+ */
+
+export interface Point { x: number; y: number }
+
+export interface ArrangeBlock {
+  id: string;
+  width: number;
+  height: number;
+  /** Ids of the ports at the left edge, from the top. */
+  inPorts: string[];
+  /** Ids of the ports at the right edge, from the top. */
+  outPorts: string[];
+  /** The place that a person chose. It is never changed. */
+  place?: Point;
+}
+
+/** A port of a block, or, without `block`, a port of the parent block. */
+export interface PortRef { block?: string; port: string }
+
+/** `from` is an out port of a block or an in port of the parent. `to` is an in port of a block or an out port of the parent. */
+export interface ArrangeLine { id: string; from: PortRef; to: PortRef; /** It passes a delay, so it does not count for the columns. */ delayed: boolean }
+
+export interface Diagram {
+  blocks: ArrangeBlock[];
+  lines: ArrangeLine[];
+  /** The ports of the parent block, which stand at the left edge. */
+  inPorts: string[];
+  /** The ports of the parent block, which stand at the right edge. */
+  outPorts: string[];
+}
+
+export interface RoutedLine {
+  id: string;
+  /** From the out port to the in port. Each step is level or upright. */
+  points: Point[];
+  /**
+   * False when no route was found that keeps away from all blocks and all other lines. The line is then drawn the short
+   * way and can cross a block or lie on a line. This happens when blocks that a person placed overlap or nearly touch,
+   * and when two lines end at one in port.
+   */
+  clean: boolean;
+}
+
+/** The lines of one out port. */
+export interface Trunk {
+  from: PortRef;
+  lines: string[];
+  /** The part from the out port that all of these lines share. */
+  points: Point[];
+  /** Where a line branches off. */
+  dots: Point[];
+}
+
+export interface Arrangement {
+  blocks: (Point & { id: string })[];
+  /** Where the line of each port of the parent block starts or ends. */
+  inPorts: (Point & { id: string })[];
+  outPorts: (Point & { id: string })[];
+  lines: RoutedLine[];
+  trunks: Trunk[];
+}
