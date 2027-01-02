@@ -235,10 +235,10 @@ export function TransitionInspector({ block, chart, t, act, findings, conditionR
           <p className="ct-note">{meaningOf(block, t)}</p>
           <Editing>
             <div className="ct-form">
-              <ConditionInput key={`${t.id} ${t.condition ?? ''}`} inputRef={conditionRef} value={t.condition ?? ''} words={completions(chart)} check={check}
+              <ConditionInput key={t.id} inputRef={conditionRef} value={t.condition ?? ''} words={completions(chart)} check={check}
                 onDo={(text) => act(`Set the condition of ${named}`, (p) => setCondition(p, block.id, t.id, text))}
                 onConfirm={() => act(`Confirmed the numbers of ${named}`, (p) => confirmCondition(p, block.id, t.id))} />
-              <Field label={`Order, among ${among.length} ${sort === 'inner' ? 'inner transitions' : 'transitions that leave'} of ${nameIn(block, t.from)}. 1 is looked at first`} value={String(t.order)}
+              <Field label={`Order among the ${sort === 'inner' ? `inner transitions of ${nameIn(block, t.from)}` : `transitions that leave ${nameIn(block, t.from)}`}, of which there ${among.length === 1 ? 'is 1' : `are ${among.length}`}. 1 is looked at first`} value={String(t.order)}
                 onDo={(text) => act(`Set the order of ${named}`, (p) => setTransitionOrder(p, block.id, t.id, Number(text)))} />
               <Choice label="From" value={t.from} options={gone(t.from)} onDo={(from) => act(`Moved the start of ${named}`, (p) => setEnds(p, block.id, t.id, { from }))} />
               <Choice label="To" value={t.to} options={gone(t.to)} onDo={(to) => act(`Moved the end of ${named}`, (p) => setEnds(p, block.id, t.id, { to }))} />

@@ -32,7 +32,8 @@ type Open =
   | { form: 'state'; outer?: string }
   | { form: 'transition'; from?: string }
   | { form: 'rename'; id: string }
-  | { form: 'remove'; removal: Removal };
+  /** `again`: what goes with it is not what was shown before, as the project changed meanwhile. */
+  | { form: 'remove'; removal: Removal; again?: boolean };
 
 /** A small form above the chart. It takes the keyboard, and gives it back when it closes. Escape closes it. */
 function Box({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -117,6 +118,15 @@ const placed = (p: Project, blockId: string, places: Record<string, Point | unde
 };
 const blockIn = (p: Project, blockId: string) => p.blocks!.find((b) => b.id === blockId)!;
 
+/** What goes with a state, to show before it is removed. Nothing when it is not there. */
+function removalOf(p: Project, blockId: string, stateId: string): Removal | undefined {
+  const name = p.blocks?.find((b) => b.id === blockId)?.chart?.states.find((s) => s.id === stateId)?.name;
+  const edit = (q: Project) => removeState(q, blockId, stateId);
+  const tried = name === undefined ? undefined : edit(p);
+  if (!tried || 'refused' in tried) return undefined;
+  return { title: `Remove state ${name}?`, button: 'Remove', said: `Removed state ${name}`, edit, gone: tried.gone ?? [], again: (q) => removalOf(q, blockId, stateId) };
+}
+
 /** The first edit inside a chart stores the places of all its states, as they are drawn (section 4 of the design page). */
 function withPlaces(p: Project, blockId: string): Project {
   const block = blockIn(p, blockId);
@@ -156,11 +166,13 @@ interface Props {
 }
 
 export function ChartView({ block, item, shown, list, findings, panel, pick }: Props) {
-  const { project, current, update } = useProject();
+  const { project, current, update, newStep } = useProject();
   const readOnly = useReadOnly();
   const [form, setForm] = useState<Open>();
   const [menu, setMenu] = useState<{ id: string; at: { x: number; y: number } }>();
-  const [said, setSaid] = useState<{ text: string; refused?: boolean }>();
+  /** `of`: the project that the act made. In another one, "Undo takes it back" is no longer so. */
+  const [told, setSaid] = useState<{ text: string; refused?: boolean; of?: Project }>();
+  const said = told?.of === undefined || told.of === project ? told : undefined;
   const [move, setMove] = useState<{ ids: string[]; dx: number; dy: number }>();
   const [focus, setFocus] = useState<{ id?: string; condition?: boolean }>();
   const main = useRef<HTMLDivElement>(null);
@@ -170,8 +182,8 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
   const chart = useMemo(() => chartOf(project, block.id), [project, block.id]);
   const tree = useMemo(() => stateTree(chart), [chart]);
   const drawing = useMemo(
-    () => drawChart(move ? movedChart(project, block.id, move.ids, move.dx, move.dy) : project, block),
-    [project, block, move],
+    () => drawChart(move && !readOnly ? movedChart(project, block.id, move.ids, move.dx, move.dy) : project, block),
+    [project, block, move, readOnly],
   );
   const { panel: tryIt, lit } = useTryIt(project, block);
   const state = record.states.find((s) => s.id === item);
@@ -204,6 +216,7 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
     if ('refused' in tried) return { why: tried.refused };
     if (tried.project === current()) return {};
     let made: { why?: string; id?: string; notes?: string } = {};
+    newStep();
     const done = update((p) => {
       const r = edit(withPlaces(p, block.id));
       if ('refused' in r) { made = { why: r.refused }; return p; }
@@ -211,7 +224,7 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
       return r.project;
     });
     if (!done) return { why: 'This change was not made. See the top of the page.' };
-    if (made.why === undefined) setSaid({ text: `${what}.${made.notes ?? ''} Undo takes it back.` });
+    if (made.why === undefined) setSaid({ text: `${what}.${made.notes ?? ''} Undo takes it back.`, of: current() });
     return made;
   };
   const act: Act = (what, edit) => make(what, edit).why;
@@ -220,14 +233,19 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
   const done = (id?: string) => { choose(id); setFocus({ id }); };
 
   const remove = (id: string) => {
-    const edit = record.states.some((s) => s.id === id) ? (p: Project) => removeState(p, block.id, id)
-      : record.transitions.some((t) => t.id === id) ? (p: Project) => removeTransition(p, block.id, id) : undefined;
-    if (!edit) return;
     // A transition goes alone, so there is nothing to show before.
-    if (record.transitions.some((t) => t.id === id)) { tell(act('Removed the transition', edit)); done(); return; }
-    const tried = edit(current());
-    if ('refused' in tried) { tell(tried.refused); return; }
-    setForm({ form: 'remove', removal: { what: `state ${nameOf(id)}`, edit, gone: tried.gone ?? [] } });
+    if (record.transitions.some((t) => t.id === id)) { tell(act('Removed the transition', (p) => removeTransition(p, block.id, id))); done(); return; }
+    const removal = removalOf(current(), block.id, id);
+    if (removal) setForm({ form: 'remove', removal });
+  };
+  const confirmed = (removal: Removal) => {
+    // No more goes than was shown. Somebody else may have added a transition since.
+    const now = removal.again(current());
+    if (!now) { setForm(undefined); tell('That is not there any more.'); return; }
+    if (now.gone.map((g) => g.text).join('\n') !== removal.gone.map((g) => g.text).join('\n')) { setForm({ form: 'remove', removal: now, again: true }); return; }
+    tell(act(now.said, now.edit));
+    setForm(undefined);
+    done();
   };
   const draw = (from: string, to: string, text = '') => {
     const made = make(`Added a transition from ${nameOf(from)} to ${nameOf(to)}`, (p) => addTransition(p, block.id, { from, to, condition: text }));
@@ -256,10 +274,13 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
   };
 
   const isState = (id: string) => record.states.some((s) => s.id === id);
-  const editor: Editor = readOnly ? {} : {
+  // Without the right to edit, a move that was under way is still put back.
+  const editor: Editor = readOnly ? { onDrag: setMove } : {
     movedWith: (id) => (isState(id) ? [id] : undefined),
     onDrag: setMove,
     onDrop: ({ ids, dx, dy }) => {
+      // Somebody else may have removed it meanwhile.
+      if (!blockIn(current(), block.id).chart?.states.some((s) => s.id === ids[0])) { tell('What was moved is not there any more.'); return; }
       tell(act(`Moved state ${nameOf(ids[0])}`, (p) => ({ project: movedChart(p, block.id, ids, dx, dy) })));
       setFocus({ id: ids[0] });
     },
@@ -295,11 +316,7 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
       }} />
     );
   } else if (form?.form === 'remove') {
-    opened = <ConfirmRemoval removal={form.removal} onClose={() => setForm(undefined)} onDo={() => {
-      tell(act(`Removed ${form.removal.what}`, form.removal.edit));
-      setForm(undefined);
-      done();
-    }} />;
+    opened = <ConfirmRemoval removal={form.removal} again={form.again} onClose={() => setForm(undefined)} onDo={() => confirmed(form.removal)} />;
   }
 
   const states = [...record.states].sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));

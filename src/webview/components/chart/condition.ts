@@ -39,8 +39,6 @@ export function checkValue(value: string, unit: string | undefined, out: ChartPo
   return { problems, old, notes };
 }
 
-export const canRead = (text: string) => !('problem' in readCondition(text));
-
 /** The words that a condition can be completed with: in ports, the two times, and the values of the enumerations of in ports. */
 export function completions(chart: Pick<Chart, 'ports'>): string[] {
   const inPorts = chart.ports.filter((p) => p.direction === 'in');

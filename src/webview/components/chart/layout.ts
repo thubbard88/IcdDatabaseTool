@@ -372,5 +372,7 @@ export function drawChart(p: Project, block: SoftwareBlock, given?: Record<strin
   const x0 = Math.min(0, ...all.map((r) => r.x)) - 30;
   const y0 = Math.min(0, ...all.map((r) => r.y)) - 30;
   const bounds = { x: x0, y: y0, w: Math.max(240, ...all.map((r) => r.x + r.w)) + 30 - x0, h: Math.max(120, ...all.map((r) => r.y + r.h)) + 30 - y0 };
+  // By ID, so that the drawing of a line does not move among the others, and loses the keyboard, when its order changes.
+  out.sort((a, b) => (a.id < b.id ? -1 : 1));
   return { states, transitions: out, dots, places, leftOut, bounds };
 }

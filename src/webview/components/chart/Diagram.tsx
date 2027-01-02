@@ -54,7 +54,7 @@ export function transitionLabel(d: ChartDrawing, x: DrawnTransition, finding?: M
 export function ChartDiagram({ drawing, label, item, editor, lit, findings, onSelect, onOpen }: Props) {
   const id = useId().replace(/:/g, '');
   const ordered = [...drawing.states];
-  const keys = ordered.flatMap((s) => [`state ${s.id}`, ...drawing.transitions.filter((x) => x.t.from === s.id).map((x) => `transition ${x.id}`)]);
+  const keys = ordered.flatMap((s) => [`state ${s.id}`, ...drawing.transitions.filter((x) => x.t.from === s.id).sort((a, b) => a.t.order - b.t.order).map((x) => `transition ${x.id}`)]);
   const chosen = keys.find((k) => k.slice(k.indexOf(' ') + 1) === item);
   const isLine = new Set(drawing.transitions.map((x) => x.id));
   return (
@@ -122,7 +122,7 @@ export function ChartDiagram({ drawing, label, item, editor, lit, findings, onSe
           })}
           {/* Over all lines, so that no words hide a number. The line says its order itself. */}
           {drawing.transitions.map((x) => x.order !== undefined && (
-            <g key={x.id} className="ct-order" data-item={x.id} aria-hidden="true">
+            <g key={x.id} className="ct-order" data-item={x.id} data-for={`transition ${x.id}`} aria-hidden="true">
               <circle cx={x.orderAt.x} cy={x.orderAt.y} r={8} />
               <text x={x.orderAt.x} y={x.orderAt.y + 4} textAnchor="middle">{x.order}</text>
             </g>

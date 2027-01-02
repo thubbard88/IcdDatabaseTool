@@ -16,14 +16,16 @@
 .ct-dot { pointer-events: none; }
 .ct-dot circle { fill: var(--text); }
 .ct-dot path { fill: none; stroke: var(--text); stroke-width: 1.5; }
-.cv-scroll svg.far :is(.ct-row, .ct-word) { display: none; }
-.cv-scroll svg.tiny .ct-state text { display: none; }
+.cv-scroll svg.ct { font-size: 12px; }
+.cv-scroll svg.ct.far :is(.ct-row, .ct-word, .ct-order, .bk-name-at) { display: none; }
+.cv-scroll svg.ct.tiny .ct-state text { display: none; }
+.cv-scroll svg.ct.far :is(path, rect) { vector-effect: non-scaling-stroke; }
 
 .ct-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .ct-form { display: flex; flex-direction: column; gap: 10px; }
 .ct-form label:not(.bk-check) { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .ct-actions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.ct-action { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; gap: 4px 6px; align-items: center; }
+.ct-action { display: grid; grid-template-columns: minmax(0, 1.4fr) auto minmax(0, 1fr) auto; gap: 4px 6px; align-items: center; }
 .ct-action > .bk-why, .ct-action > p { grid-column: 1 / -1; margin: 0; }
 .ct-complete { list-style: none; margin: 2px 0 0; padding: 2px; border: 1px solid var(--edge); border-radius: 4px; background: var(--panel); max-height: 160px; overflow: auto; font-size: 13px; }
 .ct-complete li { padding: 4px 8px; cursor: pointer; }

@@ -120,7 +120,12 @@ function randomEdit(p: Project, n: Random, from: ReturnType<typeof numbers>): [s
     case 14: return ['setTransitionOrder', chartEdit.setTransitionOrder(p, ID, move(), n(5))];
     case 15: return ['removeTransition', chartEdit.removeTransition(p, ID, move())];
     case 16: case 17: return ['setAction', chartEdit.setAction(p, ID, s, when(), { id: action(s), port: one(ports), value: one(['5', '6', 'true', 'Mode::Active', 'alarm', '', 'x +']) }, from)];
-    case 18: return n(2) ? ['removeAction', chartEdit.removeAction(p, ID, s, action(s) ?? 'none')] : ['confirmAction', chartEdit.confirmAction(p, ID, s, action(s) ?? 'none')];
+    case 18: {
+      // Of a state that has one, so that it is mostly there.
+      const holds = c.states.filter((x) => x.entry || x.during || x.exit);
+      const of = holds.length ? one(holds).id : s;
+      return n(3) ? ['confirmAction', chartEdit.confirmAction(p, ID, of, action(of) ?? 'none')] : ['removeAction', chartEdit.removeAction(p, ID, of, action(of) ?? 'none')];
+    }
     // Another unit for a port, so that old numbers are there.
     default: return ['unit', setPort(p, `${ID}-P10000${n(2) ? 3 : 5}`, { type: { base: 'double', unit: one(['m', 'ft']) } })];
   }

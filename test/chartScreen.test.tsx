@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { addTransition as chartTransition } from '../src/core/blocks/chart/edit';
 import { chartFaults } from '../src/core/blocks/chart/faults';
 import { chartOf } from '../src/core/blocks/chart/record';
 import { startChart, stepChart } from '../src/core/blocks/chart/step';
@@ -39,6 +40,7 @@ const chart = () => blockById(store.project, ID)!.chart ?? { states: [], transit
 const idOf = (name: string) => chart().states.find((s) => s.name === name)!.id;
 const address = () => currentRoute().target;
 
+const joinedMeanwhile = (p: Project): Project => { const r = chartTransition(p, ID, { from: ACTIVE, to: ACTIVE }); return 'refused' in r ? p : r.project; };
 const change = (p: Project, to: (b: SoftwareBlock) => SoftwareBlock): Project => ({ ...p, blocks: p.blocks!.map((b) => (b.id === ID ? to(b) : b)) as Project['blocks'] });
 const empty = () => change(withBlocks(), ({ chart: _gone, ...b }) => b);
 
@@ -136,6 +138,27 @@ describe('drawing a chart by keyboard', () => {
     expect(store.edits).toBe(2);
   });
 
+  it('shows again what goes when the project changed meanwhile, and removes no more than was shown', () => {
+    open();
+    key(shape(/^State Active/), 'Delete');
+    act(() => { store.update(joinedMeanwhile); });
+    fireEvent.click(within(main().getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+    expect(chart().states).toHaveLength(2);
+    const ask = within(main().getByRole('alertdialog'));
+    expect(ask.getByText('The project has changed since this was shown. Look at it again.')).toBeTruthy();
+    fireEvent.click(ask.getByRole('button', { name: 'Remove' }));
+    expect(chart().states.map((s) => s.name)).toEqual(['Standby']);
+  });
+
+  it('keeps the keyboard in the condition and at a line whose order changes', () => {
+    open(withBlocks(), GO);
+    const box = region('Selected transition').getByRole('combobox', { name: /^Condition/ });
+    act(() => { box.focus(); });
+    type(box, 'alarm');
+    enter(box);
+    expect(document.activeElement).toBe(box);
+  });
+
   it('moves a state with M, which is no change of the design', () => {
     open();
     const before = store.project.blocks;
@@ -146,6 +169,22 @@ describe('drawing a chart by keyboard', () => {
     expect(store.edits).toBe(1);
     expect(store.project.blocks).toBe(before);
     expect(store.project.blockPlaces!.some((x) => x.id === ID)).toBe(true);
+  });
+
+  it('draws a transition by drag from the edge of one state to the edge of another', () => {
+    open();
+    const frame = main().getByRole('group', { name: 'Chart of modes' });
+    frame.setPointerCapture = () => {};
+    frame.querySelector('svg')!.getBoundingClientRect = () => ({ left: 0, top: 0 }) as DOMRect;
+    const edge = (name: RegExp) => shape(name).querySelector('[data-join]')!;
+    const pointer = (on: Element, what: string, x: number, buttons = 1) => act(() => {
+      fireEvent(on, Object.assign(new MouseEvent(what, { bubbles: true, clientX: x, clientY: 0, button: 0, buttons }), { pointerType: 'mouse', pointerId: 1 }));
+    });
+    pointer(edge(/^State Active/), 'pointerdown', 10);
+    pointer(edge(/^State Standby/), 'pointermove', 90);
+    pointer(edge(/^State Standby/), 'pointerup', 90, 0);
+    expect(chart().transitions.filter((t) => t.from === ACTIVE && t.to === STANDBY)).toHaveLength(2);
+    expect(store.edits).toBe(1);
   });
 
   it('sets an action as out port = value', () => {
@@ -252,7 +291,7 @@ describe('what the picture says', () => {
     open(p, `${ID}-T100004`);
     expect(shape(/^Transition from On to Standby, condition alarm, order 1$/)).toBeTruthy();
     expect(shape(/always true, order 2/)).toBeTruthy();
-    const order = region('Selected transition').getByRole('textbox', { name: /^Order, among 2 transitions that leave of On/ });
+    const order = region('Selected transition').getByRole('textbox', { name: /^Order among the transitions that leave On, of which there are 2/ });
     type(order, '1');
     enter(order);
     expect(chart().transitions.filter((t) => t.to === STANDBY).map((t) => t.order)).toEqual([2, 1]);
