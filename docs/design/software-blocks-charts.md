@@ -62,7 +62,7 @@ Charts are not stored, not in Checks, not drawn and not generated yet: see [sect
 
 ### Values
 
-- **R23** A number in the text takes the type of the port that it is compared with, or that it is given to. For a float32 port, `0.1` is the nearest float32 and not the nearest float64. The value of a float32 in port is rounded in the same way. A number that is not 0 and would become 0 is refused, and so is one that is too large.
+- **R23** A number in the text takes the type of the port that it is compared with, or that it is given to. For a float32 port, `0.1` is the nearest float32 and not the nearest float64. The text is read as a float64 first and then rounded. In rare cases, as with `1.0000000596046448`, that is the float32 beside the nearest one. So the generated code (#446) writes the value that is held, and not the text. The value of a float32 in port is rounded in the same way. A number that is not 0 and would become 0 is refused, and so is one that is too large.
 - **R24** A comparison needs two numbers of the same type and the same unit. Nothing is converted. For enumerations see R30.
 - **R25** With NaN, every comparison is false and only `!=` is true, as in C++. Decided by the owner on 2027-01-01, see section 5.
 - **R26** `!` goes before comparisons, comparisons before `&&`, and `&&` before `||`, as in C++. Conditions change nothing, and durations are counted before (R19). So nobody can see whether the second side of `&&` or `||` was worked out.
@@ -237,7 +237,7 @@ What the early part left to the join with [software-blocks.md](software-blocks.m
 | Open | Why, and who |
 |---|---|
 | `chartOf(p, blockId)`, the rule `chart` in `checks/charts.ts`, and the tests of stored charts | They need the records (#428) and `valueTypeOf` (#430). `chartOf` gives each port its ID, name, direction, the type in the words of `src/core/units.ts`, its unit and its first value. For an enumeration the type is the one below it, and `enumeration` has the ID, the name and the values with their numbers |
-| `port` of an action is the **name** of the out port here | That page says "an out port" and not whether it is the name or the ID. With an ID, `chartOf` turns it into the name. `renameInChart` is right for both |
+| `port` of an action | Settled: in the record (#428) it is the **permanent ID** of the out port. In this code it is the name, and `chartOf` turns the ID into the name. Not built yet. `renameInChart` is right for both: an ID is never the name of a port, so it stays as it is |
 | `out state:state` in a trace | The files have no such column yet. The tests of the generated code (#446) can add it |
 | The six comparisons are written twice: `chart/compare.ts` and `logic/elements/compare.ts`. Reading a typed number as its type too, once `logic/values.ts` takes text | What a NaN gives is one function already. The rest can become one when #448 is joined |
 

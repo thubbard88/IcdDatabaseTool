@@ -56,5 +56,5 @@ export function shuffled(chart: Chart, seed: number): Chart {
   const { below } = random(seed);
   const mix = <T>(list: readonly T[]): T[] => { const all = [...list]; for (let i = all.length - 1; i > 0; i--) { const j = below(i + 1); [all[i], all[j]] = [all[j], all[i]]; } return all; };
   const mixed = (s: ChartState): ChartState => ({ ...s, entry: s.entry && mix(s.entry), during: s.during && mix(s.during), exit: s.exit && mix(s.exit) });
-  return { ...chart, ports: mix(chart.ports), states: mix(chart.states).map(mixed), transitions: mix(chart.transitions) };
+  return { ...chart, ports: mix(chart.ports).map((p) => (p.enumeration ? { ...p, enumeration: { ...p.enumeration, values: mix(p.enumeration.values) } } : p)), states: mix(chart.states).map(mixed), transitions: mix(chart.transitions) };
 }

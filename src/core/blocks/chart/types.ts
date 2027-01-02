@@ -35,6 +35,7 @@ export interface ChartPort {
 export interface ChartAction {
   /** Permanent. */
   id: string;
+  /** Here the name of the out port. The record has its permanent ID, and chartOf turns that into the name. */
   port: string;
   /** A number, true, false, a value such as Mode::Standby, or the name of an in port. */
   value: string;
