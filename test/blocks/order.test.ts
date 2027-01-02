@@ -145,6 +145,14 @@ describe('rates', () => {
     expect(rateCrossings(fast(true), id(0))).toEqual([]);
   });
 
+  it('takes the mark on the out port of a parent, which a block inside feeds', () => {
+    const marked = (rateChange?: true) => model(
+      root({ rateHz: 100, ports: [{ id: out(0), name: 'y', place: 1, direction: 'out', from: out(1), ...(rateChange && { rateChange }) }] }),
+      block(1, 0, [], { rateHz: 25 }));
+    expect(rateCrossings(marked(), id(0))).toEqual([out(0)]);
+    expect(rateCrossings(marked(true), id(0))).toEqual([]);
+  });
+
   it('compares a port of the parent with the rate of the parent', () => {
     const parent = root({ rateHz: 100, ports: [{ id: into(0), name: 'x', place: 1, direction: 'in' }, { id: out(0), name: 'y', place: 2, direction: 'out', from: out(1) }] });
     const q = model(parent, block(1, 0, [{ from: into(0) }], { rateHz: 50 }), block(2, 0, [{ from: into(0) }]));

@@ -126,7 +126,7 @@ interface BlockPort {
   call?: CallSignature;           // a call port: 'out' calls, 'in' provides
   optional?: true;                // in: may have no line
   delayed?: true;                 // in: reads the value of the last step
-  rateChange?: true;              // in: the line may join two rates here
+  rateChange?: true;              // in, or out of a parent: the line that feeds this port may join two rates here
   passesOn?: string;              // out, code block: ID of the in port that it hands on unchanged
   initial?: string;               // out: value before the first step. optional in: value without a line. See "Initial values"
   icd?: PortBinding[];            // root only
@@ -500,7 +500,7 @@ A loop needs an in port that is `delayed`: "reads the value of the last step". I
 
 ### Two rates
 
-A line joins two rates only where the in port has `rateChange`, drawn as a small box on the line with the word:
+A line joins two rates only where the port that it feeds has `rateChange`. That is an in port of a block, or the **out** port of a parent, which a block inside feeds. (`delayed` is for in ports only.) It is drawn as a small box on the line with the word:
 
 - **hold**, when the producer is slower: the receiver sees the last value until there is a new one.
 - **sample**, when the producer is faster: the receiver sees the newest value when it runs. A value that is true for one fast step only is **lost** when it falls between two runs. The type does not say whether a `bool` is such an event, so there is no finding. The help of the rate change says it: hold an event in a latch, or use a call port.
