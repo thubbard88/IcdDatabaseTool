@@ -241,7 +241,7 @@ export function opened(s: StoredProject): Project {
   return p;
 }
 
-const DESIGN_ONLY = ['signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'subscriptions', 'unplaced', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'sourceNeeds'] as const satisfies readonly (keyof InstanceDesign)[];
+const DESIGN_ONLY = ['signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'devices', 'buses', 'realizations', 'subscriptions', 'unplaced', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'sourceNeeds', 'blocks', 'blockTypes'] as const satisfies readonly (keyof InstanceDesign)[];
 export const INSTANCE_KEYS: readonly (keyof InstanceDesign)[] = DESIGN_ONLY;
 const storedDesigns = new WeakMap<StoredProject, InstanceDesign>();
 /** The design of a kept project, without its bookkeeping. */

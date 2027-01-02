@@ -5,6 +5,7 @@ import { alongPolicy } from '../core/releasePolicy';
 import { asOrdinary, ruledBy, withoutRules } from '../core/releaseRule';
 import { TwoFormsError } from '../core/stored/names';
 import { inOrder } from '../core/stored/order';
+import { blocksInOrder } from '../core/stored/blocksInOrder';
 import { converted } from '../core/stored/records';
 import { ConflictError, EMPTY, type Access, type ChangeOptions, type ProjectRepository, type Stored, type Work } from './repository';
 import { isSound, refusal, storeProblems } from '../core/stored/storable';
@@ -26,7 +27,7 @@ const PARTS: Record<Exclude<keyof Project, 'records' | 'selfApproval'>, 'require
   signals: 'required', subsystems: 'required', messages: 'required', devices: 'required', buses: 'required', realizations: 'required',
   roles: 'required', mappings: 'required', discreteLinks: 'required', connectors: 'required', connectorTypes: 'required',
   history: 'required', baselines: 'required',
-  committed: 'optional', samplingMethods: 'optional', deviceTypes: 'optional', busTypes: 'optional', requirementIds: 'optional', sourceNeeds: 'optional', dispositions: 'optional', removedIds: 'optional', approvalRecords: 'optional',
+  committed: 'optional', samplingMethods: 'optional', deviceTypes: 'optional', busTypes: 'optional', requirementIds: 'optional', sourceNeeds: 'optional', blocks: 'optional', blockTypes: 'optional', blockPlaces: 'optional', blockSettings: 'optional', dispositions: 'optional', removedIds: 'optional', approvalRecords: 'optional',
   targets: 'optional', signalBindings: 'optional', configurations: 'optional', symbolLists: 'optional', integrationNewer: 'optional',
   lastChanged: 'optional', missingApprovals: 'optional', releasePolicy: 'optional', library: 'optional', oldNames: 'optional',
 };
@@ -82,10 +83,10 @@ function projectOf(raw: unknown, where: (key: string, path: string) => string): 
   if (isShared(values)) {
     const p = held as unknown as StoredProject;
     // The first two are always there, so that two people adding to them at once are merged record by record.
-    return alongPolicy({ ...p, removedIds: p.removedIds ?? {}, approvalRecords: p.approvalRecords ?? [], history: inOrder(p.history) });
+    return blocksInOrder(alongPolicy({ ...p, removedIds: p.removedIds ?? {}, approvalRecords: p.approvalRecords ?? [], history: inOrder(p.history) }));
   }
   try {
-    return converted(migrate(held));
+    return blocksInOrder(converted(migrate(held)));
   } catch (e) {
     throw e instanceof TwoFormsError ? new ProjectFileError(e.message) : e;
   }

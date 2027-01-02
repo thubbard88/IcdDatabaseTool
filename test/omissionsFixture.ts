@@ -1,5 +1,6 @@
 import { editRecords } from '../src/core/editRecords';
 import type { Project } from '../src/core/model/types';
+import { withBlocks } from './blocks/fixture';
 import { puffin } from './puffin';
 
 /** The sample aircraft Puffin with something of every kind that a spreadsheet does not hold. */
@@ -45,7 +46,8 @@ export async function everything(): Promise<Project> {
   const p = got.project;
   const [signal] = p.signals;
   return {
-    ...p,
+    // Software as blocks, with their types, places and settings.
+    ...withBlocks(p),
     library: { namespace: 'example-123456', supplier: 'Example Avionics' },
     approvals: ['Systems approval'],
     approvalRecords: [{ role: 'Systems approval', name: 'A. Reviewer', date: '2026-01-02', revision: 'r2', checksum: 'abc' }],

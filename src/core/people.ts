@@ -16,8 +16,8 @@ import { localMinute } from './day';
 
 const MAX_NAME = 100;
 
-/** Collections that are not marked: a commit and a release hold their own name, and a message being written is not part of the ICD. */
-export const NOT_MARKED: ReadonlySet<string> = new Set(['history', 'baselines', 'committed', 'commitDraft', 'lastChanged', 'integrationNewer']);
+/** Collections that are not marked: a commit and a release hold their own name, a message being written is not part of the ICD, and where a block is drawn says nothing about the software. */
+export const NOT_MARKED: ReadonlySet<string> = new Set(['history', 'baselines', 'committed', 'commitDraft', 'lastChanged', 'integrationNewer', 'blockPlaces']);
 
 export const cleanName = (name: string): string => name.replace(/[\s\p{Cc}]+/gu, ' ').trim();
 

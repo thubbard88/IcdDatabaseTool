@@ -2,6 +2,7 @@ import { alike, oneByOne, refTo } from './stored/names';
 import { carriedOver, namesFor, recordsBehind, referring } from './stored/records';
 import type { AnalogChannel, Connector, DiscreteLink, Frame, Message, Project, Realization, Role } from './model/types';
 import { carried } from './bindings/follow';
+import { linksWithSuccessors, withoutLostLinks } from './blocks/bindings';
 import { connectorsKept, connectorsRead, discreteLinksKept, discreteLinksRead, hardwareOf, lostBetween, ownEverything, realizationKept, realizationsWhole, usesHardware, withInstalled, type Hardware, type WholeDesign } from './instances/hardware';
 import { heldAgainst, ownTaken, useChanged, type Say } from './instances/hardwareWrite';
 import { EditRefused } from './instances/refused';
@@ -199,7 +200,7 @@ export function handOver(p: Project, from: string, to: string): Project {
   const next = new Map(old.subscriptions.map((s, i) => [s.id, records.subscriptions[i].id]));
   const mappings = p.mappings.some((m) => m.subscriptionId !== undefined) ? p.mappings.map((m) => (m.subscriptionId === undefined ? m : { ...m, subscriptionId: next.get(m.subscriptionId) ?? m.subscriptionId })) : p.mappings;
   const subscriptions = new Map([...next].filter(([a, b]) => a !== b));
-  return carried({ ...p, mappings, records }, { devices: new Map([[from, to]]), subscriptions });
+  return carried({ ...linksWithSuccessors(p, new Map([[from, to]])), mappings, records }, { devices: new Map([[from, to]]), subscriptions });
 }
 
 // ---------------------------------------------------------------------------
@@ -306,7 +307,7 @@ export const putDiscreteLink = (p: Project, old: DiscreteLink | undefined, link:
 export const editDiscreteLinks = (p: Project, change: (l: DiscreteLink) => DiscreteLink, say?: Say): Project => hard(p, (q) => ({ discreteLinks: q.discreteLinks.map(change) }), say);
 export const removeDiscreteLinks = (p: Project, gone: (l: DiscreteLink) => boolean): Project => hard(p, (q) => ({ discreteLinks: q.discreteLinks.filter((l) => !gone(l)) }));
 /** The whole list, as an import of a spreadsheet works it out. */
-export const setDiscreteLinks = (p: Project, discreteLinks: DiscreteLink[], say?: Say): Project => hard(p, () => ({ discreteLinks }), say);
+export const setDiscreteLinks = (p: Project, discreteLinks: DiscreteLink[], say?: Say): Project => withoutLostLinks(p, hard(p, () => ({ discreteLinks }), say));
 
 export const addConnectors = (p: Project, added: Connector[]): Project => hard(p, (q) => ({ connectors: [...q.connectors, ...added] }));
 export const editConnectors = (p: Project, change: (c: Connector) => Connector, say?: Say): Project => hard(p, (q) => ({ connectors: q.connectors.map(change) }), say);

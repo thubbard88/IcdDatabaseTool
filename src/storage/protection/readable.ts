@@ -32,7 +32,7 @@ function once(shapes: Record<string, unknown>): string {
   return `{\n${[...parts, ['again', again] as const].map(([k, v]) => `${JSON.stringify(k)}: ${isObj(v) ? lines(v) : JSON.stringify(v)}`).join(',\n')}\n}`;
 }
 const listed = (key: string) => (shapeOf(key) as { list: unknown }).list;
-/** The project keys whose shape a statement is held to, and which table holds what, as the checks of today have it. The newest form has these. */
+/** The project keys whose shape a statement is held to, and which table holds what, as the checks of today have it. The next form takes these: no form that is published has the blocks of software. */
 export const SHAPES = once({
   closed: [...new Set([...RECORD_PARTS, 'releasePolicy'])], needed: STORED_KEYS.filter((k) => !isOptional(k)), design: INSTANCE_KEYS,
   tables: Object.fromEntries(Object.entries(TABLES).map(([k, { table, form }]) => [k, { table, form }])),

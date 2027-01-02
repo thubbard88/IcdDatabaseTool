@@ -27,11 +27,15 @@ const MARKER = /^(<{7}|\|{7}|={7}|>{7})( |$)/;
 /** Always last, so that no other line ever gains or loses a comma. */
 const END = '~end';
 
+/** Parts that came later (#428). A project without them has no line for them, as before. */
+const ONLY_WHEN_THERE: ReadonlySet<string> = new Set(['blocks', 'blockTypes', 'blockSettings']);
+
 /** The keys a mark can have, for every record there is. */
 /** Those in `elsewhere` have the marks of single records in the files of these. */
 export function markKeys(project: Obj, keys: readonly string[], elsewhere: ReadonlySet<string> = new Set()): string[] {
   return keys.filter((k) => !NOT_MARKED.has(k)).flatMap((k) => {
     const held = project[k];
+    if (held === undefined && ONLY_WHEN_THERE.has(k)) return [];
     // An ID is only noted as used when its record goes, and that record has a mark of its own.
     if (k === 'removedIds' || elsewhere.has(k) || typeof held !== 'object' || held === null) return [k];
     const own = Array.isArray(held) ? held.map((x) => keyOf(k, x)) : Object.keys(held);

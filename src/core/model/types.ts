@@ -631,6 +631,197 @@ export interface RequirementIds {
   codes?: Record<string, string>;
 }
 
+/* The software of a project as blocks (issue #428, docs/design/software-blocks.md). References go by permanent ID, in memory too. Every list is kept sorted by ID, and its order says nothing. */
+
+/** In the design. A diagram of software, or one box in it. */
+export interface SoftwareBlock {
+  /** ICD-BLK-nnnnnn. Each part of a block has an ID that begins with it. */
+  id: string;
+  /** A C++ identifier. One under each parent, also without regard to case. */
+  name: string;
+  kind: BlockKind;
+  description?: string;
+  /** ID of a parent block. Absent: a root block, which is one program. */
+  parent?: string;
+  /** Root only: permanent IDs (Device.uid) of the LRUs that run it. */
+  lrus?: string[];
+  /** More than 0. Absent: the rate of its parent. */
+  rateHz?: number;
+  /** Whole, from 1: the step of the parent at which it runs first. Absent: 1. */
+  startStep?: number;
+  /** Whole, from 1, among its neighbours. Absent: follows the data. */
+  order?: number;
+  ports: BlockPort[];
+  /** Kind code only. */
+  source?: BlockSource;
+  /** Kind chart only. */
+  chart?: Chart;
+  /** Kind logic only. */
+  logic?: LogicDiagram;
+  /** Low-level requirements that it owns. */
+  lowLevel?: BlockRequirement[];
+  /** High-level requirements that are allocated to it. */
+  highLevel?: BlockRequirement[];
+}
+/** `parent` holds other blocks, `code` is written by hand, `chart` and `logic` are drawn and generated. */
+export type BlockKind = 'parent' | 'code' | 'chart' | 'logic';
+
+export interface BlockPort {
+  /** <block ID>-Pnnnnnn */
+  id: string;
+  /** A C++ identifier, one in each block. Of an out port it is the variable name, which is the name of the signal. */
+  name: string;
+  /** Whole, from 1: the order on screen and in code. Of two with one place the lower ID comes first. */
+  place: number;
+  direction: 'in' | 'out';
+  /** Absent: not set yet. Never set for a call port. */
+  type?: DataType;
+  /** The line that feeds this port: the ID of the port, or of the logic element, that it comes from. */
+  from?: string;
+  /** The line of a call port: the ID of the next port on the way to the provider. */
+  calls?: string;
+  /** Makes it a call port: `out` calls, `in` provides. */
+  call?: CallSignature;
+  /** In: may have no line. */
+  optional?: true;
+  /** In: reads the value of the last step. */
+  delayed?: true;
+  /** In: the line may join two rates here. */
+  rateChange?: true;
+  /** Out, code block: ID of the in port that it hands on unchanged. */
+  passesOn?: string;
+  /** Out: the value before the first step. Optional in: the value without a line. Of an enumeration the ID of a value. */
+  initial?: string;
+  /** Root only: which value of the ICD it is, for each LRU. */
+  icd?: PortBinding[];
+}
+
+/** `base` is one of `BASIC_TYPES`, or the ID of a `BlockType`. With a `length` it is an array. */
+export interface DataType { base: string; length?: number; unit?: string }
+export const BASIC_TYPES = ['bool', 'int8', 'uint8', 'int16', 'uint16', 'int32', 'uint32', 'int64', 'uint64', 'float', 'double'] as const;
+export type BasicType = (typeof BASIC_TYPES)[number];
+
+/** Where the hand-written code of a block is. */
+export interface BlockSource {
+  form: 'function' | 'class';
+  /** Relative to the source root, with "/". */
+  path?: string;
+  /** Of a class its full name. Absent for a function, as the block header fixes it. */
+  symbol?: string;
+  /** Bazel label of the library with this code: //src/nav:nav_filter */
+  target?: string;
+}
+
+/** What a call port calls or provides. The function has the name of the port. */
+export interface CallSignature { parameters: CallParameter[]; returns?: DataType }
+/** `id` is <port ID>-Annnnnn. */
+export interface CallParameter { id: string; name: string; place: number; type: DataType; direction: 'in' | 'out' }
+
+/** What of the ICD a port of a root block is. `id` is <port ID>-Bnnnnnn, `lru` a Device.uid, absent: the same for all LRUs of the block. Either `signal`, with `message` if it must be a certain one, or `discrete`. */
+export interface PortBinding { id: string; lru?: string; signal?: string; message?: string; discrete?: string }
+/** `id` as the requirements tool has it. */
+export interface BlockRequirement { id: string; title?: string; url?: string }
+
+/** In the design. A data type of blocks that is not a basic one. */
+export interface BlockType {
+  /** ICD-BTY-nnnnnn */
+  id: string;
+  /** A C++ identifier, one in the project. */
+  name: string;
+  kind: 'struct' | 'enum' | 'opaque';
+  description?: string;
+  /** Struct. */
+  members?: BlockTypeMember[];
+  /** Enum: int8 to uint64, the C++ type below it. */
+  base?: string;
+  /** Enum: at least one. */
+  values?: BlockEnumValue[];
+  /** A type that exists in hand-written code: what to include. An opaque type such as `void*` needs none. For struct and enum both this and `cppName`, or neither. */
+  header?: string;
+  /** Its full C++ name, without "::" in front. */
+  cppName?: string;
+  /** Bazel label of the library with this header. */
+  target?: string;
+  /** Opaque and existing struct: a C++ expression, written into the program as it is. Absent: T{} */
+  initial?: string;
+}
+/** `id` is <type ID>-Vnnnnnn. `number` is whole, as text. */
+export interface BlockEnumValue { id: string; name: string; place: number; number: string; description?: string }
+/** `id` is <type ID>-Mnnnnnn. */
+export interface BlockTypeMember { id: string; name: string; place: number; type: DataType; initial?: string }
+
+/** `start` is the state with the dot. */
+export interface Chart { start?: string; states: ChartState[]; transitions: ChartTransition[] }
+export interface ChartState {
+  /** <block ID>-Snnnnnn */
+  id: string;
+  name: string;
+  /** ID of the state around it. */
+  outer?: string;
+  /** The dot inside this state: ID of a substate. */
+  start?: string;
+  entry?: ChartAction[];
+  during?: ChartAction[];
+  exit?: ChartAction[];
+}
+/** Sets an out port. `id` is <state ID>-Annnnnn, `port` the ID of the port, `value` as typed, `unit` the one that it was typed in. */
+export interface ChartAction { id: string; port: string; value: string; unit?: string }
+export interface ChartTransition {
+  /** <block ID>-Tnnnnnn */
+  id: string;
+  from: string;
+  to: string;
+  /** As typed, without [ ]. Absent: always true. */
+  condition?: string;
+  /** By port ID: the unit in which the numbers of the condition were written. */
+  units?: Record<string, string>;
+  /** Whole, from 1: among those of one state that leave it, or among its inner ones. */
+  order: number;
+}
+
+export interface LogicDiagram { elements: LogicElement[] }
+export interface LogicElement {
+  /** <block ID>-Ennnnnn */
+  id: string;
+  name?: string;
+  /** Any text is stored. Checks says when it is not on the list. */
+  kind: string;
+  /** Its lines: by port number, from '1', the ID of an in port of the block or of an element. */
+  from?: Record<string, string>;
+  /** Gates but NOT: how many in ports, from 1. */
+  inputs?: number;
+  /** compare */
+  op?: '==' | '!=' | '<' | '<=' | '>' | '>=';
+  /** constant, multiply, compare: one entry, or one for each element of a vector. */
+  value?: string[];
+  /** compare: == and != on float and double only. */
+  tolerance?: string;
+  /** constant, unit-delay, and compare with `value` or `tolerance`: what the number is, with its unit. */
+  type?: DataType;
+  /** unit-delay, latch: the value before the first step. */
+  start?: string;
+  /** latch. Absent: reset. */
+  wins?: 'reset' | 'set';
+  edge?: 'rising' | 'falling' | 'both';
+  /** on-delay, off-delay */
+  time?: { value: number; unit: 'ms' | 's' };
+}
+
+/** Beside the design. Where the boxes inside one block stand. `id` is that of the block, and `at` goes by the ID of what is drawn in it. */
+export interface BlockPlaces { id: string; at: Record<string, { x: number; y: number }> }
+/** Beside the design. Where files are, relative to the project folder, with "/", and how lists of requirements are read. */
+export interface BlockSettings {
+  sourceRoot?: string;
+  generatedFolder?: string;
+  /** Absent: BUILD.bazel is written. */
+  bazel?: false;
+  requirementFiles?: string[];
+  /** StrictDoc blocks that count as requirements beside REQUIREMENT, such as LOW_LEVEL. Without [ ]. */
+  requirementBlocks?: string[];
+  requirementLevels?: { by: 'id' | 'file'; high: string[]; low: string[] };
+  retiredStatuses?: string[];
+}
+
 /** The parts of a project that make up the design, as opposed to its bookkeeping. */
 export interface Design {
   signals: Signal[];
@@ -655,6 +846,9 @@ export interface Design {
   requirementIds?: RequirementIds;
   /** By ID. Absent while there are none. */
   sourceNeeds?: SourceNeed[];
+  /** Blocks of software, and their types. By ID. Each is absent while there are none. */
+  blocks?: SoftwareBlock[];
+  blockTypes?: BlockType[];
   /**
    * What is stored of messages, roles and realizations, which are worked out from it: see lib/instances. By ID, whatever
    * the form of the rest. Absent on a design that was put together by hand, and on one from before format 4.
@@ -858,6 +1052,9 @@ export interface Project extends Design {
   /** The names that the software of an endpoint really has, one list for an endpoint that has one (issue 339). */
   symbolLists?: SymbolList[];
   configurations?: Configuration[];
+  /** Where the blocks of software are drawn, by ID, and where their files are. Not part of the design, so a move ends no approval. Absent while there is nothing to say. */
+  blockPlaces?: BlockPlaces[];
+  blockSettings?: BlockSettings;
   /** The format of integration data that is stored and too new to read. It is then left as it is. Never stored. */
   integrationNewer?: number;
   messages: Edited<Message[]>;
@@ -865,6 +1062,8 @@ export interface Project extends Design {
   roles: Edited<Record<string, Record<string, Role>>>;
   discreteLinks: Edited<DiscreteLink[]>;
   connectors: Edited<Connector[]>;
+  blocks?: Edited<SoftwareBlock[]>;
+  blockTypes?: Edited<BlockType[]>;
   /** Absent only on data in which some devices have no permanent ID yet. */
   oldNames?: OldNames;
   /** By collection and key: "signals/ICD-SIG-0611". Set by the extension host on every save. */

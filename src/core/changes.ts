@@ -1,4 +1,6 @@
 import { INTEGRATION_KEYS } from './bindings/data';
+import { isSoftware } from './blocks/words';
+import { blocksInOrder } from './stored/blocksInOrder';
 import { KIND_WORD, listSaid, recordName } from './bindings/words';
 import { FORM, namedDesign, namesAcross, namesOf, shownKey, shownValue, stored, type Names } from './stored/names';
 import { designOfStored, designRead, INSTANCE_KEYS, isKept, keptDesign, keptToShow, namesFor, readDesign, withDesign, type AnyDesign } from './stored/records';
@@ -71,7 +73,7 @@ export interface ChangedRow {
 const KIND: Record<Collection, string> = {
   signals: 'Signal', subsystems: 'Subsystem', messages: 'Message', devices: 'LRU', buses: 'Bus', realizations: 'Message on a bus', roles: 'Routing',
   mappings: 'Software mapping', discreteLinks: 'Discrete link', connectors: 'Connector', connectorTypes: 'Connector type', samplingMethods: 'Sampling method', deviceTypes: 'LRU type', busTypes: 'Bus type', requirementIds: 'Requirement IDs',
-  definitions: 'Message definition', interfaces: 'LRU description', subscriptions: 'Receiver', sourceNeeds: 'Sources required', unplaced: 'Roles without a message',
+  definitions: 'Message definition', interfaces: 'LRU description', subscriptions: 'Receiver', sourceNeeds: 'Sources required', blocks: 'Block', blockTypes: 'Type of blocks', unplaced: 'Roles without a message',
 };
 /** A newer version may have recorded changes to a collection that has no name here. */
 export const kindLabel = (c: Collection) => KIND[c] ?? c;
@@ -128,6 +130,8 @@ function callerOf(of: AnyDesign): (collection: Collection, id: string) => string
       case 'sourceNeeds': { const n = needs().get(id); return n && `${signals().get(n.signalId)?.name ?? n.signalId} at ${deviceName(n.receiver)}`; }
       case 'subsystems': return d.subsystems.find((s) => s.id === id)?.name;
       case 'buses': return buses().get(id)?.name;
+      case 'blocks': return d.blocks?.find((b) => b.id === id)?.name;
+      case 'blockTypes': return d.blockTypes?.find((t) => t.id === id)?.name;
       case 'deviceTypes': return d.deviceTypes?.find((t) => t.id === id)?.name || undefined;
       case 'realizations': {
         const r = realizations().get(id);
@@ -234,6 +238,8 @@ export function shownConflict(p: Project, c: Conflict): Conflict {
     // One LRU reads a source once: two people chose it for different inputs.
     if (local && disk && kind === 'subscriptions' && local.item.name !== disk.item.name) return { path: [kindLabel(kind), showValue(local.row.after ?? disk.row.after), 'need'], base: undefined, local: local.item.name, disk: disk.item.name };
     if (local && disk && one?.row.shared && local.row.after !== disk.row.after) return { path: [kindLabel(one.item.collection), one.item.name, one.row.field], base: one.row.before, local: local.row.after, disk: disk.row.after };
+    // Every part on the way to the value has a name there, and no ID.
+    if (one && isSoftware(c)) return { path: [kindLabel(one.item.collection), one.item.name, one.row.field], base: one.row.before, local: local ? local.row.after : one.row.before, disk: disk ? disk.row.after : one.row.before };
     if (one && one.item.collection !== kind) return { path: one.row.path, base: one.row.before, local: local ? local.row.after : one.row.before, disk: disk ? disk.row.after : one.row.before };
   }
   // The variable of one source, given by both: what differs is enough.
@@ -318,8 +324,8 @@ export function showValue(v: unknown): string {
 }
 
 /** Problems a version of the design has in itself: dangling references, retired signals still in a message, and fields that collide. By what makes each the same problem in another version, in words. */
-const problemsOf = (of: InstanceDesign, names: Names): Map<string, string> => new Map([
-  ...referencesOf(of, 'dangling').map((x) => [x.key, nowhere(x, (id) => String(shownValue(names, id)))] as const),
+const problemsOf = (of: InstanceDesign, names: Names, inWords: (id: string) => string): Map<string, string> => new Map([
+  ...referencesOf(of, 'dangling').map((x) => [x.key, nowhere(x, isSoftware({ path: x.record }) ? inWords : (id) => String(shownValue(names, id)))] as const),
   ...[...problemsIn(namedDesign(designRead(of), names)), ...apartProblems(of)].map((x) => [x, x] as const),
 ]);
 /** Records that say something only together, where no reference between them leads nowhere. */
@@ -359,9 +365,9 @@ function outcome(shown: Project, ids: ReadonlySet<string>, how: 'commit' | 'disc
   const working = designOfStored(p);
   const all = pendingChanges(shown);
   const chosen = all.filter((c) => ids.has(changeId(c)));
-  if (how === 'commit') return applyChanges(p.committed, chosen, working);
+  if (how === 'commit') return blocksInOrder(applyChanges(p.committed, chosen, working));
   // Discarding a change leaves the committed version plus the changes that were kept.
-  return applyChanges(knownHere(p.committed), all.filter((c) => !ids.has(changeId(c))), working);
+  return blocksInOrder(applyChanges(knownHere(p.committed), all.filter((c) => !ids.has(changeId(c))), working));
 }
 
 /** Finds which other pending changes the selected ones cannot be separated from. */
@@ -369,10 +375,11 @@ export function coupled(p: Project, selected: string[], how: 'commit' | 'discard
   const s = stored(p);
   // Every version in the same names, so that a rename is not taken for a new problem.
   const names = namesOf(s, s);
-  const allowed = new Set([keptToShow(p).committed, designOfStored(keptToShow(p))].flatMap((d) => [...problemsOf(d, names).keys()]));
+  const say = inWords([designOfStored(keptToShow(p)), keptToShow(p).committed]);
+  const allowed = new Set([keptToShow(p).committed, designOfStored(keptToShow(p))].flatMap((d) => [...problemsOf(d, names, say).keys()]));
   const broken = (ids: ReadonlySet<string>) => {
     const result = outcome(p, ids, how);
-    return { texts: [...problemsOf(result, names)].flatMap(([key, text]) => (allowed.has(key) ? [] : [text])), lost: () => referencesOf(result, 'dangling').filter((x) => !allowed.has(x.key)) };
+    return { texts: [...problemsOf(result, names, say)].flatMap(([key, text]) => (allowed.has(key) ? [] : [text])), lost: () => referencesOf(result, 'dangling').filter((x) => !allowed.has(x.key)) };
   };
   const ids = new Set(selected);
   let left = broken(ids);
@@ -574,6 +581,9 @@ export function natureOf(c: Change): Nature {
   const [collection, , ...rest] = asRead(c.path);
   if (collection === 'realizations' && rest[0] === 'channels') return rest.length < 3 ? 'Added or removed' : rest[2] === 'receivers' && rest.length < 5 ? 'Added or removed' : analogNature(rest);
   const field = rest.find((x) => DOCUMENTATION.has(x) || TIMING.has(x));
+  // A whole part, such as a port: blocks hold no other lists of records.
+  if (isSoftware(c) && /^ICD-/.test(c.path.at(-1)!) && (c.before === undefined) !== (c.after === undefined)) return 'Added or removed';
+  if (isSoftware(c) && !field) return 'Software';
   if (field && DOCUMENTATION.has(field)) return 'Documentation';
   if (collection === 'roles') return 'Routing';
   if (collection === 'requirementIds') return 'Definition';

@@ -168,6 +168,68 @@ const mapping = (signal: Check) => either({ has: 'discreteId' },
   both(obj({ device: key, discreteId: part, variable: str }, { simulation: str, aside: record(any) }), subjectOf('variable'), ...['type', 'unit', 'requirement'].map((k) => without(k, 'the variable of a discrete has none'))), signal);
 const MAPPING = [{ device: key, signalId: key, variable: str, type: str, requirement: str }, { simulation: str, unit: str }] as const;
 
+/* ---------- Blocks of software: section 3 of docs/design/software-blocks.md ---------- */
+
+/** Six digits, as newNumbers.ts gives them. The ID of a block or a type is the name of its file too, so it has this shape and no other. */
+const blockId = like('^ICD-BLK-[0-9]{6}$', 'an ID such as ICD-BLK-123456');
+const blockTypeId = like('^ICD-BTY-[0-9]{6}$', 'an ID such as ICD-BTY-123456');
+const dataType = obj({ base: key }, { length: num, unit: str });
+const blockAction = obj({ id: key, port: key, value: str }, { unit: str });
+const blockRequirement = obj({ id: key }, { title: str, url: str });
+const callParameter = obj({ id: key, name: str, place: num, type: dataType, direction: oneOf('in', 'out') });
+const blockPort = obj({ id: key, name: str, place: num, direction: oneOf('in', 'out') }, {
+  type: dataType, from: key, calls: key, call: obj({ parameters: list(callParameter) }, { returns: dataType }), optional: bool, delayed: bool, rateChange: bool, passesOn: key, initial: str,
+  icd: list(obj({ id: key }, { lru: key, signal: key, message: key, discrete: key })),
+});
+const chart = obj({
+  states: list(obj({ id: key, name: str }, { outer: key, start: key, entry: list(blockAction), during: list(blockAction), exit: list(blockAction) })),
+  transitions: list(obj({ id: key, from: key, to: key, order: num }, { condition: str, units: record(str) })),
+}, { start: key });
+/** A kind of element that is not known is a finding in Checks. */
+const logicElement = obj({ id: key, kind: str }, {
+  name: str, from: record(key), inputs: num, op: oneOf('==', '!=', '<', '<=', '>', '>='), value: list(str), tolerance: str, type: dataType, start: str, wins: oneOf('reset', 'set'),
+  edge: oneOf('rising', 'falling', 'both'), time: obj({ value: num, unit: oneOf('ms', 's') }),
+});
+
+type Part = { id?: unknown } & Record<string, unknown>;
+/** The parts of a record that have an ID of their own: where each is, what its ID has to begin with, and the letter that follows. */
+type Inner = (record: Part) => { at: string; of: unknown; letter: string; part: Part }[];
+const parts = (at: string, of: unknown, letter: string, xs: unknown): ReturnType<Inner> => (Array.isArray(xs) ? xs.flatMap((part, i) => (isObj(part) ? [{ at: `${at}[${i}]`, of, letter, part }] : [])) : []);
+const under = (x: unknown, k: string): unknown => (isObj(x) ? x[k] : undefined);
+const innerOfBlock: Inner = (b) => [
+  ...parts('ports', b.id, 'P', b.ports).flatMap((x) => [x, ...parts(`${x.at}.call.parameters`, x.part.id, 'A', under(x.part.call, 'parameters')), ...parts(`${x.at}.icd`, x.part.id, 'B', x.part.icd)]),
+  ...parts('chart.states', b.id, 'S', under(b.chart, 'states')).flatMap((x) => [x, ...['entry', 'during', 'exit'].flatMap((k) => parts(`${x.at}.${k}`, x.part.id, 'A', x.part[k]))]),
+  ...parts('chart.transitions', b.id, 'T', under(b.chart, 'transitions')), ...parts('logic.elements', b.id, 'E', under(b.logic, 'elements')),
+];
+const innerOfType: Inner = (t) => [...parts('members', t.id, 'M', t.members), ...parts('values', t.id, 'V', t.values)];
+/**
+ * An inner ID says which record it is in, as `blockOfPort` reads it. One that begins with the ID of another record is damage.
+ * Data alone cannot say this, so the server of a governed project has to be taught it apart.
+ */
+const ownParts = (inner: Inner) => check('any', (v, path, out) => {
+  if (!isObj(v) || typeof v.id !== 'string') return;
+  for (const { at, of, letter, part } of inner(v)) {
+    const digits = typeof part.id === 'string' && typeof of === 'string' && part.id.startsWith(`${of}-${letter}`) ? part.id.slice(of.length + 2) : '';
+    if (!/^[0-9]{6}$/.test(digits)) fail(out, out.quick ? path : `${path}.${at}.id`, `an ID that begins with that of what it is in, such as ${String(of)}-${letter}123456`, part.id);
+  }
+});
+/** An action sets a port of its own block, and says which by its ID. Whether that port is there is a finding, as its name is not known here. */
+const ownActions = check('any', (v, path, out) => {
+  if (!isObj(v) || typeof v.id !== 'string') return;
+  for (const s of parts('chart.states', v.id, 'S', under(v.chart, 'states'))) for (const k of ['entry', 'during', 'exit']) for (const { at, part } of parts(`${s.at}.${k}`, s.part.id, 'A', s.part[k])) {
+    const port = part.port;
+    if (typeof port !== 'string' || !port.startsWith(`${v.id}-P`) || !/^[0-9]{6}$/.test(port.slice(v.id.length + 2))) fail(out, out.quick ? path : `${path}.${at}.port`, `the ID of a port of this block, such as ${v.id}-P123456`, port);
+  }
+});
+const softwareBlock = both(obj({ id: blockId, name: str, kind: oneOf('parent', 'code', 'chart', 'logic'), ports: list(blockPort) }, {
+  description: str, parent: key, lrus: list(key), rateHz: num, startStep: num, order: num, source: obj({ form: oneOf('function', 'class') }, { path: str, symbol: str, target: str }),
+  chart, logic: obj({ elements: list(logicElement) }), lowLevel: list(blockRequirement), highLevel: list(blockRequirement),
+}), ownParts(innerOfBlock), ownActions);
+const softwareType = both(obj({ id: blockTypeId, name: str, kind: oneOf('struct', 'enum', 'opaque') }, {
+  description: str, members: list(obj({ id: key, name: str, place: num, type: dataType }, { initial: str })), base: str,
+  values: list(obj({ id: key, name: str, place: num, number: str }, { description: str })), header: str, cppName: str, target: str, initial: str,
+}), ownParts(innerOfType));
+
 const COLLECTIONS: Record<string, Check> = {
   baselineLabel: str, baseline: str, nextRelease: str, commitDraft: str, approvals: list(str),
   samplingMethods: list(obj({ id: key, label: str, summary: str, delay: span, error: obj({ order: num, nominal: num, worst: num }) })),
@@ -180,6 +242,10 @@ const COLLECTIONS: Record<string, Check> = {
   requirementIds: obj({ scheme: check({ is: 2 }, (v, path, out) => { if (v !== 2) fail(out, path, '2, the only way of making requirement IDs that this version knows', v); }) }, { from: key, codes: record(key) }),
   // Whether the numbers make sense is a finding in Checks, so that a need that cannot be judged does not stop the project from opening.
   sourceNeeds: list(obj({ id: key, signalId: key, receiver: key, nominal: num, minimum: num }, { separateBuses: bool, losses: list(oneOf('lru', 'bus', 'connection')), own: list(obj({ device: key, reason: str })) })),
+  // Only what is damaged is refused. What makes no sense together, as after a Git merge, is a finding.
+  blocks: list(softwareBlock), blockTypes: list(softwareType),
+  blockPlaces: list(obj({ id: key, at: record(obj({ x: num, y: num })) })),
+  blockSettings: obj({}, { sourceRoot: str, generatedFolder: str, bazel: bool, requirementFiles: list(str), requirementBlocks: list(str), requirementLevels: obj({ by: oneOf('id', 'file'), high: list(str), low: list(str) }), retiredStatuses: list(str) }),
   dispositions: list(disposition),
   targets: list(target),
   signalBindings: list(both(obj({ id: idOf('BND'), target: idOf('TGT'), device: idOf('DEV'), path: key }, {
@@ -223,9 +289,9 @@ const COLLECTIONS: Record<string, Check> = {
   changes: list(any), compare: list(any),
 };
 /** The parts of a project that make up the design itself. */
-export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'sourceNeeds'] as const;
+export const DESIGN_KEYS = ['signals', 'subsystems', 'messages', 'devices', 'buses', 'realizations', 'roles', 'mappings', 'discreteLinks', 'connectors', 'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'sourceNeeds', 'blocks', 'blockTypes'] as const;
 /** Those a design has only when the project uses them. */
-const OPTIONAL_KEYS = ['samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'sourceNeeds'] as const;
+const OPTIONAL_KEYS = ['samplingMethods', 'deviceTypes', 'busTypes', 'requirementIds', 'sourceNeeds', 'blocks', 'blockTypes'] as const;
 const isOptional = (k: string) => (OPTIONAL_KEYS as readonly string[]).includes(k);
 const design = obj(Object.fromEntries(DESIGN_KEYS.filter((k) => !isOptional(k)).map((k) => [k, COLLECTIONS[k]])), Object.fromEntries(OPTIONAL_KEYS.map((k) => [k, COLLECTIONS[k]])));
 COLLECTIONS.committed = design;
