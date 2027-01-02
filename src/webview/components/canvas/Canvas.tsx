@@ -7,6 +7,8 @@ import './canvas.css';
  *
  * - `data-item` and `data-key`: a thing that is selected by a click, and reached by the keyboard.
  * - `data-move`: a thing that can be dragged. Its value is its ID.
+ * - `data-for`: the key of the thing that this is a part of, where it lies outside of that, as the words on a line. A click
+ *   here gives the keyboard to that thing.
  * - `data-join`: an end from which, or to which, a line can be dragged: "from" or "to". With `data-item`.
  *
  * To pan is to scroll, and to zoom is to change the size of the SVG, so neither draws the content anew.
@@ -42,7 +44,7 @@ export interface Editor {
   /** It was set down. */
   onDrop?: (move: Move) => void;
   onJoin?: (from: string, to: string) => void;
-  /** Right click, the menu key or Shift+F10 on a thing. `at` is in the window. `thing` is its `data-key`. */
+  /** Right click, the menu key or Shift+F10 on a thing. `at` is in the window. `thing` is its `data-key`, or the `data-for`. */
   onMenu?: (id: string, at: { x: number; y: number }, thing?: string) => void;
   /** Any other key on a thing. True when it was used. */
   onKey?: (key: string, id: string, thing: string) => boolean;
@@ -77,10 +79,11 @@ export function Canvas({ bounds: wanted, label, hint, note, around, keys, chosen
   const id = useId().replace(/:/g, '');
   const frame = useRef<HTMLDivElement>(null);
   const [moving, setMoving] = useState<Move>();
-  // While something moves, the picture does not shift under it.
+  // While something moves, the picture does not shift under it. It only gets wider and higher, so that nothing is cut off.
   const held = useRef(wanted);
   if (!moving) held.current = wanted;
-  const bounds = held.current;
+  const { x: left, y: top, w, h } = held.current;
+  const bounds = moving ? { x: left, y: top, w: Math.max(w, wanted.x + wanted.w - left), h: Math.max(h, wanted.y + wanted.h - top) } : wanted;
 
   const [room, setRoom] = useState(LEAST_ROOM);
   const roomNow = () => {
@@ -167,10 +170,23 @@ export function Canvas({ bounds: wanted, label, hint, note, around, keys, chosen
   }, []);
 
   const move = (next: Move | undefined) => { setMoving(next); onDrag?.(next); };
+  // A drawing that goes away in the middle of a move leaves no picture of it behind.
+  const dragged = useRef(onDrag);
+  dragged.current = onDrag;
+  useEffect(() => () => dragged.current?.(undefined), []);
+  // The content moves under the view when its left or upper edge becomes another one. The view goes with it, so that what was set down stays there.
+  const edge = useRef({ x: bounds.x, y: bounds.y });
+  useLayoutEffect(() => {
+    const was = edge.current;
+    edge.current = { x: bounds.x, y: bounds.y };
+    if (frame.current && was.x !== bounds.x) frame.current.scrollLeft += (was.x - bounds.x) * zoom;
+    if (frame.current && was.y !== bounds.y) frame.current.scrollTop += (was.y - bounds.y) * zoom;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bounds.x, bounds.y]);
   const setDown = (next: Move) => { setMoving(undefined); onDrag?.(undefined); if (next.dx || next.dy) onDrop?.(next); };
 
-  /** One press of the pointer: it pans, moves a thing, or draws a line. */
-  const drag = useRef<{ x: number; y: number; left: number; top: number; moved: boolean; ids?: string[]; from?: string; at?: Move }>(undefined);
+  /** One press of the pointer: it pans, moves a thing, or draws a line. `start` is in the drawing, so that a scroll or a zoom on the way does no harm. */
+  const drag = useRef<{ x: number; y: number; start: { x: number; y: number }; left: number; top: number; moved: boolean; over?: boolean; ids?: string[]; from?: string; at?: Move }>(undefined);
   const [rubber, setRubber] = useState<{ x1: number; y1: number; x2: number; y2: number }>();
   const inDrawing = (x: number, y: number) => {
     const box = frame.current!.querySelector('svg')!.getBoundingClientRect();
@@ -181,25 +197,30 @@ export function Canvas({ bounds: wanted, label, hint, note, around, keys, chosen
   const onPointerDown = (e: PointerEvent) => {
     // A finger scrolls the frame by itself.
     if (e.button !== 0 || e.pointerType === 'touch') { drag.current = undefined; return; }
+    // A move by keyboard that was not set down is put back.
+    if (moving) move(undefined);
     const from = onJoin ? closest(e.target, '[data-join]')?.dataset.item : undefined;
     const node = closest(e.target, '[data-move]')?.dataset.move;
     drag.current = {
-      x: e.clientX, y: e.clientY, left: frame.current!.scrollLeft, top: frame.current!.scrollTop, moved: false,
+      x: e.clientX, y: e.clientY, start: inDrawing(e.clientX, e.clientY), left: frame.current!.scrollLeft, top: frame.current!.scrollTop, moved: false,
       ...(from !== undefined ? { from } : node !== undefined ? { ids: movedWith?.(node) } : {}),
     };
   };
   const onPointerMove = (e: PointerEvent) => {
     const start = drag.current;
-    if (!start || !(e.buttons & 1)) return;
+    if (!start || start.over) return;
+    // A second button, or one that was let go where nobody saw it, ends the drag.
+    if (e.buttons !== 1) { if (start.moved) giveUp(); return; }
     const [dx, dy] = [e.clientX - start.x, e.clientY - start.y];
     if (!start.moved && Math.hypot(dx, dy) < 5) return;
     // A line is not held by the frame, so that what is under the pointer is known when it is let go.
     if (!start.moved) { start.moved = true; if (start.from === undefined) frame.current!.setPointerCapture?.(e.pointerId); }
     if (start.from !== undefined) {
-      const [a, b] = [inDrawing(start.x, start.y), inDrawing(e.clientX, e.clientY)];
-      setRubber({ x1: a.x, y1: a.y, x2: b.x, y2: b.y });
+      const to = inDrawing(e.clientX, e.clientY);
+      setRubber({ x1: start.start.x, y1: start.start.y, x2: to.x, y2: to.y });
     } else if (start.ids) {
-      start.at = { ids: start.ids, dx: Math.round(dx / zoom), dy: Math.round(dy / zoom) };
+      const to = inDrawing(e.clientX, e.clientY);
+      start.at = { ids: start.ids, dx: Math.round(to.x - start.start.x), dy: Math.round(to.y - start.start.y) };
       move(start.at);
     } else {
       frame.current!.scrollLeft = start.left - dx;
@@ -208,7 +229,8 @@ export function Canvas({ bounds: wanted, label, hint, note, around, keys, chosen
   };
   const onPointerUp = (e: PointerEvent) => {
     const start = drag.current;
-    if (!start?.moved) return;
+    if (!start?.moved || start.over) return;
+    start.over = true;
     if (start.at) setDown(start.at);
     if (start.from !== undefined) {
       setRubber(undefined);
@@ -216,26 +238,46 @@ export function Canvas({ bounds: wanted, label, hint, note, around, keys, chosen
       if (to !== undefined && to !== start.from) onJoin!(start.from, to);
     }
   };
-  const giveUp = () => { drag.current = undefined; setRubber(undefined); if (moving) move(undefined); };
+  /** Ends a drag and changes nothing. The press goes on until the button is let go, and the click that it then makes is not one. */
+  const giveUp = () => { if (drag.current) drag.current.over = drag.current.moved = true; setRubber(undefined); if (moving) move(undefined); };
+  const giveUpNow = useRef(giveUp);
+  giveUpNow.current = giveUp;
+  // Escape ends a drag wherever the keyboard is.
+  useEffect(() => {
+    const escape = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || !drag.current?.moved || drag.current.over) return;
+      e.preventDefault();
+      e.stopPropagation();
+      giveUpNow.current();
+    };
+    window.addEventListener('keydown', escape, true);
+    return () => window.removeEventListener('keydown', escape, true);
+  }, []);
 
   const onClick = (e: MouseEvent) => {
     // The end of a drag is no click.
     if (drag.current?.moved) { drag.current = undefined; return; }
     onSelect(itemAt(e.target), e.shiftKey || e.ctrlKey || e.metaKey);
+    const thing = closest(e.target, '[data-for]')?.dataset.for;
+    if (thing !== undefined) find(thing)?.focus({ preventScroll: true });
   };
   const onDoubleClick = (e: MouseEvent) => { const at = itemAt(e.target); if (at !== undefined && opens?.(at)) onOpen?.(at); };
   const onContextMenu = (e: MouseEvent) => {
+    // In the middle of a drag it only ends the drag.
+    if (drag.current?.moved && !drag.current.over) { e.preventDefault(); giveUp(); return; }
+    drag.current = undefined;
     const at = itemAt(e.target);
     if (at === undefined || !onMenu) return;
     e.preventDefault();
-    onMenu(at, { x: e.clientX, y: e.clientY }, closest(e.target, '[data-key]')?.dataset.key);
+    onMenu(at, { x: e.clientX, y: e.clientY }, closest(e.target, '[data-key]')?.dataset.key ?? closest(e.target, '[data-for]')?.dataset.for);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     const key = (e.target as Element).getAttribute('data-key') ?? undefined;
     const at = key === undefined ? undefined : itemAt(e.target);
     const arrows = ARROWS[e.key];
     if (moving) {
-      // Until it is set down or put back, the keys are for the move.
+      // Until it is set down or put back, the keys are for the move. One by the pointer ends with the pointer.
+      if (drag.current?.at && !drag.current.over) { e.preventDefault(); return; }
       if (e.key === 'Tab') { move(undefined); return; }
       e.preventDefault();
       const far = e.shiftKey ? LEAP : NUDGE;
@@ -280,7 +322,9 @@ export function Canvas({ bounds: wanted, label, hint, note, around, keys, chosen
         <span className="secondary" role="status">{Math.round(zoom * 100)} %</span>
         {bar}
       </div>
-      {moving && <p className="cv-moving" role="status">Moving. Arrow keys move, with Shift further. Enter sets it down, Escape puts it back.</p>}
+      <div className="cv-frame">
+      {/* Over the drawing, so that it does not push it down while something moves. */}
+      {moving && !(drag.current?.at && !drag.current.over) && <p className="cv-moving" role="status">Moving. Arrow keys move, with Shift further. Enter sets it down, Escape puts it back.</p>}
       <div
         ref={frame} className="cv-scroll" style={{ height: room }} role="group" aria-label={label} aria-describedby={`${id}-keys`} tabIndex={0}
         onClick={onClick} onDoubleClick={onDoubleClick} onKeyDown={onKeyDown} onContextMenu={onContextMenu}
@@ -294,6 +338,7 @@ export function Canvas({ bounds: wanted, label, hint, note, around, keys, chosen
           {children({ tab, focused })}
           {rubber && <line className="cv-rubber" {...rubber} />}
         </svg>
+      </div>
       </div>
       <p className="secondary cv-keys" id={`${id}-keys`}>
         {hint}

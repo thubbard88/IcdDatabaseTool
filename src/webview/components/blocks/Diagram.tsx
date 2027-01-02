@@ -53,6 +53,9 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
     ...edges.filter((e) => e.out).map((e) => `port ${e.id}`),
     ...lines.map((l) => `line ${l.id}`),
   ];
+  // By ID, so that the keyboard stays at its block when the order changes. Damaged data can have an ID twice.
+  const seen = new Set<string>();
+  const boxKeys = boxes.map((b, i) => { const key = seen.has(b.id) ? `${b.id} ${i}` : b.id; seen.add(b.id); return key; });
   const chosen = keys.find((k) => k.slice(k.indexOf(' ') + 1) === item);
   // The selected block with those that a line joins to it, for a drawing that is too large to be fitted whole.
   const around = useMemo(() => {
@@ -70,7 +73,7 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
   return (
     <Canvas
       {...editor} around={around} bounds={bounds} label={label} hint={editor.movedWith || editor.onJoin ? HINT + EDIT_HINT : HINT} keys={keys} chosen={chosen}
-      className={numbers ? undefined : 'nonumbers'} opens={(id) => parents.has(id)} onOpen={onOpen}
+      className={numbers ? 'bk-drawing' : 'bk-drawing nonumbers'} opens={(id) => parents.has(id)} onOpen={onOpen}
       onSelect={onSelect}
       note={unnamed > 0 ? `${unnamed === 1 ? 'One signal name has' : `${unnamed} signal names have`} no free place. Select the line to read it, or press List.` : undefined}
       bar={<>
@@ -89,7 +92,7 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
           {lines.map((l) => { const { name } = placed.get(l.id)!; return name?.shown && <LineSignal key={l.id} id={l.id} name={name} selected={l.id === item} />; })}
           {drawing.dots.map((p, i) => <circle key={i} className="bk-head" cx={p.x} cy={p.y} r={3} />)}
           {boxes.map((b, i) => (
-            <Box key={i} box={b} selected={b.id === item || marked.has(b.id)} tab={tab === `block ${b.id}`} port={b.ports.some((x) => x.id === item) ? item : undefined} finding={findings.get(b.id)} />
+            <Box key={boxKeys[i]} box={b} selected={b.id === item || marked.has(b.id)} tab={tab === `block ${b.id}`} port={b.ports.some((x) => x.id === item) ? item : undefined} finding={findings.get(b.id)} />
           ))}
           {edges.map((e) => <EdgePort key={e.id} port={e} label={e.label} selected={e.id === item} tab={tab === `port ${e.id}`} />)}
           {lines.flatMap((l) => placed.get(l.id)!.boxes.map((box) => <LineBox key={`${l.id} ${box.text}`} id={l.id} box={box} finding={lineFindings.get(l.id)?.id} />))}
