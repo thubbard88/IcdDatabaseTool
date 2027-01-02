@@ -1,0 +1,3 @@
+# No bazel-* links in this folder: they would be in the way of the tools that read the repository.
+build --symlink_prefix=/
+test --test_output=errors

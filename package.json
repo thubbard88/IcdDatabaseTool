@@ -491,6 +491,7 @@
     "notices": "node scripts/notices.mjs",
     "check:package": "node scripts/checkPackage.mjs",
     "smoke": "node scripts/smokeTest.mjs",
+    "cpp-check": "node scripts/cppCheck.mjs",
     "sample-data": "esbuild scripts/writeSample.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=build/writeSample.js && node build/writeSample.js",
     "sample-aircraft": "esbuild scripts/aircraft/main.ts --bundle --platform=node --format=cjs --log-level=warning --outfile=build/aircraft.js && node build/aircraft.js",
     "sample-sheets": "esbuild scripts/writeSheets.ts --bundle --platform=node --format=esm --log-level=warning --outfile=build/writeSheets.mjs && node build/writeSheets.mjs",

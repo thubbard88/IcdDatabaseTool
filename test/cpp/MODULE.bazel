@@ -1,0 +1,5 @@
+"""A Bazel module of its own for the C++ checks. ICD Workbench itself is not built with it."""
+
+module(name = "cpp_check")
+
+bazel_dep(name = "rules_cc", version = "0.2.17")
