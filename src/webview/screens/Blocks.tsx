@@ -17,6 +17,7 @@ import { useView } from '../lib/useView';
 import { sortFindings } from '../../core/dispositions';
 import { useAnalysis } from '../model/analysis';
 import { useBlockEditing } from '../components/blocks/useBlockEditing';
+import { LogicScreen } from '../components/logic/LogicScreen';
 import { useProject } from '../model/store';
 
 /**
@@ -123,6 +124,8 @@ export function Blocks({ target }: { target?: Target }) {
   const main = useRef<HTMLDivElement>(null);
   const edit = useBlockEditing({ openId: open?.id, item, shown, main });
   const pick = (id: string) => edit.onSelect(id, false);
+
+  if (open?.kind === 'logic' && !inside.length) return <LogicScreen key={open.id} block={open} item={item} />;
 
   if (!project.blocks?.length) {
     return (

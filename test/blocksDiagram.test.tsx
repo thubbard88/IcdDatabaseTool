@@ -287,9 +287,9 @@ describe('the diagram on the screen', () => {
     expect(within(main().getByRole('table', { name: 'Blocks inside exec' })).getByRole('row', { name: /monitor ! Error logic block/ })).toBeTruthy();
   });
 
-  it('says that what is inside a logic block is not drawn', () => {
+  it('draws the diagram of a logic block', () => {
     open(`#/blocks?block=${BLOCK.monitor}`);
-    expect(main().getByText(/A logic block holds no blocks/)).toBeTruthy();
+    expect(main().getByRole('group', { name: 'Logic diagram of monitor' })).toBeTruthy();
     expect(main().queryByRole('group', { name: 'Diagram of monitor' })).toBeNull();
   });
 
