@@ -46,10 +46,13 @@ function strayQuotes(text: string, separator: string): number[] {
   return rows;
 }
 
-/** A word without spaces that holds a digit, or that starts as `own` does before its last -. */
+/**
+ * A word without spaces that starts as `own` does before its last -, or that holds a
+ * digit. One that starts with a digit, such as 28V, only when `own` does too.
+ */
 const likeId = (word: string, own: string) => {
   const start = own.slice(0, own.lastIndexOf('-') + 1);
-  return !/[\s"]/.test(word) && (/\d/.test(word) || (start !== '' && word.startsWith(start)));
+  return !/[\s"]/.test(word) && ((/\d/.test(word) && (/^\d/.test(own) || !/^\d/.test(word))) || (start !== '' && word.startsWith(start)));
 };
 
 /**

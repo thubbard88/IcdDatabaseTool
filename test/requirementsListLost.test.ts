@@ -165,6 +165,11 @@ describe('rows inside a cell in quotation marks', () => {
     expect(text(of('a.csv', 'ID,title\nLL-a,"One\nLL-b,Two"\n')).join()).toContain('"LL-b,Two"');
   });
 
+  it('are not seen in a text whose lines start with a number, unless the IDs are numbers', () => {
+    expect(of('a.csv', 'ID,title\nLL-1,"Within\n5s, the lamp\n28V, at most"\n').problems).toEqual([]);
+    expect(text(of('a.csv', 'ID,title\n1,"One\n2,Two"\n')).join()).toContain('"2,Two"');
+  });
+
   it('are not seen in a text with line breaks or a list of parents over lines', () => {
     const r = of('a.csv', `ID,title,parent\nLL-1,"Stop, then\nwait, and go","HL-1,\nHL-1"\n${HIGH}`);
     expect(r.problems).toEqual([]);
