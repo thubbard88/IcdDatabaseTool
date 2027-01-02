@@ -354,7 +354,7 @@ describe.each(ENGINES)('blocks in a governed project, on %s', (_engine, inside) 
       });
     };
     // One record at a time, as each is looked at by itself.
-    for (const [key, values] of [['blocks', full.blocks!.map((b) => [b])], ['blockTypes', full.blockTypes!.map((t) => [t])], ['blockPlaces', [full.blockPlaces]], ['blockSettings', [full.blockSettings]]] as [string, unknown[]][]) for (const v of values) await compare(key, [v, ...oddOnes(v)]);
+    for (const [key, values] of [['blocks', full.blocks!.map((b) => [b])], ['blockTypes', full.blockTypes!.map((t) => [t])], ['blockPlaces', [full.blockPlaces]], ['blockSettings', [full.blockSettings, { bazel: false, bazelVisibility: ['//a:__pkg__', ':b'], tests: false, requirementBlocks: ['LOW_LEVEL'], retiredStatuses: ['Deleted'] }]]] as [string, unknown[]][]) for (const v of values) await compare(key, [v, ...oddOnes(v)]);
     for (let seed = 1; seed <= 60; seed++) for (const [key, v] of Object.entries(randomSoftware(seed))) await compare(key, [v]);
     expect(counts.taken).toBeGreaterThan(500);
     expect(counts.refused).toBeGreaterThan(3000);
