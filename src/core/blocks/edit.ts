@@ -76,15 +76,19 @@ const setOnPort = (p: Project, port: BlockPort, next: BlockPort, id = port.id): 
 /** Names that generated code uses itself, so no block can have them (section 6). */
 const OURS = new Set(['std', 'icd_blocks', 'types', 'calls', 'Block', 'In', 'Out', 'Inputs', 'Outputs', 'Parts', 'Signals', 'Last', 'Counters', 'Children']);
 
+/** Why no block can have this name, whatever the other blocks are called. */
+export function ownNameRefusal(name: string): string | undefined {
+  return nameAdvice(name) ?? (OURS.has(name) ? `${name} is used by the generated code. Give the block another name.` : undefined);
+}
+
 function blockNameRefusal(p: Project, name: string, parent: string | undefined, self?: SoftwareBlock): string | undefined {
-  const advice = nameAdvice(name);
-  if (advice) return advice;
-  if (OURS.has(name)) return `${name} is used by the generated code. Give the block another name.`;
+  const own = ownNameRefusal(name);
+  if (own) return own;
   const twin = (parent === undefined ? childrenOf(p) : childrenOf(p, parent)).find((b) => b !== self && b.name.toLowerCase() === name.toLowerCase());
   return twin && `There is a block ${twin.name} in the same place already. Names that differ only in upper and lower case count as one. Give it another name.`;
 }
 
-function portNameRefusal(block: SoftwareBlock, name: string, call: boolean, self?: BlockPort): string | undefined {
+export function portNameRefusal(block: SoftwareBlock, name: string, call: boolean, self?: BlockPort): string | undefined {
   const advice = nameAdvice(name);
   if (advice) return advice;
   if (call && (name === 'init' || name === 'step')) return `A call port cannot be named ${name}, as each block has a function of that name.`;
@@ -97,7 +101,7 @@ function portNameRefusal(block: SoftwareBlock, name: string, call: boolean, self
 
 const basic = (base: string): boolean => (BASIC_TYPES as readonly string[]).includes(base);
 
-function typeRefusal(p: Project, type: DataType): string | undefined {
+export function typeRefusal(p: Project, type: DataType): string | undefined {
   const own = basic(type.base) ? undefined : typeById(p, type.base);
   if (!basic(type.base) && !own) return 'That data type is not there. Choose another one.';
   if (type.length !== undefined && !(Number.isInteger(type.length) && type.length >= 1 && type.length <= 65535)) return 'The length of an array is a whole number from 1 to 65535.';
@@ -549,7 +553,7 @@ export function removePort(p: Project, portId: string): Result {
 /* ---------- Lines ---------- */
 
 /** Why a call line cannot go from the caller to this port. */
-function callRefusal(caller: BlockPort, a: SoftwareBlock, to: BlockPort, b: SoftwareBlock): string | undefined {
+export function callRefusal(caller: BlockPort, a: SoftwareBlock, to: BlockPort, b: SoftwareBlock): string | undefined {
   if (!caller.call || !to.call) return 'A call line joins two call ports.';
   if (a === b) return 'A call cannot go from a block to itself.';
   const down = caller.direction === 'in' && to.direction === 'in' && b.parent === a.id;
@@ -561,7 +565,7 @@ function callRefusal(caller: BlockPort, a: SoftwareBlock, to: BlockPort, b: Soft
 }
 
 /** Why a line with a value cannot go between two ports. */
-function valueRefusal(source: BlockPort, a: SoftwareBlock, to: BlockPort, b: SoftwareBlock): string | undefined {
+export function valueRefusal(source: BlockPort, a: SoftwareBlock, to: BlockPort, b: SoftwareBlock): string | undefined {
   const into = `${b.name}.${to.name}`;
   if (to.direction === 'in') {
     const neighbour = source.direction === 'out' && a.parent !== undefined && a.parent === b.parent;
@@ -662,7 +666,8 @@ function entryNamesRefusal(entries: { name: string; place: number }[], what: str
   return undefined;
 }
 
-function typeFault(p: Project, t: NewType, self: string | undefined): string | undefined {
+/** Why this cannot be a type, or undefined. `self` is its ID, where it is there already. */
+export function typeFault(p: Project, t: NewType, self: string | undefined): string | undefined {
   const advice = nameAdvice(t.name);
   if (advice) return advice;
   if (t.name === 'std' || t.name === 'icd_blocks') return `${t.name} is used by the generated code. Give the type another name.`;

@@ -1,6 +1,7 @@
 import type { BlockPort, Project, SoftwareBlock } from './model/types';
+import { once } from './once';
 import type { Place, ScreenId } from './places';
-import { blockById, linesOf, portById, blockOfPort, type BlockLine } from './blocks/find';
+import { blockById, linesOf, portById, blockOfPort, blocksOf, type BlockLine } from './blocks/find';
 import { frameSignals, layoutSignals } from './frames';
 import { busOf, deviceOf, realizationById } from './lookup';
 import { once } from './once';
@@ -52,6 +53,15 @@ export function blockChain(p: Project, id: string | undefined): SoftwareBlock[] 
   return out;
 }
 
+/** The lines of each parent by ID, kept, as Checks asks for the address of thousands of them. */
+const kept = once((_blocks: SoftwareBlock[]) => new Map<string, Map<string, BlockLine>>());
+function lineIn(p: Project, parentId: string, lineId: string): BlockLine | undefined {
+  const all = kept(blocksOf(p));
+  let lines = all.get(parentId);
+  if (!lines) all.set(parentId, (lines = new Map(linesOf(p, parentId).map((x) => [x.id, x]))));
+  return lines.get(lineId);
+}
+
 /**
  * The blocks that no root block leads to, by ID: the parent is gone, or the block is inside itself. A Git merge can leave both.
  * Of a block further inside one of them only the outer one is here, as it leads to the rest.
@@ -89,7 +99,7 @@ export function blockItem(p: Project, item: string, open?: string): BlockItem | 
   if (!owner) return undefined;
   const within = open === undefined ? [owner.parent, owner.id] : [open];
   for (const at of within) {
-    const line = at === undefined ? undefined : linesOf(p, at).find((x) => x.id === item);
+    const line = at === undefined ? undefined : lineIn(p, at, item);
     if (line) return { kind: 'line', block: owner, port, line, in: at };
   }
   if (port) return { kind: 'port', block: owner, port, in: shownIn(owner) };

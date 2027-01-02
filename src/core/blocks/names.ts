@@ -24,6 +24,8 @@ const kept = once((_blocks: SoftwareBlock[]) => ({
   names: new Map<string, SignalName | null>(),
   /** By the port that a line comes from: the port that produces its signal. Null: nothing does. */
   producers: new Map<string, string | null>(),
+  /** By port: how many `delayed` in ports the signal went through to get there. */
+  delays: new Map<string, number>(),
 }));
 
 /** The port that the signal of this port comes from. PRODUCER: it is made here. */
@@ -53,6 +55,31 @@ function producerOf(p: WithBlocks, portId: string): string | undefined {
   }
   for (const id of way) producers.set(id, found);
   return found ?? undefined;
+}
+
+/**
+ * How many `delayed` in ports the signal of a port went through from its producer, that port included. Two lines with one name
+ * and one producer can still carry two values: that of this step, and one of a step before.
+ */
+export function delaysBefore(p: WithBlocks, portId: string): number {
+  const { delays } = kept(blocksOf(p));
+  const way: string[] = [];
+  const seen = new Set<string>();
+  let count = 0;
+  for (let at: string | undefined = portId; at !== undefined && !seen.has(at);) {
+    const known = delays.get(at);
+    if (known !== undefined) { count = known; break; }
+    seen.add(at);
+    way.push(at);
+    const next: string | typeof PRODUCER | undefined = before(p, at);
+    at = next === PRODUCER ? undefined : next;
+  }
+  for (let i = way.length - 1; i >= 0; i--) {
+    const port = portById(p, way[i]);
+    if (port?.direction === 'in' && port.delayed) count++;
+    delays.set(way[i], count);
+  }
+  return count;
 }
 
 function work(p: WithBlocks, lineId: string): SignalName | undefined {
