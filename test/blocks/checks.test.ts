@@ -101,6 +101,7 @@ describe('block-line-place', () => {
   it('is an error for a call to a port that is gone, and for passing on a port that is gone', () => {
     expect(rules(inExec([block(2, 'a', 'code', [['f', 'out', { call: { parameters: [] }, calls: pid(9, 1) }]])]))).toEqual(['block-line-place']);
     expect(rules(inExec([a({}, { type: undefined, passesOn: pid(2, 9) }), b()]))).toEqual(['block-line-place']);
+    expect(found(inExec([a({}, { type: undefined, passesOn: pid(3, 1) }), b()]))).toMatchObject([{ text: 'Port a.x passes on b.y, which is no in port of a with a value. Choose another in port, or take "passes on" away.' }]);
   });
 });
 
@@ -152,6 +153,7 @@ describe('block-rate', () => {
     expect(found(at({ rateHz: 25, startStep: 4 }, { rateChange: true }))).toEqual([]);
     expect(found(at({ rateHz: 25, startStep: 5 }, { rateChange: true }))).toMatchObject([{ rule: 'block-rate', text: 'The start step of b is 5, but it runs only every 4 steps. Set a start step from 1 to 4.' }]);
     expect(rules(inExec([a(), b({}, { startStep: 2 })]))).toEqual(['block-rate']);
+    expect(found(at({ startStep: 2 }))).toMatchObject([{ text: 'The start step of b is 2, but it runs at every step. Take the start step away.' }]);
     expect(rules(project([block(1, 'main', 'code', [], { startStep: 1 })]))).toEqual(['block-rate']);
   });
   it.each([0, -1, Number.NaN])('says a rate of %s once, on the block and on the one around it', (rateHz) => {
@@ -228,6 +230,107 @@ describe('block-type', () => {
   });
 });
 
+/** Found in the review of #475. */
+describe('what no rule said, or said twice', () => {
+  const passes = (n: number, name: string, from: string, more: Extra = {}) => block(n, name, 'code', [inn('i', from, more), out('o', { type: undefined, passesOn: pid(n, 1) })]);
+  it('is an error for a signal that is only handed round, also with a delay and through a parent', () => {
+    expect(found(inExec([passes(2, 'h', pid(2, 2), { delayed: true })]))).toMatchObject([{ rule: 'block-loop', level: 'Error', text: 'In exec, the value of h.i is only handed round in a circle, by h.i and h.o. No block makes it. Draw the line from a port that makes a value.', targets: [{ target: { block: bid(1), item: pid(2, 1) } }] }]);
+    expect(rules(inExec([passes(2, 'h', pid(3, 2), { delayed: true }), passes(3, 'k', pid(2, 2))]))).toEqual(['block-loop']);
+    const inner = block(2, 'h', 'parent', [inn('i', pid(2, 2), { delayed: true }), out('o', { from: pid(2, 1) })]);
+    expect(rules(inExec([inner, block(3, 'c', 'code', [], { parent: bid(2) })]))).toEqual(['block-loop']);
+    // Without a delay the loop is said, and no more.
+    expect(rules(inExec([passes(2, 'h', pid(3, 2)), passes(3, 'k', pid(2, 2))]))).toEqual(['block-loop']);
+  });
+  it.each([0, -1, 1.5])('is an error for the set order %s', (order) => {
+    expect(found(inExec([a({ order }), b()]))).toMatchObject([{ rule: 'block-order', level: 'Error', text: 'The set order of a is not a whole number from 1. Change it, or take it away.' }]);
+  });
+  it('is an error for a set order of a root', () => {
+    expect(found(project([block(1, 'main', 'code', [], { order: 1 })]))).toMatchObject([{ rule: 'block-order', text: 'Block main is a root block, so it has no set order. Take the order away.' }]);
+  });
+  it('is an error for a delayed enumeration of a root that has no first value', () => {
+    const type: BlockType = { id: 'ICD-BTY-100001', name: 'Mode', kind: 'enum', base: 'uint8', values: [{ id: 'ICD-BTY-100001-V100001', name: 'On', place: 1, number: '1' }] };
+    const p = (delayed?: true, more: Extra = {}) => inExec([block(2, 'r', 'code', [inn('i', pid(1, 1), { type: { base: type.id }, delayed })])], [inn('mode', undefined, { type: { base: type.id }, ...more })], {}, [type]);
+    expect(found(p(true))).toMatchObject([{ rule: 'block-type', level: 'Error', item: 'exec.mode', text: 'Port exec.mode is read with a delay, and Mode has no value with the number 0 for the first step. Mark the port optional and choose its first value, or give a value of Mode the number 0.' }]);
+    expect(found(p())).toEqual([]);
+    expect(found(p(true, { optional: true, initial: 'ICD-BTY-100001-V100001' }))).toEqual([]);
+  });
+  it('is an error for a delay on the out port of a logic block', () => {
+    const p = (delayed?: true) => inExec([a({}, { type: BOOL }), block(3, 'l', 'logic', [inn('i', pid(2, 1), { type: BOOL }), out('o', { type: BOOL, from: pid(3, 1), delayed })]), block(4, 'c', 'code', [inn('z', pid(3, 2), { type: BOOL })])]);
+    expect(found(p())).toEqual([]);
+    expect(found(p(true))).toMatchObject([{ rule: 'block-line-place', level: 'Error', item: 'l.o' }]);
+  });
+  it.each(['__x', '_Foo'])('is an error for the name %s, which belongs to the compiler', (name) => {
+    expect(found(inExec([a({ name }), b()]))).toMatchObject([{ rule: 'block-name', level: 'Error' }]);
+    expect(found(inExec([a(), b({ name })]))).toMatchObject([{ rule: 'block-name', level: 'Error' }]);
+    expect(rules(inExec([a({ name: '_x' }), b({ name: 'y__z' })]))).toEqual([]);
+  });
+  it('warns of a source path or class name that cannot be', () => {
+    const p = (source: SoftwareBlock['source']) => found(inExec([a({ source }), b()]));
+    expect(p({ form: 'function', path: '../a.cpp' })).toMatchObject([{ rule: 'block-source', level: 'Warning', text: 'Code block a: A source path starts at the source root and uses "/". It has no ".." and no "\\".' }]);
+    expect(p({ form: 'class', path: 'a.cpp', symbol: 'nav Filter;' })).toMatchObject([{ rule: 'block-source' }]);
+  });
+  it('counts a port as read only by a line that is there', () => {
+    const call = block(3, 'c', 'code', [['f', 'in', { call: { parameters: [] }, from: pid(2, 1) }]]);
+    expect(rules(inExec([a(), call]))).toEqual(['block-port-unread']);
+  });
+  it('says of a line that cannot be only that, and not its rates too', () => {
+    const far = inExec([a(), b(), block(4, 'inner', 'parent', [], { rateHz: 10 }), block(5, 'c', 'code', [inn('z', pid(2, 1))], { parent: bid(4) })], [], { rateHz: 100 });
+    expect(rules(far)).toEqual(['block-line-place']);
+    // The line to the out port of a logic block belongs to its diagram, which has a rule of its own.
+    const logic = block(4, 'l', 'logic', [inn('i', pid(2, 1)), out('o', { from: pid(2, 1) })], { rateHz: 10 });
+    expect(rules(inExec([a(), logic], [], { rateHz: 100 }))).toEqual(['block-rate', 'block-port-unread']);
+  });
+  it('says of a block whose parent is gone only that, and not its lines and rates too', () => {
+    expect(rules(project([block(2, 'c', 'code', [inn('z', pid(9, 1))], { parent: bid(9) })]))).toEqual(['block-parent']);
+    // Its neighbours do not hear of it either.
+    expect(rules(inExec([a({ parent: bid(9) }), b()]))).toEqual(['block-parent']);
+    const circle = project([block(1, 'c', 'parent', [], { parent: bid(2), rateHz: 10 }), block(2, 'd', 'parent', [], { parent: bid(1), rateHz: 20 })]);
+    expect(rules(circle)).toEqual(['block-parent']);
+  });
+});
+
+describe('the blocks that a fault keeps from being generated', () => {
+  const nested = (more: Extra) => inExec([
+    block(2, 'mid', 'parent', [out('r', { from: pid(3, 1), ...more })]), block(3, 'a', 'code', [out('x')], { parent: bid(2) }), block(4, 'c', 'code', [inn('y', pid(2, 1), { type: more.type ?? DOUBLE })]),
+  ]);
+  it('has the parent in which the line lies, for a line to its own out port', () => {
+    expect(rules(nested({ type: BOOL }))).toEqual(['block-line-type']);
+    expect(blockFaults(nested({ type: BOOL }), bid(2))).toHaveLength(1);
+    expect(blockFaults(nested({ from: pid(9, 1) }), bid(2))).toHaveLength(1);
+  });
+  it('has every parent in which two signals have one name, though it is said once', () => {
+    // x of a and x of c go into the parents 5 and 6.
+    const reader = (n: number, parent: number): SoftwareBlock[] => [
+      block(parent, `p${parent}`, 'parent', [inn('i', pid(2, 1)), inn('j', pid(3, 1))]),
+      block(n, `r${n}`, 'code', [inn('i', pid(parent, 1)), inn('j', pid(parent, 2))], { parent: bid(parent) }),
+    ];
+    const p = inExec([a(), block(3, 'c', 'code', [out('x')]), ...reader(7, 5), ...reader(8, 6)]);
+    expect(rules(p)).toEqual(['block-name']);
+    for (const n of [1, 5, 6]) expect(blockFaults(p, bid(n)), `block ${n}`).toHaveLength(1);
+  });
+});
+
+describe('a right model of every sort', () => {
+  it('gives nothing: parents in parents, a value handed on, a delayed circle, calls of a root, an enumeration and existing types', () => {
+    const types: BlockType[] = [
+      { id: 'ICD-BTY-100001', name: 'Mode', kind: 'enum', base: 'int8', values: [{ id: 'ICD-BTY-100001-V100001', name: 'On', place: 1, number: '-1' }] },
+      { id: 'ICD-BTY-100002', name: 'Queue', kind: 'opaque', header: 'q.hpp', cppName: 'q::Handle*', initial: 'nullptr' },
+      { id: 'ICD-BTY-100003', name: 'Pose', kind: 'struct', header: '<pose.hpp>', cppName: 'nav::Pose<3, 2>', members: [{ id: 'ICD-BTY-100003-M100001', name: 'x', place: 1, type: { base: 'double', length: 3, unit: 'm' } }] },
+      { id: 'ICD-BTY-100004', name: 'State', kind: 'struct', members: [{ id: 'ICD-BTY-100004-M100001', name: 'pose', place: 1, type: { base: 'ICD-BTY-100003' } }, { id: 'ICD-BTY-100004-M100002', name: 'mode', place: 2, type: { base: 'ICD-BTY-100001' }, initial: 'ICD-BTY-100001-V100001' }] },
+    ];
+    const [mode, queue, state] = ['ICD-BTY-100001', 'ICD-BTY-100002', 'ICD-BTY-100004'].map((base) => ({ base }));
+    const call = { call: { parameters: [], returns: BOOL }, type: undefined };
+    const p = inExec([
+      block(2, 'outer', 'parent', [inn('q', pid(1, 1), { type: queue, rateChange: true }), out('state', { type: state, from: pid(3, 1), rateChange: true }), inn('back', pid(5, 2), { type: mode, delayed: true, rateChange: true })], { rateHz: 50 }),
+      block(3, 'slow', 'parent', [out('state', { type: state, from: pid(4, 2) }), inn('q', pid(2, 1), { type: queue, rateChange: true }), inn('back', pid(2, 3), { type: mode, rateChange: true })], { parent: bid(2), rateHz: 10, startStep: 5 }),
+      block(4, 'filter', 'code', [inn('q', pid(3, 2), { type: queue }), out('nav', { type: state }), inn('back', pid(3, 3), { type: mode }), out('q_out', { type: undefined, passesOn: pid(4, 1) }), ['tick', 'out', { ...call }]], { parent: bid(3) }),
+      block(6, 'user', 'code', [inn('q', pid(4, 4), { type: queue }), inn('spare', undefined, { optional: true, initial: '1.5' })], { parent: bid(3), order: 3 }),
+      block(5, 'modes', 'code', [inn('nav', pid(2, 2), { type: state, rateChange: true }), out('mode', { type: mode, initial: 'ICD-BTY-100001-V100001' }), inn('own', pid(5, 2), { type: mode, delayed: true })], { rateHz: 100 }),
+    ], [inn('q', undefined, { type: queue }), ['tick', 'out', { ...call }], ['ask', 'in', { ...call }]], { rateHz: 100 }, types);
+    expect(found(p).map((f) => f.text)).toEqual([]);
+  });
+});
+
 describe('the whole', () => {
   it('is part of the checks, and names no bare ID', () => {
     const report = runChecks(withBlocks());
@@ -246,6 +349,13 @@ describe('the whole', () => {
       block(2, 'q', 'code', [inn('d', pid(2, 1), { delayed: true }), out('e', { passesOn: pid(2, 1), calls: pid(2, 2) })], { parent: bid(2) }),
     ], [{ id: 'ICD-BTY-1', name: '1', kind: 'enum' }, { id: 'ICD-BTY-1', name: '1', kind: 'struct' }]);
     expect(faultsOf(p).length).toBeGreaterThan(0);
+  });
+
+  it('judges 2,000 blocks inside each other', () => {
+    const p = project(Array.from({ length: 2000 }, (_, i) => block(i + 1, `p${i}`, 'parent', [inn('i', i ? pid(i, 1) : undefined, i ? { delayed: true } : {})], { startStep: 2, ...(i && { parent: bid(i) }) })));
+    const start = performance.now();
+    expect(faultsOf(p).length).toBeGreaterThan(1999);
+    expect(performance.now() - start).toBeLessThan(10000);
   });
 
   it('judges 2,000 blocks and 10,000 lines', () => {
