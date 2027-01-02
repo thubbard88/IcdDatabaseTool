@@ -2,7 +2,7 @@
 #include "icd_blocks/at_least_0_3.hpp"
 
 // Same numbers as the diagram. No -ffast-math. Build with -ffp-contract=off: the pragmas below ask for it too,
-// but clang does not listen to them when it is built with -ffp-contract=fast.
+// but clang ignores them when it is built with -ffp-contract=fast.
 #include <cfloat>
 #if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)
 #error "Build this file without -ffast-math and -ffinite-math-only."
