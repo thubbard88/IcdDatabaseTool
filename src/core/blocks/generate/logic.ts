@@ -214,7 +214,7 @@ export function logicCode(p: Project, blockId: string, source: string): { header
   const { elements, feeds, shapes, ends } = prepare(logic);
   const name = namer();
   // By their places, and not as the lists stand, which a Git merge can change.
-  const outPorts = headerPorts(blockById(p, blockId)!).out;
+  const outPorts = headerPorts(p, blockById(p, blockId)!).out;
   const variable = variables(outPorts, elements, ends, name);
   const inPorts = new Map(logic.inputs.map((x) => [x.id, x]));
   const operand = (s: Source): Operand => {
