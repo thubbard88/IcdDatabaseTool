@@ -1,4 +1,4 @@
-import { readCondition, parts, readValue } from '../../../core/blocks/chart/condition';
+import { parts, readValue } from '../../../core/blocks/chart/condition';
 import { actionUnitProblems, unitProblems, valueProblems } from '../../../core/blocks/chart/conditionTypes';
 import { parseCondition } from '../../../core/blocks/chart/parse';
 import type { Chart, ChartPort } from '../../../core/blocks/chart/types';
