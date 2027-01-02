@@ -1,7 +1,6 @@
 import { once } from '../../once';
 import { sameUnit } from '../../units';
 import { byId, dataOrder, type Feeds } from './order';
-import { stepsOf } from './steps';
 import type { BlockPort, ElementKind, Logic, LogicElement, Shape, Source } from './types';
 import { COMPARISONS, isFloat, isGate, isValueType, written } from './values';
 
@@ -16,8 +15,8 @@ const KINDS: Record<ElementKind, { word: string; ports: number | 'stated' }> = {
   constant: { word: 'Constant', ports: 0 }, add: { word: 'Add', ports: 2 }, subtract: { word: 'Subtract', ports: 2 }, min: { word: 'Min', ports: 2 }, max: { word: 'Max', ports: 2 },
   negate: { word: 'Negate', ports: 1 }, abs: { word: 'Abs', ports: 1 }, multiply: { word: 'Multiply by a constant', ports: 1 },
 };
-/** Steps are counted in 32 bits. */
-const MOST_STEPS = 2 ** 32 - 1;
+/** The longest time, in steps, the same as for charts (#445). With more, the slack in stepsOf is a large part of a step, and then whole steps. */
+const MOST_STEPS = 100_000_000;
 
 const known = (e: LogicElement) => Object.hasOwn(KINDS, e.kind);
 const isCount = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1;
@@ -240,7 +239,8 @@ export function timeProblems(logic: Logic, dt: number | undefined): Problem[] {
   return byId(logic.elements).flatMap((e) => {
     if (e.kind !== 'on-delay' && e.kind !== 'off-delay') return [];
     if (dt === undefined) return [{ about: e.id, text: `${named(e)} needs the rate of the block. Give the block a rate.` }];
-    return stepsOf(e.time, dt) > MOST_STEPS ? [{ about: e.id, text: `${named(e)} takes more steps than can be counted. Use a shorter time or a lower rate.` }] : [];
+    // Divided here, because a time that is far too long has no number of steps.
+    return e.time / dt > MOST_STEPS ? [{ about: e.id, text: `${named(e)} takes more than 100 million steps. Use a shorter time or a lower rate.` }] : [];
   });
 }
 

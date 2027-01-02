@@ -154,7 +154,7 @@ describe('lines, loops and options', () => {
     expect(logicProblems(logic, undefined).map((p) => [p.about, p.text])).toEqual([['d1', 'On delay "d1" needs the rate of the block. Give the block a rate.'], ['d2', 'Off delay "d2" needs the rate of the block. Give the block a rate.']]);
     expect(logicProblems(ok, undefined)).toEqual([]);
     expect(says(logic, 0)).toEqual(['The time of one step has to be more than 0 s.']);
-    expect(says(logic, 1e-12)[0]).toContain('more steps than can be counted');
+    expect(says(logic, 1e-12)[0]).toContain('takes more than 100 million steps');
   });
   it('a name is said instead of the ID', () => {
     expect(says({ ...ok, elements: [{ ...ok.elements[0], name: 'not ready' } as LogicElement], lines: ok.lines.slice(1) })).toEqual(['Port 1 of NOT "not ready" has no line.']);

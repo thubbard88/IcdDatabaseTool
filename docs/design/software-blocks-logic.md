@@ -17,7 +17,7 @@ This page gives the meaning of every element of a logic block (#448). The evalua
 7. **Ports have numbers**, from 1. Each port has exactly one line. Two lines to one port are refused, and none of them is chosen.
 8. **Order**: an element is worked out after all that it reads. Of those that are ready, the one with the lowest permanent ID goes first, compared by its characters. The place in a list means nothing. So after a merge the same elements and lines give the same order, results and findings, however the lists were joined.
 9. **A loop needs a unit delay.** All other elements, time delays too, use the value of the same step.
-10. **A time** is reached at the first step k with k × dt ≥ T. It is rounded up to whole steps, never early: steps = ceil(T/dt − 1e-9 × max(1, T/dt)). 2 s at 0.01 s are 200 steps, 1 s at 0.3 s are 4. The step at which the value changes is step 1. A block with a time delay needs a rate, and dt is the same at every step.
+10. **A time** is reached at the first step k with k × dt ≥ T. It is rounded up to whole steps, never early: steps = ceil(T/dt − 1e-9 × max(1, T/dt)). 2 s at 0.01 s are 200 steps, 1 s at 0.3 s are 4. The step at which the value changes is step 1. So 2 s at 0.5 s is reached at the 4th step, which comes 1.5 s after the 1st. A block with a time delay needs a rate, and dt is the same at every step.
 
 ## 2. Gates
 
@@ -67,7 +67,7 @@ NAND, NOR and NXOR are an open question. Each would be one line in `types.ts`, `
 ## 4. Select and constant
 
 20. **Select**: port 1 is a boolean. True gives port 2, false gives port 3. Ports 2 and 3 have the same type and unit, and can be booleans.
-21. **Constant**: one value or a vector, with its type, and a unit if it has one. A value that the type cannot hold is refused. A `float32` takes the nearest value. The generated code has to write that value, and not the text that a person typed.
+21. **Constant**: one value or a vector, with its type, and a unit if it has one. A value that the type cannot hold is refused, and so is one that is not finite. A `float32` takes the nearest value. The generated code has to write that value, and not the text that a person typed.
 
 | Port 1 | Gives |
 |---|---|
@@ -97,7 +97,7 @@ NAND, NOR and NXOR are an open question. Each would be one line in `types.ts`, `
 
 24. **On delay**: true when the value has been true for the whole time, this step too. False at once when the value is false. The count then begins again.
 25. **Off delay**: false when the value has been false for the whole time, this step too. True at once when the value is true. Before something true has come, it is false.
-26. A time of 0 s, or of one step or less, changes nothing. The count stops when the time is reached, so it cannot grow too large. A time of more than 2³² − 1 steps is refused.
+26. A time of 0 s, or of one step or less, changes nothing. The count stops when the time is reached, so it cannot grow too large. A time of more than 100 million steps is refused, as in a chart: beyond that the slack of rule 10 is a large part of a step.
 
 With 2 s at 0.5 s (4 steps):
 
@@ -129,7 +129,7 @@ Arithmetic is allowed only on the way to a comparison. The result keeps the type
 
 28. The constant of a multiplication has the type of port 1 and no unit. Two signals cannot be multiplied: that is a code block.
 29. **Floating point** follows IEEE 754, rounded to the nearest value. Each single result is rounded to its type at once. A result that is too large is infinite.
-30. A result that a NaN goes into is a NaN, also for min and max. So a broken sensor always arrives at the comparison, and rule 19 decides. `std::min`, `std::max` and `std::fmin` do not do this.
+30. A result that a NaN goes into is a NaN, also for min and max. So a broken sensor always arrives at the comparison, and rule 19 decides. `std::min`, `std::max` and `std::fmin` do not do this. A NaN can also come out where none went in: ∞ − ∞ is a NaN. So the fault monitor does not see two infinite sensors of the same sign, as long as rule 19 is as in C++.
 31. **Integers**: the exact result is worked out first, and then brought back into the type. How is an open question (section 8). Until it is answered it **wraps**: modulo 2 to the number of bits.
 
 | Type | Holds | Largest + 1 gives | Smallest − 1 gives |
