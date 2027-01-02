@@ -32,7 +32,7 @@ const described = (id: string, text: string): Edit => block(id, (b) => { b.descr
 const moved = (id: string, x: number): Edit => (p) => ({ ...p, blockPlaces: p.blockPlaces!.map((at) => (at.at[id] ? { ...at, at: { ...at.at, [id]: { x, y: 0 } } } : at)) });
 const without = (p: Project): Project => { const next: Partial<Project> = { ...p }; for (const k of PARTS) delete next[k as keyof Project]; return next as Project; };
 
-describe.each(servers)('software as blocks, on %s', (_name, start) => {
+describe.each(servers)('software as blocks, on %s', (engine, start) => {
   let server: Server;
   const tidy: (() => void)[] = [];
   beforeAll(async () => { server = await start(); const c = await server.connect(); await setUpTables(c); c.close(); }, 60_000);
@@ -183,7 +183,7 @@ describe.each(servers)('software as blocks, on %s', (_name, start) => {
   });
 
   // On the embedded engine one transaction waits for the other, so the very same moment needs a real server.
-  it.skipIf(!hasReal || _name.includes('embedded'))('of people who save at the same moment are all stored', async () => {
+  it.skipIf(!hasReal || engine.includes('embedded'))('of people who save at the same moment are all stored', async () => {
     const name = fresh();
     await open(name).save(full, EMPTY);
     const ids = Object.values(BLOCK);

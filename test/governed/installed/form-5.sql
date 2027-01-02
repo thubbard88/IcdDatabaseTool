@@ -260,6 +260,10 @@ create or replace function icd_governed.has_need(p bigint, need text) returns bo
       or exists (select from icd_workbench.discrete_links x where x.project_id = p and jsonb_path_exists(x.data::jsonb, '$ ? (exists (@.sourceUse) || exists (@.receiverUse) || exists (@.discretes[*].fromWire) || exists (@.discretes[*].toWire))'))
       or exists (select from icd_workbench.realizations x where x.project_id = p and jsonb_path_exists(x.data::jsonb, '$.channels[*] ? (exists (@.source.use) || exists (@.receivers[*].use))')) or icd_governed.recorded(p, need)
     when 'software-blocks' then exists (select from icd_workbench.project_parts x where x.project_id = p and x.name in ('blocks', 'blockTypes', 'blockPlaces', 'blockSettings')) or icd_governed.recorded(p, need)
+    else case when need like 'logic-element-_%' then exists (select from icd_workbench.project_parts x where x.project_id = p and x.name = 'blocks' and jsonb_path_exists(x.value::jsonb, '$[*].logic.elements[*] ? (@.kind == $k)', jsonb_build_object('k', substr(need, 15))))
+      or exists (select from icd_workbench.project_parts x where x.project_id = p and x.name = 'committed' and jsonb_path_exists(x.value::jsonb, '$.blocks[*].logic.elements[*] ? (@.kind == $k)', jsonb_build_object('k', substr(need, 15))))
+      or exists (select from icd_workbench.baselines x where x.project_id = p and jsonb_path_exists((x.data -> 'snapshot')::jsonb, '$.blocks[*].logic.elements[*] ? (@.kind == $k)', jsonb_build_object('k', substr(need, 15))))
+      or exists (select from icd_workbench.history x where x.project_id = p and jsonb_path_exists((x.data -> 'changes')::jsonb, '$[*] ? (@.path[0] == "blocks" && (exists (@.before.**.elements[*] ? (@.kind == $k)) || exists (@.after.**.elements[*] ? (@.kind == $k)) || exists (@.path[*] ? (@ == "elements")) && (exists (@.before[*] ? (@.kind == $k)) || @.path[last] == "kind" && @.before == $k || exists (@.after[*] ? (@.kind == $k)) || @.path[last] == "kind" && @.after == $k)))', jsonb_build_object('k', substr(need, 15)))) end
   end
 $$;
 

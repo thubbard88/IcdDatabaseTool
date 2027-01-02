@@ -386,6 +386,7 @@ where p.name = 'ICD' and x.name = 'blocks';
 
 - People who change different blocks at the same time both save, as with every other record. On one value of one block the second is asked.
 - In a [governed project](#make-a-project-governed) blocks and types are part of the design: whoever changes one is an author, and a commit of it ends the approvals. `blockPlaces` and `blockSettings` need the right to edit too. They are in no commit, make nobody an author and end no approval.
+- An element of a logic block that comes with a later version has a name of its own in `needs`, which begins with `logic-element-`. Form 5 takes each of these, so a new element needs no update of the protection.
 - Who last changed a block, a type or a setting, and when, is a row of `last_changed` each, such as `blocks/ICD-BLK-100003`, as for every other record. In a folder that is in `people.json`. So two people who change two blocks do not meet there either. Moving a block on a diagram changes no mark.
 - A governed project needs [form 5 of the protection](#bring-the-protection-up-to-date) for them.
 - Each of the four is written as a whole, and only when something in it changed. Measured on 1 January 2027 with 2,000 blocks (1.7 MB) on the embedded engine of the tests, on a busy computer: a change of one block took less than 0.1 seconds, and about 1 second in a governed project, where the server reads all of them again.

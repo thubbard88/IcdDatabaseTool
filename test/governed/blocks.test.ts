@@ -215,6 +215,38 @@ describe.each(ENGINES)('blocks in a governed project, on %s', (_engine, inside) 
     expect(await run(needs, form, ...PARTS.map((k) => () => insert(k, given[k])))).toBe('done');
   });
 
+  it('take the name of an element of logic that comes later, with an element of that kind and not without', async () => {
+    const { id } = await holding();
+    const later = block(BLOCK.monitor, (b) => { b.logic!.elements[0].kind = 'later'; })(full).blocks!;
+    const say = (...names: string[]) => s.at.ann.query(`update icd_workbench.project_parts set value = $2 where project_id = $1 and name = 'needs'`, [id, JSON.stringify(['software-blocks', ...names])]);
+    const run = async (...steps: (() => Promise<unknown>)[]) => { await s.at.ann.query('begin'); try { for (const x of steps) await x(); await s.at.ann.query('commit'); return 'done'; } catch (e) { await s.at.ann.query('rollback'); return (e as Error).message; } };
+    const nothing = (n: string) => `The project says that it needs "${n}", and holds nothing of that.`;
+    const newer = (n: string) => `The project would hold "${n}", made by a newer version of ICD Workbench. The protection of this database does not know what that is, so it does not take it.`;
+    const has = async (kind: string) => (await s.server.sql('select icd_governed.has_need($1, $2) as x', [id, `logic-element-${kind}`]))[0].x;
+    expect(await run(() => say('logic-element-later'))).toBe(nothing('logic-element-later'));
+    for (const n of ['logic-element-', 'logic-elements', 'other']) expect(await run(() => say(n), () => put('ann', id, 'blocks', later))).toBe(newer(n));
+    // The kind of a block or of a type is none of an element.
+    expect([await has('later'), await has('logic'), await has('enum')]).toEqual([false, false, false]);
+    expect(await run(() => say('logic-element-later'), () => put('ann', id, 'blocks', later))).toBe('done');
+    expect(await run(() => say())).toContain('keeps the name "logic-element-later"');
+    expect(await run(() => put('ann', id, 'blocks', full.blocks))).toBe('done');
+    // What only a commit, a release or the committed design holds counts too, however deep the change is.
+    expect(await has('later')).toBe(false);
+    const element = { id: `${BLOCK.monitor}-E100001`, kind: 'later' };
+    for (const c of [
+      { path: ['blocks'], before: [{ logic: { elements: [element] } }] }, { path: ['blocks', BLOCK.monitor], after: { logic: { elements: [element] } } }, { path: ['blocks', BLOCK.monitor, 'logic'], after: { elements: [element] } },
+      { path: ['blocks', BLOCK.monitor, 'logic', 'elements'], before: [element] }, { path: ['blocks', BLOCK.monitor, 'logic', 'elements', element.id], after: element }, { path: ['blocks', BLOCK.monitor, 'logic', 'elements', element.id, 'kind'], before: 'later', after: 'and' },
+    ]) {
+      const t = await s.server.connect();
+      try {
+        await t.query('begin');
+        await t.query('alter table icd_workbench.history disable trigger user');
+        await t.query(`insert into icd_workbench.history (project_id, record, position, data) values ($1, 'x', -99, $2)`, [id, JSON.stringify({ changes: [c] })]);
+        expect([c.path, (await t.query('select icd_governed.has_need($1, $2) as x', [id, 'logic-element-later'])).rows[0].x]).toEqual([c.path, true]);
+      } finally { await t.query('rollback'); t.close(); }
+    }
+  });
+
   it('are taken with a project that is made governed, which says so from then on', async () => {
     const { id, name } = await s.project(full);
     await s.server.sql(`update icd_workbench.project_parts set value = '[]' where project_id = $1 and name = 'needs'`, [id]);

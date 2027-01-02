@@ -72,11 +72,28 @@ create function icd_governed.recorded(p bigint, need text) returns boolean langu
     or exists (select from icd_workbench.baselines x where x.project_id = p and need = any (icd_governed.asks((x.data -> 'snapshot')::jsonb, null)))
     or exists (select from icd_workbench.history x where x.project_id = p and need = any (icd_governed.asks(null, (x.data -> 'changes')::jsonb)))
 $$;`;
-const HAS_NEED = (verb: Verb, { held }: Names) => String.raw`-- Whether a project holds what a name in "needs" stands for: in the working copy, in what is committed, in a release or in a commit. Null for a name that is not known here.
+/**
+ * Each element of a logic block that comes after the first version with blocks has a name of its own, `logic-element-<kind>`. Form 5 takes them
+ * all, as the shape of what is stored stays the same. It holds a name to an element of that kind. It cannot ask for the name, as it does not
+ * know which elements are new: one without its name opens, and is an error in Checks.
+ */
+const ELEMENT = 'logic-element-';
+const OF_KIND = '? (@.kind == $k)';
+const IN_BLOCKS = `[*].logic.elements[*] ${OF_KIND}`;
+const IN_CHANGES = `$[*] ? (@.path[0] == "blocks" && (${['before', 'after'].map((x) => `exists (@.${x}.**.elements[*] ${OF_KIND})`).join(' || ')} || exists (@.path[*] ? (@ == "elements")) && (${['before', 'after'].map((x) => `exists (@.${x}[*] ${OF_KIND}) || @.path[last] == "kind" && @.${x} == $k`).join(' || ')})))`;
+const ELEMENTS = (() => {
+  const has = (value: string, path: string) => `jsonb_path_exists(${value}, '${path}', jsonb_build_object('k', substr(need, ${ELEMENT.length + 1})))`;
+  return `
+    else case when need like '${ELEMENT}_%' then exists (select from icd_workbench.project_parts x where x.project_id = p and x.name = 'blocks' and ${has('x.value::jsonb', `$${IN_BLOCKS}`)})
+      or exists (select from icd_workbench.project_parts x where x.project_id = p and x.name = 'committed' and ${has('x.value::jsonb', `$.blocks${IN_BLOCKS}`)})
+      or exists (select from icd_workbench.baselines x where x.project_id = p and ${has(`(x.data -> 'snapshot')::jsonb`, `$.blocks${IN_BLOCKS}`)})
+      or exists (select from icd_workbench.history x where x.project_id = p and ${has(`(x.data -> 'changes')::jsonb`, IN_CHANGES)}) end`;
+})();
+const HAS_NEED = (verb: Verb, { held }: Names, also = '') => String.raw`-- Whether a project holds what a name in "needs" stands for: in the working copy, in what is committed, in a release or in a commit. Null for a name that is not known here.
 ${verb} function icd_governed.has_need(p bigint, need text) returns boolean language sql stable set search_path = pg_catalog, pg_temp as $$
   select case need
     when '${POLICY_NEED}' then exists (select from icd_workbench.project_parts x where x.project_id = p and x.name = 'releasePolicy')
-${held.map(([name, { places }]) => `    when '${name}' then ${places.map(({ table, row }) => `exists (select from icd_workbench.${table} x where x.project_id = p and ${row('x')})`).join('\n      or ')} or icd_governed.recorded(p, need)`).join('\n')}
+${held.map(([name, { places }]) => `    when '${name}' then ${places.map(({ table, row }) => `exists (select from icd_workbench.${table} x where x.project_id = p and ${row('x')})`).join('\n      or ')} or icd_governed.recorded(p, need)`).join('\n')}${also}
   end
 $$;`;
 const NEEDED = String.raw`-- When a transaction ends: a name that came has something that it stands for, and what needs a name has it. Without an argument it looks at the names.
@@ -99,8 +116,8 @@ begin
   return null;
 end $$;`;
 export const NEEDS = [ASKS('create', OF_4), RECORDED, HAS_NEED('create', OF_4), NEEDED].join('\n\n');
-/** Form 5 knows one name more. */
-export const NEEDS_5 = [ASKS('create or replace', OF_5), HAS_NEED('create or replace', OF_5)].join('\n\n');
+/** Form 5 knows one name more, and those of elements of logic. */
+export const NEEDS_5 = [ASKS('create or replace', OF_5), HAS_NEED('create or replace', OF_5, ELEMENTS)].join('\n\n');
 
 /**
  * For the projects that are governed already when form 4 comes. No form before looked at the names, so the list is made from what is there.

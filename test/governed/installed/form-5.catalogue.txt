@@ -1,6 +1,6 @@
 The catalogs of the embedded engine after an installation. Its version changes with the package.
 
-form 5, shape 3fb163e9bd6eda30286dbb717f363ea982952a5849473b6c3c663f80e1272297
+form 5, shape 9423574e607e32de17ff634e214aee3d30749c3be1b9d5a1bef6e45c1312041c
 
 ## Roles
 
@@ -1035,7 +1035,7 @@ icd_governed.govern(p bigint, manager name, roles text[], allow_self boolean, re
   sha256 7177083a780b065a1f61e75d6890d86bd8434e990cfb86fea575a66548f30281
 icd_governed.has_need(p bigint, need text) returns boolean
   sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
-  sha256 b93ab2ec9cc3760a0e7266382aefbfa877346690b34b58845c89b753ff8436cb
+  sha256 e075202423c4bf9fc9f29a59aabccf4fb6bd436a908c1ac9bcafdf31b1caef43
 icd_governed.hold_policy(p bigint, v json) returns void
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 ad6c316c72102eaabec9a57ee47e00a74b01cf8b41e5fe550cc59ab95c9e0693
