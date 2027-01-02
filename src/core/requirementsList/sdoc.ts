@@ -13,6 +13,13 @@ const CLOSE = /^<<<\s*$/;
 
 /** Blocks that hold no requirement and need no word. */
 const QUIET = new Set(['SECTION', 'TEXT']);
+/** Fields that StrictDoc itself has and that the list does not need. Any other field is reported. */
+const KNOWN = new Set(['UID', 'TITLE', 'STATUS', 'MID', 'TAGS', 'STATEMENT', 'RATIONALE', 'COMMENT']);
+/** What a relation may hold, by its type. */
+const PARTS: ReadonlyMap<string, readonly string[]> = new Map([
+  ['Parent', ['VALUE', 'ROLE']], ['Child', ['VALUE', 'ROLE']],
+  ['File', ['ROLE', 'FORMAT', 'PATH', 'ELEMENT', 'ID', 'LINE_RANGE', 'HASH']],
+]);
 /** Blocks with a form of their own. A blank line ends them. */
 const HEAD = new Set(['DOCUMENT', 'GRAMMAR']);
 
@@ -31,6 +38,7 @@ export function readSdoc(text: string, file: string): Found {
   const problems: Problem[] = [];
   const say = (at: number, message: string) => { problems.push({ file, line: at + 1, text: message }); };
   let block: Block | undefined;
+  const unread = new Set<string>();
   /** The type of the relation that the lines belong to, inside RELATIONS. */
   let relations: { type?: string; at: number; value: boolean } | undefined;
 
@@ -67,13 +75,13 @@ export function readSdoc(text: string, file: string): Found {
     while (nextClose < closes.length && closes[nextClose] <= at) nextClose++;
     const close = closes[nextClose] ?? lines.length;
     let header: number | undefined;
-    let requirement: number | undefined;
+    const inside: number[] = [];
     let missing = close === lines.length;
     for (let i = at + 1; i < close; i++) {
       if (missing && header !== undefined) break;
       if (HEADER.test(lines[i])) {
         header ??= i;
-        if (/^\[\[?REQUIREMENT\]/.test(lines[i])) requirement ??= i;
+        if (/^\[\[?REQUIREMENT\]/.test(lines[i])) inside.push(i);
       } else if (header !== undefined && MULTI.test(lines[i])) { missing = true; break; }
     }
     if (missing) {
@@ -81,7 +89,7 @@ export function readSdoc(text: string, file: string): Found {
       say(at, 'The text that starts with >>> here is not closed with <<<. The lines up to the next block are not read.');
       return { value: '', next: header ?? lines.length };
     }
-    if (requirement !== undefined) {
+    for (const requirement of inside) {
       say(requirement, 'This [REQUIREMENT] line is inside a text between >>> and <<<. It is not read. Is a <<< missing above it?');
     }
     return { value: lines.slice(at + 1, close).join('\n').trim(), next: close + 1 };
@@ -111,7 +119,10 @@ export function readSdoc(text: string, file: string): Found {
       i++;
       continue;
     }
-    if (block?.tag && HEAD.has(block.tag)) { i++; continue; }
+    if (block?.tag && HEAD.has(block.tag)) {
+      if (!/^\s*\[*REQUIREMENT\]/.test(line)) { i++; continue; }
+      end();
+    }
 
     const field = FIELD.exec(line);
     if (!block) {
@@ -131,6 +142,16 @@ export function readSdoc(text: string, file: string): Found {
         continue;
       }
       const at = i;
+      if (name === 'UID' && block.tag && block.fields.has('UID')) {
+        say(i, `A second UID, ${rest.trim()}, is in the block of ${block.fields.get('UID')}. Is a [REQUIREMENT] line missing above it? It is not read, and neither are the lines up to the next block.`);
+        end();
+        block = { line: i, fields: new Map(), parents: [], children: [] };
+      }
+      if (block.tag === 'REQUIREMENT' && !KNOWN.has(name)) {
+        if (name === 'RELATIONS' || name === 'REFS') say(i, `There is text behind ${name}: in this line. These relations are not read.`);
+        else if (!unread.has(name)) say(i, `The field "${name}" is not read. This is said once for each file.`);
+        unread.add(name);
+      }
       let value = rest.trim();
       if (value === '>>>') ({ value, next: i } = multiline(i));
       else i++;
@@ -148,7 +169,7 @@ export function readSdoc(text: string, file: string): Found {
       if (type) {
         endRelation();
         relations = { type: type[1].trim(), at: i, value: false };
-        if (block.tag && !['Parent', 'Child', 'File'].includes(relations.type!)) {
+        if (block.tag && !PARTS.has(relations.type!)) {
           say(i, `The relation type "${relations.type}" is not known. The relation is not read.`);
         }
         i++;
@@ -160,6 +181,8 @@ export function readSdoc(text: string, file: string): Found {
           (relations.type === 'Parent' ? block.parents : block.children).push(value);
           relations.value = true;
         }
+        const parts = PARTS.get(relations.type);
+        if (block.tag && parts && !parts.includes(more[1])) say(i, `${more[1]} does not belong in a ${relations.type} relation. It is not read.`);
         i++;
         continue;
       }

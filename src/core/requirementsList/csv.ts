@@ -7,11 +7,11 @@
 import { csvRows } from '../csv';
 import type { Found, Item, Level, Problem } from './types';
 
-const LEVELS: Record<string, Level> = { high: 'high', hlr: 'high', low: 'low', llr: 'low' };
+const LEVELS = new Map<string, Level>([['high', 'high'], ['hlr', 'high'], ['low', 'low'], ['llr', 'low']]);
 type Column = 'id' | 'title' | 'level' | 'parent' | 'status';
-const COLUMNS: Record<string, Column> = {
-  id: 'id', uid: 'id', title: 'title', level: 'level', parent: 'parent', parents: 'parent', status: 'status',
-};
+const COLUMNS = new Map<string, Column>([
+  ['id', 'id'], ['uid', 'id'], ['title', 'title'], ['level', 'level'], ['parent', 'parent'], ['parents', 'parent'], ['status', 'status'],
+]);
 
 /**
  * Rows with a quotation mark that does not stand at an end of its cell. The CSV
@@ -54,7 +54,7 @@ export function readCsv(text: string, file: string): Found {
   if (body.trim() === '') return { items, problems };
 
   // The separator is the one with which the first row names an ID column.
-  const named = (row: string[] | undefined) => row?.some((c) => COLUMNS[c.trim().toLowerCase()] === 'id') ?? false;
+  const named = (row: string[] | undefined) => row?.some((c) => COLUMNS.get(c.trim().toLowerCase()) === 'id') ?? false;
   const filled = (row: string[]) => row.some((c) => c.trim() !== '');
   const separator = [',', ';', '\t'].find((s) => named(csvRows(body, s).rows.find(filled)));
   if (!separator) {
@@ -65,7 +65,7 @@ export function readCsv(text: string, file: string): Found {
   const { rows, open } = csvRows(body, separator);
   const at = rows.findIndex(filled);
   const names = rows[at].map((c) => c.trim());
-  const columns = names.map((n) => COLUMNS[n.toLowerCase()]);
+  const columns = names.map((n) => COLUMNS.get(n.toLowerCase()));
   names.forEach((n, i) => {
     if (!columns[i] && n) say(at + 1, `The column "${n}" is not read.`);
     else if (columns[i] && columns[i] !== 'parent' && columns.indexOf(columns[i]) !== i) say(at + 1, `A second column "${n}" is not read.`);
@@ -75,6 +75,7 @@ export function readCsv(text: string, file: string): Found {
   }
   if (open) say(open, 'A quotation mark is opened and never closed. This row and all rows after it are in one cell.');
 
+  const width = Math.max(...names.map((n, c) => (n ? c + 1 : 0)));
   rows.forEach((row, i) => {
     if (i <= at || !filled(row)) return;
     const cell = (name: Column) => (row[columns.indexOf(name)] ?? '').trim();
@@ -82,8 +83,10 @@ export function readCsv(text: string, file: string): Found {
     if (row.some((v, c) => c < names.length && !names[c] && v.trim() !== '')) say(i + 1, 'This row has text in a column without a name. It is not read.');
     const id = cell('id');
     if (!id) { say(i + 1, 'This row has no ID. It is not read.'); return; }
+    if (/[\r\n]/.test(id)) { say(i + 1, 'The ID of this row has a line break in it. The row is not read.'); return; }
+    if (row.length < width && i + 1 !== open) say(i + 1, 'This row has fewer cells than the first row. The missing cells are taken as empty. Is a line broken in two here?');
     const word = cell('level');
-    const level = LEVELS[word.toLowerCase()];
+    const level = LEVELS.get(word.toLowerCase());
     if (word && !level) say(i + 1, `The level "${word}" is not known. Write high or low.`);
     const parents = row.filter((_, c) => columns[c] === 'parent').flatMap((v) => v.split(/[;,\r\n]/)).map((v) => v.trim()).filter(Boolean);
     items.push({

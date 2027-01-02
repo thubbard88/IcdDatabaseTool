@@ -7,7 +7,7 @@ import { readCsv } from './csv';
 import { readSdoc } from './sdoc';
 import type { Found, Item, Level, LevelRule, ListedRequirement, Problem } from './types';
 
-const READERS: Record<string, (text: string, file: string) => Found> = { sdoc: readSdoc, csv: readCsv };
+const READERS = new Map<string, (text: string, file: string) => Found>([['sdoc', readSdoc], ['csv', readCsv]]);
 
 export interface SourceFile {
   /** Relative path with /. The level rule by file looks at it. */
@@ -29,12 +29,10 @@ export interface RequirementList {
 }
 
 function levelOf(rule: LevelRule, id: string, file: string): Level | undefined {
-  const fits = (entry: string) => {
-    if (rule.by === 'id') return entry !== '' && id.startsWith(entry);
-    const path = entry.replace(/\/+$/, '');
-    return file === path || file.startsWith(`${path}/`);
-  };
-  const longest = (entries: readonly string[]) => Math.max(0, ...entries.filter(fits).map((e) => e.length));
+  const fits = (entry: string) => (rule.by === 'id' ? id.startsWith(entry) : file === entry || file.startsWith(`${entry}/`));
+  // A / at the end of a folder does not count, or it would decide between two equal entries.
+  const plain = (entry: string) => (rule.by === 'id' ? entry : entry.replace(/\/+$/, ''));
+  const longest = (entries: readonly string[]) => Math.max(0, ...entries.map(plain).filter(fits).map((e) => e.length));
   const high = longest(rule.high);
   const low = longest(rule.low);
   return high === low ? undefined : high > low ? 'high' : 'low';
@@ -44,11 +42,12 @@ export function readRequirements(files: readonly SourceFile[], rules: Rules): Re
   const problems: Problem[] = [];
   const all: (Item & { file: string })[] = [];
   for (const { file, text } of files) {
-    const reader = READERS[file.slice(file.lastIndexOf('.') + 1).toLowerCase()];
+    const reader = READERS.get(file.slice(file.lastIndexOf('.') + 1).toLowerCase());
     if (!reader) { problems.push({ file, line: 1, text: 'This kind of file is not known. It is not read.' }); continue; }
     const found = reader(text, file);
-    problems.push(...found.problems);
-    all.push(...found.items.map((item) => ({ ...item, file })));
+    // One by one: a call with very many arguments throws.
+    for (const p of found.problems) problems.push(p);
+    for (const item of found.items) all.push({ ...item, file });
   }
 
   // The same ID twice stays twice in the list: nothing is merged or chosen.

@@ -11,9 +11,9 @@ const ids = (r: ReturnType<typeof read>) => r.requirements.map((x) => x.id);
 const lines = (r: ReturnType<typeof read>) => r.problems.map((x) => x.line);
 
 describe('StrictDoc', () => {
-  it('reads the fields, several parents, and passes over unknown fields and texts', () => {
+  it('reads the fields, several parents, and passes over texts and reports an unknown field', () => {
     const r = read('high.sdoc');
-    expect(r.problems).toEqual([]);
+    expect(r.problems).toMatchObject([{ line: 36, text: expect.stringContaining('"COLOUR_OF_THE_DAY"') }]);
     expect(r.retired).toBe(1);
     expect(r.requirements).toEqual([
       { id: 'HL-1', title: 'Lamp comes on', level: 'high', parents: [], status: 'Active', file: 'high.sdoc' },
