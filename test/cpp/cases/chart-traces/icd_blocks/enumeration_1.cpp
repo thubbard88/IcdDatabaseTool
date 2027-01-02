@@ -34,29 +34,33 @@ void Block::init() {
 }
 
 void Block::step(const In& in, const Out& out) {
-  if (state_ == State::NotStarted) {
-    // The first step only goes in (R2, R3).
-    enter_Waiting(in);
-    state_ = State::Waiting;
-  } else {
-    switch (state_) {
-      case State::Waiting:
-        // "Waiting" (S1)
-        if (leave_Waiting(in)) break;
-        break;
-      case State::Running:
-        // "Running" (S2)
-        if (leave_Running(in)) break;
-        during_Running(in);
-        break;
-      default:  // not a state of the chart: the memory was damaged
-        stateFault_ = true;
-        state_ = State::NotStarted;
-        break;
-    }
+  switch (state_) {
+    case State::NotStarted:
+      start(in);
+      break;
+    case State::Waiting:
+      // "Waiting" (S1)
+      if (leave_Waiting(in)) break;
+      break;
+    case State::Running:
+      // "Running" (S2)
+      if (leave_Running(in)) break;
+      during_Running(in);
+      break;
+    default:  // No state of the chart: the memory was damaged, so none of it is used. This step is a first step.
+      init();
+      stateFault_ = true;
+      start(in);
+      break;
   }
   out.echo = out_echo;
   out.mode = out_mode;
+}
+
+// The first step only goes in (R2, R3).
+void Block::start(const In& in) {
+  enter_Waiting(in);
+  state_ = State::Waiting;
 }
 
 // Entering "Waiting" (S1): its times start, then its entry actions.

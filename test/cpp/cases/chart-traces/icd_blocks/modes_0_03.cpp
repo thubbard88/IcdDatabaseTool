@@ -37,44 +37,48 @@ void Block::init() {
 }
 
 void Block::step(const In& in, const Out& out) {
-  if (state_ == State::NotStarted) {
-    // The first step only goes in (R2, R3).
-    enter_Off(in);
-    state_ = State::Off;
-  } else {
-    switch (state_) {
-      case State::Off:
-        // "Off" (ICD-BLK-000001-S000001)
-        if (leave_Off(in)) break;
-        break;
-      case State::On_Low:
-        count_On(in);
-        // "On" (ICD-BLK-000001-S000002)
-        if (leave_On(in)) break;
-        // "Low" in "On" (ICD-BLK-000001-S000003)
-        if (leave_On_Low(in)) break;
-        break;
-      case State::On_High:
-        count_On(in);
-        count_On_High(in);
-        // "On" (ICD-BLK-000001-S000002)
-        if (leave_On(in)) break;
-        // "High" in "On" (ICD-BLK-000001-S000004)
-        if (leave_On_High(in)) break;
-        break;
-      case State::Fault:
-        count_Fault(in);
-        // "Fault" (ICD-BLK-000001-S000005)
-        if (leave_Fault(in)) break;
-        break;
-      default:  // not a state of the chart: the memory was damaged
-        stateFault_ = true;
-        state_ = State::NotStarted;
-        break;
-    }
+  switch (state_) {
+    case State::NotStarted:
+      start(in);
+      break;
+    case State::Off:
+      // "Off" (ICD-BLK-000001-S000001)
+      if (leave_Off(in)) break;
+      break;
+    case State::On_Low:
+      count_On(in);
+      // "On" (ICD-BLK-000001-S000002)
+      if (leave_On(in)) break;
+      // "Low" in "On" (ICD-BLK-000001-S000003)
+      if (leave_On_Low(in)) break;
+      break;
+    case State::On_High:
+      count_On(in);
+      count_On_High(in);
+      // "On" (ICD-BLK-000001-S000002)
+      if (leave_On(in)) break;
+      // "High" in "On" (ICD-BLK-000001-S000004)
+      if (leave_On_High(in)) break;
+      break;
+    case State::Fault:
+      count_Fault(in);
+      // "Fault" (ICD-BLK-000001-S000005)
+      if (leave_Fault(in)) break;
+      break;
+    default:  // No state of the chart: the memory was damaged, so none of it is used. This step is a first step.
+      init();
+      stateFault_ = true;
+      start(in);
+      break;
   }
   out.lamp = out_lamp;
   out.mode = out_mode;
+}
+
+// The first step only goes in (R2, R3).
+void Block::start(const In& in) {
+  enter_Off(in);
+  state_ = State::Off;
 }
 
 // Entering "Off" (ICD-BLK-000001-S000001): its times start, then its entry actions.

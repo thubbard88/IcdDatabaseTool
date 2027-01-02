@@ -295,3 +295,76 @@ describe.skipIf(!COMPILERS.length)('random charts', () => {
     });
   }, 1_800_000);
 });
+
+// ---- Damaged memory ----
+
+/**
+ * Two objects of one chart. The memory of the first is damaged: its state is a number that no state has. The same step has to
+ * be a first step, so from then on it does what the second does, which starts at that step.
+ */
+function damaged(charts: number): string {
+  const one = (n: number) => `void chart${n}() {
+  using Block = ::icd_blocks::c${n}::Block;
+  Block block, fresh;
+  std::uint32_t seed = ${n + 1}U;
+  const auto next = [&seed]() { seed = seed * 1664525U + 1013904223U; return seed >> 16U; };
+  bool go_1 = true, go_2 = false;
+  std::uint8_t n_1 = 0, n_2 = 0;
+  std::array<std::uint16_t, 6> a{}, b{};
+  const auto step = [&](Block& of, std::array<std::uint16_t, 6>& m) { of.step({go_1, go_2, n_1, n_2}, {m[0], m[1], m[2], m[3], m[4], m[5]}); };
+  for (const std::uint32_t number : {${n + 1000}U, 4294967295U}) {
+    block.init();
+    fresh.init();
+    for (int i = 0; i < 160; ++i) {
+      go_1 = next() % 3U > 0U;
+      go_2 = next() % 3U > 0U;
+      if (next() % 3U == 0U) n_1 = static_cast<std::uint8_t>(next() % 10U);
+      if (next() % 3U == 0U) n_2 = static_cast<std::uint8_t>(next() % 10U);
+      if (i == 60) {
+        // state_ is the first member. Nothing outside the class can write to it but by its bytes.
+        std::memcpy(static_cast<void*>(&block), &number, sizeof number);
+        check(${n}, i, static_cast<std::uint32_t>(block.state()) == number && !block.stateFault());
+      }
+      step(block, a);
+      if (i < 60) continue;
+      step(fresh, b);
+      check(${n}, i, block.stateFault() && !fresh.stateFault() && block.state() != Block::State::NotStarted && block.state() == fresh.state() && a == b);
+    }
+    block.init();
+    check(${n}, 999, !block.stateFault() && block.state() == Block::State::NotStarted);
+  }
+}`;
+  const all = Array.from({ length: charts }, (_, n) => n);
+  return `#include <array>
+#include <cstdint>
+#include <cstring>
+#include <iostream>
+${all.map((n) => `#include "icd_blocks/c${n}.hpp"`).join('\n')}
+
+namespace {
+void check(int chart, int step, bool right) { if (!right) std::cout << "chart " << chart << ", step " << step << " differs\\n"; }
+${all.map(one).join('\n')}
+}  // namespace
+
+int main() {
+${all.map((n) => `  chart${n}();`).join('\n')}
+}
+`;
+}
+
+describe.skipIf(!COMPILERS.length)('a chart whose memory was damaged', () => {
+  it('starts again in the same step as after init(), and says so until init() is called', () => {
+    const made = make(Array.from({ length: 8 }, (_, i) => ({ name: `c${i}`, chart: movingChart(i + 1), dt: 0.1 })));
+    inFolder({ ...made.files, 'main.cpp': damaged(8) }, (folder) => {
+      const sources = ['main.cpp', ...Object.keys(made.files).filter((f) => f.endsWith('.cpp'))];
+      for (const compiler of COMPILERS) {
+        for (const flags of BUILDS) {
+          const how = `${compiler} ${flags.join(' ')}`;
+          const built = spawnSync(compiler, [...flags, ...WARNINGS, '-ffp-contract=off', '-I', '.', ...sources, '-o', 'program'], { cwd: folder, encoding: 'utf8' });
+          expect(built.stderr, how).toBe('');
+          expect(spawnSync(join(folder, 'program'), [], { encoding: 'utf8' }).stdout.split('\n').slice(0, 5).join('\n'), how).toBe('');
+        }
+      }
+    });
+  }, 600_000);
+});

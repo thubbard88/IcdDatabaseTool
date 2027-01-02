@@ -34,26 +34,30 @@ void Block::init() {
 }
 
 void Block::step(const In& in, const Out& out) {
-  if (state_ == State::NotStarted) {
-    // The first step only goes in (R2, R3).
-    enter_Wait(in);
-    state_ = State::Wait;
-  } else {
-    switch (state_) {
-      case State::Wait:
-        count_Wait(in);
-        // "Wait" (ICD-BLK-000001-S000001)
-        if (leave_Wait(in)) break;
-        break;
-      case State::Ready:
-        break;
-      default:  // not a state of the chart: the memory was damaged
-        stateFault_ = true;
-        state_ = State::NotStarted;
-        break;
-    }
+  switch (state_) {
+    case State::NotStarted:
+      start(in);
+      break;
+    case State::Wait:
+      count_Wait(in);
+      // "Wait" (ICD-BLK-000001-S000001)
+      if (leave_Wait(in)) break;
+      break;
+    case State::Ready:
+      break;
+    default:  // No state of the chart: the memory was damaged, so none of it is used. This step is a first step.
+      init();
+      stateFault_ = true;
+      start(in);
+      break;
   }
   out.done = out_done;
+}
+
+// The first step only goes in (R2, R3).
+void Block::start(const In& in) {
+  enter_Wait(in);
+  state_ = State::Wait;
 }
 
 // The times of "Wait" (ICD-BLK-000001-S000001), before any transition is looked at (R19).
