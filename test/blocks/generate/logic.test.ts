@@ -1,76 +1,23 @@
 // @vitest-environment node
-import { execFile, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { promisify } from 'node:util';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ELEMENTS } from '../../../src/core/blocks/logic/elements';
+import type { Definition } from '../../../src/core/blocks/logic/definition';
+import { ELEMENTS, type ElementOptions } from '../../../src/core/blocks/logic/elements';
 import type { Value } from '../../../src/core/blocks/logic/types';
 import { build, typeOf } from '../logic/build';
 import { readLogicTrace } from '../logic/logicTrace';
-import { blockId } from './programs';
-import { evaluate, filesOfBlocks, type Item, mainOf, projectOf, type Run, traceItems } from './logicModels';
+import { differences, there } from './logicCompile';
+import { evaluate, programOf, traceItems } from './logicModels';
 import { kindsOf, randomInputs, randomLogic, wrongWith } from './logicRandom';
 
 /**
  * The code of whole logic diagrams gives, step for step, what the traces and the evaluator give. One program holds all
- * diagrams. With LOGIC_CPP_ALL=1 it is built with c++ and the compiler in GXX (g++ if not set), each as C++17 and C++20,
- * without optimization, with -O2, and with the check for undefined behaviour.
+ * diagrams. logicCompile.ts says how it is built.
  */
 
 const traceOf = (name: string) => readLogicTrace(readFileSync(join(import.meta.dirname, '../../fixtures/blocks/traces/logic', `${name.replaceAll('_', '-')}.trace`), 'utf8'));
 const RANDOM = 500, STEPS = 200;
-
-const FLAGS = ['-Wall', '-Wextra', '-Werror', '-pedantic'];
-const WAYS = { checked: ['-fsanitize=undefined', '-fno-sanitize-recover=all'], optimized: ['-O2'], plain: [] };
-const all = !!process.env.LOGIC_CPP_ALL;
-const compiler = process.env.CXX || 'c++';
-/** -ffp-contract=off is left out on purpose: the files have to hold without it. */
-const BUILDS = all
-  ? [compiler, process.env.GXX || 'g++'].flatMap((cxx) => ['c++17', 'c++20'].flatMap((std) => Object.values(WAYS).map((flags) => [cxx, `-std=${std}`, ...flags])))
-  : [[compiler, '-std=c++17', ...WAYS.checked], [compiler, '-std=c++20', ...WAYS.optimized]];
-
-/** On the build server a missing compiler must fail, not skip. The flags are those of GCC and Clang, so Windows is left out. */
-const required = !!process.env.CI && process.platform !== 'win32';
-const there = (() => { if (process.platform === 'win32') return false; try { execFileSync(compiler, ['--version'], { stdio: 'ignore' }); return true; } catch { return required; } })();
-
-const run = promisify(execFile);
-
-/** Builds and runs the program in each way, two at a time, and gives what differs. */
-async function differences(files: Record<string, string>, made: ReturnType<typeof mainOf>, builds = BUILDS): Promise<string[]> {
-  const at = mkdtempSync(join(tmpdir(), 'icd-logic-'));
-  try {
-    for (const [file, text] of Object.entries({ ...files, 'main.cpp': made.source })) {
-      mkdirSync(dirname(join(at, file)), { recursive: true });
-      writeFileSync(join(at, file), text);
-    }
-    writeFileSync(join(at, 'in.bin'), made.input);
-    const wrong: string[] = [];
-    let next = 0;
-    await Promise.all([0, 1].map(async () => {
-      while (next < builds.length) {
-        const i = next++, [cxx, ...flags] = builds[i];
-        const exe = join(at, `run${i}`), out = join(at, `out${i}.bin`);
-        try {
-          await run(cxx, [...flags, ...FLAGS, '-I', at, '-o', exe, join(at, 'main.cpp')], { maxBuffer: 1 << 26 });
-          await run(exe, [join(at, 'in.bin'), out], { maxBuffer: 1 << 26 });
-          const bytes = readFileSync(out);
-          wrong.push(...made.check(new BigUint64Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length))).slice(0, 5).map((w) => `${builds[i].join(' ')}: ${w}`));
-        } catch (e) { wrong.push(`${builds[i].join(' ')}: ${String((e as { stderr?: string }).stderr || e).slice(0, 2000)}`); }
-      }
-    }));
-    return wrong;
-  } finally { rmSync(at, { recursive: true, force: true }); }
-}
-
-const ids = (n: number) => Array.from({ length: n }, (_, i) => blockId(i + 1));
-
-/** The program of these diagrams, run on these rows. */
-function programOf(items: readonly Item[], runs: (p: ReturnType<typeof projectOf>) => Run[]) {
-  const p = projectOf(items);
-  return { files: filesOfBlocks(p, ids(items.length)), made: mainOf(p, runs(p)) };
-}
 
 describe.skipIf(!there)('the C++ of a whole logic diagram', () => {
   it('gives every trace, and again after init()', { timeout: 600_000 }, async () => {
@@ -91,6 +38,17 @@ describe.skipIf(!there)('the C++ of a whole logic diagram', () => {
     }, { y: ['boolean', 'none'] });
     const rows = [{ in: { a: 1 + 2 ** -27, one: 1 }, out: { y: true } }];
     const { files, made } = programOf([{ name: 'fused', logic, dt: 1 }], () => [{ rows, restart: 0 }]);
+    expect(await differences(files, made)).toEqual([]);
+  });
+
+  // One line with so many values crashes clang.
+  it('takes the longest vector at every element that gathers one', { timeout: 600_000 }, async () => {
+    const places = 65_535;
+    const gathering = (ELEMENTS as readonly Definition<ElementOptions>[]).filter((d) => d.gathers);
+    const logic = build({ v: `boolean[${places}]` }, Object.fromEntries(gathering.map((d, i) => [`e${i}`, [{ kind: d.kind, inputs: 1 } as ElementOptions, 'v']])),
+      Object.fromEntries(gathering.map((_, i) => [`y${i}`, ['boolean', `e${i}`]])));
+    const inputs = [(i: number) => i % 7 === 0, () => true, () => false, (i: number) => i === places - 1].map((f) => ({ v: Array.from({ length: places }, (_, i) => f(i)) }));
+    const { files, made } = programOf([{ name: 'wide', logic, dt: 1 }], (p) => [{ rows: evaluate(p, 1, inputs), restart: 0 }]);
     expect(await differences(files, made)).toEqual([]);
   });
 

@@ -1,7 +1,8 @@
 import type { Project } from '../../model/types';
 import { renderTemplate } from '../../jinja';
+import { blockFaults } from '../faults';
 import { blockById, blockPath } from '../find';
-import { cppType, EXACT_CPP, literal } from '../logic/cpp';
+import { cppType, EXACT_CPP } from '../logic/cpp';
 import type { At, CppExpression, CppMemory, Definition } from '../logic/definition';
 import { definitionOf } from '../logic/elements';
 import { logicOf } from '../logic/record';
@@ -131,6 +132,11 @@ function elementCode({ e, definition, gives, operands, variable, unused, dt }: E
   if ('expression' in definition.cpp) {
     const cpp: CppExpression<ElementOptions> = definition.cpp;
     const n = gives.length;
+    if (gathered && cpp.loop) {
+      const { start, next, end } = cpp.loop;
+      made.step.push(`  ${unusedMark}${type} ${variable} = ${start};`, ...loop(ports[0].length!, [`${variable} = ${next(variable, at(ports[0], 'i'))};`]), ...(end ? [`  ${variable} = ${end(variable)};`] : []));
+      return made;
+    }
     const owns = range(n ?? 1).map((place) => cpp.own?.(here(place)));
     const own = name(`${variable}_value`);
     const ownList = !allSame(owns);
@@ -175,15 +181,17 @@ function typeFault(p: Project, blockId: string): string | undefined {
 
 /** The header and the code of a logic block, or why there is none. `source` is the text of icd.source. */
 export function logicCode(p: Project, blockId: string, source: string): { header: string; code: string } | { leftOut: string } {
-  const block = blockById(p, blockId);
-  if (block?.kind !== 'logic') return { leftOut: `There is no logic block ${blockId}.` };
+  // The kind of the block, and not of an element: this file names none.
+  const { kind: blockKind } = blockById(p, blockId) ?? {};
+  if (blockKind !== 'logic') return { leftOut: `There is no logic block ${blockId}.` };
   const checked = headerContext(p, blockId, source);
   if ('leftOut' in checked) return checked;
   const path = blockPath(p, blockId);
   const leftOut = (why: string) => ({ leftOut: `Block ${path.join('/')} is not generated. ${why}` });
   const logic = logicOf(p, blockId);
   const dt = stepTimeOf(p, blockId);
-  const wrong = typeFault(p, blockId) ?? logicFaults(logic, dt)[0]?.text;
+  // Both: the errors of Checks that every kind of block has, and all that keeps the diagram from running.
+  const wrong = blockFaults(p, blockId)[0] ?? typeFault(p, blockId) ?? logicFaults(logic, dt)[0]?.text;
   if (wrong) return leftOut(wrong);
 
   const { elements, feeds, shapes, ends } = prepare(logic);

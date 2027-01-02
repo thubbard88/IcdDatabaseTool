@@ -6,8 +6,8 @@ import { differences, there } from './logicCompile';
 import { build, typeOf } from '../logic/build';
 
 /**
- * The generator names no element: two elements that no version has, added to the list for this test only, come out as C++
- * that gives what the evaluator gives. One has a written value for each place, and one is delayed and remembers two things.
+ * The generator names no element: elements that no version has, added to the list for this test only, come out as C++
+ * that gives what the evaluator gives. Two have a written value for each place, and one is delayed and remembers two things.
  */
 
 vi.mock('../../../src/core/blocks/logic/elements', async (original) => {
@@ -27,6 +27,12 @@ vi.mock('../../../src/core/blocks/logic/elements', async (original) => {
     },
     need: 'logic-element-ceiling', controls: { value: { label: 'Value' } }, help: { text: 'Not above the value.' }, cases: [],
   };
+  /** Like it from below, with the value written into the expression, so that each place has an expression of its own. */
+  const floor: Definition<Ceiling> = {
+    ...(ceiling as Definition<Ceiling>), kind: 'floor' as 'ceiling', name: 'Floor', need: 'logic-element-floor',
+    evaluate: ([a], { options, place }) => Math.max(a as number, at(options, 'int16', place)),
+    cpp: { expression: ([a], { options, types, place }) => { const v = literal(types[0], at(options, 'int16', place)); return `(${a} < ${v} ? ${v} : ${a})`; } },
+  };
   /** True from the step after an odd number of true values. It reads its port when the step is over. */
   const toggle: Definition<{ kind: 'toggle' }> = {
     kind: 'toggle', group: 'Memory and time', name: 'Toggle', face: () => 'toggle', ports: 1, options: {},
@@ -40,7 +46,7 @@ vi.mock('../../../src/core/blocks/logic/elements', async (original) => {
     },
     need: 'logic-element-toggle', controls: {}, help: { text: 'Turns at each true value.' }, cases: [],
   };
-  const extra = new Map<string, unknown>([['ceiling', ceiling], ['toggle', toggle]]);
+  const extra = new Map<string, unknown>([['ceiling', ceiling], ['toggle', toggle], ['floor', floor]]);
   return { ...real, definitionOf: (e: { kind: string }) => extra.get(e.kind) ?? real.definitionOf(e) };
 });
 
@@ -52,13 +58,15 @@ const LOGIC = build(
     low: [made('ceiling', { value: ['5', '-2', '300'] }), 'a'],
     same: [made('ceiling', { value: ['5'] }), 'a'],
     differs: [{ kind: 'compare', op: '!=' }, 'low', 'same'],
+    high: [made('floor', { value: ['4', '40', '-7'] }), 'a'],
+    raised: [{ kind: 'compare', op: '!=' }, 'high', 'a'],
     t: [made('toggle'), 'go'],
     // Each reads the other: the toggle breaks the loop.
     next: [{ kind: 'XOR', inputs: 2 }, 't2', 'go'], t2: [made('toggle'), 'next'],
     zero: [{ kind: 'constant', type: typeOf('int16'), value: ['0'] }],
     unused: [{ kind: 'compare', op: '>' }, 'zero', 'zero'],
   },
-  { y: ['boolean[3]', 'differs'], z: ['boolean', 't'], w: ['boolean', 't2'] },
+  { v: ['boolean[3]', 'raised'], y: ['boolean[3]', 'differs'], z: ['boolean', 't'], w: ['boolean', 't2'] },
 );
 
 describe.skipIf(!there)('an element that the generator has never seen', () => {
