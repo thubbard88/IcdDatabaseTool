@@ -55,11 +55,11 @@ export const compareCpp = (op: string, a: string, b: string): string => `(${a} $
 /**
  * Lines for each generated .cpp file, after its includes, so that it computes the same numbers as the diagram. A product
  * and a sum must not become one operation: GCC does that on ARM unless it is told not to. Clang with -ffp-contract=fast
- * listens to no line in a file, so the build has to pass -ffp-contract=off, as BUILD.bazel does.
+ * ignores every line in a file, so the build has to pass -ffp-contract=off, as BUILD.bazel does.
  */
 export const EXACT_CPP: readonly string[] = [
   '// Same numbers as the diagram. No -ffast-math. Build with -ffp-contract=off: the pragmas below ask for it too,',
-  '// but clang does not listen to them when it is built with -ffp-contract=fast.',
+  '// but clang ignores them when it is built with -ffp-contract=fast.',
   '#include <cfloat>',
   '#if defined(__FAST_MATH__) || (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)',
   '#error "Build this file without -ffast-math and -ffinite-math-only."',
