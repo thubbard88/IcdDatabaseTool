@@ -28,12 +28,13 @@ export async function blocksGenerate(o: Opened, choice: BlocksChoice, workbench:
     if ('why' in read) throw new Refusal(EXIT.invalid, `${MANIFEST} in ${choice.out} cannot be used. ${read.why}`);
     last = read;
   }
-  if (isOfAnother(made, last)) throw new Refusal(EXIT.usage, `${choice.out} holds the generated files of another project. Give each project a folder of its own.`);
+  if (isOfAnother(made, last)) throw new Refusal(EXIT.usage, `${choice.out} holds the generated files of another project: this one has none of their root blocks. Give each project a folder of its own. If they are old files of this project, remove them yourself.`);
   if (!last && !choice.check && !choice.intoExisting && made.files.length && await folder.holdsFiles()) {
     throw new Refusal(EXIT.usage, `${choice.out} holds files and no ${MANIFEST}. Name an empty folder, or add --into-existing.`);
   }
   await folder.check(pathsOf(made, last));
-  const { differences, write, remove, foreign, manifest } = compareFiles(made, await folder.read(pathsOf(made, last)), last, { workbench, source });
+  const held = await folder.read(pathsOf(made, last));
+  const { differences, write, remove, foreign, manifest } = compareFiles(made, held, last, { workbench, source }, await folder.spelled([...held.keys()]));
 
   const leftOut = made.leftOut.map((x) => ({ block: x.block, name: blockById(p, x.block) ? blockPath(p, x.block).join('/') : x.block, reason: x.reason }));
   const hand = (x: { byHand: boolean }) => (x.byHand ? ', changed by hand' : '');
@@ -62,7 +63,7 @@ export async function blocksGenerate(o: Opened, choice: BlocksChoice, workbench:
     data: { check: choice.check, out: choice.out, differences, ...(choice.check ? {} : { written: write.map((f) => f.path), removed: remove, kept: kept.map((d) => d.path) }), leftOut },
     text: [
       ...other,
-      ...(empty ? ['The project has no blocks, so there is nothing to generate.']
+      ...(empty ? [leftOut.length ? 'No file can be generated.' : 'The project has no blocks, so there is nothing to generate.']
         : !done.length ? [`${plural(made.files.length, 'file')} in ${choice.out}, ${choice.check ? 'all as they would be written' : 'all up to date'}.`]
           : ['', ...done, ...(choice.check ? ['', `Run the command without --check to write the ${plural(differences.length, 'file')}.`] : [])]),
       ...section('Left out:', leftOut.map((x) => x.reason)),
