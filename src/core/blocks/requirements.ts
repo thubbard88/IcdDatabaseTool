@@ -273,6 +273,7 @@ export function againstList(p: Project, list?: RequirementList): AgainstList {
     return found('uncovered', `${row.id} is ${level} level. ${what}`);
   });
 
-  const count = list.problems.length;
+  // One entry can stand for many that are not listed.
+  const count = list.problems.reduce((n, x) => n + (x.more ?? 1), 0);
   return { assessed: true, findings, ...(count && { unsure: `The requirement files have ${count} ${count === 1 ? 'problem' : 'problems'}. Some requirements may be missing or read wrongly.` }) };
 }
