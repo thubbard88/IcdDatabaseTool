@@ -133,6 +133,33 @@ describe('two people change one block diagram', () => {
     expect([now.project.nextRelease, from()]).toEqual(['9.9', PORT.execPitch]);
   });
 
+  it('shows a question about a chart inside that chart', async () => {
+    const name = (text: string) => block(BLOCK.modes, (b) => { b.chart!.states.find((s) => s.name === 'Active')!.name = text; });
+    await mount(base);
+    act(() => void now.update(name('Working')));
+    load(name('Running')(base), 'external', 'r2');
+    expect(questions().map((x) => x.textContent)).toEqual(['modes.Working: which name? not answered']);
+    expect(screen.getByRole('group', { name: 'Mine: Inside modes' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^State Working/ })).toBeTruthy();
+    click('Keep the stored one');
+    click('See the result');
+    click('Use this');
+    expect(now.project.blocks!.find((b) => b.id === BLOCK.modes)!.chart!.states.map((s) => s.name)).toContain('Running');
+  });
+
+  it('shows on the diagram what fits as records and not together, until it is mended', async () => {
+    const add = by((p) => edit.addBlock(p, { name: 'log', kind: 'code', parent: BLOCK.exec }));
+    await mount(base);
+    act(() => void now.update(add));
+    load(add(base), 'external', 'r2');
+    const panel = screen.getByRole('region', { name: 'The two versions do not fit together' });
+    expect(panel.textContent).toContain('log');
+    fireEvent.click(within(panel).getByRole('button', { name: 'Show it on the diagram' }));
+    expect(within(panel).getByRole('list', { name: 'What differs' })).toBeTruthy();
+    act(() => void now.undo());
+    expect(screen.queryByRole('region', { name: 'The two versions do not fit together' })).toBeNull();
+  });
+
   it('looks as it did in a project without blocks', async () => {
     await mount(sampleProject());
     act(() => void now.update((p) => ({ ...p, nextRelease: '7.1' })));

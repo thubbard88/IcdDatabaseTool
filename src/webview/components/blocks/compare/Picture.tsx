@@ -21,7 +21,7 @@ const NO_FINDINGS = new Map();
 const HINT = 'Arrow keys go from block to block. Shift with an arrow key moves the view; plus, minus and 0 zoom. The list beside the diagram says all of it.';
 
 /** The frame of the word at a mark says the same as that of the block. */
-function Badge({ x, y, mark, choose }: { x: number; y: number; mark?: Mark; /** A question waits here. */ choose?: boolean }) {
+export function Badge({ x, y, mark, choose }: { x: number; y: number; mark?: Mark; /** A question waits here. */ choose?: boolean }) {
   const words = [mark?.word, choose ? 'choose' : undefined].filter(Boolean).join(', ');
   if (!words) return null;
   const change: Change = mark?.change ?? 'changed';
@@ -36,7 +36,7 @@ function Badge({ x, y, mark, choose }: { x: number; y: number; mark?: Mark; /** 
   );
 }
 
-function Frame({ mark, w, h }: { mark: Mark; w: number; h: number }) {
+export function Frame({ mark, w, h }: { mark: Mark; w: number; h: number }) {
   if (mark.change === 'new') return <rect className="cm-double" x={-6} y={-6} width={w + 12} height={h + 12} />;
   if (mark.change === 'removed') return <path className="cm-cross" d={`M0 0 L${w} ${h} M0 ${h} L${w} 0 M-6 -6 H${w + 6} V${h + 6} H-6 Z`} />;
   // Changed only inside is thick and broken, so that it is seen as less than a change of the block itself.
@@ -44,7 +44,7 @@ function Frame({ mark, w, h }: { mark: Mark; w: number; h: number }) {
 }
 
 /** The middle of the longest piece of a line. */
-function middle(points: DrawnLine['points']) {
+export function middle(points: DrawnLine['points']) {
   let best = [points[0], points[0]];
   let long = -1;
   for (let i = 1; i < points.length; i += 1) {

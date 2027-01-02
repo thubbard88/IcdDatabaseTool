@@ -1,6 +1,8 @@
 import { useMemo, type KeyboardEvent, type ReactNode } from 'react';
 import type { Project } from '../../../../core/model/types';
 import { parentName } from './describe';
+import { chartPicture, kindInside, logicPicture } from './inside';
+import { ChartPictureView, LogicPictureView } from './InsidePicture';
 import { ComparePicture } from './Picture';
 import { changedParents, marksIn, pictureOf, TOP, type Mark } from './versions';
 
@@ -30,7 +32,10 @@ export function Diagrams({ versions, places, shown, onShow, parent, onParent, it
 }) {
   const there = useMemo(() => versions.flatMap((v) => (v.project ? [v.project] : [])), [versions]);
   const parents = useMemo(() => changedParents(there), [there]);
-  const picture = useMemo(() => pictureOf(there, parent, places), [there, parent, places]);
+  const picture = useMemo(() => {
+    const kind = parent === TOP ? undefined : kindInside(there, parent);
+    return kind === 'chart' ? chartPicture(there, parent, places) : kind === 'logic' ? logicPicture(there, parent, places) : { kind: 'blocks' as const, ...pictureOf(there, parent, places) };
+  }, [there, parent, places]);
   /** Of the versions that are there, by the place in `versions`. */
   const at = (i: number) => versions.slice(0, i).filter((v) => v.project).length;
   const marks = useMemo(() => there.map((p, i) => (i ? marksIn(there[0], p, parent) : NONE)), [there, parent]);
@@ -39,6 +44,7 @@ export function Diagrams({ versions, places, shown, onShow, parent, onParent, it
   const index = at(now);
   const label = `${versions[now].name}: ${parentName(there, parent)}`;
 
+  const before = index ? 0 : undefined;
   const onKeyDown = (e: KeyboardEvent) => {
     const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!step) return;
@@ -57,6 +63,8 @@ export function Diagrams({ versions, places, shown, onShow, parent, onParent, it
     </select></label>
   );
 
+  const shared = { marks: marks[index], all, choose, item, label, onSelect: onItem, extra: bar };
+
   return (
     <div className="cm-view">
       <div className="row cm-versions" role="radiogroup" aria-label="Version shown" onKeyDown={onKeyDown}>
@@ -65,11 +73,10 @@ export function Diagrams({ versions, places, shown, onShow, parent, onParent, it
         ))}
       </div>
       {versions.map((v) => v.why && <p key={v.name} className="muted" style={{ margin: 0, fontSize: 13 }}>{v.name}: {v.why}</p>)}
-      <ComparePicture
+      {picture.kind === 'chart' ? <ChartPictureView key={parent} drawing={picture.drawing(index, before)} {...shared} />
+        : picture.kind === 'logic' ? <LogicPictureView key={parent} drawing={picture.drawing(index, before)} {...shared} />
         // Another parent is another drawing, which is fitted anew. Another version is not: nothing moves.
-        key={parent || 'top'} drawing={picture.drawing(index, index ? 0 : undefined)} bounds={picture.bounds} marks={marks[index]} all={all} choose={choose}
-        item={item} label={label} onSelect={onItem} extra={bar}
-      />
+        : <ComparePicture key={parent || 'top'} drawing={picture.drawing(index, before)} bounds={picture.bounds} {...shared} />}
     </div>
   );
 }

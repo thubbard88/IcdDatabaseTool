@@ -2,11 +2,13 @@ import { blockById, blockOfPort, blocksOf, childrenOf, linesOf, portById } from 
 import { blocksWrongTogether, deed, executionChanges, naming, orderOfTheOther } from '../../../../core/blocks/merged';
 import { rateOf, resolvedOrder } from '../../../../core/blocks/order';
 import { isSoftware } from '../../../../core/blocks/words';
-import { conflictId, diff, same, type Conflict } from '../../../../core/diff';
+import { conflictId, diff, type Conflict } from '../../../../core/diff';
 import { labelled } from '../../../../core/fieldWords';
 import type { Project, SoftwareBlock } from '../../../../core/model/types';
 import { shownTogether } from '../../../../core/together';
+import { faceWith } from '../../logic/drawing';
 import { endName } from '../words';
+import { kindInside, linesInside } from './inside';
 import { changedParents, marksIn, TOP } from './versions';
 
 /**
@@ -23,15 +25,15 @@ const small = (text: string) => (/^\p{Lu}\p{Ll}/u.test(text) ? text[0].toLowerCa
 export const sentence = (texts: string[]) => `${texts.join('; ').replace(/\.+$/, '')}.`;
 
 /** "Blocks in exec", or "Programs" for the top. */
-export const parentName = (versions: Project[], parent: string) => (parent === TOP ? 'Programs' : `Blocks in ${name(versions, parent)}`);
+export const parentName = (versions: Project[], parent: string) => (parent === TOP ? 'Programs' : `${kindInside(versions, parent) ? 'Inside' : 'Blocks in'} ${name(versions, parent)}`);
 
 /** Changes of one record as what was done to it, in names. `paths`: only those that touch one of these. */
-function deeds(from: Project, to: Project, collection: string, id: string, paths: string[][] | undefined, say: (text: string) => string): string[] {
+function deeds(from: Project, to: Project, collection: string, id: string, paths: string[][] | undefined, say: (text: string) => string, keep: (path: string[]) => boolean = () => true): string[] {
   const of = (p: Project) => (p[collection as 'blocks'] as { id: string }[] | undefined)?.find((x) => x.id === id);
   const [a, b] = [of(from), of(to)];
   if (a === b) return [];
   const touches = (x: string[], y: string[]) => x.slice(0, Math.min(x.length, y.length)).every((s, i) => s === y[i]);
-  return diff(a, b, [collection, id]).filter((c) => !paths || paths.some((p) => touches(c.path, p))).map((c) => say(deed(c)));
+  return diff(a, b, [collection, id]).filter((c) => keep(c.path) && (!paths || paths.some((p) => touches(c.path, p)))).map((c) => say(deed(c)));
 }
 
 export interface Difference {
@@ -41,7 +43,21 @@ export interface Difference {
   text: string;
 }
 
-const inner = (b: SoftwareBlock | undefined) => b?.chart ?? b?.logic;
+const drawnInside = (path: string[]) => path[0] === 'blocks' && (path[2] === 'chart' || path[2] === 'logic');
+
+/** A state, transition, element, port or line inside a chart or a logic block, as a person calls it. */
+function insideName(versions: Project[], say: (text: string) => string, block: string, key: string): string {
+  const line = key.startsWith('line ');
+  const id = line ? key.slice(5) : key;
+  const b = versions.map((p) => blockById(p, block)).find((x) => x && (x.chart?.states.some((s) => s.id === id) || x.chart?.transitions.some((t) => t.id === id) || x.logic?.elements.some((e) => e.id === id)));
+  if (line) {
+    const port = versions.map((p) => portById(p, id)).find(Boolean);
+    return port ? `Line to ${port.name}` : `Line to ${say(id.replace(/\.\d+$/, ''))}`;
+  }
+  if (b?.chart?.states.some((s) => s.id === id)) return `State ${say(id)}`;
+  if (b?.chart) return `Transition ${say(id)}`;
+  return b ? `Element ${say(id)}` : `Port ${say(id)}`;
+}
 
 /** All that differs between two versions, for the list beside the diagram. */
 export function differences(before: Project, after: Project): Difference[] {
@@ -49,14 +65,21 @@ export function differences(before: Project, after: Project): Difference[] {
   const say = naming(after, before);
   const out: Difference[] = [];
   for (const parent of changedParents([before, after])) {
+    const inside = kindInside(versions, parent);
     for (const [key, mark] of marksIn(before, after, parent)) {
+      if (inside) {
+        const id = key.replace(/^line /, '');
+        const done = mark.word === 'changed' && !key.startsWith('line ') ? deeds(before, after, 'blocks', parent, undefined, say, (path) => path.includes(id)) : [];
+        out.push({ item: id, parent, text: `${insideName(versions, say, parent, key)}: ${mark.word}${done.length ? ` (${sentence(done).slice(0, -1)})` : ''}.` });
+        continue;
+      }
       const line = key.startsWith('line ');
       const id = line ? key.slice(5) : key;
       const what = line ? `Line to ${end(versions, id)}` : blockOfPort(id) ? `Port ${end(versions, id)}` : `Block ${name(versions, id)}`;
       const block = !line && !blockOfPort(id);
-      const more = block && mark.word === 'changed' ? deeds(before, after, 'blocks', id, undefined, say) : [];
-      const drawn = more.length > 0 && !same(inner(blockById(before, id)), inner(blockById(after, id)));
-      out.push({ item: id, parent, text: `${what}: ${mark.word}${more.length ? ` (${sentence(more).slice(0, -1)})` : ''}.${drawn ? ' What is inside it is not drawn here yet.' : ''}` });
+      // What is drawn inside a chart or a logic block is said one by one, in its own diagram.
+      const more = block && mark.word === 'changed' ? deeds(before, after, 'blocks', id, undefined, say, (path) => !drawnInside(path)) : [];
+      out.push({ item: id, parent, text: `${what}: ${mark.word}${more.length ? ` (${sentence(more).slice(0, -1)})` : ''}.` });
     }
   }
   for (const id of new Set([...(before.blockTypes ?? []), ...(after.blockTypes ?? [])].map((x) => x.id))) {
@@ -92,7 +115,20 @@ function titleOf(versions: Project[], c: Conflict, say: (text: string) => string
   if (c.path.length === 2 && (c.local === undefined || c.disk === undefined)) return `Keep ${say(owner)}, or remove it?`;
   const field = c.path.at(-1)!;
   if (collection === 'blocks' && ['from', 'delayed', 'rateChange'].includes(field)) return `${say(owner)}: which line?`;
+  // The words of a field are not known for what is drawn inside: its own name is plain enough.
+  if (drawnInside(c.path)) return `${say(owner)}: which ${field === 'from' ? 'line' : small(field)}?`;
   return `${say(owner)}: which ${small(labelled(c.path).label || 'version')}?`;
+}
+
+/** Where a question is about what is drawn inside a chart or a logic block: that block, and the thing in it. */
+function insideOf(versions: Project[], c: Conflict): { parent: string; item: string } | undefined {
+  const [collection, block, part, list, id, field, at] = c.path;
+  if (collection !== 'blocks' || !kindInside(versions, block)) return undefined;
+  if (part === 'chart') return { parent: block, item: id ?? '' };
+  if (part === 'logic') return list === 'elements' && id ? { parent: block, item: field === 'from' && at ? `${id}.${at}` : id } : { parent: block, item: '' };
+  // The line to an out port of a logic block is drawn inside it.
+  const out = part === 'ports' && id === 'from' && kindInside(versions, block) === 'logic' && versions.some((p) => portById(p, list)?.direction === 'out');
+  return out ? { parent: block, item: list } : undefined;
 }
 
 /** Each question about the blocks, in the order of the blocks. */
@@ -111,11 +147,12 @@ export function questionsOf(base: Project, mine: Project, theirs: Project, confl
     // A type is shown at the first block that uses it.
     const user = owners[0] ?? versions.flatMap((p) => blocksOf(p)).find((b) => JSON.stringify(b.ports).includes(`"${c.path[1]}"`))?.id;
     const held = user === undefined ? undefined : versions.map((p) => blockById(p, user)).find(Boolean);
-    return { key: questionKey(c), id: conflictId(c), title: titleOf(versions, c, say), mine: done(mine), theirs: done(theirs), blocks: owners.length ? owners : user ? [user] : [], parent: held?.parent ?? TOP, item: port ?? user ?? c.path[1] };
+    const inside = insideOf(versions, c);
+    return { key: questionKey(c), id: conflictId(c), title: titleOf(versions, c, say), mine: done(mine), theirs: done(theirs), blocks: owners.length ? owners : user ? [user] : [], parent: inside?.parent ?? held?.parent ?? TOP, item: inside?.item ?? port ?? user ?? c.path[1] };
   });
   const place = (q: Question) => {
     const p = versions.find((x) => blockById(x, q.blocks[0] ?? '')) ?? mine;
-    const at = q.parent === TOP ? -1 : resolvedOrder(p, q.parent).order.indexOf(q.blocks[0]);
+    const at = q.parent === TOP || q.parent === q.blocks[0] ? -1 : resolvedOrder(p, q.parent).order.indexOf(q.blocks[0]);
     return [q.parent === TOP ? '' : name(versions, q.parent), String(at + 1).padStart(6, '0'), q.item].join('\n');
   };
   return out.map((q) => [place(q), q] as const).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, q]) => q);
@@ -133,7 +170,18 @@ export function effects(base: Project, mine: Project, theirs: Project, q: Questi
   const out: string[] = [];
   const about = new Set(q.blocks);
   const ports = new Set<string>();
-  if (blockOfPort(q.item)) ports.add(q.item);
+  if (kindInside(versions, q.parent)) {
+    // What is drawn inside, as it is then.
+    const b = blockById(merged, q.parent);
+    const transition = b?.chart?.transitions.find((t) => t.id === q.item);
+    const state = b?.chart?.states.find((s) => s.id === q.item);
+    const from = b?.logic?.elements.find((e) => `${e.id}.` === q.item.replace(/\d+$/, ''))?.from?.[/\d+$/.exec(q.item)?.[0] ?? ''] ?? b?.ports.find((x) => x.id === q.item)?.from;
+    if (transition) out.push(`${transition.id} is taken when ${transition.condition?.trim() || 'always'}.`);
+    else if (state) out.push(`State ${state.name} is there${state.outer ? `, inside ${state.outer}` : ''}.`);
+    else if (b?.logic?.elements.some((e) => e.id === q.item)) out.push(`${q.item} does: ${faceWith(merged, b.id, q.item)}.`);
+    else if (from !== undefined) out.push(`The line comes from ${from}.`);
+    else if (q.item) out.push(`${q.item} is not there.`);
+  } else if (blockOfPort(q.item)) ports.add(q.item);
   else {
     for (const id of about) {
       const own = new Set(versions.flatMap((p) => blockById(p, id)?.ports.map((x) => x.id) ?? []));
@@ -201,7 +249,8 @@ export function asking(versions: Project[], open: Question[], parent: string): S
   const lines = new Set(versions.flatMap((p) => (parent === TOP ? [] : linesOf(p, parent).map((l) => l.id))));
   const blocks = new Set(versions.flatMap((p) => childrenOf(p, parent === TOP ? undefined : parent).map((b) => b.id)));
   for (const q of open.filter((x) => x.parent === parent)) {
-    if (lines.has(q.item)) out.add(`line ${q.item}`);
+    if (kindInside(versions, parent)) out.add(versions.some((p) => linesInside(p, parent).has(q.item)) ? `line ${q.item}` : q.item);
+    else if (lines.has(q.item)) out.add(`line ${q.item}`);
     else if (blocks.has(q.item) || blockOfPort(q.item) === parent) out.add(q.item);
     else for (const b of q.blocks) out.add(b);
   }

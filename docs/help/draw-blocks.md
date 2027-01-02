@@ -33,6 +33,10 @@ You should see no error under the diagram.
 
 Under **Try it**, type 100 for baro and press **Step** several times. The table shows the value of each port and element. The fault comes when 2 s have passed. This runs the reference in the workbench, and not the generated code.
 
+## When two people changed the same thing
+
+The workbench asks at the top of the screen, with a list beside a diagram of **Base**, **Mine**, **Stored** and **Result**. Answer each with **Keep mine** or **Keep the stored one**. Then press **See the result**, **Use this** and **Save**.
+
 ## If it does not work
 
 - **"! Error" stands under an element.** Select it. What is wrong stands at the right, and in the list under the diagram.

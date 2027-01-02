@@ -19,7 +19,7 @@ export function Comparison({ project, before, after, names }: {
 }) {
   const [was, is] = names;
   const versions = useMemo((): Shown[] => {
-    const as = (d: Software): Project => ({ ...project, blocks: d.blocks, blockTypes: d.blockTypes });
+    const as = (d: Software): Project => ({ ...project, blocks: d.blocks as Project['blocks'], blockTypes: d.blockTypes as Project['blockTypes'] });
     return [{ name: `Before: ${was}`, project: as(before) }, { name: `After: ${is}`, project: as(after) }];
   }, [project, before, after, was, is]);
   const [a, b] = [versions[0].project!, versions[1].project!];

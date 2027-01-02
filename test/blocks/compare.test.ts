@@ -2,10 +2,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import * as arranging from '../../src/core/blocks/arrange';
 import * as edit from '../../src/core/blocks/edit';
+import { addState } from '../../src/core/blocks/chart/edit';
+import { chartPicture, logicPicture } from '../../src/webview/components/blocks/compare/inside';
 import { conflictId } from '../../src/core/diff';
 import { shownTogether } from '../../src/core/together';
 import type { Project } from '../../src/core/model/types';
-import { differences, effects, questionsOf, resultOf } from '../../src/webview/components/blocks/compare/describe';
+import { asking, differences, effects, questionsOf, resultOf } from '../../src/webview/components/blocks/compare/describe';
 import { changedParents, marksIn, pictureOf } from '../../src/webview/components/blocks/compare/versions';
 import { block } from './edits';
 import { BLOCK, PORT } from './fixture';
@@ -153,5 +155,67 @@ describe('a large diagram', () => {
     expect(calls.mock.calls).toHaveLength(so);
     calls.mockRestore();
     expect(marksIn(large, other, id(0)).size).toBe(30);
+  });
+});
+
+describe('inside a chart and a logic block', () => {
+  const [active, back] = [`${BLOCK.modes}-S100002`, `${BLOCK.modes}-T100002`];
+  const [high, wait] = [`${BLOCK.monitor}-E100001`, `${BLOCK.monitor}-E100002`];
+  const own = inTurn(
+    block(BLOCK.modes, (b) => { b.chart!.states.find((s) => s.id === active)!.name = 'Working_with_a_much_longer_name'; b.chart!.transitions = b.chart!.transitions.filter((t) => t.id !== back); }),
+    block(BLOCK.monitor, (b) => { (b.logic!.elements[0] as { value: string[] }).value = ['80']; }),
+  )(base);
+  const other = inTurn(
+    by((p) => addState(p, BLOCK.modes, { name: 'Failed' })),
+    block(BLOCK.modes, (b) => { b.chart!.states.find((s) => s.id === active)!.name = 'Running'; }),
+    block(BLOCK.monitor, (b) => { (b.logic!.elements[0] as { value: string[] }).value = ['90']; delete b.logic!.elements[1].from; }),
+  )(base);
+  const versions = [base, own, other];
+
+  it('has every state and element at the same place in each version', () => {
+    const chart = chartPicture(versions, BLOCK.modes, [other]);
+    const states = versions.map((_, i) => new Map(chart.drawing(i).states.map((s) => [s.id, [s.x, s.y, s.w, s.h]])));
+    expect(states[0].size).toBe(2);
+    expect(states[2].size).toBe(3);
+    for (const [id, at] of states[0]) { expect(states[1].get(id)).toEqual(at); expect(states[2].get(id)).toEqual(at); }
+    expect(chart.drawing(1, 0).transitions.map((t) => t.id)).toContain(back);
+    expect(chart.drawing(1).transitions.map((t) => t.id)).not.toContain(back);
+
+    const logic = logicPicture(versions, BLOCK.monitor, [other]);
+    const at = versions.map((_, i) => logic.drawing(i));
+    const places = at.map((d) => [...d.elements.map((e) => [e.id, e.x, e.y]), ...d.edges.map((e) => [e.id, e.x, e.y])]);
+    expect(places[1]).toEqual(places[0]);
+    expect(places[2]).toEqual(places[0]);
+    expect(at[2].lines.length).toBe(at[0].lines.length - 1);
+    expect(logic.drawing(2, 0).lines.length).toBe(at[0].lines.length);
+    // Each line to an out port, and from an in port, ends at that port.
+    for (const d of at) for (const e of d.edges) for (const l of d.lines) {
+      if (l.id === e.id) expect(l.points.at(-1)!.y).toBe(e.y);
+      if (l.from === e.id) expect(l.points[0].y).toBe(e.y);
+    }
+  });
+
+  it('marks and lists what differs there, in names', () => {
+    expect(changedParents([base, own])).toEqual(expect.arrayContaining([BLOCK.modes, BLOCK.monitor, BLOCK.exec]));
+    expect([...marksIn(base, own, BLOCK.modes)].map(([id, m]) => [id, m.word]).sort()).toEqual([[active, 'changed'], [back, 'removed']]);
+    expect(marksIn(base, other, BLOCK.monitor).get(`line ${wait}.1`)?.word).toBe('removed');
+    expect(marksIn(base, other, BLOCK.monitor).get(high)?.word).toBe('changed');
+    const text = differences(base, own).map((x) => x.text).join('\n');
+    expect(text).toMatch(/State modes\.Working_with_a_much_longer_name: changed/);
+    expect(text).toMatch(/Transition modes\..*: removed\./);
+    expect(text).toMatch(/Element monitor\.too_high: changed/);
+    expect(text).not.toMatch(/ICD-|undefined|not drawn/);
+  });
+
+  it('shows a question about the inside in that diagram, at the thing', () => {
+    const questions = asked(base, own, other);
+    const at = questions.map((q) => [q.parent, q.item]);
+    expect(at).toEqual(expect.arrayContaining([[BLOCK.modes, active], [BLOCK.monitor, high]]));
+    const state = questions.find((q) => q.item === active)!;
+    expect([...asking(versions, [state], BLOCK.modes)]).toEqual([active]);
+    expect(effects(base, own, other, state, { [state.id]: 'disk' }).join(' ')).toContain('State Running is there.');
+    expect(questions.map((q) => q.title)).toContain('monitor.too_high: which value?');
+    expect(effects(base, own, other, questions.find((q) => q.item === high)!, { [questions.find((q) => q.item === high)!.id]: 'disk' }).join(' ')).toContain('monitor.too_high does: > 90 ft.');
+    expect(JSON.stringify(questions.map((q) => [q.title, q.mine, q.theirs, effects(base, own, other, q, {})]))).not.toMatch(/ICD-|undefined/);
   });
 });

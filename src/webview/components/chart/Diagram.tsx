@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Canvas, type Editor } from '../canvas/Canvas';
 import { alwaysTrue, type ChartDrawing, type DrawnState, type DrawnTransition, type Sort } from './layout';
 import '../blocks/diagram.css';
@@ -26,6 +26,10 @@ interface Props {
   onSelect: (id: string | undefined) => void;
   /** Enter or a double click on a transition. */
   onOpen: (id: string) => void;
+  /** Drawn over all, as the marks of a comparison. */
+  over?: ReactNode;
+  /** More controls beside zoom. */
+  bar?: ReactNode;
 }
 
 const stateName = (d: ChartDrawing, id: string) => d.states.find((s) => s.id === id)?.state.name ?? 'a state that is gone';
@@ -51,7 +55,7 @@ export function transitionLabel(d: ChartDrawing, x: DrawnTransition, finding?: M
   ].filter(Boolean).join(', ');
 }
 
-export function ChartDiagram({ drawing, label, item, editor, lit, findings, onSelect, onOpen }: Props) {
+export function ChartDiagram({ drawing, label, item, editor, lit, findings, onSelect, onOpen, over, bar }: Props) {
   const id = useId().replace(/:/g, '');
   const ordered = [...drawing.states];
   const keys = ordered.flatMap((s) => [`state ${s.id}`, ...drawing.transitions.filter((x) => x.t.from === s.id).sort((a, b) => a.t.order - b.t.order).map((x) => `transition ${x.id}`)]);
@@ -60,7 +64,7 @@ export function ChartDiagram({ drawing, label, item, editor, lit, findings, onSe
   return (
     <Canvas
       {...editor} bounds={drawing.bounds} label={label} hint={editor.movedWith || editor.onJoin ? HINT + EDIT_HINT : HINT} keys={keys} chosen={chosen}
-      className="ct" opens={(x) => isLine.has(x)} onOpen={onOpen} onSelect={(x) => onSelect(x)}
+      bar={bar} className="ct" opens={(x) => isLine.has(x)} onOpen={onOpen} onSelect={(x) => onSelect(x)}
     >
       {({ tab }) => (
         <g>
@@ -125,6 +129,7 @@ export function ChartDiagram({ drawing, label, item, editor, lit, findings, onSe
               <text x={x.orderAt.x} y={x.orderAt.y + 4} textAnchor="middle">{x.order}</text>
             </g>
           ))}
+          {over}
         </g>
       )}
     </Canvas>

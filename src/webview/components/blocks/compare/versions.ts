@@ -5,6 +5,8 @@ import { blockById, blockOfPort, blocksOf, childrenOf, linesOf, portById, type B
 import { same } from '../../../../core/diff';
 import type { BlockPlaces, BlockPort, Project, SoftwareBlock } from '../../../../core/model/types';
 import { draw, type DrawnBox, type DrawnLine, type Drawing } from '../drawing';
+import { insideMarks, kindInside } from './inside';
+import type { Change, Mark } from './mark';
 
 /**
  * Several versions of the blocks in one picture (issue 463). No React. All blocks and lines of all versions are arranged
@@ -15,12 +17,7 @@ import { draw, type DrawnBox, type DrawnLine, type Drawing } from '../drawing';
 /** The blocks at the top, which are inside no parent. */
 export const TOP = '';
 
-export type Change = 'new' | 'removed' | 'changed';
-export interface Mark {
-  change: Change;
-  /** What is written at it: "new", "moved to control". */
-  word: string;
-}
+export type { Change, Mark };
 
 const lineKey = (l: BlockLine) => (l.call ? `${l.from}>${l.to}` : `${l.to}<${l.from}`);
 const idIn = (parent: string) => (parent === TOP ? undefined : parent);
@@ -51,6 +48,7 @@ const typeChanged = (a: Project, b: Project, block: SoftwareBlock) => [...typesO
  * port of the parent, and of a line, which is the ID of the port that it feeds.
  */
 export function marksIn(before: Project, version: Project, parent: string): Map<string, Mark> {
+  if (parent !== TOP && kindInside([version, before], parent)) return insideMarks(before, version, parent);
   const out = new Map<string, Mark>();
   const put = (id: string, change: Change, word: string = change) => out.set(id, { change, word });
   const nameOf = (id: string | undefined) => (id === undefined ? 'the top' : blockById(version, id)?.name ?? blockById(before, id)?.name ?? 'a block that is gone');
@@ -83,10 +81,13 @@ export function marksIn(before: Project, version: Project, parent: string): Map<
   return out;
 }
 
-/** The parents, and the top, inside which two versions differ. */
+/** The parents, charts and logic blocks, and the top, inside which two versions differ. */
 export function changedParents(versions: Project[]): string[] {
   const all = new Set<string>([TOP]);
-  for (const p of versions) for (const b of blocksOf(p)) if (b.parent !== undefined || childrenOf(p, b.id).length) all.add(b.parent ?? TOP);
+  for (const p of versions) for (const b of blocksOf(p)) {
+    if (b.parent !== undefined || childrenOf(p, b.id).length) all.add(b.parent ?? TOP);
+    if (b.kind === 'chart' || b.kind === 'logic') all.add(b.id);
+  }
   const [first, ...more] = versions;
   return [...all].filter((parent) => more.some((p) => marksIn(first, p, parent).size > 0)).sort((a, b) => depth(versions, a) - depth(versions, b) || (a < b ? -1 : 1));
 }
@@ -113,7 +114,7 @@ function unionOf(versions: Project[], parent: string): Project {
   }
   // No lines here: they are arranged apart, as one port can be fed from two places in two versions.
   const bare = [...blocks.values()].map((b) => ({ ...b, parent: b.id === idIn(parent) ? undefined : idIn(parent), ports: b.ports.map(({ from: _f, calls: _c, ...x }) => x) }));
-  return { ...versions[0], blocks: bare.sort((a, b) => (a.id < b.id ? -1 : 1)), blockPlaces: undefined };
+  return { ...versions[0], blocks: bare.sort((a, b) => (a.id < b.id ? -1 : 1)) as Project['blocks'], blockPlaces: undefined };
 }
 
 interface Rect { x: number; y: number; w: number; h: number }
