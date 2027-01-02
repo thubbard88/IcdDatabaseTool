@@ -170,7 +170,7 @@ For a data folder in which `git merge` has stopped. It reads your version, their
 
 It needs Git 2.34 or later. It writes nothing, says why and ends with exit code 30 when:
 
-- the folder is not in a clone, or no merge has stopped there. That includes `git rebase`, `git cherry-pick`, `git revert`, `git stash pop` and `git merge --squash`;
+- the folder is not in a clone, or no merge has stopped there. That includes `git rebase`, `git cherry-pick`, `git revert`, `git stash pop` and `git merge --squash`. In place of a rebase, type `git rebase --abort` and use `git merge`;
 - more than two branches are merged at once, another strategy was asked for (`-s`), the branches have no common commit, or the clone is shallow;
 - one branch renamed, moved or removed the folder;
 - somebody edited the files after Git stopped. `git checkout --merge -- <file>` brings back a file that Git stopped at;

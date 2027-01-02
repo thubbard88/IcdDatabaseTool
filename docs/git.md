@@ -102,7 +102,7 @@ git merge --abort
 
 Where both branches made a release, the later one is the current one.
 
-The sections below say how to settle the files by hand. That is needed after `git rebase`, `git cherry-pick` or `git stash pop`, which the command does not finish.
+The sections below say how to settle the files by hand. That is needed after `git rebase`, `git cherry-pick` or `git stash pop`, which the command refuses. In place of a rebase, type `git rebase --abort` and use `git merge`.
 
 **Look at a merge that did not stop, too.** One branch removes a block and makes one like it, and the other branch changes the old one. Git takes the new file for the old one under another name, puts the change into the new block, and says nothing. The same happens with LRUs, messages and receivers, which have a file each. Two things help:
 
