@@ -1,3 +1,4 @@
+import type { Agreed, BlocksCompared } from '../core/blocks/compared';
 import type { Act } from '../core/lasting';
 import type { Answer, Governed, GovernedAct, Question } from '../core/model/governed';
 import type { Project } from '../core/model/types';
@@ -95,7 +96,14 @@ export type ToHost =
    * A set of the host could not be used, and nothing was done with its message. The host sends it again with the whole
    * project, as it is stored now. With `version`: what `saved` or `conflict` said of this version. Without: a `project`.
    */
-  | { type: 'wanted'; session: number; version?: number };
+  | { type: 'wanted'; session: number; version?: number }
+  /**
+   * About the files of the blocks (#436). `compare`: the generated files of the saved project with those on disk, answered by
+   * `blocksCompared`. `write`: write them, over a file that was changed by hand only where `agreed` has it, and the first time
+   * into a folder only with `place`, the whole path that the person was shown. `open`: the hand-written file of a block. The
+   * last two are answered by `blocksSaid`.
+   */
+  | ({ type: 'blocks'; session: number } & ({ ask: 'compare' } | { ask: 'write'; agreed: Agreed[]; place?: string } | { ask: 'open'; block: string }));
 
 /**
  * Others had stored since `base`, and the save went on top of that. `set` is the text of what differs between what the page
@@ -170,4 +178,14 @@ export type ToWebview =
    * Without `read` the project names no files any more. None of it is stored. See storage/requirementFiles.ts.
    */
   | { type: 'requirementFiles'; read?: RequirementRead }
+  /**
+   * How the generated files and the sources of the blocks stand (#436). Sent when the project was saved or read, when the editor
+   * gets the focus and after writing. Nothing of it is stored.
+   */
+  | { type: 'blocksCompared'; compared: BlocksCompared }
+  /**
+   * What came of `write` or `open`. With `ask` or `place`, nothing was written: these files were changed by hand, or the
+   * person has not agreed to write into this folder yet.
+   */
+  | { type: 'blocksSaid'; session: number; text: string; bad?: true; ask?: Agreed[]; place?: string }
   | { type: 'error'; message: string };

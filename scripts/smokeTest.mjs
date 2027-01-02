@@ -25,6 +25,19 @@ const out = given ? path.resolve(given) : fs.mkdtempSync(path.join(os.tmpdir(), 
 const ws = path.join(out, 'workspace');
 if (fs.existsSync(ws)) { console.error(`${ws} is left from an earlier run. The test changes its data, so name a new folder.`); process.exit(1); }
 // npm and the editor's command line are .cmd files on Windows. Those start only through the shell, which takes one line of text.
+/** Puts a program with one code block, its source and the two folders into a data folder, from outside the editor. */
+function addBlocks(folder) {
+  const [root, scale] = ['ICD-BLK-700001', 'ICD-BLK-700002'];
+  const type = { base: 'int32' };
+  const write = (name, text) => { fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true }); fs.writeFileSync(path.join(folder, name), text); };
+  write('hand/scale.cpp', '// By hand.\n#include "icd_blocks/smoke/scale.hpp"\nvoid icd_blocks::smoke::scale::Block::step(const In&, const Out&) {}\n');
+  for (const block of [
+    { id: root, name: 'smoke', kind: 'parent', rateHz: 100, ports: [{ id: `${root}-P100001`, name: 'value', place: 1, direction: 'in', type }, { id: `${root}-P100002`, name: 'result', place: 2, direction: 'out', type, from: `${scale}-P100002` }] },
+    { id: scale, name: 'scale', kind: 'code', parent: root, source: { form: 'function', path: 'scale.cpp' }, ports: [{ id: `${scale}-P100001`, name: 'value', place: 1, direction: 'in', type, from: `${root}-P100001` }, { id: `${scale}-P100002`, name: 'scaled', place: 2, direction: 'out', type }] },
+  ]) write(`blocks/${block.id}.json`, JSON.stringify({ block }, null, 2));
+  const project = JSON.parse(fs.readFileSync(path.join(folder, 'project.json'), 'utf8'));
+  write('project.json', `${JSON.stringify({ ...project, blockSettings: { sourceRoot: 'hand', generatedFolder: 'generated' } }, null, 2)}\n`);
+}
 const call = (file, args, options) => (process.platform === 'win32'
   ? execFileSync([file, ...args].map((x) => (/^[\w.:\\/-]+$/.test(x) ? x : `"${x}"`)).join(' '), { ...options, shell: true })
   : execFileSync(file, args, options));
@@ -584,6 +597,30 @@ try {
     await now.shot('8-help-again');
     done('Help opens the first page from the package, with its pictures, and only once');
   }
+
+  // The files of a block. The blocks come from outside, as with a Git checkout: nothing is written before the folder was shown.
+  const sample = fs.readdirSync(place, { recursive: true }).map(String).filter((n) => path.basename(n) === 'project.json' && !n.includes('committed')).map((n) => path.dirname(path.join(place, n)))[0];
+  const generated = path.join(sample, 'generated');
+  addBlocks(sample);
+  page = await now.page();
+  await page.goTo('code');
+  await page.click('button', 'Write generated files');
+  await page.has('has not written into this folder before');
+  if (fs.existsSync(generated)) throw new Error('Generated files were written before the folder was shown');
+  await page.click('button', 'Write into this folder');
+  await page.has('All generated files are as they would be written');
+  const header = path.join(generated, 'icd_blocks/smoke/scale.hpp');
+  // The window keeps the focus, so only a watch of the folder can tell.
+  fs.appendFileSync(header, '// by hand\n');
+  await page.has('different: icd_blocks/smoke/scale.hpp, changed by hand');
+  await now.shot('9-generated');
+  done('Code writes the generated files once the folder was shown, and sees a change from outside');
+  await until('the block', () => page.on(`const s = [...d.querySelectorAll('select')].find((x) => [...x.options].some((o) => o.textContent === 'smoke/scale')); if (!s) return false; Object.getOwnPropertyDescriptor(w.HTMLSelectElement.prototype, 'value').set.call(s, [...s.options].find((o) => o.textContent === 'smoke/scale').value); s.dispatchEvent(new w.Event('change', { bubbles: true })); return true;`));
+  await page.click('a', 'Show on Blocks');
+  await page.click('button', 'Open source');
+  await until('the source, at the function', () => now.w.run(`[...document.querySelectorAll('.tabs-container .tab')].some((t) => t.textContent.includes('scale.cpp')) && /Ln 3\\b/.test(document.querySelector('.statusbar')?.textContent ?? '')`));
+  await now.shot('9-source');
+  done('Open source opens the file of a block at its function');
 } catch (e) {
   console.log('FAIL ' + e.message);
   for (const [name, read] of focusLogs) {

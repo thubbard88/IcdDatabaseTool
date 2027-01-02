@@ -19,6 +19,7 @@ import { Menu, type MenuItem } from '../canvas/Menu';
 import type { Removal } from '../blocks/editing';
 import { ConfirmRemoval } from '../blocks/Forms';
 import { Properties } from '../blocks/Properties';
+import { FilesSign } from '../blocks/source/BlockSource';
 import { BlockFields, PortFields } from './BlockForms';
 import { LogicCanvas } from './Diagram';
 import { drawLogic } from './drawing';
@@ -284,6 +285,7 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
           <span aria-hidden="true">›</span>
           <span ref={here} tabIndex={-1} aria-current="location"><strong>{block.name}</strong></span>
         </nav>
+        <FilesSign blockId={block.id} />
         <div className="row" role="group" aria-label="Change the diagram">
           <Editing>
             <button type="button" className="btn primary" aria-expanded={palette} onClick={() => { setPalette(!palette); setRefused(undefined); }}>Add element</button>

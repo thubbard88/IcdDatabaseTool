@@ -20,7 +20,8 @@ The results are those of an evaluation tool. Verify them independently before yo
 
 - No command writes to the data folder. It takes no lock, and brings an older folder up to date in memory only.
 - When a save to the folder was interrupted, the tool says so and stops with exit code 30. Open the folder in the workbench, which finishes the save. A save that is under way is waited for, about two seconds.
-- `blocks generate`, `generate`, `export`, `simulation`, `connections`, `names export`, `govern`, `govern update` and `govern history` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
+- `generate`, `export`, `simulation`, `connections`, `names export`, `govern`, `govern update` and `govern history` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
+- `blocks generate` writes only with `--out`. Inside the data folder it takes `generated` or a folder below it, and no other place. It refuses a folder that holds the data folder, and a folder of Git.
 - A folder that is missing, damaged, half merged or written by a newer version is refused. Nothing is guessed.
 
 The commands that take a `<folder>` read folders only. A project in a PostgreSQL database has to be copied to a folder first, with **ICD Workbench: Copy Project**. Only [`govern history` and `govern verify`](#export-the-audit-history-of-a-governed-project) connect to a database, and they only read it.
@@ -185,12 +186,15 @@ icd-workbench blocks generate icd --out gen
 
 A run changes only the files that differ, so a build does not start again without need. Do not edit the files: the next run writes over them, and says so. In a Git merge, do not merge them: take the files of one side, `generated.json` too, and generate them again. With Bazel, `--out` is a folder below the one with `MODULE.bazel`, as Bazel refuses the include path of these libraries at the root of a workspace. Hand code is in packages of its own, outside `--out`. It writes only below `--out`:
 
+The project can name a folder for generated files, which the editor writes (**Requirements**, **Of software blocks**). The command does not take it from there: a change of the project could point a CI check at another folder. It says in one line when `--out` leads elsewhere.
+
 | In the folder | What the run does |
 |---|---|
 | Files, and no `generated.json` | Refuses. With `--into-existing` it writes, but never over one of these files |
 | The files of another project, so none of its root blocks is in this one | Refuses. Each project has a folder of its own. A project that has no blocks any more is refused too: remove its old files yourself |
 | A file that is not in `generated.json`, where one is to be written | Refuses, and names it |
 | A file that is no longer generated | Removes it. One that was changed by hand stays, and is named |
+| Files ending in `.icd-part`, left by a run that was stopped | Names them. Another run can be writing them, or one can hold the old text of a file that you changed. Look at them, and when no run is at work, remove them |
 | A file of cases, or a `make.hpp`, that no test uses any more | Leaves it, and names it each time |
 | A file that may not be written, or a link that leads out of the folder | Refuses. Nothing is changed |
 | No room for all files | Stops. Nothing is changed |
@@ -206,7 +210,7 @@ In a CI job, fail when somebody changed the design and did not generate the code
 - run: bazel test //...
 ```
 
-With `--json`: `check`, `out`, `differences` (each with `path`, `state` and `byHand`, and with `no longer used` also `why`), `leftOut` (each with `block`, `name` and `reason`), and without `--check` also `written`, `removed` and `kept`, which are paths below `--out`. With `--fail-on`: `left-out`, which is the default.
+With `--json`: `check`, `out`, `differences` (each with `path`, `state` and `byHand`, and with `no longer used` also `why` and, where the block is still there, its ID as `block`), `leftOut` (each with `block`, `name` and `reason`), and without `--check` also `written`, `removed` and `kept`, which are paths below `--out`. With `--fail-on`: `left-out`, which is the default.
 
 ### Write files
 

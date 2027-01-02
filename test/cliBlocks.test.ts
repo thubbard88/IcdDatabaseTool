@@ -1,9 +1,9 @@
 // @vitest-environment node
 import * as fs from 'node:fs/promises';
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { GeneratedFolder } from '../src/cli/output';
+import { GeneratedFolder } from '../src/storage/generatedFiles';
 import { run } from '../src/cli/run';
 import { EXIT } from '../src/cli/result';
 import { candidateOf, release } from '../src/core/baselines';
@@ -345,20 +345,46 @@ describe('blocks generate', () => {
     expect(files(outside)).toEqual([]);
   });
 
-  it('writes nothing inside the data folder, nor where a file is in the way', async () => {
-    const project = folderOf(model());
-    const inside = await generate(project, join(project, 'gen'));
-    expect(inside.code).toBe(EXIT.usage);
-    expect(inside.said.error).toContain('inside the data folder');
-    expect(existsSync(join(project, 'gen'))).toBe(false);
+  it('writes nothing where the records of the design are, nor in the folder of Git, nor where a file is in the way', async () => {
+    const repo = scratch();
+    const project = join(repo, 'icd');
+    cpSync(folderOf(model()), project, { recursive: true });
+    const before = held(project);
+    for (const [to, why] of [
+      [project, 'the project folder itself'], [repo, 'holds the project folder'], [join(project, 'blocks'), 'only generated'], [join(project, 'History', 'gen'), 'only generated'],
+      [join(project, 'gen'), 'only generated'], [join(project, 'generated-code'), 'only generated'], [join(repo, '.git', 'gen'), 'folder of Git'],
+    ] as const) {
+      const refused = await generate(project, to, '--into-existing');
+      expect(refused.code, to).toBe(EXIT.usage);
+      expect(refused.said.error, to).toContain(why);
+    }
+    expect(held(project)).toEqual(before);
+    expect(existsSync(join(repo, '.git'))).toBe(false);
+    // Inside the project folder one name takes them, and the project reads as before.
+    expect((await generate(project, join(project, 'Generated', 'cpp'))).code).toBe(EXIT.ok);
+    expect((await run(['check', project, '--json'])).stdout).not.toContain('enerated/');
     const file = join(put(scratch(), { out: 'x' }), 'out');
     expect((await generate(project, file)).said.error).toContain('is a file');
     const to = put(scratch(), { icd_blocks: 'x' });
     expect((await generate(project, to, '--into-existing')).said.error).toContain('is a file, where a folder is to be written');
   });
 
-  it('is refused without --out', async () => {
-    expect((await run(['blocks', 'generate', folderOf(model())])).code).toBe(EXIT.usage);
+  it('takes the folder from --out only, and says when the project names another one', async () => {
+    const repo = scratch();
+    const project = join(repo, 'icd');
+    cpSync(folderOf({ ...model(), blockSettings: { generatedFolder: '../gen' } }), project, { recursive: true });
+    expect((await run(['blocks', 'generate', project, '--check'])).code).toBe(EXIT.usage);
+    const same = await run(['blocks', 'generate', project, '--out', join(repo, 'gen')]);
+    expect(same.stdout).not.toContain('names another folder');
+    const other = await run(['blocks', 'generate', project, '--out', join(repo, 'old')]);
+    expect(other.code).toBe(EXIT.ok);
+    expect(other.stdout).toContain('The project names another folder for generated files, ../gen.');
+    // A run that was killed left a file: it is named, and stays.
+    const left = '.0a1b2c3d-1111-2222-3333-0123456789ab-2.icd-part';
+    put(join(repo, 'old'), { [left]: 'x', 'mine.icd-part': 'x' });
+    const checked = await run(['blocks', 'generate', project, '--out', join(repo, 'old'), '--check']);
+    expect(checked.stdout).toContain(`left these files in the folder: ${left}. One can hold the old text`);
+    expect(existsSync(join(repo, 'old', left))).toBe(true);
   });
 
   it('refuses a list that it cannot use, such as one that names a file outside the folder', async () => {

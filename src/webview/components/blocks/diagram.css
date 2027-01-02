@@ -79,3 +79,6 @@ form.bk-add { padding: 8px 12px; }
 .bk-main { display: contents; }
 .bk-top { align-items: center; gap: 8px 16px; }
 .bk-top p { margin: 0; font-size: 13px; }
+
+/* What is said of the files of a block, under its box. */
+.bk-files { font-size: 11px; fill: var(--warn); }

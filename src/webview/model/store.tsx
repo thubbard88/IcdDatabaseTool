@@ -17,6 +17,7 @@ import { sumsAhead } from '../../core/contentSum';
 import { named } from '../../core/stored/names';
 import { received, toSend } from '../../core/stored/records';
 import type { Answers, GovernedAct, Question } from '../../core/model/governed';
+import { heardCompared, heardSaid, heardSaved, resetBlockFiles } from './blockFiles';
 import { keepRequirementFiles } from './requirementFiles';
 import type { PageAddress, ToWebview } from '../../storage/messages';
 import { CutOff } from '../components/CutOff';
@@ -209,6 +210,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     if (s && copy.isUnsaved(s)) over?.send({ type: 'draft', session: s.session, version: s.version, base: s.base, asks: s.unasked }, s.working);
     questions.giveUp('The project was opened again before the answer came.');
     keepRequirementFiles(undefined);
+    resetBlockFiles(m.session);
     setReview({ unchecked: [] });
     // Here and not once it is drawn, so that a link that comes right after is not lost with it.
     const same = m.folder !== undefined && m.folder === place.current.folder;
@@ -231,6 +233,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     const s = now.current;
     if (m.type === 'error') setError(m.message);
     else if (m.type === 'requirementFiles') keepRequirementFiles(m.read);
+    else if (m.type === 'blocksCompared') heardCompared(m.compared);
+    else if (m.type === 'blocksSaid') heardSaid(m);
     else if (m.type === 'user') setSource({ ...about.current, user: m.user });
     else if (m.type === 'navigate') {
       const to = routeOf(m);
@@ -261,7 +265,8 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
       return go(m.again ? copy.sentAgain(s, disk, about.current) : copy.arrived(s, disk, about.current));
     }
     // Everything else is about one opening, and counts for no other.
-    if (!s || !('session' in m) || m.session !== s.session) return;
+    if (!s || !('session' in m) || m.type === 'blocksSaid' || m.session !== s.session) return;
+    if (m.type === 'saved' || m.type === 'savedAs') heardSaved();
     if (m.type === 'checked') {
       setSource({ ...about.current, unchecked: undefined });
       put(copy.checked(s));

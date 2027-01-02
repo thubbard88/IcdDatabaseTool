@@ -5,6 +5,7 @@ import type { BlockItem } from '../../../core/targets';
 import type { Project } from '../../../core/model/types';
 import { applied, leaving } from '../../lib/openEdits';
 import { navigate, select } from '../../lib/router';
+import { askBlocks } from '../../model/blockFiles';
 import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
 import { Editing, useReadOnly } from '../readOnly/Editing';
@@ -217,6 +218,7 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
     }
     return [
       ...(OPENS.has(block.kind) ? [{ label: 'Open', onDo: () => navigate('blocks', undefined, { block: id }, true) }] : []),
+      ...(block.kind === 'code' && block.source?.path ? [{ label: 'Open source', onDo: () => { selectOne(id); askBlocks({ ask: 'open', block: id }); } }] : []),
       { label: 'Rename…', onDo: () => openForm({ form: 'name', id }) },
       { label: 'Set rate…', onDo: () => openForm({ form: 'rate', id }) },
       ...(block.parent === undefined ? [] : [{ label: 'Set order…', onDo: () => openForm({ form: 'order', id }) }]),

@@ -101,6 +101,13 @@ export class SessionHost {
     return { session: s.id, at: s.at, project: project ?? NOTHING };
   }
 
+  /** The project as it is stored, without the edits that are not saved. The generated files are compared with this one (#436). */
+  get stored(): { session: number; at?: Location; project: Project; readOnly?: string; unsaved: boolean } | undefined {
+    const s = this.active;
+    if (!s || !isShown(s) || s.unchecked) return undefined;
+    return { session: s.id, at: s.at, project: s.known.versions.get(s.known.revision) ?? NOTHING, readOnly: s.rights.readOnly, unsaved: this.edits.now.draft?.session === s || s.wanted !== undefined };
+  }
+
   private session(at: Location | undefined, repository: ProjectRepository | undefined): Session {
     return { id: 0, at, label: at && labelOf(at), repository, known: NOTHING_KNOWN, rights: {} };
   }

@@ -5,6 +5,7 @@ import { ChipGroup, Page, PageHead, Panel, PickOne } from '../components/ui';
 import { FrameAddress } from '../components/FrameAddress';
 import { SimulationExport } from '../components/SimulationExport';
 import { SimulinkExport } from '../components/SimulinkExport';
+import { BlocksCode } from '../components/blocks/source/BlocksCode';
 import { useArrival } from '../components/useArrival';
 import { WireCodecs } from '../components/WireCodecs';
 import { HINTS } from '../lib/hints';
@@ -143,7 +144,9 @@ export function Code({ param, target }: ScreenProps) {
       lede="Turn each bus definition into C or C++ structs. Every header comes from a Jinja template: start from the default, or upload your own. Only complete frames are included. A header with a mistake in it can be looked at, but is marked as not for integration."
     />
   );
-  if (!bus) return <Page>{head}<p className="muted">No buses to generate code for.</p></Page>;
+  // A project without blocks has nothing of them here.
+  const blocks = project.blocks?.length ? <BlocksCode target={target} /> : null;
+  if (!bus) return <Page>{head}<p className="muted">No buses to generate code for.</p>{blocks}</Page>;
 
   return (
     <Page>
@@ -264,6 +267,7 @@ export function Code({ param, target }: ScreenProps) {
       </Panel>
 
       <WireCodecs bus={bus} />
+      {blocks}
 
       <div ref={files} tabIndex={-1}><SimulinkExport /></div>
       <div ref={simulation} tabIndex={-1}><SimulationExport /></div>

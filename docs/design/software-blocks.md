@@ -311,6 +311,23 @@ Reason: generated code must be made again from a baseline, to the byte. And a ch
 
 `blockSettings` is beside the design too: it says where files are on disk, not what the program is.
 
+**Where the two folders may lead** (`sourceRoot`, `generatedFolder`, #436). Both are stored from the project folder, with `/`, and can begin with `..`: the hand code normally lies beside the folder of the design and not in it. An absolute path is refused. A team can also keep the design in a repository of its own, apart from the code, as [git.md](../git.md) advises. So, after symbolic links are followed, a place is allowed when it is
+
+- inside the Git repository that holds the project folder (the nearest folder above with `.git`, a file or a folder), or without Git inside the project folder, **or**
+- in the editor, inside a folder that the person has open in the workspace, when the workspace is trusted.
+
+The setting can come from another person, and a folder that the person opened is their own choice. The command line has no workspace: there a place outside the repository is named with `--out`. `settingPlace` in `src/storage/generatedFiles.ts` is the one function that decides, and the host hands it the list of open folders. Nothing is read or written in a `.git` folder.
+
+Inside the project folder, generated files go only into `generated` or a folder below it (compared without regard to case). One fixed name, and no list of the forbidden ones: a later version can add folders of its own, and no folder of the workbench is ever called `generated`. Opening, saving, **Copy Project** and the revision leave it alone. Outside the project folder the rule above counts, and `generatedFolder` never holds the project folder nor lies in a `.git` folder. `sourceRoot` is only read, so for it only the place counts. `refusedPlace` is the one rule for this, for the setting and for `--out`.
+
+When the setting is changed, the generated files at the old place stay. The editor names that folder, and the person removes it. A run that was killed can leave files ending in `.icd-part`. They are named and not removed: a second run could be writing them, and after a run that could not put a file back, one of them holds its old text.
+
+**A place is judged at each read and each write**, never once for all, and never by who set it. What was judged is the place after the links, and only that one is read and written. Right before a file is moved into place or taken away, its folder is looked at again, so a link that was changed meanwhile stops the run. Between that look and the move there is still a moment, which Node gives no way to close. A project that is stored again while its files are compared is not written: the person looks, and asks again.
+
+**When it is compared.** After each save and each change by others, when the editor or the page gets the focus, and when something changes in the folder of generated files, which is watched while the page is open. One comparison runs at a time, and all that is asked meanwhile is one more. From a save until its comparison is there, nothing says that the files are as generated. A change of a type changes only `types.hpp`, so the blocks with such a type on a port say **stale types**. A block says **stale test** when only its test differs, **missing cases** when a file of cases is not there, and **old cases** when one is there for it that no test uses. The command and the editor look for those in one function, `compareFolder`.
+
+The editor writes nothing in a workspace that is not trusted, and shows the whole path of a folder before it writes there the first time. The requirement files keep their own rule, inside the project folder.
+
 ### The folder
 
 | Path | Holds |
@@ -810,6 +827,8 @@ Lists are sorted by path, with `/`. In a Git merge nobody merges generated files
 ### The command
 
 `icd-workbench blocks generate <folder> --out <folder> [--baseline <id>] [--check] [--into-existing] [--no-bazel]`
+
+`--out` is required, also when the project names a `generatedFolder`. The setting comes with the data, so a pull request could point the check of a CI job at another folder, which looks up to date. When `--out` leads to another place than the setting, the command says so in one line.
 
 Not `generate blocks`: `generate <folder>` exists, and would read `blocks` as a folder.
 

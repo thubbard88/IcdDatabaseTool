@@ -9,6 +9,7 @@ import { useRequirementFiles } from '../../../model/requirementFiles';
 import { useProject } from '../../../model/store';
 import { Paged } from '../../Paged';
 import { ChipGroup, Page, PageHead, Panel } from '../../ui';
+import { SourceSettings } from '../source/SourceSettings';
 import { BlockLink, RequirementEditor } from './RequirementEditor';
 import { RequirementSettings } from './RequirementSettings';
 
@@ -152,6 +153,7 @@ export function BlockRequirementsPage({ target, tabs }: { target?: Target; tabs:
       </Panel>
 
       <RequirementSettings read={read} />
+      <SourceSettings />
     </Page>
   );
 }

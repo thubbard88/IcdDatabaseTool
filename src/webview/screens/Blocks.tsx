@@ -21,6 +21,9 @@ import { sortFindings } from '../../core/dispositions';
 import { useAnalysis } from '../model/analysis';
 import { Types } from '../components/blocks/Types';
 import { useBlockEditing } from '../components/blocks/useBlockEditing';
+import { FilesSign } from '../components/blocks/source/BlockSource';
+import { filesSign } from '../lib/blockSigns';
+import { useBlockFiles } from '../model/blockFiles';
 import { LogicScreen } from '../components/logic/LogicScreen';
 import { useProject } from '../model/store';
 
@@ -51,6 +54,7 @@ function Turned<T>({ what, rows, at, item, children }: { what: string; rows: T[]
 
 function BlockTable({ label, blocks, item, row, enter, numbers, marks }: { label: string; blocks: SoftwareBlock[]; item?: string; row: Row; enter: (id: string) => void; numbers?: ReadonlyMap<string, string>; marks: Marks }) {
   const { project } = useProject();
+  const blockFiles = useBlockFiles();
   const roots = blocks.some((b) => b.parent === undefined);
   const found = blocks.some((b) => marks.has(b.id));
   return (
@@ -68,6 +72,7 @@ function BlockTable({ label, blocks, item, row, enter, numbers, marks }: { label
                   <th scope="row">
                     <button type="button" className="sig-link" aria-current={b.id === item || undefined} title={opens ? 'Enter opens it. Space shows its values.' : undefined} onKeyDown={onKeyDown}>{b.name}</button>
                     {opens && <> <Go to="blocks" target={{ block: b.id }} aria-label={`Open ${b.name}`}>Open</Go></>}
+                    {filesSign(project, blockFiles, b.id) && <div className="warn">{filesSign(project, blockFiles, b.id)}</div>}
                   </th>
                   <td>{KIND[b.kind]}</td>
                   {numbers && <td>{numbers.get(b.id)}</td>}
@@ -205,6 +210,7 @@ export function Blocks({ target }: { target?: Target }) {
           {open && <span aria-hidden="true">›</span>}
           <span ref={here} tabIndex={-1} aria-current="location"><strong>{open ? open.name : 'Root blocks'}</strong></span>
         </nav>
+        {open && <FilesSign blockId={open.id} />}
         {edit.bar}
       </div>
       {edit.forms}

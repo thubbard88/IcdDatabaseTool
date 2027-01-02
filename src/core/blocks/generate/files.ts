@@ -161,7 +161,10 @@ export const pathsOf = (made: BlockFiles, last: Manifest | undefined): string[] 
 
 /** `no longer used`: a file of the team that no test includes any more, so its cases are not run. */
 export type FileState = 'different' | 'missing' | 'no longer generated' | 'no longer used';
-export interface Difference { path: string; state: FileState; /** It is not as it was written: somebody changed it. */ byHand: boolean; /** With `no longer used`: for which block it was, and what to do. */ why?: string }
+export interface Difference { path: string; state: FileState; /** It is not as it was written: somebody changed it. */ byHand: boolean; /** With `no longer used`: for which block it was, and what to do. */ why?: string; /** With `no longer used`: the ID of that block, where the block is still there. */ block?: string }
+
+/** What a run would change. The files of the team that no test uses are only named. */
+export const toRunFor = (differences: readonly Difference[]): Difference[] => differences.filter((d) => d.state !== 'no longer used');
 
 export interface Comparison {
   /** What `--check` names: all that a run would change, and what it would leave though it is no longer generated. */
@@ -198,7 +201,7 @@ function unusedFiles(made: BlockFiles, disk: ReadonlyMap<string, string>, last: 
       // A requirement can also have gone to another block.
       : [...made.once].sort((a, b) => Number(blockIn(b.text) === id) - Number(blockIn(a.text) === id)).find((f) => cases !== undefined && functionIn(f.text) === cases);
     out.set(path, {
-      path, state: 'no longer used', byHand: false,
+      path, state: 'no longer used', byHand: false, ...(id !== undefined && at !== undefined && { block: id }),
       why: [
         id === undefined ? 'It does not say for which block it was.' : at === undefined ? `It was for block ${id}, which is gone.` : `It was for block ${id}, which is now ${at}.`,
         'No test includes it, so nothing in it is run.',

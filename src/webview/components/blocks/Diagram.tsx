@@ -1,4 +1,7 @@
 import { useId, useMemo } from 'react';
+import { filesSign } from '../../lib/blockSigns';
+import { useBlockFiles } from '../../model/blockFiles';
+import { useProject } from '../../model/store';
 import { blockOfPort } from '../../../core/blocks/find';
 import { Canvas, type Editor } from '../canvas/Canvas';
 import { Box } from './Box';
@@ -37,6 +40,8 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
   onSelect: (id: string | undefined, more: boolean) => void;
   onOpen: (id: string) => void;
 }) {
+  const { project } = useProject();
+  const blockFiles = useBlockFiles();
   const { boxes, edges, lines } = drawing;
   const placed = useMemo(() => placeLabels(drawing, types, lineFindings), [drawing, types, lineFindings]);
   const bounds = useMemo(() => boundsWith(drawing.bounds, placed), [drawing, placed]);
@@ -93,7 +98,7 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
           {lines.map((l) => { const { name } = placed.get(l.id)!; return name?.shown && <LineSignal key={l.id} id={l.id} name={name} selected={l.id === item} />; })}
           {drawing.dots.map((p, i) => <circle key={i} className="bk-head" cx={p.x} cy={p.y} r={3} />)}
           {boxes.map((b, i) => (
-            <Box key={boxKeys[i]} box={b} selected={b.id === item || marked.has(b.id)} tab={tab === `block ${b.id}`} port={b.ports.some((x) => x.id === item) ? item : undefined} marks={findings.get(b.id)} />
+            <Box key={boxKeys[i]} box={b} selected={b.id === item || marked.has(b.id)} tab={tab === `block ${b.id}`} port={b.ports.some((x) => x.id === item) ? item : undefined} marks={findings.get(b.id)} files={filesSign(project, blockFiles, b.id)} />
           ))}
           {edges.map((e) => <EdgePort key={e.id} port={e} label={e.label} selected={e.id === item} tab={tab === `port ${e.id}`} />)}
           {lines.flatMap((l) => placed.get(l.id)!.boxes.map((box) => <LineBox key={`${l.id} ${box.text}`} id={l.id} box={box} finding={lineFindings.get(l.id)?.[0].id} />))}
