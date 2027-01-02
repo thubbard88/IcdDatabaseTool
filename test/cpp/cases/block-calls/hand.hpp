@@ -1,4 +1,4 @@
-// The hand code of the code blocks, and small stand-ins for the chart and the logic block, which have no generator yet.
+// The hand code of the code blocks, and a small stand-in for the logic block, which has no generator yet.
 // Every block writes down that it ran, and what it read.
 #pragma once
 

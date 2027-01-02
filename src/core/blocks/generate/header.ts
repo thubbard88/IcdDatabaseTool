@@ -133,7 +133,11 @@ export function providerOf(p: Project, portId: string): { block: SoftwareBlock; 
 }
 
 /** By block ID: why a block is not generated. The blocks that hold it or call it are not generated either. */
-const faults = once((p: Project): Map<string, string> => {
+/**
+ * By block ID: why a block is left out. A reason reaches the blocks that hold it and those that call it. `also` gives what
+ * else keeps a block from being generated, such as an error of the checks.
+ */
+export function leftOutOf(p: Project, also?: (block: SoftwareBlock) => string | undefined): Map<string, string> {
   const types = typeReport(p);
   const out = new Map<string, string>();
   /** By block ID: who cannot be generated without it, and why. */
@@ -143,7 +147,7 @@ const faults = once((p: Project): Map<string, string> => {
   const leave = (b: SoftwareBlock, why: string) => { if (!out.has(b.id)) out.set(b.id, `Block ${title(b)} is not generated. ${why}`); };
   // By ID, so that of two reasons the same one is given for any order of the list.
   for (const block of [...blocksOf(p)].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))) {
-    const local = localFault(p, block, types);
+    const local = localFault(p, block, types) ?? also?.(block);
     if (local) leave(block, local);
     if (block.parent !== undefined) need(block.id, block.parent, `It holds ${block.name}, which is not generated.`);
     for (const x of headerPorts(p, block).in.filter((x) => x.call)) {
@@ -162,7 +166,8 @@ const faults = once((p: Project): Map<string, string> => {
     }
   }
   return out;
-});
+}
+const faults = once((p: Project) => leftOutOf(p));
 
 const byName = (a: { name: string }, b: { name: string }): number => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 /** The values of an enumeration by number, each number as it is usually written. One that is no number, which only damaged data has, stays as it is. */

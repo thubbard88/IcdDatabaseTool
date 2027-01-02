@@ -1,15 +1,11 @@
 import type { BlockPort, DataType, Project, SoftwareBlock } from '../../model/types';
 import { renderTemplate } from '../../jinja';
 import { once } from '../../once';
-import { CHART_WARNINGS, chartFaults } from '../chart/faults';
-import { chartOf } from '../chart/record';
-import { blockFaults } from '../faults';
 import { blockById, blockOfPort, blockPath, childrenOf, portById, portsInOrder } from '../find';
-import { logicOf } from '../logic/record';
-import { logicFaults } from '../logic/rules';
 import { delaysBefore } from '../names';
-import { ratioOf, resolvedOrder, stepTimeOf } from '../order';
+import { ratioOf, resolvedOrder } from '../order';
 import { typeOfPort } from '../types';
+import { errorOf } from './errors';
 import { headerOf, headerPorts, type OwnParts } from './header';
 import { GLUE_TEMPLATE } from './templates/glue';
 import { banner, byPlace, cppType, initialOf, programOf, typeReport } from './types';
@@ -300,18 +296,6 @@ function codeOf(p: Project, parent: SoftwareBlock, plan: Plan, source: string): 
     step: [...unused(step, ['in', 'out']), ...step],
     functions: plan.functions.map((f) => ({ head: `${f.result} Block::${f.name}(${f.parameters})`, body: `  ${f.call}` })),
   });
-}
-
-/**
- * The first error of a block: of the rules for all blocks, and of the chart or the diagram inside it. The second are asked
- * too, as a chart without states is only a warning among the first.
- */
-function errorOf(p: Project, block: SoftwareBlock): string | undefined {
-  const [fault] = blockFaults(p, block.id);
-  if (fault) return fault;
-  if (block.kind === 'chart') return chartFaults(chartOf(p, block.id), stepTimeOf(p, block.id)).find((f) => !CHART_WARNINGS.includes(f.kind))?.text;
-  if (block.kind === 'logic') return logicFaults(logicOf(p, block.id), stepTimeOf(p, block.id))[0]?.text;
-  return undefined;
 }
 
 /** `exec.hpp` and `exec.cpp` of a parent block, and the calls.hpp of a root that calls out of the program. */

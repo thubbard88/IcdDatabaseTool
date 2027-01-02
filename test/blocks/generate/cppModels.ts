@@ -1,4 +1,5 @@
 import type { Project } from '../../../src/core/model/types';
+import { blockFiles } from '../../../src/core/blocks/generate/files';
 import { glueOf } from '../../../src/core/blocks/generate/glue';
 import { headerOf } from '../../../src/core/blocks/generate/header';
 import { typesHeader } from '../../../src/core/blocks/generate/types';
@@ -150,7 +151,19 @@ export function callingProgram(): Project {
     in_('high', of('bool'), { from: portId(7, 2), rateChange: true }),
     out('alarm', of('bool')),
   ], { parent: blockId(1), rateHz: 25, startStep: 3, source: { form: 'function' } });
-  return program([root, filter, guidance, law, drawn(limit), drawn(modes), monitor]);
+  const [low, high] = [`${blockId(5)}-S100001`, `${blockId(5)}-S100002`];
+  limit.chart = {
+    start: low,
+    states: [
+      { id: low, name: 'Low', entry: [{ id: `${low}-A100001`, port: portId(5, 2), value: '100' }] },
+      { id: high, name: 'High', entry: [{ id: `${high}-A100001`, port: portId(5, 2), value: '150' }] },
+    ],
+    transitions: [
+      { id: `${blockId(5)}-T100001`, from: low, to: high, condition: 'wanted > 150', order: 1 },
+      { id: `${blockId(5)}-T100002`, from: high, to: low, condition: 'wanted <= 150', order: 1 },
+    ],
+  };
+  return program([root, filter, guidance, law, limit, drawn(modes), monitor]);
 }
 
 /** The header of the existing types of `refusedProgram`. With a DRIFTED_ macro it no longer fits what is recorded. */
@@ -186,7 +199,8 @@ export function filesOf(name: string): Record<string, string> | undefined {
   if (name === 'cases/block-function') return built(functionProgram(), [1, 2, 3].map(blockId));
   if (name === 'cases/block-class') return built(classProgram(), [1, 2, 3, 4].map(blockId));
   if (name === 'cases/block-forms') return built(formsProgram(), [...Object.values(BLOCK), blockId(1)]);
-  if (name === 'cases/block-calls') return filesFor(callingProgram(), [blockId(1)], [1, 2, 3, 4, 5, 7, 8].map(blockId), true);
+  // All that `blocks generate` would write, but for the list and BUILD.bazel: the case has a BUILD.bazel of its own.
+  if (name === 'cases/block-calls') return Object.fromEntries(blockFiles(callingProgram(), { source: SOURCE, bazel: false }).files.map((f) => [f.path, f.text]));
   if (name.startsWith('mustNotCompile/block-')) return { ...built(refusedProgram(), [2, 3, 4].map(blockId)), 'types/nav.hpp': DRIFTING };
   return undefined;
 }
