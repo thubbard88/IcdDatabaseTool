@@ -1,12 +1,14 @@
-import { Fragment, useEffect, useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { lruName, Properties } from '../components/blocks/Properties';
 import { endName, KIND, lineType, rateWords, signalName } from '../components/blocks/words';
+import { Paged } from '../components/Paged';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
 import { blockById, childrenOf, linesOf } from '../../core/blocks/find';
-import { blockChain, blockItem, type BlockItem } from '../../core/targets';
+import { blockChain, blockItem, blocksWithoutRoot, type BlockItem } from '../../core/targets';
 import type { SoftwareBlock } from '../../core/model/types';
 import type { Target } from '../../core/places';
 import { cameBack, Go, navigate, select } from '../lib/router';
+import { pagesOf, pageWith } from '../lib/pages';
 import { useProject } from '../model/store';
 
 /**
@@ -17,6 +19,54 @@ import { useProject } from '../model/store';
 const LEDE = 'The software as blocks. This list shows what is inside one parent block, and the lines there. Open a parent to see inside it, and select a row to read all its values.';
 
 const byName = (a: SoftwareBlock, b: SoftwareBlock) => a.name.localeCompare(b.name);
+
+type Row = (id: string) => { className?: string; onClick: (e: MouseEvent) => void };
+
+/** One page of a long list. What is selected is on the page that is shown, until another page is turned to. */
+function Turned<T>({ what, rows, at, item, children }: { what: string; rows: T[]; at: number; item?: string; children: (rows: T[]) => ReactNode }) {
+  const pages = pagesOf([rows.length]);
+  const [page, setPage] = useState(() => (at < 0 ? 0 : pageWith(pages, 0, at)));
+  const [followed, setFollowed] = useState(item);
+  if (followed !== item) {
+    setFollowed(item);
+    if (at >= 0) setPage(pageWith(pages, 0, at));
+  }
+  const now = Math.min(page, pages.length - 1);
+  return <Paged what={what} pages={pages} page={now} onPage={setPage}>{children(pages[now].flatMap((s) => rows.slice(s.from, s.to)))}</Paged>;
+}
+
+function BlockTable({ label, blocks, item, row, enter }: { label: string; blocks: SoftwareBlock[]; item?: string; row: Row; enter: (id: string) => void }) {
+  const { project } = useProject();
+  const roots = blocks.some((b) => b.parent === undefined);
+  return (
+    <Turned what="blocks" rows={blocks} at={blocks.findIndex((b) => b.id === item)} item={item}>{(shown) => (
+      <div className="scroll-x">
+        <table className="t" aria-label={label}>
+          <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Rate</th><th scope="col" className="num">Ports</th>{roots && <th scope="col">Runs on</th>}</tr></thead>
+          <tbody>
+            {shown.map((b) => {
+              const parent = b.kind === 'parent';
+              // Enter opens a parent. A click, or Space, selects it.
+              const onKeyDown = (e: KeyboardEvent) => { if (parent && e.key === 'Enter') { e.preventDefault(); enter(b.id); } };
+              return (
+                <tr key={b.id} {...row(b.id)} onDoubleClick={parent ? () => enter(b.id) : undefined}>
+                  <th scope="row">
+                    <button type="button" className="sig-link" aria-current={b.id === item || undefined} title={parent ? 'Enter opens it. Space shows its values.' : undefined} onKeyDown={onKeyDown}>{b.name}</button>
+                    {parent && <> <Go to="blocks" target={{ block: b.id }} aria-label={`Open ${b.name}`}>Open</Go></>}
+                  </th>
+                  <td>{KIND[b.kind]}</td>
+                  <td>{rateWords(b)}</td>
+                  <td className="num">{b.ports.length}</td>
+                  {roots && <td>{b.lrus?.map((uid) => lruName(project, uid)).join(', ') ?? 'no LRU'}</td>}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    )}</Turned>
+  );
+}
 
 export function Blocks({ target }: { target?: Target }) {
   const { project } = useProject();
@@ -41,6 +91,7 @@ export function Blocks({ target }: { target?: Target }) {
 
   const inside = childrenOf(project, open?.id);
   const blocks = [...inside].sort(byName);
+  const lost = open ? [] : [...blocksWithoutRoot(project.blocks ?? [])].sort(byName);
   const lines = open ? linesOf(project, open.id).map((line) => ({ line, to: endName(project, line.to) })).sort((a, b) => a.to.localeCompare(b.to)) : [];
   // Without a choice, the open parent says its own values, and so its own ports.
   const shown: BlockItem | undefined = found ?? (open ? { kind: 'block', block: open, in: open.parent } : undefined);
@@ -59,9 +110,9 @@ export function Blocks({ target }: { target?: Target }) {
     );
   }
 
-  const row = (id: string) => ({
+  const row: Row = (id) => ({
     className: id === item ? 'selected' : undefined,
-    onClick: (e: MouseEvent) => { if (!e.defaultPrevented) pick(id); },
+    onClick: (e) => { if (!e.defaultPrevented) pick(id); },
   });
   const name = open ? `inside ${open.name}` : '';
 
@@ -81,53 +132,37 @@ export function Blocks({ target }: { target?: Target }) {
         main={(
           <>
             <Panel title={open ? `Blocks ${name}` : 'Root blocks'} note={open ? undefined : 'Each root block is one program. No line joins two of them.'}>
-              {blocks.length === 0 ? <p className="secondary">{open && open.kind !== 'parent' ? `A ${KIND[open.kind]} holds no blocks. What is inside it is not shown yet.` : 'No blocks yet.'}</p> : (
-                <div className="scroll-x">
-                  <table className="t" aria-label={open ? `Blocks ${name}` : 'Root blocks'}>
-                    <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Rate</th><th scope="col" className="num">Ports</th>{!open && <th scope="col">Runs on</th>}</tr></thead>
-                    <tbody>
-                      {blocks.map((b) => {
-                        const parent = b.kind === 'parent';
-                        // Enter opens a parent. A click, or Space, selects it.
-                        const onKeyDown = (e: KeyboardEvent) => { if (parent && e.key === 'Enter') { e.preventDefault(); enter(b.id); } };
-                        return (
-                          <tr key={b.id} {...row(b.id)} onDoubleClick={parent ? () => enter(b.id) : undefined}>
-                            <th scope="row">
-                              <button type="button" className="sig-link" aria-current={b.id === item || undefined} title={parent ? 'Enter opens it. Space shows its values.' : undefined} onKeyDown={onKeyDown}>{b.name}</button>
-                              {parent && <> <Go to="blocks" target={{ block: b.id }} aria-label={`Open ${b.name}`}>Open</Go></>}
-                            </th>
-                            <td>{KIND[b.kind]}</td>
-                            <td>{rateWords(b)}</td>
-                            <td className="num">{b.ports.length}</td>
-                            {!open && <td>{b.lrus?.map((uid) => lruName(project, uid)).join(', ') ?? 'no LRU'}</td>}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+              {blocks.length === 0 ? <p className="secondary">{open && open.kind !== 'parent' ? `A ${KIND[open.kind]} holds no blocks. What is inside it is not shown yet.` : open ? 'No blocks yet.' : 'No root blocks.'}</p> : (
+                <BlockTable key={open?.id ?? ''} label={open ? `Blocks ${name}` : 'Root blocks'} blocks={blocks} item={item} row={row} enter={enter} />
               )}
             </Panel>
+            {lost.length > 0 && (
+              <Panel title="Blocks without a root block" note="Their parent block is gone, or they are inside each other. A merge of two versions can leave that.">
+                <BlockTable label="Blocks without a root block" blocks={lost} item={item} row={row} enter={enter} />
+              </Panel>
+            )}
             {open && (
               <Panel title={`Lines ${name}`}>
                 {lines.length === 0 ? <p className="secondary">No lines.</p> : (
-                  <div className="scroll-x">
-                    <table className="t" aria-label={`Lines ${name}`}>
-                      <thead><tr><th scope="col">Signal name</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Type</th></tr></thead>
-                      <tbody>
-                        {lines.map(({ line, to }) => (
-                          <tr key={line.id} {...row(line.id)}>
-                            <th scope="row">
-                              <button type="button" className="sig-link" aria-current={line.id === item || undefined} aria-label={`${signalName(project, line)}, line to ${to}`}>{signalName(project, line)}</button>
-                            </th>
-                            <td>{endName(project, line.from)}</td>
-                            <td>{to}</td>
-                            <td>{lineType(project, line)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <Turned key={open.id} what="lines" rows={lines} at={lines.findIndex((x) => x.line.id === item)} item={item}>{(shownLines) => (
+                    <div className="scroll-x">
+                      <table className="t" aria-label={`Lines ${name}`}>
+                        <thead><tr><th scope="col">Signal name</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Type</th></tr></thead>
+                        <tbody>
+                          {shownLines.map(({ line, to }) => (
+                            <tr key={line.id} {...row(line.id)}>
+                              <th scope="row">
+                                <button type="button" className="sig-link" aria-current={line.id === item || undefined} aria-label={`${signalName(project, line)}, line to ${to}`}>{signalName(project, line)}</button>
+                              </th>
+                              <td>{endName(project, line.from)}</td>
+                              <td>{to}</td>
+                              <td>{lineType(project, line)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}</Turned>
                 )}
               </Panel>
             )}

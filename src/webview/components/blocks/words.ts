@@ -1,6 +1,7 @@
 import { portById, blockOfPort, blockById } from '../../../core/blocks/find';
 import { nameOf } from '../../../core/blocks/names';
 import { typeById, typeOfPort, typeText, elementById, type LineKind } from '../../../core/blocks/types';
+import { BASIC_TYPES } from '../../../core/model/types';
 import type { BlockItem } from '../../../core/targets';
 import type { BlockKind, BlockPort, DataType, Project, SoftwareBlock } from '../../../core/model/types';
 import type { BlockLine } from '../../../core/blocks/find';
@@ -40,10 +41,26 @@ export function lineType(p: Project, line: BlockLine): string {
 
 /** A stored first value: the ID of a value of an enumeration is said as Mode::Standby. */
 export function valueWords(p: Project, type: DataType | undefined, value: string): string {
-  const held = type && typeById(p, type.base);
-  if (held?.kind !== 'enum') return value;
-  const found = held.values?.find((v) => v.id === value);
-  return found ? `${held.name}::${found.name}` : 'a value that is gone';
+  if (/^ICD-BTY-/.test(value)) {
+    // The type of the port can be another one by now. The value has its name all the same.
+    for (const t of p.blockTypes ?? []) for (const v of t.values ?? []) if (v.id === value) return `${t.name}::${v.name}`;
+    return 'a value that is gone';
+  }
+  return type?.length === undefined ? value : `${value}, for each element`;
+}
+
+/** What a port without a first value of its own begins with (section 3 of docs/design/software-blocks.md). */
+export function notSetWords(p: Project, type: DataType | undefined): string {
+  if (!type) return 'not set';
+  const held = typeById(p, type.base);
+  const each = type.length === undefined ? '' : ', for each element';
+  if (held?.kind === 'enum') {
+    const zero = held.values?.find((v) => v.number === '0');
+    return zero ? `not set, so ${held.name}::${zero.name}${each}` : `not set, and ${held.name} has no value with the number 0`;
+  }
+  if (held) return `not set, so as type ${held.name} begins${each}`;
+  if (!(BASIC_TYPES as readonly string[]).includes(type.base)) return 'not set';
+  return `not set, so ${type.base === 'bool' ? 'false' : '0'}${each}`;
 }
 
 /** "100 Hz", or how the rate follows. */

@@ -3,6 +3,7 @@ import type { Place, ScreenId } from './places';
 import { blockById, linesOf, portById, blockOfPort, type BlockLine } from './blocks/find';
 import { frameSignals, layoutSignals } from './frames';
 import { busOf, deviceOf, realizationById } from './lookup';
+import { once } from './once';
 import { recordsOf } from './sharedRecords';
 import { busByName, deviceById, messageById, roleOf, signalById } from './routing';
 
@@ -35,7 +36,7 @@ function exists(p: Project, kind: Kind, id: string): boolean {
   return p.discreteLinks.some((l) => l.discretes.some((d) => d.id === id));
 }
 
-/** What the item of an address of Blocks stands for. `in` is the parent that shows it. Without one, that is the list of root blocks. */
+/** What the item of an address of Blocks stands for. `in` is the parent that shows it. Without one, that is the list of root blocks, which also has the blocks whose parent is gone. */
 export type BlockItem = { in?: string; block: SoftwareBlock } & (
   | { kind: 'block' }
   | { kind: 'port'; port: BlockPort }
@@ -52,12 +53,37 @@ export function blockChain(p: Project, id: string | undefined): SoftwareBlock[] 
 }
 
 /**
+ * The blocks that no root block leads to, by ID: the parent is gone, or the block is inside itself. A Git merge can leave both.
+ * Of a block further inside one of them only the outer one is here, as it leads to the rest.
+ */
+export const blocksWithoutRoot = once((blocks: SoftwareBlock[]): SoftwareBlock[] => {
+  const seen = new Set<SoftwareBlock>();
+  const found = new Set<SoftwareBlock>();
+  for (const b of blocks) {
+    const way: SoftwareBlock[] = [];
+    let at: SoftwareBlock | undefined = b;
+    while (at && !seen.has(at)) {
+      seen.add(at);
+      way.push(at);
+      const outer: SoftwareBlock | undefined = at.parent === undefined ? undefined : blockById({ blocks }, at.parent);
+      if (at.parent !== undefined && !outer) found.add(at);
+      at = outer;
+    }
+    // Back at a block of this same way: from there on it goes round.
+    if (at && way.includes(at)) way.slice(way.indexOf(at)).forEach((x) => found.add(x));
+  }
+  return blocks.filter((b) => found.has(b));
+});
+
+/**
  * A line has the ID of the port that it feeds. So the ID of such a port is the line where `open`, the parent on screen, shows
  * it, and the port elsewhere. Without `open` it is the line.
  */
 export function blockItem(p: Project, item: string, open?: string): BlockItem | undefined {
   const block = blockById(p, item);
-  if (block) return { kind: 'block', block, in: block.parent };
+  // A parent that is gone shows nothing. The list of root blocks does.
+  const shownIn = (b: SoftwareBlock) => (b.parent !== undefined && blockById(p, b.parent) ? b.parent : undefined);
+  if (block) return { kind: 'block', block, in: shownIn(block) };
   const port = portById(p, item);
   const owner = blockById(p, port ? blockOfPort(item)! : /^(ICD-BLK-\d+)-/.exec(item)?.[1] ?? '');
   if (!owner) return undefined;
@@ -66,7 +92,7 @@ export function blockItem(p: Project, item: string, open?: string): BlockItem | 
     const line = at === undefined ? undefined : linesOf(p, at).find((x) => x.id === item);
     if (line) return { kind: 'line', block: owner, port, line, in: at };
   }
-  if (port) return { kind: 'port', block: owner, port, in: owner.parent };
+  if (port) return { kind: 'port', block: owner, port, in: shownIn(owner) };
   const inside = { block: owner, in: owner.id };
   const element = owner.logic?.elements.find((x) => x.id === item);
   if (element) return { ...inside, kind: 'element', name: element.name ?? `${element.kind} element` };
