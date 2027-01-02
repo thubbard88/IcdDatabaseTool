@@ -121,7 +121,7 @@ function deed({ path, before, after }: Change): string {
   const what = collection === 'blocks' ? 'block' : 'type';
   if (!rest.length) return `${after === undefined ? 'removed' : 'added'} the ${what} ${id}`;
   if (field === 'parent') return after === undefined ? `made ${id} a root block` : `moved ${id} into ${String(after)}`;
-  if (field === 'name') return `gave ${String(before)}${owner === id ? '' : ` of ${id}`} the name ${String(after)}`;
+  if (field === 'name' && before !== undefined && after !== undefined) return `gave ${String(before)}${owner === id ? '' : ` of ${id}`} the name ${String(after)}`;
   if (field === 'delayed') return after ? `let ${owner} read the value of the last step` : `took away the delay of ${owner}`;
   if (field === 'rateChange') return after ? `marked the line to ${owner} as a rate change` : `took away the rate change of the line to ${owner}`;
   if (field === 'from' && rest[0] === 'ports') return after === undefined ? `took away the line to ${owner}` : `joined ${String(after)} to ${owner}`;
@@ -184,10 +184,10 @@ export function blocksWrongTogether(mine: Project, theirs: Project, merged: Proj
   const found = [...errorsOf(merged).values()];
   const before = found.length ? [mine, theirs].map(errorsOf) : [];
   let names: Set<string> | undefined;
-  /** Without names and numbers: what is wrong, and not of what it is called now. */
+  /** Without names: what is wrong, and not of what it is called now. Another number is another fault. */
   const bare = (text: string) => {
     names ??= new Set([merged, mine, theirs].flatMap((d) => [...namesOfSoftware(d).values()].map((x) => x.own)));
-    return text.replace(/[\p{L}_][\p{L}\p{N}_]*|[\d.]*\d/gu, (x) => (/^[\d.]/.test(x) || names!.has(x) ? '*' : x));
+    return text.replace(/[\p{L}_][\p{L}\p{N}_]*/gu, (x) => (names!.has(x) ? '*' : x));
   };
   // The blocks of a loop are in its ID already, and the same blocks with one line more are the same loop.
   const had = (f: Fault) => before.some((x, i) => { const y = x.get(f.id); return !!y && !written(f, [mine, theirs][i]) && (f.rule === 'block-loop' || y.text === f.text || bare(y.text) === bare(f.text)); });
@@ -198,10 +198,7 @@ export function blocksWrongTogether(mine: Project, theirs: Project, merged: Proj
   function written(f: Fault, was: Software): boolean {
     return (f.rule === 'chart' || f.rule === 'logic') && idsIn(f.id).some((id) => id !== ownerOf(id) && !same(typedAt(was, id), typedAt(merged, id)));
   }
-  let fresh = found.filter((f) => !had(f));
-  // Blocks that are inside each other are nowhere. All else that is wrong with them follows from that.
-  const nowhere = new Set(fresh.filter((f) => f.rule === 'block-parent').flatMap((f) => idsIn(f.id)));
-  if (nowhere.size) fresh = fresh.filter((f) => f.rule === 'block-parent' || !idsIn(f.id).some((id) => nowhere.has(ownerOf(id))));
+  const fresh = found.filter((f) => !had(f));
   const out = fresh.map((f): WrongTogether => {
     const ids = idsIn(f.id);
     const twins = f.rule === 'block-name' && ids.length > 1 && ids.every((id) => id === ownerOf(id)) ? ' If they are the same thing, keep one of them.' : '';
@@ -274,11 +271,13 @@ export interface ExecutionChange {
   blocks: string[];
 }
 
+/** Structs in structs can have more members than anybody reads. */
+const MEMBERS = 500;
 /** The value that a port, or each member of its struct, has before the first step. Ends also where a type holds itself. */
 function firstValues(d: Software, port: BlockPort): Map<string, string | undefined> {
   const out = new Map<string, string | undefined>([['', port.initial]]);
   const left = [{ base: port.type?.base, at: '', way: [] as string[] }];
-  while (left.length) {
+  while (left.length && out.size < MEMBERS) {
     const { base, at, way } = left.pop()!;
     const type = base === undefined || way.includes(base) ? undefined : typeById(d, base);
     for (const m of type?.members ?? []) { out.set(`${at}.${m.id}`, m.initial); left.push({ base: m.type.base, at: `${at}.${m.id}`, way: [...way, base!] }); }

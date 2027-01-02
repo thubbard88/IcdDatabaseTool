@@ -8,8 +8,8 @@ import type { Project } from '../../src/core/model/types';
 import { blocksInOrder } from '../../src/core/stored/blocksInOrder';
 import { shownTogether, stillAsked, together } from '../../src/core/together';
 import { sampleProject } from '../../src/webview/model/sample';
-import { block, type Edit } from './edits';
-import { BLOCK, PORT, withBlocks } from './fixture';
+import { block, type, type Edit } from './edits';
+import { BLOCK, PORT, TYPE, withBlocks } from './fixture';
 import { adds, base, by, clean, ROWS, TASKS, inTurn } from './mergeRows';
 
 /** Issue #462. Each row of the table of cases as a save, whoever of the two saves second. */
@@ -62,6 +62,13 @@ describe('two people change one model', () => {
       const more = (p: Project) => by((q) => edit.setBlock(q, TASKS.d, { description: 'x' }))(mine(p));
       for (const [x, y] of [[more, other], [other, more]]) expect(together(from, x(from), y(from))).toHaveProperty('project');
     }
+  });
+
+  it('a second fault beside one of before is asked, though both are of one type', () => {
+    const value = (n: number, name: string, number: string): Edit => type(TYPE.mode, (t) => { t.values!.push({ id: `${TYPE.mode}-V${n}`, name, place: 3, number }); });
+    const wrong = clean(inTurn(value(200000, 'A', '9'), value(200001, 'B', '9'))(base));
+    const [one, two] = [inTurn(type(TYPE.mode, (t) => { t.values!.find((v) => v.name === 'B')!.number = '8'; }), value(300000, 'C', '5')), value(400000, 'D', '5')];
+    for (const [x, y] of [[one, two], [two, one]]) expect(together(wrong, x(wrong), y(wrong))).toMatchObject({ why: [expect.stringContaining('the number 5')] });
   });
 
   it('an order that came from the other person is said, and ours is not', () => {

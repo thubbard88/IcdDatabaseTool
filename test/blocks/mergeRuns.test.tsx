@@ -44,6 +44,9 @@ describe('how the program runs', () => {
   it('says nothing of names, words, places and lines that change no order, and does not throw on wrong data', () => {
     for (const e of [by((p) => edit.renameBlock(p, BLOCK.filter, 'kalman')), by((p) => edit.setBlock(p, TASKS.a, { description: 'x' })), by((p) => edit.setPlaces(p, BLOCK.exec, { [BLOCK.filter]: { x: 1, y: 1 } })), (p: Project) => p]) expect(runs(e)).toEqual([]);
     const broken = inTurn(block(BLOCK.exec, (b) => { b.parent = BLOCK.modes; }), block(BLOCK.modes, (b) => { b.parent = BLOCK.exec; b.ports[1].type = { base: 'ICD-BTY-999999' }; }), type(TYPE.navState, (x) => { x.members![0].type = { base: TYPE.navState }; }))(base);
+    // Each struct holds the next one twice, 40 deep: no way through all of them ends.
+    const deep = { ...base, blockTypes: [...base.blockTypes!, ...Array.from({ length: 40 }, (_, i) => ({ id: `ICD-BTY-${700000 + i}`, name: `T${i}`, kind: 'struct', members: [1, 2].map((n) => ({ id: `ICD-BTY-${700000 + i}-M10000${n}`, name: `m${n}`, place: n, type: { base: i < 39 ? `ICD-BTY-${700001 + i}` : 'double' } })) }))] } as unknown as Project;
+    expect(executionChanges(deep, block(TASKS.a, (b) => { b.ports[0].type = { base: 'ICD-BTY-700000' }; b.ports[0].initial = '1'; })(deep))).toHaveLength(1);
     for (const [a, b] of [[base, broken], [broken, base], [broken, broken]]) expect(Array.isArray(executionChanges(a, b))).toBe(true);
   });
 });
