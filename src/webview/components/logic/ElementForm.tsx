@@ -3,13 +3,14 @@ import { confirmNumbers, elementsOf, fedType, joinLogic, otherUnit, portCount, r
 import type { Result } from '../../../core/blocks/edit';
 import { definitionOf } from '../../../core/blocks/logic/elements';
 import { logicOf } from '../../../core/blocks/logic/record';
-import { faceOf, type LogicFault } from '../../../core/blocks/logic/rules';
+import type { LogicFault } from '../../../core/blocks/logic/rules';
 import { BASIC_TYPES, type DataType, type LogicElement, type Project, type SoftwareBlock } from '../../../core/model/types';
 import { useProject } from '../../model/store';
 import { Editing } from '../readOnly/Editing';
 import { typeWords, valueWords } from '../blocks/words';
 import { Choice, Text } from './Field';
 import { ElementHelp } from './Help';
+import { faceWith } from './drawing';
 import { elementName, portWords, shapeWords } from './words';
 
 /** The values of one element. Every control comes from its definition, by the name of the field that the option is. */
@@ -152,7 +153,7 @@ export function ElementForm({ block, element, names, faults, dt, act, ask, onRem
 
   return (
     <div className="bk-edit">
-      <p className="secondary">{elementName(element)}. Shows <strong>{faceOf(logic.elements.find((e) => e.id === element.id)!)}</strong>.</p>
+      <p className="secondary">{elementName(element)}. Shows <strong>{faceWith(project, block.id, element.id)}</strong>.</p>
       {faults.filter((f) => f.about.includes(element.id)).map((f) => <p key={f.text} className="callout warn"><strong>! Error.</strong> {f.text}</p>)}
       {differs && (
         <div className="callout warn" role="group" aria-label="The number was written for another unit">

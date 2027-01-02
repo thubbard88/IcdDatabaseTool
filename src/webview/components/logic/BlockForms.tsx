@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { addPort, renamePort, setPort, setRate } from '../../../core/blocks/edit';
-import { portsInOrder } from '../../../core/blocks/find';
 import { elementsOf, joinLogic, removeLogicLine } from '../../../core/blocks/logic/edit';
 import type { LogicFault } from '../../../core/blocks/logic/rules';
 import type { BlockPort, DataType, SoftwareBlock } from '../../../core/model/types';
 import { useProject } from '../../model/store';
 import { Editing } from '../readOnly/Editing';
-import { rateWords } from '../blocks/words';
 import { type Act, typeChoices } from './ElementForm';
 import { Choice, Text } from './Field';
 
@@ -61,7 +59,6 @@ export function BlockFields({ block, act }: { block: SoftwareBlock; act: Act }) 
   };
   return (
     <div className="bk-edit">
-      <p className="secondary">Ports: {portsInOrder(block).map((x) => x.name).join(', ') || 'none'}. Rate: {rateWords(project, block)}.</p>
       <Editing>
         <div className="bk-edit">
           <Text label="Rate in Hz. Time elements need a rate" value={String(block.rateHz ?? '')} onDo={(text) => act(`Set the rate of block ${block.name}`, (p) => setRate(p, block.id, text.trim() ? Number(text) : undefined))} />

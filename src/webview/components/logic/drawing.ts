@@ -143,10 +143,9 @@ export function drawLogic(p: Project, block: SoftwareBlock, { types, values }: S
     const shape = shapeOf(logic, source);
     const type = shapeWords(p, shape);
     const kind: LineKind = !shape ? 'unknown' : shape.length === undefined ? 'scalar' : 'array';
-    // A line from an element without a name of its own says no name: the element says what it is.
-    const named = 'port' in source ? names.get(from) : elements.find((e) => e.id === from)?.name;
+    // A line says no name: the port or the element that it begins at says it.
     const value = values?.get(from);
-    const words = [named, types ? (named ? `: ${type}` : type) : undefined, value === undefined ? undefined : `= ${value}`].filter(Boolean).join(' ');
+    const words = [types ? type : undefined, value === undefined ? undefined : `= ${value}`].filter(Boolean).join(' ');
     const late = 'element' in l.to && again(l.to.element);
     const marks = late ? [{ word: 'last step', text: 'read for the next step, so a loop may go through here' }] : [];
     const said = [`Line from ${names.get(from) ?? 'something that is gone'} to ${toWords(l.to)}`, `type ${type}`, ...marks.map((m) => m.text), value === undefined ? undefined : `value ${value}`].filter(Boolean).join('. ');
