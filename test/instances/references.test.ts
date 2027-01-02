@@ -15,6 +15,7 @@ import { emptyProject } from '../../src/core/model/empty';
 import { sampleProject } from '../../src/webview/model/sample';
 import { redundantExample } from '../../src/webview/model/sampleRedundant';
 import type { Project } from '../../src/core/model/types';
+import { BLOCK, blocks, blockTypes, PORT, TYPE } from '../blocks/fixture';
 import { ADC1, ADC2, ADC3, STATUS, threeCopies } from './threeCopies';
 import { copy, dice, done, giver, sampleDesign, withConfiguration } from './fixtures';
 import { projectOf } from './project';
@@ -66,6 +67,26 @@ function withSharedHardware(d: InstanceDesign) {
   d.connectors.push({ dev: link.from, ref: 'J6', use: { of: id(6) }, pins: {} });
 }
 
+/** Blocks that refer to each other, to their types and to the ICD in every way there is (#428). */
+function withSoftware(d: InstanceDesign, lru: string) {
+  const [exec, filter, monitor, modes] = blocks();
+  const signal = d.signals[0].id;
+  exec.lrus = [lru];
+  exec.ports[0].icd = [{ id: `${PORT.execPitch}-B100001`, lru, signal, message: d.messages[0].id }, { id: `${PORT.execPitch}-B100002`, discrete: d.discreteLinks[0].discretes[0].id }];
+  const call = filter.ports.find((x) => x.id === PORT.clock)!;
+  Object.assign(call.call!, { parameters: [{ ...call.call!.parameters[0], type: { base: TYPE.navState } }], returns: { base: TYPE.mode } });
+  call.calls = `${PORT.execAlarm.slice(0, -1)}9`;
+  exec.ports.push({ id: call.calls, name: 'read_clock', place: 3, direction: 'in', call: call.call });
+  const value = `${TYPE.mode}-V100001`;
+  monitor.logic!.elements.push({ id: `${BLOCK.monitor}-E100003`, kind: 'constant', value: [value], type: { base: TYPE.mode } }, { id: `${BLOCK.monitor}-E100004`, kind: 'unit-delay', start: value, type: { base: TYPE.mode } });
+  const [standby, active] = modes.chart!.states;
+  Object.assign(standby, { start: active.id, exit: [{ id: `${standby.id}-A100002`, port: PORT.mode, value: 'Mode::Standby' }] });
+  active.outer = standby.id;
+  const [struct, ...types] = blockTypes();
+  struct.members!.push({ id: `${TYPE.navState}-M100003`, name: 'mode', place: 3, type: { base: TYPE.mode }, initial: value });
+  Object.assign(d, { blocks: [exec, filter, monitor, modes], blockTypes: [struct, ...types] });
+}
+
 /** A design in which every kind of reference occurs. */
 function everything(): InstanceDesign {
   const s = withConfiguration();
@@ -101,6 +122,7 @@ function everything(): InstanceDesign {
     d.connectors.push({ dev: end.device, ref: 'JX', type: 'DE-9', gender: 'pin', pins: {} });
   }
   withSharedHardware(d);
+  withSoftware(d, subscription.device);
   // One frame field that packs a signal in its code, in each place that has fields.
   const frame = d.definitions[0].revisions[0].encodings[0].frames[0];
   const field = { ...frame.layout!.fields[0], tag: 'X9', signalId: d.signals[0].id, code: [{ name: 'x', value: 'real', raw: 'uint8_T', signalId: d.signals[0].id }] };
@@ -139,7 +161,8 @@ describe('every kind of reference', () => {
     return d;
   };
   // These lead from a record to a part of the same one, so no choice of records comes between.
-  const WITHIN = ['definitions.revisions.basedOn', 'interfaces.revisions.basedOn', 'interfaces.revisions.hardware.discretes.wires.contact.connector', 'interfaces.revisions.hardware.analog.modes.end.pins.connector'];
+  const WITHIN = ['definitions.revisions.basedOn', 'interfaces.revisions.basedOn', 'interfaces.revisions.hardware.discretes.wires.contact.connector', 'interfaces.revisions.hardware.analog.modes.end.pins.connector',
+    'blocks.ports.passesOn', 'blocks.chart.start', 'blocks.chart.states.outer', 'blocks.chart.states.start', 'blocks.chart.states.entry.port', 'blocks.chart.states.during.port', 'blocks.chart.states.exit.port', 'blocks.chart.transitions.from', 'blocks.chart.transitions.to', 'blocks.logic.elements.from'];
 
   it.each(kinds.filter((k) => !WITHIN.includes(k)).flatMap((k) => HOW.map((how) => [k, how] as const)))('%s: a choice to %s that breaks it is refused, and is not broken with what is asked to go with it', (kind, how) => {
     // All of it pending, or only what came with the part that is referred to. Without the latter there may be nothing yet of what holds the part.
