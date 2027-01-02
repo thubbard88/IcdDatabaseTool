@@ -31,6 +31,13 @@ const mine = (p: StoredProject, n: number): StoredProject => ({
   devices: p.devices.map((d, i) => (i === k ? { ...d, title: `saved ${n}` } : d)),
 });
 
+/**
+ * How long it goes on trying after the end. A program that is killed between making the lock and writing into it leaves an
+ * empty one, which says nothing of who made it, so the others believe it for 30 s. That can happen twice, one after the
+ * other: once before the end, and once to the last life of the writer that is killed from outside. Nobody is killed after that.
+ */
+const TRIES_MS = 75_000;
+
 /** Nobody saves again in the same moment. Without this the others, who look for the lock now and then, would hardly get a turn. */
 const pause = () => new Promise((done) => setTimeout(done, 40));
 
@@ -46,7 +53,7 @@ async function main() {
     for (;;) {
       try { return await work(); } catch (e) {
         if (!/Another program is saving|The files keep changing/.test((e as Error).message)) throw e;
-        if (Date.now() > Number(until) + 45_000) throw e;
+        if (Date.now() > Number(until) + TRIES_MS) throw e;
       }
     }
   };
