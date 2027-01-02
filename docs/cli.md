@@ -60,12 +60,12 @@ For a project with software blocks, `validate` also reads the [requirement files
 
 | `--fail-on` | Fails for |
 |---|---|
-| `requirements` | Any such finding (exit code 20). Not by default |
+| `requirements` | Any such finding (exit code 20). Without one, whatever is `not assessed` below (exit code 21): files that were not all read, no files named, or `--baseline`. Not by default |
 | `unassessed` | Also: the project names requirement files, and they were not all read, or hold no requirement (exit code 21). By default |
 
-Where the project names no files, or with `--baseline` (the files are those of today), the text says `not assessed` and why, and the exit code does not change.
+Where the project names no files, or with `--baseline` (the files are those of today), the text says `not assessed` and why, and the exit code changes only with `--fail-on requirements`.
 
-With `--json`: `requirements`, absent for a project without blocks, with `assessed` (true only when all named files were read and held against the blocks), `missing` (why not), `files`, `retired`, `findings` (`kind`: `uncovered`, `unknown` or `level`; `id`, `text`, `blocks`) and `problems` (`file`, `line`, `text`; an empty file and line 0 are about the setting).
+With `--json`: `requirements`, absent for a project without blocks, with `assessed` (true only when all named files were read and held against the blocks), `missing` (why not), `files`, `retired`, `findings` (`kind`: `uncovered`, `unknown` or `level`; `id`, `text`, `blocks`) and `problems` (`file`, `line`, `text`; an empty file and line 0 are about the setting; `more`: this entry stands for so many that are not listed).
 
 ### Independent sources after one loss
 
