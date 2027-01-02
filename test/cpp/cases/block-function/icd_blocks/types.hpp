@@ -22,10 +22,18 @@ std::array<T, N> filled(const T& value) {
 using ItemRef = const ::nav::Item*;
 static_assert(std::is_default_constructible_v<types::ItemRef> && std::is_copy_assignable_v<types::ItemRef>, "ItemRef needs a default constructor and copy assignment");
 
+enum class Kind : std::uint8_t {
+  Left = 1,
+  Right = 2,
+};
+
 enum class Mode : std::uint8_t {
   Standby = 0,
   Active = 1,
 };
+
+using Raw = const void*;
+static_assert(std::is_default_constructible_v<types::Raw> && std::is_copy_assignable_v<types::Raw>, "Raw needs a default constructor and copy assignment");
 
 using Reason = ::nav::Reason;
 static_assert(std::is_same_v<std::underlying_type_t<types::Reason>, std::uint16_t>, "Reason does not have std::uint16_t below it");

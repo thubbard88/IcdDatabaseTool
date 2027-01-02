@@ -19,8 +19,22 @@ const ID_ORDER = (a: { id: string }, b: { id: string }): number => (a.id < b.id 
 export const byPlace = <T extends { id: string; place: number }>(list: readonly T[]): T[] => [...list].sort((a, b) => a.place - b.place || ID_ORDER(a, b));
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
-/** Macros of the headers that generated files include, and names that C++ keeps for the compiler. */
-const MACROS = /^(NULL|EOF|errno|assert|offsetof|stdin|stdout|stderr|unix|linux|NAN|INFINITY|FLT_EVAL_METHOD|(U?INT(_FAST|_LEAST)?\d+|U?INTPTR|U?INTMAX|PTRDIFF|SIZE|SIG_ATOMIC|WCHAR|WINT)_(MIN|MAX|C))$/;
+/**
+ * Macros that the headers of generated files can bring in: a name of C, of POSIX or of GNU C++. With the library of clang, <array>
+ * alone brings in most of them. An exact list, so that a name such as ERROR or SIGNAL stays free.
+ */
+const MACROS = new RegExp(`^(${[
+  'NULL|EOF|errno|assert|offsetof|stdin|stdout|stderr|unix|linux|BUFSIZ|FILENAME_MAX|FOPEN_MAX|TMP_MAX|RAND_MAX|EXIT_(SUCCESS|FAILURE)|SEEK_(SET|CUR|END)|CLOCKS_PER_SEC',
+  '(U?INT(_FAST|_LEAST)?\\d+|U?INTPTR|U?INTMAX|PTRDIFF|SIZE|SIG_ATOMIC|WCHAR|WINT)_(MIN|MAX|C)|CHAR_BIT|(S|U)?CHAR_(MIN|MAX)|U?(SHRT|INT|LONG|LLONG)_(MIN|MAX)|(BIG|LITTLE|PDP)_ENDIAN|BYTE_ORDER',
+  'NAN|INFINITY|HUGE(_VAL[FL]?)?|MAXFLOAT|DOMAIN|SING|OVERFLOW|UNDERFLOW|PLOSS|TLOSS|math_errhandling|MATH_ERRNO|MATH_ERREXCEPT|FP_(NAN|INFINITE|ZERO|NORMAL|SUBNORMAL|ILOGB0|ILOGBNAN)',
+  'M_(E|PI|PI_2|PI_4|1_PI|2_PI|2_SQRTPI|LN2|LN10|LOG2E|LOG10E|SQRT2|SQRT1_2)|FLT_(RADIX|ROUNDS|EVAL_METHOD)|DECIMAL_DIG|(FLT|DBL|LDBL)_(MIN|MAX|EPSILON|DIG|MANT_DIG|DECIMAL_DIG|TRUE_MIN|HAS_SUBNORM|(MIN|MAX)_(10_)?EXP)',
+  'SIG(ABRT|ALRM|BUS|CHLD|CONT|FPE|HUP|ILL|INT|IO|KILL|PIPE|PROF|QUIT|SEGV|STOP|SYS|TERM|TRAP|TSTP|TTIN|TTOU|URG|USR1|USR2|VTALRM|WINCH|XCPU|XFSZ|_DFL|_ERR|_IGN)|NSIG',
+  'E(2BIG|ACCES|ADDRINUSE|ADDRNOTAVAIL|AFNOSUPPORT|AGAIN|ALREADY|BADF|BADMSG|BUSY|CANCELED|CHILD|CONNABORTED|CONNREFUSED|CONNRESET|DEADLK|DESTADDRREQ|DOM|DQUOT|EXIST|FAULT|FBIG|HOSTDOWN|HOSTUNREACH|IDRM|ILSEQ|INPROGRESS|INTR|INVAL|IO|ISCONN|ISDIR|LOOP|MFILE|MLINK|MSGSIZE|MULTIHOP|NAMETOOLONG|NETDOWN|NETRESET|NETUNREACH|NFILE|NOBUFS|NODATA|NODEV|NOENT|NOEXEC|NOLCK|NOLINK|NOMEM|NOMSG|NOPROTOOPT|NOSPC|NOSR|NOSTR|NOSYS|NOTBLK|NOTCONN|NOTDIR|NOTEMPTY|NOTRECOVERABLE|NOTSOCK|NOTSUP|NOTTY|NXIO|OPNOTSUPP|OVERFLOW|OWNERDEAD|PERM|PIPE|PROTO|PROTONOSUPPORT|PROTOTYPE|RANGE|REMOTE|ROFS|SHUTDOWN|SPIPE|SRCH|STALE|TIME|TIMEDOUT|TXTBSY|USERS|WOULDBLOCK|XDEV)',
+].join('|')})$`);
+/** Macros with parameters. They only replace a name with "(" behind it, which is the name of a call. */
+const CALL_MACROS = /^(major|minor|makedev|alloca|howmany|hton(l|ll|s)|ntoh(l|ll|s)|va_(arg|copy|end|start)|getc|putc|getchar|putchar|sigmask)$/;
+/** Why a call port cannot have this name, beside what holds for every name. */
+export const callNameRefusal = (name: string): string | undefined => (CALL_MACROS.test(name) ? 'it is a macro of the C library on some systems' : undefined);
 
 /** Why generated C++ cannot use a name of a block, port, type, member or value, or undefined when it can. */
 export function cppNameRefusal(name: string): string | undefined {
@@ -30,8 +44,8 @@ export function cppNameRefusal(name: string): string | undefined {
   return MACROS.test(name) ? 'it is a macro of the C++ library' : undefined;
 }
 
-/** A line of a comment. A line break or a sign that changes the direction of text would end the comment, or be refused by a compiler. */
-export const commentLine = (text: string): string => comment(text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ')).trimEnd();
+/** A line of a comment. A line break, a sign that changes the direction of text, or ??/ (an old way to write \) would end the comment, or be refused by a compiler. */
+export const commentLine = (text: string): string => comment(text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ')).replace(/\?\?\//g, '? ?/').trimEnd();
 
 /** The first lines of each file. No time, no person, no path. `source` is the text of icd.source. */
 export const banner = (what: string, source: string): string => `// ${commentLine(what)}. Generated from ${commentLine(source)}. Do not edit.`;
@@ -67,8 +81,9 @@ function literal(base: string, text: string): string | undefined {
     return n < range[0] || n > range[1] ? undefined : whole(n, false);
   }
   if (text.length > 100 || !/^-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(text)) return undefined;
-  const n = Math.abs(Number(text));
-  if (!Number.isFinite(n) || (base === 'float' && n > 3.4028234663852886e38)) return undefined;
+  const n = base === 'float' ? Math.fround(Number(text)) : Number(text);
+  // One that is too small becomes 0, and compilers refuse that as they refuse one that is too large.
+  if (!Number.isFinite(n) || (n === 0 && /[1-9]/.test(text.split(/[eE]/)[0]))) return undefined;
   const written = /[.eE]/.test(text) ? text : `${text}.0`;
   return base === 'float' ? `${written}f` : written;
 }
@@ -133,7 +148,8 @@ function twice(names: readonly string[]): string | undefined {
 function ownFault(t: BlockType): string | undefined {
   const name = cppNameRefusal(t.name);
   if (name) return `Its name cannot be used in C++: ${name}.`;
-  if (['std', 'icd_blocks', 'icd_detail'].includes(t.name)) return 'Its name is used by the generated code.';
+  // A type `types` would hide the namespace `types` from all types after it.
+  if (['std', 'icd_blocks', 'icd_detail', 'types'].includes(t.name)) return 'Its name is used by the generated code.';
   const existing = t.kind === 'opaque' || t.header !== undefined || t.cppName !== undefined;
   if (existing) {
     if (t.kind === 'opaque' && !t.cppName) return 'It has no C++ name.';
@@ -144,7 +160,7 @@ function ownFault(t: BlockType): string | undefined {
     const initial = t.initial === undefined ? undefined : expressionRefusal(t.initial);
     if (initial) return initial;
   }
-  const entries: { name: string }[] = (t.kind === 'enum' ? t.values : t.kind === 'struct' ? t.members : undefined) ?? [];
+  const entries = byPlace<{ id: string; name: string; place: number }>((t.kind === 'enum' ? t.values : t.kind === 'struct' ? t.members : undefined) ?? []);
   for (const x of entries) {
     const why = cppNameRefusal(x.name);
     if (why) return `${x.name} cannot be used as a name in C++: ${why}.`;
@@ -155,7 +171,7 @@ function ownFault(t: BlockType): string | undefined {
     const range = INTS[t.base ?? ''];
     if (!range) return 'It has no whole number type below it.';
     if (!t.values?.length) return 'It has no value.';
-    for (const v of t.values) if (!/^-?\d{1,20}$/.test(v.number) || BigInt(v.number) < range[0] || BigInt(v.number) > range[1]) return `The number of value ${v.name} does not fit in ${t.base}.`;
+    for (const v of byPlace(t.values)) if (!/^-?\d{1,20}$/.test(v.number) || BigInt(v.number) < range[0] || BigInt(v.number) > range[1]) return `The number of value ${v.name} does not fit in ${t.base}.`;
     if (twice(t.values.map((v) => String(BigInt(v.number))))) return 'Two of its values have one number.';
   }
   return undefined;
@@ -233,7 +249,7 @@ function typesUsed(p: Project, rootIds: readonly string[], types: TypeReport): S
 }
 
 /** A C++ name from the root, but for a type that is a word of the language, such as `void*`. */
-const fromRoot = (cppName: string): string => cppName.replace(/^(const )?(?!(void|bool|char|wchar_t|char8_t|char16_t|char32_t|short|int|long|float|double|signed|unsigned|auto)\b)/, '$1::');
+const fromRoot = (cppName: string): string => cppName.replace(/^(const )?(?!(const|void|bool|char|wchar_t|char8_t|char16_t|char32_t|short|int|long|float|double|signed|unsigned|auto)\b)/, '$1::');
 
 /** The lines of one type. */
 function linesFor(p: Project, t: BlockType, types: TypeReport): string[] {

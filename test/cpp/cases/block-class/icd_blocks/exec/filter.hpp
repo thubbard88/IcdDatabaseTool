@@ -7,7 +7,7 @@ namespace icd_blocks::exec::filter {
 
 class Block {
  protected:
-  struct Ports_e61592cf {};
+  struct Ports_ac5e4868 {};
   struct In {
     const double& altitude;  // ft
     const types::Handle& queue;
@@ -23,7 +23,7 @@ class Block {
  public:
   /** Hand code defines these two, with "final" on its class and "override" on each. */
   virtual void init() = 0;
-  virtual void step(const In& in, const Out& out, Ports_e61592cf) = 0;
+  virtual void step(const In& in, const Out& out, Ports_ac5e4868) = 0;
 };
 
 }  // namespace icd_blocks::exec::filter
