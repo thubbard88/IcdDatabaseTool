@@ -214,3 +214,13 @@ describe('the calling code', () => {
     expect(made(fixture(), BLOCK.exec).code).toContain('signals_.nav_state = types::NavState{};');
   });
 });
+
+describe('the next step after the ports of the ICD (#452)', () => {
+  it('is named in the calling code of a root with a bound port, and only there', () => {
+    const p = fixture();
+    const unbound = { ...p, blocks: p.blocks!.map((b) => ({ ...b, ports: b.ports.map(({ icd: _gone, ...x }) => x) })) };
+    const said = 'The code that fills them from the decoded bus messages is not generated.';
+    expect(made(p, BLOCK.exec).code).toContain(said);
+    expect(made(unbound, BLOCK.exec).code).not.toContain(said);
+  });
+});
