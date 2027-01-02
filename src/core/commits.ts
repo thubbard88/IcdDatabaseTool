@@ -393,6 +393,15 @@ export interface ProjectMerge {
 /** Marks of who changed what are made on saving, so there is never one of our own to combine: the stored ones hold. */
 const withoutCommits = ({ history: _history, committed: _committed, lastChanged: _marks, integrationNewer: _newer, blockPlaces: _places, ...rest }: StoredProject) => ({ ...rest, ...listsOf(rest) });
 
+/**
+ * What a removed block was called last is only a note, by which its number is never given again. Where both removed one and called
+ * it differently, the stored note holds: nobody could answer that question.
+ */
+function goneAsStored<T extends Pick<StoredProject, 'removedIds'>>(local: T, disk: StoredProject): T {
+  const other = Object.entries(local.removedIds ?? {}).filter(([id, name]) => /^ICD-(BLK|BTY)-/.test(id) && (disk.removedIds?.[id] ?? name) !== name);
+  return other.length ? { ...local, removedIds: { ...local.removedIds, ...Object.fromEntries(other.map(([id]) => [id, disk.removedIds![id]])) } } : local;
+}
+
 /** The committed design before, between and after the given newest records, oldest first. Undefined when they do not lead there. */
 export function statesOf(p: StoredProject, newest: Revision[]): InstanceDesign[] | undefined {
   const out = [p.committed];
@@ -599,7 +608,7 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
   const [working, committedNow] = [turn(parts.project, base), turn(parts.project.committed, base.committed)];
   const local = working === parts.project && committedNow === parts.project.committed ? parts.project : { ...working, committed: committedNow };
   const one = oneValues(base, local, disk);
-  const work = mergeWhole(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose, [...releasedBeside(base, local, disk), ...listsOfNames(base, disk), ...one.whole], [...sourceUnits(base, local, disk), ...one.units, ...policyUnit(base, local, disk)]);
+  const work = mergeWhole(withoutCommits(base), goneAsStored(withoutCommits(local), disk), withoutCommits(disk), choose, [...releasedBeside(base, local, disk), ...listsOfNames(base, disk), ...one.whole], [...sourceUnits(base, local, disk), ...one.units, ...policyUnit(base, local, disk)]);
   const places = placesMerged(base, local, disk, work.merged);
   const marks = { ...(disk.lastChanged ? { lastChanged: disk.lastChanged } : {}), ...(places.length ? { blockPlaces: places } : {}) };
   const own = parts.project;
