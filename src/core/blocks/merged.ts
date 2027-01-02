@@ -84,13 +84,15 @@ function turned(was: string[], now: string[]): [first: string, second: string][]
 }
 const runs = (pairs: [string, string][]): string => some(pairs.map(([a, b]) => `${a} now runs before ${b}`));
 
-/** What is typed in an element, a transition or a state, without what it is called, where it is fed from and its order. */
-function typedAt(d: Software, id: string): unknown {
+/** Faults that do not come from what is typed in an element: a line of it is missing, or leads from something that is gone. */
+const OF_LINES: readonly string[] = ['no-line', 'line-end'];
+/** The numbers and conditions that are typed in an element, a transition or a state. `kind` is that of the fault. */
+function typedAt(d: Software, id: string, kind: string): unknown {
   const b = blockById(d, ownerOf(id));
   const element = b?.logic?.elements.find((x) => x.id === id);
-  if (element) { const { name: _n, from: _f, ...rest } = element; return rest; }
+  if (element) return OF_LINES.includes(kind) ? undefined : [element.op, element.value, element.tolerance, element.type, element.start];
   const transition = b?.chart?.transitions.find((x) => x.id === id);
-  if (transition) { const { order: _o, ...rest } = transition; return rest; }
+  if (transition) return [transition.condition, transition.units, ...(kind === 'transition-end' ? [transition.from, transition.to] : [])];
   const state = b?.chart?.states.find((x) => x.id === id);
   return state && [state.entry, state.during, state.exit];
 }
@@ -142,6 +144,9 @@ function deed({ path, before, after }: Change): string {
  */
 function deeds(rule: string, ids: string[], mine: Software, theirs: Software, merged: Software): string {
   const fields = ABOUT[rule] ?? [];
+  // What is drawn inside a logic block or a chart has lines and an order too. They say nothing of how the blocks run.
+  const inside = ([, id, part, portId]: string[]) => (rule === 'block-order' || rule === 'block-loop')
+    && (part === 'logic' || part === 'chart' || (part === 'ports' && [merged, mine, theirs].some((d) => blockById(d, id)?.kind === 'logic' && portById(d, portId)?.direction === 'out')));
   const records = new Set<string>();
   for (const d of [merged, mine, theirs]) for (const id of ids) {
     const owner = ownerOf(id);
@@ -149,6 +154,8 @@ function deeds(rule: string, ids: string[], mine: Software, theirs: Software, me
     const block = blockById(d, owner);
     if (!block) continue;
     if (rule === 'block-rate' && block.parent !== undefined) records.add(block.parent);
+    // A set order of one block is wrong, or not, by the set orders of its neighbours and the lines between them.
+    if (rule === 'block-order' && block.parent !== undefined) for (const x of childrenOf(d, block.parent)) records.add(x.id);
     // What feeds a port that the fault is about, and every type that the block uses, can have been changed or removed.
     const ports = block.ports.filter((x) => ids.includes(x.id));
     for (const x of ports) for (const y of [x.from, x.calls]) if (y !== undefined) {
@@ -161,9 +168,9 @@ function deeds(rule: string, ids: string[], mine: Software, theirs: Software, me
     const found = [...records].flatMap((id) => {
       const [collection, a, b] = id.startsWith('ICD-BLK-') ? ['blocks', blockById(from, id), blockById(merged, id)] as const : ['blockTypes', typeById(from, id), typeById(merged, id)] as const;
       return a === b ? [] : diff(a, b, [collection, id]);
-    }).filter(({ path, before, after }) => path.length === 2 || path.slice(2).some((x) => fields.includes(x))
+    }).filter(({ path, before, after }) => !inside(path) && (path.length === 2 || path.slice(2).some((x) => fields.includes(x))
       // A whole port, element or state that came or went.
-      || Object.keys((after ?? before ?? {}) as object).some((k) => fields.includes(k)));
+      || Object.keys((after ?? before ?? {}) as object).some((k) => fields.includes(k))));
     // What touches the very thing that is wrong says more than the rest.
     const parts = ids.filter((id) => id !== ownerOf(id));
     const near = found.filter(({ path }) => (parts.length ? parts : ids).some((id) => path.includes(id)));
@@ -196,7 +203,8 @@ export function blocksWrongTogether(mine: Project, theirs: Project, merged: Proj
    * unit of a port, and the other typed a new number in the old one. That number is not the one that was wrong before.
    */
   function written(f: Fault, was: Software): boolean {
-    return (f.rule === 'chart' || f.rule === 'logic') && idsIn(f.id).some((id) => id !== ownerOf(id) && !same(typedAt(was, id), typedAt(merged, id)));
+    const kind = f.id.split('/')[1];
+    return (f.rule === 'chart' || f.rule === 'logic') && idsIn(f.id).some((id) => id !== ownerOf(id) && !same(typedAt(was, id, kind), typedAt(merged, id, kind)));
   }
   const fresh = found.filter((f) => !had(f));
   const out = fresh.map((f): WrongTogether => {

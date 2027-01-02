@@ -14,6 +14,7 @@ import { adds, base, by, clean, ROWS, TASKS, inTurn } from './mergeRows';
 
 /** Issue #462. Each row of the table of cases as a save, whoever of the two saves second. */
 
+const [low, high] = [`${TASKS.guard}-S100001`, `${TASKS.guard}-S100002`];
 const errors = (p: Project) => runChecks(p).findings.filter((f) => f.level === 'Error' && f.where === 'blocks').map((f) => f.id);
 const both = ROWS.flatMap((r) => [{ ...r, what: r.what, a: r.one, b: r.other }, { ...r, what: `${r.what}, the other way round`, a: r.other, b: r.one }]);
 
@@ -69,6 +70,31 @@ describe('two people change one model', () => {
     const wrong = clean(inTurn(value(200000, 'A', '9'), value(200001, 'B', '9'))(base));
     const [one, two] = [inTurn(type(TYPE.mode, (t) => { t.values!.find((v) => v.name === 'B')!.number = '8'; }), value(300000, 'C', '5')), value(400000, 'D', '5')];
     for (const [x, y] of [[one, two], [two, one]]) expect(together(wrong, x(wrong), y(wrong))).toMatchObject({ why: [expect.stringContaining('the number 5')] });
+  });
+
+  it('a fault that the other person had already is not asked again, as we changed another thing of the same transition or element', () => {
+    const noPort = (id: string) => by((p: Project) => edit.removePort(p, id));
+    const cases: [Edit, Edit][] = [
+      [block(BLOCK.modes, (b) => { b.chart!.transitions[1].to = b.chart!.transitions[1].from; }), noPort(PORT.modesAlarm)],
+      [block(BLOCK.monitor, (b) => { b.logic!.elements[0].op = '>='; }), noPort(PORT.value)],
+      [block(BLOCK.monitor, (b) => { b.logic!.elements[1].time = { value: 3, unit: 's' }; }), block(BLOCK.monitor, (b) => { b.logic!.elements[1].from = { 1: PORT.value }; })],
+    ];
+    for (const [a, b] of cases) for (const [x, y] of [[a, b], [b, a]]) {
+      expect(errors(b(base)).length).toBeGreaterThan(errors(base).length);
+      const r = together(base, x(base), y(base));
+      expect('asks' in r ? [r.why, r.asks.map(conflictId)] : []).toEqual([]);
+    }
+  });
+
+  it('a question about an order names every edit that led to it, and none that has nothing to do with it', () => {
+    const asked = (a: Edit, b: Edit) => { const r = together(base, a(base), b(base)); if (!('asks' in r)) throw new Error('Went through'); expect(r.why).toHaveLength(1); return r.why[0]; };
+    // Each of the two orders is right by itself. Together the block that reads runs first.
+    const [reader, writer] = [by((p) => edit.setOrder(p, TASKS.guard, 1)), by((p) => edit.setOrder(p, TASKS.a, 5))];
+    expect(asked(reader, writer)).toMatch(/guard before a .* You set the order of guard to 1\. The other person set the order of a to 5\.$/);
+    expect(asked(writer, reader)).toMatch(/You set the order of a to 5\. The other person set the order of guard to 1\.$/);
+    const row = ROWS.at(-1)!;
+    const inside = inTurn(row.one, block(TASKS.guard, (b) => { b.chart!.transitions.push({ id: `${b.id}-T200000`, from: high, to: low, condition: 'height < 9', units: { [b.ports[0].id]: 'm' }, order: 1 }); }));
+    expect(asked(inside, row.other)).toBe(asked(row.one, row.other));
   });
 
   it('an order that came from the other person is said, and ours is not', () => {
