@@ -87,13 +87,15 @@ function TimeFields({ label, time, onDo }: { label: string; time: LogicElement['
   );
 }
 
-export function ElementForm({ block, element, names, faults, dt, act, onRemove }: {
+export function ElementForm({ block, element, names, faults, dt, act, ask, onRemove }: {
   block: SoftwareBlock;
   element: LogicElement;
   names: ReadonlyMap<string, string>;
   faults: readonly LogicFault[];
   dt: number | undefined;
   act: Act;
+  /** As `act`, but where lines would go with it, it asks first. */
+  ask: Act;
   onRemove: (id: string) => void;
 }) {
   const { project } = useProject();
@@ -103,7 +105,7 @@ export function ElementForm({ block, element, names, faults, dt, act, onRemove }
   const ports = Math.min(portCount(element) ?? 0, 256);
   const fed = fedType(project, block.id, element.id);
   const differs = otherUnit(project, block.id, element.id);
-  const set = (what: string, change: Change) => act(`${what} of ${called}`, (p) => setElement(p, block.id, element.id, change));
+  const set = (what: string, change: Change) => ask(`${what} of ${called}`, (p) => setElement(p, block.id, element.id, change));
   const sources: [string, string][] = [
     ...block.ports.filter((x) => x.direction === 'in' && !x.call).map((x): [string, string] => [x.id, names.get(x.id)!]),
     ...elementsOf(block).map((e): [string, string] => [e.id, names.get(e.id)!]),

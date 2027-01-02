@@ -26,7 +26,7 @@ const moves = (how: (all: ChartTransition[]) => ChartTransition[]) => change(BLO
 const elements = (how: (all: LogicElement[]) => LogicElement[], from = p) => change(BLOCK.monitor, (b) => ({ ...b, logic: { elements: how(b.logic!.elements) } }), from);
 const noRate = (from = p): Project => ({ ...from, blocks: from.blocks!.map(({ rateHz: _, startStep: __, ...b }) => b) });
 const active = `${BLOCK.modes}-S100002`;
-const [high, late] = [`${BLOCK.monitor}-E100001`, `${BLOCK.monitor}-E100002`];
+const high = `${BLOCK.monitor}-E100001`;
 const NO_TIME = ['Error exec/modes: The transition from "Standby" to "Active" waits for a time, but the block has no rate. Give the block a rate.', `Error exec/monitor: On delay "on 2 s" needs the rate of the block. Give the block a rate.`];
 
 it('a right program has no finding, and a project without blocks is not even asked', () => {

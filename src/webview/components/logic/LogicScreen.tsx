@@ -35,10 +35,11 @@ import './logic.css';
  */
 
 const LEDE = 'The logic diagram of one block. Place elements, join them, and try what comes out step by step. Logic blocks use a closed list of elements.';
+const CHANGE = 'Change';
 const NEAR = /^(.*)\.(\d+|out)$/;
 
 export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item?: string }) {
-  const { project, current, update } = useProject();
+  const { project, current, update, newStep } = useProject();
   const readOnly = useReadOnly();
   const [view, setView] = useView<{ list?: boolean; types?: boolean }>('blocks', {});
   const names = useMemo(() => namesIn(project, block), [project, block]);
@@ -59,8 +60,11 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
 
   const [palette, setPalette] = useState(false);
   const [refused, setRefused] = useState<string>();
-  const [said, setSaid] = useState<{ text: string; refused?: boolean }>();
-  const [removal, setRemoval] = useState<Removal>();
+  /** `of`: the project that the act made. In another one, "Undo takes it back" is no longer so. */
+  const [told, setSaid] = useState<{ text: string; refused?: boolean; of?: Project }>();
+  const said = told?.of === undefined || told.of === project ? told : undefined;
+  /** `again`: what goes with it is not what was shown before, as the project changed meanwhile. */
+  const [removal, setRemoval] = useState<{ removal: Removal; again?: boolean }>();
   const [menu, setMenu] = useState<{ id: string; at: { x: number; y: number } }>();
   const [move, setMove] = useState<{ ids: string[]; dx: number; dy: number }>();
   const [values, setValues] = useState<ReadonlyMap<string, string>>();
@@ -91,6 +95,7 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
     if ('refused' in tried) return { why: tried.refused };
     if (tried.project === current()) return {};
     let made: { why?: string; id?: string } = {};
+    newStep();
     const done = update((p) => {
       const r = edit(withPlaces(p, block.id));
       if ('refused' in r) { made = { why: r.refused }; return p; }
@@ -98,10 +103,26 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
       return r.project;
     });
     if (!done) return { why: 'This change was not made. See the top of the page.' };
-    if (made.why === undefined) setSaid({ text: `${what}. Undo takes it back.` });
+    if (made.why === undefined) setSaid({ text: `${what}. Undo takes it back.`, of: current() });
     return made;
   };
   const act: Act = (what, edit) => make(what, edit).why;
+  /** As `act`, but where lines would go with the change, they are shown first. */
+  const changeOf = (p: Project, what: string, edit: (q: Project) => Result): Removal | { refused: string } => {
+    const r = edit(p);
+    if ('refused' in r) return r;
+    return {
+      title: 'Lines go with this change', button: CHANGE, said: what, edit, gone: r.gone ?? [],
+      again: (q) => { const now = changeOf(q, what, edit); return 'refused' in now ? undefined : now; },
+    };
+  };
+  const ask: Act = (what, edit) => {
+    const change = changeOf(current(), what, edit);
+    if ('refused' in change) return change.refused;
+    if (!change.gone.some((g) => g.what === 'line')) return act(what, edit);
+    setRemoval({ removal: change });
+    return undefined;
+  };
   const tell = (why: string | undefined) => { if (why !== undefined) setSaid({ text: why, refused: true }); };
 
   const place = (kind: string) => {
@@ -111,21 +132,40 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
     setPalette(false);
     selectItem(made.id);
     const name = namesIn(current(), blockById(current(), block.id)!).get(made.id!);
-    setSaid({ text: `Placed ${name}. Undo takes it back.` });
+    setSaid({ text: `Placed ${name}. Undo takes it back.`, of: current() });
     setFocus({ id: made.id });
   };
 
   const done = () => { setRemoval(undefined); selectItem(undefined); setFocus({}); };
-  const carryOut = (r: Removal) => { tell(act(`Removed ${r.what}`, r.edit)); done(); };
-  /** Removes an element or a port. Where lines go with it, it asks first. */
+  /** What removing an element or a port takes with it. Undefined: it is not there any more. */
+  const removalOf = (p: Project, id: string): Removal | { refused: string } | undefined => {
+    const isPort = !!portById(p, id);
+    if (!isPort && !elementsOf(blockById(p, block.id) ?? block).some((e) => e.id === id)) return undefined;
+    const edit = (q: Project) => (isPort ? removePort(q, id) : removeElements(q, block.id, [id]));
+    const r = edit(p);
+    if ('refused' in r) return r;
+    const what = `${isPort ? 'port' : 'element'} ${namesIn(p, blockById(p, block.id)!).get(id)}`;
+    return {
+      title: `Remove ${what}?`, button: 'Remove', said: `Removed ${what}`, edit, gone: r.gone ?? [],
+      again: (q) => { const now = removalOf(q, id); return now && !('refused' in now) ? now : undefined; },
+    };
+  };
+  const carryOut = (r: Removal) => {
+    // No more goes than was shown. Somebody else may have joined a line to it since.
+    const now = r.again(current());
+    if (!now) { tell('That is not there any more.'); done(); return; }
+    if (now.gone.map((g) => g.text).join('\n') !== r.gone.map((g) => g.text).join('\n')) { setRemoval({ removal: now, again: true }); return; }
+    tell(act(now.said, now.edit));
+    // A change, unlike a removal, leaves the selection where it is.
+    if (now.button === CHANGE) setRemoval(undefined); else done();
+  };
+  /** Removes a line, an element or a port. Where lines go with it, it asks first. */
   const remove = (id: string) => {
-    if (logic.lines.some((l) => l.id === id)) { tell(act('Removed the line', (p) => removeLogicLine(p, block.id, id))); done(); return; }
-    const isPort = !!portById(current(), id);
-    const edit = (p: Project) => (isPort ? removePort(p, id) : removeElements(p, block.id, [id]));
-    const r = edit(current());
-    if ('refused' in r) { tell(r.refused); return; }
-    const next: Removal = { what: `${isPort ? 'port' : 'element'} ${names.get(id)}`, edit, gone: r.gone ?? [] };
-    if (next.gone.some((g) => g.what === 'line')) setRemoval(next); else carryOut(next);
+    if (logicOf(current(), block.id).lines.some((l) => l.id === id)) { tell(act('Removed the line', (p) => removeLogicLine(p, block.id, id))); done(); return; }
+    const next = removalOf(current(), id);
+    if (!next) return;
+    if ('refused' in next) { tell(next.refused); return; }
+    if (next.gone.some((g) => g.what === 'line')) setRemoval({ removal: next }); else carryOut(next);
   };
 
   const join = (a: string, b: string) => {
@@ -149,17 +189,23 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
     { label: logic.lines.some((l) => l.id === id) ? 'Remove line' : block.ports.some((x) => x.id === id) ? 'Remove port' : 'Remove element', onDo: () => remove(id) },
   ];
 
-  const editor: Editor = readOnly ? {} : {
+  /** A selected line that ends at this element: the keys at the element are for it, and never for the whole element. */
+  const meant = (id: string) => (line && line.id.startsWith(`${id}.`) ? line.id : id);
+
+  // Without the right to edit, a move that was under way is still put back.
+  const editor: Editor = readOnly ? { onDrag: setMove } : {
     onMenu: (id, at) => setMenu({ id: NEAR.test(id) && !logic.lines.some((l) => l.id === id) ? NEAR.exec(id)![1] : id, at }),
     onKey: (key, id) => {
-      if (key === 'Delete' || key === 'Backspace') remove(id);
-      else if (key === 'j' || key === 'J') toSource(id);
+      if (key === 'Delete' || key === 'Backspace') remove(meant(id));
+      else if (key === 'j' || key === 'J') toSource(meant(id));
       else return false;
       return true;
     },
     movedWith: (id) => (elements.some((e) => e.id === id) ? [id] : undefined),
     onDrag: setMove,
     onDrop: ({ ids, dx, dy }) => {
+      // Somebody else may have removed it meanwhile.
+      if (!elementsOf(blockById(current(), block.id) ?? block).some((e) => e.id === ids[0])) { tell('What was moved is not there any more.'); return; }
       tell(act(`Moved ${names.get(ids[0])}`, (p) => ({ project: moved(p, block.id, ids[0], dx, dy) })));
       setFocus({ id: ids[0] });
     },
@@ -168,7 +214,7 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
 
   const types = view.types !== false;
   const shownNow = useMemo(() => (view.list ? undefined : drawLogic(project, block, { types, values })), [project, block, types, values, view.list]);
-  const drawing = shownNow && move
+  const drawing = shownNow && move && !readOnly
     ? drawLogic(moved(project, block.id, move.ids[0], move.dx, move.dy), block, { types, values }, undefined, shownNow.arrangement)
     : shownNow;
 
@@ -183,7 +229,7 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
 
   const way = blockChain(project, block.id);
   let form;
-  if (element) form = <ElementForm key={element.id} block={block} element={element} names={names} faults={faults} dt={dt} act={act} onRemove={remove} />;
+  if (element) form = <ElementForm key={element.id} block={block} element={element} names={names} faults={faults} dt={dt} act={act} ask={ask} onRemove={remove} />;
   else if (port) form = <PortFields key={port.id} block={block} port={port} names={names} faults={faults} act={act} onRemove={remove} />;
   else if (line) {
     const from = 'port' in line.from ? line.from.port : line.from.element;
@@ -222,7 +268,7 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
         </div>
         {said && <p className={said.refused ? 'bk-why' : 'secondary'} role={said.refused ? 'alert' : 'status'}>{said.text}</p>}
       </div>
-      {removal && <ConfirmRemoval removal={removal} onClose={() => setRemoval(undefined)} onDo={() => carryOut(removal)} />}
+      {removal && <ConfirmRemoval removal={removal.removal} again={removal.again} onClose={() => setRemoval(undefined)} onDo={() => carryOut(removal.removal)} />}
       {menu && <Menu label={`Actions for ${names.get(menu.id) ?? 'the line'}`} at={menu.at} items={menuItems(menu.id)} onClose={() => setMenu(undefined)} />}
       <div ref={main} className="bk-main">
         <Columns

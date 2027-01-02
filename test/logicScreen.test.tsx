@@ -8,9 +8,10 @@ import { ELEMENTS, type ElementOptions } from '../src/core/blocks/logic/elements
 import { startLogic, stepLogic } from '../src/core/blocks/logic/evaluate';
 import { logicOf } from '../src/core/blocks/logic/record';
 import { logicFaults } from '../src/core/blocks/logic/rules';
-import { changesBetween } from '../src/core/diff';
+import { diff } from '../src/core/diff';
 import type { Project } from '../src/core/model/types';
 import { designOf } from '../src/core/stored/migrate';
+import type { ToWebview } from '../src/storage/messages';
 import { Shell } from '../src/webview/App';
 import { drawLogic } from '../src/webview/components/logic/drawing';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
@@ -83,9 +84,9 @@ describe('the fault monitor', () => {
     choose('Port 1 comes from', 'a'); one();
     choose('Port 2 comes from', 'b'); one();
     const size = put('abs'); one();
-    choose('Port 1 comes from', 'subtract'); one();
+    choose('Port 1 comes from', '−'); one();
     const over = put('comparison'); one();
-    choose('Port 1 comes from', 'abs'); one();
+    choose('Port 1 comes from', '|x|'); one();
     commit(/^Compare with, in deg/, '5'); one();
     const held = put('on delay'); one();
     commit('Time', '2'); one();
@@ -139,19 +140,29 @@ describe('a gate', () => {
     const gate = done(addElement(p, made.block, 'AND'));
     p = done(joinLogic(gate.p, made.block, votes, { element: gate.id, at: 1 })).p;
     p = done(joinLogic(p, made.block, made.ports.reset, { element: gate.id, at: 2 })).p;
+    p = done(joinLogic(p, made.block, gate.id, { port: made.ports.fault })).p;
     open(p, made.block, gate.id);
     const lines = () => Object.keys(elements(made.block)[0].from ?? {});
     const drawn = () => drawLogic(store.project, blockById(store.project, made.block)!, { types: true });
+    // The vector and the one value give a vector.
+    expect(inspector().getByText(/Gives: bool\[3\]/)).toBeTruthy();
+    const out = () => drawn().lines.find((l) => l.from === gate.id)!.facts.kind;
+    expect(out()).toBe('array');
     commit('Number of ports', '5');
     expect(drawn().elements[0].ins).toHaveLength(5);
     expect(lines()).toEqual(['1', '2']);
-    expect(inspector().getByText(/Gives: bool\[3\]/)).toBeTruthy();
     // Port 2 has a line, so it is asked first.
     commit('Number of ports', '1');
+    const asked = within(main().getByRole('alertdialog', { name: 'Lines go with this change' }));
+    expect(asked.getByText('The line from reset to port 2 of AND.')).toBeTruthy();
+    expect(lines()).toEqual(['1', '2']);
+    press('Change', asked);
     expect(drawn().elements[0].ins).toHaveLength(1);
     expect(lines()).toEqual(['1']);
     expect(inspector().getByText(/Gives: bool\./)).toBeTruthy();
-    expect(main().getByText(/Changed the number of ports of AND\. The line from reset to port 2 of AND went with its port\. Undo takes it back\./)).toBeTruthy();
+    // With one vector input the line that comes out carries one value.
+    expect(out()).toBe('scalar');
+    expect(main().getByText(/Changed the number of ports of AND\. Undo takes it back\./)).toBeTruthy();
     undo();
     expect(lines()).toEqual(['1', '2']);
   });
@@ -287,7 +298,7 @@ describe('editing', () => {
     expect([at().x, at().y]).toEqual([x + 10, y]);
     expect(store.project.blockPlaces!.find((d) => d.id === block)!.at[element]).toEqual({ x: x + 10, y });
     expect(store.edits).toBe(1);
-    expect(changesBetween(designOf(before), designOf(store.project))).toEqual([]);
+    expect(diff(designOf(before), designOf(store.project))).toEqual([]);
   });
 
   it('has a list that says all, and marks an error at its element', () => {
@@ -302,12 +313,18 @@ describe('editing', () => {
     expect(within(main().getByRole('table', { name: 'Ports of guard' })).getByRole('row', { name: /fault out port bool NOT/ })).toBeTruthy();
   });
 
-  it('shows but changes nothing when read only', () => {
+  it('shows but changes nothing when read only', async () => {
     const { p, block, element } = drawn();
-    act(() => { window.location.hash = `#/blocks?block=${block}&item=${element}`; window.dispatchEvent(new HashChangeEvent('hashchange')); });
-    render(<ProjectProvider initial={p} source={{ readOnly: 'You can only read this.' } as never}><Spy /><Shell /></ProjectProvider>);
-    expect((main().getByRole('button', { name: 'Add element' }).closest('fieldset') as HTMLFieldSetElement).disabled).toBe(true);
-    expect((inspector().getByRole('combobox', { name: 'Port 1 comes from' }).closest('fieldset') as HTMLFieldSetElement).disabled).toBe(true);
+    vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: () => {} }));
+    vi.resetModules();
+    const fresh = await import('../src/webview/model/store');
+    const app = await import('../src/webview/App');
+    go(block, element);
+    render(<fresh.ProjectProvider><app.Shell /></fresh.ProjectProvider>);
+    act(() => void window.dispatchEvent(new MessageEvent('message', { data: { type: 'project', reason: 'load', session: 1, revision: 'r1', project: p, folder: '/work/icd', name: 'icd', kind: 'folder', user: 'Ann', readOnly: 'You can only read this.' } as ToWebview })));
+    vi.unstubAllGlobals();
+    expect(main().getByRole('button', { name: 'Add element' }).matches(':disabled')).toBe(true);
+    expect(inspector().getByRole('combobox', { name: 'Port 1 comes from' }).matches(':disabled')).toBe(true);
     key(shape(/^NOT, NOT/), 'Delete');
     expect(main().queryByRole('alertdialog')).toBeNull();
   });

@@ -17,7 +17,7 @@ const EDIT_HINT = ' M moves an element, J goes to where it comes from, the menu 
 function Mark({ port, selected }: { port: DrawnPort; selected: boolean }) {
   const { x, y, out } = port;
   return (
-    <g className={`bk-port${selected ? ' selected' : ''}`} data-item={port.id} data-join={out ? 'from' : 'to'}>
+    <g className={`bk-port${selected ? ' selected' : ''}`} data-item={port.id} data-for={out ? undefined : `line ${port.id}`} data-join={out ? 'from' : 'to'}>
       <title>{out ? 'out port' : `in port ${port.name}`}</title>
       <rect className="bk-mark" x={out ? x - 7 : x} y={y - 3.5} width={7} height={7} />
       {port.short && <text x={x + 11} y={y + 4}>{port.short}</text>}
@@ -73,10 +73,13 @@ export function LogicCanvas({ drawing, item, faults, editor, label, types, onSho
     ...edges.filter((e) => e.out).map((e) => `port ${e.id}`),
     ...lines.map((l) => `line ${l.id}`),
   ];
+  // Damaged data can have an ID twice.
+  const seen = new Set<string>();
+  const boxKeys = elements.map((b, i) => { const key = seen.has(b.id) ? `${b.id} ${i}` : b.id; seen.add(b.id); return key; });
   const chosen = keys.find((k) => k.slice(k.indexOf(' ') + 1) === item);
   return (
     <Canvas
-      {...editor} bounds={bounds} label={label} hint={editor.movedWith ? HINT + EDIT_HINT : HINT} keys={keys} chosen={chosen} onSelect={onSelect}
+      {...editor} className="bk-drawing" bounds={bounds} label={label} hint={editor.movedWith ? HINT + EDIT_HINT : HINT} keys={keys} chosen={chosen} onSelect={onSelect}
       bar={<><label className="bk-check"><input type="checkbox" checked={types} onChange={(e) => onShow({ types: e.target.checked })} /> Data types</label><Key /></>}
     >
       {({ tab, focused }) => (
@@ -85,7 +88,7 @@ export function LogicCanvas({ drawing, item, faults, editor, label, types, onSho
           {lines.map((l) => <Line key={l.id} line={l} arrow={arrow} finding={marks.get(l.id)?.level} selected={l.id === item} tab={tab === `line ${l.id}`} />)}
           {lines.map((l) => { const { name } = placed.get(l.id)!; return name?.shown && <LineSignal key={l.id} id={l.id} name={name} selected={l.id === item} />; })}
           {drawing.dots.map((p, i) => <circle key={i} className="bk-head" cx={p.x} cy={p.y} r={3} />)}
-          {elements.map((b) => <Box key={b.id} box={b} selected={b.id === item} tab={tab === `element ${b.id}`} item={item} finding={faults.get(b.id)} />)}
+          {elements.map((b, i) => <Box key={boxKeys[i]} box={b} selected={b.id === item} tab={tab === `element ${b.id}`} item={item} finding={faults.get(b.id)} />)}
           {edges.map((e) => <EdgePort key={e.id} port={e} label={faults.has(e.id) ? `${e.label}. ${faults.get(e.id)}` : e.label} selected={e.id === item} tab={tab === `port ${e.id}`} />)}
           {lines.flatMap((l) => placed.get(l.id)!.boxes.map((box) => <LineBox key={`${l.id} ${box.text}`} id={l.id} box={box} />))}
           {lines.map((l) => { const { name } = placed.get(l.id)!; return name && (l.id === item || focused === `line ${l.id}`) && <LineName key={l.id} id={l.id} name={name} />; })}
