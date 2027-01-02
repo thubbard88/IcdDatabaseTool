@@ -392,3 +392,45 @@ describe('without the right to edit', () => {
     expect(now.edits).toBe(0);
   });
 });
+
+describe('what is typed and not taken over (issue 262)', () => {
+  const asked = () => screen.queryByRole('alertdialog', { name: 'Discard the edits?' });
+  const reply = (name: string) => fireEvent.click(within(asked()!).getByRole('button', { name }));
+  const TO = /^Transition from Standby to Active/;
+
+  it('asks before another state is selected over an order that was refused, and keeps or drops it', () => {
+    open(withBlocks(), GO);
+    const order = () => region('Selected transition').getByRole<HTMLInputElement>('textbox', { name: /^Order among/ });
+    type(order(), 'first');
+    enter(order());
+    fireEvent.click(shape(/^State Standby/));
+    expect(asked()!.textContent).toContain('“Order among the transitions that leave Standby” is not applied');
+    reply('Keep editing');
+    expect(address()).toMatchObject({ item: GO });
+    expect(order().value).toBe('first');
+    fireEvent.click(shape(/^State Standby/));
+    reply('Discard the edits');
+    expect(address()).toMatchObject({ item: STANDBY });
+    expect(asked()).toBeNull();
+  });
+  it('asks before another form takes the place of one that is filled in, and not when the form is done', () => {
+    open();
+    press('Add state');
+    type(dialog().getByRole('textbox', { name: 'Name' }), 'Fault');
+    press('Add transition');
+    expect(asked()).toBeTruthy();
+    reply('Keep editing');
+    expect(dialog().getByRole<HTMLInputElement>('textbox', { name: 'Name' }).value).toBe('Fault');
+    fireEvent.submit(dialog().getByRole('textbox', { name: 'Name' }).closest('form')!);
+    expect(asked()).toBeNull();
+    expect(address()).toMatchObject({ item: idOf('Fault') });
+  });
+  it('removes what is selected without a question about what was typed in it', () => {
+    open(withBlocks(), GO);
+    type(region('Selected transition').getByRole('textbox', { name: /^Order among/ }), 'first');
+    key(shape(TO), 'Delete');
+    expect(asked()).toBeNull();
+    expect(chart().transitions.some((t) => t.id === GO)).toBe(false);
+    expect(address()?.item).toBeUndefined();
+  });
+});

@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { addState, addTransition, moveState, removeState, removeTransition, renameState, setStart } from '../../../core/blocks/chart/edit';
 import { chartOf } from '../../../core/blocks/chart/record';
 import { setPlaces, type Result } from '../../../core/blocks/edit';
-import { portsInOrder } from '../../../core/blocks/find';
+import { blockById, portsInOrder } from '../../../core/blocks/find';
 import { typeOfPort } from '../../../core/blocks/types';
 import type { Finding } from '../../../core/checks/types';
 import type { Project, SoftwareBlock } from '../../../core/model/types';
 import type { BlockItem } from '../../../core/targets';
+import { applied, leaving } from '../../lib/openEdits';
 import { Go, select } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { Ask, ConfirmRemoval } from '../blocks/Forms';
@@ -15,12 +16,13 @@ import { Properties } from '../blocks/Properties';
 import { typeWords } from '../blocks/words';
 import type { Editor } from '../canvas/Canvas';
 import { Menu, type MenuItem } from '../canvas/Menu';
+import { useUnapplied } from '../Unapplied';
 import { Editing, useReadOnly } from '../readOnly/Editing';
 import { Columns, Panel } from '../ui';
 import { checkCondition, completions } from './condition';
 import { ConditionInput } from './ConditionInput';
 import { ChartDiagram } from './Diagram';
-import { StateInspector, TransitionInspector, type Act, type Found } from './Inspector';
+import { IN_INSPECTOR, StateInspector, TransitionInspector, type Act, type Found } from './Inspector';
 import { actionText, alwaysTrue, chartPlaces, drawChart, sortOf, type Point } from './layout';
 import { stateTree } from '../../../core/blocks/chart/tree';
 import { useTryIt } from './TryIt';
@@ -34,6 +36,9 @@ type Open =
   | { form: 'rename'; id: string }
   /** `again`: what goes with it is not what was shown before, as the project changed meanwhile. */
   | { form: 'remove'; removal: Removal; again?: boolean };
+
+/** The forms that add something. Only one is open. */
+const FORM = 'chart-form';
 
 /** A small form above the chart. It takes the keyboard, and gives it back when it closes. Escape closes it. */
 function Box({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
@@ -59,6 +64,7 @@ function AddState({ block, outer, onDo, onClose }: { block: SoftwareBlock; outer
   const [name, setName] = useState('');
   const [inside, setInside] = useState(outer ?? '');
   const [why, setWhy] = useState<string>();
+  useUnapplied('chart-form', 'Add a state', name !== '' || inside !== (outer ?? ''), onClose);
   const states = [...(block.chart?.states ?? [])].sort((a, b) => a.name.localeCompare(b.name));
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -84,11 +90,13 @@ function AddTransition({ project, block, from, onDo, onClose }: { project: Proje
   const states = [...(block.chart?.states ?? [])].sort((a, b) => a.name.localeCompare(b.name));
   const chart = chartOf(project, block.id);
   const [source, setFrom] = useState(from ?? states[0]?.id ?? '');
-  const [target, setTo] = useState(states.find((s) => s.id !== (from ?? states[0]?.id))?.id ?? states[0]?.id ?? '');
+  const [first] = useState({ source, target: states.find((s) => s.id !== source)?.id ?? source });
+  const [target, setTo] = useState(first.target);
   /** What was typed, also after the field is left. Without it the transition would be always true. */
   const [condition, setCondition] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const [why, setWhy] = useState<string>();
+  useUnapplied('chart-form', 'Add a transition', condition !== '' || source !== first.source || target !== first.target, onClose);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const refused = onDo(source, target, input.current?.value ?? condition);
@@ -102,7 +110,7 @@ function AddTransition({ project, block, from, onDo, onClose }: { project: Proje
         <Editing>
           <label>From <select name="first" value={source} onChange={(e) => setFrom(e.target.value)}>{options}</select></label>
           <label>To <select value={target} onChange={(e) => setTo(e.target.value)}>{options}</select></label>
-          <ConditionInput value={condition} words={completions(chart)} inputRef={input} check={(draft) => checkCondition(draft, undefined, chart.ports)}
+          <ConditionInput form={FORM} name="Add a transition" value={condition} words={completions(chart)} inputRef={input} check={(draft) => checkCondition(draft, undefined, chart.ports)}
             onDo={(text) => { setCondition(text.trim()); return undefined; }} />
           <div className="row"><button type="submit" className="btn primary">Add</button><button type="button" className="btn" onClick={onClose}>Cancel</button></div>
         </Editing>
@@ -166,7 +174,7 @@ interface Props {
   pick: (id: string) => void;
 }
 
-export function ChartView({ block, item, shown, list, findings, panel, pick }: Props) {
+export function ChartView({ block, item, shown, list, findings, panel, pick: pickIt }: Props) {
   const { project, current, update, newStep } = useProject();
   const readOnly = useReadOnly();
   const [form, setForm] = useState<Open>();
@@ -230,14 +238,25 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
   };
   const act: Act = (what, edit) => make(what, edit).why;
   const tell = (why: string | undefined) => { if (why !== undefined) setSaid({ text: why, refused: true }); };
-  const choose = (id: string | undefined) => select({ block: block.id, ...(id !== undefined && { item: id }) });
-  const done = (id?: string) => { choose(id); setFocus({ id }); };
+  /** Selects something else. What is typed in the inspector and not taken over would be lost by it. */
+  const pick = (id: string) => leaving(() => pickIt(id), IN_INSPECTOR);
+  const choose = (id: string | undefined, then?: typeof focus) => {
+    // What was selected is removed, and what was typed there with it.
+    const now = blockById(current(), block.id)?.chart;
+    if (item !== undefined && ![...(now?.states ?? []), ...(now?.transitions ?? [])].some((x) => x.id === item)) applied(IN_INSPECTOR);
+    const go = () => { select({ block: block.id, ...(id !== undefined && { item: id }) }); if (then) setFocus(then); };
+    if (id !== undefined && id === item) go();
+    else leaving(go, IN_INSPECTOR);
+  };
+  const done = (id?: string) => choose(id, { id });
+  /** Opens a form in the place of another one. The same form stays as it is. */
+  const openForm = (next: Open) => { if (JSON.stringify(next) !== JSON.stringify(form)) leaving(() => setForm(next), FORM); };
 
   const remove = (id: string) => {
     // A transition goes alone, so there is nothing to show before.
     if (record.transitions.some((t) => t.id === id)) { tell(act('Removed the transition', (p) => removeTransition(p, block.id, id))); done(); return; }
     const removal = removalOf(current(), block.id, id);
-    if (removal) setForm({ form: 'remove', removal });
+    if (removal) openForm({ form: 'remove', removal });
   };
   const confirmed = (removal: Removal) => {
     // No more goes than was shown. Somebody else may have added a transition since.
@@ -258,16 +277,16 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
   const menuItems = (id: string): MenuItem[] => {
     if (record.transitions.some((t) => t.id === id)) {
       return [
-        { label: 'Edit condition', onDo: () => { choose(id); setFocus({ condition: true }); } },
+        { label: 'Edit condition', onDo: () => choose(id, { condition: true }) },
         { label: 'Remove transition', onDo: () => remove(id) },
       ];
     }
     const s = record.states.find((x) => x.id === id);
     if (!s) return [];
     return [
-      { label: 'Rename…', onDo: () => setForm({ form: 'rename', id }) },
-      { label: 'Add state inside…', onDo: () => setForm({ form: 'state', outer: id }) },
-      { label: 'Add transition from it…', onDo: () => setForm({ form: 'transition', from: id }) },
+      { label: 'Rename…', onDo: () => openForm({ form: 'rename', id }) },
+      { label: 'Add state inside…', onDo: () => openForm({ form: 'state', outer: id }) },
+      { label: 'Add transition from it…', onDo: () => openForm({ form: 'transition', from: id }) },
       { label: 'Make it the first state', onDo: () => tell(startAt(id)) },
       ...(s.outer === undefined ? [] : [{ label: 'Take out of outer state', onDo: () => { tell(act(`Took state ${s.name} out`, (p) => moveState(p, block.id, id, tree.byId.get(s.outer!)?.outer))); done(id); } }]),
       { label: 'Remove state', onDo: () => remove(id) },
@@ -289,8 +308,8 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
     onMenu: (id, where) => setMenu({ id, at: where }),
     onKey: (key, id) => {
       if (key === 'Delete' || key === 'Backspace') remove(id);
-      else if (key === 'F2' && isState(id)) setForm({ form: 'rename', id });
-      else if ((key === 'j' || key === 'J') && isState(id)) setForm({ form: 'transition', from: id });
+      else if (key === 'F2' && isState(id)) openForm({ form: 'rename', id });
+      else if ((key === 'j' || key === 'J') && isState(id)) openForm({ form: 'transition', from: id });
       else return false;
       return true;
     },
@@ -328,7 +347,7 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
 
   const diagram = record.states.length === 0 ? <p className="secondary">No states yet. {readOnly ? '' : 'Press Add state.'}</p> : (
     <ChartDiagram drawing={drawing} label={`Chart of ${block.name}`} item={item} editor={editor} lit={lit} findings={marks}
-      onSelect={(id) => choose(id)} onOpen={(id) => { choose(id); setFocus({ condition: true }); }} />
+      onSelect={(id) => choose(id)} onOpen={(id) => choose(id, { condition: true })} />
   );
   const tables = (
     <>
@@ -394,7 +413,7 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
     <div className="ct-side">
       {state ? (
         <StateInspector key={state.id} block={block} chart={chart} state={state} act={act} findings={at.get(state.id) ?? []} pick={pick}
-          onAddInside={() => setForm({ form: 'state', outer: state.id })} onAddTransition={() => setForm({ form: 'transition', from: state.id })} onRemove={() => remove(state.id)} />
+          onAddInside={() => openForm({ form: 'state', outer: state.id })} onAddTransition={() => openForm({ form: 'transition', from: state.id })} onRemove={() => remove(state.id)} />
       ) : transition ? (
         <TransitionInspector key={transition.id} block={block} chart={chart} t={transition} act={act} findings={at.get(transition.id) ?? []} pick={pick} conditionRef={condition} onRemove={() => remove(transition.id)} />
       ) : null}
@@ -414,8 +433,8 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
     <div ref={main} className="bk-main">
       <div className="row bk-top" role="group" aria-label="Change the chart">
         <Editing>
-          <button type="button" className="btn primary" onClick={() => setForm({ form: 'state' })}>Add state</button>
-          <button type="button" className="btn" disabled={!record.states.length} onClick={() => setForm({ form: 'transition', from: state?.id })}>Add transition</button>
+          <button type="button" className="btn primary" onClick={() => openForm({ form: 'state' })}>Add state</button>
+          <button type="button" className="btn" disabled={!record.states.length} onClick={() => openForm({ form: 'transition', from: state?.id })}>Add transition</button>
           <button type="button" className="btn" disabled={!record.states.length} onClick={() => tell(act('Arranged the chart', (p) => ({ project: arranged(p, block.id) })))}>Arrange</button>
         </Editing>
         {said && <p className={said.refused ? 'bk-why' : 'secondary'} role={said.refused ? 'alert' : 'status'}>{said.text}</p>}

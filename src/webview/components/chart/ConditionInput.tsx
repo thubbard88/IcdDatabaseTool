@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
 import { wordBefore, type Checked } from './condition';
 
@@ -6,7 +7,10 @@ import { wordBefore, type Checked } from './condition';
  * A condition as it is typed. What is wrong is said while typing, with line and column and what was expected, and the unit of
  * each number. It is kept on Enter or when the field is left, also when it is wrong.
  */
-export function ConditionInput({ value, words, check, onDo, onConfirm, inputRef }: {
+export function ConditionInput({ form, name, value, words, check, onDo, onConfirm, inputRef }: {
+  /** The form that it is in, and what the question calls that form when it is left with something typed. */
+  form: string;
+  name: string;
   value: string;
   words: string[];
   check: (draft: string) => Checked;
@@ -22,6 +26,7 @@ export function ConditionInput({ value, words, check, onDo, onConfirm, inputRef 
   const [offer, setOffer] = useState(false);
   const [at, setAt] = useState(-1);
   const input = useRef<HTMLInputElement | null>(null);
+  useUnapplied(form, name, draft !== undefined && draft.trim() !== value, () => { setDraft(undefined); setWhy(undefined); });
   const text = draft ?? value;
   const word = wordBefore(text, caret);
   const found = offer && word ? words.filter((w) => w.toLowerCase().startsWith(word.toLowerCase()) && w !== word).slice(0, 8) : [];

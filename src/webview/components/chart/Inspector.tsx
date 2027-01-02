@@ -9,6 +9,7 @@ import type { Result } from '../../../core/blocks/edit';
 import type { ChartAction, ChartState, ChartTransition, Project, SoftwareBlock } from '../../../core/model/types';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
+import { useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
 import { Panel } from '../ui';
 import { checkCondition, checkValue, completions } from './condition';
@@ -16,6 +17,9 @@ import { ConditionInput } from './ConditionInput';
 import { actionText, alwaysTrue, sortOf } from './layout';
 
 /** The values of the selected state or transition, to read and to change them. Each change is one edit. */
+
+/** What is typed in the inspector and not taken over, for who selects something else. */
+export const IN_INSPECTOR = 'chart-inspector';
 
 /** Does an edit and answers why it was refused, or nothing when it was done. */
 export type Act = (said: string, edit: (p: Project) => Result) => string | undefined;
@@ -46,6 +50,7 @@ function Findings({ findings }: { findings: Found[] }) {
 function Field({ label, value, list, bare, onDo }: { label: string; value: string; list?: string; /** The label is not seen: what stands beside says it. */ bare?: boolean; onDo: (text: string) => string | undefined }) {
   const [draft, setDraft] = useState<string>();
   const [why, setWhy] = useState<string>();
+  useUnapplied(IN_INSPECTOR, label.split(',')[0], draft !== undefined && draft !== value, () => { setDraft(undefined); setWhy(undefined); });
   const commit = () => {
     if (draft === undefined) return;
     const refused = draft === value ? undefined : onDo(draft);
@@ -118,6 +123,7 @@ function Actions({ block, chart, state, when, act }: { block: SoftwareBlock; cha
   const [chosen, setPort] = useState('');
   const [value, setValue] = useState('');
   const [why, setWhy] = useState<string>();
+  useUnapplied(IN_INSPECTOR, `Value of a new ${when} action`, value.trim() !== '', () => { setValue(''); setWhy(undefined); });
   const list = useId().replace(/:/g, '');
   const port = free.some((p) => p.id === chosen) ? chosen : free[0]?.id ?? '';
   const add = () => {
@@ -236,7 +242,7 @@ export function TransitionInspector({ block, chart, t, act, findings, conditionR
           {alwaysTrue(t) && <p className="ct-note"><strong>Always true:</strong> it has no condition, so it is taken as soon as it is looked at.</p>}
           <Editing>
             <div className="ct-form">
-              <ConditionInput key={t.id} inputRef={conditionRef} value={t.condition ?? ''} words={completions(chart)} check={check}
+              <ConditionInput key={t.id} form={IN_INSPECTOR} name="Condition" inputRef={conditionRef} value={t.condition ?? ''} words={completions(chart)} check={check}
                 onDo={(text) => act(`Set the condition of ${named}`, (p) => setCondition(p, block.id, t.id, text))}
                 onConfirm={() => act(`Confirmed the numbers of ${named}`, (p) => confirmCondition(p, block.id, t.id))} />
               <Field label={`Order among the ${sort === 'inner' ? `inner transitions of ${nameIn(block, t.from)}` : `transitions that leave ${nameIn(block, t.from)}`}, of which there ${among.length === 1 ? 'is 1' : `are ${among.length}`}. 1 is looked at first`} value={String(t.order)}
