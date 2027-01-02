@@ -1,6 +1,7 @@
 === icd_blocks_cases/exec/scale/LLR-1.hpp
 // Cases of requirement LLR-1 of block exec/scale: Scale the value by "gain" & <limit> ? ?/
 // Written once. It is yours: add steps and cases.
+// For block ICD-BLK-200002. Keep this line: by it the file is found when the block is renamed.
 //
 // One step is one call of the block:  {Inputs{values of all in ports}, Expected{what is expected}},
 //   {Inputs{in::value{…}, in::gain{…}, in::offsets{…}, in::mode{…}, in::handle{…}}, Expected{out::level{value, tolerance}, out::shifted{value}, out::ratio{value, tolerance}, out::active{value}}},
@@ -24,6 +25,7 @@ inline std::vector<Case> cases_LLR_1() {
 === icd_blocks_cases/exec/scale/LLR-2.hpp
 // Cases of requirement LLR-2 of block exec/scale
 // Written once. It is yours: add steps and cases.
+// For block ICD-BLK-200002. Keep this line: by it the file is found when the block is renamed.
 //
 // One step is one call of the block:  {Inputs{values of all in ports}, Expected{what is expected}},
 //   {Inputs{in::value{…}, in::gain{…}, in::offsets{…}, in::mode{…}, in::handle{…}}, Expected{out::level{value, tolerance}, out::shifted{value}, out::ratio{value, tolerance}, out::active{value}}},
@@ -47,6 +49,7 @@ inline std::vector<Case> cases_LLR_2() {
 === icd_blocks_cases/exec/scale/LLR_3_a_8a9620.hpp
 // Cases of requirement LLR 3/a of block exec/scale: Nothing is checked yet
 // Written once. It is yours: add steps and cases.
+// For block ICD-BLK-200002. Keep this line: by it the file is found when the block is renamed.
 //
 // One step is one call of the block:  {Inputs{values of all in ports}, Expected{what is expected}},
 //   {Inputs{in::value{…}, in::gain{…}, in::offsets{…}, in::mode{…}, in::handle{…}}, Expected{out::level{value, tolerance}, out::shifted{value}, out::ratio{value, tolerance}, out::active{value}}},
@@ -70,6 +73,7 @@ inline std::vector<Case> cases_LLR_3_a_8a9620() {
 === icd_blocks_cases/exec/counter/LLR-7.hpp
 // Cases of requirement LLR-7 of block exec/counter: Add the step while enabled
 // Written once. It is yours: add steps and cases.
+// For block ICD-BLK-200002. Keep this line: by it the file is found when the block is renamed.
 //
 // One step is one call of the block:  {Inputs{values of all in ports}, Expected{what is expected}},
 //   {Inputs{in::enable{…}}, Expected{out::total{value}, out::steps{value}}},
@@ -93,6 +97,7 @@ inline std::vector<Case> cases_LLR_7() {
 === icd_blocks_cases/exec/counter/make.hpp
 // What the test of block exec/counter needs from hand code.
 // Written once. It is yours.
+// For block ICD-BLK-200002. Keep this line: by it the file is found when the block is renamed.
 // The test does not compile until what is shown below is written.
 #pragma once
 
@@ -112,6 +117,7 @@ namespace icd_blocks_cases::exec::counter::icd_case {
 === icd_blocks_cases/exec/make.hpp
 // What the test of block exec needs from hand code.
 // Written once. It is yours.
+// For block ICD-BLK-200001. Keep this line: by it the file is found when the block is renamed.
 // The test does not compile until what is shown below is written.
 #pragma once
 

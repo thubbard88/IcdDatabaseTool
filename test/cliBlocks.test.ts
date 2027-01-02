@@ -176,7 +176,32 @@ describe('blocks generate', () => {
     expect(files(to)).toContain('icd_blocks/exec/Horn/calls.hpp');
     // The file of the team stays where it was: it is never removed.
     expect(files(to).filter((f) => f.includes('horn') && !f.startsWith('icd_blocks_cases/'))).toEqual([]);
-    expect((await generate(project, to, '--check')).code).toBe(EXIT.ok);
+    // Where case makes two files of it, the old one is not used any more.
+    const one = existsSync(join(to, 'icd_blocks_cases/EXEC'));
+    expect(states((await generate(project, to, '--check')).said)).toEqual(one ? [] : ['no longer used: icd_blocks_cases/exec/horn/make.hpp']);
+  });
+
+  it('names the cases of a block that was renamed, in a run and in --check, which fails until they are gone', async () => {
+    const owns = (name: string) => folderOf(model((b) => b.map((x) => (x.name === 'scale' ? { ...x, name, lowLevel: [{ id: 'LLR-1' }] } : x))));
+    const to = scratch();
+    await generate(owns('scale'), to);
+    const old = 'icd_blocks_cases/exec/scale/LLR-1.hpp';
+    put(to, { [old]: `${text(to, old)}// my cases\n`, 'icd_blocks_cases/exec/scale/mine.hpp': '// a helper\n' });
+    const renamed = owns('gain');
+    const line = `no longer used: ${old}. It was for block ${blockId(2)}, which is now exec/gain. No test includes it, so nothing in it is run. Move what you need to icd_blocks_cases/exec/gain/LLR-1.hpp, and remove this file.`;
+    expect((await run(['blocks', 'generate', renamed, '--out', to])).stdout).toContain(line);
+    expect(text(to, old)).toContain('// my cases');
+    const checked = await run(['blocks', 'generate', renamed, '--out', to, '--check']);
+    expect(checked.code).toBe(EXIT.stale);
+    expect(checked.stdout).toContain(line);
+    // A run would not help here.
+    expect(checked.stdout).not.toContain('Run the command without --check');
+    expect((await generate(renamed, to, '--check')).said.differences.map((d: { path: string }) => d.path)).toEqual([old, 'icd_blocks_cases/exec/scale/make.hpp']);
+    rmSync(join(to, old));
+    rmSync(join(to, 'icd_blocks_cases/exec/scale/make.hpp'));
+    await generate(renamed, to);
+    expect((await generate(renamed, to, '--check')).code).toBe(EXIT.ok);
+    expect(files(to)).toContain('icd_blocks_cases/exec/scale/mine.hpp');
   });
 
   it('writes over a file that was changed by hand when its block is renamed only in case, and says so', async () => {
@@ -269,7 +294,8 @@ describe('blocks generate', () => {
     const p = model((b) => b.map((x) => (x.name === 'horn' ? { ...x, source: { form: 'class', target: '//src/nav:nav' } } : x.name === 'scale' ? { ...x, source: { form: 'function', target: '//src/nav' } } : x)));
     const q = { ...p, blockTypes: [...p.blockTypes!, opaque(2, 'Other', 'Other', { header: 'handle.hpp', target: '//src:unused' })] };
     const build = blockFiles(q, { source: 's' }).files.find((f) => f.path === 'BUILD.bazel')!.text;
-    expect(build.match(/\/\/src\/nav/g)).toHaveLength(1);
+    // In each rule: in the parent, and in the tests of the two blocks.
+    expect(build.split('\n)\n').map((rule) => rule.match(/\/\/src\/nav/g)?.length ?? 0).filter(Boolean)).toEqual([1, 1, 1]);
     expect(build).not.toContain('//src:unused');
   });
 
@@ -426,7 +452,7 @@ describe('the folder of generated files', () => {
 
 describe('a file of ours in other case', () => {
   const about = { workbench: '1.0.0', source: 's' };
-  const made = { files: [{ path: 'icd_blocks/A.hpp', text: 'new' }], once: [], leftOut: [], roots: ['r'] };
+  const made = { files: [{ path: 'icd_blocks/A.hpp', text: 'new' }], once: [], leftOut: [], roots: ['r'], paths: new Map<string, string>() };
   const last = { formatVersion: 1, ...about, roots: ['r'], once: [], leftOut: [], files: [{ path: 'icd_blocks/a.hpp', sha256: sha256('old') }] };
 
   it('is another file where case tells files apart, and then somebody else has made it', () => {
@@ -443,7 +469,7 @@ describe('a file of ours in other case', () => {
 
 describe('a file that is written once', () => {
   const about = { workbench: '1.0.0', source: 's' };
-  const made = { files: [], once: [{ path: 'cases/a.hpp', text: 'new\n' }], leftOut: [], roots: ['r'] };
+  const made = { files: [], once: [{ path: 'cases/a.hpp', text: 'new\n' }], leftOut: [], roots: ['r'], paths: new Map<string, string>() };
 
   it('is written when it is not there, and is never looked at again', () => {
     const first = compareFiles(made, new Map(), undefined, about);

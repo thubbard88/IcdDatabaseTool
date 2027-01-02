@@ -28,7 +28,15 @@ export interface FilledCase { name: string; steps: { in: string[]; out: string[]
 
 export const SUPPORT_PATH = 'icd_blocks_test/harness.hpp';
 const testPath = (path: readonly string[]): string => `icd_blocks_test/${path.join('/')}_test`;
-const caseFolder = (path: readonly string[]): string => `icd_blocks_cases/${path.join('/')}`;
+/** The files of the team are below it. */
+export const CASES_FOLDER = 'icd_blocks_cases/';
+const caseFolder = (path: readonly string[]): string => `${CASES_FOLDER}${path.join('/')}`;
+/** By this line a file of the team is known to be for a block, also when the block has another name or place. */
+const blockLine = (id: string): string => commentLine(`// For block ${id}. Keep this line: by it the file is found when the block is renamed.`);
+/** The ID of the block that a file of the team is for, or undefined when it does not say so. */
+export const blockIn = (text: string): string | undefined => /^\/\/ For block (\S+)\. Keep this line/m.exec(text)?.[1];
+/** The function of a file of cases. It depends on the ID of the requirement alone. */
+export const functionIn = (text: string): string | undefined => /^[^/\n]*\b(cases_\w+)\s*\(/m.exec(text)?.[1];
 const namespaceOf = (path: readonly string[]): string => ['icd_blocks_cases', ...path, 'icd_case'].join('::');
 
 /** A text inside "…" in C++. "?" is escaped for the compilers that still read "??/" as one sign. */
@@ -251,7 +259,7 @@ function makeFile(p: Project, block: SoftwareBlock, made: Made): HarnessFile | u
   return {
     path: `${caseFolder(path)}/make.hpp`,
     text: renderTemplate(MAKE_TEMPLATE, {
-      comments: [`// What the test of block ${commentLine(name)} needs from hand code.`, '// Written once. It is yours.', '// The test does not compile until what is shown below is written.'],
+      comments: [`// What the test of block ${commentLine(name)} needs from hand code.`, '// Written once. It is yours.', blockLine(block.id), '// The test does not compile until what is shown below is written.'],
       header: `${testPath(path)}.hpp`,
       namespace: namespaceOf(path),
       lines,
@@ -283,6 +291,7 @@ export function caseFileText(p: Project, blockId: string, file: CaseFile, cases?
     comments: [
       commentLine(`// Cases of requirement ${file.id} of block ${name}${file.title ? `: ${file.title}` : ''}`),
       '// Written once. It is yours: add steps and cases.',
+      blockLine(blockId),
       '//',
       ...help,
     ],

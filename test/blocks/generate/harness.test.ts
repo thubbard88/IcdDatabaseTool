@@ -96,6 +96,68 @@ describe('the files of a harness', () => {
     }
   });
 
+  describe('names the files of the team that no test includes any more', () => {
+    const LLR7 = 'icd_blocks_cases/exec/counter/LLR-7.hpp';
+    const MAKE = 'icd_blocks_cases/exec/counter/make.hpp';
+    const filled = (at: string, held: Map<string, string>) => held.set(at, held.get(at)!.replace('{"LLR-7", {\n      }}', '{"filled by the team", {step}}'));
+    /** What a run and the next --check say, when `p` was written and became `next`. `lost`: without the list of the last run. */
+    const after = (next: Project, { lost = false, change = (_: Map<string, string>) => {} } = {}) => {
+      const before = built(classHarness());
+      const first = compareFiles(before, new Map(), undefined, about);
+      const disk = filled(LLR7, new Map(texts(before)));
+      change(disk);
+      const last = readManifest(first.manifest.text) as Manifest;
+      if (lost) last.once = [];
+      const made = built(next);
+      const run = compareFiles(made, disk, last, about);
+      for (const f of run.write) disk.set(f.path, f.text);
+      for (const path of run.remove) disk.delete(path);
+      disk.set(run.manifest.path, run.manifest.text);
+      const again = compareFiles(made, disk, readManifest(run.manifest.text) as Manifest, about);
+      expect([...run.write.map((f) => f.path), ...run.remove]).not.toContain(LLR7);
+      expect(again.differences.map((d) => d.path)).toEqual(again.differences.filter((d) => d.state === 'no longer used').map((d) => d.path));
+      expect(run.differences.filter((d) => d.state === 'no longer used')).toEqual(again.differences);
+      return Object.fromEntries(again.differences.map((d) => [d.path, d.why]));
+    };
+    const renamed = edited(classHarness(), blockId(2), (b) => ({ ...b, name: 'tally' }));
+
+    it('after a block was renamed, with its ID and the file to move them to, in each run until they are gone', () => {
+      const said = (path: string) => `It was for block ${blockId(2)}, which is now exec/tally. No test includes it, so nothing in it is run. Move what you need to icd_blocks_cases/exec/tally/${path}, and remove this file.`;
+      expect(after(renamed)).toEqual({ [LLR7]: said('LLR-7.hpp'), [MAKE]: said('make.hpp') });
+      // Also when generated.json is the one of the other side of a merge.
+      expect(after(renamed, { lost: true })).toEqual({ [LLR7]: said('LLR-7.hpp'), [MAKE]: said('make.hpp') });
+    });
+
+    it('after the block or the requirement is gone, or went to another block', () => {
+      expect(after({ ...classHarness(), blocks: classHarness().blocks!.filter((b) => b.id !== blockId(2)) })[LLR7])
+        .toBe(`It was for block ${blockId(2)}, which is gone. No test includes it, so nothing in it is run. No other file takes its place. Remove it when you do not need it.`);
+      const handed = { ...classHarness(), blocks: classHarness().blocks!.map((b) => ({ ...b, lowLevel: b.id === blockId(1) ? [{ id: 'LLR-7' }] : undefined })) };
+      expect(Object.keys(after(handed))).toEqual([LLR7]);
+      expect(after(handed)[LLR7]).toContain('Move what you need to icd_blocks_cases/exec/LLR-7.hpp');
+      // A twin that differs only in case gives the file another name.
+      const twin = edited(classHarness(), blockId(2), (b) => ({ ...b, lowLevel: [...b.lowLevel!, { id: 'llr-7' }] }));
+      expect(after(twin)[LLR7]).toMatch(/Move what you need to icd_blocks_cases\/exec\/counter\/LLR-7_[0-9a-f]{6}\.hpp/);
+    });
+
+    it('when the team took the line with the ID out, but no helper of the team', () => {
+      const change = (disk: Map<string, string>) => {
+        disk.set(LLR7, disk.get(LLR7)!.replace(/^\/\/ For block .*\n/m, ''));
+        disk.set('icd_blocks_cases/exec/common.hpp', '#pragma once\n');
+      };
+      const said = after(renamed, { change });
+      expect(Object.keys(said)).toEqual([LLR7, MAKE]);
+      expect(said[LLR7]).toContain('It does not say for which block it was.');
+      expect(said[LLR7]).toContain('Move what you need to icd_blocks_cases/exec/tally/LLR-7.hpp');
+    });
+
+    it('but not those of a block that is left out: they are used again when it is mended', () => {
+      const broken = edited(classHarness(), blockId(2), (b) => ({ ...b, ports: b.ports.map((x) => (x.name === 'total' ? { ...x, type: undefined } : x)) }));
+      expect(built(broken).leftOut.map((x) => x.block)).toContain(blockId(2));
+      expect(after(broken)).toEqual({});
+      expect(after(broken, { change: (disk) => disk.set(LLR7, '// mine\n') })).toEqual({});
+    });
+  });
+
   it('names a file of cases that C++ and every system can take', () => {
     const ids = ['LLR 3/a', 'llr-1', 'LLR-1', 'make', 'CON', 'a_b', 'a-b', 'x'.repeat(300)];
     const p = edited(classHarness(), blockId(2), (b) => ({ ...b, lowLevel: ids.map((id) => ({ id })) }));
@@ -153,6 +215,15 @@ describe('the files of a harness', () => {
     const twin = { ...p.blocks![1], id: blockId(3), name: 'scale_test', lowLevel: undefined, ports: p.blocks![1].ports.map((x, i) => ({ ...x, id: portId(3, i + 1) })) };
     const names = [...text(built({ ...p, blocks: [...p.blocks!, twin] }), 'BUILD.bazel').matchAll(/name = "([^"]+)"/g)].map((m) => m[1]);
     expect(new Set(names).size).toBe(names.length);
+    // Also when only what is inside that block is generated: a program cannot lie where Bazel needs a folder.
+    const inside = program([
+      block(1, 'exec', 'parent', []),
+      block(2, 'exec_test', 'parent', [in_('a', undefined)]),
+      block(3, 'one', 'code', [out('b', of('int32'))], { parent: blockId(2), source: { form: 'function' } }),
+    ]);
+    const all = [...text(built(inside), 'BUILD.bazel').matchAll(/name = "([^"]+)"/g)].map((m) => m[1]);
+    expect(all).toContain('exec_test/one');
+    expect(all.filter((x) => all.some((y) => y.startsWith(`${x}/`) && x.endsWith('_test')))).toEqual([]);
   });
 });
 
