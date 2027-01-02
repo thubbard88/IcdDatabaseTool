@@ -1,6 +1,6 @@
 # Draw blocks and logic
 
-A block is one piece of the software: a parent block that holds others, hand-written code, a chart, or a logic block. This page shows how to read and change the diagram, and how to build a monitor in a logic block: a fault when two altitudes differ by more than 50 ft for 2 s.
+A block is one piece of the software: a parent block that holds others, hand-written code, a chart, or a logic block. This page builds a monitor in a logic block: a fault when two altitudes differ by more than 50 ft for 2 s.
 
 ## Read and change the diagram
 
@@ -31,7 +31,7 @@ You should see no error under the diagram.
 
 ## Try it
 
-Under **Try it**, type 100 for baro and press **Step** several times. The table shows the value of each port and element. The fault comes when 2 s have passed. This runs the reference in the workbench, and not the generated code.
+Under **Try it**, type 100 for baro and press **Step** several times. The table shows the value of each port and element. The fault comes when 2 s have passed. The generated code is not run here.
 
 **The code.** Words such as **stale header** under a block say that its files on disk are not what would be written now. Its properties say what to do. **Open source** opens your own file. **Code** shows the generated text and writes it.
 
