@@ -171,6 +171,9 @@ The owner decides it first, because the list is closed. Then:
    - **An option** has the name and the form of a field of `LogicElement` in `software-blocks.md`. No test says so when it has not: then the stored form changes first (`change-stored-data`).
    - **What a newly placed element begins with** (`begins`): its options, so that no check finds anything wrong. Without it the screen could not place it.
    - **The screen** (#450) needs nothing more: the palette, the face, the ports, the controls, the help and "Try it" come from the definition. It draws a control by the field name of the option.
+     - A number that has a unit is `value`, `tolerance` or `start`, with `type` beside it. Only of these the screen asks again when the unit of the port changes (`NUMBER_OPTIONS` in `logic/edit.ts`). Another name needs an entry there.
+     - In `choices`, the first is what holds when nothing is stored.
+     - `face` says each option that changes what comes out, or two elements that do different things look the same. It leaves the unit out: the screen writes it after the face, so a number comes last.
    - **The need**: `FIRST_NEED`. Once a version with blocks is published, it is `'logic-element-<kind>'`.
 3. **Work out its `cases` by hand** from the rule, and never copy them from `evaluate`. When `evaluate` and `cpp` have the same mistake, only a case finds it. So write a case for every row of the truth table, with memory **from each state**, the first step, the limits of an integer, infinite values and a NaN, a vector, and each choice of each option.
 4. **Add it to `ELEMENTS` in `elements/index.ts`**, at its place in the palette: one import and one name.
