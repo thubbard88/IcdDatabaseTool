@@ -82,6 +82,9 @@ describe('names that go downstream', () => {
     const open = nested().map((b) => (b.id === id(5) ? { ...b, ports: [{ ...b.ports[0], from: undefined }] } : b));
     expect(nameOf({ blocks: open }, at(6, 1))).toBeUndefined();
     expect(nameOf({ blocks: nested() }, 'nothing')).toBeUndefined();
+    // A port that feeds itself produces nothing.
+    const itself = nested().map((b) => (b.id === id(2) ? { ...b, ports: [{ ...b.ports[0], from: at(2, 1) }] } : b));
+    for (const line of [at(2, 1), at(1, 1), at(7, 1)]) expect(nameOf({ blocks: itself }, line)).toBeUndefined();
   });
 
   it('names lines inside a logic block, and gives a call no name', () => {
