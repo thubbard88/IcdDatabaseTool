@@ -1,0 +1,258 @@
+import { readFileSync } from 'node:fs';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { linesOf } from '../src/core/blocks/find';
+import { drawingOf, type Drawing } from '../src/webview/components/blocks/drawing';
+import { lineMarks } from '../src/webview/components/blocks/findings';
+import { placeLabels } from '../src/webview/components/blocks/labels';
+import { LineStroke } from '../src/webview/components/blocks/Line';
+import { lineFacts } from '../src/webview/components/blocks/words';
+import { Shell } from '../src/webview/App';
+import { currentRoute } from '../src/webview/lib/router';
+import { ProjectProvider } from '../src/webview/model/store';
+import type { Finding } from '../src/core/checks/types';
+import type { BlockPort, Project, SoftwareBlock } from '../src/core/model/types';
+import { BLOCK, PORT, TYPE, withBlocks } from './blocks/fixture';
+
+/* Issue 440: the forms of lines, their names, types and marks, and the numbers of the blocks. */
+
+/** Findings that stand in for the rules about blocks (issue 432). */
+const extra = vi.hoisted(() => [] as unknown[]);
+vi.mock('../src/core/dispositions', async (original) => {
+  const real = await original<typeof import('../src/core/dispositions')>();
+  return { ...real, sortFindings: (...of: Parameters<typeof real.sortFindings>) => { const s = real.sortFindings(...of); return { ...s, open: [...s.open, ...(extra as typeof s.open)] }; } };
+});
+
+const open = (hash: string, project: Project = withBlocks()) => {
+  act(() => { window.location.hash = hash; window.dispatchEvent(new HashChangeEvent('hashchange')); });
+  return render(<ProjectProvider initial={project}><Shell /></ProjectProvider>);
+};
+const main = () => within(screen.getByRole('main'));
+const svg = () => main().getByRole('group', { name: 'Diagram of exec' }).querySelector('svg')!;
+const names = () => [...svg().querySelectorAll('.bd-signal')].map((x) => x.textContent);
+const signs = () => [...svg().querySelectorAll('.bd-sign')].map((x) => x.textContent);
+const check = (name: string) => main().getByRole('checkbox', { name });
+const at = (hash: string) => `#/blocks?block=${BLOCK.exec}${hash}`;
+
+const change = (p: Project, port: string, to: Partial<BlockPort>): Project => ({
+  ...p, blocks: p.blocks!.map((b) => ({ ...b, ports: b.ports.map((x) => (x.id === port ? { ...x, ...to } : x)) })),
+});
+const lineTo = (p: Project, id: string, parent: string = BLOCK.exec) => lineFacts(p, linesOf(p, parent).find((l) => l.id === id)!);
+const words = (p: Project, id: string, parent?: string) => lineTo(p, id, parent).marks.map((m) => m.word);
+
+/** gps 100 Hz feeds pass (10 Hz, hands on) which feeds two receivers, and one of them runs at 10 Hz. */
+function handedOn(): Project {
+  const block = (n: number, name: string, rateHz: number | undefined, ports: Omit<BlockPort, 'id' | 'place'>[]): SoftwareBlock => ({
+    id: `ICD-BLK-30000${n}`, name, kind: 'code', parent: 'ICD-BLK-300000', ...(rateHz ? { rateHz } : {}),
+    ports: ports.map((x, i) => ({ ...x, id: `ICD-BLK-30000${n}-P${100001 + i}`, place: i + 1 })),
+  });
+  const type = { base: 'double' };
+  const blocks: SoftwareBlock[] = [
+    { id: 'ICD-BLK-300000', name: 'top', kind: 'parent', rateHz: 100, ports: [] },
+    block(1, 'source', undefined, [{ name: 'fix', direction: 'out', type }]),
+    block(2, 'pass', 10, [{ name: 'fix', direction: 'in', type, from: 'ICD-BLK-300001-P100001', rateChange: true }, { name: 'fix_on', direction: 'out', passesOn: 'ICD-BLK-300002-P100001' }]),
+    block(3, 'fast', undefined, [{ name: 'fix', direction: 'in', type, from: 'ICD-BLK-300002-P100002', rateChange: true }]),
+    block(4, 'slow', 10, [{ name: 'fix', direction: 'in', type, from: 'ICD-BLK-300002-P100002', rateChange: true }]),
+  ];
+  return { ...withBlocks(), blocks, blockPlaces: [] };
+}
+
+type Rect = { x: number; y: number; w: number; h: number };
+const over = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+function checkPlaces(d: Drawing, types: boolean) {
+  const placed = [...placeLabels(d, types, new Map()).values()];
+  const words = placed.flatMap((x) => [...x.boxes, x.name?.shown ? x.name : undefined]).filter((x) => x !== undefined).map((x) => ({ x: x.x, y: x.y, w: x.width, h: 14, text: x.text }));
+  for (const [i, a] of words.entries()) {
+    for (const b of d.boxes) expect(over(a, { x: b.x, y: b.y, w: b.width, h: b.height }), `${a.text} on ${b.name}`).toBe(false);
+    for (const b of words.slice(i + 1)) expect(over(a, b), `${a.text} on ${b.text}`).toBe(false);
+  }
+  return words.map((x) => x.text);
+}
+
+beforeEach(() => { vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); });
+afterEach(() => { extra.length = 0; cleanup(); vi.restoreAllMocks(); });
+
+describe('what a line says', () => {
+  it('has the form of its kind', () => {
+    const p = withBlocks();
+    expect(lineTo(p, PORT.value).kind).toBe('scalar');
+    const typed = (base: string, length?: number) => lineTo(change(p, PORT.altitude, { type: { base, ...(length ? { length } : {}) } }), PORT.value);
+    expect(typed('uint8', 64)).toMatchObject({ kind: 'array', type: 'uint8[64]' });
+    expect(typed(TYPE.navState)).toMatchObject({ kind: 'struct', type: 'NavState' });
+    expect(typed(TYPE.mode).kind).toBe('scalar');
+    expect(typed(TYPE.queue).kind).toBe('opaque');
+  });
+
+  it('draws each form for a level, an upright and a line with two corners, the centre on the same way', () => {
+    for (const d of ['M0 0 L50 0', 'M0 0 L0 50', 'M0 0 L20 0 L20 30 L50 30']) {
+      for (const [kind, paths] of [['scalar', 1], ['array', 1], ['call', 1], ['struct', 3]] as const) {
+        const html = renderToStaticMarkup(<svg><LineStroke d={d} kind={kind} arrow="a" /></svg>);
+        expect(html).toContain(`kind-${kind}`);
+        // The drawn paths and the one of the arrowhead, all on the same way.
+        expect(html.match(new RegExp(`d="${d}"`, 'g'))).toHaveLength(paths + 1);
+      }
+    }
+  });
+
+  it('tells the forms apart by width and dashes, and by no colour', () => {
+    const css = readFileSync('src/webview/components/blocks/diagram.css', 'utf8');
+    const rule = (selector: string) => new RegExp(`\\n${selector.replaceAll('.', '\\.')} \\{([^}]*)\\}`).exec(css)![1];
+    const width = (selector: string) => Number(/stroke-width: ([\d.]+)/.exec(rule(selector))![1]);
+    expect(width('.bd-form.kind-array .bd-stroke')).toBeGreaterThan(2 * width('.bd-form path'));
+    expect(width('.bd-form .bd-gap')).toBeLessThan(width('.bd-form.kind-struct .bd-stroke'));
+    expect(rule('.bd-form .bd-gap')).toContain('var(--ground)');
+    expect(rule('.bd-form .bd-core')).toContain('stroke-dasharray');
+    expect(rule('.bd-form.kind-call .bd-stroke')).toContain('stroke-dasharray');
+    for (const kind of ['array', 'struct', 'call']) expect(rule(`.bd-form.kind-${kind} .bd-stroke`)).not.toMatch(/stroke:|color/);
+  });
+
+  it('marks a delay, and hold or sample by the two rates', () => {
+    const p = withBlocks();
+    // nav_filter at 100 Hz feeds monitor at 25 Hz.
+    expect(words(p, PORT.value)).toEqual(['delay', 'sample']);
+    expect(words({ ...p, blocks: p.blocks!.map((b) => (b.id === BLOCK.monitor ? { ...b, rateHz: 200 } : b)) }, PORT.value)).toEqual(['delay', 'hold']);
+    const equal = { ...p, blocks: p.blocks!.map((b) => (b.id === BLOCK.monitor ? { ...b, rateHz: 100 } : b)) };
+    expect(words(equal, PORT.value)).toEqual(['delay', '']);
+    expect(lineTo(equal, PORT.value).marks[1].text).toMatch(/not needed/);
+    expect(words(p, PORT.modesAlarm)).toEqual([]);
+  });
+
+  it('compares the producer with the receiver behind a block that hands a signal on', () => {
+    const p = handedOn();
+    const top = 'ICD-BLK-300000';
+    expect(words(p, 'ICD-BLK-300002-P100001', top)).toEqual(['sample']);
+    // pass runs at 10 Hz and does no work: fast reads at the rate of source, and has no word.
+    expect(words(p, 'ICD-BLK-300003-P100001', top)).toEqual(['']);
+    expect(words(p, 'ICD-BLK-300004-P100001', top)).toEqual(['sample']);
+    expect(lineTo(p, 'ICD-BLK-300003-P100001', top).name).toBe('<fix>');
+    // A circle of blocks that hand on makes no value, and does not hang.
+    const round = change(p, 'ICD-BLK-300002-P100001', { from: 'ICD-BLK-300002-P100002' });
+    expect(lineTo(round, 'ICD-BLK-300003-P100001', top).marks[0].text).toMatch(/not set/);
+  });
+
+  it('marks ends that do not agree with a word', () => {
+    const p = withBlocks();
+    expect(lineTo(p, PORT.value).wrong).toBeUndefined();
+    const other = change(p, PORT.value, { type: { base: 'float', unit: 'm' } });
+    expect(lineTo(other, PORT.value).wrong).toMatchObject({ word: 'types differ' });
+    expect(lineTo(change(p, PORT.value, { type: undefined }), PORT.value).wrong?.word).toBe('not checked');
+  });
+
+  it('puts no name or box on a block or on another, with and without types', () => {
+    for (const types of [false, true]) {
+      expect(checkPlaces(drawingOf({ ...withBlocks(), blockPlaces: [] }, BLOCK.exec), types).length).toBeGreaterThan(0);
+      // Places that a person chose can be too near for a small box, which is shown all the same. A name gives way.
+      const d = drawingOf(withBlocks(), BLOCK.exec);
+      for (const { name } of placeLabels(d, types, new Map()).values()) {
+        if (name?.shown) for (const b of d.boxes) expect(over({ x: name.x, y: name.y, w: name.width, h: 14 }, { x: b.x, y: b.y, w: b.width, h: b.height })).toBe(false);
+      }
+    }
+    // Without stored places there is room for every name, once for each port that it comes from.
+    const free = checkPlaces(drawingOf({ ...withBlocks(), blockPlaces: [] }, BLOCK.exec), true);
+    expect(free).toEqual(expect.arrayContaining(['pitch : double', 'baro_alt : double', 'alarm : bool', 'delay, sample']));
+    expect(free.filter((x) => x === 'alarm : bool')).toHaveLength(1);
+  });
+
+  it('lays no small box over another, also where there is no room for them', () => {
+    const p = withBlocks();
+    const tight = { ...p, blockPlaces: [{ id: BLOCK.exec, at: { [BLOCK.filter]: { x: 0, y: 0 }, [BLOCK.monitor]: { x: 285, y: 0 } } }] };
+    for (const q of [p, tight]) {
+      const boxes = placeLabels(drawingOf(q, BLOCK.exec), false, new Map()).get(PORT.value)!.boxes.map((b) => ({ x: b.x, y: b.y, w: b.width, h: 14 }));
+      expect(boxes.length).toBeGreaterThan(0);
+      for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(over(a, b)).toBe(false);
+    }
+  });
+
+  it('keeps stored places as they are, also where a name finds no room', () => {
+    const p = withBlocks();
+    const d = drawingOf(p, BLOCK.exec);
+    expect(d.boxes.map((b) => b.x).slice(0, 2)).toEqual([40, 360]);
+    const tight = { ...p, blockPlaces: [{ id: BLOCK.exec, at: { [BLOCK.filter]: { x: 0, y: 0 }, [BLOCK.monitor]: { x: 270, y: 0 } } }] };
+    expect(placeLabels(drawingOf(tight, BLOCK.exec), false, new Map()).get(PORT.value)!.name).toMatchObject({ text: 'baro_alt', shown: false });
+  });
+
+  it('finds the findings of a line by its ID', () => {
+    const f = (level: Finding['level'], item: string): Finding => ({ id: `${level} ${item}`, rule: 'x', evidence: '', item, level, text: '', where: 'blocks', devices: [], targets: [{ label: '', action: 'Open', screen: 'blocks', target: { item } }] });
+    expect([...lineMarks([f('Error', PORT.value), f('Warning', PORT.value), f('Error', BLOCK.monitor)])]).toEqual([[PORT.value, { level: 'Error', id: `Error ${PORT.value}` }]]);
+  });
+});
+
+describe('lines on the screen', () => {
+  const free = (): Project => ({ ...withBlocks(), blockPlaces: [] });
+
+  it('writes the names, and types only when they are switched on, which is kept', () => {
+    open(at(''), free());
+    expect(names().sort()).toEqual(['alarm', 'baro_alt', 'pitch']);
+    expect(signs()).toEqual(['delay, sample']);
+    fireEvent.click(check('Data types'));
+    expect(names().sort()).toEqual(['alarm : bool', 'baro_alt : double', 'pitch : double']);
+    fireEvent.click(main().getByRole('button', { name: 'List' }));
+    fireEvent.click(main().getByRole('button', { name: 'Diagram' }));
+    expect((check('Data types') as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(check('Data types'));
+    expect(names()).toContain('pitch');
+  });
+
+  it('switches the order numbers off and on', () => {
+    open(at(''));
+    const hidden = () => svg().classList.contains('nonumbers');
+    expect(hidden()).toBe(false);
+    fireEvent.click(check('Order numbers'));
+    expect(hidden()).toBe(true);
+  });
+
+  it('says a name without a free place when the line is selected', () => {
+    const p = withBlocks();
+    const tight = { ...p, blockPlaces: [{ id: BLOCK.exec, at: { [BLOCK.filter]: { x: 0, y: 0 }, [BLOCK.monitor]: { x: 270, y: 0 } } }] };
+    open(at(''), tight);
+    expect(svg().querySelector('.bd-said')).toBeNull();
+    cleanup();
+    open(at(`&item=${PORT.value}`), tight);
+    expect(svg().querySelector('.bd-said')!.textContent).toBe('baro_alt');
+  });
+
+  it('says a set order against the data in words', () => {
+    const p = withBlocks();
+    // monitor is to run first, and reads what nav_filter makes, without a delay.
+    const blocks = p.blocks!.map((b) => (b.id === BLOCK.monitor ? { ...b, order: 1 } : b.id === BLOCK.filter ? { ...b, order: 2 } : b));
+    const q = change({ ...p, blocks }, PORT.value, { delayed: undefined });
+    open(at(`&item=${BLOCK.monitor}`), q);
+    expect(svg().querySelector('.bd-box.logic')!.textContent).toMatch(/⚠ 1.*order against data/);
+    expect(main().getByRole('region', { name: 'Properties of the selection' }).textContent).toContain('its set order is against the data');
+    fireEvent.click(main().getByRole('button', { name: 'List' }));
+    expect(within(main().getByRole('table', { name: 'Blocks inside exec' })).getByRole('row', { name: /monitor.*against the data/ })).toBeTruthy();
+  });
+
+  it('says the form, the marks and what differs in the list and the inspector', () => {
+    open(at(`&item=${PORT.value}`), change(withBlocks(), PORT.value, { type: { base: 'float', unit: 'ft' } }));
+    expect(signs()).toEqual(['delay, sample, ! types differ']);
+    const said = main().getByRole('region', { name: 'Properties of the selection' }).textContent;
+    expect(said).toContain('thin line');
+    expect(said).toContain('delay: reads the value of the last step');
+    expect(said).toMatch(/has ends that differ\. Type: double and float\./);
+    fireEvent.click(main().getByRole('button', { name: 'List' }));
+    const row = within(main().getByRole('table', { name: 'Lines inside exec' })).getByRole('row', { name: /baro_alt/ }).textContent;
+    expect(row).toContain('sample: the receiver sees the newest value');
+    expect(row).toContain('! types differ.');
+  });
+
+  it('marks a line with a finding, and opens it', () => {
+    extra.push({ id: 'f1', rule: 'block-line-type', evidence: '', item: 'x', level: 'Error', text: '', where: 'blocks', devices: [], targets: [{ label: '', action: 'Open', screen: 'blocks', target: { block: BLOCK.exec, item: PORT.value } }] });
+    open(at(`&item=${PORT.value}`));
+    expect(signs()).toEqual(['delay, sample, ! Error']);
+    expect(within(main().getByRole('region', { name: 'Properties of the selection' })).getByRole('link', { name: 'Show in Checks' })).toBeTruthy();
+    fireEvent.click(svg().querySelector('.bd-sign')!);
+    expect(currentRoute()).toMatchObject({ screen: 'checks', target: { finding: 'f1' } });
+  });
+
+  it('has a key of the forms that a button opens', () => {
+    open(at(''));
+    const button = main().getByRole('button', { name: 'Key of the lines' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(button);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(main().getByText('two thin lines with a dashed centre: a struct')).toBeTruthy();
+    expect(main().getByText('dashed line: a function call')).toBeTruthy();
+  });
+});

@@ -137,7 +137,7 @@ describe('the diagram on the screen', () => {
     open(`#/blocks?block=${BLOCK.exec}`);
     fireEvent.click(shape(/^nav_filter, code block/));
     expect(address()).toEqual({ block: BLOCK.exec, item: BLOCK.filter });
-    fireEvent.click(shape(/^Line from nav_filter\.baro_alt to monitor\.value, signal baro_alt$/));
+    fireEvent.click(shape(/^Line from nav_filter\.baro_alt to monitor\.value\. signal baro_alt\. type double\. thin line/));
     expect(address()).toEqual({ block: BLOCK.exec, item: PORT.value });
     fireEvent.click(shape(/^nav_filter, code block/).querySelector(`[data-item="${PORT.clock}"]`)!);
     expect(address()).toEqual({ block: BLOCK.exec, item: PORT.clock });

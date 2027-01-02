@@ -4,7 +4,7 @@ import { blockById, blockOfPort, childrenOf, linesOf, portById, portsInOrder, ro
 import { fullOrder, resolvedOrder } from '../../../core/blocks/order';
 import { once } from '../../../core/once';
 import type { BlockPort, Project, SoftwareBlock } from '../../../core/model/types';
-import { endName, KIND, rateWords, signalName } from './words';
+import { endName, FORM, KIND, lineFacts, rateWords, type LineFacts } from './words';
 
 /**
  * What the diagram of one parent block shows, and where (issue 439). No React. The places and the routes come from
@@ -13,6 +13,7 @@ import { endName, KIND, rateWords, signalName } from './words';
 
 /** A name longer than this is cut on the drawing. The label of the box and the inspector have all of it. */
 const NAME = 18;
+export const LINE_NAME = 24;
 const PORT_NAME = 12;
 /** About the width of one letter of a name, and of a port name. */
 const NAME_CHAR = 7.5;
@@ -23,6 +24,11 @@ const LEAST_HEIGHT = 80;
 /** Room for "parent block" and for a rate, between the port names. */
 const LEAST_MIDDLE = 128;
 const EDGE = 24;
+/** About the width of one letter on a line. */
+export const LINE_CHAR = 6.3;
+/** The room that a column leaves anyway, and the most that is added for the words on a line. */
+const GAP = 30;
+const MOST_PAD = 160;
 
 export const cut = (text: string, most: number) => (text.length > most ? `${text.slice(0, most - 1)}…` : text);
 
@@ -47,6 +53,8 @@ export interface DrawnBox {
   /** The place in the order in which the blocks run: 2, or 1.2. A root block has none. */
   number?: string;
   rate: string;
+  /** Its set order makes a block run before one whose value it reads, or after one that reads from it. */
+  against: boolean;
   ports: DrawnPort[];
   /** All that the box says, with no name cut. */
   label: string;
@@ -58,7 +66,12 @@ export interface DrawnLine {
   /** False where no way was found that keeps away from all blocks and lines. */
   clean: boolean;
   label: string;
+  /** The port that it comes from. The lines of one port have one name, which is written once. */
+  from: string;
+  facts: LineFacts;
 }
+
+export const AGAINST = 'its set order is against the data';
 
 export interface Drawing {
   boxes: DrawnBox[];
@@ -93,6 +106,25 @@ function draw(p: Project, parentId: string | undefined): Drawing {
   const inside = childrenOf(p, parentId);
   const stored = parentId === undefined ? undefined : p.blockPlaces?.find((x) => x.id === parentId)?.at;
   const numbers = numbersIn(p, parentId);
+  const lines = parent ? linesOf(p, parent.id) : [];
+  const facts = new Map(lines.map((l) => [l.id, lineFacts(p, l)]));
+  const against = new Set(parent ? resolvedOrder(p, parent.id).against : []);
+  const wrongOrder = new Set(lines.filter((l) => against.has(l.id)).flatMap((l) => [blockOfPort(l.from), blockOfPort(l.to)]));
+  // Room for the words on lines, beside a block. Not where a person chose places: those are as near as they were put.
+  const room = !stored || Object.keys(stored).length === 0;
+  const names = new Map<string, number>();
+  const signs = new Map<string, number>();
+  for (const l of lines) {
+    const f = facts.get(l.id)!;
+    const name = f.name === undefined ? 0 : `${cut(f.name, LINE_NAME)} : ${f.type}`.length * LINE_CHAR + 14;
+    const words = [...f.marks.map((m) => m.word), ...(f.wrong ? [`! ${f.wrong.word}`] : [])];
+    const sign = words.length ? words.join(', ').length * LINE_CHAR + 30 : 0;
+    // A port of the parent has no box beside which there could be room, so its name stands before the port that it feeds.
+    const atEdge = blockOfPort(l.from) === parent?.id;
+    if (!atEdge) names.set(l.from, Math.max(name, names.get(l.from) ?? 0));
+    signs.set(l.to, sign + (atEdge ? name : 0));
+  }
+  const pad = (ports: BlockPort[], need: Map<string, number>) => (room ? Math.ceil(Math.min(MOST_PAD, Math.max(0, ...ports.map((x) => (need.get(x.id) ?? 0) - GAP))) / 10) * 10 : 0);
 
   const sized = inside.map((block) => {
     const ports = portsInOrder(block);
@@ -102,11 +134,10 @@ function draw(p: Project, parentId: string | undefined): Drawing {
     const [left, right] = [side(ins), side(outs)];
     const width = Math.ceil((left + right + Math.max(LEAST_MIDDLE, cut(block.name, NAME).length * NAME_CHAR)) / 10) * 10;
     const height = Math.max(LEAST_HEIGHT, (Math.max(ins.length, outs.length) + 1) * PORT_STEP);
-    return { block, ports, ins, outs, width, height, middle: left + (width - left - right) / 2 };
+    return { block, ports, ins, outs, width, height, before: pad(ins, signs), after: pad(outs, names) };
   });
 
   const own = parent ? portsInOrder(parent) : [];
-  const lines = parent ? linesOf(p, parent.id) : [];
   const ref = (id: string) => {
     const owner = blockOfPort(id);
     return owner !== undefined && owner === parent?.id ? { port: id } : { block: owner ?? '', port: id };
@@ -114,7 +145,7 @@ function draw(p: Project, parentId: string | undefined): Drawing {
   const diagram: Diagram = {
     blocks: sized.map((s) => {
       const place = finite(stored?.[s.block.id]);
-      return { id: s.block.id, width: s.width, height: s.height, inPorts: s.ins.map((x) => x.id), outPorts: s.outs.map((x) => x.id), ...(place ? { place } : {}) };
+      return { id: s.block.id, width: s.before + s.width + s.after, height: s.height, inPorts: s.ins.map((x) => x.id), outPorts: s.outs.map((x) => x.id), ...(place ? { place } : {}) };
     }),
     lines: lines.map((l) => ({ id: l.id, from: ref(l.from), to: ref(l.to), delayed: !l.call && portById(p, l.to)?.delayed === true })),
     inPorts: own.filter((x) => x.direction === 'in').map((x) => x.id),
@@ -131,9 +162,9 @@ function draw(p: Project, parentId: string | undefined): Drawing {
       id: x.id, name: x.name, short: cut(x.name, PORT_NAME), out, x: out ? s.width : 0, y: portOffset(s.height, n, list.length),
     }));
     return {
-      id: block.id, block, x: at.blocks[i].x, y: at.blocks[i].y, width: s.width, height: s.height, name: cut(block.name, NAME), number, rate,
+      id: block.id, block, against: wrongOrder.has(block.id), x: at.blocks[i].x + s.before, y: at.blocks[i].y, width: s.width, height: s.height, name: cut(block.name, NAME), number, rate,
       ports: [...mark(s.ins, false), ...mark(s.outs, true)],
-      label: `${block.name}, ${KIND[block.kind]}${number ? `, number ${number}` : ''}, rate ${rate}, in ports: ${portNames(s.ports, 'in')}, out ports: ${portNames(s.ports, 'out')}`,
+      label: `${block.name}, ${KIND[block.kind]}${number ? `, number ${number}` : ''}, rate ${rate}, in ports: ${portNames(s.ports, 'in')}, out ports: ${portNames(s.ports, 'out')}${wrongOrder.has(block.id) ? `. Warning: ${AGAINST}` : ''}`,
     };
   }).sort((a, b) => byNumber(a.number, b.number) || a.block.name.localeCompare(b.block.name));
 
@@ -144,14 +175,25 @@ function draw(p: Project, parentId: string | undefined): Drawing {
   const edges = [...at.inPorts.map(edge(false)), ...at.outPorts.map(edge(true))];
 
   const routes = new Map(at.lines.map((l) => [l.id, l]));
+  // A line begins and ends at the box, which is narrower than the room that was arranged for it.
+  const padOf = new Map(sized.flatMap((s) => s.ports.map((x) => [x.id, x.direction === 'out' ? s.after : s.before] as const)));
+  const reach = (points: Point[], from: string, to: string) => {
+    const [first, last] = [points[0], points[points.length - 1]];
+    const [back, on] = [padOf.get(from) ?? 0, padOf.get(to) ?? 0];
+    return [...(back ? [{ x: first.x - back, y: first.y }] : []), ...points, ...(on ? [{ x: last.x + on, y: last.y }] : [])];
+  };
   const drawn: DrawnLine[] = lines
     .map((l) => ({ l, to: endName(p, l.to) }))
     .sort((a, b) => a.to.localeCompare(b.to))
     .flatMap(({ l, to }) => {
       const route = routes.get(l.id);
       if (!route) return [];
-      const what = l.call ? 'function call' : `signal ${signalName(p, l)}`;
-      return [{ id: l.id, points: route.points, clean: route.clean, label: `Line from ${endName(p, l.from)} to ${to}, ${what}${route.clean ? '' : `. ${NO_WAY}`}` }];
+      const f = facts.get(l.id)!;
+      const said = [
+        `Line from ${endName(p, l.from)} to ${to}`, f.name === undefined ? 'function call' : `signal ${f.name}`, f.name === undefined ? undefined : `type ${f.type}`,
+        FORM[f.kind], ...f.marks.map((m) => m.text), f.wrong?.text, route.clean ? undefined : NO_WAY,
+      ].filter(Boolean).join('. ');
+      return [{ id: l.id, from: l.from, facts: f, points: reach(route.points, l.from, l.to), clean: route.clean, label: said }];
     });
 
   const xs: number[] = [];

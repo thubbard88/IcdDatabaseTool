@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { BlockDiagram } from '../components/blocks/Diagram';
-import { drawingOf, NO_WAY } from '../components/blocks/drawing';
-import { blockMarks } from '../components/blocks/findings';
+import { AGAINST, drawingOf, NO_WAY } from '../components/blocks/drawing';
+import { blockMarks, lineMarks } from '../components/blocks/findings';
 import { lruName, Properties } from '../components/blocks/Properties';
-import { endName, KIND, lineType, rateWords, signalName, typeWords } from '../components/blocks/words';
+import { endName, FORM, KIND, lineFacts, lineType, rateWords, signalName, typeWords } from '../components/blocks/words';
 import { typeOfPort } from '../../core/blocks/types';
 import { Paged } from '../components/Paged';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
@@ -43,7 +43,7 @@ function Turned<T>({ what, rows, at, item, children }: { what: string; rows: T[]
   return <Paged what={what} pages={pages} page={now} onPage={setPage}>{children(pages[now].flatMap((s) => rows.slice(s.from, s.to)))}</Paged>;
 }
 
-function BlockTable({ label, blocks, item, row, enter, numbers, marks }: { label: string; blocks: SoftwareBlock[]; item?: string; row: Row; enter: (id: string) => void; numbers?: ReadonlyMap<string, string | undefined>; marks: ReadonlyMap<string, string> }) {
+function BlockTable({ label, blocks, item, row, enter, numbers, marks }: { label: string; blocks: SoftwareBlock[]; item?: string; row: Row; enter: (id: string) => void; numbers?: ReadonlyMap<string, string>; marks: ReadonlyMap<string, string> }) {
   const { project } = useProject();
   const roots = blocks.some((b) => b.parent === undefined);
   return (
@@ -81,10 +81,12 @@ function BlockTable({ label, blocks, item, row, enter, numbers, marks }: { label
 
 export function Blocks({ target }: { target?: Target }) {
   const { project } = useProject();
-  const [view, setView] = useView<{ list?: boolean }>('blocks', {});
+  const [view, setView] = useView<{ list?: boolean; types?: boolean; numbers?: boolean }>('blocks', {});
   const { state, results } = useAnalysis(true);
   // Findings of an earlier version are not shown.
-  const marks = useMemo(() => blockMarks(state === 'current' && results ? sortFindings(results.report, project.dispositions).open : []), [state, results, project.dispositions]);
+  const findings = useMemo(() => (state === 'current' && results ? sortFindings(results.report, project.dispositions).open : []), [state, results, project.dispositions]);
+  const marks = useMemo(() => blockMarks(findings), [findings]);
+  const ofLines = useMemo(() => lineMarks(findings), [findings]);
   const { block: asked, item } = target ?? {};
   const found = item === undefined ? undefined : shownItem(project, item, asked);
   // An address with an item alone opens the parent that shows it.
@@ -112,7 +114,7 @@ export function Blocks({ target }: { target?: Target }) {
   // What is inside a chart or a logic block is no block, and is not drawn yet.
   const drawable = !open || open.kind === 'parent' || inside.length > 0;
   const drawing = drawable && project.blocks?.length ? drawingOf(project, open?.id) : undefined;
-  const numbers = new Map(drawing?.boxes.map((b) => [b.id, b.number]));
+  const numbers = new Map(drawing?.boxes.map((b) => [b.id, `${b.number ?? ''}${b.against ? `. Warning: ${AGAINST}` : ''}`]));
   const unclean = new Set(drawing?.lines.filter((l) => !l.clean).map((l) => l.id));
   const ports = open ? portsInOrder(open) : [];
   // Without a choice, the open parent says its own values, and so its own ports.
@@ -158,8 +160,8 @@ export function Blocks({ target }: { target?: Target }) {
         <span ref={here} tabIndex={-1} aria-current="location"><strong>{open ? open.name : 'Root blocks'}</strong></span>
       </nav>
       <div className="row" role="group" aria-label="View">
-        <button type="button" className="btn" aria-pressed={!view.list} onClick={() => setView({ list: false })}>Diagram</button>
-        <button type="button" className="btn" aria-pressed={!!view.list} onClick={() => setView({ list: true })}>List</button>
+        <button type="button" className="btn" aria-pressed={!view.list} onClick={() => setView({ ...view, list: false })}>Diagram</button>
+        <button type="button" className="btn" aria-pressed={!!view.list} onClick={() => setView({ ...view, list: true })}>List</button>
       </div>
       {!!drawing?.leftOut.length && (
         <div className="callout warn" role="group" aria-label="Not shown as it is">
@@ -174,7 +176,9 @@ export function Blocks({ target }: { target?: Target }) {
             {drawing && (drawing.boxes.length > 0 || drawing.edges.length > 0) ? (
               <BlockDiagram
                 key={open?.id ?? ''} drawing={drawing} item={item} label={open ? `Diagram of ${open.name}` : 'Diagram of the root blocks'}
-                findings={marks} parents={parents} onOpen={enter} onSelect={(id) => (id === undefined ? select(open ? { block: open.id } : undefined) : pick(id))}
+                findings={marks} lineFindings={ofLines} parents={parents} onOpen={enter}
+                types={!!view.types} numbers={view.numbers !== false} onShow={(choice) => setView({ ...view, ...choice })}
+                onFinding={(id) => navigate('checks', undefined, { finding: id }, true)} onSelect={(id) => (id === undefined ? select(open ? { block: open.id } : undefined) : pick(id))}
               />
             ) : <p className="secondary">{emptyWords}</p>}
             {lostPanel}
@@ -211,9 +215,9 @@ export function Blocks({ target }: { target?: Target }) {
                   <Turned key={open.id} what="lines" rows={lines} at={lines.findIndex((x) => x.line.id === item)} item={item}>{(shownLines) => (
                     <div className="scroll-x">
                       <table className="t" aria-label={`Lines ${name}`}>
-                        <thead><tr><th scope="col">Signal name</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Type</th></tr></thead>
+                        <thead><tr><th scope="col">Signal name</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Type</th><th scope="col">Drawn as</th><th scope="col">Marks</th></tr></thead>
                         <tbody>
-                          {shownLines.map(({ line, to }) => (
+                          {shownLines.map(({ line, to }) => { const facts = lineFacts(project, line); const found = ofLines.get(line.id); return (
                             <tr key={line.id} {...row(line.id)}>
                               <th scope="row">
                                 <button type="button" className="sig-link" aria-current={line.id === item || undefined} aria-label={`${signalName(project, line)}, line to ${to}`}>{signalName(project, line)}</button>
@@ -222,8 +226,14 @@ export function Blocks({ target }: { target?: Target }) {
                               <td>{endName(project, line.from)}</td>
                               <td>{to}</td>
                               <td>{lineType(project, line)}</td>
+                              <td>{FORM[facts.kind]}</td>
+                              <td>
+                                {facts.marks.map((m) => <div key={m.text}>{m.text}</div>)}
+                                {facts.wrong && <div><strong>! {facts.wrong.word}.</strong> {facts.wrong.text}</div>}
+                                {found && <div><strong>! {found.level}</strong> <Go to="checks" target={{ finding: found.id }}>Show in Checks</Go></div>}
+                              </td>
                             </tr>
-                          ))}
+                          ); })}
                         </tbody>
                       </table>
                     </div>
@@ -233,7 +243,7 @@ export function Blocks({ target }: { target?: Target }) {
             )}
           </>
         )}
-        aside={shown ? <Properties found={shown} pick={pick} /> : <p className="secondary">Select a block to read all its values.</p>}
+        aside={shown ? <Properties found={shown} pick={pick} finding={shown.kind === 'line' ? ofLines.get(shown.line.id) : undefined} /> : <p className="secondary">Select a block to read all its values.</p>}
       />
     </Page>
   );

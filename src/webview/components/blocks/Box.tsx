@@ -21,18 +21,20 @@ export const Box = memo(function Box({ box, selected, tab, port, finding }: { bo
   // The words stand between the port names.
   const side = (out: boolean) => Math.max(0, ...ports.filter((x) => x.out === out).map((x) => x.short.length));
   const middle = width / 2 + (side(false) - side(true)) * 3;
+  // One line under the rate: a finding before the warning of the order.
+  const warn = finding ? `! ${finding}` : box.against ? '! order against data' : undefined;
   const label = finding ? `${box.label}. ${finding}: a finding of the checks` : box.label;
   return (
     <g transform={`translate(${box.x} ${box.y})`} className={`bd-item bd-box ${box.block.kind}${selected ? ' selected' : ''}`} data-item={box.id} data-key={`block ${box.id}`} role="button" tabIndex={tab ? 0 : -1} aria-label={label} aria-current={selected || undefined}>
       <title>{label}</title>
       <Frame kind={box.block.kind} width={width} height={height} />
       <rect className="bd-ring" x={-5} y={-5} width={width + 10} height={height + 10} />
-      {box.number && <text className="bd-number" x={width - 7} y={14} textAnchor="end">{box.number}</text>}
+      {box.number && <text className="bd-number" x={width - 7} y={14} textAnchor="end">{box.against ? '⚠ ' : ''}{box.number}</text>}
       <g textAnchor="middle" transform={`translate(${middle} ${height / 2})`}>
         <text className="bd-name" y={-12}>{box.name}</text>
         <text className="bd-small" y={4}>{KIND[box.block.kind]}</text>
         <text className="bd-small" y={19}>{box.rate}</text>
-        {finding && <text className={`bd-finding ${finding.toLowerCase()}`} y={34}>! {finding}</text>}
+        {warn && <text className={`bd-finding ${finding?.toLowerCase() ?? ''}`} y={34}>{warn}</text>}
       </g>
       {/* Only seen from far: see Diagram. */}
       <text className="bd-far" x={width / 2} y={height / 2} textAnchor="middle" dominantBaseline="central" aria-hidden="true">{box.number ?? box.name.slice(0, 3)}</text>

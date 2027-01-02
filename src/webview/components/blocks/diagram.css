@@ -20,15 +20,41 @@
 .bd-mark { fill: var(--text-2); }
 .bd-port.selected .bd-mark { fill: var(--panel); stroke: var(--text); stroke-width: 3; }
 .bd-port.selected text { fill: var(--text); font-weight: 600; text-decoration: underline; }
-.bd-stroke { fill: none; stroke: var(--text-2); stroke-width: 1.5; }
 .bd-hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; }
 .bd-head { fill: var(--text-2); stroke: none; }
+/* The form says the kind, never the colour: thin, thick, two thin lines with a dashed centre, dashed. */
+.bd-form path { fill: none; stroke: var(--text-2); stroke-width: 1.5; }
+.bd-form.kind-array .bd-stroke { stroke-width: 4; }
+.bd-form.kind-struct .bd-stroke { stroke-width: 7; }
+.bd-form .bd-gap { stroke: var(--ground); stroke-width: 4.5; }
+.bd-form .bd-core { stroke-width: 1; stroke-dasharray: 5 4; }
+.bd-form.kind-call .bd-stroke { stroke-dasharray: 6 4; }
+.bd-form .bd-tip { stroke: none; }
 .bd-line:hover .bd-stroke { stroke: var(--accent); }
-.bd-line.selected .bd-stroke { stroke: var(--text); stroke-width: 4; }
-.bd-line:focus-visible > .bd-ring { stroke: var(--accent); stroke-width: 9; stroke-dasharray: 5 3; }
+/* A selected line lies on a wide band, so that its own form stays as it is. */
+.bd-line.selected > .bd-ring { stroke: var(--text); stroke-width: 14; opacity: 0.3; }
+.bd-line:focus-visible > .bd-ring { stroke: var(--accent); stroke-width: 12; stroke-dasharray: 5 3; opacity: 1; }
+/* The outline that the themes put around what is current or has the keyboard is a box. Around a line it would cross others. */
+.bd-scroll .bd-item.bd-line:is([aria-current], :focus-visible) { outline: none; }
+.bd-signal { font-size: 11px; paint-order: stroke; stroke: var(--ground); stroke-width: 3; }
+.bd-line.selected .bd-signal { font-weight: 600; }
+.bd-sign rect, .bd-said rect { fill: var(--panel); stroke: var(--edge); }
+.bd-sign text, .bd-said text { font-size: 10.5px; font-weight: 600; }
+.bd-sign { cursor: pointer; }
+.bd-sign.warn rect { stroke: var(--warn); stroke-width: 2; }
+.bd-said rect { stroke: var(--text); }
+.bd-unclean { fill: var(--warn); font-size: 15px; font-weight: 700; }
+.bd-scroll svg.nonumbers :is(.bd-number, .bd-far) { display: none; }
+.bd-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.bd-key-box { display: contents; }
+.bd-key { flex-basis: 100%; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 4px; font-size: 13px; }
+.bd-key ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bd-key li { display: flex; align-items: center; gap: 10px; }
+.bd-key svg { flex-shrink: 0; }
+.bd-key p { margin: 8px 0 0; }
 .bd-far { display: none; }
 /* Seen from far, letters would be grey dust: a box keeps its number, in letters of 9 px on screen, and lines stay 1 px. */
-.bd-scroll svg.far :is(text, .bd-port, .bd-mark) { display: none; }
+.bd-scroll svg.far :is(text, .bd-port, .bd-mark, .bd-sign, .bd-said) { display: none; }
 .bd-scroll svg.far .bd-far { display: inline; font-size: calc(9px / var(--bd-zoom)); font-weight: 600; }
 .bd-scroll svg.tiny .bd-far { display: none; }
 .bd-scroll svg.far :is(path, rect) { vector-effect: non-scaling-stroke; }

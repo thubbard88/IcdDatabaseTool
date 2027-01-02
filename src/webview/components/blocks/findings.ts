@@ -12,3 +12,16 @@ export function blockMarks(findings: Finding[]): Map<string, 'Error' | 'Warning'
   }
   return out;
 }
+
+/** The findings that lead to a line, by the ID of the line, which is that of a port. The worst one of each. */
+export function lineMarks(findings: Finding[]): Map<string, { level: 'Error' | 'Warning'; id: string }> {
+  const out = new Map<string, { level: 'Error' | 'Warning'; id: string }>();
+  for (const f of findings) {
+    if (f.level === 'Info') continue;
+    for (const t of f.targets) {
+      const item = t.screen === 'blocks' ? t.target?.item : undefined;
+      if (item?.includes('-P') && out.get(item)?.level !== 'Error') out.set(item, { level: f.level, id: f.id });
+    }
+  }
+  return out;
+}
