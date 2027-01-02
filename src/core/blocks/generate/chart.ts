@@ -86,7 +86,8 @@ function body(chart: Chart, dt: number | undefined) {
   const fields: string[] = [];
   const resets: string[] = [];
   const field = (comment: string, type: string, name: string, start: string) => {
-    fields.push(`/** ${comment.replace(/\*\//g, '* /')} */`, `${type} ${name} = ${start};`);
+    // A name can hold the signs that begin or end such a comment. Compilers warn of the first inside one.
+    fields.push(`/** ${commentLine(comment).replace(/\/(?=\*)/g, '/ ').replace(/\*(?=\/)/g, '* ')} */`, `${type} ${name} = ${start};`);
     resets.push(`${name} = ${start};`);
   };
   field('The active leaf state.', 'State', 'state_', 'State::NotStarted');

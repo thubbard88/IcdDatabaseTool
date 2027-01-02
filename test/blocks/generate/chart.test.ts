@@ -13,7 +13,7 @@ import type { Chart } from '../../../src/core/blocks/chart/types';
 import { chartOf, random, shuffled } from '../chart/charts';
 import { blockId } from './programs';
 import { cppTypeOf, inPorts, make, outPorts, projectOf, SOURCE, stateNumber, traceCase, type Made } from './chartModels';
-import { comparisons, everyValue, movingChart, movingInputs, randomChart, randomInputs } from './randomCharts';
+import { comparisons, everyValue, movingChart, movingInputs, randomChart, randomInputs, wildChart } from './randomCharts';
 
 const CASE = resolve('test/cpp/cases/chart-traces');
 
@@ -265,7 +265,7 @@ describe.skipIf(!COMPILERS.length)('random charts', () => {
     const walks = [...comparisons(), everyValue()];
     const all: [Chart, Inputs][] = [
       ...Array.from({ length: CHARTS }, (_, i): [Chart, Inputs] => [randomChart(i + 1), randomInputs]),
-      ...empty.map((chart): [Chart, Inputs] => [chart, randomInputs]),
+      ...[...empty, wildChart()].map((chart): [Chart, Inputs] => [chart, randomInputs]),
       ...Array.from({ length: MOVING }, (_, i): [Chart, Inputs] => [movingChart(i + 1), movingInputs]),
       ...walks.map(({ chart, rows }): [Chart, Inputs] => [chart, rows]),
     ];
@@ -273,7 +273,7 @@ describe.skipIf(!COMPILERS.length)('random charts', () => {
     const { given, right, seen } = runs(made, all.map(([, inputs]) => inputs));
     // The charts do go places: these numbers are the states that were active at the end of some step.
     const visited = (from: number, to: number) => [...seen.states].filter((s) => Number(s.split(' ')[0]) >= from && Number(s.split(' ')[0]) < to).length;
-    const moving = CHARTS + empty.length;
+    const moving = CHARTS + empty.length + 1;
     expect(visited(0, CHARTS)).toBeGreaterThan(CHARTS * 1.3);
     expect(visited(moving, moving + MOVING)).toBeGreaterThan(MOVING * 3.5);
     expect(seen.again).toBeGreaterThan(CHARTS);

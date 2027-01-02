@@ -215,3 +215,25 @@ export function everyValue(): Walk {
   const rows = Array.from({ length: 60 }, (_, n) => Object.fromEntries(ALL.map((k, i) => [`in_${i}`, k.values[n % k.values.length]])));
   return { chart: { ports, states, transitions, start: 's0' }, rows };
 }
+
+/** Names that a person can give to a state, and that end a comment, are words of C++ or of the class, or become one name. */
+export const WILD_NAMES = [
+  'On.High', 'On_High', 'On High', 'high', 'a/*b', 'a*/b', 'x*\\', '/\\*', 'end\\', 'end??/', 'end ?\\?/', 'two\nlines', 'one\r\nmore', '\u2028', '\u202eturned', '//', '{{ x }}', '{% if %}', '"', '', '_', '1',
+  '日本', 'été', 'state_', 'stateFault_', 'state', 'stateFault', 'step', 'init', 'start', 'exitTo', 'State', 'Block', 'In', 'Out', 'in', 'out', 'std', 'types', 'class', 'NULL', 'EOF', 'NotStarted', 'To',
+];
+/** Each of them as a state with times, and inside it a state with the next name. Ports have names of the class as well. */
+export function wildChart(): Chart {
+  const port = (name: string, direction: 'in' | 'out', type: string): ChartPort => ({ id: `P-${name}`, name, direction, type });
+  const states = WILD_NAMES.flatMap((name, i): ChartState[] => [
+    { id: `s${i}`, name, start: `i${i}`, exit: [{ id: `x${i}`, port: 'out_a', value: String(i) }] },
+    { id: `i${i}`, name: WILD_NAMES[(i + 1) % WILD_NAMES.length], outer: `s${i}`, entry: [{ id: `e${i}`, port: 'out', value: String(i) }] },
+  ]);
+  const transitions = WILD_NAMES.flatMap((_, i): ChartTransition[] => [
+    { id: `t${i}`, from: `s${i}`, to: `s${(i + 1) % WILD_NAMES.length}`, condition: 'after(0.2, sec)\n  && \r\n !(in &&\u2028 step)', order: 1 },
+    { id: `u${i}`, from: `i${i}`, to: `i${i}`, condition: 'duration(state_, sec) >= 0.1', order: 1 },
+  ]);
+  return {
+    ports: [...['in', 'step', 'state_', 'stateFault_', 'init', 'start', 'exitTo', 'State', 'types'].map((n) => port(n, 'in', 'boolean')), ...['out', 'out_', 'out_a', 'a', 'a_', 'init_', 'held_1'].map((n) => port(n, 'out', 'uint8'))],
+    states, transitions, start: 's0',
+  };
+}
