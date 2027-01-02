@@ -6,6 +6,7 @@ import { likeStored } from './keyOrder';
 import { allPlaces, CHANGES_FILE, formFor, hasFilesOf, isFile, isFolder, isRecords, LAYOUT, layoutOf, POLICY_FILE, prefixOf, PROJECT_FILE, type Form, type Held, type Layout, type Obj, type Place, type RecordsPlace } from './layout';
 import { designOf } from '../core/stored/migrate';
 import { INTEGRATION_KEYS } from '../core/bindings/data';
+import { PLACES_FILE, readPlaces } from './blockFiles';
 import { markKeys, PEOPLE_FILE, readPeople, writePeople } from './peopleFile';
 import { holdsDiscretes, needWords, NEEDS_FROM, readNeeds } from './newerForms';
 import { plainText } from './recordFiles';
@@ -163,10 +164,13 @@ export const pick = (from: Obj, keys: readonly string[]): Obj => Object.fromEntr
 
 const withoutNulls = (v: unknown) => (isObj(v) ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null)) : v);
 
+/** Files in which every line holds for itself, so that they are read with an unfinished Git merge in them, each in a way of its own. */
+export const READ_UNFINISHED: ReadonlySet<string> = new Set([PEOPLE_FILE, PLACES_FILE]);
+
 /** Some editors put a byte order mark at the start of a file. It means nothing here. */
 function parse(name: string, text: string): unknown {
-  const people = name === PEOPLE_FILE ? readPeople(text) : undefined;
-  if (people) return people;
+  const known = name === PEOPLE_FILE ? readPeople(text) : name === PLACES_FILE ? readPlaces(text) : undefined;
+  if (known) return known;
   try {
     const value = JSON.parse(text.replace(/^\uFEFF/, '')) as unknown;
     return name === PEOPLE_FILE ? withoutNulls(value) : value;
@@ -302,7 +306,8 @@ export function ontoStored(own: FileSet, stored: FileSet | undefined, extras: Ex
       if (own && isObj(value) && !('sum' in value)) {
         const laid = (x: unknown) => own.p.format?.(own.name, x) ?? write(x);
         const like = laid(likeStored(value, now));
-        return [name, like === laid(now) ? old : like];
+        // What a Git merge left in the places of blocks is read, but not kept.
+        return [name, like === laid(now) && (name !== PLACES_FILE || isJson(old)) ? old : like];
       }
       if (name === PEOPLE_FILE) {
         // Places without a mark are no reason to write. What a Git merge left in the file is read, but not kept.
@@ -370,7 +375,7 @@ export function early(name: string, text: string): Early | undefined {
   }
 }
 /** Only a text that is not laid out as the workbench does it can have a key twice, and only that is worth the time to look. */
-const isLaid = (name: string, plain: string, value: unknown) => name === PEOPLE_FILE || plain.startsWith('{\n  "sum": ') || write(value) === plain;
+const isLaid = (name: string, plain: string, value: unknown) => READ_UNFINISHED.has(name) || plain.startsWith('{\n  "sum": ') || write(value) === plain;
 
 /**
  * Reads a project from its files: parse, then the checks that every backend
@@ -380,7 +385,7 @@ const isLaid = (name: string, plain: string, value: unknown) => name === PEOPLE_
 export function readFiles(files: FileSet, newest: Layout = LAYOUT, parsed: ReadonlyMap<string, Early> = new Map()): ReadFiles {
   // A file Git left half merged cannot be read at all, not even for its format.
   const frozen = frozenIn(files, newest);
-  const halfway = Object.keys(files).filter((name) => name !== PEOPLE_FILE && unmerged(files[name]) && isOwn(name, newest) && !frozen.has(name)).sort((a, b) => Number(a.includes('/')) - Number(b.includes('/')));
+  const halfway = Object.keys(files).filter((name) => !READ_UNFINISHED.has(name) && unmerged(files[name]) && isOwn(name, newest) && !frozen.has(name)).sort((a, b) => Number(a.includes('/')) - Number(b.includes('/')));
   if (halfway.length) {
     const hint = halfway.includes(CHANGES_FILE) ? ` In ${CHANGES_FILE} keep every commit record, each one whole.`
       : halfway.some((n) => n.startsWith('committed/')) ? ' A file in "committed" holds the design as last committed: settle it the same way as the file of that name beside the folder.' : halfway.includes(POLICY_FILE) ? ` In ${POLICY_FILE} take one of the two policies as a whole: a mix of both is one that nobody chose.` : '';

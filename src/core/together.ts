@@ -204,7 +204,7 @@ function oneNameTwice(mine: StoredProject, theirs: StoredProject, merged: Stored
 
 /** What a record is called before its name. What is not here is a single value, or has no fields that two people could share. */
 const WORD: Record<string, string> = {
-  signals: 'signal', devices: 'LRU', buses: 'bus', definitions: 'message', interfaces: 'description', deviceTypes: 'LRU type', subsystems: 'subsystem', messages: 'message', realizations: 'message',
+  signals: 'signal', devices: 'LRU', buses: 'bus', definitions: 'message', interfaces: 'description', deviceTypes: 'LRU type', subsystems: 'subsystem', messages: 'message', realizations: 'message', blocks: 'block', blockTypes: 'type of blocks',
   subscriptions: 'receiver', sourceNeeds: 'need for sources', mappings: 'variable', discreteLinks: 'discrete link', connectors: 'connector', connectorTypes: 'connector type', samplingMethods: 'sampling method', busTypes: 'bus type',
   targets: 'software endpoint', signalBindings: 'name', configurations: 'configuration', symbolLists: 'list of names', dispositions: 'accepted warning',
 };

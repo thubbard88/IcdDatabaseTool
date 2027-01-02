@@ -736,7 +736,7 @@ export interface BlockType {
   base?: string;
   /** Enum: at least one. */
   values?: BlockEnumValue[];
-  /** A type that exists in hand-written code: what to include. Always for opaque. For struct and enum both this and `cppName`, or neither. */
+  /** A type that exists in hand-written code: what to include. An opaque type such as `void*` needs none. For struct and enum both this and `cppName`, or neither. */
   header?: string;
   /** Its full C++ name, without "::" in front. */
   cppName?: string;
@@ -1062,6 +1062,8 @@ export interface Project extends Design {
   roles: Edited<Record<string, Record<string, Role>>>;
   discreteLinks: Edited<DiscreteLink[]>;
   connectors: Edited<Connector[]>;
+  blocks?: Edited<SoftwareBlock[]>;
+  blockTypes?: Edited<BlockType[]>;
   /** Absent only on data in which some devices have no permanent ID yet. */
   oldNames?: OldNames;
   /** By collection and key: "signals/ICD-SIG-0611". Set by the extension host on every save. */
