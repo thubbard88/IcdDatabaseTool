@@ -11,17 +11,28 @@ import type { PortValue } from '../../src/core/blocks/chart/step';
  *     1 3.5 [1,0,1] | 0
  */
 
-export type TraceValue = PortValue | PortValue[];
+export type TraceValue<V = PortValue> = V | V[];
 export interface TracePort { name: string; type: string; length?: number }
-export interface TraceRow { line: number; inputs: Record<string, TraceValue>; outputs: Record<string, TraceValue> }
-export interface Trace { dt: number; in: TracePort[]; out: TracePort[]; rows: TraceRow[] }
+export interface TraceRow<V = PortValue> { line: number; inputs: Record<string, TraceValue<V>>; outputs: Record<string, TraceValue<V>> }
+export interface Trace<V = PortValue> { dt: number; in: TracePort[]; out: TracePort[]; rows: TraceRow<V>[] }
+/** Reads one value of a type. It gives nothing for a text that is no such value. */
+export type ReadValue<V> = (type: string, text: string) => V | undefined;
 
 const NUMBERS: Record<string, number> = { nan: NaN, inf: Infinity, '-inf': -Infinity };
 
-export function readTrace(text: string): Trace {
+const readValue: ReadValue<PortValue> = (type, text) => {
+  if (type === 'boolean') return text === '1' ? true : text === '0' ? false : undefined;
+  const n = Object.hasOwn(NUMBERS, text) ? NUMBERS[text] : text === '' ? NaN : Number(text);
+  return Number.isNaN(n) && text !== 'nan' ? undefined : n;
+};
+
+/** `read` is for those who hold a value in another way, such as an int64 as a bigint. */
+export function readTrace(text: string): Trace;
+export function readTrace<V>(text: string, read: ReadValue<V>): Trace<V>;
+export function readTrace(text: string, read: ReadValue<unknown> = readValue): Trace<unknown> {
   let dt: number | undefined;
   const ports: { in?: TracePort[]; out?: TracePort[] } = {};
-  const rows: TraceRow[] = [];
+  const rows: TraceRow<unknown>[] = [];
   text.split(/\r?\n/).forEach((raw, i) => {
     const line = raw.trim();
     if (!line || line.startsWith('#')) return;
@@ -45,7 +56,7 @@ export function readTrace(text: string): Trace {
       const side = (half: string, of: TracePort[]) => {
         const values = half.trim() ? half.trim().split(/\s+/) : [];
         if (values.length !== of.length) fail(`${values.length} values for ${of.length} ports.`);
-        return Object.fromEntries(of.map((p, n) => [p.name, valueOf(values[n], p, fail)]));
+        return Object.fromEntries(of.map((p, n) => [p.name, valueOf(values[n], p, read, fail)]));
       };
       rows.push({ line: i + 1, inputs: side(halves[0], ports.in!), outputs: side(halves[1], ports.out!) });
     }
@@ -54,12 +65,8 @@ export function readTrace(text: string): Trace {
   return { dt, in: ports.in, out: ports.out, rows };
 }
 
-function valueOf(text: string, { name, type, length }: TracePort, fail: (why: string) => never): TraceValue {
-  const one = (x: string): PortValue => {
-    if (type === 'boolean') return x === '1' ? true : x === '0' ? false : fail(`${name} is a boolean and has to be 0 or 1, not "${x}".`);
-    const n = Object.hasOwn(NUMBERS, x) ? NUMBERS[x] : x === '' ? NaN : Number(x);
-    return Number.isNaN(n) && x !== 'nan' ? fail(`${name} has to be a number, not "${x}".`) : n;
-  };
+function valueOf(text: string, { name, type, length }: TracePort, read: ReadValue<unknown>, fail: (why: string) => never): unknown {
+  const one = (x: string): unknown => read(type, x) ?? fail(type === 'boolean' ? `${name} is a boolean and has to be 0 or 1, not "${x}".` : `${name} has to be a number, not "${x}".`);
   if (length === undefined) return one(text);
   const inside = /^\[(.*)\]$/.exec(text)?.[1] ?? fail(`${name} has to be a list such as [1,0], not "${text}".`);
   const values = inside.split(',').map(one);
