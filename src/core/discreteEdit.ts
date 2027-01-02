@@ -1,4 +1,5 @@
 import { NUMBERS } from './newNumbers';
+import { linksLost, withoutLostLinks } from './blocks/bindings';
 import { settled } from './stored/names';
 import type { Bus, Connector, Device, Discrete, DiscreteLink, PinDef, PortType, Project } from './model/types';
 import { attachDevice, busNameProblem, detachDevice, diagramFor, portProblem } from './busEdit';
@@ -453,6 +454,8 @@ export interface Removal {
   pins: string[];
   /** Ports taken off the LRUs: "FCC-A DISC OUT". */
   ports: string[];
+  /** What software ports lose with it, in a sentence. */
+  software?: string;
   /** What else refers to the link. It can be deleted only when this is empty. */
   inUse: string[];
 }
@@ -465,10 +468,11 @@ export function removal(p: Project, bus: string, id?: string): Removal | undefin
   const link = p.discreteLinks.find((l) => l.bus === bus);
   const one = link?.discretes.find((d) => d.id === id);
   if (!link || (id !== undefined && !one)) return undefined;
+  const lost = (gone: Discrete[]) => { const software = linksLost(p, gone.map((d) => d.id)); return software ? { software } : {}; };
   if (one && link.discretes.length > 1) {
     const q = without(p, one.id);
     const all = (x: Project) => pinsWhere(x, () => true);
-    return { whole: false, discretes: [one], pins: all(p).filter((x) => !all(q).includes(x)), ports: [], inUse: [] };
+    return { whole: false, discretes: [one], pins: all(p).filter((x) => !all(q).includes(x)), ports: [], ...lost([one]), inUse: [] };
   }
   const mine = linkPin(link);
   const carried = p.realizations.filter((r) => r.bus === bus).map((r) => r.id);
@@ -477,6 +481,7 @@ export function removal(p: Project, bus: string, id?: string): Removal | undefin
   return {
     whole: true, discretes: link.discretes, pins: pinsWhere(p, mine),
     ports: [...new Set([link.from, link.to])].flatMap((dev) => (deviceById(p, dev)?.ports ?? []).filter((x) => x.bus === bus).map((x) => `${dev} ${x.name}`)),
+    ...lost(link.discretes),
     inUse: [
       ...(carried.length ? [`${plural(carried.length, 'message')} on it: ${carried.join(', ')}`] : []),
       ...(others.length ? [`a port on ${others.join(', ')}`] : []),
@@ -490,7 +495,7 @@ export function removal(p: Project, bus: string, id?: string): Removal | undefin
 export function removeDiscrete(p: Project, bus: string, id?: string): Project {
   const out = removal(p, bus, id);
   if (!out || out.inUse.length) return p;
-  if (!out.whole) return without(p, id);
+  if (!out.whole) return withoutLostLinks(p, without(p, id));
   const link = p.discreteLinks.find((l) => l.bus === bus)!;
   const q = [link.from, link.to].reduce((x, dev) => detachDevice(x, bus, dev), freeing(p, linkPin(link)));
   return keepRemoved(p, removeDiscreteLinks({ ...q, buses: q.buses.filter((b) => b.name !== bus) }, (l) => l === link));

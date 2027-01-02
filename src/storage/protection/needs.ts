@@ -7,8 +7,10 @@ import { POLICY_FROM, POLICY_NEED } from './policy';
  * adds the name, and no name is taken away again.
  */
 
-/** From which form of the protection on the server takes a name. The compiler asks for each name that the workbench knows. */
-export const NEEDS_TAKEN: Record<Need, number> = { [POLICY_NEED]: 4, sources: 4, 'supplier-source': 4, 'shared-hardware': 4 };
+/** From which form of the protection on the server takes a name. One that no form has yet is refused there, in words. The compiler asks for each name that the workbench knows. */
+export const NEEDS_TAKEN: Record<Need, number> = { [POLICY_NEED]: 4, sources: 4, 'supplier-source': 4, 'shared-hardware': 4, 'software-blocks': 5 };
+/** What form 4 knows. Databases have it, so a name that comes later is never put in here. */
+const IN_FORM_4 = [POLICY_NEED, 'sources', 'supplier-source', 'shared-hardware'] as const satisfies readonly Need[];
 
 interface Held {
   /** The tables a user writes it to, and what is so of a row `x` of each. */
@@ -19,7 +21,7 @@ interface Held {
 /** What says that something is of a description (#408). */
 const USES = ['hardware', 'use', 'sourceUse', 'receiverUse', 'fromWire', 'toWire'];
 /** What the names stand for, the same as `NEEDS` of storage/newerForms.ts has it. A release policy is not here, as only the server writes one. */
-const HELD: Record<Exclude<Need, typeof POLICY_NEED>, Held> = {
+const HELD: Record<Exclude<(typeof IN_FORM_4)[number], typeof POLICY_NEED>, Held> = {
   sources: { places: [{ table: 'project_parts', row: (x) => `${x}.name = 'sourceNeeds'` }], design: '$.sourceNeeds', changes: '$[*] ? (@.path[0] == "sourceNeeds")' },
   'supplier-source': {
     places: [{ table: 'interface_revisions', row: (x) => `${x}.data -> 'revision' -> 'supplierSheets' is not null` }], design: '$.interfaces[*].revisions[*].supplierSheets',
@@ -38,7 +40,7 @@ const HELD: Record<Exclude<Need, typeof POLICY_NEED>, Held> = {
   },
 };
 const ALL = Object.entries(HELD);
-const KNOWN = Object.keys(NEEDS_TAKEN).map((n) => `'${n}'`).join(', ');
+const KNOWN = IN_FORM_4.map((n) => `'${n}'`).join(', ');
 export const NAMES_IN = (value: string) => `json_array_elements_text(case when json_typeof(${value}) = 'array' then ${value} else '[]' end)`;
 const SAYS = (more = '') => `exists (select from icd_workbench.project_parts y where y.project_id = p and y.name = 'needs' and json_typeof(y.value) = 'array'${more})`;
 

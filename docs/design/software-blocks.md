@@ -156,7 +156,7 @@ interface BlockType {
   members?: BlockTypeMember[];    // struct
   base?: string;                  // enum: int8 to uint64, the C++ type below it
   values?: BlockEnumValue[];      // enum: at least one
-  // An existing type, see below. Always for opaque. For struct and enum: both, or neither
+  // An existing type, see below. Opaque: cppName always, header but for one such as void*. Struct and enum: both, or neither
   header?: string;                // what to include: queue/handle.hpp, or <matrix/dense.hpp> with its signs
   cppName?: string;               // full C++ name, without :: in front
   target?: string;                // Bazel label of the library with this header
@@ -173,7 +173,7 @@ interface ChartState {
   start?: string;                 // the dot inside this state: ID of a substate
   entry?: ChartAction[]; during?: ChartAction[]; exit?: ChartAction[];
 }
-interface ChartAction { id: string; port: string; value: string; unit?: string }  // <state ID>-Annnnnn; an out port; value as typed. unit: see "A number and its unit"
+interface ChartAction { id: string; port: string; value: string; unit?: string }  // <state ID>-Annnnnn; port: ID of an out port of this block; value as typed. unit: see "A number and its unit"
 interface ChartTransition {
   id: string;                     // <block ID>-Tnnnnnn
   from: string; to: string;
@@ -238,7 +238,7 @@ Root blocks are not joined by lines. They are separate programs, and what passes
 | The block of a port | The part of the ID before `-P`: `blockOfPort(id)`. An inner ID that does not begin with the ID of its record is a damaged record |
 | A block is moved or renamed | No ID changes |
 | Order in lists | **Means nothing, in any list.** All are kept sorted by ID: by every edit, after every merge, and when written. What has an order has a number for it (`place`, `order`), and equal numbers go by ID, compared by character code |
-| Text with names | Conditions and actions hold port names **as typed**, because text that does not parse is kept too. `renamePort` rewrites the name in the same edit, in all conditions and actions of that block. After a merge that left an old name, Checks finds it |
+| Text with names | The port that an action sets (`ChartAction.port`) is the permanent ID of an out port of the same block, in memory and as stored, like every other reference. So are the keys of `units` of a transition. Only the `condition` of a transition and the `value` of an action are text with names. They hold port names **as typed**, because text that does not parse is kept too. `renamePort` rewrites the name in the same edit, in all conditions and actions of that block. After a merge that left an old name, Checks finds it |
 | Initial values and constants | Text: `true`, `false`, a decimal number, or for an enumeration the **ID** of a value. No `nan` or `inf`. Absent is zero or `false`, and the inspector says "not set, so 0". Of an enumeration, absent is the value with the number 0. Where there is none, it is an error until one is chosen |
 | Whole numbers | Exact in all 64 bits, in charts **and** in logic. The evaluators hold `int64` and `uint64` as `bigint`, as `logic/basics.ts` does. Charts refuse numbers beyond 2^53 today (rule R28): #445 changes that when it is joined |
 | Arrays | A fixed length, 1 to 65,535. `float[1]` is not `float`. A list of changing length is a struct with an array and a count. `initial` is for each element |

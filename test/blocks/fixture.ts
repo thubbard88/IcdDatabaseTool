@@ -79,7 +79,7 @@ export const blockSettings = (): BlockSettings => ({ sourceRoot: '../code', gene
 /** The sample with that program. The root runs on the first LRU, and its ports are signals of the ICD. */
 export function withBlocks(p: Project = sampleProject()): Project {
   const [exec, ...rest] = blocks();
-  const lru = p.devices[0].uid!;
+  const lru = p.devices[0].uid ?? p.devices[0].id;
   const [pitch, alarm] = exec.ports;
   const root: SoftwareBlock = { ...exec, lrus: [lru], ports: [{ ...pitch, icd: [{ id: `${pitch.id}-B100001`, lru, signal: p.signals[0].id, message: p.messages.find((m) => m.signalIds.includes(p.signals[0].id))!.id }] }, alarm] };
   return { ...p, blocks: [root, ...rest], blockTypes: blockTypes(), blockPlaces: blockPlaces(), blockSettings: blockSettings() };

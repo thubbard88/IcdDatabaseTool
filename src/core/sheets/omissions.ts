@@ -49,6 +49,7 @@ export const CATEGORIES = {
   unitNeeds: category('Needs of units, strapped IDs and reasons for port changes', 'The sheets have no place for what a unit needs by its own description, for the ID that it is strapped to, or for why the ports of released hardware were changed.', 'They are missing.'),
   hardware: category('Hardware that a description says once', 'The sheets show the whole values of each LRU. They have no place for the hardware of a description, or for which part of it an LRU uses and why it differs.', 'Each LRU has the whole values as its own. No description says them.'),
   sources: category('How many independent sources an LRU needs', 'The sheets have no place for it.', 'It is missing.'),
+  software: category('Blocks of software, their types and places', 'The sheets have no place for them.', 'They are missing.'),
   provenance: category('Where records came from', 'The sheets do not say which library package a record came from.', 'The records come without it.'),
   review: category('Commits, releases, approvals and accepted warnings', 'A spreadsheet holds one state of the ICD and no history.', 'There is no history. Nothing is committed, released or approved.'),
   changedBy: category('Who changed what', 'The sheets do not say who saved a record, or when.', 'It is not known.'),
@@ -163,6 +164,7 @@ function needingTypes(a: Obj): Set<string> {
 interface Context { types: Set<string>; busTypes: Set<unknown>; methods: Set<unknown>; unsent: Set<string> }
 const TYPE_LISTS = new Set(['busTypes', 'connectorTypes', 'samplingMethods']);
 const ENDPOINTS = new Set(['targets', 'signalBindings', 'configurations', 'symbolLists']);
+const SOFTWARE = new Set(['blocks', 'blockTypes', 'blockPlaces']);
 const HISTORY = new Set(['history', 'baselines', 'approvals', 'approvalRecords', 'dispositions', 'removedIds']);
 const HISTORY_VALUES = new Set(['baselineLabel', 'baseline', 'nextRelease', 'commitDraft', 'missingApprovals', 'releasePolicy', 'selfApproval']);
 /** Where shared hardware stands in what is stored (issue 408). */
@@ -174,6 +176,7 @@ const mentions = (v: unknown, ids: ReadonlySet<string>): boolean => (typeof v ==
 /** Which category a value of a record that is there belongs to. */
 function ofValue(e: Entry, path: string, c: Context): CategoryId {
   const value = e.value as Obj;
+  if (SOFTWARE.has(e.in) || (e.in === 'project' && e.id === 'blockSettings')) return 'software';
   if (e.in === 'project') return e.id === 'library' ? 'provenance' : e.id === 'requirementIds' ? 'requirementNames' : HISTORY_VALUES.has(e.id) ? 'review' : 'other';
   if (HARDWARE_IN.has(e.in) && /(^|\.)(hardware|use|sourceUse|receiverUse|fromWire|toWire)(\.|$)/.test(path)) return 'hardware';
   if (/(^|\.)(libraryIds|origin|supplierSheets)(\.|$)/.test(path)) return 'provenance';
@@ -192,6 +195,7 @@ function ofRecord(e: Entry, c: Context): CategoryId {
   if (ENDPOINTS.has(e.in)) return 'endpoints';
   if (HISTORY.has(e.in)) return 'review';
   if (e.in === 'sourceNeeds') return 'sources';
+  if (SOFTWARE.has(e.in)) return 'software';
   if (e.in === 'lastChanged') return 'changedBy';
   if (e.in === 'mappings' && (e.value as Obj).discreteId !== undefined) return 'discreteVariables';
   if (c.types.has(e.id) || mentions(e.value, c.types)) return 'types';
@@ -202,7 +206,7 @@ function ofRecord(e: Entry, c: Context): CategoryId {
 
 const PROJECT_VALUES: Record<string, string> = {
   baselineLabel: 'Name of the baseline', baseline: 'Baseline', nextRelease: 'Number of the next release', commitDraft: 'Draft of the commit message',
-  missingApprovals: 'What a missing approval does', releasePolicy: 'What blocks a release', selfApproval: 'Whether people may approve their own work', library: 'Who the project is as a library supplier', requirementIds: 'How requirement IDs are made',
+  missingApprovals: 'What a missing approval does', releasePolicy: 'What blocks a release', selfApproval: 'Whether people may approve their own work', library: 'Who the project is as a library supplier', requirementIds: 'How requirement IDs are made', blockSettings: 'Settings of the software',
 };
 
 /** What to call a record. */

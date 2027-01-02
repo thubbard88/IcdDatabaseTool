@@ -14,6 +14,7 @@ import type { Place } from './places';
 import { busByName, messageById, signalById, subscribersOf } from './routing';
 import { checksOf } from './shared';
 import { deviceOf } from './lookup';
+import { linksTo, linksWithSuccessors } from './blocks/bindings';
 import { needsWithSuccessors, withSourceNeeds } from './sourceNeeds';
 import { idSource, keepRemoved } from './usedIds';
 
@@ -210,7 +211,7 @@ function redirected(given: Project, to: Successors): Project {
     ...(r.channels ? { channels: r.channels.map((c) => (has(c.signalId) ? { ...c, signalId: to.get(c.signalId!)! } : c)) } : {}),
   }));
   const all = editDescribed(q, (r) => (r.signalIds.some(has) ? withSuccessors(r, to) : r));
-  const mapped = { ...all, mappings: p.mappings.map((m) => (has(m.signalId) ? { ...m, signalId: to.get(m.signalId!)! } : m)) };
+  const mapped = linksWithSuccessors({ ...all, mappings: p.mappings.map((m) => (has(m.signalId) ? { ...m, signalId: to.get(m.signalId!)! } : m)) }, to);
   return p.sourceNeeds?.some((n) => has(n.signalId)) ? withSourceNeeds(mapped, needsWithSuccessors(p.sourceNeeds, to)) : mapped;
 }
 
@@ -340,6 +341,7 @@ export function replacementOf(p: Project, id: string, form: SignalForm): Replace
     ...p.realizations.filter((r) => placeOf(r.unassignedLayout, id)).map((r) => `The layout set aside in ${r.id}`),
     ...mappings.map((m) => `Software mapping in ${m.device}${m.variable ? `: ${m.variable}` : ''}`),
     ...(p.sourceNeeds ?? []).filter((n) => n.signalId === id).map((n) => `What ${deviceOf(p, n.receiver)?.id ?? n.receiver} needs of independent sources`),
+    ...linksTo(p, new Set([id])).ports.map((x) => `The link of the software port ${x}`),
     ...followingDescriptions(p, after, id).map((r) => `What the description ${r.name} ${r.label} says of it`),
     ...VALIDITY.some((k) => old[k]) ? ['Validity, loss and owner, as they are now'] : [],
     ...old.requirements?.length ? [`Requirements ${old.requirements.map((r) => r.id).join(', ')}`] : [],
@@ -359,7 +361,7 @@ export interface Reference extends Place {
 /** The signals that a description names itself: those of its scalings, and of the steps that its needs take. */
 const namesOfDescription = (r: InterfaceRevision): string[] => [...(r.hardware?.analog ?? []).flatMap((x) => x.modes.flatMap((m) => (m.scaling ? [m.scaling.signalId] : []))), ...r.inputs.flatMap((i) => (i.resolution ?? []).map((x) => x.signalId))];
 
-/** Everything that refers to a signal. It cannot be deleted while there is any. */
+/** Everything that refers to a signal and has to go first. Links of software ports are not here: they go with it, as `linksLost` says. */
 export function signalReferences(p: Project, id: string): Reference[] {
   const s = signalById(p, id);
   if (!s) return [];

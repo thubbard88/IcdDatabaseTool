@@ -9,6 +9,7 @@ import { PROTECTION_FORMAT, protectionForms } from '../../src/storage/postgresPr
 import { checked, postgresRepository } from '../present';
 import { hasReal } from '../postgresServer';
 import { sampleProject } from '../../src/webview/model/sample';
+import { withBlocks } from '../blocks/fixture';
 import { threeAdcs } from '../instances/fixtures';
 import { sharedHardware } from '../instances/hardwareFixture';
 import { fuel } from '../supplierFixture';
@@ -25,9 +26,11 @@ const ENGINES = [['the embedded engine', true], ...(hasReal ? [['a real server',
 const openIn = (s: Setting, name: string, who: Who) => checked(postgresRepository(name, { connect: async () => ({ ...s.at[who], close: () => {}, lost: false, query: (sql, values) => s.at[who].query(sql, values) }), user: s.as(who), pollMs: 10 }));
 const stored = async (s: Setting, id: number) => (await s.server.sql(`select p.format, (select n.value from icd_workbench.project_parts n where n.project_id = p.id and n.name = 'needs') as needs from icd_workbench.projects p where p.id = $1`, [id]))[0];
 
+/** Names that no form of the protection takes yet. Blocks come with form 5. */
+const LATER = ['software-blocks'];
 it('has a form of the protection for each name that the workbench knows', () => {
   expect(Object.keys(NEEDS_TAKEN).sort()).toEqual([...KNOWN_NEEDS].sort());
-  for (const n of Object.values(NEEDS_TAKEN)) expect(n).toBeLessThanOrEqual(PROTECTION_FORMAT);
+  for (const [name, n] of Object.entries(NEEDS_TAKEN)) expect([name, n <= PROTECTION_FORMAT]).toEqual([name, !LATER.includes(name)]);
 });
 
 describe.each(ENGINES)('what a governed project needs, on %s', (_engine, inside) => {
@@ -53,6 +56,16 @@ describe.each(ENGINES)('what a governed project needs, on %s', (_engine, inside)
     await r.save({ ...got.project }, again.revision);
     expect(await stored(s, id)).toEqual({ format: 1007, needs: [need] });
     expect(await s.rows('eve', 'select icd_governed.verify($1)', [id])).toEqual([]);
+  });
+
+  it('takes no blocks yet, says so, and writes nothing', async () => {
+    const { id, name } = await make();
+    const r = openIn(s, name, 'ann');
+    const got = (await r.load())!;
+    await expect(r.save(withBlocks(got.project), got.revision)).rejects.toThrow(/^Nothing was written\. .*does not take software as blocks/);
+    expect(await stored(s, id)).toMatchObject({ needs: null });
+    expect(await s.server.sql(`select name from icd_workbench.project_parts where project_id = $1 and name like 'block%'`, [id])).toEqual([]);
+    expect((await openIn(s, name, 'eve').load())!.project.blocks).toBeUndefined();
   });
 
   it('takes no save with one from somebody who may not edit', async () => {

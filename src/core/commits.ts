@@ -11,6 +11,7 @@ import type { Design, Project, Revision } from './model/types';
 import { applyChanges, conflictId, diff, inOrderOf, overlapping, Places, revertWaiting, same, valueAt, type Change, type Conflict, type Waiting } from './diff';
 import { mended, withoutDescription } from './instances/mend';
 import { inWords } from './changeWords';
+import { placesMerged } from './blocks/places';
 import { beside, leftBehind, releasedBeside, wrongTogether } from './instances/beside';
 import { called, mergeWhole } from './instances/removedTogether';
 import { sourceUnits } from './instances/oneSource';
@@ -389,7 +390,7 @@ export interface ProjectMerge {
 }
 
 /** Marks of who changed what are made on saving, so there is never one of our own to combine: the stored ones hold. */
-const withoutCommits = ({ history: _history, committed: _committed, lastChanged: _marks, integrationNewer: _newer, ...rest }: StoredProject) => ({ ...rest, ...listsOf(rest) });
+const withoutCommits = ({ history: _history, committed: _committed, lastChanged: _marks, integrationNewer: _newer, blockPlaces: _places, ...rest }: StoredProject) => ({ ...rest, ...listsOf(rest) });
 
 /** The committed design before, between and after the given newest records, oldest first. Undefined when they do not lead there. */
 export function statesOf(p: StoredProject, newest: Revision[]): InstanceDesign[] | undefined {
@@ -567,7 +568,8 @@ function combined(before: Project, ours: Project, theirs: Project, choose: Recor
   const local = working === parts.project && committedNow === parts.project.committed ? parts.project : { ...working, committed: committedNow };
   const one = oneValues(base, local, disk);
   const work = mergeWhole(withoutCommits(base), withoutCommits(local), withoutCommits(disk), choose, [...releasedBeside(base, local, disk), ...listsOfNames(base, disk), ...one.whole], [...sourceUnits(base, local, disk), ...one.units, ...policyUnit(base, local, disk)]);
-  const marks = disk.lastChanged ? { lastChanged: disk.lastChanged } : {};
+  const places = placesMerged(base, local, disk, work.merged);
+  const marks = { ...(disk.lastChanged ? { lastChanged: disk.lastChanged } : {}), ...(places.length ? { blockPlaces: places } : {}) };
   const own = parts.project;
   const notes: MergeNote[] = [...noted('new checksum', free.notes), ...noted('new ID', free.moved).map((n) => ({ ...n, unsaid: true as const })), ...noted('new ID', signals.notes), ...noted('new checksum', parts.notes), ...turned];
   const stored = new Set(disk.history.map(identityOf));

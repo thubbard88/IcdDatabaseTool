@@ -8,6 +8,7 @@ import { partsOf } from './instances/hardware';
 import { inputsOf } from './instances/values';
 import { localDay } from './day';
 import { plural } from './routing';
+import { isSoftware, namesOfSoftware, softwareSaid } from './blocks/words';
 
 /**
  * Stored changes in the words of whoever made them. Nothing here is stored: a row says which stored changes are behind
@@ -82,6 +83,8 @@ function namesIn(sides: readonly Side[]): Map<string, string> {
     for (const x of d.deviceTypes ?? []) out.set(x.id, x.name);
     for (const x of d.devices) out.set(x.id, x.name ?? x.id);
     for (const x of d.buses) out.set(x.id, x.name);
+    for (const l of d.discreteLinks) for (const x of l.discretes) out.set(x.id, x.name);
+    for (const [id, x] of namesOfSoftware(d, (lru) => s.device(lru))) out.set(id, x.full);
     for (const { r } of s.revisions.values()) out.set(r.id, `${r.name} ${r.label}`);
     for (const x of d.interfaces) for (const r of x.revisions) {
       for (const i of r.inputs) out.set(i.id, i.name);
@@ -133,8 +136,26 @@ function pathGiven([was, is]: Sides, c: Change): Told[] | undefined {
   return [...(from === to ? [] : [row('path', from, to)]), ...diff(withoutPath(a), withoutPath(b)).map((x) => row(x.path.join('.'), x.before, x.after, x.path))];
 }
 
+/** Blocks and their types stand by themselves: one row for each change, with names in place of every ID. */
+function softwareTold(before: InstanceDesign, after: InstanceDesign, changes: Change[], also: InstanceDesign[]): Told[] {
+  const all = [after, before, ...also];
+  const parts = all.map((d) => namesOfSoftware(d, (id) => d.devices.find((x) => x.id === id)?.name ?? id));
+  const [had, has] = [inWords([before, after, ...also]), inWords(all)];
+  return changes.map((c): Told => {
+    const { at, change } = softwareSaid(c, (id) => parts.map((x) => x.get(id)).find((x) => x), had, has);
+    return { ...asIs(c), change, ...(at.length > 2 ? { at, field: at.slice(2).join(' › ') } : {}) };
+  });
+}
+
 /** `also` holds what the changes name and neither side has, such as a signal that somebody else added. */
 export function told(before: InstanceDesign, after: InstanceDesign, changes: Change[], also: InstanceDesign[] = []): Told[] {
+  const software = changes.filter(isSoftware);
+  if (!software.length) return toldOfIcd(before, after, changes, also);
+  const rest = changes.filter((c) => !isSoftware(c));
+  return [...(rest.length ? toldOfIcd(before, after, rest, also) : []), ...softwareTold(before, after, software, also)];
+}
+
+function toldOfIcd(before: InstanceDesign, after: InstanceDesign, changes: Change[], also: InstanceDesign[]): Told[] {
   const sides: Sides = [before, after];
   const kinds = new Set(changes.map((c) => c.path[0]));
   if (!['definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'devices', 'unplaced', 'roles'].some((k) => kinds.has(k))) return changes.flatMap((c) => pathGiven(sides, c) ?? [asIs(c)]);

@@ -213,10 +213,18 @@ const ownParts = (inner: Inner) => check('any', (v, path, out) => {
     if (!/^[0-9]{6}$/.test(digits)) fail(out, out.quick ? path : `${path}.${at}.id`, `an ID that begins with that of what it is in, such as ${String(of)}-${letter}123456`, part.id);
   }
 });
+/** An action sets a port of its own block, and says which by its ID. Whether that port is there is a finding, as its name is not known here. */
+const ownActions = check('any', (v, path, out) => {
+  if (!isObj(v) || typeof v.id !== 'string') return;
+  for (const s of parts('chart.states', v.id, 'S', under(v.chart, 'states'))) for (const k of ['entry', 'during', 'exit']) for (const { at, part } of parts(`${s.at}.${k}`, s.part.id, 'A', s.part[k])) {
+    const port = part.port;
+    if (typeof port !== 'string' || !port.startsWith(`${v.id}-P`) || !/^[0-9]{6}$/.test(port.slice(v.id.length + 2))) fail(out, out.quick ? path : `${path}.${at}.port`, `the ID of a port of this block, such as ${v.id}-P123456`, port);
+  }
+});
 const softwareBlock = both(obj({ id: blockId, name: str, kind: oneOf('parent', 'code', 'chart', 'logic'), ports: list(blockPort) }, {
   description: str, parent: key, lrus: list(key), rateHz: num, startStep: num, order: num, source: obj({ form: oneOf('function', 'class') }, { path: str, symbol: str, target: str }),
   chart, logic: obj({ elements: list(logicElement) }), lowLevel: list(blockRequirement), highLevel: list(blockRequirement),
-}), ownParts(innerOfBlock));
+}), ownParts(innerOfBlock), ownActions);
 const softwareType = both(obj({ id: blockTypeId, name: str, kind: oneOf('struct', 'enum', 'opaque') }, {
   description: str, members: list(obj({ id: key, name: str, place: num, type: dataType }, { initial: str })), base: str,
   values: list(obj({ id: key, name: str, place: num, number: str }, { description: str })), header: str, cppName: str, target: str, initial: str,

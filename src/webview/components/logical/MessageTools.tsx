@@ -1,4 +1,5 @@
 import { bindingEffect } from '../../../core/bindings/follow';
+import { linksLost } from '../../../core/blocks/bindings';
 import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   NEW_SUBSYSTEM, addMessage, addSubsystem, addToMessage, addable, deleteMessage, deleteSubsystem, editMessage, messageForm, messageProblems, messageReferences, soleSender,
@@ -118,6 +119,7 @@ export function MessageTools({ message: m, shared }: { message?: Message; shared
             <ul className="edit-list">
               <li>{m.signalIds.length ? `Its ${plural(m.signalIds.length, 'signal')} ${m.signalIds.length === 1 ? 'stays' : 'stay'} in the catalogue.` : 'It holds no signals.'}</li>
               {m.requirements.length > 0 && <li>Its links to {list(m.requirements.map((r) => r.id))} go with it.</li>}
+              {linksLost(p, [m.id]) && <li>{linksLost(p, [m.id])}</li>}
               <li>{m.id} is never used again.</li>
             </ul>
           )}
