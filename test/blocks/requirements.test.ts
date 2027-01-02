@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { moveBlock, removeBlock, renameBlock, type Result } from '../../src/core/blocks/edit';
 import { blockById } from '../../src/core/blocks/find';
-import { againstList, allocateRequirement, handOverRequirement, ownersOf, ownRequirement, removeRequirement, requirementRows, requirementsLost, requirementsToTest, setRequirements } from '../../src/core/blocks/requirements';
+import { againstList, allocateRequirement, handOverRequirement, ownersOf, ownRequirement, removeRequirement, requirementRows, requirementsLost, requirementsToTest, setRequirements, setRequirementSettings } from '../../src/core/blocks/requirements';
 import { judge, runChecks } from '../../src/core/checks';
 import { analyse } from '../../src/core/checks/analysis';
 import { blockRequirementRules } from '../../src/core/checks/blockRequirements';
@@ -131,6 +131,33 @@ describe('block-requirement-owner', () => {
   });
   it('does not pass where no block owns anything', () => {
     expect(checks(done(removeRequirement(p, BLOCK.filter, 'low', 'LLR-1'))).passing).toEqual([]);
+  });
+});
+
+describe('block-requirement-case', () => {
+  const also = (id: string, x = p): Project => ({ ...x, blocks: x.blocks!.map((b) => (b.id === BLOCK.monitor ? { ...b, lowLevel: [{ id }] } : b)) });
+  it('warns of two blocks that own IDs which differ only in case', () => {
+    expect(of(also('llr-1'), 'block-requirement-case')).toMatchObject([{
+      level: 'Warning', item: 'LLR-1',
+      text: 'exec.nav_filter owns LLR-1 and exec.monitor owns llr-1. These IDs differ only in upper and lower case, and count as two. If they are one requirement, correct the ID and keep one owner.',
+    }]);
+    expect(of(also('llr-1'), 'block-requirement-owner')).toEqual([]);
+  });
+  it('says nothing of IDs that differ otherwise, or of one block with both', () => {
+    expect(of(also('LLR-2'), 'block-requirement-case')).toEqual([]);
+    expect(of(twoOwners(), 'block-requirement-case')).toEqual([]);
+    const one = { ...p, blocks: p.blocks!.map((b) => (b.id === BLOCK.filter ? { ...b, lowLevel: [{ id: 'LLR-1' }, { id: 'llr-1' }] } : b)) };
+    expect(of(one, 'block-requirement-case')).toEqual([]);
+  });
+});
+
+describe('setRequirementSettings', () => {
+  it('takes the setting away when nothing is left, and gives the same project when nothing differs', () => {
+    const bare = { ...p, blockSettings: undefined };
+    expect(done(setRequirementSettings(bare, { requirementFiles: [' '], requirementLevels: { by: 'id', high: [], low: [] } }))).toBe(bare);
+    const set = done(setRequirementSettings(bare, { requirementFiles: ['a.csv', ' a.csv '] }));
+    expect(set.blockSettings).toEqual({ requirementFiles: ['a.csv'] });
+    expect('blockSettings' in done(setRequirementSettings(set, {}))).toBe(false);
   });
 });
 

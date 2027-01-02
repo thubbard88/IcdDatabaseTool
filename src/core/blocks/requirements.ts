@@ -1,6 +1,6 @@
 import type { RequirementList } from '../requirementsList/list';
 import type { Level, ListedRequirement } from '../requirementsList/types';
-import type { BlockRequirement, Project, SoftwareBlock } from '../model/types';
+import type { BlockRequirement, BlockSettings, Project, SoftwareBlock } from '../model/types';
 import { once } from '../once';
 import { oneLine, webAddress } from '../requirementLinks';
 import { alike } from '../stored/names';
@@ -126,6 +126,35 @@ export function removeRequirement(p: Project, blockId: string, level: Level, id:
   return { project: replaced(p, new Map([[block, withList(block, level, entries(block, level).filter((r) => r.id !== id))]])) };
 }
 
+/** The settings of a project that say which requirement files are read, and how. */
+export type RequirementSettings = Pick<BlockSettings, 'requirementFiles' | 'requirementLevels' | 'requirementBlocks'>;
+
+const entriesOf = (list: readonly string[] | undefined): string[] => [...new Set((list ?? []).map((x) => x.trim()).filter(Boolean))];
+
+/**
+ * Sets which requirement files are read, and how. Empty entries and entries that are there twice are left out, and a
+ * list without an entry is taken away. The other settings of the software stay. The same project when nothing differs.
+ */
+export function setRequirementSettings(p: Project, change: RequirementSettings): Result {
+  const { requirementFiles, requirementLevels, requirementBlocks, ...rest } = p.blockSettings ?? {};
+  const files = entriesOf(change.requirementFiles);
+  // The reader wants the names without the brackets that StrictDoc writes round them.
+  const named = entriesOf(change.requirementBlocks?.map((x) => x.trim().replace(/^\[|\]$/g, '')));
+  const level = change.requirementLevels;
+  const [high, low] = [entriesOf(level?.high), entriesOf(level?.low)];
+  const next: BlockSettings = {
+    ...rest,
+    ...(files.length && { requirementFiles: files }),
+    ...(named.length && { requirementBlocks: named }),
+    // "By ID" with no entry is what is meant without the setting.
+    ...(level && (high.length || low.length || level.by === 'file') && { requirementLevels: { by: level.by, high, low } }),
+  };
+  if (alike(next, p.blockSettings ?? {})) return { project: p };
+  if (Object.keys(next).length) return { project: { ...p, blockSettings: next } };
+  const { blockSettings: _gone, ...project } = p;
+  return { project: project as Project };
+}
+
 /**
  * Hands the ownership of a low-level requirement to another block, with its title and address. It is taken from every
  * block that owned it, so this also mends two owners after a Git merge.
@@ -142,11 +171,11 @@ export function handOverRequirement(p: Project, id: string, toBlockId: string): 
 }
 
 /**
- * What loses its last block when `removeBlock` takes this block and those inside it: a low-level requirement its owner,
- * a high-level one its last allocation. Changes nothing. For the screen to show before the block is removed.
+ * What loses its last block when `removeBlock` takes these blocks and those inside them: a low-level requirement its
+ * owner, a high-level one its last allocation. Changes nothing. For the screen to show before blocks are removed.
  */
-export function requirementsLost(p: Project, blockId: string): { id: string; level: Level; text: string }[] {
-  const inside = new Set(blockById(p, blockId) ? [blockId] : []);
+export function requirementsLost(p: Project, blockIds: string | readonly string[]): { id: string; level: Level; text: string }[] {
+  const inside = new Set((typeof blockIds === 'string' ? [blockIds] : blockIds).filter((id) => blockById(p, id)));
   // A Set gives also what is added while it is gone through, and holds an ID once.
   for (const id of inside) for (const b of blocksOf(p)) if (b.parent === id) inside.add(b.id);
   return (['low', 'high'] as const).flatMap((level) => {
