@@ -86,8 +86,8 @@ export function Blocks({ target }: { target?: Target }) {
   const { state, results } = useAnalysis(true);
   // Findings of an earlier version are not shown.
   const findings = useMemo(() => (state === 'current' && results ? sortFindings(results.report, project.dispositions).open : []), [state, results, project.dispositions]);
-  const marks = useMemo(() => blockMarks(findings), [findings]);
-  const ofLines = useMemo(() => lineMarks(findings), [findings]);
+  const marks = useMemo(() => blockMarks(project, findings), [project, findings]);
+  const ofLines = useMemo(() => lineMarks(project, findings), [project, findings]);
   const { block: asked, item } = target ?? {};
   const found = item === undefined ? undefined : shownItem(project, item, asked);
   // An address with an item alone opens the parent that shows it.
@@ -128,13 +128,14 @@ export function Blocks({ target }: { target?: Target }) {
     return (
       <Page>
         <PageHead title="Blocks" lede={LEDE} />
-        <div ref={main} className="bd-main">
+        <div ref={main} className="bk-main">
           {(asked !== undefined || item !== undefined) && <p className="callout warn" role="alert">What this address names is not in the project any more.</p>}
           <p>
             This project has no blocks. A block is one piece of the software: hand-written code, a chart, a logic diagram, or a
             parent block that holds other blocks.
           </p>
-          {edit.bar}
+          <div className="row bk-top">{edit.bar}</div>
+          {edit.forms}
           <span ref={here} tabIndex={-1} aria-current="location" />
         </div>
       </Page>
@@ -157,20 +158,15 @@ export function Blocks({ target }: { target?: Target }) {
 
   return (
     <Page>
-      <PageHead title="Blocks" lede={LEDE} />
+      <PageHead title="Blocks" lede={LEDE}>
+        <div className="row" role="group" aria-label="View">
+          <button type="button" className="btn" aria-pressed={!view.list} onClick={() => setView({ ...view, list: false })}>Diagram</button>
+          <button type="button" className="btn" aria-pressed={!!view.list} onClick={() => setView({ ...view, list: true })}>List</button>
+        </div>
+      </PageHead>
       {asked !== undefined && !open && <p className="callout warn" role="alert">The block that this address opens is not in the project any more. These are the root blocks.</p>}
       {item !== undefined && !found && <p className="callout warn" role="alert">What this address selects is not in the project any more.</p>}
       {elsewhere && <p className="callout warn">What is selected is not inside {open.name}. <Go to="blocks" target={{ ...(found.in === undefined ? {} : { block: found.in }), item: item! }}>Show where it is</Go></p>}
-      <nav aria-label="Blocks above" className="row">
-        {open && <Go to="blocks">Root blocks</Go>}
-        {way.slice(0, -1).map((b) => <Fragment key={b.id}><span aria-hidden="true">›</span><Go to="blocks" target={{ block: b.id }}>{b.name}</Go></Fragment>)}
-        {open && <span aria-hidden="true">›</span>}
-        <span ref={here} tabIndex={-1} aria-current="location"><strong>{open ? open.name : 'Root blocks'}</strong></span>
-      </nav>
-      <div className="row" role="group" aria-label="View">
-        <button type="button" className="btn" aria-pressed={!view.list} onClick={() => setView({ ...view, list: false })}>Diagram</button>
-        <button type="button" className="btn" aria-pressed={!!view.list} onClick={() => setView({ ...view, list: true })}>List</button>
-      </div>
       {!!drawing?.leftOut.length && (
         <div className="callout warn" role="group" aria-label="Not shown as it is">
           The diagram cannot show all as it is.
@@ -178,8 +174,17 @@ export function Blocks({ target }: { target?: Target }) {
         </div>
       )}
       {unclean.size > 0 && <p className="callout warn">{unclean.size === 1 ? 'One line has' : `${unclean.size} lines have`} the sign ⚠. {NO_WAY}</p>}
-      {edit.bar}
-      <div ref={main} className="bd-main">
+      <div className="row bk-top">
+      <nav aria-label="Blocks above" className="row">
+        {open && <Go to="blocks">Root blocks</Go>}
+        {way.slice(0, -1).map((b) => <Fragment key={b.id}><span aria-hidden="true">›</span><Go to="blocks" target={{ block: b.id }}>{b.name}</Go></Fragment>)}
+        {open && <span aria-hidden="true">›</span>}
+        <span ref={here} tabIndex={-1} aria-current="location"><strong>{open ? open.name : 'Root blocks'}</strong></span>
+      </nav>
+        {edit.bar}
+      </div>
+      {edit.forms}
+      <div ref={main} className="bk-main">
       <Columns
         main={!view.list ? (
           <>

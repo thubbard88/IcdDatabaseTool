@@ -70,7 +70,7 @@ function boxPlaces(pieces: Piece[], width: number, beside = false): Point[] {
   });
 }
 
-export function placeLabels(d: Drawing, types: boolean, findings: ReadonlyMap<string, { level: string }>): Map<string, Placed> {
+export function placeLabels(d: Drawing, types: boolean, findings: ReadonlyMap<string, { level: string; word?: string }>): Map<string, Placed> {
   const taken = new Taken();
   for (const b of d.boxes) taken.add({ x: b.x, y: b.y, w: b.width, h: b.height });
   for (const e of d.edges) {
@@ -99,7 +99,7 @@ export function placeLabels(d: Drawing, types: boolean, findings: ReadonlyMap<st
     const { marks, wrong } = line.facts;
     const found = findings.get(line.id);
     if (!marks.length && !wrong && !found) continue;
-    const all = [...marks.map((m) => m.word).filter(Boolean), ...(wrong ? [`! ${wrong.word}`] : []), ...(found ? [`! ${found.level}`] : [])];
+    const all = [...marks.map((m) => m.word).filter(Boolean), ...(wrong ? [`! ${wrong.word}`] : []), ...(found ? [`! ${found.word ? `${found.level}, ${found.word}` : found.level}`] : [])];
     const pieces = piecesOf(line);
     const sized = (text: string) => ({ text, width: Math.max(14, text.length * LINE_CHAR + 8) });
     // A mark is of this line alone, so it does not stand where the line runs together with others of its port.

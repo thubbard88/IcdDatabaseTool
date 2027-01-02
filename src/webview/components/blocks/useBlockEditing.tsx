@@ -34,8 +34,10 @@ interface Args {
 }
 
 export interface BlockEditing {
-  /** Buttons and forms, above the views. */
+  /** The buttons, and what was said of the last act. */
   bar: ReactNode;
+  /** The small forms and the menu, above the views. */
+  forms: ReactNode;
   /** The values of the selection, to change them. */
   panel: ReactNode;
   marked: ReadonlySet<string>;
@@ -261,7 +263,11 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
         </Editing>
         {marked.size > 1 && <span className="secondary">{marked.size} blocks selected</span>}
       </div>
-      {said && <p className={said.refused ? 'bd-why' : 'secondary'} role={said.refused ? 'alert' : 'status'}>{said.text}</p>}
+      {said && <p className={said.refused ? 'bk-why' : 'secondary'} role={said.refused ? 'alert' : 'status'}>{said.text}</p>}
+    </>
+  );
+  const forms = (
+    <>
       {opened}
       {menu && <Menu label={`Actions for ${blockById(project, menu.id)?.name ?? portById(project, menu.id)?.name ?? 'the selection'}`} at={menu.at} items={menuItems(menu.id, menu.line)} onClose={() => setMenu(undefined)} />}
     </>
@@ -270,5 +276,5 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
   const isStart = parent && shown?.kind === 'port' && starts(project, parent.id).some((x) => x.id === shown.port.id);
   const panel = shown && <EditPanel found={shown} act={act} joinLabel={!parent ? undefined : isStart ? 'Join to…' : 'Join from…'} onJoin={startJoin} onRemove={(id) => remove([id])} />;
 
-  return { bar, panel, marked, editor, preview, onSelect };
+  return { bar, forms, panel, marked, editor, preview, onSelect };
 }

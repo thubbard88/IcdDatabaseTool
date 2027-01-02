@@ -6,9 +6,9 @@ import type { DrawnPort } from './drawing';
 export function BlockPortMark({ port, selected }: { port: DrawnPort; selected: boolean }) {
   const { x, y, out } = port;
   return (
-    <g className={`bd-port${selected ? ' selected' : ''}`} data-item={port.id} data-join={out ? 'from' : 'to'}>
+    <g className={`bk-port${selected ? ' selected' : ''}`} data-item={port.id} data-join={out ? 'from' : 'to'}>
       <title>{`${port.name}, ${out ? 'out' : 'in'} port`}</title>
-      <rect className="bd-mark" x={out ? x - 7 : x} y={y - 3.5} width={7} height={7} />
+      <rect className="bk-mark" x={out ? x - 7 : x} y={y - 3.5} width={7} height={7} />
       <text x={out ? x - 11 : x + 11} y={y + 4} textAnchor={out ? 'end' : 'start'}>{port.short}</text>
     </g>
   );
@@ -18,10 +18,10 @@ export function BlockPortMark({ port, selected }: { port: DrawnPort; selected: b
 export const EdgePort = memo(function EdgePort({ port, label, selected, tab }: { port: DrawnPort; label: string; selected: boolean; tab: boolean }) {
   const [x, y, h] = [port.out ? port.x : port.x - PORT_WIDTH, port.y - PORT_HEIGHT / 2, PORT_HEIGHT / 2];
   return (
-    <g className={`bd-item bd-edge${selected ? ' selected' : ''}`} data-item={port.id} data-join={port.out ? 'to' : 'from'} data-key={`port ${port.id}`} role="button" tabIndex={tab ? 0 : -1} aria-label={label} aria-current={selected || undefined}>
+    <g className={`bk-item bk-edge${selected ? ' selected' : ''}`} data-item={port.id} data-join={port.out ? 'to' : 'from'} data-key={`port ${port.id}`} role="button" tabIndex={tab ? 0 : -1} aria-label={label} aria-current={selected || undefined}>
       <title>{label}</title>
-      <path className="bd-frame" d={`M${x} ${y} h${PORT_WIDTH - h} l${h} ${h} l${-h} ${h} h${h - PORT_WIDTH} z`} />
-      <rect className="bd-ring" x={x - 4} y={y - 4} width={PORT_WIDTH + 8} height={PORT_HEIGHT + 8} />
+      <path className="bk-frame" d={`M${x} ${y} h${PORT_WIDTH - h} l${h} ${h} l${-h} ${h} h${h - PORT_WIDTH} z`} />
+      <rect className="bk-ring" x={x - 4} y={y - 4} width={PORT_WIDTH + 8} height={PORT_HEIGHT + 8} />
       <text x={port.out ? x + PORT_WIDTH + 6 : x - 6} y={port.y + 4} textAnchor={port.out ? 'start' : 'end'}>{port.short}</text>
     </g>
   );

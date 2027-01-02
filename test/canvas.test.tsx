@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Canvas, type Editor } from '../src/webview/components/canvas/Canvas';
@@ -25,7 +25,7 @@ const thing = (id: string) => screen.getByRole('button', { name: id });
 const pointer = (on: Element, type: string, x: number, buttons = 1) => fireEvent(on, new MouseEvent(type, { bubbles: true, clientX: x, clientY: 0, button: 0, buttons }));
 const calls = () => ({ onSelect: vi.fn(), onOpen: vi.fn(), onDrag: vi.fn(), onDrop: vi.fn(), onJoin: vi.fn(), onMenu: vi.fn(), onKey: vi.fn(() => true), movedWith: (id: string) => (id === 'a' ? ['a', 'b'] : undefined) });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('the canvas', () => {
   it('selects by click and key, more with Shift, and opens what opens', () => {
@@ -113,5 +113,38 @@ describe('the canvas', () => {
     fireEvent.click(item('One'));
     expect(done).toHaveBeenCalled();
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+});
+
+describe('a drawing that is too large to be read as a whole', () => {
+  const long = (around?: { x: number; y: number; w: number; h: number }) => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    render(<Canvas bounds={{ x: 0, y: 0, w: 100_000, h: 300 }} around={around} label="Long" hint="A chain." keys={[]} onSelect={() => {}}>{() => null}</Canvas>);
+    fireEvent.click(screen.getByRole('button', { name: 'Fit' }));
+    return screen.getByRole('group', { name: 'Long' });
+  };
+  const size = () => screen.getByRole('status').textContent;
+
+  it('shows its beginning at a size that can be read, and says that not all is in sight', () => {
+    const frame = long();
+    expect(size()).toBe('75 %');
+    expect(frame.scrollLeft).toBe(0);
+    expect(screen.getByText(/too small to read, so not all is in sight/)).toBeTruthy();
+    // All of it can still be had.
+    expect(screen.getByRole('button', { name: 'Zoom out' })).toHaveProperty('disabled', false);
+  });
+
+  it('shows what is selected with what is joined to it', () => {
+    const frame = long({ x: 50_000, y: 0, w: 600, h: 200 });
+    expect(size()).toBe('100 %');
+    expect(frame.scrollLeft).toBe(49_900);
+  });
+
+  it('takes the height that is left of the window, and never less than a least one', () => {
+    const frame = long();
+    expect(frame.style.height).toBe(`${window.innerHeight - 64}px`);
+    act(() => { window.innerHeight = 200; window.dispatchEvent(new Event('resize')); });
+    expect(frame.style.height).toBe('360px');
+    act(() => { window.innerHeight = 768; });
   });
 });

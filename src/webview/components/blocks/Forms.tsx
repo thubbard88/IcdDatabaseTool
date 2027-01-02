@@ -18,14 +18,14 @@ function Box({ title, alert, onClose, children }: { title: string; alert?: boole
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
-    <div ref={box} className="callout bd-form-box" role={alert ? 'alertdialog' : 'dialog'} aria-labelledby={id} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
+    <div ref={box} className="callout bk-form-box" role={alert ? 'alertdialog' : 'dialog'} aria-labelledby={id} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
       <h3 id={id}>{title}</h3>
       {children}
     </div>
   );
 }
 
-const Why = ({ why }: { why?: string }) => (why === undefined ? null : <p className="bd-why" role="alert">{why}</p>);
+const Why = ({ why }: { why?: string }) => (why === undefined ? null : <p className="bk-why" role="alert">{why}</p>);
 
 /** One value, asked for: a name, a rate or an order. `onDo` answers why it was refused, or nothing when it was done. */
 export function Ask({ title, label, initial, onDo, onClose }: { title: string; label: string; initial: string; onDo: (text: string) => string | undefined; onClose: () => void }) {
@@ -110,19 +110,19 @@ export function Join({ starts, from, backwards, targets, onFrom, onDo, onClose }
     <Box title={!from ? 'Join a line from…' : backwards ? `Join ${from.text} from…` : `Join ${from.text} to…`} onClose={onClose}>
       <Editing>
       {!from && (starts.length === 0 ? <p>No port here can start a line. Add an out port first.</p> : (
-        <ul className="bd-choices">{starts.map((x) => <li key={x.id}><button type="button" className="btn" onClick={() => onFrom(x.id)}>{x.text}</button></li>)}</ul>
+        <ul className="bk-choices">{starts.map((x) => <li key={x.id}><button type="button" className="btn" onClick={() => onFrom(x.id)}>{x.text}</button></li>)}</ul>
       ))}
       {from && (
         <>
           {fit.length === 0 ? <p>No port here fits.</p> : (
-            <ul className="bd-choices" aria-label="Ports that fit">
+            <ul className="bk-choices" aria-label="Ports that fit">
               {fit.map((x) => <li key={x.id}><button type="button" className="btn" onClick={() => join(x.id)}>{x.text}</button> <span className="secondary">{x.type}</span></li>)}
             </ul>
           )}
           {rest.length > 0 && (
             <>
               <h4>These do not fit</h4>
-              <ul className="bd-choices" aria-label="Ports that do not fit">
+              <ul className="bk-choices" aria-label="Ports that do not fit">
                 {rest.map((x) => (
                   <li key={x.id}>
                     {x.text} <span className="secondary">{x.type}. {x.why}</span>

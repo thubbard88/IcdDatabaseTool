@@ -43,9 +43,9 @@ function Field({ label, value, onDo }: { label: string; value: string; onDo: (te
     else if (e.key === 'Escape') { setDraft(undefined); setWhy(undefined); }
   };
   return (
-    <div className="bd-field">
+    <div className="bk-field">
       <label><span>{label}</span><input value={draft ?? value} aria-invalid={why !== undefined || undefined} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={onKeyDown} /></label>
-      {why !== undefined && <p className="bd-why" role="alert">{why}</p>}
+      {why !== undefined && <p className="bk-why" role="alert">{why}</p>}
     </div>
   );
 }
@@ -54,9 +54,9 @@ function Field({ label, value, onDo }: { label: string; value: string; onDo: (te
 function Choice({ label, value, options, onDo }: { label: string; value: string; options: [value: string, text: string][]; onDo: (value: string) => string | undefined }) {
   const [why, setWhy] = useState<string>();
   return (
-    <div className="bd-field">
+    <div className="bk-field">
       <label><span>{label}</span><select value={value} onChange={(e) => setWhy(onDo(e.target.value))}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></label>
-      {why !== undefined && <p className="bd-why" role="alert">{why}</p>}
+      {why !== undefined && <p className="bk-why" role="alert">{why}</p>}
     </div>
   );
 }
@@ -64,9 +64,9 @@ function Choice({ label, value, options, onDo }: { label: string; value: string;
 function Check({ label, checked, onDo }: { label: string; checked: boolean; onDo: (on: boolean) => string | undefined }) {
   const [why, setWhy] = useState<string>();
   return (
-    <div className="bd-field">
-      <label className="bd-check"><input type="checkbox" checked={checked} onChange={(e) => setWhy(onDo(e.target.checked))} /> {label}</label>
-      {why !== undefined && <p className="bd-why" role="alert">{why}</p>}
+    <div className="bk-field">
+      <label className="bk-check"><input type="checkbox" checked={checked} onChange={(e) => setWhy(onDo(e.target.checked))} /> {label}</label>
+      {why !== undefined && <p className="bk-why" role="alert">{why}</p>}
     </div>
   );
 }
@@ -100,13 +100,13 @@ function BlockForm({ block, act, onRemove }: { block: SoftwareBlock; act: Act; o
       <Field label="Rate in Hz" value={String(block.rateHz ?? '')} onDo={(text) => act(`Set the rate of block ${block.name}`, (p) => setRate(p, block.id, numberOf(text)))} />
       {!root && <Field label="Start step" value={String(block.startStep ?? '')} onDo={(text) => act(`Set the start step of block ${block.name}`, (p) => setRate(p, block.id, block.rateHz, numberOf(text)))} />}
       {!root && <Field label="Order" value={String(block.order ?? '')} onDo={(text) => act(`Set the order of block ${block.name}`, (p) => setOrder(p, block.id, numberOf(text)))} />}
-      <fieldset className="bd-add">
+      <fieldset className="bk-add">
         <legend>Add a port</legend>
         <label><span>Port name</span><input value={port} onChange={(e) => setNewPort(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} /></label>
         <label><span>Direction</span><select value={direction} onChange={(e) => setDirection(e.target.value as 'in' | 'out')}><option value="in">in port</option><option value="out">out port</option></select></label>
         <label><span>Data type</span><select value={type} onChange={(e) => setType(e.target.value)}>{typeOptions(project, type).map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></label>
         <button type="button" className="btn" onClick={add}>Add port</button>
-        {why !== undefined && <p className="bd-why" role="alert">{why}</p>}
+        {why !== undefined && <p className="bk-why" role="alert">{why}</p>}
       </fieldset>
       <button type="button" className="btn danger" onClick={() => onRemove(block.id)}>Remove block</button>
     </>
@@ -175,7 +175,7 @@ export function EditPanel({ found, act, joinLabel, onJoin, onRemove }: Props) {
   return (
     <section aria-label="Change the selection">
       <Panel title="Change">
-        <Editing><div className="bd-edit">{body}</div></Editing>
+        <Editing><div className="bk-edit">{body}</div></Editing>
       </Panel>
     </section>
   );

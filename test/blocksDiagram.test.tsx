@@ -114,7 +114,7 @@ describe('what the diagram shows', () => {
 
   it('marks a block by the worst finding that leads to it or to a port of it', () => {
     const f = (level: Finding['level'], item: string, at: Finding['where'] = 'blocks'): Finding => ({ id: item + level, rule: 'x', evidence: '', item, level, text: '', where: at, devices: [], targets: [{ label: '', action: 'Open', screen: at, target: { block: BLOCK.exec, item } }] });
-    expect([...blockMarks([f('Warning', PORT.value), f('Error', BLOCK.monitor), f('Warning', BLOCK.monitor), f('Info', BLOCK.modes), f('Error', BLOCK.filter, 'checks')])]).toEqual([[BLOCK.monitor, 'Error']]);
+    expect([...blockMarks(withBlocks(), [f('Warning', PORT.value), f('Error', BLOCK.monitor), f('Warning', BLOCK.monitor), f('Info', BLOCK.modes), f('Error', BLOCK.filter, 'checks')])]).toEqual([[BLOCK.monitor, 'Error']]);
   });
 });
 
@@ -211,9 +211,17 @@ describe('the diagram on the screen', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^monitor/);
   });
 
+  it('shows only a part of a very long chain with Fit, and says so', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    open('#/blocks?block=ICD-BLK-200000', many());
+    fireEvent.click(main().getByRole('button', { name: 'Fit' }));
+    expect(zoom()).toBe('75 %');
+    expect(main().getByText(/too small to read, so not all is in sight/)).toBeTruthy();
+  });
+
   it('shows all of a large diagram with Fit, with numbers in place of letters too small to read', () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
-    const p = many();
+    const p = many(20);
     open('#/blocks?block=ICD-BLK-200000', p);
     const svg = () => diagram('Diagram of top').querySelector('svg')!;
     const { bounds } = drawingOf(p, 'ICD-BLK-200000');
@@ -221,7 +229,7 @@ describe('the diagram on the screen', () => {
     expect(zoom()).toBe('75 %');
     fireEvent.click(main().getByRole('button', { name: 'Fit' }));
     expect(Number(svg().getAttribute('width'))).toBeLessThanOrEqual(800);
-    expect(Number(svg().getAttribute('height'))).toBeLessThanOrEqual(window.innerHeight * 0.7 + 1e-6);
+    expect(Number(svg().getAttribute('height'))).toBeLessThanOrEqual(window.innerHeight);
     expect(Number(svg().getAttribute('width')) / bounds.w).toBeLessThan(0.7);
     expect(svg().getAttribute('class')).toMatch(/far/);
     expect(main().getByText(/At this size the names are not shown/)).toBeTruthy();
@@ -265,7 +273,7 @@ describe('the diagram on the screen', () => {
     const stacked = { ...p, blockPlaces: [{ id: BLOCK.exec, at }] };
     expect(drawingOf(stacked, BLOCK.exec).lines.some((l) => !l.clean)).toBe(true);
     open(`#/blocks?block=${BLOCK.exec}`, stacked);
-    expect(diagram('Diagram of exec').querySelector('.bd-unclean')).toBeTruthy();
+    expect(diagram('Diagram of exec').querySelector('.bk-unclean')).toBeTruthy();
     expect(main().getByText(/have the sign ⚠|has the sign ⚠/).textContent).toContain(NO_WAY);
     fireEvent.click(main().getByRole('button', { name: 'List' }));
     expect(within(main().getByRole('table', { name: 'Lines inside exec' })).getAllByText(NO_WAY, { exact: false }).length).toBeGreaterThan(0);
@@ -289,7 +297,7 @@ describe('the diagram on the screen', () => {
     const p = many();
     open('#/blocks?block=ICD-BLK-200000', p);
     const d = drawingOf(p, 'ICD-BLK-200000');
-    expect(diagram('Diagram of top').querySelectorAll('.bd-box')).toHaveLength(300);
+    expect(diagram('Diagram of top').querySelectorAll('.bk-box')).toHaveLength(300);
     fireEvent.click(shape(/^block_7, code block/));
     expect(drawingOf(p, 'ICD-BLK-200000')).toBe(d);
     expect(store.project).toBe(p);

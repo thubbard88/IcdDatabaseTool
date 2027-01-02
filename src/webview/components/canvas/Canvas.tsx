@@ -21,6 +21,9 @@ export const SMALLEST = 0.75;
 const FAR = 0.7;
 const TINY = 0.13;
 const LARGEST = 2;
+/** The frame takes the height of the window that is left under it, and never less than this. Under it stands what the keys do. */
+const LEAST_ROOM = 360;
+const BELOW = 64;
 const STEP = 1.25;
 const PAN = 80;
 /** How far one arrow key moves a thing, and with Shift. */
@@ -54,6 +57,8 @@ interface Props extends Editor {
   keys: string[];
   /** The key of what is selected. */
   chosen?: string;
+  /** What stays in sight where all of it would be too small to read. Without it, its beginning. */
+  around?: Bounds;
   /** Said with the keys, while the names can be read. */
   note?: string;
   /** More controls, beside zoom. */
@@ -68,7 +73,7 @@ interface Props extends Editor {
   children: (now: { tab?: string; focused?: string }) => ReactNode;
 }
 
-export function Canvas({ bounds: wanted, label, hint, note, keys, chosen, bar, className, opens, onOpen, onSelect, movedWith, onDrag, onDrop, onJoin, onMenu, onKey, children }: Props) {
+export function Canvas({ bounds: wanted, label, hint, note, around, keys, chosen, bar, className, opens, onOpen, onSelect, movedWith, onDrag, onDrop, onJoin, onMenu, onKey, children }: Props) {
   const id = useId().replace(/:/g, '');
   const frame = useRef<HTMLDivElement>(null);
   const [moving, setMoving] = useState<Move>();
@@ -77,32 +82,53 @@ export function Canvas({ bounds: wanted, label, hint, note, keys, chosen, bar, c
   if (!moving) held.current = wanted;
   const bounds = held.current;
 
-  /** The size at which all of it is seen, and no larger than it is. */
-  const fitZoom = () => {
+  const [room, setRoom] = useState(LEAST_ROOM);
+  const roomNow = () => {
+    const el = frame.current;
+    return el ? Math.max(LEAST_ROOM, window.innerHeight - (el.getBoundingClientRect().top + window.scrollY) - BELOW) : LEAST_ROOM;
+  };
+  /** The size at which all of this is seen, and no larger than it is. */
+  const sizeFor = (what: Bounds) => {
     const el = frame.current;
     if (!el?.clientWidth) return 1;
-    return Math.min(1, el.clientWidth / bounds.w, (window.innerHeight * 0.7) / bounds.h);
+    return Math.min(1, el.clientWidth / what.w, (roomNow() - 2) / what.h);
   };
+  const fitZoom = () => sizeFor(bounds);
   const least = () => Math.min(SMALLEST, fitZoom());
   const within = (z: number) => Math.min(LARGEST, Math.max(least(), z));
   const [zoom, setZoom] = useState(1);
   const [clipped, setClipped] = useState(false);
   const shown = useRef(1);
-  // The middle of what is seen stays in the middle.
+  /** Where to scroll once the drawing has its new size. */
+  const goal = useRef<{ left: number; top: number }>(undefined);
+  const scrollTo = (to: { left: number; top: number }) => { if (frame.current) { frame.current.scrollLeft = to.left; frame.current.scrollTop = to.top; } };
+  // Else the middle of what is seen stays in the middle.
   useLayoutEffect(() => {
     const el = frame.current;
     const was = shown.current;
     shown.current = zoom;
-    if (!el || was === zoom) return;
-    el.scrollLeft = ((el.scrollLeft + el.clientWidth / 2) * zoom) / was - el.clientWidth / 2;
-    el.scrollTop = ((el.scrollTop + el.clientHeight / 2) * zoom) / was - el.clientHeight / 2;
+    const to = goal.current;
+    goal.current = undefined;
+    if (to) scrollTo(to);
+    else if (el && was !== zoom) {
+      el.scrollLeft = ((el.scrollLeft + el.clientWidth / 2) * zoom) / was - el.clientWidth / 2;
+      el.scrollTop = ((el.scrollTop + el.clientHeight / 2) * zoom) / was - el.clientHeight / 2;
+    }
   }, [zoom]);
-  const show = (next: number) => {
-    setZoom(next);
+  const show = (next: number, to = { left: 0, top: 0 }) => {
     setClipped(next > fitZoom());
-    if (frame.current) { frame.current.scrollLeft = 0; frame.current.scrollTop = 0; }
+    if (next === zoom) scrollTo(to);
+    else { goal.current = to; setZoom(next); }
   };
-  const fit = () => show(fitZoom());
+  /** All of it. Where that would show nothing, a part that can be read. */
+  const fit = () => {
+    const all = fitZoom();
+    const el = frame.current;
+    if (all >= TINY || !el) { show(all); return; }
+    if (!around) { show(SMALLEST); return; }
+    const z = Math.max(SMALLEST, sizeFor(around));
+    show(z, { left: Math.max(0, (around.x + around.w / 2 - bounds.x) * z - el.clientWidth / 2), top: Math.max(0, (around.y + around.h / 2 - bounds.y) * z - el.clientHeight / 2) });
+  };
   const by = (factor: number) => setZoom((z) => within(z * factor));
 
   const [focused, setFocused] = useState<string>();
@@ -111,7 +137,14 @@ export function Canvas({ bounds: wanted, label, hint, note, keys, chosen, bar, c
   const find = (key: string) => [...(frame.current?.querySelectorAll<SVGGElement>('[data-key]') ?? [])].find((x) => x.dataset.key === key);
 
   // Fitted when it is opened, as far as it stays readable. An edit does not change the size.
-  useLayoutEffect(() => { show(Math.max(SMALLEST, fitZoom())); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  useLayoutEffect(() => {
+    setRoom(roomNow());
+    show(Math.max(SMALLEST, fitZoom()));
+    const resized = () => setRoom(roomNow());
+    window.addEventListener('resize', resized);
+    return () => window.removeEventListener('resize', resized);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // What is selected is brought into view, after the fit has given the drawing its size.
   useEffect(() => {
     const next = requestAnimationFrame(() => { if (chosen) find(chosen)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); });
@@ -247,15 +280,9 @@ export function Canvas({ bounds: wanted, label, hint, note, keys, chosen, bar, c
         <span className="secondary" role="status">{Math.round(zoom * 100)} %</span>
         {bar}
       </div>
-      <p className="secondary cv-keys" id={`${id}-keys`}>
-        {hint}
-        {clipped && zoom >= SMALLEST && ' Not all is in sight. Drag or scroll to see the rest, or press Fit.'}
-        {zoom >= FAR && note && ` ${note}`}
-        {zoom < FAR && ' At this size the names are not shown. Zoom in to read them.'}
-      </p>
       {moving && <p className="cv-moving" role="status">Moving. Arrow keys move, with Shift further. Enter sets it down, Escape puts it back.</p>}
       <div
-        ref={frame} className="cv-scroll" role="group" aria-label={label} aria-describedby={`${id}-keys`} tabIndex={0}
+        ref={frame} className="cv-scroll" style={{ height: room }} role="group" aria-label={label} aria-describedby={`${id}-keys`} tabIndex={0}
         onClick={onClick} onDoubleClick={onDoubleClick} onKeyDown={onKeyDown} onContextMenu={onContextMenu}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={giveUp}
         onPointerLeave={() => { if (drag.current?.from !== undefined) giveUp(); }}
@@ -268,6 +295,14 @@ export function Canvas({ bounds: wanted, label, hint, note, keys, chosen, bar, c
           {rubber && <line className="cv-rubber" {...rubber} />}
         </svg>
       </div>
+      <p className="secondary cv-keys" id={`${id}-keys`}>
+        {hint}
+        {clipped && zoom >= SMALLEST && (fitZoom() < TINY
+          ? ' All of it would be too small to read, so not all is in sight. Drag or scroll to see the rest.'
+          : ' Not all is in sight. Drag or scroll to see the rest, or press Fit.')}
+        {zoom >= FAR && note && ` ${note}`}
+        {zoom < FAR && ' At this size the names are not shown. Zoom in to read them.'}
+      </p>
     </div>
   );
 }

@@ -1,10 +1,11 @@
 import { useId, useMemo } from 'react';
+import { blockOfPort } from '../../../core/blocks/find';
 import { Canvas, type Editor } from '../canvas/Canvas';
 import { Box } from './Box';
 import type { Drawing } from './drawing';
 import { Key } from './Key';
 import { placeLabels } from './labels';
-import { ArrowHeads, Line, LineBox, LineName } from './Line';
+import { ArrowHeads, Line, LineBox, LineName, LineSignal } from './Line';
 import { EdgePort } from './Port';
 import './diagram.css';
 
@@ -25,7 +26,7 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
   /** The worst level of the findings about a block, by its ID. */
   findings: ReadonlyMap<string, string>;
   /** And about a line, by its ID. */
-  lineFindings: ReadonlyMap<string, { level: string; id: string }>;
+  lineFindings: ReadonlyMap<string, { level: string; id: string; word?: string }>;
   /** Whether lines say their data types, and boxes their order numbers: choices of the person. */
   types: boolean;
   numbers: boolean;
@@ -53,16 +54,28 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
     ...lines.map((l) => `line ${l.id}`),
   ];
   const chosen = keys.find((k) => k.slice(k.indexOf(' ') + 1) === item);
+  // The selected block with those that a line joins to it, for a drawing that is too large to be fitted whole.
+  const around = useMemo(() => {
+    const of = new Set([item]);
+    for (const l of lines) {
+      const ends = [blockOfPort(l.from), blockOfPort(l.id)];
+      if (ends.includes(item)) for (const end of ends) of.add(end);
+    }
+    const near = boxes.filter((b) => of.has(b.id));
+    if (!near.some((b) => b.id === item)) return undefined;
+    const [x, y] = [Math.min(...near.map((b) => b.x)), Math.min(...near.map((b) => b.y))];
+    return { x, y, w: Math.max(...near.map((b) => b.x + b.width)) - x, h: Math.max(...near.map((b) => b.y + b.height)) - y };
+  }, [item, boxes, lines]);
 
   return (
     <Canvas
-      {...editor} bounds={bounds} label={label} hint={editor.movedWith || editor.onJoin ? HINT + EDIT_HINT : HINT} keys={keys} chosen={chosen}
+      {...editor} around={around} bounds={bounds} label={label} hint={editor.movedWith || editor.onJoin ? HINT + EDIT_HINT : HINT} keys={keys} chosen={chosen}
       className={numbers ? undefined : 'nonumbers'} opens={(id) => parents.has(id)} onOpen={onOpen}
       onSelect={onSelect}
       note={unnamed > 0 ? `${unnamed === 1 ? 'One signal name has' : `${unnamed} signal names have`} no free place. Select the line to read it, or press List.` : undefined}
       bar={<>
-        <label className="bd-check"><input type="checkbox" checked={types} onChange={(e) => onShow({ types: e.target.checked })} /> Data types</label>
-        <label className="bd-check"><input type="checkbox" checked={numbers} onChange={(e) => onShow({ numbers: e.target.checked })} /> Order numbers</label>
+        <label className="bk-check"><input type="checkbox" checked={types} onChange={(e) => onShow({ types: e.target.checked })} /> Data types</label>
+        <label className="bk-check"><input type="checkbox" checked={numbers} onChange={(e) => onShow({ numbers: e.target.checked })} /> Order numbers</label>
         <Key />
       </>}
     >
@@ -72,8 +85,9 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
           if (finding !== undefined) { e.stopPropagation(); onFinding(finding); }
         }}>
           <ArrowHeads id={arrow} />
-          {lines.map((l) => <Line key={l.id} line={l} arrow={arrow} name={placed.get(l.id)!.name} finding={lineFindings.get(l.id)?.level} selected={l.id === item} tab={tab === `line ${l.id}`} />)}
-          {drawing.dots.map((p, i) => <circle key={i} className="bd-head" cx={p.x} cy={p.y} r={3} />)}
+          {lines.map((l) => <Line key={l.id} line={l} arrow={arrow} finding={lineFindings.get(l.id)?.level} selected={l.id === item} tab={tab === `line ${l.id}`} />)}
+          {lines.map((l) => { const { name } = placed.get(l.id)!; return name?.shown && <LineSignal key={l.id} id={l.id} name={name} selected={l.id === item} />; })}
+          {drawing.dots.map((p, i) => <circle key={i} className="bk-head" cx={p.x} cy={p.y} r={3} />)}
           {boxes.map((b, i) => (
             <Box key={i} box={b} selected={b.id === item || marked.has(b.id)} tab={tab === `block ${b.id}`} port={b.ports.some((x) => x.id === item) ? item : undefined} finding={findings.get(b.id)} />
           ))}

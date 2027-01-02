@@ -1,10 +1,11 @@
 .cv { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .cv-keys, .cv-moving { margin: 0; font-size: 12px; }
 .cv-moving { font-weight: 600; }
-.cv-scroll { overflow: auto; max-height: 70vh; border: 1px solid var(--line); border-radius: 6px; background: var(--ground); cursor: grab; user-select: none; }
+.cv-scroll { overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--ground); cursor: grab; user-select: none; }
 .cv-scroll:active { cursor: grabbing; }
 .cv-scroll svg { display: block; fill: var(--text); }
 .cv-rubber { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
 .cv-menu { position: fixed; z-index: 30; min-width: 200px; display: flex; flex-direction: column; padding: 4px; background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; }
 .cv-menu button { text-align: left; background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; padding: 7px 10px; cursor: pointer; }
 .cv-menu button:hover, .cv-menu button:focus { background: var(--selected); }
+.cv-bar { position: relative; }
