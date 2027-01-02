@@ -2,7 +2,7 @@ import { blockById } from '../../../../core/blocks/find';
 import { same } from '../../../../core/diff';
 import type { ChartState, LogicElement as Element, Project, SoftwareBlock } from '../../../../core/model/types';
 import { drawChart, type ChartDrawing, type DrawnState, type DrawnTransition } from '../../chart/layout';
-import { drawLogic, placesOf, type LogicDrawing } from '../../logic/drawing';
+import { drawLogic, placesOf, sizesOf, type LogicDrawing, type Size } from '../../logic/drawing';
 import type { Mark } from './mark';
 
 /**
@@ -158,7 +158,10 @@ export function logicPicture(versions: Project[], id: string, places: Project[])
   const elements = all<Element>(blocks.map((b) => b.logic?.elements), (e) => e.id).map((e) => blocks
     .flatMap((b) => b.logic?.elements.find((x) => x.id === e.id) ?? [])
     .reduce((most, x) => (Object.keys(x.from ?? {}).length > Object.keys(most.from ?? {}).length ? x : most), e));
-  const show = { types: false };
+  // An element has one size too, or a longer number in one version would move where its line begins.
+  const least = new Map<string, Size>();
+  for (const p of first) { const b = blockById(p, id); if (b) for (const [e, s] of sizesOf(p, b)) { const had = least.get(e); least.set(e, { width: Math.max(s.width, had?.width ?? 0), height: Math.max(s.height, had?.height ?? 0) }); } }
+  const show = { types: false, least };
   const whole: SoftwareBlock = { ...blocks[0], ports, logic: { elements } };
   const union = drawLogic(withBlock(first[0], whole, storedAt(places, id)), whole, show);
   const at = placesOf(union);

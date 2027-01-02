@@ -4,7 +4,9 @@ import { dotsOf } from '../../../../core/blocks/arrange/trunk';
 import { blockById, blockOfPort, blocksOf, childrenOf, linesOf, portById, type BlockLine } from '../../../../core/blocks/find';
 import { same } from '../../../../core/diff';
 import type { BlockPlaces, BlockPort, Project, SoftwareBlock } from '../../../../core/model/types';
-import { draw, type DrawnBox, type DrawnLine, type Drawing } from '../drawing';
+import { icdNames, rateWord } from '../../../../core/blocks/binding';
+import { PORT_WIDTH } from '../../../../core/blocks/arrange/sizes';
+import { cut, draw, edgeNames, NAME, type DrawnBox, type DrawnLine, type Drawing } from '../drawing';
 import { insideMarks, kindInside } from './inside';
 import type { Change, Mark } from './mark';
 
@@ -24,8 +26,14 @@ const idIn = (parent: string) => (parent === TOP ? undefined : parent);
 const inside = (p: Project, parent: string) => childrenOf(p, idIn(parent));
 const linesIn = (p: Project, parent: string): BlockLine[] => (parent === TOP ? [] : linesOf(p, parent));
 
-/** Without what is said by a line of it: where a port is fed from, and the marks on that line. */
-const ownOf = (b: SoftwareBlock) => ({ ...b, ports: b.ports.map(({ from: _f, calls: _c, delayed: _d, rateChange: _r, ...x }) => x) });
+/** Without what is said by a line of it: where a port is fed from, and the marks on that line. Without a line, as at a port of a program, the marks are its own. */
+const bare = ({ from, calls: _c, delayed, rateChange, ...x }: BlockPort) => (from === undefined ? { ...x, delayed, rateChange } : x);
+/** The lines to the out ports of a block lie inside it. */
+const outOf = (b: SoftwareBlock) => b.ports.flatMap((x) => (x.direction === 'out' && x.from !== undefined ? [[x.id, x.from, x.delayed, x.rateChange]] : []));
+/** What is the same where one of the two has a line and the other has none. */
+const ownDiffers = (x: BlockPort, y: BlockPort) => !same(bare(x.from === undefined && y.from === undefined ? x : { ...x, from: '' }), bare(x.from === undefined && y.from === undefined ? y : { ...y, from: '' }));
+/** Whether a block differs in what is not said by a line of it. */
+const blockDiffers = ({ ports: p, ...a }: SoftwareBlock, { ports: q, ...b }: SoftwareBlock) => !same(a, b) || p.length !== q.length || p.some((x, i) => x.id !== q[i].id || ownDiffers(x, q[i]));
 const lineOf = (p: Project, l: BlockLine) => {
   const port = portById(p, l.id);
   return [l.from, l.to, port?.delayed ?? false, port?.rateChange ?? false];
@@ -56,8 +64,8 @@ export function marksIn(before: Project, version: Project, parent: string): Map<
     const a = blockById(before, b.id);
     if (!a) put(b.id, 'new');
     else if (a.parent !== b.parent) put(b.id, 'new', `moved from ${nameOf(a.parent)}`);
-    else if (!same(ownOf(a), ownOf(b)) || typeChanged(before, version, b)) put(b.id, 'changed');
-    else if (insideDiffers(before, version, b.id)) put(b.id, 'changed', 'changed inside');
+    else if (blockDiffers(a, b) || typeChanged(before, version, b)) put(b.id, 'changed');
+    else if (insideDiffers(before, version, b.id) || !same(outOf(a), outOf(b))) put(b.id, 'changed', 'changed inside');
   }
   for (const a of inside(before, parent)) {
     const b = blockById(version, a.id);
@@ -66,8 +74,7 @@ export function marksIn(before: Project, version: Project, parent: string): Map<
   }
   if (parent !== TOP) {
     const [was, is] = [before, version].map((p) => new Map((blockById(p, parent)?.ports ?? []).map((x) => [x.id, x] as const)));
-    const bare = ({ from: _f, calls: _c, delayed: _d, rateChange: _r, ...x }: BlockPort) => x;
-    for (const [id, x] of is) { const y = was.get(id); if (!y) put(id, 'new'); else if (!same(bare(x), bare(y))) put(id, 'changed'); }
+    for (const [id, x] of is) { const y = was.get(id); if (!y) put(id, 'new'); else if (ownDiffers(x, y)) put(id, 'changed'); }
     for (const id of was.keys()) if (!is.has(id)) put(id, 'removed');
   }
   const [was, is] = [before, version].map((p) => new Map(linesIn(p, parent).map((l) => [l.id, { l, p }] as const)));
@@ -98,17 +105,25 @@ function depth(versions: Project[], id: string): number {
   return seen.size;
 }
 
-/** One version of a parent that has its blocks and ports from all of them, the first that has each first. */
+const longer = (a: string, b: string) => (b.length > a.length ? b : a);
+/** One version of a parent that has its blocks and ports from all of them, the first that has each first. Each has the longest name that any version gives it, so that there is room for all. */
 function unionOf(versions: Project[], parent: string): Project {
   const blocks = new Map<string, SoftwareBlock>();
   const take = (b: SoftwareBlock) => {
     const had = blocks.get(b.id);
     if (!had) { blocks.set(b.id, { ...b, ports: [...b.ports] }); return; }
-    const ids = new Set(had.ports.map((x) => x.id));
-    had.ports.push(...b.ports.filter((x) => !ids.has(x.id)));
+    had.name = longer(had.name, b.name);
+    const at = new Map(had.ports.map((x, i) => [x.id, i]));
+    for (const x of b.ports) {
+      const i = at.get(x.id);
+      if (i === undefined) had.ports.push(x);
+      else if (x.name.length > had.ports[i].name.length) had.ports[i] = { ...had.ports[i], name: x.name };
+    }
   };
+  // With its ports from every version, also one in which it stands in another parent: the result can have both.
+  const here = new Set(versions.flatMap((p) => inside(p, parent).map((b) => b.id)));
   for (const p of versions) {
-    for (const b of inside(p, parent)) take(b);
+    for (const id of here) { const b = blockById(p, id); if (b) take(b); }
     const own = idIn(parent) && blockById(p, parent);
     if (own) take(own);
   }
@@ -215,7 +230,10 @@ export function pictureOf(versions: Project[], parent: string, places: Project[]
     return found;
   };
 
-  const xs = [...at.blocks.flatMap((b) => [b.x, b.x + b.width]), ...[...at.inPorts, ...at.outPorts].flatMap((x) => [x.x - 130, x.x + 130]), ...at.lines.flatMap((l) => l.points.map((x) => x.x))];
+  // A port of a program also has the names that it has in the ICD, in some versions.
+  const beside = versions.flatMap((p) => { const b = own && blockById(p, own.id); return b ? b.ports.map((x) => PORT_WIDTH + edgeNames({ short: cut(x.name, NAME), ...(b.parent === undefined ? { icd: icdNames(p, x), word: rateWord(p, x.id) } : {}) } as Drawing['edges'][number])) : []; });
+  const far = beside.reduce((a, b) => Math.max(a, b), 106) + 24;
+  const xs = [...at.blocks.flatMap((b) => [b.x, b.x + b.width]), ...[...at.inPorts, ...at.outPorts].flatMap((x) => [x.x - far, x.x + far]), ...at.lines.flatMap((l) => l.points.map((x) => x.x))];
   const ys = [...at.blocks.flatMap((b) => [b.y - MARK_ROOM, b.y + b.height]), ...[...at.inPorts, ...at.outPorts].flatMap((x) => [x.y - MARK_ROOM, x.y + 12]), ...at.lines.flatMap((l) => l.points.map((x) => x.y))];
   const least = (list: number[]) => list.reduce((a, b) => Math.min(a, b), list[0] ?? 0);
   const most = (list: number[]) => list.reduce((a, b) => Math.max(a, b), list[0] ?? 0);
