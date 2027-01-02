@@ -1,6 +1,6 @@
 import { nameAdvice } from '../codeNames';
 import { BASIC_TYPES } from '../model/types';
-import type { BlockEnumValue, BlockKind, BlockPlaces, BlockPort, BlockSource, BlockType, BlockTypeMember, CallParameter, CallSignature, DataType, LogicElement, Project, SoftwareBlock } from '../model/types';
+import type { BlockEnumValue, BlockKind, BlockPlaces, BlockPort, BlockSource, BlockType, BlockTypeMember, CallParameter, CallSignature, DataType, Design, LogicElement, Project, SoftwareBlock } from '../model/types';
 import { NUMBERS, type Numbers } from '../newNumbers';
 import { alike } from '../stored/names';
 import { renameInChart, renameInText, type Renamed } from './chart/rename';
@@ -26,6 +26,9 @@ export type Result = { project: Project; id?: string; gone?: Gone[] } | { refuse
 type New<T extends { id: string }> = Omit<T, 'id'> & { id?: string };
 export type NewType = Omit<BlockType, 'id' | 'members' | 'values'> & { members?: New<BlockTypeMember>[]; values?: New<BlockEnumValue>[] };
 export type ChangedType = NewType & { id: string };
+
+/** What a function takes that only reads. So the checks can ask about a copy with other types. */
+type Readable = Pick<Design, 'blocks' | 'blockTypes'>;
 
 const refuse = (refused: string): Result => ({ refused });
 const NO_BLOCK = 'That block is not there any more.';
@@ -126,7 +129,7 @@ export function portNameRefusal(block: SoftwareBlock, name: string, call: boolea
 
 const basic = (base: string): boolean => (BASIC_TYPES as readonly string[]).includes(base);
 
-export function typeRefusal(p: Project, type: DataType): string | undefined {
+export function typeRefusal(p: Readable, type: DataType): string | undefined {
   const own = basic(type.base) ? undefined : typeById(p, type.base);
   if (!basic(type.base) && !own) return 'That data type is not there. Choose another one.';
   if (type.length !== undefined && !(Number.isInteger(type.length) && type.length >= 1 && type.length <= 65535)) return 'The length of an array is a whole number from 1 to 65535.';
@@ -135,7 +138,7 @@ export function typeRefusal(p: Project, type: DataType): string | undefined {
 }
 
 /** true, false, a decimal number, or the ID of a value of an enumeration. */
-function initialRefusal(p: Project, text: string): string | undefined {
+function initialRefusal(p: Readable, text: string): string | undefined {
   if (/^(true|false|-?(\d+(\.\d+)?|\.\d+)([eE][+-]?\d+)?)$/.test(text)) return undefined;
   if (p.blockTypes?.some((t) => t.values?.some((v) => v.id === text))) return undefined;
   return 'A first value is true, false, a number, or a value of an enumeration.';
@@ -641,7 +644,7 @@ function entryNamesRefusal(entries: { name: string; place: number }[], what: str
 }
 
 /** Why this cannot be a type, or undefined. `self` is its ID, where it is there already. */
-export function typeFault(p: Project, t: NewType, self: string | undefined): string | undefined {
+export function typeFault(p: Readable, t: NewType, self: string | undefined): string | undefined {
   const advice = cppNameRefusal(t.name);
   if (advice) return advice;
   if (t.name === 'std' || t.name === 'icd_blocks') return `${t.name} is used by the generated code. Give the type another name.`;
