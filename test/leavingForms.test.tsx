@@ -159,7 +159,7 @@ const STAYS = 'it is always there';
 const NOT_CLOSED: Record<string, string> = {
   'Rename a block': 'a key or the menu opens it', 'Name of a block': STAYS, 'New port': STAYS, 'New parameter': STAYS, 'New type': STAYS, 'The type in code': STAYS, 'New member': STAYS, 'New value': STAYS,
   'Description': GOES, 'Software names': GOES, 'Validity, loss and owner': GOES, 'Fastest change': GOES, 'Edit a definition': 'its button only opens it',
-  'Value of a logic element': STAYS, 'Port of a logic block': STAYS, 'Folders of the code': STAYS, 'Frame settings': STAYS, 'Frame ID': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS, 'Condition of a transition': STAYS, 'New action of a state': STAYS,
+  'Value of a logic element': STAYS, 'Port of a logic block': STAYS, 'Folders of the code': STAYS, 'Requirement files': STAYS, 'Frame settings': STAYS, 'Frame ID': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS, 'Condition of a transition': STAYS, 'New action of a state': STAYS,
   'Add a state to a chart': 'its button only opens it', 'Add a transition to a chart': 'its button only opens it',
   'Why a source makes the value': GOES, 'Rename a port': 'its button only opens it', 'Edit an interface': 'its button only opens it', 'Accept a finding': GOES, 'A discrete value of a description': GOES, 'A contact of a description': GOES, 'Release': 'its button is off while it is open',
 };
