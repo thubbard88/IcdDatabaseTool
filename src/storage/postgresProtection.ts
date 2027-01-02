@@ -3,7 +3,7 @@ import { EVENTS_TABLE, KEEP, RECORD, REFUSALS_KEPT, REFUSED_TABLE, SIGNED, SUMS,
 import { COMMIT, COMMIT_IS, COMMIT_SPELLED, COMMIT_WAITS, DECIDE, GOVERN, GOVERN_IS, GOVERN_SAYS_3, GOVERN_SAYS_4, PROJECTS_TABLE, PUT_PART, SPELLED, STANDING, TAKE } from './protection/commits';
 import { CHECKERS, CHECKERS_TABLE, EVIDENCE_TABLE, FITTING, RECORD_CHECK, RELEASE_4, REPORT_ERROR, ROWS_4, STANDING_4, TO_CHECK, VERIFY_4 } from './protection/evidence';
 import { POLICY, POLICY_COLUMNS } from './protection/policy';
-import { INTEGRATION_READS_1, INTEGRATION_READS_2, NAMES, READABLE, SHAPE_DATA, SHAPES, SHAPES_ARE, TWICE, UNREADABLE, UNREADABLE_IS } from './protection/readable';
+import { INTEGRATION_READS_1, INTEGRATION_READS_2, NAMES, READABLE, SHAPE_DATA, SHAPES_ARE, TWICE, UNREADABLE, UNREADABLE_IS } from './protection/readable';
 import { ABOVE_3, CALLS_4, GRANTS, GRANTS_3, GRANTS_4, MAY, OWNERS, RIGHT_TO_CHECK, RIGHTS_TABLE, ROLES, SET_POLICY, SET_POLICY_4, SET_RIGHT, SET_RIGHT_4, SHUT_3 } from './protection/rolesAndRights';
 import { COMPARED, FAULTS_4, NOTHING_OF_OTHERS, PROBLEMS, PROBLEMS_3, RIGHTS_3, SHAPE, SHAPE_ALSO_3, SHAPE_ALSO_4, STRUCTURE } from './protection/schemaGuards';
 import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, TALLY, COUNTED_NOW, COUNTED_BEFORE, TALLY_FIRST, WORKING, WROTE, WROTE_COUNTS, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS, VIEWS_3 } from './protection/workingCopy';
@@ -12,6 +12,7 @@ import { COMMIT_NOTES, CONTRIBUTORS_BY_PAIR, MOVED } from './protection/movedAcc
 import { type Verb } from './protection/common';
 import { SHAPES_1 } from './postgresShapes1';
 import { SHAPES_2 } from './postgresShapes2';
+import { SHAPES_4 } from './postgresShapes4';
 
 /**
  * The protection of governed projects (docs/design/governed-projects.md), as
@@ -209,7 +210,7 @@ ${EVIDENCE_TABLE}
 
 ${COUNTED_BEFORE}
 
-${SHAPE_DATA('create or replace', SHAPES)}
+${SHAPE_DATA('create or replace', SHAPES_4)}
 
 ${COUNTED_NOW}
 

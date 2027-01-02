@@ -160,13 +160,13 @@ export function same(a: unknown, b: unknown): boolean {
  */
 const RECORDS = new Set([
   'signals', 'subsystems', 'definitions', 'interfaces', 'messages', 'subscriptions', 'realizations', 'devices', 'buses', 'mappings', 'discreteLinks', 'connectors',
-  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'sourceNeeds', 'targets', 'signalBindings', 'configurations', 'symbolLists',
+  'connectorTypes', 'samplingMethods', 'deviceTypes', 'busTypes', 'sourceNeeds', 'blocks', 'blockTypes', 'blockPlaces', 'targets', 'signalBindings', 'configurations', 'symbolLists',
 ]);
 /**
  * Lists that a design does not have while they are empty. The first record that comes and the last one that goes are a change
  * to that record all the same, and not to the list: two people can both make the first one, and each commit takes back its own.
  */
-const NONE_IS_ABSENT = new Set(['sourceNeeds']);
+const NONE_IS_ABSENT = new Set(['sourceNeeds', 'blocks', 'blockTypes', 'blockPlaces']);
 const isRecords = (path: string[]) => RECORDS.has(path.at(-1) ?? '') && (path.length === 1 || (path.length === 2 && path[0] === 'committed'));
 
 export function diff(before: unknown, after: unknown, path: string[] = []): Change[] {

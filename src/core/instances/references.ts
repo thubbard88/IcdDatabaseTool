@@ -52,8 +52,16 @@ function indexOf(d: InstanceDesign) {
     definitions: ids(d.definitions.flatMap((x) => x.revisions)), interfaces: ids(d.interfaces.flatMap((x) => x.revisions)),
     protocols: new Set([...builtInProtocols(), ...(d.busTypes ?? []).map((t) => t.name)]),
     connectorTypes: new Set([...BUILT_IN_TYPES, ...d.connectorTypes].map((t) => t.id)),
+    discretes: new Set(d.discreteLinks.flatMap((l) => l.discretes.map((y) => y.id))),
+    blocks: partsOfBlocks(d),
     methods: new Set([...STANDARD_METHODS, ...(d.samplingMethods ?? [])].map((m) => m.id)),
   };
+}
+/** The IDs of blocks, of their types, and of the parts of both, by what they are. */
+function partsOfBlocks(d: InstanceDesign) {
+  const all = d.blocks ?? [];
+  const [ports, elements, states] = [all.flatMap((b) => b.ports), all.flatMap((b) => b.logic?.elements ?? []), all.flatMap((b) => b.chart?.states ?? [])].map((xs) => new Set(xs.map((x) => x.id)));
+  return { blocks: new Set(all.map((b) => b.id)), ports, ends: new Set([...ports, ...elements]), states, types: new Set((d.blockTypes ?? []).map((t) => t.id)), values: new Set((d.blockTypes ?? []).flatMap((t) => (t.values ?? []).map((v) => v.id))) };
 }
 type Index = ReturnType<typeof indexOf>;
 
@@ -119,6 +127,16 @@ const part = { id: 'own', name: 'text', configurable: 'text' } as const;
 /** What a library package calls something, and where it is from, leads to nothing in the project. */
 const origin = { id: 'text', label: 'text', supplier: 'text', source: 'text', hash: 'text' } as const;
 const head = { id: 'own', label: 'text', released: { by: 'text', date: 'text', checksum: 'text' }, basedOn: sibling, origin } as const;
+
+const block: Reference = { to: 'block', among: (x) => x.blocks.blocks };
+const blockPort: Reference = { to: 'port', among: (x) => x.blocks.ports };
+/** Where a line can come from. */
+const lineStart: Reference = { to: 'start of a line', among: (x) => x.blocks.ends };
+const chartState: Reference = { to: 'state', among: (x) => x.blocks.states };
+/** A basic type is a word, and so is a number. Only an ID leads somewhere. */
+const blockType = { base: { to: 'type of blocks', among: (x) => x.blocks.types, only: /^ICD-BTY-/ } satisfies Reference as Reference, unit: 'text' } as const;
+const enumValue: Reference = { to: 'value of an enumeration', among: (x) => x.blocks.values, only: /^ICD-BTY-/ };
+const blockAction = { id: 'own', port: blockPort, value: 'text', unit: 'text' } as const;
 
 /** Of names within words, such as in a title or beside a pin, the last name is shown when the record is gone. So those are text. */
 export const REFERENCES: Described<InstanceDesign> = {
@@ -191,6 +209,21 @@ export const REFERENCES: Described<InstanceDesign> = {
     subscriptionId: { to: 'receiver', among: (x, [m]) => ({ has: (id) => x.subscriptions.get(id)?.device === (m as { device: string }).device }) },
   },
   sourceNeeds: { id: 'own', signalId: signal, receiver: device, own: { device, reason: 'text' } },
+  blocks: {
+    id: 'own', name: 'text', description: 'text', parent: block, lrus: device, lowLevel: requirements, highLevel: requirements, source: { path: 'text', symbol: 'text', target: 'text' },
+    ports: {
+      id: 'own', name: 'text', type: blockType, from: lineStart, calls: blockPort, passesOn: blockPort, initial: enumValue,
+      call: { parameters: { id: 'own', name: 'text', type: blockType }, returns: blockType },
+      icd: { id: 'own', lru: device, signal, message, discrete: { to: 'discrete', among: (x) => x.discretes } satisfies Reference as Reference },
+    },
+    // What is typed in a chart is a text, which Checks reads. The ports that have a unit there are named by key.
+    chart: { start: chartState, states: { id: 'own', name: 'text', outer: chartState, start: chartState, entry: blockAction, during: blockAction, exit: blockAction }, transitions: { id: 'own', from: chartState, to: chartState, condition: 'text', units: 'text' } },
+    logic: { elements: { id: 'own', name: 'text', kind: 'text', from: lineStart, value: enumValue, tolerance: 'text', type: blockType, start: enumValue } },
+  },
+  blockTypes: {
+    id: 'own', name: 'text', description: 'text', base: 'text', header: 'text', cppName: 'text', target: 'text', initial: 'text',
+    members: { id: 'own', name: 'text', type: blockType, initial: enumValue }, values: { id: 'own', name: 'text', number: 'text', description: 'text' },
+  },
   // Kept from old data because they lead nowhere.
   unplaced: { messageId: 'text', device: 'text', role: 'text' },
   discreteLinks: { bus, from: device, to: device, source: 'text', receiver: 'text', discretes: { id: 'own', name: 'text', type: 'text', pins: 'text', trueLabel: 'text', falseLabel: 'text', fromWire: wireFrom.wire, toWire: wireTo.wire }, sourceUse: ofSource.use, receiverUse: ofReceiver.use },

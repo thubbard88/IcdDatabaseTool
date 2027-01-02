@@ -135,6 +135,21 @@ const hardware = {
   },
 } as const;
 
+/* Blocks of software: section 2 of docs/design/software-blocks.md has the words. */
+const dataType = (label: string) => ({ label, parts: { base: 'Type', length: 'Length', unit: 'Unit' } }) as const;
+const direction = { label: 'Direction', choices: { in: 'In', out: 'Out' } } as const;
+const blockActions = (label: string) => ({ label, one: 'Action', parts: { id: 'ID', port: 'Sets', value: 'To', unit: 'Unit it was written in' } }) as const;
+const blockRequirements = (label: string) => ({ label, one: 'Requirement', parts: { id: 'Requirement ID', title: 'Title', url: 'Web address' } }) as const;
+const EXISTING = { header: 'Header file', cppName: 'Full C++ name', target: 'Bazel label' } as const;
+const logicElements = {
+  label: 'Elements', one: 'Element',
+  parts: {
+    id: 'ID', name: 'Name', kind: 'Kind', from: { label: 'Lines', one: 'Line to port' }, inputs: 'Number of in ports', op: { label: 'Comparison', choices: { '==': '=', '!=': '≠', '<': '<', '<=': '≤', '>': '>', '>=': '≥' } },
+    value: 'Value', tolerance: 'Tolerance', type: dataType('Type of the value'), start: 'Value before the first step', wins: { label: 'When both are true', choices: { reset: 'Reset wins', set: 'Set wins' } },
+    edge: { label: 'Edge', choices: { rising: 'Rising', falling: 'Falling', both: 'Both' } }, time: { label: 'Time', parts: { value: 'Time', unit: { label: 'Unit', choices: { ms: 'ms', s: 's' } } } },
+  },
+} as const;
+
 type Kinds = Omit<InstanceDesign, 'messages' | 'requirementIds'> & { messages: (PublishedMessage & Message)[] };
 type Element<T> = NonNullable<T> extends readonly (infer X)[] ? X : never;
 export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> } & { requirementIds: Fields<NonNullable<Design['requirementIds']>> } = {
@@ -200,6 +215,34 @@ export const FIELDS: { [K in keyof Required<Kinds>]: Fields<Element<Kinds[K]>> }
   sourceNeeds: {
     id: 'ID', signalId: 'Signal', receiver: 'LRU', nominal: 'Sources while nothing is lost', minimum: 'Sources left after any one loss', separateBuses: 'While nothing is lost, each source needs a bus of its own',
     losses: { label: 'Losses to look at', choices: { lru: 'LRU', bus: 'Bus', connection: 'Connection' } }, own: { label: 'LRUs that make the value themselves', one: 'LRU', parts: { device: 'LRU', reason: 'Reason' } },
+  },
+  blocks: {
+    id: 'ID', name: 'Name', kind: { label: 'Kind', choices: { parent: 'Parent block', code: 'Code block', chart: 'Chart block', logic: 'Logic block' } }, description: 'Description', parent: 'Inside', lrus: 'LRUs that run it',
+    rateHz: ['Rate', 'Hz'], startStep: 'Start step', order: 'Order',
+    ports: {
+      label: 'Ports', one: 'Port',
+      parts: {
+        id: 'ID', name: 'Name', place: 'Place', direction, type: dataType('Type'), from: 'Line from', calls: 'Calls', call: { label: 'Call', parts: { parameters: { label: 'Parameters', one: 'Parameter', parts: { id: 'ID', name: 'Name', place: 'Place', type: dataType('Type'), direction } }, returns: dataType('Gives back') } },
+        optional: 'May have no line', delayed: 'Reads the value of the last step', rateChange: 'Rate change', passesOn: 'Passes on', initial: 'Initial value',
+        icd: { label: 'In the ICD', one: 'Link to the ICD', parts: { id: 'ID', lru: 'LRU', signal: 'Signal', message: 'Message', discrete: 'Discrete' } },
+      },
+    },
+    source: { label: 'Source', parts: { form: { label: 'Written as', choices: { function: 'Function', class: 'Class' } }, path: 'File', symbol: 'Name of the class', target: 'Bazel label' } },
+    chart: {
+      label: 'Chart', plain: true,
+      parts: {
+        start: 'Starts in',
+        states: { label: 'States', one: 'State', parts: { id: 'ID', name: 'Name', outer: 'Outer state', start: 'Starts in', entry: blockActions('On entry'), during: blockActions('While in it'), exit: blockActions('On exit') } },
+        transitions: { label: 'Transitions', one: 'Transition', parts: { id: 'ID', from: 'From', to: 'To', condition: 'Condition', units: { label: 'Units the numbers were written in', one: 'Port' }, order: 'Order' } },
+      },
+    },
+    logic: { label: 'Logic', plain: true, parts: { elements: logicElements } },
+    lowLevel: blockRequirements('Low-level requirements'), highLevel: blockRequirements('High-level requirements'),
+  },
+  blockTypes: {
+    id: 'ID', name: 'Name', kind: { label: 'Kind', choices: { struct: 'Struct', enum: 'Enumeration', opaque: 'Opaque' } }, description: 'Description',
+    members: { label: 'Members', one: 'Member', parts: { id: 'ID', name: 'Name', place: 'Place', type: dataType('Type'), initial: 'Initial value' } },
+    base: 'Stored as', values: { label: 'Values', one: 'Value', parts: { id: 'ID', name: 'Name', place: 'Place', number: 'Number', description: 'Description' } }, ...EXISTING, initial: 'Initial value',
   },
   unplaced: { messageId: 'Message', device: 'LRU', role: 'Role' },
   discreteLinks: {
