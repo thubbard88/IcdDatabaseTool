@@ -72,6 +72,9 @@ export const DIAGRAMS: Record<string, Case> = {
   'constant': { logic: build({ a: 'int8' }, { k1: [{ kind: 'constant', type: 'boolean', value: true }], k2: [{ kind: 'constant', type: 'int8', value: [1, 2, 3] }], c: is('>=', 'a', 'k2') }, { yes: ['boolean', 'k1'], reached: ['boolean[3]', 'c'] }) },
   'arithmetic-float64': { logic: sums('float64', 2.5) },
   'arithmetic-float32': { logic: sums('float32', 3) },
+  'float32-options': { logic: build({ a: 'float32', b: 'float32', product: 'float32' }, {
+    k: [{ kind: 'constant', type: 'float32', value: 0.1 }], c1: is('==', 'a', 'k'), m: [{ kind: 'multiply', by: 0.1 }, 'a'], c2: is('==', 'm', 'product'), c3: is('==', 'a', 'b', 0.1), c4: is('==', 'a', 'b', 1),
+  }, { is_constant: ['boolean', 'c1'], product_ok: ['boolean', 'c2'], near_tenth: ['boolean', 'c3'], near_one: ['boolean', 'c4'] }) },
   'arithmetic-int8-wrap': { logic: sums('int8', 3), choices: { overflow: 'wrap' } },
   'arithmetic-int8-saturate': { logic: sums('int8', 3), choices: { overflow: 'saturate' } },
   'arithmetic-uint8-wrap': { logic: sums('uint8', 3), choices: { overflow: 'wrap' } },
