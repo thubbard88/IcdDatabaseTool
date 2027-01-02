@@ -65,7 +65,7 @@ export const Line = memo(function Line({ line, selected, tab, arrow, finding }: 
 /** The name of a line, over all lines, so that none is drawn through it. A click selects the line. */
 export function LineSignal({ id, name, selected }: { id: string; name: NonNullable<Placed['name']>; selected: boolean }) {
   return (
-    <g className={`bk-name-at${selected ? ' selected' : ''}`} data-item={id} aria-hidden="true">
+    <g className={`bk-name-at${selected ? ' selected' : ''}`} data-item={id} data-for={`line ${id}`} aria-hidden="true">
       <rect x={name.x - 2} y={name.y + 1} width={name.width + 4} height={12} />
       <text className="bk-signal" x={name.x} y={name.y + 11}>{name.text}</text>
     </g>
@@ -75,7 +75,7 @@ export function LineSignal({ id, name, selected }: { id: string; name: NonNullab
 /** The small boxes of a line, on it. A click selects the line. On the words of a finding it opens the finding. */
 export const LineBox = memo(function LineBox({ id, box, finding }: { id: string; box: Placed['boxes'][number]; finding?: string }) {
   return (
-    <g className={`bk-sign${box.warn ? ' warn' : ''}`} data-item={id} data-finding={finding} aria-hidden="true">
+    <g className={`bk-sign${box.warn ? ' warn' : ''}`} data-item={id} data-for={`line ${id}`} data-finding={finding} aria-hidden="true">
       <rect x={box.x} y={box.y} width={box.width} height={14} />
       <text x={box.x + box.width / 2} y={box.y + 10.5} textAnchor="middle">{box.text}</text>
     </g>
@@ -85,7 +85,7 @@ export const LineBox = memo(function LineBox({ id, box, finding }: { id: string;
 /** The name of the line that is selected or has the keyboard, above everything, also where it had no free place. */
 export function LineName({ id, name }: { id: string; name: NonNullable<Placed['name']> }) {
   return (
-    <g className="bk-said" data-item={id} aria-hidden="true">
+    <g className="bk-said" data-item={id} data-for={`line ${id}`} aria-hidden="true">
       <rect x={name.x - 3} y={name.y} width={name.width + 6} height={14} />
       <text x={name.x} y={name.y + 11}>{name.text}</text>
     </g>

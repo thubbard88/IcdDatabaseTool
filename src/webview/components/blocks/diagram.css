@@ -1,5 +1,5 @@
 /* The diagram of the blocks inside one parent. Selected is a thick frame on another ground, and focus a broken ring: never colour alone. */
-.cv-scroll svg { font-size: 12px; }
+.cv-scroll svg.bk-drawing { font-size: 12px; }
 .bk-item { cursor: pointer; outline: none; }
 .bk-port { cursor: pointer; }
 .bk-frame { fill: var(--panel); stroke: var(--edge); stroke-width: 1.5; }
@@ -44,7 +44,7 @@
 .bk-sign.warn rect { stroke: var(--warn); stroke-width: 2; }
 .bk-said rect { stroke: var(--text); }
 .bk-unclean { fill: var(--warn); font-size: 15px; font-weight: 700; paint-order: stroke; stroke: var(--ground); stroke-width: 4; }
-.cv-scroll svg.nonumbers :is(.bk-number, .bk-far) { display: none; }
+.cv-scroll svg.bk-drawing.nonumbers :is(.bk-number, .bk-far) { display: none; }
 .bk-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .bk-key-box { display: contents; }
 /* Over the diagram, so that it does not push it down. */
@@ -57,12 +57,12 @@
 .bk-key p { margin: 8px 0 0; }
 .bk-far { display: none; }
 /* Seen from far, letters would be grey dust: a box keeps its number, in letters of 9 px on screen, and lines stay 1 px. */
-.cv-scroll svg.far :is(text, .bk-port, .bk-mark, .bk-sign, .bk-said, .bk-name-at) { display: none; }
-.cv-scroll svg.far .bk-far { display: inline; font-size: calc(9px / var(--cv-zoom)); font-weight: 600; }
-.cv-scroll svg.tiny .bk-far { display: none; }
-.cv-scroll svg.far :is(path, rect) { vector-effect: non-scaling-stroke; }
-.bk-unclean { fill: var(--warn); font-size: 15px; font-weight: 700; }
-/* The forms of the edits. */
+.cv-scroll svg.bk-drawing.far :is(text, .bk-port, .bk-mark, .bk-sign, .bk-said, .bk-name-at) { display: none; }
+.cv-scroll svg.bk-drawing.far .bk-far { display: inline; font-size: calc(9px / var(--cv-zoom)); font-weight: 600; }
+.cv-scroll svg.bk-drawing.tiny .bk-far { display: none; }
+.cv-scroll svg.bk-drawing.far :is(path, rect) { vector-effect: non-scaling-stroke; }
+/* The forms of the edits. A name is one word, however long it is. */
+.page:has(.bk-main) .callout, .bk-top, .bk-form-box li { overflow-wrap: anywhere; min-width: 0; }
 .bk-form-box h3 { margin: 0 0 8px; }
 .bk-form-box form, .bk-form-box .row { align-items: center; }
 .bk-choices { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow: auto; }

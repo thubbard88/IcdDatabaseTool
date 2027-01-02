@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { renameBlock, setRate } from '../src/core/blocks/edit';
+import { addPort, removeBlock, renameBlock, setOrder, setRate } from '../src/core/blocks/edit';
 import { blockById, childrenOf, portById } from '../src/core/blocks/find';
 import { mergeProjects } from '../src/core/commits';
 import { Shell } from '../src/webview/App';
@@ -8,7 +8,7 @@ import { drawingOf } from '../src/webview/components/blocks/drawing';
 import { candidates, withPlaces } from '../src/webview/components/blocks/editing';
 import { currentRoute } from '../src/webview/lib/router';
 import { ProjectProvider, useProject } from '../src/webview/model/store';
-import type { Project } from '../src/core/model/types';
+import type { Project, SoftwareBlock } from '../src/core/model/types';
 import type { ToWebview } from '../src/storage/messages';
 import { BLOCK, PORT, withBlocks } from './blocks/fixture';
 
@@ -287,6 +287,140 @@ describe('moving', () => {
     press('Arrange');
     expect(places()[BLOCK.modes].y).toBeLessThan(1000);
     expect(store.edits).toBe(2);
+  });
+});
+
+describe('what the hand meant', () => {
+  const frame = () => main().getByRole('group', { name: /^Diagram/ });
+  const item = (name: string) => main().getByRole('menuitem', { name });
+
+  it('offers to remove the line, and not its port, by a right click on the words of a line', () => {
+    open();
+    const words = frame().querySelector(`.bk-sign[data-item="${PORT.value}"]`)!;
+    fireEvent.contextMenu(words);
+    expect(main().queryByRole('menuitem', { name: 'Remove port' })).toBeNull();
+    fireEvent.click(item('Remove line'));
+    expect(portById(store.project, PORT.value)).toBeTruthy();
+    expect(portById(store.project, PORT.value)!.from).toBeUndefined();
+  });
+
+  it('asks for the port, and not for its block, when a port is selected and Delete is pressed', () => {
+    open();
+    const mark = (id: string) => frame().querySelector(`.bk-port[data-item="${id}"]`)!;
+    fireEvent.click(mark(PORT.mode));
+    key(focus(shape(/^modes/)), 'Delete');
+    expect(main().getByRole('alertdialog', { name: 'Remove port mode?' })).toBeTruthy();
+    press('Keep it');
+    // A port that has a line is selected together with it, and the keyboard goes there.
+    fireEvent.click(mark(PORT.modesAlarm));
+    expect(document.activeElement?.getAttribute('data-key')).toBe(`line ${PORT.modesAlarm}`);
+    key(focus(shape(/^modes/)), 'Delete');
+    expect(main().getByRole('alertdialog', { name: 'Remove block modes?' })).toBeTruthy();
+    press('Keep it');
+    key(focus(shape(/^monitor/)), 'Delete');
+    expect(main().getByRole('alertdialog', { name: 'Remove block monitor?' })).toBeTruthy();
+  });
+
+  it('makes one step of Undo for each port that is added by Enter in the same box', () => {
+    open();
+    go(BLOCK.monitor);
+    const box = focus(field('Port name'));
+    for (const name of ['one', 'two']) { type(box, name); key(box, 'Enter'); }
+    expect(store.edits).toBe(2);
+    undo();
+    expect(blockById(store.project, BLOCK.monitor)!.ports.map((x) => x.name)).toContain('one');
+    expect(blockById(store.project, BLOCK.monitor)!.ports.map((x) => x.name)).not.toContain('two');
+  });
+
+  it('no longer says that Undo takes it back once it was taken back', () => {
+    open();
+    go(BLOCK.monitor);
+    type(field('Port name'), 'one');
+    press('Add port');
+    expect(main().getByText(/^Added port one/)).toBeTruthy();
+    undo();
+    expect(main().queryByText(/^Added port one/)).toBeNull();
+  });
+
+  it('shows again what goes with a block when somebody has changed that meanwhile', () => {
+    open();
+    key(focus(shape(/^monitor/)), 'Delete');
+    act(() => { store.update((p) => { const r = addPort(p, BLOCK.monitor, { name: 'late', direction: 'in' }); return 'refused' in r ? p : r.project; }); });
+    press('Remove');
+    expect(blockById(store.project, BLOCK.monitor)).toBeTruthy();
+    const dialog = main().getByRole('alertdialog', { name: 'Remove block monitor?' });
+    expect(dialog.textContent).toContain('The project has changed since this was shown.');
+    expect(dialog.textContent).toContain('Port monitor.late');
+    press('Remove');
+    expect(blockById(store.project, BLOCK.monitor)).toBeUndefined();
+  });
+
+  it('opens the parent around it when the open parent is removed', () => {
+    open();
+    press('Remove block');
+    press('Remove');
+    expect(store.project.blocks).toBeUndefined();
+    expect(currentRoute().target?.block).toBeUndefined();
+    expect(main().queryByText(/not in the project any more/)).toBeNull();
+  });
+
+  it('shows the lines that go before a block is taken out of its parent, and stores the places around it', () => {
+    const p = free();
+    const outer: SoftwareBlock = { id: 'ICD-BLK-100009', name: 'outer', kind: 'parent', ports: [] };
+    const side: SoftwareBlock = { id: 'ICD-BLK-100010', name: 'side', kind: 'code', parent: outer.id, ports: [] };
+    open(undefined, { ...p, blocks: [...p.blocks!.map((b) => (b.id === BLOCK.exec ? { ...b, parent: outer.id } : b)), outer, side] });
+    const before = store.project;
+    fireEvent.contextMenu(shape(/^monitor/));
+    fireEvent.click(item('Take out of parent'));
+    const dialog = main().getByRole('alertdialog', { name: 'Take block monitor out of exec?' });
+    expect(dialog.textContent).toContain('The line from nav_filter.baro_alt to monitor.value.');
+    expect(store.edits).toBe(0);
+    press('Take out');
+    expect(blockById(store.project, BLOCK.monitor)!.parent).toBe(outer.id);
+    expect(Object.keys(store.project.blockPlaces!.find((x) => x.id === outer.id)!.at)).toEqual([BLOCK.exec, side.id].sort());
+    expect(store.edits).toBe(1);
+    undo();
+    expect(store.project).toBe(before);
+  });
+
+  it('keeps the keyboard at its block when the order changes, and at the one that several were moved by', () => {
+    open();
+    const filter = focus(shape(/^nav_filter/));
+    act(() => { store.update((p) => { const r = setOrder(p, BLOCK.filter, 9); return 'refused' in r ? p : r.project; }); });
+    expect(document.activeElement?.getAttribute('data-key')).toBe(`block ${BLOCK.filter}`);
+    expect(filter.isConnected).toBe(true);
+    fireEvent.click(shape(/^monitor/));
+    fireEvent.click(shape(/^modes/), { shiftKey: true });
+    const modes = focus(shape(/^modes/));
+    key(modes, 'm');
+    key(modes, 'ArrowRight');
+    key(modes, 'Enter');
+    expect(document.activeElement).toBe(shape(/^modes/));
+  });
+
+  it('moves nothing, and stores nothing, when the block was removed during the move', () => {
+    open(undefined, free());
+    const monitor = focus(shape(/^monitor/));
+    key(monitor, 'm');
+    key(monitor, 'ArrowRight');
+    act(() => { store.update((p) => { const r = removeBlock(p, BLOCK.monitor); return 'refused' in r ? p : r.project; }); });
+    key(shape(/^modes/), 'Enter');
+    expect(places()).toEqual({});
+    expect(store.edits).toBe(1);
+    expect(alert()).toContain('What was moved is not there any more.');
+  });
+
+  it('puts a move back when the other view is chosen before it was set down', () => {
+    open();
+    const at = () => shape(/^monitor/).getAttribute('transform');
+    const was = at();
+    key(focus(shape(/^monitor/)), 'm');
+    key(shape(/^monitor/), 'ArrowRight');
+    expect(at()).not.toBe(was);
+    press('List');
+    press('Diagram');
+    expect(at()).toBe(was);
+    expect(store.edits).toBe(0);
   });
 });
 
