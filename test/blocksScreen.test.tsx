@@ -101,7 +101,7 @@ describe('the screen Blocks', () => {
   it('lists the blocks and lines of the open parent with names', () => {
     open(`#/blocks?block=${BLOCK.exec}`);
     const blocks = table('Blocks inside exec');
-    expect(blocks.getByRole('row', { name: /monitor logic block 2 25 Hz value alarm/ })).toBeTruthy();
+    expect(blocks.getByRole('row', { name: /monitor( ! (Error|Warning))? logic block 2 25 Hz value alarm/ })).toBeTruthy();
     expect(blocks.getByRole('row', { name: /nav_filter( ! (Error|Warning))? code block 1 100 Hz, as its parent pitch, read_clock, queue baro_alt, nav_state, queue_out/ })).toBeTruthy();
     const lines = table('Lines inside exec');
     expect(lines.getByRole('row', { name: /baro_alt.*nav_filter\.baro_alt monitor\.value double, ft/ })).toBeTruthy();

@@ -32,7 +32,7 @@ const diagram = (name: string) => main().getByRole('group', { name });
 const shape = (label: RegExp) => main().getByRole('button', { name: label });
 const address = () => currentRoute().target;
 const key = (k: string, more: object = {}) => fireEvent.keyDown(document.activeElement!, { key: k, ...more });
-const zoom = () => main().getByRole('status').textContent;
+const zoom = () => main().getAllByRole('status').find((x) => x.textContent!.endsWith('%'))!.textContent;
 
 /** The program one level deeper: nav_filter is a parent with a block in it. */
 function threeLevels(): Project {
@@ -123,7 +123,7 @@ describe('the diagram on the screen', () => {
     const p = withBlocks();
     open(`#/blocks?block=${BLOCK.exec}&item=${BLOCK.monitor}`, p);
     expect(diagram('Diagram of exec')).toBeTruthy();
-    expect(shape(/^monitor, logic block, number 2, rate 25 Hz, in ports: value, out ports: alarm$/).getAttribute('aria-current')).toBe('true');
+    expect(shape(/^monitor, logic block, number 2, rate 25 Hz, in ports: value, out ports: alarm(\. Warning: a finding of the checks)?$/).getAttribute('aria-current')).toBe('true');
     expect(main().queryByRole('table', { name: 'Blocks inside exec' })).toBeNull();
     fireEvent.click(main().getByRole('button', { name: 'List' }));
     expect(main().queryByRole('group', { name: 'Diagram of exec' })).toBeNull();
