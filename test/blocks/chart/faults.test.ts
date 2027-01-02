@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { chartFaults } from '../../../src/core/blocks/chart/faults';
-import type { Chart } from '../../../src/core/blocks/chart/types';
-import { chartOf } from './charts';
+import type { Chart, ChartEnumeration } from '../../../src/core/blocks/chart/types';
+import { chartOf, MODE } from './charts';
 
 const good = () => chartOf('a:boolean >y:boolean', 'A', { A: { entry: 'y=true' }, B: { start: 'C' }, 'B/C': {}, 'B/D': {} }, 'A->B 1: a', 'C->D 1: after(1, sec)', 'D->A 1: !a');
 const found = (chart: Chart, dt: number | undefined = 1) => chartFaults(chart, dt).map((f) => `${f.kind} ${f.about.join(',')}${f.stops ? ' stops' : ''}: ${f.text}`);
@@ -53,7 +53,7 @@ describe('the faults of a chart', () => {
 
   it('conditions that cannot be read or do not fit the ports', () => {
     expect(found(chartOf('a:boolean', 'A', { A: {}, B: {} }, 'A->B 1: a &&', 'B->A 1: b'))).toEqual([
-      'condition A->B 1 stops: The transition from "A" to "B" has a wrong condition. Line 1, column 5: expected a port, a number, true, false, "(" or "!", but found the end.',
+      'condition A->B 1 stops: The transition from "A" to "B" has a wrong condition. Line 1, column 5: expected a port, a number, true, false, a value such as Mode::Standby, "(" or "!", but found the end.',
       'condition B->A 1 stops: The transition from "B" to "A" has a wrong condition. Line 1, column 1: the block has no port "b".',
     ]);
   });
@@ -68,8 +68,8 @@ describe('the faults of a chart', () => {
       'action A stops: An entry action of state "A" is wrong. "a" is an in port. A chart sets only out ports.',
       'action A stops: An entry action of state "A" is wrong. "y" is boolean. It can only be true or false, not 3.',
       'action A stops: A during action of state "A" is wrong. The block has no port "q".',
-      'action A stops: An exit action of state "A" is wrong. Line 1, column 1: expected a number, true, false or an in port, but found the end.',
-      'never-assigned z: No state sets the out port "z". It keeps its first value for ever.',
+      'action A stops: An exit action of state "A" is wrong. Line 1, column 1: expected a number, true, false, a value such as Mode::Standby or an in port, but found the end.',
+      'never-assigned P3: No state sets the out port "z". It keeps its first value for ever.',
     ]);
     expect(found(chartOf('>y:boolean', 'A', { A: { entry: 'y=true y=false', exit: 'y=true' } }))).toEqual(['action A stops: The entry actions of state "A" set "y" more than once. Nothing says which value is right.']);
   });
@@ -83,9 +83,38 @@ describe('the faults of a chart', () => {
     expect(found({ ...c, states: [...c.states, { id: 'Z', name: 'Z', outer: 'none' }] })).toEqual(['outer Z stops: State "Z" is inside a state that is not in the chart.']);
     expect(found({ ...c, states: [...c.states, { id: 'P', name: 'P', outer: 'Q', start: 'Q' }, { id: 'Q', name: 'Q', outer: 'P', start: 'P' }] })).toEqual(['P', 'Q'].map((s) => `outer ${s} stops: State "${s}" is inside itself.`));
     expect(found(chartOf('after:boolean __x:boolean a:boolean a:boolean', 'A', { A: {} }))).toEqual([
-      'port-name a stops: Two ports have the name "a".',
-      'port-name __x stops: "__x" cannot be the name of a port. Use letters, digits and _, and begin with a letter.',
-      'port-name after stops: A port cannot have the name "after". It is a word of the conditions.',
+      'port-name P3,P4 stops: Two ports have the name "a".',
+      'port-name P2 stops: "__x" cannot be the name of a port. Use letters, digits and _, and begin with a letter.',
+      'port-name P1 stops: A port cannot have the name "after". It is a word of the conditions.',
     ]);
+  });
+
+  it('an out port without a usable first value', () => {
+    const at = (port: string) => found(chartOf(`>${port}`, 'A', { A: { entry: 'y=y0' } })).filter((f) => f.startsWith('first-value'));
+    expect(['y:Mode=V2', 'y:Pump', 'y:int64=-9223372036854775808', 'y:boolean=true', 'y:float32=0.1'].flatMap(at)).toEqual([]);
+    expect(['y:Mode', 'y:Mode=V4', 'y:int8=128', 'y:boolean=1'].flatMap(at)).toEqual([
+      'first-value P1 stops: The out port "y" is Mode, which has no value with the number 0. Choose its first value.',
+      'first-value P1 stops: The first value of the out port "y" is wrong. Mode has no value with the ID V4.',
+      'first-value P1 stops: The first value of the out port "y" is wrong. 128 does not fit into int8.',
+      'first-value P1 stops: The first value of the out port "y" is wrong. It can only be true or false, not 1.',
+    ]);
+  });
+
+  it('an enumeration with a number that does not fit, or with one name twice, cannot be used', () => {
+    const chart = chartOf('m:Mode', 'A', { A: {} }, 'A->A 1: m == Mode::Active');
+    const other = (values: ChartEnumeration['values']) => found({ ...chart, ports: [{ ...chart.ports[0], enumeration: { ...MODE, values } }] });
+    expect(other([{ id: 'V2', name: 'Active', number: '256' }])).toEqual(['condition A->A 1 stops: The transition from "A" to "A" has a wrong condition. Line 1, column 6: The number of Mode::Active is wrong. 256 does not fit into uint8.']);
+    expect(other([...MODE.values, { id: 'V9', name: 'Active', number: '9' }])).toEqual(['condition A->A 1 stops: The transition from "A" to "A" has a wrong condition. Line 1, column 6: Mode has more than one value "Active".']);
+  });
+
+  it('an inner transition whose condition stays true by itself, and no other one', () => {
+    const inner = (condition: string, more = 'B->C 1: a') => found(chartOf('a:boolean', 'A', { A: { start: 'B' }, 'A/B': {}, 'A/C': {} }, `A->C 1: ${condition}`, more));
+    const text = (why: string) => [`enters-again A->C 1: The transition from "A" to "C" is an inner transition, and its condition ${why}. So "C" is left and entered again at every step at which no other transition comes first, and no transition of the states inside "A" is looked at. Most often a transition between the states inside is meant.`];
+    for (const c of ['', 'true', '!false', 'a || true', 'true && !false']) expect(inner(c), c).toEqual(text('is always true'));
+    for (const c of ['after(2, sec)', 'after(2, sec) && true', 'after(1, sec) || after(2, sec)', 'false || after(2, sec)']) expect(inner(c), c).toEqual(text('stays true after its time'));
+    // These follow the in ports, or are never true, or end by themselves.
+    for (const c of ['a', 'after(2, sec) && a', 'after(2, sec) || a', 'duration(a) > 2', 'false', 'after(2, sec) && false', '!after(2, sec)']) expect(inner(c), c).toEqual([]);
+    // Not an inner one: between two states inside, to the state itself, and from a state inside to the outer one.
+    for (const t of ['B->C 1: true', 'A->A 1: after(2, sec)', 'B->A 1: true']) expect(inner('a', t), t).toEqual([]);
   });
 });

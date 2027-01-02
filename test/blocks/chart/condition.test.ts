@@ -8,7 +8,9 @@ import { ports, random } from './charts';
 /** A condition with every parenthesis written out. */
 function full(c: Condition): string {
   switch (c.kind) {
-    case 'number': case 'boolean': return String(c.value);
+    case 'number': return c.text;
+    case 'boolean': return String(c.value);
+    case 'enum': return `${c.type}::${c.name}`;
     case 'name': return c.name;
     case 'not': return `!${full(c.of)}`;
     case 'and': return `(${full(c.left)} && ${full(c.right)})`;
@@ -24,9 +26,12 @@ describe('reading a condition', () => {
   it.each([
     ['a', 'a'], ['  ', 'true'], ['true||false', '(true || false)'],
     ['a || b && c', '(a || (b && c))'], ['a && b && c', '((a && b) && c)'], ['(a || b) && c', '((a || b) && c)'],
-    ['!a && !!b', '(!a && !!b)'], ['x >= -1.5e-3', '(x >= -0.0015)'], ['!(x<3)', '!(x < 3)'],
+    ['!a && !!b', '(!a && !!b)'], ['x >= -1.5e-3', '(x >= -1.5e-3)'], ['!(x<3)', '!(x < 3)'],
     ['duration(x > 3, msec) > 250 && b', '((duration (x > 3) > 0.25 s) && b)'], ['duration(a) <= 2', '(duration a <= 2 s)'],
-    ['after(5,usec)', 'after 0.000005 s'], ['!(duration(a || b, sec) < 2)', '!(duration (a || b) < 2 s)'],
+    ['after(5,usec)', 'after 0.000005 s'], ['x == 18446744073709551615', '(x == 18446744073709551615)'], ['x > - 3', '(x > -3)'],
+    ['mode == Mode::Standby && a', '((mode == Mode::Standby) && a)'], ['Mode :: Standby != mode', '(Mode::Standby != mode)'],
+    // In front of "::" a word of the language is the name of a type, and behind it the name of a value.
+    ['after::duration == x', '(after::duration == x)'], ['!duration::after', '!duration::after'], ['!(duration(a || b, sec) < 2)', '!(duration (a || b) < 2 s)'],
   ])('%s', (text, all) => { expect(read(text)).toBe(all); });
 
   it('knows where each part begins', () => {
@@ -35,8 +40,8 @@ describe('reading a condition', () => {
   });
 
   it.each([
-    ['a &&', 'Line 1, column 5: expected a port, a number, true, false, "(" or "!", but found the end.'],
-    ['a\n  && > 3', 'Line 2, column 6: expected a port, a number, true, false, "(" or "!", but found ">".'],
+    ['a &&', 'Line 1, column 5: expected a port, a number, true, false, a value such as Mode::Standby, "(" or "!", but found the end.'],
+    ['a\n  && > 3', 'Line 2, column 6: expected a port, a number, true, false, a value such as Mode::Standby, "(" or "!", but found ">".'],
     ['a b', 'Line 1, column 3: expected "&&", "||", a comparison or the end, but found "b".'],
     ['(a && b', 'Line 1, column 8: expected "&&", "||", a comparison or ")", but found the end.'],
     ['x = 3', 'Line 1, column 3: expected "==", but found "=".'],
@@ -65,6 +70,12 @@ describe('reading a condition', () => {
     ['after(2, toString)', 'Line 1, column 10: expected the unit sec, msec or usec, but found "toString".'],
     ['after(-2, sec)', 'Line 1, column 7: expected a time above 0, but found "-".'],
     ['after(1e-320, usec)', 'Line 1, column 7: expected a time above 0, but found "1e-320".'],
+    ['mode == Mode::', 'Line 1, column 15: expected the name of a value of Mode, but found the end.'],
+    ['mode ==\n Mode::3', 'Line 2, column 8: expected the name of a value of Mode, but found "3".'],
+    ['mode == Mode:Standby', 'Line 1, column 13: expected "::", but found ":".'],
+    ['mode == ::Standby', 'Line 1, column 9: expected a port, a number, true, false, a value such as Mode::Standby, "(" or "!", but found "::".'],
+    ['mode == Mode::Standby::x', 'Line 1, column 22: expected "&&", "||", a comparison or the end, but found "::".'],
+    ['duration(a, sec) > Mode::Active', 'Line 1, column 20: expected a time above 0, but found "Mode".'],
     ['after(2, sec', 'Line 1, column 13: expected ")", but found the end.'],
   ])('%s is refused with line, column and what was expected', (text, why) => { expect(read(text)).toBe(why); });
 
@@ -80,7 +91,7 @@ describe('reading a condition', () => {
   });
 
   it('no text makes it fail in another way, and every problem has a place inside the text', () => {
-    const words = ['a', '3', '-', '(', ')', '!', '&&', '||', '>', '==', 'duration', 'after', ',', 'sec', '\n', ' ', '@', '='];
+    const words = ['a', '3', '-', '(', ')', '!', '::', ':', '&&', '||', '>', '==', 'duration', 'after', ',', 'sec', '\n', ' ', '@', '='];
     const { below, of } = random(445);
     for (let i = 0; i < 20_000; i++) {
       const text = Array.from({ length: 1 + below(9) }, () => of(words)).join(below(2) ? ' ' : '');
@@ -100,10 +111,10 @@ it('parseCondition reads and checks at once', () => {
 });
 
 describe('the types in a condition', () => {
-  const block = ports('a:boolean x:float32[deg] y:float32[deg] r:float32[rad] n:int32 u:uint8 w:float64 v:status >o:boolean');
+  const block = ports('a:boolean x:float32[deg] y:float32[deg] r:float32[rad] n:int32 u:uint8 w:float64 v:status >o:boolean m:Mode k:Mode p:Pump c:uint64 d:int64');
   const problems = (text: string) => { const r = readCondition(text); if ('problem' in r) throw new Error(r.problem.text); return conditionProblems(r.value, block); };
 
-  it.each(['a', '!a || x > 3.5', 'x < y', 'duration(x > 3 && a, sec) > 2', 'u == 255', 'n >= -7', 'after(1, sec) && a', ''])('"%s" is right', (text) => { expect(problems(text)).toEqual([]); });
+  it.each(['a', '!a || x > 3.5', 'x < y', 'duration(x > 3 && a, sec) > 2', 'u == 255', 'n >= -7', 'after(1, sec) && a', '', 'm == Mode::Standby', 'Mode::Active != m', 'm == k', 'duration(m != Mode::Failed) > 2', 'c == 18446744073709551615', '-9223372036854775808 < d', 'n > 3e3', 'n == 1.50e1', 'w > 1e300'])('"%s" is right', (text) => { expect(problems(text)).toEqual([]); });
 
   it.each([
     ['x', 'Line 1, column 1: "x" is a number, but true or false is needed here. Compare it, as in x > 0.'],
@@ -112,21 +123,51 @@ describe('the types in a condition', () => {
     ['!a > 3', 'Line 1, column 1: a comparison needs two numbers, but this is true or false.'],
     ['speed > 3', 'Line 1, column 1: the block has no port "speed".'],
     ['a ||\n o', 'Line 2, column 2: "o" is an out port. A condition reads only in ports.'],
-    ['v', 'Line 1, column 1: "v" has the type status. A condition reads only a boolean or a number.'],
+    ['v', 'Line 1, column 1: "v" has the type status. A condition reads only a boolean, a number or an enumeration.'],
     ['x > r', 'Line 1, column 3: "x" in deg is compared with "r" in rad. Both sides need the same unit.'],
     ['x > n', ['Line 1, column 3: "x" is float32 and "n" is int32. Both sides need the same type.', 'Line 1, column 3: "x" in deg is compared with "n" without a unit. Both sides need the same unit.']],
     ['n > 3.5', 'Line 1, column 5: "n" is int32. 3.5 is not a whole number, but int32 holds only whole numbers.'],
     ['u > 256', 'Line 1, column 5: "u" is uint8. 256 does not fit into uint8.'],
     ['-1 < u', 'Line 1, column 1: "u" is uint8. -1 does not fit into uint8.'],
-    ['x > 1e39', 'Line 1, column 5: "x" is float32. 1e+39 is too large for float32.'],
-    ['1 > 2', 'Line 1, column 3: both sides are numbers that never change. Compare a port.'],
+    ['x > 1e39', 'Line 1, column 5: "x" is float32. 1e39 is too large for float32.'],
+    ['m', 'Line 1, column 1: "m" is an enumeration, but true or false is needed here. Compare it, as in m == Mode::Active.'],
+    ['Mode::Active', 'Line 1, column 1: Mode::Active is a value of an enumeration, but true or false is needed here. Compare a port with it.'],
+    ['m == Active', 'Line 1, column 6: the block has no port "Active". A value needs its type in front, as in Mode::Active.'],
+    ['m == Mode::Off', 'Line 1, column 6: Mode has no value "Off".'],
+    ['m == Pump::Standby', 'Line 1, column 6: "m" is Mode and cannot be Pump::Standby.'],
+    ['m == 2', 'Line 1, column 6: "m" is Mode, an enumeration. It needs a value with its type, as in Mode::Active, and not the number 2.'],
+    ['m == true', 'Line 1, column 6: true is not a number, but a comparison needs two numbers.'],
+    ['u == Mode::Active', 'Line 1, column 6: "u" is uint8 and cannot be Mode::Active.'],
+    ['m < Mode::Active', 'Line 1, column 3: "m" is an enumeration, which has no order. Compare it with == or !=.'],
+    ['m >= k', 'Line 1, column 3: "m" is an enumeration, which has no order. Compare it with == or !=.'],
+    ['m == p', 'Line 1, column 3: "m" is Mode and "p" is Pump. Both sides need the same type.'],
+    ['m == u', 'Line 1, column 3: "m" is Mode and "u" is uint8. Both sides need the same type.'],
+    ['Mode::Active == Mode::Active', 'Line 1, column 14: neither side ever changes. Compare a port.'],
+    ['c > 18446744073709551616', 'Line 1, column 5: "c" is uint64. 18446744073709551616 does not fit into uint64.'],
+    ['d > 9223372036854775808', 'Line 1, column 5: "d" is int64. 9223372036854775808 does not fit into int64.'],
+    ['c > 1e-1', 'Line 1, column 5: "c" is uint64. 1e-1 is not a whole number, but uint64 holds only whole numbers.'],
+    ['x > 1e-50', 'Line 1, column 5: "x" is float32. 1e-50 is so small that it would be 0 in float32.'],
+    ['1 > 2', 'Line 1, column 3: neither side ever changes. Compare a port.'],
     ['duration(x, sec) > 2', 'Line 1, column 10: "x" is a number, but true or false is needed here. Compare it, as in x > 0.'],
     ['duration(after(1, sec), sec) > 2', 'Line 1, column 10: after cannot stand inside duration.'],
   ])('%s', (text, why) => { expect(problems(text)).toEqual([why].flat()); });
 
+  it('two enumerations of one name are two types', () => {
+    const [a, b] = ports('m:Mode k:Mode');
+    expect(parseCondition('m == k', [a, { ...b, enumeration: { ...b.enumeration!, id: 'E9' } }])).toEqual({ problems: ['Line 1, column 3: "m" is Mode and "k" is Mode. Both sides need the same type.'] });
+  });
+
+  it('an array of an enumeration, or one on a type that is not a whole number, is refused by its real type', () => {
+    for (const type of ['uint8[3]', 'float64', 'boolean']) {
+      const port = { ...ports('m:Mode')[0], type };
+      expect(conditionProblems({ kind: 'name', name: 'm', at: { line: 1, column: 1 } }, [port])).toEqual([`Line 1, column 1: "m" has the type ${type}. A condition reads only a boolean, a number or an enumeration.`]);
+      expect(valueProblems({ kind: 'enum', type: 'Mode', name: 'Active', at: { line: 1, column: 1 } }, { ...port, direction: 'out' }, [])).toEqual([`"m" has the type ${type}. A chart sets only a boolean, a number or an enumeration.`]);
+    }
+  });
+
   it('the value of an action has the type and the unit of the out port', () => {
     const say = (value: string, out: string) => { const r = readValue(value); return 'problem' in r ? [r.problem.text] : valueProblems(r.value, ports(`>${out}`)[0], block); };
-    for (const [value, out] of [['true', 'z:boolean'], ['a', 'z:boolean'], ['-3', 'z:int8'], ['x', 'z:float32[deg]'], ['2.5', 'z:float64[V]']]) expect(say(value, out)).toEqual([]);
+    for (const [value, out] of [['true', 'z:boolean'], ['a', 'z:boolean'], ['-3', 'z:int8'], ['x', 'z:float32[deg]'], ['2.5', 'z:float64[V]'], ['Mode::Active', 'z:Mode'], ['m', 'z:Mode'], ['18446744073709551615', 'z:uint64']]) expect(say(value, out)).toEqual([]);
     expect(say('1', 'z:boolean')).toEqual(['"z" is boolean. It can only be true or false, not 1.']);
     expect(say('true', 'z:int8')).toEqual(['"z" is int8 and cannot be true.']);
     expect(say('128', 'z:int8')).toEqual(['"z" is int8. 128 does not fit into int8.']);
@@ -135,7 +176,11 @@ describe('the types in a condition', () => {
     expect(say('o', 'z:boolean')).toEqual(['Line 1, column 1: "o" is an out port. An action reads only in ports.']);
     expect(say('q', 'z:boolean')).toEqual(['Line 1, column 1: the block has no port "q".']);
     expect(say('x + 1', 'z:float32')).toEqual(['Line 1, column 3: expected the end, but found "+".']);
-    expect(say('', 'z:float32')).toEqual(['Line 1, column 1: expected a number, true, false or an in port, but found the end.']);
-    expect(say('true', 'z:status')).toEqual(['"z" has the type status. A chart sets only a boolean or a number.']);
+    expect(say('', 'z:float32')).toEqual(['Line 1, column 1: expected a number, true, false, a value such as Mode::Standby or an in port, but found the end.']);
+    expect(say('2', 'z:Mode')).toEqual(['"z" is Mode, an enumeration. It needs a value with its type, as in Mode::Active, and not the number 2.']);
+    expect(say('p', 'z:Mode')).toEqual(['"z" is Mode and "p" is Pump. Both need the same type.']);
+    expect(say('Standby', 'z:Mode')).toEqual(['Line 1, column 1: the block has no port "Standby". A value needs its type in front, as in Mode::Standby.']);
+    expect(say('Mode::Active', 'z:uint8')).toEqual(['"z" is uint8 and cannot be Mode::Active.']);
+    expect(say('true', 'z:status')).toEqual(['"z" has the type status. A chart sets only a boolean, a number or an enumeration.']);
   });
 });
