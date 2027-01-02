@@ -25,6 +25,7 @@
 - **A project can hold the blocks of its software,** with ports, lines, types, charts and logic. Earlier versions do not open a project that has them, and a governed project in a database does not take them yet (#428).
 - **Checks looks into charts and logic blocks.** It says what is wrong with a condition, a state, an element or a line, and leads to it (#445, #448).
 - **A new screen, Blocks, lists the software blocks of a project** and the lines between them, and says all values of a block, port or line. It only reads (#439).
+- **Opening a folder no longer shows half of a save that somebody else is making.** It could, in rare cases, when that save began and ended while the folder was being read. What was stored was whole (#388).
 - **A new LRU cannot have the name of a bus, nor a new bus the name of an LRU.** Before, neither could be renamed after that, and a text on a connector did not say which of the two it meant.
 - **The keyboard goes where the next step is** after **Give a name.** on the release of a revision, and on the way back to what an LRU receives from a sender under **Show differences**.
 - **"Not proven" is said as what it means:** the delay, or the error, is an estimate.
