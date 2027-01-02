@@ -58,7 +58,7 @@ The pages follow one example: a second attitude unit, AHRS-2, goes into the Puff
 | Put it in the aircraft and wire it | [Install and connect](install-and-connect.md) |
 | Say from which sender an LRU takes its data | [Subscribe to signals](subscribe.md) |
 | Say what the flight software, a SIL or a HIL calls each signal | [Name software variables](software-endpoints.md) |
-| Draw the software as blocks, seven short pages | [What a block is](software-blocks.md) |
+| Draw the software as blocks, eight short pages | [What a block is](software-blocks.md) |
 | Find errors, and check a delay | [Check](check.md) |
 | Freeze a version for others | [Commit and release](commit-and-release.md) |
 | Change an LRU that is in use | [Upgrade an LRU](upgrade.md) |

@@ -11,17 +11,19 @@ The sample is open. See [What a block is](software-blocks.md).
 ## Read the fault monitor
 
 1. Press **Software**, then **Blocks**. Double click `fcc`, then `air_data`, then `altitude_monitor`.
-2. Follow the line from left to right: the two altitudes are subtracted, **Abs** takes the size, and **Comparison** asks whether it is above 200 ft.
-3. Then **On delay** waits until that was true for 2 s, and **Latch** keeps the fault. A landing resets it.
+2. Follow the line from left to right. **Subtract** gives the difference of the two altitudes. **Abs** takes its minus sign away. The comparison `> 200 ft` is true when the two are too far apart.
+3. **On delay** becomes true when that was so for 2 s without a break. The latch, **fault**, then stays true until its port `reset` is true. That is at a landing, when `on_ground` changes from false to true.
 
-![The fault monitor: subtract, size, comparison, on delay and latch](pictures/blocks-monitor.png)
+The out port `differs` says it at once, and `disagree` after the 2 s.
+
+![The fault monitor: subtract, abs, comparison, on delay and latch](pictures/blocks-monitor.png)
 
 ## Run it
 
 1. Under **Try it**, type `12000` in `alt_left` and `12500` in `alt_right`.
 2. Press **Step**. The table shows that `differs` is true at once.
-3. Click in the field `alt_right`, and hold Enter down until the line under the fields says that step 21, or a later one, is done.
-4. `disagree` is now true: 2 s of steps of 100 ms have passed.
+3. Click in the field `alt_right`. There, each Enter is one step. Hold Enter down until the line under the fields says that step 21, or a later one, is done.
+4. `disagree` is now true. One step stands for 100 ms, so 2 s are 20 steps.
 5. Type `12000` in `alt_right`, and press **Step**.
 
 You should see `differs` false and `disagree` still true: the latch holds.
@@ -30,7 +32,7 @@ You should see `differs` false and `disagree` still true: the latch holds.
 
 ## Logic or code
 
-Use a logic block for a monitor, a mode condition, or a set and reset. Use a code block for filters, integrators, tables, trigonometry, division, and anything with its own state that is not on the list. The [reference page](../software-blocks.md) has the list of elements.
+Use a logic block for a monitor, a condition for a mode, or a fault that must stay until a reset. Use a code block for filters, integrators, tables, trigonometry, division, and anything with its own state that is not on the list. The [reference page](../software-blocks.md) has the list of elements.
 
 A comparison with a value that is not a number (NaN) is false, except `!=`. So this monitor does not report a sensor that gives NaN. To catch that, join a value to both ports of a **Comparison** with `!=`, and take it in with an **OR**.
 

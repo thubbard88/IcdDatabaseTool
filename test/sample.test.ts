@@ -72,7 +72,7 @@ describe('the walkthrough and the how-to pages', () => {
 
   it('name only commands, screens and pages that exist', () => {
     expect(steps).toHaveLength(8);
-    expect(links).toHaveLength(22);
+    expect(links).toHaveLength(23);
     const commands = manifest.contributes.commands.map((c: { command: string }) => c.command);
     for (const { command, args } of links) {
       expect(commands).toContain(command);
@@ -87,7 +87,7 @@ describe('the walkthrough and the how-to pages', () => {
     }
   });
 
-  it('lead to every one of the fifteen pages, each from some place or from a page that does', () => {
+  it('lead to every one of the sixteen pages, each from some place or from a page that does', () => {
     const places = [...SCREENS.map((s) => pageOf({ screen: s.id })), pageOf({ screen: 'devices', target: { show: 'receives' } }, 'FCC-1'),
       pageOf({ screen: 'descriptions', target: { tab: 'revisions' } })];
     // A page of one task among several, as those of the blocks, is reached by the links of another page.

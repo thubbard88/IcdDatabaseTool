@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { defineConfig, type Plugin, type ViteDevServer } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { sourceCommit } from './scripts/sourceCommit.mjs';
 
@@ -38,22 +38,22 @@ function listPackages(): Plugin {
   };
 }
 
-/** For `npm run dev` only: the sample aircraft of samples/, in stored form, as the page cannot read files. Read again at each reload. */
+/** For `npm run dev` only: gives the page the sample aircraft of samples/, in stored form, as it cannot read files. Read again at each reload. */
 function sampleForDev(): Plugin {
-  const NAME = 'virtual:sample-aircraft';
   const FOLDER = new URL('./samples/puffin-p212/icd/', import.meta.url);
-  let server: ViteDevServer;
   return {
     name: 'sample-for-dev',
     apply: 'serve',
-    configureServer: (s) => { server = s; },
-    resolveId: (id) => (id === NAME ? `\0${NAME}` : undefined),
-    async load(id) {
-      if (id !== `\0${NAME}`) return;
-      const files = Object.fromEntries((readdirSync(FOLDER, { recursive: true }) as string[]).filter((f) => f.endsWith('.json'))
-        .map((f) => f.replaceAll('\\', '/')).map((f) => [f, readFileSync(new URL(f, FOLDER), 'utf8')]));
-      const { fromFiles } = await server.ssrLoadModule(fileURLToPath(new URL('./src/storage/jsonFiles.ts', import.meta.url)));
-      return `export default ${JSON.stringify(fromFiles(files))}`;
+    configureServer(server) {
+      server.middlewares.use('/sample-aircraft.json', (_request, answer, next) => {
+        void (async () => {
+          const names = (readdirSync(FOLDER, { recursive: true }) as string[]).filter((f) => f.endsWith('.json')).map((f) => f.replaceAll('\\', '/'));
+          const files = Object.fromEntries(names.map((f) => [f, readFileSync(new URL(f, FOLDER), 'utf8')]));
+          const { fromFiles } = await server.ssrLoadModule(fileURLToPath(new URL('./src/storage/jsonFiles.ts', import.meta.url)));
+          answer.setHeader('content-type', 'application/json');
+          answer.end(JSON.stringify(fromFiles(files)));
+        })().catch(next);
+      });
     },
   };
 }

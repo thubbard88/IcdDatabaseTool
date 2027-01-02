@@ -2,7 +2,7 @@
 
 At the end you have read which block does what, and run one test of the sample.
 
-A **low-level requirement** is owned by exactly one block: that block implements it. A **high-level requirement** is allocated to blocks, to as many as serve it. The workbench holds only their IDs and titles. Your own files, CSV or StrictDoc, stay the source.
+A **low-level requirement** is owned by exactly one block: that block implements it. A **high-level requirement** is allocated to blocks, to as many as serve it. The workbench holds only their IDs and titles. The full texts stay in your own files: CSV, or `.sdoc`, the text format of the free tool StrictDoc.
 
 ## Before you start
 
@@ -13,15 +13,15 @@ The code is written. See [Generate the code](block-code.md). You also need a C++
 1. Press **Software**, then **Requirements**, then **Of software blocks**.
 2. Read the columns **Owner** and **Allocated to**.
 
-You should see the 14 requirements of the sample. `FCC-LLR-041` is owned by `fcc.torque_schedule`.
+You should see the 15 requirements of the sample. `FCC-LLR-041` is owned by `fcc.torque_schedule`.
 
 ![The requirements of the sample, with owner and blocks](pictures/blocks-requirements.png)
 
-The sample has its requirements in `icd/requirements/fcc.sdoc`. In the editor the table also says what is missing from the file.
+The sample has its requirements in `icd/requirements/fcc.sdoc`. In VS Code the last column says what is missing between the file and the blocks. The picture was taken outside VS Code, where no file is read, so it says "not assessed".
 
 ## The test harness
 
-The command wrote a test for each block in `software/generated/icd_blocks_test`. The values to try are yours: one file for each requirement, in `icd_blocks_cases`. Each is written once and never again.
+`blocks generate` also wrote a test program for each block, in `software/generated/icd_blocks_test`. It calls the block with values, and compares what comes out. The values are yours to choose. They go into one file for each requirement, in `icd_blocks_cases`. Such a file is written once, and no later run changes it.
 
 1. Open `software/generated/icd_blocks_cases/fcc/torque_schedule/FCC-LLR-041.hpp`.
 2. Between the inner braces, add this line:
@@ -43,13 +43,13 @@ You should see "1 passed, 0 failed, 0 not run".
 
 ## What a passed run does not say
 
-A case without a step is `NOT RUN`, and the run still ends well. Give `--all-tested` to count it as failed. A pass says only that these values came out. It says nothing about what you did not try, or about the computer in the aircraft.
+A requirement whose file has no values is `NOT RUN`, and the program still ends with exit code 0. With `./torque_test --all-tested` it counts as failed. A pass says only that these values came out. It says nothing about what you did not try, or about the computer in the aircraft.
 
 ## If it does not work
 
-- **The test of a class block does not compile.** Write its `make.hpp`: it gives the object to test.
-- **A step does not compile after you added a port.** Write a value for the new port.
+- **The test of `trim_law` or `altitude_select` does not compile.** `torque_schedule` is one function. These two are classes, and the test needs an object. Write the function in the file `make.hpp` beside the cases, which gives it.
+- **A file of values does not compile after you added a port.** Write a value for the new port in each line.
 - **The file says "no longer used".** The block moved. Carry your cases over to the new file.
-- **The requirement is "not assessed".** The files are not read in this view.
+- **"not assessed" in VS Code too.** The requirement file was not read. The text above the table says why.
 
-Back to [Get started](start.md)
+Next page: [Two people, one diagram](block-conflicts.md)

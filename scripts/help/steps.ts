@@ -1,5 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { setRate } from '../../src/core/blocks/edit';
+import { blocksOf } from '../../src/core/blocks/find';
 import { smallPng } from './smallPng';
 import type { Workbench } from './workbench';
 
@@ -86,9 +88,11 @@ export async function runBlocks(w: Workbench) {
   await fill('torque_right, in %', '90', PAGE);
   await click('Step', { in: TRY, tag: 'button' });
   await click('Step', { in: TRY, tag: 'button' });
-  await see('Confirming', `${TRY} table`);
-  await hold('torque_left, in %', '90', 55);
-  await see('Armed.', TRY);
+  await see('Step 2. Active: Takeoff › Confirming.', TRY);
+  await hold('torque_left, in %', '90', 50);
+  await see('Step 52. Active: Takeoff › Confirming.', TRY);
+  await key('Enter');
+  await see('Step 53. Active: Takeoff › Armed.', TRY);
   await click('Start again', { in: TRY, tag: 'button' });
 
   // logic-block.md
@@ -111,8 +115,34 @@ export async function runBlocks(w: Workbench) {
   await click('Software', { in: 'header' });
   await click('Requirements', { in: 'header' });
   await click('Of software blocks', PAGE);
-  await see('14 requirements');
+  await see('15 requirements');
   await take('blocks-requirements', '.work table');
+
+  // block-conflicts.md. It is the last, as it saves.
+  await blocks();
+  await box('fcc,', true);
+  await box('torque_schedule,');
+  await fill('Start step', '2', PAGE);
+  await key('Enter');
+  await w.otherPerson((p) => {
+    const done = setRate(p, blocksOf(p).find((b) => b.name === 'torque_schedule')!.id, 10, 3);
+    if ('refused' in done) throw new Error(done.refused);
+    return done.project;
+  });
+  await click('Save', { in: '.savebar', tag: 'button' });
+  await see('Someone else changed the same value');
+  await take('blocks-conflict', 'section[aria-label="Questions about the blocks"]');
+  await click('Keep mine');
+  await click('See the result');
+  await see('How the program runs, compared with the stored version');
+  await click('Use this');
+  await click('Save', { in: '.savebar', tag: 'button' });
+  await see('No unsaved changes');
+  await click('Release', { in: 'header' });
+  await click('Changes', { in: 'header' });
+  await click('Compare', { in: '.work', tag: 'button' });
+  await click('Compare the blocks on the diagram', PAGE);
+  await see('torque_schedule starts at step 2', '.work');
 }
 
 export async function run(w: Workbench) {

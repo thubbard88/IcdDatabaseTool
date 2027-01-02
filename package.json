@@ -264,7 +264,7 @@
           {
             "id": "blocks",
             "title": "Software as blocks, if you write software",
-            "description": "The sample has the program of a flight control computer as blocks. Read: [what a block is](command:icdWorkbench.help?%5B%22software-blocks.md%22%5D) · [blocks and lines](command:icdWorkbench.help?%5B%22draw-blocks.md%22%5D) · [rates and order](command:icdWorkbench.help?%5B%22block-rates.md%22%5D) · [the code](command:icdWorkbench.help?%5B%22block-code.md%22%5D) · [a chart of states](command:icdWorkbench.help?%5B%22state-machine.md%22%5D) · [a logic block](command:icdWorkbench.help?%5B%22logic-block.md%22%5D) · [requirements and tests](command:icdWorkbench.help?%5B%22block-tests.md%22%5D).\n[Open Blocks](command:icdWorkbench.open?%5B%22blocks%22%5D)",
+            "description": "The sample has the program of a flight control computer as blocks. Read: [what a block is](command:icdWorkbench.help?%5B%22software-blocks.md%22%5D) · [blocks and lines](command:icdWorkbench.help?%5B%22draw-blocks.md%22%5D) · [rates and order](command:icdWorkbench.help?%5B%22block-rates.md%22%5D) · [the code](command:icdWorkbench.help?%5B%22block-code.md%22%5D) · [a chart of states](command:icdWorkbench.help?%5B%22state-machine.md%22%5D) · [a logic block](command:icdWorkbench.help?%5B%22logic-block.md%22%5D) · [requirements and tests](command:icdWorkbench.help?%5B%22block-tests.md%22%5D) · [two people](command:icdWorkbench.help?%5B%22block-conflicts.md%22%5D).\n[Open Blocks](command:icdWorkbench.open?%5B%22blocks%22%5D)",
             "media": {
               "image": "docs/help/pictures/blocks-root.png",
               "altText": "The blocks of the program of the sample aircraft"

@@ -6,9 +6,9 @@ The workbench writes C++17: a header for each block, the code that calls the blo
 
 ## Before you start
 
-You need a copy of the sample (see [Get started](start.md)) and the command line tool `icd-workbench`. The page [Command line](../cli.md) says how to get it.
+You need a copy of the sample (see [Get started](start.md)) and the command line tool `icd-workbench`, which is not part of the extension. The page [Command line](../cli.md) says how to get it.
 
-The sample has the hand-written code of its three code blocks in the folder `software`.
+In the folder `puffin-p212`, `icd` holds the project, and `software` the hand-written code of the three code blocks.
 
 ## Generate
 
@@ -17,18 +17,21 @@ The sample has the hand-written code of its three code blocks in the folder `sof
 
 You should see a list of files, each "written", and "Result: ok".
 
-3. Open `software/generated/icd_blocks/fcc/trim_law.hpp`. It declares the class that your code derives from.
-4. Compare it with `software/trim_law.hpp`. The names of the ports and their types are the same.
+## Look at one block
 
-The word `Ports_` with eight characters is the port tag. It is made from the ports. When a port changes, the tag changes, and your code does not compile until you look at it. That is wanted.
+1. Open `software/generated/icd_blocks/fcc/trim_law.hpp`, which was written just now. It has a class `Block` with the ports of `trim_law` as `In` and `Out`.
+2. Open `software/trim_law.hpp`, which a person wrote. Its class `TrimLaw` derives from that `Block`, and has the functions `init` and `step`.
+3. Find `Ports_5bdc748b` in both. This is the port tag. It is made from the names, types and units of the ports.
+
+When somebody changes a port, the generated header gets another tag, and your code does not compile any more. So nobody can miss the change. Look at what changed, change your code, and copy the new tag into it.
 
 ## Never change the generated files
 
-The next run writes over them. Keep your code outside that folder.
+The next run writes over them. Keep your own code outside the folder `generated`.
 
 ## What "stale" means
 
-The code is **stale** when the design has changed and the files were not written again. Ask with:
+The code is **stale** when the design has changed and the files were not written again. To ask, type:
 
 ```sh
 icd-workbench blocks generate icd --out software/generated --check
@@ -36,19 +39,24 @@ icd-workbench blocks generate icd --out software/generated --check
 
 You should see "all as they would be written".
 
-Nothing is written. Each file that differs is named `different`, `missing` or `no longer generated`, and the command ends with exit code 22. Use it in your build server.
+With `--check` nothing is written. Each file that differs is named `different`, `missing` or `no longer generated`, and the command ends with exit code 22. On a build server, this stops a build with old code.
+
+## In VS Code
+
+The same can be done without the command. Open the folder `puffin-p212` in VS Code first (the menu File, then Open Folder): files are written only into a folder that is open.
+
+- Each block whose files are not up to date says "stale header" or "stale code".
+- **Code**, in the part "Blocks", lists the files that differ. "Write generated files" writes them from the saved project. The first time it shows the whole path, and asks.
+- "Open source", at the right of a code block, opens your own file.
 
 ## With Bazel
 
-A `BUILD.bazel` is written beside the files. Put the label of your own library of each code block in the field **Bazel label**, and make a `MODULE.bazel` above the folder. The [reference page](../software-blocks.md) says what is written.
-
-A block with an error is left out, and so are the blocks that hold it. The command names the reason.
+You can skip this if you do not build with Bazel. A `BUILD.bazel` is written beside the files. Make a `MODULE.bazel` in a folder above. Your code of a block is a library of its own: type its label in the field **Bazel label** of the block. The [reference page](../software-blocks.md) says more.
 
 ## If it does not work
 
 - **A folder "has other files".** Choose an empty folder for `--out`.
-- **A block is left out.** Open it under **Blocks**, and repair what **Checks** says.
-- **Your code does not compile after a change.** Read the new header, and change your code and the tag.
-- **"command not found".** Run `node icd-workbench.js` with the path of the file.
+- **"Left out" and the name of a block.** It has an error, so neither it nor the blocks around it are written. Open it under **Blocks**, and repair what **Checks** says.
+- **"command not found".** Type `node`, the path of `icd-workbench.js`, and then `blocks generate` with the rest.
 
 Next page: [A chart of states](state-machine.md)

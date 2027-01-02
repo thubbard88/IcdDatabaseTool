@@ -1,7 +1,7 @@
 import type { ScreenId, Place } from '../../core/places';
 
 /** The how-to pages in docs/help, which ship in the package. The extension opens no other file for a page or a walkthrough. */
-export const HELP_PAGES = ['start.md', 'describe-an-lru.md', 'install-and-connect.md', 'subscribe.md', 'software-endpoints.md', 'software-blocks.md', 'draw-blocks.md', 'block-rates.md', 'block-code.md', 'state-machine.md', 'logic-block.md', 'block-tests.md', 'check.md', 'commit-and-release.md', 'upgrade.md'] as const;
+export const HELP_PAGES = ['start.md', 'describe-an-lru.md', 'install-and-connect.md', 'subscribe.md', 'software-endpoints.md', 'software-blocks.md', 'draw-blocks.md', 'block-rates.md', 'block-code.md', 'state-machine.md', 'logic-block.md', 'block-tests.md', 'block-conflicts.md', 'check.md', 'commit-and-release.md', 'upgrade.md'] as const;
 export type HelpPage = (typeof HELP_PAGES)[number];
 export const isHelpPage = (name: unknown): name is HelpPage => HELP_PAGES.includes(name as HelpPage);
 
@@ -19,6 +19,7 @@ export const HOW_TO: Record<HelpPage, string> = {
   'state-machine.md': 'How a chart works, step by step',
   'logic-block.md': 'How a logic block works, step by step',
   'block-tests.md': 'How to use requirements and tests, step by step',
+  'block-conflicts.md': 'How to settle what two people changed in the blocks, step by step',
   'check.md': 'How to check timing and errors, step by step',
   'commit-and-release.md': 'How to commit and release, step by step',
   'upgrade.md': 'How to upgrade an LRU, step by step',

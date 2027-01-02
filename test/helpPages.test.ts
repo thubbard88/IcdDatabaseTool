@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 type Node = { type?: string; value?: unknown } | null;
 
 const DIR = 'docs/help';
-const PAGES = ['start.md', 'describe-an-lru.md', 'install-and-connect.md', 'subscribe.md', 'software-endpoints.md', 'software-blocks.md', 'draw-blocks.md', 'block-rates.md', 'block-code.md', 'state-machine.md', 'logic-block.md', 'block-tests.md', 'check.md', 'commit-and-release.md', 'upgrade.md'];
+const PAGES = ['start.md', 'describe-an-lru.md', 'install-and-connect.md', 'subscribe.md', 'software-endpoints.md', 'software-blocks.md', 'draw-blocks.md', 'block-rates.md', 'block-code.md', 'state-machine.md', 'logic-block.md', 'block-tests.md', 'block-conflicts.md', 'check.md', 'commit-and-release.md', 'upgrade.md'];
 const read = (page: string) => readFileSync(path.join(DIR, page), 'utf8');
 
 /** A button that the program puts together, for example with a number or a name in it: the fixed texts that it is made of. */
@@ -54,7 +54,7 @@ const boldOf = (page: string) => [...read(page).matchAll(/\*\*(.+?)\*\*/g)].map(
 const wordsOf = (text: string) => text.replace(/!\[[^\]]*\]\([^)]*\)/g, '').split(/\s+/).filter((w) => /\w/.test(w)).length;
 
 describe('the help pages', () => {
-  it('are the fifteen that the program links to', () => {
+  it('are the sixteen that the program links to', () => {
     expect(readdirSync(DIR).filter((f) => f.endsWith('.md')).sort()).toEqual([...PAGES].sort());
   });
 

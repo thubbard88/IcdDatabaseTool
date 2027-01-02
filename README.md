@@ -15,7 +15,7 @@ Short pages take you through one example on a made-up aircraft, step by step. In
 5. [Check](docs/help/check.md) for errors and late signals: the step Analyse
 6. [Commit and release](docs/help/commit-and-release.md)
 7. [Upgrade an LRU](docs/help/upgrade.md) to a new revision
-8. Draw the software as blocks, in seven short pages: begin with [What a block is](docs/help/software-blocks.md). If you come from Simulink or Stateflow, read [what is different](docs/software-blocks-from-simulink.md) first
+8. Draw the software as blocks, in eight short pages: begin with [What a block is](docs/help/software-blocks.md). If you come from Simulink or Stateflow, read [what is different](docs/software-blocks-from-simulink.md) first
 
 ## What it does
 

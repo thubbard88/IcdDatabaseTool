@@ -2,7 +2,7 @@
 
 At the end you know the parts of the sample program, and what you write yourself.
 
-A **block** is one piece of the software. Blocks are joined by lines, as in a block diagram. There are four kinds.
+A **block** is one piece of the software. It has **ports**: an in port takes a value, an out port gives one. Lines join the ports, as in a block diagram. A program runs in **steps**: at 50 Hz, one step every 20 ms. There are four kinds of block.
 
 | Kind | What it is | Who writes the inside |
 |---|---|---|
@@ -25,8 +25,8 @@ The sample aircraft is open. See [Get started](start.md).
 
 ## Look at the sample program
 
-1. Press **Software**, then **Blocks**. There is one root block, `fcc`. It is the program of both flight control computers, FCC-A and FCC-B.
-2. Double click `fcc`.
+1. Press **Software**, then **Blocks**. There is one root block, `fcc`. A root block is a whole program. This one runs in both flight control computers, FCC-A and FCC-B.
+2. Double click `fcc`. You are now inside it.
 3. Click `trim_law`. Read its values at the right: **Source file**, **Rate** and the ports.
 4. Click `air_data`, and read its description.
 5. Press **List** to see the same as tables. Press **Diagram** to go back.
@@ -37,7 +37,9 @@ You should see four blocks inside `fcc`: `air_data`, `takeoff_phase`, `trim_law`
 
 ## Ports and the ICD
 
-The ports at the left and right edge of `fcc` are signals of the ICD, such as `[Pressure Altitude]`. They are the only way in and out of the program. The code that reads the bus messages is yours.
+The ports at the left and right edge of `fcc` are signals of the ICD, such as `[Pressure Altitude]`. They are the only way in and out of the program. The code that reads the bus messages and fills these ports is yours.
+
+The words **hold** and **sample** in the picture are about two rates. [Rates and order](block-rates.md) explains them.
 
 ## If it does not work
 

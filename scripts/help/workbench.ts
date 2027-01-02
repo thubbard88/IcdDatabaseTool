@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { Project } from '../../src/core/model/types';
 import { SessionHost } from '../../src/extension/session';
 import { checked } from '../../src/storage/checked';
 import { inMemory } from '../../src/storage/inMemory';
@@ -222,10 +223,18 @@ export async function openWorkbench(size = { width: 1200, height: 4000 }) {
       return Buffer.from((await send('Page.captureScreenshot', { format: 'png', clip: { ...clip, scale: size.width / clip.width } })).data, 'base64');
     };
 
+    /** What another person saves meanwhile, in a window of their own on the same folder. */
+    const otherPerson = async (edit: (p: Project) => Project) => {
+      const theirs = inMemory(checked(new JsonRepository(folder)));
+      const at = (await theirs.load())!;
+      await theirs.save(edit(at.project), at.revision);
+      await settle();
+    };
+
     await until('the project', () => js(`!!document.querySelector('.app')`));
     await js('document.fonts.ready.then(() => 1)');
     await settle();
-    return { click, box, fill, choose, giveFile, key, see, picture, js, close };
+    return { click, box, fill, choose, giveFile, key, see, picture, js, otherPerson, close };
   } catch (e) {
     await close();
     throw e;
