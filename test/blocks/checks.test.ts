@@ -1,11 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { joinPorts, removeLine } from '../../src/core/blocks/edit';
 import { blockFaults, faultsOf } from '../../src/core/blocks/faults';
 import { judge, runChecks } from '../../src/core/checks';
 import { analyse } from '../../src/core/checks/analysis';
 import { blockRules } from '../../src/core/checks/blocks';
 import type { BlockKind, BlockPort, BlockType, DataType, Project, SoftwareBlock } from '../../src/core/model/types';
-import { missingParts } from '../../src/core/targets';
+import { blockItem, missingParts } from '../../src/core/targets';
 import { sampleProject } from '../../src/webview/model/sample';
 import { withBlocks } from './fixture';
 
@@ -336,6 +337,16 @@ describe('a right model of every sort', () => {
 });
 
 describe('the whole', () => {
+  it('knows the lines of a parent anew after each edit', () => {
+    const p = inExec([a(), b()]);
+    const kind = (x: Project) => blockItem(x, pid(3, 1))?.kind;
+    const after = removeLine(p, pid(3, 1));
+    if ('refused' in after) throw new Error(after.refused);
+    const again = joinPorts(after.project, pid(2, 1), pid(3, 1));
+    if ('refused' in again) throw new Error(again.refused);
+    expect([kind(p), kind(after.project), kind(again.project), kind(p)]).toEqual(['line', 'port', 'line', 'line']);
+  });
+
   it('is part of the checks, and names no bare ID', () => {
     const report = runChecks(withBlocks());
     const mine = report.findings.filter((f) => f.where === 'blocks');
