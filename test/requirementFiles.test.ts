@@ -344,6 +344,59 @@ describe('what the host tells the page', () => {
     expect(dispose).toHaveBeenCalled();
   });
 
+  it('tells a page that opened the same project again, in a new session', async () => {
+    const h = host();
+    show(project(['r']));
+    Object.assign(shown!, { session: 1 });
+    await h.now();
+    Object.assign(shown!, { session: 2 });
+    await h.now();
+    expect(said).toHaveLength(2);
+  });
+
+  it('does not tell of one project when another was opened while the files were read', async () => {
+    const other = join(base, 'other');
+    write('r/b.csv', csv('L-OTHER'), other);
+    const h = host();
+    show(project(['r']));
+    disk.opening = () => { disk.opening = undefined; show(project(['r']), { kind: 'folder', path: other }); };
+    await h.now();
+    expect(said).toEqual([]);
+    await vi.waitFor(() => expect(said).toHaveLength(1));
+    expect(said[0].read!.files).toEqual(['r/b.csv']);
+  });
+
+  it('reads at some time although files change without a pause', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      const h = new RequirementFiles(() => shown, (m) => said.push(m as Said), watch, 200);
+      const reading = vi.spyOn(h, 'now');
+      show(project(['r']));
+      for (let i = 0; i < 30; i++) { h.look(true); vi.advanceTimersByTime(100); }
+      expect(reading).toHaveBeenCalledTimes(1);
+      h.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says and watches nothing once the page has gone, also when it was reading or the project is saved after that', async () => {
+    const h = host();
+    show(project(['r']));
+    disk.opening = () => { disk.opening = undefined; h.dispose(); };
+    const first = h.now();
+    const second = h.now();
+    await Promise.all([first, second]);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    h.look();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(said).toEqual([]);
+    expect(watch).toHaveBeenCalledTimes(1);
+    // The next page is told.
+    h.fresh();
+    await vi.waitFor(() => expect(said).toHaveLength(1));
+  });
+
   it('says it all again to a page that has just started', async () => {
     const h = host();
     show(project(['r']));
