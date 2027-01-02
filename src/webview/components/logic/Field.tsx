@@ -2,25 +2,33 @@ import { useState, type KeyboardEvent } from 'react';
 
 /** Fields of the inspector. Each change is one edit, and a refusal stands under its field. */
 
-/** Taken over on Enter or when the field is left. */
-export function Text({ label, value, onDo, name }: { label: string; value: string; onDo: (text: string) => string | undefined; name?: string }) {
-  const [draft, setDraft] = useState<string>();
+/**
+ * Taken over on Enter or when the field is left. Where the value, or the type and unit that it is meant in (`means`), became
+ * another one since the typing began, it is not taken over without a word: only Enter does so, once that was said.
+ */
+export function Text({ label, value, onDo, name, means }: { label: string; value: string; onDo: (text: string) => string | undefined; name?: string; means?: string }) {
+  const [draft, setDraft] = useState<{ text: string; over: string; means?: string; told?: boolean }>();
   const [why, setWhy] = useState<string>();
-  const [was, setWas] = useState(value);
-  if (was !== value) { setWas(value); setDraft(undefined); setWhy(undefined); }
-  const commit = () => {
-    if (draft === undefined) return;
-    const refused = draft === value ? undefined : onDo(draft);
+  const type = (text: string) => { setDraft(draft ? { ...draft, text, told: false } : { text, over: value, means }); setWhy(undefined); };
+  const commit = (sure: boolean) => {
+    if (!draft || (draft.told && !sure)) return;
+    if (!draft.told && draft.text !== value && (draft.over !== value || draft.means !== means)) {
+      const is = (v: string, unit: string | undefined) => `${v || 'empty'}${unit ? ` (${unit})` : ''}`;
+      setDraft({ ...draft, told: true });
+      setWhy(`This was ${is(draft.over, draft.means)} when you began to type, and is ${is(value, means)} now. Press Enter to use what you typed, or Escape to leave it.`);
+      return;
+    }
+    const refused = draft.text === value ? undefined : onDo(draft.text);
     setWhy(refused);
-    if (refused === undefined) setDraft(undefined);
+    setDraft(refused === undefined ? undefined : { ...draft, over: value, means, told: false });
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Enter') commit();
+    if (e.key === 'Enter') commit(true);
     else if (e.key === 'Escape') { setDraft(undefined); setWhy(undefined); }
   };
   return (
     <div className="bk-field">
-      <label><span>{label}</span><input name={name} value={draft ?? value} aria-invalid={why !== undefined || undefined} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={onKeyDown} /></label>
+      <label><span>{label}</span><input name={name} value={draft?.text ?? value} aria-invalid={why !== undefined || undefined} onChange={(e) => type(e.target.value)} onBlur={() => commit(false)} onKeyDown={onKeyDown} /></label>
       {why !== undefined && <p className="bk-why" role="alert">{why}</p>}
     </div>
   );

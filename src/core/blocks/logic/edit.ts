@@ -1,6 +1,7 @@
 import type { BlockPort, DataType as StoredType, LogicElement as Stored, Project, SoftwareBlock } from '../../model/types';
 import { NUMBERS, type Numbers } from '../../newNumbers';
 import { alike } from '../../stored/names';
+import { sameUnit } from '../../units';
 import { blockIds } from '../../usedIds';
 import { type Gone, type Result, setInside } from '../edit';
 import { blockById } from '../find';
@@ -117,7 +118,7 @@ export function otherUnit(p: Project, blockId: string, elementId: string): { wri
   const arrives = storedType(fed);
   const held = element!.type!;
   // A vector of numbers needs its length only when there is a number for each place.
-  const base = held.base === arrives.base && (held.unit ?? '').trim() === (arrives.unit ?? '').trim();
+  const base = held.base === arrives.base && sameUnit((held.unit ?? '').trim(), (arrives.unit ?? '').trim());
   return base && (held.length === undefined || held.length === arrives.length) ? undefined : { written: held, arrives, from: fed.name };
 }
 
@@ -171,6 +172,7 @@ export function setElement(p: Project, blockId: string, elementId: string, chang
     if (differs && rest.length) return refuse(`${definition.name} has another number that was written for another unit or type than ${fed.name} has. Confirm or change that one first.`);
     next.type = storedType(fed);
   }
+  if (typed.length && next.type === undefined && Object.hasOwn(definition.options, 'type')) return refuse(`${definition.name} takes the type and unit of the number from port 1, and nothing with a known type arrives there yet. Join port 1 first.`);
   // A type that only said what a number is goes with the last number.
   if (next.type !== undefined && hasNumber(element) && !hasNumber(next) && !optionWrong(p, { ...next, type: undefined } as unknown as Stored, ['type'])) delete next.type;
   if (alike(next, element)) return { project: p };

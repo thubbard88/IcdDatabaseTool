@@ -68,7 +68,7 @@ function TimeFields({ label, time, onDo }: { label: string; time: LogicElement['
   return (
     <>
       <div className="lg-fields">
-        <Text label={label} value={String(value ?? '')} onDo={(text) => onDo({ value: text.trim() ? Number(text) : NaN, unit })} />
+        <Text label={label} means={unit} value={String(value ?? '')} onDo={(text) => onDo({ value: text.trim() ? Number(text) : NaN, unit })} />
         <Choice label="Unit of the time" value={unit} options={[['s', 's'], ['ms', 'ms']]} onDo={(next) => {
           if (value !== undefined && next !== unit) { setAsked(next as 'ms' | 's'); return undefined; }
           return onDo({ value: value ?? 1, unit: next as 'ms' | 's' });
@@ -121,7 +121,7 @@ export function ElementForm({ block, element, names, faults, dt, act, ask, onRem
       const line = logic.lines.find((l) => 'element' in l.to && l.to.element === element.id && l.to.at === i + 1);
       return line && shapeOf(logic, line.from);
     });
-    return seen && types.every((t) => t) && !faults.some((f) => f.about.includes(element.id)) ? { element: seen, types: types.map((t) => t!), dt: dt ?? 1 } : undefined;
+    return seen && types.every((t) => t) && !faults.some((f) => f.about.includes(element.id)) ? { element: seen, types: types.map((t) => t!), dt } : undefined;
   }, [logic, element.id, ports, faults, dt]);
 
   const control = ([option, { label, choices }]: [string, { label: string; choices?: readonly string[] }]) => {
@@ -139,10 +139,11 @@ export function ElementForm({ block, element, names, faults, dt, act, ask, onRem
     if (option === 'inputs') return <Text key={option} label={label} value={String(value ?? '1')} onDo={(text) => set('Changed the number of ports', { inputs: Number(text.trim() || NaN) })} />;
     // A number or more that a person writes.
     const list = option === 'value';
+    // What is typed now is taken in the type and unit that arrive, also where the number before was written for another unit.
     const type = fed ? storedType(fed) : element.type;
     return (
       <Text
-        key={option} label={`${label}${element.type?.unit ? `, in ${element.type.unit}` : fed?.unit ? `, in ${fed.unit}` : ''}`} value={numbersText(project, element.type, value as string | string[] | undefined)}
+        key={option} label={`${label}${type?.unit ? `, in ${type.unit}` : ''}`} means={type && typeWords(project, type)} value={numbersText(project, element.type, value as string | string[] | undefined)}
         onDo={(text) => {
           const parts = text.split(',').map((x) => storedText(project, type, x.trim()));
           return set(`Set "${label}"`, { [option]: !text.trim() ? undefined : list ? parts : parts.join(',') });
@@ -171,7 +172,7 @@ export function ElementForm({ block, element, names, faults, dt, act, ask, onRem
             const line = logic.lines.find((l) => l.id === `${element.id}.${at}`);
             return (
               <Choice
-                key={at} name={i === 0 ? 'first-source' : undefined} label={`${portWords(element, at).replace(/^p/, 'P')} comes from`} value={from}
+                key={at} name={`source-${at}`} label={`${portWords(element, at).replace(/^p/, 'P')} comes from`} value={from}
                 options={[['', 'nothing'], ...sources.filter(([id]) => id !== element.id || definition?.memory?.delayed || from === id), ...(from && !sources.some(([id]) => id === from) ? [[from, 'something that is gone'] as [string, string]] : [])]}
                 onDo={(source) => act(source ? `Joined ${names.get(source)} to ${portWords(element, at)} of ${called}` : `Removed the line to ${portWords(element, at)} of ${called}`,
                   (p) => (source ? joinLogic(p, block.id, source, { element: element.id, at }) : line ? removeLogicLine(p, block.id, line.id) : { project: p }))}

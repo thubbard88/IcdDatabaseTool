@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addBlock, addPort, setRate, type Result } from '../src/core/blocks/edit';
+import { addBlock, addPort, setPort, setRate, type Result } from '../src/core/blocks/edit';
 import { blockById } from '../src/core/blocks/find';
 import { type Definition, GROUPS } from '../src/core/blocks/logic/definition';
 import { addElement, elementsOf, joinLogic, setElement } from '../src/core/blocks/logic/edit';
@@ -219,6 +219,57 @@ describe('the face of an element', () => {
     expect(face('latch', {})).toBe('latch');
     expect(face('latch', { wins: 'set', start: 'true' })).toBe('latch, set wins, starts true');
     expect(face('unit-delay', { start: 'true' })).toBe('1 step, starts true');
+  });
+});
+
+describe('what is typed while something else changes', () => {
+  const limited = () => {
+    const made = empty();
+    const over = done(addElement(made.p, made.block, 'compare'));
+    const p = done(joinLogic(over.p, made.block, made.ports.a, { element: over.id, at: 1 })).p;
+    return { ...made, p: done(setElement(p, made.block, over.id, { value: ['50'] })).p, over: over.id };
+  };
+  const retype = (port: string, unit: string) => act(() => { store.update((p) => done(setPort(p, port, { type: { base: 'double', unit } })).p); });
+  const box = () => inspector().getByRole('textbox', { name: /^Compare with/ }) as HTMLInputElement;
+
+  it('the field says the unit in which the number is taken, also where the old number was for another one', () => {
+    const { p, block, ports, over } = limited();
+    open(p, block, over);
+    retype(ports.a, 'ft');
+    expect(box().labels![0].textContent).toBe('Compare with, in ft');
+    commit(/^Compare with/, '60');
+    expect(elements(block)[0]).toMatchObject({ value: ['60'], type: { base: 'double', unit: 'ft' } });
+  });
+
+  it('a number typed for one unit is not taken over in another without a word', () => {
+    const { p, block, ports, over } = limited();
+    open(p, block, over);
+    fireEvent.change(box(), { target: { value: '60' } });
+    retype(ports.a, 'ft');
+    fireEvent.blur(box());
+    expect(elements(block)[0]).toMatchObject({ value: ['50'], type: { unit: 'deg' } });
+    expect(inspector().getByRole('alert').textContent).toMatch(/^This was 50 \(double, deg\) when you began to type, and is 50 \(double, ft\) now/);
+    expect(box().value).toBe('60');
+    fireEvent.blur(box());
+    expect(elements(block)[0]).toMatchObject({ value: ['50'] });
+    key(box(), 'Enter');
+    expect(elements(block)[0]).toMatchObject({ value: ['60'], type: { unit: 'ft' } });
+  });
+
+  it('two spellings of one unit are no other unit, as for the evaluator', () => {
+    const { p, block, ports, over } = limited();
+    open(p, block, over);
+    retype(ports.a, '°');
+    expect(logicFaults(logicOf(store.project, block), 0.5).filter((f) => f.about.includes(over))).toEqual([]);
+    expect(inspector().queryByRole('group', { name: 'The number was written for another unit' })).toBeNull();
+  });
+
+  it('a number before there is a line says what to do first', () => {
+    const made = empty();
+    const over = done(addElement(made.p, made.block, 'compare'));
+    open(over.p, made.block, over.id);
+    commit('Compare with', '50');
+    expect(inspector().getByRole('alert').textContent).toMatch(/Join port 1 first\.$/);
   });
 });
 
