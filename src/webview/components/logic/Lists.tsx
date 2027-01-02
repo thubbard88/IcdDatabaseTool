@@ -21,7 +21,7 @@ export function LogicLists({ block, names, faults, item, values, onSelect }: {
   const { project } = useProject();
   const logic = logicOf(project, block.id);
   const ports = portsInOrder(block).filter((x) => !x.call);
-  const wrong = (id: string) => faults.filter((f) => f.about.includes(id)).map((f) => <div key={f.text}><strong>! Error.</strong> {f.text}</div>);
+  const wrong = (id: string) => faults.filter((f) => f.about.includes(id)).map((f, i) => <div key={i}><strong>! Error.</strong> {f.text}</div>);
   const pick = (id: string, label = names.get(id)) => <button type="button" className="sig-link" aria-current={id === item || undefined} onClick={() => onSelect(id)}>{label}</button>;
   const from = (id: string | undefined) => (id === undefined ? 'nothing' : names.get(id) ?? 'something that is gone');
   return (

@@ -85,7 +85,7 @@ export function TryIt({ logic, dt, shows, filled, onValues, children }: {
         <div className="scroll-x">
           <table className="t" aria-label="Values">
             <thead><tr><th scope="col">Line from</th><th scope="col">Value</th></tr></thead>
-            <tbody>{shows.map((x, i) => <tr key={x.label}><th scope="row">{x.label}</th><td>{values?.[i] ?? '–'}</td></tr>)}</tbody>
+            <tbody>{shows.map((x, i) => <tr key={'port' in x.source ? x.source.port : x.source.element}><th scope="row">{x.label}</th><td>{values?.[i] ?? '–'}</td></tr>)}</tbody>
           </table>
         </div>
       )}

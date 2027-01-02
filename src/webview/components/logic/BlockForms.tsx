@@ -24,7 +24,7 @@ export function PortFields({ block, port, names, faults, act, onRemove }: { bloc
   return (
     <div className="bk-edit">
       <p className="secondary">{out ? 'Out port' : 'In port'} of {block.name}.</p>
-      {faults.filter((f) => f.about.includes(port.id)).map((f) => <p key={f.text} className="callout warn"><strong>! Error.</strong> {f.text}</p>)}
+      {faults.filter((f) => f.about.includes(port.id)).map((f, i) => <p key={i} className="callout warn"><strong>! Error.</strong> {f.text}</p>)}
       <Editing>
         <div className="bk-edit">
           <Text label="Port name" value={port.name} onDo={(name) => act(`Renamed port ${port.name} to ${name.trim()}`, (p) => renamePort(p, port.id, name.trim()))} />

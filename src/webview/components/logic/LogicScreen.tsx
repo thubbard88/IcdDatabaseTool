@@ -292,9 +292,9 @@ export function LogicScreen({ block, item: asked }: { block: SoftwareBlock; item
               {faults.length > 0 && (
                 <Panel title={faults.length === 1 ? '1 error' : `${faults.length} errors`}>
                   <ul>
-                    {faults.map((f) => {
+                    {faults.map((f, i) => {
                       const at = f.about.find((id) => elements.some((e) => e.id === id) || block.ports.some((x) => x.id === id));
-                      return <li key={f.text}>{f.text}{at && <> <button type="button" className="sig-link" onClick={() => { selectItem(at); setFocus({ id: at }); }}>Show {names.get(at)}</button></>}</li>;
+                      return <li key={i}>{f.text}{at && <> <button type="button" className="sig-link" onClick={() => { selectItem(at); setFocus({ id: at }); }}>Show {names.get(at)}</button></>}</li>;
                     })}
                   </ul>
                 </Panel>
