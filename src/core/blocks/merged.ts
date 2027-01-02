@@ -154,8 +154,9 @@ function deeds(rule: string, ids: string[], mine: Software, theirs: Software, me
     const block = blockById(d, owner);
     if (!block) continue;
     if (rule === 'block-rate' && block.parent !== undefined) records.add(block.parent);
-    // A set order of one block is wrong, or not, by the set orders of its neighbours and the lines between them.
-    if (rule === 'block-order' && block.parent !== undefined) for (const x of childrenOf(d, block.parent)) records.add(x.id);
+    if (rule === 'block-parent' && block.parent !== undefined) records.add(block.parent);
+    // A set order of one block is wrong, or not, by the set orders of those that feed it.
+    if (rule === 'block-order') for (const x of block.ports) if (x.from !== undefined) records.add(ownerOf(x.from));
     // What feeds a port that the fault is about, and every type that the block uses, can have been changed or removed.
     const ports = block.ports.filter((x) => ids.includes(x.id));
     for (const x of ports) for (const y of [x.from, x.calls]) if (y !== undefined) {
@@ -164,8 +165,8 @@ function deeds(rule: string, ids: string[], mine: Software, theirs: Software, me
     }
     if (fields.includes('type')) for (const t of idsIn(JSON.stringify(ports.length ? ports : block))) if (t.startsWith('ICD-BTY-')) records.add(ownerOf(t));
   }
-  const did = (from: Software): string[] => {
-    const found = [...records].flatMap((id) => {
+  const did = (from: Software, within: Iterable<string> = records): string[] => {
+    const found = [...within].flatMap((id) => {
       const [collection, a, b] = id.startsWith('ICD-BLK-') ? ['blocks', blockById(from, id), blockById(merged, id)] as const : ['blockTypes', typeById(from, id), typeById(merged, id)] as const;
       return a === b ? [] : diff(a, b, [collection, id]);
     }).filter(({ path, before, after }) => !inside(path) && (path.length === 2 || path.slice(2).some((x) => fields.includes(x))
@@ -174,9 +175,13 @@ function deeds(rule: string, ids: string[], mine: Software, theirs: Software, me
     // What touches the very thing that is wrong says more than the rest.
     const parts = ids.filter((id) => id !== ownerOf(id));
     const near = found.filter(({ path }) => (parts.length ? parts : ids).some((id) => path.includes(id)));
-    return (near.length ? near : found).sort((x, y) => x.path.length - y.path.length).map(deed);
+    // Who removed the parent of a block did not touch the block itself.
+    const parents = rule === 'block-parent' ? found.filter(({ path, after }) => path.length === 2 && after === undefined && !near.some((x) => x.path === path)) : [];
+    return (near.length ? [...near, ...parents] : found).sort((x, y) => x.path.length - y.path.length).map(deed);
   };
-  const [ours, others] = [did(theirs), did(mine)];
+  // What made a block wait can also lie further up, so then all its neighbours are looked at.
+  const around = (found: string[], from: Software) => (found.length || rule !== 'block-order' ? found : did(from, new Set(ids.flatMap((id) => childrenOf(merged, blockById(merged, ownerOf(id))?.parent).map((x) => x.id)))));
+  const [ours, others] = [around(did(theirs), theirs), around(did(mine), mine)];
   return [...(ours.length ? [` You ${some(ours)}.`] : []), ...(others.length ? [` The other person ${some(others)}.`] : [])].join('');
 }
 
@@ -212,10 +217,11 @@ export function blocksWrongTogether(mine: Project, theirs: Project, merged: Proj
     const twins = f.rule === 'block-name' && ids.length > 1 && ids.every((id) => id === ownerOf(id)) ? ' If they are the same thing, keep one of them.' : '';
     // What is said of a chart or a logic block by itself does not name it.
     const where = f.rule === 'chart' || f.rule === 'logic' ? `In ${ids[0]}: ` : '';
-    return wrong(f.id, `${where}${f.text}${deeds(f.rule, ids, mine, theirs, merged)}${twins}`, ids);
+    return wrong(f.id, `${where}${f.text}${deeds(f.rule, ids, mine, theirs, merged)}${twins}`, ids, f.rule === 'block-parent' ? ids.flatMap((id) => idsIn(JSON.stringify(blockById(merged, id) ?? ''))) : []);
   });
-  function wrong(key: string, text: string, ids: string[]): WrongTogether {
-    const about = [...new Set([...ids, ...idsIn(text)])];
+  /** `beside`: what else it names. In a block without its parent, every line from there leads nowhere, and that is the same cause. */
+  function wrong(key: string, text: string, ids: string[], beside: string[] = []): WrongTogether {
+    const about = [...new Set([...ids, ...beside, ...idsIn(text)])];
     return { key, text: say(text), about, blocks: [...new Set(ids.map(ownerOf).filter((x) => blockById(merged, x)))], lines: ids.filter((id) => portById(merged, id)?.from !== undefined) };
   }
 

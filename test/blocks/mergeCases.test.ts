@@ -92,9 +92,27 @@ describe('two people change one model', () => {
     const [reader, writer] = [by((p) => edit.setOrder(p, TASKS.guard, 1)), by((p) => edit.setOrder(p, TASKS.a, 5))];
     expect(asked(reader, writer)).toMatch(/guard before a .* You set the order of guard to 1\. The other person set the order of a to 5\.$/);
     expect(asked(writer, reader)).toMatch(/You set the order of a to 5\. The other person set the order of guard to 1\.$/);
+    // The block that feeds it waits for another one, which is not next to it.
+    const far = `${TASKS.d}-P100001`;
+    const from = clean(inTurn(block(TASKS.d, (b) => { b.ports.push({ id: far, name: 'y', place: 1, direction: 'out', type: { base: 'bool' } }); }), block(TASKS.a, (b) => { b.ports.push({ id: `${b.id}-P200000`, name: 'y', place: 2, direction: 'in', type: { base: 'bool' }, from: far }); }))(base));
+    const r = together(from, reader(from), by((p) => edit.setOrder(p, TASKS.d, 5))(from));
+    expect('asks' in r && r.why).toEqual([expect.stringMatching(/You set the order of guard to 1\. The other person set the order of d to 5\.$/)]);
     const row = ROWS.at(-1)!;
     const inside = inTurn(row.one, block(TASKS.guard, (b) => { b.chart!.transitions.push({ id: `${b.id}-T200000`, from: high, to: low, condition: 'height < 9', units: { [b.ports[0].id]: 'm' }, order: 1 }); }));
     expect(asked(inside, row.other)).toBe(asked(row.one, row.other));
+  });
+
+  it('a parent that one removed and the other put a block into is one question, which names both', () => {
+    const inBox = inTurn(
+      block(TASKS.box, (b) => { b.ports.push({ id: `${b.id}-P100001`, name: 'height', place: 1, direction: 'in', type: { base: 'double', unit: 'm' } }); }),
+    )(base);
+    const from = clean(inBox);
+    const gone = by((p) => edit.removeBlock(p, TASKS.box));
+    const put = adds({ id: 'ICD-BLK-500000', name: 'log', parent: TASKS.box, ports: [{ id: 'ICD-BLK-500000-P100001', name: 'x', place: 1, direction: 'in', type: { base: 'double', unit: 'm' }, from: `${TASKS.box}-P100001` }] });
+    for (const [x, y, who] of [[gone, put, /You removed the block box.* The other person added the block log\.$/], [put, gone, /You added the block log\. The other person removed the block box/]] as const) {
+      const r = together(from, x(from), y(from));
+      expect('asks' in r && r.why).toEqual([expect.stringMatching(who)]);
+    }
   });
 
   it('an order that came from the other person is said, and ours is not', () => {
