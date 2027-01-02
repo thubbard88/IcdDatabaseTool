@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -15,11 +15,13 @@ import { jsonRepository } from './present';
  * confirmed save of the other. It happened on a slow Mac (#388).
  */
 
-const own = vi.hoisted(() => ({ before: undefined as ((what: string, file: string, to: string) => Promise<void> | void) | undefined, after: undefined as ((what: string, file: string) => Promise<void> | void) | undefined }));
+const own = vi.hoisted(() => ({ dies: false, before: undefined as ((what: string, file: string, to: string) => Promise<void> | void) | undefined, after: undefined as ((what: string, file: string) => Promise<void> | void) | undefined }));
 vi.mock('node:fs/promises', async (original) => {
   const fs = await original<typeof import('node:fs/promises')>();
   return {
     ...fs,
+    // Makes the file, and then the program is killed before it writes into it.
+    writeFile: async (file: string, text: string, how: { flag: string }) => { if (own.dies && basename(file) === '.icd-lock') { await (await fs.open(file, how.flag)).close(); own.dies = false; throw new Error('killed'); } await fs.writeFile(file, text, how); },
     rename: async (a: string, b: string) => { await own.before?.('rename', a, b); await fs.rename(a, b); await own.after?.('rename', a); },
     rm: async (file: string, how: object) => { await own.before?.('rm', file, ''); await fs.rm(file, how); await own.after?.('rm', file); },
   };
@@ -30,7 +32,7 @@ const START = stored(sampleProject());
 const edit = (k: number, words: string) => (p: Project): Project => ({ ...p, signals: p.signals.map((s, i) => (i === k ? { ...s, description: words } : s)), devices: p.devices.map((d, i) => (i === k ? { ...d, title: words } : d)) });
 let dir: string;
 beforeEach(async () => { dir = mkdtempSync(join(tmpdir(), 'icd-two-locks-')); await jsonRepository(dir).save(START, EMPTY); });
-afterEach(() => { Object.assign(own, { before: undefined, after: undefined }); rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
+afterEach(() => { Object.assign(own, { dies: false, before: undefined, after: undefined }); rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
 
 /** Saves on whatever is stored, as often as it takes. */
 async function store(k: number, words: string): Promise<void> {
@@ -86,4 +88,22 @@ it('whoever took a lock away and was killed at it does not keep the others out f
   await store(1, 'alive');
   expect((await jsonRepository(dir).load())!.project.signals[1].description).toBe('alive');
   expect(readdirSync(dir).filter((n) => n === '.icd-lock')).toEqual([]);
+}, 60_000);
+
+it('a program killed before it wrote into its lock keeps the others out for half a minute, and a second one for as long again', async () => {
+  const lock = join(dir, '.icd-lock');
+  const { project, revision } = (await jsonRepository(dir).load())!;
+  const save = () => jsonRepository(dir, { lockWaitMs: 50 }).save(edit(0, 'saved')(project), revision);
+  const aged = (ms: number) => utimesSync(lock, new Date(Date.now() - ms), new Date(Date.now() - ms));
+  for (let i = 0; i < 2; i++) {
+    // Whoever finds the one before it too old takes it away, and is killed at the same step.
+    own.dies = true;
+    await expect(save()).rejects.toThrow('killed');
+    expect(readFileSync(lock, 'utf8')).toBe('');
+    aged(20_000);
+    await expect(save()).rejects.toThrow('Another program is saving to this folder');
+    aged(31_000);
+  }
+  await save();
+  expect((await jsonRepository(dir).load())!.project.signals[0].description).toBe('saved');
 }, 60_000);

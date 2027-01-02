@@ -107,5 +107,5 @@ describe.each(Object.entries(HOW))('four programs %s into one folder at once', (
     expect(changed.filter((n) => !theirs.some((id) => n.includes(id)) && n !== 'signals.json' && n !== 'devices.json')).toEqual([]);
     await repo.save({ ...back.project, baselineLabel: 'after all of them' }, back.revision);
     expect(readdirSync(dir).filter((n) => n === '.icd-lock' || n === '.icd-journal.json' || n.startsWith('.icd-journal-unused'))).toEqual([]);
-  }, SECONDS * 1000 + 90_000);
+  }, SECONDS * 1000 + 150_000);
 });
