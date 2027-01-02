@@ -512,6 +512,10 @@ The word follows from the rates and is not stored. In the code both read the sam
 - The producer is a code, chart or logic block, or a root in port. The signal name is the name of that port.
 - A parent passes every signal on unchanged, in both directions. The name of its own port is only the name in its header.
 - A code block passes on only through an out port with `passesOn`. It gets no variable and no member in the header: the calling code hands on the variable of the producer. The type is that of the in port.
+- **Handing on is not work.** It has no rate and no start step, and nothing is copied when the block runs. The receiver reads the variable of the producer at the moment when the receiver itself runs, also in a step in which the block between them does not run, and before it has run at all. So a slow block does not slow down what it hands on. Who wants that gives the block an out port of its own. `initial` on a port with `passesOn` means nothing.
+- The marks for two rates stay a matter of each line and the blocks at its two ends. So a change of rate between the producer and the last receiver is always marked somewhere on the way. Behind a block that hands on, the word compares the **producer** with the receiver, and the box has no word when these have one rate.
+- **A `delayed` in port that is handed on hands on the delayed value.** The receiver reads the variable in `Last` and not the one in `Signals`, whatever its own rate. Where such a value leaves the parent, the calling code copies it out in every step, before `Last` is renewed.
+- The value of the last step has the name of its signal, but it is another value. Where one parent would need two variables of one name for them, in `Signals` or in `Last`, it is the error of two signals with one name, below. An example is a second `delayed` on the way in one parent, which would mean two steps. A chain of copies is not made.
 - A name is shown as `<name>` on every line that does not start at the producer itself.
 - Two different signals with one name inside one parent are an **error**: they would be one variable.
 
