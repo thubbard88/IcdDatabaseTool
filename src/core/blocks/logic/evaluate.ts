@@ -1,4 +1,3 @@
-import { CHOICES, type Choices } from './choices';
 import type { At, Memory as Keeps } from './definition';
 import { definitionOf } from './elements';
 import { logicProblems, prepare } from './rules';
@@ -47,7 +46,7 @@ const listOf = (v: Value): readonly Scalar[] => (Array.isArray(v) ? v : [v as Sc
  * One step. Nothing that is given is changed. The inputs and outputs are by the ID of the port. dt is the time of one
  * step in seconds, and has to be the same at every step, because a time is counted in steps.
  */
-export function step(logic: Logic, memory: Memory, inputs: Values, dt: number, choices: Choices = CHOICES): { memory: Memory; outputs: Values } {
+export function step(logic: Logic, memory: Memory, inputs: Values, dt: number): { memory: Memory; outputs: Values } {
   refuse(logic, dt);
   const { elements, feeds, shapes, ends } = prepare(logic);
 
@@ -67,7 +66,7 @@ export function step(logic: Logic, memory: Memory, inputs: Values, dt: number, c
     const { memory: keeps, gathers, evaluate } = definitionOf(e)!;
     const sources = feeds.get(e.id)! as readonly Source[], shape = shapes.get(e.id)!;
     const held = keeps ? before(e, keeps) : [];
-    const at: At<ElementOptions> = { options: e, types: sources.map(typeOf), place: 0, dt, choices };
+    const at: At<ElementOptions> = { options: e, types: sources.map(typeOf), place: 0, dt };
     const give = (fed: readonly (readonly Scalar[])[]) => { results.set(e.id, gathers && fed.length === 1 ? [evaluate(fed[0], at, undefined)] : each(shape, fed, (v, place) => evaluate(v, { ...at, place }, held[place]))); };
     const keep = () => { if (keeps) after.push([e.id, each(shape, sources.map(of), (v, place) => keeps.next(v, { ...at, place }, held[place]))]); };
     // It gives only what it held, and takes what this step gives it when all is worked out.

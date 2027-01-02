@@ -1,4 +1,4 @@
-# Open question, first answer: as C++ and IEEE 754 have it.
+# As C++ and IEEE 754 have it: only != is true.
 dt 0.01
 in a:float64 b:float64
 out eq:boolean ne:boolean lt:boolean le:boolean gt:boolean ge:boolean

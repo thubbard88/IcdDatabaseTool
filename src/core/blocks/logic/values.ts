@@ -1,4 +1,3 @@
-import type { Choices } from './choices';
 import type { Comparison, IntegerType, Scalar, ValueType } from './basics';
 
 /** What a type holds, and arithmetic on single values. What each element computes is in elements/. */
@@ -8,7 +7,7 @@ const INTEGERS: Record<IntegerType, { bits: number; signed: boolean }> = {
   uint8: { bits: 8, signed: false }, uint16: { bits: 16, signed: false }, uint32: { bits: 32, signed: false }, uint64: { bits: 64, signed: false },
 };
 
-const isInteger = (type: ValueType): type is IntegerType => Object.hasOwn(INTEGERS, type);
+export const isInteger = (type: ValueType): type is IntegerType => Object.hasOwn(INTEGERS, type);
 export const isFloat = (type: ValueType) => type === 'float32' || type === 'float64';
 export const isValueType = (type: string): type is ValueType => type === 'boolean' || type === 'float32' || type === 'float64' || Object.hasOwn(INTEGERS, type);
 
@@ -41,31 +40,33 @@ export function written(type: ValueType, value: unknown): Scalar | undefined {
   return holds(type, value) ? value : undefined;
 }
 
-/** The open question about NaN: what a comparison gives when one of its values, or both, is a NaN. Only here. */
-export function compareNan(op: Comparison, answer: Choices['nan']): boolean {
-  return answer === 'true' || op === '!=';
-}
+/**
+ * What a comparison gives when one of its values, or both, is a NaN. Decided on 2027-01-01, for the time being: as in C++,
+ * != is true and every other comparison is false. Only here. Another answer also needs a change in the C++ of elements/compare.ts.
+ */
+export const compareNan = (op: Comparison): boolean => op === '!=';
 
 /** A result in floating point, as the type holds it. */
 export const rounded = (type: ValueType, exact: number) => (type === 'float32' ? Math.fround(exact) : exact);
 
-/** The open question about overflow: an exact whole result, as the type holds it. Only here. */
-export function integer(type: IntegerType, exact: bigint, overflow: Choices['overflow']): Scalar {
+/** An exact whole result, as the type holds it. Decided on 2027-01-01, for now: it wraps around, modulo 2 to the number of bits. */
+export function wrapped(type: IntegerType, exact: bigint): Scalar {
   const { bits, signed } = INTEGERS[type];
-  const [least, most] = range(type);
-  const held = overflow === 'wrap' ? (signed ? BigInt.asIntN(bits, exact) : BigInt.asUintN(bits, exact)) : exact < least ? least : exact > most ? most : exact;
+  const held = signed ? BigInt.asIntN(bits, exact) : BigInt.asUintN(bits, exact);
   return bits === 64 ? held : Number(held);
 }
 
-/** One operation in both forms. For an operation on one value, b is the same value again. */
+/** One operation in all its forms. For an operation on one value, b is the same value again. */
 export interface Operation {
   float(a: number, b: number): number;
   /** The exact result. It is brought back into the type afterwards. */
   whole(a: bigint, b: bigint): bigint;
+  /** The C++ expression for two values of this type. */
+  cpp(a: string, b: string, type: ValueType): string;
 }
 
-/** One operation, rounded or brought back into its type at once. */
-export function arithmetic(of: Operation, type: ValueType, a: Scalar, b: Scalar, { overflow }: Choices): Scalar {
-  if (isInteger(type)) return integer(type, of.whole(BigInt(a), BigInt(b)), overflow);
+/** One operation, rounded or wrapped at once. */
+export function arithmetic(of: Operation, type: ValueType, a: Scalar, b: Scalar): Scalar {
+  if (isInteger(type)) return wrapped(type, of.whole(BigInt(a), BigInt(b)));
   return rounded(type, of.float(a as number, b as number));
 }

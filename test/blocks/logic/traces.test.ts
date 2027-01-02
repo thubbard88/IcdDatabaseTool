@@ -2,12 +2,11 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CHOICES } from '../../../src/core/blocks/logic/choices';
 import { startMemory, step } from '../../../src/core/blocks/logic/evaluate';
 import { logicProblems, prepare } from '../../../src/core/blocks/logic/rules';
 import type { BlockPort, ElementOptions, Logic } from '../../../src/core/blocks/logic/types';
 import { build } from './build';
-import { type Case, DIAGRAMS, faultMonitor } from './diagrams';
+import { DIAGRAMS, faultMonitor } from './diagrams';
 import { readTrace } from './trace';
 
 const DIR = join(import.meta.dirname, '../../fixtures/blocks/traces/logic');
@@ -15,11 +14,11 @@ const traceOf = (name: string) => readTrace(readFileSync(join(DIR, `${name}.trac
 const shapesOf = (ports: readonly BlockPort[]) => Object.fromEntries(ports.map(({ name, type, length }) => [name, { type, ...(length === undefined ? {} : { length }) }]));
 
 /** The rows of the trace that the diagram does not give. */
-function wrongRows(name: string, { logic, choices }: Case) {
+function wrongRows(name: string, { logic }: { logic: Logic }) {
   const trace = traceOf(name);
   let memory = startMemory(logic, trace.dt);
   return trace.rows.flatMap((row) => {
-    const now = step(logic, memory, row.in, trace.dt, { ...CHOICES, ...choices });
+    const now = step(logic, memory, row.in, trace.dt);
     memory = now.memory;
     const same = Object.keys(row.out).every((port) => JSON.stringify(now.outputs[port]) === JSON.stringify(row.out[port]));
     return same ? [] : [{ line: row.line, gives: now.outputs, expected: row.out }];

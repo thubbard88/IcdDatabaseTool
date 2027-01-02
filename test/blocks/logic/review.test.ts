@@ -20,7 +20,7 @@ function random(seed: number) {
 
 describe('integers against the typed arrays of JavaScript', () => {
   const ARRAYS = { int8: Int8Array, int16: Int16Array, int32: Int32Array, uint8: Uint8Array, uint16: Uint16Array, uint32: Uint32Array, int64: BigInt64Array, uint64: BigUint64Array };
-  it.each(Object.keys(ARRAYS) as IntegerType[])('%s: wraps and saturates at and near its limits', (type) => {
+  it.each(Object.keys(ARRAYS) as IntegerType[])('%s: wraps at and near its limits', (type) => {
     const big = type.endsWith('64'), bits = BigInt(type.replace(/\D/g, '')), signed = !type.startsWith('u');
     const least = signed ? -(2n ** (bits - 1n)) : 0n, most = 2n ** (signed ? bits - 1n : bits) - 1n;
     const near = [least, least + 1n, least + 5n, 0n, 1n, 3n, 5n, most / 2n, most - 1n, most].concat(signed ? [-1n, -3n] : []);
@@ -30,15 +30,9 @@ describe('integers against the typed arrays of JavaScript', () => {
       // The low 32 bits of the exact result, and then the array cuts them to its own size.
       const a = new ARRAYS[type as 'int8'](1); a[0] = Number(n & 0xffffffffn); return a[0];
     };
-    const clipped = (n: bigint) => as(n < least ? least : n > most ? most : n);
     for (const a of near) for (const b of near) {
       const exact = { add: a + b, subtract: a - b, multiply: a * b, negate: -a, abs: a < 0n ? -a : a, min: a < b ? a : b, max: a < b ? b : a };
-      for (const [kind, n] of Object.entries(exact)) {
-        const gives = (overflow: 'wrap' | 'saturate') => arithmetic(kind as 'add', type, as(a), as(b), { nan: 'as-cpp', overflow });
-        expect(gives('wrap'), `${a} ${kind} ${b}`).toEqual(wrapped(n));
-        // + 0: a typed array and a clipped value have no -0.
-        expect(gives('saturate'), `${a} ${kind} ${b}`).toEqual(clipped(n));
-      }
+      for (const [kind, n] of Object.entries(exact)) expect(arithmetic(kind as 'add', type, as(a), as(b)), `${a} ${kind} ${b}`).toEqual(wrapped(n));
     }
   });
   it('float32 is the same as a float32 of the computer', () => {
@@ -46,8 +40,8 @@ describe('integers against the typed arrays of JavaScript', () => {
     const any = () => { bits[0] = (next(65536) * 65536 + next(65536)) >>> 0; return f[0]; };
     for (let i = 0; i < 20000; i++) {
       const a = any(), b = any();
-      out[0] = a * b; expect(arithmetic('multiply', 'float32', a, b, { nan: 'as-cpp', overflow: 'wrap' })).toBe(out[0]);
-      out[0] = a + b; expect(arithmetic('add', 'float32', a, b, { nan: 'as-cpp', overflow: 'wrap' })).toBe(out[0]);
+      out[0] = a * b; expect(arithmetic('multiply', 'float32', a, b)).toBe(out[0]);
+      out[0] = a + b; expect(arithmetic('add', 'float32', a, b)).toBe(out[0]);
     }
   });
 });
@@ -79,7 +73,7 @@ describe('a NaN and an infinite value', () => {
   });
   it('a NaN goes through each operation from either port, in both floating types', () => {
     for (const type of ['float32', 'float64'] as const) for (const kind of ['add', 'subtract', 'min', 'max', 'multiply'] as const) {
-      for (const [a, b] of [[NaN, 1], [1, NaN], [NaN, INF], [-INF, NaN]]) expect(arithmetic(kind, type, a, b, { nan: 'as-cpp', overflow: 'wrap' }), `${a} ${kind} ${b}`).toBeNaN();
+      for (const [a, b] of [[NaN, 1], [1, NaN], [NaN, INF], [-INF, NaN]]) expect(arithmetic(kind, type, a, b), `${a} ${kind} ${b}`).toBeNaN();
     }
   });
   it('a NaN goes through select and unit delay', () => {

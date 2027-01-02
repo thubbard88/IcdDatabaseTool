@@ -1,5 +1,4 @@
 import type { Scalar, Shape, ValueType } from './basics';
-import type { Choices } from './choices';
 
 /**
  * What an element of a logic block is. Each element has one definition, in a file of its own in elements/, and
@@ -22,7 +21,6 @@ export interface At<O> {
   place: number;
   /** The time of one step in seconds. */
   dt: number;
-  choices: Choices;
 }
 
 /** What an element keeps from one step to the next. It does so for each place of a vector on its own. */
@@ -38,6 +36,23 @@ export interface Memory<O> {
    * loop. It has to state what it gives, because that cannot be worked out from what goes in.
    */
   delayed?(options: O): Shape;
+}
+
+/**
+ * The translation to C++17 for an element without memory: one expression, in brackets or otherwise whole, that has just
+ * the type of the result. `v` are the values, one from each port, or all values of the vector where `gathers` applies.
+ * Each is a name or a literal, because it may be written more than once. So the generator (#449) gives each result a name.
+ */
+export interface CppExpression<O> { expression(v: readonly string[], at: At<O>): string }
+
+/** The translation for an element with memory. It has its own fields for each place of a vector. */
+export interface CppMemory<O> {
+  /** What it keeps: a short name, the C++ type, and the value before the first step. */
+  fields(at: At<O>): readonly { name: string; type: string; start: string }[];
+  /** The lines of one step. They assign the result to `gives` and change the fields. `field` gives the full name of a field. */
+  lines(v: readonly string[], gives: string, field: (name: string) => string, at: At<O>): readonly string[];
+  /** For an element that is delayed: the lines at the end of the step. Only here it reads its ports, and `lines` gets none. */
+  after?(v: readonly string[], field: (name: string) => string, at: At<O>): readonly string[];
 }
 
 export interface Definition<O extends { kind: string }> {
@@ -63,4 +78,5 @@ export interface Definition<O extends { kind: string }> {
   /** What it gives for single values, one from each port. `held` is what its memory holds from the step before. */
   evaluate(v: readonly Scalar[], at: At<O>, held: Scalar | undefined): Scalar;
   memory?: Memory<O>;
+  cpp: CppExpression<O> | CppMemory<O>;
 }

@@ -9,19 +9,22 @@ import { latch } from './latch';
 import { max } from './max';
 import { min } from './min';
 import { multiply } from './multiply';
+import { nand } from './nand';
 import { negate } from './negate';
+import { nor } from './nor';
 import { not } from './not';
-import { offDelay } from './offDelay';
-import { onDelay } from './onDelay';
+import { nxor } from './nxor';
+import { offDelay } from './off-delay';
+import { onDelay } from './on-delay';
 import { or } from './or';
 import { select } from './select';
 import { subtract } from './subtract';
-import { unitDelay } from './unitDelay';
+import { unitDelay } from './unit-delay';
 import { xor } from './xor';
 
 /** The closed list, in the order of the palette. Nothing is added without a decision of the owner. All else reads this list. */
 export const ELEMENTS = [
-  and, or, xor, not,
+  and, or, xor, nand, nor, nxor, not,
   compare,
   select, constant,
   latch, edge, onDelay, offDelay, unitDelay,

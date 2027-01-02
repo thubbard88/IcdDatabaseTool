@@ -1,5 +1,5 @@
-import type { Comparison, NumberType, Scalar } from '../basics';
-import type { Choices } from '../choices';
+import type { Comparison, Scalar, ValueType } from '../basics';
+import { literal } from '../cpp';
 import type { Definition } from '../definition';
 import { lengthProblem, notNumber, pairProblem, sized } from '../shapeRules';
 import { compareNan, isFloat, rounded, written } from '../values';
@@ -24,11 +24,19 @@ export const compare: Definition<{ kind: 'compare'; op: Comparison; tolerance?: 
     ?? (tolerance === undefined ? undefined : !isFloat(fed[0].type) ? `${it} has a tolerance. Only float32 and float64 can have one.`
       : written(fed[0].type, tolerance) === undefined ? `${it} has a tolerance that ${fed[0].type} cannot hold.` : undefined)
     ?? sized(fed, { type: 'boolean' }),
-  evaluate: ([a, b], { options, types, choices }) => result(options.op, types[0] as NumberType, a, b, options.tolerance, choices),
+  evaluate: ([a, b], { options, types }) => result(options.op, types[0], a, b, options.tolerance),
+  cpp: {
+    // C++ gives for a NaN what compareNan says: != is true, and all others are false.
+    expression: ([a, b], { options: { op, tolerance }, types }) => {
+      if (!tolerance) return `(${a} ${op} ${b})`;
+      const near = `(${a} == ${b} || std::fabs(${a} - ${b}) <= ${literal(types[0], written(types[0], tolerance)!)})`;
+      return op === '==' ? near : `(!${near})`;
+    },
+  },
 };
 
-function result(op: Comparison, type: NumberType, a: Scalar, b: Scalar, tolerance: number | undefined, { nan }: Choices): boolean {
-  if (Number.isNaN(a) || Number.isNaN(b)) return compareNan(op, nan);
+function result(op: Comparison, type: ValueType, a: Scalar, b: Scalar, tolerance: number | undefined): boolean {
+  if (Number.isNaN(a) || Number.isNaN(b)) return compareNan(op);
   if (!tolerance) return COMPARISONS[op](a, b);
   // Equal first: two values that are both infinite have no difference that is a number.
   const near = a === b || Math.abs(rounded(type, (a as number) - (b as number))) <= (written(type, tolerance) as number);

@@ -1,4 +1,4 @@
-# Open question, first answer: modulo 256. The constant is 3.
+# Integers wrap around: modulo 256. The constant is 3.
 dt 0.01
 in a:int8 b:int8 add:int8 sub:int8 neg:int8 abs:int8 min:int8 max:int8 mul:int8
 out add_ok:boolean sub_ok:boolean neg_ok:boolean abs_ok:boolean min_ok:boolean max_ok:boolean mul_ok:boolean

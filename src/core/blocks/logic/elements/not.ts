@@ -8,4 +8,5 @@ export const not: Definition<{ kind: 'NOT'; inputs?: number }> = {
   options: { inputs: ({ inputs }) => (inputs === undefined || inputs === 1 ? undefined : 'always has one port.') },
   gives: (fed, _, it) => booleans(fed, it),
   evaluate: (v) => !v[0],
+  cpp: { expression: ([a]) => `(!${a})` },
 };

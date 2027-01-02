@@ -1,0 +1,8 @@
+# NXOR is true when an even number are true, so also when none is.
+dt 0.01
+in a:boolean b:boolean
+out nand:boolean nor:boolean nxor:boolean
+0 0 | 1 1 1
+0 1 | 1 0 0
+1 0 | 1 0 0
+1 1 | 0 0 1

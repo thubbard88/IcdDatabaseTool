@@ -1,0 +1,23 @@
+# A difference of more than 100 in int8: abs(a - b) > 100 without a guard, and with one.
+# The difference overflowed when a and b have unlike signs and the difference has not the sign of a.
+dt 0.01
+in a:int8 b:int8
+out without:boolean guarded:boolean
+100 50 | 0 0
+# Just 100 is not over the limit, 101 is.
+50 -50 | 0 0
+51 -50 | 1 1
+-50 50 | 0 0
+-51 50 | 1 1
+# 200 wraps to -56, and -200 to 56.
+100 -100 | 0 1
+-100 100 | 0 1
+# 255 wraps to -1, and -255 to 1.
+127 -128 | 0 1
+-128 127 | 0 1
+# -128 fits, but its size does not. 128 wraps to -128.
+-128 0 | 0 1
+-1 127 | 0 1
+0 -128 | 0 1
+127 127 | 0 0
+-128 -128 | 0 0

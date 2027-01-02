@@ -1,4 +1,5 @@
 import type { Scalar, Shape } from '../basics';
+import { CPP_TYPES, literal } from '../cpp';
 import type { Definition } from '../definition';
 import { carries, lengthWrong, stated, typeWrong } from '../shapeRules';
 import { isValueType, written } from '../values';
@@ -16,4 +17,9 @@ export const unitDelay: Definition<{ kind: 'unit-delay'; start: Scalar } & Shape
   gives: (fed, options, it) => carries(it, options, fed[0]) ?? stated(options),
   evaluate: (_, __, held) => held!,
   memory: { holds: 'result', start: ({ type, start }) => written(type, start)!, next: ([value]) => value, delayed: stated },
+  cpp: {
+    fields: ({ options: { type, start } }) => [{ name: 'before', type: CPP_TYPES[type], start: literal(type, written(type, start)!) }],
+    lines: (_, gives, field) => [`${gives} = ${field('before')};`],
+    after: ([value], field) => [`${field('before')} = ${value};`],
+  },
 };

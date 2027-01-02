@@ -1,12 +1,17 @@
 import type { Scalar, Value, ValueType } from '../basics';
-import type { Definition } from '../definition';
+import { literal } from '../cpp';
+import type { At, Definition } from '../definition';
 import { stated, typeWrong } from '../shapeRules';
 import { isValueType, written } from '../values';
 
 const listOf = (v: Value): readonly Scalar[] => (Array.isArray(v) ? v : [v as Scalar]);
 
+interface Options { kind: 'constant'; type: ValueType; value: Value; unit?: string }
+
+const valueAt = ({ options, place }: At<Options>): Scalar => written(options.type, listOf(options.value)[place])!;
+
 /** One value or a vector. */
-export const constant: Definition<{ kind: 'constant'; type: ValueType; value: Value; unit?: string }> = {
+export const constant: Definition<Options> = {
   kind: 'constant', group: 'Values', name: 'Constant', face: ({ value }) => (Array.isArray(value) ? `[${value.join(', ')}]` : String(value)),
   ports: 0,
   options: {
@@ -20,5 +25,6 @@ export const constant: Definition<{ kind: 'constant'; type: ValueType; value: Va
     unit: () => undefined,
   },
   gives: (_, { type, unit, value }) => stated({ type, unit, length: Array.isArray(value) ? value.length : undefined }),
-  evaluate: (_, { options, place }) => written(options.type, listOf(options.value)[place])!,
+  evaluate: (_, at) => valueAt(at),
+  cpp: { expression: (_, at) => literal(at.options.type, valueAt(at)) },
 };

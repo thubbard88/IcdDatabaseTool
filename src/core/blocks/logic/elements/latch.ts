@@ -20,4 +20,11 @@ export const latch: Definition<Options> = {
   gives: (fed, _, it) => booleans(fed, it),
   evaluate: (v, { options }, held) => now(v, options, held),
   memory: { holds: 'result', start: ({ start }) => start ?? false, next: (v, { options }, held) => now(v, options, held) },
+  cpp: {
+    fields: ({ options }) => [{ name: 'on', type: 'bool', start: String(options.start ?? false) }],
+    lines: ([set, reset], gives, field, { options }) => {
+      const on = field('on');
+      return [`${on} = ${options.wins === 'set' ? `${set} || (${on} && !${reset})` : `!${reset} && (${set} || ${on})`};`, `${gives} = ${on};`];
+    },
+  },
 };

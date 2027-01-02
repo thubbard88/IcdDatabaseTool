@@ -13,13 +13,13 @@ const alone = (options: ElementOptions, ...shapes: string[]) => {
 };
 
 describe('what a gate takes', () => {
-  it.each(['AND', 'OR', 'XOR'] as const)('%s: one vector, several scalars, a vector and a scalar, two vectors of one length', (kind) => {
+  it.each(['AND', 'OR', 'XOR', 'NAND', 'NOR', 'NXOR'] as const)('%s: one vector, several scalars, a vector and a scalar, two vectors of one length', (kind) => {
     expect(alone({ kind, inputs: 1 }, 'boolean[3]')).toEqual([]);
     expect(alone({ kind, inputs: 3 }, 'boolean', 'boolean', 'boolean')).toEqual([]);
     expect(alone({ kind, inputs: 2 }, 'boolean[3]', 'boolean')).toEqual([]);
     expect(alone({ kind, inputs: 2 }, 'boolean[3]', 'boolean[3]')).toEqual([]);
   });
-  it.each(['AND', 'OR', 'XOR'] as const)('%s: vectors of different length are refused', (kind) => {
+  it.each(['AND', 'OR', 'XOR', 'NAND', 'NOR', 'NXOR'] as const)('%s: vectors of different length are refused', (kind) => {
     expect(alone({ kind, inputs: 2 }, 'boolean[3]', 'boolean[2]')).toEqual([`${kind} "e": "a" is a vector of 3 and "b" is a vector of 2. Vectors need the same length.`]);
     expect(alone({ kind, inputs: 3 }, 'boolean', 'boolean[3]', 'boolean[1]')).toEqual([`${kind} "e": "b" is a vector of 3 and "c" is a vector of 1. Vectors need the same length.`]);
   });
@@ -100,7 +100,7 @@ describe('what keeps a logic block a monitor', () => {
     expect(alone({ kind: 'multiply', by: 2 }, 'float32', 'float32')).toEqual(['Multiply by a constant "e" cannot multiply two signals. Use a code block for that.']);
   });
   it('an element that is not on the list is refused', () => {
-    for (const kind of ['divide', 'NAND', 'toString']) expect(alone({ kind } as unknown as ElementOptions, 'float32', 'float32')).toEqual([`Element "e" is of the kind "${kind}", which a logic block does not have. Use a code block for it.`]);
+    for (const kind of ['divide', 'IMPLY', 'toString']) expect(alone({ kind } as unknown as ElementOptions, 'float32', 'float32')).toEqual([`Element "e" is of the kind "${kind}", which a logic block does not have. Use a code block for it.`]);
   });
 });
 

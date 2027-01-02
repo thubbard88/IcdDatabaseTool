@@ -4,7 +4,7 @@ import { startMemory, step } from '../../../src/core/blocks/logic/evaluate';
 import { prepare } from '../../../src/core/blocks/logic/rules';
 import { stepsOf } from '../../../src/core/blocks/logic/steps';
 import type { Logic } from '../../../src/core/blocks/logic/types';
-import { compareNan, integer } from '../../../src/core/blocks/logic/values';
+import { compareNan, wrapped } from '../../../src/core/blocks/logic/values';
 import { arithmetic, build } from './build';
 import { faultMonitor } from './diagrams';
 
@@ -38,32 +38,26 @@ describe('the order', () => {
   });
 });
 
-describe('the open questions', () => {
-  it('NaN: one function has both answers', () => {
+describe('a NaN and an overflow', () => {
+  it('NaN: one function says it, and only != is true', () => {
     const ops = ['==', '!=', '<', '<=', '>', '>='] as const;
-    expect(ops.map((op) => compareNan(op, 'as-cpp'))).toEqual([false, true, false, false, false, false]);
-    expect(ops.map((op) => compareNan(op, 'true'))).toEqual([true, true, true, true, true, true]);
+    expect(ops.map((op) => compareNan(op))).toEqual([false, true, false, false, false, false]);
   });
-  it('NaN: a broken sensor passes the fault monitor with the one answer, and is reported with the other', () => {
-    const fault = (nan: 'as-cpp' | 'true') => {
-      let memory = startMemory(faultMonitor, 0.5);
-      return [1, 2, 3, 4, 5].map(() => { const now = step(faultMonitor, memory, { a: NaN, b: 0, reset: false }, 0.5, { nan, overflow: 'wrap' }); memory = now.memory; return now.outputs.fault_out; });
-    };
-    expect(fault('as-cpp')).toEqual([false, false, false, false, false]);
-    expect(fault('true')).toEqual([false, false, false, false, true]);
+  it('NaN: the fault monitor does not see a broken sensor', () => {
+    let memory = startMemory(faultMonitor, 0.5);
+    const fault = [1, 2, 3, 4, 5, 6].map(() => { const now = step(faultMonitor, memory, { a: NaN, b: 0, reset: false }, 0.5); memory = now.memory; return now.outputs.fault_out; });
+    expect(fault).toEqual([false, false, false, false, false, false]);
   });
   it.each([
     ['int8', 127n, -128n], ['int16', 32767n, -32768n], ['int32', 2147483647n, -2147483648n], ['int64', 2n ** 63n - 1n, -(2n ** 63n)],
     ['uint8', 255n, 0n], ['uint16', 65535n, 0n], ['uint32', 4294967295n, 0n], ['uint64', 2n ** 64n - 1n, 0n],
-  ] as const)('overflow of %s: wrap goes to the other end, saturate stays', (type, most, least) => {
+  ] as const)('overflow of %s goes to the other end', (type, most, least) => {
     const as = (n: bigint) => (type.endsWith('64') ? n : Number(n));
-    expect([integer(type, most + 1n, 'wrap'), integer(type, least - 1n, 'wrap')]).toEqual([as(least), as(most)]);
-    expect([integer(type, most + 1n, 'saturate'), integer(type, least - 1n, 'saturate')]).toEqual([as(most), as(least)]);
-    expect([integer(type, most, 'wrap'), integer(type, least, 'saturate')]).toEqual([as(most), as(least)]);
+    expect([most + 1n, least - 1n, most, least].map((n) => wrapped(type, n))).toEqual([least, most, most, least].map(as));
   });
   it('a product of 32-bit integers is exact before it is brought back', () => {
     // 4294967295² = 18446744065119617025, which a float64 cannot hold. Modulo 2³² it is 1.
-    expect(arithmetic('multiply', 'uint32', 4294967295, 4294967295, { nan: 'as-cpp', overflow: 'wrap' })).toBe(1);
+    expect(arithmetic('multiply', 'uint32', 4294967295, 4294967295)).toBe(1);
   });
 });
 

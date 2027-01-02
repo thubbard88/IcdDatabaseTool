@@ -8,4 +8,5 @@ export const select: Definition<{ kind: 'select' }> = {
   options: {},
   gives: (fed, _, it) => notBoolean(it, fed.slice(0, 1)) ?? pairProblem(it, fed.slice(1)) ?? lengthProblem(it, fed) ?? sized(fed, fed[1]),
   evaluate: (v) => (v[0] ? v[1] : v[2]),
+  cpp: { expression: ([s, a, b]) => `(${s} ? ${a} : ${b})` },
 };
