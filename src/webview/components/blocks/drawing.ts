@@ -2,6 +2,7 @@ import { arrange, type Arrangement, type Diagram, type LeftOut, type Point } fro
 import { FARTHEST, PORT_HEIGHT, PORT_WIDTH, portOffset, STUB } from '../../../core/blocks/arrange/sizes';
 import { blockById, blockOfPort, childrenOf, linesOf, portById, portsInOrder, rootOf } from '../../../core/blocks/find';
 import { fullOrder, resolvedOrder } from '../../../core/blocks/order';
+import { icdNames, rateWord } from '../../../core/blocks/binding';
 import { once } from '../../../core/once';
 import type { BlockPort, Project, SoftwareBlock } from '../../../core/model/types';
 import { endName, FORM, KIND, lineFacts, rateWords, type LineFacts } from './words';
@@ -73,10 +74,17 @@ export interface DrawnLine {
 
 export const AGAINST = 'its set order is against the data';
 
+/** A port of the open parent. Of a bound port of a root block: what it is in the ICD, and `hold` or `sample` where it is marked for two rates. */
+export type EdgeMark = DrawnPort & { label: string; icd?: ReturnType<typeof icdNames>; word?: string };
+
+/** What the names of an edge port take beside its shape, away from the diagram. */
+export const edgeNames = (e: EdgeMark) => e.short.length * NAME_CHAR + 6
+  + (e.icd?.length ? [...e.icd.map((x) => cut(x.name, LINE_NAME)), ...(e.word ? [e.word] : [])].join(', ').length * NAME_CHAR + 8 : 0);
+
 export interface Drawing {
   boxes: DrawnBox[];
   /** The ports of the open parent, at the left and the right edge. */
-  edges: (DrawnPort & { label: string })[];
+  edges: EdgeMark[];
   lines: DrawnLine[];
   /** Where a line branches off. */
   dots: Point[];
@@ -182,7 +190,11 @@ export function draw(p: Project, parentId: string | undefined, previous?: Arrang
 
   const edge = (out: boolean) => (x: Point & { id: string }) => {
     const port = own.find((o) => o.id === x.id)!;
-    return { id: x.id, name: port.name, short: cut(port.name, NAME), out, x: x.x, y: x.y, label: `${port.name}, ${out ? 'out' : 'in'} port of ${parent!.name}` };
+    // Only a port of a root block is a signal of the ICD.
+    const icd = parent!.parent === undefined ? icdNames(p, port) : [];
+    const word = icd.length ? rateWord(p, port.id) : undefined;
+    const label = [`${port.name}, ${out ? 'out' : 'in'} port of ${parent!.name}`, ...(icd.length ? [`in the ICD ${icd.map((y) => y.name).join(', ')}`] : []), ...(word ? [word] : [])].join(', ');
+    return { id: x.id, name: port.name, short: cut(port.name, NAME), out, x: x.x, y: x.y, label, ...(icd.length ? { icd } : {}), ...(word ? { word } : {}) };
   };
   const edges = [...at.inPorts.map(edge(false)), ...at.outPorts.map(edge(true))];
 
@@ -216,7 +228,7 @@ export function draw(p: Project, parentId: string | undefined, previous?: Arrang
   const take = (x: number, y: number) => { xs.push(x); ys.push(y); };
   for (const b of boxes) { take(b.x, b.y); take(b.x + b.width, b.y + b.height); }
   for (const e of edges) {
-    const far = PORT_WIDTH + e.short.length * NAME_CHAR + 6;
+    const far = PORT_WIDTH + edgeNames(e);
     take(e.x + (e.out ? far : -far), e.y - PORT_HEIGHT);
     take(e.x, e.y + PORT_HEIGHT);
   }

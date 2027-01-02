@@ -115,3 +115,125 @@ export function randomInputs(r: Random, chart: Chart, before: Record<string, Por
     return [p.name, Object.hasOwn(before, p.name) && r.below(12) ? before[p.name] : r.of(kind.values)];
   }));
 }
+
+// ---- Charts that go from state to state, and values at every limit ----
+
+/**
+ * The charts above have many conditions that are nearly always true, so most of them turn round in one or two states. In
+ * these a condition is seldom true, each state is reached, and each action sets a number that no other one sets. So an action
+ * that is missing, too much, or at the wrong place shows.
+ */
+export function movingChart(seed: number): Chart {
+  const r = random(seed);
+  const { below, of } = r;
+  const states: ChartState[] = [];
+  let number = 0;
+  const actions = (): ChartAction[] | undefined => (below(3) ? [...new Set([of(MARKS), of(MARKS)])].map((port) => ({ id: `a${++number}`, port, value: String(number) })) : undefined);
+  const count = 7 + below(6), deep = 2 + below(4);
+  // First one chain of states, each inside the one before it, and then states anywhere.
+  for (let i = 0; i < count; i++) states.push({ id: `s${i}`, name: `S${i}`, outer: i === 0 ? undefined : i < deep ? `s${i - 1}` : below(4) ? of(states).id : undefined, entry: actions(), during: actions(), exit: actions() });
+  for (const s of states) { const inside = states.filter((x) => x.outer === s.id); if (inside.length) s.start = of(inside).id; }
+  const pathOf = (id: string): string[] => { const { outer } = states.find((s) => s.id === id)!; return outer ? [...pathOf(outer), id] : [id]; };
+
+  const time = () => of([['0.3', 'sec'], ['300', 'msec'], ['0.21', 'sec'], ['0.5', 'sec'], ['700000', 'usec']]);
+  const often = () => of(['n_1 > 2', 'n_2 <= 6', 'go_1', '!go_2', 'n_1 != n_2']);
+  const held = (ops: string[]) => { const [t, unit] = time(); return `duration(${below(3) ? often() : `${often()} ${of(['&&', '||'])} ${often()}`}, ${unit}) ${of(ops)} ${t}`; };
+  const since = () => { const [t, unit] = time(); return `after(${t}, ${unit})`; };
+  const seldom = () => `${of(['n_1', 'n_2'])} == ${below(10)}`;
+  /** Joined in every way, up to three levels of parentheses. */
+  const joined = (depth: number): string => {
+    if (!depth) return of([often, often, seldom, since, () => held(['<', '<=', '>', '>='])])();
+    const [a, b] = [joined(depth - 1), joined(depth - 1)];
+    return of([`(${a}) && (${b})`, `(${a}) || (${b})`, `!(${a}) && (${b})`, `!((${a}) || (${b}))`, `!((${a}) && (${b}))`, `(${a}) && go_1 || (${b})`]);
+  };
+  const condition = () => of([
+    seldom, seldom, () => held(['>', '>=']), () => `${held(['>', '>='])} && ${held(['<', '<=', '>', '>='])}`, () => `${held(['<', '<='])} && ${seldom()}`,
+    () => `${since()} && ${seldom()}`, () => `${since()} && ${since()} && ${seldom()}`, () => `!(${since()}) && ${seldom()}`, () => `(${joined(1 + below(3))}) && ${seldom()}`,
+  ])();
+  const used = new Map<string, number>();
+  const transitions = states.flatMap((s) => Array.from({ length: 2 + below(3) }, (_, n): [string, string] => [s.id, n && !below(5) ? s.id : of(states).id])).map(([from, to], i): ChartTransition => {
+    const sort = `${from} ${from !== to && pathOf(to).includes(from)}`;
+    used.set(sort, (used.get(sort) ?? 0) + 1);
+    return { id: `t${i}`, from, to, condition: condition(), order: used.get(sort)! };
+  });
+  const port = (name: string, direction: 'in' | 'out', type: string): ChartPort => ({ id: `P-${name}`, name, direction, type });
+  return {
+    ports: [port('go_1', 'in', 'boolean'), port('go_2', 'in', 'boolean'), port('n_1', 'in', 'uint8'), port('n_2', 'in', 'uint8'), ...MARKS.map((m) => port(m, 'out', 'uint16'))],
+    states, transitions, start: of(states.filter((s) => !s.outer)).id,
+  };
+}
+const MARKS = ['m_1', 'm_2', 'm_3', 'm_4', 'm_5', 'm_6'];
+
+export function movingInputs(r: Random, chart: Chart, before: Record<string, PortValue>): Record<string, PortValue> {
+  return Object.fromEntries(chart.ports.filter((p) => p.direction === 'in').map((p) => [p.name, Object.hasOwn(before, p.name) && r.below(3) ? before[p.name] : p.type === 'boolean' ? r.below(3) > 0 : r.below(10)]));
+}
+
+/** An enumeration over each whole number type, with its limits as values, and numbers that no value has. */
+const LIMITS = KINDS.filter((k) => !k.enumeration && !k.type.startsWith('float')).map((k, i): Kind => {
+  const all = k.values.map(BigInt);
+  const [least, most] = [all.reduce((a, b) => (b < a ? b : a)), all.reduce((a, b) => (b > a ? b : a))];
+  const e = { id: `EL${i}`, name: `Of_${k.type}`, values: [...new Set([least, 0n, most])].map((n, v) => ({ id: `EL${i}V${v}`, name: `V${v}`, number: String(n) })) };
+  return { type: k.type, enumeration: e, texts: e.values.map((v) => `${e.name}::${v.name}`), values: k.values };
+});
+const ALL = [BOOLEAN, ...KINDS, ...LIMITS];
+
+/** A chart with the in ports of every step. */
+export interface Walk { chart: Chart; rows: Record<string, PortValue>[] }
+
+/**
+ * For each type a chart that works out every comparison with every number that can be typed, for every value of the in port.
+ * From state i the chart goes to y<i + 1> when condition i is true, and else to n<i + 1>. So its state says each answer.
+ */
+export const comparisons = (): Walk[] => [...KINDS, ...LIMITS].map((k): Walk => {
+  const ops = k.enumeration ? ['==', '!='] : ['==', '!=', '<', '<=', '>', '>='];
+  const conditions = ops.flatMap((op) => [...k.texts.map((t) => `a ${op} ${t}`), ...k.texts.slice(0, 2).map((t) => `${t} ${op} a`), `a ${op} b`, `a ${op} a`]);
+  const states = conditions.flatMap((_, i) => [{ id: `n${i}`, name: `n${i}` }, { id: `y${i}`, name: `y${i}` }]);
+  const transitions = conditions.flatMap((condition, i) => ['n', 'y'].flatMap((lane): ChartTransition[] => {
+    const next = (i + 1) % conditions.length;
+    return [{ id: `${lane}${i}-1`, from: `${lane}${i}`, to: `y${next}`, condition, order: 1 }, { id: `${lane}${i}-2`, from: `${lane}${i}`, to: `n${next}`, order: 2 }];
+  }));
+  const port = (name: string): ChartPort => ({ id: `P-${name}`, name, direction: 'in', type: k.type, ...(k.enumeration && { enumeration: k.enumeration }) });
+  // The same values once more, moved by one place, so that two ports meet with another value and with the same one.
+  const rows = [0, 1].flatMap((by) => k.values.flatMap((a, i) => conditions.map(() => ({ a, b: k.values[(i + by) % k.values.length] }))));
+  return { chart: { ports: [port('a'), port('b')], states, transitions, start: 'n0' }, rows };
+});
+
+/** Every value that can be typed as a first value and in an action, and every value of an in port handed on. */
+export function everyValue(): Walk {
+  const port = (name: string, direction: 'in' | 'out', k: Kind, initial?: string): ChartPort => ({ id: `P-${name}`, name, direction, type: k.type, ...(k.enumeration && { enumeration: k.enumeration }), ...(initial !== undefined && { initial }) });
+  const most = Math.max(...ALL.map((k) => k.texts.length));
+  const ports = ALL.flatMap((k, i) => [
+    port(`in_${i}`, 'in', k), port(`set_${i}`, 'out', k, k.enumeration?.values[0].id), port(`copy_${i}`, 'out', k, k.enumeration?.values[0].id),
+    ...k.texts.map((t, v) => port(`first_${i}_${v}`, 'out', k, k.enumeration ? k.enumeration.values[v].id : t)),
+  ]);
+  const states = Array.from({ length: most }, (_, n): ChartState => ({
+    id: `s${n}`, name: `s${n}`,
+    entry: ALL.flatMap((k, i) => [{ id: `s${n}-e${i}`, port: `set_${i}`, value: k.texts[n % k.texts.length] }, ...(n % 2 ? [{ id: `s${n}-c${i}`, port: `copy_${i}`, value: `in_${i}` }] : [])]),
+    exit: n % 2 ? undefined : ALL.map((_, i) => ({ id: `s${n}-x${i}`, port: `copy_${i}`, value: `in_${i}` })),
+  }));
+  const transitions = states.map((s, n) => ({ id: `t${n}`, from: s.id, to: `s${(n + 1) % most}`, order: 1 }));
+  const rows = Array.from({ length: 60 }, (_, n) => Object.fromEntries(ALL.map((k, i) => [`in_${i}`, k.values[n % k.values.length]])));
+  return { chart: { ports, states, transitions, start: 's0' }, rows };
+}
+
+/** Names that a person can give to a state, and that end a comment, are words of C++ or of the class, or become one name. */
+export const WILD_NAMES = [
+  'On.High', 'On_High', 'On High', 'high', 'a/*b', 'a*/b', 'x*\\', '/\\*', 'end\\', 'end??/', 'end ?\\?/', 'two\nlines', 'one\r\nmore', '\u2028', '\u202eturned', '//', '{{ x }}', '{% if %}', '"', '', '_', '1',
+  '日本', 'été', 'state_', 'stateFault_', 'state', 'stateFault', 'step', 'init', 'start', 'exitTo', 'State', 'Block', 'In', 'Out', 'in', 'out', 'std', 'types', 'class', 'NULL', 'EOF', 'NotStarted', 'To',
+];
+/** Each of them as a state with times, and inside it a state with the next name. Ports have names of the class as well. */
+export function wildChart(): Chart {
+  const port = (name: string, direction: 'in' | 'out', type: string): ChartPort => ({ id: `P-${name}`, name, direction, type });
+  const states = WILD_NAMES.flatMap((name, i): ChartState[] => [
+    { id: `s${i}`, name, start: `i${i}`, exit: [{ id: `x${i}`, port: 'out_a', value: String(i) }] },
+    { id: `i${i}`, name: WILD_NAMES[(i + 1) % WILD_NAMES.length], outer: `s${i}`, entry: [{ id: `e${i}`, port: 'out', value: String(i) }] },
+  ]);
+  const transitions = WILD_NAMES.flatMap((_, i): ChartTransition[] => [
+    { id: `t${i}`, from: `s${i}`, to: `s${(i + 1) % WILD_NAMES.length}`, condition: 'after(0.2, sec)\n  && \r\n !(in &&\u2028 step)', order: 1 },
+    { id: `u${i}`, from: `i${i}`, to: `i${i}`, condition: 'duration(state_, sec) >= 0.1', order: 1 },
+  ]);
+  return {
+    ports: [...['in', 'step', 'state_', 'stateFault_', 'init', 'start', 'exitTo', 'State', 'types'].map((n) => port(n, 'in', 'boolean')), ...['out', 'out_', 'out_a', 'a', 'a_', 'init_', 'held_1'].map((n) => port(n, 'out', 'uint8'))],
+    states, transitions, start: 's0',
+  };
+}

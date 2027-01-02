@@ -70,7 +70,7 @@ function body(chart: Chart, dt: number | undefined) {
   const read = new Map(chart.transitions.map((t) => [t, (parseCondition(t.condition, chart.ports) as { value: Condition }).value]));
   const conditionOf = (t: ChartTransition): Condition => read.get(t)!;
 
-  const member = namer(['init', 'step', 'state', 'stateFault', 'state_', 'stateFault_', 'exitTo', 'State', 'Block', 'In', 'Out']);
+  const member = namer(['init', 'step', 'state', 'stateFault', 'state_', 'stateFault_', 'start', 'exitTo', 'State', 'Block', 'In', 'Out']);
   const value = namer(['NotStarted']);
   const pathNames = (id: string) => tree.path(id).map((x) => tree.byId.get(x)!.name);
   const enumerator = new Map(leaves.map((s) => [s.id, value('', pathNames(s.id), s.id)]));
@@ -84,11 +84,12 @@ function body(chart: Chart, dt: number | undefined) {
   const fields: string[] = [];
   const resets: string[] = [];
   const field = (comment: string, type: string, name: string, start: string) => {
-    fields.push(`/** ${comment.replace(/\*\//g, '* /')} */`, `${type} ${name} = ${start};`);
+    // A name can hold the signs that begin or end such a comment. Compilers warn of the first inside one.
+    fields.push(`/** ${commentLine(comment).replace(/\/(?=\*)/g, '/ ').replace(/\*(?=\/)/g, '* ')} */`, `${type} ${name} = ${start};`);
     resets.push(`${name} = ${start};`);
   };
   field('The active leaf state.', 'State', 'state_', 'State::NotStarted');
-  field('Set when state_ held no state of the chart. The chart then starts again.', 'bool', 'stateFault_', 'false');
+  field('Set when state_ held no state of the chart, and init() and start() were run because of it.', 'bool', 'stateFault_', 'false');
 
   const kept = chart.ports.filter((p) => p.direction === 'out' && kindOf(p));
   const keptName = new Map(kept.map((p) => [p.name, member('out_', [p.name], p.id)]));
@@ -197,6 +198,7 @@ function body(chart: Chart, dt: number | undefined) {
     ];
   };
 
+  add('void', 'start', 'The first step only goes in (R2, R3).', goIn(chart.start!, undefined));
   const has = { leave: new Set<string>(), inner: new Set<string>(), during: new Set<string>(), count: new Set<string>() };
   for (const s of states) {
     sinceNow = since.get(s.id)?.name ?? '';
@@ -257,21 +259,19 @@ function body(chart: Chart, dt: number | undefined) {
     ];
   });
   const step = [
-    '  if (state_ == State::NotStarted) {',
-    '    // The first step only goes in (R2, R3).',
-    ...goIn(chart.start!, undefined).map((l) => `    ${l}`),
-    '  } else {',
-    '    switch (state_) {',
-    ...cases.map((l) => `  ${l}`),
-    '      default:  // not a state of the chart: the memory was damaged',
-    '        stateFault_ = true;',
-    '        state_ = State::NotStarted;',
-    '        break;',
-    '    }',
+    '  switch (state_) {',
+    '    case State::NotStarted:',
+    '      start(in);',
+    '      break;',
+    ...cases,
+    '    default:  // No state of the chart: the memory was damaged, so none of it is used. This step is a first step.',
+    '      init();',
+    '      stateFault_ = true;',
+    '      start(in);',
+    '      break;',
     '  }',
     ...kept.map((p) => `  out.${p.name} = ${keptName.get(p.name)};`),
   ];
-  if (!readsIn(step)) step.unshift('  static_cast<void>(in);');
   if (!kept.length) step.unshift('  static_cast<void>(out);');
 
   const publicLines = [
@@ -281,7 +281,7 @@ function body(chart: Chart, dt: number | undefined) {
     ...leaves.map((s, i) => `  ${enumerator.get(s.id)} = ${i + 1},  // ${said(s.id)}`),
     '};',
     'State state() const { return state_; }',
-    '/** True once state_ held no state of the chart, until init(). */',
+    '/** True once the memory held no state of the chart, until init() is called. That step began the chart again, as after init(). */',
     'bool stateFault() const { return stateFault_; }',
   ].map((l) => `  ${l}`);
   return {

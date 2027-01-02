@@ -91,7 +91,7 @@ export function orderIn(p: Project, parent: string): string[] {
 export function newOrders(one: Project, other: Project, result: Project): string[] {
   return [...new Set((result.blocks ?? []).flatMap((b) => b.parent ?? []))].filter((parent) => {
     const all = [result, one, other].map((p) => orderIn(p, parent));
-    const [now, a, b] = all.map((x) => x.filter((id) => all.every((y) => y.includes(id))).join());
-    return now !== a && now !== b;
+    const [now, a, b] = all.map((x) => x.filter((id) => all.every((y) => y.includes(id))));
+    return now.some((x, i) => now.slice(i + 1).some((y) => a.indexOf(x) > a.indexOf(y) && b.indexOf(x) > b.indexOf(y)));
   });
 }

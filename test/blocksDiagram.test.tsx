@@ -150,7 +150,7 @@ describe('the diagram on the screen', () => {
     expect(address()).toEqual({ block: BLOCK.exec, item: PORT.value });
     fireEvent.click(shape(/^nav_filter, code block/).querySelector(`[data-item="${PORT.clock}"]`)!);
     expect(address()).toEqual({ block: BLOCK.exec, item: PORT.clock });
-    fireEvent.click(shape(/^pitch, in port of exec$/));
+    fireEvent.click(shape(/^pitch, in port of exec, in the ICD/));
     expect(address()).toEqual({ block: BLOCK.exec, item: PORT.execPitch });
     fireEvent.click(diagram('Diagram of exec'));
     expect(address()).toEqual({ block: BLOCK.exec });
@@ -188,7 +188,7 @@ describe('the diagram on the screen', () => {
   it('goes with the arrows from block to block, and has one place in the Tab order', () => {
     open(`#/blocks?block=${BLOCK.exec}`);
     const inOrder = () => [...diagram('Diagram of exec').querySelectorAll('[data-key][tabindex="0"]')].map((x) => x.getAttribute('aria-label'));
-    expect(inOrder()).toEqual(['pitch, in port of exec']);
+    expect(inOrder()).toEqual([expect.stringMatching(/^pitch, in port of exec, in the ICD /)]);
     shape(/^pitch, in port/).focus();
     key('ArrowRight');
     expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^nav_filter/);

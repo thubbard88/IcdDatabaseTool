@@ -688,7 +688,7 @@ export interface BlockPort {
   optional?: true;
   /** In: reads the value of the last step. */
   delayed?: true;
-  /** In: the line may join two rates here. */
+  /** In: the line may join two rates here. Of a bound in port of a root block, which has no line: the signal may arrive at another rate than it is read. */
   rateChange?: true;
   /** Out, code block: ID of the in port that it hands on unchanged. */
   passesOn?: string;

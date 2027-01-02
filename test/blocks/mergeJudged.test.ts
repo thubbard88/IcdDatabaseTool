@@ -14,7 +14,7 @@ const FROM = Number(process.env.FROM ?? 0);
 
 it(`${PAIRS} pairs and sessions of three, each with up to four edits`, () => {
   const wrong: string[] = [];
-  let [through, asked] = [0, 0];
+  let [through, asked, order] = [0, 0, 0];
   for (let seed = FROM; seed < FROM + PAIRS; seed++) {
     const d = dice(seed + 1);
     const base = randomModel(d);
@@ -27,7 +27,10 @@ it(`${PAIRS} pairs and sessions of three, each with up to four edits`, () => {
       const r = together(base, mine, on);
       if ('asks' in r) {
         asked++;
-        const { both, faults } = judge(base, mine, on, mergeProjects(base, mine, on).merged);
+        const { both, faults, orders } = judge(base, mine, on, mergeProjects(base, mine, on).merged);
+        const aboutOrder = r.why.filter((x) => x.includes('an order now that neither of you had')).length;
+        order += aboutOrder;
+        if (aboutOrder && !orders.length) say('a question about an order that one of them had', r.why);
         if (!both.length && r.asks.length) say('a choice, and nobody touched the same', r.asks.map((c) => c.path));
         if (!r.asks.length && faults.length && !r.why.length) say('a fault that is not named', faults);
         continue;
@@ -43,6 +46,7 @@ it(`${PAIRS} pairs and sessions of three, each with up to four edits`, () => {
       on = r.project;
     }
   }
+  if (process.env.PAIRS) process.stderr.write(`${through} went through, ${asked} asked, ${order} questions about an order\n`);
   expect(wrong).toEqual([]);
   expect(through).toBeGreaterThan(PAIRS / 2);
   expect(asked).toBeGreaterThan(PAIRS / 50);

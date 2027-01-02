@@ -343,8 +343,10 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
 
   const status = (
     <>
-      {said && <p className={said.refused ? 'bk-why' : 'secondary'} role={said.refused ? 'alert' : 'status'}>{said.text}</p>}
-      {!!said?.also?.length && <div className="secondary">The copy does not have all:<ul>{said.also.slice(0, 8).map((text, i) => <li key={i}>{text}</li>)}{said.also.length > 8 && <li>And {said.also.length - 8} more.</li>}</ul></div>}
+      {said && <div role={said.refused ? 'alert' : 'status'}>
+        <p className={said.refused ? 'bk-why' : 'secondary'}>{said.text}</p>
+        {!!said.also?.length && <div className="secondary">The copy does not have all:<ul>{said.also.slice(0, 8).map((text, i) => <li key={i}>{text}</li>)}{said.also.length > 8 && <li>And {said.also.length - 8} more.</li>}</ul></div>}
+      </div>}
     </>
   );
   const bar = (

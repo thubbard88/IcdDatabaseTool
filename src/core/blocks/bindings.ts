@@ -1,4 +1,4 @@
-import type { Design, PortBinding, Project, SoftwareBlock } from '../model/types';
+import type { BlockPort, Design, PortBinding, Project, SoftwareBlock } from '../model/types';
 import { list } from '../routing';
 import { blocksOf } from './find';
 
@@ -9,6 +9,13 @@ import { blocksOf } from './find';
  */
 
 type WithBlocks = Pick<Design, 'blocks'>;
+
+/** A port without a binding and without a line: a mark for two rates would say nothing. */
+export function unbound(port: BlockPort): BlockPort {
+  if (port.direction !== 'in' || port.from !== undefined || !port.rateChange) return port;
+  const { rateChange: _gone, ...rest } = port;
+  return rest;
+}
 
 const leads = (x: PortBinding, ids: ReadonlySet<string>) => [x.lru, x.signal, x.message, x.discrete].some((id) => id !== undefined && ids.has(id));
 const namesOne = (b: SoftwareBlock, ids: ReadonlySet<string>) => !!b.lrus?.some((id) => ids.has(id)) || b.ports.some((x) => x.icd?.some((y) => leads(y, ids)));
@@ -26,7 +33,7 @@ export const withoutLinksTo = <T extends WithBlocks>(p: T, gone: ReadonlySet<str
     if (!port.icd?.some((x) => leads(x, gone))) return port;
     const { icd, ...own } = port;
     const kept = icd.filter((x) => !leads(x, gone));
-    return kept.length ? { ...own, icd: kept } : own;
+    return kept.length ? { ...own, icd: kept } : unbound(own);
   });
   return { ...rest, ...(left?.length ? { lrus: left } : {}), ports };
 });

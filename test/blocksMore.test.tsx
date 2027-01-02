@@ -101,10 +101,44 @@ describe('the types', () => {
     write(standby.getByRole('textbox', { name: 'Number' }), '7');
     key(standby.getByRole('textbox', { name: 'Number' }), 'Enter');
     expect(typeOf(TYPE.mode).values![0].number).toBe('7');
-    expect(alert()).toContain('This change breaks something. Undo takes it back.');
+    expect(alert()).toContain('This change breaks something, or changes what the program does. Undo takes it back.');
     expect(alert()).toContain('Member NavState.mode');
     undo();
     expect(alert()).toBe('');
+  });
+
+  it('says where a program begins with another value, as another one has the number 0, and nothing for a new name', () => {
+    const p = withBlocks();
+    const unset = p.blocks!.map((b) => ({ ...b, ports: b.ports.map((x) => { if (x.id !== PORT.mode) return x; const { initial: _i, ...y } = x; return y; }) }));
+    openTypes({ ...p, blocks: unset });
+    select('Mode');
+    const number = (value: string, to: string) => { const box = within(main().getByRole('group', { name: `value ${value}` })).getByRole('textbox', { name: 'Number' }); write(box, to); key(box, 'Enter'); };
+    number('Standby', '5');
+    number('Active', '0');
+    expect(alert()).toContain('No first value is set for port modes.mode, so it begins with Active now.');
+    enter('Type name', 'Phase');
+    expect(typeOf(TYPE.mode).name).toBe('Phase');
+    expect(alert()).toBe('');
+  });
+
+  it('takes no finding for a new one when only a name in it has changed', () => {
+    const p = withBlocks();
+    // A line that joins two types is a finding that names them.
+    openTypes({ ...p, blocks: p.blocks!.map((b) => ({ ...b, ports: b.ports.map((x) => (x.id === PORT.altitude ? { ...x, type: { base: TYPE.navState } } : x)) })) });
+    select('NavState');
+    enter('Type name', 'Nav');
+    expect(typeOf(TYPE.navState).name).toBe('Nav');
+    expect(alert()).toBe('');
+  });
+
+  it('keeps the keyboard at an entry that is moved to an end, and sends it on when one is removed', () => {
+    openTypes();
+    select('Mode');
+    const up = () => button('Move value Active up');
+    focus(up());
+    act(() => { fireEvent.click(up()); });
+    expect(typeOf(TYPE.mode).values!.find((v) => v.name === 'Active')!.place).toBe(1);
+    expect(document.activeElement).toBe(button('Move value Active down'));
   });
 
   it('sets what an existing type is, all four fields together, and makes an opaque type', () => {
@@ -143,6 +177,16 @@ describe('a call port and a root', () => {
     expect(call().returns).toBeUndefined();
     press('Remove parameter source');
     expect(call().parameters.map((a) => a.name)).toEqual(['ticks']);
+  });
+
+  it('sends the keyboard on when a parameter or an LRU is taken away', () => {
+    open(`#/blocks?block=${BLOCK.exec}&item=${PORT.clock}`);
+    focus(button('Remove parameter ticks'));
+    press('Remove parameter ticks');
+    expect(document.activeElement).toBe(field('Name of the new parameter'));
+    act(() => { window.location.hash = `#/blocks?item=${BLOCK.exec}`; window.dispatchEvent(new HashChangeEvent('hashchange')); });
+    press(/^Take away/);
+    expect(document.activeElement).toBe(main().getByRole('combobox', { name: 'Add an LRU' }));
   });
 
   it('says why a port is as it is, beside its name', () => {
@@ -228,6 +272,8 @@ describe('several blocks', () => {
     expect(names(BLOCK.exec)).toEqual(['modes', 'monitor', 'monitor_2', 'nav_filter', 'nav_filter_2']);
     expect(store.edits).toBe(1);
     expect(main().getByText('The copy of exec.nav_filter does not own LLR-1. Each low-level requirement has one owner.')).toBeTruthy();
+    // A screen reader is told it too.
+    expect(main().getAllByRole('status').map((x) => x.textContent).join(' ')).toContain('does not own LLR-1');
     undo();
     expect(names(BLOCK.exec)).toHaveLength(3);
     // The clipboard stays: into another parent too.

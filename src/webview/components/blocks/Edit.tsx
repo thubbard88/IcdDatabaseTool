@@ -8,6 +8,7 @@ import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 import { useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
+import { BindingFields } from './Binding';
 import { CallForm } from './CallForm';
 import { Check, Choice, Field, numberOf, TypeFields, typeOptions, type Act } from './Fields';
 import { RunsOn } from './RunsOn';
@@ -105,6 +106,7 @@ function PortForm({ block, port, act, joinLabel, onJoin, onRemove }: { block: So
           onDo={(initial) => act(said('Set the first value'), (p) => setPort(p, port.id, { initial: initial || undefined }))} />
         : <Field label="First value" value={port.initial ?? ''} onDo={(initial) => act(said('Set the first value'), (p) => setPort(p, port.id, { initial: initial.trim() || undefined }))} />)}
       {port.from !== undefined && !port.call && <Marks line={port.id} port={port} act={act} />}
+      {block.parent === undefined && !port.call && <BindingFields block={block} port={port} act={act} />}
       <div className="row">
         {joinLabel && <button type="button" className="btn" onClick={() => onJoin(port.id)}>{joinLabel}</button>}
         {(port.from !== undefined || port.calls !== undefined) && <button type="button" className="btn" onClick={() => act(`Removed the line at port ${block.name}.${port.name}`, (p) => removeLine(p, port.id))}>Remove line</button>}

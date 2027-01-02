@@ -10,6 +10,10 @@ import { upgradeWith } from '../src/core/instances/upgrade';
 import type { Edited, InstanceDesign, NewId } from '../src/core/instances/types';
 import { aroundOf, importPackage } from '../src/core/library/import';
 import { exportPackage, readPackage } from '../src/core/library/package';
+import { judge } from '../src/core/checks';
+import { analyse } from '../src/core/checks/analysis';
+import { blockSignalRules } from '../src/core/checks/blockSignals';
+import { publishersOf } from '../src/core/routing';
 import { redundantExample } from '../src/webview/model/sampleRedundant';
 import type { Project } from '../src/core/model/types';
 import { copy, done, giver, threeAdcs } from './instances/fixtures';
@@ -44,6 +48,15 @@ const edited = (p: Project, e: (d: InstanceDesign, newId: NewId) => Edited): Pro
   expect(result.problems).toEqual([]);
   return project;
 };
+
+/** A root block on the first LRU that sends a signal, with one out port bound to it. */
+function withBlock(p: Project): Project {
+  const message = p.messages.find((m) => m.signalIds.length && publishersOf(p, m).length)!;
+  const device = p.devices.find((d) => d.id === publishersOf(p, message)[0])!;
+  const id = 'ICD-BLK-200001';
+  return { ...p, blocks: [{ id, name: 'exec', kind: 'parent', rateHz: 10, lrus: [device.uid ?? device.id], ports: [{ id: `${id}-P200001`, name: 'value', place: 1, direction: 'out', icd: [{ id: `${id}-P200001-B200001`, signal: message.signalIds[0] }] }] }] };
+}
+const blockErrors = (p: Project) => judge(analyse(p), blockSignalRules).findings.filter((f) => /does not send|gone|does not carry/.test(f.text)).map((f) => f.text);
 
 /** A source can be chosen only where it arrives (#311), and Air data 1 takes it at CAN1 only. */
 const wired = (p: Project): Project => ({ ...p, devices: p.devices.map((d) => (d.id === 'FCC-1' ? { ...d, ports: d.ports.map((x) => (x.name === 'CAN1' ? { ...x, bus: 'CAN-C' } : x)) } : d)) });
@@ -82,12 +95,15 @@ describe('a package that is imported, and LRUs that are upgraded to it', () => {
     attached(before, edited(before, (x, newId) => importPackage(x, pack, aroundOf(before), newId)));
 
     // And where the project has 1.3 itself, the ADCs are upgraded to it.
-    const p = bound(projectOf(d));
+    const p = withBlock(bound(projectOf(d)));
     const adcs = designOfStored(kept(p)).devices.filter((x) => x.interfaceRevision === s.interface).map((x) => x.id);
     expect(adcs).toHaveLength(3);
     const upgraded = edited(p, (x, newId) => upgradeWith(x, adcs, r3, {}, newId));
     expect(designOfStored(kept(upgraded)).devices.filter((x) => x.interfaceRevision === r3)).toHaveLength(3);
     attached(p, upgraded);
+    // The port of the software of an ADC stays bound, and to the same signal (#452).
+    expect(upgraded.blocks).toEqual(p.blocks);
+    expect(blockErrors(upgraded)).toEqual(blockErrors(p));
   });
 });
 
