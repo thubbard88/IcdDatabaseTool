@@ -1,23 +1,31 @@
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { BlockDiagram } from '../components/blocks/Diagram';
+import { AGAINST, drawingOf, NO_WAY } from '../components/blocks/drawing';
+import { blockMarks, lineMarks } from '../components/blocks/findings';
 import { lruName, Properties } from '../components/blocks/Properties';
-import { endName, KIND, lineType, rateWords, signalName } from '../components/blocks/words';
+import { endName, FORM, KIND, lineFacts, lineType, rateWords, signalName, typeWords } from '../components/blocks/words';
+import { typeOfPort } from '../../core/blocks/types';
 import { Paged } from '../components/Paged';
 import { Columns, Page, PageHead, Panel } from '../components/ui';
-import { blockById, childrenOf, linesOf } from '../../core/blocks/find';
-import { blockChain, blockItem, blocksWithoutRoot, type BlockItem } from '../../core/targets';
+import { blockById, childrenOf, linesOf, portsInOrder } from '../../core/blocks/find';
+import { blockChain, blocksWithoutRoot, shownItem, type BlockItem } from '../../core/targets';
 import type { SoftwareBlock } from '../../core/model/types';
 import type { Target } from '../../core/places';
 import { cameBack, Go, navigate, select } from '../lib/router';
 import { pagesOf, pageWith } from '../lib/pages';
+import { useView } from '../lib/useView';
+import { sortFindings } from '../../core/dispositions';
+import { useAnalysis } from '../model/analysis';
 import { useProject } from '../model/store';
 
 /**
- * The software as blocks, as a list of one parent (issue 439). The address says which parent is open, `block`, and what is
- * selected in it, `item`. The drawing of the same parent comes later.
+ * The software as blocks, as a diagram or a list of one parent (issue 439). The address says which parent is open,
+ * `block`, and what is selected in it, `item`. Both views use the same address, and the list says all that the diagram does.
  */
 
-const LEDE = 'The software as blocks. This list shows what is inside one parent block, and the lines there. Open a parent to see inside it, and select a row to read all its values.';
+const LEDE = 'The software as blocks. This screen shows what is inside one parent block, and the lines there, as a diagram or as a list. Open a parent to see inside it, and select a block or a line to read all its values.';
 
+const portNames = (b: SoftwareBlock, direction: 'in' | 'out') => portsInOrder(b).filter((x) => x.direction === direction).map((x) => x.name).join(', ') || 'none';
 const byName = (a: SoftwareBlock, b: SoftwareBlock) => a.name.localeCompare(b.name);
 
 type Row = (id: string) => { className?: string; onClick: (e: MouseEvent) => void };
@@ -35,14 +43,14 @@ function Turned<T>({ what, rows, at, item, children }: { what: string; rows: T[]
   return <Paged what={what} pages={pages} page={now} onPage={setPage}>{children(pages[now].flatMap((s) => rows.slice(s.from, s.to)))}</Paged>;
 }
 
-function BlockTable({ label, blocks, item, row, enter }: { label: string; blocks: SoftwareBlock[]; item?: string; row: Row; enter: (id: string) => void }) {
+function BlockTable({ label, blocks, item, row, enter, numbers, marks }: { label: string; blocks: SoftwareBlock[]; item?: string; row: Row; enter: (id: string) => void; numbers?: ReadonlyMap<string, string>; marks: ReadonlyMap<string, string> }) {
   const { project } = useProject();
   const roots = blocks.some((b) => b.parent === undefined);
   return (
     <Turned what="blocks" rows={blocks} at={blocks.findIndex((b) => b.id === item)} item={item}>{(shown) => (
       <div className="scroll-x">
         <table className="t" aria-label={label}>
-          <thead><tr><th scope="col">Name</th><th scope="col">Kind</th><th scope="col">Rate</th><th scope="col" className="num">Ports</th>{roots && <th scope="col">Runs on</th>}</tr></thead>
+          <thead><tr><th scope="col">Name</th><th scope="col">Kind</th>{numbers && <th scope="col">Number</th>}<th scope="col">Rate</th><th scope="col">In ports</th><th scope="col">Out ports</th>{roots && <th scope="col">Runs on</th>}</tr></thead>
           <tbody>
             {shown.map((b) => {
               const parent = b.kind === 'parent';
@@ -53,10 +61,13 @@ function BlockTable({ label, blocks, item, row, enter }: { label: string; blocks
                   <th scope="row">
                     <button type="button" className="sig-link" aria-current={b.id === item || undefined} title={parent ? 'Enter opens it. Space shows its values.' : undefined} onKeyDown={onKeyDown}>{b.name}</button>
                     {parent && <> <Go to="blocks" target={{ block: b.id }} aria-label={`Open ${b.name}`}>Open</Go></>}
+                    {marks.has(b.id) && <> <strong>! {marks.get(b.id)}</strong></>}
                   </th>
                   <td>{KIND[b.kind]}</td>
-                  <td>{rateWords(b)}</td>
-                  <td className="num">{b.ports.length}</td>
+                  {numbers && <td>{numbers.get(b.id)}</td>}
+                  <td>{rateWords(project, b)}</td>
+                  <td>{portNames(b, 'in')}</td>
+                  <td>{portNames(b, 'out')}</td>
                   {roots && <td>{b.lrus?.map((uid) => lruName(project, uid)).join(', ') ?? 'no LRU'}</td>}
                 </tr>
               );
@@ -70,8 +81,14 @@ function BlockTable({ label, blocks, item, row, enter }: { label: string; blocks
 
 export function Blocks({ target }: { target?: Target }) {
   const { project } = useProject();
+  const [view, setView] = useView<{ list?: boolean; types?: boolean; numbers?: boolean }>('blocks', {});
+  const { state, results } = useAnalysis(true);
+  // Findings of an earlier version are not shown.
+  const findings = useMemo(() => (state === 'current' && results ? sortFindings(results.report, project.dispositions).open : []), [state, results, project.dispositions]);
+  const marks = useMemo(() => blockMarks(findings), [findings]);
+  const ofLines = useMemo(() => lineMarks(findings), [findings]);
   const { block: asked, item } = target ?? {};
-  const found = item === undefined ? undefined : blockItem(project, item, asked);
+  const found = item === undefined ? undefined : shownItem(project, item, asked);
   // An address with an item alone opens the parent that shows it.
   const openId = asked ?? found?.in;
   const open = openId === undefined ? undefined : blockById(project, openId);
@@ -93,6 +110,13 @@ export function Blocks({ target }: { target?: Target }) {
   const blocks = [...inside].sort(byName);
   const lost = open ? [] : [...blocksWithoutRoot(project.blocks ?? [])].sort(byName);
   const lines = open ? linesOf(project, open.id).map((line) => ({ line, to: endName(project, line.to) })).sort((a, b) => a.to.localeCompare(b.to)) : [];
+  const parents = useMemo(() => new Set((project.blocks ?? []).filter((b) => b.kind === 'parent').map((b) => b.id)), [project.blocks]);
+  // What is inside a chart or a logic block is no block, and is not drawn yet.
+  const drawable = !open || open.kind === 'parent' || inside.length > 0;
+  const drawing = drawable && project.blocks?.length ? drawingOf(project, open?.id) : undefined;
+  const numbers = new Map(drawing?.boxes.map((b) => [b.id, `${b.number ?? ''}${b.against ? `. Warning: ${AGAINST}` : ''}`]));
+  const unclean = new Set(drawing?.lines.filter((l) => !l.clean).map((l) => l.id));
+  const ports = open ? portsInOrder(open) : [];
   // Without a choice, the open parent says its own values, and so its own ports.
   const shown: BlockItem | undefined = found ?? (open ? { kind: 'block', block: open, in: open.parent } : undefined);
   const elsewhere = open && found && found.in !== open.id && found.block.id !== open.id;
@@ -115,6 +139,13 @@ export function Blocks({ target }: { target?: Target }) {
     onClick: (e) => { if (!e.defaultPrevented) pick(id); },
   });
   const name = open ? `inside ${open.name}` : '';
+  const emptyWords = open && open.kind !== 'parent' ? `A ${KIND[open.kind]} holds no blocks. What is inside it is not shown yet.` : open ? 'No blocks yet.' : 'No root blocks.';
+  // Beside the diagram too: these are on no diagram.
+  const lostPanel = lost.length > 0 && (
+    <Panel title="Blocks without a root block" note="Their parent block is gone, or they are inside each other. A merge of two versions can leave that.">
+      <BlockTable label="Blocks without a root block" blocks={lost} item={item} row={row} enter={enter} marks={marks} />
+    </Panel>
+  );
 
   return (
     <Page>
@@ -128,17 +159,54 @@ export function Blocks({ target }: { target?: Target }) {
         {open && <span aria-hidden="true">›</span>}
         <span ref={here} tabIndex={-1} aria-current="location"><strong>{open ? open.name : 'Root blocks'}</strong></span>
       </nav>
+      <div className="row" role="group" aria-label="View">
+        <button type="button" className="btn" aria-pressed={!view.list} onClick={() => setView({ ...view, list: false })}>Diagram</button>
+        <button type="button" className="btn" aria-pressed={!!view.list} onClick={() => setView({ ...view, list: true })}>List</button>
+      </div>
+      {!!drawing?.leftOut.length && (
+        <div className="callout warn" role="group" aria-label="Not shown as it is">
+          The diagram cannot show all as it is.
+          <ul>{drawing.leftOut.map((words, i) => <li key={i}>{words}</li>)}</ul>
+        </div>
+      )}
+      {unclean.size > 0 && <p className="callout warn">{unclean.size === 1 ? 'One line has' : `${unclean.size} lines have`} the sign ⚠. {NO_WAY}</p>}
       <Columns
-        main={(
+        main={!view.list ? (
+          <>
+            {drawing && (drawing.boxes.length > 0 || drawing.edges.length > 0) ? (
+              <BlockDiagram
+                key={open?.id ?? ''} drawing={drawing} item={item} label={open ? `Diagram of ${open.name}` : 'Diagram of the root blocks'}
+                findings={marks} lineFindings={ofLines} parents={parents} onOpen={enter}
+                types={!!view.types} numbers={view.numbers !== false} onShow={(choice) => setView({ ...view, ...choice })}
+                onFinding={(id) => navigate('checks', undefined, { finding: id }, true)} onSelect={(id) => (id === undefined ? select(open ? { block: open.id } : undefined) : pick(id))}
+              />
+            ) : <p className="secondary">{emptyWords}</p>}
+            {lostPanel}
+          </>
+        ) : (
           <>
             <Panel title={open ? `Blocks ${name}` : 'Root blocks'} note={open ? undefined : 'Each root block is one program. No line joins two of them.'}>
-              {blocks.length === 0 ? <p className="secondary">{open && open.kind !== 'parent' ? `A ${KIND[open.kind]} holds no blocks. What is inside it is not shown yet.` : open ? 'No blocks yet.' : 'No root blocks.'}</p> : (
-                <BlockTable key={open?.id ?? ''} label={open ? `Blocks ${name}` : 'Root blocks'} blocks={blocks} item={item} row={row} enter={enter} />
+              {blocks.length === 0 ? <p className="secondary">{emptyWords}</p> : (
+                <BlockTable key={open?.id ?? ''} label={open ? `Blocks ${name}` : 'Root blocks'} blocks={blocks} item={item} row={row} enter={enter} marks={marks} numbers={open ? numbers : undefined} />
               )}
             </Panel>
-            {lost.length > 0 && (
-              <Panel title="Blocks without a root block" note="Their parent block is gone, or they are inside each other. A merge of two versions can leave that.">
-                <BlockTable label="Blocks without a root block" blocks={lost} item={item} row={row} enter={enter} />
+            {lostPanel}
+            {open && ports.length > 0 && (
+              <Panel title={`Ports of ${open.name}`}>
+                <div className="scroll-x">
+                  <table className="t" aria-label={`Ports of ${open.name}`}>
+                    <thead><tr><th scope="col">Name</th><th scope="col">Direction</th><th scope="col">Type</th></tr></thead>
+                    <tbody>
+                      {ports.map((port) => (
+                        <tr key={port.id} {...row(port.id)}>
+                          <th scope="row"><button type="button" className="sig-link" aria-current={port.id === item || undefined}>{port.name}</button></th>
+                          <td>{port.direction === 'in' ? 'in port' : 'out port'}</td>
+                          <td>{port.call ? 'function call' : typeWords(project, typeOfPort(project, port))}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </Panel>
             )}
             {open && (
@@ -147,18 +215,25 @@ export function Blocks({ target }: { target?: Target }) {
                   <Turned key={open.id} what="lines" rows={lines} at={lines.findIndex((x) => x.line.id === item)} item={item}>{(shownLines) => (
                     <div className="scroll-x">
                       <table className="t" aria-label={`Lines ${name}`}>
-                        <thead><tr><th scope="col">Signal name</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Type</th></tr></thead>
+                        <thead><tr><th scope="col">Signal name</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Type</th><th scope="col">Drawn as</th><th scope="col">Marks</th></tr></thead>
                         <tbody>
-                          {shownLines.map(({ line, to }) => (
+                          {shownLines.map(({ line, to }) => { const facts = lineFacts(project, line); const found = ofLines.get(line.id); return (
                             <tr key={line.id} {...row(line.id)}>
                               <th scope="row">
                                 <button type="button" className="sig-link" aria-current={line.id === item || undefined} aria-label={`${signalName(project, line)}, line to ${to}`}>{signalName(project, line)}</button>
+                                {unclean.has(line.id) && <div>⚠ {NO_WAY}</div>}
                               </th>
                               <td>{endName(project, line.from)}</td>
                               <td>{to}</td>
                               <td>{lineType(project, line)}</td>
+                              <td>{FORM[facts.kind]}</td>
+                              <td>
+                                {facts.marks.map((m) => <div key={m.text}>{m.text}</div>)}
+                                {facts.wrong && <div><strong>! {facts.wrong.word}.</strong> {facts.wrong.text}</div>}
+                                {found && <div><strong>! {found.level}</strong> <Go to="checks" target={{ finding: found.id }}>Show in Checks</Go></div>}
+                              </td>
                             </tr>
-                          ))}
+                          ); })}
                         </tbody>
                       </table>
                     </div>
@@ -168,7 +243,7 @@ export function Blocks({ target }: { target?: Target }) {
             )}
           </>
         )}
-        aside={shown ? <Properties found={shown} pick={pick} /> : <p className="secondary">Select a block to read all its values.</p>}
+        aside={shown ? <Properties found={shown} pick={pick} finding={shown.kind === 'line' ? ofLines.get(shown.line.id) : undefined} /> : <p className="secondary">Select a block to read all its values.</p>}
       />
     </Page>
   );

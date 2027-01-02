@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { childrenOf, portById, portsInOrder } from '../../../core/blocks/find';
-import { kindOf, typeOfPort } from '../../../core/blocks/types';
+import { typeOfPort } from '../../../core/blocks/types';
 import { deviceOf } from '../../../core/lookup';
 import { messageById, signalById } from '../../../core/routing';
 import { blockChain, type BlockItem } from '../../../core/targets';
@@ -8,7 +8,8 @@ import type { BlockPort, BlockRequirement, PortBinding, Project, SoftwareBlock }
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { KeyValue, Panel } from '../ui';
-import { direction, endName, itemName, KIND, LINE_KIND, lineType, notSetWords, rateWords, signalName, typeWords, valueWords } from './words';
+import { AGAINST, drawingOf, numbersIn } from './drawing';
+import { direction, endName, FORM, itemName, KIND, lineFacts, LINE_KIND, lineType, notSetWords, rateWords, signalName, typeWords, valueWords } from './words';
 
 /** All values of what is selected, in words. Read only. */
 
@@ -22,9 +23,11 @@ interface Props {
   found: BlockItem;
   /** Selects on the open page. */
   pick: (id: string) => void;
+  /** Of the selected line. */
+  finding?: { level: string; id: string };
 }
 
-export function Properties({ found, pick }: Props) {
+export function Properties({ found, pick, finding }: Props) {
   const { project } = useProject();
   const title = found.kind === 'line' ? `Line to ${endName(project, found.line.to)}` : itemName(project, found);
   return (
@@ -32,7 +35,7 @@ export function Properties({ found, pick }: Props) {
       <Panel title={title}>
         {found.kind === 'block' && <Block block={found.block} pick={pick} />}
         {found.kind === 'port' && <Port block={found.block} port={found.port} />}
-        {found.kind === 'line' && <Line found={found} />}
+        {found.kind === 'line' && <Line found={found} finding={finding} />}
         {(found.kind === 'element' || found.kind === 'state' || found.kind === 'transition') && (
           <p>This {found.kind} is inside {KIND[found.block.kind]} {found.block.name}. What is inside is not shown yet.</p>
         )}
@@ -68,9 +71,9 @@ function Block({ block, pick }: { block: SoftwareBlock; pick: (id: string) => vo
         ['Description', block.description ?? 'none'],
         ['Inside', where(project, block)],
         root && ['Runs on', block.lrus?.map((uid) => lruName(project, uid)).join(', ') ?? 'no LRU'],
-        ['Rate', rateWords(block)],
+        ['Rate', rateWords(project, block)],
         !root && ['Start step', block.startStep ?? 'not set, so 1'],
-        // The number in the resolved order goes beside this one (issue 431).
+        !root && ['Number, in the order in which they run', `${numbersIn(project, block.parent).get(block.id) ?? 'none'}${drawingOf(project, block.parent).boxes.some((b) => b.id === block.id && b.against) ? `. Warning: ${AGAINST}` : ''}`],
         !root && ['Order, as set', block.order ?? 'not set, so it follows the data'],
         block.kind === 'parent' && ['Blocks inside', childrenOf(project, block.id).length],
         block.kind === 'code' && ['Source form', source?.form ?? 'no source yet'],
@@ -142,9 +145,10 @@ function Port({ block, port }: { block: SoftwareBlock; port: BlockPort }) {
   );
 }
 
-function Line({ found }: { found: Extract<BlockItem, { kind: 'line' }> }) {
+function Line({ found, finding }: { found: Extract<BlockItem, { kind: 'line' }>; finding?: Props['finding'] }) {
   const { project } = useProject();
   const { line, port, block } = found;
+  const facts = lineFacts(project, line);
   return (
     <>
       <KeyValue rows={[
@@ -152,8 +156,12 @@ function Line({ found }: { found: Extract<BlockItem, { kind: 'line' }> }) {
         ['From', endName(project, line.from)],
         ['To', endName(project, line.to)],
         ['Type', lineType(project, line)],
-        ['Kind of line', LINE_KIND[kindOf(project, line.id)]],
+        ['Kind of line', LINE_KIND[facts.kind]],
+        ['Drawn as', FORM[facts.kind]],
+        ['Marks', facts.marks.length ? facts.marks.map((m) => <div key={m.text}>{m.text}</div>) : 'none'],
+        ['The two ends', facts.wrong?.text ?? 'agree'],
       ]} />
+      {finding && <p><strong>! {finding.level}</strong>: a finding of the checks. <Go to="checks" target={{ finding: finding.id }}>Show in Checks</Go></p>}
       {port && (
         <>
           <h3>{line.call ? 'The port that calls' : 'The port that it feeds'}</h3>

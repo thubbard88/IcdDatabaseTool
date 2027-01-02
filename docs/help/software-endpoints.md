@@ -60,7 +60,7 @@ You should see "Ready." after step 3. A warning about the serial link SER-LGCU c
 
 ## Read the blocks
 
-Press **Software**, then **Blocks**. Press **Open** beside a parent block to see inside it, and a name to read its values.
+Press **Software**, then **Blocks**. The diagram shows what is inside one parent block. Double click a parent block to see inside it, and click a block or a line to read its values. Press **List** for the same as tables, and **Diagram** to go back. Press **Fit** to see all of it at once. **Data types** and **Key of the lines** say what lines carry.
 
 ## If it does not work
 
