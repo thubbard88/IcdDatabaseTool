@@ -92,6 +92,7 @@ export function lacks(d: AnyDefinition): string[] {
   }
   if (d.memory) need(cases.some((c) => c.rows.length > 2), 'a case with more than two steps');
   if (d.time) need(cases.every((c) => c.dt), 'the time of a step in each case');
+  if (d.gathers || d.ports === 'inputs') need('loop' in d.cpp && d.cpp.loop, 'a loop in C++, as it takes any number of values');
   // With memory it has fields in C++, without it an expression. A delayed one reads its ports at the end.
   need('fields' in d.cpp === (d.memory !== undefined), 'C++ that remembers, just when the element does');
   need('after' in d.cpp === (d.memory?.delayed !== undefined), 'C++ for the end of the step, just when the element is delayed');

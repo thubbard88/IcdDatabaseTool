@@ -73,6 +73,7 @@ describe('what these tests find in a definition', () => {
     ['edge', { cases: ofKind('edge').cases.filter((c) => (c.options as { edge: string }).edge !== 'falling') }, 'a case with "falling" for the option "edge"'],
     ['compare', { cases: ofKind('compare').cases.filter((c) => !('tolerance' in c.options)) }, 'a case with the option "tolerance"'],
     ['AND', { cases: ofKind('AND').cases.filter((c) => !c.in[0].includes('[')) }, 'a case with one port and a vector'],
+    ['AND', { cpp: { ...ofKind('AND').cpp, loop: undefined } }, 'a loop in C++, as it takes any number of values'],
     ['on-delay', { cases: ofKind('on-delay').cases.map((c) => ({ ...c, dt: undefined })) }, 'the time of a step in each case'],
     ['add', { face: () => '' }, 'a text on the element for the case "Values of float64, also too large ones and a NaN"'],
     ['add', { gives: (fed: readonly Fed[]) => ({ base: fed[0].base }) }, 'a rule against vectors of different lengths'],

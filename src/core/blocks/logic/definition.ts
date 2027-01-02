@@ -52,8 +52,8 @@ export interface CppExpression<O> {
    */
   own?(at: At<O>): string | undefined;
   /**
-   * For an element that gathers: the same for a vector as a loop over its places, so that a long vector is no long line,
-   * which clang cannot compile. `next` takes the value so far and one place. `end` gives the result from the last value.
+   * For an element that gathers, or has any number of ports: the same as a loop over the places of a vector, or over more
+   * than 64 ports, so that many values are no long line, which clang cannot compile. `next` takes the value so far and one place. `end` gives the result from the last value.
    */
   loop?: { start: string; next(so: string, value: string): string; end?(so: string): string };
   expression(v: readonly string[], at: At<O>, own: string): string;

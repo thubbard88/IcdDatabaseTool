@@ -52,6 +52,22 @@ describe.skipIf(!there)('the C++ of a whole logic diagram', () => {
     expect(await differences(files, made)).toEqual([]);
   });
 
+  // As one expression, 20,000 ports crash clang, and GCC takes minutes.
+  it('takes 20,000 ports at every element with any number of them, and one more than fits into one line', { timeout: 600_000 }, async () => {
+    const many = (ELEMENTS as readonly Definition<ElementOptions>[]).filter((d) => d.ports === 'inputs');
+    const ins = { a: 'boolean', b: 'boolean', v: 'boolean[3]' };
+    const logicOf = (ports: number, kinds: typeof many, last: string) => build(ins,
+      Object.fromEntries(kinds.map((d, i) => [`e${i}`, [{ kind: d.kind, inputs: ports } as ElementOptions, ...Array.from({ length: ports - 1 }, (_, k) => (k % 3 ? 'a' : 'b')), last]])),
+      Object.fromEntries(kinds.map((_, i) => [`y${i}`, [last === 'v' ? 'boolean[3]' : 'boolean', `e${i}`]])));
+    const items = [
+      { name: 'most', logic: logicOf(20_000, many, 'a'), dt: 1 },
+      ...[64, 65].map((n) => ({ name: `ports${n}`, logic: logicOf(n, many, 'v'), dt: 1 })),
+    ];
+    const inputs = [0, 1, 2, 3].flatMap((k) => [[true, false, true], [false, false, false], [true, true, true]].map((v) => ({ a: k % 2 === 1, b: k > 1, v })));
+    const { files, made } = programOf(items, (p) => items.map((_, i) => ({ rows: evaluate(p, i + 1, inputs), restart: 0 })));
+    expect(await differences(files, made)).toEqual([]);
+  });
+
   it(`gives what the evaluator gives, for ${RANDOM} random diagrams with ${STEPS} steps`, { timeout: 1_200_000 }, async () => {
     const diagrams = Array.from({ length: RANDOM }, (_, i) => randomLogic(i + 1));
     expect(diagrams.flatMap((d, i) => wrongWith(d).map((w) => `seed ${i + 1}: ${w}`))).toEqual([]);

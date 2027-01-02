@@ -23,7 +23,7 @@ import { banner, commentLine, cppNameRefusal, typeReport, typeUseFault } from '.
  */
 
 /** Names that the code uses itself, so that no variable can have one. */
-const TAKEN = ['in', 'out', 'i', 'std', 'types', 'icd_blocks', 'Block', 'In', 'Out', 'init', 'step'];
+const TAKEN = ['in', 'out', 'i', 'each', 'std', 'types', 'icd_blocks', 'Block', 'In', 'Out', 'init', 'step'];
 
 /** How the macros of <cfloat> and <cmath> begin. A variable with such a name could be replaced by one. */
 const MACRO_LIKE = /^(FLT|DBL|LDBL|DECIMAL|FP|M|MATH|HUGE)_/;
@@ -37,10 +37,12 @@ const plain = (name: unknown): string | undefined => {
 /** Gives each wish a name that no other has. */
 function namer() {
   const used = new Set(TAKEN);
+  /** By wish: the number to try next. So thousands of equal wishes do not each begin from 2. */
+  const next = new Map<string, number>();
   return (wish: string, more = ''): string => {
     let name = wish;
     if (used.has(name) && more) name = `${wish}_${more}`;
-    for (let n = 2; used.has(name); n++) name = `${wish}_${n}`;
+    for (let n = next.get(wish) ?? 2; used.has(name); n++) { name = `${wish}_${n}`; next.set(wish, n + 1); }
     used.add(name);
     return name;
   };
@@ -72,6 +74,9 @@ const braces = (values: readonly string[]) => `{{${values.join(', ')}}}`;
 const allSame = (list: readonly unknown[]) => list.every((x) => JSON.stringify(x) === JSON.stringify(list[0]));
 const loop = (n: number, lines: readonly string[]) => [`  for (std::size_t i = 0U; i < ${n}U; ++i) {`, ...lines.map((l) => `    ${l}`), '  }'];
 const typeOfValues = (base: BaseType, length: number | undefined) => (length === undefined ? cppType(base) : `std::array<${cppType(base)}, ${length}>`);
+
+/** More ports than this are taken in groups of as many. As one expression, 20,000 crash clang, and GCC takes minutes. */
+const LONG = 64;
 
 /** One line of the code that goes into a port: the name of its variable, and whether that is a vector. */
 interface Operand { name: string; base: BaseType; length: number | undefined }
@@ -117,6 +122,20 @@ function elementCode({ e, definition, gives, operands, variable, unused, dt }: E
   const types = gathered ? range(operands[0].length!).map(() => operands[0].base) : operands.map((o) => o.base);
   const here = (place: number): At<ElementOptions> => ({ options: e, types, place, dt });
 
+  const unusedMark = unused ? '[[maybe_unused]] ' : '';
+  const type = typeOfValues(gives.base, gives.length);
+  const result = (index: string) => (gives.length === undefined ? variable : `${variable}[${index}]`);
+
+  // Many ports: the same loop, over the ports in groups, with one line for each group.
+  if ('expression' in definition.cpp && definition.cpp.loop && !gathered && operands.length > LONG) {
+    const { start, next, end } = definition.cpp.loop;
+    const so = result('i');
+    const lines = [`${so} = ${start};`, ...range(Math.ceil(operands.length / LONG)).map((k) => `for (const ${cppType(types[0])} each : {${operands.slice(k * LONG, (k + 1) * LONG).map((o) => at(o, 'i')).join(', ')}}) { ${so} = ${next(so, 'each')}; }`), ...(end ? [`${so} = ${end(so)};`] : [])];
+    // All places do the same, so they need not be compared.
+    made.step.push(`  ${unusedMark}${type} ${variable}{};`, ...(gives.length === undefined ? lines.map((l) => `  ${l}`) : loop(gives.length, lines)));
+    return made;
+  }
+
   // A compiler warns when a value is compared with itself, so a value at two ports gets a second name. Not for floating
   // point, where that is how a NaN is found.
   const ports = operands.map((o, i) => {
@@ -125,10 +144,6 @@ function elementCode({ e, definition, gives, operands, variable, unused, dt }: E
     made.step.push(`  const ${typeOfValues(o.base, o.length)} ${copy} = ${o.name};`);
     return { ...o, name: copy };
   });
-  const unusedMark = unused ? '[[maybe_unused]] ' : '';
-  const type = typeOfValues(gives.base, gives.length);
-  const result = (index: string) => (gives.length === undefined ? variable : `${variable}[${index}]`);
-
   const values = (index: number | string) => (gathered ? range(ports[0].length!).map((k) => at(ports[0], `${k}U`)) : ports.map((o) => at(o, index)));
   if ('expression' in definition.cpp) {
     const cpp: CppExpression<ElementOptions> = definition.cpp;
