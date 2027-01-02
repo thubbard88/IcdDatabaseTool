@@ -12,6 +12,8 @@ describe('new names in the text of a chart', () => {
     ['a && (3a > = a @ 1e5 é', 'b2 && (3a > = b2 @ 1e5 é'],
     // A type and a value can have the name of a port.
     ['a == a::a', 'b2 == a::a'], ['a==Mode :: a', 'b2==Mode :: a'], ['a == a::', 'b2 == a::'],
+    // A word of other letters, and a number that the language does not take, are not cut into names.
+    ['aé > 1 && éa && a\u0301 && a', 'aé > 1 && éa && a\u0301 && b2'], ['x > 1.a && 😀a', 'x > 1.a && 😀b2'],
     ['', ''],
   ])('of a port: %s', (text, after) => { expect(renameInText(text, port)).toBe(after); });
 
