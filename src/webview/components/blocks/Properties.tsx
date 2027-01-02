@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { rateWord, variableOf } from '../../../core/blocks/binding';
 import { childrenOf, portById, portsInOrder } from '../../../core/blocks/find';
 import { typeOfPort } from '../../../core/blocks/types';
 import { deviceOf } from '../../../core/lookup';
@@ -97,11 +98,19 @@ function Block({ block, pick, marks }: { block: SoftwareBlock; pick: (id: string
   );
 }
 
-function binding(p: Project, b: PortBinding): string {
+function binding(p: Project, block: SoftwareBlock, port: BlockPort, b: PortBinding): ReactNode {
+  const discrete = p.discreteLinks.flatMap((l) => l.discretes.map((d) => ({ d, bus: l.bus }))).find((x) => x.d.id === b.discrete);
+  const signal = b.signal === undefined ? undefined : signalById(p, b.signal);
   const what = b.discrete !== undefined
-    ? `discrete ${p.discreteLinks.flatMap((l) => l.discretes).find((d) => d.id === b.discrete)?.name ?? 'that is gone'}`
-    : b.signal !== undefined ? `signal ${signalById(p, b.signal)?.name ?? 'that is gone'}${b.message === undefined ? '' : ` in ${messageById(p, b.message)?.name ?? 'a message that is gone'}`}` : 'nothing yet';
-  return `${b.lru === undefined ? 'All LRUs of the block' : lruName(p, b.lru)}: ${what}`;
+    ? <>discrete {discrete ? <Go to="buses" param={discrete.bus}>{discrete.d.name}</Go> : 'that is gone'}</>
+    : b.signal !== undefined
+      ? <>signal {signal ? <Go to="signals" param={signal.id}>{signal.name}</Go> : 'that is gone'}{b.message === undefined ? '' : ` in ${messageById(p, b.message)?.name ?? 'a message that is gone'}`}</>
+      : 'nothing yet';
+  const variables = b.signal === undefined ? [] : (b.lru === undefined ? block.lrus ?? [] : [b.lru]).flatMap((uid) => {
+    const found = variableOf(p, port.id, uid, b.signal!);
+    return found ? [found.differs ?? `Software variable in ${lruName(p, uid)}: ${found.variable}. The names agree.`] : [];
+  });
+  return <>{b.lru === undefined ? 'All LRUs of the block' : lruName(p, b.lru)}: {what}{variables.map((text) => <div key={text} className="secondary">{text}</div>)}</>;
 }
 
 function portRows(p: Project, block: SoftwareBlock, port: BlockPort): Rows {
@@ -123,12 +132,14 @@ function portRows(p: Project, block: SoftwareBlock, port: BlockPort): Rows {
     port.calls !== undefined && ['Calls', endName(p, port.calls)],
     !out && !call && ['May have no line', port.optional ? 'yes' : 'no'],
     !out && !call && ['Reads the value of the last step', port.delayed ? 'yes' : 'no'],
-    !out && !call && ['Rate change', port.rateChange ? 'yes, the line may join two rates here' : 'no'],
+    !out && !call && ['Rate change', !port.rateChange ? 'no' : block.parent === undefined && port.icd?.length
+      ? `yes, the newest value that arrived is read${rateWord(p, port.id) ? `: ${rateWord(p, port.id)}` : ''}`
+      : 'yes, the line may join two rates here'],
     port.passesOn !== undefined && ['Passes on', portById(p, port.passesOn)?.name ?? 'a port that is gone'],
     // A port that passes a value on has no first value of its own.
     !call && (out ? port.passesOn === undefined || port.initial !== undefined : port.optional) && [out ? 'Value before the first step' : 'Value without a line',
       port.initial === undefined ? notSetWords(p, type) : valueWords(p, type, port.initial)],
-    block.parent === undefined && ['In the ICD', port.icd?.length ? port.icd.map((b) => <div key={b.id}>{binding(p, b)}</div>) : 'not bound'],
+    block.parent === undefined && ['In the ICD', port.icd?.length ? port.icd.map((b) => <div key={b.id}>{binding(p, block, port, b)}</div>) : 'not bound'],
   ]);
 }
 

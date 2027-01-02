@@ -7,6 +7,8 @@ import type { BlockItem } from '../../../core/targets';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 import { Editing } from '../readOnly/Editing';
+import { BindingFields, RunsOn } from './Binding';
+import { Check, Choice } from './fields';
 import { KIND, valueWords } from './words';
 
 /** The values of what is selected, to change them. Each change is one edit, and a refusal stands under its field. */
@@ -50,27 +52,6 @@ function Field({ label, value, onDo }: { label: string; value: string; onDo: (te
   );
 }
 
-/** A choice that takes effect at once. */
-function Choice({ label, value, options, onDo }: { label: string; value: string; options: [value: string, text: string][]; onDo: (value: string) => string | undefined }) {
-  const [why, setWhy] = useState<string>();
-  return (
-    <div className="bk-field">
-      <label><span>{label}</span><select value={value} onChange={(e) => setWhy(onDo(e.target.value))}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></label>
-      {why !== undefined && <p className="bk-why" role="alert">{why}</p>}
-    </div>
-  );
-}
-
-function Check({ label, checked, onDo }: { label: string; checked: boolean; onDo: (on: boolean) => string | undefined }) {
-  const [why, setWhy] = useState<string>();
-  return (
-    <div className="bk-field">
-      <label className="bk-check"><input type="checkbox" checked={checked} onChange={(e) => setWhy(onDo(e.target.checked))} /> {label}</label>
-      {why !== undefined && <p className="bk-why" role="alert">{why}</p>}
-    </div>
-  );
-}
-
 /** A number, or nothing. What is no number is refused by the edit, with its sentence. */
 const numberOf = (text: string) => (text.trim() === '' ? undefined : Number(text));
 
@@ -100,6 +81,7 @@ function BlockForm({ block, act, onRemove }: { block: SoftwareBlock; act: Act; o
       <Field label="Rate in Hz" value={String(block.rateHz ?? '')} onDo={(text) => act(`Set the rate of block ${block.name}`, (p) => setRate(p, block.id, numberOf(text)))} />
       {!root && <Field label="Start step" value={String(block.startStep ?? '')} onDo={(text) => act(`Set the start step of block ${block.name}`, (p) => setRate(p, block.id, block.rateHz, numberOf(text)))} />}
       {!root && <Field label="Order" value={String(block.order ?? '')} onDo={(text) => act(`Set the order of block ${block.name}`, (p) => setOrder(p, block.id, numberOf(text)))} />}
+      {root && <RunsOn block={block} act={act} />}
       <fieldset className="bk-add">
         <legend>Add a port</legend>
         <label><span>Port name</span><input value={port} onChange={(e) => setNewPort(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} /></label>
@@ -156,6 +138,7 @@ function PortForm({ block, port, act, joinLabel, onJoin, onRemove }: { block: So
           onDo={(initial) => act(said('Set the first value'), (p) => setPort(p, port.id, { initial: initial || undefined }))} />
         : <Field label="First value" value={port.initial ?? ''} onDo={(initial) => act(said('Set the first value'), (p) => setPort(p, port.id, { initial: initial.trim() || undefined }))} />)}
       {port.from !== undefined && !port.call && <Marks line={port.id} port={port} act={act} />}
+      {block.parent === undefined && !port.call && <BindingFields block={block} port={port} act={act} />}
       <div className="row">
         {joinLabel && <button type="button" className="btn" onClick={() => onJoin(port.id)}>{joinLabel}</button>}
         {(port.from !== undefined || port.calls !== undefined) && <button type="button" className="btn" onClick={() => act(`Removed the line at port ${block.name}.${port.name}`, (p) => removeLine(p, port.id))}>Remove line</button>}

@@ -1,6 +1,6 @@
 import { PORT_HEIGHT, PORT_WIDTH } from '../../../core/blocks/arrange/sizes';
 import type { Point } from '../../../core/blocks/arrange';
-import { cut, LINE_CHAR, LINE_NAME, type Drawing, type DrawnLine } from './drawing';
+import { cut, edgeNames, LINE_CHAR, LINE_NAME, type Drawing, type DrawnLine } from './drawing';
 import { repeats, type Marks } from './findings';
 
 /**
@@ -75,7 +75,7 @@ export function placeLabels(d: Drawing, types: boolean, findings: Marks): Map<st
   const taken = new Taken();
   for (const b of d.boxes) taken.add({ x: b.x, y: b.y, w: b.width, h: b.height });
   for (const e of d.edges) {
-    const w = PORT_WIDTH + e.short.length * 7.5 + 6;
+    const w = PORT_WIDTH + edgeNames(e);
     taken.add({ x: e.out ? e.x : e.x - w, y: e.y - PORT_HEIGHT / 2, w, h: PORT_HEIGHT });
   }
   const out = new Map<string, Placed>(d.lines.map((l) => [l.id, { boxes: [] }]));
