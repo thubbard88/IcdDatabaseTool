@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { setPort } from '../../../core/blocks/edit';
 import type { BlockPort, CallParameter, CallSignature, SoftwareBlock } from '../../../core/model/types';
 import { useProject } from '../../model/store';
-import type { Act } from './Edit';
-import { Choice, Field, TypeFields } from './Fields';
+import { Choice, Field, TypeFields, type Act } from './Fields';
 import { inPlace, stepped } from './order';
 import { Entry } from './Parts';
 

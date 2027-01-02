@@ -224,6 +224,9 @@ describe('blocks put into a new parent', () => {
       const r = edit.wrapBlocks(m.project, chosen, 'group', numbers(spread(seed + 1000)));
       if ('refused' in r) { refused++; continue; }
       done++;
+      const errors = (q: Project) => faultsOf(q).filter((f) => f.level === 'Error').map((f) => f.rule).sort();
+      // No new error, of a name either.
+      for (const rule of errors(r.project)) expect(errors(r.project).filter((x) => x === rule).length, `seed ${seed}, ${rule}`).toBeLessThanOrEqual(errors(m.project).filter((x) => x === rule).length);
       expect(run(r.project, exec, 16), `seed ${seed}`).toEqual(run(m.project, exec, 16));
       expect(childrenOf(r.project, r.id).map((x) => x.id).sort()).toEqual([...chosen].sort());
     }

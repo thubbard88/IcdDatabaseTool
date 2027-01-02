@@ -10,7 +10,8 @@ import { Editing, useReadOnly } from '../readOnly/Editing';
 import type { Editor } from '../canvas/Canvas';
 import { Menu, type MenuItem } from '../canvas/Menu';
 import { draw, type Drawing } from './drawing';
-import { EditPanel, type Act } from './Edit';
+import { EditPanel } from './Edit';
+import type { Act } from './Fields';
 import { arranged, candidates, destinations, ends, moved, removalOf, starts, takenOut, withPlaces, type Removal } from './editing';
 import { AddBlock, Ask, ConfirmRemoval, Join, MoveTo } from './Forms';
 import { endName } from './words';
@@ -343,7 +344,7 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
               <button type="button" className="btn" disabled={!chosen.length} onClick={() => arrange(chosen)}>Arrange selected</button>
             </>
           )}
-          {(!open || parent) && (
+          {(!open || parent) && !!project.blocks?.length && (
             <>
               {parent && <button type="button" className="btn" disabled={!chosen.length} onClick={() => setForm({ form: 'wrap', ids: chosen })}>Put into a new parent</button>}
               <button type="button" className="btn" disabled={chosen.length !== 1} title={chosen.length > 1 ? 'Select one block to move it.' : undefined} onClick={() => setForm({ form: 'move', id: chosen[0] })}>Move to</button>

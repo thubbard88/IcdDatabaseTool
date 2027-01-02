@@ -297,7 +297,7 @@ describe('the screen Blocks', () => {
     const p = sampleProject();
     open('#/blocks', p);
     expect(main().getByText(/This project has no blocks/)).toBeTruthy();
-    expect(main().queryAllByRole('button').filter((b) => !b.classList.contains('lede-more')).map((b) => b.textContent)).toEqual(['Add block']);
+    expect(main().queryAllByRole('button').filter((b) => !b.classList.contains('lede-more')).map((b) => b.textContent)).toEqual(['Types', 'Add block']);
     expect(store.project).toBe(p);
     expect(runChecks(p).findings.filter((f) => f.where === 'blocks')).toEqual([]);
     cleanup();

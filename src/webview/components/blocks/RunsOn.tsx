@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { setBlock } from '../../../core/blocks/edit';
 import type { SoftwareBlock } from '../../../core/model/types';
 import { useProject } from '../../model/store';
-import type { Act } from './Edit';
+import type { Act } from './Fields';
 import { lruName } from './Properties';
 
 /** The LRUs that run a root block. Redundant LRUs run one program, so it is a list. */

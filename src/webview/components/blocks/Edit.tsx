@@ -1,21 +1,18 @@
 import { useState, type ReactNode } from 'react';
-import { addPort, joinPorts, movePort, removeLine, renameBlock, renamePort, setBlock, setBlockKind, setOrder, setPort, setRate, type Result } from '../../../core/blocks/edit';
+import { addPort, joinPorts, movePort, removeLine, renameBlock, renamePort, setBlock, setBlockKind, setOrder, setPort, setRate } from '../../../core/blocks/edit';
 import { portById, portsInOrder } from '../../../core/blocks/find';
 import { typeOfPort } from '../../../core/blocks/types';
-import type { BlockKind, BlockPort, DataType, Project, SoftwareBlock } from '../../../core/model/types';
+import type { BlockKind, BlockPort, DataType, SoftwareBlock } from '../../../core/model/types';
 import type { BlockItem } from '../../../core/targets';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 import { Editing } from '../readOnly/Editing';
 import { CallForm } from './CallForm';
-import { Check, Choice, Field, numberOf, TypeFields, typeOptions } from './Fields';
+import { Check, Choice, Field, numberOf, TypeFields, typeOptions, type Act } from './Fields';
 import { RunsOn } from './RunsOn';
 import { KIND, valueWords } from './words';
 
 /** The values of what is selected, to change them. Each change is one edit, and a refusal stands under its field. */
-
-/** Does an edit and answers why it was refused, or nothing when it was done. */
-export type Act = (said: string, edit: (p: Project) => Result) => string | undefined;
 
 interface Props {
   found: BlockItem;

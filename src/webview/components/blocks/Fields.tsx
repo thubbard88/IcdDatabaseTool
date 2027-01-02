@@ -1,7 +1,11 @@
 import { useState, type KeyboardEvent } from 'react';
+import type { Result } from '../../../core/blocks/edit';
 import { BASIC_TYPES, type DataType, type Project } from '../../../core/model/types';
 
 /** The fields of the inspector and of the types. Each takes effect by itself, and says under it why it was refused. */
+
+/** Does an edit and answers why it was refused, or nothing when it was done. */
+export type Act = (said: string, edit: (p: Project) => Result) => string | undefined;
 
 /**
  * A value that is typed. It is taken over on Enter or when the field is left. What was typed stays while the project

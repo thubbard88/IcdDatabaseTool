@@ -6,9 +6,8 @@ import { alike } from '../stored/names';
 import { blockIds, keepRemoved, usedIds } from '../usedIds';
 import { renameInChart, renameInText, type Renamed } from './chart/rename';
 import { blockById, blockOfPort, blockPath, blocksOf, childrenOf, portById, portsInOrder, rootOf } from './find';
-import { faultsOf } from './faults';
 import { nameOf } from './names';
-import { fullOrder, rateOf, ratesDiffer } from './order';
+import { fullOrder, loops, rateOf, ratesDiffer, resolvedOrder } from './order';
 import { holdsItself, typeById, typeOfPort } from './types';
 
 /**
@@ -1016,11 +1015,12 @@ export function wrapBlocks(p: Project, blockIdsGiven: readonly string[], name: s
   if (!root) return refuse(`Block ${parent.name} has no root block. Move it to where it belongs first.`);
 
   const before = behaviourOf(p, root.id);
-  /** Faults that change what runs, and that the result has more of. */
-  const worse = (q: Project) => (['block-loop', 'block-order', 'block-name'] as const).find((rule) => {
-    const count = (of: Project) => faultsOf(of).filter((f) => f.rule === rule && f.level === 'Error').length;
-    return count(q) > count(p);
-  });
+  /** Lines that lead round in a circle, and lines against the data: the new block must add neither. */
+  const wrong = (q: Project) => {
+    const parents = blocksOf(q).filter((b) => b.kind === 'parent' && rootOf(q, b.id)?.id === root.id);
+    return [parents.reduce((n, b) => n + loops(q, b.id).length, 0), parents.reduce((n, b) => n + resolvedOrder(q, b.id).against.length, 0)];
+  };
+  const had = wrong(p);
   const orders = blocks.flatMap((b) => b.order ?? []);
   // Without a set order first. One of the chosen blocks can be needed to keep a block before or after the new one.
   const tries = orders.length ? [undefined, Math.min(...orders), Math.max(...orders)] : [undefined];
@@ -1028,13 +1028,13 @@ export function wrapBlocks(p: Project, blockIdsGiven: readonly string[], name: s
   const ids = idsFor(p, blocks, from);
   for (const [order, id] of tries.flatMap((order) => ids.map((id) => [order, id] as const))) {
     const next = wrapped(p, blocks, name, order, id, from);
-    const rule = worse(next.project);
-    const after = rule ? before : behaviourOf(next.project, root.id);
+    const worse = wrong(next.project).some((n, i) => n > had[i]);
+    const after = worse ? before : behaviourOf(next.project, root.id);
     const differs = [...new Set([...before.keys(), ...after.keys()])].find((key) => before.get(key) !== after.get(key));
-    if (!rule && differs === undefined) return noted(p, next);
+    if (!worse && differs === undefined) return noted(p, next);
     const loop = between(p, parentId!, new Set(blocks.map((b) => b.id)));
     refused ||= loop.length ? `${loop.join(', ')} ${loop.length === 1 ? 'reads' : 'read'} from the selected blocks and ${loop.length === 1 ? 'feeds' : 'feed'} them. Select ${loop.length === 1 ? 'it' : 'them'} too.`
-      : rule ? 'The new block would change how the program runs: it would give a new error about a loop, an order or two signals of one name.'
+      : worse ? 'The new block would lead the lines round in a circle, or against the data. Select the blocks on the way too.'
         : `The new block would change the order in which the program runs, at ${endText(p, differs!.replace('callers of ', ''))}. Select the blocks between them too, or change the set orders.`;
   }
   return refuse(refused);
