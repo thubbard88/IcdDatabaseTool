@@ -77,6 +77,6 @@ describe('the list of the rules', () => {
   it('knows each place that works a kind out', () => {
     // A new one has to take its kinds from a list that the type check holds complete, as these do.
     const worked = [...code.matchAll(/(?<!function )\bfinding\((?!')([^,]+),/g)].map((m) => m[1]);
-    expect(worked.sort()).toEqual(['`routing-${i.kind}`', 'kind']);
+    expect(worked.sort()).toEqual(['`routing-${i.kind}`', 'id', 'kind']);
   });
 });
