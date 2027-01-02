@@ -51,4 +51,4 @@ A block with an error is left out, and so are the blocks that hold it. The comma
 - **Your code does not compile after a change.** Read the new header, and change your code and the tag.
 - **"command not found".** Run `node icd-workbench.js` with the path of the file.
 
-Next page: [A state machine](state-machine.md)
+Next page: [A chart of states](state-machine.md)

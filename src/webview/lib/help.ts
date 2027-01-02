@@ -16,7 +16,7 @@ export const HOW_TO: Record<HelpPage, string> = {
   'draw-blocks.md': 'How to draw blocks and lines, step by step',
   'block-rates.md': 'How rates and order work, step by step',
   'block-code.md': 'How to generate the code, step by step',
-  'state-machine.md': 'How a state machine works, step by step',
+  'state-machine.md': 'How a chart works, step by step',
   'logic-block.md': 'How a logic block works, step by step',
   'block-tests.md': 'How to use requirements and tests, step by step',
   'check.md': 'How to check timing and errors, step by step',

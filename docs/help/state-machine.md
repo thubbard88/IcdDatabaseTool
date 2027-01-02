@@ -1,4 +1,4 @@
-# A state machine
+# A chart of states
 
 At the end you have run the chart of the sample, and seen its timed transition.
 
