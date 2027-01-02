@@ -1,5 +1,5 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
-import { addPort, joinPorts, movePort, removeLine, renameBlock, renamePort, setBlock, setBlockKind, setOrder, setPort, setRate, type Result } from '../../../core/blocks/edit';
+import { addPort, joinPorts, movePort, removeLine, renameBlock, renamePort, setBlock, setBlockKind, setOrder, setPort, setRate } from '../../../core/blocks/edit';
 import { portById, portsInOrder } from '../../../core/blocks/find';
 import { typeOfPort } from '../../../core/blocks/types';
 import { BASIC_TYPES, type BlockKind, type BlockPort, type DataType, type Project, type SoftwareBlock } from '../../../core/model/types';
@@ -8,13 +8,13 @@ import { useProject } from '../../model/store';
 import { Panel } from '../ui';
 import { Editing } from '../readOnly/Editing';
 import { BindingFields, RunsOn } from './Binding';
-import { Check, Choice } from './fields';
+import { Check, Choice, type Act } from './fields';
 import { KIND, valueWords } from './words';
 
 /** The values of what is selected, to change them. Each change is one edit, and a refusal stands under its field. */
 
 /** Does an edit and answers why it was refused, or nothing when it was done. */
-export type Act = (said: string, edit: (p: Project) => Result) => string | undefined;
+export type { Act };
 
 interface Props {
   found: BlockItem;

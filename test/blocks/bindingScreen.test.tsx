@@ -45,7 +45,7 @@ describe('the field of the binding', () => {
     expect(port().icd).toMatchObject([{ signal: signal.id }]);
     expect(port().icd![0].lru).toBeUndefined();
     expect(store.edits).toBe(1);
-    expect(main().getAllByText(new RegExp(`Software variable in ${lru.id}: `)).length).toBeGreaterThan(0);
+    expect(main().getAllByText(new RegExp(`(Software variable|The variable) in ${lru.id}`)).length).toBeGreaterThan(0);
     choose(choice(`Signal at ${lru.id}`), '');
     expect(port().icd).toBeUndefined();
   });

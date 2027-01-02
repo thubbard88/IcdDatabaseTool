@@ -1,4 +1,9 @@
 import { useState } from 'react';
+import type { Result } from '../../../core/blocks/edit';
+import type { Project } from '../../../core/model/types';
+
+/** An edit of the project, made as one step of Undo. Answers why it is refused. */
+export type Act = (said: string, edit: (p: Project) => Result) => string | undefined;
 
 /** The controls of the forms that change a block or a port. Each says why an edit is refused. */
 
