@@ -11,7 +11,7 @@ Only the readers are built. There is no setting, command or table for them yet.
 | `.sdoc` | StrictDoc. `[REQUIREMENT]` blocks, and blocks with the names that the user gives, such as `[LOW_LEVEL]`. Fields `UID`, `TITLE`, `STATUS`, and `RELATIONS` to parents and children |
 | `.csv` | A table with the columns ID, title, level, parent, and status if wanted. Commas, semicolons or tabs. Several parents, or both levels, in one cell have `;` or `,` between them |
 
-The level of a requirement is high, low or both. A rule says it: starts of the ID, or files and folders. What fits both lists is both. A level in a CSV file that is not the level by the rule wins, and is reported.
+The level of a requirement is high, low or both. A rule says it: starts of the ID, or files and folders. The longest entry that fits wins: with `req` as high and `req/low` as low, a file in `req/low` is low only. It is both when the longest entries of both lists are equally long, such as the same entry in both. A level in a CSV file that is not the level by the rule wins, and is reported.
 
 A reader never stops at bad text. It gives what it read, and a list of what it did not understand or finds doubtful, each with its file and line.
 

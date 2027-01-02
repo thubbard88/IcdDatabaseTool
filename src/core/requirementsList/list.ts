@@ -33,12 +33,13 @@ export interface RequirementList {
 }
 
 function levelsOf(rule: LevelRule, id: string, file: string): Level[] {
-  const fits = (entry: string) => {
-    if (rule.by === 'id') return entry !== '' && id.startsWith(entry);
-    const folder = entry.replace(/\/+$/, '');
-    return folder !== '' && (file === folder || file.startsWith(`${folder}/`));
-  };
-  return (['high', 'low'] as const).filter((level) => rule[level].some(fits));
+  const fits = (entry: string) => (rule.by === 'id' ? id.startsWith(entry) : file === entry || file.startsWith(`${entry}/`));
+  // A / at the end of a folder does not count, or it would decide between two equal entries.
+  const plain = (entry: string) => (rule.by === 'id' ? entry : entry.replace(/\/+$/, ''));
+  const longest = (level: Level) => Math.max(0, ...rule[level].map(plain).filter(fits).map((e) => e.length));
+  const most = Math.max(longest('high'), longest('low'));
+  // An empty entry fits nothing.
+  return most === 0 ? [] : (['high', 'low'] as const).filter((level) => longest(level) === most);
 }
 
 export function readRequirements(files: readonly SourceFile[], rules: Rules): RequirementList {

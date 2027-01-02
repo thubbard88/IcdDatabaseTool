@@ -25,7 +25,8 @@ export interface Problem {
 
 /**
  * How the user says the level: by the start of the ID, or by the file (a path, or
- * the path of a folder). What fits an entry of both lists is high and low level.
+ * the path of a folder). The longest entry that fits wins. When the longest of both
+ * lists are equally long, as the same entry in both, it is high and low level.
  */
 export interface LevelRule {
   by: 'id' | 'file';

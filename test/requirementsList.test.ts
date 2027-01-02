@@ -123,14 +123,20 @@ describe('the list', () => {
     ]);
   });
 
-  it('takes the level from the file or folder, and both when both lists fit', () => {
+  it('takes the level from the longest file or folder that fits', () => {
     const level: Rules['level'] = { by: 'file', high: ['req/'], low: ['req/low'] };
     const at = (file: string) => of(file, 'ID\nA\n', { level, retired: [] }).requirements[0].levels;
-    expect([at('req/a.csv'), at('req/low/a.csv'), at('req/lower.csv'), at('other.csv')]).toEqual([['high'], ['high', 'low'], ['high'], []]);
+    expect([at('req/a.csv'), at('req/low/a.csv'), at('req/lower.csv'), at('other.csv')]).toEqual([['high'], ['low'], ['high'], []]);
   });
 
-  it('takes an ID that fits both lists as high and low level, and an empty entry as none', () => {
-    const level: Rules['level'] = { by: 'id', high: ['HL-', 'X-', ''], low: ['LL-', 'X-'] };
+  it('takes the level from the longest start of the ID, in whatever list and place it is', () => {
+    const level: Rules['level'] = { by: 'id', high: ['R-', 'R-LOW-TOP-'], low: ['R-LOW-', 'R'] };
+    const r = of('a.csv', 'ID\nR-1\nR-LOW-1\nR-LOW-TOP-1\nR1\n', { level, retired: [] });
+    expect(r.requirements.map((x) => x.levels)).toEqual([['high'], ['low'], ['high'], ['low']]);
+  });
+
+  it('takes an ID as high and low level when the same entry is in both lists, and an empty entry as none', () => {
+    const level: Rules['level'] = { by: 'id', high: ['HL-', 'X-', ''], low: ['LL-', 'X-', ''] };
     const r = of('a.csv', 'ID\nX-1\nLL-1\nZ-1\n', { level, retired: [] });
     expect(r.requirements.map((x) => x.levels)).toEqual([['high', 'low'], ['low'], []]);
   });

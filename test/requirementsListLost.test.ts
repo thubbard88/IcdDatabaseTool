@@ -60,6 +60,11 @@ describe('CSV', () => {
 });
 
 describe('the list', () => {
+  it('has the longest folder win, also when a shorter entry has many / at the end', () => {
+    const level: Rules['level'] = { by: 'file', high: ['req//////'], low: ['req/low'] };
+    expect(of('req/low/a.csv', 'ID\nA\n', { level, retired: [] }).requirements[0].levels).toEqual(['low']);
+  });
+
   it('gives both levels when both lists name the same folder, with and without a / at the end', () => {
     const level: Rules['level'] = { by: 'file', high: ['req/'], low: ['req'] };
     expect(of('req/a.csv', 'ID\nA\n', { level, retired: [] }).requirements[0].levels).toEqual(['high', 'low']);
