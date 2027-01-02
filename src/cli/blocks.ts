@@ -68,7 +68,7 @@ async function generate(o: Opened, choice: BlocksChoice & { out: string }, workb
     data: { check: choice.check, out: choice.out, differences, ...(choice.check ? {} : { written: write.map((f) => f.path), removed: remove, kept: kept.map((d) => d.path) }), leftOut },
     text: [
       ...other,
-      ...(empty ? ['The project has no blocks, so there is nothing to generate.']
+      ...(empty ? [leftOut.length ? 'No file can be generated.' : 'The project has no blocks, so there is nothing to generate.']
         : !done.length ? [`${plural(made.files.length, 'file')} in ${choice.out}, ${choice.check ? 'all as they would be written' : 'all up to date'}.`]
           : ['', ...done, ...(choice.check ? ['', `Run the command without --check to write the ${plural(differences.length, 'file')}.`] : [])]),
       ...section('Left out:', leftOut.map((x) => x.reason)),

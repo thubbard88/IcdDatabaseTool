@@ -173,17 +173,18 @@ icd-workbench blocks generate icd --check
 
 The folder is never the project folder, nor a folder that holds it, nor a folder in it with records, nor a folder of Git. Any other folder can take the files, also one inside the project folder.
 
-A run changes only the files that differ, so a build does not start again without need. Do not edit the files: the next run writes over them, and says so. In a Git merge, do not merge them: generate them again. It writes only below `--out`:
+A run changes only the files that differ, so a build does not start again without need. Do not edit the files: the next run writes over them, and says so. In a Git merge, do not merge them: take the files of one side, `generated.json` too, and generate them again. It writes only below `--out`:
 
 | In the folder | What the run does |
 |---|---|
 | Files, and no `generated.json` | Refuses. With `--into-existing` it writes, but never over one of these files |
-| The files of another project | Refuses. Each project has a folder of its own |
+| The files of another project, so none of its root blocks is in this one | Refuses. Each project has a folder of its own. A project that has no blocks any more is refused too: remove its old files yourself |
 | A file that is not in `generated.json`, where one is to be written | Refuses, and names it |
 | A file that is no longer generated | Removes it. One that was changed by hand stays, and is named |
 | A file that may not be written, or a link that leads out of the folder | Refuses. Nothing is changed |
+| No room for all files | Stops. Nothing is changed |
 
-A block with an error is left out, and so are the blocks that hold it or call it. Each is listed with its reason, and the exit code is 20. The files of the other blocks are written.
+A block with an error is left out, and so are the blocks that hold it or call it. Each is listed with its reason, and the exit code is 20. The files of the other blocks are written. Those that a left-out block had from an earlier run are removed, so a build that needs them fails, and no old code is taken for new. The reason is in `generated.json` and at the top of `BUILD.bazel`, which Bazel names when a library is missing.
 
 `--check` writes nothing. It names each file that is `different`, `missing` or `no longer generated`, and ends with exit code 22 when there is one. With `--baseline` the files say which release they are from, and are the same bytes on every system.
 

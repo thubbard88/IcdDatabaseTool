@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { compareFiles, isOfAnother, MANIFEST, pathsOf, readManifest, type About, type BlockFiles, type Comparison, type Manifest } from '../core/blocks/generate/files';
@@ -137,17 +138,20 @@ export class GeneratedFolder {
     return ((await fs.readdir(this.folder).catch(gone)) ?? []).some((name) => !OF_NOBODY.test(name));
   }
 
-  private async put(name: string, text: string): Promise<void> {
-    const at = this.at(name);
-    await fs.mkdir(path.dirname(at), { recursive: true });
-    const part = `${at}.${process.pid}.icd-part`;
-    try {
-      await fs.writeFile(part, text, { flag: 'wx' });
-      await patiently(() => fs.rename(part, at));
-    } catch (e) {
-      await patiently(() => fs.rm(part, { force: true }));
-      throw e;
+  /** Of these files that are there, those whose name on the disk differs in case: by the given name, the one on the disk. */
+  async spelled(names: readonly string[]): Promise<Map<string, string>> {
+    const found = new Map<string, string>();
+    const root = await realPlace(path.resolve(this.folder));
+    for (const name of names) {
+      const way = path.relative(root, await realPlace(this.at(name))).split(path.sep).join('/');
+      if (way !== name && way.toLowerCase() === name.toLowerCase()) found.set(name, way);
     }
+    return found;
+  }
+
+  private async move(part: string, name: string): Promise<void> {
+    await fs.mkdir(path.dirname(this.at(name)), { recursive: true });
+    await patiently(() => fs.rename(part, this.at(name)));
   }
 
   private async take(name: string): Promise<void> {
@@ -158,28 +162,61 @@ export class GeneratedFolder {
     }
   }
 
+  /** What of these files may not be written, or the nearest folder of one that takes no new file. */
+  private async closed(names: readonly string[]): Promise<string[]> {
+    const no = new Set<string>();
+    const may = async (at: string): Promise<boolean> => fs.access(at, fs.constants.W_OK).then(() => true, (e: NodeJS.ErrnoException) => { if (e.code !== 'ENOENT') no.add(at); return e.code !== 'ENOENT'; });
+    for (const name of names) {
+      await may(this.at(name));
+      for (let up = path.posix.dirname(name); !(await may(this.at(up))) && up !== '.';) up = path.posix.dirname(up);
+    }
+    return [...no];
+  }
+
   /**
-   * Takes away and writes, all or nothing: when one file cannot be done, what was done is undone. A file that may not be
-   * written stops the run before it changes anything. `first` is written before the others, and stays only with them.
+   * Takes away and writes, all or nothing. All new text, and a copy of each file that changes, is on the disk before the first
+   * file is touched, so a full disk changes nothing. From then on files are only moved and removed, and when that fails, the
+   * copies are moved back. `first` is written before the others, and stays only with them.
    */
   async apply(write: readonly { path: string; text: string }[], remove: readonly string[], first?: { path: string; text: string }): Promise<void> {
     const touched = [...new Set([...(first ? [first.path] : []), ...remove, ...write.map((f) => f.path)])];
-    const held: string[] = [];
-    for (const name of touched) await fs.access(this.at(name), fs.constants.W_OK).catch((e: NodeJS.ErrnoException) => { if (e.code !== 'ENOENT') held.push(this.at(name)); });
-    if (held.length) throw new Error(`Nothing was written. These files may not be written: ${held.join(', ')}.`);
-    const before = await this.read(touched);
-    const done: string[] = [];
+    const closed = await this.closed(touched);
+    if (closed.length) throw new Error(`Nothing was changed. These files or folders may not be written: ${closed.join(', ')}.`);
+
+    // The first folder that is made here, so that a run that fails leaves none behind.
+    const made = await fs.mkdir(this.folder, { recursive: true });
+    const run = randomUUID();
+    const parts: string[] = [];
+    const part = (): string => { const at = path.join(this.folder, `.${run}-${parts.length}.icd-part`); parts.push(at); return at; };
+    const copies = new Map<string, string>();
+    const texts = new Map<{ path: string; text: string }, string>();
+    const done = new Set<string>();
+    const stuck: string[] = [];
     try {
-      if (first) { done.push(first.path); await this.put(first.path, first.text); }
-      // Before the new ones: a block that was renamed only in case has the same file on some systems.
-      for (const name of remove) { done.push(name); await this.take(name); }
-      for (const file of write) { done.push(file.path); await this.put(file.path, file.text); }
-    } catch (e) {
-      for (const name of done.reverse()) {
-        const text = before.get(name);
-        await (text === undefined ? this.take(name) : this.put(name, text)).catch(() => undefined);
+      for (const name of touched) {
+        const copy = part();
+        if (await patiently(() => fs.copyFile(this.at(name), copy, fs.constants.COPYFILE_EXCL)).then(() => true, gone)) copies.set(name, copy);
       }
-      throw new Error(`Nothing was changed. ${e instanceof Error ? e.message : String(e)}`);
+      for (const file of [...(first ? [first] : []), ...write]) {
+        const at = part();
+        await fs.writeFile(at, file.text, { flag: 'wx' });
+        texts.set(file, at);
+      }
+      if (first) { done.add(first.path); await this.move(texts.get(first)!, first.path); }
+      // Before the new ones: a block that was renamed only in case has the same file on some systems.
+      for (const name of remove) { done.add(name); await this.take(name); }
+      for (const file of write) { done.add(file.path); await this.move(texts.get(file)!, file.path); }
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      for (const name of [...done].reverse()) {
+        const copy = copies.get(name);
+        await (copy === undefined ? this.take(name) : this.move(copy, name)).catch(() => { stuck.push(copy === undefined ? this.at(name) : `${this.at(name)} (its old text is in ${copy})`); });
+      }
+      throw new Error(stuck.length ? `The run stopped in the middle. ${why} These files could not be put back: ${stuck.join(', ')}.` : `Nothing was changed. ${why}`);
+    } finally {
+      for (const at of parts) if (!stuck.some((x) => x.includes(at))) await patiently(() => fs.rm(at, { force: true })).catch(() => undefined);
+      // Only folders that this run made, and only while they are empty.
+      if (made !== undefined) for (let at = path.resolve(this.folder); within(path.resolve(made), at); at = path.dirname(at)) if (!(await fs.rmdir(at).then(() => true, () => false))) break;
     }
   }
 }
@@ -194,7 +231,7 @@ export async function lastRun(folder: GeneratedFolder, made: BlockFiles, name: s
     if ('why' in read) throw new FolderRefusal('invalid', `${MANIFEST} in ${name} cannot be used. ${read.why}`);
     last = read;
   }
-  if (isOfAnother(made, last)) throw new FolderRefusal('usage', `${name} holds the generated files of another project. Give each project a folder of its own.`);
+  if (isOfAnother(made, last)) throw new FolderRefusal('usage', `${name} holds the generated files of another project: this one has none of their root blocks. Give each project a folder of its own. If they are old files of this project, remove them yourself.`);
   return last;
 }
 
@@ -202,7 +239,7 @@ export async function lastRun(folder: GeneratedFolder, made: BlockFiles, name: s
 export async function compareFolder(folder: GeneratedFolder, made: BlockFiles, last: Manifest | undefined, about: About): Promise<Comparison & { disk: ReadonlyMap<string, string> }> {
   await folder.check(pathsOf(made, last));
   const disk = await folder.read(pathsOf(made, last));
-  return { ...compareFiles(made, disk, last, about), disk };
+  return { ...compareFiles(made, disk, last, about, await folder.spelled([...disk.keys()])), disk };
 }
 
 /** Brings the folder to what compareFolder found. The caller has refused foreign files already. */

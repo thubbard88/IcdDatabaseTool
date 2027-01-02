@@ -1,7 +1,9 @@
 // @vitest-environment node
+import * as fs from 'node:fs/promises';
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { GeneratedFolder } from '../src/storage/generatedFiles';
 import { run } from '../src/cli/run';
 import { EXIT } from '../src/cli/result';
 import { candidateOf, release } from '../src/core/baselines';
@@ -14,6 +16,9 @@ import type { Project, SoftwareBlock } from '../src/core/model/types';
 import { block, blockId, drawn, in_, of, opaque, out, portId, program, signature, typeId } from './blocks/generate/programs';
 import { folderOf, held, link, put, scratch } from './cliFolder';
 import { releasable } from './releaseFixture';
+
+// As it is, but a test can let one call fail.
+vi.mock('node:fs/promises', { spy: true });
 
 /* Issue #435: `blocks generate` writes the generated code, and with --check says how a folder differs from it. */
 
@@ -135,6 +140,9 @@ describe('blocks generate', () => {
     expect(refused.code).toBe(EXIT.usage);
     expect(refused.said.error).toContain('another project');
     expect(held(to)).toEqual(before);
+    // A project without blocks is another one too. It would take every file away.
+    for (const more of [[], ['--check']]) expect((await generate(folderOf(program([])), to, ...more)).code).toBe(EXIT.usage);
+    expect(held(to)).toEqual(before);
   });
 
   it('takes away what is no longer generated, and leaves and names what was changed by hand', async () => {
@@ -166,6 +174,19 @@ describe('blocks generate', () => {
     expect((await generate(project, to, '--check')).code).toBe(EXIT.ok);
   });
 
+  it('writes over a file that was changed by hand when its block is renamed only in case, and says so', async () => {
+    const to = scratch();
+    await generate(folderOf(model()), to);
+    put(to, { 'icd_blocks/exec/horn.hpp': '// mine\n' });
+    // Where case makes two files of it, the one of the old name stays.
+    const one = existsSync(join(to, 'icd_blocks/exec/HORN.hpp'));
+    const project = folderOf(model((b) => b.map((x) => (x.name === 'horn' ? { ...x, name: 'Horn' } : x))));
+    const { said } = await generate(project, to);
+    expect(said.differences.find((d: { path: string }) => d.path === 'icd_blocks/exec/Horn.hpp')).toMatchObject({ byHand: one });
+    expect(said.kept).toEqual(one ? [] : ['icd_blocks/exec/horn.hpp']);
+    expect((await generate(project, to, '--check')).code).toBe(one ? EXIT.ok : EXIT.stale);
+  });
+
   it('leaves out a block with an error and its parents, headers too, and fails', async () => {
     const broken = folderOf(model((b) => b.map((x) => (x.name === 'modes' ? { ...x, chart: { states: [], transitions: [] } } : x))));
     const to = scratch();
@@ -175,8 +196,17 @@ describe('blocks generate', () => {
     expect(files(to)).not.toContain('icd_blocks/exec/modes.hpp');
     expect(files(to)).not.toContain('icd_blocks/exec.hpp');
     expect(files(to)).toContain('icd_blocks/exec/scale.hpp');
+    // Bazel names this file when it misses :exec.
+    for (const x of made.said.leftOut) expect(text(to, 'BUILD.bazel')).toContain(`\n# ${x.reason}\n`);
     expect(JSON.parse(text(to, 'generated.json')).leftOut.map((x: { block: string }) => x.block)).toEqual([blockId(1), blockId(4)]);
     expect((await generate(broken, to, '--check', '--fail-on', 'none')).code).toBe(EXIT.ok);
+  });
+
+  it('does not say that a project has no blocks when all of them are left out', async () => {
+    const said = (await run(['blocks', 'generate', folderOf(program([block(1, 'exec', 'parent', [in_('int', of('int32'))], { rateHz: 100 })])), '--out', join(scratch(), 'gen')]));
+    expect(said.code).toBe(EXIT.failing);
+    expect(said.stdout).toContain('No file can be generated.');
+    expect(said.stdout).not.toContain('has no blocks');
   });
 
   it('writes no file of a program that only the generator refuses, says why, and Checks says it too', async () => {
@@ -198,6 +228,21 @@ describe('blocks generate', () => {
     expect(runChecks(model()).findings.filter((f) => f.rule === 'block-code')).toEqual([]);
   });
 
+  it('says in Checks why a header cannot be written, and nothing that only follows from an error', () => {
+    const codes = (p: Project) => runChecks(p).findings.filter((f) => f.rule === 'block-code').map((f) => f.text);
+    // No source at all is only a warning, but then the block is no class.
+    expect(codes(model((b) => b.map((x) => (x.name === 'horn' ? { ...x, source: undefined } : x))))).toEqual(['Block exec/horn is not generated. Only a class block can provide a call, such as beep.']);
+    // `inner` gets a value that goes round in a circle outside it. That is said once, by block-loop.
+    const round = program([
+      block(1, 'exec', 'parent', [], { rateHz: 100 }),
+      block(2, 'inner', 'parent', [in_('a', of('int32'), { from: portId(3, 2) }), out('b', of('int32'), { from: portId(2, 1) })], { parent: blockId(1) }),
+      block(3, 'other', 'parent', [in_('a', of('int32'), { from: portId(2, 2) }), out('b', of('int32'), { from: portId(3, 1) })], { parent: blockId(1) }),
+      block(4, 'leaf', 'code', [in_('a', of('int32'), { from: portId(2, 1) })], { parent: blockId(2), source: { form: 'function' } }),
+    ]);
+    expect(runChecks(round).findings.map((f) => f.rule)).toContain('block-loop');
+    expect(codes(round)).toEqual([]);
+  });
+
   it('writes BUILD.bazel unless it is not wanted', async () => {
     const to = scratch();
     await generate(folderOf(model()), to);
@@ -213,6 +258,14 @@ describe('blocks generate', () => {
       await generate(project, none, ...more);
       expect(files(none)).toEqual(FILES.filter((f) => f !== 'BUILD.bazel'));
     }
+  });
+
+  it('names each library once in BUILD.bazel, and only those of headers that are used', () => {
+    const p = model((b) => b.map((x) => (x.name === 'horn' ? { ...x, source: { form: 'class', target: '//src/nav:nav' } } : x.name === 'scale' ? { ...x, source: { form: 'function', target: '//src/nav' } } : x)));
+    const q = { ...p, blockTypes: [...p.blockTypes!, opaque(2, 'Other', 'Other', { header: 'handle.hpp', target: '//src:unused' })] };
+    const build = blockFiles(q, { source: 's' }).files.find((f) => f.path === 'BUILD.bazel')!.text;
+    expect(build.match(/\/\/src\/nav/g)).toHaveLength(1);
+    expect(build).not.toContain('//src:unused');
   });
 
   it('makes the files of a baseline, with the baseline in every banner', async () => {
@@ -310,12 +363,23 @@ describe('blocks generate', () => {
     const [project, to] = [folderOf(model()), scratch()];
     await generate(project, to);
     const list = JSON.parse(text(to, 'generated.json'));
-    for (const [bad, why] of [[{ ...list, files: [{ path: '../x', sha256: 'a' }] }, 'damaged'], [{ ...list, formatVersion: 2 }, 'newer version'], ['{', 'no JSON']] as const) {
+    for (const [bad, why] of [[{ ...list, files: [{ path: '../x', sha256: 'a' }] }, 'damaged'], [{ ...list, formatVersion: 2 }, 'newer version'], [{ ...list, roots: [] }, 'damaged'], ['{', 'no JSON'], [`{\n<<<<<<< HEAD\n${JSON.stringify(list)}`, 'both sides of a Git merge']] as const) {
       put(to, { 'generated.json': typeof bad === 'string' ? bad : JSON.stringify(bad) });
       const refused = await generate(project, to);
       expect(refused.code).toBe(EXIT.invalid);
       expect(refused.said.error).toContain(why);
     }
+  });
+
+  it('takes no file away that the workbench does not make, though the list names it with its checksum', async () => {
+    const [project, to] = [folderOf(model()), scratch()];
+    await generate(project, to);
+    put(to, { 'src/main.cpp': 'mine' });
+    const list = JSON.parse(text(to, 'generated.json'));
+    put(to, { 'generated.json': JSON.stringify({ ...list, files: [...list.files, { path: 'src/main.cpp', sha256: sha256('mine') }] }) });
+    const refused = await generate(project, to);
+    expect(refused.code).toBe(EXIT.invalid);
+    expect(text(to, 'src/main.cpp')).toBe('mine');
   });
 
   // A folder that nobody may write to does not stop the administrator, and Windows has no such folder.
@@ -333,7 +397,7 @@ describe('blocks generate', () => {
     expect(contents(to)).toEqual(before);
     chmodSync(join(to, 'icd_blocks/exec/scale.hpp'), 0o644);
 
-    // The file may be written, but its folder takes no new file: the files that were written before are put back.
+    // The file may be written, but its folder takes no new file.
     chmodSync(join(to, 'icd_blocks/exec'), 0o555);
     const stopped = await generate(changed, to);
     chmodSync(join(to, 'icd_blocks/exec'), 0o755);
@@ -342,6 +406,62 @@ describe('blocks generate', () => {
     expect(contents(to)).toEqual(before);
     expect(statSync(join(to, 'icd_blocks/exec')).isDirectory()).toBe(true);
     expect((await generate(changed, to)).code).toBe(EXIT.ok);
+  });
+});
+
+describe('the folder of generated files', () => {
+  const BYTES = Buffer.from([0x2f, 0x2f, 0xe9, 0x0a]);
+
+  it('has every byte back, and nothing else, when a run fails after the first files', async () => {
+    const to = put(scratch(), { 'a.hpp': BYTES, 'b.hpp': 'old', 'z/file': 'x' });
+    const before = contents(to);
+    // The last one cannot be written, as a folder with something in it is there.
+    const stopped = new GeneratedFolder(to, []).apply([{ path: 'a.hpp', text: 'new' }, { path: 'new/c.hpp', text: 'c' }, { path: 'z', text: 'z' }], ['b.hpp'], { path: 'list', text: 'l' });
+    await expect(stopped).rejects.toThrow('Nothing was changed.');
+    expect(contents(to)).toEqual(before);
+    expect(existsSync(join(to, 'new'))).toBe(false);
+  });
+
+  it('changes no file while there is no room for all of them, and leaves no folder that it made', async () => {
+    const to = put(scratch(), { 'a.hpp': 'old' });
+    const before = contents(to);
+    const full = vi.mocked(fs.writeFile).mockRejectedValue(Object.assign(new Error('no space left'), { code: 'ENOSPC' }));
+    try {
+      await expect(new GeneratedFolder(to, []).apply([{ path: 'a.hpp', text: 'new' }], [])).rejects.toThrow('Nothing was changed. no space left');
+      const none = join(scratch(), 'x', 'y');
+      await expect(new GeneratedFolder(none, []).apply([{ path: 'a.hpp', text: 'new' }], [])).rejects.toThrow('no space left');
+      expect(existsSync(join(none, '..'))).toBe(false);
+    } finally { full.mockReset(); }
+    expect(contents(to)).toEqual(before);
+  });
+
+  it('says which files it could not put back, and keeps their old text', async () => {
+    const to = put(scratch(), { 'a.hpp': 'old', 'b.hpp': 'old b' });
+    const { rename: move } = await vi.importActual<typeof fs>('node:fs/promises');
+    let moves = 0;
+    const broken = vi.mocked(fs.rename).mockImplementation(async (a, b) => { if (++moves > 1) throw new Error('disk gone'); return move(a, b); });
+    let said = '';
+    try { await new GeneratedFolder(to, []).apply([{ path: 'a.hpp', text: 'new' }, { path: 'b.hpp', text: 'new' }], []); } catch (e) { said = (e as Error).message; } finally { broken.mockReset(); }
+    expect(said).toContain('could not be put back');
+    expect(said).not.toContain('Nothing was changed');
+    expect(readFileSync(/a\.hpp \(its old text is in ([^)]+)\)/.exec(said)![1], 'utf8')).toBe('old');
+  });
+});
+
+describe('a file of ours in other case', () => {
+  const about = { workbench: '1.0.0', source: 's' };
+  const made = { files: [{ path: 'icd_blocks/A.hpp', text: 'new' }], once: [], leftOut: [], roots: ['r'] };
+  const last = { formatVersion: 1, ...about, roots: ['r'], once: [], leftOut: [], files: [{ path: 'icd_blocks/a.hpp', sha256: sha256('old') }] };
+
+  it('is another file where case tells files apart, and then somebody else has made it', () => {
+    expect(compareFiles(made, new Map([['icd_blocks/A.hpp', 'mine'], ['icd_blocks/a.hpp', 'old']]), last, about)).toMatchObject({ foreign: ['icd_blocks/A.hpp'], remove: ['icd_blocks/a.hpp'] });
+  });
+
+  it('is the same file where the disk says so, and is not taken away when it is as it has to be', () => {
+    const disk = (text: string) => new Map([['icd_blocks/A.hpp', text], ['icd_blocks/a.hpp', text]]);
+    const spelled = new Map([['icd_blocks/A.hpp', 'icd_blocks/a.hpp']]);
+    expect(compareFiles(made, disk('mine'), last, about, spelled)).toMatchObject({ foreign: [], write: made.files, remove: ['icd_blocks/a.hpp'] });
+    expect(compareFiles(made, disk('new'), last, about, spelled)).toMatchObject({ foreign: [], write: [], remove: [] });
   });
 });
 

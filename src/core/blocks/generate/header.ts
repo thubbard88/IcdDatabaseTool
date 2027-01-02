@@ -116,6 +116,9 @@ function localFault(p: Project, block: SoftwareBlock, types: TypeReport): string
   return undefined;
 }
 
+/** Why the block header of this block cannot be written, whatever it calls or holds. Checks asks it, as most of this is in no rule for blocks. */
+export const headerRefusal = (p: Project, block: SoftwareBlock): string | undefined => localFault(p, block, typeReport(p));
+
 /** Where the line of a call port ends: the block and port that provide the call. A root port without a line ends at the root. */
 export function providerOf(p: Project, portId: string): { block: SoftwareBlock; port: BlockPort } | { why: string } {
   let port = portById(p, portId);
@@ -135,7 +138,6 @@ export function providerOf(p: Project, portId: string): { block: SoftwareBlock; 
   return { why: `The call port ${name} has no line to a block that provides the call.` };
 }
 
-/** By block ID: why a block is not generated. The blocks that hold it or call it are not generated either. */
 /**
  * By block ID: why a block is left out. A reason reaches the blocks that hold it and those that call it. `also` gives what
  * else keeps a block from being generated, such as an error of the checks.
