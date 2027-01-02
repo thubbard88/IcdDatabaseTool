@@ -1455,7 +1455,7 @@ The software as blocks. A block without a `parent` is one program, and the other
 }
 ```
 
-- **Every list is sorted by ID**, and the workbench sorts it when it reads the folder. An order that means something is a number: `place` of a port, `order` of a block or a transition. So there is no `place` beside `block`, as in the other folders, and two people who each add a port do not meet.
+- **Every list is sorted by ID**, and the workbench sorts it when it reads the folder. An order that means something is a number: `place` of a port, `order` of a block or a transition. So there is no `place` beside `block`, as in the other folders. Two people who each add a port often add it at different places of the file, as the IDs are random.
 - **Fields that are one value together are on one line**, as `op`, `value` and `type` above. Git merges line by line, and would otherwise take half from each of two people. A script keeps them on one line. A file with other line breaks opens as well.
 - Who last changed a block is in [`people.json`](#peoplejson), not in the file.
 - A reference is an ID, never a name. Only the text of a chart, `value` and `condition`, has names of ports in it.

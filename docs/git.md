@@ -121,6 +121,8 @@ Each [block](data-format.md#blocks) and each type has a file of its own, and its
 
 Git stops where both branches changed one thing, and names the file in `blocks/` or `block-types/`. What only makes sense together is on one line, such as a comparison with its number and unit, or the rate of a block with its start step. Take the line of one branch, and never put a line together from both. Where a block that is committed differs, Git also stops at the file of the same name in `committed/`: settle both the same way. The workbench does not open the folder before that, and says which file it is.
 
+Git can also stop where both branches added a port, an element or a state, and the two came next to each other in the file. Keep both, each one whole, with a comma between them. Lines that both have alike stand only once, outside the lines of Git, so look that each has all of its own.
+
 Two edits can merge and still not fit: one branch removed a block that the other joined a line to. The folder then opens, and the line leads nowhere. Look at the blocks that both branches touched before you commit the merge.
 
 `block-places.json` only says where blocks are drawn. If Git stops there, take either side, or `git add` it as it is: of two places for one block the later one counts.
