@@ -40,6 +40,12 @@ function refuse(logic: Logic, dt: number): void {
   if (first) throw new Error(first.text);
 }
 
+/** Whether this can be the memory of the element. One of an older diagram would give wrong results without an error. */
+function fits(e: LogicElement, kept: readonly Scalar[], { type, length = 1 }: Shape): boolean {
+  if (kept.length !== length && !(e.kind === 'edge' && !kept.length)) return false;
+  return kept.every((v) => (e.kind === 'on-delay' || e.kind === 'off-delay' ? typeof v === 'number' : holds(type, v)));
+}
+
 const listOf = (v: Value): readonly Scalar[] => (Array.isArray(v) ? v : [v as Scalar]);
 
 /**
@@ -54,8 +60,9 @@ export function step(logic: Logic, memory: Memory, inputs: Values, dt: number, c
   const results = new Map<string, readonly Scalar[]>();
   const of = (s: Source) => ('port' in s ? given.get(s.port)! : results.get(s.element)!);
   const before = (e: LogicElement) => {
-    if (!Object.hasOwn(memory, e.id)) throw new Error(`The memory has nothing for "${e.name ?? e.id}". Begin with startMemory.`);
-    return memory[e.id];
+    const kept = Object.hasOwn(memory, e.id) ? memory[e.id] : undefined;
+    if (!kept || !fits(e, kept, shapes.get(e.id)!)) throw new Error(`The memory has nothing for "${e.name ?? e.id}" that fits this diagram. Begin with startMemory.`);
+    return kept;
   };
 
   const after: [string, readonly Scalar[]][] = [];

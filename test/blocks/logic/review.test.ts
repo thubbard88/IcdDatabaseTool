@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { startMemory, step, type Memory, type Values } from '../../../src/core/blocks/logic/evaluate';
 import { logicProblems } from '../../../src/core/blocks/logic/rules';
-import type { IntegerType, Logic, Scalar } from '../../../src/core/blocks/logic/types';
+import type { ElementOptions, IntegerType, Logic, Scalar } from '../../../src/core/blocks/logic/types';
 import { arithmetic } from '../../../src/core/blocks/logic/values';
 import { build } from './build';
 import { faultMonitor } from './diagrams';
@@ -90,4 +90,14 @@ describe('a NaN and an infinite value', () => {
   it('a constant is finite', () => {
     for (const value of [INF, -INF, NaN]) expect(logicProblems(build({}, { k: [{ kind: 'constant', type: 'float64', value }] }, {}), 1)).toHaveLength(1);
   });
+});
+
+it('a memory that belongs to another diagram is refused', () => {
+  const make = (kind: 'on-delay' | 'latch', n: number) => (kind === 'latch'
+    ? build({ v: `boolean[${n}]`, r: 'boolean' }, { e: [{ kind }, 'v', 'r'] }, { y: [`boolean[${n}]`, 'e'] })
+    : build({ v: `boolean[${n}]`, r: 'boolean' }, { e: [{ kind, time: 2 } as ElementOptions, 'v'] }, { y: [`boolean[${n}]`, 'e'] }));
+  const now = make('on-delay', 3), inputs = { v: [true, true, true], r: false };
+  expect(() => step(now, startMemory(make('on-delay', 2), 1), inputs, 1)).toThrow('Begin with startMemory.');
+  expect(() => step(now, startMemory(make('latch', 3), 1), inputs, 1)).toThrow('Begin with startMemory.');
+  expect(() => step(make('latch', 3), startMemory(now, 1), inputs, 1)).toThrow('Begin with startMemory.');
 });
