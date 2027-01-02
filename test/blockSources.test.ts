@@ -1,0 +1,210 @@
+// @vitest-environment node
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { run } from '../src/cli/run';
+import type { BlocksCompared } from '../src/core/blocks/compared';
+import type { Project } from '../src/core/model/types';
+import { BlockSources, IN_DATABASE, NO_FOLDER, NOT_SET, NOT_TRUSTED, SAVE_FIRST, type Saved, type SourceSpot } from '../src/extension/blockSources';
+import type { ToWebview } from '../src/storage/messages';
+import { block, blockId, in_, of, out, portId, program } from './blocks/generate/programs';
+import { folderOf, held, link, put, scratch } from './cliFolder';
+
+/* Issue #436: what the host of the editor does with the files of the blocks, on a temporary folder. */
+
+function model(unit?: string, settings: Project['blockSettings'] = { sourceRoot: '../src', generatedFolder: '../gen' }): Project {
+  const type = () => of('int32', unit ? { unit } : {});
+  return {
+    ...program([
+      block(1, 'exec', 'parent', [in_('value', type()), out('result', type(), { from: portId(2, 2) })], { rateHz: 100 }),
+      block(2, 'scale', 'code', [in_('value', type(), { from: portId(1, 1) }), out('scaled', type())], { parent: blockId(1), source: { form: 'function', path: '//nav:scale.cpp' } }),
+      block(3, 'filter', 'code', [], { parent: blockId(1), source: { form: 'class', symbol: 'nav::Filter', path: 'nav/filter.cpp' } }),
+    ]),
+    blockSettings: settings,
+  };
+}
+const CODE = '// The hand code\nvoid icd_blocks::exec::scale::Block::step(const In&, const Out&, Ports_1) {}\n';
+
+/** A Git repository with the design, the hand code beside it, and the workbench on it. */
+function workbench(p = model(), more: Partial<Saved> = {}) {
+  const repo = scratch();
+  mkdirSync(join(repo, '.git'));
+  const folder = join(repo, 'icd');
+  cpSync(folderOf(p), folder, { recursive: true });
+  put(join(repo, 'src'), { 'nav/scale.cpp': CODE, 'nav/filter.cpp': '#pragma once\nclass Filter final : public Block {};\n' });
+  const said: Extract<ToWebview, { type: 'blocksCompared' | 'blocksSaid' }>[] = [];
+  const opened: [string, SourceSpot | undefined][] = [];
+  const agreed = new Set<string>();
+  const w = {
+    repo, folder, said, opened,
+    saved: { session: 1, at: { kind: 'folder', path: folder }, project: p, unsaved: false, ...more } as Saved,
+    trusted: true,
+    host: undefined as unknown as BlockSources,
+    gen: join(repo, 'gen'),
+    async compare(): Promise<BlocksCompared> {
+      await w.host.receive({ type: 'blocks', session: 1, ask: 'compare' });
+      return (said.filter((m) => m.type === 'blocksCompared').at(-1) as { compared: BlocksCompared }).compared;
+    },
+    async ask(m: { ask: 'open'; block: string } | { ask: 'write'; agreed?: { path: string; sha256: string }[]; place?: string }) {
+      await w.host.receive({ type: 'blocks', session: 1, ...(m.ask === 'write' ? { agreed: [], ...m } : m) });
+      return said.filter((x) => x.type === 'blocksSaid').at(-1) as Extract<ToWebview, { type: 'blocksSaid' }>;
+    },
+    /** Writes, agreeing to the folder when asked. */
+    async write() {
+      const first = await w.ask({ ask: 'write' });
+      return first.place ? w.ask({ ask: 'write', place: first.place }) : first;
+    },
+    async command() {
+      const r = await run(['blocks', 'generate', folder, '--check', '--json']);
+      return JSON.parse(r.stdout).differences;
+    },
+  };
+  w.host = new BlockSources(() => w.saved, () => w.saved, (m) => said.push(m), async (file, at) => void opened.push([file, at]), version, () => w.trusted, { has: (x) => agreed.has(x), add: (x) => void agreed.add(x) });
+  return w;
+}
+const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
+
+describe('comparing', () => {
+  it('names what the command names, also with Windows line ends, a file changed by hand, a missing one and one too many', async () => {
+    const w = workbench();
+    const first = await w.compare();
+    expect(first.why).toContain('is not there yet');
+    expect(first.differences).toEqual(await w.command());
+    expect((await w.write()).bad).toBeUndefined();
+    expect((await w.compare()).differences).toEqual([]);
+    const header = join(w.gen, 'icd_blocks/exec/scale.hpp');
+    writeFileSync(header, readFileSync(header, 'utf8').replaceAll('\n', '\r\n'));
+    expect((await w.compare()).differences).toEqual([]);
+    expect(await w.command()).toEqual([]);
+    writeFileSync(header, `${readFileSync(header, 'utf8')}// mine\n`);
+    unlinkSync(join(w.gen, 'icd_blocks/exec.cpp'));
+    const now = await w.compare();
+    expect(now.differences).toEqual(await w.command());
+    expect(now.differences).toEqual([{ path: 'icd_blocks/exec.cpp', state: 'missing', byHand: false }, { path: 'icd_blocks/exec/scale.hpp', state: 'different', byHand: true }]);
+    // One too many: a block that is gone.
+    w.saved = { ...w.saved, project: { ...model(), blocks: model().blocks!.filter((b) => b.name !== 'filter') } };
+    expect((await w.compare()).differences.filter((d) => d.state === 'no longer generated')).toEqual([{ path: 'icd_blocks/exec/filter.hpp', state: 'no longer generated', byHand: false }]);
+  });
+
+  it('says why nothing was compared', async () => {
+    const why = async (more: Partial<Saved>, p = model()) => (await workbench(p, more).compare()).why;
+    expect(await why({ at: undefined })).toBe(NO_FOLDER);
+    expect(await why({ at: { kind: 'postgres', host: 'h', port: 5432, database: 'd', user: 'u', project: 'p' } })).toBe(IN_DATABASE);
+    expect(await why({}, model(undefined, {}))).toBe(NOT_SET);
+    expect(await why({}, model(undefined, { generatedFolder: '../../x' }))).toContain('outside the Git repository');
+    expect(await why({}, model(undefined, { generatedFolder: 'blocks' }))).toContain('data folder');
+    expect(await why({}, model(undefined, { generatedFolder: '.' }))).toContain('project folder itself');
+    expect((await workbench(model(undefined, { sourceRoot: '../../x' })).compare()).sourceWhy).toContain('outside the Git repository');
+  });
+
+  it('says nothing of a project without blocks', async () => {
+    const w = workbench(program([]));
+    await w.host.now();
+    expect(w.said).toEqual([]);
+  });
+
+  it('follows no link out of the repository', async () => {
+    const w = workbench();
+    const outside = scratch();
+    link(outside, w.gen);
+    expect((await w.compare()).why).toContain('outside the Git repository');
+    expect((await w.write()).bad).toBe(true);
+    expect(held(outside)).toEqual({});
+  });
+
+  it('gives the hint from file times for a source that was changed before its header', async () => {
+    const w = workbench();
+    await w.write();
+    utimesSync(join(w.repo, 'src/nav/scale.cpp'), 1000, 1000);
+    utimesSync(join(w.repo, 'src/nav/filter.cpp'), 4e9, 4e9);
+    expect((await w.compare()).older).toEqual([blockId(2)]);
+  });
+});
+
+describe('writing', () => {
+  it('shows the whole path of a folder before it writes there the first time', async () => {
+    const w = workbench();
+    const first = await w.ask({ ask: 'write' });
+    expect(first.place).toMatch(/[\\/]gen$/);
+    expect(first.text).toContain(first.place!);
+    expect(existsSync(w.gen)).toBe(false);
+    expect((await w.ask({ ask: 'write', place: '/somewhere/else' })).place).toBe(first.place);
+    await w.ask({ ask: 'write', place: first.place });
+    expect(existsSync(join(w.gen, 'icd_blocks/exec.hpp'))).toBe(true);
+    rmSync(join(w.gen, 'icd_blocks/exec.hpp'));
+    expect((await w.ask({ ask: 'write' })).place).toBeUndefined();
+    expect(existsSync(join(w.gen, 'icd_blocks/exec.hpp'))).toBe(true);
+  });
+
+  it('asks before it writes over a file that was changed by hand, and again when that file changed since', async () => {
+    const w = workbench();
+    await w.write();
+    const header = join(w.gen, 'icd_blocks/exec/scale.hpp');
+    writeFileSync(header, '// mine\n');
+    const asked = await w.ask({ ask: 'write' });
+    expect(asked.ask?.map((a) => a.path)).toEqual(['icd_blocks/exec/scale.hpp']);
+    expect(readFileSync(header, 'utf8')).toBe('// mine\n');
+    writeFileSync(header, '// mine, and more\n');
+    expect((await w.ask({ ask: 'write', agreed: asked.ask })).ask).toBeDefined();
+    expect(readFileSync(header, 'utf8')).toBe('// mine, and more\n');
+    await w.ask({ ask: 'write', agreed: (await w.ask({ ask: 'write' })).ask });
+    expect(readFileSync(header, 'utf8')).toContain('class Block');
+    expect(await w.command()).toEqual([]);
+  });
+
+  it('writes nothing for a read-only project, with unsaved changes, without trust, or over a file it did not make', async () => {
+    for (const [more, why] of [[{ readOnly: 'A newer version made it.' }, 'A newer version made it.'], [{ unsaved: true }, SAVE_FIRST]] as const) {
+      const w = workbench(model(), more);
+      expect((await w.write()).text).toContain(why);
+      expect(existsSync(w.gen)).toBe(false);
+    }
+    const w = workbench();
+    w.trusted = false;
+    expect((await w.write()).text).toBe(NOT_TRUSTED);
+    expect(existsSync(w.gen)).toBe(false);
+    w.trusted = true;
+    put(w.gen, { 'icd_blocks/exec.hpp': 'mine' });
+    expect((await w.write()).text).toContain('did not make');
+    rmSync(w.gen, { recursive: true });
+    put(w.gen, { 'notes.txt': 'mine' });
+    expect((await w.write()).text).toContain('Name an empty folder');
+    expect(held(w.gen)['notes.txt:']).toBeDefined();
+    expect(existsSync(join(w.gen, 'icd_blocks'))).toBe(false);
+  });
+});
+
+describe('open source', () => {
+  it('opens the file of a function and of a class at the name, and at its top when the name is not there', async () => {
+    const w = workbench();
+    expect((await w.ask({ ask: 'open', block: blockId(2) })).text).toBe('Opened nav/scale.cpp.');
+    await w.ask({ ask: 'open', block: blockId(3) });
+    expect(w.opened.map(([file, at]) => [file.replaceAll('\\', '/').split('/src/')[1], at?.line])).toEqual([['nav/scale.cpp', 1], ['nav/filter.cpp', 1]]);
+    writeFileSync(join(w.repo, 'src/nav/scale.cpp'), '// empty\n');
+    expect((await w.ask({ ask: 'open', block: blockId(2) })).text).toContain('at its top: icd_blocks::exec::scale::Block::step was not found');
+    expect(w.opened.at(-1)![1]).toBeUndefined();
+  });
+
+  it('says what is missing, and opens nothing outside the source folder', async () => {
+    const say = async (w: ReturnType<typeof workbench>) => (await w.ask({ ask: 'open', block: blockId(3) })).text;
+    const missing = workbench();
+    unlinkSync(join(missing.repo, 'src/nav/filter.cpp'));
+    expect(await say(missing)).toBe('The file nav/filter.cpp is not in ../src.');
+    expect(await say(workbench(model(undefined, { sourceRoot: 'nowhere' })))).toBe('The source folder nowhere is not there.');
+    expect(await say(workbench(model(undefined, { sourceRoot: '../..' })))).toContain('outside the Git repository');
+    expect(await say(workbench(model(), { at: undefined }))).toBe(NO_FOLDER);
+    for (const target of ['outside the repository', 'elsewhere in the repository', 'Git']) {
+      const w = workbench();
+      const other = target === 'outside the repository' ? scratch() : join(w.repo, target === 'Git' ? '.git' : 'other');
+      put(other, { 'filter.cpp': 'x' });
+      rmSync(join(w.repo, 'src/nav'), { recursive: true });
+      link(other, join(w.repo, 'src/nav'));
+      expect(await say(w), target).toContain('leads out of the source folder');
+      expect(w.opened).toEqual([]);
+    }
+  });
+
+  it('works for a read-only project and with unsaved changes', async () => {
+    const w = workbench(model(), { readOnly: 'No.', unsaved: true });
+    expect((await w.ask({ ask: 'open', block: blockId(2) })).bad).toBeUndefined();
+  });
+});

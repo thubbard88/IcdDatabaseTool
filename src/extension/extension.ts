@@ -33,6 +33,7 @@ import { exportFile } from './exportFile';
 import { noLinks } from './notice';
 import { workbenchPage } from './page';
 import { Pictures } from './pictures';
+import { BlockSources, type SourceSpot } from './blockSources';
 import { RequirementFiles } from './requirements';
 import { Places } from './places';
 import { KeptEdits } from './keptEdits';
@@ -49,6 +50,8 @@ const SETTING = 'dataFolder';
 const settings = () => vscode.workspace.getConfiguration('icdWorkbench');
 const NAME_SETTING = 'userName';
 const SIGNAL_DRAFT = 'signalDraft';
+/** The folders of generated files that the person has agreed to write into. */
+const WRITTEN_INTO = 'blocksWrittenInto';
 /** Run by the link on a page that is cut off, and not offered anywhere else. */
 const TAKE_OVER = 'icdWorkbench.takeOver';
 /** Of the workbench, as they are now. */
@@ -98,6 +101,15 @@ function watchFolder(folder: string, onEvent: () => void): vscode.Disposable {
   watcher.onDidCreate(onEvent);
   watcher.onDidDelete(onEvent);
   return watcher;
+}
+
+/** Opens a hand-written file beside the workbench, or where it is open already, with the name selected. */
+async function openSource(file: string, at?: SourceSpot): Promise<void> {
+  const uri = vscode.Uri.file(file);
+  const shown = vscode.window.tabGroups.all.find((g) => g.tabs.some((t) => t.input instanceof vscode.TabInputText && t.input.uri.toString() === uri.toString()));
+  const start = at ? new vscode.Position(at.line, at.column) : new vscode.Position(0, 0);
+  const selection = new vscode.Range(start, at ? start.translate(0, at.length) : start);
+  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri), { viewColumn: shown?.viewColumn ?? vscode.ViewColumn.Beside, selection });
 }
 
 /** Every file below a folder: for the requirement files, which can have any place in it. */
@@ -224,7 +236,11 @@ export function activate(context: vscode.ExtensionContext): void {
   const pictures = new Pictures(path.join((context.storageUri ?? context.globalStorageUri).fsPath, 'pictures'));
 
   const host = new SessionHost(openRepository, {
-    post: send,
+    post: (message) => {
+      send(message);
+      // What is stored, or what may be done with it, is another one now.
+      if (message.type === 'project' || message.type === 'saved' || message.type === 'savedAs' || message.type === 'checked' || message.type === 'access') blocks.look();
+    },
     ask: async (message, detail, ...choices) => vscode.window.showWarningMessage(message, { modal: true, detail }, ...choices),
     error: (message) => void vscode.window.showErrorMessage(noLinks(`ICD Workbench: ${message}`)),
     saving: (converting) => noticeOf(converting ? 'converting' : 'saving'),
@@ -242,6 +258,11 @@ export function activate(context: vscode.ExtensionContext): void {
   }, keptEdits, new LastPlaces(context.workspaceState), pictures);
 
   const requirements: RequirementFiles = new RequirementFiles(() => host.shown, send, watchAll);
+  const written = () => context.workspaceState.get<string[]>(WRITTEN_INTO, []);
+  const blocks: BlockSources = new BlockSources(() => host.stored, () => host.shown, send, openSource, (context.extension.packageJSON as { version: string }).version,
+    () => vscode.workspace.isTrusted, { has: (at) => written().includes(at), add: (at) => void context.workspaceState.update(WRITTEN_INTO, [...written(), at]) });
+  // A hand-written file can have been changed, or the files generated, while the editor was not looked at.
+  context.subscriptions.push(vscode.window.onDidChangeWindowState((e) => { if (e.focused && panel) blocks.look(); }));
 
   /** A how-to page of the package, as Markdown is shown: its links and pictures are beside it. */
   const openHelp = async (page: HelpPage) => {
@@ -282,6 +303,7 @@ export function activate(context: vscode.ExtensionContext): void {
     const view = panel.webview;
     /** Folders chosen for files, by the message that asked. */
     const exportFolders = new Map<number, vscode.Uri>();
+    panel.onDidChangeViewState((e) => { if (e.webviewPanel.active) blocks.look(); }, null, context.subscriptions);
     view.onDidReceiveMessage(async (message: ToHost) => {
       try {
         if (message.type === 'ready') {
@@ -329,6 +351,8 @@ export function activate(context: vscode.ExtensionContext): void {
           });
           if (picked?.[0]) exportFolders.set(message.id, picked[0]);
           send({ type: 'exportFolder', id: message.id, ...(picked?.[0] ? { path: picked[0].fsPath } : {}) });
+        } else if (message.type === 'blocks') {
+          await blocks.receive(message);
         } else {
           // An edit: what was searched is out of date.
           if (message.type === 'draft') find.drop();
@@ -346,6 +370,7 @@ export function activate(context: vscode.ExtensionContext): void {
       panel = undefined;
       find.drop();
       requirements.dispose();
+      blocks.dispose();
       void host.closed();
     }, null, context.subscriptions);
   };

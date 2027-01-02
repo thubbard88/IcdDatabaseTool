@@ -1,0 +1,33 @@
+import type { SoftwareBlock } from '../../../../core/model/types';
+import { generatedWords, NOT_GENERATED, notCompared, OLDER, OLDER_HINT } from '../../../lib/blockSigns';
+import { Go } from '../../../lib/router';
+import { askBlocks, useBlockFiles } from '../../../model/blockFiles';
+import { useProject } from '../../../model/store';
+
+/** The files of one block, in its properties: how they stand, and the button that opens the hand-written one (#436). */
+export function BlockSource({ block }: { block: SoftwareBlock }) {
+  const { project } = useProject();
+  const { session, compared, said, about } = useBlockFiles();
+  const never = notCompared(compared);
+  const words = never === undefined ? generatedWords(project, compared!, block.id) : undefined;
+  return (
+    <>
+      <h3>Files</h3>
+      <p className={words ? 'warn' : 'secondary'}>
+        Generated files: {never !== undefined ? `not compared. ${never}`
+          : words === NOT_GENERATED ? 'not generated. Generated code says why.'
+            : words ? `${words}. Write the generated files to bring them up to date.` : 'as generated from the saved project.'}
+        {never === undefined && compared!.unsaved && ' Changes that are not saved are not compared.'}
+      </p>
+      {compared?.older.includes(block.id) && <p className="warn">{OLDER}. {OLDER_HINT}</p>}
+      <p className="row">
+        {block.kind === 'code' && block.source?.path && session !== undefined && (
+          <button type="button" className="btn" onClick={() => askBlocks({ ask: 'open', block: block.id })}>Open source</button>
+        )}
+        <Go to="code" target={{ show: 'blocks', block: block.id }}>Generated code</Go>
+      </p>
+      {block.kind === 'code' && !block.source?.path && <p className="secondary">No source file is set, so there is none to open.</p>}
+      <p role="status" className={said?.bad ? 'warn' : 'secondary'}>{about === block.id ? said?.text : undefined}</p>
+    </>
+  );
+}
