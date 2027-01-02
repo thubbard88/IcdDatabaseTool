@@ -1,0 +1,129 @@
+=== icd_blocks_cases/exec/scale/LLR-1.hpp
+// Cases of requirement LLR-1 of block exec/scale: Scale the value by "gain" & <limit> ? ?/
+// Written once. It is yours: add steps and cases.
+//
+// One step is one call of the block:  {Inputs{values of all in ports}, Expected{what is expected}},
+//   {Inputs{in::value{…}, in::gain{…}, in::offsets{…}, in::mode{…}, in::handle{…}}, Expected{out::level{value, tolerance}, out::shifted{value}, out::ratio{value, tolerance}, out::active{value}}},
+// An array is {{1, 2, 3}}, or ::all(value). For an out port that a step does not look at: {icd_test::unchecked}.
+// A third entry of a step is a function of yours, bool (*)(), that says whether the step was right.
+// A case without a step is reported as not run.
+#pragma once
+
+#include "icd_blocks_test/exec/scale_test.hpp"
+
+namespace icd_blocks_cases::exec::scale::icd_case {
+
+inline std::vector<Case> cases_LLR_1() {
+  return {
+      {"LLR-1", {
+      }},
+  };
+}
+
+}  // namespace icd_blocks_cases::exec::scale::icd_case
+=== icd_blocks_cases/exec/scale/LLR-2.hpp
+// Cases of requirement LLR-2 of block exec/scale
+// Written once. It is yours: add steps and cases.
+//
+// One step is one call of the block:  {Inputs{values of all in ports}, Expected{what is expected}},
+//   {Inputs{in::value{…}, in::gain{…}, in::offsets{…}, in::mode{…}, in::handle{…}}, Expected{out::level{value, tolerance}, out::shifted{value}, out::ratio{value, tolerance}, out::active{value}}},
+// An array is {{1, 2, 3}}, or ::all(value). For an out port that a step does not look at: {icd_test::unchecked}.
+// A third entry of a step is a function of yours, bool (*)(), that says whether the step was right.
+// A case without a step is reported as not run.
+#pragma once
+
+#include "icd_blocks_test/exec/scale_test.hpp"
+
+namespace icd_blocks_cases::exec::scale::icd_case {
+
+inline std::vector<Case> cases_LLR_2() {
+  return {
+      {"LLR-2", {
+      }},
+  };
+}
+
+}  // namespace icd_blocks_cases::exec::scale::icd_case
+=== icd_blocks_cases/exec/scale/LLR_3_a_8a9620.hpp
+// Cases of requirement LLR 3/a of block exec/scale: Nothing is checked yet
+// Written once. It is yours: add steps and cases.
+//
+// One step is one call of the block:  {Inputs{values of all in ports}, Expected{what is expected}},
+//   {Inputs{in::value{…}, in::gain{…}, in::offsets{…}, in::mode{…}, in::handle{…}}, Expected{out::level{value, tolerance}, out::shifted{value}, out::ratio{value, tolerance}, out::active{value}}},
+// An array is {{1, 2, 3}}, or ::all(value). For an out port that a step does not look at: {icd_test::unchecked}.
+// A third entry of a step is a function of yours, bool (*)(), that says whether the step was right.
+// A case without a step is reported as not run.
+#pragma once
+
+#include "icd_blocks_test/exec/scale_test.hpp"
+
+namespace icd_blocks_cases::exec::scale::icd_case {
+
+inline std::vector<Case> cases_LLR_3_a_8a9620() {
+  return {
+      {"LLR 3/a", {
+      }},
+  };
+}
+
+}  // namespace icd_blocks_cases::exec::scale::icd_case
+=== icd_blocks_cases/exec/counter/LLR-7.hpp
+// Cases of requirement LLR-7 of block exec/counter: Add the step while enabled
+// Written once. It is yours: add steps and cases.
+//
+// One step is one call of the block:  {Inputs{values of all in ports}, Expected{what is expected}},
+//   {Inputs{in::enable{…}}, Expected{out::total{value}, out::steps{value}}},
+// An array is {{1, 2, 3}}, or ::all(value). For an out port that a step does not look at: {icd_test::unchecked}.
+// A third entry of a step is a function of yours, bool (*)(), that says whether the step was right.
+// A case without a step is reported as not run.
+#pragma once
+
+#include "icd_blocks_test/exec/counter_test.hpp"
+
+namespace icd_blocks_cases::exec::counter::icd_case {
+
+inline std::vector<Case> cases_LLR_7() {
+  return {
+      {"LLR-7", {
+      }},
+  };
+}
+
+}  // namespace icd_blocks_cases::exec::counter::icd_case
+=== icd_blocks_cases/exec/counter/make.hpp
+// What the test of block exec/counter needs from hand code.
+// Written once. It is yours.
+// The test does not compile until what is shown below is written.
+#pragma once
+
+#include "icd_blocks_test/exec/counter_test.hpp"
+
+namespace icd_blocks_cases::exec::counter::icd_case {
+
+// Give the object to test. Its class derives from ::icd_blocks::exec::counter::Block.
+// Make it "final", and write "override" on init and step. Include its header above.
+// inline auto make() { return demo::Counter{}; }
+// A stand-in of yours for each call that the block makes. A new one is made for each case.
+// struct Calls {
+//   YourStandIn read_step;  // derives from ::icd_blocks::exec::calls::Call_read_step
+// };
+
+}  // namespace icd_blocks_cases::exec::counter::icd_case
+=== icd_blocks_cases/exec/make.hpp
+// What the test of block exec needs from hand code.
+// Written once. It is yours.
+// The test does not compile until what is shown below is written.
+#pragma once
+
+#include "icd_blocks_test/exec_test.hpp"
+
+namespace icd_blocks_cases::exec::icd_case {
+
+// The objects that the block needs. A new one is made for each case. Include the headers of your classes above.
+// struct Objects {
+//   YourClass read_step;  // derives from ::icd_blocks::exec::calls::Call_read_step
+//   YourClass counter;  // derives from ::icd_blocks::exec::counter::Block
+//   ::icd_blocks::exec::Block::Parts parts() { return {read_step, counter}; }
+// };
+
+}  // namespace icd_blocks_cases::exec::icd_case

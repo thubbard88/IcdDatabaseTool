@@ -36,8 +36,12 @@ const wider = (blocks: SoftwareBlock[]) => blocks.map((b) => (b.name === 'scale'
 const FILES = [
   'BUILD.bazel', 'generated.json', 'icd_blocks/exec.cpp', 'icd_blocks/exec.hpp', 'icd_blocks/exec/horn.hpp', 'icd_blocks/exec/horn/calls.hpp',
   'icd_blocks/exec/modes.cpp', 'icd_blocks/exec/modes.hpp', 'icd_blocks/exec/scale.hpp',
-  'icd_blocks/exec/watch.cpp', 'icd_blocks/exec/watch.hpp', 'icd_blocks/types.hpp',
-];
+  'icd_blocks/exec/watch.cpp', 'icd_blocks/exec/watch.hpp', 'icd_blocks/types.hpp', 'icd_blocks_test/harness.hpp',
+  ...['exec', 'exec/horn', 'exec/modes', 'exec/scale', 'exec/watch'].flatMap((b) => [`icd_blocks_test/${b}_test.cpp`, `icd_blocks_test/${b}_test.hpp`]),
+].sort();
+/** What the team writes: the object of the class block, a stand-in for the call, and the Parts of the parent. */
+const ONCE = ['exec/horn', 'exec', 'exec/scale'].map((b) => `icd_blocks_cases/${b}/make.hpp`).sort();
+const ALL = [...FILES, ...ONCE].sort();
 
 const generate = async (folder: string, outFolder: string, ...more: string[]) => {
   const r = await run(['blocks', 'generate', folder, '--out', outFolder, ...more, '--json']);
@@ -55,9 +59,9 @@ describe('blocks generate', () => {
     const first = await generate(project, to);
     expect(first.said.leftOut).toEqual([]);
     expect(first.code).toBe(EXIT.ok);
-    expect(files(to)).toEqual(FILES);
+    expect(files(to)).toEqual(ALL);
     const list = JSON.parse(text(to, 'generated.json'));
-    expect(list).toMatchObject({ formatVersion: 1, source: 'working copy on baseline 2.3', roots: [blockId(1)], once: [], leftOut: [] });
+    expect(list).toMatchObject({ formatVersion: 1, source: 'working copy on baseline 2.3', roots: [blockId(1)], once: ONCE, leftOut: [] });
     expect(list.workbench).toMatch(/^\d+\.\d+\.\d+/);
     expect(list.files).toEqual(FILES.filter((f) => f !== 'generated.json').map((path) => ({ path, sha256: sha256(text(to, path)) })));
     for (const name of files(to)) expect(text(to, name)).not.toContain('\r');
@@ -84,7 +88,7 @@ describe('blocks generate', () => {
     expect((await generate(changed, to)).code).toBe(EXIT.ok);
     expect((await generate(changed, to, '--check')).code).toBe(EXIT.ok);
     const missing = await generate(changed, join(scratch(), 'none'), '--check');
-    expect(states(missing.said)).toEqual(FILES.map((f) => `missing: ${f}`));
+    expect(states(missing.said)).toEqual(ALL.map((f) => `missing: ${f}`));
   });
 
   it('--check names a file that was changed by hand, and only a run without it writes it again, and says so', async () => {
@@ -145,7 +149,7 @@ describe('blocks generate', () => {
     const checked = await generate(without, to, '--check');
     expect(states(checked.said)).toEqual(expect.arrayContaining(['no longer generated: icd_blocks/exec/modes.cpp', 'no longer generated: icd_blocks/exec/modes.hpp']));
     const made = await generate(without, to);
-    expect(made.said).toMatchObject({ removed: ['icd_blocks/exec/modes.hpp'], kept: ['icd_blocks/exec/modes.cpp'] });
+    expect(made.said).toMatchObject({ removed: ['icd_blocks/exec/modes.hpp', 'icd_blocks_test/exec/modes_test.cpp', 'icd_blocks_test/exec/modes_test.hpp'], kept: ['icd_blocks/exec/modes.cpp'] });
     expect(text(to, 'icd_blocks/exec/modes.cpp')).toBe('// mine\n');
     // It is named until it is gone.
     const again = await generate(without, to, '--check');
@@ -162,7 +166,8 @@ describe('blocks generate', () => {
     const project = folderOf(renamed);
     expect((await generate(project, to)).code).toBe(EXIT.ok);
     expect(files(to)).toContain('icd_blocks/exec/Horn/calls.hpp');
-    expect(files(to).filter((f) => f.includes('horn'))).toEqual([]);
+    // The file of the team stays where it was: it is never removed.
+    expect(files(to).filter((f) => f.includes('horn') && !f.startsWith('icd_blocks_cases/'))).toEqual([]);
     expect((await generate(project, to, '--check')).code).toBe(EXIT.ok);
   });
 
@@ -211,7 +216,7 @@ describe('blocks generate', () => {
     for (const [project, more] of [[folderOf(model()), ['--no-bazel']], [folderOf({ ...model(), blockSettings: { bazel: false } }), []]] as const) {
       const none = scratch();
       await generate(project, none, ...more);
-      expect(files(none)).toEqual(FILES.filter((f) => f !== 'BUILD.bazel'));
+      expect(files(none)).toEqual(ALL.filter((f) => f !== 'BUILD.bazel'));
     }
   });
 
@@ -248,7 +253,7 @@ describe('blocks generate', () => {
     const linked = join(scratch(), 'a link');
     link(real, linked);
     expect((await generate(project, linked)).code).toBe(EXIT.ok);
-    expect(files(real)).toEqual(FILES);
+    expect(files(real)).toEqual(ALL);
     expect((await generate(project, real, '--check')).code).toBe(EXIT.ok);
   });
 
@@ -331,7 +336,7 @@ describe('a file that is written once', () => {
     expect(compareFiles({ ...made, once: [] }, mine, last, about).remove).toEqual([]);
   });
 
-  it('is in the files of no block yet', () => {
-    expect(blockFiles(model(), { source: 's' }).once).toEqual([]);
+  it('is what a test of a block needs from the team', () => {
+    expect(blockFiles(model(), { source: 's' }).once.map((f) => f.path)).toEqual(ONCE);
   });
 });

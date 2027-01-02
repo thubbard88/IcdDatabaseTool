@@ -5,6 +5,7 @@ import { headerOf } from '../../../src/core/blocks/generate/header';
 import { typesHeader } from '../../../src/core/blocks/generate/types';
 import { blockPath } from '../../../src/core/blocks/find';
 import { BLOCK, PORT, withBlocks } from '../fixture';
+import { classHarness, functionHarness, harnessFiles } from './harnessModels';
 import { block, blockId, enumeration, in_, of, opaque, out, portId, program, signature, struct, typeId, valueId } from './programs';
 
 /**
@@ -202,8 +203,10 @@ export function filesOf(name: string): Record<string, string> | undefined {
   if (name === 'cases/block-function') return built(functionProgram(), [1, 2, 3].map(blockId));
   if (name === 'cases/block-class') return built(classProgram(), [1, 2, 3, 4].map(blockId));
   if (name === 'cases/block-forms') return built(formsProgram(), [...Object.values(BLOCK), blockId(1)]);
-  // All that `blocks generate` would write, but for the list and BUILD.bazel: the case has a BUILD.bazel of its own.
-  if (name === 'cases/block-calls') return Object.fromEntries(blockFiles(callingProgram(), { source: SOURCE, bazel: false }).files.map((f) => [f.path, f.text]));
+  // All that `blocks generate` would write below icd_blocks: the case has a BUILD.bazel of its own, and the tests have a `main` each.
+  if (name === 'cases/block-calls') return Object.fromEntries(blockFiles(callingProgram(), { source: SOURCE, bazel: false }).files.filter((f) => f.path.startsWith('icd_blocks/')).map((f) => [f.path, f.text]));
+  if (name === 'cases/harness-function') return harnessFiles(functionHarness()).files;
+  if (name === 'cases/harness-class') return harnessFiles(classHarness()).files;
   if (name.startsWith('mustNotCompile/block-')) return { ...built(refusedProgram(), [2, 3, 4].map(blockId)), 'types/nav.hpp': DRIFTING };
   return undefined;
 }

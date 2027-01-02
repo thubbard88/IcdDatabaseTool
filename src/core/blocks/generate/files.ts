@@ -4,6 +4,7 @@ import { blockById, blockPath, blocksOf, rootOf } from '../find';
 import { buildFile } from './bazel';
 import { chartCpp } from './chart';
 import { errorOf } from './errors';
+import { harnessOf, harnessSupport } from './harness';
 import { glueOf } from './glue';
 import { headerOf, leftOutOf } from './header';
 import { logicCode } from './logic';
@@ -48,8 +49,16 @@ const logic: Generator = (p, b, source, path) => {
   return 'leftOut' in made ? made : { files: [{ path: `${path}.hpp`, text: made.header }, { path: `${path}.cpp`, text: made.code }] };
 };
 
-/** One generator for each kind of block. The test harness (#437) adds its files here. */
-const GENERATORS: Record<SoftwareBlock['kind'], Generator> = { code: header, parent, chart, logic };
+/** The files of a block, and with them its test harness (#437). */
+const tested = (generator: Generator): Generator => (p, b, source, path) => {
+  const made = generator(p, b, source, path);
+  if ('leftOut' in made) return made;
+  const harness = harnessOf(p, b.id, source);
+  return 'leftOut' in harness ? harness : { files: [...made.files, ...harness.files], once: harness.once };
+};
+
+/** One generator for each kind of block. */
+const GENERATORS: Record<SoftwareBlock['kind'], Generator> = { code: tested(header), parent: tested(parent), chart: tested(chart), logic: tested(logic) };
 
 const byPath = (a: { path: string }, b: { path: string }): number => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
@@ -57,7 +66,7 @@ export function blockFiles(p: Project, { source, bazel }: FileOptions): BlockFil
   const all = [...blocksOf(p)].filter((b) => blockById(p, b.id) === b).sort((a, b) => (a.id < b.id ? -1 : 1));
   const out: BlockFiles = { files: [], once: [], leftOut: [], roots: all.filter((b) => b.parent === undefined).map((b) => b.id) };
   if (!all.length) return out;
-  const generate = (block: SoftwareBlock) => (GENERATORS[block.kind] ?? header)(p, block, source, ['icd_blocks', ...blockPath(p, block.id)].join('/'));
+  const generate = (block: SoftwareBlock) => (GENERATORS[block.kind] ?? tested(header))(p, block, source, ['icd_blocks', ...blockPath(p, block.id)].join('/'));
   // The rules of all blocks, of charts and of logic diagrams are asked for every file. A block with an error is left out.
   const left = leftOutOf(p, (b) => errorOf(p, b));
   const made = new Map<string, Made>();
@@ -91,7 +100,7 @@ export function blockFiles(p: Project, { source, bazel }: FileOptions): BlockFil
   }
   out.leftOut.sort((a, b) => (a.block < b.block ? -1 : 1));
   if (out.files.length) {
-    out.files.push({ path: 'icd_blocks/types.hpp', text: typesHeader(p, [...roots].sort(), source).text });
+    out.files.push({ path: 'icd_blocks/types.hpp', text: typesHeader(p, [...roots].sort(), source).text }, harnessSupport(source));
     if (bazel !== false && p.blockSettings?.bazel !== false) out.files.push({ path: 'BUILD.bazel', text: buildFile(p, out.files, source) });
   }
   out.files.sort(byPath);

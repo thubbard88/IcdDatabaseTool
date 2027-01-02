@@ -212,6 +212,12 @@ function providerName(p: Project, from: BlockPort): string {
   return port.name;
 }
 
+/** The entries of `Parts` of a parent, by name with their C++ type, in their order. For its test harness. */
+export function partsOf(p: Project, parentId: string): [string, string][] {
+  const plan = planFor(p, parentId);
+  return typeof plan === 'string' ? [] : [...plan.parts];
+}
+
 /** The plan of each parent, or why there is none, worked out once. Inner parents come first, as an outer one asks for their parts. */
 const planned = once((p: Project) => {
   const done = new Map<string, Plan | string>();
