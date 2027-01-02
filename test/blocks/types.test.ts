@@ -122,9 +122,24 @@ describe('two ends of a line', () => {
     const signature = (base: string, returns?: string): CallSignature => ({ parameters: [{ id: 'x-A100001', name: 'n', place: 1, type: { base }, direction: 'in' }], ...(returns ? { returns: { base: returns } } : {}) });
     const call = (a: CallSignature | undefined, b: CallSignature | undefined) => disagreement(program({ [PORT.clock]: { call: a, calls: PORT.handle }, [PORT.handle]: { call: b, type: undefined } }), PORT.clock);
     expect(call(signature('uint64', 'bool'), signature('uint64', 'bool'))).toBeUndefined();
-    expect(call(signature('uint64', 'bool'), signature('uint32'))).toBe('The line from nav_filter.read_clock to nav_filter.queue has ends that differ. Parameter 1. Type: uint64 and uint32. Result: bool and no type.');
+    expect(call(signature('uint64', 'bool'), signature('uint32'))).toBe('The line from nav_filter.read_clock to nav_filter.queue has ends that differ. Parameter 1. Type: uint64 and uint32. Result: bool and nothing.');
     expect(call(signature('uint64'), { parameters: [] })).toMatch(/Number of parameters: 1 and 0\./);
     expect(call(signature('uint64'), undefined)).toMatch(/One end is a call port and the other is not\./);
     expect(call(undefined, undefined)).toMatch(/neither end is a call port/);
+  });
+
+  it('allows other names of parameters, but not the same names in another order', () => {
+    const signature = (...names: string[]): CallSignature => ({ parameters: names.map((name, i) => ({ id: `x-A10000${i}`, name, place: i + 1, type: { base: 'double' }, direction: 'in' })) });
+    const call = (a: CallSignature, b: CallSignature) => disagreement(program({ [PORT.clock]: { call: a, calls: PORT.handle }, [PORT.handle]: { call: b, type: undefined } }), PORT.clock);
+    expect(call(signature('lat', 'lon'), signature('latitude', 'longitude'))).toBeUndefined();
+    // All types agree, so no compiler would notice that the two values are exchanged.
+    expect(call(signature('lat', 'lon'), signature('lon', 'lat')))
+      .toBe('The line from nav_filter.read_clock to nav_filter.queue has ends that differ. Place of parameter lat: 1 and 2. Place of parameter lon: 2 and 1.');
+  });
+
+  it('says what is missing where an out port passes on', () => {
+    const passing = (passesOn: string, type?: DataType) => disagreement(program({ [PORT.handle]: { type }, [PORT.handleOut]: { passesOn }, [PORT.value]: { from: PORT.handleOut } }), PORT.value);
+    expect(passing(PORT.handle)).toBe('The line from nav_filter.queue_out to monitor.value cannot be checked. nav_filter.queue_out passes on nav_filter.queue, which has no type yet.');
+    expect(passing(`${BLOCK.filter}-P999999`)).toBe('The line from nav_filter.queue_out to monitor.value cannot be checked. nav_filter.queue_out passes on a port that is gone.');
   });
 });

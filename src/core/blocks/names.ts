@@ -26,14 +26,15 @@ const kept = once((_blocks: SoftwareBlock[]) => ({
   producers: new Map<string, string | null>(),
 }));
 
-/** The port that the signal of this port comes from: the port itself for a producer. */
-function before(p: WithBlocks, portId: string): string | undefined {
+/** The port that the signal of this port comes from. PRODUCER: it is made here. */
+const PRODUCER = Symbol('producer');
+function before(p: WithBlocks, portId: string): string | typeof PRODUCER | undefined {
   const port = portById(p, portId);
   const block = blockById(p, blockOfPort(portId) ?? '');
   if (!port || !block || port.call || port.calls !== undefined) return undefined;
-  if (port.direction === 'in') return block.parent === undefined ? portId : port.from;
+  if (port.direction === 'in') return block.parent === undefined ? PRODUCER : port.from;
   if (block.kind === 'parent') return port.from;
-  if (block.kind !== 'code' || port.passesOn === undefined) return portId;
+  if (block.kind !== 'code' || port.passesOn === undefined) return PRODUCER;
   return block.ports.some((x) => x.id === port.passesOn && x.direction === 'in') ? port.passesOn : undefined;
 }
 
@@ -46,8 +47,8 @@ function producerOf(p: WithBlocks, portId: string): string | undefined {
     const known = producers.get(at);
     if (known !== undefined) { found = known; break; }
     way.add(at);
-    const next = before(p, at);
-    if (next === at) { found = at; break; }
+    const next: string | typeof PRODUCER | undefined = before(p, at);
+    if (next === PRODUCER) { found = at; break; }
     at = next;
   }
   for (const id of way) producers.set(id, found);
