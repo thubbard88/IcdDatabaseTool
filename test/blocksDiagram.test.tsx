@@ -33,7 +33,7 @@ const diagram = (name: string) => main().getByRole('group', { name });
 const shape = (label: RegExp) => main().getByRole('button', { name: label });
 const address = () => currentRoute().target;
 const key = (k: string, more: object = {}) => fireEvent.keyDown(document.activeElement!, { key: k, ...more });
-const zoom = () => main().getByRole('status').textContent;
+const zoom = () => screen.getByRole('main').querySelector('.cv-bar [role=status]')!.textContent;
 
 /** The program one level deeper: nav_filter is a parent with a block in it. */
 function threeLevels(): Project {
