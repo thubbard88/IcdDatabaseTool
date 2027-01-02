@@ -30,8 +30,8 @@ const IN_BOTTOM_LINES = 60;
 const GAP_Y = 72;
 const LEAST_GAP_X = 110;
 const MOST_GAP_X = 240;
-/** The room that a state keeps to its neighbour when it is pushed off it. */
-const APART = 24;
+/** The room that a state keeps to its neighbour when it is pushed off it: for an arrowhead, a number and words. */
+const APART = 48;
 const FAR = 100_000;
 
 export const short = (text: string, most: number) => (text.length > most ? `${text.slice(0, most - 1)}…` : text);
@@ -91,10 +91,13 @@ function rowsOf(block: SoftwareBlock, s: ChartState): string[] {
   return shown.map((x) => short(x, MOST_TEXT));
 }
 
-/** The words on a transition: its condition as typed, in [ ]. Nothing for one that is always true and leaves its source. */
+/** Without a condition it is taken whenever it is looked at (R9). */
+export const alwaysTrue = (t: Pick<ChartTransition, 'condition'>) => !t.condition?.trim();
+
+/** The words on a transition: its condition as typed, in [ ]. One without a condition says so, as an arrow without words looks unfinished. */
 export function transitionText(t: ChartTransition, sort: Sort): string {
-  const condition = t.condition === undefined ? '' : `[${short(t.condition.replace(/\s+/g, ' '), 32)}]`;
-  return sort === 'inner' ? `inner ${condition}`.trim() : condition;
+  const condition = alwaysTrue(t) ? 'always true' : `[${short(t.condition!.trim().replace(/\s+/g, ' '), 32)}]`;
+  return sort === 'inner' ? `inner ${condition}` : condition;
 }
 
 export function sortOf(tree: StateTree, t: { from: string; to: string }): Sort {
@@ -116,11 +119,86 @@ function edgeOf(r: Rect, inside: Point, towards: Point): Point {
   return Number.isFinite(t) ? { x: inside.x + dx * t, y: inside.y + dy * t } : inside;
 }
 
+/** Where a line is looked at for states in its way: close to its ends too. */
+const ALONG = [0.01, 0.03, ...Array.from({ length: 19 }, (_, i) => 0.05 * (i + 1)), 0.97, 0.99];
+
+/** One number for a cell of a grid. Two far apart can share it, which costs a little time and changes nothing. */
+const cellOf = (x: number, y: number) => x * 1_000_003 + y;
+
+/** What is drawn already, in cells, so that only what is near is looked at. Each has a weight: how bad it is to cover it. */
+class Drawn {
+  private readonly cells = new Map<number, { r: Rect; weight: number; of?: string }[]>();
+  private each(r: Rect, f: (key: number) => void) {
+    for (let x = Math.floor(r.x / 64); x <= Math.floor((r.x + r.w) / 64); x++) for (let y = Math.floor(r.y / 64); y <= Math.floor((r.y + r.h) / 64); y++) f(cellOf(x, y));
+  }
+
+  add(r: Rect, weight: number, of?: string) {
+    const entry = { r, weight, of };
+    this.each(r, (key) => { const cell = this.cells.get(key); if (cell) cell.push(entry); else this.cells.set(key, [entry]); });
+  }
+
+  /** What would be covered, without what belongs to `own`. */
+  cost(r: Rect, own?: string): number {
+    const hit = new Set<{ weight: number }>();
+    this.each(r, (key) => { for (const x of this.cells.get(key) ?? []) if ((own === undefined || x.of !== own) && overlaps(r, x.r, 0)) hit.add(x); });
+    return [...hit].reduce((sum, x) => sum + x.weight, 0);
+  }
+}
+
+/** The lines so far, by points close to each other. */
+class Lines {
+  private readonly cells = new Map<number, Point[]>();
+  /** The cells with a point in them or beside them. */
+  private readonly near = new Set<number>();
+  add(on: (u: number) => Point, length: number) {
+    const n = Math.min(500, Math.ceil(length / 4));
+    for (let i = 0; i <= n; i++) {
+      const q = on(i / n);
+      const key = cellOf(Math.floor(q.x / 8), Math.floor(q.y / 8));
+      const cell = this.cells.get(key);
+      if (cell) { cell.push(q); continue; }
+      this.cells.set(key, [q]);
+      for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) this.near.add(cellOf(Math.floor(q.x / 8) + dx, Math.floor(q.y / 8) + dy));
+    }
+  }
+
+  /** How far this one runs on another one or right beside it, in steps of 10. A mere crossing does not count. */
+  on(way: (u: number) => Point, length: number): number {
+    const n = Math.min(200, Math.ceil(length / 10));
+    let hits = 0;
+    for (let i = 1; i < n; i++) {
+      const q = way(i / n);
+      const [cx, cy] = [Math.floor(q.x / 8), Math.floor(q.y / 8)];
+      if (!this.near.has(cellOf(cx, cy))) continue;
+      let near = false;
+      for (let x = cx - 1; x <= cx + 1 && !near; x++) for (let y = cy - 1; y <= cy + 1 && !near; y++) near = !!this.cells.get(cellOf(x, y))?.some((o) => (o.x - q.x) ** 2 + (o.y - q.y) ** 2 < 49);
+      if (near) hits++;
+    }
+    return Math.max(0, hits - 2);
+  }
+}
+
+const around = (q: Point, half: number): Rect => ({ x: q.x - half, y: q.y - half, w: 2 * half, h: 2 * half });
+
 /** On a curve with one control point. */
 const onCurve = (a: Point, c: Point, b: Point, t: number): Point => ({
   x: (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
   y: (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
 });
+
+/** On a line of straight parts. */
+function alongLines(points: Point[]): (u: number) => Point {
+  const parts = points.slice(1).map((b, i) => ({ a: points[i], b, length: Math.hypot(b.x - points[i].x, b.y - points[i].y) }));
+  const all = parts.reduce((sum, x) => sum + x.length, 0);
+  return (u) => {
+    let rest = u * all;
+    for (const { a, b, length } of parts) {
+      if (rest <= length) { const f = length ? rest / length : 0; return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }; }
+      rest -= length;
+    }
+    return points.at(-1)!;
+  };
+}
 
 /** The states by ID, each once, and for each the state that it is drawn in: none where that one is gone or inside it. */
 function levels(states: ChartState[]) {
@@ -161,8 +239,8 @@ function flow(children: ChartState[], start: string | undefined, transitions: Ch
   return out;
 }
 
-/** `moved`: states that give way where they lie on another one, as one that a person just set down. */
-export function drawChart(p: Project, block: SoftwareBlock, given?: Record<string, Point>, moved: ReadonlySet<string> = new Set()): ChartDrawing {
+/** Where the states are. `moved`: states that give way where they lie on another one, as one that a person just set down. */
+function placeStates(p: Project, block: SoftwareBlock, given?: Record<string, Point>, moved: ReadonlySet<string> = new Set()) {
   const chart: Chart = block.chart ?? { states: [], transitions: [] };
   const stored = given ?? p.blockPlaces?.find((x) => x.id === block.id)?.at ?? {};
   const { byId, inside } = levels(chart.states);
@@ -178,7 +256,13 @@ export function drawChart(p: Project, block: SoftwareBlock, given?: Record<strin
     for (let at = inside.get(id); at !== undefined && !out.includes(at); at = inside.get(at)) out.push(at);
     return out;
   };
-  const labelWidth = (t: ChartTransition) => transitionText(t, sortOf(tree, t)).length * LABEL_CHAR;
+  /** As it is drawn: two states inside each other in a circle stand side by side. */
+  const sortAt = (t: ChartTransition): Sort => (t.from === t.to ? 'self' : chain(t.to).includes(t.from) ? 'inner' : chain(t.from).includes(t.to) ? 'to outer' : 'leaves');
+  const labelWidth = (t: ChartTransition) => transitionText(t, sortAt(t)).length * LABEL_CHAR;
+
+  /** What a loop at the right of a state needs, with its words. */
+  const loopRoom = new Map<string, number>();
+  for (const t of drawable) if (t.from === t.to) loopRoom.set(t.from, Math.max(loopRoom.get(t.from) ?? 0, labelWidth(t) + 48));
 
   interface Sized { w: number; h: number; head: number; rows: string[]; at: Map<string, Point> }
   const sized = new Map<string | undefined, Sized>();
@@ -194,7 +278,7 @@ export function drawChart(p: Project, block: SoftwareBlock, given?: Record<strin
     // Which state of this level holds an end of a transition.
     const under = (end: string) => { const way = chain(end); const i = id === undefined ? way.length : way.indexOf(id); return i > 0 ? way[i - 1] : undefined; };
     const between = drawable.filter((t) => { const [a, b] = [under(t.from), under(t.to)]; return a !== undefined && b !== undefined && a !== b; });
-    const gapX = clamp(between.reduce((most, t) => Math.max(most, labelWidth(t) + 48), 0), LEAST_GAP_X, MOST_GAP_X);
+    const gapX = clamp(between.reduce((most, t) => Math.max(most, labelWidth(t) + 48), Math.max(0, ...own.map((c) => loopRoom.get(c.id) ?? 0))), LEAST_GAP_X, MOST_GAP_X);
 
     const order = flow(own, id === undefined ? chart.start : s!.start, drawable, under);
     const at = new Map<string, Point>();
@@ -224,7 +308,7 @@ export function drawChart(p: Project, block: SoftwareBlock, given?: Record<strin
     const own2 = id === undefined ? [] : drawable.filter((t) => (t.from === id && chain(t.to).includes(id)) || (t.to === id && chain(t.from).includes(id)));
     const right = own2.length ? clamp(own2.reduce((most, t) => Math.max(most, labelWidth(t) + 40), 0), IN_RIGHT, MOST_GAP_X) : IN_RIGHT;
     return {
-      w: Math.max(LEAST_W, text, IN_LEFT + Math.max(...taken.map((r) => r.x + r.w)) + right),
+      w: Math.max(LEAST_W, text, IN_LEFT + Math.max(...taken.map((r) => r.x + r.w)) + right, ...own.map((c) => IN_LEFT + at.get(c.id)!.x + sized.get(c.id)!.w + (loopRoom.get(c.id) ?? 0))),
       h: head + IN_TOP + Math.max(...taken.map((r) => r.y + r.h)) + (own2.length ? IN_BOTTOM_LINES : IN_BOTTOM),
       head, rows, at,
     };
@@ -245,6 +329,15 @@ export function drawChart(p: Project, block: SoftwareBlock, given?: Record<strin
     }
   };
   add(undefined, { x: 0, y: 0 }, 0);
+  return { chart, byId, inside, tree, transitions, drawable, chain, sortAt, states, places };
+}
+
+/** Only the places, without the lines, which take longer. */
+export const chartPlaces = (...of: Parameters<typeof placeStates>) => placeStates(...of).places;
+
+/** `marked`: the transitions with a finding, which is said below their words and needs room there. */
+export function drawChart(p: Project, block: SoftwareBlock, marked: ReadonlySet<string> = new Set()): ChartDrawing {
+  const { chart, byId, inside, tree, transitions, drawable, chain, sortAt, states, places } = placeStates(p, block);
   const box = new Map(states.map((s) => [s.id, s]));
 
   const dots: DrawnDot[] = [];
@@ -273,43 +366,62 @@ export function drawChart(p: Project, block: SoftwareBlock, given?: Record<strin
   const sortKey = (t: ChartTransition) => `${t.from} ${isInner(tree, t)}`;
   for (const t of transitions) sorts.set(sortKey(t), (sorts.get(sortKey(t)) ?? 0) + 1);
 
-  const labels: Rect[] = [];
-  const blocking = states.map((s): Rect => (s.outer ? { x: s.x, y: s.y, w: s.w, h: HEAD + s.rows.length * ROW } : s));
   const out: DrawnTransition[] = [];
-  /** The way of each line, from 0 at its start to 1. */
-  const ways: ((u: number) => Point)[] = [];
-  for (const t of drawable) {
+  const lines = new Lines();
+  /** In a very large chart, where no way is free, the search ends, so that a drag stays quick. */
+  let tries = 1000;
+  /** The way of each line, from 0 at its start to 1, where its words can stand, and how long it is. */
+  const ways: { on: (u: number) => Point; words?: (u: number) => Point; length: number }[] = [];
+  // A loop has its one place, so the others keep clear of it.
+  for (const t of [...drawable].sort((t1, t2) => Number(t2.from === t2.to) - Number(t1.from === t1.to))) {
     const a = box.get(t.from)!;
     const b = box.get(t.to)!;
-    const sort = sortOf(tree, t);
+    const sort = sortAt(t);
     const k = nth.get(pair(t)) ?? 0;
     nth.set(pair(t), k + 1);
-    const shift = (k - (many.get(pair(t))! - 1) / 2) * 26;
+    /** Beside the others of the pair: closer together where a state is too small for all, so that no two lie on each other. */
+    const beside = (room: number) => (k - (many.get(pair(t))! - 1) / 2) * Math.min(26, (2 * room) / Math.max(1, many.get(pair(t))! - 1));
     let from: Point;
     let to: Point;
     let bend: Point;
     let d: string;
     let on: (u: number) => Point;
+    let words: ((u: number) => Point) | undefined;
     if (sort === 'self') {
-      const up = 20 + k * 14;
-      const x = a.x + a.w;
-      const points = [{ x: x - 40 - k * 10, y: a.y }, { x: x - 40 - k * 10, y: a.y - up }, { x: x + up, y: a.y - up }, { x: x + up, y: a.y + 20 }, { x, y: a.y + 20 }];
+      // Each at a corner of its own, so that its words stand at it: right above, right below, left below. The dot has the fourth.
+      const [right, below, ring] = [k % 3 < 2, k % 3 > 0, Math.floor(k / 3)];
+      const [sx, sy] = [right ? 1 : -1, below ? 1 : -1];
+      const corner = { x: right ? a.x + a.w : a.x, y: below ? a.y + a.h : a.y };
+      const up = 20 + ring * 14;
+      const start = corner.x - sx * Math.min(40 + ring * 20, a.w / 2 - 6);
+      const end = corner.y - sy * Math.min(20 + ring * 10, a.h / 2 - 5);
+      const points = [{ x: start, y: corner.y }, { x: start, y: corner.y + sy * up }, { x: corner.x + sx * up, y: corner.y + sy * up }, { x: corner.x + sx * up, y: end }, { x: corner.x, y: end }];
       [from, to] = [points[0], points[4]];
       d = `M ${points.map((q) => `${q.x} ${q.y}`).join(' L ')}`;
-      // The words stand to the right of the loop.
-      const right = x + up + 6 + (transitionText(t, sort).length * LABEL_CHAR + 10) / 2;
-      on = (u) => ({ x: right, y: points[1].y + 40 * (u - 0.5) + 10 });
+      on = alongLines(points);
+      const most = 20 + Math.floor((many.get(pair(t))! - 1) / 3) * 14;
+      const at = corner.x + sx * (most + 6 + (transitionText(t, sort).length * LABEL_CHAR + 10) / 2);
+      words = (u) => ({ x: at, y: corner.y + sy * (10 + ring * 20) + 30 * (u - 0.5) });
     } else {
       if (sort === 'inner' || sort === 'to outer') {
         const [big, small] = sort === 'inner' ? [a, b] : [b, a];
         const c = centre(small);
-        // The nearest edge of the outer state. The side of the dot and the top, where the name is, come last.
+        // The nearest edge of the outer state, without another state on the way. The side of the dot and the top, where the name is, come last.
+        const way = chain(small.id);
         const sides = [
           { far: big.x + big.w - small.x - small.w, outer: { x: big.x + big.w, y: 0 }, inner: { x: small.x + small.w, y: 0 }, across: true },
           { far: big.y + big.h - small.y - small.h + 40, outer: { x: 0, y: big.y + big.h }, inner: { x: 0, y: small.y + small.h }, across: false },
           { far: small.x - big.x + 80, outer: { x: big.x, y: 0 }, inner: { x: small.x, y: 0 }, across: true },
-        ].sort((p1, p2) => p1.far - p2.far)[0];
-        const along = sides.across ? clamp(c.y + shift, small.y + 6, small.y + small.h - 6) : clamp(c.x + shift, small.x + 10, small.x + small.w - 10);
+          { far: small.y - big.y + 300, outer: { x: 0, y: big.y }, inner: { x: 0, y: small.y }, across: false },
+        ].flatMap((side) => [0, 13, -13, 26, -26, 39, -39].map((move) => ({ ...side, move }))).map((side) => {
+          const along = side.across ? clamp(c.y + beside(small.h / 2 - 6) + side.move, small.y + 6, small.y + small.h - 6) : clamp(c.x + beside(small.w / 2 - 10) + side.move, small.x + 10, small.x + small.w - 10);
+          const [near, far] = side.across ? [side.inner.x, side.outer.x] : [side.inner.y, side.outer.y];
+          const line = { x: side.across ? Math.min(near, far) : along, y: side.across ? along : Math.min(near, far), w: side.across ? Math.abs(far - near) : 0, h: side.across ? 0 : Math.abs(far - near) };
+          const through = states.filter((s) => s.depth > big.depth && !way.includes(s.id) && !chain(s.id).includes(small.id) && overlaps(line, s, 0)).length;
+          const shared = lines.on((u) => ({ x: line.x + line.w * u, y: line.y + line.h * u }), Math.max(line.w, line.h));
+          return { ...side, along, far: side.far + through * 10_000 + shared * 300 + Math.abs(side.move) };
+        }).sort((p1, p2) => p1.far - p2.far)[0];
+        const along = sides.along;
         const edge = (q: Point): Point => (sides.across ? { x: q.x, y: along } : { x: along, y: q.y });
         [from, to] = sort === 'inner' ? [edge(sides.outer), edge(sides.inner)] : [edge(sides.inner), edge(sides.outer)];
         bend = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
@@ -319,25 +431,31 @@ export function drawChart(p: Project, block: SoftwareBlock, given?: Record<strin
         const [c1, c2] = [centre(first), centre(second)];
         const length = Math.hypot(c2.x - c1.x, c2.y - c1.y) || 1;
         const n = { x: -(c2.y - c1.y) / length, y: (c2.x - c1.x) / length };
-        const start = { x: clamp(centre(a).x + n.x * shift, a.x + 6, a.x + a.w - 6), y: clamp(centre(a).y + n.y * shift, a.y + 6, a.y + a.h - 6) };
-        const end = { x: clamp(centre(b).x + n.x * shift, b.x + 6, b.x + b.w - 6), y: clamp(centre(b).y + n.y * shift, b.y + 6, b.y + b.h - 6) };
+        const half = (w: number, size: number) => (Math.abs(w) < 1e-9 ? Infinity : (size / 2 - 6) / Math.abs(w));
+        const room = Math.min(half(n.x, a.w), half(n.x, b.w), half(n.y, a.h), half(n.y, b.h));
         const mine = new Set([...chain(a.id), ...chain(b.id)]);
         const others = states.filter((s) => !mine.has(s.id) && !chain(s.id).includes(a.id) && !chain(s.id).includes(b.id));
-        const curve = (side: number) => {
+        // A curve must not run through its own two states either: it would seem to start inside.
+        const inTheWay = [a, b, ...others];
+        const curve = (side: number, move: number) => {
+          const shift = clamp(beside(room) + move, -room, room);
+          const start = { x: clamp(centre(a).x + n.x * shift, a.x + 6, a.x + a.w - 6), y: clamp(centre(a).y + n.y * shift, a.y + 6, a.y + a.h - 6) };
+          const end = { x: clamp(centre(b).x + n.x * shift, b.x + 6, b.x + b.w - 6), y: clamp(centre(b).y + n.y * shift, b.y + 6, b.y + b.h - 6) };
           const c = { x: (start.x + end.x) / 2 + n.x * side, y: (start.y + end.y) / 2 + n.y * side };
           const p1 = edgeOf(a, start, c);
           const p2 = edgeOf(b, end, c);
           const mid = { x: (p1.x + p2.x) / 2 + n.x * side, y: (p1.y + p2.y) / 2 + n.y * side };
           let hits = 0;
-          for (let u = 0.05; u < 1; u += 0.05) { const q = onCurve(p1, mid, p2, u); if (others.some((s) => q.x > s.x && q.x < s.x + s.w && q.y > s.y && q.y < s.y + s.h)) hits++; }
-          return { p1, p2, mid, hits };
+          for (const u of ALONG) { const q = onCurve(p1, mid, p2, u); if (inTheWay.some((s) => q.x > s.x + 0.01 && q.x < s.x + s.w - 0.01 && q.y > s.y + 0.01 && q.y < s.y + s.h - 0.01)) hits++; }
+          const shared = lines.on((u) => onCurve(p1, mid, p2, u), Math.hypot(mid.x - p1.x, mid.y - p1.y) + Math.hypot(p2.x - mid.x, p2.y - mid.y));
+          return { p1, p2, mid, side, hits, bad: hits * 3 + shared };
         };
-        let best = curve(0);
-        for (const side of [60, -60, 120, -120, 200, -200]) {
-          if (!best.hits) break;
-          const next = curve(side);
-          if (next.hits < best.hits) best = next;
-        }
+        // Straight, where no state is in the way and no other line, such as one to a state inside the same target.
+        let best = curve(0, 0);
+        const better = (side: number, move: number) => { if (tries-- > 0) { const next = curve(side, move); if (next.bad < best.bad) best = next; } };
+        for (const side of [60, -60, 120, -120, 200, -200]) if (best.hits) better(side, 0);
+        for (const move of [13, -13, 26, -26]) if (best.bad) better(best.side, move);
+        for (const side of [40, -40, 80, -80]) if (best.bad) better(side, 0);
         [from, to, bend] = [best.p1, best.p2, best.mid];
       }
       d = `M ${from.x} ${from.y} Q ${bend.x} ${bend.y} ${to.x} ${to.y}`;
@@ -345,30 +463,70 @@ export function drawChart(p: Project, block: SoftwareBlock, given?: Record<strin
       on = (u) => onCurve(p1, c, p2, u);
     }
     const duplicate = drawable.some((x) => x !== t && sortKey(x) === sortKey(t) && x.order === t.order);
-    const orderAt = sort === 'self' ? { x: from.x, y: from.y - 10 } : on(Math.min(0.5, 16 / (Math.hypot(to.x - from.x, to.y - from.y) || 1)));
     out.push({
-      id: t.id, t, sort, d, from, to, orderAt, text: transitionText(t, sort), labelAt: on(0.5),
+      id: t.id, t, sort, d, from, to, orderAt: on(0.5), text: transitionText(t, sort), labelAt: (words ?? on)(0.5),
       ...((sorts.get(sortKey(t))! > 1 || duplicate) && { order: t.order }),
     });
-    ways.push(on);
+    const length = Math.max(1, sort === 'self' ? 2 * (Math.abs(to.x - from.x) + Math.abs(to.y - from.y)) + 40 : Math.hypot(bend!.x - from.x, bend!.y - from.y) + Math.hypot(to.x - bend!.x, to.y - bend!.y));
+    ways.push({ on, words, length });
+    lines.add(on, length);
   }
 
-  // The words are set when all lines and numbers are known: at the first place where they cover no number, no other words and no state.
-  for (const x of out) if (x.order !== undefined) labels.push({ x: x.orderAt.x - 8, y: x.orderAt.y - 8, w: 16, h: 16 });
+  // Numbers and words are set when all lines are known: each where it covers the least, and the numbers near the start of their line.
+  const drawn = new Drawn();
+  const labels: Rect[] = [];
+  for (const s of states) {
+    if (!s.outer) { drawn.add(s, 20); continue; }
+    drawn.add({ x: s.x, y: s.y, w: s.w, h: HEAD + s.rows.length * ROW }, 20);
+    for (const edge of [{ x: s.x - 1, y: s.y, w: 2, h: s.h }, { x: s.x + s.w - 1, y: s.y, w: 2, h: s.h }, { x: s.x, y: s.y + s.h - 1, w: s.w, h: 2 }]) drawn.add(edge, 20);
+  }
+  for (const x of dots) { drawn.add(around(x.at, 6), 20); drawn.add(around({ x: x.to.x - 6, y: x.to.y }, 6), 20); }
   for (const [i, x] of out.entries()) {
-    if (!x.text) continue;
+    const { on, length } = ways[i];
+    drawn.add(around(on(1 - Math.min(0.5, 4 / length)), 7), 20);
+    const points = Math.min(200, Math.ceil(length / 10));
+    for (let u = 0; u <= points; u++) drawn.add(around(on(u / points), 1), 4, x.id);
+  }
+  for (const [i, x] of out.entries()) {
+    if (x.order === undefined) continue;
+    const { on, length } = ways[i];
+    let least = Infinity;
+    // At the very start it would hide the edge, so the first place is a little away. Seldom further on, and never on its own arrowhead.
+    for (let far = Math.min(13, length / 2); far <= Math.max(13, Math.min(length - 20, 120)) && least >= 2; far += 4) {
+      const q = on(far / length);
+      const cost = drawn.cost(around(q, 8), x.id) + far / 100;
+      if (cost < least) { least = cost; x.orderAt = q; }
+    }
+    drawn.add(around(x.orderAt, 8), 40);
+    labels.push(around(x.orderAt, 8));
+  }
+  /** The innermost state around a point. Words in another one than their line would say that the transition is in there. */
+  const outers = states.filter((s) => s.outer);
+  const roomAt = (q: Point) => outers.filter((s) => q.x > s.x && q.x < s.x + s.w && q.y > s.y && q.y < s.y + s.h).sort((s1, s2) => s2.depth - s1.depth)[0]?.id;
+  for (const [i, x] of out.entries()) {
+    const { on, words } = ways[i];
     const w = x.text.length * LABEL_CHAR + 10;
-    search: for (const dy of [0, -16, 16, -32, 32]) {
-      for (const u of [0.5, 0.38, 0.62, 0.26, 0.74]) {
-        const q = ways[i](u);
-        const r = { x: q.x - w / 2, y: q.y + dy - 9, w, h: 18 };
-        if (!labels.some((o) => overlaps(r, o, 2)) && !blocking.some((o) => overlaps(r, o, 0))) { x.labelAt = { x: q.x, y: q.y + dy }; break search; }
+    const at = (q: Point): Rect => ({ x: q.x - w / 2, y: q.y - 9, w, h: marked.has(x.id) ? 35 : 18 });
+    let least = Infinity;
+    search: for (const dy of [0, -14, 14, -28, 28]) {
+      for (const u of [0.5, 0.44, 0.56, 0.38, 0.62, 0.32, 0.68, 0.26, 0.74, 0.2, 0.8, 0.14, 0.86]) {
+        // Beside the line: where the line goes up or down, at its side.
+        const line = (words ?? on)(u);
+        const room = roomAt(line);
+        for (const dx of dy === 0 && !words ? [0, w / 2 + 4, -w / 2 - 4] : [0]) {
+          const q = { x: line.x + dx, y: line.y + dy };
+          // Words that do not lie on their line are harder to give to it.
+          const cost = drawn.cost(at(q), x.id) + (dx ? 0.7 : 0) + Math.abs(dy) / 28 + ((dx || dy) && roomAt(q) !== room ? 15 : 0);
+          if (cost < least) { least = cost; x.labelAt = q; }
+          if (least === 0) break search;
+        }
       }
     }
-    labels.push({ x: x.labelAt.x - w / 2, y: x.labelAt.y - 9, w, h: 18 });
+    drawn.add(at(x.labelAt), 30);
+    labels.push(at(x.labelAt));
   }
 
-  const all: Rect[] = [...states, ...labels, ...dots.map((x) => ({ x: x.at.x - 6, y: x.at.y - 6, w: 12, h: 12 })), ...out.filter((x) => x.sort === 'self').map((x) => ({ x: x.to.x, y: x.from.y - 48, w: 40, h: 48 }))];
+  const all: Rect[] = [...states, ...labels, ...dots.map((x) => ({ x: x.at.x - 6, y: x.at.y - 6, w: 12, h: 12 })), ...ways.flatMap(({ on }) => Array.from({ length: 11 }, (_, i) => around(on(i / 10), 2)))];
   const x0 = Math.min(0, ...all.map((r) => r.x)) - 30;
   const y0 = Math.min(0, ...all.map((r) => r.y)) - 30;
   const bounds = { x: x0, y: y0, w: Math.max(240, ...all.map((r) => r.x + r.w)) + 30 - x0, h: Math.max(120, ...all.map((r) => r.y + r.h)) + 30 - y0 };

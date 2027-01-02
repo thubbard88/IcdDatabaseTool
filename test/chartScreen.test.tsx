@@ -298,6 +298,16 @@ describe('what the picture says', () => {
     expect(region('Selected transition').getByText(/It stays inside On: On is not left/)).toBeTruthy();
   });
 
+  it('says at the arrow that one without a condition is always true, and only of an outer state that it is taken from inside', () => {
+    const p = change(nested(), (b) => ({ ...b, chart: { ...b.chart!, transitions: [...b.chart!.transitions, { id: `${ID}-T100004`, from: STANDBY, to: ACTIVE, order: 1 }] } }));
+    open(p, `${ID}-T100004`);
+    expect(shape(/^Transition from Standby to On, always true$/).textContent).toBe('always true');
+    expect(region('Selected transition').getByText('It leaves Standby.')).toBeTruthy();
+    expect(region('Selected transition').getByText(/taken as soon as it is looked at/)).toBeTruthy();
+    act(() => { fireEvent.click(shape(/^Transition from On to Standby/)); });
+    expect(region('Selected transition').getByText('It leaves On. It can be taken from each state inside On.')).toBeTruthy();
+  });
+
   it('shows a number where a state has more than one of a sort, and changes the order', () => {
     const p = change(nested(), (b) => ({ ...b, chart: { ...b.chart!, transitions: [...b.chart!.transitions, { id: `${ID}-T100004`, from: ACTIVE, to: STANDBY, order: 2 }] } }));
     open(p, `${ID}-T100004`);

@@ -13,7 +13,7 @@ import { Editing } from '../readOnly/Editing';
 import { Panel } from '../ui';
 import { checkCondition, checkValue, completions } from './condition';
 import { ConditionInput } from './ConditionInput';
-import { actionText, sortOf } from './layout';
+import { actionText, alwaysTrue, sortOf } from './layout';
 
 /** The values of the selected state or transition, to read and to change them. Each change is one edit. */
 
@@ -208,7 +208,7 @@ export function meaningOf(block: SoftwareBlock, t: ChartTransition): ReactNode {
     case 'self': return `It leaves ${from} and enters it again: exit and entry actions run, and its times start again.`;
     case 'inner': return `An inner transition: it does not leave ${from}. It is looked at only when no transition that leaves ${from} is true, after the during actions of ${from}.`;
     case 'to outer': return `It stays inside ${to}: ${to} is not left, its exit and entry actions do not run and its times go on. ${to} starts again at its default transition. In Stateflow an arrow to the outer edge would leave ${to} too: for that, draw a transition from ${to} to itself.`;
-    default: return `It leaves ${from}. It can be taken from each state inside ${from}.`;
+    default: return `It leaves ${from}.${tree.children(t.from).length ? ` It can be taken from each state inside ${from}.` : ''}`;
   }
 }
 
@@ -233,6 +233,7 @@ export function TransitionInspector({ block, chart, t, act, findings, conditionR
         <div className="ct-form">
           <Findings findings={findings} />
           <p className="ct-note">{meaningOf(block, t)}</p>
+          {alwaysTrue(t) && <p className="ct-note"><strong>Always true:</strong> it has no condition, so it is taken as soon as it is looked at.</p>}
           <Editing>
             <div className="ct-form">
               <ConditionInput key={t.id} inputRef={conditionRef} value={t.condition ?? ''} words={completions(chart)} check={check}

@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { Canvas, type Editor } from '../canvas/Canvas';
-import type { ChartDrawing, DrawnState, DrawnTransition, Sort } from './layout';
+import { alwaysTrue, type ChartDrawing, type DrawnState, type DrawnTransition, type Sort } from './layout';
 import '../blocks/diagram.css';
 import './chart.css';
 
@@ -44,7 +44,7 @@ export function stateLabel(d: ChartDrawing, s: DrawnState, lit: boolean, finding
 export function transitionLabel(d: ChartDrawing, x: DrawnTransition, finding?: Mark): string {
   return [
     `Transition from ${stateName(d, x.t.from)} to ${stateName(d, x.t.to)}`,
-    x.t.condition === undefined ? 'always true' : `condition ${x.t.condition}`,
+    alwaysTrue(x.t) ? 'always true' : `condition ${x.t.condition}`,
     x.order === undefined ? '' : `order ${x.order}`,
     x.sort === 'leaves' ? '' : SORT[x.sort],
     finding ? `! ${finding.level}` : '',
@@ -110,12 +110,10 @@ export function ChartDiagram({ drawing, label, item, editor, lit, findings, onSe
                 <path className="bk-hit" d={x.d} />
                 <path className="ct-stroke" d={x.d} markerEnd={`url(#${id}-arrow)`} />
                 {x.sort === 'inner' && <rect className="ct-inner" x={x.from.x - 4} y={x.from.y - 4} width={8} height={8} />}
-                {x.text && (
-                  <g className="bk-name-at">
-                    <rect x={x.labelAt.x - w / 2} y={x.labelAt.y - 9} width={w} height={18} rx={3} />
-                    <text className="bk-signal" x={x.labelAt.x} y={x.labelAt.y + 4} textAnchor="middle">{x.text}</text>
-                  </g>
-                )}
+                <g className={`bk-name-at${alwaysTrue(x.t) ? ' ct-always' : ''}`}>
+                  <rect x={x.labelAt.x - w / 2} y={x.labelAt.y - 9} width={w} height={18} rx={3} />
+                  <text className="bk-signal" x={x.labelAt.x} y={x.labelAt.y + 4} textAnchor="middle">{x.text}</text>
+                </g>
                 {mark && <text className={`bk-finding ${mark.level === 'Error' ? 'error' : ''}`} x={x.labelAt.x} y={x.labelAt.y + 22} textAnchor="middle">! {mark.level}</text>}
               </g>
             );

@@ -21,7 +21,7 @@ import { checkCondition, completions } from './condition';
 import { ConditionInput } from './ConditionInput';
 import { ChartDiagram } from './Diagram';
 import { StateInspector, TransitionInspector, type Act, type Found } from './Inspector';
-import { actionText, drawChart, sortOf, type Point } from './layout';
+import { actionText, alwaysTrue, chartPlaces, drawChart, sortOf, type Point } from './layout';
 import { stateTree } from '../../../core/blocks/chart/tree';
 import { useTryIt } from './TryIt';
 import './chart.css';
@@ -133,24 +133,24 @@ function withPlaces(p: Project, blockId: string): Project {
   const block = blockIn(p, blockId);
   if (!block.chart?.states.length) return p;
   const stored = placesOf(p, blockId);
-  const missing = Object.entries(drawChart(p, block).places).filter(([id]) => !stored[id]);
+  const missing = Object.entries(chartPlaces(p, block)).filter(([id]) => !stored[id]);
   return missing.length ? placed(p, blockId, Object.fromEntries(missing)) : p;
 }
 
 /** Where all states stand after one was set down somewhere else. Others give way, and it stays inside the state around it. */
 export function movedChart(p: Project, blockId: string, ids: readonly string[], dx: number, dy: number): Project {
   const block = blockIn(p, blockId);
-  const now = drawChart(p, block).places;
+  const now = chartPlaces(p, block);
   const inner = new Set(block.chart?.states.filter((s) => s.outer !== undefined).map((s) => s.id));
   const wanted = { ...now };
   for (const id of ids) if (now[id]) wanted[id] = { x: inner.has(id) ? Math.max(0, now[id].x + dx) : now[id].x + dx, y: inner.has(id) ? Math.max(0, now[id].y + dy) : now[id].y + dy };
   // The moved one is looked at last, so that it is the one that moves on when it was set on another.
-  return placed(p, blockId, drawChart(p, block, wanted, new Set(ids)).places);
+  return placed(p, blockId, chartPlaces(p, block, wanted, new Set(ids)));
 }
 
 const arranged = (p: Project, blockId: string): Project => {
   const block = blockIn(p, blockId);
-  return placed(p, blockId, drawChart(p, block, {}).places);
+  return placed(p, blockId, chartPlaces(p, block, {}));
 };
 
 interface Props {
@@ -182,10 +182,6 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
   const record = block.chart ?? { states: [], transitions: [] };
   const chart = useMemo(() => chartOf(project, block.id), [project, block.id]);
   const tree = useMemo(() => stateTree(chart), [chart]);
-  const drawing = useMemo(
-    () => drawChart(move && !readOnly ? movedChart(project, block.id, move.ids, move.dx, move.dy) : project, block),
-    [project, block, move, readOnly],
-  );
   const { panel: tryIt, lit } = useTryIt(project, block);
   const state = record.states.find((s) => s.id === item);
   const transition = record.transitions.find((t) => t.id === item);
@@ -200,6 +196,10 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
     }
     return out;
   }, [ofChart, block.id]);
+  const drawing = useMemo(
+    () => drawChart(move && !readOnly ? movedChart(project, block.id, move.ids, move.dx, move.dy) : project, block, new Set(at.keys())),
+    [project, block, move, readOnly, at],
+  );
   const marks = new Map([...at].map(([id, list_]) => [id, { level: list_.some((f) => f.level === 'Error') ? 'Error' : 'Warning' }]));
 
   useEffect(() => {
@@ -365,7 +365,7 @@ export function ChartView({ block, item, shown, list, findings, panel, pick }: P
                       <th scope="row">{button(t.id, from, `Transition from ${from} to ${to}`)}</th>
                       <td>{to}</td>
                       <td>{t.order}</td>
-                      <td>{t.condition ?? 'always true'}</td>
+                      <td>{alwaysTrue(t) ? <strong>always true</strong> : t.condition}</td>
                       <td>{{ leaves: 'leaves its source', self: 'to itself: leaves and enters again', inner: 'inner: does not leave its source', 'to outer': 'to an outer state: stays inside it' }[sortOf(tree, t)]}</td>
                       <td>{found(t.id)}</td>
                     </tr>

@@ -221,10 +221,10 @@ Sources, all by The MathWorks:
 
 `chartFaults` in `src/core/blocks/chart/faults.ts`. With a fault marked **stops**, the meaning is not clear and the interpreter refuses to run. One cause gives one fault: states that are inside each other in a circle are one, so are all transitions that wait on a block without a rate, so is a port without a type for all that reads it, and with an ID that is there twice, or without any state, nothing else is said.
 
-Checks gives them as findings of the rule `chart` (`src/core/checks/charts.ts`), each with the way to the state, transition or port. All are errors but three, which a person can want: a state that no way leads to, an inner transition whose condition stays true, and an out port that no state sets. What the rules for all blocks say already is left out there, see [the checks](software-blocks.md#the-checks).
+Checks gives them as findings of the rule `chart` (`src/core/checks/charts.ts`), each with the way to the state, transition or port. All are errors but four, which a person can want: a state that no way leads to, an inner transition whose condition stays true, a transition that is always true and keeps others from being taken, and an out port that no state sets. What the rules for all blocks say already is left out there, see [the checks](software-blocks.md#the-checks).
 
 - **stops**: no state; two parts with one ID; a state inside itself or inside a state that is not there; a missing or wrong default transition; a transition to or from a state that is not there; the same order twice in one sort of one state, or one that is not a whole number of 1 or more; a condition that cannot be read, names an unknown port, or has wrong types or units; a number that was written for another unit (R31); an out port without a usable first value (R16); a wrong action, or a port set twice in one list; a port name that is used twice or is a word of the language; a port without a type, or with one that is gone or wrong itself; a time of too many steps; a step time that is 0, negative or not finite.
-- Others: a state that no way leads to; an inner transition whose condition stays true by itself (section 7); an out port that no state sets; a timed condition on a block without a rate; two states at one level with the same name.
+- Others: a state that no way leads to; an inner transition whose condition stays true by itself (section 7); a transition that is always true and stands before others, which are never taken: the later ones of its state and sort, and when it leaves its state also the inner ones and those of the states inside (R5); an out port that no state sets; a timed condition on a block without a rate; two states at one level with the same name.
 
 "No way leads to" looks only at the transitions, not at whether a condition can ever be true.
 
@@ -238,12 +238,14 @@ Parallel states, history junctions, connective junctions, events, graphical func
 |---|---|
 | A state | A box with round corners: its name, its actions, and its substates inside |
 | A default transition | A dot with an arrow |
-| A transition | An arrow with `[condition]`. Nothing when it is always true |
+| A transition | An arrow with `[condition]`. One without a condition says `always true` in bold, without brackets: it is taken as soon as it is looked at |
 | Its order | A number in a circle at its start, where its state has more than one of its sort |
 | An inner transition | Dashes, a hollow square at its start on the inner side of the edge, and the word `inner` |
 | A transition to an outer state | An arrow that ends on the inner side of that edge. The inspector says that the state is not left (R14) |
 
 The place of a state counts from the left upper corner of the room inside the state around it, so a state takes its substates with it when it moves. Moving a state never puts it into another one: that is chosen in the inspector. A state without a place is put in rows, in the order in which the transitions lead on from the default transition. A state that would lie on another one is drawn below it.
+
+Two lines do not run on each other. Numbers and words keep clear of states, arrowheads and each other where there is room. `test/blocks/chart/picture.test.tsx` reads random charts back from what is drawn, and runs them against `stepChart`.
 
 ## 10. Still open
 
