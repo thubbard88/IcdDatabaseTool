@@ -37,4 +37,4 @@ export const nor = gate({
       rows: ['[0,0,1,1] [0,1,0,1] | [1,0,0,0]'],
     },
   ],
-}, (v) => !v.some((x) => x), (v) => `(!(${v.join(' || ')}))`);
+}, (v) => !v.some((x) => x), (v) => `(!(${v.join(' || ')}))`, { start: 'false', next: (so, x) => `(${so} || ${x})`, end: (so) => `(!${so})` });

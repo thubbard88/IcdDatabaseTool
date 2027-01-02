@@ -1,7 +1,7 @@
 import { renderTemplate } from '../../jinja';
 import type { Project } from '../../model/types';
 import { durationsIn, parts, readValue, type Condition, type Duration, type Value } from '../chart/condition';
-import { chartFaults, type ChartFaultKind } from '../chart/faults';
+import { CHART_WARNINGS, chartFaults } from '../chart/faults';
 import { parseCondition } from '../chart/parse';
 import { chartOf } from '../chart/record';
 import { inOrder, isInner, staysIn, stateTree } from '../chart/tree';
@@ -14,16 +14,14 @@ import { stepTimeOf } from '../order';
 import { stepsOf, stepsPast } from '../steps';
 import { headerOf } from './header';
 import { CHART_TEMPLATE } from './templates/chart';
-import { banner, commentLine, cppNameRefusal } from './types';
+import { cppNameRefusal } from '../generatedNames';
+import { banner, commentLine } from './types';
 
 /**
  * The C++ of a chart block (#446): its header and one .cpp file. It does, step for step, what chart/step.ts does, and the
  * rules are those of docs/design/software-blocks-charts.md. Every counter is a number of steps, worked out here from the
  * time and the step time of the block. The code has no loop, no heap, no exception and no arithmetic but counting up.
  */
-
-/** With these a chart runs as a person wants it, as in checks/charts.ts. Every other fault is an error, and nothing is generated. */
-const WARNINGS: readonly ChartFaultKind[] = ['unreachable', 'enters-again', 'never-assigned'];
 
 export interface ChartCpp {
   header: string;
@@ -302,7 +300,7 @@ export function chartCpp(p: Project, blockId: string, source: string): ChartCpp 
   // In one fixed order, so that the same chart gives the same bytes (R29).
   const chart = inOrder(chartOf(p, blockId));
   const dt = stepTimeOf(p, blockId);
-  const errors = chartFaults(chart, dt).filter((f) => !WARNINGS.includes(f.kind));
+  const errors = chartFaults(chart, dt).filter((f) => !CHART_WARNINGS.includes(f.kind));
   if (errors.length) return { leftOut: `Block ${title} is not generated. ${errors.map((f) => f.text).join(' ')}` };
   // The header first: it refuses names that C++ cannot take, which the code would use.
   const checked = headerOf(p, blockId, source);

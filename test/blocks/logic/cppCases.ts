@@ -31,7 +31,7 @@ interface Rows { in: Scalar[][]; out: Scalar[] }
 const NUMBERS = Object.keys(CPP_TYPES).filter((t) => t !== 'boolean') as NumberType[];
 
 /** The same numbers on every run. */
-function random(seed: number) {
+export function random(seed: number) {
   let s = seed;
   return (below: number) => { s = (Math.imul(s, 1103515245) + 12345) >>> 0; return (s >>> 8) % below; };
 }
@@ -54,7 +54,7 @@ export function limits(given: BaseType): Scalar[] {
 }
 
 const word = new DataView(new ArrayBuffer(8));
-function any(given: BaseType, next: Random): Scalar {
+export function any(given: BaseType, next: Random): Scalar {
   // Mostly a value that has a name, and sometimes a number that hand code has put there.
   if (isEnumeration(given) && next(4)) return asInteger(given.base, BigInt(given.values[next(given.values.length)].number));
   const type = carried(given);
@@ -193,7 +193,7 @@ function enumerations(all: readonly CppCase[]): string {
 }
 
 /** A value as 64 bits, the way the program reads and writes it. */
-function toBits(given: BaseType, v: Scalar): bigint {
+export function toBits(given: BaseType, v: Scalar): bigint {
   const type = carried(given);
   if (type === 'float64') { word.setFloat64(0, v as number); return word.getBigUint64(0); }
   if (type === 'float32') { word.setFloat32(0, v as number); return BigInt(word.getUint32(0)); }
@@ -207,7 +207,7 @@ function fromBits(given: BaseType, n: bigint): Scalar {
   return asInteger(type, n);
 }
 
-const HEAD = `#include <cmath>
+export const HEAD = `#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>

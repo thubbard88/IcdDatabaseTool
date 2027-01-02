@@ -1,7 +1,7 @@
 import { stepsOf } from '../steps';
 import type { Scalar } from './basics';
 import { literal } from './cpp';
-import { type Definition, FIRST_NEED } from './definition';
+import { type CppExpression, type Definition, FIRST_NEED } from './definition';
 import { booleans, isCount, lengthProblem, MOST, notNumber, pairProblem, sized } from './shapeRules';
 import { arithmetic, type Operation } from './values';
 
@@ -16,7 +16,7 @@ const GATHERS = 'With one port, a vector gives one value for all of it. With sev
 export const NAN_GOES_ON = 'A NaN that goes in gives a NaN, and a comparison with it is false, but for !=.';
 
 /** A gate that combines any number of booleans into one: what it gives, and the same in C++. */
-export function gate<K extends string>(own: Own<{ kind: K; inputs: number }>, of: (values: readonly boolean[]) => boolean, cpp: (v: readonly string[]) => string): Definition<{ kind: K; inputs: number }> {
+export function gate<K extends string>(own: Own<{ kind: K; inputs: number }>, of: (values: readonly boolean[]) => boolean, cpp: (v: readonly string[]) => string, loop: CppExpression<unknown>['loop']): Definition<{ kind: K; inputs: number }> {
   return {
     need: FIRST_NEED, ...own, help: { limits: GATHERS, ...own.help }, group: 'Gates', name: own.kind, face: () => own.kind,
     ports: 'inputs',
@@ -27,7 +27,7 @@ export function gate<K extends string>(own: Own<{ kind: K; inputs: number }>, of
     // One port: a vector gives one value. Several ports: value by value.
     gives: (fed, _, it) => { const all = booleans(fed, it); return fed.length === 1 && typeof all !== 'string' ? { base: 'boolean' } : all; },
     evaluate: (v) => of(v as readonly boolean[]),
-    cpp: { expression: cpp },
+    cpp: { expression: cpp, loop },
   };
 }
 

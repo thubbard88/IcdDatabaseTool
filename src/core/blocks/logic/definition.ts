@@ -51,6 +51,11 @@ export interface CppExpression<O> {
    * name as `own`. Written in place, GCC warns of some, such as an unsigned value >= 0U.
    */
   own?(at: At<O>): string | undefined;
+  /**
+   * For an element that gathers: the same for a vector as a loop over its places, so that a long vector is no long line,
+   * which clang cannot compile. `next` takes the value so far and one place. `end` gives the result from the last value.
+   */
+  loop?: { start: string; next(so: string, value: string): string; end?(so: string): string };
   expression(v: readonly string[], at: At<O>, own: string): string;
 }
 

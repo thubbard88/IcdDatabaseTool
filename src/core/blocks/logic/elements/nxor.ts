@@ -37,4 +37,4 @@ export const nxor = gate({
       rows: ['[0,0,1,1] [0,1,0,1] | [1,0,0,1]'],
     },
   ],
-}, (v) => v.filter((x) => x).length % 2 === 0, (v) => `(!static_cast<bool>(${v.join(' ^ ')}))`);
+}, (v) => v.filter((x) => x).length % 2 === 0, (v) => `(!static_cast<bool>(${v.join(' ^ ')}))`, { start: 'false', next: (so, x) => `(${so} != ${x})`, end: (so) => `(!${so})` });
