@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { LineKind } from '../../../core/blocks/types';
 import { LineStroke } from './Line';
 import { FORM } from './words';
@@ -10,11 +10,17 @@ const LINES: [LineKind, string][] = [
 /** What the forms and words on lines mean. */
 export function Key() {
   const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   const id = useId().replace(/:/g, '');
   return (
-    <div className="bd-key-box">
-      <button type="button" className="btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>Key of the lines</button>
-      <div id={id} className="bd-key" hidden={!open}>
+    <div className="bk-key-box" onKeyDown={(e) => {
+      if (e.key !== 'Escape' || !open) return;
+      e.stopPropagation();
+      setOpen(false);
+      button.current?.focus();
+    }}>
+      <button ref={button} type="button" className="btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>Key of the lines</button>
+      <div id={id} className="bk-key" hidden={!open}>
         <ul>
           {LINES.map(([kind, what]) => (
             <li key={kind}>

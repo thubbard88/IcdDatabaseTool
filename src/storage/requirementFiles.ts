@@ -3,6 +3,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { BlockSettings } from '../core/model/types';
 import { readRequirements, type SourceFile } from '../core/requirementsList/list';
+import { patternParts } from '../core/requirementsList/pattern';
 import { levelProblems, rulesOf, type RequirementRead } from '../core/requirementsList/report';
 import { LISTED, Problems, type Problem } from '../core/requirementsList/types';
 
@@ -41,17 +42,6 @@ const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code ?? 'unknown fau
 const inside = (root: string, at: string) => { const way = path.relative(root, at); return way !== '..' && !way.startsWith(`..${path.sep}`) && !path.isAbsolute(way); };
 const leadsOut = (name: string) => `${name} is a link that leads out of the project folder. It is not read.`;
 const some = (names: string[]) => `${names.slice(0, NAMED).join(', ')}${names.length > NAMED ? ` and ${names.length - NAMED} more` : ''}`;
-
-/** The parts of a pattern, or why it is refused. */
-function partsOf(pattern: string): string[] | string {
-  const plain = pattern.replaceAll('\\', '/');
-  if (plain.startsWith('/') || /^[A-Za-z]:/.test(plain)) return `"${pattern}" is not relative to the project folder. Nothing is read for it.`;
-  const parts = plain.split('/').filter((x) => x !== '' && x !== '.');
-  if (parts.includes('..')) return `"${pattern}" leads out of the project folder with "..". Nothing is read for it.`;
-  if (!pattern.trim()) return 'One of the entries for requirement files is empty.';
-  // Two ** in a row say what one says, and would be gone through again and again.
-  return parts.filter((x, i) => x !== '**' || parts[i - 1] !== '**');
-}
 
 /** Takes the first place for each piece between two *. With a regular expression, many * in one name can take years. */
 const nameFits = (part: string) => {
@@ -218,7 +208,7 @@ export async function readRequirementFiles(folder: string, settings: BlockSettin
   if (entries.length > limits.entries) walk.say('', `The setting has ${entries.length} entries, and only the first ${limits.entries} are looked at. Name folders in place of files.`);
   for (const pattern of entries.slice(0, limits.entries)) {
     if (walk.stopped) break;
-    const parts = partsOf(pattern);
+    const parts = patternParts(pattern);
     if (typeof parts === 'string') { walk.say('', parts); continue; }
     const hits = { n: 0 };
     const before = walk.troubles.size;

@@ -4,16 +4,17 @@ import { typeOfPort } from '../../../core/blocks/types';
 import { deviceOf } from '../../../core/lookup';
 import { messageById, signalById } from '../../../core/routing';
 import { blockChain, type BlockItem } from '../../../core/targets';
-import type { BlockPort, BlockRequirement, PortBinding, Project, SoftwareBlock } from '../../../core/model/types';
+import type { BlockPort, PortBinding, Project, SoftwareBlock } from '../../../core/model/types';
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { KeyValue, Panel } from '../ui';
+import { BlockRequirements } from './requirements/BlockRequirements';
 import { FindingList } from './FindingList';
 import { saysOrder, type Mark } from './findings';
 import { AGAINST, drawingOf, numbersIn } from './drawing';
 import { direction, endName, FORM, itemName, KIND, lineFacts, LINE_KIND, lineType, notSetWords, rateWords, signalName, typeWords, valueWords } from './words';
 
-/** All values of what is selected, in words. Read only. */
+/** All values of what is selected, in words. Only its requirements can be changed here. */
 
 type Rows = [string, ReactNode | undefined][];
 /** KeyValue calls a missing value "Not set". A row that does not apply is left out instead. */
@@ -54,14 +55,6 @@ function where(p: Project, block: SoftwareBlock): string {
   return `${way.map((b) => b.name).join(' › ')}${way.includes(block) ? '. So it is inside itself' : ''}`;
 }
 
-function requirements(list: BlockRequirement[] | undefined): ReactNode {
-  if (!list?.length) return 'none';
-  return list.map((r) => {
-    const text = [r.id, r.title].filter(Boolean).join(' · ');
-    return <div key={r.id}>{text}{r.url && <div className="muted">{r.url}</div>}</div>;
-  });
-}
-
 function Block({ block, pick, marks }: { block: SoftwareBlock; pick: (id: string) => void; marks?: readonly Mark[] }) {
   const { project } = useProject();
   const root = block.parent === undefined;
@@ -87,10 +80,9 @@ function Block({ block, pick, marks }: { block: SoftwareBlock; pick: (id: string
         logic && ['Elements', logic.elements.length],
         chart && ['States', chart.states.length],
         chart && ['Transitions', chart.transitions.length],
-        ['Low-level requirements', requirements(block.lowLevel)],
-        ['High-level requirements', requirements(block.highLevel)],
       ])} />
       <FindingList marks={marks} />
+      <BlockRequirements key={block.id} block={block} />
       <h3>Ports</h3>
       {block.ports.length === 0 && <p className="secondary">No ports.</p>}
       <ul>

@@ -918,7 +918,7 @@ One file for each subject, so that nobody meets in one file. Each exports a list
 | File | Rule IDs (errors unless noted) | By |
 |---|---|---|
 | `checks/blocks.ts` | `block-port-line` (in port without a line), `block-port-unread` (warning), `block-line-type`, `block-line-place` (a line between blocks that are no neighbours, or from nothing), `block-parent` (no parent, or inside itself), `block-loop`, `block-rate` (also the start step), `block-order` (against the data; equal set orders), `block-source` (warning: no path, or class without a name), `block-empty` (warning), `block-kind` (contents of another kind), `block-name`, `block-type` (the rules of [enumerations](#enumerations) and [existing types](#types-that-exist-in-hand-written-code), a first value that does not fit its type) | #432 |
-| `checks/blockRequirements.ts` | `block-requirement-owner`, `block-requirement-none` (warning) | #443 |
+| `checks/blockRequirements.ts` | `block-requirement-owner`, `block-requirement-none` (warning), `block-requirement-case` (warning: two blocks own IDs that differ only in case) | #443 |
 | `checks/charts.ts` | `chart`: the faults of `chartFaults`. A warning: a state that no way leads to, an inner transition that stays true, an out port that is never set | #445 |
 | `checks/logic.ts` | `logic`: the faults of `logicFaults` | #448 |
 | `checks/blockCalls.ts` | `block-call` (not for a root port without a line); a circle of calls is a warning | #451 |

@@ -161,7 +161,7 @@ A project that was checked, and where nothing changed since, is not worked throu
 
 ## Requirements of blocks
 
-The checker judges the design, so it also finds a low-level requirement that two blocks own, and warns of a block without the requirements that it needs. It does not read requirement files. Files outside the project are not the same on every computer. So whether each requirement of your files has a block is **not assessed** by the checker, and a report that passes says nothing about it.
+The checker judges the design, so it also finds a low-level requirement that two blocks own. It warns of a block without the requirements that it needs, and of two blocks that own IDs which differ only in upper and lower case, such as `LLR-1` and `llr-1`. It does not read requirement files. Files outside the project are not the same on every computer. So whether each requirement of your files has a block is **not assessed** by the checker, and a report that passes says nothing about it.
 
 ## A new version
 
