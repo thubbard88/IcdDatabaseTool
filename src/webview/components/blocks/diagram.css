@@ -70,6 +70,7 @@
 .bk-edit { display: flex; flex-direction: column; gap: 10px; }
 .bk-edit label:not(.bk-check) { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
 .bk-add { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line-strong); border-radius: 4px; }
+form.bk-add { padding: 8px 12px; }
 .bk-main { display: contents; }
 .bk-top { align-items: center; gap: 8px 16px; }
 .bk-top p { margin: 0; font-size: 13px; }

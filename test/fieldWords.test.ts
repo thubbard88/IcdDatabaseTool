@@ -23,7 +23,7 @@ const ON_NO_FORM = [
   'LRUs that make the value themselves',
   'ID of the supplier', 'Read on', 'Rows taken in', 'SHA-256 of the file', 'Sheets of the supplier',
   // Blocks of software: stored, and not on a screen yet (#428). A name goes from here when a form has it.
-  'Call', 'Chart', 'Edge', 'Full C++ name', 'Gives back', 'Header file', 'Initial value', 'LRUs that run it', 'Members', 'Name of the class', 'Number of in ports', 'On entry', 'On exit', 'Outer state', 'Starts in', 'Stored as',
+  'Call', 'Chart', 'Edge', 'Full C++ name', 'Gives back', 'Header file', 'Initial value', 'Name of the class', 'Number of in ports', 'On entry', 'On exit', 'Outer state', 'Starts in', 'Stored as',
   'Type of the value', 'Unit it was written in', 'Units the numbers were written in', 'When both are true', 'While in it', 'Written as',
 ];
 

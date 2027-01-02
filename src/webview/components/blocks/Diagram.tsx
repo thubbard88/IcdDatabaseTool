@@ -13,7 +13,7 @@ import './diagram.css';
 /** The drawing of one parent on the canvas. */
 
 const HINT = 'Arrow keys go from block to block. Enter opens a parent, Space selects. Shift with an arrow key moves the view; plus, minus and 0 zoom.';
-const EDIT_HINT = ' M moves a block, Shift with Space selects several, the menu key or Shift with F10 opens the menu, J joins a line and Delete removes.';
+const EDIT_HINT = ' M moves a block, Shift with Space selects several, the menu key or Shift with F10 opens the menu, J joins a line and Delete removes. Ctrl or Command with C, V and D copies, pastes and duplicates.';
 
 export function BlockDiagram({ drawing, item, marked, editor, label, findings, lineFindings, types, numbers, parents, onSelect, onOpen, onShow, onFinding }: {
   drawing: Drawing;

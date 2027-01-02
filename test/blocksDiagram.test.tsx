@@ -132,7 +132,7 @@ describe('the diagram on the screen', () => {
     const p = withRatesMarked();
     open(`#/blocks?block=${BLOCK.exec}&item=${BLOCK.monitor}`, p);
     expect(diagram('Diagram of exec')).toBeTruthy();
-    expect(shape(/^monitor, logic block, number 2, rate 25 Hz, in ports: value, out ports: alarm$/).getAttribute('aria-current')).toBe('true');
+    expect(shape(/^monitor, logic block, number 2, rate 25 Hz, in ports: value, out ports: alarm(\. Warning: a finding of the checks)?$/).getAttribute('aria-current')).toBe('true');
     expect(main().queryByRole('table', { name: 'Blocks inside exec' })).toBeNull();
     fireEvent.click(main().getByRole('button', { name: 'List' }));
     expect(main().queryByRole('group', { name: 'Diagram of exec' })).toBeNull();
