@@ -1,3 +1,4 @@
+import { same } from '../core/diff';
 import type { Project } from '../core/model/types';
 import { assertStorable, isOptional, isShared, PROJECT_KEYS, ProjectFileError, readProject, STORED_KEYS } from './checked';
 import { INTEGRATION } from './integrationFiles';
@@ -336,6 +337,24 @@ export function fixedProblem(stored: FileSet, target: FileSet, layout: Layout = 
     if (stored[name] === target[name]) continue;
     const what = fixedAs(name, stored[name], layout);
     if (what) return `Nothing was written, because ${name} would be ${target[name] === undefined ? 'removed' : 'changed'}, and ${what} never is once it is stored.`;
+  }
+  return undefined;
+}
+
+/** Whether a file that is never changed any more says the same in this text, where only its place, its layout or the order of its fields differs. */
+function saysTheSame(name: string, stored: string, next: string, layout: Layout): boolean {
+  const own = recordsOf(name, layout);
+  try { return own ? own.p.same(own.name, stored, next) : same(content(parse(name, stored)), content(parse(name, next))); } catch { return false; }
+}
+/** These files, with the text of each that is never changed any more and says the same there. */
+export const withFixed = (target: FileSet, stored: FileSet, layout: Layout = LAYOUT): FileSet =>
+  Object.fromEntries(Object.entries(target).map(([name, text]) => { const old = stored[name]; return [name, old !== undefined && old !== text && fixedAs(name, old, layout) && saysTheSame(name, old, text, layout) ? old : text]; }));
+/** A commit, a release or a released revision of `stored` that would be gone or say something else: its file, and what it is. */
+export function fixedLost(stored: FileSet, target: FileSet, layout: Layout = LAYOUT): { name: string; what: string } | undefined {
+  for (const [name, old] of Object.entries(stored)) {
+    const next = target[name];
+    const what = next === old ? undefined : fixedAs(name, old, layout);
+    if (what && (next === undefined || !saysTheSame(name, old, next, layout))) return { name, what };
   }
   return undefined;
 }

@@ -487,7 +487,7 @@ The conflict view is the diagram itself. It is used for three things: a question
 
 **A merge command, and not a merge driver.** Advice:
 
-`icd-workbench merge <folder>` in a folder where `git merge` has stopped. It reads the three versions from Git (the common commit, ours, theirs), runs `mergeProjects`, and writes the result when nothing is open. Otherwise it prints each conflict with the names of block, port and signal, and takes answers: `--choose <number>=mine|theirs`. It never runs `git add` or `git commit`.
+`icd-workbench merge <folder>` in a folder where `git merge` has stopped. It reads the three versions from Git (the common commit, ours, theirs), runs `mergeProjects`, and writes the result when nothing is open. Otherwise it prints each conflict with the names of block, port and signal, and takes answers: `--choose <number>=mine|theirs`. It never runs `git add` or `git commit`. What does not fit is taken with `--accept <key>`. `--check` holds a merge that is done against the same rules, as Git can put a change into the wrong file without stopping. [cli.md](../cli.md#finish-a-git-merge) describes it.
 
 A driver is called for **one file** at a time. It cannot see that a line leads to a block that is gone, or that two blocks have one name. It must be set up in every clone, and hosts do not run it when a button merges ([commit-storage.md](commit-storage.md) left it out for this). The command sees the whole project, gives the same answer as a save, and solves the two cases in which Git stops needlessly (two fields of one entry, two entries added side by side).
 
