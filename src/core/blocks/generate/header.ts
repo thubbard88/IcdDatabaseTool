@@ -7,6 +7,7 @@ import { disagreement, typeOfPort } from '../types';
 import { CALLS_TEMPLATE } from './templates/calls';
 import { HEADER_TEMPLATE } from './templates/header';
 import { banner, byPlace, commentLine, cppNameRefusal, cppType, initialOf, isBasic, typeReport, typeUseFault, type TypeReport } from './types';
+import { handsOn } from './wiring';
 
 /**
  * The block header of each block (section 6 of docs/design/software-blocks.md): the contract between the diagram and the code
@@ -26,12 +27,14 @@ const passesOn = (b: SoftwareBlock, x: BlockPort): boolean => b.kind === 'code' 
 /**
  * What the two structs of a block header hold, in their order, which is the order of the braces of whoever calls `step`.
  * `in` has the in ports and the call ports that call. A root parent has no call port in them: its calls are in `Parts`.
+ * An out port that only hands on, of a code block or of a parent inside, has no member.
  */
-export function headerPorts(block: SoftwareBlock): { in: BlockPort[]; out: BlockPort[] } {
+export function headerPorts(p: Project, block: SoftwareBlock): { in: BlockPort[]; out: BlockPort[] } {
   const all = portsInOrder(block).filter((x) => !(x.call && isRootParent(block)));
+  const inner = block.kind === 'parent' && block.parent !== undefined;
   return {
     in: all.filter((x) => (x.call ? x.direction === 'out' : x.direction === 'in')),
-    out: all.filter((x) => !x.call && x.direction === 'out' && !passesOn(block, x)),
+    out: all.filter((x) => !x.call && x.direction === 'out' && !passesOn(block, x) && !(inner && handsOn(p, block, x))),
   };
 }
 
@@ -138,7 +141,7 @@ const faults = once((p: Project): Map<string, string> => {
     const local = localFault(p, block, types);
     if (local) leave(block, local);
     if (block.parent !== undefined) need(block.id, block.parent, `It holds ${block.name}, which is not generated.`);
-    for (const x of headerPorts(block).in.filter((x) => x.call)) {
+    for (const x of headerPorts(p, block).in.filter((x) => x.call)) {
       const to = providerOf(p, x.id);
       if ('why' in to) leave(block, to.why);
       else if (to.block.id !== block.id) need(to.block.id, block.id, `It calls ${to.block.name}, which is not generated.`);
@@ -233,7 +236,7 @@ export function headerContext(p: Project, blockId: string, source: string, own: 
   if (why) return { leftOut: why };
   const types = typeReport(p);
   const root = isRootParent(block);
-  const ports = headerPorts(block);
+  const ports = headerPorts(p, block);
   const callIncludes = new Set<string>();
   const member = (x: BlockPort, side: 'in' | 'out'): string => {
     if (x.call) {
@@ -264,7 +267,7 @@ export function headerContext(p: Project, blockId: string, source: string, own: 
     context: {
       banner: banner(`Block ${path.join('/')}`, source),
       standard: [...new Set([...standard, ...(own.includes ?? []).filter((x) => x.startsWith('<'))])].sort(),
-      includes: ['"icd_blocks/types.hpp"', ...[...callIncludes].sort(), ...(own.includes ?? []).filter((x) => !x.startsWith('<'))],
+      includes: [...new Set(['"icd_blocks/types.hpp"', ...[...callIncludes].sort(), ...(own.includes ?? []).filter((x) => !x.startsWith('<'))])],
       namespace: namespaceOf(p, blockId),
       comments,
       isFunction: hand && block.source?.form !== 'class',
