@@ -280,6 +280,10 @@ describe('what no rule said, or said twice', () => {
     const logic = block(4, 'l', 'logic', [inn('i', pid(2, 1)), out('o', { from: pid(2, 1) })], { rateHz: 10 });
     expect(rules(inExec([a(), logic], [], { rateHz: 100 }))).toEqual(['block-rate', 'block-port-unread']);
   });
+  it('says of a logic diagram in a code block only that, and not its line to an out port too', () => {
+    const p = project([block(1, 'm', 'code', [out('o', { type: BOOL, from: `${bid(1)}-E100001` })], { logic: { elements: [{ id: `${bid(1)}-E100001`, kind: 'constant', value: ['true'] }] } })]);
+    expect(rules(p)).toEqual(['block-kind']);
+  });
   it('says of a block whose parent is gone only that, and not its lines and rates too', () => {
     expect(rules(project([block(2, 'c', 'code', [inn('z', pid(9, 1))], { parent: bid(9) })]))).toEqual(['block-parent']);
     // Its neighbours do not hear of it either.

@@ -260,6 +260,8 @@ function find(p: Project): BlockFault[] {
         const source = portById(p, x.from);
         const why = !source ? 'It comes from something that is gone.' : x.direction === 'out' && x.delayed ? 'Only an in port can have a delay.' : valueRefusal(source, owner(x.from)!, x, b);
         if (why) impossible.add(x.id);
+        // The logic diagram is of another kind of block, which is said of the block.
+        if (!source && b.kind !== 'logic' && b.logic?.elements.some((e) => e.id === x.from)) continue;
         // The lines of a block in the wrong place, or whose parent is gone, follow from that.
         if (why && (lost.has(b.id) || (source && lost.has(owner(x.from)!.id)))) continue;
         if (why) say('block-line-place', x.id, dotted(b, x), `${lineText(x.from, x.id)} is not possible. ${why} Remove the line and draw another.`, x.id, [within]);

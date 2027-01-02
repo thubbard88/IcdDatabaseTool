@@ -172,7 +172,7 @@ These are the rules for the software blocks of a project. They are part of the c
 | `block-port-line` | Error | An in port without a line that is not optional and not a port of a root block. An out port of a parent block that no line gives a value |
 | `block-port-unread` | Warning | An out port that nothing reads. Out ports of root blocks are not meant |
 | `block-line-type` | Error | The two ends of a line differ in type, length, struct or unit. Of a call line, in the signature |
-| `block-line-place` | Error | A line or a call between blocks that are no neighbours, or from or to something that is gone |
+| `block-line-place` | Error | A line or a call between blocks that are no neighbours, or from or to something that is gone. A delay or a rate change on the out port of a logic block, or a delay on that of a parent |
 | `block-parent` | Error | A block whose parent is gone, or that is inside itself |
 | `block-loop` | Error | Blocks that lead round in a circle without a delay. Said once for each group. A value that is only handed round in a circle, also with a delay, so that no block makes it |
 | `block-rate` | Error | A rate that is no number above 0, a ratio that is not whole, a rate under a block without one, a start step that does not fit, two rates joined without a rate change |
