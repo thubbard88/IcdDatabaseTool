@@ -1,11 +1,8 @@
-import { fixPaths } from '../core/bindings/fixPaths';
 import { holdsDecision, onlyWrittenDown, withWrittenDown } from '../core/lasting';
 import type { Project } from '../core/model/types';
 import { alongPolicy } from '../core/releasePolicy';
 import { othersWork } from '../core/othersWork';
-import { named } from '../core/stored/names';
-import { kept } from '../core/stored/records';
-import type { StoredProject } from '../core/stored/storedProject';
+import { withPaths } from '../core/mergedInGit';
 import { together } from '../core/together';
 import { changeIn } from '../storage/byWhole';
 import { ConflictError, EMPTY, NoRightError, type Progress, type Stored } from '../storage/repository';
@@ -27,14 +24,6 @@ const OVERTAKEN = 5;
 const SAVE_ANYWAY = 'Save anyway';
 const NOT_CONVERTED = 'Nothing was written, because this save would have changed how the project is stored. Your edits are still here. Save again when the others on the project are ready for it.';
 const ELSEWHERE = 'Another place was chosen before anything was written.';
-
-/** What a name's path hangs on. */
-const LEADS = ['mappings', 'signalBindings', 'definitions', 'messages', 'realizations', 'subscriptions', 'devices'] as const satisfies (keyof StoredProject)[];
-/** One person can give a signal a second path while the other gives it a name that does not say which one it has. It gets the one that it had, as on the page. */
-function withPaths(merged: Project, was: Project, mine: Project, theirs: Project): Project {
-  const [before, after] = [kept(was), kept(mine)];
-  return LEADS.every((k) => before[k] === after[k]) ? merged : fixPaths(named(merged), named(was), named(mine), named(theirs));
-}
 
 export interface Way {
   /** It holds a commit or a release: nothing is stored on top of what its author did not see. */

@@ -10,6 +10,7 @@ import { checkFileFormat, checkFormat, conversionOf, early, formatOf, extrasOf, 
 import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE, type Layout } from './layout';
 import { isIntegrationFile, isSymbolsFile } from './integrationFiles';
 import { askOfMany, MANY, type Entry, type Look, type Part, type Taken } from './manyFiles';
+import { unmerged } from './jsonText';
 import { patiently } from './patiently';
 import { PEOPLE_FILE, readPeople } from './peopleFile';
 import { plainText } from './recordFiles';
@@ -562,19 +563,23 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
   private async checkWritable(): Promise<void> {
     const newest = this.layout.format;
     const text = await this.text(PROJECT_FILE);
-    if (text !== undefined) checkFileFormat(PROJECT_FILE, text, newest);
     const journal = await this.text(JOURNAL);
-    if (journal === undefined) return;
-    let held: Partial<Journal> | null;
+    let held: Partial<Journal> | null = null;
+    let broken = false;
     try {
-      held = JSON.parse(journal) as Partial<Journal> | null;
+      if (journal !== undefined) held = JSON.parse(journal) as Partial<Journal> | null;
     } catch {
-      return; // Not a record of anything; `recover` sets it aside.
+      broken = true; // Not a record of anything; `recover` sets it aside.
     }
+    // `settle` was cut off before it came to this file, which Git left half merged. What takes its place says the form.
+    const half = held?.files?.[PROJECT_FILE];
+    const settling = typeof half?.after === 'string' && typeof half.before === 'string' && unmerged(half.before);
+    if (text !== undefined && !(settling && text === half.before)) checkFileFormat(PROJECT_FILE, text, newest);
+    if (journal === undefined || broken) return;
     const ofIntegration = (held?.format === JOURNAL_OF_INTEGRATION || held?.format === JOURNAL_OF_SYMBOLS) && Object.keys(held.files ?? {}).some(isIntegrationFile);
     if (held?.format !== undefined && !ofIntegration) checkFormat(held.format, `${JOURNAL} at format`, newest);
     const project = held?.files?.[PROJECT_FILE];
-    for (const version of [project?.before, project?.after]) if (typeof version === 'string') checkFileFormat(PROJECT_FILE, version, newest);
+    for (const version of [settling ? undefined : project?.before, project?.after]) if (typeof version === 'string') checkFileFormat(PROJECT_FILE, version, newest);
   }
 
   /** What a lock says that was left by a program that stopped. Undefined for one that is believed, and when there is none. */
@@ -874,6 +879,34 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     const unknown = Object.assign({}, ...Object.values(extras)) as Record<string, unknown>;
     const { values: _values, inPlaces: _places, ...stored } = got;
     return { ...stored, revision, ...(Object.keys(unknown).length ? { unknown } : {}) };
+  }
+
+  /** The workbench's own files as they stand, also those that Git left half merged. An interrupted save is finished first. */
+  async files(): Promise<FileSet> {
+    return (await this.afterSaves()).files ?? {};
+  }
+
+  /**
+   * Puts the result of a Git merge in the place of these files, as one step like a save. `was` is what `files` gave, in
+   * which a file can be half merged: when anything else is there by now, nothing is written. The caller has read the
+   * versions behind it, so the form of the folder is known.
+   */
+  settle(was: FileSet, target: FileSet): Promise<void> {
+    this.saves += 1;
+    const next = this.queue.then(() => this.withLock(async (held) => {
+      if ((await this.text(JOURNAL)) !== undefined) throw new Error('Nothing was written, because another program began to save to this folder. Run this again.');
+      const { files: disk = {}, unplaced } = await this.stand();
+      const changes = differing(was, target);
+      if (!sameFiles(disk, was)) throw new Error('Nothing was written, because the files were changed in the meantime. Run this again.');
+      if (!changes.size) return;
+      await this.mayWrite(changes.keys());
+      const moved = await this.write(was, changes, held);
+      if (moved) throw new Error(`Nothing was written, because ${moved} was changed in the meantime. Run this again.`);
+      this.about = undefined;
+      await this.clearLeft(unplaced);
+    }, SAVE_WAIT_MS));
+    this.queue = next.catch(() => {});
+    return next;
   }
 
   /** Hidden files are left out: they say nothing about what the folder is for. */

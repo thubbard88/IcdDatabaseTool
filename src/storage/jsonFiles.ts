@@ -340,6 +340,24 @@ export function fixedProblem(stored: FileSet, target: FileSet, layout: Layout = 
   return undefined;
 }
 
+/** Whether a file that is never changed any more says the same in this text, where only its place or its layout differs. */
+function saysTheSame(name: string, stored: string, next: string, layout: Layout): boolean {
+  const own = recordsOf(name, layout);
+  try { return own ? own.p.same(own.name, stored, next) : equal(content(parse(name, stored)), content(parse(name, next))); } catch { return false; }
+}
+/** These files, with the text of each that is never changed any more and says the same there. */
+export const withFixed = (target: FileSet, stored: FileSet, layout: Layout = LAYOUT): FileSet =>
+  Object.fromEntries(Object.entries(target).map(([name, text]) => { const old = stored[name]; return [name, old !== undefined && old !== text && fixedAs(name, old, layout) && saysTheSame(name, old, text, layout) ? old : text]; }));
+/** A commit, a release or a released revision of `stored` that would be gone or say something else: its file, and what it is. */
+export function fixedLost(stored: FileSet, target: FileSet, layout: Layout = LAYOUT): { name: string; what: string } | undefined {
+  for (const [name, old] of Object.entries(stored)) {
+    const next = target[name];
+    const what = next === old ? undefined : fixedAs(name, old, layout);
+    if (what && (next === undefined || !saysTheSame(name, old, next, layout))) return { name, what };
+  }
+  return undefined;
+}
+
 const list = (names: string[]) => (names.length > 6 ? `${names.slice(0, 6).join(', ')} and ${names.length - 6} more` : names.join(', '));
 
 /** Save is off without an edit, so there has to be one, even one that is taken back. */

@@ -12,6 +12,7 @@ import { readOptions } from '../core/provenance';
 import { connections, CONNECTIONS_CLASSES, EXPORT_CLASSES, exportFiles, generate, GENERATE_CLASSES, simulation } from './files';
 import { govern, governUpdate } from './govern';
 import { HISTORY_COMMANDS, markFor } from './history';
+import { checkMerge, finishMerge, MERGE_CLASSES } from './merge';
 import { namesExport, namesResolve, NAMES_CLASSES } from './names';
 import { Output } from './output';
 import { findBaseline, open, versionOf, type Opened } from './project';
@@ -126,6 +127,14 @@ export const COMMANDS: Record<string, Command> = {
       return { result: records(opened, earlier), opened: { ...opened, notes: [...opened.notes, ...earlier.notes.map((n) => `${other}: ${n}`)] } };
     },
   },
+  merge: {
+    usage: 'merge <folder> [--choose <number>=mine|theirs]... [--accept <key>]... | merge <folder> --check [--commit <commit>]', what: 'Finishes a Git merge that has stopped in the folder, by the rules of a save, and writes the files. It never runs git add or git commit. --check only reads: it holds a merge that is done against the same rules, and names what differs', options: { choose: many, accept: many, check: flag, commit: text }, classes: MERGE_CLASSES, failOn: ['differs', 'neither', 'unfit', 'unjudged'],
+    run: async (folder, v) => {
+      if (v.check && (v.choose || v.accept)) throw new Refusal(EXIT.usage, '--check only reads, so it takes no --choose and no --accept.');
+      if (!v.check && one(v, 'commit') !== undefined) throw new Refusal(EXIT.usage, '--commit needs --check.');
+      return { result: v.check ? await checkMerge(folder, one(v, 'commit')) : await finishMerge(folder, all(v, 'choose'), all(v, 'accept')) };
+    },
+  },
   simulation: {
     usage: 'simulation <folder> [--baseline <label>] [--lru <name>]... [--out <folder> [--replace]]', what: 'A file for simulation, SIL and HIL, of the whole system or of single LRUs', options: { baseline: text, lru: many, out: text, replace: flag }, classes: {}, failOn: [],
     run: async (folder, v) => {
@@ -209,7 +218,7 @@ export const COMMANDS: Record<string, Command> = {
 
 const COMMON = { json: flag, help: flag, version: flag, 'fail-on': many } satisfies ParseArgsOptionsConfig;
 
-export const HELP = `icd-workbench ${version}: checks and exports the data of an ICD Workbench project. It never writes to the data folder.
+export const HELP = `icd-workbench ${version}: checks and exports the data of an ICD Workbench project. Only merge writes to the data folder.
 
 ${Object.values(COMMANDS).map((c) => `  icd-workbench ${c.usage}\n      ${c.what}. --fail-on: ${[...Object.keys(c.classes), ...(c === COMMANDS.validate ? ['rule:<name>'] : []), 'none'].join(', ')}. Default: ${c.failOn.join(',') || 'none'}`).join('\n')}
 
@@ -291,9 +300,9 @@ export async function run(argv: string[]): Promise<Ran> {
     const { result, opened, version: of } = await command.run(folder, values);
     const code = exitCode(result, failOn, command.classes);
     const project = opened && { project: { folder: opened.folder, revision: opened.revision, ...(of ? { version: of } : {}) } };
-    if (json) return { code, stdout: envelope(code, { ...project, failOn, notes: opened?.notes ?? [], ...result.data }), stderr: '' };
+    if (json) return { code, stdout: envelope(code, { ...project, failOn, notes: [...(opened?.notes ?? []), ...(result.notes ?? [])], ...result.data }), stderr: '' };
     return {
-      code, stderr: (opened?.notes ?? []).map((n) => `Note: ${n}\n`).join(''),
+      code, stderr: [...(opened?.notes ?? []), ...(result.notes ?? [])].map((n) => `Note: ${n}\n`).join(''),
       stdout: [`icd-workbench ${version}, ${name}${folder ? `: ${folder}` : ''}${of ? `, ${of}` : ''}`, ...('from' in result.data ? [`From ${String(result.data.from)} to ${String(result.data.to)}`] : []), ...result.text, `Result: ${OUTCOME[code]} (exit code ${code}).`, ''].join('\n'),
     };
   } catch (e) {
