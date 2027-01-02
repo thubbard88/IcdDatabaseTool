@@ -1,8 +1,8 @@
 {
-  "sum": "67217eda8d3396c6e40a1b4f5b96440fd46cc92d74bb0972da17117c0910b1b4",
+  "sum": "cd474d52bedec4d878e260ff7cf7a56e74352bcee14b53588a6aed55335b96f3",
   "commit": {
     "rev": "r3",
-    "id": "590ea0decd39dfe3f9690f95",
+    "id": "b5ee88c59bca829fc8ce6a48",
     "format": 4,
     "parents": [
       "209b3d581e127ff4473f855b"
@@ -203,7 +203,7 @@
             },
             {
               "id": "ICD-BLK-100000-P100010",
-              "name": "autofeather_arm",
+              "name": "feather_arm",
               "place": 11,
               "direction": "out",
               "type": {
@@ -611,7 +611,7 @@
             },
             {
               "id": "ICD-BLK-100004-P100003",
-              "name": "autofeather_arm",
+              "name": "feather_arm",
               "place": 4,
               "direction": "out",
               "type": {
@@ -903,6 +903,6 @@
         "prev": "ICD-BLK-100005"
       }
     ],
-    "design": "91118972016edd0fd71ee37df3d85914ec6aa1ea23aa3c565fa51eb130c5dd0b"
+    "design": "5e9553891d054cd2c2153ea72a1622766f7befffa3a28a09629b53c3120416d7"
   }
 }

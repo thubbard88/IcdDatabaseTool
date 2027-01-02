@@ -12,7 +12,7 @@ using Fcc = icd_blocks::fcc::Block;
 
 void run(Fcc& fcc, const Fcc::Inputs& in, Fcc::Outputs& out, int steps, const char* what) {
   for (int i = 0; i < steps; ++i) fcc.step(in, out);
-  std::printf("%-44s arm=%d trim=%6.2f deg limit=%6.2f %%\n", what, out.autofeather_arm ? 1 : 0, static_cast<double>(out.pitch_trim), static_cast<double>(out.torque_limit));
+  std::printf("%-44s arm=%d trim=%6.2f deg limit=%6.2f %%\n", what, out.feather_arm ? 1 : 0, static_cast<double>(out.pitch_trim), static_cast<double>(out.torque_limit));
 }
 
 }  // namespace

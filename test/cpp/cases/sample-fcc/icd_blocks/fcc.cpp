@@ -8,7 +8,7 @@ Block::Block(const Parts& parts) : parts_(parts), children_{::icd_blocks::fcc::a
 
 void Block::init() {
   signals_.altitude = float{};
-  signals_.autofeather_arm = bool{};
+  signals_.feather_arm = bool{};
   signals_.limit = float{};
   signals_.trim_command = float{};
   counters_.air_data = 0;
@@ -27,7 +27,7 @@ void Block::step(const Inputs& in, Outputs& out) {
   }
   --counters_.air_data;
   // 2 takeoff_phase
-  children_.takeoff_phase.step({in.torque_left, in.torque_right, in.on_ground}, {signals_.autofeather_arm});
+  children_.takeoff_phase.step({in.torque_left, in.torque_right, in.on_ground}, {signals_.feather_arm});
   // 3 trim_law
   parts_.trim_law.step({in.airspeed, in.pitch_rate, in.on_ground}, {signals_.trim_command}, {});
   // 4 torque_schedule: every 5 steps, first at step 1
@@ -38,7 +38,7 @@ void Block::step(const Inputs& in, Outputs& out) {
   --counters_.torque_schedule;
   out.pitch_trim = signals_.trim_command;
   out.torque_limit = signals_.limit;
-  out.autofeather_arm = signals_.autofeather_arm;
+  out.feather_arm = signals_.feather_arm;
 }
 
 }  // namespace icd_blocks::fcc

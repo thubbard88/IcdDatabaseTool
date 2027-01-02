@@ -30,7 +30,7 @@ class Block final {
   struct Outputs {
     float pitch_trim{};  // deg; signal [Pitch Trim Command] (ICD-SIG-940009)
     float torque_limit{};  // %; signal [Torque Limit] (ICD-SIG-942284)
-    bool autofeather_arm{};  // signal [Autofeather Arm] (ICD-SIG-401688)
+    bool feather_arm{};  // signal [Autofeather Arm] (ICD-SIG-401688)
   };
   struct Parts {
     ::icd_blocks::fcc::air_data::Block::Parts air_data;
@@ -43,7 +43,7 @@ class Block final {
  private:
   struct Signals {
     float altitude{};
-    bool autofeather_arm{};
+    bool feather_arm{};
     float limit{};
     float trim_command{};
   };

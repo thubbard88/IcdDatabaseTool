@@ -20,7 +20,7 @@
       },
       {
         "id": "ICD-BLK-100004-P100003",
-        "name": "autofeather_arm", "place": 4, "direction": "out", "type": { "base": "bool" }
+        "name": "feather_arm", "place": 4, "direction": "out", "type": { "base": "bool" }
       }
     ],
     "chart": {

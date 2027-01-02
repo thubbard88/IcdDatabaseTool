@@ -17,7 +17,7 @@ class Block final {
     const bool& on_ground;
   };
   struct Out {
-    bool& autofeather_arm;
+    bool& feather_arm;
   };
 
  public:
@@ -40,8 +40,8 @@ class Block final {
   State state_ = State::NotStarted;
   /** Set when state_ held no state of the chart, and init() and start() were run because of it. */
   bool stateFault_ = false;
-  /** The out port autofeather_arm, which keeps its value until an action sets it (R16). */
-  bool out_autofeather_arm = false;
+  /** The out port feather_arm, which keeps its value until an action sets it (R16). */
+  bool out_feather_arm = false;
   /** duration() number 1 of transition ICD-BLK-100004-T100001: 52 is 51 steps after the first true one, 1 s at a step of 0.02 s. It stops there. */
   std::uint32_t held_ICD_BLK_100004_T100001_1 = 0U;
   void start(const In& in);

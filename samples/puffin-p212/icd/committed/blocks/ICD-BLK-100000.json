@@ -102,7 +102,7 @@
       },
       {
         "id": "ICD-BLK-100000-P100010",
-        "name": "autofeather_arm", "place": 11, "direction": "out", "type": { "base": "bool" }, "from": "ICD-BLK-100004-P100003",
+        "name": "feather_arm", "place": 11, "direction": "out", "type": { "base": "bool" }, "from": "ICD-BLK-100004-P100003",
         "icd": [
           {
             "id": "ICD-BLK-100000-P100010-B100000", "signal": "ICD-SIG-401688"

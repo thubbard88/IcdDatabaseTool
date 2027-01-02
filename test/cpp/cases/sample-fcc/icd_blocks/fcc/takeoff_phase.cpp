@@ -31,7 +31,7 @@ namespace icd_blocks::fcc::takeoff_phase {
 void Block::init() {
   state_ = State::NotStarted;
   stateFault_ = false;
-  out_autofeather_arm = false;
+  out_feather_arm = false;
   held_ICD_BLK_100004_T100001_1 = 0U;
 }
 
@@ -65,7 +65,7 @@ void Block::step(const In& in, const Out& out) {
       start(in);
       break;
   }
-  out.autofeather_arm = out_autofeather_arm;
+  out.feather_arm = out_feather_arm;
 }
 
 // The first step only goes in (R2, R3).
@@ -76,7 +76,7 @@ void Block::start(const In& in) {
 
 // Entering "Ground" (ICD-BLK-100004-S100000): its times start, then its entry actions.
 void Block::enter_Ground(const In&) {
-  out_autofeather_arm = false;
+  out_feather_arm = false;
 }
 
 // The transitions that leave "Ground" (ICD-BLK-100004-S100000), by their order. True when one is taken.
@@ -128,7 +128,7 @@ void Block::enter_Takeoff_Confirming(const In& in) {
   // transition ICD-BLK-100004-T100001: duration(torque_left > 60 && torque_right > 60, sec) > 1
   held_ICD_BLK_100004_T100001_1 = 0U;
   if ((in.torque_left > 60.0F) && (in.torque_right > 60.0F)) held_ICD_BLK_100004_T100001_1 = 1U;
-  out_autofeather_arm = false;
+  out_feather_arm = false;
 }
 
 // The transitions that leave "Confirming" in "Takeoff" (ICD-BLK-100004-S100003), by their order. True when one is taken.
@@ -146,12 +146,12 @@ bool Block::leave_Takeoff_Confirming(const In& in) {
 
 // Entering "Armed" in "Takeoff" (ICD-BLK-100004-S100004): its times start, then its entry actions.
 void Block::enter_Takeoff_Armed(const In&) {
-  out_autofeather_arm = true;
+  out_feather_arm = true;
 }
 
 // Entering "Airborne" (ICD-BLK-100004-S100002): its times start, then its entry actions.
 void Block::enter_Airborne(const In&) {
-  out_autofeather_arm = false;
+  out_feather_arm = false;
 }
 
 // The transitions that leave "Airborne" (ICD-BLK-100004-S100002), by their order. True when one is taken.
