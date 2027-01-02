@@ -11,14 +11,114 @@ const LABELS = 'samples/puffin-p212/supplier/borealis-ah3-labels.csv';
 const SSM = '00 = Failure warning, 01 = No computed data, 10 = Functional test, 11 = Normal operation';
 const PAGE = { in: '.work' };
 
+const taker = (w: Workbench) => async (name: string, ...parts: string[]) => {
+  const png = smallPng(await w.picture(...parts));
+  if (png.length > MOST_BYTES) throw new Error(`${name}.png has ${png.length} bytes, and ${MOST_BYTES} is the most. Take a smaller part.`);
+  writeFileSync(path.join(TO, `${name}.png`), png);
+  console.log(`${name}.png`);
+};
+
+/** The pages of the software blocks. Each takes back what it changes, so they need a copy of the sample of their own only because the others commit. */
+export async function runBlocks(w: Workbench) {
+  const { click, box, fill, choose, key, see } = w;
+  const take = taker(w);
+  const blocks = async () => { await click('Software', { in: 'header' }); await click('Blocks', { in: 'header' }); };
+  const root = async () => { await click('Root blocks', { in: '.work', tag: 'a' }); await box('fcc,', true); };
+  const undo = async () => { await click('Undo', { in: 'header, .savebar' }); };
+  const TRY = 'section[aria-label="Try it"]';
+  /** Enter held down in a field of "Try it". */
+  const hold = async (label: string, value: string, times: number) => { await fill(label, value, PAGE); for (let n = 0; n < times; n++) await key('Enter'); };
+
+  // software-blocks.md
+  await blocks();
+  await box('fcc,', true);
+  await box('trim_law,');
+  await see('trim_law.cpp', '.work');
+  await box('air_data,');
+  await see('Makes one altitude', '.work');
+  await click('List', { in: '.work', tag: 'button' });
+  await see('Blocks inside fcc');
+  await click('Diagram', { in: '.work', tag: 'button' });
+  await take('blocks-root', '.work .cv-frame');
+
+  // draw-blocks.md
+  await click('Fit', PAGE);
+  await click('Add block', PAGE);
+  await fill('Name', 'flight_log', PAGE);
+  await choose('Kind', 'code block', PAGE);
+  await click('Add', { in: '.work', tag: 'button' });
+  await box('flight_log,');
+  await fill('Port name', 'air_temp', PAGE);
+  await choose('Data type', 'float', PAGE);
+  await click('Add port', PAGE);
+  await click('air_temp', { in: '.work li', tag: 'button' });
+  await fill('Unit', 'degC', PAGE);
+  await key('Enter');
+  await click('Join from…', PAGE);
+  await click('fcc.air_temp', { in: '.work', tag: 'button' });
+  await see('Joined fcc.air_temp to flight_log.air_temp');
+  await take('blocks-lines', '.work .cv-frame');
+  await click('Key of the lines', PAGE);
+  await see('thick line: an array');
+  await click('Data types', PAGE);
+  await click('Data types', PAGE);
+  for (let n = 0; n < 4; n++) await undo();
+  await see('No unsaved changes');
+
+  // block-rates.md
+  await see('as its parent', '.work');
+  await box('air_data,', true);
+  await take('blocks-rates', '.work .cv-frame');
+  await root();
+  await box('torque_schedule,');
+  await fill('Rate in Hz', '20', PAGE);
+  await key('Enter');
+  await see('whole number', '.work');
+  await undo();
+  await see('No unsaved changes');
+
+  // state-machine.md
+  await box('takeoff_phase,', true);
+  await box('State Takeoff,');
+  await see('Both engines were set to takeoff power', '.work');
+  await take('blocks-chart', '.work .cv-frame');
+  await click('on_ground', { in: TRY, tag: 'label' });
+  await fill('torque_left, in %', '90', PAGE);
+  await fill('torque_right, in %', '90', PAGE);
+  await click('Step', { in: TRY, tag: 'button' });
+  await click('Step', { in: TRY, tag: 'button' });
+  await see('Confirming', `${TRY} table`);
+  await hold('torque_left, in %', '90', 55);
+  await see('Armed.', TRY);
+  await click('Start again', { in: TRY, tag: 'button' });
+
+  // logic-block.md
+  await root();
+  await box('air_data,', true);
+  await box('altitude_monitor,', true);
+  await take('blocks-monitor', '.work .cv-frame');
+  await fill('alt_left', '12000', PAGE);
+  await fill('alt_right', '12500', PAGE);
+  await click('Step', { in: '.work', tag: 'button' });
+  await hold('alt_right', '12500', 20);
+  await see('Step 21 is done', '.work');
+  await fill('alt_right', '12000', PAGE);
+  await click('Step', { in: '.work', tag: 'button' });
+  await see('Step 22 is done', '.work');
+  await click('on_ground', { in: '.work form', tag: 'label' });
+  await click('Step', { in: '.work', tag: 'button' });
+
+  // block-tests.md
+  await click('Software', { in: 'header' });
+  await click('Requirements', { in: 'header' });
+  await click('Of software blocks', PAGE);
+  await see('14 requirements');
+  await take('blocks-requirements', '.work table');
+}
+
 export async function run(w: Workbench) {
   const { click, fill, choose, key, see } = w;
-  const take = async (name: string, ...parts: string[]) => {
-    const png = smallPng(await w.picture(...parts));
-    if (png.length > MOST_BYTES) throw new Error(`${name}.png has ${png.length} bytes, and ${MOST_BYTES} is the most. Take a smaller part.`);
-    writeFileSync(path.join(TO, `${name}.png`), png);
-    console.log(`${name}.png`);
-  };
+  const take = taker(w);
   const open = async (workspace: string, screen: string) => { await click(workspace, { in: 'header' }); await click(screen, { in: 'header' }); };
   const openLru = async (name: string) => { await open('Aircraft', 'Installed LRUs'); await click(name, { in: '.work', tag: 'a, button' }); };
   const save = async () => { await click('Save', { in: '.savebar', tag: 'button' }); await see('No unsaved changes'); };
@@ -203,12 +303,12 @@ export async function run(w: Workbench) {
   await fill('Change message, required', 'AHRS-2 installed. PFD-1 and PFD-2 read it as standby attitude.');
   await take('commit-message', '.work .panel :: Change message, required');
   await click('Commit', { in: '.work', tag: 'button.primary' });
-  await see('as r3, and saved');
+  await see('as r4, and saved');
   await open('Release', 'Baselines');
   await click('Release baseline 1.1', { in: '.work', tag: 'button' });
   await take('release-confirm', '.work .panel :: Confirm release');
   await click('Confirm release');
-  await see('Released 1.1 from r3, and saved.');
+  await see('Released 1.1 from r4, and saved.');
 
   // upgrade.md
   await click('Descriptions', { in: 'header' });

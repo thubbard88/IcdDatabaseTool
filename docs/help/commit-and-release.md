@@ -20,7 +20,7 @@ The checks show no error. See [Check](check.md).
 4. Look at the author. If it is not your name, press **Change name**.
 5. Press the blue button **Commit** with the number of changes.
 
-You should see them committed as r3, and saved.
+You should see them committed as r4, and saved.
 
 ![The change message, the author and the button Commit](pictures/commit-message.png)
 
@@ -55,7 +55,7 @@ Optional. On **Baselines**, under **Approvals**, press **Choose a release policy
 3. Read what is frozen, and how many warnings are open.
 4. Press **Confirm release**.
 
-You should see "Released 1.1 from r3, and saved."
+You should see "Released 1.1 from r4, and saved."
 
 ![The last look before the release of 1.1](pictures/release-confirm.png)
 

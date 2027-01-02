@@ -2,7 +2,7 @@
 
 This page gives the meaning of every element of a logic block (#448). The evaluator in `src/core/blocks/logic/` follows it, and the generated C++ (#449) has to give the same results. The rules have numbers, so that a test, a comment or a review can name one.
 
-Logic diagrams are stored, and Checks says their faults by the rule `logic`, each with the way to the element or port. All are errors, as the block cannot run with them. The screen Blocks draws and edits them (#450). They are not generated (#449) yet. `logicOf` makes a diagram from the records, and `logicFaults` says what is wrong with it: one cause gives one fault. Where the design page of #427 says something else, that page wins.
+Logic diagrams are stored, and Checks says their faults by the rule `logic`, each with the way to the element or port. All are errors, as the block cannot run with them. The screen Blocks draws and edits them (#450). Their C++ is made by `src/core/blocks/generate/logic.ts` (#449). `logicOf` makes a diagram from the records, and `logicFaults` says what is wrong with it: one cause gives one fault. Where the design page of #427 says something else, that page wins.
 
 > **Not compared with Simulink by a run.** The gates follow the text of the [Logical Operator block](https://www.mathworks.com/help/simulink/slref/logicaloperator.html) (MathWorks, read for R2026b on 2027-01-01). No test was run in MATLAB.
 

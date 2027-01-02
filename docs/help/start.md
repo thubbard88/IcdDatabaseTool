@@ -50,7 +50,7 @@ To keep the filters and sorting of a table, press **Keep view**. Choose it later
 
 ## I want to…
 
-The pages follow one example: a second attitude unit, AHRS-2, goes into the Puffin. Do the first six pages in order: each uses the result of the one before. Draw blocks and logic, and Upgrade an LRU, stand alone.
+The pages follow one example: a second attitude unit, AHRS-2, goes into the Puffin. Do the first six pages in order: each uses the result of the one before. The blocks of the software, and Upgrade an LRU, stand alone.
 
 | I want to… | Page |
 |---|---|
@@ -58,10 +58,16 @@ The pages follow one example: a second attitude unit, AHRS-2, goes into the Puff
 | Put it in the aircraft and wire it | [Install and connect](install-and-connect.md) |
 | Say from which sender an LRU takes its data | [Subscribe to signals](subscribe.md) |
 | Say what the flight software, a SIL or a HIL calls each signal | [Name software variables](software-endpoints.md) |
-| Draw the blocks of the software | [Draw blocks and logic](draw-blocks.md) |
+| Draw the blocks of the software | [What a block is](software-blocks.md) |
 | Find errors, and check a delay | [Check](check.md) |
 | Freeze a version for others | [Commit and release](commit-and-release.md) |
 | Change an LRU that is in use | [Upgrade an LRU](upgrade.md) |
+
+## Software as blocks
+
+The sample has the blocks of a program of the flight control computer. One task for each page:
+
+[What a block is](software-blocks.md) · [Blocks and lines](draw-blocks.md) · [Rates and order](block-rates.md) · [Generate the code](block-code.md) · [A state machine](state-machine.md) · [A logic block](logic-block.md) · [Requirements and tests](block-tests.md)
 
 ## If it does not work
 
@@ -72,6 +78,6 @@ The pages follow one example: a second attitude unit, AHRS-2, goes into the Puff
 
 These pages are in the extension too. Only their links to example files and to the source need a network.
 
-[Spreadsheets](../spreadsheet.md) · [DBC files](../dbc.md) · [Analyses](../analysis.md) · [Connection plan](../connections.md) · [Simulation files](../simulation.md) · [Data folder](../data-format.md) · [Git](../git.md) · [Command line](../cli.md)
+[Spreadsheets](../spreadsheet.md) · [DBC files](../dbc.md) · [Analyses](../analysis.md) · [Connection plan](../connections.md) · [Simulation files](../simulation.md) · [Data folder](../data-format.md) · [Git](../git.md) · [Command line](../cli.md) · [Software blocks](../software-blocks.md)
 
 Next page: [Describe an LRU](describe-an-lru.md)

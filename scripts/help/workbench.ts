@@ -177,6 +177,13 @@ export async function openWorkbench(size = { width: 1200, height: 4000 }) {
       for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 });
       await settle();
     };
+    /** Clicks a box or a line of a diagram, by the start of what is said of it. `twice`: a double click, which opens a block. */
+    const box = async (said: string, twice = false) => {
+      const at = await until(`the box ${said}`, () => js<{ x: number; y: number } | undefined>(`(() => { const e = [...document.querySelectorAll('.work svg g[aria-label]')].find((x) => x.getAttribute('aria-label').startsWith(${JSON.stringify(said)})); if (!e) return;
+        e.scrollIntoView({ block: 'center', inline: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + Math.min(r.height / 2, 20) }; })()`));
+      for (const n of twice ? [1, 2] : [1]) for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: n });
+      await settle();
+    };
     /** Types into a field, by the words of its label. */
     const fill = async (label: string, value: string, o: Where = {}) => {
       await until(`the field ${nameOf(label, o)}`, () => js(`(() => { const e = help.find(${args('input, textarea', label, o)}); if (!e || e.disabled || e.readOnly) return false;
@@ -218,7 +225,7 @@ export async function openWorkbench(size = { width: 1200, height: 4000 }) {
     await until('the project', () => js(`!!document.querySelector('.app')`));
     await js('document.fonts.ready.then(() => 1)');
     await settle();
-    return { click, fill, choose, giveFile, key, see, picture, js, close };
+    return { click, box, fill, choose, giveFile, key, see, picture, js, close };
   } catch (e) {
     await close();
     throw e;

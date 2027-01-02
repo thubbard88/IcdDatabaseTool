@@ -71,8 +71,8 @@ describe('the walkthrough and the how-to pages', () => {
   const links = steps.flatMap((s) => [...s.description.matchAll(/\(command:([\w.]+)(?:\?([^)]*))?\)/g)].map((m) => ({ command: m[1], args: m[2] ? JSON.parse(decodeURIComponent(m[2])) as string[] : [] })));
 
   it('name only commands, screens and pages that exist', () => {
-    expect(steps).toHaveLength(7);
-    expect(links).toHaveLength(14);
+    expect(steps).toHaveLength(8);
+    expect(links).toHaveLength(22);
     const commands = manifest.contributes.commands.map((c: { command: string }) => c.command);
     for (const { command, args } of links) {
       expect(commands).toContain(command);
@@ -87,10 +87,13 @@ describe('the walkthrough and the how-to pages', () => {
     }
   });
 
-  it('lead to every one of the nine pages, each from some place', () => {
+  it('lead to every one of the fifteen pages, each from some place or from a page that does', () => {
     const places = [...SCREENS.map((s) => pageOf({ screen: s.id })), pageOf({ screen: 'devices', target: { show: 'receives' } }, 'FCC-1'),
       pageOf({ screen: 'descriptions', target: { tab: 'revisions' } })];
-    expect([...new Set(places)].sort()).toEqual([...HELP_PAGES].sort());
+    // A page of one task among several, as those of the blocks, is reached by the links of another page.
+    const reached = new Set<string>(places);
+    for (const page of reached) for (const [, to] of readFileSync(join(root, 'docs/help', page), 'utf8').matchAll(/\]\(([a-z-]+\.md)\)/g)) reached.add(to);
+    expect([...reached].sort()).toEqual([...HELP_PAGES].sort());
     expect(pageOf({ screen: 'devices' }, 'FCC-1')).toBe('install-and-connect.md');
     expect(pageOf({ screen: 'descriptions', target: { interface: 'x' } })).toBe('upgrade.md');
     expect(pageOf({ screen: 'descriptions', target: { interface: 'x', tab: 'needs' } })).toBe('describe-an-lru.md');

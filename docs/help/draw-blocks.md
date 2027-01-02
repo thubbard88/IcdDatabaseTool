@@ -1,43 +1,53 @@
-# Draw blocks and logic
+# Draw blocks and lines
 
-A block is one piece of the software: a parent block that holds others, hand-written code, a chart, or a logic block. This page shows how to read and change the diagram, and how to build a monitor in a logic block: a fault when two altitudes differ by more than 50 ft for 2 s.
+At the end you have added a code block with a port, and joined a line to it. You take it back again.
+
+A line carries one signal from one port to another. Its name is that of the port it comes from.
+
+## Before you start
+
+The sample is open. See [What a block is](software-blocks.md).
 
 ## Read and change the diagram
 
-Press **Software**, then **Blocks**. The diagram shows what is inside one parent block. Double click a parent block, a chart block or a logic block to see inside it, and click a block or a line to read its values. Press **List** for the same as tables, and **Diagram** to go back. **Fit** shows it all. **Key of the lines** says what the forms of the lines mean.
+Press **Software**, then **Blocks**, and double click `fcc`. **Fit** shows it all. **Arrange** puts the blocks in order. Each change is one step of **Undo**, and nothing is stored before you press **Save**.
 
-**Add block** starts a change. Each change is one step of **Undo**, and nothing is stored before you press **Save**.
+## Add a block and a line
 
-In a chart block, **Add state** and **Add transition** draw its states, and **Try it** runs it.
+1. Press **Add block**. In **Name**, type `flight_log`. In **Kind**, choose code block. Press **Add**.
+2. Click `flight_log`. At the right, under **Add a port**, type `air_temp` in **Port name**, choose float in **Data type** and press **Add port**.
+3. Under **Ports**, click `air_temp`. In **Unit**, type `degC` and press Enter.
+4. Press **Join from…** and choose `fcc.air_temp`.
 
-## Make a logic block
+You should see a line from the port `air_temp` of `fcc` to `flight_log`.
 
-1. Press **Add block**. Give it a name, and choose the kind logic.
-2. Double click the new block. Its diagram is empty.
-3. At the right, type the rate of the block. An element with a time needs it.
-4. Under **Add a port**, add the in ports baro and radio with the data type double, and reset with bool. Add the out port fault with bool.
-5. Select baro, and type ft in **Unit**. Do the same for radio.
+![The new block flight_log, joined to the port air_temp](pictures/blocks-lines.png)
 
-## Build the monitor
+You can also drag from one port to another.
 
-1. Press **Add element**. Type subtract, and press Enter. Then place Abs, Comparison, On delay and Latch in the same way.
-2. Drag from the port baro to port 1 of Subtract, and from radio to port 2. Or select an element, and choose what each port comes from at the right.
-3. Join Subtract to Abs, Abs to Comparison, Comparison to On delay, and On delay to the port set of Latch. Join the port reset to the port reset of Latch, and Latch to fault.
-4. Select Comparison, and type 50 in the field Compare with. It is in ft, as that is what arrives.
-5. Select On delay, and type 2 as its time.
-6. Press **Arrange** to put the elements in order.
+## What the lines mean
 
-You should see no error under the diagram.
+Press **Key of the lines**.
 
-## Try it
+| Line | It carries |
+|---|---|
+| thin | one value, an enumeration or an opaque type |
+| thick | an array |
+| two thin lines with a dashed centre | a struct |
+| dashed | a function call |
 
-Under **Try it**, type 100 for baro and press **Step** several times. The table shows the value of each port and element. The fault comes when 2 s have passed. This runs the reference in the workbench, and not the generated code.
+A dot says that one line goes to more than one port. Lines that cross without a dot are not joined. A small box on a line, such as **hold** or **sample**, is explained in [Rates and order](block-rates.md). A name in angle brackets comes from further up.
+
+Press **Data types** to read the types on the lines.
+
+## Take it back
+
+Press **Undo** until `flight_log` is gone. The sample is as before.
 
 ## If it does not work
 
-- **"! Error" stands under an element.** Select it. What is wrong stands at the right, and in the list under the diagram.
-- **A logic block gives only booleans.** A number cannot go to an out port. Compare it with a limit first, or use a code block.
-- **The number was written for another unit.** The unit of a port was changed later. Nothing is converted. Type the number again, or say that it is right.
-- **The element is not in the list.** The list is closed. Use a code block.
+- **The port is under "These do not fit".** Each entry says why: a type or a unit differs. Nothing is converted. Set the same unit.
+- **A port can have only one line.** Remove the old line first, with **Remove line**.
+- **A block shows an error.** A new code block has no source file and no requirement yet. Select it and read the sentences under the diagram.
 
-Back to [Get started](start.md)
+Next page: [Rates and order](block-rates.md)
