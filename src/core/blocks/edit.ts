@@ -592,13 +592,13 @@ const ENUM_BASES: Record<string, [bigint, bigint]> = Object.fromEntries([8, 16, 
   return [[`int${bits}`, [-half, half - 1n]], [`uint${bits}`, [0n, half * 2n - 1n]]];
 }));
 
-function headerRefusal(header: string): string | undefined {
+export function headerRefusal(header: string): string | undefined {
   const inner = /^<(.*)>$/.exec(header)?.[1] ?? header;
   if (!inner || /["'\\\n\r<>]/.test(inner) || /^([/~]|[A-Za-z]:)/.test(inner) || inner.split('/').includes('..')) return 'A header is a file to include, such as queue/handle.hpp or <array>. It is not an absolute path and has no "..", quotes or "\\".';
   return undefined;
 }
 /** `initial` is written into the program as it is, so it is one expression and no more. */
-function expressionRefusal(text: string): string | undefined {
+export function expressionRefusal(text: string): string | undefined {
   const plain = 'The first value of a type is one C++ expression on one line, at most 200 characters, without ; # \\ quotes or comments.';
   if (text.length > 200 || /[\x00-\x1f\x7f\u2028\u2029;#\\"']|\/\/|\/\*/.test(text)) return plain;
   const open: string[] = [];
