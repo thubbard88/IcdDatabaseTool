@@ -1,7 +1,7 @@
 import { deepText, LIMITS, said } from '../../core/stored/acts';
 import { FORM } from '../../core/stored/names';
 import { REFUSED, type Verb } from './common';
-import { NAMES_IN, NEEDS_ALSO } from './needs';
+import { NAMES_IN, NEEDS_ALSO, NEEDS_ALSO_5 } from './needs';
 
 /**
  * How does a project stand, and what moves it on? Every act looks at the right, locks the project with enter(), looks at the right again
@@ -193,6 +193,9 @@ ${NEEDS_ALSO}`,
   event: ['icd_governed.joined(', `, case when rules is not null then json_build_object('releasePolicy', rules) end)`],
   last: `${GOVERN_SAYS_3.last}  if rules is not null then update icd_governed.projects set release_policy = rules, policy_sum = icd_governed.checksum(icd_governed.effective_policy(rules, roles, allow_self)) where project_id = p; end if;\n`,
 };
+
+/** From form 5 on a project can hold software as blocks, and then says so from the first event on. */
+export const GOVERN_SAYS_5 = { ...GOVERN_SAYS_4, kept: GOVERN_SAYS_4.kept.replace(NEEDS_ALSO, () => NEEDS_ALSO_5) };
 
 /** For the administrator alone: moves a project over. */
 export const GOVERN = (verb: Verb, forms: string, says = GOVERN_SAYS_1) => String.raw`${verb} function icd_governed.govern(p bigint, manager name, roles text[], allow_self boolean, reason text) returns void

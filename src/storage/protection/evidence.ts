@@ -1,6 +1,6 @@
 import type { Place } from '../../core/places';
 import type { Reason } from '../../core/releaseEvaluation';
-import { NEEDS_LAST } from './needs';
+import { NEEDS_LAST, NEEDS_LAST_5 } from './needs';
 import { RULES } from '../../core/releasePolicy';
 import { LIMITS, said } from '../../core/stored/acts';
 import { VALIDATION, type Shape } from '../../core/stored/validate';
@@ -323,6 +323,8 @@ export const ROWS_4 = {
   create or replace trigger keep_all before truncate on icd_governed.evidence for each statement execute function icd_governed.keep();\n`,
   last: NEEDS_LAST,
 };
+/** From form 5 on a project also says that it holds software as blocks. */
+export const ROWS_5 = { ...ROWS_4, last: NEEDS_LAST_5 };
 
 /** Lines of faults(): who else can take on an account with a right in this project. */
 const TAKEN_ON = `    union all select format('%s can take on the account %s, which has a right here (%s). So two names can stand for one person. An administrator of the database takes that away.', t.login, x.login, t.steps)

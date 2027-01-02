@@ -1,6 +1,7 @@
 import { INTEGRATION_READS_1, INTEGRATION_READS_2, PART_READS, ROW_READS } from './readable';
 import { LIMITS, said } from '../../core/stored/acts';
 import type { Verb } from './common';
+import { BESIDE_DESIGN } from './needs';
 
 /**
  * Who may write to the working copy, and what follows from it? Row security says which rows an account sees and writes. After each
@@ -35,14 +36,27 @@ export const WROTE_INTEGRATION_2 = `    elsif tg_table_name = 'integration_recor
       end if;
     elsif tg_op = 'DELETE' then null;`;
 
+/** Who is noted as an author: whoever writes to a part of a project, whatever it is. */
+const NOTED_1 = { first: '', part: '', but: '' };
+const ONLY_BESIDE = (rows: string) => `not exists (select from ${rows} x where x.project_id = p and x.name not in (${BESIDE_DESIGN.map((k) => `'${k}'`).join(', ')}))`;
+/** From form 5 on not who only moves a block on a diagram, or says where files are. Both are in no commit, as software endpoints and bindings are. */
+export const NOTED_5 = {
+  first: '  beside boolean := false;\n',
+  part: `      -- One that gets another name counts under both. By itself for each: with an insert there is no table "changed" to ask.
+      beside := true;
+      if tg_op <> 'INSERT' then beside := ${ONLY_BESIDE('changed')}; end if;
+      if tg_op <> 'DELETE' then beside := beside and ${ONLY_BESIDE('arrived')}; end if;\n`,
+  but: ' and not beside',
+};
+
 /** After each statement, by anybody but the functions of the protection. */
-export const WROTE = (verb: Verb, integration: string, counts = { pair: '', first: '', last: '' }, needs = '') => String.raw`${verb} function icd_governed.wrote() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
+export const WROTE = (verb: Verb, integration: string, counts = { pair: '', first: '', last: '' }, needs = '', noted = NOTED_1) => String.raw`${verb} function icd_governed.wrote() returns trigger language plpgsql security definer set search_path = pg_catalog, pg_temp as $$
 declare
   touched bigint[] := '{}';
   p bigint;
   known jsonb := icd_governed.shapes();
   bad text;
-${counts.first}begin
+${counts.first}${noted.first}begin
   if tg_op <> 'INSERT' then touched := touched || (select coalesce(array_agg(distinct project_id), '{}') from changed); end if;
   if tg_op <> 'DELETE' then touched := touched || (select coalesce(array_agg(distinct project_id), '{}') from arrived); end if;
   if touched = '{}' then return null; end if;
@@ -56,7 +70,7 @@ ${counts.first}begin
       if bad is not null then raise exception 'The part % of a project is not changed like this: it belongs to what is recorded.', bad using errcode = '42501'; end if;
       select k into bad from jsonb_array_elements_text(known -> 'needed') k where not exists (select from icd_workbench.project_parts x where x.project_id = p and x.name = k) limit 1;
       if bad is not null then raise exception 'ICD Workbench could not open the project without its part %.', bad using errcode = '22023'; end if;
-${needs}      if tg_op <> 'DELETE' then
+${needs}${noted.part}      if tg_op <> 'DELETE' then
         select x.name into bad from arrived x where x.project_id = p and not ${PART_READS} limit 1;
       end if;
 ${integration}
@@ -70,7 +84,7 @@ ${integration}
     end if;
     if bad is not null then raise exception 'ICD Workbench could not read % in % as it is written here.', bad, tg_table_name using errcode = '22023'; end if;
     -- Renewed also when it is there, so that a commit with an older view does not take it away.
-    if tg_argv[0] = 'author' then
+    if tg_argv[0] = 'author'${noted.but} then
       insert into icd_governed.contributors (project_id, login_id, login) select p, oid, rolname from pg_catalog.pg_roles where rolname = session_user
         on conflict (project_id, login_id${counts.pair}) do update set login = excluded.login;
 ${counts.last}    end if;

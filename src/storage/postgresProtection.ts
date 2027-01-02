@@ -1,13 +1,13 @@
 import { APPROVE, AUTHORS, COUNTING, RELEASE, REVOKE } from './protection/approvals';
 import { EVENTS_TABLE, KEEP, RECORD, REFUSALS_KEPT, REFUSED_TABLE, SIGNED, SUMS, VERIFY } from './protection/audit';
-import { COMMIT, COMMIT_IS, COMMIT_SPELLED, COMMIT_WAITS, DECIDE, GOVERN, GOVERN_IS, GOVERN_SAYS_3, GOVERN_SAYS_4, PROJECTS_TABLE, PUT_PART, SPELLED, STANDING, TAKE } from './protection/commits';
-import { CHECKERS, CHECKERS_TABLE, EVIDENCE_TABLE, FITTING, RECORD_CHECK, RELEASE_4, REPORT_ERROR, ROWS_4, STANDING_4, TO_CHECK, VERIFY_4 } from './protection/evidence';
+import { COMMIT, COMMIT_IS, COMMIT_SPELLED, COMMIT_WAITS, DECIDE, GOVERN, GOVERN_IS, GOVERN_SAYS_3, GOVERN_SAYS_4, GOVERN_SAYS_5, PROJECTS_TABLE, PUT_PART, SPELLED, STANDING, TAKE } from './protection/commits';
+import { CHECKERS, CHECKERS_TABLE, EVIDENCE_TABLE, FITTING, RECORD_CHECK, RELEASE_4, REPORT_ERROR, ROWS_4, ROWS_5, STANDING_4, TO_CHECK, VERIFY_4 } from './protection/evidence';
 import { POLICY, POLICY_COLUMNS } from './protection/policy';
-import { INTEGRATION_READS_1, INTEGRATION_READS_2, NAMES, READABLE, SHAPE_DATA, SHAPES_ARE, TWICE, UNREADABLE, UNREADABLE_IS } from './protection/readable';
+import { FITS_5, INTEGRATION_READS_1, INTEGRATION_READS_2, NAMES, READABLE, SHAPE_DATA, SHAPES, SHAPES_ARE, TWICE, UNREADABLE, UNREADABLE_IS } from './protection/readable';
 import { ABOVE_3, CALLS_4, GRANTS, GRANTS_3, GRANTS_4, MAY, OWNERS, RIGHT_TO_CHECK, RIGHTS_TABLE, ROLES, SET_POLICY, SET_POLICY_4, SET_RIGHT, SET_RIGHT_4, SHUT_3 } from './protection/rolesAndRights';
 import { COMPARED, FAULTS_4, NOTHING_OF_OTHERS, PROBLEMS, PROBLEMS_3, RIGHTS_3, SHAPE, SHAPE_ALSO_3, SHAPE_ALSO_4, STRUCTURE } from './protection/schemaGuards';
-import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, TALLY, COUNTED_NOW, COUNTED_BEFORE, TALLY_FIRST, WORKING, WROTE, WROTE_COUNTS, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS, VIEWS_3 } from './protection/workingCopy';
-import { COMMIT_ASKS, NEEDS, NEEDS_FIRST, WROTE_NEEDS } from './protection/needs';
+import { CLOSED_1, CLOSED_3, CONTRIBUTORS_TABLE, ROWS, SAVED, TALLY, COUNTED_NOW, COUNTED_BEFORE, NOTED_5, TALLY_FIRST, WORKING, WROTE, WROTE_COUNTS, WROTE_INTEGRATION_1, WROTE_INTEGRATION_2, WROTE_IS, VIEWS_3 } from './protection/workingCopy';
+import { COMMIT_ASKS, NEEDS, NEEDS_5, NEEDS_FIRST, NEEDS_FIRST_5, WROTE_NEEDS } from './protection/needs';
 import { COMMIT_NOTES, CONTRIBUTORS_BY_PAIR, MOVED } from './protection/movedAccounts';
 import { type Verb } from './protection/common';
 import { SHAPES_1 } from './postgresShapes1';
@@ -262,7 +262,40 @@ update icd_governed.meta set format = 4;
 select icd_governed.protect();
 `;
 
-const FORMS = [FORM_1, FORM_2, FORM_3, FORM_4];
+/**
+ * Form 5 takes software as blocks (#428, docs/design/software-blocks.md). Blocks and their types are of the design: whoever writes them is an
+ * author, and a commit, an approval and a release hold for them as for the rest. Where a block is drawn and where its files are is beside the
+ * design, as software endpoints are: it takes the right to edit, makes nobody an author, and ends no approval. No record, rule, right or
+ * approval is touched. No version stored a block in a governed project before. Where SQL did, the project says so from here on, and waits for settle().
+ */
+const FORM_5 = String.raw`do $$
+begin
+  if (select format from icd_governed.meta) is distinct from 4 then raise exception 'This step is for form 4 of the protection, and this database has another. Nothing was changed.'; end if;
+end $$;
+
+${FITS_5}
+
+${COUNTED_BEFORE}
+
+${SHAPE_DATA('create or replace', SHAPES)}
+
+${COUNTED_NOW}
+
+${NEEDS_5}
+
+${NEEDS_FIRST_5}
+
+${WROTE('create or replace', WROTE_INTEGRATION_2, WROTE_COUNTS, WROTE_NEEDS, NOTED_5)}
+
+${GOVERN('create or replace', '4, 5, 6, 7', GOVERN_SAYS_5)}
+
+${PROTECT('create or replace', CLOSED_3, GRANTS(GRANTS_4, CALLS_4), VIEWS_3, ROWS_5)}
+
+update icd_governed.meta set format = 5;
+select icd_governed.protect();
+`;
+
+const FORMS = [FORM_1, FORM_2, FORM_3, FORM_4, FORM_5];
 /** From this form on the server takes the flight software variable of a discrete, and a list of names. */
 export const TAKES_DISCRETES = 2;
 export const TAKES_LISTS = 2;
