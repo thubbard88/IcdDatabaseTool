@@ -32,7 +32,7 @@ function once(shapes: Record<string, unknown>): string {
   return `{\n${[...parts, ['again', again] as const].map(([k, v]) => `${JSON.stringify(k)}: ${isObj(v) ? lines(v) : JSON.stringify(v)}`).join(',\n')}\n}`;
 }
 const listed = (key: string) => (shapeOf(key) as { list: unknown }).list;
-/** The project keys whose shape a statement is held to, and which table holds what, as the checks of today have it. The next form takes these: no form that is published has the blocks of software. */
+/** The project keys whose shape a statement is held to, and which table holds what, as the checks of today have it. Form 5 takes these. Once a version with it is published they are written down in a file, as those of form 4 are, and the next form takes what the checks say then. */
 export const SHAPES = once({
   closed: [...new Set([...RECORD_PARTS, 'releasePolicy'])], needed: STORED_KEYS.filter((k) => !isOptional(k)), design: INSTANCE_KEYS,
   tables: Object.fromEntries(Object.entries(TABLES).map(([k, { table, form }]) => [k, { table, form }])),
@@ -100,9 +100,9 @@ end $$;`;
 export const SHAPES_ARE = String.raw`-- What the workbench can read. A record stays for good, so one that it cannot read would shut everybody out.
 -- This is made from the checks of the program itself (src/storage/validate.ts): what is taken here, the program opens.`;
 
-/** Whether a value can be read, and can be kept. */
-export const READABLE = String.raw`-- Whether a value has a shape. Has no path of its own, as that would be set again for each value: only functions that have one call it.
-create function icd_governed.fits(v jsonb, s jsonb) returns boolean language plpgsql immutable as $$
+/** `also`: what a later form can be asked beside the rest. */
+const FITS = (verb: Verb, also = '') => String.raw`-- Whether a value has a shape. Has no path of its own, as that would be set again for each value: only functions that have one call it.
+${verb} function icd_governed.fits(v jsonb, s jsonb) returns boolean language plpgsql immutable as $$
 declare
   w jsonb;
 begin
@@ -112,7 +112,7 @@ begin
       when 'path' then pg_catalog.jsonb_typeof(v) is distinct from 'object' or coalesce(v -> 'unassigned', 'true') = 'true' and not (v -> 'unassigned' is not null and v -> 'frameId' is not null)
         and (v -> 'port' is null or v -> 'frameId' is not null and v -> 'subscriptionId' is not null) and (v -> 'frameId' is null or v -> 'subscriptionId' is null or v -> 'port' is not null)
       when 'subject' then pg_catalog.jsonb_typeof(v) is distinct from 'object' or case when v -> 'discreteId' is null then icd_governed.fits(v -> 'signalId', '"key"')
-        else coalesce(v -> 'signalId', v -> 'subscriptionId', v -> 'frameId', v -> 'port', v -> 'unassigned') is null end
+        else coalesce(v -> 'signalId', v -> 'subscriptionId', v -> 'frameId', v -> 'port', v -> 'unassigned') is null end${also}
     end is true;
   elsif s -> 'same' is not null then
     return icd_governed.fits(v, icd_governed.shapes() -> 'again' -> (s ->> 'same'));
@@ -151,7 +151,44 @@ begin
   elsif s -> 'is' is not null then return v = s -> 'is';
   end if;
   return false;
-end $$;
+end $$;`;
+
+/** From form 5 on: also what no shape by itself can say of a block of software, or of a type of one. The program has it in `ownParts` and `ownActions` of core/stored/validate.ts. */
+export const FITS_5 = String.raw`-- Whether each part of a block of software, or of a type of one, has an ID that begins with that of what it is in, and each action of a chart
+-- sets a port of its own block. It is called once for each of them, so unlike fits() it has a path of its own.
+create function icd_governed.own_parts(v jsonb) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
+  with found (kind, id, start) as (
+    select 'ICD-BLK-', x ->> 'id', (v ->> 'id') || '-P' from pg_catalog.jsonb_path_query(v, '$.ports[*]') x
+    union all select 'ICD-BLK-', y ->> 'id', (x ->> 'id') || '-A' from pg_catalog.jsonb_path_query(v, '$.ports[*]') x cross join lateral pg_catalog.jsonb_path_query(x, '$.call.parameters[*]') y
+    union all select 'ICD-BLK-', y ->> 'id', (x ->> 'id') || '-B' from pg_catalog.jsonb_path_query(v, '$.ports[*]') x cross join lateral pg_catalog.jsonb_path_query(x, '$.icd[*]') y
+    union all select 'ICD-BLK-', x ->> 'id', (v ->> 'id') || '-S' from pg_catalog.jsonb_path_query(v, '$.chart.states[*]') x
+${['entry', 'during', 'exit'].map((k) => `    union all select 'ICD-BLK-', z.id, z.start from pg_catalog.jsonb_path_query(v, '$.chart.states[*]') x cross join lateral pg_catalog.jsonb_path_query(x, '$.${k}[*]') y
+      cross join lateral (values (y ->> 'id', (x ->> 'id') || '-A'), (y ->> 'port', (v ->> 'id') || '-P')) z (id, start)`).join('\n')}
+    union all select 'ICD-BLK-', x ->> 'id', (v ->> 'id') || '-T' from pg_catalog.jsonb_path_query(v, '$.chart.transitions[*]') x
+    union all select 'ICD-BLK-', x ->> 'id', (v ->> 'id') || '-E' from pg_catalog.jsonb_path_query(v, '$.logic.elements[*]') x
+    union all select 'ICD-BTY-', x ->> 'id', (v ->> 'id') || '-M' from pg_catalog.jsonb_path_query(v, '$.members[*]') x
+    union all select 'ICD-BTY-', x ->> 'id', (v ->> 'id') || '-V' from pg_catalog.jsonb_path_query(v, '$.values[*]') x)
+  select not exists (select from found where kind = pg_catalog.left(v ->> 'id', 8)
+    and (pg_catalog.left(id, pg_catalog.length(start)) = start and pg_catalog.substr(id, pg_catalog.length(start) + 1) ~ '^[0-9]{6}$') is not true)
+$$;
+
+${FITS('create or replace', `\n      when 'ownParts' then icd_governed.own_parts(v)`)}`;
+
+/** The lists of a software model, which blocksInOrder() of core/stored/blocksInOrder.ts keeps by ID. */
+const KEPT_BY_ID = ['$.blocks', ...['lrus', 'ports', 'ports[*].icd', 'ports[*].call.parameters', 'chart.states', 'chart.states[*].entry', 'chart.states[*].during', 'chart.states[*].exit', 'chart.transitions', 'logic.elements', 'lowLevel', 'highLevel'].map((x) => `$.blocks[*].${x}`),
+  '$.blockTypes', '$.blockTypes[*].members', '$.blockTypes[*].values'];
+/** From form 5 on. The sum of a design is over its text, so as with a number that is spelled in another way the program would find another one. */
+export const UNORDERED = String.raw`-- Whether the software of a design is not as the workbench reads it: a list that is not in the order of its IDs, or an empty list of blocks or types.
+create function icd_governed.unordered(design jsonb) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select design -> 'blocks' = '[]' is true or design -> 'blockTypes' = '[]' is true or exists (
+    select from unnest('{${KEPT_BY_ID.map((x) => `"${x}"`).join(',')}}'::jsonpath[]) a (place) cross join lateral jsonb_path_query(design, a.place) l (held)
+      cross join lateral (select y.id, lag(y.id) over (order by y.n) as before from (select coalesce(x ->> 'id', x #>> '{}'), n from jsonb_array_elements(case when jsonb_typeof(l.held) = 'array' then l.held else '[]' end) with ordinality z (x, n)) y (id, n)) w
+    -- The program and the server order characters beyond the first 65536 in two ways, so those are left alone.
+    where w.before collate "C" > w.id collate "C" and w.before || w.id !~ E'[\U00010000-\U0010FFFF]')
+$$;`;
+
+/** Whether a value can be read, and can be kept. */
+export const READABLE = String.raw`${FITS('create')}
 
 -- What holds for any value that is kept: a key only once, as the sum would count both and the program takes the last, no number or text
 -- that the program could not hold, and no more than ${LIMITS.depth} levels, as from some thousand on the program could not take it apart.

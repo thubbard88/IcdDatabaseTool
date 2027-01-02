@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Canvas, type Editor } from '../canvas/Canvas';
 import { alwaysTrue, type ChartDrawing, type DrawnState, type DrawnTransition, type Sort } from './layout';
 import '../blocks/diagram.css';
@@ -26,7 +26,14 @@ interface Props {
   onSelect: (id: string | undefined) => void;
   /** Enter or a double click on a transition. */
   onOpen: (id: string) => void;
+  /** Drawn over all, as the marks of a comparison. */
+  over?: ReactNode;
+  /** More controls beside zoom. */
+  bar?: ReactNode;
+  /** What is said after the name of a state or a transition, by its ID. */
+  said?: (id: string) => string | undefined;
 }
+const withWord = (label: string, word: string | undefined) => (word ? `${label}. ${word}` : label);
 
 const stateName = (d: ChartDrawing, id: string) => d.states.find((s) => s.id === id)?.state.name ?? 'a state that is gone';
 
@@ -51,7 +58,7 @@ export function transitionLabel(d: ChartDrawing, x: DrawnTransition, finding?: M
   ].filter(Boolean).join(', ');
 }
 
-export function ChartDiagram({ drawing, label, item, editor, lit, findings, onSelect, onOpen }: Props) {
+export function ChartDiagram({ drawing, label, item, editor, lit, findings, onSelect, onOpen, over, bar, said }: Props) {
   const id = useId().replace(/:/g, '');
   const ordered = [...drawing.states];
   const keys = ordered.flatMap((s) => [`state ${s.id}`, ...drawing.transitions.filter((x) => x.t.from === s.id).sort((a, b) => a.t.order - b.t.order).map((x) => `transition ${x.id}`)]);
@@ -60,7 +67,7 @@ export function ChartDiagram({ drawing, label, item, editor, lit, findings, onSe
   return (
     <Canvas
       {...editor} bounds={drawing.bounds} label={label} hint={editor.movedWith || editor.onJoin ? HINT + EDIT_HINT : HINT} keys={keys} chosen={chosen}
-      className="ct" opens={(x) => isLine.has(x)} onOpen={onOpen} onSelect={(x) => onSelect(x)}
+      bar={bar} className="ct" opens={(x) => isLine.has(x)} onOpen={onOpen} onSelect={(x) => onSelect(x)}
     >
       {({ tab }) => (
         <g>
@@ -76,7 +83,7 @@ export function ChartDiagram({ drawing, label, item, editor, lit, findings, onSe
               <g
                 key={s.id} className={['bk-item', 'ct-state', s.id === item && 'selected', on && 'lit'].filter(Boolean).join(' ')}
                 data-item={s.id} data-key={`state ${s.id}`} data-move={editor.movedWith ? s.id : undefined} role="button" aria-pressed={s.id === item}
-                aria-label={stateLabel(drawing, s, on, mark)} tabIndex={tab === `state ${s.id}` ? 0 : -1}
+                aria-label={withWord(stateLabel(drawing, s, on, mark), said?.(s.id))} tabIndex={tab === `state ${s.id}` ? 0 : -1}
               >
                 <rect className="bk-ring" x={s.x - 5} y={s.y - 5} width={s.w + 10} height={s.h + 10} rx={16} />
                 <rect className="bk-frame" x={s.x} y={s.y} width={s.w} height={s.h} rx={12} />
@@ -104,7 +111,7 @@ export function ChartDiagram({ drawing, label, item, editor, lit, findings, onSe
               <g
                 key={x.id} className={`bk-item bk-line ct-line ct-${x.sort.replace(' ', '-')}${x.id === item ? ' selected' : ''}`}
                 data-item={x.id} data-key={`transition ${x.id}`} role="button" aria-pressed={x.id === item}
-                aria-label={transitionLabel(drawing, x, mark)} tabIndex={tab === `transition ${x.id}` ? 0 : -1}
+                aria-label={withWord(transitionLabel(drawing, x, mark), said?.(x.id))} tabIndex={tab === `transition ${x.id}` ? 0 : -1}
               >
                 <path className="bk-ring" d={x.d} />
                 <path className="bk-hit" d={x.d} />
@@ -125,6 +132,7 @@ export function ChartDiagram({ drawing, label, item, editor, lit, findings, onSe
               <text x={x.orderAt.x} y={x.orderAt.y + 4} textAnchor="middle">{x.order}</text>
             </g>
           ))}
+          {over}
         </g>
       )}
     </Canvas>

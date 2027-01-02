@@ -18,6 +18,8 @@ class Block final {
   };
 
  public:
+  /** True once the memory of a chart in here, on any level, held no state of it, until init() is called. Ask it after each step. */
+  bool stateFault() const;
   void init();
   void step(const In& in, const Out& out);
 

@@ -2,7 +2,7 @@ import { caseType } from '../../../src/core/blocks/logic/cases';
 import { definitionOf, ELEMENTS, type ElementOptions } from '../../../src/core/blocks/logic/elements';
 import { logicFaults, prepare } from '../../../src/core/blocks/logic/rules';
 import type { BaseType, DataType, Logic, LogicElement, LogicLine, LogicPort, NumberType, Scalar, Source, Value } from '../../../src/core/blocks/logic/types';
-import { isNumberType, sameType } from '../../../src/core/blocks/logic/values';
+import { isNumberType, sameType, written } from '../../../src/core/blocks/logic/values';
 import { any, limits, random, variants } from '../logic/cppCases';
 import { type AnyDefinition, optionsOf } from '../logic/ofCase';
 
@@ -14,6 +14,13 @@ import { type AnyDefinition, optionsOf } from '../logic/ofCase';
 
 interface Template { d: AnyDefinition; options: ElementOptions; fed: DataType[] }
 const TEMPLATES: Template[][] = (ELEMENTS as readonly AnyDefinition[]).map((d) => d.cases.flatMap((c) => [...variants(d, optionsOf(d, c), c.in.map(caseType))].map(([options, fed]) => ({ d, options, fed }))));
+
+/** By element, the templates in groups with the same options, so that one that few cases have, such as a tolerance, comes as often as the others. */
+const grouped = (list: readonly Template[]): Template[][] => {
+  const groups = new Map<string, Template[]>();
+  for (const t of list) { const key = Object.keys(t.options).sort().join(); const group = groups.get(key); if (group) group.push(t); else groups.set(key, [t]); }
+  return [...groups.values()];
+};
 
 type Random = ReturnType<typeof random>;
 const pick = <T>(next: Random, list: readonly T[]): T => list[next(list.length)];
@@ -64,6 +71,8 @@ export function randomLogic(seed: number): Made {
   const dt = pick(next, [0.01, 0.3, 0.5]);
   const numbers = new Set<BaseType>([pick(next, ['float64', 'float32', 'int8', 'uint8', 'int16', 'uint16', 'int32', 'uint32', 'int64', 'uint64'] as NumberType[])]);
   if (next(2)) numbers.add(pick(next, ['float64', 'float32', 'int32', 'uint64'] as NumberType[]));
+  /** Only what has the numbers of this diagram. So arithmetic comes as often as gates. */
+  const usable = TEMPLATES.map((list) => grouped(list.filter(({ options, fed }) => [...fed, (options as { type?: DataType }).type].every((t) => !t || !isNumberType(t.base) || numbers.has(t.base))))).filter((x) => x.length);
   const inputs: LogicPort[] = [], elements: LogicElement[] = [], lines: LogicLine[] = [], signals: Signal[] = [];
   const line = (from: Source, to: LogicLine['to']) => lines.push({ id: `l${lines.length}`, from, to });
   const port = (type: DataType): Signal => {
@@ -81,8 +90,8 @@ export function randomLogic(seed: number): Made {
     const gives = d.gives(fed.map((s, i) => ({ base: s.base, ...(s.length === undefined ? {} : { length: s.length }), name: `port ${i + 1}` })), options, d.name);
     if (typeof gives === 'string' || Object.values<(o: ElementOptions) => string | undefined>(d.options).some((check) => check(options))) return undefined;
     const name = next(3) ? undefined : pick(next, NAMES);
-    // An ID that does not follow the order of the making, so that the order of working out is another one.
-    const id = `ICD-E${String((elements.length * 37 + 11) % 101).padStart(3, '0')}-E${100000 + elements.length}`;
+    // An ID that does not follow the order of the making, so that the order of working out is another one. blockOf keeps it.
+    const id = `E${100000 + ((elements.length * 37 + 11) % 101)}`;
     elements.push({ id, ...(name === undefined ? {} : { name }), ...options } as LogicElement);
     fed.forEach((s, i) => line(s.source, { element: id, at: i + 1 }));
     const signal = { ...gives, source: { element: id } };
@@ -92,10 +101,8 @@ export function randomLogic(seed: number): Made {
 
   const wanted = 6 + next(20);
   for (let tries = 0; elements.length < wanted && tries < 2000; tries++) {
-    const template = pick(next, pick(next, TEMPLATES));
+    const template = pick(next, pick(next, pick(next, usable)));
     const { options, fed } = shaped(template, width, next);
-    const own = (options as { type?: DataType }).type;
-    if ([...fed, ...(own ? [own] : [])].some((t) => isNumberType(t.base) && !numbers.has(t.base))) continue;
     const chosen = fed.map((t) => {
       const there = signals.filter(fits(t));
       return there.length && next(8) ? pick(next, there) : port(t);
@@ -120,7 +127,7 @@ export function randomLogic(seed: number): Made {
   }
 
   const booleans = signals.filter((s) => s.base === 'boolean' && ('element' in s.source || next(8) === 0));
-  const outputs: LogicPort[] = booleans.filter(() => next(5) !== 0).slice(0, 10).map((s, i) => {
+  const outputs: LogicPort[] = booleans.filter(() => next(5) !== 0).flatMap((s) => (next(6) ? [s] : [s, s])).slice(0, 10).map((s, i) => {
     const id = `y${i}`;
     line(s.source, { port: id });
     return { id, name: id, type: { base: 'boolean', ...(s.length === undefined ? {} : { length: s.length }) } };
@@ -131,7 +138,10 @@ export function randomLogic(seed: number): Made {
 /** What goes in, step by step. Each value often stays for some steps, so that a time is reached. */
 export function randomInputs(logic: Logic, steps: number, seed: number): Record<string, Value>[] {
   const next = random(seed + 99);
-  const one = (base: BaseType): Scalar => (next(3) ? any(base, next) : pick(next, limits(base)));
+  // The values that are written in the diagram come in too: a comparison with a limit is wrong first at just the limit.
+  const own = (base: BaseType): Scalar[] => logic.elements.flatMap((e) => { const { type, value } = e as { type?: DataType; value?: readonly string[] }; return type && value && sameType(type.base, base) ? value.map((v) => written(base, v)!) : []; });
+  const values = new Map(logic.inputs.map(({ type }) => [type!.base, own(type!.base)]));
+  const one = (base: BaseType): Scalar => { const near = values.get(base)!; return near.length && !next(4) ? pick(next, near) : next(3) ? any(base, next) : pick(next, limits(base)); };
   const now: Record<string, Value> = Object.fromEntries(logic.inputs.map((p) => [p.name, p.type!.length === undefined ? one(p.type!.base) : Array.from({ length: p.type!.length }, () => one(p.type!.base))]));
   return Array.from({ length: steps }, (_, step) => {
     for (const p of logic.inputs) {

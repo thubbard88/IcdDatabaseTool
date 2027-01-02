@@ -20,17 +20,15 @@ const sheet = { port: 'CAN1', document: 'ICD-FQ7', revision: 'D', file: 'a.csv',
 const withSheet = (p: Project): Project => editRecords(p, (d) => { const design = structuredClone(d); design.interfaces[0].revisions[0].supplierSheets = [sheet]; return { design, problems: [], notes: [] }; }).project;
 const withSources = (p: Project): Project => editRecords(p, (d) => ({ design: { ...structuredClone(d), sourceNeeds: [{ id: 'ICD-SRC-0001', signalId: d.signals[0].id, receiver: d.devices[0].id, nominal: 2, minimum: 1 }] }, problems: [], notes: [] })).project;
 const withHardware = (p: Project): Project => editRecords(p, (d) => { const design = structuredClone(d); design.interfaces[0].revisions[0].hardware = { connectors: [] }; return { design, problems: [], notes: [] }; }).project;
-const CASES: [name: string, add: (p: Project) => Project, words: RegExp][] = [['supplier-source', withSheet, /which row of a supplier’s workbook/], ['sources', withSources, /how many independent sources an LRU needs/], ['shared-hardware', withHardware, /hardware that a description says for several LRUs/]];
+const CASES: [name: string, add: (p: Project) => Project, words: RegExp][] = [['supplier-source', withSheet, /which row of a supplier’s workbook/], ['sources', withSources, /how many independent sources an LRU needs/], ['shared-hardware', withHardware, /hardware that a description says for several LRUs/], ['software-blocks', withBlocks, /software as blocks/]];
 const ENGINES = [['the embedded engine', true], ...(hasReal ? [['a real server', false] as const] : [])] as const;
 
 const openIn = (s: Setting, name: string, who: Who) => checked(postgresRepository(name, { connect: async () => ({ ...s.at[who], close: () => {}, lost: false, query: (sql, values) => s.at[who].query(sql, values) }), user: s.as(who), pollMs: 10 }));
 const stored = async (s: Setting, id: number) => (await s.server.sql(`select p.format, (select n.value from icd_workbench.project_parts n where n.project_id = p.id and n.name = 'needs') as needs from icd_workbench.projects p where p.id = $1`, [id]))[0];
 
-/** Names that no form of the protection takes yet. Blocks come with form 5. */
-const LATER = ['software-blocks'];
 it('has a form of the protection for each name that the workbench knows', () => {
   expect(Object.keys(NEEDS_TAKEN).sort()).toEqual([...KNOWN_NEEDS].sort());
-  for (const [name, n] of Object.entries(NEEDS_TAKEN)) expect([name, n <= PROTECTION_FORMAT]).toEqual([name, !LATER.includes(name)]);
+  for (const [name, n] of Object.entries(NEEDS_TAKEN)) expect([name, n <= PROTECTION_FORMAT]).toEqual([name, true]);
 });
 
 describe.each(ENGINES)('what a governed project needs, on %s', (_engine, inside) => {
@@ -56,16 +54,6 @@ describe.each(ENGINES)('what a governed project needs, on %s', (_engine, inside)
     await r.save({ ...got.project }, again.revision);
     expect(await stored(s, id)).toEqual({ format: 1007, needs: [need] });
     expect(await s.rows('eve', 'select icd_governed.verify($1)', [id])).toEqual([]);
-  });
-
-  it('takes no blocks yet, says so, and writes nothing', async () => {
-    const { id, name } = await make();
-    const r = openIn(s, name, 'ann');
-    const got = (await r.load())!;
-    await expect(r.save(withBlocks(got.project), got.revision)).rejects.toThrow(/^Nothing was written\. .*does not take software as blocks/);
-    expect(await stored(s, id)).toMatchObject({ needs: null });
-    expect(await s.server.sql(`select name from icd_workbench.project_parts where project_id = $1 and name like 'block%'`, [id])).toEqual([]);
-    expect((await openIn(s, name, 'eve').load())!.project.blocks).toBeUndefined();
   });
 
   it('takes no save with one from somebody who may not edit', async () => {
@@ -187,8 +175,8 @@ describe.each(ENGINES)('what a governed project needs, on %s', (_engine, inside)
   });
 });
 
-describe.each([1, 2, 3])('a database with form %i of the protection', (form) => {
-  it('takes none of them, says so before anything is written, and names the administrator', async () => {
+describe.each([1, 2, 3, 4])('a database with form %i of the protection', (form) => {
+  it('takes none that a later form brought, says so before anything is written, and names the administrator', async () => {
     const s = await setting({ embedded: true, change: (sql) => sql.replace(protectionForms(), () => protectionForms(form)) });
     try {
       const { id, name } = await s.governed(fuel(2).p);
@@ -196,7 +184,7 @@ describe.each([1, 2, 3])('a database with form %i of the protection', (form) => 
       const r = openIn(s, name, 'ann');
       const got = (await r.load())!;
       const before = await stored(s, id);
-      for (const [, add, words] of CASES) {
+      for (const [, add, words] of CASES.filter(([need]) => NEEDS_TAKEN[need as keyof typeof NEEDS_TAKEN] > form)) {
         expect(await r.conversion!(add(got.project))).toBeUndefined();
         const said = await r.save(add(got.project), got.revision).then(() => 'done', (e: Error) => e.message);
         expect(said).toMatch(words);

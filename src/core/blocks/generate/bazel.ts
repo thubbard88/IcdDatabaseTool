@@ -4,7 +4,7 @@ import { commentLine } from './types';
 
 /**
  * BUILD.bazel for the generated files (section 6 of docs/design/software-blocks.md): one library for the types, one for each
- * block and one for each calls.hpp. What a library needs follows from what its files include, so it cannot fall behind.
+ * block and one for each calls.hpp, and one test for each harness. What a library needs follows from what its files include, so it cannot fall behind.
  */
 
 type Text = { path: string; text: string };
@@ -55,15 +55,45 @@ export function buildFile(p: Project, files: readonly Text[], source: string, le
     ].join('\n');
   });
 
+  /** The test of each harness. Its files of cases are in `srcs`: they are those that the program includes. */
+  const taken = new Set(libraries.keys());
+  const tests = files.filter((f) => f.path.startsWith('icd_blocks_test/') && f.path.endsWith('.cpp')).sort((a, b) => (a.path < b.path ? -1 : 1)).map((f) => {
+    const own = f.path.slice('icd_blocks_test/'.length, -'.cpp'.length);
+    const of = own.slice(0, -'_test'.length);
+    // A block can have the name of the test of the block beside it.
+    let name = own;
+    // The program of the test is a file, and where a library lies below its name, Bazel needs a folder there.
+    while (taken.has(name) || [...libraries.keys()].some((x) => x.startsWith(`${name}/`))) name += '_test';
+    taken.add(name);
+    const header = f.path.replace(/cpp$/, 'hpp');
+    const included = [...f.text.matchAll(/^#include "(icd_blocks(?:_test|_cases)\/[^"]+)"$/gm)].map((m) => m[1]);
+    const block = blocks.get(of);
+    const deps = [`:${of}`];
+    const comments: string[] = [];
+    if (block?.kind === 'code') {
+      if (block.source?.target) deps.push(block.source.target);
+      else comments.push(`# The hand code of ${commentLine(of)} has no label, so :${name} does not link until the block has one.`);
+    }
+    return [
+      ...comments,
+      'cc_test(',
+      `    name = ${text(name)},`,
+      `    srcs = ${list(sorted([f.path, header, 'icd_blocks_test/harness.hpp', ...included]))},`,
+      '    includes = ["."],',
+      `    deps = ${list(labels(deps))},`,
+      ')',
+    ].join('\n');
+  });
+
   return [
     `# The libraries of the generated code. Generated from ${commentLine(source)}. Do not edit.`,
     // Bazel names this file when a library is missing, so the reason stands here.
     ...leftOut.map((why) => `# ${commentLine(why)}`),
-    'load("@rules_cc//cc:defs.bzl", "cc_library")',
+    `load("@rules_cc//cc:defs.bzl", "cc_library"${tests.length ? ', "cc_test"' : ''})`,
     '',
     'package(default_visibility = ["//visibility:public"])',
     '',
-    rules.join('\n\n'),
+    [...rules, ...tests].join('\n\n'),
     '',
   ].join('\n');
 }

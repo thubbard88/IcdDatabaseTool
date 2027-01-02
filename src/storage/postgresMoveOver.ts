@@ -97,7 +97,7 @@ export const protectionUpdateScript = (check = false): string => `${ENCODING}
 -- have before something is approved or released: also at roles that it may take on, at rights to settings, and at rights to the tables of the
 -- protection. It also has a commit wait while the working copy holds edits that nobody is noted for. Form 4 can hold
 -- a project to a release policy, and take the report of an account that only checks. A project without a policy goes on as before.
--- What each project says that it needs is then made from what is in it.
+-- What each project says that it needs is then made from what is in it. Form 5 takes software as blocks. A project without blocks goes on as before.
 -- The forms that are missing are put in one after the other.
 -- Made by ICD Workbench. Read it, back up the database, ask everybody to save, and then run it as an administrator of the database.
 -- It is one transaction. It looks first, and when anything is not as it has to be it stops with the reason and changes nothing.

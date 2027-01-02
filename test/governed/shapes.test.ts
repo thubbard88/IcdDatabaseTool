@@ -4,6 +4,7 @@ import type { Project } from '../../src/core/model/types';
 import { TABLES } from '../../src/storage/postgresTables';
 import { instanceShapeProblems, shapeOf, type Shape } from '../../src/core/stored/validate';
 import { withDiscreteName } from '../../src/core/discreteVariables';
+import { withBlocks } from '../blocks/fixture';
 import { withIntegration } from '../integrationFixture';
 import { hasReal } from '../postgresServer';
 import { releasable } from '../releaseFixture';
@@ -28,7 +29,7 @@ describe.skipIf(!hasReal)('what the server takes', () => {
   beforeAll(async () => {
     s = await setting();
     const { kept } = await import('../../src/core/stored/records');
-    project = JSON.parse(JSON.stringify(kept(withDiscreteName(withIntegration(releasable()), 'FCC-A', 'ICD-DSC-0001', { variable: 'dout.healthy', simulation: 'Sim/Healthy' }) as Project)));
+    project = JSON.parse(JSON.stringify(kept(withBlocks(withDiscreteName(withIntegration(releasable()), 'FCC-A', 'ICD-DSC-0001', { variable: 'dout.healthy', simulation: 'Sim/Healthy' }) as Project))));
   }, 60_000);
   afterAll(() => s?.stop());
   const takes = async (values: unknown[], key: string): Promise<boolean[]> => (await s.server.sql(
@@ -67,8 +68,8 @@ describe.skipIf(!hasReal)('what the server takes', () => {
       if ('list' in x) walk(x.list); if ('map' in x) walk(x.map); if ('revised' in x) walk(x.revised); if ('all' in x) x.all.forEach(walk);
       if ('when' in x) { walk(x.then); walk(x.else); }
     };
-    for (const k of ['committed', 'history', 'targets', 'signalBindings', 'configurations', 'lastChanged', 'requirementIds']) walk(shapeOf(k));
-    expect([...kinds].sort()).toEqual(['all', 'any', 'bool', 'is', 'key', 'like', 'list', 'map', 'must', 'number', 'oneOf', 'path', 'revised', 'subject', 'text', 'tuple', 'when'].sort());
+    for (const k of ['committed', 'history', 'targets', 'signalBindings', 'configurations', 'lastChanged', 'requirementIds', 'blocks', 'blockTypes', 'blockPlaces', 'blockSettings']) walk(shapeOf(k));
+    expect([...kinds].sort()).toEqual(['all', 'any', 'bool', 'is', 'key', 'like', 'list', 'map', 'must', 'number', 'oneOf', 'ownParts', 'path', 'revised', 'subject', 'text', 'tuple', 'when'].sort());
     const [{ x }] = await s.server.sql(`select icd_governed.shapes() -> 'tables' as x`);
     expect(x).toEqual(TABLES);
   });

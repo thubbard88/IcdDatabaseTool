@@ -1,15 +1,15 @@
 import type { Server } from './postgresServer';
 
-/** What forms 3 and 4 of the protection bring, for nobody but the protection itself. */
+/** What forms 3, 4 and 5 of the protection bring, for nobody but the protection itself. */
 const NEW = new RegExp(String.raw`^icd_governed\.((tally|checkers|evidence)$|(${['above_by', 'faults', 'way', 'mark', 'tallied', 'unnoted', 'settle', 'authors', 'strangers', 'confirm',
-  'blocking', 'checks', 'does_more', 'effective_policy', 'fields_error', 'hold_policy', 'is_checker', 'joined', 'last_release', 'name_checker', 'policy_error', 'policy_record', 'policy_refused', 'recheck_says', 'report_error', 'asks', 'has_need', 'recorded', 'needed', 'counts_errors', 'misspelled', 'takers'].join('|')})\()`);
+  'blocking', 'checks', 'does_more', 'effective_policy', 'fields_error', 'hold_policy', 'is_checker', 'joined', 'last_release', 'name_checker', 'policy_error', 'policy_record', 'policy_refused', 'recheck_says', 'report_error', 'asks', 'has_need', 'recorded', 'needed', 'counts_errors', 'misspelled', 'takers', 'own_parts', 'unordered'].join('|')})\()`);
 /** What form 4 also opens to whoever reads: a report, and three functions that ask for the right themselves. */
 const TO_READERS = /^icd_governed\.(evidence$|(fitting_evidence|record_check|to_check)\()/;
 const NEW_TABLES = ['tally', 'checkers', 'evidence'];
 /** Two functions take more in form 4. */
 const AS_CALLED = [['set_policy(bigint,text[],boolean,text,json,integer)', 'set_policy(bigint,text[],boolean,text)'], ['release(bigint,integer,text,integer,text,json,text,text,json)', 'release(bigint,integer,text,integer,text,json,text,text)']];
 /**
- * The same without what forms 3 and 4 of the protection make in another way for the same rights: how a policy asks for the projects that are
+ * The same without what forms 3, 4 and 5 of the protection make in another way for the same rights: how a policy asks for the projects that are
  * closed, and what is new and belongs to its owner alone, or is for whoever reads. A right of anybody else to one of these stays, so that it
  * is seen. One more part of a project is closed. What is left is to be the same before and after an update.
  */

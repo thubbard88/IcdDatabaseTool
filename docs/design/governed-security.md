@@ -25,11 +25,11 @@ The SQL is in `src/storage/protection/`, a module for each question. Each module
 
 `postgresShapes1.ts` and `postgresShapes2.ts` hold the data of forms 1 and 2, and `postgresMoveOver.ts` the two scripts that an administrator runs.
 
-**What is installed is in the repository as text**, in `test/governed/installed`: the SQL of each form, the scripts around it, and what the catalogs of the server say after an installation. `installed.test.ts` compares them to the letter. So a change of the SQL, a right or a policy is a difference in these files. Forms that databases have are never changed. A new rule goes into a new form: form 1 is the first, form 2 takes more of what a project can hold, form 3 looks at more of what an account can have, and form 4 holds a project to a release policy, where it has one, and takes the report of an account that only checks.
+**What is installed is in the repository as text**, in `test/governed/installed`: the SQL of each form, the scripts around it, and what the catalogs of the server say after an installation. `installed.test.ts` compares them to the letter. So a change of the SQL, a right or a policy is a difference in these files. Forms that databases have are never changed. A new rule goes into a new form: form 1 is the first, form 2 takes more of what a project can hold, form 3 looks at more of what an account can have, form 4 holds a project to a release policy, where it has one, and takes the report of an account that only checks, and form 5 takes software as blocks.
 
 ## 2. The rules, and the test that tries to break each
 
-`boundaries.test.ts` tries them in each form, and in a database that was brought from each earlier form to that of today. `roles.test.ts` tries what form 3 looks at, in a new installation and after an update from each earlier form. `policy.test.ts`, `evidence.test.ts`, `needs.test.ts`, `spelled.test.ts` and `updateToForm4.test.ts` try form 4: the release policy, the second check, the names of what a project needs, how a number is written, and the update to it. It runs on the embedded engine and on a real server. The embedded engine has no proof of sign-in, so the name of the session stands for it in these tests. Most of the other files need a real server. CI runs all of them on PostgreSQL 16, 17 and 18. All are in `test/governed`, but for `protectionUpdate.test.ts`, which is in `test`.
+`boundaries.test.ts` tries them in each form, and in a database that was brought from each earlier form to that of today. `roles.test.ts` tries what form 3 looks at, in a new installation and after an update from each earlier form. `policy.test.ts`, `evidence.test.ts`, `needs.test.ts`, `spelled.test.ts` and `updateToForm4.test.ts` try form 4: the release policy, the second check, the names of what a project needs, how a number is written, and the update to it. `blocks.test.ts` tries form 5. It runs on the embedded engine and on a real server. The embedded engine has no proof of sign-in, so the name of the session stands for it in these tests. Most of the other files need a real server. CI runs all of them on PostgreSQL 16, 17 and 18. All are in `test/governed`, but for `protectionUpdate.test.ts`, which is in `test`.
 
 | Rule | Module | Test that tries to break it |
 |---|---|---|
@@ -133,11 +133,11 @@ Each line names the account, the role that holds the right, each step by which t
 - **`tally` holds a sum over the design in the working copy of each project**, over the rows of its collections, the parts that a commit holds, and the name of the project. `wrote()` adds what arrived and takes off what went, at each statement, so only edits that it saw are in the sum. Each row counts as 128 bits of its SHA-256 together with a random key. No user can read the table, so nobody can look for an edit that leaves the sum as it is.
 - **`unnoted()` works the sum out anew.** Where it is another one, `commit()` refuses and `faults()` says so. A later edit with triggers does not mend it, as only the difference is added.
 - **`settle()` names the accounts that may have made the edits.** They become contributors, so the next commit has them among its authors. It takes the sum as it is now, and adds the event `settled` with the accounts, the reason and who ran it. It refuses when there is nothing to settle.
-- **An update starts from what is there.** Where the design in the working copy is not the committed one and nobody is noted, the project has no sum, and waits to be settled. Otherwise it is taken as it is. The update to form 4 also has a project wait that already holds `sourceNeeds`, which comes to the design with that form.
+- **An update starts from what is there.** Where the design in the working copy is not the committed one and nobody is noted, the project has no sum, and waits to be settled. Otherwise it is taken as it is. The update to form 4 also has a project wait that already holds `sourceNeeds`, which comes to the design with that form, and the one to form 5 one that holds `blocks` or `blockTypes`.
 - `govern()` takes the working copy as it is too. Whoever commits first afterwards is the author of what was not committed.
 - A later form that changes stored records has to work the sums out anew in the same transaction, and only where they were right before. One that adds a part to the design, as form 4 adds `sourceNeeds`, takes the sum from each project that already holds the part.
 
-**What it does not find:** what was committed before the update. Edits before it where somebody else was noted. An edit that was taken back to the letter. Which edit it is, and whose. Edits of labels, marks, software endpoints, bindings and configurations, which no commit holds and which make nobody an author. And anything by an administrator who works the sum out as well.
+**What it does not find:** what was committed before the update. Edits before it where somebody else was noted. An edit that was taken back to the letter. Which edit it is, and whose. Edits of labels, marks, software endpoints, bindings, configurations, and the places and settings of blocks, which no commit holds and which make nobody an author. And anything by an administrator who works the sum out as well.
 
 ### Who an author is, when accounts changed
 
@@ -207,7 +207,7 @@ Made from the catalogs of a server after an installation in the form of today, b
 
 <!-- objects -->
 
-Owner of all 81 functions, of all tables and views, and of both schemas: `icd_owner`.
+Owner of all 83 functions, of all tables and views, and of both schemas: `icd_owner`.
 
 #### Roles
 
@@ -259,7 +259,7 @@ Owner of all 81 functions, of all tables and views, and of both schemas: `icd_ow
 | `canonical` | A value as the text that the checksum is made of. | the protection itself | caller |   | `audit.ts` |
 | `checks` | Each second check of a project: whether it is about the project as it is now, and whether it counts. | the protection itself | caller | `events`, `holds`, `is_checker`, `last_release`, `projects` | `evidence.ts` |
 | `checksum` | The checksum of a design, as the workbench works it out. | the protection itself | caller | `canonical`, `sum_of` | `audit.ts` |
-| `commit` | Commits a design, with its authors. | `icd_readers` | owner | `asks`, `checksum`, `contributors`, `enter`, `is_design`, `may`, `misspelled`, `projects`, `put_part`, `readable`, `record`, `refuse`, `refused_act`, `shapes`, `signed`, `sum_of`, `too_deep`, `unnoted`, `visible`, `working` → `history`, `project_parts` | `commits.ts` |
+| `commit` | Commits a design, with its authors. | `icd_readers` | owner | `asks`, `checksum`, `contributors`, `enter`, `is_design`, `may`, `misspelled`, `projects`, `put_part`, `readable`, `record`, `refuse`, `refused_act`, `shapes`, `signed`, `sum_of`, `too_deep`, `unnoted`, `unordered`, `visible`, `working` → `history`, `project_parts` | `commits.ts` |
 | `confirm` | Says whose account here a recorded author is. It adds authors, and takes none away. | the administrator | caller | `authors`, `blank`, `projects`, `record`, `take` → `projects` | `movedAccounts.ts` |
 | `counting` | The approvals that count now. | `icd_readers` | owner | `events`, `holds`, `is_author`, `may`, `projects` | `approvals.ts` |
 | `counts_errors` | Whether what the checks found counts an error. | the protection itself | caller |   | `evidence.ts` |
@@ -269,10 +269,10 @@ Owner of all 81 functions, of all tables and views, and of both schemas: `icd_ow
 | `enter` | The lock on a project, for an account with a right in it. | the protection itself | caller | `may`, `projects`, `take` | `commits.ts` |
 | `faults` | What is wrong with the setup, in words, for the administrator. | the administrator | owner | `above_by`, `confirm`, `does_more`, `is_checker`, `meta`, `name_checker`, `projects`, `rights`, `settle`, `shape`, `strangers`, `takers`, `unnoted` → `projects` | `schemaGuards.ts` |
 | `fields_error` | What a record in a release policy has too much or too little. | the protection itself | caller |   | `policy.ts` |
-| `fits` | Whether a value has a shape. | the protection itself | caller | `shapes` | `readable.ts` |
+| `fits` | Whether a value has a shape. | the protection itself | caller | `own_parts`, `shapes` | `readable.ts` |
 | `fitting_evidence` | The newest second check of the project as it is now, where it counts. | `icd_readers` | owner | `checks`, `may` | `evidence.ts` |
 | `govern` | Makes a project governed, and seals the earlier records. | the administrator | caller | `above`, `above_by`, `are_roles`, `blank`, `checkers`, `checksum`, `effective_policy`, `has_need`, `hold_policy`, `is_design`, `joined`, `policy_error`, `policy_record`, `policy_refused`, `projects`, `put_part`, `record`, `rights`, `shapes`, `sum_of`, `tallied`, `tally`, `unreadable` → `approval_records`, `baselines`, `dispositions`, `history`, `project_parts`, `projects` | `commits.ts` |
-| `has_need` | Whether a project holds what a name in its needs stands for. | the protection itself | caller | `recorded` → `connectors`, `discrete_links`, `interface_revisions`, `project_parts`, `realizations` | `needs.ts` |
+| `has_need` | Whether a project holds what a name in its needs stands for. | the protection itself | caller | `recorded` → `baselines`, `connectors`, `discrete_links`, `history`, `interface_revisions`, `project_parts`, `realizations` | `needs.ts` |
 | `hold_policy` | Writes the release policy where the workbench reads it. | the protection itself | caller | `has_need`, `put_part` → `project_parts`, `projects` | `rolesAndRights.ts` |
 | `holds` | Whether an account, by name and number, has a right. | the protection itself | owner | `rights` | `rolesAndRights.ts` |
 | `is_author` | Whether an account wrote any of what the next release would add. | the protection itself | caller | `authors` | `approvals.ts` |
@@ -287,6 +287,7 @@ Owner of all 81 functions, of all tables and views, and of both schemas: `icd_ow
 | `misspelled` | The first number in a value that the workbench would write in another way. | the protection itself | caller |   | `commits.ts` |
 | `name_checker` | Names an account as a checker for the whole database, or ends that. | the administrator | caller | `above_by`, `blank`, `checkers`, `does_more`, `projects`, `record`, `rights`, `take`, `takers` → `projects` | `evidence.ts` |
 | `needed` | Trigger: when a transaction ends, holds what a project needs by name and what is in it to each other. | triggers only | owner | `has_need`, `projects` → `project_parts`, `projects` | `needs.ts` |
+| `own_parts` | Whether the parts of a block of software, or of a type, have IDs that begin with that of what they are in. | the protection itself | caller |   | `readable.ts` |
 | `policy_error` | Why a release policy cannot be read, in the words of the program. | the protection itself | caller | `fields_error`, `shapes`, `sound`, `visible` | `policy.ts` |
 | `policy_record` | A release policy as it is kept, with the number of the rules. | the protection itself | caller | `shapes` | `policy.ts` |
 | `policy_refused` | What a governed project does not take in a release policy. | the protection itself | caller |   | `rolesAndRights.ts` |
@@ -323,6 +324,7 @@ Owner of all 81 functions, of all tables and views, and of both schemas: `icd_ow
 | `too_deep` | Whether a value is nested too deep, for the words of a refusal. | the protection itself | caller |   | `readable.ts` |
 | `twice` | An LRU that is in the working copy twice. | the protection itself | caller | → `devices` | `readable.ts` |
 | `unnoted` | Whether the design in the working copy holds an edit that nobody is noted for. | the protection itself | caller | `projects`, `tallied`, `tally` | `workingCopy.ts` |
+| `unordered` | Whether the software of a design is in another order than the workbench keeps it in, or an empty list. | the protection itself | caller |   | `readable.ts` |
 | `unreadable` | The first thing in a project that the workbench could not read. | the protection itself | caller | `readable`, `shapes`, `sound`, `twice` → `dispositions`, each table, `integration_records`, `project_parts` | `readable.ts` |
 | `verify` | Works out every sum again and says what does not fit. | `icd_readers` | owner | `checksum`, `effective_policy`, `events`, `evidence`, `may`, `projects`, `sum_of` → `approval_records`, `baselines`, `dispositions`, `history`, `project_parts` | `audit.ts` |
 | `visible` | Whether people can read a name and tell it from another. | the protection itself | caller |   | `readable.ts` |
@@ -347,6 +349,7 @@ Owner of all 81 functions, of all tables and views, and of both schemas: `icd_ow
 | `keep_all` | No table is emptied. | `keep()` | 28 tables |
 | `needs_named` | When a user changed the names of what a project needs. | `needed()` | `project_parts` |
 | `needs_shared_hardware` | When a user wrote hardware that several LRUs share, or that an LRU has it from there. | `needed('shared-hardware')` | `connectors`, `discrete_links`, `interface_revisions`, `realizations` |
+| `needs_software_blocks` | When a user wrote software as blocks, or where it is drawn. | `needed('software-blocks')` | `project_parts` |
 | `needs_sources` | When a user wrote how many sources an LRU needs. | `needed('sources')` | `project_parts` |
 | `needs_supplier_source` | When a user wrote the record of a sheet of a supplier. | `needed('supplier-source')` | `interface_revisions` |
 | `saved` | The row of the project itself. | `saved()` | `projects` |

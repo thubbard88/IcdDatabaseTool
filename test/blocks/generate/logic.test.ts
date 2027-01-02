@@ -41,6 +41,27 @@ describe.skipIf(!there)('the C++ of a whole logic diagram', () => {
     expect(await differences(files, made)).toEqual([]);
   });
 
+  // (a + b) - b is not a when b is large. With these flags a compiler may say that it is. GCC tells so by a macro, and then
+  // the file refuses to be built. clang tells nothing, and follows the pragma.
+  it('does not change the order of a sum, or refuses the flags that ask for it', { timeout: 600_000 }, async () => {
+    const logic = build({ a: 'float64', b: 'float64' }, { sum: [{ kind: 'add' }, 'a', 'b'], rest: [{ kind: 'subtract' }, 'sum', 'b'], same: [{ kind: 'compare', op: '==' }, 'rest', 'a'] }, { y: ['boolean', 'same'] });
+    const rows = [{ in: { a: 1.5, b: 1e17 }, out: { y: false } }, { in: { a: 1.5, b: 1 }, out: { y: true } }];
+    const { files, made } = programOf([{ name: 'sums', logic, dt: 1 }], () => [{ rows, restart: 0 }]);
+    const wrong = await differences(files, made, ['-O2', '-fassociative-math', '-fno-signed-zeros', '-fno-trapping-math']);
+    expect(wrong.filter((w) => !w.includes('Build this file without'))).toEqual([]);
+  });
+
+  // No port has a vector, so nothing but the memory needs what types.hpp has for vectors.
+  it('has the start of a vector that stays inside, without init()', { timeout: 600_000 }, async () => {
+    const logic = build({ a: 'boolean' }, {
+      k: [{ kind: 'constant', type: typeOf('boolean[3]'), value: ['false', 'true', 'false'] }], both: [{ kind: 'AND', inputs: 2 }, 'k', 'a'],
+      off: [{ kind: 'off-delay', time: { value: 2, unit: 's' } }, 'both'], any: [{ kind: 'OR', inputs: 1 }, 'off'],
+    }, { y: ['boolean', 'any'] });
+    const inputs = [false, false, true, false, false, false].map((a) => ({ a }));
+    const { files, made } = programOf([{ name: 'inside', logic, dt: 1 }], (p) => [{ rows: evaluate(p, 1, inputs), restart: 4 }]);
+    expect(await differences(files, made)).toEqual([]);
+  });
+
   // One line with so many values crashes clang.
   it('takes the longest vector at every element that gathers one', { timeout: 600_000 }, async () => {
     const places = 65_535;
@@ -49,6 +70,22 @@ describe.skipIf(!there)('the C++ of a whole logic diagram', () => {
       Object.fromEntries(gathering.map((_, i) => [`y${i}`, ['boolean', `e${i}`]])));
     const inputs = [(i: number) => i % 7 === 0, () => true, () => false, (i: number) => i === places - 1].map((f) => ({ v: Array.from({ length: places }, (_, i) => f(i)) }));
     const { files, made } = programOf([{ name: 'wide', logic, dt: 1 }], (p) => [{ rows: evaluate(p, 1, inputs), restart: 0 }]);
+    expect(await differences(files, made)).toEqual([]);
+  });
+
+  // As one expression, 20,000 ports crash clang, and GCC takes minutes.
+  it('takes 20,000 ports at every element with any number of them, and one more than fits into one line', { timeout: 600_000 }, async () => {
+    const many = (ELEMENTS as readonly Definition<ElementOptions>[]).filter((d) => d.ports === 'inputs');
+    const ins = { a: 'boolean', b: 'boolean', v: 'boolean[3]' };
+    const logicOf = (ports: number, kinds: typeof many, last: string) => build(ins,
+      Object.fromEntries(kinds.map((d, i) => [`e${i}`, [{ kind: d.kind, inputs: ports } as ElementOptions, ...Array.from({ length: ports - 1 }, (_, k) => (k % 3 ? 'a' : 'b')), last]])),
+      Object.fromEntries(kinds.map((_, i) => [`y${i}`, [last === 'v' ? 'boolean[3]' : 'boolean', `e${i}`]])));
+    const items = [
+      { name: 'most', logic: logicOf(20_000, many, 'a'), dt: 1 },
+      ...[64, 65].map((n) => ({ name: `ports${n}`, logic: logicOf(n, many, 'v'), dt: 1 })),
+    ];
+    const inputs = [0, 1, 2, 3].flatMap((k) => [[true, false, true], [false, false, false], [true, true, true]].map((v) => ({ a: k % 2 === 1, b: k > 1, v })));
+    const { files, made } = programOf(items, (p) => items.map((_, i) => ({ rows: evaluate(p, i + 1, inputs), restart: 0 })));
     expect(await differences(files, made)).toEqual([]);
   });
 
