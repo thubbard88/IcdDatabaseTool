@@ -195,6 +195,17 @@ describe('two people change one block diagram', () => {
     expect([now.project.nextRelease, from()]).toEqual(['9.9', PORT.execPitch]);
   });
 
+  it('asks about the settings of the blocks in the table, beside the questions on the diagram', async () => {
+    const folder = (text: string) => (p: Project): Project => ({ ...p, blockSettings: { ...p.blockSettings, generatedFolder: text } });
+    await mount(base);
+    act(() => void now.update((p) => folder('mine')(mine(p))));
+    load(folder('theirs')(theirs(base)), 'external', 'r2');
+    expect(within(screen.getByRole('table')).getAllByRole('radiogroup')).toHaveLength(1);
+    expect(screen.getByRole('table').textContent).toMatch(/mine.*theirs/);
+    expect(screen.getByRole('table').textContent).toContain('Settings of the blocks › Folder of the generated files');
+    expect(questions()).toHaveLength(2);
+  });
+
   it('shows a question about a chart inside that chart', async () => {
     const name = (text: string) => block(BLOCK.modes, (b) => { b.chart!.states.find((s) => s.name === 'Active')!.name = text; });
     await mount(base);
