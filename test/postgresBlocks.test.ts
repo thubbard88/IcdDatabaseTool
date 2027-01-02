@@ -45,7 +45,7 @@ describe.each(servers)('software as blocks, on %s', (engine, start) => {
   const fresh = () => `p${++n}`;
   const open = (name: string, connect: () => Promise<Connection> = () => server.connect()) => checked(postgresRepository(name, { connect, user: 'me' }));
   const load = async (name: string) => (await open(name).load())!;
-  const parts = (name: string) => server.sql(`select x.name, x.kind, x.value::text as value, x.xmin::text as by from ${SCHEMA}.project_parts x join ${SCHEMA}.projects p on p.id = x.project_id where p.name = $1 order by x.name`, [name]);
+  const parts = (name: string) => server.sql(`select x.name, x.kind, x.value::text as value, x.xmin::text as by from ${SCHEMA}.project_parts x join ${SCHEMA}.projects p on p.id = x.project_id where p.name = $1 order by x.name collate "C"`, [name]);
   const all = async (name: string) => {
     const held: Record<string, unknown> = { projects: await server.sql(`select name, format from ${SCHEMA}.projects where name = $1`, [name]), parts: (await parts(name)).map(({ by: _by, ...x }) => x) };
     for (const { table } of Object.values(TABLES)) held[table] = await server.sql(`select record, copy, position, data::text as data from ${SCHEMA}.${table} where project_id = (select id from ${SCHEMA}.projects where name = $1) order by record, copy`, [name]);
@@ -172,7 +172,7 @@ describe.each(servers)('software as blocks, on %s', (engine, start) => {
     await change(name, at, described(BLOCK.monitor, 'Ann'), 'Ann');
     await change(name, at, (p) => ({ ...p, blockTypes: p.blockTypes!.map((t) => (t.id === TYPE.mode ? { ...t, description: 'Ben' } : t)) }), 'Ben');
     await change(name, at, moved(BLOCK.filter, 900), 'Cat');
-    const marks = () => server.sql(`select record, data ->> 'by' as by from ${SCHEMA}.last_changed where project_id = (select id from ${SCHEMA}.projects where name = $1) and record like 'block%' order by record`, [name]);
+    const marks = () => server.sql(`select record, data ->> 'by' as by from ${SCHEMA}.last_changed where project_id = (select id from ${SCHEMA}.projects where name = $1) and record like 'block%' order by record collate "C"`, [name]);
     const held = [{ record: `blockTypes/${TYPE.mode}`, by: 'Ben' }, { record: `blocks/${BLOCK.monitor}`, by: 'Ann' }];
     expect(await marks()).toEqual(held);
     const now = await load(name);
