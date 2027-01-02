@@ -21,9 +21,11 @@
 /* The form says the kind, never the colour: thin, thick, two thin lines with a dashed centre, dashed. */
 .bd-form path { fill: none; stroke: var(--text-2); stroke-width: 1.5; }
 .bd-form.kind-array .bd-stroke { stroke-width: 4; }
-.bd-form.kind-struct .bd-stroke { stroke-width: 7; }
-.bd-form .bd-gap { stroke: var(--ground); stroke-width: 4.5; }
-.bd-form .bd-core { stroke-width: 1; stroke-dasharray: 5 4; }
+/* As the nonvirtual bus in the table of line styles of the Simulink documentation: line, ground, dashes, ground and line are
+   equally wide, and a dash and the space after it are three times that. */
+.bd-form.kind-struct .bd-stroke { stroke-width: 5; }
+.bd-form .bd-gap { stroke: var(--ground); stroke-width: 3; }
+.bd-form .bd-core { stroke-width: 1; stroke-dasharray: 3 3; }
 .bd-form.kind-call .bd-stroke { stroke-dasharray: 6 4; }
 .bd-form .bd-tip { stroke: none; }
 .bd-line:hover .bd-stroke { stroke: var(--accent); }

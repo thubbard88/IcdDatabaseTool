@@ -6,7 +6,7 @@ import { linesOf } from '../src/core/blocks/find';
 import { drawingOf, type Drawing } from '../src/webview/components/blocks/drawing';
 import { lineMarks } from '../src/webview/components/blocks/findings';
 import { placeLabels } from '../src/webview/components/blocks/labels';
-import { LineStroke } from '../src/webview/components/blocks/Line';
+import { ArrowHeads, LineStroke } from '../src/webview/components/blocks/Line';
 import { lineFacts } from '../src/webview/components/blocks/words';
 import { Shell } from '../src/webview/App';
 import { currentRoute } from '../src/webview/lib/router';
@@ -86,14 +86,34 @@ describe('what a line says', () => {
   });
 
   it('draws each form for a level, an upright and a line with two corners, the centre on the same way', () => {
-    for (const d of ['M0 0 L50 0', 'M0 0 L0 50', 'M0 0 L20 0 L20 30 L50 30']) {
-      for (const [kind, paths] of [['scalar', 1], ['array', 1], ['call', 1], ['struct', 3]] as const) {
-        const html = renderToStaticMarkup(<svg><LineStroke d={d} kind={kind} arrow="a" /></svg>);
+    // The way of a line, and where a struct line and an array line stop, so that their sides do not stand out beside the tip.
+    const ways = [
+      [[0, 0, 50, 0], 'M0 0 L44 0', 'M0 0 L46 0'], [[0, 0, 0, 50], 'M0 0 L0 44', 'M0 0 L0 46'],
+      [[0, 0, 20, 0, 20, 30, 50, 30], 'M0 0 L20 0 L20 30 L44 30', 'M0 0 L20 0 L20 30 L46 30'],
+    ] as const;
+    for (const [flat, struct, array] of ways) {
+      const points = flat.flatMap((x, i) => (i % 2 ? [] : [{ x, y: flat[i + 1] }]));
+      const all = points.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
+      for (const [kind, drawn] of [['scalar', [all]], ['array', [array]], ['call', [all]], ['struct', [struct, struct, struct]]] as const) {
+        const html = renderToStaticMarkup(<svg><LineStroke points={points} kind={kind} arrow="a" /></svg>);
         expect(html).toContain(`kind-${kind}`);
-        // The drawn paths and the one of the arrowhead, all on the same way.
-        expect(html.match(new RegExp(`d="${d}"`, 'g'))).toHaveLength(paths + 1);
+        // The drawn paths, and the one of the arrowhead, which goes up to the port.
+        expect([...html.matchAll(/ d="([^"]*)"/g)].map((m) => m[1])).toEqual([...drawn, all]);
+        expect(html).toContain(kind === 'struct' ? 'url(#a-struct)' : 'url(#a)');
       }
     }
+  });
+
+  it('draws a struct line in the measures of a nonvirtual bus in Simulink', () => {
+    const css = readFileSync('src/webview/components/blocks/diagram.css', 'utf8');
+    const rule = (selector: string) => css.split(`\n${selector} {`)[1].split('}')[0];
+    const width = (selector: string) => Number(/stroke-width: ([\d.]+)/.exec(rule(selector))![1]);
+    const line = width('.bd-form .bd-core');
+    // Line, ground, dashes, ground, line: each as wide as the next. A dash and its space are three times that.
+    expect([width('.bd-form.kind-struct .bd-stroke'), width('.bd-form .bd-gap')]).toEqual([5 * line, 3 * line]);
+    expect(rule('.bd-form .bd-core')).toContain(`stroke-dasharray: ${3 * line} ${3 * line}`);
+    const head = renderToStaticMarkup(<svg><ArrowHeads id="a" /></svg>);
+    expect(head).toMatch(new RegExp(`id="a-struct"[^>]*markerWidth="${12 * line}" markerHeight="${13 * line}"`));
   });
 
   it('tells the forms apart by width and dashes, and by no colour', () => {
@@ -138,6 +158,10 @@ describe('what a line says', () => {
     const other = change(p, PORT.value, { type: { base: 'float', unit: 'm' } });
     expect(lineTo(other, PORT.value).wrong).toMatchObject({ word: 'types differ' });
     expect(lineTo(change(p, PORT.value, { type: undefined }), PORT.value).wrong?.word).toBe('not checked');
+    // A type that is gone cannot be compared, so nobody knows that they differ.
+    expect(lineTo(change(p, PORT.value, { type: { base: 'ICD-BTY-999999' } }), PORT.value).wrong?.word).toBe('not checked');
+    // One end is a call port and the other is not: that is known.
+    expect(lineTo(change(p, PORT.altitude, { type: undefined, call: { parameters: [] } }), PORT.value).wrong?.word).toBe('ends differ');
   });
 
   it('puts no name or box on a block or on another, with and without types', () => {
@@ -153,6 +177,44 @@ describe('what a line says', () => {
     const free = checkPlaces(drawingOf({ ...withBlocks(), blockPlaces: [] }, BLOCK.exec), true);
     expect(free).toEqual(expect.arrayContaining(['pitch : double', 'baro_alt : double', 'alarm : bool', 'delay, sample']));
     expect(free.filter((x) => x === 'alarm : bool')).toHaveLength(1);
+  });
+
+  /** Lines by hand: the ports that they come from, and their points. */
+  const byHand = (lines: [string, number[], string[]?][], block: Rect): Drawing => ({
+    boxes: [{ id: 'b', x: block.x, y: block.y, width: block.w, height: block.h }], edges: [], dots: [], leftOut: [], bounds: { x: 0, y: 0, w: 300, h: 300 },
+    lines: lines.map(([from, at, marks = []], i) => ({
+      id: `${i}`, from, clean: true, label: '', points: at.flatMap((x, n) => (n % 2 ? [] : [{ x, y: at[n + 1] }])),
+      facts: { kind: 'scalar', name: `name_${from}`, type: 'double', marks: marks.map((word) => ({ word, text: word })) },
+    })),
+  }) as unknown as Drawing;
+
+  it('writes no name where the line of another signal runs along it', () => {
+    // Nothing is free above the first line, and the second runs 10 px below it, through the name or just under it.
+    const d = byHand([['a', [0, 100, 200, 100]], ['b', [0, 110, 200, 110]]], { x: 0, y: 0, w: 200, h: 99 });
+    const placed = placeLabels(d, false, new Map());
+    expect(placed.get('0')!.name!.shown).toBe(false);
+    expect(placed.get('1')!.name).toMatchObject({ shown: true, y: 112 });
+  });
+
+  it('puts a mark on no piece that the line shares with another of its port', () => {
+    // Both lines run together up to x = 140. Only the first has the delay, and there is no room on its own piece.
+    const d = byHand([['a', [0, 100, 200, 100], ['delay']], ['a', [0, 100, 140, 100, 140, 200, 220, 200]]], { x: 150, y: 94, w: 50, h: 12 });
+    const [box] = placeLabels(d, false, new Map()).get('0')!.boxes;
+    expect(box.x).toBeGreaterThan(140);
+  });
+
+  it('says it where two blocks touch, as nobody sees the line between them', () => {
+    const p = { ...withBlocks(), blockPlaces: [] };
+    const first = drawingOf(p, BLOCK.exec).boxes.find((b) => b.id === BLOCK.filter)!;
+    const second = drawingOf(p, BLOCK.exec).boxes.find((b) => b.id === BLOCK.monitor)!;
+    // The ports at one height: baro_alt and value.
+    const y = first.ports.find((x) => x.id === PORT.altitude)!.y - second.ports.find((x) => x.id === PORT.value)!.y;
+    const d = drawingOf({ ...p, blockPlaces: [{ id: BLOCK.exec, at: { [BLOCK.filter]: { x: 0, y: 0 }, [BLOCK.monitor]: { x: first.width, y } } }] }, BLOCK.exec);
+    const line = d.lines.find((l) => l.id === PORT.value)!;
+    expect(new Set(line.points.map((q) => `${q.x} ${q.y}`)).size).toBe(1);
+    expect(line.clean).toBe(false);
+    expect(line.label).toContain('No free way for this line.');
+    expect(placeLabels(d, false, new Map()).get(PORT.value)!.boxes.map((b) => b.text).join(', ')).toBe('delay, sample');
   });
 
   it('lays no small box over another, also where there is no room for them', () => {
@@ -208,6 +270,8 @@ describe('lines on the screen', () => {
     const tight = { ...p, blockPlaces: [{ id: BLOCK.exec, at: { [BLOCK.filter]: { x: 0, y: 0 }, [BLOCK.monitor]: { x: 270, y: 0 } } }] };
     open(at(''), tight);
     expect(svg().querySelector('.bd-said')).toBeNull();
+    // That it is not written is said.
+    expect(main().getByText(/One signal name has no free place\. Select the line to read it, or press List\./)).toBeTruthy();
     cleanup();
     open(at(`&item=${PORT.value}`), tight);
     expect(svg().querySelector('.bd-said')!.textContent).toBe('baro_alt');
@@ -223,6 +287,20 @@ describe('lines on the screen', () => {
     expect(main().getByRole('region', { name: 'Properties of the selection' }).textContent).toContain('its set order is against the data');
     fireEvent.click(main().getByRole('button', { name: 'List' }));
     expect(within(main().getByRole('table', { name: 'Blocks inside exec' })).getByRole('row', { name: /monitor.*against the data/ })).toBeTruthy();
+  });
+
+  it('blames no block without a set order for an order against the data', () => {
+    // last is to run before first. middle has no set order, waits for last, and feeds first.
+    const type = { base: 'double' };
+    const block = (n: number, name: string, order: number | undefined, from?: number): SoftwareBlock => ({
+      id: `ICD-BLK-30000${n}`, name, kind: 'code', parent: 'ICD-BLK-300000', ...(order ? { order } : {}),
+      ports: [
+        { id: `ICD-BLK-30000${n}-P100001`, name: 'x', place: 1, direction: 'in', type, ...(from ? { from: `ICD-BLK-30000${from}-P100002` } : { optional: true }) },
+        { id: `ICD-BLK-30000${n}-P100002`, name: `y${n}`, place: 2, direction: 'out', type },
+      ],
+    });
+    const p = { ...withBlocks(), blockPlaces: [], blocks: [{ id: 'ICD-BLK-300000', name: 'top', kind: 'parent' as const, rateHz: 100, ports: [] }, block(1, 'first', 1, 2), block(2, 'middle', undefined, 3), block(3, 'last', 2)] };
+    expect(drawingOf(p, 'ICD-BLK-300000').boxes.map((b) => [b.name, b.against])).toEqual([['first', true], ['last', false], ['middle', false]]);
   });
 
   it('says the form, the marks and what differs in the list and the inspector', () => {
@@ -242,6 +320,8 @@ describe('lines on the screen', () => {
     extra.push({ id: 'f1', rule: 'block-line-type', evidence: '', item: 'x', level: 'Error', text: '', where: 'blocks', devices: [], targets: [{ label: '', action: 'Open', screen: 'blocks', target: { block: BLOCK.exec, item: PORT.value } }] });
     open(at(`&item=${PORT.value}`));
     expect(signs()).toEqual(['delay, sample, ! Error']);
+    // The small box is for the eye only, so the line says it too.
+    expect(main().getByRole('button', { name: /^Line from nav_filter\.baro_alt.*Error: a finding of the checks$/ })).toBeTruthy();
     expect(within(main().getByRole('region', { name: 'Properties of the selection' })).getByRole('link', { name: 'Show in Checks' })).toBeTruthy();
     fireEvent.click(svg().querySelector('.bd-sign')!);
     expect(currentRoute()).toMatchObject({ screen: 'checks', target: { finding: 'f1' } });

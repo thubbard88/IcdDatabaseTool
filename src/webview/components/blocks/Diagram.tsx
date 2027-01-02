@@ -4,7 +4,7 @@ import { Box } from './Box';
 import type { Drawing } from './drawing';
 import { Key } from './Key';
 import { placeLabels } from './labels';
-import { Line, LineBox, LineName } from './Line';
+import { ArrowHeads, Line, LineBox, LineName } from './Line';
 import { EdgePort } from './Port';
 import './diagram.css';
 
@@ -38,6 +38,11 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
 }) {
   const { bounds, boxes, edges, lines } = drawing;
   const placed = useMemo(() => placeLabels(drawing, types, lineFindings), [drawing, types, lineFindings]);
+  // The lines of one port have one name, so it is missing only where none of them says it.
+  const unnamed = useMemo(() => {
+    const named = new Set(lines.filter((l) => placed.get(l.id)!.name?.shown).map((l) => l.from));
+    return new Set(lines.filter((l) => l.facts.name !== undefined && !named.has(l.from)).map((l) => l.from)).size;
+  }, [lines, placed]);
   const arrow = `${useId().replace(/:/g, '')}-arrow`;
 
   // The order in which the arrow keys go through the drawing: as data flows.
@@ -54,6 +59,7 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
       {...editor} bounds={bounds} label={label} hint={editor.movedWith || editor.onJoin ? HINT + EDIT_HINT : HINT} keys={keys} chosen={chosen}
       className={numbers ? undefined : 'nonumbers'} opens={(id) => parents.has(id)} onOpen={onOpen}
       onSelect={onSelect}
+      note={unnamed > 0 ? `${unnamed === 1 ? 'One signal name has' : `${unnamed} signal names have`} no free place. Select the line to read it, or press List.` : undefined}
       bar={<>
         <label className="bd-check"><input type="checkbox" checked={types} onChange={(e) => onShow({ types: e.target.checked })} /> Data types</label>
         <label className="bd-check"><input type="checkbox" checked={numbers} onChange={(e) => onShow({ numbers: e.target.checked })} /> Order numbers</label>
@@ -65,10 +71,8 @@ export function BlockDiagram({ drawing, item, marked, editor, label, findings, l
           const finding = (e.target as Element).closest<SVGGElement>('[data-finding]')?.dataset.finding;
           if (finding !== undefined) { e.stopPropagation(); onFinding(finding); }
         }}>
-          <defs>
-            <marker id={arrow} orient="auto" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="9" refY="5"><path className="bd-head" d="M0 0 L9 5 L0 10 Z" /></marker>
-          </defs>
-          {lines.map((l) => <Line key={l.id} line={l} arrow={arrow} name={placed.get(l.id)!.name} selected={l.id === item} tab={tab === `line ${l.id}`} />)}
+          <ArrowHeads id={arrow} />
+          {lines.map((l) => <Line key={l.id} line={l} arrow={arrow} name={placed.get(l.id)!.name} finding={lineFindings.get(l.id)?.level} selected={l.id === item} tab={tab === `line ${l.id}`} />)}
           {drawing.dots.map((p, i) => <circle key={i} className="bd-head" cx={p.x} cy={p.y} r={3} />)}
           {boxes.map((b, i) => (
             <Box key={i} box={b} selected={b.id === item || marked.has(b.id)} tab={tab === `block ${b.id}`} port={b.ports.some((x) => x.id === item) ? item : undefined} finding={findings.get(b.id)} />

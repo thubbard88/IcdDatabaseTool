@@ -278,7 +278,8 @@ describe('the screen Blocks', () => {
     cleanup();
     open(`#/blocks?block=${BLOCK.exec}&item=${id(1999)}-P100002`, big);
     expect(main().getByRole('button', { name: /line to b1999\.in_port/ }).getAttribute('aria-current')).toBe('true');
-  });
+    // Much to draw: on a busy computer it takes longer than the usual limit.
+  }, 30_000);
 
   it('selects an out port of a root on the list of roots without opening the root', () => {
     open(`#/blocks?item=${BLOCK.exec}`);

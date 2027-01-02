@@ -1,5 +1,5 @@
 import { arrange, type Arrangement, type Diagram, type LeftOut, type Point } from '../../../core/blocks/arrange';
-import { FARTHEST, PORT_HEIGHT, PORT_WIDTH, portOffset } from '../../../core/blocks/arrange/sizes';
+import { FARTHEST, PORT_HEIGHT, PORT_WIDTH, portOffset, STUB } from '../../../core/blocks/arrange/sizes';
 import { blockById, blockOfPort, childrenOf, linesOf, portById, portsInOrder, rootOf } from '../../../core/blocks/find';
 import { fullOrder, resolvedOrder } from '../../../core/blocks/order';
 import { once } from '../../../core/once';
@@ -89,6 +89,8 @@ export interface Drawing {
 
 const finite = (p: { x: number; y: number } | undefined) => (p && Math.abs(p.x) <= FARTHEST && Math.abs(p.y) <= FARTHEST ? { x: p.x, y: p.y } : undefined);
 
+const lengthOf = (points: Point[]) => points.slice(1).reduce((sum, b, i) => sum + Math.abs(b.x - points[i].x) + Math.abs(b.y - points[i].y), 0);
+
 /** 1.2 before 1.10. Root blocks have no number. */
 const byNumber = (a = '', b = '') => a.localeCompare(b, 'en', { numeric: true });
 
@@ -112,7 +114,8 @@ export function draw(p: Project, parentId: string | undefined, previous?: Arrang
   const lines = parent ? linesOf(p, parent.id) : [];
   const facts = new Map(lines.map((l) => [l.id, lineFacts(p, l)]));
   const against = new Set(parent ? resolvedOrder(p, parent.id).against : []);
-  const wrongOrder = new Set(lines.filter((l) => against.has(l.id)).flatMap((l) => [blockOfPort(l.from), blockOfPort(l.to)]));
+  // Only a set order can be against the data, so a block at such a line that has none is not to blame.
+  const wrongOrder = new Set(lines.filter((l) => against.has(l.id)).flatMap((l) => [blockOfPort(l.from)!, blockOfPort(l.to)!]).filter((id) => blockById(p, id)?.order !== undefined));
   // Room for the words on lines, beside a block. Not where a person chose places: those are as near as they were put.
   const room = !stored || Object.keys(stored).length === 0;
   const names = new Map<string, number>();
@@ -192,11 +195,14 @@ export function draw(p: Project, parentId: string | undefined, previous?: Arrang
       const route = routes.get(l.id);
       if (!route) return [];
       const f = facts.get(l.id)!;
+      const points = reach(route.points, l.from, l.to);
+      // Between two blocks that touch, or nearly, there is a line that nobody can see.
+      const clean = route.clean && lengthOf(points) >= STUB;
       const said = [
         `Line from ${endName(p, l.from)} to ${to}`, f.name === undefined ? 'function call' : `signal ${f.name}`, f.name === undefined ? undefined : `type ${f.type}`,
-        FORM[f.kind], ...f.marks.map((m) => m.text), f.wrong?.text, route.clean ? undefined : NO_WAY,
+        FORM[f.kind], ...f.marks.map((m) => m.text), f.wrong?.text, clean ? undefined : NO_WAY,
       ].filter(Boolean).join('. ');
-      return [{ id: l.id, from: l.from, facts: f, points: reach(route.points, l.from, l.to), clean: route.clean, label: said }];
+      return [{ id: l.id, from: l.from, facts: f, points, clean, label: said }];
     });
 
   const xs: number[] = [];

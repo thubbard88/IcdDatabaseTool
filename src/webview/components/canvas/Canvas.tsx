@@ -54,6 +54,8 @@ interface Props extends Editor {
   keys: string[];
   /** The key of what is selected. */
   chosen?: string;
+  /** Said with the keys, while the names can be read. */
+  note?: string;
   /** More controls, beside zoom. */
   bar?: ReactNode;
   /** On the SVG. */
@@ -66,7 +68,7 @@ interface Props extends Editor {
   children: (now: { tab?: string; focused?: string }) => ReactNode;
 }
 
-export function Canvas({ bounds: wanted, label, hint, keys, chosen, bar, className, opens, onOpen, onSelect, movedWith, onDrag, onDrop, onJoin, onMenu, onKey, children }: Props) {
+export function Canvas({ bounds: wanted, label, hint, note, keys, chosen, bar, className, opens, onOpen, onSelect, movedWith, onDrag, onDrop, onJoin, onMenu, onKey, children }: Props) {
   const id = useId().replace(/:/g, '');
   const frame = useRef<HTMLDivElement>(null);
   const [moving, setMoving] = useState<Move>();
@@ -248,6 +250,7 @@ export function Canvas({ bounds: wanted, label, hint, keys, chosen, bar, classNa
       <p className="secondary cv-keys" id={`${id}-keys`}>
         {hint}
         {clipped && zoom >= SMALLEST && ' Not all is in sight. Drag or scroll to see the rest, or press Fit.'}
+        {zoom >= FAR && note && ` ${note}`}
         {zoom < FAR && ' At this size the names are not shown. Zoom in to read them.'}
       </p>
       {moving && <p className="cv-moving" role="status">Moving. Arrow keys move, with Shift further. Enter sets it down, Escape puts it back.</p>}
