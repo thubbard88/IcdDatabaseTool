@@ -1,0 +1,4 @@
+{
+  "gcc": "read-only",
+  "clang": "const-qualified type"
+}
