@@ -65,10 +65,38 @@ describe('the field of the binding', () => {
     cleanup();
     const bound = store.project;
     open(`#/blocks?item=${EXEC}`, bound);
-    fireEvent.click(check(lru.id));
-    fireEvent.click(check(other.id));
+    fireEvent.click(main().getByRole('button', { name: `Take away ${lru.id}` }));
+    choose(choice('Add an LRU'), other.uid!);
     expect(store.project.blocks![0].lrus).toEqual([other.uid]);
     expect(port().icd).toMatchObject([{ signal: signal.id }]);
+  });
+
+  it('says at the block which LRU is bound and does not run it', () => {
+    const p = program();
+    p.blocks![0].ports[0].icd = [{ id: `${IN}-B200001`, lru: lru.uid!, signal: signal.id }];
+    open(`#/blocks?item=${EXEC}`, p);
+    expect(main().queryByText(/is still bound at/)).toBeNull();
+    fireEvent.click(main().getByRole('button', { name: `Take away ${lru.id}` }));
+    expect(main().getByText(new RegExp(`^${lru.id} does not run it, and is still bound at value\\.`))).toBeTruthy();
+    expect(port().icd).toHaveLength(1);
+  });
+
+  it('says what a root loses before it is moved into a parent, and after it is copied', () => {
+    const p = program();
+    p.blocks![0].ports[0].icd = [{ id: `${IN}-B200001`, signal: signal.id }];
+    p.blocks!.push({ id: 'ICD-BLK-200008', name: 'above', kind: 'parent', ports: [] });
+    open(`#/blocks?item=${EXEC}`, p);
+    fireEvent.contextMenu(main().getByRole('button', { name: /^exec, parent block/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Move to/ }));
+    expect(main().getByText('Port exec.value loses what it is in the ICD.')).toBeTruthy();
+    expect(main().getByText(`Block exec loses the LRU ${lru.id}.`)).toBeTruthy();
+    expect(port().icd).toHaveLength(1);
+    fireEvent.click(main().getByRole('button', { name: 'Cancel' }));
+    fireEvent.contextMenu(main().getByRole('button', { name: /^exec, parent block/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
+    expect(main().getByText(/The copy of port exec.value is not bound in the ICD/)).toBeTruthy();
+    expect(main().getByText(/The copy of exec runs on no LRU/)).toBeTruthy();
+    expect(store.project.blocks!.find((b) => b.id === EXEC)!.ports[0].icd).toHaveLength(1);
   });
 
   it('is not there for a block without LRUs, which says what to do', () => {

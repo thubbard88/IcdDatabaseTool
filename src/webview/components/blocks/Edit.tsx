@@ -1,20 +1,20 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { addPort, joinPorts, movePort, removeLine, renameBlock, renamePort, setBlock, setBlockKind, setOrder, setPort, setRate } from '../../../core/blocks/edit';
 import { portById, portsInOrder } from '../../../core/blocks/find';
 import { typeOfPort } from '../../../core/blocks/types';
-import { BASIC_TYPES, type BlockKind, type BlockPort, type DataType, type Project, type SoftwareBlock } from '../../../core/model/types';
+import type { BlockKind, BlockPort, DataType, SoftwareBlock } from '../../../core/model/types';
 import type { BlockItem } from '../../../core/targets';
 import { useProject } from '../../model/store';
 import { Panel } from '../ui';
+import { useUnapplied } from '../Unapplied';
 import { Editing } from '../readOnly/Editing';
-import { BindingFields, RunsOn } from './Binding';
-import { Check, Choice, type Act } from './BindingControls';
+import { BindingFields } from './Binding';
+import { CallForm } from './CallForm';
+import { Check, Choice, Field, numberOf, TypeFields, typeOptions, type Act } from './Fields';
+import { RunsOn } from './RunsOn';
 import { KIND, valueWords } from './words';
 
 /** The values of what is selected, to change them. Each change is one edit, and a refusal stands under its field. */
-
-/** Does an edit and answers why it was refused, or nothing when it was done. */
-export type { Act };
 
 interface Props {
   found: BlockItem;
@@ -27,49 +27,21 @@ interface Props {
   onRemove: (id: string) => void;
 }
 
-/**
- * A value that is typed. It is taken over on Enter or when the field is left. What was typed stays while the project
- * changes under it, and after a refusal.
- */
-function Field({ label, value, onDo }: { label: string; value: string; onDo: (text: string) => string | undefined }) {
-  const [draft, setDraft] = useState<string>();
-  const [why, setWhy] = useState<string>();
-  const commit = () => {
-    if (draft === undefined) return;
-    const refused = draft === value ? undefined : onDo(draft);
-    setWhy(refused);
-    if (refused === undefined) setDraft(undefined);
-  };
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === 'Enter') commit();
-    else if (e.key === 'Escape') { setDraft(undefined); setWhy(undefined); }
-  };
-  return (
-    <div className="bk-field">
-      <label><span>{label}</span><input value={draft ?? value} aria-invalid={why !== undefined || undefined} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={onKeyDown} /></label>
-      {why !== undefined && <p className="bk-why" role="alert">{why}</p>}
-    </div>
-  );
-}
-
-/** A number, or nothing. What is no number is refused by the edit, with its sentence. */
-const numberOf = (text: string) => (text.trim() === '' ? undefined : Number(text));
-
-function typeOptions(p: Project, now: string | undefined): [string, string][] {
-  const all: [string, string][] = [...BASIC_TYPES.map((x): [string, string] => [x, x]), ...(p.blockTypes ?? []).map((t): [string, string] => [t.id, t.name])];
-  return [['', 'not set'], ...all, ...(now && !all.some(([v]) => v === now) ? [[now, 'a type that is gone'] as [string, string]] : [])];
-}
+/** In the list of data types of a new port: a call port has none. */
+const CALL = 'call';
 
 function BlockForm({ block, act, onRemove }: { block: SoftwareBlock; act: Act; onRemove: (id: string) => void }) {
   const [port, setNewPort] = useState('');
   const [direction, setDirection] = useState<'in' | 'out'>('in');
   const [type, setType] = useState('double');
   const [why, setWhy] = useState<string>();
+  useUnapplied('new-port', 'New port', port.trim() !== '', () => { setNewPort(''); setWhy(undefined); });
   const { project } = useProject();
   const root = block.parent === undefined;
   const add = () => {
     const name = port.trim();
-    const refused = act(`Added port ${name} to block ${block.name}`, (p) => addPort(p, block.id, { name, direction, ...(type ? { type: { base: type } } : {}) }));
+    const kind = type === CALL ? { call: { parameters: [] } } : type ? { type: { base: type } } : {};
+    const refused = act(`Added port ${name} to block ${block.name}`, (p) => addPort(p, block.id, { name, direction, ...kind }));
     setWhy(refused);
     if (refused === undefined) setNewPort('');
   };
@@ -86,7 +58,7 @@ function BlockForm({ block, act, onRemove }: { block: SoftwareBlock; act: Act; o
         <legend>Add a port</legend>
         <label><span>Port name</span><input value={port} onChange={(e) => setNewPort(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} /></label>
         <label><span>Direction</span><select value={direction} onChange={(e) => setDirection(e.target.value as 'in' | 'out')}><option value="in">in port</option><option value="out">out port</option></select></label>
-        <label><span>Data type</span><select value={type} onChange={(e) => setType(e.target.value)}>{typeOptions(project, type).map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select></label>
+        <label><span>Data type</span><select value={type} onChange={(e) => setType(e.target.value)}>{typeOptions(project, type === CALL ? undefined : type).map(([v, text]) => <option key={v} value={v}>{text}</option>)}<option value={CALL}>function call</option></select></label>
         <button type="button" className="btn" onClick={add}>Add port</button>
         {why !== undefined && <p className="bk-why" role="alert">{why}</p>}
       </fieldset>
@@ -119,14 +91,10 @@ function PortForm({ block, port, act, joinLabel, onJoin, onRemove }: { block: So
   return (
     <>
       <Field label="Port name" value={port.name} onDo={(name) => act(said('Changed the name'), (p) => renamePort(p, port.id, name.trim()))} />
+      <Field label="Description of the port" value={port.description ?? ''} onDo={(description) => act(said('Changed the description'), (p) => setPort(p, port.id, { description }))} />
       <Field label="Place among the ports" value={String(at + 1)} onDo={(text) => act(said('Changed the place'), (p) => movePort(p, port.id, Number(text)))} />
-      {!port.call && (
-        <>
-          <Choice label="Data type" value={type?.base ?? ''} options={typeOptions(project, type?.base)} onDo={(base) => typed(base ? { ...type, base } : undefined)} />
-          {type && <Field label="Length of the array" value={String(type.length ?? '')} onDo={(text) => { const { length: _was, ...rest } = type; const length = numberOf(text); return typed(length === undefined ? rest : { ...rest, length }); }} />}
-          {type && <Field label="Unit" value={type.unit ?? ''} onDo={(unit) => { const { unit: _was, ...rest } = type; return typed(unit.trim() ? { ...rest, unit: unit.trim() } : rest); }} />}
-        </>
-      )}
+      {!port.call && <TypeFields project={project} type={type} onDo={typed} />}
+      {port.call && <CallForm block={block} port={port} act={act} />}
       {!port.call && port.direction === 'in' && <Check label="Optional: may have no line" checked={!!port.optional} onDo={(optional) => act(said('Changed "optional"'), (p) => setPort(p, port.id, { optional }))} />}
       {passable && (
         <Choice label="Passes on" value={port.passesOn ?? ''}

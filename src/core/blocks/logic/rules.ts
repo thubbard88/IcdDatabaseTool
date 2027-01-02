@@ -28,7 +28,17 @@ const portsOf = (e: LogicElement): number => {
   const { inputs } = e as { inputs?: unknown };
   return isCount(inputs) ? inputs : 0;
 };
-const named = (e: LogicElement) => `${definitionOf(e)?.name ?? 'Element'} "${e.name ?? e.id}"`;
+/** Its face, when every option is right. */
+function rightFace(e: LogicElement): string | undefined {
+  const definition = definitionOf(e);
+  const checks = Object.values<(options: LogicElement) => string | undefined>(definition?.options ?? {});
+  return definition && checks.every((check) => !check(e)) ? definition.face(e) : undefined;
+}
+/** For a sentence: by its name, else by its face. A stored ID says nothing to a person. */
+const named = (e: LogicElement) => {
+  const own = e.name ?? (/^ICD-/.test(e.id) ? rightFace(e) : e.id);
+  return `${definitionOf(e)?.name ?? 'Element'}${own === undefined ? '' : ` "${own}"`}`;
+};
 
 /** What is wrong with an element by itself, without looking at its lines. */
 function ownFaults(e: LogicElement): [LogicFaultKind, string][] {

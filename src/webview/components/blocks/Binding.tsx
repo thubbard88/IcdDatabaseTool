@@ -1,28 +1,12 @@
-import { setBlock } from '../../../core/blocks/edit';
-import { bindChoices, lruByUid, messagesFor, setBinding, setRateChange, uidOf, variableOf, type BindTarget } from '../../../core/blocks/binding';
+import { bindChoices, lruByUid, messagesFor, setBinding, setRateChange, variableOf, type BindTarget } from '../../../core/blocks/binding';
 import type { BlockPort, PortBinding, Project, SoftwareBlock } from '../../../core/model/types';
 import { messageText } from '../../../core/sources';
 import { useProject } from '../../model/store';
-import { Check, Choice, type Act } from './BindingControls';
+import { Check, Choice, type Act } from './Fields';
 
-/** What a port of a root block is in the ICD, and which LRUs run the block (issue 452). */
+/** What a port of a root block is in the ICD (issue 452). */
 
 const nameOfLru = (p: Project, uid: string) => lruByUid(p, uid)?.id ?? 'an LRU that is gone';
-
-export function RunsOn({ block, act }: { block: SoftwareBlock; act: Act }) {
-  const { project } = useProject();
-  const now = block.lrus ?? [];
-  const here = project.devices.map(uidOf);
-  return (
-    <fieldset className="bk-add">
-      <legend>Runs on</legend>
-      {[...here, ...now.filter((uid) => !here.includes(uid))].map((uid) => (
-        <Check key={uid} label={nameOfLru(project, uid)} checked={now.includes(uid)}
-          onDo={(on) => act(`Changed the LRUs that run block ${block.name}`, (p) => setBlock(p, block.id, { lrus: on ? [...now, uid] : now.filter((x) => x !== uid) }))} />
-      ))}
-    </fieldset>
-  );
-}
 
 const valueOf = (x: { signal?: string; discrete?: string } | undefined) => (x?.discrete !== undefined ? `d:${x.discrete}` : x?.signal !== undefined ? `s:${x.signal}` : '');
 const targetOf = (value: string): BindTarget | undefined => (value === '' ? undefined : value.startsWith('d:') ? { discrete: value.slice(2) } : { signal: value.slice(2) });

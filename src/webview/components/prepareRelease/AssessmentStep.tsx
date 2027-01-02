@@ -14,6 +14,7 @@ import { Reasons } from '../policy/Reasons';
 import { blockedText } from '../../../core/baselines';
 import { committedView, reviewedNow } from '../../lib/prepareRelease';
 import type { Governed } from '../../../core/model/governed';
+import { RunsSinceBaseline } from '../blocks/HowItRuns';
 import { LostCoverage } from '../review/LostCoverage';
 import { Level, Panel } from '../ui';
 
@@ -46,6 +47,7 @@ export function AssessmentStep({ base: working, against, unsaved, saved = workin
         <Panel title="What has been verified" note="Select a count to see what is in it, with its evidence"><HealthCounts health={health} /></Panel>
         {/* With a release policy each of these is among its reasons above, and is listed once. */}
         {before && evaluation?.base?.label !== against && <LostCoverage key={against} readOnly always before={before} since={`baseline ${against}`} project={base} />}
+        <RunsSinceBaseline project={base} />
         {!evaluation && <>
         <Panel title="Open findings" note={`${plural(errors, 'error')}, ${plural(warnings, 'warning')}${reopened ? `, ${reopened} accepted before on other evidence` : ''}`}>
           <Lines none="Nothing is open." items={sorted.open.filter((f) => f.level !== 'Info')} keyOf={(f) => f.id} line={(f) => <><Level level={f.level} /> <strong>{f.item}</strong>: {f.text}{earlier.has(f.id) && ' It was accepted before, on other evidence.'} {link(f)}</>} />

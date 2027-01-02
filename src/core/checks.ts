@@ -2,6 +2,7 @@ import type { Project } from './model/types';
 import { loadAssumption } from './busLoad';
 import { analog, analogChain } from './checks/analog';
 import { analyse, type Analysis } from './checks/analysis';
+import { blockCallRules } from './checks/blockCalls';
 import { blockRules } from './checks/blocks';
 import { blockSignalRules } from './checks/blockSignals';
 import { blockRequirementRules } from './checks/blockRequirements';
@@ -40,6 +41,7 @@ export const RULES: readonly Rule[] = [
   ...blockRequirementRules,
   ...chartRules,
   ...logicRules,
+  ...blockCallRules,
 ];
 
 /** Every kind of finding that a rule gives, Finding.rule: the names that `--fail-on rule:<name>` of the command line tool takes. */

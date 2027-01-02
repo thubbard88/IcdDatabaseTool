@@ -1,0 +1,35 @@
+step 1
+relay sees 1, read 0 10
+keeper holds 1
+echo.ping 1
+beep 1
+sink holds 101, unused -1, read 2
+echo read 0 3000, pinged 1
+total 101
+poke 1
+step 2
+relay sees 2, read 1 40
+keeper holds 2
+echo.ping 0
+beep 2
+echo read 0 5000, pinged 2
+total 101
+poke 3
+step 3
+relay sees 3, read 1 60
+keeper holds 3
+echo.ping 1
+beep 3
+sink holds 103, unused -1, read 7
+echo read 1 8000, pinged 3
+total 103
+poke 6
+step 1
+relay sees 1, read 0 10
+keeper holds 1
+echo.ping 1
+beep 1
+sink holds 101, unused -1, read 2
+echo read 0 3000, pinged 1
+total 101
+poke 1

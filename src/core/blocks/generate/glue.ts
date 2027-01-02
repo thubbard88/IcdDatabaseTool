@@ -89,7 +89,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
   const order = resolvedOrder(p, parent.id).order.map((id) => blockById(p, id)!);
 
   const part = (name: string, type: string) => {
-    if (plan.parts.has(name) || name === 'Parts') throw new Refused(`Two entries of Parts would have the name ${name}. Give a block or a call port another name.`);
+    if (plan.parts.has(name)) throw new Refused(`Two entries of Parts would have the name ${name}. Give a block or a call port another name.`);
     plan.parts.set(name, type);
   };
   if (root) {
@@ -113,8 +113,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
     (b.kind === 'code' && !isObject(b) ? plan.sources : plan.headers).add(header);
   }
 
-  const variable = (into: Map<string, Variable>, what: 'Signals' | 'Last', name: string, v: Variable) => {
-    if (name === what) throw new Refused(`A signal cannot have the name ${name}.`);
+  const variable = (into: Map<string, Variable>, name: string, v: Variable) => {
     const held = into.get(name);
     if (held && held.of !== v.of) throw new Refused(`It would need two variables with the name ${name}, for two values of one signal. Give a block on the way an out port of its own.`);
     into.set(name, v);
@@ -126,7 +125,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
     const type = producer && typeOfPort(p, producer);
     if (!producer || !type) throw new Refused(`Nothing is known about the signal of the port ${port.name}.`);
     const now = `signals_.${producer.name}`;
-    variable(plan.signals, 'Signals', producer.name, { of: valueAt(p, port.id), type, initial: producer.initial, now });
+    variable(plan.signals, producer.name, { of: valueAt(p, port.id), type, initial: producer.initial, now });
     return now;
   };
 
@@ -139,7 +138,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
     if (!producer || !type) throw new Refused(`Nothing is known about the signal of the port ${source.port.name}.`);
     const now = current(source, type);
     if (!count || source.from === 'constant') return now;
-    variable(plan.last, 'Last', producer.name, { of: valueAt(p, source.port.id), type, initial: producer.initial, now });
+    variable(plan.last, producer.name, { of: valueAt(p, source.port.id), type, initial: producer.initial, now });
     return `last_.${producer.name}`;
   };
   const current = (source: Source, type: DataType): string => {
@@ -189,10 +188,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
 
   if (root) {
     for (const x of portsInOrder(parent).filter((x) => x.call && x.direction === 'in' && x.calls !== undefined)) {
-      if (x.name === 'Block' || x.name.endsWith('_') || ['Inputs', 'Outputs', 'Parts', 'Signals', 'Last', 'Counters', 'Children'].includes(x.name)) throw new Refused(`A call from outside cannot have the name ${x.name}.`);
       const parameters = byPlace(x.call!.parameters);
-      // It would hide the member through which the call goes on.
-      if (parameters.some((a) => a.name === 'parts_')) throw new Refused(`A parameter of ${x.name}, a call from outside, cannot have the name parts_.`);
       const target = callee(x);
       plan.functions.push({
         result: x.call!.returns ? cppType(p, x.call!.returns, types) : 'void',

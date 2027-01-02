@@ -13,7 +13,8 @@ interface Options { kind: 'compare'; op: Comparison; value?: readonly string[]; 
 const hasNumber = ({ value, tolerance }: Options) => value !== undefined || tolerance !== undefined;
 
 export const compare: Definition<Options> = {
-  kind: 'compare', group: 'Comparison', name: 'Comparison', face: ({ op, value, type }) => (value && type ? `${op} ${shown(type, value)}` : op),
+  kind: 'compare', group: 'Comparison', name: 'Comparison', 
+  face: ({ op, value, type, tolerance }) => `${op}${value && type ? ` ${shown(type, value)}` : ''}${tolerance === undefined ? '' : ` ± ${tolerance}`}`,
   ports: ({ value }) => (value === undefined ? 2 : 1),
   noPort: (at) => (at === 2 ? 'compares with the value that is written in it, so it has no port 2.' : undefined),
   options: {
@@ -46,6 +47,7 @@ export const compare: Definition<Options> = {
     },
   },
   need: FIRST_NEED,
+  begins: { op: '>' },
   controls: {
     op: { label: 'Comparison', choices: OPS },
     value: { label: 'Compare with' },

@@ -64,7 +64,7 @@
 .cv-scroll svg.bk-drawing.tiny .bk-far { display: none; }
 .cv-scroll svg.bk-drawing.far :is(path, rect) { vector-effect: non-scaling-stroke; }
 /* The forms of the edits. A name is one word, however long it is. */
-.page:has(.bk-main) .callout, .bk-top, .bk-form-box li { overflow-wrap: anywhere; min-width: 0; }
+.page:has(.bk-main) :is(.callout, .aside :is(h2, li, dd, p, .sig-link, summary)), .bk-top, .bk-form-box li { overflow-wrap: anywhere; min-width: 0; }
 .bk-form-box h3 { margin: 0 0 8px; }
 .bk-form-box form, .bk-form-box .row { align-items: center; }
 .bk-choices { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow: auto; }
@@ -75,6 +75,7 @@
 /* A fieldset and a choice are else as wide as their longest text. */
 .bk-edit fieldset { min-width: 0; }
 .bk-edit select { max-width: 100%; }
+form.bk-add { padding: 8px 12px; }
 .bk-main { display: contents; }
 .bk-top { align-items: center; gap: 8px 16px; }
 .bk-top p { margin: 0; font-size: 13px; }
