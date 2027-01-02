@@ -1,4 +1,4 @@
 {
   "gcc": "'void standIn::step(const Input&)' should have been declared inside 'standIn'",
-  "clang": "does not match any declaration in namespace 'standIn'"
+  "clang": "definition of 'step' does not match any declaration in namespace 'standIn'"
 }

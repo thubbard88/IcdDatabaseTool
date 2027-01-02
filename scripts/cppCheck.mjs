@@ -168,7 +168,8 @@ export async function checkCase(testCase, compiler, { source, out, exec, timeout
   const result = await compile(['-c', 'wrong.cpp', '-o', path.join(out, 'wrong.o')]);
   if (result.timedOut) return failure('The compiler, for wrong.cpp,', result, timeout);
   if (result.code === 0) return 'wrong.cpp compiles, and it must not.';
-  if (lines(result.stderr).split('\n').some((line) => line.includes('error:') && line.includes(text))) return '';
+  // Only what comes after "error:". Before it is the name of the file.
+  if (lines(result.stderr).split('\n').some((line) => line.split('error:').slice(1).join('error:').includes(text))) return '';
   return `wrong.cpp is refused, but not for the intended reason. No error has this text: ${text}\n${first(result.stderr)}`;
 }
 

@@ -25,7 +25,9 @@ The options of the script are listed at the top of `scripts/cppCheck.mjs`. `npm 
 
 - `wrong.cpp`: must be refused.
 - `right.cpp`: the same without the mistake. It must compile.
-- `errors.json`: a text that the compiler error must have, for `gcc` and for `clang`. Without it, a typing mistake in `wrong.cpp` would pass as success.
+- `errors.json`: a text that the compiler error must have, for `gcc` and for `clang`. Without it, a typing mistake in `wrong.cpp` would pass as success. Name the function in it: clang does not tell which parameter is wrong, and gcc does.
+
+The script stops with exit code 2 when a folder or a C++ file lies where nobody reads it, such as `mustNotCompiles/` or `block.cc`. A header that no `.cpp` file includes is not compiled and not reported.
 
 Write a body with the namespace in the name (`void standIn::step(...)`). Inside `namespace standIn { }`, other parameters give no error when the file is compiled: they make a second function, and only the linker finds that one is missing.
 

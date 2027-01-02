@@ -139,6 +139,7 @@ describe('a case that must not compile', () => {
     ['it compiles', { wrong: result() }, 'wrong.cpp compiles, and it must not.'],
     ['it is refused for another reason', { wrong: refused('wrong.cpp:1:1: error: expected ;') }, 'not for the intended reason'],
     ['the text is only in a note', { wrong: refused('x: error: other\nx: note: clang says no') }, 'not for the intended reason'],
+    ['the text is only in the name of the file', { wrong: refused('clang says no.cpp:1:1: error: other') }, 'not for the intended reason'],
     ['the twin does not compile either', { right: refused('right.cpp:1:1: error: no') }, 'for right.cpp, failed'],
     ['the compiler does not end', { wrong: result({ code: null, timedOut: true }) }, 'did not end within'],
   ])('fails when %s', async (_name, answers, words) => {
@@ -203,6 +204,14 @@ describe('the Bazel module in test/cpp', () => {
     const rule = read('cpp.bzl');
     const globs = [...rule.matchAll(/native\.glob\(\[([^\]]*)\]/g)].map((m) => listed(m[1]));
     expect(globs).toEqual([[`**/*${SOURCE}`], HEADERS.map((end) => `**/*${end}`)]);
+  });
+
+  it('has cases of both kinds', () => {
+    expect(new Set(readCases(REPOSITORY).map((c) => c.kind))).toEqual(new Set(['cases', 'mustNotCompile']));
+  });
+
+  it('names the function in each clang text, or a mistake in its name would pass as the intended one', () => {
+    for (const c of readCases(REPOSITORY).filter((x) => x.name.startsWith('mustNotCompile/stand-in-'))) expect(c.errors!.clang, c.name).toContain("definition of 'step' does not match");
   });
 
   it('builds every case that has to run, and no file is listed by hand', () => {
