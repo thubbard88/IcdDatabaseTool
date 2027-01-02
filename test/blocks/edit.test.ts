@@ -339,6 +339,75 @@ describe('types', () => {
   });
 });
 
+/* Found in the review of this part (issue #455). */
+describe('nothing is left behind, and nothing goes without a word', () => {
+  const change = (id: string, to: (b: SoftwareBlock) => SoftwareBlock): Project => frozen({ ...p, blocks: p.blocks!.map((b) => (b.id === id ? to(b) : b)) });
+
+  it('takes the actions of a chart out with the port that they set, and names them', () => {
+    const units = { [PORT.mode]: 'm', [PORT.modesAlarm]: 's' };
+    const q = change(BLOCK.modes, (b) => ({ ...b, chart: { ...b.chart!, transitions: b.chart!.transitions.map((t, i) => (i ? t : { ...t, units })) } }));
+    const r = done(removePort(q, PORT.mode));
+    const chart = block(r.project, BLOCK.modes).chart!;
+    expect(chart.states[0]).not.toHaveProperty('entry');
+    expect(chart.states[1]).not.toHaveProperty('during');
+    expect(chart.transitions[0].units).toEqual({ [PORT.modesAlarm]: 's' });
+    expect(chart.transitions[1]).toBe(block(q, BLOCK.modes).chart!.transitions[1]);
+    expect(r.gone!.map((g) => g.text)).toEqual(['Port modes.mode.', 'State modes.Standby no longer sets mode.', 'State modes.Active no longer sets mode.']);
+    // Text stays as typed, so the chart is the same when no action sets the port.
+    expect(block(done(removePort(p, PORT.modesAlarm)).project, BLOCK.modes).chart).toBe(block(p, BLOCK.modes).chart);
+  });
+  it('takes the line from a block to itself out when it becomes a root, whose in ports take no line', () => {
+    const r = done(addPort(p, BLOCK.monitor, { name: 'last', direction: 'in' }, from()));
+    const looped = done(joinPorts(r.project, PORT.alarm, r.id!, { delayed: true })).project;
+    const out = done(moveBlock(looped, BLOCK.monitor, undefined));
+    expect(port(out.project, r.id!)).toEqual({ id: r.id, name: 'last', place: 3, direction: 'in' });
+    expect(out.gone!.map((g) => g.text)).toContain('The line from monitor.alarm to monitor.last.');
+    // Into another parent it goes along.
+    const other = done(addBlock(looped, { name: 'other', kind: 'parent' }, from()));
+    expect(port(done(moveBlock(other.project, BLOCK.monitor, other.id)).project, r.id!).from).toBe(PORT.alarm);
+  });
+  it('does not remove a type while a first value names one of its values', () => {
+    const r = done(addBlockType(p, { name: 'Reason', kind: 'enum', base: 'int8', values: [{ name: 'None', place: 1, number: '0' }] }, from()));
+    const value = r.project.blockTypes!.find((t) => t.id === r.id)!.values![0].id;
+    const typed = done(setPort(done(setPort(r.project, PORT.altitude, { type: { base: r.id! }, initial: value })).project, PORT.altitude, { type: { base: 'double' } })).project;
+    expect(why(removeBlockType(typed, r.id!))).toMatch(/port nav_filter\.baro_alt/);
+  });
+  it('makes no call port of one whose value is used inside the block', () => {
+    const bare = done(removeLine(p, PORT.value)).project;
+    expect(why(setPort(bare, PORT.value, { type: undefined, call: { parameters: [] } }))).not.toBe('not refused');
+    const untyped = done(setPort(bare, PORT.value, { type: undefined })).project;
+    expect(why(setPort(untyped, PORT.value, { call: { parameters: [] } }))).toMatch(/uses the value of port value inside/);
+  });
+  it('keeps the fields of a type that are not handed over, and takes away those that are undefined', () => {
+    const q = done(setBlockType(p, { id: TYPE.queue, name: 'Handle', kind: 'opaque' })).project;
+    expect(q.blockTypes![2]).toEqual({ ...blockTypes()[2], name: 'Handle' });
+    expect(done(setBlockType(p, { id: TYPE.queue, name: 'Queue', kind: 'opaque', initial: undefined })).project.blockTypes![2]).not.toHaveProperty('initial');
+  });
+  it('gives a new ID to a member or a parameter with an ID that is not in the record', () => {
+    const member = (id: string) => ({ id, name: 'more', place: 3, type: { base: 'bool' } });
+    const navState = blockTypes()[0] as ChangedType;
+    for (const id of [`${TYPE.navState}-Mx`, `${TYPE.navState}-M777777`]) {
+      const q = done(setBlockType(p, { ...navState, members: [...navState.members!, member(id)] }, from())).project;
+      const made = q.blockTypes![0].members!.find((m) => m.name === 'more')!.id;
+      expect(made).toMatch(/-M\d{6}$/);
+      expect(made).not.toBe(id);
+    }
+    const q = done(setPort(p, PORT.clock, { call: { parameters: [{ ...member(`${PORT.clock}-Ax`), direction: 'in' }] } }, from())).project;
+    expect(port(q, PORT.clock).call!.parameters[0].id).toMatch(/-A\d{6}$/);
+  });
+  it('makes no line from a port to itself, and no second line, in a damaged project', () => {
+    const round = change(BLOCK.exec, (b) => ({ ...b, parent: BLOCK.exec, ports: b.ports.map(({ from: _from, ...x }) => x) }));
+    expect(why(joinPorts(round, PORT.execAlarm, PORT.execAlarm))).toMatch(/two ports of one block/);
+    const both = change(BLOCK.modes, (b) => ({ ...b, ports: b.ports.map(({ from: _from, ...x }) => (x.id === PORT.modesAlarm ? { ...x, calls: PORT.clock } : x)) }));
+    expect(why(joinPorts(both, PORT.alarm, PORT.modesAlarm))).toMatch(/has a call line already/);
+  });
+  it('changes no kind while a line that comes from nothing lies inside', () => {
+    const q = change(BLOCK.exec, (b) => ({ ...b, ports: b.ports.map((x) => (x.from ? { ...x, from: 'ICD-BLK-999999-P999999' } : x)) }));
+    const alone = frozen({ ...q, blocks: q.blocks!.slice(0, 1) });
+    expect(why(setBlockKind(alone, BLOCK.exec, 'code'))).toMatch(/lines inside/);
+  });
+});
+
 describe('places', () => {
   it('sets and takes away places, and keeps the others', () => {
     const q = done(setPlaces(p, BLOCK.exec, { [BLOCK.modes]: { x: 1, y: 2 }, [BLOCK.filter]: undefined })).project;

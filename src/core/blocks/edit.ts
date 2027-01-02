@@ -1,6 +1,6 @@
 import { nameAdvice } from '../codeNames';
 import { BASIC_TYPES } from '../model/types';
-import type { BlockEnumValue, BlockKind, BlockPlaces, BlockPort, BlockSource, BlockType, BlockTypeMember, CallParameter, CallSignature, DataType, LogicElement, Project, SoftwareBlock } from '../model/types';
+import type { BlockEnumValue, BlockKind, BlockPlaces, BlockPort, BlockSource, BlockType, BlockTypeMember, CallParameter, CallSignature, Chart, ChartAction, DataType, LogicElement, Project, SoftwareBlock } from '../model/types';
 import { NUMBERS, type Numbers } from '../newNumbers';
 import { alike } from '../stored/names';
 import { renameInChart, renameInText, type Renamed } from './chart/rename';
@@ -234,8 +234,8 @@ function contentsOf(p: Project, block: SoftwareBlock): string | undefined {
   if (block.logic?.elements.length) return 'a logic diagram';
   if (block.source) return 'a source';
   if (block.ports.some((x) => x.passesOn !== undefined)) return 'a port that passes a value on';
-  // A line from one of its own ports to one of its out ports lies inside it.
-  if (block.ports.some((x) => x.direction === 'out' && x.from !== undefined && blockOfPort(x.from) === block.id)) return 'lines inside';
+  // What feeds an out port, and who does a call that comes in, lies inside, also when the other end is gone.
+  if (block.ports.some((x) => (x.direction === 'out' ? x.from : x.calls) !== undefined)) return 'lines inside';
   return undefined;
 }
 
@@ -287,8 +287,11 @@ export function moveBlock(p: Project, blockId: string, parentId: string | undefi
   if (why) return refuse(why);
 
   const within = (port: string) => inside.has(blockOfPort(port) ?? '');
-  // Every line that goes over the edge of the block. What a line of a logic block comes from is no port.
-  const cut = withoutLines(p, blocksOf(p), (end, other) => blockOfPort(other) !== undefined && within(end) !== within(other));
+  const after = replaced(p, new Map([[block, patch(block, { parent: parentId })]]));
+  // Every line that goes over the edge of the block, and each at its own ports that has no meaning at the new place: from itself
+  // into a root, or to an old parent that was also inside it. What a line of a logic block comes from is no port.
+  const cut = withoutLines(p, blocksOf(p), (end, other) => blockOfPort(other) !== undefined && (within(end) !== within(other)
+    || ((blockOfPort(end) === block.id || blockOfPort(other) === block.id) && !misplaced(p, end, other) && misplaced(after, end, other))));
   const gone = cut.gone;
   const moved = cut.blocks.find((b) => b.id === block.id)!;
   let next: SoftwareBlock = patch(moved, { parent: parentId });
@@ -370,8 +373,8 @@ export function setSource(p: Project, blockId: string, source: BlockSource | und
 
 /* ---------- Ports ---------- */
 
-/** The signature as it is stored: each parameter with an ID that begins with that of the port. */
-function signature(p: Project, portId: string, call: CallSignature, ids: (prefix: string) => string): CallSignature | string {
+/** The signature as it is stored. A parameter keeps the ID that it has in this port. Any other one gets a new ID. */
+function signature(p: Project, portId: string, call: CallSignature, ids: (prefix: string) => string, before: CallParameter[] = []): CallSignature | string {
   const names = new Set<string>();
   for (const a of call.parameters) {
     const why = nameAdvice(a.name) ?? typeRefusal(p, a.type);
@@ -383,7 +386,7 @@ function signature(p: Project, portId: string, call: CallSignature, ids: (prefix
   if (why) return why;
   const seen = new Set<string>();
   const parameters = call.parameters.map((a): CallParameter => {
-    const own = a.id?.startsWith(`${portId}-A`) && !seen.has(a.id);
+    const own = before.some((x) => x.id === a.id) && !seen.has(a.id);
     const id = own ? a.id : ids(`${portId}-A`);
     seen.add(id);
     return own ? a : { ...a, id };
@@ -408,6 +411,11 @@ export function addPort(p: Project, blockId: string, { name, direction, type, ca
 
 const hasLine = (p: Project, port: BlockPort): boolean => port.from !== undefined || port.calls !== undefined || blocksOf(p).some((b) => b.ports.some((x) => x.from === port.id || x.calls === port.id));
 
+/** Whether a port beside it, the logic diagram or the chart refers to this port. */
+const usedInside = (b: SoftwareBlock, portId: string): boolean => b.ports.some((x) => x.passesOn === portId)
+  || !!b.logic?.elements.some((e) => Object.values(e.from ?? {}).includes(portId))
+  || !!b.chart && chartWithout(b.chart, portId, () => {}) !== b.chart;
+
 type PortChange = { type?: DataType; call?: CallSignature; optional?: true | false; passesOn?: string; initial?: string };
 
 export function setPort(p: Project, portId: string, change: PortChange, from: Numbers = NUMBERS): Result {
@@ -419,10 +427,11 @@ export function setPort(p: Project, portId: string, change: PortChange, from: Nu
   if (call !== !!port.call) {
     if (hasLine(p, port)) return refuse(`Remove the lines of port ${port.name} before it becomes another kind of port.`);
     if (call && (port.type || port.initial !== undefined || port.optional || port.passesOn || port.icd)) return refuse(`Take away the data type, first value, "optional", "passes on" and ICD signal of port ${port.name} before it becomes a call port.`);
+    if (call && usedInside(block, portId)) return refuse(`Block ${block.name} uses the value of port ${port.name} inside. Take that away before it becomes a call port.`);
     if (call && (port.name === 'init' || port.name === 'step')) return refuse(`A call port cannot be named ${port.name}. Rename it first.`);
   }
   if ('call' in change) {
-    const signed = change.call && signature(p, portId, change.call, idsFor(p, from));
+    const signed = change.call && signature(p, portId, change.call, idsFor(p, from), port.call?.parameters);
     if (typeof signed === 'string') return refuse(signed);
     is.call = signed;
   }
@@ -491,6 +500,26 @@ export function movePort(p: Project, portId: string, place: number): Result {
   return changed(p, block, { ...block, ports: sorted(ports) }, portId);
 }
 
+/** The chart without the actions that set this port. The text of a condition stays as typed, and Checks finds the name in it. The unit of its numbers goes, as it was that of the port. */
+function chartWithout(chart: Chart, portId: string, loses: (state: string, action: string) => void): Chart {
+  const same = <T>(list: T[], next: T[]): T[] => (next.every((x, i) => x === list[i]) ? list : next);
+  const states = same(chart.states, chart.states.map((s) => {
+    const kept = (list: ChartAction[] | undefined) => {
+      const rest = list?.filter((a) => a.port !== portId);
+      if (!list || rest!.length === list.length) return list;
+      list.filter((a) => a.port === portId).forEach((a) => loses(s.name, a.id));
+      return rest!.length ? rest : undefined;
+    };
+    return patch(s, { entry: kept(s.entry), during: kept(s.during), exit: kept(s.exit) });
+  }));
+  const transitions = same(chart.transitions, chart.transitions.map((t) => {
+    if (!t.units || !Object.hasOwn(t.units, portId)) return t;
+    const { [portId]: _gone, ...units } = t.units;
+    return patch(t, { units: Object.keys(units).length ? units : undefined });
+  }));
+  return states === chart.states && transitions === chart.transitions ? chart : { ...chart, states, transitions };
+}
+
 export function removePort(p: Project, portId: string): Result {
   const port = portById(p, portId);
   if (!port) return refuse(NO_PORT);
@@ -515,6 +544,7 @@ export function removePort(p: Project, portId: string): Result {
     });
     if (elements.some((e, i) => e !== was.logic!.elements[i])) next = { ...next, logic: { ...was.logic, elements } };
   }
+  if (was.chart) next = { ...next, chart: chartWithout(was.chart, portId, (state, action) => gone.push({ id: action, what: 'port', text: `State ${block.name}.${state} no longer sets ${port.name}.` })) };
   const project = replaced(withBlockList(p, cut.blocks), new Map([[was, next]]));
   return { project: withoutPlaces(project, new Set(), (drawing, key) => drawing === block.id && key === portId), gone };
 }
@@ -538,18 +568,26 @@ function valueRefusal(source: BlockPort, a: SoftwareBlock, to: BlockPort, b: Sof
   const into = `${b.name}.${to.name}`;
   if (to.direction === 'in') {
     const neighbour = source.direction === 'out' && a.parent !== undefined && a.parent === b.parent;
-    const fromOutside = source.direction === 'in' && b.parent === a.id;
+    const fromOutside = source.direction === 'in' && a !== b && b.parent === a.id;
     if (b.parent === undefined) return `Port ${into} is an in port of a root block. It takes no line: its value comes from the ICD.`;
     if (!neighbour && !fromOutside) return a === b ? 'A line cannot join these two ports of one block.' : `A line into ${into} comes from an out port of a neighbour block, or from an in port of the parent block.`;
   } else {
     if (b.kind === 'logic') return `The lines to the out ports of a logic block are drawn in its logic diagram.`;
     if (b.kind !== 'parent') return `Port ${into} is an out port of a ${b.kind} block. It takes no line: the block gives it a value.`;
-    const fromInside = source.direction === 'out' && a.parent === b.id;
+    const fromInside = source.direction === 'out' && a !== b && a.parent === b.id;
     const through = source.direction === 'in' && a === b;
     if (!fromInside && !through) return a === b ? 'A line cannot join these two ports of one block.' : `A line into ${into} comes from an out port of a block inside ${b.name}, or from an in port of ${b.name}.`;
   }
   if (to.from !== undefined && to.from !== source.id) return `Port ${into} has a line already. An in port has one writer. Remove that line first.`;
   return undefined;
+}
+
+/** Whether the line that is stored at the port `end`, from or to `other`, cannot be between these two. */
+function misplaced(p: Project, end: string, other: string): boolean {
+  const [at, far] = [portById(p, end), portById(p, other)];
+  if (!at || !far) return true;
+  const [own, farBlock] = [blockById(p, blockOfPort(end)!)!, blockById(p, blockOfPort(other)!)!];
+  return !!(at.calls === other ? callRefusal(at, own, far, farBlock) : valueRefusal(far, farBlock, at, own));
 }
 
 /**
@@ -563,10 +601,12 @@ export function joinPorts(p: Project, fromId: string, toId: string, marks: { del
   const a = blockById(p, blockOfPort(fromId)!)!;
   const b = blockById(p, blockOfPort(toId)!)!;
   if (source.call || to.call) {
+    if (source.from !== undefined) return refuse(`Port ${a.name}.${source.name} has a line with a value already. Remove that line first.`);
     if (marks.delayed || marks.rateChange) return refuse('A call line has no delay and no rate change.');
     const why = callRefusal(source, a, to, b);
     return why ? refuse(why) : setOnPort(p, source, patch(source, { calls: toId }), fromId);
   }
+  if (to.calls !== undefined) return refuse(`Port ${b.name}.${to.name} has a call line already. Remove that line first.`);
   const why = valueRefusal(source, a, to, b);
   if (why) return refuse(why);
   const is: Partial<BlockPort> = { from: fromId };
@@ -680,12 +720,12 @@ function typeFault(p: Project, t: NewType, self: string | undefined): string | u
   return undefined;
 }
 
-/** The record as it is stored: members and values by ID, each with an ID of this type, and what is empty left out. */
+/** The record as it is stored: members and values by ID, and what is empty left out. One that is in the type keeps its ID, any other one gets a new ID. */
 function typeRecord(id: string, t: NewType, ids: (prefix: string) => string, old?: BlockType): BlockType {
   const entries = <T extends { id: string }>(list: New<T>[], letter: string, before: T[]): T[] => {
     const seen = new Set<string>();
     return sorted(list.map((x) => {
-      const own = x.id !== undefined && x.id.startsWith(`${id}-${letter}`) && !seen.has(x.id);
+      const own = before.some((y) => y.id === x.id) && !seen.has(x.id!);
       const next = { ...x, id: own ? x.id! : ids(`${id}-${letter}`) } as T;
       seen.add(next.id);
       return before.find((y) => y.id === next.id && alike(y, next)) ?? next;
@@ -739,10 +779,14 @@ export function addBlockType(p: Project, type: NewType, from: Numbers = NUMBERS)
   return { project: withTypeList(p, [...(p.blockTypes ?? []), typeRecord(id, type, ids)]), id };
 }
 
-/** Takes the whole type. A new name of the type or of a value is written into the text of all charts. */
-export function setBlockType(p: Project, type: ChangedType, from: Numbers = NUMBERS): Result {
-  const old = typeById(p, type.id);
+/**
+ * A field that is missing stays, and one that is undefined is taken away. Members and values are whole lists. With another kind,
+ * those of the old kind go. A new name of the type or of a value is written into the text of all charts.
+ */
+export function setBlockType(p: Project, change: ChangedType, from: Numbers = NUMBERS): Result {
+  const old = typeById(p, change.id);
   if (!old) return refuse(NO_TYPE);
+  const type: ChangedType = { ...old, ...(change.kind !== old.kind && { members: undefined, base: undefined, values: undefined }), ...change };
   const why = typeFault(p, type, old.id);
   if (why) return refuse(why);
   const next = typeRecord(old.id, type, idsFor(p, from), old);
@@ -765,7 +809,8 @@ export function setBlockType(p: Project, type: ChangedType, from: Numbers = NUMB
 export function removeBlockType(p: Project, typeId: string): Result {
   const old = typeById(p, typeId);
   if (!old) return refuse(NO_TYPE);
-  const uses = usesOfType(p, old);
+  // A first value can still name a value of it where the type of the port is another one by now.
+  const uses = [...new Set([...usesOfType(p, old), ...(old.values ?? []).flatMap((v) => usesOfValue(p, old, v))])];
   if (uses.length) return refuse(`Type ${old.name} is in use, so it cannot be removed. It is used by ${listed(uses)}.`);
   return { project: withTypeList(p, p.blockTypes!.filter((t) => t !== old)) };
 }
