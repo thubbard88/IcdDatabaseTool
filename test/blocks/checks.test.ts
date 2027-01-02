@@ -263,7 +263,9 @@ describe('what no rule said, or said twice', () => {
   it.each(['__x', '_Foo'])('is an error for the name %s, which belongs to the compiler', (name) => {
     expect(found(inExec([a({ name }), b()]))).toMatchObject([{ rule: 'block-name', level: 'Error' }]);
     expect(found(inExec([a(), b({ name })]))).toMatchObject([{ rule: 'block-name', level: 'Error' }]);
-    expect(rules(inExec([a({ name: '_x' }), b({ name: 'y__z' })]))).toEqual([]);
+    expect(rules(inExec([a({ name: '_x' }), b({ name: '_y' })]))).toEqual([]);
+    // The generator refuses this one too.
+    expect(found(inExec([a(), b({ name: 'y__z' })]))).toMatchObject([{ rule: 'block-name', level: 'Error' }]);
   });
   it('warns of a source path or class name that cannot be', () => {
     const p = (source: SoftwareBlock['source']) => found(inExec([a({ source }), b()]));

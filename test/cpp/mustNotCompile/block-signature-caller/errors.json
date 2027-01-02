@@ -1,0 +1,1 @@
+{ "gcc": "cannot bind non-const lvalue reference of type", "clang": "cannot bind to a value of unrelated type" }

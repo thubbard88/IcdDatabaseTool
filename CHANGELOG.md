@@ -8,6 +8,7 @@
 - **More of the block diagram can be changed on Blocks:** types, the parameters of a call port and the LRUs that run a root block. Selected blocks can be put into a new parent, moved to another one, copied, pasted and duplicated, each as one step of Undo (#441).
 - **Requirements of blocks can be seen and changed.** In a project with blocks, **Requirements** has a second table of them, with what is missing against your requirement files, and says which files are read and how. A block shows its requirements, and you can add, take away and hand over them there (#443).
 - **Checks warns of two blocks that own IDs which differ only in upper and lower case,** such as `LLR-1` and `llr-1` (#443).
+- **Checks looks at the calls between software blocks**: a call port without a line, a call that only a class block can provide, calls that go round in a circle, and a provider that is called at two rates (#451).
 - **Checks says what is wrong in the software blocks**: lines, types, names, rates, order and loops. A project without blocks shows nothing new (#432).
 - Requirement files (CSV and StrictDoc) that the setting of a project names are read from inside the project folder. `icd-workbench validate` holds the requirements of blocks against them, and says `not assessed`, never passed, where they were not read (#444).
 - **Checks looks at the requirements of blocks:** a low-level requirement that two blocks own is an error, and a block without the requirements that it needs is a warning (#443).
