@@ -4,12 +4,13 @@ import { inWords } from './changeWords';
 import { historyProblems, identityOf, labelOf } from './commits';
 import { conflictId, diff, overlapping, pairsOf, same, valueAt, type Conflict } from './diff';
 import { INTEGRATION_KEYS } from './bindings/data';
-import type { LastChange, Project } from './model/types';
+import type { Baseline, LastChange, Project } from './model/types';
 import { sha256 } from './sha256';
 import { named } from './stored/names';
 import { inOrder } from './stored/order';
 import { designOfStored, kept, opened } from './stored/records';
 import type { StoredProject } from './stored/storedProject';
+import { withStates } from './stored/acts';
 import { shownTogether, stillAsked, type Unfit } from './together';
 
 /**
@@ -44,7 +45,39 @@ function alsoAsked(c: Conflict, all: Conflict[]): Conflict | undefined {
   return early(c) ? all.find((w) => !early(w) && [w, ...(w.also ?? [])].some((x) => overlapping({ path: x.path }, at))) : undefined;
 }
 
+const sameRelease = (a: Baseline) => (b: Baseline) => a.label === b.label && a.id === b.id;
+/** What a release says of the project beside itself. */
+const CURRENT = ['baseline', 'baselineLabel', 'nextRelease'] as const satisfies (keyof StoredProject)[];
+/**
+ * Where both branches made a release, nobody is to choose which one is the current one: it is the later one. So ours says of it
+ * what theirs does, or the other way round. Undefined where at most one of them made one.
+ */
+function laterRelease(base: Project, ours: Project, theirs: Project): { ours: Project; theirs: Project; ordered: (merged: Project) => Project; note: string } | undefined {
+  const [was, own, other] = [base, ours, theirs].map(kept);
+  const made = (p: StoredProject) => p.baselines.filter((b) => !was.baselines.some(sameRelease(b)));
+  const [a, b] = [made(own)[0], made(other)[0]];
+  if (!a || !b || sameRelease(a)(b)) return undefined;
+  const oursIsLater = (a.date ?? '') > (b.date ?? '');
+  const [last, first] = oursIsLater ? [a, b] : [b, a];
+  const [from, to] = oursIsLater ? [own, other] : [other, own];
+  const said = opened({ ...to, ...Object.fromEntries(CURRENT.filter((k) => from[k] !== was[k] && to[k] !== was[k]).map((k) => [k, from[k]])) } as StoredProject);
+  const ordered = (merged: Project): Project => {
+    const p = kept(merged);
+    const at = (x: Baseline) => (sameRelease(last)(x) ? '~' : x.date ?? '');
+    const late = p.baselines.filter((x) => !was.baselines.some(sameRelease(x))).sort((x, y) => (at(x) < at(y) ? 1 : at(x) > at(y) ? -1 : 0));
+    return opened({ ...p, baselines: withStates([...late, ...p.baselines.filter((x) => was.baselines.some(sameRelease(x)))]) });
+  };
+  return { ours: oursIsLater ? ours : said, theirs: oursIsLater ? said : theirs, ordered, note: `Both branches made a release. ${last.label} is the later one, so it is the current one, and ${first.label} stands below it as superseded.` };
+}
+
 export function inGit(base: Project, ours: Project, theirs: Project, choose: Record<string, Choice> = {}): InGit {
+  const releases = laterRelease(base, ours, theirs);
+  if (!releases) return putTogether(base, ours, theirs, choose);
+  const made = putTogether(base, releases.ours, releases.theirs, choose);
+  return { ...made, project: releases.ordered(made.project), notes: [...made.notes, releases.note] };
+}
+
+function putTogether(base: Project, ours: Project, theirs: Project, choose: Record<string, Choice>): InGit {
   const [was, own, other] = [base, ours, theirs].map(kept);
   const known = new Set(was.history.map(identityOf));
   const made = (p: StoredProject) => p.history.filter((r) => !known.has(identityOf(r)));

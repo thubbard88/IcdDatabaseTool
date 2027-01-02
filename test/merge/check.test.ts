@@ -15,7 +15,9 @@ import { BLOCK } from '../blocks/fixture';
 import { flat, judge } from '../blocks/mergeJudge';
 import { dice, edited, randomModel } from '../blocks/mergePairs';
 import { base } from '../blocks/mergeRows';
+import { candidateOf, release } from '../../src/core/baselines';
 import { released } from '../cliFolder';
+import { releasable } from '../releaseFixture';
 import { format2, format3, readFolder, writeFolder } from '../folder';
 import { jsonRepository, toFiles } from '../present';
 import { clone, inWords, merge, type Edit } from './clone';
@@ -140,6 +142,21 @@ describe('a merge of data with commits', () => {
     expect(r).toMatchObject({ code: 0, questions: [{ chosen: 'mine' }] });
     // Of the other signal both are.
     expect(r.remarks).toEqual([expect.stringMatching(/signal By Ann|signal .*Both edits are kept: yours of description, and the one by Ann of name\./)]);
+  });
+
+  const makes = (label: string, at: string): Edit => (p) => { const q = named(p); const r = release(q, candidateOf(q), label, 'A. Writer', at); if (r.error) throw new Error(r.error); return stored(r.project); };
+  it.each([['ours', '2026-06-01', '2026-06-02', '3.2', '3.1'], ['theirs', '2026-06-02', '2026-06-01', '3.1', '3.2']])('has one current release where both made one, the later one: %s', async (_who, ann, ben, last, first) => {
+    const c = await clone(stored(releasable()));
+    expect(await c.branches(makes('3.1', `${ann}T08:00:00.000Z`), makes('3.2', `${ben}T08:00:00.000Z`))).toBe(true);
+    const r = await merge(c.icd);
+    expect(r, JSON.stringify(r)).toMatchObject({ code: 0, questions: [], remarks: [expect.stringContaining(`${last} is the later one`)] });
+    const { project: p, warning } = (await jsonRepository(c.icd).load())!;
+    expect(warning).toBeUndefined();
+    expect(p.baselines.slice(0, 2).map((b) => [b.label, b.state])).toEqual([[last, 'Released'], [first, 'Superseded']]);
+    expect(p.baselines.filter((b) => b.state === 'Released')).toHaveLength(1);
+    expect([p.baseline, p.baselineLabel]).toEqual([last, `Baseline ${last} + working copy`]);
+    c.git('add', '-A'); c.git('commit', '-qm', 'merged');
+    expect(await merge(c.icd, '--check')).toMatchObject({ code: 0, differs: [], neither: [] });
   });
 
   it('says by whom and when each record was changed, as the two versions have it', async () => {
