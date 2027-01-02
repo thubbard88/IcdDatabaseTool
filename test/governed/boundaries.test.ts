@@ -318,7 +318,7 @@ describe.each(ENGINES.flatMap(([engine, inside]) => Array.from({ length: PROTECT
   const ways: [string, () => string, () => string, string][] = [
     ['a table has a column more', () => 'alter table icd_workbench.signals add column more integer', () => 'alter table icd_workbench.signals drop column more', CHANGED],
     ['a table has an index more', () => 'create index more on icd_workbench.history (record)', () => 'drop index icd_workbench.more', CHANGED],
-    ['a condition of a table is gone', () => 'alter table icd_governed.rights drop constraint rights_what_check', () => `alter table icd_governed.rights add constraint rights_what_check check (what in ('read', 'edit', 'review', 'release', 'manage'))`, CHANGED],
+    ['a condition of a table is gone', () => 'alter table icd_governed.rights drop constraint rights_what_check', () => `alter table icd_governed.rights add constraint rights_what_check ${condition}`, CHANGED],
     ['there is a table more', () => `create table icd_governed.more (x integer); alter table icd_governed.more owner to ${s.as('icd_owner')}`, () => 'drop table icd_governed.more', CHANGED],
     ['a function says something else', () => `create or replace function icd_governed.blank(t text) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as 'select false'`, () => blank, CHANGED],
     ['a function has another path', () => 'alter function icd_governed.may(bigint, text, text) reset search_path', () => 'alter function icd_governed.may(bigint, text, text) set search_path = pg_catalog, pg_temp', CHANGED],
@@ -332,8 +332,10 @@ describe.each(ENGINES.flatMap(([engine, inside]) => Array.from({ length: PROTECT
     ['somebody belongs to icd_owner', () => `grant ${s.as('icd_owner')} to ${s.as('ann')}`, () => `revoke ${s.as('icd_owner')} from ${s.as('ann')}`, 'These accounts belong to'],
   ];
   let blank = '';
+  let condition = '';
   it('is refused, and changes nothing, when anything is not as it was set up', async () => {
     blank = (await s.server.sql(`select pg_get_functiondef('icd_governed.blank(text)'::regprocedure) as x`))[0].x as string;
+    condition = (await s.server.sql(`select pg_get_constraintdef(oid) as x from pg_constraint where conrelid = 'icd_governed.rights'::regclass and conname = 'rights_what_check'`))[0].x as string;
     const right = await all();
     for (const [what, spoil, mend, says] of ways) {
       await s.server.sql(spoil());

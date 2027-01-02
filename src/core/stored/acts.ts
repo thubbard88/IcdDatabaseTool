@@ -3,6 +3,7 @@ import type { InstanceDesign } from '../instances/types';
 import { same } from '../diff';
 import type { ApprovalRecord, Baseline, Disposition, LastChange, Revision } from '../model/types';
 import { LIMITS, said, visible } from './limits';
+import { blocksInOrder } from './blocksInOrder';
 import type { Content, StoredProject } from './storedProject';
 
 export { blank, LIMITS, said, UNSEEN_SQL, visible } from './limits';
@@ -88,11 +89,13 @@ function commitsIn(stored: Content, target: Content): Act[] {
   const fresh = now.filter((r) => !known.has(identityOf(r)));
   const kept = now.filter((r) => known.has(identityOf(r)));
   if (kept.length !== was.length || kept.some((r) => !same(r, known.get(identityOf(r))))) refuse('A commit that is recorded cannot be changed or removed.');
-  if (!fresh.length) return same(stored.committed, target.committed) ? [] : refuse('The committed design changes only with a commit.');
+  // As it was read: software that somebody committed in another order is in order here, and that is no edit.
+  const { committed } = blocksInOrder({ committed: stored.committed } as Parameters<typeof blocksInOrder>[0]);
+  if (!fresh.length) return same(committed, target.committed) ? [] : refuse('The committed design changes only with a commit.');
   if (fresh.some((r, i) => r !== now[i])) refuse('A new commit has to come after those that are recorded.');
   if (fresh.length === 1) return [{ kind: 'commit', record: fresh[0], design: target.committed as InstanceDesign }];
   const states = statesOf(target as unknown as StoredProject, fresh);
-  if (!states || !same(states[0], stored.committed)) return refuse('The new commits do not say what each of them changed, so they cannot be recorded one by one. Undo all but one, and save after each commit.');
+  if (!states || !same(states[0], committed)) return refuse('The new commits do not say what each of them changed, so they cannot be recorded one by one. Undo all but one, and save after each commit.');
   return [...fresh].reverse().map((record, i): Act => ({ kind: 'commit', record, design: states[i + 1] }));
 }
 
