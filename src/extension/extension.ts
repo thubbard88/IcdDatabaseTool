@@ -260,7 +260,9 @@ export function activate(context: vscode.ExtensionContext): void {
   const requirements: RequirementFiles = new RequirementFiles(() => host.shown, send, watchAll);
   const written = () => context.workspaceState.get<string[]>(WRITTEN_INTO, []);
   const blocks: BlockSources = new BlockSources(() => host.stored, () => host.shown, send, openSource, (context.extension.packageJSON as { version: string }).version,
-    () => vscode.workspace.isTrusted, { has: (at) => written().includes(at), add: (at) => void context.workspaceState.update(WRITTEN_INTO, [...written(), at]) });
+    () => vscode.workspace.isTrusted, { has: (at) => written().includes(at), add: (at) => void context.workspaceState.update(WRITTEN_INTO, [...written(), at]) },
+    () => (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath));
+  context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => { if (panel) blocks.look(); }));
   // A hand-written file can have been changed, or the files generated, while the editor was not looked at.
   context.subscriptions.push(vscode.window.onDidChangeWindowState((e) => { if (e.focused && panel) blocks.look(); }));
 

@@ -62,6 +62,8 @@ You should see "Ready." after step 3. A warning about the serial link SER-LGCU c
 
 Press **Software**, then **Blocks**. The diagram shows what is inside one parent block. Double click a parent block to see inside it, and click a block or a line to read its values. Press **List** for the same as tables, and **Diagram** to go back. **Fit** shows it all. **Add block** starts a change.
 
+**Code:** see [blocks generate](../cli.md). In the editor, **Open source** opens a block's own file.
+
 ## If it does not work
 
 - **"Not ready."** A signal has no name in the endpoint of one LRU. The line names the signal and the LRU. Press **Resolve** beside it.

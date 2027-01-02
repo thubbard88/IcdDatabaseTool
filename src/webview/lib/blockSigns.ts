@@ -36,8 +36,12 @@ export function notCompared(compared: BlocksCompared | undefined): string | unde
 
 export const generatedWords = (p: Project, compared: BlocksCompared, blockId: string): string | undefined => generated(compared)(blocksOf(p)).get(blockId);
 
-/** What the box of a block says of its files. Nothing where all is as generated, and where the project names no folder. */
-export function filesSign(p: Project, compared: BlocksCompared | undefined, blockId: string): string | undefined {
+/**
+ * What the box of a block says of its files. Nothing where all is as generated, where the project names no folder, and
+ * without a host, as nothing can be compared there.
+ */
+export function filesSign(p: Project, { session, compared }: { session?: number; compared?: BlocksCompared }, blockId: string): string | undefined {
+  if (session === undefined) return undefined;
   if (notCompared(compared) !== undefined) return p.blockSettings?.generatedFolder ? NOT_COMPARED : undefined;
   const words = [generatedWords(p, compared!, blockId), compared!.older.includes(blockId) ? OLDER : undefined].filter(Boolean);
   return words.length ? words.join(', ') : undefined;

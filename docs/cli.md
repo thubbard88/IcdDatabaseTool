@@ -20,7 +20,8 @@ The results are those of an evaluation tool. Verify them independently before yo
 
 - No command writes to the data folder. It takes no lock, and brings an older folder up to date in memory only.
 - When a save to the folder was interrupted, the tool says so and stops with exit code 30. Open the folder in the workbench, which finishes the save. A save that is under way is waited for, about two seconds.
-- `blocks generate`, `generate`, `export`, `simulation`, `connections`, `names export`, `govern`, `govern update` and `govern history` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
+- `generate`, `export`, `simulation`, `connections`, `names export`, `govern`, `govern update` and `govern history` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
+- `blocks generate` writes into `--out`, or into the folder that the project names. It refuses the data folder itself and the folders with records in it.
 - A folder that is missing, damaged, half merged or written by a newer version is refused. Nothing is guessed.
 
 The commands that take a `<folder>` read folders only. A project in a PostgreSQL database has to be copied to a folder first, with **ICD Workbench: Copy Project**. Only [`govern history` and `govern verify`](#export-the-audit-history-of-a-governed-project) connect to a database, and they only read it.
@@ -153,7 +154,7 @@ With `--json`: `policy` (`number`, `preset`, `checksum` of the rules that were j
 ### Generate the code of software blocks
 
 ```
-icd-workbench blocks generate <folder> --out <folder> [--baseline <label>] [--check] [--into-existing] [--no-bazel]
+icd-workbench blocks generate <folder> [--out <folder>] [--baseline <label>] [--check] [--into-existing] [--no-bazel]
 ```
 
 It writes the C++ of the software blocks of a project: the types, a header for each block, the calling code of parent blocks, and the code of chart and logic blocks. [The design](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/software-blocks.md) says which files there are, and what hand code has to define. With them go `generated.json`, the list of the files with their checksums, and `BUILD.bazel`, unless `--no-bazel` is given or the project turns it off.
@@ -163,6 +164,14 @@ Write the files, and check them in with your code:
 ```sh
 icd-workbench blocks generate icd --out gen
 ```
+
+Without `--out` the files go into the folder for generated files that the project names, which is set in the workbench on **Requirements**, **Of software blocks**. It has to be inside the Git repository of the project. The workbench writes the same folder from **Code**, and there it can also be inside a folder that is open in the editor. So a CI job checks what the editor writes:
+
+```sh
+icd-workbench blocks generate icd --check
+```
+
+The folder is never the project folder, nor a folder that holds it, nor a folder in it with records, nor a folder of Git. Any other folder can take the files, also one inside the project folder.
 
 A run changes only the files that differ, so a build does not start again without need. Do not edit the files: the next run writes over them, and says so. In a Git merge, do not merge them: generate them again. It writes only below `--out`:
 

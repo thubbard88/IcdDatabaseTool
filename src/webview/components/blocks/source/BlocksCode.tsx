@@ -109,7 +109,7 @@ function Texts({ made, asked }: { made: Made; asked?: string }) {
   );
 }
 
-/** The part "Blocks" of the Code screen (#436). */
+/** The part "Blocks" of the Code screen (issue 436). */
 export function BlocksCode({ target }: { target?: Target }) {
   const { project } = useProject();
   const arrival = useArrival<HTMLDivElement>(target, target?.show === 'blocks');

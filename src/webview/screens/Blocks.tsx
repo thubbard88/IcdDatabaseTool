@@ -49,7 +49,7 @@ function Turned<T>({ what, rows, at, item, children }: { what: string; rows: T[]
 
 function BlockTable({ label, blocks, item, row, enter, numbers, marks }: { label: string; blocks: SoftwareBlock[]; item?: string; row: Row; enter: (id: string) => void; numbers?: ReadonlyMap<string, string>; marks: Marks }) {
   const { project } = useProject();
-  const { compared } = useBlockFiles();
+  const blockFiles = useBlockFiles();
   const roots = blocks.some((b) => b.parent === undefined);
   const found = blocks.some((b) => marks.has(b.id));
   return (
@@ -67,7 +67,7 @@ function BlockTable({ label, blocks, item, row, enter, numbers, marks }: { label
                   <th scope="row">
                     <button type="button" className="sig-link" aria-current={b.id === item || undefined} title={parent ? 'Enter opens it. Space shows its values.' : undefined} onKeyDown={onKeyDown}>{b.name}</button>
                     {parent && <> <Go to="blocks" target={{ block: b.id }} aria-label={`Open ${b.name}`}>Open</Go></>}
-                    {filesSign(project, compared, b.id) && <div className="warn">{filesSign(project, compared, b.id)}</div>}
+                    {filesSign(project, blockFiles, b.id) && <div className="warn">{filesSign(project, blockFiles, b.id)}</div>}
                   </th>
                   <td>{KIND[b.kind]}</td>
                   {numbers && <td>{numbers.get(b.id)}</td>}

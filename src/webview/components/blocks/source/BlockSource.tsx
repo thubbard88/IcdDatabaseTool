@@ -4,7 +4,7 @@ import { Go } from '../../../lib/router';
 import { askBlocks, useBlockFiles } from '../../../model/blockFiles';
 import { useProject } from '../../../model/store';
 
-/** The files of one block, in its properties: how they stand, and the button that opens the hand-written one (#436). */
+/** The files of one block, in its properties: how they stand, and the button that opens the hand-written one (issue 436). */
 export function BlockSource({ block }: { block: SoftwareBlock }) {
   const { project } = useProject();
   const { session, compared, said, about } = useBlockFiles();

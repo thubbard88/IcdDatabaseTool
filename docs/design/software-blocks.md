@@ -307,6 +307,17 @@ Reason: generated code must be made again from a baseline, to the byte. And a ch
 
 `blockSettings` is beside the design too: it says where files are on disk, not what the program is.
 
+**Where the two folders may lead** (`sourceRoot`, `generatedFolder`, #436). Both are stored from the project folder, with `/`, and can begin with `..`: the hand code normally lies beside the folder of the design and not in it. An absolute path is refused. A team can also keep the design in a repository of its own, apart from the code, as [git.md](../git.md) advises. So, after symbolic links are followed, a place is allowed when it is
+
+- inside the Git repository that holds the project folder (the nearest folder above with `.git`, a file or a folder), or without Git inside the project folder, **or**
+- in the editor, inside a folder that the person has open in the workspace, when the workspace is trusted.
+
+The setting can come from another person, and a folder that the person opened is their own choice. The command line has no workspace: there a place outside the repository is named with `--out`. `settingPlace` in `src/storage/generatedFiles.ts` is the one function that decides, and the host hands it the list of open folders. Nothing is read or written in a `.git` folder.
+
+`generatedFolder` is never the project folder, nor a folder that holds it, nor a folder in it that holds records or that the workbench writes (`dataNames` in `src/storage/layout.ts`), nor `.git` or a folder in it. Another folder inside the project folder is allowed: the reader of a project looks only at its own files and folders, and leaves every other folder as it is. `refusedPlace` is the one rule for this, for the setting and for `--out`.
+
+The editor writes nothing in a workspace that is not trusted, and shows the whole path of a folder before it writes there the first time. The requirement files keep their own rule, inside the project folder.
+
 ### The folder
 
 | Path | Holds |
@@ -787,7 +798,9 @@ Lists are sorted by path, with `/`. In a Git merge nobody merges generated files
 
 ### The command
 
-`icd-workbench blocks generate <folder> --out <folder> [--baseline <id>] [--check] [--into-existing] [--no-bazel]`
+`icd-workbench blocks generate <folder> [--out <folder>] [--baseline <id>] [--check] [--into-existing] [--no-bazel]`
+
+Without `--out` the folder is the `generatedFolder` of the project, so that a CI job checks what the editor writes. A given `--out` can be anywhere, as the person typed it, but for the places that `refusedPlace` names (see [where it is stored](#4-where-it-is-stored)).
 
 Not `generate blocks`: `generate <folder>` exists, and would read `blocks` as a folder.
 

@@ -32,10 +32,7 @@ export const within = (folder: string, at: string) => { const way = path.relativ
 
 const exists = (at: string) => fs.lstat(at).then(() => true, () => false);
 
-/**
- * THE ONE PLACE that decides which folder the two settings of the blocks may lead into (#436): the Git repository that holds
- * the project folder, and without Git the project folder itself. A real path.
- */
+/** The Git repository that holds the project folder, and without Git the project folder itself. A real path. */
 export async function rootOfFiles(projectFolder: string): Promise<{ root: string; git: boolean }> {
   const project = await realPlace(path.resolve(projectFolder));
   for (let at = project; ; at = path.dirname(at)) {
@@ -45,19 +42,26 @@ export async function rootOfFiles(projectFolder: string): Promise<{ root: string
   }
 }
 
-/** Whether a real place is in a folder of Git, below the root. */
-export const inGit = (root: string, real: string): boolean => path.relative(root, real).split(path.sep).some((part) => part.toLowerCase() === '.git');
+/** Whether a real place is a folder of Git or lies in one. */
+export const inGit = (real: string): boolean => real.split(path.sep).some((part) => part.toLowerCase() === '.git');
 
-/** Where a setting of the project leads, or why it is not used. It need not be there. `real`: after the links. */
-export async function settingPlace(projectFolder: string, setting: string): Promise<{ at: string; real: string } | { why: string }> {
+/**
+ * Where a setting of the project leads, or why it is not used. It need not be there. `real`: after the links.
+ *
+ * THE ONE PLACE that decides which folders the two settings of the blocks may lead into (#436): the Git repository that holds
+ * the project folder, and without Git the project folder itself. Also a folder that the person has opened in the editor:
+ * `open` lists those, and the host gives none in a workspace that is not trusted. Absent: the command line, which has none.
+ */
+export async function settingPlace(projectFolder: string, setting: string, open?: readonly string[]): Promise<{ at: string; real: string } | { why: string }> {
   const { root, git } = await rootOfFiles(projectFolder);
   const physical = path.resolve(await realPlace(path.resolve(projectFolder)), setting);
   const real = await realPlace(physical);
-  if (!within(root, real)) {
-    return { why: git ? `${setting} leads outside the Git repository that holds the project folder. Nothing there is read or written.`
-      : `${setting} leads outside the project folder. The project folder is in no Git repository, so only folders inside it can be used.` };
+  const opened = await Promise.all((open ?? []).map((folder) => realPlace(path.resolve(folder))));
+  if (![root, ...opened].some((folder) => within(folder, real))) {
+    const outside = git ? 'leads outside the Git repository that holds the project folder' : 'leads outside the project folder, which is in no Git repository';
+    return { why: `${setting} ${outside}${open ? ', and outside the folders open in this window. Open the folder of the code in this window, or keep it in that repository' : ''}. Nothing there is read or written.` };
   }
-  if (inGit(root, real)) return { why: `${setting} leads into the folder of Git. Nothing there is read or written.` };
+  if (inGit(real)) return { why: `${setting} leads into the folder of Git. Nothing there is read or written.` };
   // The path as the person knows it, where it is the same place: a file that is open already is then found.
   const known = path.resolve(projectFolder, setting);
   return { at: await realPlace(known) === real ? known : physical, real };

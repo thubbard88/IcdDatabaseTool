@@ -9,7 +9,7 @@ import type { Project, SoftwareBlock } from '../core/model/types';
 import { plural } from '../core/routing';
 import { sha256 } from '../core/sha256';
 import { named } from '../core/stored/names';
-import { compareFolder, FolderRefusal, GeneratedFolder, inGit, lastRun, rootOfFiles, settingPlace, within, workingSource, writeFolder } from '../storage/generatedFiles';
+import { compareFolder, FolderRefusal, GeneratedFolder, inGit, lastRun, settingPlace, within, workingSource, writeFolder } from '../storage/generatedFiles';
 import type { Location } from '../storage/location';
 import type { ToHost, ToWebview } from '../storage/messages';
 
@@ -19,7 +19,7 @@ import type { ToHost, ToWebview } from '../storage/messages';
  * its own.
  *
  * The settings come with the project, which can be one that somebody else wrote. So nothing is read or written outside the
- * Git repository of the project folder (settingPlace), also not through a link, and nothing from the project becomes a
+ * Git repository of the project folder and the folders open in the editor (settingPlace), also not through a link, and nothing from the project becomes a
  * command or a pattern.
  */
 
@@ -45,7 +45,7 @@ const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code;
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** The hand-written file of a block, checked to be inside the source folder, or why there is none. */
-export async function sourceFile(projectFolder: string, p: Project, block: SoftwareBlock): Promise<{ at: string; real: string; name: string; size: number; changed: number } | { why: string }> {
+export async function sourceFile(projectFolder: string, p: Project, block: SoftwareBlock, open: readonly string[]): Promise<{ at: string; real: string; name: string; size: number; changed: number } | { why: string }> {
   if (!block.source?.path) return { why: `Block ${block.name} names no source file.` };
   const setting = p.blockSettings?.sourceRoot ?? '';
   const read = sourcePathOf(block.source.path);
@@ -53,12 +53,12 @@ export async function sourceFile(projectFolder: string, p: Project, block: Softw
   if (refused !== undefined || 'why' in read) return { why: refused! };
   const folder = setting || 'the project folder';
   try {
-    const root = await settingPlace(projectFolder, setting);
+    const root = await settingPlace(projectFolder, setting, open);
     if ('why' in root) return root;
     if (!(await fs.stat(root.real).catch(() => undefined))?.isDirectory()) return { why: `The source folder ${folder} is not there.` };
     const at = path.join(root.at, ...read.path.split('/'));
     const real = await fs.realpath(at);
-    if (!within(root.real, real) || inGit((await rootOfFiles(projectFolder)).root, real)) return { why: `${read.path} leads out of the source folder through a link. It is not opened.` };
+    if (!within(root.real, real) || inGit(real)) return { why: `${read.path} leads out of the source folder through a link. It is not opened.` };
     const found = await fs.stat(real);
     // A pipe or a device could make the reading wait for ever.
     if (!found.isFile()) return { why: `${read.path} in ${folder} is not a file.` };
@@ -85,8 +85,13 @@ export class BlockSources {
     private readonly workbench: string,
     private readonly trusted: () => boolean,
     private readonly consent: Consent,
+    /** The folders that are open in the editor. */
+    private readonly openFolders: () => readonly string[] = () => [],
     private readonly waitMs = 200,
   ) {}
+
+  /** In a workspace that is not trusted, opening a folder says nothing. */
+  private opened(): readonly string[] { return this.trusted() ? this.openFolders() : []; }
 
   /** Compare a moment later, once for many calls. */
   look(): void {
@@ -125,7 +130,7 @@ export class BlockSources {
     const refused = folderRefusal('generatedFolder', setting);
     if (refused) return { why: refused };
     try {
-      const place = await settingPlace(at.path, setting);
+      const place = await settingPlace(at.path, setting, this.opened());
       if ('why' in place) return place;
       // As the command reads it.
       const p = openedPaths(named(project));
@@ -148,7 +153,7 @@ export class BlockSources {
     const sourceRoot = saved.project.blockSettings?.sourceRoot;
     if (sourceRoot && saved.at?.kind === 'folder') {
       const refused = folderRefusal('sourceRoot', sourceRoot);
-      const place = refused ? { why: refused } : await settingPlace(saved.at.path, sourceRoot).catch((e) => ({ why: why(e) }));
+      const place = refused ? { why: refused } : await settingPlace(saved.at.path, sourceRoot, this.opened()).catch((e) => ({ why: why(e) }));
       if ('why' in place) nothing.sourceWhy = place.why;
     }
     let compared: BlocksCompared;
@@ -171,7 +176,7 @@ export class BlockSources {
     for (const block of blocksOf(project)) {
       const header = block.kind === 'code' && block.source?.path ? headerPath(project, block.id) : undefined;
       if (at?.kind !== 'folder' || !header || !look.compared.disk.has(header)) continue;
-      const source = await sourceFile(at.path, project, block);
+      const source = await sourceFile(at.path, project, block, this.opened());
       const written = await fs.stat(path.join(look.at, ...header.split('/'))).catch(() => undefined);
       if (!('why' in source) && written && source.changed < written.mtimeMs) older.push(block.id);
     }
@@ -222,7 +227,7 @@ export class BlockSources {
     if (shown.at.kind !== 'folder') return bad(IN_DATABASE);
     const block = blockById(shown.project, blockId);
     if (block?.kind !== 'code') return bad('Only a code block has hand-written source.');
-    const file = await sourceFile(shown.at.path, shown.project, block);
+    const file = await sourceFile(shown.at.path, shown.project, block, this.opened());
     if ('why' in file) return bad(file.why);
     const names = namesToFind(shown.project, block);
     try {

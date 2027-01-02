@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { run } from '../src/cli/run';
 import type { BlocksCompared } from '../src/core/blocks/compared';
@@ -39,6 +39,8 @@ function workbench(p = model(), more: Partial<Saved> = {}) {
     repo, folder, said, opened,
     saved: { session: 1, at: { kind: 'folder', path: folder }, project: p, unsaved: false, ...more } as Saved,
     trusted: true,
+    /** The folders open in the editor. */
+    open: [] as string[],
     host: undefined as unknown as BlockSources,
     gen: join(repo, 'gen'),
     async compare(): Promise<BlocksCompared> {
@@ -59,7 +61,7 @@ function workbench(p = model(), more: Partial<Saved> = {}) {
       return JSON.parse(r.stdout).differences;
     },
   };
-  w.host = new BlockSources(() => w.saved, () => w.saved, (m) => said.push(m), async (file, at) => void opened.push([file, at]), version, () => w.trusted, { has: (x) => agreed.has(x), add: (x) => void agreed.add(x) });
+  w.host = new BlockSources(() => w.saved, () => w.saved, (m) => said.push(m), async (file, at) => void opened.push([file, at]), version, () => w.trusted, { has: (x) => agreed.has(x), add: (x) => void agreed.add(x) }, () => w.open);
   return w;
 }
 const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
@@ -101,6 +103,31 @@ describe('comparing', () => {
     const w = workbench(program([]));
     await w.host.now();
     expect(w.said).toEqual([]);
+  });
+
+  it('also takes a folder that is open in the editor, in a trusted workspace only: the design can have a repository of its own', async () => {
+    const code = scratch();
+    put(join(code, 'src'), { 'nav/scale.cpp': CODE });
+    const w = workbench();
+    const from = relative(w.folder, code).replaceAll('\\', '/');
+    const p = model(undefined, { sourceRoot: `${from}/src`, generatedFolder: `${from}/gen` });
+    w.saved = { ...w.saved, project: p };
+    const refused = await w.compare();
+    expect(refused.why).toContain('Open the folder of the code in this window');
+    expect(refused.sourceWhy).toContain('Open the folder of the code in this window');
+    expect((await w.ask({ ask: 'open', block: blockId(2) })).bad).toBe(true);
+    w.open = [code];
+    expect((await w.write()).bad).toBeUndefined();
+    expect((await w.ask({ ask: 'open', block: blockId(2) })).text).toBe('Opened nav/scale.cpp.');
+    expect(existsSync(join(code, 'gen/icd_blocks/exec.hpp'))).toBe(true);
+    w.trusted = false;
+    expect((await w.compare()).why).toContain('Open the folder of the code');
+    expect((await w.ask({ ask: 'open', block: blockId(2) })).bad).toBe(true);
+    // An open folder does not open the data folder to generated files.
+    w.trusted = true;
+    w.open = [w.repo];
+    w.saved = { ...w.saved, project: model(undefined, { generatedFolder: 'blocks' }) };
+    expect((await w.compare()).why).toContain('data folder');
   });
 
   it('follows no link out of the repository', async () => {

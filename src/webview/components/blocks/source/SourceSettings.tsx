@@ -12,7 +12,7 @@ const BOXES: { key: Folder; label: string; help: string; example: string }[] = [
   { key: 'generatedFolder', label: 'Folder for generated files', help: 'A folder for nothing but the generated files. Empty: they are not compared.', example: '../generated' },
 ];
 
-/** Where the hand-written and the generated code are (#436). */
+/** Where the hand-written and the generated code are (issue 436). */
 export function SourceSettings() {
   const { project, opening } = useProject();
   const { act, said } = useRequirementEdit();
@@ -43,7 +43,7 @@ export function SourceSettings() {
   };
 
   return (
-    <Panel title="Folders of the code" note="Both are named from the project folder, with / and .. where needed. They have to be inside its Git repository, and without Git inside the project folder.">
+    <Panel title="Folders of the code" note="Both are named from the project folder, with / and .. where needed. Each has to be inside its Git repository (without Git, inside the project folder), or inside a folder that is open in this window.">
       <form className="stack" aria-label="Folders of the code" noValidate onSubmit={apply}>
         <Editing>
           {BOXES.map(({ key, label, help, example }) => {
