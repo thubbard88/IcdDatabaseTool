@@ -31,6 +31,8 @@ const block = (id: string) => blockById(store.project, id)!;
 const click = (name: string, within_ = main()) => fireEvent.click(within_.getByRole('button', { name }));
 const choose = (label: string, value: string) => fireEvent.change(main().getByRole('combobox', { name: label }), { target: { value } });
 const type = (label: string, value: string) => fireEvent.change(main().getByRole('textbox', { name: new RegExp(`^${label.replace(/[()]/g, '\\$&')}`) }), { target: { value } });
+/** The form of the requirement files. The one of the folders beside it has its own Apply. */
+const filesForm = () => within(main().getByRole('form', { name: 'Requirement files' }));
 const row = (id: string) => within(main().getByRole('table', { name: 'Requirements of blocks' })).getByRole('button', { name: `Change who has ${id}` }).closest('tr')!;
 const cells = (id: string) => [...row(id).querySelectorAll('td')].map((x) => x.textContent);
 const ids = () => within(main().getByRole('table', { name: 'Requirements of blocks' })).queryAllByRole('button').map((x) => x.textContent);
@@ -193,7 +195,7 @@ describe('the setting of the requirement files', () => {
     type('Files to read', 'requirements\nmore/*.csv\n\n');
     type('High level', 'SYS-');
     type('More StrictDoc blocks', '[LOW_LEVEL]');
-    click('Apply');
+    click('Apply', filesForm());
     expect(store.project.blockSettings).toEqual({ ...before, requirementFiles: ['requirements', 'more/*.csv'], requirementLevels: { by: 'id', high: ['SYS-'], low: ['LLR-'] }, requirementBlocks: ['LOW_LEVEL'] });
     undo();
     expect(store.project.blockSettings).toEqual(before);
@@ -226,7 +228,7 @@ describe('a setting that somebody else has a part in', () => {
         const said = (await readRequirementFiles(folder, { requirementFiles: [bad] })).problems.map((x) => x.text);
         expect(said).toHaveLength(1);
         type('Files to read', `requirements/low.sdoc\n${bad}`);
-        click('Apply');
+        click('Apply', filesForm());
         expect(store.project).toBe(before);
         expect(field().getAttribute('aria-invalid')).toBe('true');
         expect(document.getElementById(field().getAttribute('aria-describedby')!.split(' ')[0])!.textContent).toBe(said[0]);
@@ -245,7 +247,7 @@ describe('a setting that somebody else has a part in', () => {
     expect(main().getByText(`"${bad}" leads out of the project folder with "..". Nothing is read for it.`)).toBeTruthy();
     expect(document.querySelector('img[src="x"]')).toBeNull();
     type('High level', 'SYS-');
-    click('Apply');
+    click('Apply', filesForm());
     expect(store.project.blockSettings).toMatchObject({ requirementFiles: [bad], requirementLevels: { high: ['SYS-'] } });
   });
 
@@ -253,7 +255,7 @@ describe('a setting that somebody else has a part in', () => {
     open('#/requirements?tab=blocks');
     type('Files to read', 'requirements');
     act(() => { store.update((p) => ({ ...p, blockSettings: { ...p.blockSettings, requirementLevels: { by: 'id', high: ['SYS-'], low: ['LLR-'] } } })); });
-    click('Apply');
+    click('Apply', filesForm());
     expect(store.project.blockSettings).toMatchObject({ requirementFiles: ['requirements'], requirementLevels: { high: ['SYS-'], low: ['LLR-'] } });
   });
 });
