@@ -14,6 +14,8 @@ export const ROW_GAP = 40;
 export const COLUMN_GAP = 40;
 /** Beside a block that a person placed, the program leaves this much, for the lanes of the lines that pass. */
 export const BESIDE_PLACED = 80;
+/** No place or size may be larger than this. */
+export const FARTHEST = 1e9;
 /** The mark of a port of the parent block. */
 export const PORT_WIDTH = 30;
 export const PORT_HEIGHT = 14;

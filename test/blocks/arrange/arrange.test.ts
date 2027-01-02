@@ -153,6 +153,14 @@ describe('lines', () => {
   });
 });
 
+describe('numbers that cannot be drawn', () => {
+  it.each([NaN, Infinity, 1e17])('says which block has the place or the size %s', (n) => {
+    const message = 'Block a has a place or a size that cannot be drawn.';
+    expect(() => arrange(diagram([block('a', 1, 1, { place: { x: 0, y: n } })], []))).toThrow(message);
+    expect(() => arrange(diagram([block('a', 1, 1, { height: n })], []))).toThrow(message);
+  });
+});
+
 describe('where no free route can be', () => {
   const clean = (d: Diagram) => arrange(d).lines.map((l) => l.clean);
 

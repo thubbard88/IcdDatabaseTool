@@ -1,6 +1,6 @@
 import { placesOf, type Edge, type Node } from './layout';
 import { routes, type Wire } from './route';
-import { PORT_HEIGHT, PORT_WIDTH, portOffset } from './sizes';
+import { FARTHEST, PORT_HEIGHT, PORT_WIDTH, portOffset } from './sizes';
 import { dotsOf, sharedStart } from './trunk';
 import type { Arrangement, Diagram, Point, PortRef } from './types';
 
@@ -15,6 +15,11 @@ export type { ArrangeBlock, ArrangeLine, Arrangement, Diagram, Point, PortRef, R
  */
 export function arrange(given: Diagram): Arrangement {
   const d = sortedById(given);
+  for (const b of d.blocks) {
+    // A number that is not finite gives a picture without meaning, and a very large one never comes to an end.
+    const numbers = [b.width, b.height, b.place?.x ?? 0, b.place?.y ?? 0];
+    if (!numbers.every((n) => Math.abs(n) <= FARTHEST)) throw new Error(`Block ${b.id} has a place or a size that cannot be drawn.`);
+  }
   // The blocks, then a mark for each port of the parent.
   const nodes: Node[] = [
     ...d.blocks.map((b): Node => ({ role: 'block', width: b.width, height: b.height, ins: b.inPorts.length, outs: b.outPorts.length, ...(b.place ? { place: b.place } : {}) })),
