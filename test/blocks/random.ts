@@ -13,14 +13,14 @@ export function randomSoftware(seed: number): { blocks?: SoftwareBlock[]; blockT
   const num = () => pick([0, 1, 2, 25, 0.1, -3.5, 1e21]);
   const type = (): DataType => ({ base: pick(['double', 'bool', 'ICD-BTY-123456']), ...maybe({ length: 4 }), ...maybe({ unit: word() }) });
   const port = (id: string): BlockPort => ({
-    id, name: word(), place: num(), direction: pick(['in', 'out']), ...maybe({ type: type() }), ...maybe({ from: 'ICD-BLK-123456-P123456' }), ...maybe({ calls: `${id.slice(0, 15)}P111111` }), ...maybe({ optional: true }), ...maybe({ delayed: true }), ...maybe({ rateChange: true }),
+    id, name: word(), place: num(), direction: pick(['in', 'out']), ...maybe({ description: word() }), ...maybe({ type: type() }), ...maybe({ from: 'ICD-BLK-123456-P123456' }), ...maybe({ calls: `${id.slice(0, 15)}P111111` }), ...maybe({ optional: true }), ...maybe({ delayed: true }), ...maybe({ rateChange: true }),
     ...maybe({ passesOn: id }), ...maybe({ initial: word() }), ...maybe({ call: { parameters: some(`${id}-A`, 3, (a) => ({ id: a, name: word(), place: num(), type: type(), direction: pick(['in', 'out'] as const) })), ...maybe({ returns: type() }) } }),
     ...maybe({ icd: some(`${id}-B`, 3, (b) => ({ id: b, ...maybe({ lru: 'ICD-DEV-0001' }), ...maybe({ signal: 'ICD-SIG-0001' }), ...maybe({ discrete: 'ICD-DSC-0001' }) })) }),
   });
   const block = (id: string): SoftwareBlock => {
     const actions = (of: string) => some(`${of}-A`, 3, (a) => ({ id: a, port: `${id}-P${100000 + below(900000)}`, value: word(), ...maybe({ unit: word() }) }));
     const element = (e: string): LogicElement => ({
-      id: e, kind: pick(['AND', 'compare', 'not known']), ...maybe({ name: word() }), ...maybe({ from: { 1: `${id}-P111111`, 2: e, 10: e } }), ...maybe({ inputs: 3 }), ...maybe({ op: pick(['==', '<'] as const) }), ...maybe({ value: [word(), word()] }),
+      id: e, kind: pick(['AND', 'compare', 'not known']), ...maybe({ description: word() }), ...maybe({ name: word() }), ...maybe({ from: { 1: `${id}-P111111`, 2: e, 10: e } }), ...maybe({ inputs: 3 }), ...maybe({ op: pick(['==', '<'] as const) }), ...maybe({ value: [word(), word()] }),
       ...maybe({ tolerance: word() }), ...maybe({ type: type() }), ...maybe({ start: word() }), ...maybe({ wins: 'set' as const }), ...maybe({ edge: 'both' as const }), ...maybe({ time: { value: num(), unit: 'ms' as const } }),
     });
     const requirements = () => [...new Set(Array.from({ length: below(3) }, () => `R-${10 + below(89)}`))].sort().map((r) => ({ id: r, ...maybe({ title: word() }), ...maybe({ url: word() }) }));
@@ -28,8 +28,8 @@ export function randomSoftware(seed: number): { blocks?: SoftwareBlock[]; blockT
       id, name: word(), kind: pick(['parent', 'code', 'chart', 'logic']), ports: some(`${id}-P`, 5, port), ...maybe({ description: word() }), ...maybe({ parent: 'ICD-BLK-111111' }), ...maybe({ lrus: ['ICD-DEV-0001', 'ICD-DEV-0002'] }),
       ...maybe({ rateHz: num() }), ...maybe({ startStep: num() }), ...maybe({ order: num() }), ...maybe({ source: { form: pick(['function', 'class'] as const), ...maybe({ path: word() }), ...maybe({ symbol: word() }), ...maybe({ target: word() }) } }),
       ...maybe({ chart: {
-        ...maybe({ start: `${id}-S111111` }), states: some(`${id}-S`, 4, (x) => ({ id: x, name: word(), ...maybe({ outer: x }), ...maybe({ start: x }), ...maybe({ entry: actions(x) }), ...maybe({ during: actions(x) }), ...maybe({ exit: actions(x) }) })),
-        transitions: some(`${id}-T`, 4, (x) => ({ id: x, from: `${id}-S111111`, to: `${id}-S222222`, order: num(), ...maybe({ condition: word() }), ...maybe({ units: { [`${id}-P111111`]: word(), [`${id}-P222222`]: 'm' } }) })),
+        ...maybe({ start: `${id}-S111111` }), states: some(`${id}-S`, 4, (x) => ({ id: x, name: word(), ...maybe({ outer: x }), ...maybe({ description: word() }), ...maybe({ start: x }), ...maybe({ entry: actions(x) }), ...maybe({ during: actions(x) }), ...maybe({ exit: actions(x) }) })),
+        transitions: some(`${id}-T`, 4, (x) => ({ id: x, from: `${id}-S111111`, to: `${id}-S222222`, order: num(), ...maybe({ description: word() }), ...maybe({ condition: word() }), ...maybe({ units: { [`${id}-P111111`]: word(), [`${id}-P222222`]: 'm' } }) })),
       } }), ...maybe({ logic: { elements: some(`${id}-E`, 5, element) } }), ...maybe({ lowLevel: requirements() }), ...maybe({ highLevel: requirements() }),
     };
   };

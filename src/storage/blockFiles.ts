@@ -19,14 +19,18 @@ import type { Obj, RecordsPlace } from './layout';
  * Of an entry in a list, such as a port, all fields stand on the one line below its ID. With a line for each, Git takes an
  * entry that somebody put in the place of another one for the same entry with a new ID, and gives it what somebody else
  * changed in the one that is gone. Next to the line of the ID it stops. What two people change in two entries still merges.
+ * The description says why and not what, so it stands apart from the other fields: on the line of the ID. On a line of its own,
+ * wherever that is, Git gives it to another entry, or brings back an entry that somebody removed, without a word.
  */
 
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** How an object is laid out: its fields in their order, those that share a line, those with a value on one line, and how the objects in the others are. Of an `entry` of a list, all but the ID and what is `inside` is on one line. */
-interface Shape { order: readonly string[]; entry?: true; together?: readonly (readonly string[])[]; whole?: readonly string[]; inside?: Record<string, Shape> }
+/** How an object is laid out: its fields in their order, those that share a line, those with a value on one line, and how the objects in the others are. Of an `entry` of a list, all but the ID, the description of an `explained` one beside it, and what is `inside` is on one line. */
+interface Shape { order: readonly string[]; entry?: true; explained?: true; together?: readonly (readonly string[])[]; whole?: readonly string[]; inside?: Record<string, Shape> }
 const split = (words: string) => words.split(' ');
 const entry = (fields: string | string[], inside?: Record<string, Shape>): Shape => ({ order: typeof fields === 'string' ? split(fields) : fields, entry: true, ...(inside ? { inside } : {}) });
+/** One that says why it is as it is. */
+const explained = (...of: Parameters<typeof entry>): Shape => { const made = entry(...of); return { ...made, order: ['id', 'description', ...made.order.slice(1)], explained: true }; };
 
 const REQUIREMENT = entry('id title url');
 const ACTION = entry('id port value unit');
@@ -38,9 +42,9 @@ const BLOCK: Shape = {
   inside: {
     source: { order: ['form', 'path', 'symbol', 'target'] }, lowLevel: REQUIREMENT, highLevel: REQUIREMENT,
     // A binding has the ID of its port in its own, so with that on the same line no other can take its place.
-    ports: entry('id name place direction type initial from delayed rateChange calls call optional passesOn icd', { icd: { order: BINDING, together: [BINDING] } }),
-    chart: { order: split('start states transitions'), inside: { states: entry('id name outer start entry during exit', { entry: ACTION, during: ACTION, exit: ACTION }), transitions: entry('id from to condition units order') } },
-    logic: { order: ['elements'], inside: { elements: entry(['id', 'name', 'kind', 'inputs', 'op', 'value', 'tolerance', 'type', 'start', 'wins', 'edge', 'time', 'from']) } },
+    ports: explained('id name place direction type initial from delayed rateChange calls call optional passesOn icd', { icd: { order: BINDING, together: [BINDING] } }),
+    chart: { order: split('start states transitions'), inside: { states: explained('id name outer start entry during exit', { entry: ACTION, during: ACTION, exit: ACTION }), transitions: explained('id from to condition units order') } },
+    logic: { order: ['elements'], inside: { elements: explained(['id', 'name', 'kind', 'inputs', 'op', 'value', 'tolerance', 'type', 'start', 'wins', 'edge', 'time', 'from']) } },
   },
 };
 const EXISTING = ['header', 'cppName', 'target', 'initial'];
@@ -64,7 +68,8 @@ function laidOut(v: unknown, shape: Shape | undefined, indent: string): string {
   const keys = Object.keys(v).filter((k) => v[k] !== undefined).sort((a, b) => at(a) - at(b) || (a < b ? -1 : 1));
   if (!keys.length) return '{}';
   const done = new Set<string>();
-  const onOne = (k: string) => (shape.entry && k !== 'id' && !shape.inside?.[k] ? keys.filter((x) => x !== 'id' && !shape.inside?.[x]) : undefined);
+  const withId = (k: string) => k === 'id' || (!!shape.explained && k === 'description');
+  const onOne = (k: string) => (!shape.entry || shape.inside?.[k] ? undefined : keys.filter((x) => withId(x) === withId(k) && !shape.inside?.[x]));
   const lines: string[] = [];
   for (const k of keys) {
     if (done.has(k)) continue;
