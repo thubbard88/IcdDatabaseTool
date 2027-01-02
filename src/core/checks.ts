@@ -2,6 +2,7 @@ import type { Project } from './model/types';
 import { loadAssumption } from './busLoad';
 import { analog, analogChain } from './checks/analog';
 import { analyse, type Analysis } from './checks/analysis';
+import { blockRules } from './checks/blocks';
 import { chartRules } from './checks/charts';
 import { discreteLevels } from './checks/discretes';
 import { address, encoding, overlap, payload, priority, unassignedLayout } from './checks/encoding';
@@ -32,6 +33,7 @@ export const RULES: readonly Rule[] = [
   analog, analogChain, discreteLevels, inTime,
   load, loneDevice, pinReused, portsUnpinned,
   unmapped, namesUnassigned, instances, header, pathLost, sources, history,
+  ...blockRules,
   ...chartRules,
   ...logicRules,
 ];

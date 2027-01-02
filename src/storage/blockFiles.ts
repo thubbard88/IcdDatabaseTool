@@ -36,7 +36,7 @@ const BLOCK: Shape = {
   // Who runs it is one value as well.
   whole: ['lrus'],
   inside: {
-    source: { order: split('form path symbol target') }, ports: PORT, lowLevel: REQUIREMENT, highLevel: REQUIREMENT,
+    source: { order: ['form', 'path', 'symbol', 'target'] }, ports: PORT, lowLevel: REQUIREMENT, highLevel: REQUIREMENT,
     chart: {
       order: split('start states transitions'),
       inside: {
@@ -47,7 +47,7 @@ const BLOCK: Shape = {
     logic: { order: ['elements'], inside: { elements: { order: ['id', 'name', ...ELEMENT, 'from'], together: [ELEMENT], inside: { from: { order: [] } } } } },
   },
 };
-const EXISTING = split('header cppName target initial');
+const EXISTING = ['header', 'cppName', 'target', 'initial'];
 const TYPE: Shape = {
   order: [...split('id name kind description base'), ...EXISTING, 'members', 'values'], together: [EXISTING],
   inside: { members: { order: split('id name place type initial'), together: [['type', 'initial']] }, values: { order: split('id name place number description'), together: [['name', 'number']] } },
