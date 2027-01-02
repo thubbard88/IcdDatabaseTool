@@ -41,7 +41,7 @@ export interface RoutedLine {
   /**
    * False when no route was found that keeps away from all blocks and all other lines. The line is then drawn the short
    * way and can cross a block or lie on a line. This happens when blocks that a person placed overlap or nearly touch,
-   * and when two lines end at one in port.
+   * when two lines end at one in port, and when the ports of a block are less than 3 apart.
    */
   clean: boolean;
 }

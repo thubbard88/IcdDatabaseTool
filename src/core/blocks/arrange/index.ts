@@ -54,7 +54,7 @@ export function arrange(given: Diagram): Arrangement {
     if (!nets.has(key)) nets.set(key, nets.size);
     return { net: nets.get(key)!, from: outAt(e.from, e.out), fromRect: e.from, to: inAt(e.to, e.in), toRect: e.to };
   });
-  const found = routes(rects, wires);
+  const found = routes(rects, wires, d.blocks.some((b) => b.place));
 
   const trunks = [...nets.values()].map((net) => {
     const own = wires.flatMap((w, i) => (w.net === net ? [i] : []));

@@ -49,13 +49,13 @@ export function shuffled(d: Diagram, seed: number): Diagram {
   return { blocks: mixed(d.blocks), lines: mixed(d.lines), inPorts: mixed(d.inPorts), outPorts: mixed(d.outPorts) };
 }
 
-/** `lines` lines from any out port to in ports that are still free. `placed` is the share, in percent, of the blocks with a place of a person. */
-export function randomDiagram(seed: number, count: number, lines: number, placed = 0): Diagram {
+/** `lines` lines from any out port to in ports that are still free, so there can be fewer. `placed` is the share, in percent, of the blocks with a place of a person. `most` is the most in ports of a block. */
+export function randomDiagram(seed: number, count: number, lines: number, placed = 0, most = 4): Diagram {
   const random = randomOf(seed);
   const across = Math.ceil(Math.sqrt(count)) + 1;
   const cells = Array.from({ length: across * across }, (_, i) => i);
   const blocks = Array.from({ length: count }, (_, n): ArrangeBlock => {
-    const b = block(`b${n}`, 1 + random(4), 1 + random(3), { width: 60 + random(80) });
+    const b = block(`b${n}`, 1 + random(most), 1 + random(3), { width: 60 + random(80) });
     // A cell for each, so that placed blocks do not overlap or touch.
     const cell = cells.splice(random(cells.length), 1)[0];
     return random(100) < placed ? { ...b, place: { x: (cell % across) * 220 + random(40), y: Math.floor(cell / across) * 180 + random(40) } } : b;

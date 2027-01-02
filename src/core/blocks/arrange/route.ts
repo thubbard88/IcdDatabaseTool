@@ -26,9 +26,10 @@ const TOUCH = 2;
 const BAND = 128;
 /** What one bend costs in the search, as a length. */
 const BEND = 40;
-/** The most that the search looks at, for one line and for all lines: the time stays bounded. */
-const SEARCH_LINE = 20_000;
+/** The most that the search looks at, for all lines in the first round, and again in all later rounds: the time stays bounded. */
 const SEARCH_ALL = 200_000;
+/** For one line it is less in a large diagram: a long search there is nearly always for a port that other lines shut in. */
+const searchLine = (wires: number): number => Math.max(2_000, Math.min(20_000, Math.floor(2_000_000 / wires)));
 
 /** The place of the first value that is not less. */
 const lowerBound = (values: number[], x: number) => {
@@ -67,12 +68,12 @@ class Side {
   }
 
   /** Where blocks are in the way of the straight line at `at`: start, end, start, end, …, in order. */
-  private taken(at: number, skip?: Rect): number[] {
+  private taken(at: number, skip?: Rect[]): number[] {
     const known = skip ? undefined : this.parts.get(at);
     if (known) return known;
     const found: [number, number][] = [];
     for (const r of this.blocks.get(Math.floor(at / BAND)) ?? []) {
-      if (r === skip) continue;
+      if (skip?.includes(r)) continue;
       const [top, height, left, width] = this.level ? [r.y, r.height, r.x, r.width] : [r.x, r.width, r.y, r.height];
       if (at > top - CLEAR && at < top + height + CLEAR) found.push([left - CLEAR, left + width + CLEAR]);
     }
@@ -86,7 +87,7 @@ class Side {
   }
 
   /** The longest free part around `from` of the straight line at `at`, or null where `from` is not free. */
-  span(at: number, from: number, net: number, skip?: Rect): Span {
+  span(at: number, from: number, net: number, skip?: Rect[]): Span {
     const parts = this.taken(at, skip);
     // The number of the starts and ends that lie before `from`. An odd number means inside a block.
     const i = lowerBound(parts, from);
@@ -156,6 +157,9 @@ class Heap {
   }
 }
 
+/** What the search may still look at. */
+interface Budget { steps: number }
+
 class Router {
   private readonly level: Side;
   private readonly upright: Side;
@@ -163,12 +167,14 @@ class Router {
   private readonly ways: number[];
   private readonly gridX: number[];
   private readonly gridY: number[];
+  /** The most that one search looks at. */
+  private readonly most: number;
   /** The lanes that the lines of each out port already use: a further line tries them first, so that they share a trunk. */
   private readonly trunkX = new Map<number, number[]>();
   private readonly trunkY = new Map<number, number[]>();
-  private searched = 0;
 
-  constructor(private readonly rects: Rect[], count: number) {
+  constructor(private readonly rects: Rect[], count: number, private readonly budget: Budget) {
+    this.most = searchLine(count);
     this.level = new Side(rects, true);
     this.upright = new Side(rects, false);
     const beside = (lo: number, size: number) => Array.from({ length: BESIDE }, (_, k) => [lo - CLEAR - k * LANE, lo + size + CLEAR + k * LANE]).flat();
@@ -189,9 +195,12 @@ class Router {
   }
 
   route(w: Wire, id: number): Route {
-    const out = this.level.span(w.from.y, w.from.x, w.net, this.rects[w.fromRect]);
-    const into = this.level.span(w.to.y, w.to.x, w.net, this.rects[w.toRect]);
-    const points = within(out, w.from.x + STUB) && within(into, w.to.x - STUB) ? this.shaped(w, out![1], into![0]) ?? this.search(w) : null;
+    const [own, other] = [this.rects[w.fromRect], this.rects[w.toRect]];
+    const out = this.level.span(w.from.y, w.from.x, w.net, [own]);
+    const into = this.level.span(w.to.y, w.to.x, w.net, [other]);
+    // Two level ports that face each other need no room to turn, however near they are.
+    const straight = w.from.y === w.to.y && w.to.x > w.from.x && within(this.level.span(w.from.y, w.from.x, w.net, [own, other]), w.to.x);
+    const points = straight ? [w.from, w.to] : within(out, w.from.x + STUB) && within(into, w.to.x - STUB) ? this.shaped(w, out![1], into![0]) ?? this.search(w) : null;
     if (!points) return { points: this.short(w), clean: false };
     const clean = simplified(points);
     this.keep(w.net, id, clean);
@@ -231,7 +240,6 @@ class Router {
   /** `reach` is how far right the level line from the out port is free, `back` how far left the one into the in port. */
   private shaped(w: Wire, reach: number, back: number): Point[] | null {
     const { from: s, to: t, net } = w;
-    if (s.y === t.y && t.x > s.x && t.x <= reach) return [s, t];
     /**
      * The upright lanes beside one port: first those that this out port already uses, then from the port outwards. The
      * answer is the first lane that is free from the height of the port to the height `y`. Lanes are looked at only when
@@ -297,7 +305,7 @@ class Router {
 
   /** The shortest route with few bends on a grid (A*), or null. */
   private search({ from: s, to: t, net }: Wire): Point[] | null {
-    if (this.searched >= SEARCH_ALL) return null;
+    if (this.budget.steps <= 0) return null;
     const start = { x: s.x + STUB, y: s.y };
     const goal = { x: t.x - STUB, y: t.y };
     const xs = sortedUnique([...this.gridX, start.x, goal.x]);
@@ -318,7 +326,7 @@ class Router {
       heap.push(entries.push({ ix, iy, dir, length, before }) - 1);
     };
     add(lowerBound(xs, start.x), lowerBound(ys, start.y), 0, 0, -1);
-    for (let looked = 0; heap.size && looked < SEARCH_LINE && this.searched < SEARCH_ALL; looked++, this.searched++) {
+    for (let looked = 0; heap.size && looked < this.most && this.budget.steps > 0; looked++, this.budget.steps--) {
       const id = heap.pop();
       const e = entries[id];
       // The line enters the in port to the right, so it must not arrive going left.
@@ -341,9 +349,13 @@ class Router {
   }
 }
 
-/** A route for each wire, in the order of the wires. Wires with the same `net` may lie on each other. */
-export function routes(rects: Rect[], wires: Wire[]): Route[] {
-  const router = new Router(rects, wires.length);
+/** The most times that all lines are routed anew because some got no route. */
+const ROUNDS = 8;
+/** With blocks that a person placed there may be no free way at all: then it ends after so many rounds without a gain. */
+const IDLE = 2;
+
+/** A route for each wire, in the order of the wires. Wires with the same `net` may lie on each other. `placed`: a person placed a block. */
+export function routes(rects: Rect[], wires: Wire[], placed: boolean): Route[] {
   // A second line into one in port cannot be kept apart from the first one: no lane is kept for it.
   const taken = new Map<string, number>();
   const shared = wires.map((w) => {
@@ -351,16 +363,32 @@ export function routes(rects: Rect[], wires: Wire[]): Route[] {
     if (!taken.has(key)) taken.set(key, w.net);
     return taken.get(key) !== w.net;
   });
-  wires.forEach((w, i) => { if (!shared[i]) router.reserve(w); });
   const far = (w: Wire) => Math.abs(w.to.x - w.from.x) + Math.abs(w.to.y - w.from.y);
   const nearest = new Map<number, number>();
   for (const w of wires) nearest.set(w.net, Math.min(nearest.get(w.net) ?? Infinity, far(w)));
   // Short lines first, and the lines of one out port one after another.
   const order = wires.map((_, i) => i).sort((i, j) => nearest.get(wires[i].net)! - nearest.get(wires[j].net)! || wires[i].net - wires[j].net || far(wires[i]) - far(wires[j]) || i - j);
+  let best = inOrder(rects, wires, shared, order, { steps: SEARCH_ALL });
+  // A line can be shut in by the lines before it. So the lines that got no route go first in the next round.
+  const first = new Set<number>();
+  const budget = { steps: SEARCH_ALL };
+  let last = best;
+  for (let round = 0, idle = 0; round < ROUNDS && (!placed || idle < IDLE) && best.left.length && budget.steps > 0; round++) {
+    for (const i of last.left) first.add(i);
+    last = inOrder(rects, wires, shared, [...order.filter((i) => first.has(i)), ...order.filter((i) => !first.has(i))], budget);
+    if (last.left.length < best.left.length) { best = last; idle = 0; } else idle++;
+  }
+  return best.found;
+}
+
+/** Routes the wires one after another. `left` are the wires without a free route, without the second lines into an in port. */
+function inOrder(rects: Rect[], wires: Wire[], shared: boolean[], order: number[], budget: Budget): { found: Route[]; left: number[] } {
+  const router = new Router(rects, wires.length, budget);
+  wires.forEach((w, i) => { if (!shared[i]) router.reserve(w); });
   const found = new Array<Route>(wires.length);
   for (const i of order) found[i] = shared[i] ? { points: router.route(wires[i], i).points, clean: false } : router.route(wires[i], i);
   for (const i of order) if (!found[i].clean && !shared[i]) again(router, wires, found, i);
-  return found;
+  return { found, left: order.filter((i) => !found[i].clean && !shared[i]) };
 }
 
 /** How far from a port a line can be the reason that no route leaves it. */
