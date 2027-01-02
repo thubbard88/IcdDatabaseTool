@@ -211,6 +211,23 @@ describe('the diagram on the screen', () => {
     expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^monitor/);
   });
 
+  it('shows all of a large diagram with Fit, with numbers in place of letters too small to read', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    const p = many();
+    open('#/blocks?block=ICD-BLK-200000', p);
+    const svg = () => diagram('Diagram of top').querySelector('svg')!;
+    const { bounds } = drawingOf(p, 'ICD-BLK-200000');
+    // It opens at a size that can be read.
+    expect(zoom()).toBe('75 %');
+    fireEvent.click(main().getByRole('button', { name: 'Fit' }));
+    expect(Number(svg().getAttribute('width'))).toBeLessThanOrEqual(800);
+    expect(Number(svg().getAttribute('height'))).toBeLessThanOrEqual(window.innerHeight * 0.7 + 1e-6);
+    expect(Number(svg().getAttribute('width')) / bounds.w).toBeLessThan(0.7);
+    expect(svg().getAttribute('class')).toMatch(/far/);
+    expect(main().getByText(/At this size the names are not shown/)).toBeTruthy();
+    expect((main().getByRole('button', { name: 'Zoom out' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('is moved by a drag, which selects nothing', () => {
     open(`#/blocks?block=${BLOCK.exec}`);
     const frame = diagram('Diagram of exec');

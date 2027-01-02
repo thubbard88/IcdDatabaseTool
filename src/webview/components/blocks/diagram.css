@@ -26,4 +26,10 @@
 .bd-line:hover .bd-stroke { stroke: var(--accent); }
 .bd-line.selected .bd-stroke { stroke: var(--text); stroke-width: 4; }
 .bd-line:focus-visible > .bd-ring { stroke: var(--accent); stroke-width: 9; stroke-dasharray: 5 3; }
+.bd-far { display: none; }
+/* Seen from far, letters would be grey dust: a box keeps its number, in letters of 9 px on screen, and lines stay 1 px. */
+.bd-scroll svg.far :is(text, .bd-port, .bd-mark) { display: none; }
+.bd-scroll svg.far .bd-far { display: inline; font-size: calc(9px / var(--bd-zoom)); font-weight: 600; }
+.bd-scroll svg.tiny .bd-far { display: none; }
+.bd-scroll svg.far :is(path, rect) { vector-effect: non-scaling-stroke; }
 .bd-unclean { fill: var(--warn); font-size: 15px; font-weight: 700; }

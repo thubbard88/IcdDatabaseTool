@@ -176,7 +176,8 @@ function draw(p: Project, parentId: string | undefined): Drawing {
   };
 }
 
-export const NO_WAY = 'No free way for this line. Move the blocks apart, or press Arrange.';
+/** The words of the design page, without its button "Arrange", which is not there yet. */
+export const NO_WAY = 'No free way for this line. Move the blocks apart.';
 
 /** A sentence for what `arrange` left out, with names and no ID. */
 function leftOutWords(p: Project, x: LeftOut): string {

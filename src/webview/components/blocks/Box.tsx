@@ -34,6 +34,8 @@ export const Box = memo(function Box({ box, selected, tab, port, finding }: { bo
         <text className="bd-small" y={19}>{box.rate}</text>
         {finding && <text className={`bd-finding ${finding.toLowerCase()}`} y={34}>! {finding}</text>}
       </g>
+      {/* Only seen from far: see Diagram. */}
+      <text className="bd-far" x={width / 2} y={height / 2} textAnchor="middle" dominantBaseline="central" aria-hidden="true">{box.number ?? box.name.slice(0, 3)}</text>
       {ports.map((p, i) => <BlockPortMark key={i} port={p} selected={p.id === port} />)}
     </g>
   );

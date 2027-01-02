@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { Box } from './Box';
 import type { Drawing } from './drawing';
 import { Line } from './Line';
@@ -10,12 +10,17 @@ import './diagram.css';
  * size of the SVG, so neither draws a block anew. All clicks and keys are taken here, by the `data-item` of what they hit.
  */
 
-/** Below this the text is not read well, as on Topology. */
+/**
+ * Below this the text is not read well, as on Topology. A parent opens no smaller. Only a diagram that does not fit at this
+ * size can be made smaller, by as much as it takes to show all of it.
+ */
 export const SMALLEST = 0.75;
+/** Below FAR a box says its number only, in letters of a size that can be read. Below TINY a box has no room for that. */
+const FAR = 0.7;
+const TINY = 0.13;
 const LARGEST = 2;
 const STEP = 1.25;
 const PAN = 80;
-const within = (zoom: number) => Math.min(LARGEST, Math.max(SMALLEST, zoom));
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 export function BlockDiagram({ drawing, item, label, findings, parents, onSelect, onOpen }: {
@@ -34,13 +39,16 @@ export function BlockDiagram({ drawing, item, label, findings, parents, onSelect
   const arrow = `${useId().replace(/:/g, '')}-arrow`;
   const frame = useRef<HTMLDivElement>(null);
 
+  /** The size at which all of it is seen, and no larger than it is. */
   const fitZoom = () => {
     const el = frame.current;
     if (!el?.clientWidth) return 1;
-    return within(Math.min(1, el.clientWidth / bounds.w, (window.innerHeight * 0.7) / bounds.h));
+    return Math.min(1, el.clientWidth / bounds.w, (window.innerHeight * 0.7) / bounds.h);
   };
+  const least = () => Math.min(SMALLEST, fitZoom());
+  const within = (z: number) => Math.min(LARGEST, Math.max(least(), z));
   const [zoom, setZoom] = useState(1);
-  const [fits, setFits] = useState(true);
+  const [clipped, setClipped] = useState(false);
   const shown = useRef(1);
   // The middle of what is seen stays in the middle.
   useLayoutEffect(() => {
@@ -51,13 +59,12 @@ export function BlockDiagram({ drawing, item, label, findings, parents, onSelect
     el.scrollLeft = ((el.scrollLeft + el.clientWidth / 2) * zoom) / was - el.clientWidth / 2;
     el.scrollTop = ((el.scrollTop + el.clientHeight / 2) * zoom) / was - el.clientHeight / 2;
   }, [zoom]);
-  const fit = () => {
-    const next = fitZoom();
+  const show = (next: number) => {
     setZoom(next);
-    const el = frame.current;
-    setFits(!el?.clientWidth || bounds.w * next <= el.clientWidth + 1);
-    if (el) { el.scrollLeft = 0; el.scrollTop = 0; }
+    setClipped(next > fitZoom());
+    if (frame.current) { frame.current.scrollLeft = 0; frame.current.scrollTop = 0; }
   };
+  const fit = () => show(fitZoom());
   const by = (factor: number) => setZoom((z) => within(z * factor));
 
   // The order in which the arrow keys go through the drawing: as data flows.
@@ -73,8 +80,8 @@ export function BlockDiagram({ drawing, item, label, findings, parents, onSelect
   const tab = focused !== undefined && keys.includes(focused) ? focused : chosen ?? keys[0];
   const find = (key: string) => [...(frame.current?.querySelectorAll<SVGGElement>('[data-key]') ?? [])].find((x) => x.dataset.key === key);
 
-  // Fitted when a parent is opened. A selection that the address names is brought into view.
-  useLayoutEffect(() => { fit(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [bounds.w, bounds.h]);
+  // Fitted when a parent is opened, as far as it stays readable. A selection that the address names is brought into view.
+  useLayoutEffect(() => { show(Math.max(SMALLEST, fitZoom())); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [bounds.w, bounds.h]);
   useEffect(() => {
     // After the fit has given the drawing its size.
     const next = requestAnimationFrame(() => { if (chosen) find(chosen)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); });
@@ -83,12 +90,14 @@ export function BlockDiagram({ drawing, item, label, findings, parents, onSelect
   }, [chosen]);
 
   // React listens to the wheel without being able to stop the page from zooming.
+  const limit = useRef(within);
+  limit.current = within;
   useEffect(() => {
     const el = frame.current!;
     const wheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      setZoom((z) => within(z * Math.exp(-e.deltaY / 300)));
+      setZoom((z) => limit.current(z * Math.exp(-e.deltaY / 300)));
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
@@ -139,21 +148,24 @@ export function BlockDiagram({ drawing, item, label, findings, parents, onSelect
   return (
     <div className="bd">
       <div className="row bd-bar">
-        <button type="button" className="btn" onClick={() => by(1 / STEP)} disabled={zoom <= SMALLEST}>Zoom out</button>
+        <button type="button" className="btn" onClick={() => by(1 / STEP)} disabled={zoom <= least() + 1e-9}>Zoom out</button>
         <button type="button" className="btn" onClick={() => by(STEP)} disabled={zoom >= LARGEST}>Zoom in</button>
         <button type="button" className="btn" onClick={fit}>Fit</button>
         <span className="secondary" role="status">{Math.round(zoom * 100)} %</span>
       </div>
       <p className="secondary bd-keys" id={`${arrow}-keys`}>
         Arrow keys go from block to block. Enter opens a parent, Space selects. Shift with an arrow key moves the view; plus, minus and 0 zoom.
-        {!fits && ' Not all fits at a size that can be read. Drag or scroll to see the rest.'}
+        {clipped && zoom >= SMALLEST && ' Not all is in sight. Drag or scroll to see the rest, or press Fit.'}
+        {zoom < FAR && ' At this size the names are not shown. Zoom in to read them.'}
       </p>
       <div
         ref={frame} className="bd-scroll" role="group" aria-label={label} aria-describedby={`${arrow}-keys`} tabIndex={0}
         onClick={onClick} onDoubleClick={onDoubleClick} onKeyDown={onKeyDown} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onFocus={(e) => { const key = (e.target as Element).getAttribute('data-key'); if (key) setFocused(key); }}
       >
-        <svg width={bounds.w * zoom} height={bounds.h * zoom} viewBox={`${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`}>
+        <svg
+          className={zoom < TINY ? 'far tiny' : zoom < FAR ? 'far' : undefined} style={{ '--bd-zoom': zoom } as CSSProperties}
+          width={bounds.w * zoom} height={bounds.h * zoom} viewBox={`${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}`}>
           <defs>
             <marker id={arrow} orient="auto" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="10" refX="9" refY="5"><path className="bd-head" d="M0 0 L9 5 L0 10 Z" /></marker>
           </defs>
