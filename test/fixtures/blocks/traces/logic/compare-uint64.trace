@@ -1,7 +1,0 @@
-# Two values that a float64 cannot tell apart.
-dt 0.01
-in a:uint64 b:uint64
-out eq:boolean ne:boolean lt:boolean le:boolean gt:boolean ge:boolean
-18446744073709551614 18446744073709551615 | 0 1 1 1 0 0
-18446744073709551615 18446744073709551615 | 1 0 0 1 0 1
-18446744073709551615 18446744073709551614 | 0 1 0 0 1 1

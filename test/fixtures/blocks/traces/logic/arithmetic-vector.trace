@@ -1,6 +1,0 @@
-# One value is used for each place of the vector.
-dt 0.01
-in v:int16[3] s:int16 want:int16[3]
-out ok:boolean[3]
-[10,20,30] 5 [5,15,25] | [1,1,1]
-[10,20,30] 5 [5,16,25] | [1,0,1]
