@@ -322,6 +322,10 @@ Inside the project folder, generated files go only into `generated` or a folder 
 
 When the setting is changed, the generated files at the old place stay. The editor names that folder, and the person removes it. A run that was killed can leave files ending in `.icd-part`. They are named and not removed: a second run could be writing them, and after a run that could not put a file back, one of them holds its old text.
 
+**A place is judged at each read and each write**, never once for all, and never by who set it. What was judged is the place after the links, and only that one is read and written. Right before a file is moved into place or taken away, its folder is looked at again, so a link that was changed meanwhile stops the run. Between that look and the move there is still a moment, which Node gives no way to close. A project that is stored again while its files are compared is not written: the person looks, and asks again.
+
+**When it is compared.** After each save and each change by others, when the editor or the page gets the focus, and when something changes in the folder of generated files, which is watched while the page is open. One comparison runs at a time, and all that is asked meanwhile is one more. From a save until its comparison is there, nothing says that the files are as generated. A change of a type changes only `types.hpp`, so the blocks with such a type on a port say **stale types**.
+
 The editor writes nothing in a workspace that is not trusted, and shows the whole path of a folder before it writes there the first time. The requirement files keep their own rule, inside the project folder.
 
 ### The folder

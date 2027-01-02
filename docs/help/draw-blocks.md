@@ -33,7 +33,7 @@ You should see no error under the diagram.
 
 Under **Try it**, type 100 for baro and press **Step** several times. The table shows the value of each port and element. The fault comes when 2 s have passed. This runs the reference in the workbench, and not the generated code.
 
-**The code.** A block says **stale header** when its generated files are not what would be written now. **Open source** in its menu or its properties opens your own file. **Code** has the generated text, and [blocks generate](../cli.md) writes it too.
+**The code.** A block says **stale header** when its generated files are not what would be written now, and **stale types** when only the file with its types is not. **Open source** in its menu or its properties opens your own file. **Code** has the generated text, and [blocks generate](../cli.md) writes it too.
 
 ## If it does not work
 

@@ -6,12 +6,14 @@ import { blockFiles, MANIFEST, type BlockFiles, type Comparison, type Manifest }
 import { folderRefusal, headerPath, namesToFind, sourcePathOf, whereNamed } from '../core/blocks/sources';
 import { openedPaths } from '../core/bindings/fixPaths';
 import type { Project, SoftwareBlock } from '../core/model/types';
+import { once } from '../core/once';
 import { plural } from '../core/routing';
 import { sha256 } from '../core/sha256';
 import { named } from '../core/stored/names';
 import { compareFolder, FolderRefusal, GeneratedFolder, inGit, lastRun, settingPlace, within, workingSource, writeFolder } from '../storage/generatedFiles';
 import type { Location } from '../storage/location';
 import type { ToHost, ToWebview } from '../storage/messages';
+import type { Watching } from './requirements';
 
 /**
  * The files of the blocks, for the page (issue 436): compares the generated files with what `blocks generate` would write,
@@ -28,6 +30,15 @@ export const IN_DATABASE = 'This project is kept in a database, so it has no fil
 export const NOT_SET = 'No folder for generated files is set. Set it on the screen Requirements, Of software blocks, under Folders of the code.';
 export const NOT_TRUSTED = 'Nothing was written: this workspace is not trusted.';
 export const SAVE_FIRST = 'Save first. The files are written from the project as it is saved, as the command does.';
+
+/** A folder is compared again a moment after a change in it, but not put off for ever by a build that changes files without a pause. */
+const LONGEST = 10;
+/** As the command makes them. Made once for each version of the project, as the editor asks again at every look. */
+const madeOf = once((project: Project) => {
+  const p = openedPaths(named(project));
+  const source = workingSource(p);
+  return { source, made: blockFiles(p, { source }) };
+});
 
 /** A larger source file is opened at its top, and not searched. */
 const SEARCHED = 5 * 1024 * 1024;
@@ -68,10 +79,17 @@ export async function sourceFile(projectFolder: string, p: Project, block: Softw
   }
 }
 
-interface Look { made: BlockFiles; folder: GeneratedFolder; at: string; real: string; setting: string; last: Manifest | undefined; compared: Comparison & { disk: ReadonlyMap<string, string>; left: string[] } }
+interface Look { made: BlockFiles; folder: GeneratedFolder; real: string; setting: string; last: Manifest | undefined; compared: Comparison & { disk: ReadonlyMap<string, string>; left: string[] } }
 
 export class BlockSources {
   private timer?: ReturnType<typeof setTimeout>;
+  /** When the first call came that was not answered yet. */
+  private since?: number;
+  /** A comparison that has not begun yet. Who asks meanwhile gets that one. */
+  private due?: Promise<void>;
+  private folder?: { at: string; watching: Watching };
+  /** The page has gone. */
+  private gone = false;
   /** One thing after the other, so that an older answer never comes after a newer one, and no comparison reads half a write. */
   private working: Promise<void> = Promise.resolve();
 
@@ -87,6 +105,8 @@ export class BlockSources {
     private readonly consent: Consent,
     /** The folders that are open in the editor. */
     private readonly openFolders: () => readonly string[] = () => [],
+    /** Watches the folder of generated files: a checkout in the terminal of the editor gives it no new focus. */
+    private readonly watch?: (folder: string, onChange: () => void) => Watching,
     private readonly waitMs = 200,
   ) {}
 
@@ -95,17 +115,34 @@ export class BlockSources {
 
   /** Compare a moment later, once for many calls. */
   look(): void {
+    this.gone = false;
+    this.since ??= Date.now();
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => void this.now(), this.waitMs);
+    const left = this.since + LONGEST * this.waitMs - Date.now();
+    this.timer = setTimeout(() => void this.now(), Math.max(0, Math.min(this.waitMs, left)));
   }
 
   /** Compares what is due, now. */
   now(): Promise<void> {
     clearTimeout(this.timer);
-    return this.then(() => this.compare());
+    this.since = undefined;
+    this.due ??= this.then(() => { this.due = undefined; return this.compare(); });
+    return this.due;
   }
 
-  dispose(): void { clearTimeout(this.timer); }
+  /** The page has gone. */
+  dispose(): void {
+    clearTimeout(this.timer);
+    this.since = undefined;
+    this.gone = true;
+    this.follow(undefined);
+  }
+
+  private follow(at: string | undefined): void {
+    if (at === this.folder?.at) return;
+    this.folder?.watching.dispose();
+    this.folder = at === undefined || !this.watch ? undefined : { at, watching: this.watch(at, () => this.look()) };
+  }
 
   async receive(m: Extract<ToHost, { type: 'blocks' }>): Promise<void> {
     if (m.ask === 'compare') return this.now();
@@ -132,13 +169,11 @@ export class BlockSources {
     try {
       const place = await settingPlace(at.path, setting, this.opened());
       if ('why' in place) return place;
-      // As the command reads it.
-      const p = openedPaths(named(project));
-      const source = workingSource(p);
-      const made = blockFiles(p, { source });
-      const folder = new GeneratedFolder(place.at, [at.path], 'in the settings');
+      if (!this.gone) this.follow(place.real);
+      const { made, source } = madeOf(project);
+      const folder = new GeneratedFolder(place.at, [at.path], 'in the settings', place.real);
       const last = await lastRun(folder, made, setting);
-      return { made, folder, at: place.at, real: place.real, setting, last, compared: await compareFolder(folder, made, last, { workbench: this.workbench, source }) };
+      return { made, folder, real: place.real, setting, last, compared: await compareFolder(folder, made, last, { workbench: this.workbench, source }) };
     } catch (e) {
       return { why: e instanceof FolderRefusal ? e.message : `The folder ${setting} could not be compared. ${why(e)}` };
     }
@@ -147,8 +182,19 @@ export class BlockSources {
   private async compare(): Promise<void> {
     const saved = this.saved();
     // A project without blocks does not change.
-    if (!saved?.project.blocks?.length) return;
-    const nothing: BlocksCompared = { session: saved.session, differences: [], foreign: [], left: [], leftOut: [], older: [], unsaved: saved.unsaved };
+    if (!saved?.project.blocks?.length) return this.follow(undefined);
+    const nothing: BlocksCompared = { session: saved.session, differences: [], foreign: [], left: [], leftOut: [], older: [] };
+    if (saved.at?.kind !== 'folder' || !saved.project.blockSettings?.generatedFolder) this.follow(undefined);
+    // What was told before must not stand as if it were of now.
+    const compared = await this.comparison(saved, nothing).catch((e): BlocksCompared => ({ ...nothing, why: `The generated files could not be compared. ${why(e)}` }));
+    const now = this.saved();
+    if (this.gone || now?.session !== saved.session) return;
+    // Stored again meanwhile: this answer is of the version before.
+    if (now.project !== saved.project) return this.look();
+    this.post({ type: 'blocksCompared', compared });
+  }
+
+  private async comparison(saved: Saved, nothing: BlocksCompared): Promise<BlocksCompared> {
     const look = await this.lookAt(saved);
     const sourceRoot = saved.project.blockSettings?.sourceRoot;
     if (sourceRoot && saved.at?.kind === 'folder') {
@@ -156,18 +202,13 @@ export class BlockSources {
       const place = refused ? { why: refused } : await settingPlace(saved.at.path, sourceRoot, this.opened()).catch((e) => ({ why: why(e) }));
       if ('why' in place) nothing.sourceWhy = place.why;
     }
-    let compared: BlocksCompared;
-    if ('why' in look) compared = { ...nothing, why: look.why };
-    else {
-      const there = await fs.stat(look.at).then(() => true, () => false);
-      compared = {
-        ...nothing, folder: look.setting, place: look.real, differences: look.compared.differences, foreign: look.compared.foreign, left: look.compared.left, leftOut: look.made.leftOut,
-        older: await this.older(saved, look),
-        ...(there ? {} : { why: `The folder ${look.setting} is not there yet, so every file is missing.` }),
-      };
-    }
-    // Another project by now is compared on its own account.
-    if (this.saved()?.session === saved.session) this.post({ type: 'blocksCompared', compared });
+    if ('why' in look) return { ...nothing, why: look.why };
+    const there = await fs.stat(look.real).then(() => true, () => false);
+    return {
+      ...nothing, folder: look.setting, place: look.real, differences: look.compared.differences, foreign: look.compared.foreign, left: look.compared.left, leftOut: look.made.leftOut,
+      older: await this.older(saved, look),
+      ...(there ? {} : { why: `The folder ${look.setting} is not there yet, so every file is missing.` }),
+    };
   }
 
   /** The code blocks whose source was changed before the header on disk was. */
@@ -177,7 +218,7 @@ export class BlockSources {
       const header = block.kind === 'code' && block.source?.path ? headerPath(project, block.id) : undefined;
       if (at?.kind !== 'folder' || !header || !look.compared.disk.has(header)) continue;
       const source = await sourceFile(at.path, project, block, this.opened());
-      const written = await fs.stat(path.join(look.at, ...header.split('/'))).catch(() => undefined);
+      const written = await fs.stat(path.join(look.real, ...header.split('/'))).catch(() => undefined);
       if (!('why' in source) && written && source.changed < written.mtimeMs) older.push(block.id);
     }
     return older;
@@ -208,6 +249,9 @@ export class BlockSources {
       if (ask.some((a) => !agreed.some((x) => x.path === a.path && x.sha256 === a.sha256))) {
         return { text: `Nothing was written yet. ${ask.length === 1 ? 'A file was' : `${ask.length} files were`} changed by hand, and writing would take those changes away.`, ask };
       }
+      // Comparing takes a while, and somebody else can have saved meanwhile, also another folder.
+      const now = this.saved();
+      if (now?.session !== session || now.project !== saved.project || now.unsaved || now.readOnly || !this.trusted()) return bad('Nothing was written. The project was changed while its files were compared. Look at it, and write again.');
       await writeFolder(folder, made, last, compared);
     } catch (e) {
       return bad(why(e));

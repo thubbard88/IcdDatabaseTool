@@ -16,7 +16,7 @@ import { sumsAhead } from '../../core/contentSum';
 import { named } from '../../core/stored/names';
 import { received, toSend } from '../../core/stored/records';
 import type { Answers, GovernedAct, Question } from '../../core/model/governed';
-import { heardCompared, heardSaid, resetBlockFiles } from './blockFiles';
+import { heardCompared, heardSaid, heardSaved, resetBlockFiles } from './blockFiles';
 import { keepRequirementFiles } from './requirementFiles';
 import type { PageAddress, ToWebview } from '../../storage/messages';
 import { CutOff } from '../components/CutOff';
@@ -261,6 +261,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     }
     // Everything else is about one opening, and counts for no other.
     if (!s || !('session' in m) || m.type === 'blocksSaid' || m.session !== s.session) return;
+    if (m.type === 'saved' || m.type === 'savedAs') heardSaved();
     if (m.type === 'checked') {
       setSource({ ...about.current, unchecked: undefined });
       put(copy.checked(s));

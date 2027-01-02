@@ -239,7 +239,7 @@ export function activate(context: vscode.ExtensionContext): void {
     post: (message) => {
       send(message);
       // What is stored, or what may be done with it, is another one now.
-      if (message.type === 'project' || message.type === 'saved' || message.type === 'savedAs' || message.type === 'checked' || message.type === 'access') blocks.look();
+      if (message.type === 'project' || message.type === 'saved' || message.type === 'savedAs' || message.type === 'conflict' || message.type === 'checked' || message.type === 'access') { if (panel) blocks.look(); }
     },
     ask: async (message, detail, ...choices) => vscode.window.showWarningMessage(message, { modal: true, detail }, ...choices),
     error: (message) => void vscode.window.showErrorMessage(noLinks(`ICD Workbench: ${message}`)),
@@ -261,7 +261,7 @@ export function activate(context: vscode.ExtensionContext): void {
   const written = () => context.workspaceState.get<string[]>(WRITTEN_INTO, []);
   const blocks: BlockSources = new BlockSources(() => host.stored, () => host.shown, send, openSource, (context.extension.packageJSON as { version: string }).version,
     () => vscode.workspace.isTrusted, { has: (at) => written().includes(at), add: (at) => void context.workspaceState.update(WRITTEN_INTO, [...written(), at]) },
-    () => (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath));
+    () => (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath), watchAll);
   context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(() => { if (panel) blocks.look(); }));
   // A hand-written file can have been changed, or the files generated, while the editor was not looked at.
   context.subscriptions.push(vscode.window.onDidChangeWindowState((e) => { if (e.focused && panel) blocks.look(); }));

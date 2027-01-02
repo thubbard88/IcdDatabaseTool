@@ -12,6 +12,8 @@ export interface BlockFilesState {
   session?: number;
   /** Undefined: nothing was compared yet. */
   compared?: BlocksCompared;
+  /** The project was saved after that, and the host compares it again. */
+  again?: true;
   said?: BlocksSaid;
   /** What `said` answers: the ID of the block whose source was asked for, or "write". */
   about?: string;
@@ -27,8 +29,10 @@ function keep(next: BlockFilesState): void {
 /** Another project was opened, or the same one again. */
 export const resetBlockFiles = (session?: number): void => keep({ session });
 export function heardCompared(compared: BlocksCompared): void {
-  if (compared.session === state.session) keep({ ...state, compared });
+  if (compared.session === state.session) keep({ ...state, compared, again: undefined });
 }
+/** What was compared is of the version before. */
+export const heardSaved = (): void => { if (state.compared) keep({ ...state, again: true }); };
 export function heardSaid({ session, type: _type, ...said }: { type: 'blocksSaid'; session: number } & BlocksSaid): void {
   if (session === state.session) keep({ ...state, said });
 }

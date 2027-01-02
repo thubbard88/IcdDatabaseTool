@@ -6,8 +6,8 @@ import { useProject } from '../../../model/store';
 
 /** The files of one block, in its properties: how they stand, and the button that opens the hand-written one (issue 436). */
 export function BlockSource({ block }: { block: SoftwareBlock }) {
-  const { project } = useProject();
-  const { session, compared, said, about } = useBlockFiles();
+  const { project, dirty } = useProject();
+  const { session, compared, again, said, about } = useBlockFiles();
   const never = notCompared(compared);
   const words = never === undefined ? generatedWords(project, compared!, block.id) : undefined;
   return (
@@ -15,9 +15,10 @@ export function BlockSource({ block }: { block: SoftwareBlock }) {
       <h3>Files</h3>
       <p className={words ? 'warn' : 'secondary'}>
         Generated files: {never !== undefined ? `not compared. ${never}`
-          : words === NOT_GENERATED ? 'not generated. Generated code says why.'
-            : words ? `${words}. Write the generated files to bring them up to date.` : 'as generated from the saved project.'}
-        {never === undefined && compared!.unsaved && ' Changes that are not saved are not compared.'}
+          : again ? 'being compared again, as the project was saved.'
+            : words?.startsWith(NOT_GENERATED) ? `not generated. Generated code says why.${words === NOT_GENERATED ? '' : ' Its old files are still on the disk. Write the generated files to remove those that nobody changed.'}`
+              : words ? `${words}. Write the generated files to bring them up to date.` : 'as generated from the saved project.'}
+        {never === undefined && dirty && ' Changes that are not saved are not compared.'}
       </p>
       {compared?.older.includes(block.id) && <p className="warn">{OLDER}. {OLDER_HINT}</p>}
       <p className="row">

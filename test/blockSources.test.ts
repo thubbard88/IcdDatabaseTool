@@ -6,6 +6,8 @@ import { run } from '../src/cli/run';
 import type { BlocksCompared } from '../src/core/blocks/compared';
 import type { Project } from '../src/core/model/types';
 import { BlockSources, IN_DATABASE, NO_FOLDER, NOT_SET, NOT_TRUSTED, SAVE_FIRST, type Saved, type SourceSpot } from '../src/extension/blockSources';
+import { compareFolder, GeneratedFolder, lastRun, writeFolder } from '../src/storage/generatedFiles';
+import { blockFiles } from '../src/core/blocks/generate/files';
 import { copyProject } from '../src/storage/copyProject';
 import { JsonRepository } from '../src/storage/jsonRepository';
 import type { ToWebview } from '../src/storage/messages';
@@ -45,6 +47,8 @@ function workbench(p = model(), more: Partial<Saved> = {}) {
     open: [] as string[],
     host: undefined as unknown as BlockSources,
     gen: join(repo, 'gen'),
+    /** The folders that are watched. */
+    watched: [] as string[],
     async compare(): Promise<BlocksCompared> {
       await w.host.receive({ type: 'blocks', session: 1, ask: 'compare' });
       return (said.filter((m) => m.type === 'blocksCompared').at(-1) as { compared: BlocksCompared }).compared;
@@ -63,7 +67,7 @@ function workbench(p = model(), more: Partial<Saved> = {}) {
       return JSON.parse(r.stdout).differences;
     },
   };
-  w.host = new BlockSources(() => w.saved, () => w.saved, (m) => said.push(m), async (file, at) => void opened.push([file, at]), version, () => w.trusted, { has: (x) => agreed.has(x), add: (x) => void agreed.add(x) }, () => w.open);
+  w.host = new BlockSources(() => w.saved, () => w.saved, (m) => said.push(m), async (file, at) => void opened.push([file, at]), version, () => w.trusted, { has: (x) => agreed.has(x), add: (x) => void agreed.add(x) }, () => w.open, (at) => { w.watched.push(at); return { dispose: () => void w.watched.splice(w.watched.indexOf(at), 1) }; });
   return w;
 }
 const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
@@ -257,5 +261,95 @@ describe('open source', () => {
   it('works for a read-only project and with unsaved changes', async () => {
     const w = workbench(model(), { readOnly: 'No.', unsaved: true });
     expect((await w.ask({ ask: 'open', block: blockId(2) })).bad).toBeUndefined();
+  });
+});
+
+describe('a place that changes', () => {
+  it('follows no link to a folder that is not there yet', async () => {
+    const w = workbench();
+    const outside = join(scratch(), 'later');
+    mkdirSync(outside);
+    link(outside, w.gen);
+    rmSync(outside, { recursive: true });
+    expect((await w.compare()).why).toContain('outside the Git repository');
+    expect((await w.write()).bad).toBe(true);
+    expect(existsSync(outside)).toBe(false);
+  });
+
+  it('writes nothing through a link that was put there after the comparison, for the folder and inside it', async () => {
+    const made = blockFiles(model(), { source: 'x' });
+    const about = { workbench: '1', source: 'x' };
+    for (const inside of [false, true]) {
+      const [repo, outside] = [scratch(), scratch()];
+      const gen = join(repo, 'gen');
+      mkdirSync(join(gen, 'icd_blocks'), { recursive: true });
+      const folder = new GeneratedFolder(gen, []);
+      const last = await lastRun(folder, made, 'gen');
+      const compared = await compareFolder(folder, made, last, about);
+      const swapped = inside ? join(gen, 'icd_blocks') : gen;
+      rmSync(swapped, { recursive: true });
+      link(outside, swapped);
+      await expect(writeFolder(folder, made, last, compared)).rejects.toThrow();
+      expect(held(outside), String(inside)).toEqual({});
+    }
+  });
+
+  it('writes nothing when the project was changed while it was compared', async () => {
+    for (const change of [(s: Saved) => ({ ...s, project: model(undefined, { generatedFolder: '../other' }) }), (s: Saved) => ({ ...s, readOnly: 'No.' }), (s: Saved) => ({ ...s, session: 2 })]) {
+      const w = workbench();
+      const place = (await w.ask({ ask: 'write' })).place;
+      const real = w.saved;
+      let asked = 0;
+      // The first answer is for the start of the write. What is stored changes after it.
+      Object.defineProperty(w, 'saved', { get: () => (asked++ ? change(real) : real) });
+      expect((await w.ask({ ask: 'write', place })).bad).toBe(true);
+      expect(existsSync(w.gen)).toBe(false);
+    }
+  });
+});
+
+describe('comparing again', () => {
+  it('compares once for all that is asked while one runs, and makes the files of one project once', async () => {
+    const w = workbench();
+    await w.write();
+    w.said.length = 0;
+    await Promise.all(Array.from({ length: 10 }, () => w.host.now()));
+    expect(w.said.length).toBeLessThanOrEqual(2);
+  });
+
+  it('does not tell of a version that is not the stored one any more', async () => {
+    const w = workbench();
+    await w.write();
+    w.said.length = 0;
+    const running = w.host.now();
+    await Promise.resolve();
+    w.saved = { ...w.saved, project: model('kg') };
+    await running;
+    expect(w.said.filter((m) => m.type === 'blocksCompared' && !m.compared.differences.length)).toEqual([]);
+  });
+
+  it('says so when it could not compare, and does not leave the last answer standing', async () => {
+    const w = workbench();
+    await w.write();
+    expect((await w.compare()).differences).toEqual([]);
+    Object.defineProperty(w, 'open', { get: () => { throw new Error('no answer'); } });
+    const now = await w.compare();
+    expect(now.folder).toBeUndefined();
+    expect(now.why).toContain('no answer');
+  });
+
+  it('watches the folder of generated files, and no longer once the page has gone', async () => {
+    const w = workbench();
+    await w.write();
+    await w.compare();
+    expect(w.watched).toEqual([expect.stringMatching(/[\\/]gen$/)]);
+    w.saved = { ...w.saved, project: model(undefined, {}) };
+    await w.compare();
+    expect(w.watched).toEqual([]);
+    w.saved = { ...w.saved, project: model() };
+    await w.compare();
+    expect(w.watched).toHaveLength(1);
+    w.host.dispose();
+    expect(w.watched).toEqual([]);
   });
 });

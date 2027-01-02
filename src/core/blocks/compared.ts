@@ -24,8 +24,6 @@ export interface BlocksCompared {
   leftOut: LeftOut[];
   /** IDs of code blocks whose hand-written file was changed before their header on disk. A hint from file times. */
   older: string[];
-  /** There are edits that are not saved, and so not compared. */
-  unsaved: boolean;
 }
 
 /** A file that was changed by hand and may be written over: its content is the one that the person was asked about. */

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { blockById, blockPath, blocksOf } from '../../../../core/blocks/find';
 import { blockFiles, type BlockFiles as Made } from '../../../../core/blocks/generate/files';
 import type { Project } from '../../../../core/model/types';
@@ -30,11 +30,15 @@ function Names({ label, names }: { label: string; names: string[] }) {
 /** How the files on disk stand, and the buttons about them. */
 function OnDisk() {
   const readOnly = useReadOnly();
-  const { session, compared, said, about } = useBlockFiles();
+  const { dirty: unsaved } = useProject();
+  const { session, compared, again, said, about } = useBlockFiles();
   if (session === undefined) return <p className="secondary">Not compared: there are no files here. Open the project in the editor.</p>;
   const differences = compared?.differences ?? [];
   const written = about === 'write' ? said : undefined;
-  const write = () => askBlocks({ ask: 'write', agreed: written?.ask ?? [], place: written?.place ?? compared?.place });
+  // Only a place that the host asked about, and never the one of a comparison: the setting can lead elsewhere by now.
+  const answer = useRef<HTMLDivElement>(null);
+  // The button goes once it was pressed, so the focus waits where the answer comes. What that asks is next with Tab.
+  const write = (agreed = written?.ask ?? [], place = written?.place) => { askBlocks({ ask: 'write', agreed, ...(place !== undefined && { place }) }); answer.current?.focus(); };
   return (
     <>
       {!compared ? <p className="secondary">Nothing was compared yet.</p>
@@ -43,30 +47,30 @@ function OnDisk() {
             <>
               <p className="secondary">Compared with <span className="mono">{compared.place}</span>. {compared.why}</p>
               <p className={differences.length ? 'warn' : undefined}>
-                {differences.length ? `${differences.length} ${differences.length === 1 ? 'file is not as it' : 'files are not as they'} would be written from the saved project.`
+                {again ? 'The project was saved, and is being compared again.' : differences.length ? `${differences.length} ${differences.length === 1 ? 'file is not as it' : 'files are not as they'} would be written from the saved project.`
                   : 'All generated files are as they would be written from the saved project.'}
               </p>
               <Names label="Files that differ" names={differences.map((d) => `${d.state}: ${d.path}${d.byHand ? ', changed by hand' : ''}`)} />
               {compared.foreign.length > 0 && <p className="callout warn">In the way, and not made by ICD Workbench: {compared.foreign.slice(0, NAMED).join(', ')}. Nothing is written while one is there.</p>}
-              {compared.left.length > 0 && <p className="callout warn">Left by a run that was stopped, and to be removed by you: {compared.left.slice(0, NAMED).join(', ')}.</p>}
+              {compared.left.length > 0 && <p className="callout warn">Another run is writing now, or one was stopped and left these files: {compared.left.slice(0, NAMED).join(', ')}. One can hold the old text of a file that you changed. Look at them, and when no run is at work, remove them.</p>}
             </>
           )}
-      {compared?.unsaved && <p className="callout warn">Changes that are not saved are not compared. The files are written from the saved project, so save first.</p>}
+      {unsaved && <p className="callout warn">Changes that are not saved are not compared. The files are written from the saved project, so save first.</p>}
       <p className="row">
         <button type="button" className="btn" onClick={() => askBlocks({ ask: 'compare' })}>Compare again</button>
         {!readOnly && compared?.folder !== undefined && differences.length > 0 && (
           // The first time into a folder, the host answers with its whole path and writes nothing.
-          <button type="button" className="btn primary" aria-disabled={compared.unsaved} title={compared.unsaved ? 'Save first.' : undefined} onClick={() => { if (!compared.unsaved) askBlocks({ ask: 'write', agreed: [] }); }}>Write generated files</button>
+          <button type="button" className="btn primary" aria-disabled={unsaved} title={unsaved ? 'Save first.' : undefined} onClick={() => { if (!unsaved) write([]); }}>Write generated files</button>
         )}
       </p>
-      <div role="status">{written && <p className={written.bad || written.ask || written.place ? 'callout warn' : 'secondary'}>{written.text}</p>}</div>
+      <div role="status" ref={answer} tabIndex={-1}>{written && <p className={written.bad || written.ask || written.place ? 'callout warn' : 'secondary'}>{written.text}</p>}</div>
       {!readOnly && written?.ask && (
         <>
           <Names label="Files that were changed by hand" names={written.ask.map((x) => x.path)} />
-          <p><button type="button" className="btn" onClick={write}>Write over these changes</button></p>
+          <p><button type="button" className="btn" onClick={() => write()}>Write over these changes</button></p>
         </>
       )}
-      {!readOnly && written?.place && <p><button type="button" className="btn primary" onClick={write}>Write into this folder</button></p>}
+      {!readOnly && written?.place && <p><button type="button" className="btn primary" onClick={() => write()}>Write into this folder</button></p>}
     </>
   );
 }

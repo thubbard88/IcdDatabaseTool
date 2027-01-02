@@ -28,7 +28,7 @@ async function open(hash: string, project: Project = withBlocks(), readOnly?: st
 const main = () => within(screen.getByRole('main'));
 const compared = (more: Partial<BlocksCompared> = {}): ToWebview => ({
   type: 'blocksCompared',
-  compared: { session: 3, folder: '../code/generated', place: '/repo/code/generated', differences: [], foreign: [], left: [], leftOut: [], older: [], unsaved: false, ...more },
+  compared: { session: 3, folder: '../code/generated', place: '/repo/code/generated', differences: [], foreign: [], left: [], leftOut: [], older: [], ...more },
 });
 const stale: Partial<BlocksCompared> = { differences: [{ path: 'icd_blocks/exec/nav_filter.hpp', state: 'different', byHand: false }], older: [BLOCK.filter] };
 const button = (name: string) => main().queryByRole('button', { name });
@@ -71,14 +71,45 @@ describe('the signs of a block', () => {
   });
 
   it('never say up to date where it could not be compared, and not of another opening', async () => {
-    await open(at);
-    say({ type: 'blocksCompared', compared: { session: 2, folder: 'x', differences: [], foreign: [], left: [], leftOut: [], older: [], unsaved: false } });
+    const { store } = await open(at);
+    say({ type: 'blocksCompared', compared: { session: 2, folder: 'x', differences: [], foreign: [], left: [], leftOut: [], older: [] } });
     expect(box().textContent).toContain('not compared');
     say(compared({ folder: undefined, place: undefined, why: 'This project is kept in a database.' }));
     expect(box().textContent).toContain('not compared');
     expect(main().getByText(/not compared. This project is kept in a database/)).toBeTruthy();
-    say(compared({ unsaved: true }));
+    say(compared());
+    act(() => void store().update((p) => ({ ...p, name: 'Edited' })));
     expect(main().getByText(/Changes that are not saved are not compared/)).toBeTruthy();
+  });
+
+  it('do not say that all is as generated from the time of a save until it was compared again', async () => {
+    const { store } = await open(at);
+    say(compared());
+    expect(main().getByText(/as generated from the saved project/)).toBeTruthy();
+    act(() => void store().update((p) => ({ ...p, name: 'Edited' })));
+    act(() => void store().save());
+    const save = sent.find((m) => m.type === 'save') as Extract<ToHost, { type: 'save' }>;
+    say({ type: 'saved', session: 3, version: save.version, revision: 'r2' } as ToWebview);
+    expect(main().queryByText(/as generated from the saved project/)).toBeNull();
+    expect(main().getByText(/being compared again/)).toBeTruthy();
+    say(compared());
+    expect(main().getByText(/as generated from the saved project/)).toBeTruthy();
+  });
+
+  it('say that the types are stale on a block that uses them, and on no other', async () => {
+    await open(at);
+    say(compared({ differences: [{ path: 'icd_blocks/types.hpp', state: 'different', byHand: false }] }));
+    expect(box().querySelector('.bk-files')!.textContent).toBe('stale types');
+    expect(main().queryByText(/as generated from the saved project/)).toBeNull();
+    expect(document.querySelector(`[data-key="block ${BLOCK.monitor}"] .bk-files`)).toBeNull();
+  });
+
+  it('say that a file was changed by hand, and that a block that is left out has old files', async () => {
+    await open(at);
+    say(compared({ differences: [{ path: 'icd_blocks/exec/nav_filter.hpp', state: 'different', byHand: true }] }));
+    expect(box().querySelector('.bk-files')!.textContent).toBe('stale header, changed by hand');
+    say(compared({ differences: [{ path: 'icd_blocks/exec/nav_filter.hpp', state: 'no longer generated', byHand: false }], leftOut: [{ block: BLOCK.filter, reason: 'No.' }] }));
+    expect(box().querySelector('.bk-files')!.textContent).toBe('not generated, old files on disk');
   });
 
   it('asks the host to open the source, also when read only, and says what came of it', async () => {
@@ -119,18 +150,21 @@ describe('the part Blocks of the Code screen', () => {
     fireEvent.click(button('Write generated files')!);
     say({ type: 'blocksSaid', session: 3, text: 'Nothing was written yet.', place: '/repo/code/generated' });
     fireEvent.click(button('Write into this folder')!);
+    // That button has gone. The focus is where the answer comes.
+    expect(document.activeElement).toBe(main().getAllByRole('status').find((x) => x.matches('div[tabindex]')));
     const ask = [{ path: 'icd_blocks/exec.hpp', sha256: 'abc' }];
     say({ type: 'blocksSaid', session: 3, text: 'Nothing was written yet. A file was changed by hand.', ask });
     expect(within(main().getByRole('list', { name: 'Files that were changed by hand' })).getByText('icd_blocks/exec.hpp')).toBeTruthy();
     fireEvent.click(button('Write over these changes')!);
-    expect(asked().map((m) => m.type === 'blocks' && m.ask === 'write' && [m.agreed, m.place])).toEqual([[[], undefined], [[], '/repo/code/generated'], [ask, '/repo/code/generated']]);
+    expect(asked().map((m) => m.type === 'blocks' && m.ask === 'write' && [m.agreed, m.place])).toEqual([[[], undefined], [[], '/repo/code/generated'], [ask, undefined]]);
     fireEvent.click(button('Compare again')!);
     expect(asked().at(-1)).toEqual({ type: 'blocks', session: 3, ask: 'compare' });
   });
 
   it('does not write with unsaved changes, and offers nothing that writes when read only', async () => {
-    const one = compared({ differences: [{ path: 'icd_blocks/exec.hpp', state: 'missing', byHand: false }], unsaved: true });
-    await open('#/code');
+    const one = compared({ differences: [{ path: 'icd_blocks/exec.hpp', state: 'missing', byHand: false }] });
+    const { store } = await open('#/code');
+    act(() => void store().update((p) => ({ ...p, name: 'Edited' })));
     say(one);
     fireEvent.click(button('Write generated files')!);
     expect(asked()).toEqual([]);
@@ -139,6 +173,15 @@ describe('the part Blocks of the Code screen', () => {
     say(one);
     expect(main().getByText(/missing: icd_blocks\/exec.hpp/)).toBeTruthy();
     expect(button('Write generated files')).toBeNull();
+  });
+
+  it('can write again once the edits were taken back', async () => {
+    const { store } = await open('#/code');
+    act(() => void store().update((p) => ({ ...p, name: 'Edited' })));
+    say(compared({ differences: [{ path: 'icd_blocks/exec.hpp', state: 'missing', byHand: false }] }));
+    act(() => void store().undo());
+    fireEvent.click(button('Write generated files')!);
+    expect(asked()).toHaveLength(1);
   });
 
   it('is not there for a project without blocks', async () => {
