@@ -86,6 +86,12 @@ describe('the compilers', () => {
     expect(required.said).toContain('Failed: no C++ compiler was found');
   });
 
+  it('are named when they were not used', async () => {
+    const { code, said } = await checked(rootOf({ 'cases/a': POSITIVE }), { compilers: { 'g++': GCC } });
+    expect(code).toBe(0);
+    expect(said).toContain('Not used, because not found or not working: c++, clang++.');
+  });
+
   it('have to be there when they are asked for by name', async () => {
     const { code, said } = await checked(rootOf({ 'cases/a': POSITIVE }), { compilers: { 'c++': CLANG } }, ['--compilers', 'c++,g++-99']);
     expect(code).toBe(1);

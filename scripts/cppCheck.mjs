@@ -202,6 +202,8 @@ export async function check(options, { exec = run, log = console.log, generators
       return options.require ? 1 : 0;
     }
 
+    if (missing.length) log(`Not used, because not found or not working: ${missing.join(', ')}.`);
+
     const prepared = await pool(cases, options.jobs, async (testCase) => {
       const source = path.join(temp, 'source', testCase.name);
       try {
