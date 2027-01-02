@@ -126,7 +126,7 @@ interface BlockPort {
   call?: CallSignature;           // a call port: 'out' calls, 'in' provides
   optional?: true;                // in: may have no line
   delayed?: true;                 // in: reads the value of the last step
-  rateChange?: true;              // in: the line may join two rates here
+  rateChange?: true;              // in, or out of a parent: the line that feeds this port may join two rates here
   passesOn?: string;              // out, code block: ID of the in port that it hands on unchanged
   initial?: string;               // out: value before the first step. optional in: value without a line. See "Initial values"
   icd?: PortBinding[];            // root only
@@ -485,8 +485,8 @@ Later the editor can offer the same on a folder that it refuses: "Finish the mer
 
 1. A line makes its producer run before its receiver, unless the in port is `delayed`. Call lines do not count, nor do lines from or to ports of the parent. A block inside that is itself a parent counts as one block.
 2. Repeat until all are placed. *Ready* is a block whose producers are all placed, and, if it has a set order, for which no block with a lower set order is left. Take the ready block with the lowest set order; then those without one, the lowest ID first.
-3. If none is ready, take the block with the lowest set order that is left, or without one the lowest ID.
-4. Every line whose receiver was placed before its producer is reported: as part of a **loop** when it lies on a circle of lines without a delay, otherwise as **against the data**.
+3. If none is ready, take the block with the lowest set order that is left. If none with a set order is left, take the lowest ID among the blocks that wait only for blocks of their own loop. Blocks are in one loop when lines without a delay lead from each to the other, as `loops` gives them. So what only reads from a loop runs after the blocks that it reads from.
+4. Every line whose receiver was placed before its producer is reported: as part of a **loop** when it lies on a circle of lines without a delay, otherwise as **against the data**. Only a set order can cause the second: without set orders there is no such line, also beside a loop.
 
 So a set order is always kept among the blocks that have one, and nothing is repaired silently. The number in the corner is the **place** in the resolved order (1, 2, 3 …), not the number that was typed. The inspector shows both. Blocks inside have `<number of the parent>.<place>`. The root has no number.
 
@@ -500,7 +500,7 @@ A loop needs an in port that is `delayed`: "reads the value of the last step". I
 
 ### Two rates
 
-A line joins two rates only where the in port has `rateChange`, drawn as a small box on the line with the word:
+A line joins two rates only where the port that it feeds has `rateChange`. That is an in port of a block, or the **out** port of a parent, which a block inside feeds. (`delayed` is for in ports only.) It is drawn as a small box on the line with the word:
 
 - **hold**, when the producer is slower: the receiver sees the last value until there is a new one.
 - **sample**, when the producer is faster: the receiver sees the newest value when it runs. A value that is true for one fast step only is **lost** when it falls between two runs. The type does not say whether a `bool` is such an event, so there is no finding. The help of the rate change says it: hold an event in a latch, or use a call port.
@@ -512,6 +512,10 @@ The word follows from the rates and is not stored. In the code both read the sam
 - The producer is a code, chart or logic block, or a root in port. The signal name is the name of that port.
 - A parent passes every signal on unchanged, in both directions. The name of its own port is only the name in its header.
 - A code block passes on only through an out port with `passesOn`. It gets no variable and no member in the header: the calling code hands on the variable of the producer. The type is that of the in port.
+- **Handing on is not work.** It has no rate and no start step, and nothing is copied when the block runs. The receiver reads the variable of the producer at the moment when the receiver itself runs, also in a step in which the block between them does not run, and before it has run at all. So a slow block does not slow down what it hands on. Who wants that gives the block an out port of its own. `initial` on a port with `passesOn` means nothing.
+- The marks for two rates stay a matter of each line and the blocks at its two ends. So a change of rate between the producer and the last receiver is always marked somewhere on the way. Behind a block that hands on, the word compares the **producer** with the receiver, and the box has no word when these have one rate.
+- **A `delayed` in port that is handed on hands on the delayed value.** The receiver reads the variable in `Last` and not the one in `Signals`, whatever its own rate. Where such a value leaves the parent, the calling code copies it out in every step, before `Last` is renewed.
+- The value of the last step has the name of its signal, but it is another value. Where one parent would need two variables of one name for them, in `Signals` or in `Last`, it is the error of two signals with one name, below. An example is a second `delayed` on the way in one parent, which would mean two steps. A chain of copies is not made.
 - A name is shown as `<name>` on every line that does not start at the producer itself.
 - Two different signals with one name inside one parent are an **error**: they would be one variable.
 
