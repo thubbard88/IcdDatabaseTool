@@ -45,9 +45,11 @@ You should see "1 passed, 0 failed, 0 not run".
 
 A requirement whose file has no values is `NOT RUN`, and the program still ends with exit code 0. With `./torque_test --all-tested` it counts as failed. A pass says only that these values came out. It says nothing about what you did not try, or about the computer in the aircraft.
 
+With Bazel, a test that ran nothing is shown as `PASSED` too. For a release, build with `--test_env=ICD_BLOCKS_ALL_TESTED=1`: then it fails.
+
 ## If it does not work
 
-- **The test of `trim_law` or `altitude_select` does not compile.** `torque_schedule` is one function. These two are classes, and the test needs an object. Write the function in the file `make.hpp` beside the cases, which gives it.
+- **The test of `trim_law` or `altitude_select` says `NOT RUN`, "not written yet".** These two are classes, and the test needs an object. Write the function that gives it in the file `make.hpp` beside the cases, and remove the line `#define ICD_BLOCKS_NOT_WRITTEN` there. Until then `blocks generate` names the block each time, under "Not tested".
 - **A file of values does not compile after you added a port.** Write a value for the new port in each line.
 - **The file says "no longer used".** The block moved. Carry your cases over to the new file.
 - **"not assessed" in VS Code too.** The requirement file was not read. The text above the table says why.

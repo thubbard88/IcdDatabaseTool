@@ -156,7 +156,7 @@ With `--json`: `policy` (`number`, `preset`, `checksum` of the rules that were j
 ### Generate the code of software blocks
 
 ```
-icd-workbench blocks generate <folder> --out <folder> [--baseline <label>] [--check] [--into-existing] [--no-bazel]
+icd-workbench blocks generate <folder> --out <folder> [--baseline <label>] [--check] [--into-existing] [--no-bazel] [--no-tests]
 ```
 
 It writes the C++ of the software blocks of a project: the types, a header for each block, the calling code of parent blocks, and the code of chart and logic blocks. [The design](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/software-blocks.md) says which files there are, and what hand code has to define. With them go `generated.json`, the list of the files with their checksums, and `BUILD.bazel`, unless `--no-bazel` is given or the project turns it off.
@@ -164,7 +164,7 @@ It writes the C++ of the software blocks of a project: the types, a header for e
 **Tests.** Each block also gets a test program, `icd_blocks_test/<block>_test.cpp`: plain C++ with `main`, and in `BUILD.bazel` a `cc_test`. Beside it are the files that are yours, below `icd_blocks_cases/<block>/`:
 
 - `<requirement>.hpp`, one for each low-level requirement that the block owns: its cases. Each step of a case is one call of the block, with a value for every in port and what is expected of every out port. A new port makes the file stop compiling until you have written it in.
-- `make.hpp`, where the test needs objects that only your code can make: the object of a class block, and stand-ins for calls. The test does not compile until you have written it.
+- `make.hpp`, where the test needs objects that only your code can make: the object of a class block, and stand-ins for calls. As it is written first, it holds the line `#define ICD_BLOCKS_NOT_WRITTEN`. Write what it shows, and remove that line.
 
 A run writes these files when they are not there, and never again. A requirement that is added later gets a new file. When a block is renamed or moved, or a requirement goes to another block, there are new and empty files at the new place. **The old files stay as they are and are not run any more.** A run names each of them as `no longer used`, with the block it was for and where its cases belong, and `--check` fails until they are gone. Move your cases over by hand, and remove the old file. The tool never moves, changes or removes a file of yours. It knows the block by the line `// For block …` in the file, so leave that line in. Helper files of your own without this line are never named.
 
@@ -174,7 +174,13 @@ Run a test with `bazel test`, or compile it with the generated files and your co
 test --test_env=ICD_BLOCKS_ALL_TESTED=1
 ```
 
-A block that owns no low-level requirement does not fail by it. When the program is ended in the middle or does not return, the report has one `error` that names the case. Bazel shows `FAILED` or `TIMEOUT`. Members of an existing struct that its record leaves out, and opaque values, are not compared, and the run says so. In a case a struct is written with all its recorded members, or it does not compile.
+**A block whose hand code is not there yet builds all the same.** Its test runs nothing, says `NOT RUN` with the reason, and reports its requirements as `skipped`. That is so while its `make.hpp` has the line, and, with `BUILD.bazel`, for a function block without a Bazel label and the parents around it. Every run of `blocks generate` names these blocks under `Not tested`. With `--check` they give exit code 21, unless `--fail-on left-out` leaves them out. With `ICD_BLOCKS_ALL_TESTED=1` or `--all-tested` their tests fail, also where the block owns no requirement: use it for a release build.
+
+`--no-tests` writes no test program and no `cc_test`. The project can say the same: **Requirements**, **Of software blocks**, **Write the test programs of the blocks**. Files of yours below `icd_blocks_cases` stay, and are not named as unused. Each run says that no block is tested.
+
+**Who may use the libraries** is set in the same place, as Bazel labels such as `//src/app:__subpackages__`. Without it, everybody. Nothing is written when a value is no label.
+
+A block that owns no low-level requirement does not fail by a case that was not run. When the program is ended in the middle or does not return, the report has one `error` that names the case. Bazel shows `FAILED` or `TIMEOUT`. Members of an existing struct that its record leaves out, and opaque values, are not compared, and the run says so. In a case a struct is written with all its recorded members, or it does not compile.
 
 What a passed case does not show: -0 is the same as 0. An out port that the block never writes keeps its first value, as in the program, so a case that expects that value passes. A function block that keeps something in a `static` can pass. A write outside the memory of the block is found only when it changes something that is compared: run the tests also with `--copt=-fsanitize=address --linkopt=-fsanitize=address`.
 
@@ -201,16 +207,18 @@ The project can name a folder for generated files, which the editor writes (**Re
 
 A block with an error is left out, and so are the blocks that hold it or call it. Each is listed with its reason, and the exit code is 20. The files of the other blocks are written. Those that a left-out block had from an earlier run are removed, so a build that needs them fails, and no old code is taken for new. The reason is in `generated.json` and at the top of `BUILD.bazel`, which Bazel names when a library is missing.
 
-`--check` writes nothing. It names each file that is `different`, `missing`, `no longer generated` or `no longer used`, and ends with exit code 22 when there is one. With `--baseline` the files say which release they are from, and are the same bytes on every system.
+`--check` writes nothing. It names each file that is `different`, `missing`, `no longer generated` or `no longer used`, and ends with exit code 22 when there is one. Exit code 21 says that the files are right, and that the test of a block runs nothing yet. With `--baseline` the files say which release they are from, and are the same bytes on every system.
 
 In a CI job, fail when somebody changed the design and did not generate the code again:
 
 ```yaml
-- run: icd-workbench blocks generate icd --out gen --check
+- run: icd-workbench blocks generate icd --out gen --check --fail-on left-out
 - run: bazel test //...
 ```
 
-With `--json`: `check`, `out`, `differences` (each with `path`, `state` and `byHand`, and with `no longer used` also `why` and, where the block is still there, its ID as `block`), `leftOut` (each with `block`, `name` and `reason`), and without `--check` also `written`, `removed` and `kept`, which are paths below `--out`. With `--fail-on`: `left-out`, which is the default.
+Without `--fail-on left-out` the job also fails while a block has no hand-written `make.hpp`. Take it away when all of them are written.
+
+With `--json`: `check`, `out`, `differences` (each with `path`, `state` and `byHand`, and with `no longer used` also `why` and, where the block is still there, its ID as `block`), `leftOut` (each with `block`, `name` and `reason`), `tests` (`false` when the test programs are left out), `notRun` (the blocks whose test runs nothing yet, each with `block` and `reason`), and without `--check` also `written`, `removed` and `kept`, which are paths below `--out`. With `--fail-on`: `left-out`, which is the default, and `not-run`, which `--check` adds.
 
 ### Write files
 
@@ -475,7 +483,7 @@ A name that the command does not know, a misspelled rule too, ends it with exit 
 | `connections` | `not-ready`: the plan has an error | `not-ready` |
 | `names resolve` | `unresolved`: a name is not resolved | `unresolved` |
 | `generate` | `not-ready` | `not-ready` |
-| `blocks generate` | `left-out`: a block, and what holds or calls it, is not generated | `left-out` |
+| `blocks generate` | `left-out`: a block, and what holds or calls it, is not generated. `not-run`: the test of a block runs nothing yet, as its hand code is not written or has no label | `left-out`, and with `--check` also `not-run` |
 | `export` | `skipped`: a file was not made because it is not ready. `no-audit`: the number of the audit history was asked for and is missing | `none` |
 | `records` | `error`, `warning`: an approval is gone or was changed | `error` |
 | `release verify` | `error`, `warning`, `omitted`: a file was skipped or left out | `error` |

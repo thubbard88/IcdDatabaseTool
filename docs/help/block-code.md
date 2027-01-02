@@ -15,7 +15,7 @@ In the folder `puffin-p212`, `icd` holds the project, and `software` the hand-wr
 1. Open a terminal in the folder `puffin-p212`.
 2. Type `icd-workbench blocks generate icd --out software/generated` and press Enter.
 
-You should see a list of files, each "written", and "Result: ok".
+You should see a list of files, each "written", then the blocks that are "Not tested" yet, and "Result: ok".
 
 ## Look at one block
 
@@ -23,7 +23,7 @@ You should see a list of files, each "written", and "Result: ok".
 2. Open `software/trim_law.hpp`, which a person wrote. Its class `TrimLaw` derives from that `Block`, and has the functions `init` and `step`.
 3. Find `Ports_5bdc748b` in both. This is the port tag. It is made from the names, types and units of the ports.
 
-When somebody changes a port, the generated header gets another tag, and your code does not compile any more. So nobody can miss the change. Look at what changed, change your code, and copy the new tag into it.
+When somebody changes a port, the tag changes, and your code does not compile any more. So nobody can miss it. Change your code, and copy the new tag into it.
 
 ## Never change the generated files
 
@@ -37,9 +37,9 @@ The code is **stale** when the design has changed and the files were not written
 icd-workbench blocks generate icd --out software/generated --check
 ```
 
-You should see "all as they would be written".
+You should see "all as they would be written". The result is "not assessed", with exit code 21, while there are blocks that are not tested.
 
-With `--check` nothing is written. Each file that differs is named `different`, `missing` or `no longer generated`, and the command ends with exit code 22. On a build server, this stops a build with old code.
+With `--check` nothing is written. Each file that differs is named, and the exit code is 22. On a build server, this stops a build with old code.
 
 ## In VS Code
 
@@ -51,7 +51,7 @@ The same can be done without the command. Open the folder `puffin-p212` in VS Co
 
 ## With Bazel
 
-You can skip this if you do not build with Bazel. A `BUILD.bazel` is written beside the files. Make a `MODULE.bazel` in a folder above. Your code of a block is a library of its own: type its label in the field **Bazel label** of the block. The [reference page](../software-blocks.md) says more.
+You can skip this if you do not build with Bazel. A `BUILD.bazel` is written beside the files. Make a `MODULE.bazel` in a folder above. Your code of a block is a library of its own: type its label in the field **Bazel label** of the block. On **Requirements**, in the part **Of software blocks**, you can set who may use the libraries, and leave the test programs out. The [reference page](../software-blocks.md) says more.
 
 ## If it does not work
 

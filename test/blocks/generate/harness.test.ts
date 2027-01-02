@@ -217,6 +217,15 @@ describe('the files of a harness', () => {
     const whole = `exec/counter: not written yet. Write what ${path} shows, and remove its line #define ICD_BLOCKS_NOT_WRITTEN.`;
     expect(notRun([])).toEqual([whole, expect.stringContaining('exec: not written yet.')]);
     for (const still of [first, first.replaceAll('\n', '\r\n'), `${first}// half done\n`, first.replace('#define', '  #  define')]) expect(notRun([[path, still]])).toContain(whole);
+    // A parent can wait for its make.hpp and for a label: it is one block.
+    const both = program([
+      block(1, 'exec', 'parent', []),
+      block(2, 'keeps', 'code', [out('a', of('int32'))], { parent: blockId(1), source: { form: 'class' } }),
+      block(3, 'adds', 'code', [out('b', of('int32'))], { parent: blockId(1), source: { form: 'function' } }),
+    ]);
+    const waits = compareFiles(built(both), new Map(), undefined, { workbench: '1', source: SOURCE }).notRun;
+    expect(waits.map((x) => x.block).sort()).toEqual([1, 2, 3].map(blockId));
+    expect(waits.find((x) => x.block === blockId(1))!.reason).toMatch(/^exec: not written yet\. .* Also, the hand code of exec\/adds has no Bazel label\.$/);
     for (const done of [first.replace(/^#define.*\n/m, ''), first.replace('#define', '// #define')]) expect(notRun([[path, done]])).not.toContain(whole);
   });
 

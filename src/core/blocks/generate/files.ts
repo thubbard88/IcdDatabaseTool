@@ -228,7 +228,13 @@ function notRunOf(made: BlockFiles, disk: ReadonlyMap<string, string>): NotRun[]
     const block = blockIn(f.text);
     return block === undefined ? [] : [{ block, reason: `${made.paths.get(block)}: not written yet. Write what ${f.path} shows, and remove its line ${REMOVE_LINE}.` }];
   });
-  return [...waiting, ...made.noLabel].sort((a, b) => (a.reason < b.reason ? -1 : 1));
+  // A block can wait for both. It is one block, and is counted once.
+  const by = new Map(waiting.map((x) => [x.block, x]));
+  for (const x of made.noLabel) {
+    const first = by.get(x.block);
+    by.set(x.block, first ? { ...first, reason: `${first.reason} Also, ${x.reason.slice(x.reason.indexOf(': ') + 2)}` } : x);
+  }
+  return [...by.values()].sort((a, b) => (a.reason < b.reason ? -1 : 1));
 }
 
 /** A checkout on Windows can give each line two characters at its end. That changes nothing. */
