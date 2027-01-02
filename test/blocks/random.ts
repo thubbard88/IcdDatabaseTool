@@ -42,6 +42,6 @@ export function randomSoftware(seed: number): { blocks?: SoftwareBlock[]; blockT
   const places = some('ICD-BLK-', 3, (id) => ({ id, at: Object.fromEntries(ids('ICD-BLK-', 4).map((k) => [k, { x: num(), y: num() }])) })).filter((x) => Object.keys(x.at).length);
   return {
     ...(blocks.length ? { blocks } : {}), ...(blockTypes.length ? { blockTypes } : {}), ...(places.length ? { blockPlaces: places } : {}),
-    ...maybe({ blockSettings: { generatedFolder: word(), ...maybe({ sourceRoot: '../code' }), ...maybe({ bazel: false as const }), ...maybe({ requirementFiles: [word(), word()] }), ...maybe({ requirementLevels: { by: 'file' as const, high: [word()], low: [] } }) } }),
+    ...maybe({ blockSettings: { generatedFolder: word(), ...maybe({ sourceRoot: '../code' }), ...maybe({ bazel: false as const }), ...maybe({ bazelVisibility: ['//a:__pkg__'] }), ...maybe({ tests: false as const }), ...maybe({ requirementFiles: [word(), word()] }), ...maybe({ requirementLevels: { by: 'file' as const, high: [word()], low: [] } }) } }),
   };
 }

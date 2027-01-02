@@ -1,10 +1,10 @@
 import type { Project, SoftwareBlock } from '../../model/types';
 import { sha256 } from '../../sha256';
 import { blockById, blockPath, blocksOf, rootOf } from '../find';
-import { buildFile } from './bazel';
+import { buildFile, withoutLabel } from './bazel';
 import { chartCpp } from './chart';
 import { errorOf } from './errors';
-import { blockIn, CASES_FOLDER, functionIn, harnessOf, harnessSupport } from './harness';
+import { blockIn, CASES_FOLDER, functionIn, harnessOf, harnessSupport, isNotWritten, REMOVE_LINE } from './harness';
 import { glueOf } from './glue';
 import { headerOf, leftOutOf } from './header';
 import { logicCode } from './logic';
@@ -19,9 +19,11 @@ import { typesHeader } from './types';
 export interface GeneratedFile { path: string; text: string }
 export interface LeftOut { block: string; reason: string }
 /** `once`: files that are written when they are not there, and belong to the team from then on. */
-export interface BlockFiles { files: GeneratedFile[]; once: GeneratedFile[]; leftOut: LeftOut[]; /** The root blocks: by them a folder knows whose files it holds. */ roots: string[]; /** The place of each block by its ID, such as `exec/nav_filter`. Also of those that are left out. */ paths: ReadonlyMap<string, string> }
-/** `source` is the text of icd.source. `bazel: false` leaves BUILD.bazel out. */
-export interface FileOptions { source: string; bazel?: boolean }
+export interface BlockFiles { files: GeneratedFile[]; once: GeneratedFile[]; leftOut: LeftOut[]; /** False when the test programs are left out. */ tests: boolean; /** Blocks whose test cannot be linked with Bazel, as hand code has no label. With BUILD.bazel only. */ noLabel: NotRun[]; /** The root blocks: by them a folder knows whose files it holds. */ roots: string[]; /** The place of each block by its ID, such as `exec/nav_filter`. Also of those that are left out. */ paths: ReadonlyMap<string, string> }
+/** The test of a block that runs nothing yet, and why. */
+export interface NotRun { block: string; reason: string }
+/** `source` is the text of icd.source. `bazel: false` leaves BUILD.bazel out, `tests: false` the test programs. */
+export interface FileOptions { source: string; bazel?: boolean; tests?: boolean }
 
 interface Made { files: GeneratedFile[]; once?: GeneratedFile[] }
 type Generator = (p: Project, block: SoftwareBlock, source: string, path: string) => Made | { leftOut: string };
@@ -49,24 +51,26 @@ const logic: Generator = (p, b, source, path) => {
   return 'leftOut' in made ? made : { files: [{ path: `${path}.hpp`, text: made.header }, { path: `${path}.cpp`, text: made.code }] };
 };
 
-/** The files of a block, and with them its test harness (#437). */
-const tested = (generator: Generator): Generator => (p, b, source, path) => {
+type Tested = (...x: [...Parameters<Generator>, boolean]) => ReturnType<Generator>;
+/** The files of a block, and with them its test harness (#437), unless the tests are left out. */
+const tested = (generator: Generator): Tested => (p, b, source, path, tests) => {
   const made = generator(p, b, source, path);
-  if ('leftOut' in made) return made;
+  if ('leftOut' in made || !tests) return made;
   const harness = harnessOf(p, b.id, source);
   return 'leftOut' in harness ? harness : { files: [...made.files, ...harness.files], once: harness.once };
 };
 
 /** One generator for each kind of block. */
-const GENERATORS: Record<SoftwareBlock['kind'], Generator> = { code: tested(header), parent: tested(parent), chart: tested(chart), logic: tested(logic) };
+const GENERATORS: Record<SoftwareBlock['kind'], Tested> = { code: tested(header), parent: tested(parent), chart: tested(chart), logic: tested(logic) };
 
 const byPath = (a: { path: string }, b: { path: string }): number => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
-export function blockFiles(p: Project, { source, bazel }: FileOptions): BlockFiles {
+export function blockFiles(p: Project, { source, ...choice }: FileOptions): BlockFiles {
   const all = [...blocksOf(p)].filter((b) => blockById(p, b.id) === b).sort((a, b) => (a.id < b.id ? -1 : 1));
-  const out: BlockFiles = { files: [], once: [], leftOut: [], roots: all.filter((b) => b.parent === undefined).map((b) => b.id), paths: new Map(all.map((b) => [b.id, blockPath(p, b.id).join('/')])) };
+  const [bazel, tests] = [choice.bazel !== false && p.blockSettings?.bazel !== false, choice.tests !== false && p.blockSettings?.tests !== false];
+  const out: BlockFiles = { files: [], once: [], leftOut: [], tests, noLabel: [], roots: all.filter((b) => b.parent === undefined).map((b) => b.id), paths: new Map(all.map((b) => [b.id, blockPath(p, b.id).join('/')])) };
   if (!all.length) return out;
-  const generate = (block: SoftwareBlock) => (GENERATORS[block.kind] ?? tested(header))(p, block, source, ['icd_blocks', ...blockPath(p, block.id)].join('/'));
+  const generate = (block: SoftwareBlock) => (GENERATORS[block.kind] ?? tested(header))(p, block, source, ['icd_blocks', ...blockPath(p, block.id)].join('/'), tests);
   // The rules of all blocks, of charts and of logic diagrams are asked for every file. A block with an error is left out.
   const left = leftOutOf(p, (b) => errorOf(p, b));
   const made = new Map<string, Made>();
@@ -96,12 +100,14 @@ export function blockFiles(p: Project, { source, bazel }: FileOptions): BlockFil
       roots.add(root);
       out.files.push(...result.files);
       out.once.push(...(result.once ?? []));
+      const missing = bazel && tests ? withoutLabel(p, block).map((b) => blockPath(p, b.id).join('/')) : [];
+      if (missing.length) out.noLabel.push({ block: block.id, reason: `${out.paths.get(block.id)}: the hand code of ${missing.join(', ')} has no Bazel label.` });
     }
   }
   out.leftOut.sort((a, b) => (a.block < b.block ? -1 : 1));
   if (out.files.length) {
-    out.files.push({ path: 'icd_blocks/types.hpp', text: typesHeader(p, [...roots].sort(), source).text }, harnessSupport(source));
-    if (bazel !== false && p.blockSettings?.bazel !== false) out.files.push({ path: 'BUILD.bazel', text: buildFile(p, out.files, source, out.leftOut.map((x) => x.reason)) });
+    out.files.push({ path: 'icd_blocks/types.hpp', text: typesHeader(p, [...roots].sort(), source).text }, ...(tests ? [harnessSupport(source)] : []));
+    if (bazel) out.files.push({ path: 'BUILD.bazel', text: buildFile(p, out.files, source, out.leftOut.map((x) => x.reason)) });
   }
   out.files.sort(byPath);
   out.once.sort(byPath);
@@ -175,6 +181,8 @@ export interface Comparison {
   remove: string[];
   /** Files that are there, would be written, and were not made by the workbench. A run writes nothing while there is one. */
   foreign: string[];
+  /** The tests that run nothing yet, by the files as they are after the run. */
+  notRun: NotRun[];
   /** generated.json after the run. */
   manifest: GeneratedFile;
 }
@@ -185,6 +193,8 @@ export interface Comparison {
  * nor says for which block it is, is a helper of the team. One of a block that is left out waits until the block is mended.
  */
 function unusedFiles(made: BlockFiles, disk: ReadonlyMap<string, string>, last: Manifest | undefined, onDisk: (path: string) => string): Difference[] {
+  // Without test programs every file of the team waits for them.
+  if (!made.tests) return [];
   const used = new Set(made.once.map((f) => onDisk(f.path)));
   const leftOut = new Set(made.leftOut.map((x) => x.block));
   const waiting = [...leftOut].map((id) => `${CASES_FOLDER}${made.paths.get(id)}/`);
@@ -210,6 +220,15 @@ function unusedFiles(made: BlockFiles, disk: ReadonlyMap<string, string>, last: 
     });
   }
   return [...out.values()];
+}
+
+/** The blocks whose make.hpp nobody has written yet, and those without a label. Each is told at every run: a test that is silently absent looks like one that passed. */
+function notRunOf(made: BlockFiles, disk: ReadonlyMap<string, string>): NotRun[] {
+  const waiting = made.once.filter((f) => f.path.endsWith('/make.hpp') && isNotWritten(disk.get(f.path) ?? f.text)).flatMap((f): NotRun[] => {
+    const block = blockIn(f.text);
+    return block === undefined ? [] : [{ block, reason: `${made.paths.get(block)}: not written yet. Write what ${f.path} shows, and remove its line ${REMOVE_LINE}.` }];
+  });
+  return [...waiting, ...made.noLabel].sort((a, b) => (a.reason < b.reason ? -1 : 1));
 }
 
 /** A checkout on Windows can give each line two characters at its end. That changes nothing. */
@@ -277,5 +296,5 @@ export function compareFiles(made: BlockFiles, disk: ReadonlyMap<string, string>
   // A project without blocks gets no list where there is none.
   if ((made.files.length || last) && (held === undefined || plain(held) !== manifest.text)) differences.push({ path: MANIFEST, state: held === undefined ? 'missing' : 'different', byHand: false });
   differences.sort(byPath);
-  return { differences, write, remove, foreign, manifest };
+  return { differences, write, remove, foreign, notRun: notRunOf(made, disk), manifest };
 }

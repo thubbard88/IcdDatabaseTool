@@ -823,6 +823,10 @@ export interface BlockSettings {
   generatedFolder?: string;
   /** Absent: BUILD.bazel is written. */
   bazel?: false;
+  /** Who may use the libraries of BUILD.bazel, as labels. Absent: everybody. */
+  bazelVisibility?: string[];
+  /** Absent: the test programs are written. */
+  tests?: false;
   requirementFiles?: string[];
   /** StrictDoc blocks that count as requirements beside REQUIREMENT, such as LOW_LEVEL. Without [ ]. */
   requirementBlocks?: string[];

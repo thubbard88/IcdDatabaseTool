@@ -51,8 +51,30 @@ export const folderOfSetting = (text: string): string => {
   return 'why' in read ? text.trim() : read.parts.join('/');
 };
 
-/** One edit of the two settings. Only those that are given change, and an empty one is taken away. */
-export function setSourceSettings(p: Project, change: Partial<Record<Folder, string>>): Result {
+/** One name of a package or a target. Only signs that need no quoting in BUILD.bazel. */
+const PART = '(?!\\.+(?:[/:]|$))[A-Za-z0-9_.+=~@-]+';
+const WAY = `${PART}(?:/${PART})*`;
+/** `//src/app:__pkg__`, `@other//src/app`, `//:group` or `:group`. */
+const LABEL = new RegExp(`^(?:(?:@{1,2}[A-Za-z0-9_.+~-]*)?//(?:${WAY}(?::${WAY})?|:${WAY})|:${WAY})$`);
+const ALONE = ['//visibility:public', '//visibility:private'];
+
+/** Why these cannot be the visibility in BUILD.bazel, in a sentence. Undefined when they can. None at all: everybody, as without the setting. */
+export function visibilityRefusal(labels: readonly string[]): string | undefined {
+  const wrong = labels.find((x) => typeof x !== 'string' || !LABEL.test(x) || (/^@{0,2}\/\/visibility(?:[:/]|$)/.test(x) && !ALONE.includes(x)));
+  if (wrong !== undefined) return `${JSON.stringify(wrong)} is not a visibility of Bazel. Write one label on each line, such as //src/app:__subpackages__ or //src/app:__pkg__.`;
+  const alone = labels.find((x) => ALONE.includes(x));
+  return alone !== undefined && new Set(labels).size > 1 ? `${alone} stands by itself. Remove it, or the other labels.` : undefined;
+}
+
+export interface SourceChange extends Partial<Record<Folder, string>> {
+  /** Labels. Empty: everybody. */
+  visibility?: readonly string[];
+  /** Whether the test programs are written. */
+  tests?: boolean;
+}
+
+/** One edit of these settings. Only those that are given change, and an empty one is taken away. */
+export function setSourceSettings(p: Project, change: SourceChange): Result {
   const next: BlockSettings = { ...p.blockSettings };
   for (const key of ['sourceRoot', 'generatedFolder'] as const) {
     const typed = change[key];
@@ -63,7 +85,17 @@ export function setSourceSettings(p: Project, change: Partial<Record<Folder, str
     if (folder) next[key] = folder;
     else delete next[key];
   }
-  if (next.sourceRoot === p.blockSettings?.sourceRoot && next.generatedFolder === p.blockSettings?.generatedFolder) return { project: p };
+  if (change.visibility !== undefined) {
+    const labels = [...new Set(change.visibility.map((x) => x.trim()).filter(Boolean))];
+    const why = visibilityRefusal(labels);
+    if (why) return { refused: why };
+    if (labels.length) next.bazelVisibility = labels;
+    else delete next.bazelVisibility;
+  }
+  if (change.tests === false) next.tests = false;
+  else if (change.tests) delete next.tests;
+  const was = p.blockSettings;
+  if (next.sourceRoot === was?.sourceRoot && next.generatedFolder === was?.generatedFolder && next.tests === was?.tests && JSON.stringify(next.bazelVisibility) === JSON.stringify(was?.bazelVisibility)) return { project: p };
   if (Object.keys(next).length) return { project: { ...p, blockSettings: next } };
   const { blockSettings: _gone, ...project } = p;
   return { project: project as Project };

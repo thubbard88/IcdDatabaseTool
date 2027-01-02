@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { folderRefusal, namesToFind, setSourceSettings, sourcePathOf, whereNamed } from '../../src/core/blocks/sources';
+import { folderRefusal, namesToFind, setSourceSettings, visibilityRefusal, sourcePathOf, whereNamed } from '../../src/core/blocks/sources';
+import { withBlocks } from './fixture';
 import { block, blockId, in_, of, program } from './generate/programs';
 
 /* Issue #436: the settings of the sources and generated files, and where a class or function stands. */
@@ -54,5 +55,34 @@ describe('a source file', () => {
     expect(names(2)).toEqual(['icd_blocks::exec::scale::Block::step', 'Block::step']);
     expect(whereNamed('struct X;\nclass Filter final : public Block {', names(3))?.line).toBe(1);
     expect(whereNamed('void Filter::update() {}', names(4))?.column).toBe(13);
+  });
+});
+
+describe('who may use the libraries, and whether tests are written', () => {
+  const p = withBlocks();
+  const set = (change: Parameters<typeof setSourceSettings>[1], from = p) => { const r = setSourceSettings(from, change); return 'refused' in r ? r.refused : r.project.blockSettings; };
+
+  it('takes labels of packages and groups, each once', () => {
+    for (const x of ['//visibility:public', '//visibility:private', '//src/app:__pkg__', '//:__subpackages__', '//src/app', '@other//src:friends', '@@other+//src:friends', '//a-b/c.d:x/y', ':friends']) expect(visibilityRefusal([x]), x).toBeUndefined();
+    expect(set({ visibility: [' //a:__pkg__ ', '', '//a:__pkg__', ':b'] })).toEqual({ ...p.blockSettings, bazelVisibility: ['//a:__pkg__', ':b'] });
+  });
+
+  it('refuses what is none, and what would end the text in the build file', () => {
+    for (const x of ['', 'public', 'src/app', '//', '//src/app:', '//src//app', '//src/../app', '//src/...', '//a:b:c', '//a b', '//a"', "//a'", '//a\\', '//a\n', '//a\nload(', '//a\u2028b', '//a,//b', '["//a"]', '//a#b', '//visibility:legacy_public', '@//visibility:public', '//visibility/a:b', '$(x)', '//ä']) {
+      expect(visibilityRefusal([x]), x).toContain('is not a visibility of Bazel');
+    }
+    expect(visibilityRefusal(['//visibility:public', '//a'])).toBe('//visibility:public stands by itself. Remove it, or the other labels.');
+    expect(set({ visibility: ['//a"]'] })).toContain('is not a visibility of Bazel');
+    // A long one without an end is answered at once.
+    expect(visibilityRefusal([`//${'a/'.repeat(50_000)}!`])).toContain('is not a visibility');
+  });
+
+  it('changes only what is given, and takes away what is as without a setting', () => {
+    const both = setSourceSettings(p, { visibility: ['//a'], tests: false });
+    if ('refused' in both) throw new Error(both.refused);
+    expect(both.project.blockSettings).toEqual({ ...p.blockSettings, bazelVisibility: ['//a'], tests: false });
+    expect(set({ sourceRoot: '../x' }, both.project)).toMatchObject({ sourceRoot: '../x', bazelVisibility: ['//a'], tests: false });
+    expect(set({ visibility: [], tests: true }, both.project)).toEqual(p.blockSettings);
+    expect(setSourceSettings(both.project, { visibility: ['//a'], tests: false })).toEqual({ project: both.project });
   });
 });

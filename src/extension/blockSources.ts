@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import type { Agreed, BlocksCompared } from '../core/blocks/compared';
 import { blockById, blocksOf } from '../core/blocks/find';
 import { blockFiles, MANIFEST, toRunFor, type BlockFiles, type Comparison, type Manifest } from '../core/blocks/generate/files';
-import { folderRefusal, headerPath, namesToFind, sourcePathOf, whereNamed } from '../core/blocks/sources';
+import { folderRefusal, headerPath, namesToFind, sourcePathOf, visibilityRefusal, whereNamed } from '../core/blocks/sources';
 import { openedPaths } from '../core/bindings/fixPaths';
 import type { Project, SoftwareBlock } from '../core/model/types';
 import { once } from '../core/once';
@@ -166,6 +166,8 @@ export class BlockSources {
     if (!setting) return { why: NOT_SET };
     const refused = folderRefusal('generatedFolder', setting);
     if (refused) return { why: refused };
+    const unseen = project.blockSettings?.bazel === false ? undefined : visibilityRefusal(project.blockSettings?.bazelVisibility ?? []);
+    if (unseen) return { why: unseen };
     try {
       const place = await settingPlace(at.path, setting, this.opened());
       if ('why' in place) return place;
@@ -183,7 +185,7 @@ export class BlockSources {
     const saved = this.saved();
     // A project without blocks does not change.
     if (!saved?.project.blocks?.length) return this.follow(undefined);
-    const nothing: BlocksCompared = { session: saved.session, differences: [], foreign: [], left: [], leftOut: [], older: [] };
+    const nothing: BlocksCompared = { session: saved.session, differences: [], foreign: [], left: [], leftOut: [], notRun: [], older: [] };
     if (saved.at?.kind !== 'folder' || !saved.project.blockSettings?.generatedFolder) this.follow(undefined);
     // What was told before must not stand as if it were of now.
     const compared = await this.comparison(saved, nothing).catch((e): BlocksCompared => ({ ...nothing, why: `The generated files could not be compared. ${why(e)}` }));
@@ -205,7 +207,7 @@ export class BlockSources {
     if ('why' in look) return { ...nothing, why: look.why };
     const there = await fs.stat(look.real).then(() => true, () => false);
     return {
-      ...nothing, folder: look.setting, place: look.real, differences: look.compared.differences, foreign: look.compared.foreign, left: look.compared.left, leftOut: look.made.leftOut,
+      ...nothing, folder: look.setting, place: look.real, differences: look.compared.differences, foreign: look.compared.foreign, left: look.compared.left, leftOut: look.made.leftOut, notRun: look.compared.notRun,
       older: await this.older(saved, look),
       ...(there ? {} : { why: `The folder ${look.setting} is not there yet, so every file is missing.` }),
     };

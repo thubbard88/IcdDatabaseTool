@@ -58,6 +58,12 @@ function OnDisk() {
               {compared.left.length > 0 && <p className="callout warn">Another run is writing now, or one was stopped and left these files: {compared.left.slice(0, NAMED).join(', ')}. One can hold the old text of a file that you changed. Look at them, and when no run is at work, remove them.</p>}
             </>
           )}
+      {compared?.folder !== undefined && compared.notRun.length > 0 && (
+        <>
+          <p className="warn">{compared.notRun.length === 1 ? 'The test of one block runs' : `The tests of ${compared.notRun.length} blocks run`} nothing yet. So {compared.notRun.length === 1 ? 'it is' : 'they are'} not tested.</p>
+          <Names label="Blocks that are not tested" names={compared.notRun.map((x) => x.reason)} />
+        </>
+      )}
       {unsaved && <p className="callout warn">Changes that are not saved are not compared. The files are written from the saved project, so save first.</p>}
       <p className="row">
         <button type="button" className="btn" onClick={() => askBlocks({ ask: 'compare' })}>Compare again</button>
@@ -128,6 +134,7 @@ export function BlocksCode({ target }: { target?: Target }) {
       <Panel title="Blocks" note="The C++ of the software blocks. It is read only here.">
         <OnDisk />
         <p><Go to="requirements" target={{ tab: 'blocks' }}>Folders of the code</Go></p>
+        {!made.tests && made.files.length > 0 && <p className="warn">No block is tested: the settings of the project leave the test programs out.</p>}
         {made.leftOut.length > 0 && (
           <div className="callout warn" role="group" aria-label="Left out">
             Left out:

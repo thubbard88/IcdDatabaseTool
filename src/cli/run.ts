@@ -33,6 +33,8 @@ interface Command {
   classes: Classes;
   /** What fails when --fail-on is not given. */
   failOn: string[];
+  /** Beside `failOn`, when --check is given. */
+  failOnCheck?: string[];
   /** The command reads files that it is given, and takes no data folder. */
   noFolder?: boolean;
   /** With noFolder: the one thing that is named without an option. */
@@ -104,12 +106,12 @@ export const COMMANDS: Record<string, Command> = {
     },
   },
   'blocks generate': {
-    usage: 'blocks generate <folder> --out <folder> [--baseline <label>] [--check] [--into-existing] [--no-bazel]', what: 'The C++ of the software blocks. With --check nothing is written, and exit code 22 says that the folder is not what would be written', options: { baseline: text, out: text, check: flag, 'into-existing': flag, 'no-bazel': flag }, classes: BLOCKS_CLASSES, failOn: ['left-out'],
+    usage: 'blocks generate <folder> --out <folder> [--baseline <label>] [--check] [--into-existing] [--no-bazel] [--no-tests]', what: 'The C++ of the software blocks. With --check nothing is written, and exit code 22 says that the folder is not what would be written', options: { baseline: text, out: text, check: flag, 'into-existing': flag, 'no-bazel': flag, 'no-tests': flag }, classes: BLOCKS_CLASSES, failOn: ['left-out'], failOnCheck: ['not-run'],
     run: async (folder, v) => {
       const out = one(v, 'out');
       if (!out) throw new Refusal(EXIT.usage, 'Name the folder for the generated files with --out.');
       const opened = await open(folder);
-      const choice = { out, baseline: one(v, 'baseline'), check: v.check === true, intoExisting: v['into-existing'] === true, bazel: v['no-bazel'] !== true };
+      const choice = { out, baseline: one(v, 'baseline'), check: v.check === true, intoExisting: v['into-existing'] === true, bazel: v['no-bazel'] !== true, tests: v['no-tests'] !== true };
       return { result: await blocksGenerate(opened, choice, version), opened, version: madeOf(v, opened) };
     },
   },
@@ -222,7 +224,7 @@ const COMMON = { json: flag, help: flag, version: flag, 'fail-on': many } satisf
 
 export const HELP = `icd-workbench ${version}: checks and exports the data of an ICD Workbench project. It never writes to the data folder.
 
-${Object.values(COMMANDS).map((c) => `  icd-workbench ${c.usage}\n      ${c.what}. --fail-on: ${[...Object.keys(c.classes), ...(c === COMMANDS.validate ? ['rule:<name>'] : []), 'none'].join(', ')}. Default: ${c.failOn.join(',') || 'none'}`).join('\n')}
+${Object.values(COMMANDS).map((c) => `  icd-workbench ${c.usage}\n      ${c.what}. --fail-on: ${[...Object.keys(c.classes), ...(c === COMMANDS.validate ? ['rule:<name>'] : []), 'none'].join(', ')}. Default: ${c.failOn.join(',') || 'none'}${c.failOnCheck ? `, with --check also ${c.failOnCheck.join(',')}` : ''}`).join('\n')}
 
   --json             One JSON object in place of the text
   --fail-on <list>   What ends the command with a failure, separated by commas
@@ -259,7 +261,7 @@ function meant(asked: string, known: string[]): string | undefined {
 }
 
 function failOnOf(command: Command, v: Values): string[] {
-  if (v['fail-on'] === undefined) return command.failOn;
+  if (v['fail-on'] === undefined) return [...command.failOn, ...(v.check === true ? command.failOnCheck ?? [] : [])];
   const asked = all(v, 'fail-on');
   if (!asked.length || (asked.includes('none') && asked.length > 1)) throw new Refusal(EXIT.usage, '--fail-on needs a list such as error,warning, or none by itself.');
   const rules = command.classes === VALIDATE_CLASSES;
