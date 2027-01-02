@@ -119,6 +119,19 @@ describe('parents', () => {
     expect(r.problems).toEqual([{ file: 'a.csv', line: 2, text: 'LL-1 names the parent HL-9, which is in no file that was read.' }]);
   });
 
+  it('are said once for each file, with how many name them, as a level above is often not in the files', () => {
+    const r = readRequirements([
+      { file: 'a.csv', text: 'ID,parent\nHL-1,SYS-1\nHL-2,SYS-1;SYS-2\nHL-3,SYS-1\n' },
+      { file: 'b.csv', text: 'ID,parent\nHL-4,SYS-1\n' },
+    ], RULES);
+    expect(r.problems.map((x) => [x.file, x.line, x.text])).toEqual([
+      ['a.csv', 2, 'HL-1 names the parent SYS-1, which is in no file that was read. Others in this file that name it: 2.'],
+      ['a.csv', 3, 'HL-2 names the parent SYS-2, which is in no file that was read.'],
+      ['b.csv', 2, 'HL-4 names the parent SYS-1, which is in no file that was read.'],
+    ]);
+    expect(r.requirements.map((x) => x.parents)).toEqual([['SYS-1'], ['SYS-1', 'SYS-2'], ['SYS-1'], ['SYS-1']]);
+  });
+
   it('with a space in a cell are doubtful, unless an ID is written so', () => {
     const r = of('a.csv', 'ID,parent\nLL-1,HL-1 HL-2\nHL-1,\nHL-2,\n');
     expect(r.requirements[0].parents).toEqual(['HL-1 HL-2']);

@@ -76,6 +76,8 @@ export function readRequirements(files: readonly SourceFile[], rules: Rules): Re
 
   const retiredWords = new Set(rules.retired.map((s) => s.trim().toLowerCase()).filter(Boolean));
   const requirements: ListedRequirement[] = [];
+  /** Parents that are in no file, by file and parent: many requirements can name the same one. */
+  const absent = new Map<string, { problem: Problem; text: string; others: number }>();
   for (const item of all) {
     if (retiredWords.has(item.status.toLowerCase())) continue;
     const say = (text: string) => { problems.push({ file: item.file, line: item.line, text }); };
@@ -88,7 +90,14 @@ export function readRequirements(files: readonly SourceFile[], rules: Rules): Re
     for (const parent of parents) {
       if (byId.has(parent)) continue;
       const space = /\s/.test(parent) ? ' It has a space in it. Is it more than one parent? Then write them apart, in a CSV file with ; between them.' : '';
-      say(`${item.id} names the parent ${parent}, which is in no file that was read.${space}`);
+      const key = JSON.stringify([item.file, parent]);
+      const before = absent.get(key);
+      if (before) before.problem.text = `${before.text} Others in this file that name it: ${++before.others}.`;
+      else {
+        const problem = { file: item.file, line: item.line, text: `${item.id} names the parent ${parent}, which is in no file that was read.${space}` };
+        absent.set(key, { problem, text: problem.text, others: 0 });
+        problems.push(problem);
+      }
     }
     requirements.push({ id: item.id, title: item.title, levels, parents, status: item.status, file: item.file });
   }
