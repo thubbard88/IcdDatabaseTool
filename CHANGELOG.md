@@ -9,11 +9,10 @@
 - **Requirements of blocks can be seen and changed.** In a project with blocks, **Requirements** has a second table of them, with what is missing against your requirement files, and says which files are read and how. A block shows its requirements, and you can add, take away and hand over them there (#443).
 - **Checks warns of two blocks that own IDs which differ only in upper and lower case,** such as `LLR-1` and `llr-1` (#443).
 - **Checks says what is wrong in the software blocks**: lines, types, names, rates, order and loops. A project without blocks shows nothing new (#432).
-- **A new screen, Blocks, lists the software blocks of a project** and the lines between them, and says all values of a block, port or line. It only reads (#439).
-- **A project can hold the blocks of its software,** with ports, lines, types, charts and logic. There is no screen for them yet. Earlier versions do not open a project that has them, and a governed project in a database does not take them yet (#428).
 - Requirement files (CSV and StrictDoc) that the setting of a project names are read from inside the project folder. `icd-workbench validate` holds the requirements of blocks against them, and says `not assessed`, never passed, where they were not read (#444).
 - **Checks looks at the requirements of blocks:** a low-level requirement that two blocks own is an error, and a block without the requirements that it needs is a warning (#443).
 - **Checks looks into charts and logic blocks.** It says what is wrong with a condition, a state, an element or a line, and leads to it (#445, #448).
+- **A project can hold the blocks of its software,** with ports, lines, types, charts and logic. Earlier versions do not open a project that has them, and a governed project in a database does not take them yet (#428).
 - **A new LRU cannot have the name of a bus, nor a new bus the name of an LRU.** Before, neither could be renamed after that, and a text on a connector did not say which of the two it meant.
 - **The keyboard goes where the next step is** after **Give a name.** on the release of a revision, and on the way back to what an LRU receives from a sender under **Show differences**.
 - **"Not proven" is said as what it means:** the delay, or the error, is an estimate.

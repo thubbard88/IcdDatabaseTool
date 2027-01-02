@@ -168,8 +168,8 @@ describe('the requirements in the properties of a block', () => {
     click('Add as owned (low level)');
     expect(main().getByText(/^Block exec\.nav_filter owns LLR-1 already\./)).toBeTruthy();
     expect(block(BLOCK.monitor).lowLevel).toBeUndefined();
-    click('nav_filter');
-    click('monitor');
+    // In the diagram a button of a block says its values after its name.
+    for (const name of [/^nav_filter, code block/, /^monitor, /]) fireEvent.click(main().getByRole('button', { name }));
     expect((main().getByRole('textbox', { name: 'Requirement ID' }) as HTMLInputElement).value).toBe('LLR-1');
   });
 

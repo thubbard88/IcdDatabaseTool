@@ -63,6 +63,9 @@ function ofRevisions(part: string, field: string): Newer {
   return { parts: [part], inPart, inChange: (c) => (c.path.length > at.length ? c.path[at.length] === field : [c.before, c.after].some(at[c.path.length - 1])) };
 }
 
+/** An empty list of blocks, a parent without a place in it, or settings without one, says nothing and is not stored. So it keeps no older version out. */
+const saysSoftware = (v: unknown): boolean => (Array.isArray(v) ? v.some((x: { at?: unknown } | null) => typeof x?.at !== 'object' || saysSoftware(x.at)) : typeof v === 'object' && v !== null && Object.keys(v).length > 0);
+
 /** From this form on a project says by name what is in it that earlier versions do not know: `needs`. */
 export const NEEDS_FROM = 7;
 
@@ -85,7 +88,7 @@ const NEEDS = {
   // In the design, so in what is committed and released too. A commit can take the last one out, and still names it.
   sources: { parts: ['sourceNeeds'], inPart: () => true, inChange: () => true, what: 'how many independent sources an LRU needs', harm: 'would leave that out, and not check it' },
   // All of it is known from the first version on that has the name: blocks, their types, where they are drawn and where their files are.
-  'software-blocks': { parts: ['blocks', 'blockTypes', 'blockPlaces', 'blockSettings'], inPart: () => true, inChange: () => true, what: 'software as blocks', harm: 'would leave that out, and release the project without it' },
+  'software-blocks': { parts: ['blocks', 'blockTypes', 'blockPlaces', 'blockSettings'], inPart: saysSoftware, inChange: () => true, what: 'software as blocks', harm: 'would leave that out, and release the project without it' },
 } satisfies Record<string, Newer & { /** For the question before the first save. */ what: string; /** What an earlier version would do. */ harm: string }>;
 export type Need = keyof typeof NEEDS;
 const NAMES = Object.keys(NEEDS) as Need[];

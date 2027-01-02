@@ -1417,37 +1417,22 @@ The software as blocks. A block without a `parent` is one program, and the other
     "ports": [
       {
         "id": "ICD-BLK-100003-P100001",
-        "name": "value",
-        "place": 1,
-        "direction": "in",
-        "type": { "base": "double", "unit": "ft" },
-        "from": "ICD-BLK-100002-P100002", "delayed": true, "rateChange": true
+        "name": "value", "place": 1, "direction": "in", "type": { "base": "double", "unit": "ft" }, "from": "ICD-BLK-100002-P100002", "delayed": true, "rateChange": true
       },
       {
         "id": "ICD-BLK-100003-P100002",
-        "name": "alarm",
-        "place": 2,
-        "direction": "out",
-        "type": { "base": "bool" },
-        "from": "ICD-BLK-100003-E100002"
+        "name": "alarm", "place": 2, "direction": "out", "type": { "base": "bool" }, "from": "ICD-BLK-100003-E100002"
       }
     ],
     "logic": {
       "elements": [
         {
           "id": "ICD-BLK-100003-E100001",
-          "name": "too_high",
-          "kind": "compare", "op": ">", "value": ["50"], "type": { "base": "double", "unit": "ft" },
-          "from": {
-            "1": "ICD-BLK-100003-P100001"
-          }
+          "name": "too_high", "kind": "compare", "op": ">", "value": ["50"], "type": { "base": "double", "unit": "ft" }, "from": { "1": "ICD-BLK-100003-P100001" }
         },
         {
           "id": "ICD-BLK-100003-E100002",
-          "kind": "on-delay", "time": { "value": 2, "unit": "s" },
-          "from": {
-            "1": "ICD-BLK-100003-E100001"
-          }
+          "kind": "on-delay", "time": { "value": 2, "unit": "s" }, "from": { "1": "ICD-BLK-100003-E100001" }
         }
       ]
     }
@@ -1456,7 +1441,7 @@ The software as blocks. A block without a `parent` is one program, and the other
 ```
 
 - **Every list is sorted by ID**, and the workbench sorts it when it reads the folder. An order that means something is a number: `place` of a port, `order` of a block or a transition. So there is no `place` beside `block`, as in the other folders. Two people who each add a port often add it at different places of the file, as the IDs are random.
-- **Fields that are one value together are on one line**, as `op`, `value` and `type` above. Git merges line by line, and would otherwise take half from each of two people. A script keeps them on one line. A file with other line breaks opens as well.
+- **Of a port, an element and every other entry of a list, the ID is on one line and all else on the next**, and so are fields of the block that are one value together, as `rateHz` and `startStep` above. Git merges line by line. It would otherwise take half of a value from each of two people, or give a new port what somebody changed in the one that was there before. A script keeps these lines. A file with other line breaks opens as well.
 - Who last changed a block is in [`people.json`](#peoplejson), not in the file.
 - A reference is an ID, never a name. Only the text of a chart, `value` and `condition`, has names of ports in it.
 
