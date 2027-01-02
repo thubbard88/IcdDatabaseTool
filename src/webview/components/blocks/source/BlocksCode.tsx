@@ -120,7 +120,7 @@ export function BlocksCode({ target }: { target?: Target }) {
   const arrival = useArrival<HTMLDivElement>(target, target?.show === 'blocks');
   const made = useMemo(() => madeOf(project), [project]);
   return (
-    <div ref={arrival} tabIndex={-1}>
+    <div ref={arrival} tabIndex={-1} className="blocks-code">
       <Panel title="Blocks" note="The C++ of the software blocks. It is read only here.">
         <OnDisk />
         <p><Go to="requirements" target={{ tab: 'blocks' }}>Folders of the code</Go></p>
