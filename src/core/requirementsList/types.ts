@@ -6,8 +6,8 @@ export interface ListedRequirement {
   id: string;
   /** Empty when the file gives none. */
   title: string;
-  /** Not there when neither the file nor the rule says it. It is never guessed. */
-  level?: Level;
+  /** High, low or both. Empty when neither the file nor the rule says it: it is never guessed. */
+  levels: Level[];
   /** IDs of the parent requirements. They need not be in the list. */
   parents: string[];
   /** Empty when the file gives none. */
@@ -25,7 +25,7 @@ export interface Problem {
 
 /**
  * How the user says the level: by the start of the ID, or by the file (a path, or
- * the path of a folder). The longest entry that fits decides.
+ * the path of a folder). What fits an entry of both lists is high and low level.
  */
 export interface LevelRule {
   by: 'id' | 'file';
@@ -47,7 +47,7 @@ export interface Item {
   parents: string[];
   /** IDs that this requirement names as its children. */
   children: string[];
-  /** The level that the file itself says. */
-  level?: Level;
+  /** The levels that the file itself says. Empty when it says none. */
+  levels: Level[];
   line: number;
 }

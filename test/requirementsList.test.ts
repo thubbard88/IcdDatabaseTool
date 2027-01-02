@@ -16,9 +16,9 @@ describe('StrictDoc', () => {
     expect(r.problems).toMatchObject([{ line: 36, text: expect.stringContaining('"COLOUR_OF_THE_DAY"') }]);
     expect(r.retired).toBe(1);
     expect(r.requirements).toEqual([
-      { id: 'HL-1', title: 'Lamp comes on', level: 'high', parents: [], status: 'Active', file: 'high.sdoc' },
-      { id: 'HL-2', title: 'Lamp goes off', level: 'high', parents: [], status: '', file: 'high.sdoc' },
-      { id: 'LL-1', title: 'Timer starts', level: 'low', parents: ['HL-1', 'HL-2'], status: '', file: 'high.sdoc' },
+      { id: 'HL-1', title: 'Lamp comes on', levels: ['high'], parents: [], status: 'Active', file: 'high.sdoc' },
+      { id: 'HL-2', title: 'Lamp goes off', levels: ['high'], parents: [], status: '', file: 'high.sdoc' },
+      { id: 'LL-1', title: 'Timer starts', levels: ['low'], parents: ['HL-1', 'HL-2'], status: '', file: 'high.sdoc' },
     ]);
   });
 
@@ -50,7 +50,8 @@ describe('StrictDoc', () => {
 
   it('reads a byte order mark and CRLF', () => {
     const r = read('crlf.sdoc');
-    expect(r.problems).toEqual([]);
+    // The parent is in no file that was read: that is all.
+    expect(lines(r)).toEqual([4]);
     expect(r.requirements).toMatchObject([{ id: 'W-1', title: 'Windows', parents: ['HL-1'] }]);
   });
 
@@ -70,25 +71,29 @@ describe('StrictDoc', () => {
 describe('CSV', () => {
   it('reads a byte order mark, semicolons, quotes and a quoted line break', () => {
     const r = read('semicolons.csv');
-    expect(r.problems).toEqual([]);
+    // HL-1 is in no file that was read: that is all.
+    expect(lines(r)).toEqual([3]);
     expect(r.retired).toBe(1);
     expect(r.requirements).toEqual([
-      { id: 'C-1', title: 'Say "ready"; then wait', level: 'high', parents: [], status: '', file: 'semicolons.csv' },
-      { id: 'C-2', title: 'Two lines', level: 'low', parents: ['C-1', 'HL-1'], status: '', file: 'semicolons.csv' },
+      { id: 'C-1', title: 'Say "ready"; then wait', levels: ['high'], parents: [], status: '', file: 'semicolons.csv' },
+      { id: 'C-2', title: 'Two lines', levels: ['low'], parents: ['C-1', 'HL-1'], status: '', file: 'semicolons.csv' },
     ]);
   });
 
   it('reports what it cannot read', () => {
     const r = read('bad.csv');
     expect(ids(r)).toEqual(['K-1', 'K-2', 'K-3']);
-    // The column "owner", the open quotation mark, the level "middle" and the row without an ID.
-    expect(lines(r)).toEqual([1, 5, 3, 4]);
+    // The column "owner", the open quotation mark, the level "middle", the row without an ID, and the parent of K-1.
+    expect(lines(r)).toEqual([1, 5, 3, 4, 2]);
   });
 
   it('warns where a quotation mark inside a cell joins rows', () => {
     const r = read('quotes.csv');
     expect(ids(r)).toEqual(['K-1', 'K-4']);
-    expect(r.problems).toMatchObject([{ line: 2, text: expect.stringContaining('A quotation mark is inside a cell.') }]);
+    expect(r.problems).toMatchObject([
+      { line: 2, text: expect.stringContaining('A quotation mark is inside a cell.') },
+      { line: 2, text: expect.stringContaining('look like rows, the first is "K-2,Joined"') },
+    ]);
   });
 
   it('reports the columns and cells that it leaves out', () => {
@@ -98,7 +103,9 @@ describe('CSV', () => {
 
   it('takes the level of the column, and the rule when the cell is empty', () => {
     const r = of('a.csv', 'ID,level\nHL-1,low\nHL-2,\nX-1,\n');
-    expect(r.requirements.map((x) => x.level)).toEqual(['low', 'high', undefined]);
+    expect(r.requirements.map((x) => x.levels)).toEqual([['low'], ['high'], []]);
+    // HL-1 is high by the rule: the file counts, and it is said.
+    expect(r.problems).toEqual([{ file: 'a.csv', line: 2, text: 'The level of HL-1 is low in the file, and high by the rule. The file counts.' }]);
   });
 });
 
@@ -116,10 +123,16 @@ describe('the list', () => {
     ]);
   });
 
-  it('takes the level from the file or folder, the longest entry first', () => {
+  it('takes the level from the file or folder, and both when both lists fit', () => {
     const level: Rules['level'] = { by: 'file', high: ['req/'], low: ['req/low'] };
-    const at = (file: string) => of(file, 'ID\nA\n', { level, retired: [] }).requirements[0].level;
-    expect([at('req/a.csv'), at('req/low/a.csv'), at('req/lower.csv'), at('other.csv')]).toEqual(['high', 'low', 'high', undefined]);
+    const at = (file: string) => of(file, 'ID\nA\n', { level, retired: [] }).requirements[0].levels;
+    expect([at('req/a.csv'), at('req/low/a.csv'), at('req/lower.csv'), at('other.csv')]).toEqual([['high'], ['high', 'low'], ['high'], []]);
+  });
+
+  it('takes an ID that fits both lists as high and low level, and an empty entry as none', () => {
+    const level: Rules['level'] = { by: 'id', high: ['HL-', 'X-', ''], low: ['LL-', 'X-'] };
+    const r = of('a.csv', 'ID\nX-1\nLL-1\nZ-1\n', { level, retired: [] });
+    expect(r.requirements.map((x) => x.levels)).toEqual([['high', 'low'], ['low'], []]);
   });
 
   it('says that a file of another kind is not read', () => {

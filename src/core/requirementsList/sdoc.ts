@@ -1,8 +1,8 @@
 /**
  * Reads the requirements of one StrictDoc file (.sdoc). The form is described in
- * the StrictDoc user guide (https://strictdoc.readthedocs.io). Only [REQUIREMENT]
- * and [[REQUIREMENT]] blocks are requirements. It never throws: what it does not
- * understand is in `problems`.
+ * the StrictDoc user guide (https://strictdoc.readthedocs.io). [REQUIREMENT] and
+ * [[REQUIREMENT]] blocks are requirements, and blocks with a name that the user
+ * gives. It never throws: what it does not understand is in `problems`.
  */
 import type { Found, Item, Problem } from './types';
 
@@ -32,7 +32,11 @@ interface Block {
   children: string[];
 }
 
-export function readSdoc(text: string, file: string): Found {
+export function readSdoc(text: string, file: string, requirementBlocks: readonly string[] = []): Found {
+  const counts = new Set(['REQUIREMENT', ...requirementBlocks]);
+  /** The name in a line that starts a block of a requirement, also a damaged one such as ` [REQUIREMENT]`. */
+  const started = (line: string) => { const h = HEADER.exec(line); const tag = h && (h[1] ?? h[2]); return tag && !line.includes('/') && counts.has(tag) ? tag : undefined; };
+  const damaged = (line: string) => counts.has(/^\s*\[*([A-Z][A-Z0-9_]*)\]/.exec(line)?.[1] ?? '');
   const lines = text.replace(/^\uFEFF+/, '').split(/\r\n|\r|\n/);
   const items: Item[] = [];
   const problems: Problem[] = [];
@@ -53,15 +57,15 @@ export function readSdoc(text: string, file: string): Found {
     relations = undefined;
     const b = block;
     block = undefined;
-    if (!b?.tag || HEAD.has(b.tag) || QUIET.has(b.tag)) return;
+    if (!b?.tag || (!counts.has(b.tag) && (HEAD.has(b.tag) || QUIET.has(b.tag)))) return;
     const id = b.fields.get('UID') ?? '';
-    if (b.tag !== 'REQUIREMENT') {
-      if (id) say(b.line, `${id} is in a [${b.tag}] block, not in a [REQUIREMENT] block. It is not read.`);
-    } else if (!id) say(b.line, 'This requirement has no UID. It is not read.');
+    if (!counts.has(b.tag)) {
+      say(b.line, id ? `${id} is in a [${b.tag}] block, not in a [REQUIREMENT] block. It is not read.` : `This [${b.tag}] block has no UID. It is not read.`);
+    } else if (!id) say(b.line, b.tag === 'REQUIREMENT' ? 'This requirement has no UID. It is not read.' : `This [${b.tag}] requirement has no UID. It is not read.`);
     else {
       items.push({
         id, title: b.fields.get('TITLE') ?? '', status: b.fields.get('STATUS') ?? '',
-        parents: b.parents, children: b.children, line: b.line + 1,
+        parents: b.parents, children: b.children, levels: [], line: b.line + 1,
       });
     }
   };
@@ -81,7 +85,7 @@ export function readSdoc(text: string, file: string): Found {
       if (missing && header !== undefined) break;
       if (HEADER.test(lines[i])) {
         header ??= i;
-        if (/^\[\[?REQUIREMENT\]/.test(lines[i])) inside.push(i);
+        if (started(lines[i])) inside.push(i);
       } else if (header !== undefined && MULTI.test(lines[i])) { missing = true; break; }
     }
     if (missing) {
@@ -90,7 +94,7 @@ export function readSdoc(text: string, file: string): Found {
       return { value: '', next: header ?? lines.length };
     }
     for (const requirement of inside) {
-      say(requirement, 'This [REQUIREMENT] line is inside a text between >>> and <<<. It is not read. Is a <<< missing above it?');
+      say(requirement, `This [${started(lines[requirement])}] line is inside a text between >>> and <<<. It is not read. Is a <<< missing above it?`);
     }
     return { value: lines.slice(at + 1, close).join('\n').trim(), next: close + 1 };
   };
@@ -120,7 +124,7 @@ export function readSdoc(text: string, file: string): Found {
       continue;
     }
     if (block?.tag && HEAD.has(block.tag)) {
-      if (!/^\s*\[*REQUIREMENT\]/.test(line)) { i++; continue; }
+      if (!damaged(line)) { i++; continue; }
       end();
     }
 
@@ -147,7 +151,7 @@ export function readSdoc(text: string, file: string): Found {
         end();
         block = { line: i, fields: new Map(), parents: [], children: [] };
       }
-      if (block.tag === 'REQUIREMENT' && !KNOWN.has(name)) {
+      if (block.tag && counts.has(block.tag) && !KNOWN.has(name)) {
         if (name === 'RELATIONS' || name === 'REFS') say(i, `There is text behind ${name}: in this line. These relations are not read.`);
         else if (!unread.has(name)) say(i, `The field "${name}" is not read. This is said once for each file.`);
         unread.add(name);
