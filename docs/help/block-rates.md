@@ -34,6 +34,10 @@ With **sample**, a value that is true for one step only can be lost.
 
 The same words stand beside a signal of the ICD that arrives at another rate than the program runs.
 
+## Time in your own code
+
+The header of a code block that has a rate says the time between two steps in seconds, as `kStepSeconds`: 0.02 for `trim_law`. Use it in your code, and never type the number. When somebody changes the rate, generate and build again.
+
 ## Try a rate that does not fit
 
 1. Press **Root blocks**, and double click `fcc`.

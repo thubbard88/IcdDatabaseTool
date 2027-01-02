@@ -45,9 +45,9 @@ With `--check` nothing is written. Each file that differs is named `different`, 
 
 The same can be done without the command. Open the folder `puffin-p212` in VS Code first (the menu File, then Open Folder): files are written only into a folder that is open.
 
-- Each block whose files are not up to date says "stale header" or "stale code".
-- **Code**, in the part "Blocks", lists the files that differ. "Write generated files" writes them from the saved project. The first time it shows the whole path, and asks.
-- "Open source", at the right of a code block, opens your own file.
+- Each block whose files are not up to date says **stale header** or **stale code**. Before the folder is open, it says **not compared**.
+- **Code**, in the part **Blocks**, lists the files that differ. **Write generated files** writes them from the saved project. The first time it shows the whole path: press **Write into this folder**.
+- **Open source**, at the right of a code block, opens your own file.
 
 ## With Bazel
 

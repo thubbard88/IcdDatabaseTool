@@ -41,6 +41,8 @@ The ports at the left and right edge of `fcc` are signals of the ICD, such as `[
 
 The words **hold** and **sample** in the picture are about two rates. [Rates and order](block-rates.md) explains them.
 
+**not compared** below a block is about its C++ files: the workbench has not looked at them, as their folder is not open. [Generate the code](block-code.md) says how to open it.
+
 ## If it does not work
 
 - **There is no root block.** The project is not the sample, or it is an old copy. Open the sample again.
