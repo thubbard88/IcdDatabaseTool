@@ -1,9 +1,0 @@
-# The start value 5 is used for each place. Then each place gives its own value of the step before.
-dt 0.01
-in v:int8[2] want:int8[2]
-out ok:boolean[2]
-[1,2] [5,5] | [1,1]
-[3,-4] [1,2] | [1,1]
-# 3 and -4 came the step before. The second place is asked for a wrong value.
-[0,0] [3,4] | [1,0]
-[9,9] [0,0] | [1,1]

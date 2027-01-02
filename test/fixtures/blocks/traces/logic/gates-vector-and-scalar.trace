@@ -1,8 +1,0 @@
-# Several ports work value by value. The one value is used for each place of the vector.
-dt 0.01
-in v:boolean[3] s:boolean
-out and:boolean[3] or:boolean[3] xor:boolean[3]
-[0,0,1] 0 | [0,0,0] [0,0,1] [0,0,1]
-[0,0,1] 1 | [0,0,1] [1,1,1] [1,1,0]
-[1,1,1] 0 | [0,0,0] [1,1,1] [1,1,1]
-[1,1,1] 1 | [1,1,1] [1,1,1] [0,0,0]

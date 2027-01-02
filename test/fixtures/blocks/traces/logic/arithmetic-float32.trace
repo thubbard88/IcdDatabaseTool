@@ -1,9 +1,0 @@
-# Each result is rounded to float32 at once. The constant is 3.
-dt 0.01
-in a:float32 b:float32 add:float32 sub:float32 neg:float32 abs:float32 min:float32 max:float32 mul:float32
-out add_ok:boolean sub_ok:boolean neg_ok:boolean abs_ok:boolean min_ok:boolean max_ok:boolean mul_ok:boolean
-1.5 2 3.5 -0.5 -1.5 1.5 1.5 2 4.5 | 1 1 1 1 1 1 1
-# 16777217 is not a float32, so adding 1 to 16777216 changes nothing. 50331648 is 3 times 16777216.
-16777216 1 16777216 16777215 -16777216 16777216 1 16777216 50331648 | 1 1 1 1 1 1 1
-# The largest float32 and itself: infinite.
-3.4028234663852886e38 3.4028234663852886e38 inf 0 -3.4028234663852886e38 3.4028234663852886e38 3.4028234663852886e38 3.4028234663852886e38 inf | 1 1 1 1 1 1 1

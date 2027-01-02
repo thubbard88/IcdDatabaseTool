@@ -560,7 +560,7 @@ The help text of `compare`, `add`, `subtract`, `negate`, `abs` and `multiply` sa
 
 ### One definition for each element
 
-Evaluator and rules (#448), generator (#449), palette and inspector (#450), checks and docs read **one list**: `ELEMENTS` in `src/core/blocks/logic/elements/index.ts`. Each entry is a file `elements/<kind>.ts`. The type is in `logic/definition.ts` and is built (#448), but for the last part:
+Evaluator and rules (#448), generator (#449), palette and inspector (#450), checks and docs read **one list**: `ELEMENTS` in `src/core/blocks/logic/elements/index.ts`. Each entry is a file `elements/<kind>.ts`. The type is in `logic/definition.ts` and is built (#448):
 
 ```ts
 /** O: the kind, and the options that it uses. An option has the name and the form of the field of LogicElement. */
@@ -568,8 +568,8 @@ interface Definition<O extends { kind: string }> {
   kind: O['kind'];                               // as stored; never changes
   group: 'Gates' | 'Comparison' | 'Values' | 'Memory and time' | 'Arithmetic';
   name: string;                                  // on screen: "On delay"
-  face(options: O): string;                      // "> 50", "on 2 s"
-  ports: number | 'inputs';                      // how many in ports. 'inputs': the option with this name says it
+  face(options: O): string;                      // "> 50", "on 2 s". Screens call faceOf(element), which also takes wrong options
+  ports: number | 'inputs' | ((options: O) => number);  // how many in ports. 'inputs': the option with this name says it
   noPort?(at: number): string | undefined;       // help about a line to a port that is not there
   options: { [K in Exclude<keyof O, 'kind'>]-?: (options: O) => string | undefined };  // each option with its check
   gives(fed: readonly Fed[], options: O, it: string): Shape | string;  // the type rule: what comes out, or a sentence
@@ -578,7 +578,6 @@ interface Definition<O extends { kind: string }> {
   evaluate(v: readonly Scalar[], at: At<O>, held: Scalar | undefined): Scalar;  // for single values
   memory?: Memory<O>;                            // start, next, and `delayed` for one that may be in a loop
   cpp: CppExpression<O> | CppMemory<O>;          // one expression, or fields and the lines of a step
-  // Still to come, with the second part of #448:
   need: string;                                  // the need name with which it can be stored; see below. Text, as the core cannot import `Need` from src/storage
   portNames?: readonly string[];                 // "set", "reset". Absent: 1, 2, 3
   controls: { [K in Exclude<keyof O, 'kind'>]-?: { label: string; choices?: readonly string[] } };  // for the inspector (#450)
@@ -592,20 +591,12 @@ interface ElementCase<O> { says: string; options: Omit<O, 'kind'>; dt?: number; 
 - The rules are given for single values. Vectors, and one or many ports of a gate, are done once for all. NAND, NOR and NXOR are AND, OR and XOR of all values, and NOT after it. What several elements share is in `families.ts`.
 - **`cases` replace a trace and a diagram for each element.** They are worked out by hand from the rule: every row of the truth table, the first step, the limits. They are used four times: as test of the evaluator, as test of the compiled C++, as table in the docs, and for the "Try it" example. Traces in files stay for diagrams of several elements, such as the fault monitor.
 - **The list of elements and their tables on the logic page are written from the definitions by a script**, and a test fails when they are stale. Nobody writes them by hand.
-- **A test fails when a definition lacks a part**: no help text, no case for an option, a `cpp` that gives another answer than `evaluate` for its cases and for random values, two definitions of one kind.
+- **A test fails when a definition lacks a part**: no help text, no case for an option or for a class of type that it takes, no rule against vectors of different lengths, a `cpp` that gives another answer than `evaluate` for its cases and for random values, two definitions of one kind.
 - No other file may compare `kind` with a text. A test searches for that.
 
-**To add an element:**
+**To add an element**, the owner decides it first. The list is closed in this sense: nobody else adds to it. The steps are in [How to add an element](software-blocks-logic.md#9-how-to-add-an-element), and only there. It is **one new file and one entry in the list**. One that needs a field that `LogicElement` does not have also changes the stored shape (`change-stored-data`).
 
-1. The owner decides it. The list is closed in this sense: nobody else adds to it.
-2. Write `elements/<kind>.ts`, with its help and its cases.
-3. Add it to `ELEMENTS`, at its place in the palette.
-4. Give it `need: 'logic-element-<kind>'` once a version with blocks is published.
-5. Run the element tests, `npm run cpp-check`, and the script that writes the docs.
-
-So it is **one new file and one entry in the list**. Today it takes two new files and three changed ones, and the trace, the diagram and the table by hand go away with the second part of #448. One that needs a field that `LogicElement` does not have also changes the stored shape (`change-stored-data`).
-
-**What #448 changes when it is joined**, so that the options are the stored fields and nothing is turned over by hand: `by` of `multiply` is `value`; `time` has its unit; `compare` takes a constant as `value`, with its `type`; `type` is a `DataType`; numbers are text, read by `written`. Types of `enum` come in.
+The options are the stored fields, so nothing is turned over by hand. Only an enumeration stands in place of its ID.
 
 #### A new element and stored data
 

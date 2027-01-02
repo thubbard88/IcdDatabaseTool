@@ -1,7 +1,0 @@
-# Each place has a memory of its own.
-dt 0.01
-in v:boolean[2]
-out y:boolean[2]
-[0,1] | [0,0]
-[1,1] | [1,0]
-[1,0] | [0,1]

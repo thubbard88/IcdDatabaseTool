@@ -1,6 +1,0 @@
-# Each place has a choice of its own. Port 3 has one value for all places.
-dt 0.01
-in s:boolean[3] a:int8[3] b:int8 want:int8[3]
-out ok:boolean[3]
-[1,0,1] [1,2,3] 9 [1,9,3] | [1,1,1]
-[0,0,0] [1,2,3] 9 [1,2,3] | [0,0,0]

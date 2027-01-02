@@ -1,5 +1,0 @@
-# Value by value. The four places are the truth table.
-dt 0.01
-in v:boolean[4] w:boolean[4]
-out nand:boolean[4] nor:boolean[4] nxor:boolean[4]
-[0,0,1,1] [0,1,0,1] | [1,1,1,0] [1,0,0,0] [1,0,0,1]
