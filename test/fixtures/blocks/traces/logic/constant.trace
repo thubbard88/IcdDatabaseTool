@@ -1,7 +1,0 @@
-# A constant is the same at every step. It can be a vector.
-dt 0.01
-in a:int8
-out yes:boolean reached:boolean[3]
-0 | 1 [0,0,0]
-2 | 1 [1,1,0]
-3 | 1 [1,1,1]

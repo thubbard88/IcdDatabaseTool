@@ -1,16 +1,16 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { startMemory, step, type Memory, type Values } from '../../../src/core/blocks/logic/evaluate';
-import { logicProblems } from '../../../src/core/blocks/logic/rules';
+import { startLogic, stepLogic, type LogicMemory, type LogicValues } from '../../../src/core/blocks/logic/evaluate';
+import { logicFaults } from '../../../src/core/blocks/logic/rules';
 import type { ElementOptions, IntegerType, Logic, Scalar } from '../../../src/core/blocks/logic/types';
-import { arithmetic, build } from './build';
+import { arithmetic, build, typeOf } from './build';
 import { faultMonitor } from './diagrams';
 
 /** Added by the supervisor review (#455). What is expected comes from a second way to work it out, not from the evaluator. */
 
-function run(logic: Logic, dt: number, rows: Values[]): Values[] {
-  let memory: Memory = startMemory(logic, dt);
-  return rows.map((row) => { const now = step(logic, memory, row, dt); memory = now.memory; return now.outputs; });
+function run(logic: Logic, dt: number, rows: LogicValues[]): LogicValues[] {
+  let memory: LogicMemory = startLogic(logic, dt);
+  return rows.map((row) => { const now = stepLogic(logic, memory, row, dt); memory = now.memory; return now.outputs; });
 }
 /** The same numbers on every run. */
 function random(seed: number) {
@@ -47,7 +47,7 @@ describe('integers against the typed arrays of JavaScript', () => {
 });
 
 describe('time delays against the history of the input', () => {
-  const both = (time: number) => build({ x: 'boolean' }, { on: [{ kind: 'on-delay', time }, 'x'], off: [{ kind: 'off-delay', time }, 'x'] }, { y: ['boolean', 'on'], z: ['boolean', 'off'] });
+  const both = (time: number) => build({ x: 'boolean' }, { on: [{ kind: 'on-delay', time: { value: time, unit: 's' } }, 'x'], off: [{ kind: 'off-delay', time: { value: time, unit: 's' } }, 'x'] }, { y: ['boolean', 'on'], z: ['boolean', 'off'] });
   // Worked out by hand: the number of values that have to be the same. The first and the last of 3 values are 2 steps apart.
   it.each([[0, 0.1, 1], [0.05, 0.1, 2], [0.1, 0.1, 2], [0.3, 0.1, 4], [0.31, 0.1, 5], [1, 0.3, 5], [0.7, 0.1, 8]])('%d s at %d s: %d values', (time, dt, n) => {
     const next = random(n + 1);
@@ -60,8 +60,8 @@ describe('time delays against the history of the input', () => {
     });
   });
   it('a time so long that the rounding would be a step or more is refused', () => {
-    expect(logicProblems(both(100_000_000), 1)).toEqual([]);
-    for (const [time, dt] of [[100_000_001, 1], [3_000_000_000, 1], [1e300, 1e-10]]) expect(logicProblems(both(time), dt).map((p) => p.about), `${time} s at ${dt} s`).toEqual(['off', 'on']);
+    expect(logicFaults(both(100_000_000), 1)).toEqual([]);
+    for (const [time, dt] of [[100_000_001, 1], [3_000_000_000, 1], [1e300, 1e-10]]) expect(logicFaults(both(time), dt).flatMap((p) => p.about), `${time} s at ${dt} s`).toEqual(['off', 'on']);
   });
 });
 
@@ -77,20 +77,20 @@ describe('a NaN and an infinite value', () => {
     }
   });
   it('a NaN goes through select and unit delay', () => {
-    const logic = build({ s: 'boolean', a: 'float64', b: 'float64' }, { q: [{ kind: 'select' }, 's', 'a', 'b'], u: [{ kind: 'unit-delay', type: 'float64', start: 0 }, 'q'], c: [{ kind: 'compare', op: '!=' }, 'u', 'u'] }, { y: ['boolean', 'c'] });
+    const logic = build({ s: 'boolean', a: 'float64', b: 'float64' }, { q: [{ kind: 'select' }, 's', 'a', 'b'], u: [{ kind: 'unit-delay', type: typeOf('float64'), start: '0' }, 'q'], c: [{ kind: 'compare', op: '!=' }, 'u', 'u'] }, { y: ['boolean', 'c'] });
     expect(run(logic, 1, [{ s: true, a: NaN, b: 1 }, { s: false, a: NaN, b: 1 }, { s: true, a: 1, b: 1 }]).map((o) => o.y)).toEqual([false, true, false]);
   });
   it('a constant is finite', () => {
-    for (const value of [INF, -INF, NaN]) expect(logicProblems(build({}, { k: [{ kind: 'constant', type: 'float64', value }] }, {}), 1)).toHaveLength(1);
+    for (const value of ['inf', '-inf', 'nan', 'Infinity', 'NaN', '1e999']) expect(logicFaults(build({}, { k: [{ kind: 'constant', type: typeOf('float64'), value: [value] }] }, {}), 1)).toHaveLength(1);
   });
 });
 
 it('a memory that belongs to another diagram is refused', () => {
   const make = (kind: 'on-delay' | 'latch', n: number) => (kind === 'latch'
     ? build({ v: `boolean[${n}]`, r: 'boolean' }, { e: [{ kind }, 'v', 'r'] }, { y: [`boolean[${n}]`, 'e'] })
-    : build({ v: `boolean[${n}]`, r: 'boolean' }, { e: [{ kind, time: 2 } as ElementOptions, 'v'] }, { y: [`boolean[${n}]`, 'e'] }));
+    : build({ v: `boolean[${n}]`, r: 'boolean' }, { e: [{ kind, time: { value: 2, unit: 's' } } as ElementOptions, 'v'] }, { y: [`boolean[${n}]`, 'e'] }));
   const now = make('on-delay', 3), inputs = { v: [true, true, true], r: false };
-  expect(() => step(now, startMemory(make('on-delay', 2), 1), inputs, 1)).toThrow('Begin with startMemory.');
-  expect(() => step(now, startMemory(make('latch', 3), 1), inputs, 1)).toThrow('Begin with startMemory.');
-  expect(() => step(make('latch', 3), startMemory(now, 1), inputs, 1)).toThrow('Begin with startMemory.');
+  expect(() => stepLogic(now, startLogic(make('on-delay', 2), 1), inputs, 1)).toThrow('Begin with startLogic.');
+  expect(() => stepLogic(now, startLogic(make('latch', 3), 1), inputs, 1)).toThrow('Begin with startLogic.');
+  expect(() => stepLogic(make('latch', 3), startLogic(now, 1), inputs, 1)).toThrow('Begin with startLogic.');
 });

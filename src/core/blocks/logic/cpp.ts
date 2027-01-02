@@ -1,5 +1,5 @@
-import type { Scalar, ValueType } from './basics';
-import { isInteger } from './values';
+import type { BaseType, IntegerType, Scalar, ValueType } from './basics';
+import { isEnumeration, isInteger, written } from './values';
 
 /** What the translations of the elements to C++17 share (#448). They need <cstdint> and <cmath>. */
 
@@ -9,8 +9,12 @@ export const CPP_TYPES: Record<ValueType, string> = {
   uint8: 'std::uint8_t', uint16: 'std::uint16_t', uint32: 'std::uint32_t', uint64: 'std::uint64_t',
 };
 
+/** The name of a type in C++. An enumeration is known to all generated code under this name. */
+export const cppType = (type: BaseType): string => (isEnumeration(type) ? `types::${type.name}` : CPP_TYPES[type]);
+
 /** A value that the type holds, written so that C++ reads exactly this value, in exactly this type. */
-export function literal(type: ValueType, value: Scalar): string {
+export function literal(type: BaseType, value: Scalar): string {
+  if (isEnumeration(type)) return `${cppType(type)}::${type.values.find((v) => written(type.base, v.number) === value)!.name}`;
   if (type === 'boolean') return String(value);
   if (isInteger(type)) {
     // C++ reads a minus as an operation on the number after it, and no signed type holds the size of the smallest int64.
@@ -29,15 +33,15 @@ export function literal(type: ValueType, value: Scalar): string {
  * or 64 bits, which wraps by rule. The way back to a smaller or a signed type keeps the low bits. From C++20 on that is a
  * rule, and in C++17 the compiler says so: GCC, Clang and MSVC do.
  */
-export function wrapping(type: ValueType, v: readonly string[], of: (...wide: string[]) => string): string {
+export function wrapping(type: IntegerType, v: readonly string[], of: (...wide: string[]) => string): string {
   const wide = type.endsWith('64') ? 'std::uint64_t' : 'std::uint32_t';
   return `static_cast<${CPP_TYPES[type]}>(${of(...v.map((x) => `static_cast<${wide}>(${x})`))})`;
 }
 
 /** An operation that C++ writes between its two values. */
-export const between = (sign: '+' | '-' | '*') => (a: string, b: string, type: ValueType): string =>
+export const between = (sign: '+' | '-' | '*') => (a: string, b: string, type: BaseType): string =>
   (isInteger(type) ? wrapping(type, [a, b], (x, y) => `${x} ${sign} ${y}`) : `(${a} ${sign} ${b})`);
 
 /** The smaller or the larger of two values. A NaN wins over every number, which std::min and std::fmin do not promise. */
-export const oneOf = (sign: '<' | '>') => (a: string, b: string, type: ValueType): string =>
+export const oneOf = (sign: '<' | '>') => (a: string, b: string, type: BaseType): string =>
   (isInteger(type) ? `(${a} ${sign} ${b} ? ${a} : ${b})` : `(${a} ${sign} ${b} || std::isnan(${a}) ? ${a} : ${b})`);

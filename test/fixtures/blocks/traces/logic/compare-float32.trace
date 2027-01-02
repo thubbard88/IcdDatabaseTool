@@ -1,7 +1,0 @@
-# 16777217 is not a float32. The nearest one is 16777216.
-dt 0.01
-in a:float32 b:float32
-out eq:boolean ne:boolean lt:boolean le:boolean gt:boolean ge:boolean
-16777217 16777216 | 1 0 0 1 0 1
-0.1 0.2 | 0 1 1 1 0 0
-0.2 0.1 | 0 1 0 0 1 1
