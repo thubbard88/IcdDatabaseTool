@@ -1,0 +1,4 @@
+{
+  "gcc": "Reason does not have std::uint16_t below it",
+  "clang": "Reason does not have std::uint16_t below it"
+}
