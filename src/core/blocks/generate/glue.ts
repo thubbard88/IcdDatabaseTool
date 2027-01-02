@@ -189,8 +189,6 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
   if (root) {
     for (const x of portsInOrder(parent).filter((x) => x.call && x.direction === 'in' && x.calls !== undefined)) {
       const parameters = byPlace(x.call!.parameters);
-      // It would hide the member through which the call goes on.
-      if (parameters.some((a) => a.name === 'parts_')) throw new Refused(`A parameter of ${x.name}, a call from outside, cannot have the name parts_.`);
       const target = callee(x);
       plan.functions.push({
         result: x.call!.returns ? cppType(p, x.call!.returns, types) : 'void',

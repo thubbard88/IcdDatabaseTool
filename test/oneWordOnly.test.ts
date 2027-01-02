@@ -67,7 +67,6 @@ const SCREEN = 'The name of the screen Analysis › End to end (issue 307), whic
 const KEPT: [word: string, file: string, part: string | RegExp, why: string][] = [
   ['input', 'src/core/blocks/generatedNames.ts', 'Inputs', CODE],
   ['input', 'src/core/blocks/generate/glue.ts', 'Inputs', CODE],
-  ['input', 'src/core/blocks/generate/header.ts', 'Inputs', CODE],
   ['publisher', 'src/core/impact.ts', 'Publisher', ROLE],
   ['output of an LRU', 'src/core/analogCode.ts', 'The output is held', ELECTRIC],
   ['output of an LRU', 'src/core/analogEdit.ts', 'the output can drive', ELECTRIC],
@@ -159,7 +158,6 @@ const KEPT: [word: string, file: string, part: string | RegExp, why: string][] =
   ['input', 'src/core/latencyBudget.ts', 'Invalid input', CALCULATION],
   ['input', 'src/core/timingCandidate.ts', /(Invalid|Missing) input/, CALCULATION],
   ['input', 'src/webview/screens/Timing.tsx', 'Invalid input', CALCULATION],
-  ['input', 'src/core/blocks/edit.ts', 'Inputs', 'The name of a struct of the generated C++, which no block can have.'],
   ['input', 'src/core/stored/validate.ts', 'input of ', CODE],
   ['input', 'src/core/codec/python.ts', 'help hex id input', CODE],
   ['input', 'src/core/between/plan.ts', 'input gone', CODE],

@@ -3,7 +3,7 @@ import { BASIC_TYPES, type BlockType, type DataType, type Project } from '../../
 import { renderTemplate } from '../../jinja';
 import { once } from '../../once';
 import { expressionRefusal, headerRefusal } from '../edit';
-import { cppNameRefusal } from '../generatedNames';
+import { cppNameRefusal, typeNameFault } from '../generatedNames';
 import { blocksOf, childrenOf, rootOf } from '../find';
 import { holdsItself } from '../types';
 import { TYPES_TEMPLATE } from './templates/types';
@@ -121,10 +121,8 @@ function twice(names: readonly string[]): string | undefined {
 
 /** What is wrong with a type by itself, without the types that it uses. */
 function ownFault(t: BlockType): string | undefined {
-  const name = cppNameRefusal(t.name);
+  const name = typeNameFault(t.name);
   if (name) return `Its name cannot be used in C++: ${name}.`;
-  // A type `types` would hide the namespace `types` from all types after it.
-  if (['std', 'icd_blocks', 'icd_detail', 'types'].includes(t.name)) return 'Its name is used by the generated code.';
   const existing = t.kind === 'opaque' || t.header !== undefined || t.cppName !== undefined;
   if (existing) {
     if (t.kind === 'opaque' && !t.cppName) return 'It has no C++ name.';

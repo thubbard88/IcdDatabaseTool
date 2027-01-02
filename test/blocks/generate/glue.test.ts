@@ -132,7 +132,7 @@ describe('the calling code', () => {
     const call = signature([['parts_', of('int32'), 'in']]);
     const provider = block(2, 'a', 'code', [in_('beep', undefined, { call })], { parent: blockId(1), source: { form: 'class' } });
     const root = block(1, 'exec', 'parent', [in_('sound', undefined, { call, calls: portId(2, 1) })]);
-    expect(leftOut(program([root, provider]), blockId(1))).toContain('A parameter of sound, a call from outside, cannot have the name parts_.');
+    expect(leftOut(program([root, provider]), blockId(1))).toContain('Parameter parts_ of sound cannot be used as a name in C++');
   });
 
   it('is not written where two parents keep the same signal, each from its own last step', () => {

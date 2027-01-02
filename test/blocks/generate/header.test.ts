@@ -278,7 +278,7 @@ describe('the C++ of a type', () => {
   });
 
   it('has no type named types, which would hide the namespace of all others', () => {
-    expect(typesOf([in_('a', of(typeId(1)))], [struct(1, 'types', [])]).leftOut[0].reason).toContain('used by the generated code');
+    expect(typesOf([in_('a', of(typeId(1)))], [struct(1, 'types', [])]).leftOut[0].reason).toContain('the generated code uses it');
   });
 
   it.each(['OVERFLOW', 'DOMAIN', 'EIO', 'INT_MAX', 'M_PI', 'BIG_ENDIAN', 'SIGINT'])('has no value %s, a macro that <array> can bring in', (name) => {

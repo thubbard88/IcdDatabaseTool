@@ -3,7 +3,7 @@ import { renderTemplate, type Context } from '../../jinja';
 import { once } from '../../once';
 import { sha256 } from '../../sha256';
 import { blockById, blockOfPort, blockPath, blocksOf, childrenOf, portById, portsInOrder } from '../find';
-import { callNameRefusal, cppNameRefusal, takenRefusal } from '../generatedNames';
+import { blockNameFault, callNameRefusal, cppNameRefusal, parameterNameFault, takenRefusal } from '../generatedNames';
 import { disagreement, typeOfPort } from '../types';
 import { CALLS_TEMPLATE } from './templates/calls';
 import { HEADER_TEMPLATE } from './templates/header';
@@ -17,9 +17,6 @@ import { handsOn, producerOf } from './wiring';
  * A block that C++ cannot take is left out with a sentence, and so are the blocks that hold it or call it. The errors of the
  * checks (block faults) are not looked at here: whoever writes files asks for them.
  */
-
-/** The names that generated code uses itself. A block cannot have one. */
-const RESERVED = new Set(['std', 'icd_blocks', 'types', 'calls', 'Block', 'In', 'Out', 'Inputs', 'Outputs', 'Parts', 'Signals', 'Last', 'Counters', 'Children']);
 
 /** An in port of a root without a first value. Only an optional one can have one, and hand code sets this one before each step. */
 const filledByHand = (x: BlockPort): boolean => x.direction === 'in' && !x.optional && x.initial === undefined;
@@ -71,7 +68,7 @@ function localFault(p: Project, block: SoftwareBlock, types: TypeReport): string
   if (!way.length) return 'It is in a block that is gone, or inside itself.';
   for (const b of way) {
     const of = b === block ? 'Its name' : `The name of the block ${b.name} around it`;
-    const why = cppNameRefusal(b.name, true) ?? (RESERVED.has(b.name) || ['types', 'calls'].includes(b.name.toLowerCase()) ? 'the generated code uses it' : undefined);
+    const why = blockNameFault(b.name);
     if (why) return `${of} cannot be used in C++: ${why}.`;
     if (twins(p, b)) return `${of} is the name of a block beside it too, without regard to case.`;
   }
@@ -88,7 +85,7 @@ function localFault(p: Project, block: SoftwareBlock, types: TypeReport): string
       if (x.direction === 'in' && block.kind === 'code' && block.source?.form !== 'class') return `Only a class block can provide a call, such as ${x.name}.`;
       const parameters = new Set<string>();
       for (const a of x.call.parameters) {
-        const bad = cppNameRefusal(a.name);
+        const bad = parameterNameFault(block, x, a.name);
         if (bad) return `Parameter ${a.name} of ${x.name} cannot be used as a name in C++: ${bad}.`;
         if (parameters.size === parameters.add(a.name).size) return `${x.name} has two parameters with the name ${a.name}.`;
       }

@@ -1,9 +1,4 @@
 // @vitest-environment node
-import { execFile, execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import type { BlockPort, Project, SoftwareBlock } from '../../../src/core/model/types';
 import { addPort, renamePort, setPort } from '../../../src/core/blocks/edit';
@@ -11,6 +6,7 @@ import { blockById, blockOfPort, portById } from '../../../src/core/blocks/find'
 import { declaredNames, takenNames } from '../../../src/core/blocks/generatedNames';
 import { headerOf } from '../../../src/core/blocks/generate/header';
 import { runChecks } from '../../../src/core/checks';
+import { asOneText, refusedPrograms, version } from './compiled';
 import { filesFor } from './cppModels';
 import { block, blockId, drawn, enumeration, in_, of, out, portId, program, signature, typeId } from './programs';
 
@@ -18,11 +14,6 @@ import { block, blockId, drawn, enumeration, in_, of, out, portId, program, sign
  * The names that a port cannot have because the generated code has them (generatedNames.ts). The list is held against the
  * generated headers, and against the compiler: each name in it is refused, and each other one that the code uses is taken.
  */
-
-const CXX = process.env.CXX || 'c++';
-/** As in run.test.ts: on the build server a missing compiler must fail, not skip. */
-const required = !!process.env.CI && process.platform !== 'win32';
-const version = (() => { if (process.platform === 'win32') return undefined; try { return execFileSync(CXX, ['--version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return required ? '' : undefined; } })();
 
 const call = signature([['count', of('int32'), 'in']]);
 const [int, mode] = [() => of('int32'), () => of(typeId(1))];
@@ -77,55 +68,26 @@ void icd_blocks::exec::mid::plain::Block::step(const In& in, const Out& out, ${t
   out.zz_plain_out = in.zz_plain_in + in.back > 0 ? icd_blocks::types::Mode::Standby : icd_blocks::types::Mode{};
   in.zz_plain_call.zz_root_call(1);
 }
-class icd_blocks_Keeper final : public icd_blocks::exec::mid::keeper::Block, public icd_blocks::exec::mid::keeper::calls::Call_zz_keeper_provides {
+class HAND_Keeper final : public icd_blocks::exec::mid::keeper::Block, public icd_blocks::exec::mid::keeper::calls::Call_zz_keeper_provides {
  public:
   void init() override;
   void step(const In& in, const Out& out, ${tag('icd_blocks/exec/mid/keeper.hpp')}) override;
   void zz_keeper_provides(const std::int32_t& count) override;
   void swap(const Block& other);
 };
-void icd_blocks_Keeper::init() {}
-void icd_blocks_Keeper::step(const In& in, const Out& out, ${tag('icd_blocks/exec/mid/keeper.hpp')}) {
+void HAND_Keeper::init() {}
+void HAND_Keeper::step(const In& in, const Out& out, ${tag('icd_blocks/exec/mid/keeper.hpp')}) {
   out.zz_keeper_out = static_cast<std::int32_t>(in.zz_keeper_in);
   in.zz_keeper_call.zz_root_call(2);
 }
-void icd_blocks_Keeper::zz_keeper_provides(const std::int32_t& count) { static_cast<void>(count); }
-void icd_blocks_Keeper::swap(const Block& other) { static_cast<void>(other); }
+void HAND_Keeper::zz_keeper_provides(const std::int32_t& count) { static_cast<void>(count); }
+void HAND_Keeper::swap(const Block& other) { static_cast<void>(other); }
 `;
 })();
 
-/** The whole program as one text, each header once and before its first use. */
-const WHOLE = (() => {
-  const done = new Set<string>();
-  const put = (file: string): string => {
-    if (done.has(file)) return '';
-    done.add(file);
-    return files[file].split('\n').map((line) => {
-      const other = /^#include "(.*)"/.exec(line)?.[1];
-      return other ? put(other) : line.startsWith('#') ? '' : line;
-    }).join('\n');
-  };
-  return Object.keys(files).filter((f) => f.endsWith('.cpp') || f.endsWith('.hpp')).sort().map(put).join('\n') + HAND;
-})();
-
-/** The programs in which one port has one name, as one file: each in a namespace of its own and with its number as file name. */
-const joined = (all: { x: BlockPort; name: string }[]): string => ['#include <array>', '#include <cstddef>', '#include <cstdint>', '#include <type_traits>',
-  ...all.map(({ x, name }, i) => `#line 1 "program${i}."\n${WHOLE.replaceAll(/\bicd_blocks(?=\b|_Keeper)/g, `program_${i}`).replaceAll(new RegExp(`${x.name}\\b`, 'g'), name)}`)].join('\n');
-
-/** The numbers of the programs that the compiler refuses. */
-async function refused(all: { x: BlockPort; name: string }[]): Promise<Set<number>> {
-  const at = mkdtempSync(join(tmpdir(), 'icd-port-names-'));
-  try {
-    writeFileSync(join(at, 'all.cpp'), joined(all));
-    const flags = ['-std=c++17', '-Wall', '-Wextra', '-pedantic', '-Werror', '-fsyntax-only', ...(/clang/i.test(version!) ? ['-ferror-limit=0', '-Wno-unused-private-field'] : ['-fmax-errors=0'])];
-    const said = await promisify(execFile)(CXX, [...flags, join(at, 'all.cpp')], { maxBuffer: 1 << 28 }).then(() => '', (error: { stderr?: string }) => error.stderr || String(error));
-    const found = new Set([...said.matchAll(/program(\d+)\.:\d+:\d+: (?:fatal )?error/g)].map((m) => Number(m[1])));
-    if (said && !found.size) throw new Error(said.slice(0, 2000));
-    return found;
-  } finally {
-    rmSync(at, { recursive: true, force: true });
-  }
-}
+const WHOLE = asOneText(files) + HAND;
+/** The places in the list of the names that do not compile. */
+const refused = (all: { x: BlockPort; name: string }[]) => refusedPrograms(all.map(({ x, name }) => WHOLE.replaceAll(new RegExp(`${x.name}\\b`, 'g'), name)));
 
 describe.skipIf(version === undefined)('the names that a port cannot have', () => {
   const text = ({ x, name }: { x: BlockPort; name: string }) => `${x.name} as ${name}`;
