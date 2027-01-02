@@ -991,6 +991,8 @@ True from set until reset. An option says which of the two wins when both are tr
 | 6 | 0 | 0 | 1 | 1 |
 | 7 | 1 | 1 | 0 | 1 |
 | 8 | 0 | 1 | 0 | 0 |
+| 9 | 1 | 0 | 1 | 1 |
+| 10 | 1 | 0 | 1 | 1 |
 
 **The value before the first step.**
 
@@ -1004,6 +1006,8 @@ True from set until reset. An option says which of the two wins when both are tr
 | 6 | 0 | 0 | 1 | 1 |
 | 7 | 1 | 1 | 0 | 0 |
 | 8 | 0 | 1 | 0 | 0 |
+| 9 | 1 | 0 | 1 | 1 |
+| 10 | 1 | 0 | 1 | 1 |
 
 **A vector: each place by itself, with one reset for all.**
 
@@ -1294,7 +1298,7 @@ Port 1 + port 2. The result keeps the type and the unit.
 
 Formula: a + b
 
-**Limits.** A NaN that goes in gives a NaN, and a comparison with it is false, but for !=. Integers wrap around: in int8, 100 + 100 gives -56. Use a wider type where a sum may be too large.
+**Limits.** A NaN that goes in gives a NaN, and a comparison with it is false, but for !=. Infinity plus minus infinity is a NaN. Integers wrap around: in int8, 100 + 100 gives -56. Use a wider type where a sum may be too large.
 
 **Values of float64, also too large ones and a NaN.**
 
@@ -1307,6 +1311,8 @@ Formula: a + b
 | 1 | 2 | 3 |
 | nan | 1 | nan |
 | 1 | nan | nan |
+| inf | 1 | inf |
+| inf | -inf | nan |
 
 **Each result is rounded to float32.**
 
@@ -1393,6 +1399,9 @@ Formula: a − b
 | 1 | 2 | -1 |
 | nan | 1 | nan |
 | 1 | nan | nan |
+| inf | 1 | inf |
+| inf | inf | nan |
+| -inf | inf | -inf |
 
 **Each result is rounded to float32.**
 
@@ -1474,7 +1483,7 @@ Formula: −a
 
 **Limits.** A NaN that goes in gives a NaN, and a comparison with it is false, but for !=. Integers wrap around: in int8, the negative of -128 is -128 again. In uint8, that of 5 is 251.
 
-**Values of float64, also too large ones and a NaN.**
+**Values of float64, also infinite ones and a NaN.**
 
 | port 1: float64 | gives: float64 |
 |---|---|
@@ -1484,8 +1493,9 @@ Formula: −a
 | 1.7e308 | -1.7e308 |
 | 1 | -1 |
 | nan | nan |
+| inf | -inf |
 
-**Each result is rounded to float32.**
+**Values of float32.**
 
 | port 1: float32 | gives: float32 |
 |---|---|
@@ -1559,7 +1569,7 @@ Formula: |a|
 
 **Limits.** A NaN that goes in gives a NaN, and a comparison with it is false, but for !=. So abs(a - b) > limit does not report a sensor that gives NaN. To find a NaN, compare the value with itself: a != a. Integers wrap around: in int8, the size of -128 is -128 again, which is below every limit. Use a wider type.
 
-**Values of float64, also too large ones and a NaN.**
+**Values of float64, also infinite ones and a NaN.**
 
 | port 1: float64 | gives: float64 |
 |---|---|
@@ -1569,8 +1579,9 @@ Formula: |a|
 | 1.7e308 | 1.7e308 |
 | 1 | 1 |
 | nan | nan |
+| -inf | inf |
 
-**Each result is rounded to float32.**
+**Values of float32.**
 
 | port 1: float32 | gives: float32 |
 |---|---|
@@ -1586,7 +1597,7 @@ Formula: |a|
 | 100 | 100 |
 | -128 | -128 |
 
-**Integers without a sign wrap around.**
+**Integers without a sign stay as they are.**
 
 | port 1: uint8 | gives: uint8 |
 |---|---|
@@ -1641,7 +1652,7 @@ Formula: min(a, b)
 
 **Limits.** A NaN that goes in gives a NaN, and a comparison with it is false, but for !=.
 
-**Values of float64, also too large ones and a NaN.**
+**Values of float64, also infinite ones and a NaN.**
 
 | port 1: float64 | port 2: float64 | gives: float64 |
 |---|---|---|
@@ -1652,8 +1663,11 @@ Formula: min(a, b)
 | 1 | 2 | 1 |
 | nan | 1 | nan |
 | 1 | nan | nan |
+| inf | 1 | 1 |
+| -inf | 1 | -inf |
+| nan | -inf | nan |
 
-**Each result is rounded to float32.**
+**Values of float32.**
 
 | port 1: float32 | port 2: float32 | gives: float32 |
 |---|---|---|
@@ -1661,7 +1675,7 @@ Formula: min(a, b)
 | 16777216 | 1 | 1 |
 | 3.4028234663852886e38 | 3.4028234663852886e38 | 3.4028234663852886e38 |
 
-**Integers with a sign wrap around.**
+**Integers with a sign.**
 
 | port 1: int8 | port 2: int8 | gives: int8 |
 |---|---|---|
@@ -1669,7 +1683,7 @@ Formula: min(a, b)
 | 100 | 100 | 100 |
 | -128 | 1 | -128 |
 
-**Integers without a sign wrap around.**
+**Integers without a sign.**
 
 | port 1: uint8 | port 2: uint8 | gives: uint8 |
 |---|---|---|
@@ -1685,7 +1699,7 @@ Formula: max(a, b)
 
 **Limits.** A NaN that goes in gives a NaN, and a comparison with it is false, but for !=.
 
-**Values of float64, also too large ones and a NaN.**
+**Values of float64, also infinite ones and a NaN.**
 
 | port 1: float64 | port 2: float64 | gives: float64 |
 |---|---|---|
@@ -1696,8 +1710,11 @@ Formula: max(a, b)
 | 1 | 2 | 2 |
 | nan | 1 | nan |
 | 1 | nan | nan |
+| inf | 1 | inf |
+| -inf | 1 | 1 |
+| inf | nan | nan |
 
-**Each result is rounded to float32.**
+**Values of float32.**
 
 | port 1: float32 | port 2: float32 | gives: float32 |
 |---|---|---|
@@ -1705,7 +1722,7 @@ Formula: max(a, b)
 | 16777216 | 1 | 16777216 |
 | 3.4028234663852886e38 | 3.4028234663852886e38 | 3.4028234663852886e38 |
 
-**Integers with a sign wrap around.**
+**Integers with a sign.**
 
 | port 1: int8 | port 2: int8 | gives: int8 |
 |---|---|---|
@@ -1713,7 +1730,7 @@ Formula: max(a, b)
 | 100 | 100 | 100 |
 | -128 | 1 | 1 |
 
-**Integers without a sign wrap around.**
+**Integers without a sign.**
 
 | port 1: uint8 | port 2: uint8 | gives: uint8 |
 |---|---|---|
@@ -1739,6 +1756,7 @@ Formula: a × constant
 | 1.7e308 | inf |
 | 1 | 2.5 |
 | nan | nan |
+| -inf | -inf |
 
 **Each result is rounded to float32.** Constant: 3.
 
