@@ -71,6 +71,13 @@ interface Plan {
   sources: Set<string>;
 }
 
+/** The number of a block on the diagram, as `fullOrder` gives it: 2.1 is the first in the second block of the root. */
+function numberOf(p: Project, block: SoftwareBlock): string {
+  const places: number[] = [];
+  for (let b: SoftwareBlock | undefined = block; b?.parent !== undefined; b = blockById(p, b.parent)) places.unshift(resolvedOrder(p, b.parent).order.indexOf(b.id) + 1);
+  return places.join('.');
+}
+
 /** Only a sentence: why the calling code of a parent cannot be written. */
 class Refused extends Error {}
 
@@ -284,6 +291,7 @@ function codeOf(p: Project, parent: SoftwareBlock, plan: Plan, source: string): 
     // A code block takes its port tag too.
     const line = `${to}({${ins.join(', ')}}, {${outs.join(', ')}}${block.kind === 'code' ? ', {}' : ''});`;
     const counter = plan.counters.get(block.name);
+    step.push(`  // ${numberOf(p, block)} ${block.name}${counter ? `: every ${counter.ratio} steps, first at step ${counter.start + 1}` : ''}`);
     if (!counter) step.push(`  ${line}`);
     else step.push(`  if (counters_.${block.name} == 0) {`, `    ${line}`, `    counters_.${block.name} = ${counter.ratio};`, '  }', `  --counters_.${block.name};`);
   }

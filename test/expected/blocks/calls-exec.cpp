@@ -18,12 +18,15 @@ void Block::init() {
 }
 
 void Block::step(const Inputs& in, Outputs& out) {
+  // 1 nav_filter
   parts_.nav_filter.step({in.pitch, types::icd_detail::initial_Queue()}, {signals_.baro_alt, signals_.nav_state}, {});
+  // 2 monitor: every 4 steps, first at step 2
   if (counters_.monitor == 0) {
     children_.monitor.step({last_.baro_alt}, {signals_.alarm});
     counters_.monitor = 4;
   }
   --counters_.monitor;
+  // 3 modes
   children_.modes.step({signals_.alarm}, {signals_.mode});
   out.alarm = signals_.alarm;
   last_.baro_alt = signals_.baro_alt;

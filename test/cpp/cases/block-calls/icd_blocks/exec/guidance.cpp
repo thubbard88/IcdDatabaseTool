@@ -12,7 +12,9 @@ void Block::init() {
 }
 
 void Block::step(const In& in, const Out& out) {
+  // 2.1 law
   ::icd_blocks::exec::guidance::law::Block::step({in.value, last_.limited, in.read_clock}, {signals_.wanted}, {});
+  // 2.2 limit
   children_.limit.step({signals_.wanted}, {signals_.limited});
   out.command = signals_.limited;
   last_.limited = signals_.limited;
