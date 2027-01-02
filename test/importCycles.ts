@@ -23,6 +23,7 @@ export const CIRCLES: Record<string, string[]> = {
   'core/signalCatalogue.ts': ['core/endToEnd.ts', 'core/shared.ts'],
   'core/sources.ts': ['core/bindings/paths.ts'],
   'core/stored/names.ts': ['core/stored/oldNames.ts'],
+  'storage/blockFiles.ts': ['storage/layout.ts'],
   'storage/instanceFiles.ts': ['storage/layout.ts'],
   'storage/integrationFiles.ts': ['storage/layout.ts'],
   'storage/recordFiles.ts': ['storage/layout.ts'],

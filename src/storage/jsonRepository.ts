@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import type { StoredProject } from '../core/stored/storedProject';
 import { refusal, storeProblems } from '../core/stored/storable';
 import { changedFiles, extrasAfter, isSettled, readChanged } from './changedFiles';
-import { checkFileFormat, checkFormat, conversionOf, early, formatOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, ProjectFileError, readFiles, sameFiles, toFiles, type Early, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
+import { checkFileFormat, checkFormat, conversionOf, early, formatOf, extrasOf, fixedProblem, fromFiles, isOwn, ontoStored, READ_UNFINISHED, ProjectFileError, readFiles, sameFiles, toFiles, type Early, type Extras, type FileSet, type ReadFiles } from './jsonFiles';
 import { allPlaces, isFile, isFolder, isRecords, LAYOUT, prefixOf, PROJECT_FILE, type Layout } from './layout';
 import { isIntegrationFile, isSymbolsFile } from './integrationFiles';
 import { askOfMany, MANY, type Entry, type Look, type Part, type Taken } from './manyFiles';
@@ -860,7 +860,7 @@ export class JsonRepository implements ProjectRepository<StoredProject> {
     const { files, strays, warning } = await this.afterSaves({
       got: ({ name, text, value, like }) => {
         // A copy holds the same, so it is the same object. Nobody changes what was read.
-        const file = (like !== undefined && parsed.get(like)) || (value !== undefined && name !== PEOPLE_FILE ? { text, value, laid: true } : early(name, text));
+        const file = (like !== undefined && parsed.get(like)) || (value !== undefined && !READ_UNFINISHED.has(name) ? { text, value, laid: true } : early(name, text));
         if (file) parsed.set(name, file);
       },
       // When something is wrong with them, it is found again below, once it is known that they are to be read as they are.

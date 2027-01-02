@@ -26,6 +26,7 @@ import { setUpTables } from '../src/storage/postgresRepository';
 import { SCHEMA } from '../src/storage/postgresTables';
 import { EMPTY } from '../src/storage/repository';
 import { sampleProject } from '../src/webview/model/sample';
+import { withBlocks } from './blocks/fixture';
 import { readFolder, writeFolder } from './folder';
 import { sharedProject } from './instances/hardwareFixture';
 import { servers, type Server } from './postgresServer';
@@ -61,7 +62,7 @@ describe('the table of names', () => {
   const design = unit.design();
   design.interfaces[0].revisions[0].supplierSheets = [];
   const taken = projectWith(unit.p, design);
-  const HOLDS: Record<string, Project> = { 'release-policy': both, 'shared-hardware': sharedProject().p, 'supplier-source': taken, sources: { ...base, sourceNeeds: [{ id: 'ICD-SRC-0611-0009', signalId: 'ICD-SIG-0611', receiver: sampleProject().devices[0].uid!, nominal: 1, minimum: 1 }] } };
+  const HOLDS: Record<string, Project> = { 'release-policy': both, 'shared-hardware': sharedProject().p, 'supplier-source': taken, sources: { ...base, sourceNeeds: [{ id: 'ICD-SRC-0611-0009', signalId: 'ICD-SIG-0611', receiver: sampleProject().devices[0].uid!, nominal: 1, minimum: 1 }] }, 'software-blocks': withBlocks(base) };
   it('has a project here for every name, and finds nothing in one without', () => {
     expect(Object.keys(HOLDS).sort()).toEqual([...KNOWN_NEEDS].sort());
     expect(needsOf(stored(base))).toEqual([]);
