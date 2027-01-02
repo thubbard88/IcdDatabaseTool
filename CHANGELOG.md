@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- Requirement files (CSV and StrictDoc) that the setting of a project names are read from inside the project folder. `icd-workbench validate` holds the requirements of blocks against them, and says `not assessed`, never passed, where they were not read.
 - **Checks looks at the requirements of blocks:** a low-level requirement that two blocks own is an error, and a block without the requirements that it needs is a warning (#443).
 - **A new screen, Blocks, lists the software blocks of a project** and the lines between them, and says all values of a block, port or line. It only reads (#439).
 - **A new LRU cannot have the name of a bus, nor a new bus the name of an LRU.** Before, neither could be renamed after that, and a text on a connector did not say which of the two it meant.
