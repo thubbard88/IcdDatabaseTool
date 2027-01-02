@@ -84,6 +84,8 @@ const NEEDS = {
   'supplier-source': { ...ofRevisions('interfaces', 'supplierSheets'), what: 'which row of a supplier’s workbook each value is from', harm: 'would drop that at their next save' },
   // In the design, so in what is committed and released too. A commit can take the last one out, and still names it.
   sources: { parts: ['sourceNeeds'], inPart: () => true, inChange: () => true, what: 'how many independent sources an LRU needs', harm: 'would leave that out, and not check it' },
+  // All of it is known from the first version on that has the name: blocks, their types, where they are drawn and where their files are.
+  'software-blocks': { parts: ['blocks', 'blockTypes', 'blockPlaces', 'blockSettings'], inPart: () => true, inChange: () => true, what: 'software as blocks', harm: 'would leave that out, and release the project without it' },
 } satisfies Record<string, Newer & { /** For the question before the first save. */ what: string; /** What an earlier version would do. */ harm: string }>;
 export type Need = keyof typeof NEEDS;
 const NAMES = Object.keys(NEEDS) as Need[];

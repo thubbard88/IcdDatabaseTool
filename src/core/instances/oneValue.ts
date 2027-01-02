@@ -1,5 +1,5 @@
 import { keyOf, same } from '../diff';
-import type { Design } from '../model/types';
+import type { ChartAction, Design } from '../model/types';
 import { usesHardware } from './hardware';
 import type { HardwareUse, InstanceDesign, InterfaceDefinition, InterfaceRevision, SharedAnalog, SupplierSheet } from './types';
 
@@ -7,10 +7,11 @@ import type { HardwareUse, InstanceDesign, InterfaceDefinition, InterfaceRevisio
  * What counts as one value when two people changed it at the same time. Half of what one entered and half of what the
  * other did is something that nobody entered, and nothing would ask about it: a need for sources, what an LRU has for
  * itself of its hardware with the reason, a contact, a range or a scaling of a description, and a sheet of a supplier.
+ * Of blocks the groups are in docs/design/software-blocks.md, "Fields that are one value".
  * Different ones of these are still combined without a question.
  */
 
-type Seen = Pick<InstanceDesign, 'interfaces' | 'realizations' | 'discreteLinks' | 'connectors'> & Pick<Design, 'sourceNeeds'>;
+type Seen = Pick<InstanceDesign, 'interfaces' | 'realizations' | 'discreteLinks' | 'connectors'> & Pick<Design, 'sourceNeeds' | 'blocks' | 'blockTypes'>;
 /** `whole` and `units` as `merge` of core/diff.ts takes them. */
 export interface OneValue { whole: string[][]; units: string[][][] }
 
@@ -84,9 +85,49 @@ export function oneValues(base: Seen, local: Seen, disk: Seen): OneValue {
   const three = [base, local, disk];
   const out: OneValue = { whole: [], units: [] };
   for (const { key } of changedByBoth('sourceNeeds', three.map((d) => d.sourceNeeds))) out.whole.push(['sourceNeeds', key]);
+  if (base.blocks || base.blockTypes) ofSoftware(three, out);
   if (usesHardware(base)) usesOf(three, out);
   if (base.interfaces.some((x) => x.revisions.some((r) => r.hardware || r.supplierSheets))) descriptionsOf(three, out);
   return out;
+}
+
+/** These fields are one value. `three` are the versions of the record that has them. */
+function together<T extends object>(out: OneValue, path: string[], three: readonly T[], fields: readonly (keyof T & string)[]): void {
+  const [was, ...now] = three;
+  if (now.every((x) => fields.some((f) => !same(x[f], was[f])))) out.units.push(fields.map((f) => [...path, f]));
+}
+
+function ofSoftware(three: Seen[], out: OneValue): void {
+  for (const { key, three: b } of changedByBoth('blocks', three.map((d) => d.blocks))) {
+    const at = (...path: string[]) => ['blocks', key, ...path];
+    together(out, at(), b, ['rateHz', 'startStep']);
+    // Contents of one kind in a block of another: nobody made that.
+    if (b.some((x) => x.kind !== b[0].kind)) together(out, at(), b, ['kind', 'source', 'chart', 'logic']);
+    for (const { key: id, three: x } of changedByBoth('ports', b.map((y) => y.ports))) {
+      const port = at('ports', id);
+      together(out, port, x, ['from', 'delayed', 'rateChange']);
+      together(out, port, x, ['type', 'initial']);
+      for (const y of changedByBoth('icd', x.map((z) => z.icd))) out.whole.push([...port, 'icd', y.key]);
+      const calls = x.flatMap((y) => y.call ?? []);
+      if (calls.length < 3) continue;
+      together(out, [...port, 'call'], calls, ['returns']);
+      for (const y of changedByBoth('parameters', calls.map((z) => z.parameters))) together(out, [...port, 'call', 'parameters', y.key], y.three, ['type']);
+    }
+    for (const { key: id, three: x } of changedByBoth('elements', b.map((y) => y.logic?.elements))) {
+      const own = new Set(['id', 'name', 'from']);
+      together(out, at('logic', 'elements', id), x, [...new Set(x.flatMap((y) => Object.keys(y) as (keyof typeof y)[]))].filter((k) => !own.has(k)));
+    }
+    for (const { key: id, three: x } of changedByBoth('transitions', b.map((y) => y.chart?.transitions))) together(out, at('chart', 'transitions', id), x, ['from', 'to', 'condition', 'units']);
+    for (const { key: id, three: x } of changedByBoth('states', b.map((y) => y.chart?.states))) for (const when of ['entry', 'during', 'exit'] as const) {
+      for (const y of changedByBoth<ChartAction>(when, x.map((z) => z[when]))) together(out, at('chart', 'states', id, when, y.key), y.three, ['port', 'value', 'unit']);
+    }
+  }
+  for (const { key, three: t } of changedByBoth('blockTypes', three.map((d) => d.blockTypes))) {
+    const at = (...path: string[]) => ['blockTypes', key, ...path];
+    together(out, at(), t, ['header', 'cppName', 'target', 'initial']);
+    for (const x of changedByBoth('members', t.map((y) => y.members))) together(out, at('members', x.key), x.three, ['type', 'initial']);
+    for (const x of changedByBoth('values', t.map((y) => y.values))) together(out, at('values', x.key), x.three, ['name', 'number']);
+  }
 }
 
 function usesOf(three: Seen[], out: OneValue): void {

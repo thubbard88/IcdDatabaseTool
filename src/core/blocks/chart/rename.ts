@@ -43,8 +43,9 @@ function each<T>(list: T[], f: (x: T) => T): T[] {
 
 /** The same for one condition, or the value of one action. */
 export function renameInText(text: string, renamed: readonly Renamed[]): string {
-  // A number such as 1e5 is one piece, or begins with a digit, so no part of it is taken for a name.
-  const pieces = text.match(/\w+|::|\s+|[^\w\s]/g) ?? [];
+  // What begins with a digit is one piece, as 1e5 and 1.e5, so no part of it is taken for a name. Letters of every language
+  // belong to a word, though no port can have them: a text with a mistake is not cut inside a word.
+  const pieces = text.match(/\d[\p{L}\p{M}\p{N}_.]*|[\p{L}\p{M}\p{N}_]+|::|\s+|\S/gu) ?? [];
   const solid = pieces.flatMap((piece, i) => (/^\s/.test(piece) ? [] : [i]));
   const next = [...pieces];
   solid.forEach((at, n) => {

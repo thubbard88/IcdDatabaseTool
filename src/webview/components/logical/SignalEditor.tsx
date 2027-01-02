@@ -1,5 +1,6 @@
 import { bindingsOfSignal } from '../../../core/bindings/follow';
 import { useEffect, useRef, useState } from 'react';
+import { linksLost } from '../../../core/blocks/bindings';
 import { clearLeftovers, deleteSignal, fixedIn, leftoverMappings, signalReferences } from '../../../core/editSignal';
 import { navigate, useRoute } from '../../lib/router';
 import { plural } from '../../../core/routing';
@@ -46,6 +47,7 @@ export function SignalEditor({ signal: s, onMoved = (id) => navigate('signals', 
     box?.focus();
   }, [route, open]);
   const leftover = open === 'delete' ? leftoverMappings(p, s.id).length : 0;
+  const software = linksLost(p, [s.id]);
 
   return (
     <div className="edit-bar" ref={bar}>
@@ -69,12 +71,13 @@ export function SignalEditor({ signal: s, onMoved = (id) => navigate('signals', 
           }}
         >
           {bindingsOfSignal(p, s.id) && <p>{bindingsOfSignal(p, s.id)}</p>}
+          {software && <p>{software}</p>}
           {leftover > 0 ? (
             <div className="row">
               <Editing><button type="button" className="btn" onClick={() => update((q) => clearLeftovers(q, s.id))}>Clear {plural(leftover, 'software mapping')}</button></Editing>
               <span className="secondary">No message holds this signal, so no LRU uses {leftover === 1 ? 'it' : 'them'} any more.</span>
             </div>
-          ) : signalReferences(p, s.id).length === 0 && <p>Nothing refers to it. {s.id} is never used again.</p>}
+          ) : signalReferences(p, s.id).length === 0 && <p>{software ? 'Nothing else' : 'Nothing'} refers to it. {s.id} is never used again.</p>}
         </Ask>
       )}
     </div>

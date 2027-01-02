@@ -204,6 +204,7 @@ export function DeleteDiscrete({ project, bus, id, onDelete, onCancel }: { proje
             <ul className="discrete-form-list">
               {out.whole && <li>Deletes the link {bus}{out.discretes.length ? ` with ${list(out.discretes.map((d) => d.name))}` : ''}.</li>}
               <li>{out.pins.length ? `Frees ${plural(out.pins.length, 'pin')}: ${out.pins.join(', ')}. The connectors stay.` : 'No connector pin is assigned to it.'}</li>
+              {out.software && <li>{out.software}</li>}
               {out.ports.length > 0 && <li>Removes {plural(out.ports.length, 'port')}: {out.ports.join(', ')}.</li>}
             </ul>
           </>

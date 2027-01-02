@@ -241,6 +241,8 @@ describe('values', () => {
     expect(when('float32', '0.1 == x', 0.1)).toBe(true);
     expect(when('float64', 'x > 0.1', Math.fround(0.1))).toBe(true);
     expect(run(chartOf('>y:float32', 'A', { A: { entry: 'y=0.1' } }), none(1))[0].outputs.y).toBe(Math.fround(0.1));
+    // Read as a float64 first: this text is a little more than halfway to the next float32, and its float64 is exactly halfway.
+    expect(when('float32', 'x == 1.0000000596046448', 1)).toBe(true);
     // The value of an in port too.
     expect(run(chartOf('x:float32 >y:float32', 'A', { A: { entry: 'y=x' } }), [{ x: 0.1 }])[0].outputs.y).toBe(Math.fround(0.1));
   });
@@ -314,7 +316,7 @@ describe('two people change one chart', () => {
       for (let seed = 1; seed <= 20; seed++) expect(run(shuffled(chart, seed), rows, trace.dt), `${file}, seed ${seed}`).toEqual(expected);
     }
     // One chart with very many faults, two of them with the same ID or name.
-    const wrong = chartOf('a:boolean a:int8 after:boolean >y:int8 >z:int8', undefined, { A: { entry: 'y=1 y=2 q=3' }, 'A/B': {}, 'A/C': {}, D: { start: 'A' }, 'N/E': {} }, 'A->B 1: a', 'A->C 1: b', 'A->D 1: a &&', 'D->X 0: after(1, sec)');
+    const wrong = chartOf('a:boolean a:int8 after:boolean >y:int8 >z:int8 m:Mode', undefined, { A: { entry: 'y=1 y=2 q=3' }, 'A/B': {}, 'A/C': {}, D: { start: 'A' }, 'N/E': {} }, 'A->B 1: a', 'A->C 1: b', 'A->D 1: a &&', 'A->D 2: m', 'D->X 0: after(1, sec)');
     wrong.states.push({ id: 'A', name: 'again' }, { id: 'F', name: 'D' });
     const faults = chartFaults(wrong, undefined);
     expect(faults.length).toBeGreaterThan(12);
@@ -350,6 +352,8 @@ describe('enumerations, and a number and its unit', () => {
     expect(faults(chart('alt:float32', 'alt > 50', { P1: 'm' }, 'ft'))).toEqual(wrong('Line 1, column 7: 50 was written in m, and "alt" has no unit. Change the number, or confirm it.'));
     expect(faults(chart('alt:float32[ft]', 'alt > 50', undefined, 'ft'))).toEqual(wrong('Line 1, column 7: 50 was written without a unit, and "alt" is in ft. Change the number, or confirm it.'));
     expect(faults(chart('alt:float32', 'alt > 50', undefined, 'ft'))).toEqual([]);
+    // Two names of one unit.
+    expect(faults(chart('v:float32[kn]', 'v > 50', { P1: 'kt' }, 'ft'))).toEqual([]);
     // Inside a duration too, and each number by itself.
     expect(faults(chart('alt:float32[ft]', 'duration(alt > 50) > 2 || alt < 3', { P1: 'm' }, 'ft'))).toHaveLength(2);
     // Two ports are compared by the units that they have now, and a time has its own.
