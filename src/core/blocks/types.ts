@@ -3,7 +3,8 @@ import type { BlockEnumValue, BlockPort, BlockType, DataType, Design, LogicEleme
 import { once } from '../once';
 import { sameUnit } from '../units';
 import { blockById, blockOfPort, blocksOf, portById, type BlockLine } from './find';
-import type { ValueType } from './logic/basics';
+import type { Enumeration, ValueType } from './logic/basics';
+import { isInteger } from './logic/values';
 
 /**
  * What a line carries (section 8 of docs/design/software-blocks.md): its kind, its type in words, and whether both ends agree.
@@ -40,7 +41,8 @@ export function valueOf(p: WithBlocks, type: DataType, name: string): BlockEnumV
 
 /**
  * The words of src/core/units.ts for a stored type, which the chart and logic evaluators use. This is the one place that turns
- * one into the other. Of an array, the word for one element. Undefined for a struct, an enumeration or an opaque type.
+ * one into the other. Of an array, the word for one element. Undefined for a struct, an enumeration or an opaque type. For an
+ * enumeration there is `enumerationOf`.
  */
 export function valueTypeOf(_p: WithBlocks, type: DataType | undefined): ValueType | undefined {
   if (!type || !isBasic(type.base)) return undefined;
@@ -48,6 +50,13 @@ export function valueTypeOf(_p: WithBlocks, type: DataType | undefined): ValueTy
   if (type.base === 'float') return 'float32';
   if (type.base === 'double') return 'float64';
   return type.base as ValueType;
+}
+
+/** The enumeration as the evaluators have it, also that of an array. Undefined for another type, and where its base is no whole number type. */
+export function enumerationOf(p: WithBlocks, type: DataType | undefined): Enumeration | undefined {
+  const held = type && typeById(p, type.base);
+  const base = held?.kind === 'enum' && held.base !== undefined ? valueTypeOf(p, { base: held.base }) : undefined;
+  return held && base && isInteger(base) ? { id: held.id, name: held.name, base, values: held.values ?? [] } : undefined;
 }
 
 /** Whether a struct is a member of itself, directly or through other structs. */

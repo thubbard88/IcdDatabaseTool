@@ -18,7 +18,7 @@ const SLACK = 1e-9;
 export const ratesDiffer = (a: number, b: number): boolean => Math.abs(a - b) > SLACK * Math.max(a, b);
 
 /** Of the numbers 0 to n - 1, the lowest comes out first. */
-class Lowest {
+export class Lowest {
   private heap: number[] = [];
   get size(): number { return this.heap.length; }
   push(x: number): void {
@@ -216,6 +216,12 @@ export function rateOf(p: WithBlocks, blockId: string): number | undefined {
   }
   for (const id of way) known.set(id, rate);
   return rate;
+}
+
+/** The time between two steps of a block, in seconds: the dt of charts and logic. Undefined without a rate. */
+export function stepTimeOf(p: WithBlocks, blockId: string): number | undefined {
+  const rate = rateOf(p, blockId);
+  return rate === undefined ? undefined : 1 / rate;
 }
 
 /** How many steps of its parent one step of a block takes. Undefined when that is no whole number from 1, or a rate is missing. */

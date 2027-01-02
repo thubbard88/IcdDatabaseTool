@@ -3,11 +3,11 @@ import { once } from '../once';
 import { list } from '../routing';
 import { callRefusal, cppNameRefusal, ownNameRefusal, portNameRefusal, sourceRefusal, typeFault, typeRefusal, valueRefusal } from './edit';
 import { blockById, blockOfPort, blocksOf, childrenOf, linesOf, portById, rootOf } from './find';
-import type { BaseType, IntegerType } from './logic/basics';
+import type { BaseType } from './logic/basics';
 import { unwritten, written } from './logic/values';
 import { delaysBefore, handedRound, nameOf } from './names';
 import { loops, rateCrossings, rateOf, ratesDiffer, ratioOf, resolvedOrder } from './order';
-import { disagreement, holdsItself, typeById, typeOfPort, typeText, valueTypeOf } from './types';
+import { disagreement, enumerationOf, holdsItself, typeById, typeOfPort, typeText, valueTypeOf } from './types';
 
 /**
  * What is wrong in the software model (sections 3 and 5 of docs/design/software-blocks.md), but for charts, logic, calls,
@@ -166,13 +166,7 @@ function find(p: Project): BlockFault[] {
   }
 
   /** What the evaluators of logic call this type. Undefined for a struct, an opaque type and a broken enumeration. */
-  const heldAs = (type: DataType): BaseType | undefined => {
-    const basic = valueTypeOf(p, type);
-    if (basic) return basic;
-    const t = typeById(p, type.base);
-    const below = t?.kind === 'enum' ? valueTypeOf(p, { base: t.base ?? '' }) : undefined;
-    return t && below && below !== 'boolean' && below !== 'float32' && below !== 'float64' ? { id: t.id, name: t.name, base: below as IntegerType, values: t.values ?? [] } : undefined;
-  };
+  const heldAs = (type: DataType): BaseType | undefined => valueTypeOf(p, type) ?? enumerationOf(p, type);
   /** Why a first value does not fit, or why there has to be one. */
   const firstFault = (type: DataType, initial: string | undefined): string | undefined => {
     if (broken.has(type.base)) return undefined;
