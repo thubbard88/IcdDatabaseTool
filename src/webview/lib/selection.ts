@@ -4,6 +4,8 @@ import { allTargets } from '../../core/bindings/data';
 import type { ScreenId, Target } from '../../core/places';
 import { screenLabel } from '../../core/places';
 import { frameName } from '../../core/frames';
+import { blockChain, blockItem } from '../../core/targets';
+import { itemName } from '../components/blocks/words';
 import { guideAt } from './guided';
 import { navigate, currentRoute, select, type Route } from './router';
 import { busOf, deviceOf } from '../../core/lookup';
@@ -94,6 +96,12 @@ export function crumbsOf(p: Project, r: Route): Crumb[] {
     const [head, signal] = r.param.split('~');
     out.push({ label: record(head) ?? head });
     if (signal) out.push({ label: record(signal) ?? signal });
+  }
+  if (r.screen === 'blocks') {
+    for (const b of blockChain(p, t.block)) out.push({ label: b.name });
+    const found = t.item === undefined ? undefined : blockItem(p, t.item, t.block);
+    if (t.block && !blockChain(p, t.block).length) out.push({ label: `${t.block}, not in the project` });
+    if (t.item) out.push({ label: found ? itemName(p, found) : `${t.item}, not in the project` });
   }
   if (t.subsystem) out.push({ label: orGone(p.subsystems.find((x) => x.id === t.subsystem)?.name ?? (t.subsystem === NO_SCOPE ? 'No subsystem' : undefined), t.subsystem) });
   if (t.near) out.push({ label: `${orGone(deviceById(p, t.near)?.id, t.near)} and its neighbours` });
