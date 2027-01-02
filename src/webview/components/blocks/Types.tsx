@@ -108,7 +108,7 @@ function Members({ project, type, set }: { project: Project; type: BlockType; se
             onMove={(by) => did(set(`Moved member ${type.name}.${x.name}`, stepped(list, at, by)))}
             onRemove={() => { if (did(set(`Removed member ${type.name}.${x.name}`, list.filter((y) => y !== x)))) add.current?.focus(); }}>
             <Field label="Name" value={x.name} onDo={(text) => one(x, { name: text.trim() })} />
-            <TypeFields project={project} type={x.type} without={type.id} required onDo={(next) => one(x, { type: next! })} />
+            <TypeFields project={project} type={x.type} of={`member ${x.name}`} without={type.id} required onDo={(next) => one(x, { type: next! })} />
             {!existing && (held?.kind === 'enum'
               ? <Choice label="First value" value={x.initial ?? ''} options={[['', 'not set'], ...(held.values ?? []).map((v): [string, string] => [v.id, valueWords(project, x.type, v.id)])]} onDo={(initial) => one(x, { initial: initial || undefined })} />
               : !held && <Field label="First value" value={x.initial ?? ''} onDo={(initial) => one(x, { initial: initial.trim() || undefined })} />)}

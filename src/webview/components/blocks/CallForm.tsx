@@ -31,7 +31,7 @@ export function CallForm({ block, port, act }: { block: SoftwareBlock; port: Blo
           onRemove={() => setWhy(parameters(`Removed parameter ${x.name}`, list.filter((y) => y !== x)))}>
           <Field label="Parameter" value={x.name} onDo={(text) => one(x, 'Renamed a parameter', { name: text.trim() })} />
           <Choice label="Goes" value={x.direction} options={[['in', 'in, from the caller'], ['out', 'out, to the caller']]} onDo={(direction) => one(x, 'Changed a parameter', { direction: direction as 'in' | 'out' })} />
-          <TypeFields project={project} type={x.type} required onDo={(type) => one(x, 'Changed a parameter', { type: type! })} />
+          <TypeFields project={project} type={x.type} of={`parameter ${x.name}`} required onDo={(type) => one(x, 'Changed a parameter', { type: type! })} />
         </Entry>
       ))}
       <fieldset className="bk-add">
