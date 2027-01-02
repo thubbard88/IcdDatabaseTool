@@ -39,4 +39,8 @@ void Block::step(const Inputs& in, Outputs& out) {
   out.active = signals_.high;
 }
 
+bool Block::stateFault() const {
+  return children_.guidance.stateFault();
+}
+
 }  // namespace icd_blocks::exec

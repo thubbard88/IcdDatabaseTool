@@ -10,7 +10,7 @@ import { sampleProject } from '../../../src/webview/model/sample';
 import { block as change } from '../edits';
 import { randomSoftware } from '../random';
 import { callingProgram } from './cppModels';
-import { block, blockId, in_, of, out, portId, program, signature } from './programs';
+import { block, blockId, drawn, in_, of, out, portId, program, signature } from './programs';
 
 const RECORDED = join(import.meta.dirname, '../../expected/blocks');
 
@@ -184,6 +184,18 @@ describe('the calling code', () => {
     expect(said.map(({ number, name }) => ({ number, name })).sort((a, b) => (a.number < b.number ? -1 : 1))).toEqual(shown.sort((a, b) => (a.number < b.number ? -1 : 1)));
     expect(said.find((x) => x.name === 'guidance')!.rate).toBe(': every 2 steps, first at step 2');
     expect(said.find((x) => x.name === 'filter')!.rate).toBe('');
+  });
+
+  it('has stateFault() in each parent with a chart inside, on any level, and in no other', () => {
+    const chart = (n: number, name: string, parent: number) => drawn(block(n, name, 'chart', [], { parent: blockId(parent) }));
+    const parent = (n: number, name: string, around: number) => block(n, name, 'parent', [], { parent: blockId(around) });
+    const q = program([block(1, 'exec', 'parent', []), parent(2, 'outer', 1), parent(3, 'plain', 1), chart(4, 'modes', 1), parent(5, 'inner', 2), chart(6, 'deep', 5), block(7, 'hand', 'code', [], { parent: blockId(3) })]);
+    const body = (n: number) => /bool Block::stateFault\(\) const \{\n(.*?)\n\}/s.exec(made(q, blockId(n)).code)?.[1];
+    expect(body(1)).toBe('  return children_.outer.stateFault()\n      || children_.modes.stateFault();');
+    expect(body(2)).toBe('  return children_.inner.stateFault();');
+    expect(body(5)).toBe('  return children_.deep.stateFault();');
+    for (const n of [1, 2, 5]) expect(made(q, blockId(n)).header).toContain('\n  bool stateFault() const;\n');
+    expect(made(q, blockId(3)).header + made(q, blockId(3)).code).not.toContain('stateFault');
   });
 
   it('throws on no project, whatever its blocks hold', () => {

@@ -53,6 +53,8 @@ interface Plan {
   parts: Map<string, string>;
   /** The names of the blocks inside whose constructor takes parts of its own. A call port of a root can have the name of one that takes none. */
   takesParts: Set<string>;
+  /** The blocks inside that are a chart or hold one, by name, in the order of their IDs: those with `stateFault()`. */
+  charts: string[];
   signals: Map<string, Variable>;
   last: Map<string, Variable>;
   /** By the name of a block inside: its start and its ratio. */
@@ -78,7 +80,7 @@ function numberOf(p: Project, block: SoftwareBlock): string {
 class Refused extends Error {}
 
 function planOf(p: Project, parent: SoftwareBlock): Plan {
-  const plan: Plan = { parts: new Map(), takesParts: new Set(), signals: new Map(), last: new Map(), counters: new Map(), calls: [], outs: [], functions: [], headers: new Set(), sources: new Set() };
+  const plan: Plan = { parts: new Map(), takesParts: new Set(), charts: [], signals: new Map(), last: new Map(), counters: new Map(), calls: [], outs: [], functions: [], headers: new Set(), sources: new Set() };
   const root = parent.parent === undefined;
   const namespace = namespaceOf(p, parent.id);
   const types = typeReport(p);
@@ -106,6 +108,7 @@ function planOf(p: Project, parent: SoftwareBlock): Plan {
       part(b.name, `::${namespaceOf(p, b.id)}::Block::Parts`);
       plan.takesParts.add(b.name);
     }
+    if (b.kind === 'chart' || (b.kind === 'parent' && planned(p).of(b).charts.length)) plan.charts.push(b.name);
     (b.kind === 'code' && !isObject(b) ? plan.sources : plan.headers).add(header);
   }
 
@@ -256,6 +259,7 @@ function ownParts(p: Project, parent: SoftwareBlock, plan: Plan): OwnParts {
   const publicLines: string[] = [];
   if (plan.parts.size) publicLines.push(...struct('Parts', [...plan.parts].map(([name, type]) => `    ${type} ${name};`)), '  explicit Block(const Parts& parts);');
   for (const f of plan.functions) publicLines.push('  /** A call from outside. Only between two steps. */', `  ${f.result} ${f.name}(${f.parameters});`);
+  if (plan.charts.length) publicLines.push('  /** True once the memory of a chart in here, on any level, held no state of it, until init() is called. Ask it after each step. */', '  bool stateFault() const;');
   const privateLines: string[] = [];
   if (plan.signals.size) privateLines.push(...struct('Signals', byName(plan.signals).map(([name, v]) => member(p, name, v))));
   if (children.length) privateLines.push(...struct('Children', children.map((b) => `    ::${namespaceOf(p, b.id)}::Block ${b.name};`)));
@@ -315,7 +319,10 @@ function codeOf(p: Project, parent: SoftwareBlock, plan: Plan, source: string): 
     init: [...unused([...init, ...step, ...plan.functions.map((f) => f.call)], plan.parts.size ? ['parts_'] : []), ...init],
     inputs: root ? 'const Inputs& in, Outputs& out' : 'const In& in, const Out& out',
     step: [...unused(step, ['in', 'out']), ...step],
-    functions: plan.functions.map((f) => ({ head: `${f.result} Block::${f.name}(${f.parameters})`, body: `  ${f.call}` })),
+    functions: [
+      ...plan.functions.map((f) => ({ head: `${f.result} Block::${f.name}(${f.parameters})`, body: `  ${f.call}` })),
+      ...(plan.charts.length ? [{ head: 'bool Block::stateFault() const', body: `  return ${plan.charts.map((name) => `children_.${name}.stateFault()`).join('\n      || ')};` }] : []),
+    ],
   });
 }
 

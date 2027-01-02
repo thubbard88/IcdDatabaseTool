@@ -40,12 +40,12 @@ type Form = Pick<SoftwareBlock, 'kind' | 'parent' | 'source'>;
 type Use = Pick<BlockPort, 'direction' | 'call'>;
 
 /** What the class of a parent declares besides its ports, when it needs them. */
-const PARENT = ['Parts', 'Signals', 'Children', 'Last', 'Counters', 'parts_', 'signals_', 'children_', 'last_', 'counters_'];
+const PARENT = ['stateFault', 'Parts', 'Signals', 'Children', 'Last', 'Counters', 'parts_', 'signals_', 'children_', 'last_', 'counters_'];
 
-/** Every name that the generated class `Block` of a block can declare, but for the port tag and the calls from outside. */
+/** Every name that the generated class `Block` of a block can declare, but for the port tag, the calls from outside, and what only a chart has for itself. */
 export function declaredNames(block: Form): readonly string[] {
   if (block.kind === 'parent') return [...(block.parent === undefined ? ['Inputs', 'Outputs'] : ['In', 'Out']), 'Block', 'init', 'step', ...PARENT];
-  return ['In', 'Out', 'Block', 'step', ...(block.kind === 'code' && block.source?.form !== 'class' ? [] : ['init'])];
+  return ['In', 'Out', 'Block', 'step', ...(block.kind === 'chart' ? ['stateFault'] : []), ...(block.kind === 'code' && block.source?.form !== 'class' ? [] : ['init'])];
 }
 
 /**
