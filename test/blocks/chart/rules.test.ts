@@ -8,7 +8,7 @@ import { startChart, stepChart, type PortValues } from '../../../src/core/blocks
 import type { Chart } from '../../../src/core/blocks/chart/types';
 import { MAX_STEPS } from '../../../src/core/blocks/steps';
 import { readTrace } from '../trace';
-import { chartOf, leaves, run, shuffled } from './charts';
+import { chartOf, leaves, MODE, run, shuffled } from './charts';
 
 /** One test for each rule of docs/design/software-blocks-charts.md, named by its number. */
 
@@ -149,6 +149,10 @@ describe('actions, and what is left and entered', () => {
   it('R16: an out port keeps its value until it is set again, and begins as 0 or false', () => {
     const chart = chartOf('a:boolean >y:int32 >b:boolean', 'A', { A: {}, B: { entry: 'y=4 b=true' }, C: {} }, 'A->B 1: a', 'B->C 1: a');
     expect(run(chart, on({ a: '0101' })).map((s) => s.outputs)).toEqual([{ y: 0, b: f }, { y: 4, b: t }, { y: 4, b: t }, { y: 4, b: t }]);
+    // A port can have another first value. An enumeration begins with the value that has the number 0, and needs one chosen when there is none.
+    const first = (ports: string) => startChart(chartOf(ports, 'A', { A: {} })).outputs;
+    expect(first('>y:int8=-5 >b:boolean=true >x:float32=0.1 >w:uint64 >v:uint64=18446744073709551615 >p:Pump >m:Mode=V3')).toEqual({ y: -5, b: t, x: Math.fround(0.1), w: 0n, v: 18446744073709551615n, p: 0, m: 200 });
+    expect(() => first('>m:Mode')).toThrow('"m" is Mode, which has no value with the number 0. Choose its first value.');
   });
 });
 
@@ -228,7 +232,7 @@ describe('time', () => {
 });
 
 describe('values', () => {
-  const when = (type: string, condition: string, x: number) => leaves(chartOf(`x:${type}`, 'A', { A: {}, B: {} }, `A->B 1: ${condition}`), [{ x }, { x }]) === 'A B';
+  const when = (type: string, condition: string, x: number | bigint) => leaves(chartOf(`x:${type}`, 'A', { A: {}, B: {} }, `A->B 1: ${condition}`), [{ x }, { x }]) === 'A B';
 
   it('R23: a number in a condition has the type of the port that it is compared with', () => {
     // 0.1 as float32 is a little more than 0.1 as float64.
@@ -237,6 +241,8 @@ describe('values', () => {
     expect(when('float32', '0.1 == x', 0.1)).toBe(true);
     expect(when('float64', 'x > 0.1', Math.fround(0.1))).toBe(true);
     expect(run(chartOf('>y:float32', 'A', { A: { entry: 'y=0.1' } }), none(1))[0].outputs.y).toBe(Math.fround(0.1));
+    // Read as a float64 first: this text is a little more than halfway to the next float32, and its float64 is exactly halfway.
+    expect(when('float32', 'x == 1.0000000596046448', 1)).toBe(true);
     // The value of an in port too.
     expect(run(chartOf('x:float32 >y:float32', 'A', { A: { entry: 'y=x' } }), [{ x: 0.1 }])[0].outputs.y).toBe(Math.fround(0.1));
   });
@@ -287,8 +293,11 @@ describe('values', () => {
     for (const [wrong, name] of [[{ a: 1 }, 'a'], [{ n: 1.5 }, 'n'], [{ n: NaN }, 'n'], [{ n: 2 ** 60 }, 'n'], [{ x: false }, 'x'], [{ x: undefined }, 'x'], [{ n: 2 ** 31 }, 'n'], [{ x: 1e39 }, 'x']] as const) {
       expect(() => run(chart, [{ ...good, ...wrong } as PortValues])).toThrow(`The in port "${name}"`);
     }
-    for (const [type, x] of [['int8', 128], ['int8', -129], ['uint8', 256], ['uint8', -1], ['uint64', -1]] as const) expect(() => run(chartOf(`x:${type}`, 'A', { A: {} }), [{ x }]), `${type} ${x}`).toThrow('The in port "x"');
-    for (const [type, x] of [['int8', -128], ['uint8', 255], ['float32', Infinity], ['float64', 1e39]] as const) expect(leaves(chartOf(`x:${type}`, 'A', { A: {} }), [{ x }])).toBe('A');
+    for (const [type, x] of [['int8', 128], ['int8', -129], ['uint8', 256], ['uint8', -1], ['uint64', -1], ['uint64', -1n], ['uint64', 2n ** 64n], ['int64', 2n ** 63n], ['int64', 5], ['int32', 5n], ['float64', 5n]] as const) expect(() => run(chartOf(`x:${type}`, 'A', { A: {} }), [{ x }]), `${type} ${x}`).toThrow('The in port "x"');
+    for (const [type, x] of [['int8', -128], ['uint8', 255], ['float32', Infinity], ['float64', 1e39], ['uint64', 2n ** 64n - 1n], ['int64', -(2n ** 63n)]] as const) expect(leaves(chartOf(`x:${type}`, 'A', { A: {} }), [{ x }])).toBe('A');
+    // Exact in all 64 bits: 2^53 and the next whole number are one float64.
+    expect(['x > 9007199254740992', 'x == 9007199254740993', 'x == 9007199254740992'].map((c) => when('int64', c, 9007199254740993n))).toEqual([t, t, f]);
+    expect(run(chartOf('x:int64 >y:int64 >z:uint64', 'A', { A: { entry: 'y=x z=18446744073709551615' } }), [{ x: -9007199254740993n }])[0].outputs).toEqual({ y: -9007199254740993n, z: 18446744073709551615n });
     // A whole number has no -0. C++ would give 0.
     expect(run(chartOf('x:int8 >y:int8 >z:int8 >f:float32', 'A', { A: { entry: 'y=x z=-0 f=-0' } }), [{ x: -0 }])[0].outputs).toEqual({ y: 0, z: 0, f: -0 });
   });
@@ -307,7 +316,7 @@ describe('two people change one chart', () => {
       for (let seed = 1; seed <= 20; seed++) expect(run(shuffled(chart, seed), rows, trace.dt), `${file}, seed ${seed}`).toEqual(expected);
     }
     // One chart with very many faults, two of them with the same ID or name.
-    const wrong = chartOf('a:boolean a:int8 after:boolean >y:int8 >z:int8', undefined, { A: { entry: 'y=1 y=2 q=3' }, 'A/B': {}, 'A/C': {}, D: { start: 'A' }, 'N/E': {} }, 'A->B 1: a', 'A->C 1: b', 'A->D 1: a &&', 'D->X 0: after(1, sec)');
+    const wrong = chartOf('a:boolean a:int8 after:boolean >y:int8 >z:int8 m:Mode', undefined, { A: { entry: 'y=1 y=2 q=3' }, 'A/B': {}, 'A/C': {}, D: { start: 'A' }, 'N/E': {} }, 'A->B 1: a', 'A->C 1: b', 'A->D 1: a &&', 'A->D 2: m', 'D->X 0: after(1, sec)');
     wrong.states.push({ id: 'A', name: 'again' }, { id: 'F', name: 'D' });
     const faults = chartFaults(wrong, undefined);
     expect(faults.length).toBeGreaterThan(12);
@@ -315,9 +324,50 @@ describe('two people change one chart', () => {
   });
 });
 
+describe('enumerations, and a number and its unit', () => {
+  it('R30: an enumeration is compared with a value of its type, or with a port of it, by == and != only', () => {
+    const when = (condition: string, m: number, k = 1) => leaves(chartOf('m:Mode k:Mode Mode:boolean', 'A', { A: {}, B: {} }, `A->B 1: ${condition}`), [{ m, k, Mode: f }, { m, k, Mode: f }]) === 'A B';
+    expect([1, 2, 200].map((m) => when('m == Mode::Active', m))).toEqual([f, t, f]);
+    expect([1, 2, 200].map((m) => when('Mode::Active != m', m))).toEqual([t, f, t]);
+    expect([when('m == k', 1, 1), when('m == k', 1, 2), when('m != k', 1, 2)]).toEqual([t, f, t]);
+    // No value has the number 7: == is false for each, and != is true.
+    for (const { name } of MODE.values) expect([when(`m == Mode::${name}`, 7), when(`m != Mode::${name}`, 7)]).toEqual([f, t]);
+    for (const c of ['m < Mode::Active', 'm == 2', 'm == Active', 'm == Pump::Standby', 'm']) expect(() => when(c, 1), c).toThrow(/cannot run/);
+    // The number still has to fit the type below it.
+    expect(() => when('m == k', 256)).toThrow('The in port "m" is Mode and cannot be 256.');
+    // An action sets a value, or what an in port has, also when no value has that number.
+    const chart = chartOf('m:Mode >y:Mode=V1 >z:Mode=V1', 'A', { A: { entry: 'y=Mode::Failed', during: 'z=m' } });
+    expect(run(chart, [{ m: 7 }, { m: 7 }]).map((s) => s.outputs)).toEqual([{ y: 200, z: 1 }, { y: 200, z: 7 }]);
+  });
+
+  it('R31: a number that was written for another unit stops the chart, until a person has changed or confirmed it', () => {
+    const chart = (port: string, condition: string, units?: Record<string, string>, unit?: string): Chart => {
+      const c = chartOf(`${port} a:boolean >y:float32[ft]`, 'A', { A: { entry: 'y=5' } }, `A->A 1: ${condition}`);
+      return { ...c, states: c.states.map((s) => ({ ...s, entry: s.entry!.map((x) => ({ ...x, unit })) })), transitions: c.transitions.map((x) => ({ ...x, units })) };
+    };
+    const faults = (c: Chart) => chartFaults(c, 1).map((x) => `${x.kind} ${x.about.join()} ${x.stops}: ${x.text}`);
+    const wrong = (text: string) => [`old-unit A->A 1 true: The transition from "A" to "A" has a number for another unit. ${text}`];
+    expect(faults(chart('alt:float32[ft]', 'alt > 50', { P1: 'ft' }, 'ft'))).toEqual([]);
+    expect(faults(chart('alt:float32[ft]', 'a &&\n 50 < alt', { P1: 'm' }, 'ft'))).toEqual(wrong('Line 2, column 2: 50 was written in m, and "alt" is in ft. Change the number, or confirm it.'));
+    expect(faults(chart('alt:float32', 'alt > 50', { P1: 'm' }, 'ft'))).toEqual(wrong('Line 1, column 7: 50 was written in m, and "alt" has no unit. Change the number, or confirm it.'));
+    expect(faults(chart('alt:float32[ft]', 'alt > 50', undefined, 'ft'))).toEqual(wrong('Line 1, column 7: 50 was written without a unit, and "alt" is in ft. Change the number, or confirm it.'));
+    expect(faults(chart('alt:float32', 'alt > 50', undefined, 'ft'))).toEqual([]);
+    // Two names of one unit.
+    expect(faults(chart('v:float32[kn]', 'v > 50', { P1: 'kt' }, 'ft'))).toEqual([]);
+    // Inside a duration too, and each number by itself.
+    expect(faults(chart('alt:float32[ft]', 'duration(alt > 50) > 2 || alt < 3', { P1: 'm' }, 'ft'))).toHaveLength(2);
+    // Two ports are compared by the units that they have now, and a time has its own.
+    expect(faults(chart('alt:float32[ft]', 'alt == alt && after(2, sec)', undefined, 'ft'))).toEqual([]);
+    for (const [unit, said] of [['m', 'in m'], [undefined, 'without a unit']] as const) {
+      expect(faults(chart('b:boolean', 'a', undefined, unit))).toEqual([`old-unit A true: An entry action of state "A" has a number for another unit. Line 1, column 1: 5 was written ${said}, and "y" is in ft. Change the number, or confirm it.`]);
+    }
+    expect(() => startChart(chart('alt:float32[ft]', 'alt > 50', { P1: 'm' }, 'ft'))).toThrow('50 was written in m');
+  });
+});
+
 it('each rule of the design page has one test, and each test has its rule', () => {
   const numbers = (file: string, found: RegExp) => [...readFileSync(join(import.meta.dirname, file), 'utf8').matchAll(found)].map((m) => m[1]);
   const rules = numbers('../../../docs/design/software-blocks-charts.md', /^- \*\*(R\d+)\*\*/gm);
-  expect(rules).toEqual(Array.from({ length: 29 }, (_, i) => `R${i + 1}`));
+  expect(rules).toEqual(Array.from({ length: 31 }, (_, i) => `R${i + 1}`));
   expect(numbers('rules.test.ts', /^ {2}it\('(R\d+):/gm)).toEqual(rules);
 });

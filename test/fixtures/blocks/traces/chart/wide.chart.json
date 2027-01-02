@@ -1,0 +1,81 @@
+{
+  "ports": [
+    {
+      "id": "P1",
+      "name": "count",
+      "direction": "in",
+      "type": "uint64"
+    },
+    {
+      "id": "P2",
+      "name": "offset",
+      "direction": "in",
+      "type": "int64"
+    },
+    {
+      "id": "P3",
+      "name": "held",
+      "direction": "out",
+      "type": "uint64"
+    },
+    {
+      "id": "P4",
+      "name": "seen",
+      "direction": "out",
+      "type": "int64"
+    }
+  ],
+  "start": "S1",
+  "states": [
+    {
+      "id": "S1",
+      "name": "Low",
+      "entry": [
+        {
+          "id": "S1-A1",
+          "port": "held",
+          "value": "9007199254740993"
+        },
+        {
+          "id": "S1-A2",
+          "port": "seen",
+          "value": "-9223372036854775808"
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "name": "High",
+      "entry": [
+        {
+          "id": "S2-A1",
+          "port": "held",
+          "value": "18446744073709551615"
+        }
+      ],
+      "during": [
+        {
+          "id": "S2-A2",
+          "port": "seen",
+          "value": "offset"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "T1",
+      "from": "S1",
+      "to": "S2",
+      "condition": "count > 9007199254740992",
+      "order": 1
+    },
+    {
+      "id": "T2",
+      "from": "S2",
+      "to": "S1",
+      "condition": "offset == -9223372036854775807",
+      "order": 1
+    }
+  ]
+}

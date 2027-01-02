@@ -7,7 +7,9 @@ import { readCsv } from './csv';
 import { readSdoc } from './sdoc';
 import type { Found, Item, Level, LevelRule, ListedRequirement, Problem } from './types';
 
-const READERS = new Map<string, (text: string, file: string) => Found>([['sdoc', readSdoc], ['csv', readCsv]]);
+/** `requirementBlocks`: see Rules. Only a format with named blocks looks at it. */
+type Reader = (text: string, file: string, requirementBlocks: readonly string[]) => Found;
+const READERS = new Map<string, Reader>([['sdoc', readSdoc], ['csv', readCsv]]);
 
 export interface SourceFile {
   /** Relative path with /. The level rule by file looks at it. */
@@ -19,6 +21,8 @@ export interface Rules {
   level: LevelRule;
   /** A requirement with one of these statuses is retired. Upper and lower case do not matter. */
   retired: readonly string[];
+  /** StrictDoc blocks that count as requirements beside REQUIREMENT, such as LOW_LEVEL. Without [ ]. */
+  requirementBlocks?: readonly string[];
 }
 
 export interface RequirementList {
@@ -28,14 +32,14 @@ export interface RequirementList {
   problems: Problem[];
 }
 
-function levelOf(rule: LevelRule, id: string, file: string): Level | undefined {
+function levelsOf(rule: LevelRule, id: string, file: string): Level[] {
   const fits = (entry: string) => (rule.by === 'id' ? id.startsWith(entry) : file === entry || file.startsWith(`${entry}/`));
   // A / at the end of a folder does not count, or it would decide between two equal entries.
   const plain = (entry: string) => (rule.by === 'id' ? entry : entry.replace(/\/+$/, ''));
-  const longest = (entries: readonly string[]) => Math.max(0, ...entries.map(plain).filter(fits).map((e) => e.length));
-  const high = longest(rule.high);
-  const low = longest(rule.low);
-  return high === low ? undefined : high > low ? 'high' : 'low';
+  const longest = (level: Level) => Math.max(0, ...rule[level].map(plain).filter(fits).map((e) => e.length));
+  const most = Math.max(longest('high'), longest('low'));
+  // An empty entry fits nothing.
+  return most === 0 ? [] : (['high', 'low'] as const).filter((level) => longest(level) === most);
 }
 
 export function readRequirements(files: readonly SourceFile[], rules: Rules): RequirementList {
@@ -44,7 +48,7 @@ export function readRequirements(files: readonly SourceFile[], rules: Rules): Re
   for (const { file, text } of files) {
     const reader = READERS.get(file.slice(file.lastIndexOf('.') + 1).toLowerCase());
     if (!reader) { problems.push({ file, line: 1, text: 'This kind of file is not known. It is not read.' }); continue; }
-    const found = reader(text, file);
+    const found = reader(text, file, rules.requirementBlocks ?? []);
     // One by one: a call with very many arguments throws.
     for (const p of found.problems) problems.push(p);
     for (const item of found.items) all.push({ ...item, file });
@@ -72,13 +76,30 @@ export function readRequirements(files: readonly SourceFile[], rules: Rules): Re
 
   const retiredWords = new Set(rules.retired.map((s) => s.trim().toLowerCase()).filter(Boolean));
   const requirements: ListedRequirement[] = [];
+  /** Parents that are in no file, by file and parent: many requirements can name the same one. */
+  const absent = new Map<string, { problem: Problem; text: string; others: number }>();
   for (const item of all) {
     if (retiredWords.has(item.status.toLowerCase())) continue;
-    const level = item.level ?? levelOf(rules.level, item.id, item.file);
-    requirements.push({
-      id: item.id, title: item.title, ...(level ? { level } : {}),
-      parents: [...new Set([...item.parents, ...(named.get(item) ?? [])])], status: item.status, file: item.file,
-    });
+    const say = (text: string) => { problems.push({ file: item.file, line: item.line, text }); };
+    const byRule = levelsOf(rules.level, item.id, item.file);
+    const levels = item.levels.length ? item.levels : byRule;
+    if (byRule.length && levels.join() !== byRule.join()) {
+      say(`The level of ${item.id} is ${levels.join(' and ')} in the file, and ${byRule.join(' and ')} by the rule. The file counts.`);
+    }
+    const parents = [...new Set([...item.parents, ...(named.get(item) ?? [])])];
+    for (const parent of parents) {
+      if (byId.has(parent)) continue;
+      const space = /\s/.test(parent) ? ' It has a space in it. Is it more than one parent? Then write them apart, in a CSV file with ; between them.' : '';
+      const key = JSON.stringify([item.file, parent]);
+      const before = absent.get(key);
+      if (before) before.problem.text = `${before.text} Others in this file that name it: ${++before.others}.`;
+      else {
+        const problem = { file: item.file, line: item.line, text: `${item.id} names the parent ${parent}, which is in no file that was read.${space}` };
+        absent.set(key, { problem, text: problem.text, others: 0 });
+        problems.push(problem);
+      }
+    }
+    requirements.push({ id: item.id, title: item.title, levels, parents, status: item.status, file: item.file });
   }
   return { requirements, retired: all.length - requirements.length, problems };
 }

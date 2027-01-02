@@ -18,6 +18,12 @@ describe('the reader of traces', () => {
     });
   });
 
+  it('reads whole numbers of 64 bits exactly', () => {
+    const head = 'dt 1\nin a:uint64\nout y:int64\n';
+    expect(readTrace(`${head}18446744073709551615 | -9007199254740993`).rows[0]).toMatchObject({ inputs: { a: 18446744073709551615n }, outputs: { y: -9007199254740993n } });
+    expect(() => readTrace(`${head}1.5 | 0`)).toThrow(/a has to be a whole number/);
+  });
+
   it('reads a block without in ports', () => {
     expect(readTrace('dt 1\nin\nout y:boolean\n| 1').rows).toEqual([{ line: 4, inputs: {}, outputs: { y: true } }]);
   });
@@ -25,7 +31,7 @@ describe('the reader of traces', () => {
   it('lets others read a value in their own way, and refuses what they cannot read', () => {
     const whole = (type: string, text: string) => (type === 'int64' && /^-?\d+$/.test(text) ? BigInt(text) : undefined);
     expect(readTrace('dt 1\nin a:int64[2]\nout y:int64\n[1,2] | 9007199254740993', whole).rows[0]).toMatchObject({ inputs: { a: [1n, 2n] }, outputs: { y: 9007199254740993n } });
-    expect(() => readTrace('dt 1\nin a:int64\nout y:int64\n1.5 | 1', whole)).toThrow(/Line 4 .*a has to be a number/);
+    expect(() => readTrace('dt 1\nin a:int64\nout y:int64\n1.5 | 1', whole)).toThrow(/Line 4 .*a has to be a whole number/);
   });
 
   it.each([

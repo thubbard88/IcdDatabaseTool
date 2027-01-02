@@ -1,10 +1,12 @@
-import type { Comparison } from './condition';
+import type { Comparison, Scalar } from '../logic/basics';
+import { compareNan } from '../logic/values';
 
 /**
- * The only place where a chart compares two values (R24, R25). With NaN it is as in C++: every comparison is false, and only
- * != is true. The owner decided this on 2027-01-01, for the time being. Another answer would change this function and no other.
+ * The only place where a chart compares two values (R24, R25). Both have the same type, and an enumeration is its number.
+ * What a NaN gives is said once for charts and logic, in compareNan.
  */
-export function compare(op: Comparison, a: number, b: number): boolean {
+export function compare(op: Comparison, a: Scalar, b: Scalar): boolean {
+  if (Number.isNaN(a) || Number.isNaN(b)) return compareNan(op);
   switch (op) {
     case '==': return a === b;
     case '!=': return a !== b;

@@ -18,6 +18,8 @@ import { generateHeader } from '../src/core/codegen';
 import { historyProblems } from '../src/core/commits';
 import { projectRequirements } from '../src/core/requirements';
 import type { Project } from '../src/core/model/types';
+import { arrange } from '../src/core/blocks/arrange';
+import { dragStep, edited, large } from '../test/blocks/arrange/models';
 import { pageAndHost, runProgram, writersAtOnce, type Where } from './benchmarkParts/programs';
 import { commit, describe, LARGE, makeProject, SMALL } from './benchmarkParts/project';
 import { lostEdits, savedAgain, triesText } from './benchmarkParts/writers';
@@ -216,6 +218,13 @@ async function parts(dir: string, server: Awaited<ReturnType<typeof real>>): Pro
   await measure('Coverage lost since the last commit', 20, (i) => { if (lostCoverage(last, describe(later, i + 1, 'x'), v.history).length !== 1) throw new Error('One limit was removed.'); });
   await measure('Draft of all requirements', 20, (i) => projectRequirements(describe(v, i, 'x')));
   await measure('C header of one LRU', 20, (i) => { if (!generateHeader(describe(v, i, 'x'), v.devices[i].id, 'c', 'values').context) throw new Error('No header.'); });
+  // 300 blocks and 1,000 lines. The tests count the work, and here is the time.
+  const [free, close, moved, drag] = [large(0), large(33), edited(0), dragStep()];
+  await measure('Arrange a block diagram', 20, () => arrange(free));
+  await measure('Arrange a block diagram, a few blocks moved', 20, () => arrange(moved));
+  await measure('Arrange a block diagram, a third of the blocks close together', 20, () => arrange(close));
+  const first = arrange(drag.before);
+  await measure('One step while a block is dragged', 20, () => arrange(drag.after, first));
   console.log(`\nThe open project takes ${mb(held)}; the most this program used at any moment was ${mb(process.resourceUsage().maxRSS * 1024)}.`);
   return `${about}; ${mb(files.reduce((a, b) => a + b, 0))} in ${files.length} files`;
 }

@@ -1,3 +1,10 @@
-"""The compiler flags. scripts/cppCheck.mjs has the same list, and test/cppCheck.test.ts compares the two."""
+"""The compiler flags. scripts/cppCheck.mjs has the same, and test/cppCheck.test.ts compares the two."""
 
-FLAGS = ["-std=c++17", "-Wall", "-Wextra", "-Werror", "-pedantic"]
+STANDARDS = ["c++17", "c++20"]
+
+FLAGS = ["-Wall", "-Wextra", "-Werror", "-pedantic"]
+
+# A case with this file is compiled with this flag too.
+NO_CONTRACT_FILE = "no-fp-contract"
+
+NO_CONTRACT_FLAG = "-ffp-contract=off"

@@ -9,6 +9,8 @@ import type { PortValue } from '../../src/core/blocks/chart/step';
  *     in fast:boolean speed:float32 votes:boolean[3]
  *     out on:boolean
  *     1 3.5 [1,0,1] | 0
+ *
+ * An int64 and a uint64 are a bigint. A value of an enumeration is its number, and its type is the one below it.
  */
 
 export type TraceValue<V = PortValue> = V | V[];
@@ -20,8 +22,11 @@ export type ReadValue<V> = (type: string, text: string) => V | undefined;
 
 const NUMBERS: Record<string, number> = { nan: NaN, inf: Infinity, '-inf': -Infinity };
 
+const WHOLE = new Set(['int64', 'uint64']);
+
 const readValue: ReadValue<PortValue> = (type, text) => {
   if (type === 'boolean') return text === '1' ? true : text === '0' ? false : undefined;
+  if (WHOLE.has(type)) return /^-?\d+$/.test(text) ? BigInt(text) : undefined;
   const n = Object.hasOwn(NUMBERS, text) ? NUMBERS[text] : text === '' ? NaN : Number(text);
   return Number.isNaN(n) && text !== 'nan' ? undefined : n;
 };
@@ -66,7 +71,7 @@ export function readTrace(text: string, read: ReadValue<unknown> = readValue): T
 }
 
 function valueOf(text: string, { name, type, length }: TracePort, read: ReadValue<unknown>, fail: (why: string) => never): unknown {
-  const one = (x: string): unknown => read(type, x) ?? fail(type === 'boolean' ? `${name} is a boolean and has to be 0 or 1, not "${x}".` : `${name} has to be a number, not "${x}".`);
+  const one = (x: string): unknown => read(type, x) ?? fail(type === 'boolean' ? `${name} is a boolean and has to be 0 or 1, not "${x}".` : `${name} has to be a ${WHOLE.has(type) ? 'whole ' : ''}number, not "${x}".`);
   if (length === undefined) return one(text);
   const inside = /^\[(.*)\]$/.exec(text)?.[1] ?? fail(`${name} has to be a list such as [1,0], not "${text}".`);
   const values = inside.split(',').map(one);

@@ -1,4 +1,6 @@
+export const STANDARDS: string[];
 export const FLAGS: string[];
+export const NO_CONTRACT: { file: string; flag: string };
 export const COMPILERS: string[];
 export const SOURCE: string;
 export const HEADERS: string[];

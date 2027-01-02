@@ -1,12 +1,19 @@
 import { startChart, stepChart, type ChartMemory, type PortValues } from '../../../src/core/blocks/chart/step';
-import type { Chart, ChartPort, ChartState } from '../../../src/core/blocks/chart/types';
+import type { Chart, ChartEnumeration, ChartPort, ChartState } from '../../../src/core/blocks/chart/types';
 
 /** Short ways to write a chart in a test. */
 
-/** "a:boolean x:float32[deg] >y:int32": ports, with ">" before an out port. */
-export const ports = (text: string): ChartPort[] => text.split(' ').filter(Boolean).map((p) => {
-  const [, out, name, type, unit] = /^(>?)(\w+):(\w+)(?:\[(.+)\])?$/.exec(p)!;
-  return { name, direction: out ? 'out' : 'in', type, ...(unit ? { unit } : {}) };
+/** An enumeration of the tests. It has no value with the number 0. */
+export const MODE: ChartEnumeration = { id: 'E1', name: 'Mode', values: [{ id: 'V1', name: 'Standby', number: '1' }, { id: 'V2', name: 'Active', number: '2' }, { id: 'V3', name: 'Failed', number: '200' }] };
+/** Another one with a value of the same name, and with a 0. */
+export const PUMP: ChartEnumeration = { id: 'E2', name: 'Pump', values: [{ id: 'V4', name: 'Off', number: '0' }, { id: 'V5', name: 'Standby', number: '1' }] };
+const ENUMERATIONS = [MODE, PUMP];
+
+/** "a:boolean x:float32[deg] >y:int32=5 m:Mode": ports, with ">" before an out port, and "=" before its first value. The IDs are P1, P2, and so on. */
+export const ports = (text: string): ChartPort[] => text.split(' ').filter(Boolean).map((p, i) => {
+  const [, out, name, type, unit, initial] = /^(>?)(\w+):(\w+)(?:\[(.+)\])?(?:=(.+))?$/.exec(p)!;
+  const enumeration = ENUMERATIONS.find((e) => e.name === type);
+  return { id: `P${i + 1}`, name, direction: out ? 'out' : 'in', type: enumeration ? 'uint8' : type, ...(unit && { unit }), ...(enumeration && { enumeration }), ...(initial && { initial }) };
 });
 
 type Said = Partial<Pick<ChartState, 'start'>> & { entry?: string; during?: string; exit?: string };
@@ -49,5 +56,5 @@ export function shuffled(chart: Chart, seed: number): Chart {
   const { below } = random(seed);
   const mix = <T>(list: readonly T[]): T[] => { const all = [...list]; for (let i = all.length - 1; i > 0; i--) { const j = below(i + 1); [all[i], all[j]] = [all[j], all[i]]; } return all; };
   const mixed = (s: ChartState): ChartState => ({ ...s, entry: s.entry && mix(s.entry), during: s.during && mix(s.during), exit: s.exit && mix(s.exit) });
-  return { ...chart, ports: mix(chart.ports), states: mix(chart.states).map(mixed), transitions: mix(chart.transitions) };
+  return { ...chart, ports: mix(chart.ports).map((p) => (p.enumeration ? { ...p, enumeration: { ...p.enumeration, values: mix(p.enumeration.values) } } : p)), states: mix(chart.states).map(mixed), transitions: mix(chart.transitions) };
 }

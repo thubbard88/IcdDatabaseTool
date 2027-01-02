@@ -1,13 +1,17 @@
 // Compiles and runs the C++ cases in test/cpp: npm run cpp-check [-- options]
 //
 // test/cpp/cases/<name>/          main.cpp, the other sources and expected.txt: all compile into one program, and it prints expected.txt.
+//                                 Each header is also compiled by itself, as one that no .cpp file includes would never be compiled.
+//                                 A file `no-fp-contract` adds -ffp-contract=off, for chart and logic cases.
 // test/cpp/mustNotCompile/<name>/ wrong.cpp must be refused, right.cpp (its corrected twin) must compile, and errors.json names
 //                                 the text that the error has, for gcc and for clang. So a typing mistake does not pass as success.
+//
+// Every check is done with each compiler as C++17 and as C++20.
 //
 // Options: --compilers a,b   instead of c++, g++ and clang++ (each one that is there)
 //          --jobs <n>        cases at the same time, 2 if not given
 //          --timeout <s>     time limit of each program, the compiler too, 60 if not given
-//          --require         fail when there is no compiler, instead of skipping (for CI)
+//          --require         fail when GCC or clang is not there, instead of skipping or using one of them (for CI)
 //          --root <folder>   another folder than test/cpp
 // Exit code: 0 all passed, or skipped; 1 a check failed, or a compiler is missing; 2 wrong options or a wrong case folder.
 //
@@ -18,11 +22,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const FLAGS = ['-std=c++17', '-Wall', '-Wextra', '-Werror', '-pedantic'];
+export const STANDARDS = ['c++17', 'c++20'];
+export const FLAGS = ['-Wall', '-Wextra', '-Werror', '-pedantic'];
+/** A case with this file is compiled with this flag too: no multiplication and addition joined into one operation. */
+export const NO_CONTRACT = { file: 'no-fp-contract', flag: '-ffp-contract=off' };
 export const COMPILERS = ['c++', 'g++', 'clang++'];
 export const SOURCE = '.cpp';
 export const HEADERS = ['.h', '.hpp'];
 const FAMILIES = ['gcc', 'clang'];
+const FAMILY_NAMES = { gcc: 'GCC', clang: 'clang' };
 /** Each folder of cases, with the files that a case in it must have. */
 const KINDS = { cases: ['main.cpp', 'expected.txt'], mustNotCompile: ['wrong.cpp', 'right.cpp', 'errors.json'] };
 /** Other folders that may lie beside them. */
@@ -33,10 +41,13 @@ const SHOWN_LINES = 15;
 
 /**
  * Steps that write files into a case before it is compiled, such as headers that the workbench generates.
- * Each gets { testCase, folder, root }. `folder` is a copy of the case in a temporary folder: write there. It runs once for each case.
- * Later issues add their step here. Bazel does not run these steps.
+ * One line for each generator, in alphabetical order. Each gets { testCase, folder, root }.
+ * `folder` is a copy of the case in a temporary folder: write there. It runs once for each case.
+ * A generator that writes no file into any case is a failure.
+ * Bazel does not run these steps.
  */
-export const GENERATORS = [];
+export const GENERATORS = [
+];
 
 export class UsageError extends Error {}
 
@@ -115,13 +126,21 @@ const filesOf = (folder) => fs.readdirSync(folder, { recursive: true, withFileTy
   .map((x) => path.relative(folder, path.join(x.parentPath, x.name)).replaceAll('\\', '/'))
   .sort();
 
-/** Files of a case that no compiler would see. They would be wrong without anybody knowing. */
+const TAKEN = [SOURCE, ...HEADERS];
+/** C++ files with an ending that the check does not take. */
+const notTaken = (files) => files.filter((f) => CPP_FILE.test(f) && !TAKEN.some((end) => f.endsWith(end)))
+  .map((f) => `${f} is not read. C++ files end with ${TAKEN.join(', ')}.`);
+
+/** Files of a case that nobody would look at. They would be wrong without anybody knowing. */
 function unseen(kind, files) {
-  const taken = [SOURCE, ...HEADERS];
   return files.flatMap((f) => {
-    if (CPP_FILE.test(f) && !taken.some((end) => f.endsWith(end))) return [`${f} is not read. C++ files end with ${taken.join(', ')}.`];
+    const wrong = notTaken([f]);
+    if (wrong.length) return wrong;
     if (kind === 'mustNotCompile' && f.endsWith(SOURCE) && !KINDS[kind].includes(f)) return [`${f} is not compiled. Only wrong.cpp and right.cpp are.`];
     if (/\/BUILD(\.bazel)?$/.test(f)) return [`${f} hides the files beside it from Bazel. Only the folder of the case has a BUILD.bazel.`];
+    // A marker with a mistake in its name would leave out the flag. The marker is the only file without an ending.
+    const name = path.posix.basename(f);
+    if (f !== NO_CONTRACT.file && (!name.includes('.') || /^no-|fp.?contract/i.test(name))) return [`${f} is not known. The file for ${NO_CONTRACT.flag} is ${NO_CONTRACT.file}, in the folder of the case.`];
     return [];
   });
 }
@@ -162,6 +181,15 @@ export function readCases(root) {
   return cases;
 }
 
+/** In seconds: a time at which no file is written. */
+const LONG_AGO = 946_684_800;
+/** The files that were written since the last call, or since the folder was made. It sets their time back. */
+function newlyWritten(folder) {
+  const files = filesOf(folder).filter((f) => fs.statSync(path.join(folder, f)).mtimeMs !== LONG_AGO * 1000);
+  for (const f of files) fs.utimesSync(path.join(folder, f), LONG_AGO, LONG_AGO);
+  return files;
+}
+
 const lines = (text) => text.replaceAll('\r\n', '\n');
 const first = (text) => lines(text).trim().split('\n').slice(0, SHOWN_LINES).join('\n');
 /** Why a program did not do its work, or nothing when it did. */
@@ -171,14 +199,23 @@ function failure(what, result, timeout) {
   return `${what} failed (${result.signal ?? `exit code ${result.code}`}).\n${first(result.stderr || result.stdout)}`;
 }
 
-/** One case with one compiler. Gives what is wrong, or nothing when it passed. */
-export async function checkCase(testCase, compiler, { source, out, exec, timeout }) {
+/** One case with one compiler and one standard. Gives what is wrong, or nothing when it passed. */
+export async function checkCase(testCase, compiler, { standard, source, out, exec, timeout }) {
   fs.mkdirSync(out, { recursive: true });
-  const compile = (args) => exec(compiler.name, [...FLAGS, '-I', source, ...args], { cwd: source, timeout });
+  const files = filesOf(source);
+  const flags = [`-std=${standard}`, ...FLAGS, ...(files.includes(NO_CONTRACT.file) ? [NO_CONTRACT.flag] : [])];
+  const compile = (args) => exec(compiler.name, [...flags, '-I', source, ...args], { cwd: source, timeout });
 
   if (testCase.kind === 'cases') {
+    // Not in mustNotCompile: there a header may be the thing that has to be refused.
+    for (const [i, header] of files.filter((f) => HEADERS.some((end) => f.endsWith(end))).entries()) {
+      const alone = path.join(out, `alone${i}.cpp`);
+      fs.writeFileSync(alone, `#include "${header}"\n`);
+      const fault = failure(`The compiler, for ${header} by itself,`, await compile(['-c', alone, '-o', path.join(out, `alone${i}.o`)]), timeout);
+      if (fault) return fault;
+    }
     const program = path.join(out, 'program');
-    const built = failure('The compiler', await compile([...filesOf(source).filter((f) => f.endsWith(SOURCE)), '-o', program]), timeout);
+    const built = failure('The compiler', await compile([...files.filter((f) => f.endsWith(SOURCE)), '-o', program]), timeout);
     if (built) return built;
     const result = await exec(program, [], { cwd: out, timeout });
     const ran = failure('The program', result, timeout);
@@ -219,40 +256,57 @@ export async function check(options, { exec = run, log = console.log, generators
     const { found, notes, missing } = await findCompilers(options.compilers ?? COMPILERS, { exec, folder: temp, timeout: options.timeout });
     notes.forEach((note) => log(note));
     // A compiler that was asked for by name has to be there.
-    if (options.compilers && missing.length) {
-      log(`Failed: there is no compiler ${missing.join(', ')}.`);
-      return 1;
+    const unnamed = options.compilers ? missing : [];
+    if (unnamed.length) log(`Failed: there is no compiler ${unnamed.join(', ')}.`);
+    // CI checks with both: only GCC shows which parameter is wrong, and teams use both.
+    const lacking = options.require ? FAMILIES.filter((family) => !found.some((c) => c.family === family)) : [];
+    if (lacking.length) {
+      const have = FAMILIES.filter((family) => !lacking.includes(family)).map((family) => FAMILY_NAMES[family]);
+      log(`Failed: --require needs GCC and clang. Not found: ${lacking.map((family) => FAMILY_NAMES[family]).join(' and ')}.${have.length ? ` Found: ${have.join('')} only.` : ''} ${cases.length} C++ cases were not checked.`);
     }
+    if (unnamed.length || lacking.length) return 1;
     if (!found.length) {
-      log(`${options.require ? 'Failed' : 'Skipped'}: no C++ compiler was found (looked for ${COMPILERS.join(', ')}). ${cases.length} C++ cases were not checked.`);
-      return options.require ? 1 : 0;
+      log(`Skipped: no C++ compiler was found (looked for ${(options.compilers ?? COMPILERS).join(', ')}). ${cases.length} C++ cases were not checked.`);
+      return 0;
     }
 
     if (missing.length) log(`Not used, because not found or not working: ${missing.join(', ')}.`);
 
+    const wrote = new Set();
     const prepared = await pool(cases, options.jobs, async (testCase) => {
       const source = path.join(temp, 'source', testCase.name);
       try {
         fs.cpSync(testCase.dir, source, { recursive: true });
-        for (const generate of generators) await generate({ testCase, folder: source, root: options.root });
+        newlyWritten(source);
+        for (const generate of generators) {
+          await generate({ testCase, folder: source, root: options.root });
+          const files = newlyWritten(source);
+          if (files.length) wrote.add(generate);
+          const wrong = notTaken(files);
+          if (wrong.length) throw new Error(wrong.join('\n'));
+        }
         return { testCase, source };
       } catch (error) {
         return { testCase, source, fault: `The files could not be made ready: ${error.message}` };
       }
     });
-    const checks = found.flatMap((compiler) => prepared.map((p) => ({ compiler, ...p })));
-    const results = await pool(checks, options.jobs, async ({ compiler, testCase, source, fault }) => (
-      fault ?? await checkCase(testCase, compiler, { source, out: path.join(temp, 'out', compiler.family + found.indexOf(compiler), testCase.name), exec, timeout: options.timeout })
-    ));
+    const checks = found.flatMap((compiler) => STANDARDS.flatMap((standard) => prepared.map((p) => ({ compiler, standard, ...p }))));
+    const results = await pool(checks, options.jobs, async ({ compiler, standard, testCase, source, fault }) => {
+      const out = path.join(temp, 'out', compiler.family + found.indexOf(compiler), standard, testCase.name);
+      return fault ?? await checkCase(testCase, compiler, { standard, source, out, exec, timeout: options.timeout });
+    });
 
     results.forEach((fault, i) => {
-      const { compiler, testCase } = checks[i];
-      log(`${fault ? 'FAIL' : 'ok  '}  ${compiler.name}  ${testCase.name}`);
+      const { compiler, standard, testCase } = checks[i];
+      log(`${fault ? 'FAIL' : 'ok  '}  ${compiler.name}  ${standard}  ${testCase.name}`);
       if (fault) log(fault.replace(/^/gm, '      '));
     });
     const failed = results.filter(Boolean).length;
+    // After a fault, the generators behind it did not run.
+    const idle = prepared.some((p) => p.fault) ? [] : generators.filter((generate) => !wrote.has(generate));
+    for (const generate of idle) log(`Failed: the generator ${generate.name || `number ${generators.indexOf(generate) + 1}`} wrote no file into any case.`);
     log(`${results.length} checks, ${failed} failed.`);
-    return failed ? 1 : 0;
+    return failed || idle.length ? 1 : 0;
   } catch (error) {
     if (!(error instanceof UsageError)) throw error;
     log(error.message);

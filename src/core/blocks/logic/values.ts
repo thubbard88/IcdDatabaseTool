@@ -10,6 +10,8 @@ const INTEGERS: Record<IntegerType, { bits: number; signed: boolean }> = {
 export const isInteger = (type: BaseType): type is IntegerType => typeof type === 'string' && Object.hasOwn(INTEGERS, type);
 export const isFloat = (type: BaseType): type is 'float32' | 'float64' => type === 'float32' || type === 'float64';
 export const isNumberType = (type: BaseType): type is NumberType => isFloat(type) || isInteger(type);
+/** A type by its name, without the enumerations. */
+export const isValueType = (type: string): type is ValueType => type === 'boolean' || isFloat(type as BaseType) || isInteger(type as BaseType);
 export const isEnumeration = (type: BaseType): type is Enumeration => typeof type === 'object';
 /** What is stored may be written by hand, so nothing is taken for granted. */
 export const isBaseType = (type: unknown): type is BaseType => (typeof type === 'object' && type !== null

@@ -1,24 +1,20 @@
-import { fits, sameUnit } from '../../units';
-import type { Condition, Place, Value } from './condition';
+import { sameUnit } from '../../units';
+import { parts, type Condition, type Place, type Value } from './condition';
 import type { ChartPort } from './types';
+import { exampleOf, kindOf, sameType, typeName, valueIn } from './values';
 
 /** Whether a condition or an action makes sense for the ports of a block. Each answer is a list of whole sentences. */
-
-export const isBoolean = (type: string) => type === 'boolean';
-export const isNumber = (type: string) => /^(u?int(8|16|32|64)|float(32|64))$/.test(type);
 
 const say = ({ line, column }: Place, text: string) => `Line ${line}, column ${column}: ${text}`;
 
 const withUnit = (p: ChartPort) => (p.unit ? `"${p.name}" in ${p.unit}` : `"${p.name}" without a unit`);
 
-const unitsMatch = (a: ChartPort, b: ChartPort) => (a.unit && b.unit ? sameUnit(a.unit, b.unit) : !a.unit && !b.unit);
+const unitsMatch = (a: string | undefined, b: string | undefined) => (a && b ? sameUnit(a, b) : !a && !b);
 
-/** What keeps a number from being a value of this type, or nothing. */
-function unfit(value: number, type: string): string | undefined {
-  if (type.startsWith('float')) return fits(type, value, value) === 'fits' ? undefined : `${value} is too large for ${type}.`;
-  if (!Number.isInteger(value)) return `${value} is not a whole number, but ${type} holds only whole numbers.`;
-  if (!Number.isSafeInteger(value)) return `${value} is too large to be exact.`;
-  return fits(type, value, value) === 'fits' ? undefined : `${value} does not fit into ${type}.`;
+/** A name alone is always a port. Somebody who wrote a value without its type is told so. */
+function noPort(name: string, ports: readonly ChartPort[]): string {
+  const type = ports.find((p) => p.enumeration?.values.some((v) => v.name === name))?.enumeration;
+  return `the block has no port "${name}".${type ? ` A value needs its type in front, as in ${type.name}::${name}.` : ''}`;
 }
 
 export function conditionProblems(condition: Condition, ports: readonly ChartPort[]): string[] {
@@ -26,12 +22,12 @@ export function conditionProblems(condition: Condition, ports: readonly ChartPor
   const add = (at: Place, text: string) => { found.push(say(at, text)); };
   const byName = new Map(ports.map((p) => [p.name, p]));
 
-  /** An in port that a chart can read, or a sentence that says why not. An enumeration would begin here and in `compares`. */
+  /** An in port that a chart can read, or a sentence that says why not. */
   const portOf = (c: Extract<Value, { kind: 'name' }>): ChartPort | undefined => {
     const port = byName.get(c.name);
-    if (!port) add(c.at, `the block has no port "${c.name}".`);
+    if (!port) add(c.at, noPort(c.name, ports));
     else if (port.direction === 'out') add(c.at, `"${c.name}" is an out port. A condition reads only in ports.`);
-    else if (!isBoolean(port.type) && !isNumber(port.type)) add(c.at, `"${c.name}" has the type ${port.type}. A condition reads only a boolean or a number.`);
+    else if (!kindOf(port)) add(c.at, `"${c.name}" has the type ${typeName(port)}. A condition reads only a boolean, a number or an enumeration.`);
     else return port;
     return undefined;
   };
@@ -39,10 +35,13 @@ export function conditionProblems(condition: Condition, ports: readonly ChartPor
   const needsBoolean = (c: Condition, inDuration: boolean) => {
     switch (c.kind) {
       case 'boolean': return;
-      case 'number': add(c.at, `${c.value} is a number, but true or false is needed here.`); return;
+      case 'number': add(c.at, `${c.text} is a number, but true or false is needed here.`); return;
+      case 'enum': add(c.at, `${c.type}::${c.name} is a value of an enumeration, but true or false is needed here. Compare a port with it.`); return;
       case 'name': {
         const port = portOf(c);
-        if (port && isNumber(port.type)) add(c.at, `"${c.name}" is a number, but true or false is needed here. Compare it, as in ${c.name} > 0.`);
+        const kind = port && kindOf(port);
+        if (kind === 'number') add(c.at, `"${c.name}" is a number, but true or false is needed here. Compare it, as in ${c.name} > 0.`);
+        if (kind === 'enumeration') add(c.at, `"${c.name}" is an enumeration, but true or false is needed here. Compare it, as in ${c.name} == ${exampleOf(port!)}.`);
         return;
       }
       case 'not': needsBoolean(c.of, inDuration); return;
@@ -54,12 +53,12 @@ export function conditionProblems(condition: Condition, ports: readonly ChartPor
     }
   };
 
-  const compares = ({ left, right, at }: Extract<Condition, { kind: 'compare' }>, inDuration: boolean) => {
+  const compares = ({ op, left, right, at }: Extract<Condition, { kind: 'compare' }>, inDuration: boolean) => {
     const sides = [left, right].map((c) => {
-      if (c.kind === 'number') return { number: c };
+      if (c.kind === 'number' || c.kind === 'enum') return { typed: c };
       if (c.kind === 'name') {
         const port = portOf(c);
-        if (port && !isNumber(port.type)) add(c.at, `"${c.name}" is true or false, but a comparison needs two numbers. Write ${c.name} or !${c.name}.`);
+        if (port && kindOf(port) === 'boolean') add(c.at, `"${c.name}" is true or false, but a comparison needs two numbers. Write ${c.name} or !${c.name}.`);
         else if (port) return { port };
         return {};
       }
@@ -68,14 +67,16 @@ export function conditionProblems(condition: Condition, ports: readonly ChartPor
       return {};
     });
     const [a, b] = sides;
-    if (a.number && b.number) add(at, 'both sides are numbers that never change. Compare a port.');
+    if (a.typed && b.typed) add(at, 'neither side ever changes. Compare a port.');
     for (const [one, other] of [[a, b], [b, a]]) {
-      const why = one.number && other.port && unfit(one.number.value, other.port.type);
-      if (why) add(one.number!.at, `"${other.port!.name}" is ${other.port!.type}. ${why}`);
+      const held = one.typed && other.port && valueIn(one.typed, other.port);
+      if (held && 'why' in held) add(one.typed!.at, held.why);
     }
+    const ordered = sides.find((s) => s.port && kindOf(s.port) === 'enumeration')?.port;
+    if (ordered && op !== '==' && op !== '!=') add(at, `"${ordered.name}" is an enumeration, which has no order. Compare it with == or !=.`);
     if (!a.port || !b.port) return;
-    if (a.port.type !== b.port.type) add(at, `"${a.port.name}" is ${a.port.type} and "${b.port.name}" is ${b.port.type}. Both sides need the same type.`);
-    if (!unitsMatch(a.port, b.port)) add(at, `${withUnit(a.port)} is compared with ${withUnit(b.port)}. Both sides need the same unit.`);
+    if (!sameType(a.port, b.port)) add(at, `"${a.port.name}" is ${typeName(a.port)} and "${b.port.name}" is ${typeName(b.port)}. Both sides need the same type.`);
+    if (!unitsMatch(a.port.unit, b.port.unit)) add(at, `${withUnit(a.port)} is compared with ${withUnit(b.port)}. Both sides need the same unit.`);
   };
 
   needsBoolean(condition, false);
@@ -84,17 +85,36 @@ export function conditionProblems(condition: Condition, ports: readonly ChartPor
 
 /** Whether an out port can take this value. */
 export function valueProblems(value: Value, out: ChartPort, ports: readonly ChartPort[]): string[] {
-  if (!isBoolean(out.type) && !isNumber(out.type)) return [`"${out.name}" has the type ${out.type}. A chart sets only a boolean or a number.`];
-  if (value.kind === 'boolean') return isBoolean(out.type) ? [] : [`"${out.name}" is ${out.type} and cannot be ${value.value}.`];
-  if (value.kind === 'number') {
-    const why = isBoolean(out.type) ? `It can only be true or false, not ${value.value}.` : unfit(value.value, out.type);
-    return why ? [`"${out.name}" is ${out.type}. ${why}`] : [];
+  if (!kindOf(out)) return [`"${out.name}" has the type ${typeName(out)}. A chart sets only a boolean, a number or an enumeration.`];
+  if (value.kind !== 'name') {
+    const held = valueIn(value, out);
+    return 'why' in held ? [held.why] : [];
   }
   const from = ports.find((p) => p.name === value.name);
-  if (!from) return [say(value.at, `the block has no port "${value.name}".`)];
+  if (!from) return [say(value.at, noPort(value.name, ports))];
   if (from.direction === 'out') return [say(value.at, `"${value.name}" is an out port. An action reads only in ports.`)];
   return [
-    ...(from.type === out.type ? [] : [`"${out.name}" is ${out.type} and "${from.name}" is ${from.type}. Both need the same type.`]),
-    ...(unitsMatch(from, out) ? [] : [`${withUnit(out)} cannot take ${withUnit(from)}. Both need the same unit.`]),
+    ...(sameType(from, out) ? [] : [`"${out.name}" is ${typeName(out)} and "${from.name}" is ${typeName(from)}. Both need the same type.`]),
+    ...(unitsMatch(from.unit, out.unit) ? [] : [`${withUnit(out)} cannot take ${withUnit(from)}. Both need the same unit.`]),
   ];
 }
+
+/** R31: a number was written for the unit that the port had then. Nothing when that is still its unit. */
+function oldUnit(number: Extract<Value, { kind: 'number' }>, unit: string | undefined, port: ChartPort): string[] {
+  if (unitsMatch(unit, port.unit)) return [];
+  return [say(number.at, `${number.text} was written ${unit ? `in ${unit}` : 'without a unit'}, and "${port.name}" ${port.unit ? `is in ${port.unit}` : 'has no unit'}. Change the number, or confirm it.`)];
+}
+
+/** The numbers of a condition whose port has another unit than `units` says, by port ID. */
+export function unitProblems(condition: Condition, units: Readonly<Record<string, string>> | undefined, ports: readonly ChartPort[]): string[] {
+  return parts(condition).flatMap((c) => {
+    if (c.kind !== 'compare') return [];
+    return [[c.left, c.right], [c.right, c.left]].flatMap(([number, name]) => {
+      const port = name.kind === 'name' && ports.find((p) => p.name === name.name);
+      return number.kind === 'number' && port ? oldUnit(number, units?.[port.id], port) : [];
+    });
+  });
+}
+
+/** The same for an action. Only a number has a unit of its own. */
+export const actionUnitProblems = (value: Value, unit: string | undefined, out: ChartPort) => (value.kind === 'number' ? oldUnit(value, unit, out) : []);
