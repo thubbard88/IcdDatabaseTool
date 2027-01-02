@@ -4,6 +4,7 @@ import { childrenOf, portById, portsInOrder } from '../../../core/blocks/find';
 import { typeOfPort } from '../../../core/blocks/types';
 import { deviceOf } from '../../../core/lookup';
 import { messageById, signalById } from '../../../core/routing';
+import { messageText } from '../../../core/sources';
 import { blockChain, type BlockItem } from '../../../core/targets';
 import type { BlockPort, PortBinding, Project, SoftwareBlock } from '../../../core/model/types';
 import { Go } from '../../lib/router';
@@ -101,13 +102,14 @@ function Block({ block, pick, marks }: { block: SoftwareBlock; pick: (id: string
 function binding(p: Project, block: SoftwareBlock, port: BlockPort, b: PortBinding): ReactNode {
   const discrete = p.discreteLinks.flatMap((l) => l.discretes.map((d) => ({ d, bus: l.bus }))).find((x) => x.d.id === b.discrete);
   const signal = b.signal === undefined ? undefined : signalById(p, b.signal);
+  const message = b.message === undefined ? undefined : messageById(p, b.message);
   const what = b.discrete !== undefined
     ? <>discrete {discrete ? <Go to="buses" param={discrete.bus}>{discrete.d.name}</Go> : 'that is gone'}</>
     : b.signal !== undefined
-      ? <>signal {signal ? <Go to="signals" param={signal.id}>{signal.name}</Go> : 'that is gone'}{b.message === undefined ? '' : ` in ${messageById(p, b.message)?.name ?? 'a message that is gone'}`}</>
+      ? <>signal {signal ? <Go to="signals" param={signal.id}>{signal.name}</Go> : 'that is gone'}{b.message === undefined ? '' : ` in ${message ? messageText(p, message) : 'a message that is gone'}`}</>
       : 'nothing yet';
   const variables = b.signal === undefined ? [] : (b.lru === undefined ? block.lrus ?? [] : [b.lru]).flatMap((uid) => {
-    const found = variableOf(p, port.id, uid, b.signal!);
+    const found = variableOf(p, port.id, uid, b.signal!, b.message);
     return found ? [found.differs ?? `Software variable in ${lruName(p, uid)}: ${found.variable}. The names agree.`] : [];
   });
   return <>{b.lru === undefined ? 'All LRUs of the block' : lruName(p, b.lru)}: {what}{variables.map((text) => <div key={text} className="secondary">{text}</div>)}</>;

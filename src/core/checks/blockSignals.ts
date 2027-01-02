@@ -1,10 +1,13 @@
-import { discreteOf, lruByUid, lrusOf, messagesFor, ratesAt, signalOf, uidOf } from '../blocks/binding';
+import { discreteOf, lruByUid, lrusOf, messagesFor, ratesAt, readersOf, signalOf, uidOf } from '../blocks/binding';
 import { blockById, blocksOf } from '../blocks/find';
 import { ratesDiffer } from '../blocks/order';
-import { typeById } from '../blocks/types';
-import { subscribersOf, list } from '../routing';
+import { typeById, typeOfPort } from '../blocks/types';
+import { neededStep, plainNumber } from '../delivered';
+import { messagesAt, messagesWith, roleOf } from '../lookup';
+import { list, publishersOf } from '../routing';
+import { messageText } from '../sources';
 import { whyNot } from '../subscribeGuard';
-import type { BlockPort, Device, PortBinding, Project, Signal, SoftwareBlock } from '../model/types';
+import type { BlockPort, Device, Message, PortBinding, Project, Signal, SoftwareBlock } from '../model/types';
 import { addressOf } from '../targets';
 import { sameUnit } from '../units';
 import { finding, rule } from './rule';
@@ -16,6 +19,13 @@ const LIMITS: Record<string, [number, number]> = Object.fromEntries([8, 16, 32, 
   [`int${bits}`, [-(2 ** (bits - 1)), 2 ** (bits - 1) - 1]],
   [`uint${bits}`, [0, 2 ** bits - 1]],
 ]));
+
+/** So many signals are named in one sentence. */
+const FEW = 20;
+const few = (names: string[]): string => list(names.length > FEW ? [...names.slice(0, FEW), `${names.length - FEW} more`] : names);
+
+/** The step between two values of a float just below this size: it holds 24 binary digits. */
+const floatStep = (size: number): number => (size > 0 ? 2 ** (Math.ceil(Math.log2(size)) - 24) : 0);
 
 interface Said { findings: Finding[]; unassessed: Unassessed[] }
 interface At { block: SoftwareBlock; port: BlockPort; lru: Device }
@@ -30,10 +40,13 @@ const find = (p: Project): Said => {
   const lruName = (uid: string) => lruByUid(p, uid)?.id ?? 'an LRU that is gone';
   /** Who writes each signal or discrete of each LRU. */
   const writers = new Map<string, string[]>();
-  /** Signals that a port of each LRU reads. */
-  const read = new Set<string>();
-  /** For each port with a mark for two rates: whether a rate that it was judged against differs. */
+  /** The signals that a block of each LRU reads, each with the messages that the ports name. '' where a port names none. */
+  const read = new Map<string, Set<string>>();
+  const sender = (m: Message) => publishersOf(p, m).join('/');
+  /** For each port with a mark for two rates: whether a rate that it was judged against differs, or one is not known. */
   const marks = new Map<string, { item: string; port: string; signal: string; lru: string; needed: boolean }>();
+  /** Whether a block reads the port, or its value leaves the program again. */
+  const isRead = (block: SoftwareBlock, port: BlockPort) => block.kind !== 'parent' || readersOf(p, port.id).length > 0 || block.ports.some((x) => x.direction === 'out' && x.from === port.id);
 
   for (const block of blocks) {
     const root = block.parent === undefined;
@@ -60,7 +73,10 @@ const find = (p: Project): Said => {
           if (port.direction === 'out') {
             const key = `${uid} ${b.signal ?? b.discrete}`;
             writers.set(key, [...writers.get(key) ?? [], `${port.id} ${item}`]);
-          } else if (b.signal !== undefined) read.add(`${uid} ${b.signal}`);
+          } else if (b.signal !== undefined && isRead(block, port)) {
+            const key = `${uid} ${b.signal}`;
+            read.set(key, (read.get(key) ?? new Set<string>()).add(b.message ?? ''));
+          }
           judge({ block, port, lru }, b);
         }
       }
@@ -82,19 +98,48 @@ const find = (p: Project): Said => {
 
   /* ---------- What is received and read by no block ---------- */
 
-  const running = new Map<string, SoftwareBlock>();
-  for (const block of blocks) if (block.parent === undefined) for (const uid of block.lrus ?? []) if (!running.has(uid)) running.set(uid, block);
-  for (const [uid, block] of running) {
+  const running = new Map<string, string[]>();
+  for (const block of blocks) if (block.parent === undefined) for (const uid of new Set(block.lrus)) running.set(uid, [...running.get(uid) ?? [], block.id]);
+  // One finding for the LRUs that run the same root blocks, so that a program on redundant LRUs is said once.
+  const together = new Map<string, { lru: Device; signals: { name: string; id: string }[] }[]>();
+  for (const [uid, roots] of running) {
     const lru = lruByUid(p, uid);
-    if (!lru) continue;
-    const ids = new Set(p.messages.filter((m) => subscribersOf(p, m).includes(lru.id)).flatMap((m) => m.signalIds));
-    for (const id of ids) {
-      const s = signalOf(p, id);
-      if (!s || s.retiredBy || read.has(`${uid} ${id}`)) continue;
-      say(`${uid}:${id}:unread`, `${lru.id} ${s.name}`, `${lru.id} receives ${s.name}, and no block of its software reads it.`, block.id, [lru.id], 'Warning');
-    }
+    const signals = lru ? unreadAt(lru, uid) : [];
+    if (!signals.length) continue;
+    const key = roots.sort().join('/');
+    together.set(key, [...together.get(key) ?? [], { lru: lru!, signals }]);
+  }
+  for (const [key, all] of together) {
+    all.sort((a, b) => a.lru.id.localeCompare(b.lru.id));
+    const roots = key.split('/');
+    const names = roots.map((id) => blockById(p, id)!.name);
+    const alike = new Map<string, string[]>();
+    for (const { lru, signals } of all) { const what = `${few(signals.map((s) => s.name))}, and no block of ${list(names)} reads ${signals.length === 1 ? 'it' : 'them'}`; alike.set(what, [...alike.get(what) ?? [], lru.id]); }
+    const text = [...alike].map(([what, lrus]) => `${list(lrus)} ${lrus.length === 1 ? 'receives' : 'receive'} ${what}.`).join(' ');
+    out.findings.push(finding('block-signal', `${key}:unread`, {
+      item: list(names), level: 'Warning', text, where: 'blocks', devices: all.map((x) => x.lru.id),
+      // By permanent ID: one signal more opens an accepted warning again, and another name does not.
+      evidence: all.flatMap(({ lru, signals }) => signals.map((s) => `${uidOf(lru)} ${s.id}`)).sort().join(', '),
+      targets: roots.map((id, i) => open(names[i], id)),
+    }));
   }
   return out;
+
+  /** What an LRU receives and no block reads. Of a signal that arrives from several LRUs, each that none reads. */
+  function unreadAt(lru: Device, uid: string): { name: string; id: string }[] {
+    const arriving = new Map<string, Message[]>();
+    for (const m of messagesAt(p, lru.id)) {
+      if (roleOf(p, m.id, lru.id) === 'S') for (const id of new Set(m.signalIds)) arriving.set(id, [...arriving.get(id) ?? [], m]);
+    }
+    return [...arriving].flatMap(([id, messages]) => {
+      const s = signalOf(p, id);
+      const by = read.get(`${uid} ${id}`);
+      if (!s || s.retiredBy || by?.has('')) return [];
+      if (!by) return [{ name: s.name, id }];
+      const heard = new Set(messages.filter((m) => by.has(m.id)).map((m) => sender(m)));
+      return messages.filter((m) => !heard.has(sender(m))).map((m) => ({ name: `${s.name} in ${messageText(p, m)}`, id: `${id} ${m.id}` }));
+    });
+  }
 
   /* ---------- One binding at one LRU ---------- */
 
@@ -103,7 +148,8 @@ const find = (p: Project): Said => {
     const about = `${b.id}:${uidOf(lru)}`;
     const fail = (what: string, text: string, level: 'Error' | 'Warning' = 'Error') => say(`${about}:${what}`, item, text, port.id, [lru.id], level);
     const sends = port.direction === 'out';
-    const type = port.type;
+    // Of a port that hands a value on, the type is that of the port it comes from.
+    const type = typeOfPort(p, port);
     // Without a type, or with one that is gone, block-type says it.
     const kind = type && (typeById(p, type.base)?.kind ?? (type.base in LIMITS || ['bool', 'float', 'double'].includes(type.base) ? type.base : undefined));
 
@@ -119,12 +165,16 @@ const find = (p: Project): Said => {
 
     const s = signalOf(p, b.signal!);
     if (!s) return fail('gone', `${item} is bound to a signal that is gone.`);
-    const carrying = p.messages.filter((m) => m.signalIds.includes(s.id) && (b.message === undefined || m.id === b.message));
+    const carrying = messagesWith(p, s.id).filter((m) => b.message === undefined || m.id === b.message);
     const messages = messagesFor(p, lru, s.id, port.direction).filter((m) => b.message === undefined || m.id === b.message);
     if (b.message !== undefined && !carrying.length) fail('message', `${item} is bound to ${s.name} in a message that does not carry it or is gone.`);
     else if (!messages.length) {
       const why = !sends && carrying.length ? whyNot(p, carrying[0].id, lru.id) : undefined;
       fail('receives', `${item} is bound to ${s.name}, which ${lru.id} does not ${sends ? 'send' : 'receive'}.${why ? ` ${why}` : ''}`);
+    }
+    const from = new Set(messages.map(sender));
+    if (!sends && from.size > 1) {
+      fail('source', `${item} is bound to ${s.name}, which ${lru.id} receives from ${list([...new Set(messages.flatMap((m) => publishersOf(p, m)))])}. Nothing says which of them it reads. Choose the message.`, 'Warning');
     }
     if (kind) fits(s, type!, kind, fail, item, sends);
     if (!sends && messages.length) rate(s, { block, port, lru }, b.message, fail, item);
@@ -137,7 +187,7 @@ const find = (p: Project): Said => {
     }
     if (type.length !== undefined) return fail('type', `${item} is an array, and signal ${s.name} is one value.`);
     if (s.type === 'bool') { if (kind !== 'bool') fail('type', `${item} is not a bool, and signal ${s.name} is.`); return; }
-    if (s.type === 'float') { if (kind !== 'float' && kind !== 'double') fail('type', `${item} is not a float or double, and signal ${s.name} is a float. Nothing is converted.`); return; }
+    if (s.type === 'float') { if (kind !== 'float' && kind !== 'double') fail('type', `${item} is not a float or double, and signal ${s.name} is a float. Nothing is converted.`); else if (kind === 'float') step(s, fail, item); return; }
     if (s.type === 'enum') {
       if (kind !== 'enum') return fail('type', `${item} is not an enumeration, and signal ${s.name} is.`);
       const values = typeById(p, type.base)!.values ?? [];
@@ -163,29 +213,48 @@ const find = (p: Project): Said => {
     }
   }
 
+  /** A latitude in a float moves by metres at a time. */
+  function step(s: Signal, fail: (what: string, text: string, level?: 'Error' | 'Warning') => void, item: string): void {
+    const need = neededStep(s);
+    if (need === undefined || s.min === undefined || s.max === undefined) return;
+    const size = Math.max(Math.abs(s.min), Math.abs(s.max));
+    if (floatStep(size) > need * (1 + 1e-9)) {
+      fail('step', `${item} is a float, which has steps of ${plainNumber(floatStep(size), 3)} near ${plainNumber(size)}. Signal ${s.name} needs steps of ${plainNumber(need)}. A double holds them.`, 'Warning');
+    }
+  }
+
   function rate(s: Signal, { port, lru }: At, message: string | undefined, fail: (what: string, text: string) => void, item: string): void {
-    const { arrives, read } = ratesAt(p, port.id, lru, s.id, message);
+    const { arrives, open: some, read } = ratesAt(p, port.id, lru, s.id, message);
     const marked = !!port.rateChange;
-    const unknown = (text: string) => { if (!marked) out.unassessed.push({ item, about: `${item}:${uidOf(lru)}:rate`, text, where: 'blocks' }); };
-    if (arrives === undefined) return unknown(`How often ${s.name} arrives at ${lru.id} is not known, so the rate of ${item} is not judged.`);
     const rates = read.flatMap((r) => (r.rateHz === undefined ? [] : [r.rateHz]));
-    const differ = rates.filter((r) => ratesDiffer(r, arrives));
-    const complete = rates.length === read.length;
+    // Each way counts: a second bus is there for the time when the first one is lost.
+    const differ = rates.filter((r) => arrives.some((a) => ratesDiffer(r, a)));
+    const complete = !some && rates.length === read.length;
     if (marked) {
-      if (differ.length || complete) marks.set(port.id, { item, port: port.id, signal: s.name, lru: lru.id, needed: differ.length > 0 || !!marks.get(port.id)?.needed });
+      // Where a rate is not known, nobody can say that the mark is not needed.
+      marks.set(port.id, { item, port: port.id, signal: s.name, lru: lru.id, needed: differ.length > 0 || !complete || !!marks.get(port.id)?.needed });
       return;
     }
-    if (!differ.length) return complete ? undefined : unknown(`A block that reads ${item} has no rate, so it is not judged against ${s.name}.`);
+    if (!differ.length) {
+      if (complete) return;
+      const text = !arrives.length ? `How often ${s.name} arrives at ${lru.id} is not known, so the rate of ${item} is not judged.`
+        : some ? `How often ${s.name} arrives at ${lru.id} is not known for each way, so the rate of ${item} is not judged.`
+          : `A block that reads ${item} has no rate, so it is not judged against ${s.name}.`;
+      out.unassessed.push({ item, about: `${item}:${uidOf(lru)}:rate`, text, where: 'blocks' });
+      return;
+    }
     // The faster one first: it reads one value several times. A slower one does not see each value.
-    const worst = Math.max(...differ) > arrives ? Math.max(...differ) : Math.min(...differ);
+    const [slowest, fastest] = [arrives[0], arrives[arrives.length - 1]];
+    const worst = Math.max(...differ) > slowest ? Math.max(...differ) : Math.min(...differ);
     const who = read.flatMap((r) => (r.rateHz === worst && r.path ? [r.path] : []));
-    fail('rate', `${item} is read at ${worst} Hz${who.length ? ` by ${list(who)}` : ''}, and ${s.name} arrives at ${lru.id} at ${arrives} Hz. Mark the port as a rate change if the newest value that arrived will do.`);
+    const often = slowest === fastest ? `${slowest} Hz` : `${slowest} to ${fastest} Hz`;
+    fail('rate', `${item} is read at ${worst} Hz${who.length ? ` by ${list(who)}` : ''}, and ${s.name} arrives at ${lru.id} at ${often}. Mark the port as a rate change if the newest value that arrived will do.`);
   }
 };
 
 const blockSignal = rule({
   id: 'block-signal',
-  says: 'Each bound port of a root block fits its signal of the ICD',
+  says: 'Each bound port of a root block has the unit of its signal of the ICD, a type that holds it, and its rate or a mark for a rate change',
   applies: ({ p }) => !!p.blocks?.some((b) => b.lrus?.length || b.ports.some((x) => x.icd?.length)),
   check: ({ p }) => { const out = find(p); return { ...out, holds: !out.findings.length && !out.unassessed.length }; },
 });

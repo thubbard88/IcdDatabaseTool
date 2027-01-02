@@ -1,10 +1,11 @@
 import { setBlock } from '../../../core/blocks/edit';
 import { bindChoices, lruByUid, messagesFor, setBinding, setRateChange, uidOf, variableOf, type BindTarget } from '../../../core/blocks/binding';
 import type { BlockPort, PortBinding, Project, SoftwareBlock } from '../../../core/model/types';
+import { messageText } from '../../../core/sources';
 import { useProject } from '../../model/store';
 import { Check, Choice, type Act } from './fields';
 
-/** What a port of a root block is in the ICD, and which LRUs run the block (#452). */
+/** What a port of a root block is in the ICD, and which LRUs run the block (issue 452). */
 
 const nameOfLru = (p: Project, uid: string) => lruByUid(p, uid)?.id ?? 'an LRU that is gone';
 
@@ -40,14 +41,14 @@ function OneBinding({ port, uid, lru, label, act, said }: { port: BlockPort; uid
   }
   const device = lruByUid(project, lru);
   const messages = bound?.signal !== undefined && device ? messagesFor(project, device, bound.signal, port.direction) : [];
-  const variable = bound?.signal !== undefined ? variableOf(project, port.id, lru, bound.signal) : undefined;
+  const variable = bound?.signal !== undefined ? variableOf(project, port.id, lru, bound.signal, bound.message) : undefined;
   const bind = (target: BindTarget | undefined) => act(said, (p) => setBinding(p, port.id, uid, target));
   return (
     <>
       <Choice label={label} value={value} options={options} onDo={(v) => bind(targetOf(v))} />
       {bound?.signal !== undefined && (messages.length > 1 || bound.message !== undefined) && (
         <Choice label={`Message at ${nameOfLru(project, lru)}`} value={bound.message ?? ''}
-          options={[['', 'any'], ...messages.map((m): [string, string] => [m.id, m.name])]}
+          options={[['', 'any'], ...messages.map((m): [string, string] => [m.id, messageText(project, m)])]}
           onDo={(message) => bind({ signal: bound.signal!, ...(message ? { message } : {}) })} />
       )}
       {variable && <p className="secondary">{variable.differs ?? `Software variable in ${nameOfLru(project, lru)}: ${variable.variable}. The names agree.`}</p>}

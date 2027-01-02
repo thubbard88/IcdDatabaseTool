@@ -1,6 +1,8 @@
-import type { BlockPort, Device, Discrete, Message, PortBinding, Project, Signal, SoftwareBlock } from '../model/types';
+import { messagesWith, realizationById, roleOf } from '../lookup';
+import type { BlockPort, Device, Discrete, DiscreteLink, Message, PortBinding, Project, Signal, SoftwareBlock } from '../model/types';
 import { NUMBERS, type Numbers } from '../newNumbers';
-import { publishersOf, subscribersOf } from '../routing';
+import { once } from '../once';
+import { publishersOf, signalById, subscribersOf } from '../routing';
 import { mappingFor } from '../sources';
 import { unbound } from './bindings';
 import { blockIds } from '../usedIds';
@@ -15,20 +17,18 @@ import { pathsByMessage } from '../bindings/paths';
  */
 
 export const uidOf = (d: Device): string => d.uid ?? d.id;
-export const lruByUid = (p: Project, uid: string): Device | undefined => p.devices.find((d) => uidOf(d) === uid);
+/** Each list is gone through once: a program has thousands of ports, and the checks run after every edit. */
+const firstOf = <T>(items: [string, T][]): Map<string, T> => new Map(items.reverse());
+const lrus = once((devices: Device[]) => firstOf(devices.map((d) => [uidOf(d), d])));
+const discretes = once((links: readonly DiscreteLink[]) => firstOf(links.flatMap((l) => l.discretes.map((discrete): [string, { discrete: Discrete; from: string; to: string }] => [discrete.id, { discrete, from: l.from, to: l.to }]))));
 
-export const signalOf = (p: Project, id: string): Signal | undefined => p.signals.find((s) => s.id === id);
-export const discreteOf = (p: Project, id: string): { discrete: Discrete; from: string; to: string } | undefined => {
-  for (const l of p.discreteLinks) {
-    const discrete = l.discretes.find((d) => d.id === id);
-    if (discrete) return { discrete, from: l.from, to: l.to };
-  }
-  return undefined;
-};
+export const lruByUid = (p: Project, uid: string): Device | undefined => lrus(p.devices).get(uid);
+export const signalOf = (p: Project, id: string): Signal | undefined => signalById(p, id);
+export const discreteOf = (p: Project, id: string) => discretes(p.discreteLinks).get(id);
 
 /** The messages with the signal that the LRU receives (an in port) or sends (an out port). */
 export const messagesFor = (p: Project, lru: Device, signalId: string, direction: 'in' | 'out'): Message[] =>
-  p.messages.filter((m) => m.signalIds.includes(signalId) && (direction === 'in' ? subscribersOf(p, m) : publishersOf(p, m)).includes(lru.id));
+  messagesWith(p, signalId).filter((m) => roleOf(p, m.id, lru.id) === (direction === 'in' ? 'S' : 'P'));
 
 /** The LRUs that a binding is for, by permanent ID: the one it names, or all of the block. */
 export const lrusOf = (block: SoftwareBlock, b: PortBinding): string[] => (b.lru === undefined ? block.lrus ?? [] : [b.lru]);
@@ -55,12 +55,13 @@ export interface BindChoice {
 /** Whether a software variable, such as "nav.pitch" or "adc->pitch", has the name of the port. */
 export const namesAgree = (variable: string, port: string): boolean => variable.split(/\.|->|::/).pop()!.replace(/\[\d*\]$/, '').trim() === port;
 
-/** The software variable that an LRU has for a signal of a port, and the sentence where its name is another one. */
-export function variableOf(p: Project, portId: string, lru: string, signalId: string): { variable: string; differs?: string } | undefined {
+/** The software variable that an LRU has for a signal of a port, and the sentence where its name is another one. With a message, that of the signal in it. */
+export function variableOf(p: Project, portId: string, lru: string, signalId: string, messageId?: string): { variable: string; differs?: string } | undefined {
   const found = rootPort(p, portId);
   const device = lruByUid(p, lru);
   if (!found || !device) return undefined;
   for (const m of messagesFor(p, device, signalId, found.port.direction)) {
+    if (messageId !== undefined && m.id !== messageId) continue;
     const variable = mappingFor(p, device.id, signalId, m.id)?.variable?.trim();
     if (variable) return { variable, ...(namesAgree(variable, found.port.name) ? {} : { differs: `The variable in ${device.id} is ${variable}, and the port is ${found.port.name}.` }) };
   }
@@ -164,21 +165,23 @@ export function setRateChange(p: Project, portId: string, on: boolean): Result {
 /* ---------- How often a value arrives, and how often it is read ---------- */
 
 export interface Rates {
-  /** The fastest frame that brings the signal to the LRU. Absent: not known. */
-  arrives?: number;
+  /** The frames that bring the signal to the LRU, each rate once, the slowest first. Empty: none is known. */
+  arrives: number[];
+  /** The rate of some way is not known. */
+  open: boolean;
   /** The blocks that read the port, each with its rate. With none, the program itself. */
   read: { path?: string; rateHz?: number }[];
 }
 
 export function ratesAt(p: Project, portId: string, lru: Device, signalId: string, messageId?: string): Rates {
   const messages = messagesFor(p, lru, signalId, 'in').filter((m) => messageId === undefined || m.id === messageId);
-  const frames = messages.flatMap((m) => pathsByMessage(p, lru.id, signalId, m.id).map((path) => p.realizations.find((r) => r.id === path.transmission)?.frames.find((f) => f.id === path.frameId)?.rateHz ?? 0));
-  const arrives = Math.max(0, ...frames.filter((r) => r > 0));
+  const frames = messages.flatMap((m) => pathsByMessage(p, lru.id, signalId, m.id).map((path) => realizationById(p, path.transmission)?.frames.find((f) => f.id === path.frameId)?.rateHz ?? 0));
+  const arrives = [...new Set(frames.filter((r) => r > 0))].sort((a, b) => a - b);
   const readers = readersOf(p, portId);
-  return { ...(arrives ? { arrives } : {}), read: readers.length ? readers.map((r) => ({ path: r.path, rateHz: r.rateHz })) : [{ rateHz: rateOf(p, blockOfPort(portId) ?? '') }] };
+  return { arrives, open: !arrives.length || frames.some((r) => !(r > 0)), read: readers.length ? readers.map((r) => ({ path: r.path, rateHz: r.rateHz })) : [{ rateHz: rateOf(p, blockOfPort(portId) ?? '') }] };
 }
 
-/** The word at a marked port, as on a line: `hold` where a block reads faster than the value arrives, `sample` where slower. */
+/** The word at a marked port, as on a line: `hold` where a block reads faster than the value arrives by its slowest way, `sample` where one reads slower than it arrives by its fastest. */
 export function rateWord(p: Project, portId: string): 'hold' | 'sample' | undefined {
   const found = rootPort(p, portId);
   if (!found || found.port.direction !== 'in' || !found.port.rateChange) return undefined;
@@ -188,11 +191,12 @@ export function rateWord(p: Project, portId: string): 'hold' | 'sample' | undefi
       const lru = lruByUid(p, uid);
       if (!lru || b.signal === undefined) continue;
       const { arrives, read } = ratesAt(p, portId, lru, b.signal, b.message);
-      if (arrives === undefined) continue;
+      if (!arrives.length) continue;
+      const [slowest, fastest] = [arrives[0], arrives[arrives.length - 1]];
       for (const { rateHz } of read) {
-        if (rateHz === undefined || !ratesDiffer(rateHz, arrives)) continue;
-        if (rateHz > arrives) return 'hold';
-        word = 'sample';
+        if (rateHz === undefined) continue;
+        if (rateHz > slowest && ratesDiffer(rateHz, slowest)) return 'hold';
+        if (rateHz < fastest && ratesDiffer(rateHz, fastest)) word = 'sample';
       }
     }
   }
@@ -225,9 +229,9 @@ export interface Reader {
 }
 
 /** The ports that a line from each port leads to, and the block of each. */
-function consumers(p: Project): Map<string, { block: SoftwareBlock; port: BlockPort }[]> {
+const consumers = once((blocks: SoftwareBlock[]) => {
   const out = new Map<string, { block: SoftwareBlock; port: BlockPort }[]>();
-  for (const block of blocksOf(p)) {
+  for (const block of blocks) {
     for (const port of block.ports) {
       if (port.from === undefined) continue;
       const held = out.get(port.from);
@@ -235,7 +239,7 @@ function consumers(p: Project): Map<string, { block: SoftwareBlock; port: BlockP
     }
   }
   return out;
-}
+});
 
 /** The period of one step of a block, in seconds. Undefined where its rate is not set, or does not fit that of the block around it. */
 function periodOf(p: Project, blockId: string): number | undefined {
@@ -246,7 +250,7 @@ function periodOf(p: Project, blockId: string): number | undefined {
 
 /** The leaf blocks that read an in port of a root block, through parents and through code blocks that hand a value on. */
 export function readersOf(p: Project, portId: string): Reader[] {
-  const next = consumers(p);
+  const next = consumers(blocksOf(p));
   const found = new Map<string, Reader>();
   const seen = new Set<string>();
   const add = (block: SoftwareBlock, waited: number | undefined) => {

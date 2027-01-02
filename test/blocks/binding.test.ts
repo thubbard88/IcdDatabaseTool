@@ -173,8 +173,10 @@ describe('whether the LRU has the signal', () => {
   it('warns of a received signal that no block reads, only at an LRU with software', () => {
     const unread = (p: Project) => found(p).findings.filter((f) => f.id.endsWith(':unread'));
     const p = program({}, {}, {}, {}, null);
-    expect(unread(p).map((f) => [f.level, f.text])).toContainEqual(['Warning', `${receiver.id} receives ${signal.name}, and no block of its software reads it.`]);
-    expect(unread(program()).map((f) => f.text).join()).not.toContain(`receives ${signal.name},`);
+    expect(unread(p).map((f) => f.level)).toEqual(['Warning']);
+    expect(unread(p)[0].text).toMatch(new RegExp(`^${receiver.id} receives .*, and no block of exec reads them\\.$`));
+    expect(unread(p)[0].text).toContain(signal.name);
+    expect(unread(program()).map((f) => f.text).join()).not.toContain(signal.name);
     expect(unread(program({}, { lrus: [] }, {}, {}, null))).toEqual([]);
     expect(unread(p).every((f) => f.devices.join() === receiver.id)).toBe(true);
   });
