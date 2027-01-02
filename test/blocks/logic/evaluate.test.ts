@@ -9,8 +9,14 @@ import { arithmetic, build } from './build';
 import { faultMonitor } from './diagrams';
 
 describe('a time in whole steps', () => {
-  it.each([[2, 0.01, 200], [0.3, 0.1, 3], [1, 0.3, 4], [0.01, 0.02, 1], [0, 0.01, 0], [3600, 0.001, 3_600_000], [2.001, 0.01, 201], [0.07, 0.01, 7]])('%d s at %d s are %d steps', (time, dt, steps) => {
+  it.each([[2, 0.01, 200], [0.3, 0.1, 3], [1, 0.3, 4], [0.01, 0.02, 1], [0, 0.01, 0], [3600, 0.001, 3_600_000], [2.001, 0.01, 201], [0.07, 0.01, 7], [1e-12, 1, 1], [5e-324, 10, 1]])('%d s at %d s are %d steps', (time, dt, steps) => {
     expect(stepsOf(time, dt)).toBe(steps);
+  });
+  it('a time above 0 that is tiny against the step still takes one step', () => {
+    const logic = build({ x: 'boolean' }, { on: [{ kind: 'on-delay', time: 1e-12 }, 'x'], off: [{ kind: 'off-delay', time: 1e-12 }, 'x'] }, { y: ['boolean', 'on'], z: ['boolean', 'off'] });
+    let memory = startMemory(logic, 1);
+    const gives = [false, true, true, false, false].map((x) => { const now = step(logic, memory, { x }, 1); memory = now.memory; return [now.outputs.y, now.outputs.z]; });
+    expect(gives).toEqual([[false, false], [false, true], [true, true], [false, true], [false, false]]);
   });
 });
 
