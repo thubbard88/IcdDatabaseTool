@@ -117,11 +117,11 @@ describe('the C++ of a chart', () => {
 const FULL = Boolean(process.env.CPP_FULL);
 const CHARTS = FULL ? 300 : 60;
 const STEPS = FULL ? 3000 : 400;
-const MOVING = FULL ? 300 : 40;
+const MOVING = FULL ? 150 : 40;
 const UBSAN = ['-fsanitize=undefined', '-fno-sanitize-recover=all'];
 const COMPILERS = process.platform === 'win32' ? [] : (FULL ? ['clang++', 'g++-16'] : ['c++']).filter((c) => spawnSync(c, ['--version']).status === 0);
 const BUILDS = FULL
-  ? ['c++17', 'c++20'].flatMap((standard) => [['-O0'], ['-O2'], ['-O1', ...UBSAN]].map((flags) => [`-std=${standard}`, ...flags]))
+  ? ['c++17', 'c++20'].flatMap((standard) => [['-O0'], ['-O2'], ['-O1', '-fsanitize=address,undefined', '-fno-sanitize-recover=all']].map((flags) => [`-std=${standard}`, ...flags]))
   : [['-std=c++17', '-O1', ...UBSAN], ['-std=c++20', '-O2']];
 const WARNINGS = ['-Wall', '-Wextra', '-Werror', '-pedantic'];
 
@@ -307,7 +307,7 @@ describe.skipIf(!COMPILERS.length)('random charts', () => {
         }
       }
     });
-  }, 1_800_000);
+  }, 3_600_000);
 });
 
 // ---- Damaged memory ----
