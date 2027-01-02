@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { check, COMPILERS, type Exec, FLAGS, HEADERS, identify, parseArgs, pool, readCases, type Result, run, SOURCE } from '../scripts/cppCheck.mjs';
+import { check, COMPILERS, type Exec, FLAGS, type Generator, HEADERS, identify, NO_CONTRACT, parseArgs, pool, readCases, type Result, run, SOURCE, STANDARDS } from '../scripts/cppCheck.mjs';
 
 /* Issue #438: what scripts/cppCheck.mjs decides. No compiler is needed here: it is stood in for. `npm run cpp-check` compiles. */
 
@@ -38,6 +38,8 @@ function standIn(answers: { compilers?: Record<string, string>; wrong?: Result; 
     if (!(program in compilers)) return answers.program ?? result({ stdout: '1\r\n2\r\n' });
     if (args.includes('wrong.cpp')) return answers.wrong ?? refused(`wrong.cpp:1:1: error: ${compilers[program] === GCC ? 'gcc' : 'clang'} says no\n`);
     if (args.includes('right.cpp')) return answers.right ?? result();
+    // A header by itself.
+    if (args.some((a) => /alone\d+\.cpp$/.test(a))) return result();
     return answers.build ?? result();
   };
   return { exec, calls };
@@ -73,17 +75,31 @@ describe('the compilers', () => {
     expect(code).toBe(0);
     expect(said).toContain('c++ is clang (Clang 1.0).');
     expect(said).toContain('g++ is the same compiler as c++: not used again.');
-    expect(said).toContain('1 checks, 0 failed.');
+    expect(said).toContain('2 checks, 0 failed.');
   });
 
-  it('are skipped with a clear sentence when there is none, which --require makes a failure', async () => {
-    const root = rootOf({ 'cases/a': POSITIVE });
-    const skipped = await checked(root, { compilers: {} });
-    expect(skipped.code).toBe(0);
-    expect(skipped.said).toContain(`Skipped: no C++ compiler was found (looked for ${COMPILERS.join(', ')}). 1 C++ cases were not checked.`);
-    const required = await checked(root, { compilers: {} }, ['--require']);
-    expect(required.code).toBe(1);
-    expect(required.said).toContain('Failed: no C++ compiler was found');
+  it('are skipped with a clear sentence when there is none', async () => {
+    const { code, said } = await checked(rootOf({ 'cases/a': POSITIVE }), { compilers: {} });
+    expect(code).toBe(0);
+    expect(said).toContain(`Skipped: no C++ compiler was found (looked for ${COMPILERS.join(', ')}). 1 C++ cases were not checked.`);
+  });
+
+  it.each([
+    ['there is none', {}, 'Not found: GCC and clang. 1'],
+    ['there is no GCC', { 'c++': CLANG }, 'Not found: GCC. Found: clang only.'],
+    ['there is no clang', { 'g++': GCC }, 'Not found: clang. Found: GCC only.'],
+    ['two names are one compiler', { 'g++': CLANG, 'clang++': CLANG }, 'Not found: GCC. Found: clang only.'],
+  ] as const)('have to be GCC and clang with --require: fails when %s', async (_name, compilers, words) => {
+    const { code, said, calls } = await checked(rootOf({ 'cases/a': POSITIVE }), { compilers }, ['--require']);
+    expect(code).toBe(1);
+    expect(said).toContain('Failed: --require needs GCC and clang.');
+    expect(said).toContain(words);
+    expect(calls.filter((c) => c.args.includes('-o'))).toEqual([]);
+  });
+
+  it('pass --require when both are there', async () => {
+    const { code, said } = await checked(rootOf({ 'cases/a': POSITIVE }), { compilers: { 'c++': CLANG, 'g++': GCC } }, ['--require']);
+    expect([code, said.includes('4 checks, 0 failed.')]).toEqual([0, true]);
   });
 
   it('are named when they were not used', async () => {
@@ -96,6 +112,9 @@ describe('the compilers', () => {
     const { code, said } = await checked(rootOf({ 'cases/a': POSITIVE }), { compilers: { 'c++': CLANG } }, ['--compilers', 'c++,g++-99']);
     expect(code).toBe(1);
     expect(said).toContain('there is no compiler g++-99');
+    const required = await checked(rootOf({ 'cases/a': POSITIVE }), { compilers: { 'c++': CLANG } }, ['--require', '--compilers', 'c++,g++-99']);
+    expect(required.said).toContain('there is no compiler g++-99');
+    expect(required.said).toContain('--require needs GCC and clang. Not found: GCC.');
   });
 });
 
@@ -134,12 +153,44 @@ describe('a case folder', () => {
 
 describe('a case that has to run', () => {
   const root = () => rootOf({ 'cases/a': { ...POSITIVE, 'block.cpp': '', 'block.hpp': '' } });
-  it('is compiled with the flags, all its sources, and passes with the expected output', async () => {
+  const builds = (calls: ReturnType<typeof standIn>['calls']) => calls.filter((c) => c.args.includes('main.cpp'));
+
+  it('is compiled as C++17 and as C++20 with the flags and all its sources, and passes with the expected output', async () => {
     const { code, calls } = await checked(root());
     expect(code).toBe(0);
-    const build = calls.find((c) => c.args.includes('-o'))!;
-    expect(build.args.slice(0, FLAGS.length)).toEqual(FLAGS);
-    expect(build.args.filter((a) => a.endsWith(SOURCE))).toEqual(['block.cpp', 'main.cpp']);
+    expect(builds(calls).map((c) => c.args.slice(0, FLAGS.length + 1))).toEqual([['-std=c++17', ...FLAGS], ['-std=c++20', ...FLAGS]]);
+    for (const build of builds(calls)) expect(build.args.filter((a) => a.endsWith(SOURCE))).toEqual(['block.cpp', 'main.cpp']);
+  });
+
+  it('has the flag against joined operations only when it asks for it', async () => {
+    const { calls } = await checked(rootOf({ 'cases/plain': POSITIVE, 'cases/chart': { ...POSITIVE, [NO_CONTRACT.file]: '' } }));
+    const of = (name: string) => builds(calls).filter((c) => c.cwd.endsWith(name)).map((c) => c.args.includes(NO_CONTRACT.flag));
+    expect([of('chart'), of('plain')]).toEqual([[true, true], [false, false]]);
+  });
+
+  it('has each header compiled by itself, and fails when one does not compile', async () => {
+    const root = rootOf({ 'cases/a': { ...POSITIVE, 'unused.hpp': '', 'old.h': '' } });
+    const included: string[] = [];
+    const { exec } = standIn();
+    const said: string[] = [];
+    const code = await check(parseArgs(['--root', root]), {
+      log: (text) => said.push(text),
+      exec: async (program, args, options) => {
+        const alone = args.find((a) => /alone\d+\.cpp$/.test(a));
+        if (!alone) return exec(program, args, options);
+        included.push(readFileSync(alone, 'utf8'));
+        return included.at(-1) === '#include "unused.hpp"\n' ? refused('unused.hpp:1:1: error: no') : result();
+      },
+    });
+    expect([...new Set(included)]).toEqual(['#include "old.h"\n', '#include "unused.hpp"\n']);
+    expect(code).toBe(1);
+    expect(said.join('\n')).toContain('The compiler, for unused.hpp by itself, failed');
+    expect(said.join('\n')).toContain('2 checks, 2 failed.');
+  });
+
+  it('has no header compiled by itself when it must not compile', async () => {
+    const { calls } = await checked(rootOf({ 'mustNotCompile/a': { ...NEGATIVE, 'block.hpp': '' } }));
+    expect(calls.filter((c) => c.args.some((a) => a.includes('alone')))).toEqual([]);
   });
   it.each([
     ['the compiler refuses it', { build: refused('block.cpp:1:1: error: no') }, 'The compiler failed (exit code 1).'],
@@ -149,7 +200,8 @@ describe('a case that has to run', () => {
   ])('fails when %s', async (_name, answers, words) => {
     const { code, said } = await checked(root(), answers);
     expect(code).toBe(1);
-    expect(said).toContain('FAIL  c++  cases/a');
+    expect(said).toContain('FAIL  c++  c++17  cases/a');
+    expect(said).toContain('FAIL  c++  c++20  cases/a');
     expect(said).toContain(words);
   });
 });
@@ -158,7 +210,7 @@ describe('a case that must not compile', () => {
   const root = () => rootOf({ 'mustNotCompile/a': NEGATIVE });
   it('passes when each compiler refuses it with its own text', async () => {
     const { code, said } = await checked(root(), { compilers: { 'c++': CLANG, 'g++': GCC } });
-    expect(said).toContain('2 checks, 0 failed.');
+    expect(said).toContain('4 checks, 0 failed.');
     expect(code).toBe(0);
   });
   it.each([
@@ -193,13 +245,21 @@ describe('the work', () => {
     expect(existsSync(temp)).toBe(false);
   });
 
-  it('lets a step write files into a copy of the case before it is compiled, once for each case', async () => {
+  it('lets each generator write files into a copy of the case before it is compiled, once for each case', async () => {
     const root = rootOf({ 'cases/a': POSITIVE });
     const { exec, calls } = standIn({ compilers: { 'c++': CLANG, 'g++': GCC } });
-    let steps = 0;
-    const code = await check(parseArgs(['--root', root]), { exec, log: () => {}, generators: [({ folder: at }) => { steps++; writeFileSync(join(at, 'generated.cpp'), ''); }] });
-    expect([code, steps]).toEqual([0, 1]);
-    expect(calls.filter((c) => c.args.includes('generated.cpp'))).toHaveLength(2);
+    const ran: string[] = [];
+    const header: Generator = ({ folder: at, testCase }) => {
+      ran.push(`header ${testCase.name}`);
+      mkdirSync(join(at, 'icd_blocks'));
+      writeFileSync(join(at, 'icd_blocks/types.hpp'), '#pragma once\n');
+    };
+    const source: Generator = async ({ folder: at }) => { ran.push('source'); writeFileSync(join(at, 'generated.cpp'), ''); };
+    const code = await check(parseArgs(['--root', root]), { exec, log: () => {}, generators: [header, source] });
+    expect([code, ran]).toEqual([0, ['header cases/a', 'source']]);
+    // Two compilers, two standards: each builds what was written, and compiles the new header by itself.
+    expect(calls.filter((c) => c.args.includes('generated.cpp'))).toHaveLength(4);
+    expect(calls.filter((c) => c.args.some((a) => a.endsWith('alone0.cpp')))).toHaveLength(4);
     expect(readdirSync(join(root, 'cases/a')).sort()).toEqual(['expected.txt', 'main.cpp']);
   });
 
@@ -222,14 +282,17 @@ describe('the Bazel module in test/cpp', () => {
   const read = (file: string) => readFileSync(join(REPOSITORY, file), 'utf8').replaceAll('\r\n', '\n');
   const listed = (text: string) => [...text.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
 
-  it('has the flags of the script', () => {
-    expect(listed(/^FLAGS = \[(.*)\]$/m.exec(read('flags.bzl'))![1])).toEqual(FLAGS);
+  it('has the standards and the flags of the script', () => {
+    const value = (name: string) => listed(new RegExp(`^${name} = (.*)$`, 'm').exec(read('flags.bzl'))![1]);
+    expect(value('STANDARDS')).toEqual(STANDARDS);
+    expect(value('FLAGS')).toEqual(FLAGS);
+    expect([value('NO_CONTRACT_FILE'), value('NO_CONTRACT_FLAG')]).toEqual([[NO_CONTRACT.file], [NO_CONTRACT.flag]]);
   });
 
   it('takes the sources that the script takes', () => {
     const rule = read('cpp.bzl');
-    const globs = [...rule.matchAll(/native\.glob\(\[([^\]]*)\]/g)].map((m) => listed(m[1]));
-    expect(globs).toEqual([[`**/*${SOURCE}`], HEADERS.map((end) => `**/*${end}`)]);
+    const globs = [...rule.matchAll(/native\.glob\(\[("[^\]]*)\]/g)].map((m) => listed(m[1]));
+    expect(globs).toEqual([HEADERS.map((end) => `**/*${end}`), [`**/*${SOURCE}`]]);
   });
 
   it('has cases of both kinds', () => {
