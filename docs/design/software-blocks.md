@@ -749,7 +749,7 @@ A block with an error is not generated. Nor is a parent of it. In the text shown
 
 ### Call ports
 
-A port that provides a call `read_clock` gives `class Call_read_clock` in the namespace `<block>::calls`, with one pure virtual function `read_clock` and a protected destructor that is not virtual. The class of the hand code derives from it too. Only class blocks can provide. The calling block gets a reference to it: a function block as one more member of `In`, a class block the same way, so that the calling code connects them and hand code does not. In `Parts` there is one entry for each provider. A call happens inside the step of the caller and does not change the resolved order.
+A port that provides a call `read_clock` gives `class Call_read_clock` in the namespace `<block>::calls`, with one pure virtual function `read_clock` and a protected destructor that is not virtual. The class of the hand code derives from it too. Only class blocks can provide. The calling block gets a reference to it: a function block as one more member of `In`, a class block the same way, so that the calling code connects them and hand code does not. In `Parts` there is one entry for each provider. A call happens inside the step of the caller and does not change the resolved order. Parameters go by their order, so the two ends may name them differently. The same name at another place is a disagreement: two values would be exchanged without a word.
 
 The class is in a file of its own, `calls.hpp`, in the folder of the provider. Otherwise two blocks that call each other would include each other.
 
