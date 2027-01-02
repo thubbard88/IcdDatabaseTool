@@ -3,6 +3,7 @@ import { loadAssumption } from './busLoad';
 import { analog, analogChain } from './checks/analog';
 import { analyse, type Analysis } from './checks/analysis';
 import { blockRules } from './checks/blocks';
+import { blockSignalRules } from './checks/blockSignals';
 import { blockRequirementRules } from './checks/blockRequirements';
 import { chartRules } from './checks/charts';
 import { discreteLevels } from './checks/discretes';
@@ -35,6 +36,7 @@ export const RULES: readonly Rule[] = [
   load, loneDevice, pinReused, portsUnpinned,
   unmapped, namesUnassigned, instances, header, pathLost, sources, history,
   ...blockRules,
+  ...blockSignalRules,
   ...blockRequirementRules,
   ...chartRules,
   ...logicRules,
