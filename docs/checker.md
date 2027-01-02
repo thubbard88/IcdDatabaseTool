@@ -180,7 +180,7 @@ These are the rules for the software blocks of a project. They are part of the c
 | `block-order` | Error | A set order that runs a block before the block that feeds it. Two blocks with one set order. A set order that is no whole number from 1, or that a root block has |
 | `block-source` | Warning | A code block without a source path, or a class without a name. A path or a name that cannot be |
 | `block-empty` | Warning | A parent block with no blocks inside, a chart with no states, a logic diagram with no elements and no line to an out port |
-| `block-code` | Error | A parent block whose calling code cannot be written, though no block has an error: for example two values of one signal, or two names that meet in `Parts` |
+| `block-code` | Error | A block whose code cannot be written, though no other rule finds an error in its program: for example a call that is provided by a block that is no class, two values of one signal, or two names that meet in `Parts` |
 | `block-kind` | Error | A block with contents of another kind, such as a code block with a chart |
 | `block-name` | Error | A name that C++ does not take. Two blocks in one place whose names differ only in case. Two ports of one block with one name. Two signals with one name in one parent. Two values of one signal that would need one name, such as one delayed once and one delayed twice |
 | `block-type` | Error | A port without a type, or with a type that is gone, also in the signature of a call. A first value that does not fit, or that is missing for an enumeration without the number 0, also where a delay reads an in port of a root block. A fault in a struct, an enumeration or a type that exists in code. Two types with one name |

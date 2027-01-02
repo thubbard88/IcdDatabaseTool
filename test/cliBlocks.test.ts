@@ -198,6 +198,21 @@ describe('blocks generate', () => {
     expect(runChecks(model()).findings.filter((f) => f.rule === 'block-code')).toEqual([]);
   });
 
+  it('says in Checks why a header cannot be written, and nothing that only follows from an error', () => {
+    const codes = (p: Project) => runChecks(p).findings.filter((f) => f.rule === 'block-code').map((f) => f.text);
+    // No source at all is only a warning, but then the block is no class.
+    expect(codes(model((b) => b.map((x) => (x.name === 'horn' ? { ...x, source: undefined } : x))))).toEqual(['Block exec/horn is not generated. Only a class block can provide a call, such as beep.']);
+    // `inner` gets a value that goes round in a circle outside it. That is said once, by block-loop.
+    const round = program([
+      block(1, 'exec', 'parent', [], { rateHz: 100 }),
+      block(2, 'inner', 'parent', [in_('a', of('int32'), { from: portId(3, 2) }), out('b', of('int32'), { from: portId(2, 1) })], { parent: blockId(1) }),
+      block(3, 'other', 'parent', [in_('a', of('int32'), { from: portId(2, 2) }), out('b', of('int32'), { from: portId(3, 1) })], { parent: blockId(1) }),
+      block(4, 'leaf', 'code', [in_('a', of('int32'), { from: portId(2, 1) })], { parent: blockId(2), source: { form: 'function' } }),
+    ]);
+    expect(runChecks(round).findings.map((f) => f.rule)).toContain('block-loop');
+    expect(codes(round)).toEqual([]);
+  });
+
   it('writes BUILD.bazel unless it is not wanted', async () => {
     const to = scratch();
     await generate(folderOf(model()), to);

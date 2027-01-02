@@ -1,9 +1,9 @@
 import { faultsOf, type BlockRule } from '../blocks/faults';
-import { blockById, blockPath, blocksOf } from '../blocks/find';
+import { blockById, blockPath, blocksOf, rootOf } from '../blocks/find';
 import { errorOf } from '../blocks/generate/errors';
 import { glueRefusal } from '../blocks/generate/glue';
-import { leftOutOf } from '../blocks/generate/header';
-import type { Project } from '../model/types';
+import { headerRefusal, leftOutOf } from '../blocks/generate/header';
+import type { Project, SoftwareBlock } from '../model/types';
 import { addressOf } from '../targets';
 import { finding, rule, type Rule } from './rule';
 import type { FindingTarget } from './types';
@@ -28,17 +28,23 @@ const ALL: Record<BlockRule, true> = {
   'block-loop': true, 'block-order': true, 'block-rate': true, 'block-port-unread': true, 'block-source': true, 'block-empty': true,
 };
 
-/** What only the generator of the calling code can tell. It is asked itself, so that the rule is in one place. */
+/** What only the generator can tell, of a block header or of the calling code. It is asked itself, so that the rule is in one place. */
 const blockCode = rule({
   id: 'block-code',
-  applies: ({ p }) => !!p.blocks?.some((b) => b.kind === 'parent'),
+  applies: ({ p }) => !!p.blocks?.length,
   check: ({ p }) => {
     // With a block whose parent is gone, which only damaged data has, lines lead to nothing. block-parent says that.
     if (faultsOf(p).some((f) => f.rule === 'block-parent')) return { findings: [] };
+    const all = blocksOf(p).filter((b) => blockById(p, b.id) === b);
+    const rootId = (b: SoftwareBlock) => rootOf(p, b.id)?.id;
+    // An error keeps the whole program from being generated. Until it is mended, the generator would only say what follows from it.
+    const broken = new Set(all.filter((b) => errorOf(p, b) !== undefined).map(rootId));
+    const sound = all.filter((b) => !broken.has(rootId(b)));
     const left = leftOutOf(p, (b) => errorOf(p, b));
-    return { findings: blocksOf(p).filter((b) => b.kind === 'parent' && blockById(p, b.id) === b && !left.has(b.id)).flatMap((b) => {
-      const text = glueRefusal(p, b.id);
+    return { findings: sound.flatMap((b) => {
       const item = blockPath(p, b.id).join('/');
+      const why = headerRefusal(p, b);
+      const text = why !== undefined ? `Block ${item} is not generated. ${why}` : b.kind === 'parent' && !left.has(rootId(b)!) ? glueRefusal(p, b.id) : undefined;
       return text === undefined ? [] : [finding('block-code', b.id, { item, level: 'Error', text, where: 'blocks', devices: [], targets: [open(p, item, b.id)] })];
     }) };
   },
