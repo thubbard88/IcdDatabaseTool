@@ -15,7 +15,9 @@ const now = (v: readonly Scalar[], { wins }: Options, held: Scalar | undefined):
 };
 
 export const latch: Definition<Options> = {
-  kind: 'latch', group: 'Memory and time', name: 'Latch', face: () => 'latch',
+  kind: 'latch', group: 'Memory and time', name: 'Latch', 
+  // Only what is not as usual.
+  face: ({ wins, start }) => `latch${wins === 'set' ? ', set wins' : ''}${start === 'true' ? ', starts true' : ''}`,
   ports: 2,
   portNames: ['set', 'reset'],
   options: {

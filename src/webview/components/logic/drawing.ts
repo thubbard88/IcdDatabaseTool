@@ -18,6 +18,8 @@ import { elementName, namesIn, portWords, shapeWords } from './words';
 
 /** More ports than this of one element are not drawn. The list and the inspector have all of them. */
 const MOST_DRAWN = 64;
+/** "latch, set wins, starts true" is shown whole. */
+const LONGEST_FACE = 32;
 const CHAR = 7.5;
 const SMALL_CHAR = 6.5;
 const PORT_STEP = 20;
@@ -67,9 +69,9 @@ const finite = (p: { x: number; y: number } | undefined) => (p && Math.abs(p.x) 
 export function faceWith(p: Project, blockId: string, elementId: string): string {
   const element = logicOf(p, blockId).elements.find((e) => e.id === elementId);
   if (!element) return '';
-  const held = element as { type?: DataType; value?: unknown };
+  const held = element as { type?: DataType; value?: unknown; tolerance?: unknown; start?: unknown };
   const face = faceOf(element);
-  const unit = held.value !== undefined ? held.type?.unit?.trim() : undefined;
+  const unit = (held.value ?? held.tolerance ?? held.start) !== undefined ? held.type?.unit?.trim() : undefined;
   return unit && face !== elementName(element) ? `${face} ${unit}` : face;
 }
 
@@ -84,7 +86,7 @@ export function drawLogic(p: Project, block: SoftwareBlock, { types, values }: S
     const definition = definitionOf(e);
     const count = Math.min(MOST_DRAWN, portCount(e) ?? 0);
     const label = Array.from({ length: count }, (_, i) => definition?.portNames?.[i] ?? (count > 1 ? String(i + 1) : ''));
-    const face = cut(faceWith(p, block.id, e.id), 24);
+    const face = cut(faceWith(p, block.id, e.id), LONGEST_FACE);
     const sub = cut(e.name || (face === elementName(e) ? '' : elementName(e)), 24);
     const left = count ? Math.max(0, ...label.map((x) => x.length)) * SMALL_CHAR + 16 : 8;
     const width = Math.ceil((left + 16 + Math.max(56, face.length * CHAR, sub.length * SMALL_CHAR)) / 10) * 10;

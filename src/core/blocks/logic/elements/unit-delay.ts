@@ -3,7 +3,7 @@ import { ACTIVE, MODE } from '../cases';
 import { cppType, literal } from '../cpp';
 import { type Definition, FIRST_NEED } from '../definition';
 import { cannotHold, carries, stated, typeWrong } from '../shapeRules';
-import { unwritten, written } from '../values';
+import { shown, unwritten, written } from '../values';
 
 /** Without a start value it begins with 0, false, or the value of an enumeration with the number 0. */
 interface Options { kind: 'unit-delay'; type: DataType; start?: string }
@@ -12,7 +12,7 @@ const first = ({ type: { base }, start }: Options) => (start === undefined ? unw
 
 /** What arrived at the step before. It states what it carries, so that the types in a loop are known without guessing. */
 export const unitDelay: Definition<Options> = {
-  kind: 'unit-delay', group: 'Memory and time', name: 'Unit delay', face: () => '1 step',
+  kind: 'unit-delay', group: 'Memory and time', name: 'Unit delay', face: ({ type, start }) => `1 step${start === undefined ? '' : `, starts ${shown(type, [start])}`}`,
   ports: 1,
   options: {
     type: ({ type }) => typeWrong(type),

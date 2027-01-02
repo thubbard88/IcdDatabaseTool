@@ -205,6 +205,23 @@ describe('a number and its unit', () => {
   });
 });
 
+describe('the face of an element', () => {
+  it('says each option that changes what comes out', () => {
+    const made = empty();
+    const face = (kind: string, change: Parameters<typeof setElement>[3], port?: string) => {
+      const e = done(addElement(made.p, made.block, kind));
+      const joined = port ? done(joinLogic(e.p, made.block, made.ports[port], { element: e.id, at: 1 })).p : e.p;
+      const p = done(setElement(joined, made.block, e.id, change)).p;
+      return drawLogic(p, blockById(p, made.block)!, { types: true }).elements[0].face;
+    };
+    expect(face('compare', { op: '==', value: ['5'], tolerance: '0.5' }, 'a')).toBe('== 5 ± 0.5 deg');
+    expect(face('compare', { op: '!=', tolerance: '0.5' }, 'a')).toBe('!= ± 0.5 deg');
+    expect(face('latch', {})).toBe('latch');
+    expect(face('latch', { wins: 'set', start: 'true' })).toBe('latch, set wins, starts true');
+    expect(face('unit-delay', { start: 'true' })).toBe('1 step, starts true');
+  });
+});
+
 describe('the palette', () => {
   it('offers just the closed list, by group, and says so when nothing is found', () => {
     const { p, block } = empty();
