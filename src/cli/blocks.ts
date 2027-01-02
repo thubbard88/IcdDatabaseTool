@@ -1,5 +1,6 @@
 import { blockById, blockPath } from '../core/blocks/find';
 import { blockFiles, compareFiles, isOfAnother, MANIFEST, pathsOf, readManifest, type Manifest } from '../core/blocks/generate/files';
+import { CASES_FOLDER } from '../core/blocks/generate/harness';
 import { plural } from '../core/routing';
 import { GeneratedFolder } from './output';
 import { findBaseline, versionOf, type Opened } from './project';
@@ -33,7 +34,8 @@ export async function blocksGenerate(o: Opened, choice: BlocksChoice, workbench:
     throw new Refusal(EXIT.usage, `${choice.out} holds files and no ${MANIFEST}. Name an empty folder, or add --into-existing.`);
   }
   await folder.check(pathsOf(made, last));
-  const held = await folder.read(pathsOf(made, last));
+  // All files of the team, also those that no list names: one side of a Git merge can have lost them from generated.json.
+  const held = await folder.read([...new Set([...pathsOf(made, last), ...await folder.headers(CASES_FOLDER.slice(0, -1))])]);
   const { differences, write, remove, foreign, manifest } = compareFiles(made, held, last, { workbench, source }, await folder.spelled([...held.keys()]));
 
   const leftOut = made.leftOut.map((x) => ({ block: x.block, name: blockById(p, x.block) ? blockPath(p, x.block).join('/') : x.block, reason: x.reason }));
@@ -53,8 +55,10 @@ export async function blocksGenerate(o: Opened, choice: BlocksChoice, workbench:
     if (all.length || remove.length) await folder.apply(all, remove, first);
   }
 
+  const toRun = differences.filter((d) => d.state !== 'no longer used').length;
   const kept = differences.filter((d) => d.state === 'no longer generated' && !remove.includes(d.path));
   const done = differences.map((d) => {
+    if (d.state === 'no longer used') return `${d.state}: ${d.path}. ${d.why}`;
     if (choice.check) return `${d.state}: ${d.path}${hand(d)}`;
     if (d.state === 'no longer generated') return remove.includes(d.path) ? `${d.path}: removed, no longer generated` : `${d.path}: no longer generated, but changed by hand. It was left. Remove it yourself`;
     return `${d.path}: written${d.byHand ? ', it had been changed by hand' : ''}`;
@@ -65,7 +69,7 @@ export async function blocksGenerate(o: Opened, choice: BlocksChoice, workbench:
       ...other,
       ...(empty ? [leftOut.length ? 'No file can be generated.' : 'The project has no blocks, so there is nothing to generate.']
         : !done.length ? [`${plural(made.files.length, 'file')} in ${choice.out}, ${choice.check ? 'all as they would be written' : 'all up to date'}.`]
-          : ['', ...done, ...(choice.check ? ['', `Run the command without --check to write the ${plural(differences.length, 'file')}.`] : [])]),
+          : ['', ...done, ...(choice.check && toRun ? ['', `Run the command without --check to write the ${plural(toRun, 'file')}.`] : [])]),
       ...section('Left out:', leftOut.map((x) => x.reason)),
     ],
     counts,

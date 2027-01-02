@@ -98,6 +98,19 @@ export class GeneratedFolder {
     return found;
   }
 
+  /** All headers below this folder, by their path from the folder itself. A link is not followed. */
+  async headers(below: string): Promise<string[]> {
+    const found: string[] = [];
+    const left = (await fs.lstat(this.at(below)).catch(gone))?.isDirectory() ? [below] : [];
+    for (let at = left.pop(); at !== undefined; at = left.pop()) {
+      for (const x of await fs.readdir(this.at(at), { withFileTypes: true })) {
+        if (x.isDirectory()) left.push(`${at}/${x.name}`);
+        else if (x.isFile() && x.name.endsWith('.hpp')) found.push(`${at}/${x.name}`);
+      }
+    }
+    return found.sort();
+  }
+
   /** Whether there is anything in the folder that somebody put there. */
   async holdsFiles(): Promise<boolean> {
     return ((await fs.readdir(this.folder).catch(gone)) ?? []).some((name) => !OF_NOBODY.test(name));
