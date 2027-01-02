@@ -18,6 +18,7 @@ void Block::init() {
 }
 
 void Block::step(const Inputs& in, Outputs& out) {
+  // in and out hold ports of the ICD. The code that fills them from the decoded bus messages is not generated.
   // 1 nav_filter
   parts_.nav_filter.step({in.pitch, types::icd_detail::initial_Queue()}, {signals_.baro_alt, signals_.nav_state}, {});
   // 2 monitor: every 4 steps, first at step 2

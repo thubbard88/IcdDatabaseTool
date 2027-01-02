@@ -296,6 +296,8 @@ function codeOf(p: Project, parent: SoftwareBlock, plan: Plan, source: string): 
     else step.push(`  if (counters_.${block.name} == 0) {`, `    ${line}`, `    counters_.${block.name} = ${counter.ratio};`, '  }', `  --counters_.${block.name};`);
   }
   step.push(...plan.outs);
+  // What the next step after the software blocks has to write (#452): the code that joins the bus messages to these structs.
+  if (root && parent.ports.some((x) => x.icd?.length)) step.unshift('  // in and out hold ports of the ICD. The code that fills them from the decoded bus messages is not generated.');
   // After what leaves the parent, so that a delayed value that goes out is still that of the step before.
   step.push(...byName(plan.last).map(([name, v]) => `  last_.${name} = ${v.now};`));
 
