@@ -22,7 +22,7 @@ async function said<T>(folder: string, work: () => Promise<T>): Promise<T> {
     return await work();
   } catch (e) {
     const broken = [TypeError, RangeError, ReferenceError, SyntaxError].some((x) => e instanceof x);
-    if (e instanceof Error && !broken && !(e instanceof Refusal) && !('code' in e)) throw new Refusal(EXIT.invalid, `${folder}: ${e.message}`);
+    if (e instanceof Error && !broken && !(e instanceof Refusal) && !('code' in e)) throw new Refusal(EXIT.invalid, e.message.startsWith(folder) ? e.message : `${folder}: ${e.message}`);
     throw e;
   }
 }

@@ -16,7 +16,7 @@ import { flat, judge } from '../blocks/mergeJudge';
 import { dice, edited, randomModel } from '../blocks/mergePairs';
 import { base } from '../blocks/mergeRows';
 import { released } from '../cliFolder';
-import { writeFolder } from '../folder';
+import { format2, format3, readFolder, writeFolder } from '../folder';
 import { jsonRepository, toFiles } from '../present';
 import { clone, inWords, merge, type Edit } from './clone';
 
@@ -141,20 +141,31 @@ describe('a merge of data with commits', () => {
     expect(p.lastChanged?.[`signals/${p.signals[1].id}`]).toMatchObject({ by: 'Ben', at: '2026-04-03T08:00:00.000Z' });
   });
 
-  it('in an older form on both sides is raised only when that was accepted', async () => {
+  it.each([['format 4', (p: Project) => toFiles(p, layoutOf(4))], ['format 3', format3], ['format 2', format2]])('in %s on both sides is raised only when that was accepted', async (_form, form) => {
     const c = await clone(fresh());
-    const old = (p: Project) => writeFolder(c.icd, toFiles(p, layoutOf(4)));
-    const put = (p: Project, who: string) => { old(p); c.git('add', '-A'); c.git('commit', '-qm', who); };
+    const put = (p: Project, who: string) => { writeFolder(c.icd, form(p)); c.git('add', '-A'); c.git('commit', '-qm', who); };
     put(fresh(), 'old');
     c.git('checkout', '-qb', 'ann'); put(text(1, 'description', 'Ann')(fresh()), 'Ann');
     c.git('checkout', '-q', 'main'); put(text(1, 'name', 'By Ben')(fresh()), 'Ben');
-    c.git('merge', '-q', '--no-commit', '--no-ff', 'ann');
+    try { c.git('merge', '-q', '--no-commit', '--no-ff', 'ann'); } catch { /* It stops in some of them. */ }
     const r = await merge(c.icd);
     expect(r, JSON.stringify(r)).toMatchObject({ code: 20, questions: [], unfit: [{ accepted: false }], written: false });
     expect((await inWords(c.icd, '--accept', 'nothing')).code).toBe(2);
     expect(await merge(c.icd, '--accept', r.unfit[0].key)).toMatchObject({ code: 0 });
-    const p = await load(c.icd);
-    expect(p.signals[1]).toMatchObject({ name: 'By Ben', description: 'Ann' });
+    expect((await load(c.icd)).signals[1]).toMatchObject({ name: 'By Ben', description: 'Ann' });
+  });
+
+  it('from before LRUs had permanent IDs is refused, as nobody can tell which LRUs are the same', async () => {
+    const c = await clone(fresh());
+    const put = (who: string) => { writeFolder(c.icd, { ...readFolder('test/fixtures/format1/sample'), 'note.txt': who }); c.git('add', '-A'); c.git('commit', '-qm', who); };
+    put('old');
+    c.git('checkout', '-qb', 'ann'); put('Ann');
+    c.git('checkout', '-q', 'main'); put('Ben');
+    expect(() => c.git('merge', '-q', 'ann')).toThrow();
+    const before = c.files();
+    const r = await inWords(c.icd);
+    expect([r.code, r.stderr]).toEqual([30, expect.stringContaining('before LRUs had permanent IDs')]);
+    expect(c.files()).toEqual(before);
   });
 
   it('does not lose a commit of the workbench, nor a value that this version does not know', async () => {
