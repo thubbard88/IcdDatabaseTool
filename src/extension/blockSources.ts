@@ -25,7 +25,7 @@ import type { ToHost, ToWebview } from '../storage/messages';
 
 export const NO_FOLDER = 'This project is not in a folder yet, so it has no files beside it. Save it to a folder first.';
 export const IN_DATABASE = 'This project is kept in a database, so it has no files beside it. Generated files cannot be compared or written, and source cannot be opened. Copy the project to a folder for that.';
-export const NOT_SET = 'No folder for generated files is set. Set it on the screen Requirements, under Folders of the code.';
+export const NOT_SET = 'No folder for generated files is set. Set it on the screen Requirements, Of software blocks, under Folders of the code.';
 export const NOT_TRUSTED = 'Nothing was written: this workspace is not trusted.';
 export const SAVE_FIRST = 'Save first. The files are written from the project as it is saved, as the command does.';
 

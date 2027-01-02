@@ -118,7 +118,7 @@ export function BlocksCode({ target }: { target?: Target }) {
     <div ref={arrival} tabIndex={-1}>
       <Panel title="Blocks" note="The C++ of the software blocks. It is read only here.">
         <OnDisk />
-        <p><Go to="requirements">Folders of the code</Go></p>
+        <p><Go to="requirements" target={{ tab: 'blocks' }}>Folders of the code</Go></p>
         {made.leftOut.length > 0 && (
           <div className="callout warn" role="group" aria-label="Left out">
             Left out:

@@ -1,0 +1,158 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BlocksCompared } from '../src/core/blocks/compared';
+import type { Project } from '../src/core/model/types';
+import { toSend } from '../src/core/stored/records';
+import type { ToHost, ToWebview } from '../src/storage/messages';
+import { BLOCK, withBlocks } from './blocks/fixture';
+
+/* Issue #436: the signs on a block, the part "Blocks" of the Code screen and the folders, with a host that the test plays. */
+
+let sent: ToHost[];
+beforeEach(() => { sent = []; vi.spyOn(window, 'scrollTo').mockImplementation(() => {}); window.location.hash = ''; });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+const say = (m: ToWebview) => act(() => void window.dispatchEvent(new MessageEvent('message', { data: structuredClone(m) })));
+async function open(hash: string, project: Project = withBlocks(), readOnly?: string) {
+  vi.stubGlobal('acquireVsCodeApi', () => ({ postMessage: (m: ToHost) => void sent.push(m) }));
+  vi.resetModules();
+  const { ProjectProvider, useProject } = await import('../src/webview/model/store');
+  const { Shell } = await import('../src/webview/App');
+  let store!: ReturnType<typeof useProject>;
+  const Spy = () => { store = useProject(); return null; };
+  act(() => { window.location.hash = hash; window.dispatchEvent(new HashChangeEvent('hashchange')); });
+  render(<ProjectProvider><Spy /><Shell /></ProjectProvider>);
+  say({ type: 'project', reason: 'load', session: 3, revision: 'r', project: toSend(project), folder: '/a', ...(readOnly ? { readOnly } : {}) });
+  return { store: () => store, go: (to: string) => act(() => { window.location.hash = to; window.dispatchEvent(new HashChangeEvent('hashchange')); }) };
+}
+const main = () => within(screen.getByRole('main'));
+const compared = (more: Partial<BlocksCompared> = {}): ToWebview => ({
+  type: 'blocksCompared',
+  compared: { session: 3, folder: '../code/generated', place: '/repo/code/generated', differences: [], foreign: [], leftOut: [], older: [], unsaved: false, ...more },
+});
+const stale: Partial<BlocksCompared> = { differences: [{ path: 'icd_blocks/exec/nav_filter.hpp', state: 'different', byHand: false }], older: [BLOCK.filter] };
+const button = (name: string) => main().queryByRole('button', { name });
+const box = () => document.querySelector(`[data-key="block ${BLOCK.filter}"]`)!;
+const asked = () => sent.filter((m) => m.type === 'blocks');
+
+describe('the signs of a block', () => {
+  const at = `#/blocks?block=${BLOCK.exec}&item=${BLOCK.filter}`;
+
+  it('say that nothing was compared, then what differs, in words, and go away', async () => {
+    await open(at);
+    expect(box().textContent).toContain('not compared');
+    expect(main().getByText(/Nothing was compared yet/)).toBeTruthy();
+    expect(main().queryByText(/as generated/)).toBeNull();
+    say(compared(stale));
+    expect(box().querySelector('.bk-files')!.textContent).toBe('stale header, source older than header');
+    expect(box().getAttribute('aria-label')).toContain('Files: stale header');
+    expect(main().getByText(/Generated files: stale header/)).toBeTruthy();
+    expect(main().getByText(/This is a hint from file times, not a proof/)).toBeTruthy();
+    fireEvent.click(main().getByRole('button', { name: 'List' }));
+    expect(within(main().getByRole('table', { name: /Blocks inside exec/ })).getByText('stale header, source older than header')).toBeTruthy();
+    say(compared());
+    expect(main().queryByText(/stale header/)).toBeNull();
+    expect(main().getByText(/Generated files: as generated from the saved project/)).toBeTruthy();
+  });
+
+  it('never say up to date where it could not be compared, and not of another opening', async () => {
+    await open(at);
+    say({ type: 'blocksCompared', compared: { session: 2, folder: 'x', differences: [], foreign: [], leftOut: [], older: [], unsaved: false } });
+    expect(box().textContent).toContain('not compared');
+    say(compared({ folder: undefined, place: undefined, why: 'This project is kept in a database.' }));
+    expect(box().textContent).toContain('not compared');
+    expect(main().getByText(/not compared. This project is kept in a database/)).toBeTruthy();
+    say(compared({ unsaved: true }));
+    expect(main().getByText(/Changes that are not saved are not compared/)).toBeTruthy();
+  });
+
+  it('asks the host to open the source, also when read only, and says what came of it', async () => {
+    await open(at, withBlocks(), 'A newer version made it.');
+    fireEvent.click(main().getByRole('button', { name: 'Open source' }));
+    expect(asked()).toEqual([{ type: 'blocks', session: 3, ask: 'open', block: BLOCK.filter }]);
+    say({ type: 'blocksSaid', session: 3, text: 'The file src/nav/nav_filter.cpp is not in ../code.', bad: true });
+    expect(main().getByText('The file src/nav/nav_filter.cpp is not in ../code.')).toBeTruthy();
+  });
+});
+
+describe('the part Blocks of the Code screen', () => {
+  it('shows the text of the chosen block, of the code that calls it and BUILD.bazel, read only', async () => {
+    const p = withBlocks();
+    // At one rate no line joins two, and then the parent is generated too.
+    await open(`#/code?show=blocks&block=${BLOCK.filter}`, { ...p, blocks: p.blocks!.map((b) => (b.id === BLOCK.monitor ? { ...b, rateHz: undefined, startStep: undefined, ports: b.ports.map((x) => ({ ...x, rateChange: undefined })) } : b)) });
+    const code = () => main().getByLabelText('Generated code').textContent;
+    const pick = (file: string) => fireEvent.click(main().getByRole('button', { name: file }));
+    expect((main().getByLabelText('Block') as HTMLSelectElement).value).toBe(BLOCK.filter);
+    expect(code()).toContain('namespace icd_blocks::exec::nav_filter');
+    pick('icd_blocks/exec.cpp');
+    expect(code()).toContain('#include "icd_blocks/exec.hpp"');
+    pick('BUILD.bazel');
+    expect(code()).toContain('cc_library');
+  });
+
+  it('says above the text what was left out and why', async () => {
+    const p = withBlocks();
+    await open('#/code', { ...p, blocks: p.blocks!.map((b) => (b.id === BLOCK.filter ? { ...b, ports: b.ports.map((x) => (x.name === 'pitch' ? { ...x, from: undefined } : x)) } : b)) });
+    expect(within(main().getByRole('group', { name: 'Left out' })).getAllByRole('listitem')[0].textContent).toMatch(/nav_filter|exec/);
+  });
+
+  it('writes on a click only, and asks before a new folder and before a file that was changed by hand', async () => {
+    await open('#/code');
+    expect(button('Write generated files')).toBeNull();
+    say(compared({ differences: [{ path: 'icd_blocks/exec.hpp', state: 'missing', byHand: false }] }));
+    expect(asked()).toEqual([]);
+    fireEvent.click(button('Write generated files')!);
+    say({ type: 'blocksSaid', session: 3, text: 'Nothing was written yet.', place: '/repo/code/generated' });
+    fireEvent.click(button('Write into this folder')!);
+    const ask = [{ path: 'icd_blocks/exec.hpp', sha256: 'abc' }];
+    say({ type: 'blocksSaid', session: 3, text: 'Nothing was written yet. A file was changed by hand.', ask });
+    expect(within(main().getByRole('list', { name: 'Files that were changed by hand' })).getByText('icd_blocks/exec.hpp')).toBeTruthy();
+    fireEvent.click(button('Write over these changes')!);
+    expect(asked().map((m) => m.type === 'blocks' && m.ask === 'write' && [m.agreed, m.place])).toEqual([[[], undefined], [[], '/repo/code/generated'], [ask, '/repo/code/generated']]);
+    fireEvent.click(button('Compare again')!);
+    expect(asked().at(-1)).toEqual({ type: 'blocks', session: 3, ask: 'compare' });
+  });
+
+  it('does not write with unsaved changes, and offers nothing that writes when read only', async () => {
+    const one = compared({ differences: [{ path: 'icd_blocks/exec.hpp', state: 'missing', byHand: false }], unsaved: true });
+    await open('#/code');
+    say(one);
+    fireEvent.click(button('Write generated files')!);
+    expect(asked()).toEqual([]);
+    cleanup();
+    await open('#/code', withBlocks(), 'A newer version made it.');
+    say(one);
+    expect(main().getByText(/missing: icd_blocks\/exec.hpp/)).toBeTruthy();
+    expect(button('Write generated files')).toBeNull();
+  });
+
+  it('is not there for a project without blocks', async () => {
+    const { blocks: _b, blockTypes: _t, blockPlaces: _p, blockSettings: _s, ...plain } = withBlocks();
+    await open('#/code', plain);
+    expect(main().queryByText('The C++ of the software blocks. It is read only here.')).toBeNull();
+  });
+});
+
+describe('the folders of the code', () => {
+  const field = (name: string) => main().getByLabelText(name) as HTMLInputElement;
+
+  it('refuses a folder at the field, and leaves what somebody else changed in the other', async () => {
+    const { store } = await open('#/requirements?tab=blocks');
+    fireEvent.change(field('Folder for generated files'), { target: { value: '/tmp/gen' } });
+    expect(main().getByText(/\/tmp\/gen is a whole path/)).toBeTruthy();
+    fireEvent.click(within(main().getByRole('form', { name: 'Folders of the code' })).getByRole('button', { name: 'Apply' }));
+    expect(store().project.blockSettings!.generatedFolder).toBe('../code/generated');
+    fireEvent.change(field('Folder for generated files'), { target: { value: '../gen' } });
+    // Somebody else changed the other one meanwhile.
+    act(() => void store().update((p) => ({ ...p, blockSettings: { ...p.blockSettings, sourceRoot: '../theirs' } })));
+    fireEvent.click(within(main().getByRole('form', { name: 'Folders of the code' })).getByRole('button', { name: 'Apply' }));
+    expect(store().project.blockSettings).toMatchObject({ sourceRoot: '../theirs', generatedFolder: '../gen' });
+  });
+
+  it('says at the field what the host found of a saved folder', async () => {
+    await open('#/requirements?tab=blocks');
+    say(compared({ folder: undefined, why: 'It leads outside the Git repository.', sourceWhy: 'So does this one.' }));
+    expect(main().getByText('It leads outside the Git repository.')).toBeTruthy();
+    expect(field('Source folder').getAttribute('aria-invalid')).toBe('true');
+  });
+});
