@@ -81,7 +81,7 @@ describe('what chartOf and logicOf make of the records', () => {
   it('a logic diagram has its lines from the field from, and the units of what is written in it', () => {
     const logic = logicOf(p, BLOCK.monitor), [high, late] = [`${BLOCK.monitor}-E100001`, `${BLOCK.monitor}-E100002`];
     expect(logic.inputs).toEqual([{ id: PORT.value, name: 'value', type: { base: 'float64', unit: 'ft' } }]);
-    expect(logic.elements[0]).toEqual({ id: high, name: 'too_high', kind: 'compare', op: '>', value: ['50'], type: { base: 'float64', unit: 'ft' } });
+    expect(logic.elements[0]).toEqual({ id: high, name: 'too_high', description: 'From the flight test.', kind: 'compare', op: '>', value: ['50'], type: { base: 'float64', unit: 'ft' } });
     expect(logic.lines).toEqual([
       { id: `${high}.1`, from: { port: PORT.value }, to: { element: high, at: 1 } },
       { id: `${late}.1`, from: { element: high }, to: { element: late, at: 1 } },
@@ -93,7 +93,7 @@ describe('what chartOf and logicOf make of the records', () => {
     const named: BlockType[] = [{ id: 'ICD-BTY-900001', name: 'boolean', kind: 'struct' }, { id: 'ICD-BTY-900002', name: 'Broken', kind: 'enum', base: 'float' }];
     const types: [object | undefined, string, string][] = [
       [{ base: 'ICD-BTY-900001' }, 'The transition from "Standby" to "Active" has a wrong condition. Line 1, column 10: "alarm" has the type struct boolean. A condition reads only a boolean, a number or an enumeration.', 'has the type boolean, which a logic block does not know.'],
-      [{ base: 'ICD-BTY-900002' }, 'Port "alarm" has an enumeration without a whole number type.', 'has the type Broken, which a logic block does not know.'],
+      [{ base: 'ICD-BTY-900002' }, 'Port "alarm" has an enumeration that is wrong itself.', 'has the type Broken, which a logic block does not know.'],
       [{ base: 'ICD-BTY-999999' }, 'Port "alarm" has a type that is gone.', 'has a type that is gone.'],
       [undefined, 'Port "alarm" has no type.', 'has no type.'],
     ];

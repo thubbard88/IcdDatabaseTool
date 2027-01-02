@@ -6,7 +6,7 @@ import { groupOf, SCREENS, type ScreenGroup } from './screens';
 
 /** Hash routing: #/screen, #/screen/param or #/screen/param?frame=...&signal=.... Works in a webview and in a browser. */
 
-const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'box', 'packing', 'publisher', 'receiver', 'device', 'bus', 'subsystem', 'near', 'definition', 'interface', 'revision', 'part', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab', 'block', 'item'] as const;
+const TARGET_KEYS = ['message', 'realization', 'frame', 'field', 'signal', 'channel', 'box', 'packing', 'publisher', 'receiver', 'device', 'bus', 'subsystem', 'near', 'definition', 'interface', 'revision', 'part', 'port', 'requirement', 'show', 'type', 'verdict', 'finding', 'tab', 'block', 'item', 'level', 'missing', 'search', 'page'] as const;
 
 export interface Route {
   screen: ScreenId;

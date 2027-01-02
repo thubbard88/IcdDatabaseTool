@@ -1,6 +1,7 @@
 import type { Act } from '../core/lasting';
 import type { Answer, Governed, GovernedAct, Question } from '../core/model/governed';
 import type { Project } from '../core/model/types';
+import type { RequirementRead } from '../core/requirementsList/report';
 import type { Unfit } from '../core/together';
 import type { OthersWork } from '../core/othersWork';
 import type { Sent } from '../core/stored/records';
@@ -164,4 +165,9 @@ export type ToWebview =
    */
   | { type: 'governed'; session: number; id: number; why?: string; unsure?: true; stored?: { revision: string; project: Sent } }
   | { type: 'answer'; session: number; id: number; answer?: Answer; why?: string }
+  /**
+   * What the requirement files of the open project say. Sent after a project, and again when the setting or a file changes.
+   * Without `read` the project names no files any more. None of it is stored. See storage/requirementFiles.ts.
+   */
+  | { type: 'requirementFiles'; read?: RequirementRead }
   | { type: 'error'; message: string };

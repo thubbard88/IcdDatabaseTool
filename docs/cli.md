@@ -54,6 +54,19 @@ icd-workbench validate icd --since 2.4 --fail-on error,unassessed,coverage
 
 Without `coverage` or one of its rules in `--fail-on`, a loss changes no exit code. Without `--since` both are refused, since there is nothing to compare with. A loss that somebody accepted with a reason does not count, until a value before or after it changes. With `--baseline`, the decisions that the release holds come first, and then those of the working copy.
 
+#### Requirements of blocks
+
+For a project with software blocks, `validate` also reads the [requirement files](requirement-files.md) that the project names, and holds the requirements of the blocks against them: a requirement that no block has, one that the files do not have, and a level that differs. It lists the problems of the files, with file and line. `release check` does not look at them.
+
+| `--fail-on` | Fails for |
+|---|---|
+| `requirements` | Any such finding (exit code 20). Without one, whatever is `not assessed` below (exit code 21): files that were not all read, no files named, or `--baseline`. Not by default |
+| `unassessed` | Also: the project names requirement files, and they were not all read, or hold no requirement (exit code 21). By default |
+
+Where the project names no files, or with `--baseline` (the files are those of today), the text says `not assessed` and why, and the exit code changes only with `--fail-on requirements`.
+
+With `--json`: `requirements`, absent for a project without blocks, with `assessed` (true only when all named files were read and held against the blocks), `missing` (why not), `files`, `retired`, `findings` (`kind`: `uncovered`, `unknown` or `level`; `id`, `text`, `blocks`) and `problems` (`file`, `line`, `text`; an empty file and line 0 are about the setting; `more`: this entry stands for so many that are not listed).
+
 ### Independent sources after one loss
 
 ```

@@ -79,9 +79,13 @@ const setOnPort = (p: Project, port: BlockPort, next: BlockPort, id = port.id): 
 /** Names that generated code uses itself, so no block can have them (section 6). */
 const OURS = new Set(['std', 'icd_blocks', 'types', 'calls', 'Block', 'In', 'Out', 'Inputs', 'Outputs', 'Parts', 'Signals', 'Last', 'Counters', 'Children']);
 
+/** Why C++ does not take this name. Beside what is refused for the headers of the buses, whose names stay as they are: what belongs to the compiler. */
+export const cppNameRefusal = (name: string): string | undefined =>
+  nameAdvice(name) ?? (/^_[_A-Z]/.test(name) ? `${name} begins like the names of the compiler. Begin with a letter.` : undefined);
+
 /** Why no block can have this name, whatever the other blocks are called. */
 export function ownNameRefusal(name: string): string | undefined {
-  return nameAdvice(name) ?? (OURS.has(name) ? `${name} is used by the generated code. Give the block another name.` : undefined);
+  return cppNameRefusal(name) ?? (OURS.has(name) ? `${name} is used by the generated code. Give the block another name.` : undefined);
 }
 
 function blockNameRefusal(p: Project, name: string, parent: string | undefined, self?: SoftwareBlock): string | undefined {
@@ -92,7 +96,7 @@ function blockNameRefusal(p: Project, name: string, parent: string | undefined, 
 }
 
 export function portNameRefusal(block: SoftwareBlock, name: string, call: boolean, self?: BlockPort): string | undefined {
-  const advice = nameAdvice(name);
+  const advice = cppNameRefusal(name);
   if (advice) return advice;
   if (call && (name === 'init' || name === 'step')) return `A call port cannot be named ${name}, as each block has a function of that name.`;
   const twin = block.ports.find((x) => x !== self && x.name === name);
@@ -356,16 +360,23 @@ export function setOrder(p: Project, blockId: string, order: number | undefined)
   return changed(p, block, patch(block, { order }));
 }
 
+/** Why this cannot be the source of a code block. */
+export function sourceRefusal({ form, path, symbol, target }: BlockSource): string | undefined {
+  if (path && (/^([/~]|[A-Za-z]:)/.test(path) || /[\\\n\r]/.test(path) || path.split('/').includes('..'))) return 'A source path starts at the source root and uses "/". It has no ".." and no "\\".';
+  if (symbol && form === 'function') return 'A function block has no name of its own: the block header fixes it. Take the name away.';
+  if (symbol && !/^[A-Za-z_]\w*(::[A-Za-z_]\w*)*$/.test(symbol)) return 'A class name is written in full, such as nav::Filter.';
+  if (target && /\s/.test(target)) return 'A Bazel label has no spaces, such as //src/nav:nav_filter.';
+  return undefined;
+}
+
 export function setSource(p: Project, blockId: string, source: BlockSource | undefined): Result {
   const block = blockById(p, blockId);
   if (!block) return refuse(NO_BLOCK);
   if (!source) return changed(p, block, patch(block, { source: undefined }));
   if (block.kind !== 'code') return refuse(`Only a code block has a source. Block ${block.name} is a ${block.kind} block.`);
   const { form, path, symbol, target } = source;
-  if (path && (/^([/~]|[A-Za-z]:)/.test(path) || /[\\\n\r]/.test(path) || path.split('/').includes('..'))) return refuse('A source path starts at the source root and uses "/". It has no ".." and no "\\".');
-  if (symbol && form === 'function') return refuse('A function block has no name of its own: the block header fixes it. Take the name away.');
-  if (symbol && !/^[A-Za-z_]\w*(::[A-Za-z_]\w*)*$/.test(symbol)) return refuse('A class name is written in full, such as nav::Filter.');
-  if (target && /\s/.test(target)) return refuse('A Bazel label has no spaces, such as //src/nav:nav_filter.');
+  const why = sourceRefusal(source);
+  if (why) return refuse(why);
   return changed(p, block, patch(block, { source: { form, ...(path && { path }), ...(symbol && { symbol }), ...(target && { target }) } }));
 }
 
@@ -375,7 +386,7 @@ export function setSource(p: Project, blockId: string, source: BlockSource | und
 function signature(p: Project, portId: string, call: CallSignature, ids: (prefix: string) => string, before: CallParameter[] = []): CallSignature | string {
   const names = new Set<string>();
   for (const a of call.parameters) {
-    const why = nameAdvice(a.name) ?? typeRefusal(p, a.type);
+    const why = cppNameRefusal(a.name) ?? typeRefusal(p, a.type);
     if (why) return why;
     if (names.has(a.name)) return `Two parameters have the name ${a.name}. Give one another name.`;
     names.add(a.name);
@@ -636,13 +647,13 @@ const ENUM_BASES: Record<string, [bigint, bigint]> = Object.fromEntries([8, 16, 
   return [[`int${bits}`, [-half, half - 1n]], [`uint${bits}`, [0n, half * 2n - 1n]]];
 }));
 
-function headerRefusal(header: string): string | undefined {
+export function headerRefusal(header: string): string | undefined {
   const inner = /^<(.*)>$/.exec(header)?.[1] ?? header;
   if (!inner || /["'\\\n\r<>]/.test(inner) || /^([/~]|[A-Za-z]:)/.test(inner) || inner.split('/').includes('..')) return 'A header is a file to include, such as queue/handle.hpp or <array>. It is not an absolute path and has no "..", quotes or "\\".';
   return undefined;
 }
 /** `initial` is written into the program as it is, so it is one expression and no more. */
-function expressionRefusal(text: string): string | undefined {
+export function expressionRefusal(text: string): string | undefined {
   const plain = 'The first value of a type is one C++ expression on one line, at most 200 characters, without ; # \\ quotes or comments.';
   if (text.length > 200 || /[\x00-\x1f\x7f\u2028\u2029;#\\"']|\/\/|\/\*/.test(text)) return plain;
   const open: string[] = [];
@@ -660,7 +671,7 @@ function expressionRefusal(text: string): string | undefined {
 function entryNamesRefusal(entries: { name: string; place: number }[], what: string): string | undefined {
   const names = new Set<string>();
   for (const x of entries) {
-    const advice = nameAdvice(x.name);
+    const advice = cppNameRefusal(x.name);
     if (advice) return advice;
     if (names.has(x.name)) return `Two ${what}s have the name ${x.name}. Give one another name.`;
     names.add(x.name);
@@ -671,7 +682,7 @@ function entryNamesRefusal(entries: { name: string; place: number }[], what: str
 
 /** Why this cannot be a type, or undefined. `self` is its ID, where it is there already. */
 export function typeFault(p: Readable, t: NewType, self: string | undefined): string | undefined {
-  const advice = nameAdvice(t.name);
+  const advice = cppNameRefusal(t.name);
   if (advice) return advice;
   if (t.name === 'std' || t.name === 'icd_blocks') return `${t.name} is used by the generated code. Give the type another name.`;
   const twin = p.blockTypes?.find((x) => x.id !== self && x.name.toLowerCase() === t.name.toLowerCase());

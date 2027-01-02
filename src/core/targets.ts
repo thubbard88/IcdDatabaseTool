@@ -112,6 +112,16 @@ export function blockItem(p: Project, item: string, open?: string): BlockItem | 
   return move ? { ...inside, kind: 'transition', name: `transition from ${named(move.from)} to ${named(move.to)}` } : undefined;
 }
 
+/**
+ * What the screen Blocks shows for an address. On the list of root blocks a port of a root is the port, also when a line
+ * inside that root feeds it: to select it there must not open the root. A link to such a line names the root as `block`.
+ */
+export function shownItem(p: Project, item: string, block?: string): BlockItem | undefined {
+  const port = block === undefined ? portById(p, item) : undefined;
+  const owner = port && blockById(p, blockOfPort(item)!);
+  return port && owner && owner.parent === undefined ? { kind: 'port', block: owner, port } : blockItem(p, item, block);
+}
+
 /** The parts of a link that lead nowhere, outermost first. Empty when all of it still resolves. */
 export function missingParts(p: Project, { screen, param, target: t = {} }: Place): MissingPart[] {
   const out: MissingPart[] = [];
@@ -180,7 +190,8 @@ export function addressOf(p: Project, where: ScreenId, item: string): Pick<Place
   }
   if (where === 'blocks') {
     const found = blockItem(p, item);
-    return found ? { target: { ...(found.in === undefined ? {} : { block: found.in }), item } } : {};
+    // After a Git merge the block around it can be gone. Then there is nothing to open around it.
+    return found ? { target: { ...(found.in === undefined || !blockById(p, found.in) ? {} : { block: found.in }), item } } : {};
   }
   if (where === 'signals') return signalById(p, item) ? { param: item } : {};
   if (where === 'messages') {

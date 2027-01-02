@@ -5,7 +5,7 @@
  * `problems`.
  */
 import { csvRows } from '../csv';
-import type { Found, Item, Level, Problem } from './types';
+import { LISTED, onOneLine, Problems, type Found, type Item, type Level } from './types';
 
 const LEVELS = new Map<string, Level>([['high', 'high'], ['hlr', 'high'], ['low', 'low'], ['llr', 'low']]);
 type Column = 'id' | 'title' | 'level' | 'parent' | 'status';
@@ -72,9 +72,9 @@ function swallowed(cell: string, separator: string, at: number, own: string, par
 export function readCsv(text: string, file: string): Found {
   const body = text.replace(/^\uFEFF+/, '');
   const items: Item[] = [];
-  const problems: Problem[] = [];
-  const say = (line: number, message: string) => { problems.push({ file, line, text: message }); };
-  if (body.trim() === '') return { items, problems };
+  const problems = new Problems(LISTED.file, file);
+  const say = (line: number, message: string) => { problems.add({ file, line, text: message }); };
+  if (body.trim() === '') return { items, problems: [] };
 
   // The separator is the one with which the first row names an ID column.
   const named = (row: string[] | undefined) => row?.some((c) => COLUMNS.get(c.trim().toLowerCase()) === 'id') ?? false;
@@ -82,7 +82,7 @@ export function readCsv(text: string, file: string): Found {
   const separator = [',', ';', '\t'].find((s) => named(csvRows(body, s).rows.find(filled)));
   if (!separator) {
     say(1, 'The first row names no column ID. Nothing of this file is read.');
-    return { items, problems };
+    return { items, problems: problems.all() };
   }
 
   const { rows, open } = csvRows(body, separator);
@@ -98,7 +98,7 @@ export function readCsv(text: string, file: string): Found {
   }
   if (open) say(open, 'A quotation mark is opened and never closed. This row and all rows after it are in one cell.');
 
-  const width = Math.max(...names.map((n, c) => (n ? c + 1 : 0)));
+  const width = names.reduce((most, n, c) => (n ? c + 1 : most), 0);
   rows.forEach((row, i) => {
     if (i <= at || !filled(row)) return;
     const cell = (name: Column) => (row[columns.indexOf(name)] ?? '').trim();
@@ -119,9 +119,9 @@ export function readCsv(text: string, file: string): Found {
     const levels = (['high', 'low'] as const).filter((level) => said.has(level));
     const parents = row.filter((_, c) => columns[c] === 'parent').flatMap((v) => v.split(/[;,\r\n]/)).map((v) => v.trim()).filter(Boolean);
     items.push({
-      id, title: cell('title').replace(/\s*[\r\n]\s*/g, ' '), status: cell('status'),
+      id, title: onOneLine(cell('title')), status: cell('status'),
       parents, children: [], levels, line: i + 1,
     });
   });
-  return { items, problems };
+  return { items, problems: problems.all() };
 }

@@ -37,12 +37,12 @@ afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
 /** Who last changed a record is written too, as the workbench does. */
 const marked = (p: Project, by: string, ...keys: string[]): Project => ({ ...p, lastChanged: { ...p.lastChanged, ...Object.fromEntries(keys.map((k) => [k, { by, at: '2026-05-06T07:08:09.000Z' }])) } });
 /** Both edits from the same start, merged. Gives the files that Git stopped at, people.json left out: that is read with the lines of Git in it. */
-async function merged(a: Edit, b: Edit): Promise<string[]> {
+async function merged(a: Edit, b: Edit, from = 'main'): Promise<string[]> {
   git('reset', '-q', '--hard');
-  git('checkout', '-q', 'main');
+  git('checkout', '-q', from);
   for (const x of ['a', 'b']) try { git('branch', '-qD', x); } catch { /* The first time there is none. */ }
   for (const [who, edit] of [['a', a], ['b', b]] as const) {
-    git('checkout', '-qb', who, 'main');
+    git('checkout', '-qb', who, from);
     const r = repo();
     const got = (await r.load())!;
     await r.save(edit(got.project), got.revision);
@@ -78,6 +78,8 @@ describe('Git never gives one entry what was changed in another', () => {
     ['a port with the same name', block(BLOCK.filter, (b) => again(b.ports, 5, `${BLOCK.filter}-P999999`)), block(BLOCK.filter, (b) => { b.ports[5].direction = 'in'; })],
     ['a port that is called', block(BLOCK.filter, (b) => again(b.ports, 3, `${PORT.clock.slice(0, -6)}100003`)), block(BLOCK.filter, (b) => { b.ports[3].call!.returns = { base: 'int8' }; })],
     ['an element', block(BLOCK.monitor, (b) => again(b.logic!.elements, 1, `${BLOCK.monitor}-E999999`)), block(BLOCK.monitor, (b) => { b.logic!.elements[1].from = { 1: PORT.value }; })],
+    ['the description of a port', block(BLOCK.filter, (b) => again(b.ports, 5, `${BLOCK.filter}-P999999`)), block(BLOCK.filter, (b) => { b.ports[5].description = 'Why.'; })],
+    ['the description of an element', block(BLOCK.monitor, (b) => again(b.logic!.elements, 1, `${BLOCK.monitor}-E999999`)), block(BLOCK.monitor, (b) => { b.logic!.elements[1].description = 'Why.'; })],
     ['a transition', block(BLOCK.modes, (b) => again(b.chart!.transitions, 1, `${BLOCK.modes}-T999999`)), block(BLOCK.modes, (b) => { b.chart!.transitions[1].order = 7; })],
     ['a state', block(BLOCK.modes, (b) => again(b.chart!.states, 1, `${BLOCK.modes}-S999999`, { name: 'Other' })), block(BLOCK.modes, (b) => { b.chart!.states[1].during![0].value = 'Mode::Standby'; })],
     ['a member', type(TYPE.navState, (t) => again(t.members!, 1, `${TYPE.navState}-M999999`, { name: 'other' })), type(TYPE.navState, (t) => { t.members![1].type = { base: 'float' }; })],
@@ -97,6 +99,19 @@ it('Git stops where two added ports next to each other, and both can be kept', a
   const [ours, theirs] = ['2', '3'].map((n) => JSON.parse(git('show', `:${n}:${file}`)) as { block: { ports: unknown[] } });
   writeFileSync(join(dir, file), JSON.stringify({ block: { ...ours.block, ports: [...ours.block.ports, theirs.block.ports.at(-1)] } }));
   expect((await load()).blocks!.find((b) => b.id === BLOCK.filter)!.ports.slice(-2).map((x) => x.name)).toEqual(['one', 'two']);
+});
+
+it('Git never brings back an entry that one removed, where the other replaced its neighbour, which has a description', async () => {
+  const [first, second] = [`${BLOCK.exec}-P500000`, `${BLOCK.exec}-P600000`];
+  const own = (ids: string[]): Edit => block(BLOCK.exec, (b) => { b.ports = ids.map((id) => ({ id, name: id === first ? 'first' : 'second', place: 1, direction: 'in', ...(id === first ? {} : { description: 'Why.' }) })); });
+  git('reset', '-q', '--hard');
+  git('checkout', '-qB', 'start', 'main');
+  const r = repo();
+  const got = (await r.load())!;
+  await r.save(own([first, second])(got.project), got.revision);
+  git('commit', '-qam', 'start');
+  const stopped = await merged(own([second]), own([`${BLOCK.exec}-P400000`, first]), 'start');
+  expect(stopped).toEqual([`blocks/${BLOCK.exec}.json`]);
 });
 
 describe('Git goes through', () => {

@@ -119,6 +119,7 @@ interface BlockPort {
   id: string;                     // <block ID>-Pnnnnnn
   name: string;                   // a C++ identifier; one in each block. Of an out port: the variable name
   place: number;                  // whole, from 1: the order on screen and in code. Equal: the lower ID first
+  description?: string;           // why it is as it is
   direction: 'in' | 'out';
   type?: DataType;                // absent: not set yet. Never set for a call port
   from?: string;                  // THE LINE that feeds this port: ID of the port, or of the logic element, it comes from
@@ -169,6 +170,7 @@ interface Chart { start?: string; states: ChartState[]; transitions: ChartTransi
 interface ChartState {
   id: string;                     // <block ID>-Snnnnnn
   name: string;
+  description?: string;           // why it is as it is
   outer?: string;                 // ID of the state around it
   start?: string;                 // the dot inside this state: ID of a substate
   entry?: ChartAction[]; during?: ChartAction[]; exit?: ChartAction[];
@@ -176,6 +178,7 @@ interface ChartState {
 interface ChartAction { id: string; port: string; value: string; unit?: string }  // <state ID>-Annnnnn; port: ID of an out port of this block; value as typed. unit: see "A number and its unit"
 interface ChartTransition {
   id: string;                     // <block ID>-Tnnnnnn
+  description?: string;           // why it is as it is
   from: string; to: string;
   condition?: string;             // as typed, without [ ]. Absent: always true
   units?: Record<string, string>; // by port ID: the unit in which the numbers of the condition were written
@@ -186,6 +189,7 @@ interface LogicDiagram { elements: LogicElement[] }
 interface LogicElement {
   id: string;                     // <block ID>-Ennnnnn
   name?: string;
+  description?: string;           // why it is as it is
   kind: string;                   // see below. Any text is stored; Checks says when it is not on the list
   from?: Record<string, string>;  // ITS LINES: port number, from '1', to the ID of an in port or element
   inputs?: number;                // gates but NOT: how many in ports, from 1
@@ -319,7 +323,7 @@ Reason: generated code must be made again from a baseline, to the byte. And a ch
 
 The files of one parent are **not** in a folder of their own: a block that moves to another parent keeps its file, so Git shows one changed line.
 
-Files of blocks and types are written with two spaces and without a number for the place of the record in its list. Each field of the block itself has a line of its own, but for [fields that are one value](#fields-that-are-one-value). Of an entry of a list, such as a port, the ID is on one line and all else on the next. Tried with `git merge-file`, 200 times for each row, lists sorted by ID:
+Files of blocks and types are written with two spaces and without a number for the place of the record in its list. Each field of the block itself has a line of its own, but for [fields that are one value](#fields-that-are-one-value). Of an entry of a list, such as a port, the ID is on one line and all else on the next. The `description` of a port, state, transition or element is on the line of the ID. Tried with `git merge-file`, 200 times for each row, lists sorted by ID:
 
 | Two branches change, in one file | 3 entries | 10 entries | 40 entries |
 |---|---|---|---|
@@ -329,7 +333,7 @@ Files of blocks and types are written with two spaces and without a number for t
 | two fields of one entry | Git stops | Git stops | Git stops |
 | one replaces an entry by a new one, one changes the old one | Git stops | Git stops | Git stops |
 
-In these trials Git merged right, or stopped. The last row is why an entry has no line for each field. With such lines Git took the new port for the old one with another ID, and gave it the type or the line that the other person had set on the old one, without a word. Next to the changed line of the ID it stops. Different blocks are different files and never meet. Where Git stops, see [Git](#git).
+In these trials Git merged right, or stopped. The last row is why an entry has no line for each field. With such lines Git took the new port for the old one with another ID, and gave it the type or the line that the other person had set on the old one, without a word. Next to the changed line of the ID it stops. A `description` on a line of its own was tried above the ID, below it and last. In each place Git joined some of 534 trials wrong without a word: it gave the text or a field to another entry, or brought back one that somebody had removed. On the line of the ID none was wrong. Different blocks are different files and never meet. Where Git stops, see [Git](#git).
 
 `block-places.json` has the form of `people.json`: the key on one line, the place on the next, a last line that never changes. As with that file, the workbench reads it with the markers of an unfinished merge in it, and takes the later entry. So places never stop a project from opening.
 
@@ -404,7 +408,7 @@ The shape of the records does most of the work. What was tried on today's `merge
 |---|---|
 | the line of a port | `from`, `delayed`, `rateChange` |
 | a type, with the value that is given in it | all of a `DataType`, and `initial` beside it |
-| what an element does | all but `name` and `from` |
+| what an element does | all but `name`, `description` and `from` |
 | a transition | `from`, `to`, `condition`, `units` (not `order`) |
 | an action | `port`, `value`, `unit` |
 | when a block runs | `rateHz`, `startStep` |
@@ -565,7 +569,7 @@ The help text of `compare`, `add`, `subtract`, `negate`, `abs` and `multiply` sa
 
 ### One definition for each element
 
-Evaluator and rules (#448), generator (#449), palette and inspector (#450), checks and docs read **one list**: `ELEMENTS` in `src/core/blocks/logic/elements/index.ts`. Each entry is a file `elements/<kind>.ts`. The type is in `logic/definition.ts` and is built (#448):
+Evaluator and rules (#448), generator (#449), palette and inspector (#450), checks and docs read **one list**: `ELEMENTS` in `src/core/blocks/logic/elements/index.ts`. Each entry is a file `elements/<kind>.ts`. The type is in `logic/definition.ts`:
 
 ```ts
 /** O: the kind, and the options that it uses. An option has the name and the form of the field of LogicElement. */
@@ -601,7 +605,7 @@ interface ElementCase<O> { says: string; options: Omit<O, 'kind'>; dt?: number; 
 
 **To add an element**, the owner decides it first. The list is closed in this sense: nobody else adds to it. The steps are in [How to add an element](software-blocks-logic.md#9-how-to-add-an-element), and only there. It is **one new file and one entry in the list**. One that needs a field that `LogicElement` does not have also changes the stored shape (`change-stored-data`).
 
-The options are the stored fields, so nothing is turned over by hand. Only an enumeration stands in place of its ID.
+**The options are the stored fields**, so nothing is turned over by hand: numbers are text, read by `written`, a time has its unit, and `type` is a `DataType` with the enumeration itself in place of its ID. `logicOf` does no more than that, and makes the lines from `from`.
 
 #### A new element and stored data
 
@@ -641,7 +645,7 @@ For a root `exec` with the blocks `nav_filter` (code) and `monitor` (logic), in 
 | `BUILD.bazel` | always new, can be left out | see [Bazel](#bazel) |
 | `generated.json` | always new | the list of files |
 
-Folders follow the nesting of the blocks. So does the namespace: `icd_blocks::exec::nav_filter`. Refused as block names, besides what `codeNames.ts` refuses: `std`, `icd_blocks`, `types`, `calls`, `Block`, `In`, `Out`, `Inputs`, `Outputs`, `Parts`, `Signals`, `Last`, `Counters`, `Children`. (A block `std` inside `exec` would hide the C++ library from all code there.) Generated code names other blocks in full, from `::icd_blocks` on.
+Folders follow the nesting of the blocks. So does the namespace: `icd_blocks::exec::nav_filter`. Refused as block names, besides what `codeNames.ts` refuses: `std`, `icd_blocks`, `types`, `calls`, `Block`, `In`, `Out`, `Inputs`, `Outputs`, `Parts`, `Signals`, `Last`, `Counters`, `Children`. (A block `std` inside `exec` would hide the C++ library from all code there.) Nor can a block be `aux`, `con`, `prn`, `nul`, `com1` to `com9` or `lpt1` to `lpt9`, in any case: Windows can make no file with such a name, and files are named after the blocks. A type cannot be named `std`, `icd_blocks`, `icd_detail` or `types`. No name can be a macro of the C library, such as `OVERFLOW`, as `<array>` alone can bring those in. Generated code names other blocks in full, from `::icd_blocks` on.
 
 File names of requirements: each character other than `A-Z a-z 0-9 _ -` becomes `_`. When the name was changed, or differs from another only by case, `_` and the first 6 hex digits of its SHA-256 follow.
 
@@ -659,13 +663,15 @@ class Block {
   struct Out { types::NavState& nav_state; };
  public:
   Block() = delete;
-  /** Hand code defines this. */
+  /** Hand code defines this. It keeps nothing between steps: what has to be kept is a class block. */
   static void step(const In& in, const Out& out, Ports_1a2b3c4d);
 };
 }
 ```
 
 Hand code: `void icd_blocks::exec::nav_filter::Block::step(const In& in, const Out& out, Ports_1a2b3c4d) { … }`.
+
+A function block keeps nothing between steps: that is what makes it a function. What has to be kept is a class block. So it has no `init`.
 
 A **class** block:
 
@@ -687,7 +693,7 @@ class Block {
 
 Hand code: `class AltFilter final : public icd_blocks::exec::alt_filter::Block { … }`.
 
-The **port tag** `Ports_…` has the first 8 hex digits of a SHA-256 over the ports in their order: direction, name, type with unit, all members of structs, base, names and numbers of enumerations, `cppName`, `optional`, call signature. The text that is hashed is fixed by #433 with a recorded answer in `test/expected`, and never changes after a version is published: another text would break the hand code of every block at once. Without the tag, hand code that ignores a new port would still compile. Price: after every change of a port, a person changes this one word in the hand code. That is wanted: they look at it once.
+The **port tag** `Ports_…` has the first 8 hex digits of a SHA-256 over the ports: direction, name, type with unit, all members of structs, base, names and numbers of enumerations, `cppName`, `optional`, call signature. The ports of `In` come first and then those of `Out`, each in their order, then the others by name. What changes nothing for hand code is not in it: an out port that moves past an in port, and the order in which the values of an enumeration or the members of an existing struct are shown. The text that is hashed is fixed by #433 with a recorded answer in `test/expected`, and never changes after a version is published: another text would break the hand code of every block at once. Without the tag, hand code that ignores a new port would still compile. Price: after every change of a port, a person changes this one word in the hand code. That is wanted: they look at it once.
 
 What was tried with Apple clang 21 and GCC 16 (`-std=c++17 -Wall -Wextra -Werror -pedantic`). Both give the same answers:
 
@@ -743,10 +749,13 @@ Every parent is `class Block final`:
 - **An out port that a block does not write in a step keeps its value.** Signals are variables that stay, and hand code may rely on it. The harness does the same.
 - **`step` of hand code does not throw.** If it does, the program is in no defined state until `init()`. The generated code does not catch.
 - `step(...)`: **one** function, at the rate of the parent. Calls in the resolved order. A block with ratio n is called when its counter is 0. The counter begins at `startStep - 1`, is set to n when the block is called, and goes down by 1 at every step. (Compiled and run: ratio 2, start step 2.) Not one function for each rate: these could be called in a wrong order, and there is one fixed order.
+- Before each call stands a comment with the number of the block on the diagram, and with a ratio above 1 how often it runs: `// 2 guidance: every 2 steps, first at step 2`. So a review can hold the file against the diagram.
 - `struct Last`: one variable, with the signal name, for each signal with a `delayed` receiver, copied at the end of **every** step of the parent, also when the producer did not run. `struct Counters`: one for each block with a ratio above 1. Each group is a struct of its own, so that a signal called `last_pitch` or a block called `signals` meets no name of ours.
 - An optional in port without a line gets a constant with its `initial`.
+- A port of a parent inside another that only hands on what comes into it, without a delay on the way, gets no member in `Out`, as a port with `passesOn`.
+- A value goes through at most one delay on its way through one parent. More is refused with a sentence, as is a parent that would need two variables with one name. Two parents inside that each give out the same signal as it was at their own last step give two values, also at one rate.
 
-The **root** block has structs with values and names, which hand code fills: `struct Inputs`, `struct Outputs`, `void step(const Inputs& in, Outputs& out)`. These are also the "one struct of inputs and one of outputs" of #452. Parents inside use `In` and `Out` with references, as leaf blocks do.
+The **root** block has structs with values and names, which hand code fills: `struct Inputs`, `struct Outputs`, `void step(const Inputs& in, Outputs& out)`. An in port that is not optional has no first value, so its member starts as `T{}`, also for an enumeration without the number 0. A member of `Outputs` starts with the first value of its signal. These are also the "one struct of inputs and one of outputs" of #452. Parents inside use `In` and `Out` with references, as leaf blocks do.
 
 No `new`, `malloc`, `throw`, `std::function`, recursion or global variables.
 
@@ -914,13 +923,13 @@ One file for each subject, so that nobody meets in one file. Each exports a list
 | File | Rule IDs (errors unless noted) | By |
 |---|---|---|
 | `checks/blocks.ts` | `block-port-line` (in port without a line), `block-port-unread` (warning), `block-line-type`, `block-line-place` (a line between blocks that are no neighbours, or from nothing), `block-parent` (no parent, or inside itself), `block-loop`, `block-rate` (also the start step), `block-order` (against the data; equal set orders), `block-source` (warning: no path, or class without a name), `block-empty` (warning), `block-kind` (contents of another kind), `block-name`, `block-type` (the rules of [enumerations](#enumerations) and [existing types](#types-that-exist-in-hand-written-code), a first value that does not fit its type) | #432 |
-| `checks/blockRequirements.ts` | `block-requirement-owner`, `block-requirement-none` (warning) | #443 |
+| `checks/blockRequirements.ts` | `block-requirement-owner`, `block-requirement-none` (warning), `block-requirement-case` (warning: two blocks own IDs that differ only in case) | #443 |
 | `checks/charts.ts` | `chart`: the faults of `chartFaults`. A warning: a state that no way leads to, an inner transition that stays true, an out port that is never set | #445 |
 | `checks/logic.ts` | `logic`: the faults of `logicFaults` | #448 |
 | `checks/blockCalls.ts` | `block-call` (not for a root port without a line); a circle of calls is a warning | #451 |
 | `checks/blockSignals.ts` | `block-signal`; a received signal that no block reads is a warning | #452 |
 
-**One cause gives one finding.** `chartFaults` and `logicFaults` give all that keeps a block from running. The rules `chart` and `logic` leave out what a rule of #432 says for every kind of block: a block with nothing in it (`block-empty`), names of ports (`block-name`, but for the words of the conditions), a port without a type, or with one that is gone or wrong, and a first value (`block-type`) and no rate because the one that is set is wrong or the block is in no program (`block-rate`, `block-parent`).
+**One cause gives one finding.** `chartFaults` and `logicFaults` give all that keeps a block from running. The rules `chart` and `logic` leave out what a rule of #432 says for every kind of block: a block with nothing in it (`block-empty`), names of ports (`block-name`, but for the words of the conditions), a port without a type, or with one that is gone or wrong, and a first value (`block-type`) an enumeration that is wrong itself, also in an element (`block-type`), a port that is there twice (`block-name`), and no rate because the one that is set is wrong, because a block around it has none for another block inside, or because the block is in no program (`block-rate`, `block-parent`).
 
 `applies` is false without blocks, so such a project shows nothing new. A name that differs only by case is an error, since Windows and macOS would write one file.
 

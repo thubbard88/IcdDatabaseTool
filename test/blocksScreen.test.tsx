@@ -19,7 +19,11 @@ function Spy() {
 }
 const open = (hash: string, project: Project = withBlocks()) => {
   act(() => { window.location.hash = hash; window.dispatchEvent(new HashChangeEvent('hashchange')); });
-  return render(<ProjectProvider initial={project}><Spy /><Shell /></ProjectProvider>);
+  const shown = render(<ProjectProvider initial={project}><Spy /><Shell /></ProjectProvider>);
+  // This file is about the list. The diagram is in blocksDiagram.test.tsx.
+  const list = screen.queryByRole('button', { name: 'List' });
+  if (list) fireEvent.click(list);
+  return shown;
 };
 const main = () => within(screen.getByRole('main'));
 const table = (name: string) => within(main().getByRole('table', { name }));
@@ -67,7 +71,7 @@ describe('the screen Blocks', () => {
     expect(document.activeElement?.textContent).toBe('exec');
     fireEvent.keyDown(name('nav_filter'), { key: 'Enter' });
     expect(here()).toBe('nav_filter');
-    expect(table('Blocks inside nav_filter').getByRole('row', { name: /deep code block/ })).toBeTruthy();
+    expect(table('Blocks inside nav_filter').getByRole('row', { name: /^deep( ! (Error|Warning))? code block/ })).toBeTruthy();
     // The names above lead back. A link is followed by Enter, which the browser turns into a click.
     fireEvent.click(above().getByRole('link', { name: 'exec' }));
     expect(here()).toBe('exec');
@@ -97,8 +101,8 @@ describe('the screen Blocks', () => {
   it('lists the blocks and lines of the open parent with names', () => {
     open(`#/blocks?block=${BLOCK.exec}`);
     const blocks = table('Blocks inside exec');
-    expect(blocks.getByRole('row', { name: /monitor logic block 25 Hz 2/ })).toBeTruthy();
-    expect(blocks.getByRole('row', { name: /nav_filter code block as its parent 6/ })).toBeTruthy();
+    expect(blocks.getByRole('row', { name: /monitor logic block 2 25 Hz value alarm/ })).toBeTruthy();
+    expect(blocks.getByRole('row', { name: /nav_filter( ! (Error|Warning))? code block 1 100 Hz, as its parent pitch, read_clock, queue baro_alt, nav_state, queue_out/ })).toBeTruthy();
     const lines = table('Lines inside exec');
     expect(lines.getByRole('row', { name: /baro_alt.*nav_filter\.baro_alt monitor\.value double, ft/ })).toBeTruthy();
     expect(lines.getByRole('row', { name: /monitor\.alarm modes\.alarm bool/ })).toBeTruthy();
@@ -113,10 +117,12 @@ describe('the screen Blocks', () => {
     expect(value('Kind')).toBe('code block');
     expect(value('Inside')).toBe('exec');
     expect(value('Order, as set')).toBe('1');
+    expect(value('Number, in the order in which they run')).toBe('1');
+    expect(value('Rate')).toBe('100 Hz, as its parent');
     expect(value('Start step')).toBe('not set, so 1');
     expect(value('Source file')).toBe('src/nav/nav_filter.cpp');
     expect(value('Bazel label')).toBe('//src/nav:nav_filter');
-    expect(value('Low-level requirements')).toBe('LLR-1 · Filter the altitude');
+    expect(properties().getByRole('list', { name: 'Low-level requirements that it owns' }).textContent).toMatch(/^LLR-1 · Filter the altitude/);
     expect(name('nav_filter').getAttribute('aria-current')).toBe('true');
     expect(screen.getByRole('group', { name: 'Place in the workbench' }).textContent).toMatch(/Blocks.*exec.*nav_filter/);
   });
@@ -272,13 +278,26 @@ describe('the screen Blocks', () => {
     cleanup();
     open(`#/blocks?block=${BLOCK.exec}&item=${id(1999)}-P100002`, big);
     expect(main().getByRole('button', { name: /line to b1999\.in_port/ }).getAttribute('aria-current')).toBe('true');
+    // Much to draw: on a busy computer it takes longer than the usual limit.
+  }, 30_000);
+
+  it('selects an out port of a root on the list of roots without opening the root', () => {
+    open(`#/blocks?item=${BLOCK.exec}`);
+    fireEvent.click(properties().getByRole('button', { name: 'alarm' }));
+    expect(address()).toEqual({ item: PORT.execAlarm });
+    expect(here()).toBe('Root blocks');
+    expect(properties().getByRole('heading', { name: 'exec.alarm' })).toBeTruthy();
+    // A link to its line names the root, and shows the line.
+    cleanup();
+    open(`#/blocks?block=${BLOCK.exec}&item=${PORT.execAlarm}`);
+    expect(properties().getByRole('heading', { name: 'Line to exec.alarm' })).toBeTruthy();
   });
 
-  it('without blocks says what it is for, offers nothing, and changes nothing', () => {
+  it('without blocks says what it is for, offers only to add one, and changes nothing', () => {
     const p = sampleProject();
     open('#/blocks', p);
     expect(main().getByText(/This project has no blocks/)).toBeTruthy();
-    expect(main().queryAllByRole('button').filter((b) => !b.classList.contains('lede-more'))).toEqual([]);
+    expect(main().queryAllByRole('button').filter((b) => !b.classList.contains('lede-more')).map((b) => b.textContent)).toEqual(['Add block']);
     expect(store.project).toBe(p);
     expect(runChecks(p).findings.filter((f) => f.where === 'blocks')).toEqual([]);
     cleanup();

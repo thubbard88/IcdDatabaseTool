@@ -1,15 +1,13 @@
-import { nameAdvice } from '../codeNames';
 import type { BlockPort, BlockType, DataType, Project, SoftwareBlock } from '../model/types';
 import { once } from '../once';
 import { list } from '../routing';
-import { blockChain } from '../targets';
-import { callRefusal, ownNameRefusal, portNameRefusal, typeFault, typeRefusal, valueRefusal } from './edit';
-import { blockById, blockOfPort, blocksOf, childrenOf, linesOf, portById, type BlockLine } from './find';
-import type { BaseType, IntegerType } from './logic/basics';
+import { callRefusal, cppNameRefusal, ownNameRefusal, portNameRefusal, sourceRefusal, typeFault, typeRefusal, valueRefusal } from './edit';
+import { blockById, blockOfPort, blocksOf, childrenOf, linesOf, portById, rootOf } from './find';
+import type { BaseType } from './logic/basics';
 import { unwritten, written } from './logic/values';
-import { delaysBefore, nameOf } from './names';
+import { delaysBefore, handedRound, nameOf } from './names';
 import { loops, rateCrossings, rateOf, ratesDiffer, ratioOf, resolvedOrder } from './order';
-import { disagreement, holdsItself, typeById, typeOfPort, typeText, valueTypeOf } from './types';
+import { disagreement, enumerationOf, holdsItself, typeById, typeOfPort, typeText, valueTypeOf } from './types';
 
 /**
  * What is wrong in the software model (sections 3 and 5 of docs/design/software-blocks.md), but for charts, logic, calls,
@@ -55,7 +53,9 @@ const grouped = <T>(all: readonly T[], key: (x: T) => string): [string, T[]][] =
 function find(p: Project): BlockFault[] {
   const out: BlockFault[] = [];
   const say = (rule: BlockRule, about: string, item: string, text: string, at: string | undefined, blocks: string[], level: 'Error' | 'Warning' = 'Error') => {
-    out.push({ rule, level, about, item, text, at, blocks });
+    const fault: BlockFault = { rule, level, about, item, text, at, blocks };
+    out.push(fault);
+    return fault;
   };
   // Of two with one ID, which only damaged data has, the first counts.
   const blocks = blocksOf(p).filter((b) => blockById(p, b.id) === b);
@@ -110,6 +110,8 @@ function find(p: Project): BlockFault[] {
     if (b.kind === 'code') {
       const missing = [...(b.source?.path ? [] : ['source path']), ...(b.source?.form === 'class' && !b.source.symbol ? ['class name'] : [])];
       if (missing.length) say('block-source', b.id, b.name, `Code block ${b.name} has no ${missing.join(' and no ')}. Set ${missing.length === 1 ? 'it' : 'them'} in the source of the block.`, b.id, [b.id], 'Warning');
+      const why = b.source && sourceRefusal(b.source);
+      if (why) say('block-source', `${b.id}/wrong`, b.name, `Code block ${b.name}: ${why}`, b.id, [b.id], 'Warning');
     }
   }
 
@@ -164,13 +166,7 @@ function find(p: Project): BlockFault[] {
   }
 
   /** What the evaluators of logic call this type. Undefined for a struct, an opaque type and a broken enumeration. */
-  const heldAs = (type: DataType): BaseType | undefined => {
-    const basic = valueTypeOf(p, type);
-    if (basic) return basic;
-    const t = typeById(p, type.base);
-    const below = t?.kind === 'enum' ? valueTypeOf(p, { base: t.base ?? '' }) : undefined;
-    return t && below && below !== 'boolean' && below !== 'float32' && below !== 'float64' ? { id: t.id, name: t.name, base: below as IntegerType, values: t.values ?? [] } : undefined;
-  };
+  const heldAs = (type: DataType): BaseType | undefined => valueTypeOf(p, type) ?? enumerationOf(p, type);
   /** Why a first value does not fit, or why there has to be one. */
   const firstFault = (type: DataType, initial: string | undefined): string | undefined => {
     if (broken.has(type.base)) return undefined;
@@ -206,7 +202,7 @@ function find(p: Project): BlockFault[] {
       // One that passes a value on has the type of its in port, where it is said.
       if (x.passesOn !== undefined && b.kind === 'code' && x.direction === 'out') {
         const source = b.ports.find((y) => y.id === x.passesOn && y.direction === 'in' && !y.call);
-        if (!source) { untyped.add(x.id); say('block-line-place', `${x.id}/passes`, name, `Port ${name} passes on a port that is gone. Choose another in port, or take "passes on" away.`, x.id, [b.id]); }
+        if (!source) { untyped.add(x.id); say('block-line-place', `${x.id}/passes`, name, `Port ${name} passes on ${portById(p, x.passesOn) ? `${end(x.passesOn)}, which is no in port of ${b.name} with a value` : 'a port that is gone'}. Choose another in port, or take "passes on" away.`, x.id, [b.id]); }
         continue;
       }
       const why = !x.type ? 'has no type yet. Set its type.' : !isKnown(x.type) ? 'has a type that is gone. Choose another one.' : undefined;
@@ -227,32 +223,43 @@ function find(p: Project): BlockFault[] {
 
   /* ---------- Lines ---------- */
 
-  const compare = (lineId: string, from: BlockPort, to: BlockPort, at: string) => {
+  const compare = (lineId: string, from: BlockPort, to: BlockPort, within: string) => {
     if (!typed(from) || !typed(to)) return;
     const why = disagreement(p, lineId);
-    if (why) say('block-line-type', lineId, end(lineId), `${why} Make both ends the same.`, at, [owner(at)!.parent ?? owner(at)!.id]);
+    if (why) say('block-line-type', lineId, end(lineId), `${why} Make both ends the same.`, lineId, [within]);
   };
+  /** Lines that are said here to be impossible. Nothing more is said of them. */
+  const impossible = new Set<string>();
   const read = new Set<string>();
   for (const b of blocks) {
     const inside = childrenOf(p, b.id).length > 0;
     for (const x of b.ports) {
-      if (x.from !== undefined) read.add(x.from);
-      const parent = b.parent ?? b.id;
+      if (x.from !== undefined && !x.call && x.calls === undefined) read.add(x.from);
+      // What an out port of a parent gives lies inside it, and so does who answers its call. All else lies in the block around it.
+      const within = b.kind === 'parent' && (x.direction === 'out') !== (x.calls !== undefined) ? b.id : b.parent ?? b.id;
       if (x.calls !== undefined) {
         const to = portById(p, x.calls);
         const why = to ? callRefusal(x, b, to, owner(x.calls)!) : 'The port that it calls is gone.';
-        if (why) say('block-line-place', x.id, dotted(b, x), `The call from ${end(x.id)} to ${end(x.calls)} is not possible. ${why} Remove the call line and draw another.`, x.id, [parent]);
-        else compare(x.id, x, to!, x.id);
+        if (why) say('block-line-place', x.id, dotted(b, x), `The call from ${end(x.id)} to ${end(x.calls)} is not possible. ${why} Remove the call line and draw another.`, x.id, [within]);
+        else compare(x.id, x, to!, within);
         continue;
       }
       if (x.call) continue;
       // The lines to the out ports of a logic block are part of its logic diagram.
-      if (b.kind === 'logic' && x.direction === 'out') continue;
+      if (b.kind === 'logic' && x.direction === 'out') {
+        if (x.delayed || x.rateChange) say('block-line-place', x.id, dotted(b, x), `Out port ${dotted(b, x)} of a logic block is marked as ${x.delayed ? 'delayed' : 'a rate change'}, which has no meaning there. Remove the line to it and draw it again${x.delayed ? '. For a delay, use the element in the logic diagram' : ''}.`, x.id, [b.id]);
+        continue;
+      }
       if (x.from !== undefined) {
         const source = portById(p, x.from);
         const why = !source ? 'It comes from something that is gone.' : x.direction === 'out' && x.delayed ? 'Only an in port can have a delay.' : valueRefusal(source, owner(x.from)!, x, b);
-        if (why) say('block-line-place', x.id, dotted(b, x), `${lineText(x.from, x.id)} is not possible. ${why} Remove the line and draw another.`, x.id, [parent]);
-        else compare(x.id, source!, x, x.id);
+        if (why) impossible.add(x.id);
+        // The logic diagram is of another kind of block, which is said of the block.
+        if (!source && b.kind !== 'logic' && b.logic?.elements.some((e) => e.id === x.from)) continue;
+        // The lines of a block in the wrong place, or whose parent is gone, follow from that.
+        if (why && (lost.has(b.id) || (source && lost.has(owner(x.from)!.id)))) continue;
+        if (why) say('block-line-place', x.id, dotted(b, x), `${lineText(x.from, x.id)} is not possible. ${why} Remove the line and draw another.`, x.id, [within]);
+        else compare(x.id, source!, x, within);
       } else if (!lost.has(b.id)) {
         if (x.direction === 'in' && b.parent !== undefined && !x.optional) say('block-port-line', x.id, dotted(b, x), `In port ${dotted(b, x)} has no line. Draw a line to it, or mark it optional.`, x.id, [b.parent]);
         // An empty parent is said already.
@@ -290,27 +297,41 @@ function find(p: Project): BlockFault[] {
     for (const x of b.ports) {
       const names = grouped(x.call?.parameters ?? [], (a) => a.name);
       const wrong = names.flatMap(([name, same]) => {
-        const why = nameAdvice(name);
+        const why = cppNameRefusal(name);
         return [...(same.length > 1 ? [`Two parameters have the name ${name}.`] : []), ...(why ? [why] : [])];
       });
       if (wrong.length) say('block-name', `${x.id}/parameters`, dotted(b, x), `Call port ${dotted(b, x)}. ${wrong.join(' ')} Give the parameter another name.`, x.id, [b.id]);
     }
   }
 
-  /* ---------- Each parent: signals, order, loops and rates ---------- */
+  /* ---------- Each block: its order and rate ---------- */
+
+  const badOrder = (b: SoftwareBlock) => !(Number.isSafeInteger(b.order) && b.order! >= 1);
+  for (const b of blocks) {
+    if (b.order === undefined) continue;
+    if (b.parent === undefined) say('block-order', `${b.id}/value`, b.name, `Block ${b.name} is a root block, so it has no set order. Take the order away.`, b.id, [b.id]);
+    else if (badOrder(b)) say('block-order', `${b.id}/value`, b.name, `The set order of ${b.name} is not a whole number from 1. Change it, or take it away.`, b.id, [b.parent]);
+  }
 
   const invalidRate = (b: SoftwareBlock) => b.rateHz !== undefined && !(Number.isFinite(b.rateHz) && b.rateHz > 0);
+  /** Whether a block has no rate because the one that counts around it is said to be wrong. */
+  const brokenAbove = (b: SoftwareBlock): boolean => {
+    let at = b.parent === undefined ? undefined : blockById(p, b.parent);
+    for (const seen = new Set<SoftwareBlock>(); at && at.rateHz === undefined && !seen.has(at);) { seen.add(at); at = at.parent === undefined ? undefined : blockById(p, at.parent); }
+    return !!at && invalidRate(at);
+  };
   /** Blocks whose rate is said here to be wrong. Their lines are not judged by it. */
   const badRate = new Set<string>();
   const rateless = new Map<string, SoftwareBlock[]>();
   for (const b of blocks) {
     const wrong = (text: string, about = b.id) => { badRate.add(b.id); say('block-rate', about, b.name, text, b.id, [b.id, ...(b.parent === undefined ? [] : [b.parent])]); };
     const outer = b.parent === undefined ? undefined : blockById(p, b.parent);
-    const chainBroken = () => blockChain(p, b.id).some(invalidRate);
     if (invalidRate(b)) wrong(`Block ${b.name} has a rate that is not above 0. Set another rate.`);
-    else if (outer && b.rateHz !== undefined) {
+    // A block in no program has no rate of a parent to judge by. That is said already.
+    if (b.parent !== undefined && !rootOf(p, b.id)) { badRate.add(b.id); continue; }
+    if (!badRate.has(b.id) && outer && b.rateHz !== undefined) {
       if (rateOf(p, outer.id) === undefined) {
-        if (!chainBroken()) rateless.set(outer.id, [...(rateless.get(outer.id) ?? []), b]);
+        if (!brokenAbove(b)) rateless.set(outer.id, [...(rateless.get(outer.id) ?? []), b]);
       } else if (ratioOf(p, b.id) === undefined) {
         wrong(`Block ${b.name} runs at ${b.rateHz} Hz, and ${outer.name} around it at ${rateOf(p, outer.id)} Hz. The second divided by the first must be a whole number. Change one of the rates.`);
       }
@@ -321,8 +342,8 @@ function find(p: Project): BlockFault[] {
     if (b.parent === undefined) wrong(`Block ${b.name} is a root block, so it has no start step. Take the start step away.`, about);
     else if (!(Number.isInteger(b.startStep) && b.startStep >= 1)) wrong(`The start step of ${b.name} is not a whole number from 1. Change it.`, about);
     else if (ratio === undefined) {
-      if (outer && rateOf(p, b.id) === undefined && !chainBroken()) wrong(`Block ${b.name} has a start step, but no rate. Set a rate, or take the start step away.`, about);
-    } else if (b.startStep > ratio) wrong(`The start step of ${b.name} is ${b.startStep}, but it runs only every ${ratio === 1 ? 'step' : `${ratio} steps`}. Set a start step from 1 to ${ratio}.`, about);
+      if (outer && rateOf(p, b.id) === undefined && !brokenAbove(b)) wrong(`Block ${b.name} has a start step, but no rate. Set a rate, or take the start step away.`, about);
+    } else if (b.startStep > ratio) wrong(`The start step of ${b.name} is ${b.startStep}, but it runs ${ratio === 1 ? 'at every step. Take the start step away' : `only every ${ratio} steps. Set a start step from 1 to ${ratio}`}.`, about);
   }
   for (const [parent, inside] of rateless) {
     const name = blockName(parent);
@@ -330,11 +351,15 @@ function find(p: Project): BlockFault[] {
     say('block-rate', `${parent}/none`, name, `${name} has no rate, but blocks inside have one: ${few(inside.map((b) => b.name))}. Set the rate of ${name} or of a block around it.`, parent, [parent]);
   }
 
-  /** A clash of names goes up through parents, so it is said once. */
-  const said = new Set<string>();
+  /* ---------- Each parent: signals, order, loops and rates ---------- */
+
+  /** A clash of names goes up through parents, so it is said once. It keeps each of them from being generated. */
+  const said = new Map<string, BlockFault>();
+  /** In ports of root blocks that somebody reads with a delay. */
+  const readLate = new Set<string>();
   for (const parent of blocks) {
     const inside = childrenOf(p, parent.id);
-    const lines = linesOf(p, parent.id).filter((l): l is BlockLine => !l.call);
+    const lines = linesOf(p, parent.id).filter((l) => !l.call && !impossible.has(l.id));
     if (!inside.length && !lines.length) continue;
     const lineById = new Map(lines.map((l) => [l.id, l]));
 
@@ -354,6 +379,7 @@ function find(p: Project): BlockFault[] {
         add(signal.name, signal.producer, line.id);
         const into = portById(p, line.to);
         if (into?.direction !== 'in' || !into.delayed) continue;
+        if (owner(signal.producer)!.parent === undefined && portById(p, signal.producer)!.direction === 'in') readLate.add(signal.producer);
         const delays = delaysBefore(p, line.from);
         let held = kept.get(signal.name);
         if (!held) kept.set(signal.name, (held = new Map()));
@@ -366,9 +392,10 @@ function find(p: Project): BlockFault[] {
       }
       for (const [name, producers] of signals) {
         const ids = [...producers.keys()].sort();
-        if (ids.length < 2 || said.has(ids.join('/'))) continue;
-        said.add(ids.join('/'));
-        say('block-name', `signal/${ids.join('/')}`, name, `${ids.length} signals have the name ${name} in ${parent.name}: ${few(ids.map(end))}. They would be one variable. Give all but one of these out ports another name.`, producers.get(ids[1]), [parent.id]);
+        if (ids.length < 2) continue;
+        const before = said.get(ids.join('/'));
+        if (before) { before.blocks.push(parent.id); continue; }
+        said.set(ids.join('/'), say('block-name', `signal/${ids.join('/')}`, name, `${ids.length} signals have the name ${name} in ${parent.name}: ${few(ids.map(end))}. They would be one variable. Give all but one of these out ports another name.`, producers.get(ids[1]), [parent.id]));
       }
       for (const [name, values] of kept) {
         if (values.size < 2 || signals.get(name)!.size > 1) continue;
@@ -407,13 +434,16 @@ function find(p: Project): BlockFault[] {
         `In ${parent.name}, the set order of ${b.name} runs a block before the block that feeds it: ${few(found.map((x) => `${x.to.name} before ${x.from.name} (${end(x.line.from)} to ${end(x.line.to)})`))}. Change the set order, or mark the in port as delayed.`,
         line.id, [parent.id]);
     }
-    for (const [order, same] of grouped(inside.filter((b) => Number.isFinite(b.order)), (b) => String(b.order))) {
+    for (const [order, same] of grouped(inside.filter((b) => b.order !== undefined && !badOrder(b)), (b) => String(b.order))) {
       if (same.length < 2) continue;
       say('block-order', `${parent.id}/${same.map((b) => b.id).join('/')}`, same[0].name, `In ${parent.name}, ${few(same.map((b) => b.name))} have the same set order, ${order}. Give each its own order.`, same[1].id, [parent.id]);
     }
 
+    // The lines in a logic diagram join no rates.
+    if (parent.kind === 'logic') continue;
     for (const id of rateCrossings(p, parent.id)) {
-      const line = lineById.get(id)!;
+      const line = lineById.get(id);
+      if (!line) continue;
       const [from, to] = [owner(line.from)!, owner(line.to)!];
       if (badRate.has(from.id) || badRate.has(to.id)) continue;
       say('block-rate', id, end(id), `${lineText(line.from, line.to)} joins two rates, ${rateOf(p, from.id)} Hz and ${rateOf(p, to.id)} Hz. Mark the port that it feeds as a rate change.`, id, [parent.id]);
@@ -425,6 +455,30 @@ function find(p: Project): BlockFault[] {
       if (from === undefined || to === undefined || ratesDiffer(from, to)) continue;
       say('block-rate', line.id, end(line.id), `${lineText(line.from, line.to)} is marked as a rate change, but both ends run at ${from} Hz. Take the rate change away.`, line.id, [parent.id], 'Warning');
     }
+  }
+
+  /* ---------- Signals that nothing makes, or that have no first value ---------- */
+
+  for (const round of handedRound(p)) {
+    const ports = round.map((id) => ({ port: portById(p, id)!, block: owner(id)! }));
+    if (ports.some(({ port, block }) => impossible.has(port.id) || !rootOf(p, block.id))) continue;
+    // The outermost blocks on the way are neighbours, and the circle is closed between them.
+    const depth = (b: SoftwareBlock) => { let n = 0; for (let at: SoftwareBlock | undefined = b; at?.parent !== undefined; at = blockById(p, at.parent)) n++; return n; };
+    const depths = ports.map((x) => depth(x.block));
+    const least = Math.min(...depths);
+    const late = ports.find((x, i) => depths[i] === least && x.port.direction === 'in' && x.port.delayed);
+    // Without a delay there it is a loop, which is said.
+    if (!late) continue;
+    say('block-loop', round.join('/'), dotted(late.block, late.port), `In ${blockName(late.block.parent!)}, the value of ${dotted(late.block, late.port)} is only handed round in a circle, by ${few(round.map(end))}. No block makes it. Draw the line from a port that makes a value.`, late.port.id, [late.block.parent!, ...new Set(ports.map((x) => x.block.id))]);
+  }
+  for (const id of readLate) {
+    const [b, x] = [owner(id)!, portById(p, id)!];
+    // An optional port without a line has a first value of its own, which is looked at with its type.
+    if (x.optional || x.initial !== undefined || untyped.has(id) || !x.type || broken.has(x.type.base)) continue;
+    const held = heldAs(x.type);
+    if (!held || unwritten(held) !== undefined) continue;
+    const type = typeById(p, x.type.base)!.name;
+    say('block-type', id, dotted(b, x), `Port ${dotted(b, x)} is read with a delay, and ${type} has no value with the number 0 for the first step. Mark the port optional and choose its first value, or give a value of ${type} the number 0.`, id, [b.id]);
   }
   return out;
 }

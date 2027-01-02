@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { readRequirements, type Rules } from '../src/core/requirementsList/list';
+import { idleEntries, readRequirements, type Rules } from '../src/core/requirementsList/list';
 
 const RULES: Rules = { level: { by: 'id', high: ['HL-'], low: ['LL-'] }, retired: ['Deleted'] };
 const fixture = (file: string) => ({ file, text: readFileSync(`test/fixtures/requirements/${file}`, 'utf8') });
@@ -159,5 +159,57 @@ describe('the list', () => {
       expect(performance.now() - start).toBeLessThan(300);
       expect(r.requirements).toHaveLength(2000);
     }
+  });
+});
+
+describe('files that are no list, or are made to take long', () => {
+  const rule: Rules['level'] = { by: 'id', high: [], low: [] };
+  const listOf = (file: string, text: string, most?: number, level = rule) => readRequirements([{ file, text }], { level, retired: [] }, most);
+
+  it('reads a first row with very many columns', () => {
+    const r = listOf('a.csv', `id${',a'.repeat(300_000)}\nL-1\n`);
+    expect(r.requirements.map((x) => x.id)).toEqual(['L-1']);
+  });
+
+  it('lists the first problems of a file, and says how many more there are', () => {
+    for (const [file, text] of [['a.csv', `id,title\n${',a\n'.repeat(3000)}`], ['a.sdoc', `[REQUIREMENT]\n${'x\n'.repeat(2999)}`]]) {
+      const { problems } = listOf(file, text);
+      expect(problems, file).toHaveLength(1001);
+      expect(problems[1000], file).toEqual({ file, line: 0, text: 'Only the first 1000 problems are listed here. There are 2000 more.', more: 2000 });
+    }
+  });
+
+  it('reads so many requirements, and says where it stopped', () => {
+    const r = listOf('a.csv', 'id\nL-1\nL-2\nL-3\n', 2);
+    expect(r.requirements.map((x) => x.id)).toEqual(['L-1', 'L-2']);
+    expect(r.cut).toBe(true);
+    expect(r.problems).toEqual([{ file: 'a.csv', line: 0, text: 'There are more than 2 requirements. Those after that are not read, from here on.' }]);
+    expect(listOf('a.csv', 'id\nL-1\nL-2\n', 2)).not.toHaveProperty('cut');
+  });
+
+  it('gives the parents of child relations to one requirement only, where an ID is there many times', () => {
+    const times = 3000;
+    const r = listOf('a.sdoc', '[REQUIREMENT]\nUID: A\n\n'.repeat(times) + Array.from({ length: times }, (_, i) => `[REQUIREMENT]\nUID: B${i}\nRELATIONS:\n- TYPE: Child\n  VALUE: A\n`).join('\n'));
+    expect(r.requirements.slice(0, 2).map((x) => x.parents.length)).toEqual([times, 0]);
+  });
+
+  it('joins a title over several lines, and does not go through long blanks again and again', () => {
+    expect(listOf('a.csv', 'id,title\nL-1,"one \n\n  two"\n').requirements[0].title).toBe('one two');
+    const title = `a${' '.repeat(1_000_000)}b`;
+    expect(listOf('a.csv', `id,title\nL-1,${title}\n`).requirements[0].title).toBe(title);
+    expect(listOf('a.sdoc', `[REQUIREMENT]\nUID: L-1\nTITLE: ${title}\n`).requirements[0].title).toBe(title);
+  });
+
+  it('takes a level entry with a long run of /', () => {
+    const level = { by: 'file' as const, high: [`a${'/'.repeat(1_000_000)}b`], low: ['a.csv', 'a///'] };
+    expect(listOf('a.csv', 'id\nL-1\n', undefined, level).requirements[0].levels).toEqual(['low']);
+    expect(listOf('a/b.csv', 'id\nL-1\n', undefined, level).requirements[0].levels).toEqual(['low']);
+  });
+
+  it('holds very many level entries against very many requirements', () => {
+    const level = { by: 'id' as const, high: Array.from({ length: 20_000 }, (_, i) => `H${i}`), low: ['L', 'L-7'] };
+    const r = listOf('a.csv', `id\n${Array.from({ length: 50_000 }, (_, i) => `L-${i}`).join('\n')}`, undefined, level);
+    expect(r.requirements.every((x) => x.levels.join() === 'low')).toBe(true);
+    expect(idleEntries(level, r.requirements)).toHaveLength(20_000);
   });
 });

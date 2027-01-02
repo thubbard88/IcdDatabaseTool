@@ -1,0 +1,75 @@
+/* The diagram of the blocks inside one parent. Selected is a thick frame on another ground, and focus a broken ring: never colour alone. */
+.cv-scroll svg.bk-drawing { font-size: 12px; }
+.bk-item { cursor: pointer; outline: none; }
+.bk-port { cursor: pointer; }
+.bk-frame { fill: var(--panel); stroke: var(--edge); stroke-width: 1.5; }
+.bk-inner { fill: none; stroke: var(--edge); }
+.bk-item:hover > .bk-frame { stroke: var(--accent); }
+.bk-item.selected > .bk-frame { fill: var(--selected); stroke: var(--text); stroke-width: 3.5; }
+.bk-ring { fill: none; stroke: none; }
+.bk-item:focus-visible > .bk-ring { stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 5 3; }
+.cv-scroll .bk-name { font-size: 13px; font-weight: 600; }
+.bk-small, .bk-port text { fill: var(--text-2); font-size: 11px; }
+.bk-number { font-size: 11px; font-weight: 600; }
+.bk-finding { font-size: 11px; font-weight: 600; fill: var(--warn); }
+.bk-finding.error { fill: var(--error); }
+.bk-mark { fill: var(--text-2); }
+.bk-port.selected .bk-mark { fill: var(--panel); stroke: var(--text); stroke-width: 3; }
+.bk-port.selected text { fill: var(--text); font-weight: 600; text-decoration: underline; }
+.bk-hit { fill: none; stroke: transparent; stroke-width: 10; pointer-events: stroke; }
+.bk-head { fill: var(--text-2); stroke: none; }
+/* The form says the kind, never the colour: thin, thick, two thin lines with a dashed centre, dashed. */
+.bk-form path { fill: none; stroke: var(--text-2); stroke-width: 1.5; }
+.bk-form.kind-array .bk-stroke { stroke-width: 4; }
+/* As the nonvirtual bus in the table of line styles of the Simulink documentation: line, ground, dashes, ground and line are
+   equally wide, and a dash and the space after it are three times that. */
+.bk-form.kind-struct .bk-stroke { stroke-width: 5; }
+.bk-form .bk-gap { stroke: var(--ground); stroke-width: 3; }
+.bk-form .bk-core { stroke-width: 1; stroke-dasharray: 3 3; }
+.bk-form.kind-call .bk-stroke { stroke-dasharray: 6 4; }
+.bk-form .bk-tip { stroke: none; }
+.bk-line:hover .bk-stroke { stroke: var(--accent); }
+/* A selected line lies on a wide band, so that its own form stays as it is. */
+.bk-line.selected > .bk-ring { stroke: var(--text); stroke-width: 14; opacity: 0.3; }
+.bk-line:focus-visible > .bk-ring { stroke: var(--accent); stroke-width: 12; stroke-dasharray: 5 3; opacity: 1; }
+/* The outline that the themes put around what is current or has the keyboard is a box. Around a line it would cross others. */
+.cv-scroll .bk-item.bk-line:is([aria-current], :focus-visible) { outline: none; }
+.bk-signal { font-size: 11px; }
+.bk-name-at { cursor: pointer; }
+.bk-name-at rect { fill: var(--ground); }
+.bk-name-at.selected text { font-weight: 600; }
+.bk-sign rect, .bk-said rect { fill: var(--panel); stroke: var(--edge); }
+.bk-sign text, .bk-said text { font-size: 10.5px; font-weight: 600; }
+.bk-sign { cursor: pointer; }
+.bk-sign.warn rect { stroke: var(--warn); stroke-width: 2; }
+.bk-said rect { stroke: var(--text); }
+.bk-unclean { fill: var(--warn); font-size: 15px; font-weight: 700; paint-order: stroke; stroke: var(--ground); stroke-width: 4; }
+.cv-scroll svg.bk-drawing.nonumbers :is(.bk-number, .bk-far) { display: none; }
+.bk-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.bk-key-box { display: contents; }
+/* Over the diagram, so that it does not push it down. */
+.bk-key { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; width: min(620px, 100%); max-height: 60vh; overflow: auto; padding: 10px 12px; background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; font-size: 13px; }
+/* Less room above the diagram, which is what one works in. */
+.page:has(.bk-main) { gap: 10px; padding-top: 16px; padding-bottom: 12px; }
+.bk-key ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.bk-key li { display: flex; align-items: center; gap: 10px; }
+.bk-key svg { flex-shrink: 0; }
+.bk-key p { margin: 8px 0 0; }
+.bk-far { display: none; }
+/* Seen from far, letters would be grey dust: a box keeps its number, in letters of 9 px on screen, and lines stay 1 px. */
+.cv-scroll svg.bk-drawing.far :is(text, .bk-port, .bk-mark, .bk-sign, .bk-said, .bk-name-at) { display: none; }
+.cv-scroll svg.bk-drawing.far .bk-far { display: inline; font-size: calc(9px / var(--cv-zoom)); font-weight: 600; }
+.cv-scroll svg.bk-drawing.tiny .bk-far { display: none; }
+.cv-scroll svg.bk-drawing.far :is(path, rect) { vector-effect: non-scaling-stroke; }
+/* The forms of the edits. A name is one word, however long it is. */
+.page:has(.bk-main) .callout, .bk-top, .bk-form-box li { overflow-wrap: anywhere; min-width: 0; }
+.bk-form-box h3 { margin: 0 0 8px; }
+.bk-form-box form, .bk-form-box .row { align-items: center; }
+.bk-choices { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 40vh; overflow: auto; }
+.bk-why { margin: 4px 0 0; color: var(--error); font-weight: 600; }
+.bk-edit { display: flex; flex-direction: column; gap: 10px; }
+.bk-edit label:not(.bk-check) { display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.bk-add { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--line-strong); border-radius: 4px; }
+.bk-main { display: contents; }
+.bk-top { align-items: center; gap: 8px 16px; }
+.bk-top p { margin: 0; font-size: 13px; }
