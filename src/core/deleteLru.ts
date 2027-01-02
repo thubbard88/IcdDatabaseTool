@@ -1,6 +1,7 @@
 import type { Project } from './model/types';
 import type { ScreenId, Target } from './places';
 import { deviceUses, type DeviceUse } from './deviceEdit';
+import { linksTo } from './blocks/bindings';
 import { projectWith } from './editRecords';
 import { removeDevice } from './instances/installations';
 import type { InstanceDesign, SourceMapping } from './instances/types';
@@ -50,6 +51,7 @@ export function reviewDelete(p: Project, d: InstanceDesign, id: string): DeleteR
   const mapped = d.mappings.filter((x) => x.device === id);
   const pinned = interfaceRevision(d, device.interfaceRevision);
   const kept = new Set(after.definitions.map((x) => x.id));
+  const { runs, ports } = linksTo(d, new Set([id, ...goneIds]));
   const goes = [
     ...(pinned ? [`Its use of the description ${pinned.name} ${pinned.label}`] : []),
     ...(device.redundancy ? [`Its place in the group ${device.redundancy.group}, channel ${device.redundancy.channel}`] : []),
@@ -59,6 +61,8 @@ export function reviewDelete(p: Project, d: InstanceDesign, id: string): DeleteR
     ...(mapped.length ? [`${plural(mapped.length, 'software variable')}: ${variables(mapped)}`] : []),
     ...(d.sourceNeeds ?? []).filter((n) => n.receiver === id).map((n) => `What it needs of independent sources of ${signal(n.signalId)}`),
     ...(d.sourceNeeds ?? []).filter((n) => n.receiver !== id && n.own?.some((x) => x.device === id)).map((n) => `That it makes ${signal(n.signalId)} itself, as the need of ${deviceName(d, n.receiver)} says`),
+    ...runs.map((x) => `Its place among the LRUs that run the software ${x}`),
+    ...(ports.length ? [`The links of software ports to it and its messages: ${list(ports)}`] : []),
     ...d.connectors.filter((c) => c.dev === id).map((c) => `Its connector ${c.ref}${Object.keys(c.pins).length ? ` with ${plural(Object.keys(c.pins).length, 'pin')}` : ''}`),
     ...d.definitions.filter((x) => !kept.has(x.id)).map((x) => `The definition of ${x.revisions[x.revisions.length - 1].name}, which nothing else sends`),
     'Its identity, power and sampling',
