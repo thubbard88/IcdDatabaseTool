@@ -304,6 +304,9 @@ export function executionChanges(before: Software, after: Software): ExecutionCh
   const add = (parent: string, what: ExecutionChange['what'], text: string, blocks: string[]) => { out.push({ parent, what, text: say(text), blocks }); };
   const value = (v: string | undefined) => (v === undefined ? 'none of its own' : v);
 
+  // A root block has no neighbours, so it is said by itself that it came or went, and not of each block in it.
+  for (const b of childrenOf(after)) if (!blockById(before, b.id)) add(b.id, 'order', `${b.id} is a new program.`, [b.id]);
+  for (const b of childrenOf(before)) if (!blockById(after, b.id)) add(b.id, 'order', `${b.id} does not run any more.`, [b.id]);
   for (const parent of [...new Set([...parentsIn(before), ...parentsIn(after)])].sort()) {
     // A parent that is new or gone is said by its own place among the others.
     if (!blockById(before, parent) || !blockById(after, parent)) continue;

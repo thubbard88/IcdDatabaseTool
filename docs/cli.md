@@ -137,6 +137,8 @@ The exit code is 20 when something known to be wrong blocks, 21 when only what i
 
 With `--json`: `policy` (`number`, `preset`, `checksum` of the rules that were judged by, or null without a policy; the number is 0 for a preset in a project without one), `sources` (`project`: `number` and `preset` of its own policy; `given`: `from` what `--policy` named, `number` and `preset`; each null when there is none), `candidate` (`revision`, `checksum`), `base` (`label`, `checksum`, or null when there is no release to compare with), `result` (`passes` or `blocked`), `reasons`, each with `key`, `rule`, `effect`, `nature` (`failing` or `unassessed`), `item`, `text`, `mend` and, where there is one, the `place` in the workbench (`screen`, `param`, `target`, whose fields, such as `show`, `box` and `field`, depend on the screen), and `summary` with the number of reasons by effect.
 
+**A project with software blocks** gets one part more, **How the program runs**: what the last commit does to the order of the blocks, their rates and start steps, delays, rate changes, first values and the order of transitions. It is compared with the last baseline and not with the last commit, as nothing is pending after a Git merge. Without a baseline it says so. It changes no result. With `--json` it is `program`: `base` (the label of the baseline, or null), `compared` (false where there is no baseline, or it did not keep its content) and `changes`, each with `parent`, `what` (`order`, `rate`, `delay`, `rate change`, `initial value` or `transition order`), `text` and `blocks`.
+
 ### Write files
 
 ```

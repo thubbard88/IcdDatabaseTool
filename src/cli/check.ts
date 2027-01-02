@@ -1,4 +1,7 @@
 import { readFile } from 'node:fs/promises';
+import { executionChanges, type ExecutionChange } from '../core/blocks/merged';
+import type { Project } from '../core/model/types';
+import { baselineDesign } from '../core/released';
 import { evaluateRelease, type Reason } from '../core/releaseEvaluation';
 import { policyIn, presetPolicy, PRESETS, readReleasePolicy, rulingOf, type Numbered, type PresetName, type ReleasePolicy } from '../core/releasePolicy';
 import { plural } from '../core/routing';
@@ -37,6 +40,23 @@ export async function givenPolicy(from: string): Promise<Given> {
 
 const HEADINGS: [Reason['effect'], string][] = [['blocks', 'Blocks the release'], ['accepted', 'Accepted'], ['reported', 'Listed, and does not block'], ['optional', 'Optional files that are not made']];
 
+/**
+ * How the program of the blocks runs, against the last baseline. After a Git merge of two branches nothing is pending, and nobody
+ * was asked, so this is where it is seen. Undefined in a project without blocks.
+ */
+function runsSince(p: Project): { base: string | null; compared: boolean; changes: ExecutionChange[] } | undefined {
+  const last = p.baselines[0];
+  const before = last && baselineDesign(p, last.label);
+  if (!p.committed.blocks?.length && !before?.blocks?.length) return undefined;
+  return { base: last?.label ?? null, compared: !!before, changes: before ? executionChanges(before, p.committed) : [] };
+}
+function runsText(runs: NonNullable<ReturnType<typeof runsSince>>): string[] {
+  const said = runs.base === null ? ['There is no baseline yet, so there is nothing to compare with.']
+    : !runs.compared ? [`Baseline ${runs.base} did not keep its content, so there is nothing to compare with.`]
+      : runs.changes.length ? runs.changes.map((x) => x.text) : [`As in baseline ${runs.base}.`];
+  return section(runs.compared && runs.changes.length ? `How the program runs, compared with baseline ${runs.base}` : 'How the program runs', said);
+}
+
 export async function releaseCheck(o: Opened, asked: string | undefined): Promise<Result> {
   const own = policyIn(o.project);
   if (own?.error !== undefined) throw new Refusal(EXIT.invalid, `${o.folder}: ${own.error}`);
@@ -52,6 +72,7 @@ export async function releaseCheck(o: Opened, asked: string | undefined): Promis
   const e = { ...judged, result: of('blocks').length ? 'blocked' : 'passes', reasons };
   const nothingNew = reasons.find((r) => r.key === NOTHING_NEW);
   const blocking = of('blocks');
+  const runs = runsSince(o.project);
   const sources = {
     project: own ? { number: own.policy.number, preset: own.policy.preset } : null,
     given: given ? { from: given.from, number: given.number, preset: given.policy.preset } : null,
@@ -64,10 +85,11 @@ export async function releaseCheck(o: Opened, asked: string | undefined): Promis
     ...(nothingNew ? [nothingNew.text] : []),
   ];
   return {
-    data: { ...e, sources, summary: Object.fromEntries(HEADINGS.map(([effect]) => [effect, of(effect).length])) },
+    data: { ...e, ...(runs && { program: runs }), sources, summary: Object.fromEntries(HEADINGS.map(([effect]) => [effect, of(effect).length])) },
     text: [
       '', ...said,
       ...HEADINGS.flatMap(([effect, title]) => section(title, of(effect).flatMap((r) => [r.key, `  ${r.item}: ${r.text}`, ...(effect === 'blocks' ? [`  ${r.mend}`] : [])]))),
+      ...(runs ? runsText(runs) : []),
       '', blocking.length ? `The release is blocked by ${plural(blocking.length, 'reason')}.` : 'Nothing blocks the release.',
     ],
     counts: { failing: blocking.filter((r) => r.nature === 'failing').length, unassessed: blocking.filter((r) => r.nature === 'unassessed').length },
