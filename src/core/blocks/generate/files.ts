@@ -6,6 +6,7 @@ import { chartCpp } from './chart';
 import { errorOf } from './errors';
 import { glueOf } from './glue';
 import { headerOf, leftOutOf } from './header';
+import { logicCode } from './logic';
 import { typesHeader } from './types';
 
 /**
@@ -21,7 +22,7 @@ export interface BlockFiles { files: GeneratedFile[]; once: GeneratedFile[]; lef
 /** `source` is the text of icd.source. `bazel: false` leaves BUILD.bazel out. */
 export interface FileOptions { source: string; bazel?: boolean }
 
-interface Made { files: GeneratedFile[]; once?: GeneratedFile[]; without?: string }
+interface Made { files: GeneratedFile[]; once?: GeneratedFile[] }
 type Generator = (p: Project, block: SoftwareBlock, source: string, path: string) => Made | { leftOut: string };
 
 /** The header of a block, and the calls.hpp of one that has calls. */
@@ -43,8 +44,8 @@ const chart: Generator = (p, b, source, path) => {
 };
 
 const logic: Generator = (p, b, source, path) => {
-  const made = header(p, b, source, path);
-  return 'leftOut' in made ? made : { ...made, without: `The code of logic blocks is not generated yet, so ${blockPath(p, b.id).join('/')} has its header only.` };
+  const made = logicCode(p, b.id, source);
+  return 'leftOut' in made ? made : { files: [{ path: `${path}.hpp`, text: made.header }, { path: `${path}.cpp`, text: made.code }] };
 };
 
 /** One generator for each kind of block. The test harness (#437) adds its files here. */
@@ -56,15 +57,27 @@ export function blockFiles(p: Project, { source, bazel }: FileOptions): BlockFil
   const all = [...blocksOf(p)].filter((b) => blockById(p, b.id) === b).sort((a, b) => (a.id < b.id ? -1 : 1));
   const out: BlockFiles = { files: [], once: [], leftOut: [], roots: all.filter((b) => b.parent === undefined).map((b) => b.id) };
   if (!all.length) return out;
-  const left = leftOutOf(p, (b) => errorOf(p, b));
+  const generate = (block: SoftwareBlock) => (GENERATORS[block.kind] ?? header)(p, block, source, ['icd_blocks', ...blockPath(p, block.id)].join('/'));
+  /*
+   * The rules of all blocks, of charts and of logic diagrams are asked for every file. A generator can refuse for more than
+   * they say, and then the blocks around have to be left out too. A parent is not asked first: its refusal is its own.
+   */
+  const errors = new Map(all.map((b) => [b.id, errorOf(p, b)]));
+  const made = new Map<string, Made>();
+  for (const block of all) {
+    if (block.kind === 'parent' || errors.get(block.id) !== undefined) continue;
+    const result = generate(block);
+    if ('leftOut' in result) errors.set(block.id, result.leftOut.replace(/^Block \S+ is not generated\. /, ''));
+    else made.set(block.id, result);
+  }
+  const left = leftOutOf(p, (b) => errors.get(b.id));
   for (const block of all) {
     const reason = left.get(block.id);
-    const made = reason === undefined ? (GENERATORS[block.kind] ?? header)(p, block, source, ['icd_blocks', ...blockPath(p, block.id)].join('/')) : { leftOut: reason };
-    if ('leftOut' in made) out.leftOut.push({ block: block.id, reason: made.leftOut });
+    const result = reason === undefined ? made.get(block.id) ?? generate(block) : { leftOut: reason };
+    if ('leftOut' in result) out.leftOut.push({ block: block.id, reason: result.leftOut });
     else {
-      out.files.push(...made.files);
-      out.once.push(...(made.once ?? []));
-      if (made.without) out.leftOut.push({ block: block.id, reason: made.without });
+      out.files.push(...result.files);
+      out.once.push(...(result.once ?? []));
     }
   }
   if (out.files.length) {

@@ -774,6 +774,7 @@ Each file starts with a banner as the bus headers have: the name of the project,
   "formatVersion": 1,
   "workbench": "0.0.31",
   "source": "baseline …, revision …, checksum …",
+  "roots": ["ICD-BLK-123456"],
   "files": [{ "path": "icd_blocks/exec.hpp", "sha256": "…" }],
   "once": ["icd_blocks_cases/exec/nav_filter/LLR-1.hpp"],
   "leftOut": [{ "block": "ICD-BLK-123456", "reason": "…" }]
@@ -788,7 +789,10 @@ Lists are sorted by path, with `/`. In a Git merge nobody merges generated files
 
 Not `generate blocks`: `generate <folder>` exists, and would read `blocks` as a folder.
 
-- `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing`. Exit codes as in `docs/cli.md`, with one new code for "not the same".
+- `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing`. Exit codes as in `docs/cli.md`, with 22 for "not the same". A file with two characters at the end of each line, as a checkout on Windows can give it, is the same.
+- A run writes all its changes or none. It changes no file that is as it would be written, not even its time. A file that may not be written stops the run.
+- A file that is no longer generated is removed only when it is as it was written. One that was changed by hand stays, stays in `generated.json`, and is named each time.
+- `generated.json` holds the IDs of the root blocks. A folder whose root blocks are all unknown to the project is refused: it is that of another project.
 - Nothing is written outside `--out`. Only files that the last `generated.json` lists under `files` are deleted. Files under `once` are never written again and never deleted.
 - A folder with other files and no `generated.json` is refused without `--into-existing`. With it, a file that is there and would be written is still refused, and named.
 - A link inside `--out` that leads out of it is not followed.

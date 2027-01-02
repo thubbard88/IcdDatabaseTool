@@ -5,7 +5,7 @@ import { headerOf } from '../../../src/core/blocks/generate/header';
 import { typesHeader } from '../../../src/core/blocks/generate/types';
 import { blockPath } from '../../../src/core/blocks/find';
 import { BLOCK, PORT, withBlocks } from '../fixture';
-import { block, blockId, drawn, enumeration, in_, of, opaque, out, portId, program, signature, struct, typeId, valueId } from './programs';
+import { block, blockId, enumeration, in_, of, opaque, out, portId, program, signature, struct, typeId, valueId } from './programs';
 
 /**
  * The programs whose block headers are compiled in test/cpp (#433). scripts/blockCpp.mjs writes their files before each
@@ -163,7 +163,10 @@ export function callingProgram(): Project {
       { id: `${blockId(5)}-T100002`, from: high, to: low, condition: 'wanted <= 150', order: 1 },
     ],
   };
-  return program([root, filter, guidance, law, limit, drawn(modes), monitor]);
+  const over = `${blockId(7)}-E100001`;
+  modes.logic = { elements: [{ id: over, name: 'over', kind: 'compare', from: { 1: portId(7, 1) }, op: '>', value: ['120'], type: { base: 'int32' } }] };
+  modes.ports[1].from = over;
+  return program([root, filter, guidance, law, limit, modes, monitor]);
 }
 
 /** The header of the existing types of `refusedProgram`. With a DRIFTED_ macro it no longer fits what is recorded. */

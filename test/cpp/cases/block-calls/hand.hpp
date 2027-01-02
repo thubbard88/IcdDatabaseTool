@@ -1,5 +1,5 @@
-// The hand code of the code blocks, and a small stand-in for the logic block, which has no generator yet.
-// Every block writes down that it ran, and what it read.
+// The hand code of the code blocks. The chart and the logic block have their code generated.
+// Every code block writes down that it ran, and what it read.
 #pragma once
 
 #include <cstdint>

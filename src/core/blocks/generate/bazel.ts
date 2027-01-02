@@ -1,23 +1,23 @@
 import type { Project, SoftwareBlock } from '../../model/types';
 import { blockById, blockPath, blocksOf, childrenOf } from '../find';
 import { commentLine } from './types';
-import type { GeneratedFile } from './files';
 
 /**
  * BUILD.bazel for the generated files (section 6 of docs/design/software-blocks.md): one library for the types, one for each
  * block and one for each calls.hpp. What a library needs follows from what its files include, so it cannot fall behind.
  */
 
+type Text = { path: string; text: string };
 const text = (x: string): string => JSON.stringify(x);
 const list = (all: readonly string[]): string => `[${all.map(text).join(', ')}]`;
 /** The target that a generated file belongs to: its path below icd_blocks, without the ending. */
 const targetOf = (path: string): string => path.slice('icd_blocks/'.length).replace(/\.[ch]pp$/, '');
 const sorted = (all: Iterable<string>): string[] => [...new Set(all)].sort();
 
-export function buildFile(p: Project, files: readonly GeneratedFile[], source: string): string {
+export function buildFile(p: Project, files: readonly Text[], source: string): string {
   const blocks = new Map<string, SoftwareBlock>();
   for (const b of blocksOf(p)) if (blockById(p, b.id) === b) blocks.set(blockPath(p, b.id).join('/'), b);
-  const libraries = new Map<string, GeneratedFile[]>();
+  const libraries = new Map<string, Text[]>();
   for (const f of files.filter((f) => f.path.startsWith('icd_blocks/'))) libraries.set(targetOf(f.path), [...(libraries.get(targetOf(f.path)) ?? []), f]);
 
   const rules = [...libraries].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, own]) => {

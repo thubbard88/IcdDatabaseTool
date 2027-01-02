@@ -1,55 +1,42 @@
 1 filter reads 20
-1 modes reads 7
 1 out 0 0
 2 filter reads 40
 2 law reads 25 7
 2 filter.read_clock 100
-2 modes reads 100
 2 out 0 0
 3 filter reads 60
-3 modes reads 100
 3 monitor reads 60 0
 3 out 0 0
 4 filter reads 80
 4 law reads 61 100
 4 filter.read_clock 100
-4 modes reads 150
 4 out 0 1
 5 filter reads 100
-5 modes reads 150
 5 out 0 1
 6 filter reads 120
 6 law reads 100 150
 6 filter.read_clock 100
-6 modes reads 150
 6 out 0 1
 7 filter reads 140
-7 modes reads 150
 7 monitor reads 140 1
 7 out 1 1
 8 filter reads 160
 8 law reads 140 150
 8 filter.read_clock 100
-8 modes reads 150
 8 out 1 1
 9 filter reads 180
-9 modes reads 150
 9 out 1 1
 10 filter reads 200
 10 law reads 180 150
 10 filter.read_clock 100
-10 modes reads 150
 10 out 1 1
 init
 1 filter reads 20
-1 modes reads 7
 1 out 0 0
 2 filter reads 40
 2 law reads 25 7
 2 filter.read_clock 100
-2 modes reads 100
 2 out 0 0
 3 filter reads 60
-3 modes reads 100
 3 monitor reads 60 0
 3 out 0 0

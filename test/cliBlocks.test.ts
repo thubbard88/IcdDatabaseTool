@@ -26,6 +26,7 @@ function model(change: (blocks: SoftwareBlock[]) => SoftwareBlock[] = (b) => b):
     block(2, 'scale', 'code', [in_('value', of('int32'), { from: portId(1, 1) }), out('scaled', of('int32')), in_('queue', of(typeId(1)), { optional: true }), out('beep', undefined, { call: call(portId(2, 4)), calls: portId(3, 1) })], { parent: blockId(1), source: { form: 'function', target: '//src:scale' } }),
     block(3, 'horn', 'code', [in_('beep', undefined, { call: call(portId(3, 1)) })], { parent: blockId(1), source: { form: 'class' } }),
     drawn(block(4, 'modes', 'chart', [out('mode', of('int32'))], { parent: blockId(1) })),
+    drawn(block(5, 'watch', 'logic', [out('high', of('bool'))], { parent: blockId(1) })),
   ];
   return program(change(blocks), [opaque(1, 'Handle', 'queue::Handle', { header: 'queue/handle.hpp', target: '//src/queue:handle', initial: 'queue::Handle{0}' })]);
 }
@@ -33,7 +34,8 @@ const wider = (blocks: SoftwareBlock[]) => blocks.map((b) => (b.name === 'scale'
 
 const FILES = [
   'BUILD.bazel', 'generated.json', 'icd_blocks/exec.cpp', 'icd_blocks/exec.hpp', 'icd_blocks/exec/horn.hpp', 'icd_blocks/exec/horn/calls.hpp',
-  'icd_blocks/exec/modes.cpp', 'icd_blocks/exec/modes.hpp', 'icd_blocks/exec/scale.hpp', 'icd_blocks/types.hpp',
+  'icd_blocks/exec/modes.cpp', 'icd_blocks/exec/modes.hpp', 'icd_blocks/exec/scale.hpp',
+  'icd_blocks/exec/watch.cpp', 'icd_blocks/exec/watch.hpp', 'icd_blocks/types.hpp',
 ];
 
 const generate = async (folder: string, outFolder: string, ...more: string[]) => {
@@ -180,8 +182,9 @@ describe('blocks generate', () => {
     const to = scratch();
     await generate(folderOf(model()), to);
     const build = text(to, 'BUILD.bazel');
-    expect(build).toContain('name = "exec",\n    srcs = ["icd_blocks/exec.cpp"],\n    hdrs = ["icd_blocks/exec.hpp"],\n    includes = ["."],\n    deps = ["//src:scale", ":exec/horn", ":exec/horn/calls", ":exec/modes", ":exec/scale", ":types"],');
+    expect(build).toContain('name = "exec",\n    srcs = ["icd_blocks/exec.cpp"],\n    hdrs = ["icd_blocks/exec.hpp"],\n    includes = ["."],\n    deps = ["//src:scale", ":exec/horn", ":exec/horn/calls", ":exec/modes", ":exec/scale", ":exec/watch", ":types"],');
     expect(build).toContain('name = "exec/modes",\n    srcs = ["icd_blocks/exec/modes.cpp"],\n    hdrs = ["icd_blocks/exec/modes.hpp"],\n    copts = ["-ffp-contract=off"],');
+    expect(build).toContain('name = "exec/watch",\n    srcs = ["icd_blocks/exec/watch.cpp"],\n    hdrs = ["icd_blocks/exec/watch.hpp"],\n    copts = ["-ffp-contract=off"],');
     expect(build).toContain('name = "types",\n    hdrs = ["icd_blocks/types.hpp"],\n    includes = ["."],\n    deps = ["//src/queue:handle"],');
     expect(build).toContain('name = "exec/horn/calls"');
     expect(build).toContain('# The hand code of exec/horn has no label.');

@@ -1,6 +1,6 @@
 # C++ checks
 
-Do the C++ files compile without warnings, and do they do what is expected? The `block-…` cases compile the block headers that the workbench generates (#433); `block-calls` also compiles and runs the code that calls the blocks (#434). The `chart-…` case runs the traces through the C++ of the charts (#446). The `stand-in-…` cases are written by hand.
+Do the C++ files compile without warnings, and do they do what is expected? The `block-…` cases compile the block headers that the workbench generates (#433); `block-calls` also compiles and runs the code that calls the blocks (#434). The `chart-…` case runs the traces through the C++ of the charts (#446), the `logic-…` cases run the code of logic blocks (#449). The `stand-in-…` cases are written by hand.
 
 ## Run
 
@@ -32,7 +32,7 @@ Files that the workbench generates are written into a copy of the case before th
 
 `npm test` also compiles random programs with their calling code and holds what they do against a reference in TypeScript (`test/blocks/generate/run.test.ts`). It skips without a compiler, but for the build server.
 
-So the generated files of a case in `cases/` are checked in, for Bazel, and the script fails when one of them is not what is generated now. For the block headers (`scripts/blockCpp.mjs`, with the programs in `test/blocks/generate/cppModels.ts`) and the charts (`scripts/chartCpp.mjs`, with `test/blocks/generate/chartModels.ts`) record them again with `RECORD=1 npx vitest run test/blocks/generate`, and read the difference. The cases in `mustNotCompile/` get theirs at each run, and have none checked in.
+So the generated files of a case in `cases/` are checked in, for Bazel, and the script fails when one of them is not what is generated now. For the block headers (`scripts/blockCpp.mjs`, with the programs in `test/blocks/generate/cppModels.ts`), the charts (`scripts/chartCpp.mjs`, with `chartModels.ts`) and the logic blocks (`scripts/logicBlockCpp.mjs`, with `logicCases.ts`) record them again with `RECORD=1 npx vitest run test/blocks/generate`, and read the difference. The cases in `mustNotCompile/` get theirs at each run, and have none checked in.
 
 `mustNotCompile/<name>/`:
 

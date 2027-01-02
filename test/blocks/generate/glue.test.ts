@@ -77,7 +77,7 @@ describe('the calling code', () => {
     // A chart without states: block-empty warns, and the rules of charts refuse it.
     const empty = change(blockId(5), (b) => { b.chart = { states: [], transitions: [] }; })(p);
     expect(leftOut(empty, blockId(1))).toMatch(/^Block exec is not generated\. .*state/);
-    const wrong = change(blockId(7), (b) => { b.logic!.elements[0].type = { base: 'int32' }; })(p);
+    const wrong = change(blockId(7), (b) => { b.logic!.elements[0].type = { base: 'bool' }; })(p);
     expect(leftOut(wrong, blockId(1))).toMatch(/^Block exec is not generated\. /);
   });
 
