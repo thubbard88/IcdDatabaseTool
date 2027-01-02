@@ -333,3 +333,22 @@ describe('where the keyboard is after an edit in the table', () => {
     expect(document.activeElement?.textContent).toBe('Who has LLR-1');
   });
 });
+
+describe('what the table does not know', () => {
+  it('says "not in the files that were read", and that a filter without rows proves nothing', () => {
+    open('#/requirements?tab=blocks');
+    const read = listed();
+    const problems = [{ file: 'requirements/low.sdoc', line: 0, text: 'requirements/low.sdoc is larger than 5242880 bytes. It is not read.' }];
+    files({ ...read, list: { ...read.list!, requirements: read.list!.requirements.filter((r) => r.id === 'HLR-1'), problems }, problems, incomplete: true });
+    expect(cells('LLR-1')[4]).toBe('not in the files that were read');
+    click('No owner');
+    expect(main().getByText('No requirement matches. The requirement files have 1 problem. Some requirements may be missing or read wrongly.')).toBeTruthy();
+  });
+  it('does not say that nothing is missing where the files give no level', () => {
+    const p = withBlocks();
+    const sys: Project = { ...p, blocks: p.blocks!.map((b) => (b.id === BLOCK.monitor ? { ...b, highLevel: [{ id: 'SYS-9' }] } : b)) };
+    open('#/requirements?tab=blocks', sys);
+    files(listed());
+    expect(cells('SYS-9')).toEqual(['Some other', 'high, as the blocks have it', 'none', 'exec.monitor', 'not known, as the files do not say its level']);
+  });
+});

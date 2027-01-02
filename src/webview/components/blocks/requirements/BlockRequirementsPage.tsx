@@ -134,7 +134,7 @@ export function BlockRequirementsPage({ target, tabs }: { target?: Target; tabs:
                 })}
                 {shown.length === 0 && (
                   <tr><td colSpan={6} className="muted">
-                    {!rows.length ? 'No block has a requirement, and none was read from a file.' : !against.assessed && view.missing !== 'all' ? `What is missing is not assessed: ${against.missing}` : 'No requirement matches.'}
+                    {!rows.length ? 'No block has a requirement, and none was read from a file.' : !against.assessed && view.missing !== 'all' ? `What is missing is not assessed: ${against.missing}` : `No requirement matches.${against.assessed && against.unsure ? ` ${against.unsure}` : ''}`}
                   </td></tr>
                 )}
               </tbody>

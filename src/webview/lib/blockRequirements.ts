@@ -44,8 +44,10 @@ const NEEDS = { owner: 'an owner', allocation: 'a block it is allocated to', blo
 
 export function missingWords(r: RequirementRow): string {
   if (r.listed === undefined) return 'not assessed';
-  if (!r.listed) return 'it is not in the files';
-  return r.missing!.length ? r.missing!.map((x) => NEEDS[x]).join(' and ') : 'nothing';
+  if (!r.listed) return 'not in the files that were read';
+  if (r.missing!.length) return r.missing!.map((x) => NEEDS[x]).join(' and ');
+  // A block has it, and nobody can say whether as what it is.
+  return r.levels.length ? 'nothing' : 'not known, as the files do not say its level';
 }
 
 const LEVELS = ['all', 'high', 'low', 'unknown'] as const satisfies ('all' | Level | 'unknown')[];
