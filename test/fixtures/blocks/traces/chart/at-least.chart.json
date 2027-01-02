@@ -1,0 +1,40 @@
+{
+  "ports": [
+    {
+      "name": "a",
+      "direction": "in",
+      "type": "boolean"
+    },
+    {
+      "name": "done",
+      "direction": "out",
+      "type": "boolean"
+    }
+  ],
+  "start": "wait",
+  "states": [
+    {
+      "id": "wait",
+      "name": "Wait"
+    },
+    {
+      "id": "ready",
+      "name": "Ready",
+      "entry": [
+        {
+          "port": "done",
+          "value": "true"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "go",
+      "from": "wait",
+      "to": "ready",
+      "condition": "duration(a, sec) >= 2",
+      "priority": 1
+    }
+  ]
+}

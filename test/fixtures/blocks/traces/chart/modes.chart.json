@@ -1,0 +1,137 @@
+{
+  "ports": [
+    {
+      "name": "run",
+      "direction": "in",
+      "type": "boolean"
+    },
+    {
+      "name": "bad",
+      "direction": "in",
+      "type": "boolean"
+    },
+    {
+      "name": "level",
+      "direction": "in",
+      "type": "float32"
+    },
+    {
+      "name": "mode",
+      "direction": "out",
+      "type": "int32"
+    },
+    {
+      "name": "lamp",
+      "direction": "out",
+      "type": "boolean"
+    }
+  ],
+  "start": "off",
+  "states": [
+    {
+      "id": "off",
+      "name": "Off",
+      "entry": [
+        {
+          "port": "mode",
+          "value": "0"
+        },
+        {
+          "port": "lamp",
+          "value": "false"
+        }
+      ]
+    },
+    {
+      "id": "on",
+      "name": "On",
+      "start": "low",
+      "entry": [
+        {
+          "port": "lamp",
+          "value": "true"
+        }
+      ]
+    },
+    {
+      "id": "low",
+      "name": "Low",
+      "parent": "on",
+      "entry": [
+        {
+          "port": "mode",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "id": "high",
+      "name": "High",
+      "parent": "on",
+      "entry": [
+        {
+          "port": "mode",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "id": "fault",
+      "name": "Fault",
+      "entry": [
+        {
+          "port": "mode",
+          "value": "3"
+        },
+        {
+          "port": "lamp",
+          "value": "false"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "start",
+      "from": "off",
+      "to": "on",
+      "condition": "run",
+      "priority": 1
+    },
+    {
+      "id": "fail",
+      "from": "on",
+      "to": "fault",
+      "condition": "duration(bad, sec) >= 0.1",
+      "priority": 1
+    },
+    {
+      "id": "stop",
+      "from": "on",
+      "to": "off",
+      "condition": "!run",
+      "priority": 2
+    },
+    {
+      "id": "up",
+      "from": "low",
+      "to": "high",
+      "condition": "level > 5.5",
+      "priority": 1
+    },
+    {
+      "id": "down",
+      "from": "high",
+      "to": "low",
+      "condition": "level <= 5.5 && after(0.25, sec)",
+      "priority": 1
+    },
+    {
+      "id": "clear",
+      "from": "fault",
+      "to": "off",
+      "condition": "after(0.25, sec) && !run",
+      "priority": 1
+    }
+  ]
+}

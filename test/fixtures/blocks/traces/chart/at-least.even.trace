@@ -1,0 +1,12 @@
+# 2 s at 0.5 s is exactly 4 steps: >= is true at the fourth.
+dt 0.5
+in a:boolean
+out done:boolean
+0 | 0
+0 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 1
+1 | 1
+1 | 1

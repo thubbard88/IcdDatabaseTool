@@ -1,0 +1,18 @@
+# 2 s at 0.3 s is 6.67 steps, so the seventh step at which a is true. Three steps at the start do not count, because a is false again.
+dt 0.3
+in a:boolean
+out done:boolean
+0 | 0
+1 | 0
+1 | 0
+1 | 0
+0 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 1
+1 | 1
+1 | 1

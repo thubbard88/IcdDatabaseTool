@@ -1,0 +1,15 @@
+# 2 s at 0.3 s is 6.67 steps: > is true at the seventh, as >= is.
+dt 0.3
+in a:boolean
+out done:boolean
+0 | 0
+0 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 1
+1 | 1
+1 | 1

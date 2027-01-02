@@ -1,0 +1,280 @@
+// @vitest-environment node
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { compare, NAN_RULE } from '../../../src/core/blocks/chart/compare';
+import { chartFindings } from '../../../src/core/blocks/chart/findings';
+import { step, type PortValues } from '../../../src/core/blocks/chart/step';
+import type { Chart } from '../../../src/core/blocks/chart/types';
+import { MAX_STEPS } from '../../../src/core/blocks/steps';
+import { readTrace } from '../trace';
+import { chartOf, leaves, run, shuffled } from './charts';
+
+/** One test for each rule of docs/design/software-blocks-charts.md, named by its number. */
+
+const t = true, f = false;
+/** A row for each letter of each port: on({ a: '011' }) is a = 0, 1, 1. */
+const on = (ports: Record<string, string>): PortValues[] => [...Object.values(ports)[0]].map((_, i) => Object.fromEntries(Object.entries(ports).map(([name, all]) => [name, all[i] === '1'])));
+const none = (n: number): PortValues[] => Array.from({ length: n }, () => ({}));
+
+describe('which state is active', () => {
+  it('R1: one leaf is active, with every state that it is inside', () => {
+    const chart = chartOf('a:boolean', 'A', { A: { start: 'B' }, 'A/B': { start: 'C' }, 'B/C': {}, 'A/D': {}, E: {} }, 'C->D 1: a', 'D->E 1: a');
+    expect(run(chart, on({ a: '0111' })).map((s) => s.active)).toEqual([['A', 'B', 'C'], ['A', 'D'], ['E'], ['E']]);
+  });
+
+  it('R2: the first step only goes in: no transition and no during action', () => {
+    const chart = chartOf('a:boolean >y:int32', 'A', { A: { entry: 'y=1', during: 'y=2' }, B: { entry: 'y=3' } }, 'A->B 1: a');
+    expect(run(chart, on({ a: '11' })).map((s) => [s.active[0], s.outputs.y])).toEqual([['A', 1], ['B', 3]]);
+  });
+
+  it('R3: going in follows the default transitions to a leaf, with entry actions from outside in', () => {
+    const chart = chartOf('>y:int32 >z:int32', 'A', { A: { start: 'B', entry: 'y=1 z=7' }, 'A/B': { start: 'C', entry: 'y=2' }, 'B/C': { entry: 'y=3' } });
+    expect(run(chart, none(1))[0]).toMatchObject({ active: ['A', 'B', 'C'], outputs: { y: 3, z: 7 } });
+  });
+
+  it('R4: a chart without a needed default transition does not run, also with only one substate', () => {
+    expect(() => run(chartOf('', 'A', { A: {}, 'A/B': {} }), none(1))).toThrow('State "A" has states inside and no default transition.');
+    expect(() => run(chartOf('', undefined, { A: {} }), none(1))).toThrow('The top level of the chart has states inside and no default transition.');
+  });
+});
+
+describe('which transition is taken', () => {
+  it('R5: outer states are looked at before inner ones, and the lowest number first within a state', () => {
+    const inner = { A: { start: 'B' }, 'A/B': {}, 'A/C': {}, D: {}, E: {} };
+    expect(leaves(chartOf('a:boolean', 'A', inner, 'B->C 1: a', 'A->D 9: a'), on({ a: '01' }))).toBe('B D');
+    expect(leaves(chartOf('a:boolean', 'A', inner, 'A->D 10: a', 'A->E 2: a'), on({ a: '01' }))).toBe('B E');
+  });
+
+  it('R6: the first true transition is taken, and only one in a step', () => {
+    expect(leaves(chartOf('', 'A', { A: {}, B: {}, C: {} }, 'A->B 1: true', 'B->C 1: true', 'C->A 1: true'), none(5))).toBe('A B C A B');
+    expect(leaves(chartOf('a:boolean b:boolean', 'A', { A: {}, B: {}, C: {} }, 'A->B 1: a', 'A->C 2: b'), on({ a: '00', b: '01' }))).toBe('A C');
+  });
+
+  it('R7: two transitions of one state with the same priority stop the chart', () => {
+    expect(() => run(chartOf('a:boolean', 'A', { A: {}, B: {} }, 'A->B 1: a', 'A->A 1: a'), on({ a: '0' }))).toThrow('have the priority 1');
+  });
+
+  it('R8: a transition from an outer state leaves from any substate', () => {
+    const chart = chartOf('a:boolean b:boolean', 'A', { A: { start: 'B' }, 'A/B': {}, 'A/C': {}, D: {} }, 'B->C 1: b', 'A->D 1: a');
+    expect(leaves(chart, on({ a: '01', b: '00' }))).toBe('B D');
+    expect(leaves(chart, on({ a: '001', b: '010' }))).toBe('B C D');
+  });
+
+  it('R9: an empty condition is always true', () => {
+    expect(leaves(chartOf('', 'A', { A: {}, B: {} }, 'A->B 1: '), none(2))).toBe('A B');
+  });
+});
+
+describe('actions, and what is left and entered', () => {
+  it('R10: in a step with a transition, only the states outside its source run their during actions', () => {
+    const chart = chartOf('x:int32 go:boolean >a:int32 >b:int32 >c:int32', 'A', { A: { start: 'B', during: 'a=x' }, 'A/B': { during: 'b=x' }, 'A/C': { during: 'c=x' } }, 'B->C 1: go');
+    const rows = [{ x: 1, go: f }, { x: 2, go: f }, { x: 3, go: t }, { x: 4, go: f }];
+    expect(run(chart, rows).map(({ outputs: { a, b, c } }) => [a, b, c])).toEqual([[0, 0, 0], [2, 2, 0], [3, 2, 0], [4, 2, 4]]);
+  });
+
+  it('R11: the order is during outside, exit from inside out, entry from outside in', () => {
+    // The last state to set y wins, so each chart shows which of two comes later.
+    const last = (all: Record<string, string>) => {
+      const said = (id: string) => ({ during: all[`${id}.during`], exit: all[`${id}.exit`], entry: all[`${id}.entry`] });
+      const chart = chartOf('x:int32 go:boolean >y:int32', 'O', { O: { start: 'A', ...said('O') }, 'O/A': { start: 'B', ...said('A') }, 'A/B': said('B'), 'O/C': { start: 'D', ...said('C') }, 'C/D': { start: 'E', ...said('D') }, 'D/E': said('E') }, 'A->D 1: go');
+      return run(chart, [{ x: 0, go: f }, { x: 1, go: t }])[1].outputs.y;
+    };
+    expect(last({ 'O.during': 'y=1', 'B.exit': 'y=2' })).toBe(2);
+    expect(last({ 'B.exit': 'y=2', 'A.exit': 'y=3' })).toBe(3);
+    expect(last({ 'A.exit': 'y=3', 'C.entry': 'y=4' })).toBe(4);
+    expect(last({ 'C.entry': 'y=4', 'D.entry': 'y=5' })).toBe(5);
+    expect(last({ 'D.entry': 'y=5', 'E.entry': 'y=6' })).toBe(6);
+  });
+
+  it('R12: a state that holds both the source and the target is not left', () => {
+    const chart = chartOf('a:boolean >n:int32 >m:int32', 'O', { O: { start: 'A', exit: 'n=1' }, 'O/A': { start: 'B' }, 'A/B': {}, 'O/C': { start: 'D', entry: 'm=1' }, 'C/D': {}, 'C/E': {} }, 'B->E 1: a');
+    const [, after] = run(chart, on({ a: '01' }));
+    expect(after).toMatchObject({ active: ['O', 'C', 'E'], since: { O: 1, C: 0, E: 0 }, outputs: { n: 0, m: 1 } });
+  });
+
+  it('R13: a transition from a state to itself leaves it and enters it again', () => {
+    const chart = chartOf('a:boolean b:boolean >n:int32 >m:int32', 'A', { A: { start: 'B', exit: 'n=1', entry: 'm=5' }, 'A/B': {}, 'A/C': { exit: 'm=6' } }, 'A->A 1: a', 'B->C 1: b');
+    const all = run(chart, on({ a: '0001', b: '0100' }));
+    expect(all[2]).toMatchObject({ active: ['A', 'C'], since: { A: 2, C: 1 }, outputs: { n: 0 } });
+    // m is set by the exit of C first, and then by the entry of A.
+    expect(all[3]).toEqual({ active: ['A', 'B'], since: { A: 0, B: 0 }, held: {}, outputs: { n: 1, m: 5 } });
+  });
+
+  it('R14: a transition between a state and a state inside it does not leave the outer one', () => {
+    const list = { A: { start: 'B', entry: 'n=1', exit: 'n=2', during: 'n=3' }, 'A/B': {}, 'A/C': { entry: 'm=1', exit: 'm=2' } };
+    const inwards = run(chartOf('a:boolean >n:int32 >m:int32', 'A', list, 'A->C 1: a'), on({ a: '011' }));
+    expect(inwards[1]).toMatchObject({ active: ['A', 'C'], since: { A: 1, C: 0 }, outputs: { n: 1, m: 1 } });
+    // Again, although C is active already.
+    expect(inwards[2]).toMatchObject({ active: ['A', 'C'], since: { A: 2, C: 0 }, outputs: { n: 1, m: 1 } });
+    const outwards = run(chartOf('a:boolean b:boolean >n:int32 >m:int32', 'A', list, 'B->C 1: b', 'C->A 1: a'), on({ a: '001', b: '010' }));
+    expect(outwards[2]).toMatchObject({ active: ['A', 'B'], since: { A: 2, B: 0 }, outputs: { n: 3, m: 2 } });
+  });
+
+  it('R15: actions take the in ports of this step, and one list sets a port only once', () => {
+    const chart = chartOf('x:float64 >y:float64 >z:float64', 'A', { A: { entry: 'y=x z=5', during: 'z=x' } });
+    expect(run(chart, [{ x: 2 }, { x: 3 }]).map((s) => s.outputs)).toEqual([{ y: 2, z: 5 }, { y: 2, z: 3 }]);
+    expect(() => run(chartOf('>y:int8', 'A', { A: { entry: 'y=1 y=2' } }), none(1))).toThrow('The entry actions of state "A" set "y" more than once.');
+  });
+
+  it('R16: an out port keeps its value until it is set again, and begins as 0 or false', () => {
+    const chart = chartOf('a:boolean >y:int32 >b:boolean', 'A', { A: {}, B: { entry: 'y=4 b=true' }, C: {} }, 'A->B 1: a', 'B->C 1: a');
+    expect(run(chart, on({ a: '0101' })).map((s) => s.outputs)).toEqual([{ y: 0, b: f }, { y: 4, b: t }, { y: 4, b: t }, { y: 4, b: t }]);
+  });
+});
+
+describe('time', () => {
+  const timed = (condition: string) => chartOf('a:boolean b:boolean', 'A', { A: {}, B: {} }, `A->B 1: ${condition}`);
+  /** The step, counted from 1, at which B is entered first. */
+  const at = (condition: string, a: string, dt = 1, b = a.replace(/./g, '0')) => run(timed(condition), on({ a, b }), dt).findIndex((s) => s.active[0] === 'B') + 1;
+
+  it('R17: after counts the steps since the source state was entered, and that step is 0', () => {
+    expect(at('after(3, sec)', '000000')).toBe(4);
+    // Away at step 2 and back at step 3: the time starts again.
+    const chart = chartOf('a:boolean', 'A', { A: {}, B: {}, C: {} }, 'A->B 1: a', 'B->A 1: true', 'A->C 2: after(3, sec)');
+    expect(leaves(chart, on({ a: '0100000' }))).toBe('A B A A A C C');
+  });
+
+  it('R18: duration counts while its source state is active, and goes back to 0 when the condition is false or the state is left', () => {
+    // True from step 2: 1, 2, 3.
+    expect(at('duration(a, sec) >= 3', '0111111')).toBe(4);
+    // Step 1 enters the state, so it does not count although the condition is true.
+    expect(at('duration(a, sec) >= 3', '1111111')).toBe(4);
+    expect(at('duration(a, sec) >= 3', '0110111')).toBe(7);
+    // B is not active at first, so its count does not run although a is true all the time.
+    const other = chartOf('a:boolean b:boolean', 'A', { A: {}, B: {}, C: {} }, 'A->B 1: b', 'B->A 2: b', 'B->C 1: duration(a, sec) >= 2');
+    expect(leaves(other, on({ a: '1111111', b: '0001000' }))).toBe('A A A B B C C');
+    // B is left and entered again: it starts from 0.
+    expect(leaves(other, on({ a: '1111111', b: '0111000' }))).toBe('A B A B B C C');
+  });
+
+  it('R19: every duration is counted at every step, also when nothing asks for it', () => {
+    // b && ... and b || ... would skip the duration in C++. An earlier transition would skip it too.
+    expect(at('b && duration(a, sec) >= 3', '0111111', 1, '0000010')).toBe(6);
+    expect(at('(b || duration(a, sec) >= 3) && !b', '01111', 1, '01110')).toBe(5);
+    const outer = chartOf('a:boolean b:boolean', 'A', { A: { start: 'X' }, 'A/X': {}, 'A/Y': {}, B: {} }, 'X->Y 1: b', 'Y->X 1: b', 'A->B 1: duration(a, sec) >= 4');
+    expect(leaves(outer, on({ a: '011111', b: '011100' }))).toBe('X Y X Y B B');
+    // Transition 1 goes back into A and is looked at first. The duration of transition 2 goes on: A is not left.
+    const before = chartOf('a:boolean b:boolean', 'A', { A: { start: 'X' }, 'A/X': {}, B: {} }, 'A->X 1: b', 'A->B 2: duration(a, sec) >= 3');
+    expect(leaves(before, on({ a: '01111', b: '01110' }))).toBe('X X X X B');
+  });
+
+  it('R20: several durations in one condition count each for itself', () => {
+    const both = 'duration(a, sec) >= 2 && duration(b, sec) >= 3';
+    expect(at(both, '0111111', 1, '0001111')).toBe(6);
+    expect(at(both, '0111011', 1, '0011111')).toBe(7);
+    expect(run(timed(both), on({ a: '0110', b: '0111' })).map((s) => s.held['A->B 1'])).toEqual([[0, 0], [1, 1], [2, 2], [0, 3]]);
+  });
+
+  it('R21: a time is rounded up to whole steps, and the count stops above the longest time', () => {
+    const a = '0'.concat('1'.repeat(12));
+    // 2 s at 0.3 s is 6.67 steps: true at the seventh step of a true condition, which is step 8 here.
+    expect(['>= 2', '> 2'].map((c) => at(`duration(a, sec) ${c}`, a, 0.3))).toEqual([8, 8]);
+    // 2 s at 0.5 s is 4 steps: "at least" at the fourth, "more than" at the fifth.
+    expect(['>= 2', '> 2'].map((c) => at(`duration(a, sec) ${c}`, a, 0.5))).toEqual([5, 6]);
+    expect([0.3, 0.5].map((dt) => at('after(2, sec)', a, dt))).toEqual([8, 5]);
+    // "<" is the opposite of ">=", and "<=" of ">".
+    expect(['< 2', '<= 2'].map((c) => at(`a && !(duration(a, sec) ${c})`, a, 0.5))).toEqual([5, 6]);
+    // The same time in another unit, and seconds without a unit.
+    expect(['a, msec) >= 2000', 'a, usec) >= 2000000', 'a) >= 2'].map((c) => at(`duration(${c}`, a, 0.5))).toEqual([5, 5, 5]);
+    // A time above 0 takes at least one step, however short it is.
+    expect(['a, usec) >= 1e-9', 'a, usec) > 1e-9'].map((c) => at(`duration(${c}`, '00011'))).toEqual([4, 4]);
+    expect(at('after(1e-9, usec)', '000')).toBe(2);
+    const long = { active: ['A'], since: { A: MAX_STEPS + 1 }, held: { 'A->B 1': [MAX_STEPS + 1] }, outputs: {} };
+    expect(step(timed('duration(a, sec) < 2 && b'), long, { a: t, b: f }, 1).state).toEqual(long);
+  });
+
+  it('R22: a time that makes no sense is refused', () => {
+    for (const c of ['after(0, sec)', 'duration(a) > 0', 'duration(a) == 2', 'duration(a) != 2', 'duration(after(1, sec)) > 2', 'duration(duration(a) > 1) > 2', 'after(-1, sec)']) expect(() => run(timed(c), on({ a: '0', b: '0' })), c).toThrow(/cannot run/);
+    // Said at the first step, and not when the condition is looked at.
+    expect(() => run(timed('b && after(100000001, sec)'), on({ a: '0', b: '0' }))).toThrow(/more than 100000000 steps/);
+    for (const dt of [0, -1, NaN, undefined]) expect(() => step(timed('a'), undefined, { a: f, b: f }, dt as number)).toThrow(/step time/);
+  });
+});
+
+describe('values', () => {
+  const when = (type: string, condition: string, x: number, nan?: 'ieee' | 'false') => leaves(chartOf(`x:${type}`, 'A', { A: {}, B: {} }, `A->B 1: ${condition}`), [{ x }, { x }], 1, nan) === 'A B';
+
+  it('R23: a number in a condition has the type of the port that it is compared with', () => {
+    // 0.1 as float32 is a little more than 0.1 as float64.
+    expect(Math.fround(0.1) > 0.1).toBe(true);
+    expect(when('float32', 'x > 0.1', Math.fround(0.1))).toBe(false);
+    expect(when('float32', '0.1 == x', 0.1)).toBe(true);
+    expect(when('float64', 'x > 0.1', Math.fround(0.1))).toBe(true);
+    expect(run(chartOf('>y:float32', 'A', { A: { entry: 'y=0.1' } }), none(1))[0].outputs.y).toBe(Math.fround(0.1));
+  });
+
+  it('R24: the six comparisons', () => {
+    const ops = ['<', '<=', '==', '!=', '>=', '>'] as const;
+    expect([4, 5, 6].map((x) => ops.filter((op) => compare(op, x, 5)).join(' '))).toEqual(['< <= !=', '<= == >=', '!= >= >']);
+    for (const op of ops) for (const x of [4, 5, 6]) expect(when('int32', `x ${op} 5`, x)).toBe(compare(op, x, 5));
+    expect([compare('==', 0, -0), compare('<', -0, 0), compare('<', 1, Infinity)]).toEqual([true, false, true]);
+  });
+
+  it('R25: NaN in a comparison, with both answers to the open question', () => {
+    expect(NAN_RULE).toBe('ieee');
+    for (const op of ['<', '<=', '==', '>=', '>'] as const) {
+      for (const nan of ['ieee', 'false'] as const) {
+        expect([compare(op, NaN, 5, nan), compare(op, 5, NaN, nan), compare(op, NaN, NaN, nan)]).toEqual([f, f, f]);
+        expect([when('float32', `x ${op} 5`, NaN, nan), when('float32', `!(x ${op} 5)`, NaN, nan)]).toEqual([f, t]);
+      }
+    }
+    expect([when('float32', 'x != 5', NaN), when('float32', 'x != 5', NaN, 'ieee'), when('float32', 'x != 5', NaN, 'false')]).toEqual([t, t, f]);
+    // NaN also ends a duration.
+    const chart = chartOf('x:float32', 'A', { A: {}, B: {} }, 'A->B 1: duration(x > 5) >= 2');
+    for (const nan of ['ieee', 'false'] as const) expect(leaves(chart, [6, 6, NaN, 6, 6].map((x) => ({ x })), 1, nan)).toBe('A A A A B');
+  });
+
+  it('R26: "!" goes before comparisons, then "&&", then "||"', () => {
+    const chart = (c: string) => chartOf('a:boolean b:boolean c:boolean', 'A', { A: {}, B: {} }, `A->B 1: ${c}`);
+    for (let n = 0; n < 8; n++) {
+      const [a, b, c] = [4, 2, 1].map((bit) => (n & bit) > 0);
+      const rows = [{ a, b, c }, { a, b, c }];
+      expect(leaves(chart('a || b && !c'), rows) === 'A B').toBe(a || (b && !c));
+      expect(leaves(chart('!a && b || c'), rows) === 'A B').toBe((!a && b) || c);
+      expect(leaves(chart('!(a || b) && c'), rows) === 'A B').toBe(!(a || b) && c);
+    }
+  });
+
+  it('R27: a condition reads only in ports, as they are at this step', () => {
+    expect(() => run(chartOf('>y:boolean', 'A', { A: { entry: 'y=true' } }, 'A->A 1: y'), none(1))).toThrow('"y" is an out port');
+    expect(leaves(chartOf('a:boolean', 'A', { A: {}, B: {} }, 'A->B 1: a', 'B->A 1: !a'), on({ a: '10110' }))).toBe('A A B B A');
+  });
+
+  it('R28: a value that is missing or has the wrong type is refused and never guessed', () => {
+    const chart = chartOf('a:boolean n:int32 x:float32', 'A', { A: {} });
+    const good = { a: t, n: 1, x: NaN };
+    expect(leaves(chart, [good])).toBe('A');
+    for (const [wrong, name] of [[{ a: 1 }, 'a'], [{ n: 1.5 }, 'n'], [{ n: NaN }, 'n'], [{ n: 2 ** 60 }, 'n'], [{ x: false }, 'x'], [{ x: undefined }, 'x']] as const) {
+      expect(() => run(chart, [{ ...good, ...wrong } as PortValues])).toThrow(`The in port "${name}"`);
+    }
+  });
+});
+
+describe('two people change one chart', () => {
+  it('R29: the order of the lists says nothing: shuffled, the traces and the findings are the same', () => {
+    const folder = join(import.meta.dirname, '../../fixtures/blocks/traces/chart');
+    const files = readdirSync(folder).filter((x) => x.endsWith('.trace'));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const chart = JSON.parse(readFileSync(join(folder, `${file.split('.')[0]}.chart.json`), 'utf8')) as Chart;
+      const trace = readTrace(readFileSync(join(folder, file), 'utf8'));
+      const rows = trace.rows.map((r) => r.inputs as PortValues);
+      const expected = run(chart, rows, trace.dt);
+      for (let seed = 1; seed <= 20; seed++) expect(run(shuffled(chart, seed), rows, trace.dt), `${file}, seed ${seed}`).toEqual(expected);
+    }
+    // One chart with very many faults, two of them with the same ID or name.
+    const wrong = chartOf('a:boolean a:int8 after:boolean >y:int8 >z:int8', undefined, { A: { entry: 'y=1 y=2 q=3' }, 'A/B': {}, 'A/C': {}, D: { start: 'A' }, 'N/E': {} }, 'A->B 1: a', 'A->C 1: b', 'A->D 1: a &&', 'D->X 0: after(1, sec)');
+    wrong.states.push({ id: 'A', name: 'again' }, { id: 'F', name: 'D' });
+    const findings = chartFindings(wrong, undefined);
+    expect(findings.length).toBeGreaterThan(12);
+    for (let seed = 1; seed <= 50; seed++) expect(chartFindings(shuffled(wrong, seed), undefined), `seed ${seed}`).toEqual(findings);
+  });
+});
+
+it('each rule of the design page has one test, and each test has its rule', () => {
+  const numbers = (file: string, found: RegExp) => [...readFileSync(join(import.meta.dirname, file), 'utf8').matchAll(found)].map((m) => m[1]);
+  const rules = numbers('../../../docs/design/software-blocks-charts.md', /^- \*\*(R\d+)\*\*/gm);
+  expect(rules).toEqual(Array.from({ length: 29 }, (_, i) => `R${i + 1}`));
+  expect(numbers('rules.test.ts', /^ {2}it\('(R\d+):/gm)).toEqual(rules);
+});
