@@ -93,7 +93,7 @@ describe('what chartOf and logicOf make of the records', () => {
     const named: BlockType[] = [{ id: 'ICD-BTY-900001', name: 'boolean', kind: 'struct' }, { id: 'ICD-BTY-900002', name: 'Broken', kind: 'enum', base: 'float' }];
     const types: [object | undefined, string, string][] = [
       [{ base: 'ICD-BTY-900001' }, 'The transition from "Standby" to "Active" has a wrong condition. Line 1, column 10: "alarm" has the type struct boolean. A condition reads only a boolean, a number or an enumeration.', 'has the type boolean, which a logic block does not know.'],
-      [{ base: 'ICD-BTY-900002' }, 'Port "alarm" has an enumeration without a whole number type.', 'has the type Broken, which a logic block does not know.'],
+      [{ base: 'ICD-BTY-900002' }, 'Port "alarm" has an enumeration that is wrong itself.', 'has the type Broken, which a logic block does not know.'],
       [{ base: 'ICD-BTY-999999' }, 'Port "alarm" has a type that is gone.', 'has a type that is gone.'],
       [undefined, 'Port "alarm" has no type.', 'has no type.'],
     ];

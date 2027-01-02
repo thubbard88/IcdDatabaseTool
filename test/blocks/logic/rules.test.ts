@@ -143,11 +143,11 @@ describe('lines, loops and options', () => {
     expect(says(ok)).toEqual([]);
     expect(says({ ...ok, lines: ok.lines.slice(1) })).toEqual(['Port 1 of NOT "e" has no line.']);
     expect(says({ ...ok, lines: ok.lines.slice(0, 1) })).toEqual(['Port "y" has no line.']);
-    expect(says(more({ from: { port: 'gone' }, to: { port: 'y' } }))).toEqual(['Port "y" has a line from "gone", which is neither an in port nor an element of the block.']);
+    expect(says(more({ from: { port: 'gone' }, to: { port: 'y' } }))).toEqual(['Port "y" has a line that begins at no in port and no element of the block. Draw the line again.']);
     // A line that begins nowhere is one fault, and not also a port without a line.
     const from = (...[a, b]: LogicLine['from'][]) => says({ ...ok, lines: [{ ...ok.lines[0], from: a }, { ...ok.lines[1], from: b }] });
-    expect(from({ port: 'gone' }, { element: 'e' })).toEqual(['Port 1 of NOT "e" has a line from "gone", which is neither an in port nor an element of the block.']);
-    expect(from({ port: 'y' }, { element: 'gone' })).toEqual(['Port 1 of NOT "e" has a line from "y", which is neither an in port nor an element of the block.', 'Port "y" has a line from "gone", which is neither an in port nor an element of the block.']);
+    expect(from({ port: 'gone' }, { element: 'e' })).toEqual(['Port 1 of NOT "e" has a line that begins at no in port and no element of the block. Draw the line again.']);
+    expect(from({ port: 'y' }, { element: 'gone' })).toEqual(['Port 1 of NOT "e" has a line from "y", which is an out port. Draw the line again.', 'Port "y" has a line that begins at no in port and no element of the block. Draw the line again.']);
     const gate = (inputs: number) => alone({ kind: 'AND', inputs });
     expect([gate(2), gate(65535)]).toEqual([['Ports 1 and 2 of AND "e" have no line.'], ['65535 ports of AND "e" have no line.']]);
     expect(says(more({ from: { port: 'a' }, to: { element: 'gone', at: 1 } }, { from: { port: 'a' }, to: { port: 'a' } }))).toEqual(['A line ends at "gone", which is not there.', 'A line ends at "a", which is not there.']);
@@ -196,7 +196,7 @@ describe('lines, loops and options', () => {
     const logic = build({ x: 'boolean' }, { d1: [{ kind: 'on-delay', time }, 'x'], d2: [{ kind: 'off-delay', time }, 'x'] }, { on: ['boolean', 'd1'], off: ['boolean', 'd2'] });
     expect(logicFaults(logic, undefined).map((p) => [p.about, p.text])).toEqual([[['d1', 'd2'], '2 elements need the rate of the block. Give the block a rate.']]);
     expect(logicFaults(ok, undefined)).toEqual([]);
-    expect(says(logic, 0)).toEqual(['The time of one step has to be more than 0 s.']);
+    expect(says(logic, 0)).toEqual(['The step time of the block is 0 s. It must be a number above 0. Give the block another rate.']);
     expect(says(logic, 1e-12)[0]).toContain('takes more than 100 million steps');
   });
   it('a name is said instead of the ID', () => {

@@ -18,9 +18,10 @@ export const typeName = (p: ChartPort) => (kindOf(p) === 'enumeration' ? p.enume
 /** What chartOf gives as the type of a port that has none that is right. No type can have such a name. */
 export const NO_TYPE = 'no type';
 export const GONE_TYPE = 'a type that is gone';
-export const WRONG_ENUMERATION = 'an enumeration without a whole number type';
+export const WRONG_ENUMERATION = 'an enumeration that is wrong itself';
+export const WRONG_LENGTH = 'an array without a right length';
 /** Such a port is one fault itself. So nothing is said of each condition and action that uses it. */
-export const isUntyped = ({ type }: ChartPort) => type === NO_TYPE || type === GONE_TYPE || type === WRONG_ENUMERATION;
+export const isUntyped = ({ type }: ChartPort) => type === NO_TYPE || type === GONE_TYPE || type === WRONG_ENUMERATION || type === WRONG_LENGTH;
 
 export const sameType = (a: ChartPort, b: ChartPort) => a.type === b.type && a.enumeration?.id === b.enumeration?.id;
 
@@ -59,7 +60,7 @@ export function firstValue(port: ChartPort): Held {
   if (!kind) return { value: 0 };
   if (kind === 'enumeration') {
     const chosen = enumeration!.values.find((v) => v.id === initial);
-    if (initial !== undefined && !chosen) return wrong(`${enumeration!.name} has no value with the ID ${initial}.`);
+    if (initial !== undefined && !chosen) return wrong(`${enumeration!.name} does not have this value.`);
     if (chosen) { const held = valueNumber(port, chosen); return 'why' in held ? wrong(held.why) : held; }
   }
   if (initial === undefined) {
