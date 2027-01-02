@@ -1,6 +1,7 @@
 import * as edit from '../../src/core/blocks/edit';
 import type { Result } from '../../src/core/blocks/edit';
 import type { BlockPort, Project, SoftwareBlock } from '../../src/core/model/types';
+import { resolvedOrder } from '../../src/core/blocks/order';
 import { designOf } from '../../src/core/stored/migrate';
 import { stored } from '../../src/core/stored/names';
 import { block, type, type Edit } from './edits';
@@ -39,6 +40,8 @@ const transition = (n: string, condition: string): Edit => block(BLOCK.modes, (b
 const noActive = block(BLOCK.modes, (b) => { b.chart!.states = b.chart!.states.filter((s) => s.id !== active); b.chart!.transitions = []; });
 const heightIn = (unit: string): Edit => inTurn(block(TASKS.a, (b) => { b.ports[0].type!.unit = unit; }), block(TASKS.guard, (b) => { b.ports[0].type!.unit = unit; }));
 const order = (...set: [string, number][]): Edit => inTurn(...set.map(([id, n]) => by((p) => edit.setOrder(p, id, n))));
+
+const readsFromD = inTurn(block(TASKS.d, (b) => { b.ports.push({ ...port(`${b.id}-P100001`, 'y', 'out'), initial: '0' }); }), block(TASKS.c, (b) => { b.ports.push(port(`${b.id}-P100001`, 'x', 'in', { from: `${TASKS.d}-P100001` })); }));
 
 export interface Row {
   what: string;
@@ -88,5 +91,6 @@ export const ROWS: Row[] = [
   { what: 'renames a port of a chart / writes a condition with the old name', one: by((p) => edit.renamePort(p, PORT.modesAlarm, 'alert')), other: transition('200000', 'alarm'), save: { says: ['In modes', 'has no port "alarm"', 'the name alert'] } },
   { what: 'removes a type / uses it', one: inTurn(block(BLOCK.filter, (b) => { b.ports = b.ports.slice(0, 4); }), by((p) => edit.removeBlockType(p, TYPE.queue))), other: block(TASKS.b, (b) => { b.ports.push({ id: `${b.id}-P100001`, name: 'q', place: 1, direction: 'in', type: { base: TYPE.queue }, optional: true }); }), save: { says: ['b.q', 'type that is gone', 'removed the type Queue'] } },
   { what: 'closes a circle / takes the delay out of it', one: block(BLOCK.filter, (b) => { b.ports[0].from = PORT.alarm; b.ports[0].type = { base: 'bool' }; b.ports[0].rateChange = true; }), other: block(BLOCK.monitor, (b) => { delete b.ports[0].delayed; }), save: { says: ['nav_filter and monitor lead round in a circle', 'joined monitor.alarm to nav_filter.pitch', 'took away the delay of monitor.value'] } },
-  { what: 'sets the order of two / of two others', one: order([TASKS.b, 1], [TASKS.a, 2]), other: order([TASKS.d, 3], [TASKS.c, 4]), save: { says: ['In tasks', 'an order now that neither of you had', 'd now runs before c', 'b now runs before a', 'set the order of'] } },
+  { what: 'sets the order of two / of two others', one: order([TASKS.b, 1], [TASKS.a, 2]), other: order([TASKS.d, 3], [TASKS.c, 4]), save: 'both', holds: (p) => resolvedOrder(p, TASKS.tasks).order.slice(0, 4).join() === [TASKS.b, TASKS.a, TASKS.d, TASKS.c].join() },
+  { what: 'lets c run first, but after d / lets b run fifth', one: inTurn(readsFromD, order([TASKS.c, 1])), other: order([TASKS.b, 5]), save: { says: ['In tasks', 'an order now that neither of you had: c now runs before b', 'the order of c to 1', 'set the order of b to 5', 'set the order of'] } },
 ];

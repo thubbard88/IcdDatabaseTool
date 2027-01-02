@@ -2,7 +2,7 @@
 
 ## Not released yet
 
-- **Two people can change one software model.** A save asks when the two do not fit together: a circle of blocks, one name for two signals, a number in the old unit, two equal orders, or an order that neither had. It says what each of the two did (#462).
+- **Two people can change one software model.** A save asks when the two do not fit together: a circle of blocks, one name for two signals, a number in the old unit, two equal orders, or two blocks that run in an order that neither person had. It says what each of the two did (#462).
 - **Changes has a part "How the program runs"** for the software blocks: order, rates, delays and first values. `release check` and the step with the assessment before a release say the same, compared with the last baseline (#462).
 - **A new screen, Blocks, shows the software blocks of a project** and the lines between them, as a diagram with zoom and pan or as a list, and says all values of a block, port or line. A line has the form of what it carries, its signal name, and small boxes for a delay, hold and sample; data types can be switched on. Blocks, ports and lines are added, changed, joined, moved and removed there, by mouse or keyboard, each as one step of Undo (#439, #440, #441).
 - **Requirements of blocks can be seen and changed.** In a project with blocks, **Requirements** has a second table of them, with what is missing against your requirement files, and says which files are read and how. A block shows its requirements, and you can add, take away and hand over them there (#443).

@@ -71,6 +71,6 @@ describe('a merge by Git alone', () => {
     const p = (await repo().load())!.project;
     expect(pendingChanges(p)).toEqual([]);
     expect(executionChanges(p.committed, p)).toEqual([]);
-    expect(executionChanges(base.committed, p).map((x) => x.text)).toEqual([expect.stringContaining('b now runs before a')]);
+    expect(executionChanges(base.committed, p).map((x) => x.text)).toEqual([expect.stringContaining('c now runs before b')]);
   }, 30_000);
 });
