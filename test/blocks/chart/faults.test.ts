@@ -113,6 +113,17 @@ describe('the faults of a chart', () => {
     expect(other([...MODE.values, { id: 'V9', name: 'Active', number: '9' }])).toEqual(['condition A->A 1 stops: The transition from "A" to "A" has a wrong condition. Line 1, column 6: Mode has more than one value "Active".']);
   });
 
+  it('a transition that stands after one that is always true', () => {
+    const on = (...lines: string[]) => found(chartOf('a:boolean', 'A', { A: { start: 'C' }, 'A/C': {}, 'A/D': {}, B: {} }, 'B->A 1: a', ...lines)).filter((x) => x.startsWith('never-taken'));
+    const says = (rest: string) => [`never-taken ${rest}`];
+    expect(on('A->B 1: ', 'A->A 2: a', 'C->D 1: a')).toEqual(says('A->B 1,A->A 2,C->D 1: The transition from "A" to "B" is always true and is looked at before the one from "A" to "A" and the one from "C" to "D". So those are never taken. Give the first one a condition.'));
+    expect(on('C->D 1: a || true', 'C->B 2: a')).toEqual(says('C->D 1,C->B 2: The transition from "C" to "D" is always true and is looked at before the one from "C" to "B". So that one is never taken. Give the first one a condition, or put it last.'));
+    // An inner one is looked at after all that leave the state, whatever its number is.
+    expect(on('A->B 2: ', 'A->D 1: a')).toHaveLength(1);
+    // The last one, one that waits, and one on another level can be as they are.
+    for (const lines of [['A->A 1: a', 'A->B 2: '], ['A->B 1: after(1, sec)', 'A->A 2: a'], ['C->B 1: ', 'A->B 1: a'], ['A->D 1: ', 'A->B 1: a']]) expect(on(...lines), lines.join()).toEqual([]);
+  });
+
   it('an inner transition whose condition stays true by itself, and no other one', () => {
     const inner = (condition: string, more = 'B->C 1: a') => found(chartOf('a:boolean', 'A', { A: { start: 'B' }, 'A/B': {}, 'A/C': {} }, `A->C 1: ${condition}`, more));
     const text = (why: string) => [`enters-again A->C 1: The transition from "A" to "C" is an inner transition, and its condition ${why}. So "C" is left and entered again at every step at which no other transition comes first, and no transition of the states inside "A" is looked at. Most often a transition between the states inside is meant.`];

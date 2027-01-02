@@ -10,7 +10,7 @@ import { finding, rule } from './rule';
 const ELSEWHERE: readonly ChartFaultKind[] = ['no-state', 'port-name', 'port-type', 'first-value'];
 
 /** The chart runs with these, and a person can want it so. */
-const WARNINGS: readonly ChartFaultKind[] = ['unreachable', 'enters-again', 'never-assigned'];
+const WARNINGS: readonly ChartFaultKind[] = ['unreachable', 'enters-again', 'never-taken', 'never-assigned'];
 
 const chart = rule({
   id: 'chart',
