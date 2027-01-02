@@ -207,7 +207,7 @@ Made from the catalogs of a server after an installation in the form of today, b
 
 <!-- objects -->
 
-Owner of all 82 functions, of all tables and views, and of both schemas: `icd_owner`.
+Owner of all 83 functions, of all tables and views, and of both schemas: `icd_owner`.
 
 #### Roles
 
@@ -259,7 +259,7 @@ Owner of all 82 functions, of all tables and views, and of both schemas: `icd_ow
 | `canonical` | A value as the text that the checksum is made of. | the protection itself | caller |   | `audit.ts` |
 | `checks` | Each second check of a project: whether it is about the project as it is now, and whether it counts. | the protection itself | caller | `events`, `holds`, `is_checker`, `last_release`, `projects` | `evidence.ts` |
 | `checksum` | The checksum of a design, as the workbench works it out. | the protection itself | caller | `canonical`, `sum_of` | `audit.ts` |
-| `commit` | Commits a design, with its authors. | `icd_readers` | owner | `asks`, `checksum`, `contributors`, `enter`, `is_design`, `may`, `misspelled`, `projects`, `put_part`, `readable`, `record`, `refuse`, `refused_act`, `shapes`, `signed`, `sum_of`, `too_deep`, `unnoted`, `visible`, `working` → `history`, `project_parts` | `commits.ts` |
+| `commit` | Commits a design, with its authors. | `icd_readers` | owner | `asks`, `checksum`, `contributors`, `enter`, `is_design`, `may`, `misspelled`, `projects`, `put_part`, `readable`, `record`, `refuse`, `refused_act`, `shapes`, `signed`, `sum_of`, `too_deep`, `unnoted`, `unordered`, `visible`, `working` → `history`, `project_parts` | `commits.ts` |
 | `confirm` | Says whose account here a recorded author is. It adds authors, and takes none away. | the administrator | caller | `authors`, `blank`, `projects`, `record`, `take` → `projects` | `movedAccounts.ts` |
 | `counting` | The approvals that count now. | `icd_readers` | owner | `events`, `holds`, `is_author`, `may`, `projects` | `approvals.ts` |
 | `counts_errors` | Whether what the checks found counts an error. | the protection itself | caller |   | `evidence.ts` |
@@ -324,6 +324,7 @@ Owner of all 82 functions, of all tables and views, and of both schemas: `icd_ow
 | `too_deep` | Whether a value is nested too deep, for the words of a refusal. | the protection itself | caller |   | `readable.ts` |
 | `twice` | An LRU that is in the working copy twice. | the protection itself | caller | → `devices` | `readable.ts` |
 | `unnoted` | Whether the design in the working copy holds an edit that nobody is noted for. | the protection itself | caller | `projects`, `tallied`, `tally` | `workingCopy.ts` |
+| `unordered` | Whether the software of a design is in another order than the workbench keeps it in, or an empty list. | the protection itself | caller |   | `readable.ts` |
 | `unreadable` | The first thing in a project that the workbench could not read. | the protection itself | caller | `readable`, `shapes`, `sound`, `twice` → `dispositions`, each table, `integration_records`, `project_parts` | `readable.ts` |
 | `verify` | Works out every sum again and says what does not fit. | `icd_readers` | owner | `checksum`, `effective_policy`, `events`, `evidence`, `may`, `projects`, `sum_of` → `approval_records`, `baselines`, `dispositions`, `history`, `project_parts` | `audit.ts` |
 | `visible` | Whether people can read a name and tell it from another. | the protection itself | caller |   | `readable.ts` |

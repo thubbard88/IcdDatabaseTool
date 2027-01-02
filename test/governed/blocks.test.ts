@@ -12,6 +12,7 @@ import { together } from '../../src/core/together';
 import { needsOf } from '../../src/storage/newerForms';
 import { protectionUpdateScript } from '../../src/storage/postgresMoveOver';
 import { protectionForms, PROTECTION_FORMAT } from '../../src/storage/postgresProtection';
+import { blocksInOrder } from '../../src/core/stored/blocksInOrder';
 import { block, type Edit } from '../blocks/edits';
 import { BLOCK, blockPlaces, blocks, blockSettings, blockTypes, PORT, TYPE, withBlocks } from '../blocks/fixture';
 import { randomSoftware } from '../blocks/random';
@@ -226,6 +227,60 @@ describe.each(ENGINES)('blocks in a governed project, on %s', (_engine, inside) 
       expect((await loadIn(s, name)).project).not.toHaveProperty(k);
       await s.at.ann.query('delete from icd_workbench.project_parts where project_id = $1 and name = $2', [id, k]);
     }
+  });
+
+  const byHand = async (id: number, change: (design: any) => object) => {
+    const next = change(JSON.parse((await partsIn(s, id, ['committed'])).committed));
+    return s.call('ann', 'commit', id, (await s.state(id)).commit_no, JSON.stringify({ id: 'n', rev: 'n', format: FORM, message: 'n', design: checksum(next), changes: [{ path: ['blocks'], after: 1 }] }), JSON.stringify(next));
+  };
+  const LATER_ORDER = 'The design holds software as blocks in another order than ICD Workbench writes, or an empty list of it. ICD Workbench would find another checksum.';
+  it('are committed only in the order that the workbench reads them in, and everybody goes on saving', async () => {
+    const { id, name } = await holding();
+    for (const change of [(d: any) => ({ ...d, blocks: [...d.blocks].reverse() }), (d: any) => ({ ...d, blocks: d.blocks.map((b: any) => ({ ...b, ports: [...b.ports].reverse() })) }), (d: any) => ({ ...d, blocks: [] }), (d: any) => ({ ...d, blockTypes: [] })]) {
+      expect(await byHand(id, change)).toEqual({ ok: false, why: LATER_ORDER });
+    }
+    expect(await byHand(id, (d) => d)).toMatchObject({ ok: true });
+    await saveIn(s, name, 'bob', (p) => commit(described(BLOCK.exec, 'after')(p)));
+    expect(await s.approve(id, 'rita', 'Systems')).toMatchObject({ ok: true });
+  });
+
+  it('are in order for the server where they are for the workbench, whichever list is turned round', async () => {
+    const counts = { turned: 0, kept: 0 };
+    const all: { design: object; sorted: boolean }[] = [];
+    const add = (design: object) => all.push({ design, sorted: blocksInOrder(structuredClone(design) as Project) && JSON.stringify(blocksInOrder(structuredClone(design) as Project)) === JSON.stringify(design) });
+    const turn = (whole: object) => {
+      const walk = (x: any, path: (string | number)[]) => {
+        if (typeof x !== 'object' || x === null) return;
+        if (Array.isArray(x) && x.length > 1) { const next = structuredClone(whole) as any; const end = path.slice(0, -1).reduce((y, k) => y[k], next); end[path.at(-1)!] = [...x].reverse(); add(next); }
+        for (const k of Object.keys(x)) walk(x[k], [...path, k]);
+      };
+      add(whole);
+      walk(whole, []);
+    };
+    const two = <T extends { id: string }>(x: T) => [x, { ...x, id: `${x.id.slice(0, -1)}9` }];
+    const rich = block(BLOCK.exec, (b) => { b.lrus = ['ICD-DEV-0001', 'ICD-DEV-0002']; b.lowLevel = [{ id: 'A' }, { id: 'B' }]; b.highLevel = [{ id: 'C' }, { id: 'D' }]; b.ports[0].icd = two({ id: `${b.ports[0].id}-B100001` }); b.ports[0].call = { parameters: two({ id: `${b.ports[0].id}-A100001`, name: 'x', place: 1, type: { base: 'bool' }, direction: 'in' as const }) }; })(
+      block(BLOCK.modes, (b) => { for (const k of ['entry', 'during', 'exit'] as const) b.chart!.states[0][k] = two({ id: `${b.chart!.states[0].id}-A100001`, port: PORT.alarm, value: '1' }); })(full));
+    turn({ blocks: rich.blocks, blockTypes: rich.blockTypes });
+    for (let seed = 1; seed <= 10; seed++) { const { blocks: b, blockTypes: t } = randomSoftware(seed); turn(blocksInOrder({ blocks: b, blockTypes: t } as Project)); }
+    add({}); add({ blocks: [] }); add({ blockTypes: [] });
+    const got = (await s.server.sql('select icd_governed.unordered(v.value::jsonb) as x from json_array_elements($1::json) with ordinality v order by v.ordinality', [JSON.stringify(all.map((x) => x.design))])).map((r) => r.x as boolean);
+    all.forEach((x, i) => { if (got[i] === x.sorted) expect({ server: got[i] ? 'not in order' : 'in order', design: JSON.stringify(x.design).slice(0, 1500) }).toEqual('the same'); counts[x.sorted ? 'kept' : 'turned'] += 1; });
+    expect(counts.turned).toBeGreaterThan(40);
+    expect(counts.kept).toBeGreaterThan(10);
+  });
+
+  it('that were committed in another order before do not keep anybody from saving, and the next commit puts them in order', async () => {
+    const { id, name } = await s.project(full);
+    const turned = JSON.parse((await partsIn(s, id, ['committed'])).committed);
+    turned.blocks = [...full.blocks!].reverse();
+    await s.server.sql(`update icd_workbench.project_parts set value = $2 where project_id = $1 and name = 'committed'`, [id, JSON.stringify(turned)]);
+    await s.server.sql(`select icd_governed.govern($1, $2, array['Systems', 'Safety'], false, 'test')`, [id, s.as('manager')]);
+    await s.usualRights(id);
+    await saveIn(s, name, 'bob', described(BLOCK.exec, 'goes on'));
+    await saveIn(s, name, 'bob', commit);
+    expect((await loadIn(s, name)).project.committed.blocks![0].description).toBe('goes on');
+    expect((await lines(s, 'problems', id))).toEqual([]);
+    expect(await s.approve(id, 'rita', 'Systems')).toMatchObject({ ok: true });
   });
 
   it('take the name of an element of logic that comes later, with an element of that kind and not without', async () => {

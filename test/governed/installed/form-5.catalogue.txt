@@ -1,6 +1,6 @@
 The catalogs of the embedded engine after an installation. Its version changes with the package.
 
-form 5, shape 47b0abe3b6a054c83b3be14279ef046024c4276a7f2427e9d0ea0332991696c8
+form 5, shape e8fa359bcd678a8254ba07f620dfa3e923a59b91d41eb0479f06a6e2af76d3db
 
 ## Roles
 
@@ -1003,7 +1003,7 @@ icd_governed.checksum(v json) returns text
   sha256 4a1e9e673631cef8cbb1846b53ae7592c1f1b08eaa3fb6cdfc65d0f143289638
 icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
   plpgsql, volatile, as its owner; search_path=pg_catalog, pg_temp; owner icd_owner; icd_readers: EXECUTE
-  sha256 d435e08ce787c4ecd4d8c7b1c9c1a6b3a2a98f0a600d05e0703ea54ef1061610
+  sha256 184b79a289239d97842e60d7d5e01c9d9632357d7791226daff355433bd30569
 icd_governed.confirm(answers jsonb, reason text) returns TABLE(project text, authors_before text, authors_after text)
   plpgsql, volatile, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 30af5abb6fb29f6ca45479b5a23ca28afabb64fff9ef5ad8894f1393f790909c
@@ -1196,6 +1196,9 @@ icd_governed.twice(p bigint) returns text
 icd_governed.unnoted(p bigint) returns boolean
   sql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 fe555cd9e7c6c9a68c11affece452d8c6575c102114a98369534009d443c205d
+icd_governed.unordered(design jsonb) returns boolean
+  sql, immutable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
+  sha256 e0f72103478eead663bc63b303496e030dab487de1c3de46739f04ec11d62258
 icd_governed.unreadable(p bigint) returns text
   plpgsql, stable, as the caller; search_path=pg_catalog, pg_temp; owner icd_owner; nobody else
   sha256 f78475f5d31a1e6b3dde39704c1adeb8b4dee168d971afb864ac5ede3f81964b

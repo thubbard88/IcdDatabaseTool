@@ -74,6 +74,9 @@ create function icd_governed.misspelled(v json) returns text language sql immuta
 $$;`;
 export const COMMIT_SPELLED = `      when icd_governed.misspelled(content) is not null then format('The design holds the number %s. ICD Workbench writes it in another way, and would find another checksum.', left(icd_governed.misspelled(content), 40))\n`;
 
+/** From form 5 on software is in the order in which the program keeps it. */
+export const COMMIT_ORDERED = `      when icd_governed.unordered(content::jsonb) then 'The design holds software as blocks in another order than ICD Workbench writes, or an empty list of it. ICD Workbench would find another checksum.'\n`;
+
 /** Commits a design. */
 export const COMMIT = (verb: Verb, waits = '', notes = { is: '', first: '', then: '' }, asks = '') => String.raw`${verb} function icd_governed.commit(p bigint, made_on integer, history_record json, content json) returns json
 language plpgsql security definer set search_path = pg_catalog, pg_temp as $$

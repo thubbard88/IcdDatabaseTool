@@ -174,6 +174,19 @@ $$;
 
 ${FITS('create or replace', `\n      when 'ownParts' then icd_governed.own_parts(v)`)}`;
 
+/** The lists of a software model, which blocksInOrder() of core/stored/blocksInOrder.ts keeps by ID. */
+const KEPT_BY_ID = ['$.blocks', ...['lrus', 'ports', 'ports[*].icd', 'ports[*].call.parameters', 'chart.states', 'chart.states[*].entry', 'chart.states[*].during', 'chart.states[*].exit', 'chart.transitions', 'logic.elements', 'lowLevel', 'highLevel'].map((x) => `$.blocks[*].${x}`),
+  '$.blockTypes', '$.blockTypes[*].members', '$.blockTypes[*].values'];
+/** From form 5 on. The sum of a design is over its text, so as with a number that is spelled in another way the program would find another one. */
+export const UNORDERED = String.raw`-- Whether the software of a design is not as the workbench reads it: a list that is not in the order of its IDs, or an empty list of blocks or types.
+create function icd_governed.unordered(design jsonb) returns boolean language sql immutable set search_path = pg_catalog, pg_temp as $$
+  select design -> 'blocks' = '[]' is true or design -> 'blockTypes' = '[]' is true or exists (
+    select from unnest('{${KEPT_BY_ID.map((x) => `"${x}"`).join(',')}}'::jsonpath[]) a (place) cross join lateral jsonb_path_query(design, a.place) l (held)
+      cross join lateral (select y.id, lag(y.id) over (order by y.n) as before from (select coalesce(x ->> 'id', x #>> '{}'), n from jsonb_array_elements(case when jsonb_typeof(l.held) = 'array' then l.held else '[]' end) with ordinality z (x, n)) y (id, n)) w
+    -- The program and the server order characters beyond the first 65536 in two ways, so those are left alone.
+    where w.before collate "C" > w.id collate "C" and w.before || w.id !~ E'[\U00010000-\U0010FFFF]')
+$$;`;
+
 /** Whether a value can be read, and can be kept. */
 export const READABLE = String.raw`${FITS('create')}
 

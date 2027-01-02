@@ -389,6 +389,7 @@ where p.name = 'ICD' and x.name = 'blocks';
 - An element of a logic block that comes with a later version has a name of its own in `needs`, which begins with `logic-element-`. Form 5 takes each of these, so a new element needs no update of the protection.
 - Who last changed a block, a type or a setting, and when, is a row of `last_changed` each, such as `blocks/ICD-BLK-100003`, as for every other record. In a folder that is in `people.json`. So two people who change two blocks do not meet there either. Moving a block on a diagram changes no mark.
 - A governed project needs [form 5 of the protection](#bring-the-protection-up-to-date) for them.
+- A commit in a governed project has every list of them in the order of its IDs, and no empty list of blocks or types, as the workbench writes it. The server refuses another one, as its checksum would be another.
 - Each of the four is written as a whole, and only when something in it changed. Measured on 1 January 2027 with 2,000 blocks (1.7 MB) on the embedded engine of the tests, on a busy computer: a change of one block took less than 0.1 seconds, and about 1 second in a governed project, where the server reads all of them again.
 
 ### Format 4
