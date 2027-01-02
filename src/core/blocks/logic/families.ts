@@ -2,7 +2,7 @@ import { stepsOf } from '../steps';
 import type { Scalar } from './basics';
 import { literal } from './cpp';
 import { type Definition, FIRST_NEED } from './definition';
-import { booleans, isCount, lengthProblem, notNumber, pairProblem, sized } from './shapeRules';
+import { booleans, isCount, lengthProblem, MOST, notNumber, pairProblem, sized } from './shapeRules';
 import { arithmetic, type Operation } from './values';
 
 /** What several elements have in common, so that the file of each says only what is its own. */
@@ -20,7 +20,7 @@ export function gate<K extends string>(own: Own<{ kind: K; inputs: number }>, of
   return {
     need: FIRST_NEED, ...own, help: { limits: GATHERS, ...own.help }, group: 'Gates', name: own.kind, face: () => own.kind,
     ports: 'inputs',
-    options: { inputs: ({ inputs }) => (isCount(inputs) ? undefined : 'needs a whole number of ports, 1 or more.') },
+    options: { inputs: ({ inputs }) => (isCount(inputs) ? undefined : `needs a whole number of ports, from 1 to ${MOST}.`) },
     controls: { inputs: { label: 'Number of ports' } },
     gathers: true,
     // One port: a vector gives one value. Several ports: value by value.
