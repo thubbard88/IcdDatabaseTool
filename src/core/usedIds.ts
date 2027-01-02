@@ -3,8 +3,10 @@ import type { AnalogChannel, Design, FieldChange, Frame, Project } from './model
 import { snapshotRead } from './stored/records';
 import { newIdFor, type RecordKind } from './instances/present';
 import type { NewId } from './instances/types';
-import { NUMBERS } from './newNumbers';
+import { NUMBERS, type Numbers } from './newNumbers';
 import { INTEGRATION_KEYS } from './bindings/data';
+import { withoutLostLinks } from './blocks/bindings';
+import { namesOfSoftware } from './blocks/words';
 
 /**
  * The one place that gives out record IDs, with a number from newNumbers.ts. An ID that went into a released
@@ -36,7 +38,12 @@ const partsOf = new WeakMap<object, string[]>();
 /** The IDs of a definition or an interface, with those of its revisions and their parts. */
 const sharedIds = (x: object): string[] => { const had = partsOf.get(x) ?? partsIn(x); partsOf.set(x, had); return had; };
 
+/** The ID of a block, a type of blocks or a part of either. */
+const SOFTWARE = /ICD-(?:BLK|BTY)-\d+(?:-[A-Z]\d+)*(?![\w-])/g;
+const softwareIn = (value: unknown): string[] => [...(JSON.stringify(value) ?? '').matchAll(SOFTWARE)].map((m) => m[0]);
+
 const recordIds = (d: Partial<Design>): string[] => [
+  ...namesOfSoftware(d).keys(),
   ...KINDS.flatMap((k) => (k === 'definitions' || k === 'interfaces' ? [] : idsOf(d[k] ?? []))),
   ...[...(d.records?.definitions ?? []), ...(d.records?.interfaces ?? [])].flatMap(sharedIds),
 ];
@@ -50,10 +57,14 @@ const referredIds = (d: Partial<Design>): string[] => [
   ...(d.mappings ?? []).map((m) => m.signalId ?? m.discreteId),
   ...(d.devices ?? []).map((x) => x.typeId),
   ...(d.sourceNeeds ?? []).map((n) => n.signalId),
+  ...(d.blocks ?? []).flatMap((b) => b.ports.flatMap((x) => (x.icd ?? []).flatMap((y) => [y.signal, y.message]))),
+  ...softwareIn([d.blocks, d.blockTypes]),
 ].filter((x): x is string => !!x);
 
 function changedIds({ path, before, after }: FieldChange): string[] {
   const [collection, record, part, piece] = path;
+  // A path names every part on the way, and the values the rest.
+  if (collection === 'blocks' || collection === 'blockTypes') return softwareIn([path, before, after]);
   if (!isNumbered(collection)) return [];
   // The path names what holds the value: a definition, a revision, an encoding or a frame. The values hold the rest.
   if (collection === 'definitions' || collection === 'interfaces') return [...path.filter((x) => x.startsWith(PREFIX[collection])), ...partsIn(before), ...partsIn(after)];
@@ -77,7 +88,7 @@ export function usedIds(p: Project): Set<string> {
     ...Object.keys(p.removedIds ?? {}).filter((id) => !id.startsWith(CODE)),
     ...Object.values(p.oldNames?.devices ?? {}), ...Object.values(p.oldNames?.buses ?? {}),
     // A reference by ID to a device or a bus that is gone.
-    ...[...JSON.stringify([p.roles, p.devices, p.buses, p.realizations, p.mappings, p.connectors, p.discreteLinks, p.sourceNeeds, p.committed]).matchAll(/ICD-(?:DEV|BUS)-\d+/g)].map((m) => m[0]),
+    ...[...JSON.stringify([p.roles, p.devices, p.buses, p.realizations, p.mappings, p.connectors, p.discreteLinks, p.sourceNeeds, p.blocks, p.committed]).matchAll(/ICD-(?:DEV|BUS)-\d+/g)].map((m) => m[0]),
   ]);
 }
 
@@ -90,6 +101,15 @@ export function instanceIds(p: Project, from = NUMBERS): NewId {
   const sources = new Map<RecordKind, () => string>();
   const record = (kind: RecordKind) => { const next = sources.get(kind) ?? idSource(p, KIND_OF[kind], from); sources.set(kind, next); return next(); };
   return newIdFor(record, usedIds(p));
+}
+
+/**
+ * New IDs for one edit of blocks and their types, and of what is in them. The beginning says what it is for, and for a part
+ * the ID of what holds it: 'ICD-BLK-', 'ICD-BTY-', `${block}-P`, -E, -S or -T, `${port}-A` or -B, `${state}-A`, `${type}-M` or -V.
+ */
+export function blockIds(p: Project, from: Numbers = NUMBERS): (prefix: string) => string {
+  const used = usedIds(p);
+  return (prefix) => from.take(prefix, used);
 }
 
 /** The ID for one new record. The same one until a record has it, so that it can be shown before. */
@@ -109,10 +129,14 @@ function labels(p: Project): Map<string, string> {
   return out;
 }
 
-/** `after`, with a note of every ID that `before` had and it no longer has, so that they are not given out again. */
-export function keepRemoved(before: Project, after: Project): Project {
+/** The edited project, with a note of every ID that `before` had and it no longer has, so that they are not given out again. The links of software to what is gone go as well. */
+export function keepRemoved(before: Project, given: Project): Project {
+  const after = withoutLostLinks(before, given);
   const left = new Set(recordIds(after));
-  const gone = [...labels(before)].filter(([id]) => !left.has(id));
+  // An ID of a part begins with that of its block or type, so where that is gone too it says enough.
+  const software = [...namesOfSoftware(before)].filter(([id]) => !left.has(id));
+  const parts = new Set(software.map(([id]) => id));
+  const gone = [...[...labels(before)].filter(([id]) => !left.has(id)), ...software.filter(([id]) => !parts.has(id.slice(0, id.lastIndexOf('-')))).map(([id, x]): [string, string] => [id, x.full])];
   if (!gone.length) return after;
   // What requirement IDs called a device or a bus is not for another one either.
   const codes = before.requirementIds ? [...before.devices.map((d) => ({ id: d.uid, code: d.code })), ...before.buses].flatMap(({ id, code }) => (id && code && !left.has(id) ? [[CODE + id, code]] : [])) : [];

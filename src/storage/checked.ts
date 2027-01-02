@@ -5,6 +5,7 @@ import { alongPolicy } from '../core/releasePolicy';
 import { asOrdinary, ruledBy, withoutRules } from '../core/releaseRule';
 import { TwoFormsError } from '../core/stored/names';
 import { inOrder } from '../core/stored/order';
+import { blocksInOrder } from '../core/stored/blocksInOrder';
 import { converted } from '../core/stored/records';
 import { ConflictError, EMPTY, type Access, type ChangeOptions, type ProjectRepository, type Stored, type Work } from './repository';
 import { isSound, refusal, storeProblems } from '../core/stored/storable';
@@ -82,10 +83,10 @@ function projectOf(raw: unknown, where: (key: string, path: string) => string): 
   if (isShared(values)) {
     const p = held as unknown as StoredProject;
     // The first two are always there, so that two people adding to them at once are merged record by record.
-    return alongPolicy({ ...p, removedIds: p.removedIds ?? {}, approvalRecords: p.approvalRecords ?? [], history: inOrder(p.history) });
+    return blocksInOrder(alongPolicy({ ...p, removedIds: p.removedIds ?? {}, approvalRecords: p.approvalRecords ?? [], history: inOrder(p.history) }));
   }
   try {
-    return converted(migrate(held));
+    return blocksInOrder(converted(migrate(held)));
   } catch (e) {
     throw e instanceof TwoFormsError ? new ProjectFileError(e.message) : e;
   }

@@ -5,7 +5,7 @@ import type { Project } from './model/types';
  * same objects, and so what was worked out from the rest.
  */
 const ASIDE: ReadonlySet<string> = new Set<keyof Project>([
-  'signals', 'mappings', 'subsystems', 'dispositions', 'targets', 'signalBindings', 'symbolLists', 'configurations', 'connectors', 'connectorTypes', 'sourceNeeds',
+  'signals', 'mappings', 'subsystems', 'dispositions', 'targets', 'signalBindings', 'symbolLists', 'configurations', 'connectors', 'connectorTypes', 'sourceNeeds', 'blocks', 'blockTypes', 'blockPlaces', 'blockSettings',
   'committed', 'commitDraft', 'history', 'baselines', 'approvals', 'approvalRecords', 'lastChanged', 'removedIds',
 ]);
 

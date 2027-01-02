@@ -1,4 +1,5 @@
 import type { Frame } from '../model/types';
+import { withoutLinksTo } from '../blocks/bindings';
 import { edit } from './edit';
 import { removeHardware } from './hardware';
 import { definitionsWithout } from './present';
@@ -224,6 +225,8 @@ export const removeDevice = (d: InstanceDesign, id: string): Edited => edit(d, (
   if (unplaced?.length) next.unplaced = unplaced; else delete next.unplaced;
   next.mappings = next.mappings.filter((m) => m.device !== id);
   removeHardware(next, id);
+  const { blocks } = withoutLinksTo(next, new Set([id, ...gone]));
+  if (blocks) next.blocks = blocks;
   const needs = needsWithoutDevice(next.sourceNeeds ?? [], id);
   if (needs.length) next.sourceNeeds = needs; else delete next.sourceNeeds;
 });
