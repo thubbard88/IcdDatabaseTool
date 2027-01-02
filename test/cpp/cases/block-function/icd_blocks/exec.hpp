@@ -16,10 +16,13 @@ class Block final {
     std::int32_t value = -2147483648;
     types::State state = types::icd_detail::initial_State();
     types::Vector vector = types::icd_detail::initial_Vector();
+    types::Raw raw{};
+    types::Kind kind{};
   };
   struct Outputs {
     types::Mode mode = types::Mode::Standby;
     std::int64_t least = -9223372036854775807 - 1;
+    float largest = 3.40282347e+38f;
   };
   void init();
   void step(const Inputs& in, Outputs& out);
