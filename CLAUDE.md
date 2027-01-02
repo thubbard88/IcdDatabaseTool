@@ -39,7 +39,7 @@ TypeScript (strict), React 19 page in a webview, a Node host in the editor, a co
 - **A project is never changed in place.** An edit gives a new object and keeps every object that it does not touch. Caches (`src/core/once.ts`), saves and the checks before a save rest on this. A change in place shows old results or loses data without an error.
 - **Edits go through the store**: `useProject().update((p) => next)`. One act of a person is one `update`, so one Undo.
 - **Messages, roles, realizations, discrete links and connectors change only through `src/core/designEdits.ts`.** The typecheck finds a write that goes past it.
-- **Stored data refers by permanent ID, the page reads names.** Only `src/core/stored/names.ts` turns one into the other. Never store a name as a reference.
+- **Stored data refers by permanent ID, the page reads names.** Only `src/core/stored/names.ts` turns one into the other. Never store a name as a reference. Blocks, and needs for sources, go by permanent ID in memory too: whatever shows one looks the name up.
 - **A project that does not use your new thing stays the same to the byte**, in the folder and in the database, and shows no new finding.
 - **Older data stays readable, and older versions refuse what they would misread.** Released baselines are never rewritten.
 - **Unknown is not zero and not a pass.** Where a figure is missing, say what is missing (`unassessed`). Never guess a value.
@@ -57,6 +57,26 @@ Texts are for engineers who are not native speakers: short sentences, common wor
 | description | interface |
 | need | input |
 | software endpoint | target |
+| block | `SoftwareBlock` (`Block` is taken in `core/descriptions/find.ts`) |
+| block inside, parent block | child |
+| port, in port, out port | input, output, inport, outport |
+| line | connection, wire, edge, link (between blocks) |
+| signal name (of a line) | variable, label |
+| block header | interface header |
+| code block, chart block, logic block | leaf |
+| rate | sample time, period |
+| order | priority, sequence |
+| rate change | rate transition |
+| delay (on a line) | `delayed`, unit delay, z-1, memory |
+| chart | state machine, flow chart |
+| state, substate, outer state | superstate, parent state, node |
+| transition | edge |
+| element (of a logic block) | operator, primitive |
+| gate: AND, OR, NOT, XOR, NAND, NOR, NXOR only | gate for any other element |
+| enumeration, value (of an enumeration) | enum, enumerator, literal |
+| existing type | external, imported, foreign type |
+| start step | offset, phase |
+| generated code | glue, executive |
 
 Say what a result does not cover. Never "safe", "certified", "proven" or "tamper-proof".
 

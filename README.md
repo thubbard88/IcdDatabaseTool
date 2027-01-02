@@ -6,7 +6,7 @@ An extension for VS Code and Positron to define, check and review interface cont
 
 ## Learn the tool
 
-Nine short pages take you through one example on a made-up aircraft, step by step. In VS Code, run **ICD Workbench: Help** to open them. **Get started with ICD Workbench**, on the Welcome page, leads through the same steps. Or begin here with [Start here](docs/help/start.md).
+Short pages take you through one example on a made-up aircraft, step by step. In VS Code, run **ICD Workbench: Help** to open them. **Get started with ICD Workbench**, on the Welcome page, leads through the same steps. Or begin here with [Start here](docs/help/start.md).
 
 1. [Describe an LRU](docs/help/describe-an-lru.md) from the document of its supplier
 2. [Install and connect](docs/help/install-and-connect.md) it
@@ -15,7 +15,7 @@ Nine short pages take you through one example on a made-up aircraft, step by ste
 5. [Check](docs/help/check.md) for errors and late signals: the step Analyse
 6. [Commit and release](docs/help/commit-and-release.md)
 7. [Upgrade an LRU](docs/help/upgrade.md) to a new revision
-8. [Draw blocks and logic](docs/help/draw-blocks.md) of the software
+8. Draw the software as blocks, in seven short pages: begin with [What a block is](docs/help/software-blocks.md). If you come from Simulink or Stateflow, read [what is different](docs/software-blocks-from-simulink.md) first
 
 ## What it does
 
@@ -261,6 +261,12 @@ To spare yourself the stops at `people.json`, which holds who last changed each 
 ```gitattributes
 people.json merge=union
 ```
+
+## Software as blocks
+
+You can draw the software of an LRU as blocks, with lines between their ports. A port at the edge of a program is a signal of the ICD. A block is hand-written C++, a chart of states, or a logic diagram. The workbench checks the diagram, holds each block against its requirements, and writes C++17 with a test harness. The code of a code block is yours.
+
+It is not Simulink: there is no simulation of a whole program, and nothing was compared in MATLAB. [Software blocks: reference](docs/software-blocks.md) says what is supported and what is claimed.
 
 ## On a build server
 
