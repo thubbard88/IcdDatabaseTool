@@ -1,5 +1,5 @@
 import { SetAsideLine } from './bindings/SetAsideLine';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { latestLabel } from '../../core/commits';
 import { conflictId } from '../../core/diff';
 import { BlockConflicts, type Choices } from './blocks/compare/Conflicts';
@@ -51,6 +51,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
   const [asking, setAsking] = useState<object>();
   const id = useId();
   const bar = useRef<HTMLDivElement>(null);
+  const given = useRef<Given>(undefined);
   const integration = useIntegrationUnsaved();
   const homeless = !source.preview && !source.folder;
   // So that a save that gets no answer does not stand there without a word. It is not taken to have failed.
@@ -160,7 +161,7 @@ export function SaveBar({ children }: { children?: ReactNode }) {
         )}
       </div>
     </div>
-    {blocked && <Conflicts />}
+    {blocked && <Conflicts given={given} onUsed={() => bar.current?.querySelector<HTMLElement>('.savebar-do .primary')?.focus()} />}
     <UnfitBlocks />
     </>
   );
@@ -192,15 +193,19 @@ function Question({ name, count, blocked, onKeep, onDiscard }: { name: string; c
   );
 }
 
+/** The answers that were used, for when Undo brings the very same questions back. */
+interface Given { mine: object; stored: object; choice: Choices; onDiagram: Choices }
+
 /** Values changed both here and in the stored files. Each needs an answer before anything can be saved. */
-function Conflicts() {
+function Conflicts({ given, onUsed }: { given: RefObject<Given | undefined>; /** The button that was pressed goes with the questions, so the keyboard goes on to Save. */ onUsed: () => void }) {
   const { project, conflicts: every, clash, resolve } = useProject();
   // Those about blocks are asked on the diagram, and the others here as before.
   const blocks = useMemo(() => every.filter(isSoftware), [every]);
   const conflicts = useMemo(() => every.filter((c) => !isSoftware(c)), [every]);
-  const [onDiagram, setOnDiagram] = useState<Choices>({});
+  const again = given.current && given.current.mine === project && given.current.stored === clash?.stored ? given.current : undefined;
+  const [onDiagram, setOnDiagram] = useState<Choices>(again?.onDiagram ?? {});
   const nameOf = useMemo(() => namesFrom(project.committed, project), [project]);
-  const [choice, setChoice] = useState<Record<string, 'local' | 'disk'>>({});
+  const [choice, setChoice] = useState<Record<string, 'local' | 'disk'>>(again?.choice ?? {});
   const open = conflicts.filter((c) => !choice[conflictId(c)]).length;
   return (
     <section className="panel" role="alertdialog" aria-labelledby="conflict-title" style={{ margin: '12px 28px 0', borderColor: 'var(--warn)' }}>
@@ -248,7 +253,8 @@ function Conflicts() {
         </div>
       ) : clash && (
         <BlockConflicts base={clash.base} mine={project} stored={clash.stored} conflicts={blocks} choices={onDiagram}
-          onChoose={(key, side) => setOnDiagram((x) => ({ ...x, [key]: side }))} otherChoices={choice} otherOpen={open} onUse={resolve} />
+          onChoose={(key, side) => setOnDiagram((x) => ({ ...x, [key]: side }))} otherChoices={choice} otherOpen={open}
+          onUse={(choices) => { given.current = { mine: project, stored: clash.stored, choice, onDiagram }; resolve(choices); onUsed(); }} />
       )}
     </section>
   );

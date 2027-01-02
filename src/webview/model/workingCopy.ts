@@ -235,8 +235,9 @@ export function resolved(s: State, choices: Record<string, 'local' | 'disk'>): S
   const state: State = { ...s, ...next, base: revision, unasked: same ? undefined : withMore(s, asks) };
   // A project without blocks goes on as it always did.
   if (conflicts.some(isSoftware)) {
-    // With the stored version kept there is no step of its own, and Undo must have one.
-    if (same) state.past = [s.working];
+    // With the stored version kept there is no step of its own, and Undo must have one. Never our own version of before:
+    // where the questions cannot come back, as during a save, it would take out what others stored.
+    if (same) state.past = [state.working];
     state.asked = { result: state.working, disk, back: s };
   }
   return step(state, { do: 'say', text: [same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.', ...notes, ...twice].join(' ') });
@@ -276,7 +277,7 @@ export function edit(s: State, change: (p: Project) => Project, { readOnly }: Ab
 export function undo(s: State, about: About): Step | { refused: string } | undefined {
   if (!s.past.length || about.readOnly) return undefined;
   const { asked } = s;
-  if (asked && s.working === asked.result && s.saved === asked.disk && !isBusy(s)) return step({ ...asked.back, version: s.version + 1 });
+  if (asked && s.working === asked.result && s.saved === asked.disk && !isBusy(s)) return step({ ...asked.back, version: s.version + 1 }, { do: 'say' });
   const working = s.past[s.past.length - 1];
   const why = whileReleasing(s, working);
   if (why) return { refused: why };
