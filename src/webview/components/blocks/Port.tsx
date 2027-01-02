@@ -2,11 +2,11 @@ import { memo } from 'react';
 import { PORT_HEIGHT, PORT_WIDTH } from '../../../core/blocks/arrange/sizes';
 import type { DrawnPort } from './drawing';
 
-/** A port on the edge of a box. A click selects it. By keyboard it is reached from the values of the block. */
+/** A port on the edge of a box. A click selects it, and with it the line that it keeps, which has the same ID. By keyboard it is reached from the values of the block. */
 export function BlockPortMark({ port, selected }: { port: DrawnPort; selected: boolean }) {
   const { x, y, out } = port;
   return (
-    <g className={`bk-port${selected ? ' selected' : ''}`} data-item={port.id} data-join={out ? 'from' : 'to'}>
+    <g className={`bk-port${selected ? ' selected' : ''}`} data-item={port.id} data-for={`line ${port.id}`} data-join={out ? 'from' : 'to'}>
       <title>{`${port.name}, ${out ? 'out' : 'in'} port`}</title>
       <rect className="bk-mark" x={out ? x - 7 : x} y={y - 3.5} width={7} height={7} />
       <text x={out ? x - 11 : x + 11} y={y + 4} textAnchor={out ? 'end' : 'start'}>{port.short}</text>

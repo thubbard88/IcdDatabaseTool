@@ -1,4 +1,4 @@
-import { joinPorts, removeBlock, removePort, setPlaces, type Gone, type Result } from '../../../core/blocks/edit';
+import { joinPorts, moveBlock, removeBlock, removePort, setPlaces, type Gone, type Result } from '../../../core/blocks/edit';
 import { blockById, blockOfPort, childrenOf, portById, portsInOrder } from '../../../core/blocks/find';
 import { disagreement, typeOfPort } from '../../../core/blocks/types';
 import type { BlockPlaces, Project } from '../../../core/model/types';
@@ -52,11 +52,15 @@ export function arranged(p: Project, parentId: string, only?: readonly string[])
 /* ---------- Removal ---------- */
 
 export interface Removal {
-  /** What is removed: "block monitor", "3 blocks", "port alarm". */
-  what: string;
+  /** The question, the word on the button, and what is said when it is done. */
+  title: string;
+  button: string;
+  said: string;
   edit: (p: Project) => Result;
   /** What goes with it, to show before. */
   gone: Gone[];
+  /** The same for another version of the project. Undefined: nothing of it is there any more. */
+  again: (p: Project) => Removal | undefined;
 }
 
 const chain = (p: Project, edits: ((p: Project) => Result)[]): Result => {
@@ -81,7 +85,23 @@ export function removalOf(p: Project, ids: readonly string[]): Removal | undefin
   if (!edit) return undefined;
   const r = edit(p);
   const what = blocks.length > 1 ? `${blocks.length} blocks` : blocks.length ? `block ${blocks[0].name}` : `port ${portById(p, ids[0])!.name}`;
-  return { what, edit, gone: 'refused' in r ? [] : r.gone ?? [] };
+  return { title: `Remove ${what}?`, button: 'Remove', said: `Removed ${what}`, edit, gone: 'refused' in r ? [] : r.gone ?? [], again: (q) => removalOf(q, ids) };
+}
+
+/** A block out of its parent, into the one around that. Its lines go, as they join neighbours. */
+export function takenOut(p: Project, id: string): Removal | { refused: string } {
+  const block = blockById(p, id);
+  const parent = parentOf(p, block?.parent);
+  const to = parentOf(p, parent?.parent)?.id;
+  if (!block || !parent || to === undefined) return { refused: 'That block is not inside two parents any more.' };
+  // The places around it are stored too, so that it does not move the others there.
+  const edit = (q: Project) => moveBlock(withPlaces(q, to), id, to);
+  const r = edit(p);
+  if ('refused' in r) return r;
+  return {
+    title: `Take block ${block.name} out of ${parent.name}?`, button: 'Take out', said: `Took block ${block.name} out of ${parent.name}`, edit, gone: r.gone ?? [],
+    again: (q) => { const now = takenOut(q, id); return 'refused' in now ? undefined : now; },
+  };
 }
 
 /* ---------- Lines ---------- */
@@ -118,14 +138,14 @@ export interface Candidate {
   anyway?: { label: string; delayed?: boolean };
 }
 
-/** Each port at which a line from this one could end, and whether it fits. */
-export function candidates(p: Project, parentId: string, from: string): Candidate[] {
+/** Each port at which a line from this one could end, and whether it fits. `only`: this one port. */
+export function candidates(p: Project, parentId: string, from: string, only?: string): Candidate[] {
   const parent = blockById(p, parentId);
   if (!parent || !portById(p, from)) return [];
   const targets = [
     ...childrenOf(p, parentId).flatMap((b) => portsInOrder(b).filter((x) => x.direction === 'in')),
     ...portsInOrder(parent).filter((x) => x.direction === 'out' || (x.call && portById(p, from)!.call)),
-  ].filter((x) => x.id !== from);
+  ].filter((x) => x.id !== from && (only === undefined || x.id === only));
   return targets.map((to): Candidate => {
     const base = { id: to.id, text: endOf(p, to.id), type: to.call ? 'function call' : typeWords(p, typeOfPort(p, to)) };
     const r = joinPorts(p, from, to.id);

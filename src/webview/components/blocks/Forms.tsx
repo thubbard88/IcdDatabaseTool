@@ -76,13 +76,14 @@ export function AddBlock({ where, onDo, onClose }: { where: string; onDo: (name:
   );
 }
 
-export function ConfirmRemoval({ removal, onDo, onClose }: { removal: Removal; onDo: () => void; onClose: () => void }) {
+export function ConfirmRemoval({ removal, again, onDo, onClose }: { removal: Removal; again?: boolean; onDo: () => void; onClose: () => void }) {
   return (
-    <Box title={`Remove ${removal.what}?`} alert onClose={onClose}>
+    <Box title={removal.title} alert onClose={onClose}>
+      {again && <p className="bk-why" role="alert">The project has changed since this was shown. Look at it again.</p>}
       <p>This goes with it:</p>
       <ul>{removal.gone.map((g) => <li key={`${g.what} ${g.id}`}>{g.text}</li>)}</ul>
       <div className="row">
-        <Editing><button type="button" className="btn danger" onClick={onDo}>Remove</button></Editing>
+        <Editing><button type="button" className="btn danger" onClick={onDo}>{removal.button}</button></Editing>
         <button type="button" className="btn" onClick={onClose}>Keep it</button>
       </div>
     </Box>
