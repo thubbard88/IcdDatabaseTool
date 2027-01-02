@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **A logic block is drawn and edited on Blocks.** Open it, place elements from a list with a search, join them, set their values, and see what comes out step by step under **Try it** (#450).
 - **A new screen, Blocks, shows the software blocks of a project** and the lines between them, as a diagram with zoom and pan or as a list, and says all values of a block, port or line. A line has the form of what it carries, its signal name, and small boxes for a delay, hold and sample; data types can be switched on. Blocks, ports and lines are added, changed, joined, moved and removed there, by mouse or keyboard, each as one step of Undo (#439, #440, #441).
 - **Checks says what is wrong in the software blocks**: lines, types, names, rates, order and loops. A project without blocks shows nothing new (#432).
 - **A project can hold the blocks of its software,** with ports, lines, types, charts and logic. Earlier versions do not open a project that has them, and a governed project in a database does not take them yet (#428).
