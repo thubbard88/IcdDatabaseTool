@@ -133,6 +133,15 @@ describe('a merge of data with commits', () => {
     expect([p, p.committed].map((d) => d.signals[1].description)).toEqual(['Ann', 'Ann']);
   });
 
+  it('does not say that both edits of one field are kept where one was chosen', async () => {
+    const c = await clone(fresh());
+    await c.branches((p) => text(2, 'name', 'By Ann')(text(1, 'description', 'Ann')(p)), (p) => text(2, 'description', 'By Ben')(text(1, 'description', 'Ben')(p)));
+    const r = await merge(c.icd, '--choose', '1=mine');
+    expect(r).toMatchObject({ code: 0, questions: [{ chosen: 'mine' }] });
+    // Of the other signal both are.
+    expect(r.remarks).toEqual([expect.stringMatching(/signal By Ann|signal .*Both edits are kept: yours of description, and the one by Ann of name\./)]);
+  });
+
   it('says by whom and when each record was changed, as the two versions have it', async () => {
     const c = await clone(fresh());
     await c.branches(text(1, 'description', 'Ann'), text(1, 'name', 'By Ben'));

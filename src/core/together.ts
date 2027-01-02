@@ -1,7 +1,7 @@
 import { inWords } from './changeWords';
 import { mergeNoted, missingFrom, type ProjectMerge } from './commits';
 import { allTargets, BUILT_IN_TARGETS, tidied } from './bindings/data';
-import { conflictId, diff, keyOf, pairsOf, same, valueAt, type Change, type Conflict } from './diff';
+import { conflictId, diff, keyOf, overlapping, pairsOf, same, valueAt, type Change, type Conflict } from './diff';
 import { labelled } from './fieldWords';
 import { SPEC } from './editSignal';
 import { stillWrong } from './blocks/merged';
@@ -261,11 +261,13 @@ function bothEdited(base: StoredProject, mine: StoredProject, theirs: StoredProj
         }))];
         return list(all.length > FIELDS_NAMED ? [...all.slice(0, FIELDS_NAMED), `${all.length - FIELDS_NAMED} more`] : all);
       };
-      const [my, their] = [only(yours, others), only(others, yours)];
-      if (!my.length || !their.length) return [];
+      const [my, changed] = [only(yours, others), only(others, yours)];
       // Ours can be in a new revision, as the other person released this one. That has a note of its own.
       const held = listOf(merged, collection).find((x) => { const k = keyOf(collection, x); return k === keyOf(collection, b) || k === keyOf(collection, a); });
-      if (!my.every((c) => same(valueAt(held, c.path), c.after))) return [];
+      const has = (c: Change) => same(valueAt(held, c.path), c.after);
+      // Of a field that both changed, one was chosen. The other is not kept.
+      const their = changed.filter((c) => has(c) || !my.some((x) => overlapping(x, c)));
+      if (!my.length || !their.length || !my.every(has)) return [];
       const id = keyOf(collection, b) ?? key;
       const by = theirs.lastChanged?.[`${collection}/${id}`];
       const who = by && !same(by, base.lastChanged?.[`${collection}/${key}`]) ? by.by : 'someone else';
