@@ -124,7 +124,8 @@ function randomEdit(p: Project, n: Random, from: ReturnType<typeof numbers>): [s
   const when = () => one(chartEdit.WHEN);
   const ports = [PORT.mode, PORT.modesAlarm, `${ID}-P100005`, `${ID}-P100005`, 'gone'];
   const s = state();
-  switch (n(22)) {
+  switch (n(23)) {
+    case 22: return ['setDescription', chartEdit.setDescription(p, ID, n(2) ? s : move(), one(['', 'Why', ' Because of the cold start ']))];
     case 0: case 1: case 2: return ['addState', chartEdit.addState(p, ID, { name: n(2) ? one(NAMES) : `s${n(1000)}`, ...(n(3) === 0 && { outer: state() }) }, from)];
     case 3: return ['renameState', chartEdit.renameState(p, ID, s, n(2) ? one(NAMES) : `s${n(1000)}`)];
     case 4: return n(2) ? ['removeState', chartEdit.removeState(p, ID, s)] : ['addState', chartEdit.addState(p, ID, { name: `t${n(1000)}` }, from)];
@@ -203,7 +204,7 @@ describe('random edits of a chart', () => {
       const again = fromFiles(toFiles(p));
       expect([again.blocks, again.blockPlaces], `seed ${seed}`).toEqual([p.blocks, p.blockPlaces]);
     }
-    const all = ['addState', 'renameState', 'removeState', 'moveState', 'setStart', 'removeStart', 'addTransition', 'setCondition', 'confirmCondition', 'setEnds', 'setTransitionOrder', 'removeTransition', 'setAction', 'removeAction', 'confirmAction'];
+    const all = ['addState', 'renameState', 'removeState', 'moveState', 'setStart', 'removeStart', 'addTransition', 'setCondition', 'confirmCondition', 'setEnds', 'setTransitionOrder', 'removeTransition', 'setAction', 'removeAction', 'confirmAction', 'setDescription'];
     expect(all.filter((name) => !done.get(name))).toEqual([]);
   }, 120_000);
 });

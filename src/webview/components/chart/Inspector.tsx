@@ -1,7 +1,7 @@
 import { useId, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { stateTree } from '../../../core/blocks/chart/tree';
 import {
-  confirmAction, confirmCondition, moveState, removeAction, removeStart, renameState, setAction, setCondition, setEnds, setStart, setTransitionOrder, WHEN, type When,
+  confirmAction, confirmCondition, moveState, removeAction, removeStart, renameState, setAction, setCondition, setDescription, setEnds, setStart, setTransitionOrder, WHEN, type When,
 } from '../../../core/blocks/chart/edit';
 import { chartOf } from '../../../core/blocks/chart/record';
 import type { Chart } from '../../../core/blocks/chart/types';
@@ -171,6 +171,7 @@ export function StateInspector({ block, chart, state, act, findings, pick, onAdd
           <Editing>
             <div className="ct-form">
               <Field label="Name of the state" value={state.name} onDo={(name) => act(`Renamed state ${state.name} to ${name.trim()}`, (p) => renameState(p, block.id, state.id, name.trim()))} />
+              <Field label="Description" value={state.description ?? ''} onDo={(text) => act(`Changed the description of state ${state.name}`, (p) => setDescription(p, block.id, state.id, text))} />
               <Choice label="Inside" value={state.outer ?? ''} options={[['', 'no state: at the top level'], ...others.map((s): [string, string] => [s.id, s.name])]}
                 onDo={(to) => act(to ? `Put state ${state.name} into ${nameIn(block, to)}` : `Put state ${state.name} at the top level`, (p) => moveState(p, block.id, state.id, to || undefined))} />
               <label className="bk-check">
@@ -245,6 +246,7 @@ export function TransitionInspector({ block, chart, t, act, findings, conditionR
               <ConditionInput key={t.id} form={IN_INSPECTOR} name="Condition" inputRef={conditionRef} value={t.condition ?? ''} words={completions(chart)} check={check}
                 onDo={(text) => act(`Set the condition of ${named}`, (p) => setCondition(p, block.id, t.id, text))}
                 onConfirm={() => act(`Confirmed the numbers of ${named}`, (p) => confirmCondition(p, block.id, t.id))} />
+              <Field label="Description" value={t.description ?? ''} onDo={(text) => act(`Changed the description of ${named}`, (p) => setDescription(p, block.id, t.id, text))} />
               <Field label={`Order among the ${sort === 'inner' ? `inner transitions of ${nameIn(block, t.from)}` : `transitions that leave ${nameIn(block, t.from)}`}, of which there ${among.length === 1 ? 'is 1' : `are ${among.length}`}. 1 is looked at first`} value={String(t.order)}
                 onDo={(text) => act(`Set the order of ${named}`, (p) => setTransitionOrder(p, block.id, t.id, Number(text)))} />
               <Choice label="From" value={t.from} options={gone(t.from)} onDo={(from) => act(`Moved the start of ${named}`, (p) => setEnds(p, block.id, t.id, { from }))} />

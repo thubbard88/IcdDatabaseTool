@@ -434,3 +434,20 @@ describe('what is typed and not taken over (issue 262)', () => {
     expect(address()?.item).toBeUndefined();
   });
 });
+
+describe('why it is as it is', () => {
+  it.each([['state', STANDBY], ['transition', GO]])('is a field of a %s, and one step of Undo', (kind, id) => {
+    open(withBlocks(), id);
+    const box = () => region(`Selected ${kind}`).getByRole<HTMLInputElement>('textbox', { name: 'Description' });
+    const stored = () => [...chart().states, ...chart().transitions].find((x) => x.id === id)!.description;
+    const before = stored();
+    type(box(), 'Waits for the cold start');
+    enter(box());
+    expect(stored()).toBe('Waits for the cold start');
+    act(() => { store.undo(); });
+    expect(stored()).toBe(before);
+    type(box(), 'x'); enter(box());
+    type(box(), ''); enter(box());
+    expect([...chart().states, ...chart().transitions].find((x) => x.id === id)).not.toHaveProperty('description');
+  });
+});

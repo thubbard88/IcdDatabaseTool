@@ -2,7 +2,7 @@
 
 ## Not released yet
 
-- **The chart of a chart block is drawn and changed on the screen Blocks**: states in states, default transitions, transitions with a condition and an order, and entry, during and exit actions. Conditions are checked while you type, and **Try it** runs the chart step by step. Inner transitions look different from those that leave a state (#447).
+- **The chart of a chart block is drawn and changed on the screen Blocks**: states in states, default transitions, transitions with a condition and an order, and entry, during and exit actions. Conditions are checked while you type, and **Try it** runs the chart step by step. Inner transitions look different from those that leave a state. A state and a transition can say in a description why they are as they are (#447).
 - **A new screen, Blocks, shows the software blocks of a project** and the lines between them, as a diagram with zoom and pan or as a list, and says all values of a block, port or line. A line has the form of what it carries, its signal name, and small boxes for a delay, hold and sample; data types can be switched on. Blocks, ports and lines are added, changed, joined, moved and removed there, by mouse or keyboard, each as one step of Undo (#439, #440, #441).
 - **Requirements of blocks can be seen and changed.** In a project with blocks, **Requirements** has a second table of them, with what is missing against your requirement files, and says which files are read and how. A block shows its requirements, and you can add, take away and hand over them there (#443).
 - **Checks warns of two blocks that own IDs which differ only in upper and lower case,** such as `LLR-1` and `llr-1` (#443).

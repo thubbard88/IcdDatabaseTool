@@ -103,6 +103,19 @@ export function renameState(p: Project, blockId: string, stateId: string, name: 
   return { project: put(p, open, { ...open.chart, states: swap(open.chart.states, state, { ...state, name }) }), id: stateId };
 }
 
+/** Why a state or a transition is as it is. Empty takes it away. */
+export function setDescription(p: Project, blockId: string, id: string, text: string): Result {
+  const open = chartIn(p, blockId);
+  if (!open) return refuse(NO_CHART);
+  const { chart } = open;
+  const description = text.trim() || undefined;
+  const state = chart.states.find((s) => s.id === id);
+  if (state) return { project: put(p, open, { ...chart, states: swap(chart.states, state, field(state, 'description', description)) }), id };
+  const t = chart.transitions.find((x) => x.id === id);
+  if (!t) return refuse('That state or transition is not there any more.');
+  return { project: put(p, open, { ...chart, transitions: swap(chart.transitions, t, field(t, 'description', description)) }), id };
+}
+
 const label = (tree: StateTree, t: { from: string; to: string }) =>
   `The transition from ${tree.byId.get(t.from)?.name ?? 'a state that is gone'} to ${tree.byId.get(t.to)?.name ?? 'a state that is gone'}`;
 
