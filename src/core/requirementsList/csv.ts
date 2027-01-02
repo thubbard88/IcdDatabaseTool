@@ -1,7 +1,7 @@
 /**
  * Reads the requirements of one CSV file. The first row names the columns: ID,
  * title, level, parent, and status if wanted. A cell may name several parents,
- * with ; or , between them. It never throws: what it does not understand is in
+ * or both levels, with ; or , between them. It never throws: what it does not understand is in
  * `problems`.
  */
 import { csvRows } from '../csv';
@@ -46,6 +46,29 @@ function strayQuotes(text: string, separator: string): number[] {
   return rows;
 }
 
+/**
+ * A word without spaces that starts as `own` does before its last -, or that holds a
+ * digit. One that starts with a digit, such as 28V, only when `own` does too.
+ */
+const likeId = (word: string, own: string) => {
+  const start = own.slice(0, own.lastIndexOf('-') + 1);
+  return !/[\s"]/.test(word) && ((/\d/.test(word) && (/^\d/.test(own) || !/^\d/.test(word))) || (start !== '' && word.startsWith(start)));
+};
+
+/**
+ * The lines inside one cell that look like rows of their own: an ID where the ID
+ * column is, and a separator. A quotation mark that is missing or in the wrong
+ * place makes correct CSV with whole rows inside a cell.
+ */
+function swallowed(cell: string, separator: string, at: number, own: string, parents: boolean): string[] {
+  return cell.split(/\r\n|\r|\n/).slice(1).filter((line) => {
+    const words = line.split(separator).map((w) => w.trim());
+    if (words.length < 2 || !likeId(words[at] ?? '', own)) return false;
+    // A list of parents over several lines is no row: it holds IDs only.
+    return !parents || words.some((w) => w !== '' && !likeId(w, own));
+  });
+}
+
 export function readCsv(text: string, file: string): Found {
   const body = text.replace(/^\uFEFF+/, '');
   const items: Item[] = [];
@@ -85,13 +108,19 @@ export function readCsv(text: string, file: string): Found {
     if (!id) { say(i + 1, 'This row has no ID. It is not read.'); return; }
     if (/[\r\n]/.test(id)) { say(i + 1, 'The ID of this row has a line break in it. The row is not read.'); return; }
     if (row.length < width && i + 1 !== open) say(i + 1, 'This row has fewer cells than the first row. The missing cells are taken as empty. Is a line broken in two here?');
-    const word = cell('level');
-    const level = LEVELS.get(word.toLowerCase());
-    if (word && !level) say(i + 1, `The level "${word}" is not known. Write high or low.`);
+    // A quotation mark that is never closed is reported above, with all that it holds.
+    if (i + 1 !== open) {
+      const more = row.flatMap((v, c) => swallowed(v, separator, columns.indexOf('id'), id, columns[c] === 'parent'));
+      if (more.length) say(i + 1, `A cell in quotation marks in this row holds lines that look like rows, the first is "${more[0]}". They are not read as requirements. Is a quotation mark missing or in the wrong place?`);
+    }
+    const words = cell('level').split(/[;,\r\n]/).map((w) => w.trim()).filter(Boolean);
+    for (const word of words) if (!LEVELS.has(word.toLowerCase())) say(i + 1, `The level "${word}" is not known. Write high or low.`);
+    const said = new Set(words.map((w) => LEVELS.get(w.toLowerCase())));
+    const levels = (['high', 'low'] as const).filter((level) => said.has(level));
     const parents = row.filter((_, c) => columns[c] === 'parent').flatMap((v) => v.split(/[;,\r\n]/)).map((v) => v.trim()).filter(Boolean);
     items.push({
       id, title: cell('title').replace(/\s*[\r\n]\s*/g, ' '), status: cell('status'),
-      parents, children: [], ...(level ? { level } : {}), line: i + 1,
+      parents, children: [], levels, line: i + 1,
     });
   });
   return { items, problems };
