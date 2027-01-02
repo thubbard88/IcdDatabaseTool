@@ -31,6 +31,12 @@ const SEARCH_ALL = 200_000;
 /** For one line it is less in a large diagram: a long search there is nearly always for a port that other lines shut in. */
 const searchLine = (wires: number): number => Math.max(2_000, Math.min(20_000, Math.floor(2_000_000 / wires)));
 
+/**
+ * How often a block, a line or a lane was looked at since the program started. Nearly all the time of a large diagram
+ * goes there. The tests limit this count and not the time: it is the same on every computer, however busy.
+ */
+export const work = { looks: 0 };
+
 /** The place of the first value that is not less. */
 const lowerBound = (values: number[], x: number) => {
   let [lo, hi] = [0, values.length];
@@ -73,6 +79,7 @@ class Side {
     if (known) return known;
     const found: [number, number][] = [];
     for (const r of this.blocks.get(Math.floor(at / BAND)) ?? []) {
+      work.looks++;
       if (skip?.includes(r)) continue;
       const [top, height, left, width] = this.level ? [r.y, r.height, r.x, r.width] : [r.x, r.width, r.y, r.height];
       if (at > top - CLEAR && at < top + height + CLEAR) found.push([left - CLEAR, left + width + CLEAR]);
@@ -88,6 +95,7 @@ class Side {
 
   /** True when a block takes any of the straight line at `at` between `a` and `b`. */
   blocked(at: number, a: number, b: number): boolean {
+    work.looks++;
     const parts = this.taken(at);
     const lo = Math.min(a, b);
     let i = lowerBound(parts, lo);
@@ -103,6 +111,7 @@ class Side {
     const key = Math.floor(at / SEP);
     for (let k = key - 1; k <= key + 1; k++) {
       for (const s of this.lines.get(k) ?? []) {
+        work.looks++;
         if (s.lo - TOUCH < hi && s.hi + TOUCH > lo && s.net !== net && Math.abs(s.at - at) < SEP) return false;
       }
     }
@@ -111,6 +120,7 @@ class Side {
 
   /** The longest free part around `from` of the straight line at `at`, or null where `from` is not free. */
   span(at: number, from: number, net: number, skip?: Rect[]): Span {
+    work.looks++;
     const parts = this.taken(at, skip);
     // The number of the starts and ends that lie before `from`. An odd number means inside a block.
     const i = lowerBound(parts, from);
@@ -121,6 +131,7 @@ class Side {
     const key = Math.floor(at / SEP);
     for (let k = key - 1; k <= key + 1; k++) {
       for (const s of this.lines.get(k) ?? []) {
+        work.looks++;
         if (s.net === net || Math.abs(s.at - at) >= SEP) continue;
         if (from <= s.lo - TOUCH) hi = Math.min(hi, s.lo - TOUCH);
         else if (from >= s.hi + TOUCH) lo = Math.max(lo, s.hi + TOUCH);
@@ -290,7 +301,10 @@ class Router {
       return {
         to: (y: number, fits: (x: number) => boolean = () => true) => {
           // Outside of `top` and `bottom` no lane of the list reaches `y`: only a new one can.
-          for (let i = y < top || y > bottom ? list.length : 0; i < list.length || more(); i++) if (within(list[i].span, y) && fits(list[i].x)) return list[i];
+          for (let i = y < top || y > bottom ? list.length : 0; i < list.length || more(); i++) {
+            work.looks++;
+            if (within(list[i].span, y) && fits(list[i].x)) return list[i];
+          }
           return undefined;
         },
         /** No lane reaches `y`, and so none reaches further up (`up`) or down. Known only when all lanes are looked at. */

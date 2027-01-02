@@ -1,8 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { arrange, type Diagram } from '../../../src/core/blocks/arrange';
+import { work } from '../../../src/core/blocks/arrange/route';
 import { badShapes, crossings, faults, overlaps, sharedParts } from './check';
-import { block, diagram, randomDiagram, shuffled } from './models';
+import { block, diagram, dragStep, edited, large, randomDiagram, shuffled } from './models';
 
 const chain = diagram([block('a'), block('b'), block('c')], ['in:u > a.0', 'a.0 > b.0', 'b.0 > c.0', 'c.0 > out:y']);
 const fanOut = diagram([block('a'), block('b'), block('c'), block('d')], ['a.0 > b.0', 'a.0 > c.0', 'a.0 > d.0']);
@@ -358,37 +359,30 @@ describe('random diagrams', () => {
 });
 
 describe('speed', () => {
-  // The limit of the issue is 300 ms, for one desk computer. The computers of CI are several times slower.
-  const time = (run: () => unknown) => {
-    // The best of a few runs, because other programs use the computer too.
-    const times = Array.from({ length: 4 }, () => { const start = performance.now(); run(); return performance.now() - start; });
-    return Math.min(...times);
-  };
-  const most = (limit: number) => (process.env.CI ? 5 * limit : limit);
-  const large = (share: number) => randomDiagram(7, 300, 1000, share, 7);
-  /** The normal case after a person edited: every block has the place of an earlier arrangement, a few were moved. */
-  const edited = (missing: number) => {
-    const d = large(0);
-    const places = arrange(d).blocks;
-    return { ...d, blocks: d.blocks.map((b, i) => (i < missing ? b : { ...b, place: { x: places[i].x + (i % 33 ? 0 : 90), y: places[i].y + (i % 33 ? 0 : 70) } })) };
+  // Counted, not timed: a busy computer changes the time by a multiple, and this count not at all. Each limit is about a
+  // fifth above what was counted when it was set. Only routing is counted, where nearly all the time goes.
+  // `npm run benchmark` measures the time.
+  const looks = (run: () => unknown) => {
+    const before = work.looks;
+    run();
+    return work.looks - before;
   };
 
   it.each<[string, () => Diagram, number]>([
-    ['placed by the program', () => large(0), 300],
-    ['all with the places of an earlier arrangement, a few moved', () => edited(0), 300],
-    ['the same with one new block', () => edited(1), 300],
+    ['placed by the program', () => large(0), 4_000_000],
+    ['all with the places of an earlier arrangement, a few moved', () => edited(0), 4_500_000],
+    ['the same with one new block', () => edited(1), 4_500_000],
     // Blocks close to each other at places of their own: some lines have no free route, and more rounds are tried.
-    ['with a third of the blocks close together', () => large(33), 700],
-  ])('arranges 300 blocks and 1,000 lines, %s', (_name, make, limit) => {
+    ['with a third of the blocks close together', () => large(33), 25_000_000],
+  ])('arranges 300 blocks and 1,000 lines without much more work than today, %s', (_name, make, limit) => {
     const d = make();
     expect(d.lines).toHaveLength(1000);
-    expect(time(() => arrange(d))).toBeLessThan(most(limit));
+    expect(looks(() => arrange(d))).toBeLessThan(limit);
   }, 60_000);
 
   it('routes only a part anew while a block is dragged', () => {
-    const d = edited(0);
-    const first = arrange(d);
-    const moved = { ...d, blocks: d.blocks.map((b, i) => (i === 40 ? { ...b, place: { x: b.place!.x + 30, y: b.place!.y + 30 } } : b)) };
-    expect(time(() => arrange(moved, first))).toBeLessThan(most(100));
+    const { before, after } = dragStep();
+    const first = arrange(before);
+    expect(looks(() => arrange(after, first))).toBeLessThan(160_000);
   }, 60_000);
 });

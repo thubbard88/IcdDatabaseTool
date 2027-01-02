@@ -1,4 +1,4 @@
-import type { ArrangeBlock, ArrangeLine, Diagram } from '../../../src/core/blocks/arrange';
+import { arrange, type ArrangeBlock, type ArrangeLine, type Diagram } from '../../../src/core/blocks/arrange';
 
 /** Test diagrams, made up. A block `a` has in ports `i0`, `i1`, … and out ports `o0`, `o1`, …. */
 
@@ -67,4 +67,20 @@ export function randomDiagram(seed: number, count: number, lines: number, placed
     made.push({ id: `l${n}`, from: outs[random(outs.length)], to: ins.splice(random(ins.length), 1)[0], delayed: random(10) === 0 });
   }
   return { blocks, lines: made, inPorts: ['u'], outPorts: ['y'] };
+}
+
+/** 300 blocks and 1,000 lines, for the speed. `placed` as above. */
+export const large = (placed: number): Diagram => randomDiagram(7, 300, 1000, placed, 7);
+
+/** The normal case after a person edited: every block has the place of an earlier arrangement, but the first `missing`, and a few were moved. */
+export function edited(missing: number): Diagram {
+  const d = large(0);
+  const places = arrange(d).blocks;
+  return { ...d, blocks: d.blocks.map((b, i) => (i < missing ? b : { ...b, place: { x: places[i].x + (i % 33 ? 0 : 90), y: places[i].y + (i % 33 ? 0 : 70) } })) };
+}
+
+/** One block of the large diagram is dragged a little. */
+export function dragStep(): { before: Diagram; after: Diagram } {
+  const before = edited(0);
+  return { before, after: { ...before, blocks: before.blocks.map((b, i) => (i === 40 ? { ...b, place: { x: b.place!.x + 30, y: b.place!.y + 30 } } : b)) } };
 }
