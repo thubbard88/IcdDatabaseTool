@@ -82,7 +82,7 @@ Generated C++ may use `In`, `Out` and `glue`. A template folder gets an entry wi
 
 ## 3. Records and IDs
 
-All shapes are stored by **#428 at once**, also those that are used later. Reason: a named need of the storage format may not be made wider once a version with it is published (`src/storage/newerForms.ts`). **Publish no version with blocks before the shape of charts and elements is final.** After that, a new field needs a new need name. So does a new kind of element, see [below](#a-new-element-and-stored-data).
+All shapes are stored by **#428 at once**, also those that are used later. Reason: a named need of the storage format may not be made wider once a version with it is published (`src/storage/newerForms.ts`). **Publish no version with blocks before the shape of charts and elements is final**: until #445, #448 and #451 are joined, `work/mbd` does not go to `main`, as a version can be published from there at any time. Until then a shape may still change, and test projects with blocks are thrown away. After that, a new field needs a new need name. So does a new kind of element, see [below](#a-new-element-and-stored-data).
 
 In `src/core/model/types.ts`:
 
@@ -221,8 +221,8 @@ Root blocks are not joined by lines. They are separate programs, and what passes
 
 | Question | Answer |
 |---|---|
-| How is a number given? | Six random digits by `newNumbers.ts`, for **every** ID above, also of inner parts. Two Git branches then hardly ever give one ID twice. Should they, `withFreeIds` gives one of them another, as today. Removed numbers are not given again (`removedIds`) |
-| In memory | References are permanent IDs in memory **and** as stored, as `SourceNeed.receiver` is today. `src/core/stored/names.ts` is not changed. Block names are not unique in a project, so a name could not stand for a block |
+| How is a number given? | Six random digits by `newNumbers.ts`, for **every** ID above, also of inner parts. Two Git branches then hardly ever give one ID twice. Should they, it is a question like any other field that both set. `withFreeIds` gives a new ID only to LRUs and buses today, and is not widened. Removed numbers are not given again (`removedIds`) |
+| In memory | References are permanent IDs in memory **and** as stored, as `SourceNeed.receiver` is today. `src/core/stored/names.ts` is not changed. Block names are not unique in a project, so a name could not stand for a block. What follows: whatever shows, prints or exports a block, port, type or `lrus` entry looks the name up. Changes, notes and questions of a merge do it through `inWords` and `namesIn` of `changeWords.ts`, which #428 teaches the new IDs, also the inner ones. No screen and no message shows a bare ID where there is a name. Renaming an LRU changes no block. Text for `CLAUDE.md` (#453): "Stored data refers by permanent ID, the page reads names. Blocks, and needs for sources, go by permanent ID in memory too." |
 | The block of a port | The part of the ID before `-P`: `blockOfPort(id)`. An inner ID that does not begin with the ID of its record is a damaged record |
 | A block is moved or renamed | No ID changes |
 | Order in lists | **Means nothing, in any list.** All are kept sorted by ID: by every edit, after every merge, and when written. What has an order has a number for it (`place`, `order`), and equal numbers go by ID, compared by character code |
@@ -276,7 +276,7 @@ Reason: generated code must be made again from a baseline, to the byte. And a ch
 
 The files of one parent are **not** in a folder of their own: a block that moves to another parent keeps its file, so Git shows one changed line.
 
-Files of blocks and types are written as the other files with one record are (`src/storage/instanceFiles.ts`): two spaces, each field on a line of its own, without a number for the place of the record in its list. Not one line for each port: tried with `git merge-file`, 200 times for each row, lists sorted by ID:
+Files of blocks and types are written as the other files with one record are (`src/storage/instanceFiles.ts`): two spaces, each field on a line of its own (but for [fields that are one value](#fields-that-are-one-value)), without a number for the place of the record in its list. Not one line for each port: tried with `git merge-file`, 200 times for each row, lists sorted by ID:
 
 | Two branches change, in one file | 3 entries | 10 entries | 40 entries |
 |---|---|---|---|
@@ -285,7 +285,7 @@ Files of blocks and types are written as the other files with one record are (`s
 | each adds an entry | 65 % merged | 84 % | 98 % |
 | two fields of one entry | Git stops | Git stops | Git stops |
 
-No result was wrong: Git merged right, or stopped. Different blocks are different files and never meet. Where Git stops, see [Git](#git).
+In these trials Git merged right, or stopped. It can merge wrongly where two fields are one value, see below. Different blocks are different files and never meet. Where Git stops, see [Git](#git).
 
 `block-places.json` has the form of `people.json`: the key on one line, the place on the next, a last line that never changes. As with that file, the workbench reads it with the markers of an unfinished merge in it, and takes the later entry. So places never stop a project from opening.
 
@@ -327,6 +327,9 @@ The shape of the records does most of the work. What was tried on today's `merge
 | removes a block | joins a line from it to another block | **Asks**: bring the block back, or take the line out |
 | sets order 2 on a block | sets order 3 on the same block | **Asks** |
 | sets order 2 on a block | sets order 2 on another block of that parent | **Asks**, as it does not fit together. Until one is changed the lower ID runs first, and it is an error |
+| turns `> 50` into `< 50` | turns it into `> 60` | **Asks**, see [below](#fields-that-are-one-value) |
+| joins another line to a port that is `delayed` | takes the delay away | **Asks**, the same |
+| adds an LRU to a root block | adds another LRU to it | **Asks**: the list is one value |
 | changes a member of a struct | changes another member | Both kept. The port tag of each block that uses it changes, so hand code is looked at |
 | changes a member | changes the same field of it | **Asks** |
 | changes a type | changes the same field of that type | **Asks** |
@@ -343,6 +346,23 @@ The shape of the records does most of the work. What was tried on today's `merge
 | presses Arrange | moves blocks | As above, block by block |
 
 **Why the stored place wins:** it is what all others see already, and in a list where both changed the order, theirs counts today too. A place says nothing about the program, and a person who wants theirs moves the block again. A place never holds up a save, a merge or a release. In Git the later entry wins.
+
+### Fields that are one value
+
+`merge` works field by field. Where two fields say one thing together, half from each person is something that nobody entered, and nothing asks. Tried on today's `merge`: one person turns `> 50` into `< 50`, the other into `> 60`, and the result is `< 60` without a question. One changes 2 s to 500 ms, the other to 3 s. The question is only about the number, and the answer "3" gives 3 **ms**. So these are one value each, by the way that exists (`oneValues` in `src/core/instances/oneValue.ts`), and both changed means **asks**:
+
+| One value | Fields |
+|---|---|
+| the line of a port | `from`, `delayed`, `rateChange` |
+| a type | all of a `DataType` |
+| what an element does | `kind`, `op`, `value`, `tolerance`; and all of `time` |
+| a transition | `from`, `to`, `condition` (not `order`) |
+| an action | `port`, `value` |
+| the kind of a block | `kind`, `source`, `chart`, `logic`, when one of the two changed `kind` |
+| a binding | all of a `PortBinding` |
+| a place | `x`, `y`. The stored one wins as a whole |
+
+**Git** knows no such groups. It merged the first example alone, with the file form of today, because unchanged lines lie between the two. It stops when changed lines touch. So in the files of blocks and types the fields of one value stand next to each other, in the order of this table, and `value`, `time`, `type` and each binding and action are on one line. #428 tests each row with real Git merges.
 
 ### Each edit right, together wrong
 
@@ -365,7 +385,7 @@ type ExecutionChange = { parent: string; what: 'order' | 'rate' | 'delay' | 'rat
 - It is that of theirs: a note. "The other person's lines changed the order in exec: monitor now runs before nav_filter."
 - It is **neither**: **asks**. Nobody has seen this order.
 
-**Changes** gets a part "How the program runs" for the pending changes, from `executionChanges`. So it is seen again before a commit and a release, also after a merge that Git made alone. `release check` prints it too.
+**Changes** gets a part "How the program runs" for the pending changes, from `executionChanges`. So it is seen again before a commit. After a Git merge of two branches that were both committed, nothing is pending. So the step before a release, and `release check`, compare with the **last baseline** and not with the last commit. Without a baseline they say so.
 
 ### Asking, on the diagram
 
@@ -451,9 +471,9 @@ One file for charts, logic and generated C++: `src/core/blocks/steps.ts`.
 
 ```ts
 /** Steps AFTER the first one until a time is reached. */
-stepsOf(time, dt) = Math.max(0, Math.ceil(time / dt - 1e-9 * Math.max(1, time / dt)))
+stepsToReach(time, dt) = Math.max(0, Math.ceil(time / dt - 1e-9 * Math.max(1, time / dt)))
 /** Steps after the first one until more than the time has passed. */
-stepsPast(time, dt) = Math.floor(time / dt + 1e-9 * Math.max(1, time / dt)) + 1
+stepsToPass(time, dt) = Math.floor(time / dt + 1e-9 * Math.max(1, time / dt)) + 1
 ```
 
 The tolerance takes away only the rounding error of the division. A time of more than 100,000,000 steps is refused, where it could come to a whole step.
@@ -493,7 +513,7 @@ Evaluator (#448), generator (#449), palette and inspector (#450), checks and doc
 ```ts
 interface ElementDefinition {
   kind: string;                                  // as stored
-  need: Need;                                    // since which need name it can be stored; see below
+  need: string;                                  // since which need name it can be stored; see below. Text, as the core cannot import the type `Need` of src/storage
   name: string;                                  // on screen: "On delay"
   group: 'gates' | 'compare' | 'time' | 'memory' | 'arithmetic' | 'constants';
   ports: string[] | { from: number; to: number };  // names of the in ports, or how many a person can choose
@@ -513,6 +533,7 @@ interface ElementDefinition {
 - `cases` are used four times: as test of the evaluator, as test of the compiled C++, as table in the docs, and for the "Try it" example.
 - The table of elements in the docs is written from the list by a script, and a test fails when it is stale.
 - **A test fails when a definition lacks a part**: no help text, a case for an option missing, a `cpp` that gives another answer than `evaluate` for its cases and for random values, two definitions of one kind.
+- `cpp` comes with #449. Until then it is optional in the type, and the test does not ask for it. #449 makes it required.
 - No other file may compare `kind` with a text. A test searches for that.
 
 **To add an element:**
@@ -562,7 +583,7 @@ For a root `exec` with the blocks `nav_filter` (code) and `monitor` (logic), in 
 | `BUILD.bazel` | always new, can be left out | see [Bazel](#bazel) |
 | `generated.json` | always new | the list of files |
 
-Folders follow the nesting of the blocks. So does the namespace: `icd_blocks::exec::nav_filter`. Refused as block names, besides what `codeNames.ts` refuses: `types`, `calls`, `Block`, `In`, `Out`, `Inputs`, `Outputs`, `Parts`, `Signals`.
+Folders follow the nesting of the blocks. So does the namespace: `icd_blocks::exec::nav_filter`. Refused as block names, besides what `codeNames.ts` refuses: `std`, `icd_blocks`, `types`, `calls`, `Block`, `In`, `Out`, `Inputs`, `Outputs`, `Parts`, `Signals`, `Last`, `Counters`, `Children`. (A block `std` inside `exec` would hide the C++ library from all code there.) Generated code names other blocks in full, from `::icd_blocks` on.
 
 File names of requirements: each character other than `A-Z a-z 0-9 _ -` becomes `_`. When the name was changed, or differs from another only by case, `_` and the first 6 hex digits of its SHA-256 follow.
 
@@ -608,9 +629,9 @@ class Block {
 
 Hand code: `class AltFilter final : public icd_blocks::exec::alt_filter::Block { … }`.
 
-The **port tag** `Ports_…` has the first 8 hex digits of a SHA-256 over the ports in their order: direction, name, type with unit, all members of structs, `optional`, call signature. Without it, hand code that ignores a new port would still compile. Price: after every change of a port, a person changes this one word in the hand code. That is wanted: they look at it once.
+The **port tag** `Ports_…` has the first 8 hex digits of a SHA-256 over the ports in their order: direction, name, type with unit, all members of structs, `optional`, call signature. The text that is hashed is fixed by #433 with a recorded answer in `test/expected`, and never changes after a version is published: another text would break the hand code of every block at once. Without the tag, hand code that ignores a new port would still compile. Price: after every change of a port, a person changes this one word in the hand code. That is wanted: they look at it once.
 
-What was tried with `c++` (Apple clang 21, `-std=c++17 -Wall -Wextra -Werror -pedantic`):
+What was tried with Apple clang 21 and GCC 16 (`-std=c++17 -Wall -Wextra -Werror -pedantic`). Both give the same answers:
 
 | Hand code | Answer |
 |---|---|
@@ -620,10 +641,30 @@ What was tried with `c++` (Apple clang 21, `-std=c++17 -Wall -Wextra -Werror -pe
 | a free function that uses `In` or `Block::In` | refused: unknown type, or private |
 | writes to an in port; binds it to a `float&` | refused |
 | class: wrong `step` with `override` | refused |
-| class: wrong `step` **without** `override` | refused at the class when it is `final` (clang). Otherwise where an object of it is made |
+| class: wrong `step` **without** `override` | refused, as it hides the one of `Block` (`-Woverloaded-virtual`, in `-Wall` of both). Without `-Wall`: only where an object of it is made |
+| writes to an in port through a `const_cast`; never sets an out port | **compiles** |
 | a free function with types of its own | **compiles**. It has nothing to do with the block. The linker then misses `Block::step` |
 
-So two cases are left: the last one, and a class without `override`. The harness catches both, as it calls `Block::step` and makes the object: it does not build. `make.hpp` is written with a comment that asks for `final` and `override`. #433 tries the same table with GCC, whose text also names the wrong parameter.
+So these are left: the cast and the out port that is not set, which only a test or a review finds; the last one; and, in a build without `-Wall`, a class without `override`. The harness catches the last two, as it calls `Block::step` and makes the object: it does not build. `make.hpp` is written with a comment that asks for `final` and `override`. #433 puts the table into `test/cpp`.
+
+**Who calls** cannot name `In`, `Out` or the tag either. The calling code and the harness write braces, in the order of the ports: `Block::step({pitch, flags}, {nav_state}, {})`. Tried with both compilers. A port left out is refused. A variable of another number type is **not**: a `float` binds to `const double&` by a copy. So a line with two types must be an error before anything is generated (`block-line-type`).
+
+The header of a **chart block, a logic block and a parent inside another** has no port tag, as nobody writes code for it. #434, #446 and #449 are built side by side and rely on this form:
+
+```cpp
+namespace icd_blocks::exec::monitor {
+class Block final {
+  struct In { const double& value; const double& limit; };
+  struct Out { bool& alarm; };
+  // memory: private members
+ public:
+  void init();
+  void step(const In& in, const Out& out);
+};
+}
+```
+
+All have `init()` and `step`, also those without memory. A parent with `Parts` has a constructor that takes them.
 
 The virtual call of a class block is asked for by the model: the person chose "class". Nothing else is virtual, except call ports.
 
@@ -634,11 +675,11 @@ The comments of a header: units, description, requirement IDs, and for root port
 Every parent is `class Block final`:
 
 - `struct Signals`: one variable for each signal that is produced inside, with the signal name, and its initial value.
-- One member for each chart, logic and parent block inside.
+- `struct Children`: one member for each chart, logic and parent block inside, with the name of the block.
 - `struct Parts`, when there are class blocks at any depth: references to the objects that hand code makes. The constructor takes it. Without such blocks the constructor takes nothing.
 - `init()`: all signals and counters to their start, then `init()` of each block in the resolved order.
 - `step(...)`: **one** function, at the rate of the parent. Calls in the resolved order. A block with ratio n is called when its counter is 0. Not one function for each rate: these could be called in a wrong order, and there is one fixed order.
-- A variable `last_<name>` for each signal with a `delayed` receiver, copied at the end of the step.
+- `struct Last`: one variable, with the signal name, for each signal with a `delayed` receiver, copied at the end of the step. `struct Counters`: one for each block with a ratio above 1. Each group is a struct of its own, so that a signal called `last_pitch` or a block called `signals` meets no name of ours.
 - An optional in port without a line gets a constant with its `initial`.
 
 The **root** block has structs with values and names, which hand code fills: `struct Inputs`, `struct Outputs`, `void step(const Inputs& in, Outputs& out)`. These are also the "one struct of inputs and one of outputs" of #452. Parents inside use `In` and `Out` with references, as leaf blocks do.
@@ -649,7 +690,7 @@ A block with an error is not generated. Nor is a parent of it. In the text shown
 
 ### Call ports
 
-A port that provides a call `read_clock` gives `class read_clock` in the namespace `<block>::calls`, with one pure virtual function of that name and a protected destructor that is not virtual. The class of the hand code derives from it too. Only class blocks can provide. The calling block gets a reference to it: a function block as one more member of `In`, a class block the same way, so that the calling code connects them and hand code does not. In `Parts` there is one entry for each provider. A call happens inside the step of the caller and does not change the resolved order.
+A port that provides a call `read_clock` gives `class Call_read_clock` in the namespace `<block>::calls`, with one pure virtual function `read_clock` and a protected destructor that is not virtual. The class of the hand code derives from it too. Only class blocks can provide. The calling block gets a reference to it: a function block as one more member of `In`, a class block the same way, so that the calling code connects them and hand code does not. In `Parts` there is one entry for each provider. A call happens inside the step of the caller and does not change the resolved order.
 
 ### Banner and bytes
 
@@ -750,12 +791,12 @@ Core code is in `src/core/blocks/`, with `chart/` and `logic/` below it. These f
 |---|---|---|
 | `find.ts` | `blocksOf(p)`, `blockById(p, id)`, `childrenOf(p, id)`, `blockOfPort(portId)`, `portById(p, id)`, `portsInOrder(block)`, `rootOf(p, id)`, `blockPath(p, id): string[]`, `linesOf(p, parentId): { id, from, to, call }[]` | #428 |
 | `edit.ts` | each `(p, …) => { project: Project; id?: string; gone?: Gone[] } \| { refused: string }`: `addBlock renameBlock setBlockKind moveBlock removeBlock whatGoesWith addPort setPort renamePort movePort removePort joinPorts removeLine setRate setOrder setSource setBlock addBlockType setBlockType removeBlockType setPlaces` | #429 |
-| `types.ts` | `kindOf(p, lineId): 'scalar' \| 'array' \| 'struct' \| 'call' \| 'opaque' \| 'unknown'`, `typeText(p, type)`, `disagreement(p, lineId): string \| undefined`, `holdsItself(p, typeId)` | #430 |
+| `types.ts` | `kindOf(p, lineId): 'scalar' \| 'array' \| 'struct' \| 'call' \| 'opaque' \| 'unknown'` (of the port that the line comes from. With a `length` it is `array`, whatever the base; `unknown` without a type), `typeText(p, type)`, `disagreement(p, lineId): string \| undefined`, `holdsItself(p, typeId)` | #430 |
 | `names.ts` | `nameOf(p, lineId): { name: string; upstream: boolean; producer: string } \| undefined` | #430 |
-| `order.ts` | `resolvedOrder(p, parentId): { order: string[]; against: string[] }`, `loops(p, parentId): string[][]`, `rateOf(p, blockId): number \| undefined`, `ratioOf(p, blockId)`, `rateCrossings(p, parentId): string[]`, `fullOrder(p, rootId): { block: string; number: string }[]` | #431 |
+| `order.ts` | `resolvedOrder(p, parentId): { order: string[]; against: string[] }` (`order`: block IDs. `against`: IDs of lines against the data, without those of a loop), `loops(p, parentId): string[][]` (the IDs of the blocks, sorted: one list for each group that lead round in a circle, not one for each circle, as there can be very many), `rateOf(p, blockId): number \| undefined`, `ratioOf(p, blockId): number \| undefined` (steps of the parent for one of the block; undefined when it is no whole number or a rate is missing), `rateCrossings(p, parentId): string[]` (IDs of lines without the mark), `fullOrder(p, rootId): { block: string; number: string }[]` (without the root) | #431 |
 | `faults.ts` | `blockFaults(p, blockId): string[]`: errors that keep a block from being generated. Rules and generator both use it | #432 |
 | `merged.ts` | `blocksWrongTogether`, `executionChanges` | proposed issue A |
-| `steps.ts` | `stepsOf`, `stepsPast` | #445 |
+| `steps.ts` | `stepsToReach`, `stepsToPass` | #445 |
 | `arrange/` | `arrange(diagram)`, without knowledge of blocks | #442 |
 | `chart/parse.ts`, `step.ts`, `faults.ts` | `parseCondition(text, ports)`, `startChart(chart)`, `stepChart(chart, memory, inputs, dt)`, `chartFaults(block)` | #445 |
 | `logic/` | `startLogic(logic)`, `stepLogic(logic, memory, inputs, dt)`, `logicFaults(block)`, `ELEMENTS` with one file for each element in `logic/elements/` | #448 |
@@ -767,6 +808,8 @@ Core code is in `src/core/blocks/`, with `chart/` and `logic/` below it. These f
 | `generate/harness.ts` | `harnessOf(p, blockId, source)`, `casesOf(p, blockId)` | #437 |
 | `generate/chart.ts`, `logic.ts` | `chartCode(p, blockId, source)`, `logicCode(p, blockId, source)` | #446, #449 |
 | `generate/templates/*.ts` | one file for each template, used through `jinja.ts`. `CodeLanguage` in `codeTemplates.ts` stays as it is | each |
+
+`moveBlock` takes out the lines to and from the old neighbours and names them in `gone`. `whatGoesWith(p, blockId): Gone[]` changes nothing, and `Gone = { id: string; what: 'block' | 'port' | 'line'; text: string }`. `source` of the generators is the text of `icd.source`, as in the bus headers.
 
 Every generator answers `{ text: string } | { leftOut: string }`; those with a header and a `.cpp` file answer `{ header: string; code: string } | { leftOut: string }`. Templates of a user are state of the Code screen only, as today.
 
@@ -791,7 +834,7 @@ One file for each subject, so that nobody meets in one file. Each exports a list
 
 ### What each issue may touch
 
-Every issue may add tests, one line to `CHANGELOG.md` under "Unreleased" and its own part of `docs/cli.md`, `docs/checker.md` or `docs/data-format.md`. A, B and C are proposed issues. Their text is in the pull request of this page.
+Every issue may add tests, one line to `CHANGELOG.md` under "Not released yet" and its own part of `docs/cli.md`, `docs/checker.md` or `docs/data-format.md`. A, B and C are proposed issues. Their text is in the pull request of this page.
 
 | Issue | After | May touch |
 |---|---|---|
@@ -801,7 +844,7 @@ Every issue may add tests, one line to `CHANGELOG.md` under "Unreleased" and its
 | #430 | #428a | `src/core/blocks/types.ts`, `names.ts` |
 | #431 | #428a | `src/core/blocks/order.ts` |
 | #432 | #430, #431, first part of #439 | `src/core/blocks/faults.ts`, `src/core/checks/blocks.ts`, one line in `src/core/checks.ts` |
-| A: merge rules | #429, #431, #432 | `src/core/blocks/merged.ts`, `src/core/together.ts`, `commits.ts`, `src/core/instances/beside.ts`, `src/webview/screens/Changes.tsx` (one part) |
+| A: merge rules | #429, #431, #432 | `src/core/blocks/merged.ts`, `src/core/together.ts`, `commits.ts`, `src/core/instances/{beside,oneValue,references,removedTogether}.ts`, `src/webview/screens/Changes.tsx` (one part) |
 | B: conflict and comparison view | A, #441 | `src/webview/components/blocks/compare`, `src/webview/model`, one entry on Changes and on Baselines |
 | C: merge command | A | `src/cli`, `docs/git.md` |
 | #433 | #430, #432 | `src/core/blocks/generate/{header,types}.ts`, their templates, `test/cpp`, `scripts/cppCheck.mjs` (its generator) |
@@ -812,7 +855,7 @@ Every issue may add tests, one line to `CHANGELOG.md` under "Unreleased" and its
 | #438 | nothing; its last part after #433 | `test/cpp`, `scripts/cppCheck.mjs`, one workflow, `package.json` (script only), the skill `run-and-test` |
 | #439 | #430, #431 | `src/core/places.ts`, `targets.ts`, `src/webview/lib/{screens,help,selection}.ts`, `src/webview/App.tsx`, `src/webview/screens/Blocks.tsx`, `src/webview/components/blocks`, `src/extension/sidebarTree.ts` |
 | #440 | #439 | `src/webview/components/blocks/{Line,Key,Box}.tsx` |
-| #441 | #429, #440, #442 | `src/webview/components/canvas` (new, without knowledge of blocks), `src/webview/components/blocks` |
+| #441 | #429, #440, #442 | `src/webview/components/canvas` (new, without knowledge of blocks), `src/webview/components/blocks`, `src/core/blocks/edit.ts` (only new functions: put several blocks into a new parent, copy blocks) |
 | #442 | nothing; joined to the screen after #439 | `src/core/blocks/arrange`, then one button in `components/blocks` |
 | #443 | #428a; the table after #439 | `src/core/blocks/requirements.ts`, `src/core/checks/blockRequirements.ts`, `src/webview/screens/Requirements.tsx`, `src/webview/components/blocks/requirements` |
 | #444 | readers: nothing; rest after #443 | `src/core/requirementsList`, `src/extension`, `src/cli`, `src/storage/messages.ts` |
@@ -838,11 +881,12 @@ Every issue may add tests, one line to `CHANGELOG.md` under "Unreleased" and its
 6. After #434: #435, #452. After #435: #436, #437. After #441: #447, #450, #451, B.
 7. #453, #454.
 
-**Shared files.** Most collisions are in six places:
+**Shared files.** Most collisions are in seven places:
 
 - `places.ts`, `screens.ts`: only #439. It joins a **first small pull request** early: the `ScreenId` `blocks`, the address (`block` = the open parent, `item` = what is selected) and the list view. Findings of #432 and later need the address. Charts and logic diagrams open on the same screen, by the same address. No more screen IDs.
 - `checks.ts`: one line for each file of rules, in the order of the table above.
 - `generate/files.ts`: #435 makes one list with a line for each generator. Until then #446 and #449 leave their line out, and #435 puts it in.
+- `scripts/cppCheck.mjs`: #434, #446 and #449 run side by side, and each adds one line to `GENERATORS`, in alphabetical order.
 - `messages.ts`: #436 and #444 each add one message. The second one to join takes in the other.
 - `test/oneWordOnly.test.ts`: each adds its own words, in alphabetical order.
 - `generate/glue.ts`: #434, then #452, then #451. Not at the same moment.
