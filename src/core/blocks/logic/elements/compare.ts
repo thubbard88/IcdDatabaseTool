@@ -3,12 +3,8 @@ import { ACTIVE, type ElementCase, MODE } from '../cases';
 import { literal } from '../cpp';
 import { type Definition, type Fed, FIRST_NEED } from '../definition';
 import { lengthProblem, notNumber, pairProblem, sized, typeWrong, valuesWrong } from '../shapeRules';
-import { compareNan, isEnumeration, isFloat, rounded, shown, typeName, written, writtenAt } from '../values';
+import { compared, compareNan, isEnumeration, isFloat, OPS, rounded, shown, typeName, written, writtenAt } from '../values';
 
-const COMPARISONS: Record<Comparison, (a: Scalar, b: Scalar) => boolean> = {
-  '==': (a, b) => a === b, '!=': (a, b) => a !== b, '<': (a, b) => a < b, '<=': (a, b) => a <= b, '>': (a, b) => a > b, '>=': (a, b) => a >= b,
-};
-const OPS = Object.keys(COMPARISONS) as Comparison[];
 const isEquality = (op: Comparison) => op === '==' || op === '!=';
 
 /** With `value` it compares its one port with that. `type` says what `value` and `tolerance` are, with their unit. */
@@ -21,12 +17,12 @@ export const compare: Definition<Options> = {
   ports: ({ value }) => (value === undefined ? 2 : 1),
   noPort: (at) => (at === 2 ? 'compares with the value that is written in it, so it has no port 2.' : undefined),
   options: {
-    op: ({ op }) => (Object.hasOwn(COMPARISONS, op) ? undefined : 'has no comparison that is known. Use ==, !=, <, <=, > or >=.'),
+    op: ({ op }) => (OPS.includes(op) ? undefined : 'has no comparison that is known. Use ==, !=, <, <=, > or >=.'),
     // Without a value and a tolerance it says nothing. It can be left over from one.
     type: (o) => (!hasNumber(o) ? undefined : o.type ? typeWrong(o.type) : 'needs the type of the value that is written in it.'),
     value: ({ type, value }) => (value === undefined || !type || typeWrong(type) ? undefined : valuesWrong(type, value)),
     tolerance: ({ op, type, tolerance }) => {
-      if (tolerance === undefined || !Object.hasOwn(COMPARISONS, op)) return undefined;
+      if (tolerance === undefined || !OPS.includes(op)) return undefined;
       if (!isEquality(op)) return 'has a tolerance. Only == and != can have one.';
       if (!type || typeWrong(type)) return undefined;
       if (!isFloat(type.base)) return 'has a tolerance. Only float32 and float64 can have one.';
@@ -101,8 +97,8 @@ function numberProblem(it: string, fed: readonly Fed[], type: DataType): string 
 }
 
 function result({ op, tolerance }: Options, type: BaseType, a: Scalar, b: Scalar): boolean {
+  if (tolerance === undefined) return compared(op, a, b);
   if (Number.isNaN(a) || Number.isNaN(b)) return compareNan(op);
-  if (tolerance === undefined) return COMPARISONS[op](a, b);
   // Equal first: two values that are both infinite have no difference that is a number.
   const near = a === b || Math.abs(rounded(type, (a as number) - (b as number))) <= (written(type, tolerance) as number);
   return op === '==' ? near : !near;

@@ -2,7 +2,7 @@
 
 This page gives the meaning of every element of a logic block (#448). The evaluator in `src/core/blocks/logic/` follows it, and the generated C++ (#449) has to give the same results. The rules have numbers, so that a test, a comment or a review can name one.
 
-**Early part.** The elements, the evaluator and the rules exist in memory only. Nothing is shown, checked or generated yet. An element has the fields of the stored `LogicElement`, and the function that makes a diagram from the records comes with them. Where the design page of #427 says something else, that page wins.
+Logic diagrams are stored, and Checks says their faults by the rule `logic`, each with the way to the element or port. All are errors, as the block cannot run with them. They are not drawn (#450) and not generated (#449) yet. `logicOf` makes a diagram from the records, and `logicFaults` says what is wrong with it: one cause gives one fault. Where the design page of #427 says something else, that page wins.
 
 > **Not compared with Simulink by a run.** The gates follow the text of the [Logical Operator block](https://www.mathworks.com/help/simulink/slref/logicaloperator.html) (MathWorks, read for R2026b on 2027-01-01). No test was run in MATLAB.
 
@@ -12,7 +12,7 @@ This page gives the meaning of every element of a logic block (#448). The evalua
 2. **A logic block gives booleans only.** A number or an enumeration that reaches a port of the block is refused, also when it is only passed on.
 3. **Types**: `boolean`, `float32`, `float64`, integers of 8, 16, 32 and 64 bits, signed and unsigned, and enumerations. Nothing is converted. Two enumerations are the same type only when they have the same ID. Two numbers that meet have the same type and the same unit. Two spellings of one unit are the same unit. A number with a unit and one without do not match.
 4. **Lengths**: a line carries one value or a vector. All elements work value by value, and one value that meets a vector is used for each of its places. Vectors that meet have the same length. The only exception is a gate with one port, rule 12.
-5. A vector of length 1 stays a vector. It does not meet a vector of 3. (Simulink treats it as one value.)
+5. A vector has 1 to 65,535 places, and a gate as many ports. A vector of length 1 stays a vector. It does not meet a vector of 3. (Simulink treats it as one value.)
 6. An element that remembers something does so for each place of a vector on its own.
 7. **Ports have numbers**, from 1. Each port has exactly one line. Two lines to one port are refused, and none of them is chosen.
 8. **Order**: an element is worked out after all that it reads. Of those that are ready, the one with the lowest permanent ID goes first, compared by its characters. The place in a list means nothing. So after a merge the same elements and lines give the same order, results and findings, however the lists were joined.
@@ -71,7 +71,7 @@ Each element has one definition in `src/core/blocks/logic/elements/`. This list 
 
 20. **Select**: port 1 is a boolean. True gives port 2, false gives port 3. Ports 2 and 3 have the same type and unit, and can be booleans or enumerations.
 21. **Constant**: one value or a vector, with its type, and a unit if it has one. The generated code has to write that value, and not the text that a person typed.
-32. **What is written in an element** is text, as it is stored: `true`, `false`, a decimal number such as `-1.5e3`, or the ID of a value of an enumeration. `nan` and `inf` are refused, and so is a number that the type cannot hold. A `float32` takes the nearest value. Integers are exact in all 64 bits. One text stands for all places of a vector, or there is one for each place. An element with such a value also holds its type and unit, and they have to be those of the port. So when the unit of a port changes, the number is not read in another unit without a word. Only the constant of a multiplication has no type of its own.
+32. **What is written in an element** is text, as it is stored: `true`, `false`, a decimal number such as `-1.5e3`, or the ID of a value of an enumeration. `nan` and `inf` are refused, and so is a number that the type cannot hold. A `float32` takes the nearest value. Integers are exact in all 64 bits, and can be written as `3e3` or `5.0` too. Charts read numbers by the same function. One text stands for all places of a vector, or there is one for each place. An element with such a value also holds its type and unit, and they have to be those of the port. So when the unit of a port changes, the number is not read in another unit without a word. Only the constant of a multiplication has no type of its own.
 33. **Where no value is written**, a constant and the start value of a unit delay are 0, `false`, or the value of the enumeration with the number 0. When the enumeration has none, one has to be chosen.
 
 ## 5. Elements that remember

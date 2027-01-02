@@ -60,6 +60,10 @@ describe('the faults of a chart', () => {
 
   it('a timed condition on a block without a rate, or with too long a time', () => {
     expect(chartFaults(good(), undefined).map((f) => [f.kind, f.about, f.text])).toEqual([['no-rate', ['C->D 1'], 'The transition from "C" to "D" waits for a time, but the block has no rate. Give the block a rate.']]);
+    // One cause, one fault: a rate ends the waiting of all.
+    const two = chartOf('a:boolean', 'A', { A: {}, B: {} }, 'A->B 1: after(1, sec)', 'B->A 1: duration(a) > 2 || after(3, sec)');
+    expect(chartFaults(two, undefined).map((f) => [f.kind, f.about, f.text])).toEqual([['no-rate', ['A->B 1', 'B->A 1'], '2 transitions wait for a time, but the block has no rate. Give the block a rate.']]);
+    expect(found(two, 1e-9)).toHaveLength(2);
     expect(found(good(), 1e-9)).toEqual(['time-too-long C->D 1 stops: The transition from "C" to "D" waits for 1 s. That is more than 100000000 steps of 1e-9 s.']);
   });
 
@@ -77,15 +81,17 @@ describe('the faults of a chart', () => {
   it('names, IDs and references', () => {
     const c = good();
     expect(found({ ...c, states: c.states.map((s) => (s.id === 'D' ? { ...s, name: 'C' } : s)) })).toEqual(['same-name C,D: Two states at the same level have the name "C".']);
-    expect(found({ ...c, states: [...c.states, c.states[0]] })[0]).toBe('same-id A stops: Two parts of the chart have the ID A.');
+    expect(found({ ...c, states: [...c.states, c.states[1]] })).toEqual(['same-id B stops: Two parts of the chart have the ID B.']);
     expect(found({ ...c, states: c.states.map((s) => (s.id === 'B' ? { ...s, entry: [{ id: 'A-entry-A1', port: 'y', value: 'true' }] } : s)) })).toEqual(['same-id A-entry-A1 stops: Two parts of the chart have the ID A-entry-A1.']);
     expect(found({ ...c, transitions: [...c.transitions, { id: 't', from: 'A', to: 'Z', condition: 'a', order: 2 }] })).toEqual(['transition-end t stops: The transition from "A" to "Z" starts or ends at a state that is not in the chart.']);
     expect(found({ ...c, states: [...c.states, { id: 'Z', name: 'Z', outer: 'none' }] })).toEqual(['outer Z stops: State "Z" is inside a state that is not in the chart.']);
-    expect(found({ ...c, states: [...c.states, { id: 'P', name: 'P', outer: 'Q', start: 'Q' }, { id: 'Q', name: 'Q', outer: 'P', start: 'P' }] })).toEqual(['P', 'Q'].map((s) => `outer ${s} stops: State "${s}" is inside itself.`));
+    expect(found({ ...c, states: [...c.states, { id: 'P', name: 'P', outer: 'Q', start: 'Q' }, { id: 'Q', name: 'Q', outer: 'P', start: 'P' }] })).toEqual(['outer P,Q stops: The states "P" and "Q" are inside each other, in a circle.']);
+    // What is only inside a circle has no fault of its own, and nobody misses the default transition of the top level as well.
+    expect(found({ ports: [], transitions: [], states: [{ id: 'P', name: 'P', outer: 'P' }, { id: 'R', name: 'R', outer: 'P' }] })).toEqual(['outer P stops: State "P" is inside itself.']);
     expect(found(chartOf('after:boolean __x:boolean a:boolean a:boolean', 'A', { A: {} }))).toEqual([
       'port-name P3,P4 stops: Two ports have the name "a".',
       'port-name P2 stops: "__x" cannot be the name of a port. Use letters, digits and _, and begin with a letter.',
-      'port-name P1 stops: A port cannot have the name "after". It is a word of the conditions.',
+      'reserved-name P1 stops: A port cannot have the name "after". It is a word of the conditions.',
     ]);
   });
 
@@ -111,9 +117,9 @@ describe('the faults of a chart', () => {
     const inner = (condition: string, more = 'B->C 1: a') => found(chartOf('a:boolean', 'A', { A: { start: 'B' }, 'A/B': {}, 'A/C': {} }, `A->C 1: ${condition}`, more));
     const text = (why: string) => [`enters-again A->C 1: The transition from "A" to "C" is an inner transition, and its condition ${why}. So "C" is left and entered again at every step at which no other transition comes first, and no transition of the states inside "A" is looked at. Most often a transition between the states inside is meant.`];
     for (const c of ['', 'true', '!false', 'a || true', 'true && !false']) expect(inner(c), c).toEqual(text('is always true'));
-    for (const c of ['after(2, sec)', 'after(2, sec) && true', 'after(1, sec) || after(2, sec)', 'false || after(2, sec)']) expect(inner(c), c).toEqual(text('stays true after its time'));
+    for (const c of ['after(2, sec)', 'after(2, sec) && true', 'after(1, sec) || after(2, sec)', 'false || after(2, sec)', 'after(2, sec) || a', 'a || after(2, sec)', 'duration(a) > 2 || (after(1, sec) && true)']) expect(inner(c), c).toEqual(text('stays true after its time'));
     // These follow the in ports, or are never true, or end by themselves.
-    for (const c of ['a', 'after(2, sec) && a', 'after(2, sec) || a', 'duration(a) > 2', 'false', 'after(2, sec) && false', '!after(2, sec)']) expect(inner(c), c).toEqual([]);
+    for (const c of ['a', 'after(2, sec) && a', '(after(2, sec) || a) && a', '!(after(2, sec) || a)', 'duration(a) > 2', 'false', 'after(2, sec) && false', '!after(2, sec)']) expect(inner(c), c).toEqual([]);
     // Not an inner one: between two states inside, to the state itself, and from a state inside to the outer one.
     for (const t of ['B->C 1: true', 'A->A 1: after(2, sec)', 'B->A 1: true']) expect(inner('a', t), t).toEqual([]);
   });

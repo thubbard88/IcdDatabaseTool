@@ -40,6 +40,8 @@ Each is a file in `src/core/checks/`.
 | `discretes.ts` | Whether the levels of a discrete fit its receiver. The comparison is in `core/discreteLevels.ts`, as the form of a discrete makes it too |
 | `software.ts` | Names in code, variables that are missing, C headers |
 | `history.ts` | Whether the kept history is whole |
+| `charts.ts` | Chart blocks: the faults of `core/blocks/chart/faults.ts` |
+| `logic.ts` | Logic blocks: the faults of `core/blocks/logic/rules.ts` |
 
 A comparison with an earlier version is no rule: [lost-coverage.md](lost-coverage.md).
 
