@@ -159,6 +159,10 @@ A project that was checked, and where nothing changed since, is not worked throu
 
 **When it does not run, nobody can release.** The panel then shows when the checker was last there. There is no button for emergencies. The project manager can take the check out of the release policy, which is recorded with a reason, and the release then says that it was not checked again.
 
+## Requirements of blocks
+
+The checker judges the design, so it also finds a low-level requirement that two blocks own. It warns of a block without the requirements that it needs, and of two blocks that own IDs which differ only in upper and lower case, such as `LLR-1` and `llr-1`. It does not read requirement files. Files outside the project are not the same on every computer. So whether each requirement of your files has a block is **not assessed** by the checker, and a report that passes says nothing about it.
+
 ## A new version
 
 Build it, put it beside the old one, change the release policy, and then the SHA-256 in the timer. As the change ends all approvals, do it right after a release. If the projects of one database ask for two versions, run a timer for each. Each says of the projects of the other that they ask for another checker, and ends with 30.
@@ -185,6 +189,15 @@ These are the rules for the software blocks of a project. They are part of the c
 | `block-type` | Error | A port without a type, or with a type that is gone, also in the signature of a call. A first value that does not fit, or that is missing for an enumeration without the number 0, also where a delay reads an in port of a root block. A fault in a struct, an enumeration or a type that exists in code. Two types with one name |
 
 One cause gives one finding. A loop does not also give a finding for each line, and a port without a type does not also give a difference between two ends. Charts, logic diagrams, calls, signals of the ICD and requirements have rules of their own.
+
+## Rules of charts and logic blocks
+
+These look into the software blocks of a project. The report has the same findings as Checks, and each opens the state, transition, element or port on **Blocks**.
+
+| Rule | Error | Warning |
+|---|---|---|
+| `chart` | A chart without a clear meaning: a condition or an action that is wrong, two transitions with one order, a missing default transition, a number that was written for another unit, two states at one level with one name, a time in a block without a rate | A state that no way leads to. A transition into a state that is taken again at every step. An out port that no state sets |
+| `logic` | A logic block that cannot be worked out: a line that is missing or begins nowhere, types, units or lengths that do not match, a loop without a unit delay, a number that reaches an out port, an element that is not on the list, a time in a block without a rate | None |
 
 ## What you still have to trust
 

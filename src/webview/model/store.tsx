@@ -16,6 +16,7 @@ import { sumsAhead } from '../../core/contentSum';
 import { named } from '../../core/stored/names';
 import { received, toSend } from '../../core/stored/records';
 import type { Answers, GovernedAct, Question } from '../../core/model/governed';
+import { keepRequirementFiles } from './requirementFiles';
 import type { PageAddress, ToWebview } from '../../storage/messages';
 import { CutOff } from '../components/CutOff';
 import { handoverLink, pageRun, watchHost } from './cutOff';
@@ -200,6 +201,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     // Whole: it cannot be asked for once this project is left.
     if (s && copy.isUnsaved(s)) over?.send({ type: 'draft', session: s.session, version: s.version, base: s.base, asks: s.unasked }, s.working);
     questions.giveUp('The project was opened again before the answer came.');
+    keepRequirementFiles(undefined);
     setReview({ unchecked: [] });
     // Here and not once it is drawn, so that a link that comes right after is not lost with it.
     const same = m.folder !== undefined && m.folder === place.current.folder;
@@ -221,6 +223,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
   const heardAnyway = useCallback((m: ToWebview): boolean => {
     const s = now.current;
     if (m.type === 'error') setError(m.message);
+    else if (m.type === 'requirementFiles') keepRequirementFiles(m.read);
     else if (m.type === 'user') setSource({ ...about.current, user: m.user });
     else if (m.type === 'navigate') {
       const to = routeOf(m);

@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { compare } from '../../../src/core/blocks/chart/compare';
+import { compared as compare } from '../../../src/core/blocks/logic/values';
 import { chartFaults } from '../../../src/core/blocks/chart/faults';
 import { startChart, stepChart, type PortValues } from '../../../src/core/blocks/chart/step';
 import type { Chart } from '../../../src/core/blocks/chart/types';
@@ -315,12 +315,14 @@ describe('two people change one chart', () => {
       const expected = run(chart, rows, trace.dt);
       for (let seed = 1; seed <= 20; seed++) expect(run(shuffled(chart, seed), rows, trace.dt), `${file}, seed ${seed}`).toEqual(expected);
     }
-    // One chart with very many faults, two of them with the same ID or name.
+    // Charts with very many faults, one with two parts that have the same ID.
     const wrong = chartOf('a:boolean a:int8 after:boolean >y:int8 >z:int8 m:Mode', undefined, { A: { entry: 'y=1 y=2 q=3' }, 'A/B': {}, 'A/C': {}, D: { start: 'A' }, 'N/E': {} }, 'A->B 1: a', 'A->C 1: b', 'A->D 1: a &&', 'A->D 2: m', 'D->X 0: after(1, sec)');
-    wrong.states.push({ id: 'A', name: 'again' }, { id: 'F', name: 'D' });
-    const faults = chartFaults(wrong, undefined);
-    expect(faults.length).toBeGreaterThan(12);
-    for (let seed = 1; seed <= 50; seed++) expect(chartFaults(shuffled(wrong, seed), undefined), `seed ${seed}`).toEqual(faults);
+    wrong.states.push({ id: 'F', name: 'D' });
+    expect(chartFaults(wrong, undefined).length).toBeGreaterThan(12);
+    for (const chart of [wrong, { ...wrong, states: [...wrong.states, { id: 'A', name: 'again' }, { id: 'D', name: 'again' }] }]) {
+      const faults = chartFaults(chart, undefined);
+      for (let seed = 1; seed <= 50; seed++) expect(chartFaults(shuffled(chart, seed), undefined), `seed ${seed}`).toEqual(faults);
+    }
   });
 });
 
@@ -355,7 +357,7 @@ describe('enumerations, and a number and its unit', () => {
     // Two names of one unit.
     expect(faults(chart('v:float32[kn]', 'v > 50', { P1: 'kt' }, 'ft'))).toEqual([]);
     // Inside a duration too, and each number by itself.
-    expect(faults(chart('alt:float32[ft]', 'duration(alt > 50) > 2 || alt < 3', { P1: 'm' }, 'ft'))).toHaveLength(2);
+    expect(faults(chart('alt:float32[ft]', 'duration(alt > 50) > 2 || alt < 3', { P1: 'm' }, 'ft'))).toEqual(wrong('Line 1, column 16: 50 was written in m, and "alt" is in ft. Change the number, or confirm it. Line 1, column 33: 3 was written in m, and "alt" is in ft. Change the number, or confirm it.'));
     // Two ports are compared by the units that they have now, and a time has its own.
     expect(faults(chart('alt:float32[ft]', 'alt == alt && after(2, sec)', undefined, 'ft'))).toEqual([]);
     for (const [unit, said] of [['m', 'in m'], [undefined, 'without a unit']] as const) {

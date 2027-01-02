@@ -1,7 +1,7 @@
 import { sameUnit } from '../../units';
 import { parts, type Condition, type Place, type Value } from './condition';
 import type { ChartPort } from './types';
-import { exampleOf, kindOf, sameType, typeName, valueIn } from './values';
+import { exampleOf, isUntyped, kindOf, sameType, typeName, valueIn } from './values';
 
 /** Whether a condition or an action makes sense for the ports of a block. Each answer is a list of whole sentences. */
 
@@ -26,6 +26,7 @@ export function conditionProblems(condition: Condition, ports: readonly ChartPor
   const portOf = (c: Extract<Value, { kind: 'name' }>): ChartPort | undefined => {
     const port = byName.get(c.name);
     if (!port) add(c.at, noPort(c.name, ports));
+    else if (isUntyped(port)) return undefined;
     else if (port.direction === 'out') add(c.at, `"${c.name}" is an out port. A condition reads only in ports.`);
     else if (!kindOf(port)) add(c.at, `"${c.name}" has the type ${typeName(port)}. A condition reads only a boolean, a number or an enumeration.`);
     else return port;
@@ -85,6 +86,7 @@ export function conditionProblems(condition: Condition, ports: readonly ChartPor
 
 /** Whether an out port can take this value. */
 export function valueProblems(value: Value, out: ChartPort, ports: readonly ChartPort[]): string[] {
+  if (isUntyped(out)) return [];
   if (!kindOf(out)) return [`"${out.name}" has the type ${typeName(out)}. A chart sets only a boolean, a number or an enumeration.`];
   if (value.kind !== 'name') {
     const held = valueIn(value, out);
@@ -92,7 +94,9 @@ export function valueProblems(value: Value, out: ChartPort, ports: readonly Char
   }
   const from = ports.find((p) => p.name === value.name);
   if (!from) return [say(value.at, noPort(value.name, ports))];
+  if (isUntyped(from)) return [];
   if (from.direction === 'out') return [say(value.at, `"${value.name}" is an out port. An action reads only in ports.`)];
+  if (!kindOf(from)) return [say(value.at, `"${value.name}" has the type ${typeName(from)}. An action reads only a boolean, a number or an enumeration.`)];
   return [
     ...(sameType(from, out) ? [] : [`"${out.name}" is ${typeName(out)} and "${from.name}" is ${typeName(from)}. Both need the same type.`]),
     ...(unitsMatch(from.unit, out.unit) ? [] : [`${withUnit(out)} cannot take ${withUnit(from)}. Both need the same unit.`]),
@@ -101,7 +105,7 @@ export function valueProblems(value: Value, out: ChartPort, ports: readonly Char
 
 /** R31: a number was written for the unit that the port had then. Nothing when that is still its unit. */
 function oldUnit(number: Extract<Value, { kind: 'number' }>, unit: string | undefined, port: ChartPort): string[] {
-  if (unitsMatch(unit, port.unit)) return [];
+  if (isUntyped(port) || unitsMatch(unit, port.unit)) return [];
   return [say(number.at, `${number.text} was written ${unit ? `in ${unit}` : 'without a unit'}, and "${port.name}" ${port.unit ? `is in ${port.unit}` : 'has no unit'}. Change the number, or confirm it.`)];
 }
 

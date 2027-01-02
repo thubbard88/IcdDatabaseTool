@@ -71,7 +71,9 @@ describe('the list', () => {
   });
 
   it('does not throw on very many problems, or on a name that every object has', () => {
-    expect(of('a.sdoc', `[REQUIREMENT]\nUID: A\n${'?\n'.repeat(300_000)}`).problems).toHaveLength(300_000);
+    // Only the first are listed. Each is counted.
+    const many = of('a.sdoc', `[REQUIREMENT]\nUID: A\n${'?\n'.repeat(300_000)}`).problems;
+    expect([many.length, many.reduce((n, p) => n + (p.more ?? 1), 0)]).toEqual([1001, 300_000]);
     expect(of('constructor', 'x').problems).toHaveLength(1);
     const r = of('a.csv', 'ID,level,constructor\nA,constructor,x\n');
     expect(r.requirements[0].levels).toEqual([]);

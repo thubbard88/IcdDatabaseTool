@@ -4,7 +4,7 @@
  * [[REQUIREMENT]] blocks are requirements, and blocks with a name that the user
  * gives. It never throws: what it does not understand is in `problems`.
  */
-import type { Found, Item, Problem } from './types';
+import { LISTED, onOneLine, Problems, type Found, type Item } from './types';
 
 const HEADER = /^(?:\[\[\/?([A-Z][A-Z0-9_]*)\]\]|\[\/?([A-Z][A-Z0-9_]*)\])\s*$/;
 const FIELD = /^([A-Z][A-Za-z0-9_-]*):(?: (.*))?$/;
@@ -39,8 +39,8 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
   const damaged = (line: string) => counts.has(/^\s*\[*([A-Z][A-Z0-9_]*)\]/.exec(line)?.[1] ?? '');
   const lines = text.replace(/^\uFEFF+/, '').split(/\r\n|\r|\n/);
   const items: Item[] = [];
-  const problems: Problem[] = [];
-  const say = (at: number, message: string) => { problems.push({ file, line: at + 1, text: message }); };
+  const problems = new Problems(LISTED.file, file);
+  const say = (at: number, message: string) => { problems.add({ file, line: at + 1, text: message }); };
   let block: Block | undefined;
   const unread = new Set<string>();
   /** Names of other blocks without a UID that were reported, such as notes: there can be many. */
@@ -166,7 +166,7 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
       if (value === '>>>') ({ value, next: i } = multiline(i));
       else i++;
       if (name === 'UID' || name === 'TITLE' || name === 'STATUS') {
-        value = value.replace(/\s*\n\s*/g, ' ');
+        value = onOneLine(value);
         if (block.fields.has(name)) { if (block.tag) say(at, `${name} is here a second time. The first one counts.`); }
         else block.fields.set(name, value);
       }
@@ -201,5 +201,5 @@ export function readSdoc(text: string, file: string, requirementBlocks: readonly
     i++;
   }
   end();
-  return { items, problems };
+  return { items, problems: problems.all() };
 }

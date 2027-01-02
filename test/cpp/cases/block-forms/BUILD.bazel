@@ -1,0 +1,3 @@
+load("//:cpp.bzl", "cpp_case")
+
+cpp_case()

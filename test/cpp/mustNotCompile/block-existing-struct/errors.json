@@ -1,0 +1,4 @@
+{
+  "gcc": "State::altitude does not have the recorded type",
+  "clang": "State::altitude does not have the recorded type"
+}

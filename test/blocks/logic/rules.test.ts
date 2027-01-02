@@ -30,7 +30,7 @@ describe('what a gate takes', () => {
     expect(alone({ kind: 'latch' }, 'boolean', 'float32')[0]).toContain('"b" is float32. It has to be boolean.');
   });
   it('the number of ports is a whole number from 1, and NOT has one', () => {
-    for (const inputs of [0, -1, 1.5]) expect(alone({ kind: 'OR', inputs })).toEqual(['OR "e" needs a whole number of ports, 1 or more.']);
+    for (const inputs of [0, -1, 1.5, 65536, 1e12]) expect(alone({ kind: 'OR', inputs })).toEqual(['OR "e" needs a whole number of ports, from 1 to 65535.']);
     expect(alone({ kind: 'NOT', inputs: 2 } as ElementOptions, 'boolean', 'boolean')).toEqual(['NOT "e" always has one port.']);
     expect(alone({ kind: 'NOT' }, 'boolean', 'boolean')).toEqual(['NOT "e" has no port 2.']);
   });
@@ -107,8 +107,8 @@ describe('numbers', () => {
   });
   it('a constant has to fit its type', () => {
     const constant = (type: string, value: unknown) => alone({ kind: 'constant', type: typeOf(type), value } as ElementOptions);
-    for (const [type, value] of [['int8', ['-128']], ['uint8', ['255']], ['int64', ['9223372036854775807']], ['float32', ['0.1']], ['boolean', ['false']], ['int8[2]', ['1', '2']], ['int8[2]', ['1']], ['int8', undefined], ['boolean', undefined]] as const) expect(constant(type, value), type).toEqual([]);
-    for (const [type, value] of [['int8', ['128']], ['uint8', ['-1']], ['int8', ['1.5']], ['int8', ['1e1']], ['int64', ['9223372036854775808']], ['uint64', ['18446744073709551616']], ['float32', ['1e39']], ['float32', ['1e-60']], ['float64', ['1e-400']], ['float64', ['nan']], ['float64', ['inf']], ['boolean', ['1']], ['int8[2]', ['1', '200']], ['int8', [1]], ['int64', [1]], ['int8', ['']]] as const) {
+    for (const [type, value] of [['int8', ['-128']], ['uint8', ['255']], ['int64', ['9223372036854775807']], ['float32', ['0.1']], ['boolean', ['false']], ['int8[2]', ['1', '2']], ['int8[2]', ['1']], ['int8', undefined], ['int8', ['1e1']], ['int8', ['5.0']], ['boolean', undefined]] as const) expect(constant(type, value), type).toEqual([]);
+    for (const [type, value] of [['int8', ['128']], ['uint8', ['-1']], ['int8', ['1.5']], ['int64', ['9223372036854775808']], ['uint64', ['18446744073709551616']], ['float32', ['1e39']], ['float32', ['1e-60']], ['float64', ['1e-400']], ['float64', ['nan']], ['float64', ['inf']], ['boolean', ['1']], ['int8[2]', ['1', '200']], ['int8', [1]], ['int64', [1]], ['int8', ['']]] as const) {
       expect(constant(type, value), `${type} ${String(value)}`).toEqual([`Constant "e" has a value that ${type.replace('[2]', '')} cannot hold.`]);
     }
     for (const value of [[], '5']) expect(constant('int8', value)).toEqual(['Constant "e" has no value.']);
@@ -143,7 +143,13 @@ describe('lines, loops and options', () => {
     expect(says(ok)).toEqual([]);
     expect(says({ ...ok, lines: ok.lines.slice(1) })).toEqual(['Port 1 of NOT "e" has no line.']);
     expect(says({ ...ok, lines: ok.lines.slice(0, 1) })).toEqual(['Port "y" has no line.']);
-    expect(says(more({ from: { port: 'gone' }, to: { port: 'y' } }))).toEqual(['A line begins at "gone", which is not there.']);
+    expect(says(more({ from: { port: 'gone' }, to: { port: 'y' } }))).toEqual(['Port "y" has a line that begins at no in port and no element of the block. Draw the line again.']);
+    // A line that begins nowhere is one fault, and not also a port without a line.
+    const from = (...[a, b]: LogicLine['from'][]) => says({ ...ok, lines: [{ ...ok.lines[0], from: a }, { ...ok.lines[1], from: b }] });
+    expect(from({ port: 'gone' }, { element: 'e' })).toEqual(['Port 1 of NOT "e" has a line that begins at no in port and no element of the block. Draw the line again.']);
+    expect(from({ port: 'y' }, { element: 'gone' })).toEqual(['Port 1 of NOT "e" has a line from "y", which is an out port. Draw the line again.', 'Port "y" has a line that begins at no in port and no element of the block. Draw the line again.']);
+    const gate = (inputs: number) => alone({ kind: 'AND', inputs });
+    expect([gate(2), gate(65535)]).toEqual([['Ports 1 and 2 of AND "e" have no line.'], ['65535 ports of AND "e" have no line.']]);
     expect(says(more({ from: { port: 'a' }, to: { element: 'gone', at: 1 } }, { from: { port: 'a' }, to: { port: 'a' } }))).toEqual(['A line ends at "gone", which is not there.', 'A line ends at "a", which is not there.']);
   });
   it('after a merge, two lines to one port are said, and none is chosen', () => {
@@ -157,7 +163,8 @@ describe('lines, loops and options', () => {
   });
   it('a port needs a type that is known, and a length of 1 or more', () => {
     expect(says(build({ a: 'word' }, { e: [{ kind: 'NOT' }, 'a'] }, { y: ['boolean', 'e'] }))).toEqual(['Port "a" has the type word, which a logic block does not know.']);
-    expect(says(build({ a: 'boolean' }, {}, { y: ['boolean[0]', 'a'] }))).toContain('Port "y" needs a length that is a whole number, 1 or more.');
+    expect(says(build({ a: 'boolean' }, {}, { y: ['boolean[0]', 'a'] }))).toContain('Port "y" needs a length that is a whole number from 1 to 65535.');
+    expect(says(build({ a: 'boolean[65536]' }, {}, {}))).toEqual(['Port "a" needs a length that is a whole number from 1 to 65535.']);
   });
   it('a loop needs a unit delay, and the sentence names only what is in the loop', () => {
     const loop = (last: ElementOptions): Logic => build({ a: 'boolean' }, { after: [{ kind: 'NOT' }, 'g'], g: [{ kind: 'AND', inputs: 2 }, 'a', 'back'], back: [last, 'g'] }, { y: ['boolean', 'after'] });
@@ -173,7 +180,7 @@ describe('lines, loops and options', () => {
     expect(delay('int8 ft', 'int8 m')).toEqual(['Unit delay "e": it is in ft and "a" is in m. Both need the same unit.']);
     for (const start of ['300', 0, 'true']) expect(delay('int8', 'int8', start)).toEqual(['Unit delay "e" has a start value that int8 cannot hold.']);
     expect(delay('word', 'int8')).toEqual(['Unit delay "e" has the type word, which a logic block does not know.']);
-    expect(delay('int8[0]', 'int8')).toEqual(['Unit delay "e" needs a length that is a whole number, 1 or more.']);
+    expect(delay('int8[0]', 'int8')).toEqual(['Unit delay "e" needs a length that is a whole number from 1 to 65535.']);
     expect(alone({ kind: 'unit-delay' } as unknown as ElementOptions, 'int8')).toEqual(['Unit delay "e" has no type.']);
   });
   it('options that are written by hand are checked', () => {
@@ -187,9 +194,9 @@ describe('lines, loops and options', () => {
   it('a time delay needs the rate of the block', () => {
     const time = { value: 2, unit: 's' } as const;
     const logic = build({ x: 'boolean' }, { d1: [{ kind: 'on-delay', time }, 'x'], d2: [{ kind: 'off-delay', time }, 'x'] }, { on: ['boolean', 'd1'], off: ['boolean', 'd2'] });
-    expect(logicFaults(logic, undefined).map((p) => [p.about, p.text])).toEqual([[['d1'], 'On delay "d1" needs the rate of the block. Give the block a rate.'], [['d2'], 'Off delay "d2" needs the rate of the block. Give the block a rate.']]);
+    expect(logicFaults(logic, undefined).map((p) => [p.about, p.text])).toEqual([[['d1', 'd2'], '2 elements need the rate of the block. Give the block a rate.']]);
     expect(logicFaults(ok, undefined)).toEqual([]);
-    expect(says(logic, 0)).toEqual(['The time of one step has to be more than 0 s.']);
+    expect(says(logic, 0)).toEqual(['The step time of the block is 0 s. It must be a number above 0. Give the block another rate.']);
     expect(says(logic, 1e-12)[0]).toContain('takes more than 100 million steps');
   });
   it('a name is said instead of the ID', () => {
