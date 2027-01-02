@@ -216,7 +216,7 @@ describe('the lines and the exit codes', () => {
   });
 
   it('knows the form of the protection that this version has, and leaves others alone', async () => {
-    for (const [form, says] of [[3, 'no second check yet'], [5, 'made by a newer version']] as const) {
+    for (const [form, says] of [[3, 'no second check yet'], [PROTECTION_FORMAT + 1, 'made by a newer version']] as const) {
       const s = server({ Demo: [releasable(), { form }] });
       expect(await check(s)).toMatchObject({ code: EXIT.notChecked, stdout: '', stderr: expect.stringContaining(says) });
       expect(s.reports()).toEqual([]);

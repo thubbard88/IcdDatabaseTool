@@ -12,7 +12,7 @@ import { NEEDS_FROM, readNeeds } from '../storage/newerForms';
 
 /** The form of the protection with the second check, and the newest that is known here. */
 export const CHECKS_FROM = 4;
-export const KNOWN_FORM = 4;
+export const KNOWN_FORM = 5;
 /** Added to the format of a project when it is governed. */
 const GOVERNED_FROM = 1000;
 

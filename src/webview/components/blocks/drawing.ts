@@ -13,7 +13,7 @@ import { endName, FORM, KIND, lineFacts, rateWords, type LineFacts } from './wor
  */
 
 /** A name longer than this is cut on the drawing. The label of the box and the inspector have all of it. */
-const NAME = 18;
+export const NAME = 18;
 export const LINE_NAME = 24;
 const PORT_NAME = 12;
 /** About the width of one letter of a name, and of a port name. */

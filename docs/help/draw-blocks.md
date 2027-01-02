@@ -4,7 +4,7 @@ A block is one piece of the software: a parent block that holds others, hand-wri
 
 ## Read and change the diagram
 
-Press **Software**, then **Blocks**. The diagram shows what is inside one parent block. Double click a parent block, a chart block or a logic block to see inside it, and click a block or a line to read its values. Press **List** for the same as tables, and **Diagram** to go back. **Fit** shows it all. **Key of the lines** says what the forms of the lines mean.
+Press **Software**, then **Blocks**. The diagram shows what is inside one parent block. Double click a parent block, a chart block or a logic block to see inside it, and click a block or a line to read its values. **List** shows the same as tables. **Key of the lines** says what the forms of the lines mean.
 
 **Add block** starts a change. Each change is one step of **Undo**, and nothing is stored before you press **Save**.
 
@@ -33,7 +33,11 @@ You should see no error under the diagram.
 
 Under **Try it**, type 100 for baro and press **Step** several times. The table shows the value of each port and element. The fault comes when 2 s have passed. This runs the reference in the workbench, and not the generated code.
 
-**The code.** A block says **stale header** when its generated files are not what would be written now, and **stale types** when only the file with its types is not. **Open source** in its menu or its properties opens your own file. **Code** has the generated text, and [blocks generate](../cli.md) writes it too.
+**The code.** Words such as **stale header** under a block say that its files on disk are not what would be written now. Its properties say what to do. **Open source** opens your own file. **Code** shows the generated text and writes it.
+
+## When two people changed the same thing
+
+The workbench asks at the top of the screen, and shows **Base**, **Mine**, **Stored** and **Result**. Answer each with **Keep mine** or **Keep the stored one**. Then press **See the result**, **Use this** and **Save**.
 
 ## If it does not work
 

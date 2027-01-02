@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { compareFiles, isOfAnother, MANIFEST, pathsOf, readManifest, type About, type BlockFiles, type Comparison, type Manifest } from '../core/blocks/generate/files';
+import { CASES_FOLDER } from '../core/blocks/generate/harness';
 import { GENERATED, ONLY_GENERATED } from '../core/blocks/sources';
 import type { Project } from '../core/model/types';
 import { patiently } from './patiently';
@@ -156,6 +157,19 @@ export class GeneratedFolder {
     return found;
   }
 
+  /** All headers below this folder, by their path from the folder itself. A link is not followed. */
+  async headers(below: string): Promise<string[]> {
+    const found: string[] = [];
+    const left = (await fs.lstat(this.at(below)).catch(gone))?.isDirectory() ? [below] : [];
+    for (let at = left.pop(); at !== undefined; at = left.pop()) {
+      for (const x of (await fs.readdir(this.at(at), { withFileTypes: true }).catch(gone)) ?? []) {
+        if (x.isDirectory()) left.push(`${at}/${x.name}`);
+        else if (x.isFile() && x.name.endsWith('.hpp')) found.push(`${at}/${x.name}`);
+      }
+    }
+    return found.sort();
+  }
+
   /** Whether there is anything in the folder that somebody put there. */
   async holdsFiles(): Promise<boolean> {
     return ((await fs.readdir(this.at('')).catch(gone)) ?? []).some((name) => !OF_NOBODY.test(name));
@@ -270,8 +284,10 @@ export async function lastRun(folder: GeneratedFolder, made: BlockFiles, name: s
 
 /** How the folder stands against what would be written, and what is on the disk now. Writes nothing. */
 export async function compareFolder(folder: GeneratedFolder, made: BlockFiles, last: Manifest | undefined, about: About): Promise<Comparison & { disk: ReadonlyMap<string, string>; left: string[] }> {
-  await folder.check(pathsOf(made, last));
-  const disk = await folder.read(pathsOf(made, last));
+  // All files of the team, also those that no list names: one side of a Git merge can have lost them from generated.json.
+  const names = [...new Set([...pathsOf(made, last), ...await folder.headers(CASES_FOLDER.slice(0, -1))])];
+  await folder.check(names);
+  const disk = await folder.read(names);
   return { ...compareFiles(made, disk, last, about, await folder.spelled([...disk.keys()])), disk, left: await folder.leftParts() };
 }
 

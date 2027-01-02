@@ -62,7 +62,7 @@ describe.skipIf(version === undefined)('the names that the compiler refuses', ()
 
 describe('a name that cannot be in generated code', () => {
   // A macro of this computer or of another one, and what C++ keeps for the compiler.
-  const WRONG = ['NULL', 'OVERFLOW', 'PATH_MAX', 'environ', 'MAC_OS_VERSION_99_1', 'a__b', '_Abc', '__x'];
+  const WRONG = ['NULL', 'OVERFLOW', 'PATH_MAX', 'UINT_FAST16_WIDTH', 'environ', 'MAC_OS_VERSION_99_1', 'a__b', '_Abc', '__x'];
   const named = (place: string, name: string): Project => JSON.parse(JSON.stringify(p).replaceAll(`"${place}"`, `"${name}"`)) as Project;
   /** A parameter is part of each port with the call. */
   const portsWithCall = [['Error', true], ['Error', true], ['Error', true]];

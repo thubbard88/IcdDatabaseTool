@@ -16,11 +16,11 @@ import { block, blockId, enumeration, in_, of, opaque, out, portId, program, sig
 const CASES = resolve('test/cpp/cases');
 
 describe('the block headers that are checked in for Bazel', () => {
-  it.each(['block-calls', 'block-function', 'block-class', 'block-forms', 'block-handles'])('are what is made now: %s', (name) => {
+  it.each(['block-calls', 'block-function', 'block-class', 'block-forms', 'block-handles', 'harness-function', 'harness-class'])('are what is made now: %s', (name) => {
     const dir = join(CASES, name);
     const files = filesOf(`cases/${name}`)!;
     if (process.env.RECORD) {
-      rmSync(join(dir, 'icd_blocks'), { recursive: true, force: true });
+      for (const made of ['icd_blocks', 'icd_blocks_test']) rmSync(join(dir, made), { recursive: true, force: true });
       for (const [file, text] of Object.entries(files)) {
         mkdirSync(dirname(join(dir, file)), { recursive: true });
         writeFileSync(join(dir, file), text);

@@ -103,13 +103,16 @@ function watchFolder(folder: string, onEvent: () => void): vscode.Disposable {
   return watcher;
 }
 
-/** Opens a hand-written file beside the workbench, or where it is open already, with the name selected. */
-async function openSource(file: string, at?: SourceSpot): Promise<void> {
+/** Opens a hand-written file beside the workbench, or where it is open already, with the name selected. Answers where that is. */
+async function openSource(file: string, find?: (text: string) => SourceSpot | undefined): Promise<SourceSpot | undefined> {
   const uri = vscode.Uri.file(file);
+  // As the editor holds it, with what is not saved.
+  const document = await vscode.workspace.openTextDocument(uri);
+  const at = find?.(document.getText());
   const shown = vscode.window.tabGroups.all.find((g) => g.tabs.some((t) => t.input instanceof vscode.TabInputText && t.input.uri.toString() === uri.toString()));
   const start = at ? new vscode.Position(at.line, at.column) : new vscode.Position(0, 0);
-  const selection = new vscode.Range(start, at ? start.translate(0, at.length) : start);
-  await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uri), { viewColumn: shown?.viewColumn ?? vscode.ViewColumn.Beside, selection });
+  await vscode.window.showTextDocument(document, { viewColumn: shown?.viewColumn ?? vscode.ViewColumn.Beside, selection: new vscode.Range(start, at ? start.translate(0, at.length) : start) });
+  return at;
 }
 
 /** Every file below a folder: for the requirement files, which can have any place in it. */

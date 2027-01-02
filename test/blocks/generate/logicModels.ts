@@ -28,7 +28,8 @@ const ENUM: BlockType = { id: MODE.id, name: MODE.name, kind: 'enum', base: MODE
 export function blockOf(n: number, name: string, logic: Logic, dt: number): SoftwareBlock {
   const ports = [...logic.inputs.map((x) => ({ x, direction: 'in' as const })), ...logic.outputs.map((x) => ({ x, direction: 'out' as const }))];
   const portId = new Map(ports.map(({ x }, i) => [x.id, `${blockId(n)}-P${100000 + i}`]));
-  const elementId = new Map(logic.elements.map((e, i) => [e.id, `${blockId(n)}-E${100000 + i}`]));
+  // An ID that ends like one of a record keeps its number, and so its place in the order.
+  const elementId = new Map(logic.elements.map((e, i) => [e.id, `${blockId(n)}-${/^E\d{6}$/.test(e.id) ? e.id : `E${100000 + i}`}`]));
   const from = (s: Source) => ('port' in s ? portId.get(s.port)! : elementId.get(s.element)!);
   const end = (to: string) => logic.lines.find((l) => 'port' in l.to && l.to.port === to);
   return {
@@ -81,7 +82,7 @@ export function evaluate(p: Project, n: number, inputs: readonly Record<string, 
 const size = (lists: readonly { length: number }[]) => lists.reduce((n, x) => n + x.length, 0);
 const listOf = (v: Value): readonly Scalar[] => (Array.isArray(v) ? v : [v as Scalar]);
 
-/** A diagram and what it has to give. After `restart` rows init() is called, and all rows are run again from the start. */
+/** A diagram and what it has to give. The first `restart` rows run without init(), on a block as it is after its construction. Then init() is called, and all rows are run from the start. */
 export interface Run { rows: Row[]; restart: number }
 
 /** The C++ that reads the in ports of all runs from a file, and writes the out ports to another. */
@@ -116,7 +117,7 @@ export function mainOf(p: Project, runs: readonly Run[]) {
     return [
       `static void run_${i}(const std::uint64_t*& in, std::uint64_t*& out) {`,
       `  icd_blocks::${block.name}::Block block;`,
-      '  block.init();',
+      ...(restart ? [] : ['  block.init();']),
       `  for (std::size_t row = 0; row < ${restart + rows.length}U; ++row) {`,
       ...(restart ? [`    if (row == ${restart}U) { block.init(); }`] : []),
       ...read,

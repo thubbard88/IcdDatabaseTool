@@ -1,5 +1,5 @@
 import type { SoftwareBlock } from '../../../../core/model/types';
-import { filesSign, generatedWords, NOT_GENERATED, notCompared, OLDER, OLDER_HINT } from '../../../lib/blockSigns';
+import { filesSign, generatedWords, NOT_GENERATED, notCompared, OLD_CASES, OLD_FILES, OLDER, OLDER_HINT, unusedCases } from '../../../lib/blockSigns';
 import { Go } from '../../../lib/router';
 import { askBlocks, useBlockFiles } from '../../../model/blockFiles';
 import { useProject } from '../../../model/store';
@@ -16,10 +16,12 @@ export function BlockSource({ block }: { block: SoftwareBlock }) {
       <p className={words ? 'warn' : 'secondary'}>
         Generated files: {never !== undefined ? `not compared. ${never}`
           : again ? 'being compared again, as the project was saved.'
-            : words?.startsWith(NOT_GENERATED) ? `not generated. Generated code says why.${words === NOT_GENERATED ? '' : ' Its old files are still on the disk. Write the generated files to remove those that nobody changed.'}`
-              : words ? `${words}. Write the generated files to bring them up to date.` : 'as generated from the saved project.'}
+            : words?.startsWith(NOT_GENERATED) ? `not generated. Generated code says why.${words.includes(OLD_FILES) ? ' Its old files are still on the disk. Write the generated files to remove those that nobody changed.' : ''}`
+              : words === OLD_CASES ? `as generated from the saved project, with ${OLD_CASES}.`
+                : words ? `${words}. Write the generated files to bring them up to date.` : 'as generated from the saved project.'}
         {never === undefined && dirty && ' Changes that are not saved are not compared.'}
       </p>
+      {never === undefined && unusedCases(compared!, block.id).map((d) => <p key={d.path} className="warn"><span className="mono">{d.path}</span>: no longer used. {d.why}</p>)}
       {compared?.older.includes(block.id) && <p className="warn">{OLDER}. {OLDER_HINT}</p>}
       <p className="row">
         {block.kind === 'code' && block.source?.path && session !== undefined && (

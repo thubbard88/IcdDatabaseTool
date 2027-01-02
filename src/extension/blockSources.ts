@@ -2,7 +2,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Agreed, BlocksCompared } from '../core/blocks/compared';
 import { blockById, blocksOf } from '../core/blocks/find';
-import { blockFiles, MANIFEST, type BlockFiles, type Comparison, type Manifest } from '../core/blocks/generate/files';
+import { blockFiles, MANIFEST, toRunFor, type BlockFiles, type Comparison, type Manifest } from '../core/blocks/generate/files';
 import { folderRefusal, headerPath, namesToFind, sourcePathOf, whereNamed } from '../core/blocks/sources';
 import { openedPaths } from '../core/bindings/fixPaths';
 import type { Project, SoftwareBlock } from '../core/model/types';
@@ -97,8 +97,8 @@ export class BlockSources {
     private readonly saved: () => Saved | undefined,
     private readonly shown: () => Shown | undefined,
     private readonly post: Post,
-    /** Opens a file in the editor, at a place or at its top. */
-    private readonly open: (file: string, at?: SourceSpot) => Promise<void>,
+    /** Opens a file in the editor, at the place that `find` gives of its text, or at its top. The text is the one of the editor: it can have changes that are not on the disk. */
+    private readonly open: (file: string, find?: (text: string) => SourceSpot | undefined) => Promise<SourceSpot | undefined>,
     /** The version of the program, which generated.json keeps. */
     private readonly workbench: string,
     private readonly trusted: () => boolean,
@@ -234,7 +234,9 @@ export class BlockSources {
     if ('why' in look) return bad(`Nothing was written. ${look.why}`);
     const { made, folder, setting, last, compared } = look;
     const { differences, write, remove, foreign, disk } = compared;
-    if (!differences.length) return { text: 'Nothing to write. All files are as they would be written.' };
+    const unused = differences.filter((d) => d.state === 'no longer used');
+    const left = unused.length ? ` Not run any more, and left: ${unused.map((d) => d.path).join(', ')}.` : '';
+    if (!toRunFor(differences).length) return { text: `Nothing to write. All files are as they would be written.${left}` };
     if (foreign.length) return bad(`Nothing was written. ${setting} has files that ICD Workbench did not make, where it would write: ${foreign.join(', ')}. Move them away.`);
     try {
       if (!last && made.files.length && await folder.holdsFiles()) return bad(`Nothing was written. ${setting} holds files and no ${MANIFEST}. Name an empty folder.`);
@@ -258,8 +260,8 @@ export class BlockSources {
     }
     const kept = differences.filter((d) => d.state === 'no longer generated' && !remove.includes(d.path)).map((d) => d.path);
     return {
-      text: `${plural(differences.length - kept.length, 'file')} written or removed in ${setting}.`
-        + (kept.length ? ` Left as changed by hand, though no longer generated: ${kept.join(', ')}.` : ''),
+      text: `${plural(toRunFor(differences).length - kept.length, 'file')} written or removed in ${setting}.`
+        + (kept.length ? ` Left as changed by hand, though no longer generated: ${kept.join(', ')}.` : '') + left,
     };
   }
 
@@ -275,8 +277,7 @@ export class BlockSources {
     if ('why' in file) return bad(file.why);
     const names = namesToFind(shown.project, block);
     try {
-      const found = file.size > SEARCHED ? undefined : whereNamed(await fs.readFile(file.real, 'utf8'), names);
-      await this.open(file.at, found);
+      const found = await this.open(file.at, file.size > SEARCHED ? undefined : (text) => whereNamed(text, names));
       return found ? { text: `Opened ${file.name}.` }
         : { text: file.size > SEARCHED ? `Opened ${file.name} at its top. It is too large to search.` : `Opened ${file.name} at its top: ${names[0]} was not found in it.` };
     } catch (e) {

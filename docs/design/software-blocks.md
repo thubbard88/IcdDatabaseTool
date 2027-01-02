@@ -324,7 +324,7 @@ When the setting is changed, the generated files at the old place stay. The edit
 
 **A place is judged at each read and each write**, never once for all, and never by who set it. What was judged is the place after the links, and only that one is read and written. Right before a file is moved into place or taken away, its folder is looked at again, so a link that was changed meanwhile stops the run. Between that look and the move there is still a moment, which Node gives no way to close. A project that is stored again while its files are compared is not written: the person looks, and asks again.
 
-**When it is compared.** After each save and each change by others, when the editor or the page gets the focus, and when something changes in the folder of generated files, which is watched while the page is open. One comparison runs at a time, and all that is asked meanwhile is one more. From a save until its comparison is there, nothing says that the files are as generated. A change of a type changes only `types.hpp`, so the blocks with such a type on a port say **stale types**.
+**When it is compared.** After each save and each change by others, when the editor or the page gets the focus, and when something changes in the folder of generated files, which is watched while the page is open. One comparison runs at a time, and all that is asked meanwhile is one more. From a save until its comparison is there, nothing says that the files are as generated. A change of a type changes only `types.hpp`, so the blocks with such a type on a port say **stale types**. A block says **stale test** when only its test differs, **missing cases** when a file of cases is not there, and **old cases** when one is there for it that no test uses. The command and the editor look for those in one function, `compareFolder`.
 
 The editor writes nothing in a workspace that is not trusted, and shows the whole path of a folder before it writes there the first time. The requirement files keep their own rule, inside the project folder.
 
@@ -470,7 +470,7 @@ The conflict view is the diagram itself. It is used for three things: a question
 
 - **One arrangement for all.** Base, mine and theirs are drawn from one arrangement of all blocks that any of them has, with the places stored now as fixed. So a block stands at the same place in each, and only real changes move the eye.
 - Switch: **Base**, **Mine**, **Stored**, **Result** (two versions: **Before**, **After**). Blocks and lines without a change are pale. Changed ones have a word at the box: `new`, `removed`, `changed`, `moved to …`. New has a double frame, removed a crossed one, changed a thick one. Never by colour alone. A moved place is not marked.
-- **One choice for each conflict**, on the block or line: "Keep mine", "Keep the stored one". Under each stands what it does: "monitor.value is fed by baro_alt. Order: 1 nav_filter, 2 monitor."
+- **One choice for each conflict**, on the block or line: "Keep mine", "Keep the stored one". Under each stands what it does: first what becomes an error by it, also one that a person had by themselves, and then "monitor.value is fed by baro_alt. Order: 1 nav_filter, 2 monitor." What is so with both answers is not repeated.
 - Beside it a **list** of all conflicts, in the order of the blocks. Up and Down go through it, and the diagram follows. Everything can be done from the list.
 - Charts and logic diagrams are shown in the same way.
 - **Result** shows the merged diagram with `executionChanges` and what does not fit. Only then "Use this". It is one `update`, so one Undo goes back to the questions. Nothing is stored until Save.
@@ -775,11 +775,13 @@ Every parent is `class Block final`:
 - `struct Children`: one member for each chart, logic and parent block inside, with the name of the block.
 - `struct Parts`, when there are class blocks at any depth: references to the objects that hand code makes. The constructor takes it. Without such blocks the constructor takes nothing.
 - `init()`: all signals, `Last` and counters to their start, then `init()` of each block in the resolved order. **It can be called again at any time between two steps, and must bring back the start**, also in hand code: all that `step` has changed. The harness calls it before each case.
+- **A generated class is after its construction as it is after `init()`**: parents, charts and logic blocks have their start at each member too, from the same place in the generator. So a program that forgets the first `init()` is no other program. This does not reach hand code. Where the program holds class blocks, the caller still has to call `init()` of the root before the first step, or each class has to begin in its constructor as in its `init()`. The workbench cannot see whether it does.
 - **An out port that a block does not write in a step keeps its value.** Signals are variables that stay, and hand code may rely on it. The harness does the same.
 - **`step` of hand code does not throw.** If it does, the program is in no defined state until `init()`. The generated code does not catch.
 - `step(...)`: **one** function, at the rate of the parent. Calls in the resolved order. A block with ratio n is called when its counter is 0. The counter begins at `startStep - 1`, is set to n when the block is called, and goes down by 1 at every step. (Compiled and run: ratio 2, start step 2.) Not one function for each rate: these could be called in a wrong order, and there is one fixed order.
 - Before each call stands a comment with the number of the block on the diagram, and with a ratio above 1 how often it runs: `// 2 guidance: every 2 steps, first at step 2`. So a review can hold the file against the diagram.
 - `struct Last`: one variable, with the signal name, for each signal with a `delayed` receiver, copied at the end of **every** step of the parent, also when the producer did not run. `struct Counters`: one for each block with a ratio above 1. Each group is a struct of its own, so that a signal called `last_pitch` or a block called `signals` meets no name of ours.
+- `bool stateFault() const`, only where there is a chart inside, on any level: true once one of these charts found a number in its memory that is none of its states, until `init()` of the program. So the program is asked in one place, at its root, **after each step**. The chart has then begun again by itself, and the other blocks have not. What to do is a decision for the system, and hand code carries it out: for example do not use the outputs, report the fault, and call `init()` or hand over to another LRU. To find the chart, ask the parents, or the charts, in a debugger. A chart looks at its memory only when it runs, so at a slow rate the answer comes at its next step. What is not found is in [the page of the charts](software-blocks-charts.md#12-the-c-446). A call from outside cannot have this name.
 - An optional in port without a line gets a constant with its `initial`.
 - A port of a parent inside another that only hands on what comes into it, without a delay on the way, gets no member in `Out`, as a port with `passesOn`.
 - A value goes through at most one delay on its way through one parent. More is refused with a sentence, as is a parent that would need two variables with one name. Two parents inside that each give out the same signal as it was at their own last step give two values, also at one rate.
@@ -830,9 +832,10 @@ Lists are sorted by path, with `/`. In a Git merge nobody merges generated files
 
 Not `generate blocks`: `generate <folder>` exists, and would read `blocks` as a folder.
 
-- `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing`. Exit codes as in `docs/cli.md`, with 22 for "not the same". A file with two characters at the end of each line, as a checkout on Windows can give it, is the same.
+- `--check` writes nothing. Each file is `different`, `missing` or `no longer generated`. Files of the kind "once" are only checked for `missing` and for `no longer used`. Exit codes as in `docs/cli.md`, with 22 for "not the same". A file with two characters at the end of each line, as a checkout on Windows can give it, is the same.
 - A run writes all its changes or none. It changes no file that is as it would be written, not even its time. A file that may not be written stops the run.
 - A file that is no longer generated is removed only when it is as it was written. One that was changed by hand stays, stays in `generated.json`, and is named each time.
+- **A file of the kind "once" that no test uses any more is named by every run, and `--check` fails for it** (`no longer used`): its block was renamed or moved, or does not own the requirement any more. Its cases are not run, and nobody would see it. Each has the ID of its block in a line, `// For block ICD-BLK-123456. …`, so it is named with that block, its new name, and the file where its cases belong. Found by `once` of the last `generated.json`, and by that line in every `.hpp` below `icd_blocks_cases/`, as a Git merge can lose the list. It is never moved, changed or removed, and stays in `once` while it is there. The files of a block that is left out are not named: they are used again when it is mended.
 - `generated.json` holds the IDs of the root blocks. A folder whose root blocks are all unknown to the project is refused: it is that of another project. So is any such folder for a project without blocks.
 - Nothing is written outside `--out`. Only files that the last `generated.json` lists under `files` are deleted. A list that names a file which the workbench does not make is refused. Files under `once` are never written again and never deleted.
 - A folder with other files and no `generated.json` is refused without `--into-existing`. With it, a file that is there and would be written is still refused, and named.
@@ -877,8 +880,13 @@ Tried outside the repository with Bazel 9.4.0 and `rules_cc` 0.2.14: this layout
 - It includes the header, and the cases. Each case has steps: `Inputs`, expected outputs, a tolerance. `Inputs` has a constructor with one parameter for each in port and no defaults, so a case that lacks a new port does not compile.
 - One file for each owned low-level requirement, with the ID in the name and in the JUnit report. So a new requirement adds a file and touches no other. #437 asked for one file for all, which cannot both belong to the team and grow.
 - Enumerations are compared exactly, without a tolerance, and reported by name and number.
-- A case without steps is reported as **skipped**, never as passed. A block that owns no low-level requirement has a harness without cases, and it says so.
-- Plain C++ with `main`. Exit code 1 when a case failed.
+- A case without steps, or with no value that is looked at, is reported as **skipped**, never as passed. A block that owns no low-level requirement has a harness without cases, and it says so.
+- Plain C++ with `main`. Exit code 1 when a case failed. **A skipped case does not fail the run**, as the empty files are there from the first day; the run says how many requirements have no result. A team asks for more with `--all-tested`, or `test --test_env=ICD_BLOCKS_ALL_TESTED=1` in `.bazelrc`: then a skipped case of a requirement is a failure, in the exit code and in the report. An environment variable, as `--test_arg` would also reach the tests that are not ours.
+- **A struct is written with every recorded member**, or it does not compile. A list for a plain C++ struct fills missing members with zeros, and the case then tests something else than it says.
+- **The report is there before the first case**, with one error that names the case that runs. So a program that crashes, ends itself or never returns leaves a report that says so. Code under test that calls `exit(0)` gives exit code 1. After `_Exit(0)` only the report, and the file that Bazel asks for (`TEST_PREMATURE_EXIT_FILE`), show it.
+- A block without `Parts` is one object for all cases, with `init()` before each, so an `init()` that does not bring back the start is found. With `Parts`, objects are new for each case.
+- A block that changes its in ports through a cast fails.
+- It does not compile with `-ffast-math`, which lets a NaN pass as any number.
 
 ## 7. How we know that generated code is right
 
@@ -897,7 +905,7 @@ Cases for #433 and #434: an enumeration, and for an existing type a header in `t
 
 **Not covered:**
 
-- What hand code does inside. The harness is a frame; the cases are written by the team.
+- What hand code does inside. The harness is a frame; the cases are written by the team. It does not find -0 in place of 0, an out port that is never written where its first value is expected, something that a function block keeps in a `static`, nor a write outside its memory that changes nothing that is compared.
 - That a diagram is what the requirements mean.
 - A target computer: another compiler, processor or rounding mode. MSVC, until it has its own job.
 - Time: whether a step fits into its period. Threads and interrupts.

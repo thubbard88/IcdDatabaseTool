@@ -18,7 +18,7 @@ export interface ShapeProblem {
 /** With `strict`, a field that is not known is a problem too. With `quick`, only whether there is a problem counts, and no path is put together. */
 type Found = ShapeProblem[] & { strict?: true; quick?: true };
 /** What a check asks for, as data, for the server of a governed project (postgresProtection.ts), which has to refuse what could not be read here. */
-export type Shape = 'text' | 'key' | 'number' | 'bool' | 'any' | 'path' | 'subject' | { oneOf: string[] } | { like: string } | { is: number | boolean } | { list: Shape } | { tuple: number } | { map: Shape } | { all: Shape[] }
+export type Shape = 'text' | 'key' | 'number' | 'bool' | 'any' | 'path' | 'subject' | 'ownParts' | { oneOf: string[] } | { like: string } | { is: number | boolean } | { list: Shape } | { tuple: number } | { map: Shape } | { all: Shape[] }
   | { must: Record<string, Shape>; may: Record<string, Shape> } | { revised: Shape } | { when: 'list' | { text: string } | { has: string } | { like: Record<string, string> }; then: Shape; else: Shape };
 type Check = ((value: unknown, path: string, out: Found) => void) & { shape: Shape };
 const check = (shape: Shape, of: (value: unknown, path: string, out: Found) => void): Check => Object.assign(of, { shape });
@@ -206,9 +206,9 @@ const innerOfBlock: Inner = (b) => [
 const innerOfType: Inner = (t) => [...parts('members', t.id, 'M', t.members), ...parts('values', t.id, 'V', t.values)];
 /**
  * An inner ID says which record it is in, as `blockOfPort` reads it. One that begins with the ID of another record is damage.
- * Data alone cannot say this, so the server of a governed project has to be taught it apart.
+ * Data alone cannot say this, so the server of a governed project has a function for it, which looks at the actions below too: own_parts() in storage/protection/readable.ts.
  */
-const ownParts = (inner: Inner) => check('any', (v, path, out) => {
+const ownParts = (inner: Inner) => check('ownParts', (v, path, out) => {
   if (!isObj(v) || typeof v.id !== 'string') return;
   for (const { at, of, letter, part } of inner(v)) {
     const digits = typeof part.id === 'string' && typeof of === 'string' && part.id.startsWith(`${of}-${letter}`) ? part.id.slice(of.length + 2) : '';

@@ -65,6 +65,8 @@ const FOR: Record<string, string> = {
   enter: 'The lock on a project, for an account with a right in it.',
   faults: 'What is wrong with the setup, in words, for the administrator.',
   fits: 'Whether a value has a shape.',
+  own_parts: 'Whether the parts of a block of software, or of a type, have IDs that begin with that of what they are in.',
+  unordered: 'Whether the software of a design is in another order than the workbench keeps it in, or an empty list.',
   govern: 'Makes a project governed, and seals the earlier records.',
   holds: 'Whether an account, by name and number, has a right.',
   is_author: 'Whether an account wrote any of what the next release would add.',
@@ -118,6 +120,7 @@ const FOR: Record<string, string> = {
   'trigger wrote_gone': 'After rows were removed by a user.',
   'trigger needs_named': 'When a user changed the names of what a project needs.',
   'trigger needs_shared_hardware': 'When a user wrote hardware that several LRUs share, or that an LRU has it from there.',
+  'trigger needs_software_blocks': 'When a user wrote software as blocks, or where it is drawn.',
   'trigger needs_sources': 'When a user wrote how many sources an LRU needs.',
   'trigger needs_supplier_source': 'When a user wrote the record of a sheet of a supplier.',
 };

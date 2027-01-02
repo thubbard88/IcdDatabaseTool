@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import { blockById, blockPath } from '../core/blocks/find';
-import { blockFiles, MANIFEST } from '../core/blocks/generate/files';
+import { blockFiles, MANIFEST, toRunFor } from '../core/blocks/generate/files';
 import { plural } from '../core/routing';
 import { compareFolder, FolderRefusal, GeneratedFolder, lastRun, leftLine, realPlace, workingSource, writeFolder } from '../storage/generatedFiles';
 import { findBaseline, versionOf, type Opened } from './project';
@@ -60,8 +60,10 @@ async function generate(o: Opened, choice: BlocksChoice, workbench: string): Pro
     await writeFolder(folder, made, last, compared);
   }
 
+  const toRun = toRunFor(differences).length;
   const kept = differences.filter((d) => d.state === 'no longer generated' && !remove.includes(d.path));
   const done = differences.map((d) => {
+    if (d.state === 'no longer used') return `${d.state}: ${d.path}. ${d.why}`;
     if (choice.check) return `${d.state}: ${d.path}${hand(d)}`;
     if (d.state === 'no longer generated') return remove.includes(d.path) ? `${d.path}: removed, no longer generated` : `${d.path}: no longer generated, but changed by hand. It was left. Remove it yourself`;
     return `${d.path}: written${d.byHand ? ', it had been changed by hand' : ''}`;
@@ -74,7 +76,7 @@ async function generate(o: Opened, choice: BlocksChoice, workbench: string): Pro
       ...leftLine(left),
       ...(empty ? [leftOut.length ? 'No file can be generated.' : 'The project has no blocks, so there is nothing to generate.']
         : !done.length ? [`${plural(made.files.length, 'file')} in ${choice.out}, ${choice.check ? 'all as they would be written' : 'all up to date'}.`]
-          : ['', ...done, ...(choice.check ? ['', `Run the command without --check to write the ${plural(differences.length, 'file')}.`] : [])]),
+          : ['', ...done, ...(choice.check && toRun ? ['', `Run the command without --check to write the ${plural(toRun, 'file')}.`] : [])]),
       ...section('Left out:', leftOut.map((x) => x.reason)),
     ],
     counts,

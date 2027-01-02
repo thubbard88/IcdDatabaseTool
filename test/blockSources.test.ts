@@ -47,6 +47,8 @@ function workbench(p = model(), more: Partial<Saved> = {}) {
     open: [] as string[],
     host: undefined as unknown as BlockSources,
     gen: join(repo, 'gen'),
+    /** What the editor holds of a file, where that is not saved. */
+    typed: new Map<string, string>(),
     /** The folders that are watched. */
     watched: [] as string[],
     async compare(): Promise<BlocksCompared> {
@@ -67,7 +69,7 @@ function workbench(p = model(), more: Partial<Saved> = {}) {
       return JSON.parse(r.stdout).differences;
     },
   };
-  w.host = new BlockSources(() => w.saved, () => w.saved, (m) => said.push(m), async (file, at) => void opened.push([file, at]), version, () => w.trusted, { has: (x) => agreed.has(x), add: (x) => void agreed.add(x) }, () => w.open, (at) => { w.watched.push(at); return { dispose: () => void w.watched.splice(w.watched.indexOf(at), 1) }; });
+  w.host = new BlockSources(() => w.saved, () => w.saved, (m) => said.push(m), async (file, find) => { const at = find?.(w.typed.get(file) ?? readFileSync(file, 'utf8')); opened.push([file, at]); return at; }, version, () => w.trusted, { has: (x) => agreed.has(x), add: (x) => void agreed.add(x) }, () => w.open, (at) => { w.watched.push(at); return { dispose: () => void w.watched.splice(w.watched.indexOf(at), 1) }; });
   return w;
 }
 const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
@@ -113,7 +115,7 @@ describe('comparing', () => {
     expect(now.differences).toEqual([{ path: 'icd_blocks/exec.cpp', state: 'missing', byHand: false }, { path: 'icd_blocks/exec/scale.hpp', state: 'different', byHand: true }]);
     // One too many: a block that is gone.
     w.saved = { ...w.saved, project: { ...model(), blocks: model().blocks!.filter((b) => b.name !== 'filter') } };
-    expect((await w.compare()).differences.filter((d) => d.state === 'no longer generated')).toEqual([{ path: 'icd_blocks/exec/filter.hpp', state: 'no longer generated', byHand: false }]);
+    expect((await w.compare()).differences.filter((d) => d.state === 'no longer generated')).toEqual(['icd_blocks/exec/filter.hpp', 'icd_blocks_test/exec/filter_test.cpp', 'icd_blocks_test/exec/filter_test.hpp'].map((path) => ({ path, state: 'no longer generated', byHand: false })));
   });
 
   it('says why nothing was compared', async () => {
@@ -258,9 +260,54 @@ describe('open source', () => {
     }
   });
 
+  it('finds the name in the text that the editor holds, which can have unsaved changes', async () => {
+    const w = workbench();
+    w.typed.set(join(w.repo, 'src/nav/scale.cpp'), `// one\n// two\n${CODE}`);
+    await w.ask({ ask: 'open', block: blockId(2) });
+    expect(w.opened[0][1]?.line).toBe(3);
+  });
+
   it('works for a read-only project and with unsaved changes', async () => {
     const w = workbench(model(), { readOnly: 'No.', unsaved: true });
     expect((await w.ask({ ask: 'open', block: blockId(2) })).bad).toBeUndefined();
+  });
+});
+
+describe('the files of the team', () => {
+  const owning = (title: string, ...ids: string[]) => { const p = model(); return { ...p, blocks: p.blocks!.map((b) => (b.name === 'scale' ? { ...b, lowLevel: ids.map((id) => ({ id, title })) } : b)) }; };
+  const CASES = 'icd_blocks_cases/exec/scale';
+
+  it('name the same as the command when a requirement or a block was changed, and leave the cases', async () => {
+    const w = workbench(owning('Scale it', 'LLR-1'));
+    expect((await w.write()).bad).toBeUndefined();
+    expect((await w.compare()).differences).toEqual([]);
+    const store = async (p: Project) => { w.saved = { ...w.saved, project: p }; rmSync(w.folder, { recursive: true }); cpSync(folderOf(p), w.folder, { recursive: true }); };
+    // Another text of the requirement: the header names it too, and the test. The cases stay.
+    await store(owning('Scale it right', 'LLR-1'));
+    expect((await w.compare()).differences.filter((d) => d.path !== 'generated.json')).toEqual(['icd_blocks/exec/scale.hpp', 'icd_blocks_test/exec/scale_test.cpp'].map((path) => ({ path, state: 'different', byHand: false })));
+    await w.write();
+    // Another requirement: the old cases are used by no test.
+    await store(owning('Scale it right', 'LLR-2'));
+    const now = await w.compare();
+    expect(now.differences).toEqual(await w.command());
+    expect(now.differences).toContainEqual(expect.objectContaining({ path: `${CASES}/LLR-1.hpp`, state: 'no longer used', block: blockId(2) }));
+    expect((await w.write()).text).toContain(`Not run any more, and left: ${CASES}/LLR-1.hpp.`);
+    expect(existsSync(join(w.gen, CASES, 'LLR-1.hpp'))).toBe(true);
+    // Also when a Git merge lost it from the list.
+    const list = JSON.parse(readFileSync(join(w.gen, 'generated.json'), 'utf8'));
+    writeFileSync(join(w.gen, 'generated.json'), `${JSON.stringify({ ...list, once: list.once.filter((x: string) => !x.endsWith('LLR-1.hpp')) }, null, 2)}\n`);
+    const left = await w.compare();
+    expect(left.differences.map((d) => d.state)).toEqual(['no longer used']);
+    expect((await w.ask({ ask: 'write' })).text).toContain('Nothing to write.');
+  });
+
+  it('are not looked for through a link', async () => {
+    const w = workbench();
+    await w.write();
+    const outside = put(scratch(), { 'old/LLR-9.hpp': `// For block ${blockId(2)}. Keep this line: by it the file is found when the block is renamed.\n` });
+    mkdirSync(join(w.gen, 'icd_blocks_cases'), { recursive: true });
+    link(join(outside, 'old'), join(w.gen, 'icd_blocks_cases', 'old'));
+    expect((await w.compare()).differences).toEqual([]);
   });
 });
 

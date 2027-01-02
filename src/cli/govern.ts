@@ -58,6 +58,7 @@ export async function governUpdate(check: boolean, out: Output, file: string): P
         'From form 2 on they can hold flight software variables of discretes, and lists of names of software endpoints.',
         'From form 3 on the server also looks at roles that an account may take on, at rights to settings, and at rights to the tables of the protection.',
         'From form 4 on a project can have a release policy that the server holds it to, and a second check by an account that can do nothing else. Without a policy nothing changes.',
+        'From form 5 on they can hold software as blocks. A project without blocks goes on as before.',
         'It changes no record, rule, approval or right in a project. A right to write the tables of the protection is taken away.',
         'At the end it lists what approvals and releases wait for, such as an account that is above the rules. Approvals that count go on counting.',
         'It waits for saves that are under way. Whoever reads or saves while it runs waits for a moment, and loses nothing.',

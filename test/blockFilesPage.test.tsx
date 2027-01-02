@@ -104,6 +104,20 @@ describe('the signs of a block', () => {
     expect(document.querySelector(`[data-key="block ${BLOCK.monitor}"] .bk-files`)).toBeNull();
   });
 
+  it('say that the test of a block is stale, and which cases no test uses any more', async () => {
+    await open(at);
+    say(compared({ differences: [{ path: 'icd_blocks_test/exec/nav_filter_test.cpp', state: 'different', byHand: false }] }));
+    expect(box().querySelector('.bk-files')!.textContent).toBe('stale test');
+    say(compared({ differences: [{ path: 'icd_blocks_cases/exec/nav_filter/LLR-1.hpp', state: 'missing', byHand: false }] }));
+    expect(box().querySelector('.bk-files')!.textContent).toBe('missing cases');
+    const why = 'It was for a block that has another name now.';
+    say(compared({ differences: [{ path: 'icd_blocks_cases/exec/old_name/LLR-1.hpp', state: 'no longer used', byHand: false, block: BLOCK.filter, why }] }));
+    expect(box().querySelector('.bk-files')!.textContent).toBe('old cases');
+    expect(main().getByText(new RegExp(why))).toBeTruthy();
+    say(compared({ differences: [{ path: 'icd_blocks_test/harness.hpp', state: 'different', byHand: false }] }));
+    expect(box().querySelector('.bk-files')!.textContent).toBe('stale test');
+  });
+
   it('say that a file was changed by hand, and that a block that is left out has old files', async () => {
     await open(at);
     say(compared({ differences: [{ path: 'icd_blocks/exec/nav_filter.hpp', state: 'different', byHand: true }] }));
@@ -182,6 +196,14 @@ describe('the part Blocks of the Code screen', () => {
     act(() => void store().undo());
     fireEvent.click(button('Write generated files')!);
     expect(asked()).toHaveLength(1);
+  });
+
+  it('names cases that no test uses, and offers no write for them alone', async () => {
+    await open('#/code');
+    say(compared({ differences: [{ path: 'icd_blocks_cases/exec/x/LLR-1.hpp', state: 'no longer used', byHand: false, why: 'Remove it.' }] }));
+    expect(main().getByText('no longer used: icd_blocks_cases/exec/x/LLR-1.hpp. Remove it.')).toBeTruthy();
+    expect(main().getByText(/One file of cases is used by no test any more/)).toBeTruthy();
+    expect(button('Write generated files')).toBeNull();
   });
 
   it('is not there for a project without blocks', async () => {

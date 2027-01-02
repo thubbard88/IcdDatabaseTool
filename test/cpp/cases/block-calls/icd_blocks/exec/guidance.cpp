@@ -20,4 +20,8 @@ void Block::step(const In& in, const Out& out) {
   last_.limited = signals_.limited;
 }
 
+bool Block::stateFault() const {
+  return children_.limit.stateFault();
+}
+
 }  // namespace icd_blocks::exec::guidance

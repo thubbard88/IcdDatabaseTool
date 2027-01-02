@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { savedAs } from '../lib/savedAs';
 import { endApplied, guideAt, placeDrafts, restoreDrafts, type Place } from '../lib/guided';
 import { Analyst } from '../lib/analyst';
+import type { Unfit } from '../../core/together';
 import type { ScreenId } from '../../core/places';
 import type { ShownConflict } from '../../core/changes';
 import { NUMBERS } from '../../core/newNumbers';
@@ -96,6 +97,10 @@ interface Store {
   failed?: string;
   /** Values changed both here and in the stored files, differently. */
   conflicts: ShownConflict[];
+  /** What does not fit since others' work came in, and no save has said yet. */
+  unasked?: Unfit[];
+  /** While there are conflicts: the version that the edits began from, and the one that is stored now. `project` is ours. */
+  clash?: { base: Project; stored: Project };
   /** True while a conflict stands between the edits and saving. */
   blocked: boolean;
   /** Settles every conflict, by conflictId. */
@@ -460,7 +465,7 @@ export function ProjectProvider({ children, initial }: { children: ReactNode; in
     () => (state ? {
       project: state.working, saved: state.saved, source, session: state.session, update, take, settle, govern, inquire, current, newStep, undo, save, setName, discard, keepPlace, chooseFolder, notice, see, resolve, review, setReview, opening, analyst,
       dirty: copy.isDirty(state), edits: state.past.length, saving: copy.isBusy(state), failed: state.failed,
-      conflicts: copy.clashes(state), blocked: !!state.conflict,
+      conflicts: copy.clashes(state), blocked: !!state.conflict, clash: state.conflict && { base: state.saved, stored: state.conflict.disk }, unasked: state.unasked,
     } : null),
     [state, source, update, take, settle, govern, inquire, current, newStep, undo, save, setName, discard, keepPlace, chooseFolder, notice, see, resolve, review, opening, analyst],
   );

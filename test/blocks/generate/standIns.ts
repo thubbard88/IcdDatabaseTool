@@ -1,7 +1,7 @@
 import type { BlockPort, Project, SoftwareBlock } from '../../../src/core/model/types';
 import { blockPath } from '../../../src/core/blocks/find';
 import { glueOf } from '../../../src/core/blocks/generate/glue';
-import { headerOf, portTag } from '../../../src/core/blocks/generate/header';
+import { headerOf, portTag, type OwnParts } from '../../../src/core/blocks/generate/header';
 import { typesHeader } from '../../../src/core/blocks/generate/types';
 import { isVector, reference, seedOf } from './reference';
 
@@ -11,13 +11,16 @@ import { isVector, reference, seedOf } from './reference';
  * reference writes for the same.
  */
 
-/** Steps before init() is called again, and steps after it. */
+/** Steps before init() is called for the first time, and steps after it. The first ones show that nothing needs it. */
 const BEFORE = 5;
 const AFTER = 24;
 
 const namespaceOf = (p: Project, id: string) => ['icd_blocks', ...blockPath(p, id)].join('::');
 const ordered = (b: SoftwareBlock) => b.ports.slice().sort((a, c) => a.place - c.place);
 const inputOf = (model: number, step: number, port: number, word: number) => model * 1009 + step * 17 + port * 5 + word;
+
+/** A parent asks each chart inside for this. */
+export const standInParts = (b: SoftwareBlock): OwnParts | undefined => (b.kind === 'chart' ? { publicLines: ['  bool stateFault() const { return false; }'] } : undefined);
 
 export function cppProgram(p: Project, roots: string[]): { files: Record<string, string>; expected: string } {
   const ports = new Map(p.blocks!.flatMap((b) => b.ports.map((x) => [x.id, x] as const)));
@@ -38,7 +41,7 @@ export function cppProgram(p: Project, roots: string[]): { files: Record<string,
     for (const b of tree) {
       const ns = namespaceOf(p, b.id);
       const path = ['icd_blocks', ...blockPath(p, b.id)].join('/');
-      const made = b.kind === 'parent' ? glueOf(p, b.id, 'a test') : headerOf(p, b.id, 'a test');
+      const made = b.kind === 'parent' ? glueOf(p, b.id, 'a test') : headerOf(p, b.id, 'a test', standInParts(b));
       if ('leftOut' in made) throw new Error(made.leftOut);
       files[`${path}.hpp`] = 'header' in made ? made.header : made.text;
       if (made.calls) files[`${path}/calls.hpp`] = made.calls;

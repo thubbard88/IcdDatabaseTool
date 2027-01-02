@@ -4,7 +4,9 @@ import { glueOf } from '../../../src/core/blocks/generate/glue';
 import { headerOf } from '../../../src/core/blocks/generate/header';
 import { typesHeader } from '../../../src/core/blocks/generate/types';
 import { blockPath } from '../../../src/core/blocks/find';
+import { standInParts } from './standIns';
 import { BLOCK, PORT, withBlocks } from '../fixture';
+import { classHarness, functionHarness, harnessFiles } from './harnessModels';
 import { block, blockId, enumeration, in_, of, opaque, out, portId, program, signature, struct, typeId, valueId } from './programs';
 
 /**
@@ -20,7 +22,7 @@ export function filesFor(p: Project, roots: string[], ids: string[], calling = f
   if (types.leftOut.length) throw new Error(types.leftOut.map((x) => x.reason).join('\n'));
   const files: Record<string, string> = { 'icd_blocks/types.hpp': types.text };
   for (const id of ids) {
-    const made = calling && p.blocks!.find((b) => b.id === id)!.kind === 'parent' ? glueOf(p, id, SOURCE) : headerOf(p, id, SOURCE);
+    const made = calling && p.blocks!.find((b) => b.id === id)!.kind === 'parent' ? glueOf(p, id, SOURCE) : headerOf(p, id, SOURCE, calling ? standInParts(p.blocks!.find((b) => b.id === id)!) : undefined);
     if ('leftOut' in made) throw new Error(made.leftOut);
     const path = `icd_blocks/${blockPath(p, id).join('/')}`;
     files[`${path}.hpp`] = 'header' in made ? made.header : made.text;
@@ -259,11 +261,13 @@ export function filesOf(name: string): Record<string, string> | undefined {
   if (name === 'cases/block-function') return built(functionProgram(), [1, 2, 3].map(blockId));
   if (name === 'cases/block-class') return built(classProgram(), [1, 2, 3, 4].map(blockId));
   if (name === 'cases/block-forms') return built(formsProgram(), [...Object.values(BLOCK), blockId(1)]);
-  // All that `blocks generate` would write, but for the list and BUILD.bazel: the case has a BUILD.bazel of its own.
-  if (name === 'cases/block-calls') return Object.fromEntries(blockFiles(callingProgram(), { source: SOURCE, bazel: false }).files.map((f) => [f.path, f.text]));
+  // All that `blocks generate` would write below icd_blocks: the case has a BUILD.bazel of its own, and the tests have a `main` each.
+  if (name === 'cases/block-calls') return Object.fromEntries(blockFiles(callingProgram(), { source: SOURCE, bazel: false }).files.filter((f) => f.path.startsWith('icd_blocks/')).map((f) => [f.path, f.text]));
   if (name === 'cases/block-handles') return filesFor(handlesProgram(), [blockId(1)], [1, 2, 3, 4, 5, 6, 7].map(blockId), true);
   // Hand code against the calls of a signature that has changed.
   if (name.startsWith('mustNotCompile/block-signature-')) return { ...filesFor(handlesProgram(), [blockId(1)], [1, 2, 3, 4, 5, 6, 7].map(blockId), true), 'queue/handle.hpp': '#pragma once\nnamespace queue {\nclass Handle {};\n}  // namespace queue\n' };
+  if (name === 'cases/harness-function') return harnessFiles(functionHarness()).files;
+  if (name === 'cases/harness-class') return harnessFiles(classHarness()).files;
   if (name.startsWith('mustNotCompile/block-')) return { ...built(refusedProgram(), [2, 3, 4].map(blockId)), 'types/nav.hpp': DRIFTING };
   return undefined;
 }

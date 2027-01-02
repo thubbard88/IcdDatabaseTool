@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { blockById, blockPath, blocksOf } from '../../../../core/blocks/find';
-import { blockFiles, type BlockFiles as Made } from '../../../../core/blocks/generate/files';
+import { blockFiles, toRunFor, type BlockFiles as Made } from '../../../../core/blocks/generate/files';
 import type { Project } from '../../../../core/model/types';
 import { once } from '../../../../core/once';
 import type { Target } from '../../../../core/places';
@@ -34,6 +34,8 @@ function OnDisk() {
   const { session, compared, again, said, about } = useBlockFiles();
   if (session === undefined) return <p className="secondary">Not compared: there are no files here. Open the project in the editor.</p>;
   const differences = compared?.differences ?? [];
+  const toRun = toRunFor(differences);
+  const unused = differences.length - toRun.length;
   const written = about === 'write' ? said : undefined;
   // Only a place that the host asked about, and never the one of a comparison: the setting can lead elsewhere by now.
   const answer = useRef<HTMLDivElement>(null);
@@ -46,11 +48,12 @@ function OnDisk() {
           : (
             <>
               <p className="secondary">Compared with <span className="mono">{compared.place}</span>. {compared.why}</p>
-              <p className={differences.length ? 'warn' : undefined}>
-                {again ? 'The project was saved, and is being compared again.' : differences.length ? `${differences.length} ${differences.length === 1 ? 'file is not as it' : 'files are not as they'} would be written from the saved project.`
+              <p className={toRun.length ? 'warn' : undefined}>
+                {again ? 'The project was saved, and is being compared again.' : toRun.length ? `${toRun.length} ${toRun.length === 1 ? 'file is not as it' : 'files are not as they'} would be written from the saved project.`
                   : 'All generated files are as they would be written from the saved project.'}
               </p>
-              <Names label="Files that differ" names={differences.map((d) => `${d.state}: ${d.path}${d.byHand ? ', changed by hand' : ''}`)} />
+              {unused > 0 && <p className="warn">{unused === 1 ? 'One file of cases is used by no test any more, so it is not run. It is' : `${unused} files of cases are used by no test any more, so they are not run. They are`} left for you to move or remove.</p>}
+              <Names label="Files that differ" names={differences.map((d) => (d.why ? `${d.state}: ${d.path}. ${d.why}` : `${d.state}: ${d.path}${d.byHand ? ', changed by hand' : ''}`))} />
               {compared.foreign.length > 0 && <p className="callout warn">In the way, and not made by ICD Workbench: {compared.foreign.slice(0, NAMED).join(', ')}. Nothing is written while one is there.</p>}
               {compared.left.length > 0 && <p className="callout warn">Another run is writing now, or one was stopped and left these files: {compared.left.slice(0, NAMED).join(', ')}. One can hold the old text of a file that you changed. Look at them, and when no run is at work, remove them.</p>}
             </>
@@ -58,7 +61,7 @@ function OnDisk() {
       {unsaved && <p className="callout warn">Changes that are not saved are not compared. The files are written from the saved project, so save first.</p>}
       <p className="row">
         <button type="button" className="btn" onClick={() => askBlocks({ ask: 'compare' })}>Compare again</button>
-        {!readOnly && compared?.folder !== undefined && differences.length > 0 && (
+        {!readOnly && compared?.folder !== undefined && toRun.length > 0 && (
           // The first time into a folder, the host answers with its whole path and writes nothing.
           <button type="button" className="btn primary" aria-disabled={unsaved} title={unsaved ? 'Save first.' : undefined} onClick={() => { if (!unsaved) write([]); }}>Write generated files</button>
         )}
@@ -89,8 +92,9 @@ function Texts({ made, asked }: { made: Made; asked?: string }) {
       const base = ['icd_blocks', ...path].join('/');
       return path.length ? made.files.filter((f) => f.path === `${base}.hpp` || f.path === `${base}.cpp` || f.path === `${base}/calls.hpp`) : [];
     };
-    // The block itself, then the code of its parent, which calls it, then how it is built.
-    return [...of(chosen), ...of(chosen === undefined ? undefined : blockById(project, chosen)?.parent), ...made.files.filter((f) => f.path === 'BUILD.bazel')];
+    // The block itself and its test, then the code of its parent, which calls it, then how it is built.
+    const test = `icd_blocks_test/${chosen === undefined ? '' : blockPath(project, chosen).join('/')}_test.`;
+    return [...of(chosen), ...made.files.filter((f) => f.path.startsWith(test)), ...of(chosen === undefined ? undefined : blockById(project, chosen)?.parent), ...made.files.filter((f) => f.path === 'BUILD.bazel')];
   }, [project, made, chosen]);
   const shown = files.find((f) => f.path === file) ?? files[0];
   const why = made.leftOut.find((x) => x.block === chosen)?.reason;

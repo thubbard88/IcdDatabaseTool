@@ -33,4 +33,8 @@ void Block::step(const Inputs& in, Outputs& out) {
   last_.baro_alt = signals_.baro_alt;
 }
 
+bool Block::stateFault() const {
+  return children_.modes.stateFault();
+}
+
 }  // namespace icd_blocks::exec
