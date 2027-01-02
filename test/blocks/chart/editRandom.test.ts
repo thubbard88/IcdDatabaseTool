@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import * as chartEdit from '../../../src/core/blocks/chart/edit';
 import { isInner, stateTree } from '../../../src/core/blocks/chart/tree';
-import { setPlaces, setPort, type Result } from '../../../src/core/blocks/edit';
+import { removePort, renamePort, setPlaces, setPort, type Result } from '../../../src/core/blocks/edit';
 import { blockById } from '../../../src/core/blocks/find';
 import type { Chart, Project, SoftwareBlock } from '../../../src/core/model/types';
 import { numbers } from '../../../src/core/newNumbers';
@@ -61,9 +61,17 @@ function twice(c: Chart): string[] {
   return [...new Set(keys.filter((k, i) => keys.indexOf(k) !== i))];
 }
 
+/** The transitions of each state and sort, in the order in which the evaluator looks at them. */
+function looked(c: Chart): Map<string, string[]> {
+  const tree = stateTree({ ...c, ports: [] });
+  const out = new Map<string, string[]>();
+  for (const t of [...c.transitions].sort((a, b) => a.order - b.order || (a.id < b.id ? -1 : 1))) { const key = `${t.from} ${isInner(tree, t)}`; out.set(key, [...(out.get(key) ?? []), t.id]); }
+  return out;
+}
+
 const news = (after: string[], before: string[]) => { const had = new Set(before); return after.filter((x) => !had.has(x)); };
 
-function check(p: Project, r: Result, ever: Set<string>): void {
+function check(name: string, p: Project, r: Result, ever: Set<string>): void {
   if ('refused' in r) {
     expect(Object.keys(r)).toEqual(['refused']);
     expect(r.refused).toMatch(/^[^]{8,}\.$/);
@@ -87,6 +95,16 @@ function check(p: Project, r: Result, ever: Set<string>): void {
   for (const id of is.keys()) if (!was.has(id)) { expect(id).toMatch(/^ICD-BLK-\d{6}-(S\d{6}(-A\d{6})?|T\d{6})$/); expect(ever.has(id), `${id} was given before`).toBe(false); }
   expect(news(dangling(b), dangling(a)), 'references to what is gone').toEqual([]);
   expect(news(twice(b), twice(a)), 'an order that is there twice').toEqual([]);
+  // No edit but the one of the order changes which of two transitions comes first, where both stay with their state and sort.
+  if (name !== 'setTransitionOrder') {
+    const then = looked(a);
+    for (const [key, ids] of looked(b)) { const stayed = (then.get(key) ?? []).filter((id) => ids.includes(id)); expect(ids.filter((id) => stayed.includes(id)), `the order at ${key}`).toEqual(stayed); }
+  }
+  // A number that stays gets no other unit but by the person who confirms it.
+  if (name !== 'confirmCondition' && name !== 'confirmAction') {
+    const unitAt = (t: Chart['transitions'][number]) => t.units?.[`${ID}-P100003`];
+    for (const t of b.transitions) { const old = a.transitions.find((x) => x.id === t.id); if (old && /alt [<>] \d/.test(old.condition ?? '') && /alt [<>] \d/.test(t.condition ?? '') && /\d+/.exec(/alt [<>] \d+/.exec(old.condition!)![0])![0] === /\d+/.exec(/alt [<>] \d+/.exec(t.condition!)![0])![0]) expect(unitAt(t), `${t.id}: ${old.condition} to ${t.condition}`).toBe(unitAt(old)); }
+  }
   const tree = stateTree({ ...b, ports: [] });
   for (const s of b.states) if (a.states.some((x) => x.id === s.id && x.outer !== s.outer)) expect(tree.holds(s.id, s.outer ?? ''), `${s.name} inside itself`).toBe(false);
   // What is gone is named.
@@ -95,7 +113,7 @@ function check(p: Project, r: Result, ever: Set<string>): void {
 }
 
 const NAMES = ['Off', 'On', 'Wait', 'Run', 'Fault', ' ', 'Off'];
-const CONDITIONS = ['', 'alarm', '!alarm', 'alarm &&', 'alt > 5', 'after(2, sec)', 'duration(alarm, sec) > 1 && alt < 7'];
+const CONDITIONS = ['', 'alarm', '!alarm', 'alarm &&', 'alt > 5', 'alt > 5 &&', 'alarm && alt > 5', 'after(2, sec)', 'duration(alarm, sec) > 1 && alt < 7'];
 
 function randomEdit(p: Project, n: Random, from: ReturnType<typeof numbers>): [string, Result] {
   const one = <T,>(list: readonly T[]): T => list[n(list.length)];
@@ -106,7 +124,7 @@ function randomEdit(p: Project, n: Random, from: ReturnType<typeof numbers>): [s
   const when = () => one(chartEdit.WHEN);
   const ports = [PORT.mode, PORT.modesAlarm, `${ID}-P100005`, `${ID}-P100005`, 'gone'];
   const s = state();
-  switch (n(20)) {
+  switch (n(22)) {
     case 0: case 1: case 2: return ['addState', chartEdit.addState(p, ID, { name: n(2) ? one(NAMES) : `s${n(1000)}`, ...(n(3) === 0 && { outer: state() }) }, from)];
     case 3: return ['renameState', chartEdit.renameState(p, ID, s, n(2) ? one(NAMES) : `s${n(1000)}`)];
     case 4: return n(2) ? ['removeState', chartEdit.removeState(p, ID, s)] : ['addState', chartEdit.addState(p, ID, { name: `t${n(1000)}` }, from)];
@@ -126,8 +144,11 @@ function randomEdit(p: Project, n: Random, from: ReturnType<typeof numbers>): [s
       const of = holds.length ? one(holds).id : s;
       return n(3) ? ['confirmAction', chartEdit.confirmAction(p, ID, of, action(of) ?? 'none')] : ['removeAction', chartEdit.removeAction(p, ID, of, action(of) ?? 'none')];
     }
-    // Another unit for a port, so that old numbers are there.
-    default: return ['unit', setPort(p, `${ID}-P10000${n(2) ? 3 : 5}`, { type: { base: 'double', unit: one(['m', 'ft']) } })];
+    // Another name for the port that the conditions name, and back; and seldom the port of an action goes.
+    case 19: { const at = blockById(p, ID)!.ports.find((x) => x.id === `${ID}-P100003`)!; return ['port', renamePort(p, at.id, at.name === 'alt' ? 'height' : 'alt')]; }
+    case 20: return n(40) ? ['addState', chartEdit.addState(p, ID, { name: `u${n(1000)}` }, from)] : ['port', removePort(p, PORT.modesAlarm)];
+    // Another unit for a port, or none, so that old numbers are there.
+    default: return ['unit', setPort(p, `${ID}-P10000${n(2) ? 3 : 5}`, { type: { base: 'double', ...(n(4) && { unit: one(['m', 'ft']) }) } })];
   }
 }
 
@@ -167,7 +188,7 @@ describe('random edits of a chart', () => {
         try {
           const [made, r] = randomEdit(p, n, from);
           name = made;
-          if (name !== 'unit') check(p, r, ever);
+          if (name !== 'unit' && name !== 'port') check(name, p, r, ever);
           if ('refused' in r) continue;
           if (r.project !== p) done.set(name, (done.get(name) ?? 0) + 1);
           p = frozen(r.project);

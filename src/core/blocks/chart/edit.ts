@@ -185,6 +185,12 @@ export function moveState(p: Project, blockId: string, stateId: string, outer: s
     notes.push({ id: stateId, what: 'line', text: `The default transition of ${containerName(tree, state.outer)} is gone.` });
   }
   if (!chart.states.some((s) => s.outer === outer) && startOf(chart, tree, outer) === undefined) next = withStart(next, outer, stateId);
+  // The same arrow can mean something else now: an inner one does not leave its source.
+  const after = stateTree({ ...next, ports: [] });
+  for (const t of chart.transitions) {
+    const inner = isInner(after, t);
+    if (inner !== isInner(tree, t)) notes.push({ id: t.id, what: 'line', text: `${label(tree, t)} is ${inner ? `an inner transition now and does not leave ${after.byId.get(t.from)!.name}` : 'no inner transition any more and leaves its source'}.` });
+  }
   next = keepOrdersApart(open, next, notes);
   const moved = put(p, open, next);
   // A place counts from the state around it, so the old one means nothing now.
@@ -231,16 +237,25 @@ function numbers(block: SoftwareBlock, text: string | undefined): { port: string
  */
 function unitsFor(block: SoftwareBlock, before: ChartTransition | undefined, text: string): Record<string, string> | undefined {
   const now = numbers(block, text);
-  // What cannot be read keeps what was known, until it can be read again.
-  if (!now) return before?.units;
   const old = numbers(block, before?.condition);
-  const oldUnit = (port: string) => (before?.units && Object.hasOwn(before.units, port) ? before.units[port] : undefined);
+  const knows = (port: string) => before?.units !== undefined && Object.hasOwn(before.units, port);
+  const oldUnit = (port: string) => (knows(port) ? before!.units![port] : undefined);
+  const names = (of: string | undefined) => block.ports.filter((x) => x.direction === 'in' && !x.call && new RegExp(`(?<![\\w:])${x.name.replace(/\W/g, '\\$&')}(?![\\w:])`).test(of ?? ''));
+  // Of a text that could not be read, each port that it names had this unit, or none.
+  const unread = old ? undefined : new Set(names(before?.condition).map((x) => x.id));
+  const then = (port: string, current: string | undefined) => (knows(port) || unread?.has(port) ? oldUnit(port) : current);
+  // What cannot be read keeps what was known, and the units of all ports that it names, until it can be read again.
+  if (!now) {
+    const kept = names(text).flatMap((x): [string, string][] => { const unit = old?.some((y) => y.port === x.id) ? oldUnit(x.id) : then(x.id, x.type?.unit); return unit === undefined ? [] : [[x.id, unit]]; });
+    const all = { ...before?.units, ...Object.fromEntries(kept) };
+    return Object.keys(all).length ? all : undefined;
+  }
   const has = (list: { port: string; number: string }[], x: { port: string; number: string }) => list.some((y) => y.port === x.port && y.number === x.number);
   const units: [string, string][] = [];
   for (const port of [...new Set(now.map((x) => x.port))].sort()) {
     const current = now.find((x) => x.port === port)!.unit;
     const written = now.filter((x) => x.port === port).map((x) => {
-      if (!old) return oldUnit(port) ?? current;
+      if (!old) return then(port, current);
       if (has(old, x)) return oldUnit(port);
       // The same number that stood beside another port, which it left.
       const from = old.find((y) => y.number === x.number && !has(now, y));
@@ -311,7 +326,10 @@ export function setEnds(p: Project, blockId: string, id: string, ends: { from?: 
   return { project: put(p, open, next), id, ...(notes.length && { gone: notes }) };
 }
 
-/** Puts a transition at this position among those of its state and sort, counted from 1. They are numbered anew from 1. */
+/**
+ * Gives a transition this order among those of its state and sort. It comes before the one that has the number now when it
+ * moves up, and after it when it moves down, also where numbers are missing. Then they are numbered anew from 1.
+ */
 export function setTransitionOrder(p: Project, blockId: string, id: string, place: number): Result {
   const open = chartIn(p, blockId);
   if (!open) return refuse(NO_CHART);
@@ -321,7 +339,9 @@ export function setTransitionOrder(p: Project, blockId: string, id: string, plac
   if (!Number.isSafeInteger(place) || place < 1) return refuse('An order is a whole number from 1.');
   const sort = chart.transitions.filter((x) => x.from === t.from && isInner(tree, x) === isInner(tree, t)).sort((a, b) => a.order - b.order || byId(a, b));
   const order = sort.filter((x) => x !== t);
-  order.splice(Math.min(place - 1, order.length), 0, t);
+  const up = !(place > t.order);
+  const before = order.findIndex((x) => (up ? x.order >= place : x.order > place));
+  order.splice(before < 0 ? order.length : before, 0, t);
   const number = new Map(order.map((x, i) => [x, i + 1]));
   if (order.every((x) => x.order === number.get(x))) return { project: p, id };
   const transitions = chart.transitions.map((x) => (number.has(x) && x.order !== number.get(x) ? { ...x, order: number.get(x)! } : x));

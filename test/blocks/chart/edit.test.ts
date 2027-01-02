@@ -97,6 +97,26 @@ describe('transitions', () => {
     expect(move(ends.project, BACK).order).toBe(3);
   });
 
+  it('comes before the one that has the number now, also where a number is missing after a removal', () => {
+    let p = withBlocks();
+    for (const condition of ['alarm', '!alarm']) p = done(chartEdit.addTransition(p, ID, { from: STANDBY, to: STANDBY, condition })).project;
+    p = done(chartEdit.removeTransition(p, ID, GO)).project;
+    const [second, third] = chart(p).transitions.filter((t) => t.from === STANDBY).sort((a, b) => a.order - b.order);
+    // The numbers stay as they are, and the evaluator uses the same ones.
+    expect([second.order, third.order]).toEqual([2, 3]);
+    const up = done(chartEdit.setTransitionOrder(p, ID, third.id, 2)).project;
+    expect([move(up, third.id).order, move(up, second.id).order]).toEqual([1, 2]);
+    const down = done(chartEdit.setTransitionOrder(p, ID, second.id, 3)).project;
+    expect([move(down, third.id).order, move(down, second.id).order]).toEqual([1, 2]);
+  });
+
+  it('are named when a state that moves makes them inner ones, or no inner ones any more', () => {
+    const into = done(chartEdit.moveState(withBlocks(), ID, ACTIVE, STANDBY));
+    expect(into.gone!.map((g) => g.text)).toEqual(['The transition from Standby to Active is an inner transition now and does not leave Standby.']);
+    const out = done(chartEdit.moveState(into.project, ID, ACTIVE, undefined));
+    expect(out.gone!.map((g) => g.text)).toContain('The transition from Standby to Active is no inner transition any more and leaves its source.');
+  });
+
   it('keeps a condition as typed also when it is wrong', () => {
     const p = done(chartEdit.setCondition(withBlocks(), ID, GO, 'alarm &&')).project;
     expect(move(p, GO).condition).toBe('alarm &&');
@@ -119,6 +139,17 @@ describe('transitions', () => {
     // Also after a text that could not be read.
     const broken = done(chartEdit.setCondition(was, ID, GO, 'alt > 50 &&')).project;
     expect(move(done(chartEdit.setCondition(broken, ID, GO, 'alt > 50')).project, GO).units).toEqual({ [ALT]: 'm' });
+    // Also one that had no unit, when its port got one while the text could not be read.
+    const bare = done(setPort(withAltitude(), ALT, { type: { base: 'double' } })).project;
+    const wrong = done(chartEdit.setCondition(bare, ID, GO, 'alt > 50 &&')).project;
+    const mended = (p: Project) => done(chartEdit.setCondition(p, ID, GO, 'alt > 50')).project;
+    expect(faultsOf(mended(inFeet(wrong))).map((f) => f.kind)).toContain('old-unit');
+    expect(faultsOf(mended(wrong)).map((f) => f.kind)).not.toContain('old-unit');
+    // And one that was typed in a text that could not be read from the start: in the unit of then.
+    const metres = done(chartEdit.setCondition(withAltitude(), ID, GO, 'alt > 50 &&')).project;
+    expect(move(metres, GO).units).toEqual({ [ALT]: 'm' });
+    expect(faultsOf(mended(metres)).map((f) => f.kind)).not.toContain('old-unit');
+    expect(faultsOf(mended(inFeet(metres))).map((f) => f.kind)).toContain('old-unit');
     // Also when the number goes to another port, which has the new unit.
     const renamed = done(renamePort(was, ALT, 'height')).project;
     expect(move(renamed, GO)).toMatchObject({ condition: 'height > 50', units: { [ALT]: 'm' } });
