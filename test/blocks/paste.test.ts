@@ -72,6 +72,19 @@ describe('copies of blocks', () => {
     expect(r.project.blockPlaces!.find((d) => d.id === BLOCK.exec)!.at[r.id]).toEqual({ x: 80, y: 80 });
   });
 
+  it('beside the root blocks have no line between them, as roots have no neighbours', () => {
+    const r = paste(project, [BLOCK.filter, BLOCK.monitor]);
+    const monitor = r.ids.map((id) => blockById(r.project, id)!).find((b) => b.name === 'monitor')!;
+    expect(monitor.ports.find((x) => x.name === 'value')!.from).toBeUndefined();
+    expect(r.gone!.map((g) => g.text)).toContain('The line from nav_filter.baro_alt to monitor.value.');
+  });
+
+  it('are made also of a block whose name is wrong, as after a merge, without going on for ever', () => {
+    const wrong = { ...project, blocks: project.blocks!.map((b) => (b.id === BLOCK.filter ? { ...b, name: 'a b' } : b)) };
+    const r = paste(wrong, [BLOCK.filter], BLOCK.exec);
+    expect(blockById(r.project, r.id)!.name).toBe('a b_2');
+  });
+
   it('are refused in a block that holds none, and with nothing to paste', () => {
     expect(edit.pasteBlocks(project, { from: project, ids: [BLOCK.filter], parent: BLOCK.monitor })).toEqual({ refused: 'Block monitor is a logic block. Only a parent block holds other blocks.' });
     expect(edit.pasteBlocks(project, { from: project, ids: [PORT.pitch] })).toEqual({ refused: 'There is nothing to paste. Copy one or more blocks first.' });

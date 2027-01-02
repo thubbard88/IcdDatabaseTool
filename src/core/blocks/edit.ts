@@ -867,6 +867,7 @@ function behaviourOf(p: Project, rootId: string): Map<string, string> {
       const seen = new Set<string>();
       let to = x.calls;
       for (let next = portById(p, to)?.calls; next !== undefined && !seen.has(next); next = portById(p, next)?.calls) { seen.add(next); to = next; }
+      if (!portById(p, to)) continue;
       out.set(x.id, `${to} ${ran(x.id, to)}`);
       callers.set(to, [...(callers.get(to) ?? []), b.id]);
     }
@@ -875,8 +876,11 @@ function behaviourOf(p: Project, rootId: string): Map<string, string> {
   return out;
 }
 
-/** The first name that nothing else takes: pitch, pitch_2, pitch_3. */
-function freeName(name: string, taken: (name: string) => unknown): string {
+/**
+ * The first name that nothing else takes: pitch, pitch_2, pitch_3. `taken` asks only whether another one has it: a name that
+ * is wrong by itself, as after a Git merge, would be wrong with a number too.
+ */
+function freeName(name: string, taken: (name: string) => boolean): string {
   let next = name;
   for (let n = 2; taken(next); n++) next = `${name.replace(/_+$/, '')}_${n}`;
   return next;
@@ -930,7 +934,7 @@ function wrapped(p: Project, chosen: SoftwareBlock[], name: string, order: numbe
     const type = of.call ? undefined : typeOfPort(p, of);
     const call = of.call && { ...of.call, parameters: sorted(of.call.parameters.map((a) => ({ ...a, id: newId(`${portId}-A`) }))) };
     const next: BlockPort = {
-      id: portId, direction, place: made.size + 1, name: freeName(wanted, (n) => portNameRefusal(outer, n, !!call)),
+      id: portId, direction, place: made.size + 1, name: freeName(wanted, (n) => outer.ports.some((x) => x.name === n) || (!!call && (n === 'init' || n === 'step'))),
       ...(type && { type }), ...(call && { call }), ...more,
     };
     made.set(key, next);
@@ -950,7 +954,8 @@ function wrapped(p: Project, chosen: SoftwareBlock[], name: string, order: numbe
           if (outside) made.set(`in ${x.from} ${late}`, { ...through, rateChange: true });
           const inside = differ(through.id, x.id) || (!!x.rateChange && !outside && unknown(through.id, x.id));
           set(x, { from: through.id, delayed: undefined, rateChange: inside || undefined });
-        } else if (!ids.has(block.id) && inChosen(x.from)) {
+          // Only a neighbour and the parent take a line from outside. What is inside a chosen block stays as it is.
+        } else if (!ids.has(block.id) && inChosen(x.from) && (block.id === parentId ? x.direction === 'out' : block.parent === parentId && x.direction === 'in')) {
           const through = port(`out ${x.from}`, 'out', source.name, source, { from: x.from });
           if (differ(x.from, through.id)) made.set(`out ${x.from}`, { ...through, rateChange: true });
           const outside = differ(through.id, x.id) || (!!x.rateChange && !differ(x.from, through.id) && unknown(through.id, x.id));
@@ -959,8 +964,13 @@ function wrapped(p: Project, chosen: SoftwareBlock[], name: string, order: numbe
       }
       if (x.calls !== undefined && portById(p, x.calls)) {
         const to = portById(p, x.calls)!;
-        if (inChosen(x.id) && !inChosen(x.calls)) set(x, { calls: port(`call out ${x.calls}`, 'out', to.name, x.call ? x : to, { calls: x.calls }).id });
-        else if (!inChosen(x.id) && inChosen(x.calls)) set(x, { calls: port(`call in ${x.calls}`, 'in', to.name, to.call ? to : x, { calls: x.calls }).id });
+        const target = blockById(p, blockOfPort(x.calls)!)!;
+        // From a chosen block to a neighbour or out through the parent, and from those into a chosen block.
+        if (ids.has(block.id) && x.direction === 'out' && !ids.has(target.id) && (target.id === parentId ? to.direction === 'out' : target.parent === parentId && to.direction === 'in')) {
+          set(x, { calls: port(`call out ${x.calls}`, 'out', to.name, x.call ? x : to, { calls: x.calls }).id });
+        } else if (!ids.has(block.id) && ids.has(target.id) && to.direction === 'in' && (block.id === parentId ? x.direction === 'in' : block.parent === parentId && x.direction === 'out')) {
+          set(x, { calls: port(`call in ${x.calls}`, 'in', to.name, to.call ? to : x, { calls: x.calls }).id });
+        }
       }
     }
   }
@@ -1067,19 +1077,20 @@ export function pasteBlocks(p: Project, { from, ids, parent }: Copied, numbers: 
   const gone: Gone[] = [];
   const names = new Map<string, string>();
   const orders = new Set((parent === undefined ? [] : childrenOf(p, parent)).flatMap((b) => b.order ?? []));
-  let project = p;
   const copies = [...all.values()].map((b): SoftwareBlock => {
     const top = tops.includes(b);
     const path = blockPath(from, b.id).join('.') || b.name;
     const lost = (what: 'block' | 'port' | 'line', text: string, id = b.id) => gone.push({ id, what, text });
     const ports = b.ports.map((x): BlockPort => {
       const out = { ...x, id: to(x.id) };
+      // A root block has no neighbours: nothing comes into it by a line, and it calls nobody beside it.
+      const alone = top && parent === undefined;
       if (out.from !== undefined) {
-        if (map.has(out.from)) out.from = to(out.from);
+        if (map.has(out.from) && !(alone && x.direction === 'in')) out.from = to(out.from);
         else { lost('line', lineGone(from, x).text, x.id); delete out.from; delete out.delayed; delete out.rateChange; }
       }
       if (out.calls !== undefined) {
-        if (map.has(out.calls)) out.calls = to(out.calls);
+        if (map.has(out.calls) && !(alone && x.direction === 'out')) out.calls = to(out.calls);
         else { lost('line', lineGone(from, x).text, x.id); delete out.calls; }
       }
       if (out.passesOn !== undefined) out.passesOn = to(out.passesOn);
@@ -1090,8 +1101,8 @@ export function pasteBlocks(p: Project, { from, ids, parent }: Copied, numbers: 
     const next: SoftwareBlock = { ...b, id: to(b.id), ports: sorted(ports) };
     if (top) {
       if (parent === undefined) delete next.parent; else next.parent = parent;
-      const taken = (n: string) => blockNameRefusal(project, n, parent) || [...names.values()].some((m) => m.toLowerCase() === n.toLowerCase());
-      next.name = freeName(b.name, taken);
+      const beside = [...childrenOf(p, parent).map((x) => x.name), ...names.values()].map((x) => x.toLowerCase());
+      next.name = freeName(b.name, (n) => beside.includes(n.toLowerCase()));
       names.set(b.id, next.name);
       if (next.order !== undefined && (parent === undefined || orders.has(next.order))) { lost('block', `The copy of ${path} has no set order.`); delete next.order; }
       if (parent === undefined) delete next.startStep;
@@ -1129,7 +1140,7 @@ export function pasteBlocks(p: Project, { from, ids, parent }: Copied, numbers: 
   if (copies.some((b) => b.ports.some((x) => !types(x.type) || !types(x.call?.returns) || x.call?.parameters.some((a) => !types(a.type))))) {
     return refuse('A type that the copied blocks use is not there any more. Copy them again.');
   }
-  project = withBlockList(p, [...blocksOf(p), ...copies]);
+  let project = withBlockList(p, [...blocksOf(p), ...copies]);
 
   // The places, inside the copies and beside them.
   const drawings = (from.blockPlaces ?? []).filter((d) => all.has(d.id)).map((d) => ({ id: to(d.id), at: Object.fromEntries(Object.entries(d.at).map(([k, v]) => [to(k), v]).sort(([a], [b]) => (a < b ? -1 : 1))) }));

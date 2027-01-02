@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
-import { addBlock, joinPorts, removeLine, renameBlock, setOrder, setRate, type Result } from '../../../core/blocks/edit';
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { addBlock, joinPorts, moveBlock, pasteBlocks, removeLine, renameBlock, setOrder, setRate, wrapBlocks, type Copied, type Result } from '../../../core/blocks/edit';
 import { blockById, blockOfPort, childrenOf, portById } from '../../../core/blocks/find';
 import type { BlockItem } from '../../../core/targets';
 import type { Project } from '../../../core/model/types';
 import { navigate, select } from '../../lib/router';
+import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
 import { Editing, useReadOnly } from '../readOnly/Editing';
 import type { Editor } from '../canvas/Canvas';
 import { Menu, type MenuItem } from '../canvas/Menu';
 import { draw, type Drawing } from './drawing';
 import { EditPanel, type Act } from './Edit';
-import { arranged, candidates, ends, moved, removalOf, starts, takenOut, withPlaces, type Removal } from './editing';
-import { AddBlock, Ask, ConfirmRemoval, Join } from './Forms';
+import { arranged, candidates, destinations, ends, moved, removalOf, starts, takenOut, withPlaces, type Removal } from './editing';
+import { AddBlock, Ask, ConfirmRemoval, Join, MoveTo } from './Forms';
 import { endName } from './words';
 
 /** The edits of the screen Blocks: what is open at the moment, and what each act of a person does. */
@@ -21,6 +22,8 @@ type Open =
   | { form: 'name' | 'rate' | 'order'; id: string }
   /** `again`: what goes with it is not what was shown before, as the project changed meanwhile. */
   | { form: 'remove'; removal: Removal; again?: boolean }
+  | { form: 'move'; id: string }
+  | { form: 'wrap'; ids: string[] }
   /** `from` or `to` is the end that is chosen. With `block`, the start is one of its out ports. */
   | { form: 'join'; from?: string; to?: string; block?: string };
 
@@ -46,6 +49,10 @@ export interface BlockEditing {
   /** The picture while blocks are moved. */
   preview: (drawing: Drawing) => Drawing;
   onSelect: (id: string | undefined, more: boolean) => void;
+  /** Copy, paste and duplicate by Ctrl or Command with C, V and D, on the diagram and in a table. */
+  onKeyDown: (e: KeyboardEvent) => void;
+  /** An edit of what is not on the diagram, such as a type. */
+  act: Act;
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -58,7 +65,8 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
   const [form, setForm] = useState<Open>();
   const [menu, setMenu] = useState<{ id: string; at: { x: number; y: number }; line: boolean }>();
   /** `of`: the project that the act made. In another one, "Undo takes it back" is no longer so. */
-  const [told, setSaid] = useState<{ text: string; refused?: boolean; of?: Project }>();
+  const [told, setSaid] = useState<{ text: string; refused?: boolean; of?: Project; also?: string[] }>();
+  const [copied, setCopied] = useView<Copied | undefined>('blocks/copied', undefined);
   const said = told?.of === undefined || told.of === project ? told : undefined;
   const [move, setMove] = useState<{ ids: string[]; dx: number; dy: number }>();
   const [several, setSeveral] = useState<{ in?: string; ids: ReadonlySet<string> }>({ ids: NONE });
@@ -121,6 +129,39 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
 
   const done = (id?: string) => { mark([]); selectOne(id); setFocus({ id }); };
 
+  const blocksWord = (ids: string[]) => (ids.length === 1 ? `block ${blockById(current(), ids[0])?.name}` : `${ids.length} blocks`);
+  const copy = (ids: string[]) => {
+    if (!ids.length) return;
+    setCopied({ from: current(), ids });
+    setSaid({ text: `Copied ${blocksWord(ids)}.` });
+  };
+  /** Pastes what was copied, or copies of these beside them. One edit. */
+  const paste = (what: Copied, said: string) => {
+    let left: string[] = [];
+    let made: string[] = [];
+    const why = act(said, (p) => {
+      const r = pasteBlocks(p, what);
+      if (!('refused' in r)) { left = r.gone?.map((g) => g.text) ?? []; made = r.ids!; }
+      return r;
+    });
+    if (why !== undefined) { tell(why); return; }
+    setSaid({ text: `${said}. Undo takes it back.`, of: current(), also: left });
+    mark(made.length > 1 ? made : []);
+    selectOne(made[0]);
+    setFocus({ id: made[0] });
+  };
+  const pasteHere = () => { if (copied) paste({ ...copied, parent: openId }, 'Pasted the copy'); };
+  const duplicate = (ids: string[]) => {
+    const first = blockById(current(), ids[0]);
+    if (first) paste({ from: current(), ids, parent: first.parent }, `Duplicated ${blocksWord(ids)}`);
+  };
+  const moveTo = (id: string, to: string) => {
+    const name = blockById(current(), id)?.name;
+    const why = act(`Moved block ${name}`, (p) => moveBlock(p, id, to || undefined));
+    if (why === undefined) done();
+    return why;
+  };
+
   /** `line`: what was pointed at is a line, which has the ID of the port that keeps it. */
   const remove = (ids: string[], line = false) => {
     // A line goes alone, so there is nothing to show before.
@@ -181,6 +222,10 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
         else if (way.gone.length) setForm({ form: 'remove', removal: way });
         else confirmed(way);
       } }] : []),
+      { label: 'Move to…', onDo: () => setForm({ form: 'move', id }) },
+      ...(block.parent === undefined ? [] : [{ label: 'Put into a new parent…', onDo: () => setForm({ form: 'wrap', ids: withMarked(id) }) }]),
+      { label: 'Copy', onDo: () => copy(withMarked(id)) },
+      { label: 'Duplicate', onDo: () => duplicate(withMarked(id)) },
       { label: marked.has(id) && marked.size > 1 ? `Remove ${marked.size} blocks` : 'Remove', onDo: () => remove(withMarked(id)) },
     ];
   };
@@ -253,6 +298,21 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
         onDo={(other, delayed) => (from !== undefined ? join(from, other, delayed) : join(other, to!, delayed))}
       />
     );
+  } else if (form?.form === 'move' && blockById(project, form.id)) {
+    const { id } = form;
+    opened = (
+      <MoveTo key={id} name={blockById(project, id)!.name} places={destinations(project, id)} onClose={() => setForm(undefined)} onDo={(to) => moveTo(id, to)}
+        preview={(to) => { const r = moveBlock(project, id, to || undefined); return 'refused' in r ? { gone: [], why: r.refused } : { gone: r.gone ?? [] }; }} />
+    );
+  } else if (form?.form === 'wrap') {
+    const { ids } = form;
+    opened = (
+      <Ask title={`Put ${blocksWord(ids)} into a new parent`} label="Name of the new parent block" initial="" onClose={() => setForm(undefined)} onDo={(name) => {
+        const made = make(`Put ${blocksWord(ids)} into the new parent ${name}`, (p) => wrapBlocks(p, ids, name));
+        if (made.why === undefined) done(made.id);
+        return made.why;
+      }} />
+    );
   } else if (form && (form.form === 'name' || form.form === 'rate' || form.form === 'order')) {
     const { id } = form;
     const block = blockById(project, id);
@@ -283,10 +343,20 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
               <button type="button" className="btn" disabled={!chosen.length} onClick={() => arrange(chosen)}>Arrange selected</button>
             </>
           )}
+          {(!open || parent) && (
+            <>
+              {parent && <button type="button" className="btn" disabled={!chosen.length} onClick={() => setForm({ form: 'wrap', ids: chosen })}>Put into a new parent</button>}
+              <button type="button" className="btn" disabled={chosen.length !== 1} title={chosen.length > 1 ? 'Select one block to move it.' : undefined} onClick={() => setForm({ form: 'move', id: chosen[0] })}>Move to</button>
+              <button type="button" className="btn" disabled={!chosen.length} onClick={() => copy(chosen)}>Copy</button>
+              <button type="button" className="btn" disabled={!copied} onClick={pasteHere}>Paste</button>
+              <button type="button" className="btn" disabled={!chosen.length} onClick={() => duplicate(chosen)}>Duplicate</button>
+            </>
+          )}
         </Editing>
         {marked.size > 1 && <span className="secondary">{marked.size} blocks selected</span>}
       </div>
       {said && <p className={said.refused ? 'bk-why' : 'secondary'} role={said.refused ? 'alert' : 'status'}>{said.text}</p>}
+      {!!said?.also?.length && <div className="secondary">The copy does not have all:<ul>{said.also.slice(0, 8).map((text, i) => <li key={i}>{text}</li>)}{said.also.length > 8 && <li>And {said.also.length - 8} more.</li>}</ul></div>}
     </>
   );
   const forms = (
@@ -299,5 +369,19 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
   const isStart = parent && shown?.kind === 'port' && starts(project, parent.id).some((x) => x.id === shown.port.id);
   const panel = shown && <EditPanel found={shown} act={act} joinLabel={!parent ? undefined : isStart ? 'Join to…' : 'Join from…'} onJoin={startJoin} onRemove={(id) => remove([id])} />;
 
-  return { bar, forms, panel, marked, editor, preview, onSelect };
+  const onKeyDown = (e: KeyboardEvent) => {
+    const at = e.target as Element;
+    // In a field these keys are for the text.
+    if (readOnly || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) || !at.closest('.cv-scroll, table')) return;
+    const key = e.key.toLowerCase();
+    const here = !open || !!parent;
+    // Marked text is copied as always.
+    if (key === 'c' && chosen.length && !String(window.getSelection() ?? '')) copy(chosen);
+    else if (key === 'v' && copied && here) pasteHere();
+    else if (key === 'd' && chosen.length && here) duplicate(chosen);
+    else return;
+    e.preventDefault();
+  };
+
+  return { bar, forms, panel, marked, editor, preview, onSelect, onKeyDown, act };
 }

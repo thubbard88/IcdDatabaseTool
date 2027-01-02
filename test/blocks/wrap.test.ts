@@ -166,6 +166,20 @@ describe('blocks put into a new parent', () => {
     }
   });
 
+  it('leaves what is inside a chosen parent block as it is', () => {
+    const m = new Model();
+    const exec = m.block('exec', undefined, 'parent');
+    const outer = m.block('outer', exec, 'parent');
+    const inner = m.block('inner', outer);
+    m.join(m.in(outer, 'air'), m.in(inner, 'air'));
+    m.join(m.call(outer, 'reset', 'in'), m.call(inner, 'reset', 'in'));
+    m.join(m.call(inner, 'store', 'out'), m.call(outer, 'store', 'out'));
+    const r = edit.wrapBlocks(m.project, [outer], 'group') as { project: Project; id: string };
+    expect(blockById(r.project, inner)).toBe(blockById(m.project, inner));
+    expect(blockById(r.project, outer)!.ports).toEqual(blockById(m.project, outer)!.ports);
+    expect(blockById(r.project, r.id)!.ports).toEqual([]);
+  });
+
   it('refuses root blocks, blocks of two parents, a name that is taken and a block that is gone', () => {
     const { m, exec, a, b } = chain();
     const inner = m.block('inner', m.block('outer', exec, 'parent'));
