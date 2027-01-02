@@ -15,7 +15,7 @@ import { block, blockId, enumeration, in_, of, opaque, out, portId, program, sig
 const CASES = resolve('test/cpp/cases');
 
 describe('the block headers that are checked in for Bazel', () => {
-  it.each(['block-function', 'block-class', 'block-forms'])('are what is made now: %s', (name) => {
+  it.each(['block-calls', 'block-function', 'block-class', 'block-forms'])('are what is made now: %s', (name) => {
     const dir = join(CASES, name);
     const files = filesOf(`cases/${name}`)!;
     if (process.env.RECORD) {

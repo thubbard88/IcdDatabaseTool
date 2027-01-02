@@ -36,8 +36,15 @@ const CALL_MACROS = /^(major|minor|makedev|alloca|howmany|hton(l|ll|s)|ntoh(l|ll
 /** Why a call port cannot have this name, beside what holds for every name. */
 export const callNameRefusal = (name: string): string | undefined => (CALL_MACROS.test(name) ? 'it is a macro of the C library on some systems' : undefined);
 
-/** Why generated C++ cannot use a name of a block, port, type, member or value, or undefined when it can. */
-export function cppNameRefusal(name: string): string | undefined {
+/** Windows keeps these for devices: no file can have one of them, with any ending and in any case. */
+const DEVICES = /^(aux|con|prn|nul|(com|lpt)[1-9])$/i;
+
+/**
+ * Why generated C++ cannot use a name of a block, port, type, member or value, or undefined when it can. `file`: files have
+ * the name too, as they have that of a block.
+ */
+export function cppNameRefusal(name: string, file = false): string | undefined {
+  if (file && DEVICES.test(name)) return 'Windows can make no file with this name';
   const why = refusedName(name, true);
   if (why) return why;
   if (name.includes('__') || /^_[A-Z]/.test(name)) return 'C++ keeps such names for the compiler';

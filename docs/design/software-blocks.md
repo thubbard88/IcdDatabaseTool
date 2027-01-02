@@ -641,7 +641,7 @@ For a root `exec` with the blocks `nav_filter` (code) and `monitor` (logic), in 
 | `BUILD.bazel` | always new, can be left out | see [Bazel](#bazel) |
 | `generated.json` | always new | the list of files |
 
-Folders follow the nesting of the blocks. So does the namespace: `icd_blocks::exec::nav_filter`. Refused as block names, besides what `codeNames.ts` refuses: `std`, `icd_blocks`, `types`, `calls`, `Block`, `In`, `Out`, `Inputs`, `Outputs`, `Parts`, `Signals`, `Last`, `Counters`, `Children`. (A block `std` inside `exec` would hide the C++ library from all code there.) A type cannot be named `std`, `icd_blocks`, `icd_detail` or `types`. No name can be a macro of the C library, such as `OVERFLOW`, as `<array>` alone can bring those in. Generated code names other blocks in full, from `::icd_blocks` on.
+Folders follow the nesting of the blocks. So does the namespace: `icd_blocks::exec::nav_filter`. Refused as block names, besides what `codeNames.ts` refuses: `std`, `icd_blocks`, `types`, `calls`, `Block`, `In`, `Out`, `Inputs`, `Outputs`, `Parts`, `Signals`, `Last`, `Counters`, `Children`. (A block `std` inside `exec` would hide the C++ library from all code there.) Nor can a block be `aux`, `con`, `prn`, `nul`, `com1` to `com9` or `lpt1` to `lpt9`, in any case: Windows can make no file with such a name, and files are named after the blocks. A type cannot be named `std`, `icd_blocks`, `icd_detail` or `types`. No name can be a macro of the C library, such as `OVERFLOW`, as `<array>` alone can bring those in. Generated code names other blocks in full, from `::icd_blocks` on.
 
 File names of requirements: each character other than `A-Z a-z 0-9 _ -` becomes `_`. When the name was changed, or differs from another only by case, `_` and the first 6 hex digits of its SHA-256 follow.
 
@@ -659,13 +659,15 @@ class Block {
   struct Out { types::NavState& nav_state; };
  public:
   Block() = delete;
-  /** Hand code defines this. */
+  /** Hand code defines this. It keeps nothing between steps: what has to be kept is a class block. */
   static void step(const In& in, const Out& out, Ports_1a2b3c4d);
 };
 }
 ```
 
 Hand code: `void icd_blocks::exec::nav_filter::Block::step(const In& in, const Out& out, Ports_1a2b3c4d) { … }`.
+
+A function block keeps nothing between steps: that is what makes it a function. What has to be kept is a class block. So it has no `init`.
 
 A **class** block:
 
@@ -743,10 +745,13 @@ Every parent is `class Block final`:
 - **An out port that a block does not write in a step keeps its value.** Signals are variables that stay, and hand code may rely on it. The harness does the same.
 - **`step` of hand code does not throw.** If it does, the program is in no defined state until `init()`. The generated code does not catch.
 - `step(...)`: **one** function, at the rate of the parent. Calls in the resolved order. A block with ratio n is called when its counter is 0. The counter begins at `startStep - 1`, is set to n when the block is called, and goes down by 1 at every step. (Compiled and run: ratio 2, start step 2.) Not one function for each rate: these could be called in a wrong order, and there is one fixed order.
+- Before each call stands a comment with the number of the block on the diagram, and with a ratio above 1 how often it runs: `// 2 guidance: every 2 steps, first at step 2`. So a review can hold the file against the diagram.
 - `struct Last`: one variable, with the signal name, for each signal with a `delayed` receiver, copied at the end of **every** step of the parent, also when the producer did not run. `struct Counters`: one for each block with a ratio above 1. Each group is a struct of its own, so that a signal called `last_pitch` or a block called `signals` meets no name of ours.
 - An optional in port without a line gets a constant with its `initial`.
+- A port of a parent inside another that only hands on what comes into it, without a delay on the way, gets no member in `Out`, as a port with `passesOn`.
+- A value goes through at most one delay on its way through one parent. More is refused with a sentence, as is a parent that would need two variables with one name. Two parents inside that each give out the same signal as it was at their own last step give two values, also at one rate.
 
-The **root** block has structs with values and names, which hand code fills: `struct Inputs`, `struct Outputs`, `void step(const Inputs& in, Outputs& out)`. An in port that is not optional has no first value, so its member starts as `T{}`, also for an enumeration without the number 0. These are also the "one struct of inputs and one of outputs" of #452. Parents inside use `In` and `Out` with references, as leaf blocks do.
+The **root** block has structs with values and names, which hand code fills: `struct Inputs`, `struct Outputs`, `void step(const Inputs& in, Outputs& out)`. An in port that is not optional has no first value, so its member starts as `T{}`, also for an enumeration without the number 0. A member of `Outputs` starts with the first value of its signal. These are also the "one struct of inputs and one of outputs" of #452. Parents inside use `In` and `Out` with references, as leaf blocks do.
 
 No `new`, `malloc`, `throw`, `std::function`, recursion or global variables.
 
