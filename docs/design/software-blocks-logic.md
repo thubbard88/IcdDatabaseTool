@@ -154,13 +154,37 @@ Trace: `guard-overflow`, in `int8` with a limit of 100. In an unsigned type, sub
 
 The owner decides it first, because the list is closed. Then:
 
-1. **Write `src/core/blocks/logic/elements/<kind>.ts`**, with the kind in small letters as the name of the file. `definition.ts` says what each part means, and the typecheck names a part that is missing. For a gate, an operation or a time delay, `families.ts` has most of it. `shapeRules.ts` has the rules on types, units and lengths, and `cpp.ts` what the C++ needs for integers and constants. **Work out its `cases` by hand** from the rule, and never copy them from `evaluate`: every row of the truth table, the first step, the limits, and each choice of each option.
-2. **Add it to `ELEMENTS` in `elements/index.ts`**, at its place in the palette: one import and one name.
-3. **Run** `node scripts/writeLogicPage.mjs`, which writes this page, then `npm run typecheck`, `npx vitest run test/blocks/logic` and `node scripts/logicCpp.mjs`.
+1. **Choose the kind.** It is stored and never changes. It may not be a word that the other files of `src/core/blocks/logic` use as the name of a field, such as `count` or `value`: a test would take that for the element.
+2. **Write `src/core/blocks/logic/elements/<kind>.ts`**, with the kind in small letters as the name of the file. `definition.ts` says what each part means, and the typecheck names a part that is missing. Begin from the element that is most like it:
 
-So it is one new file and one entry in the list. Two things more, when they apply: once a version with blocks is published, a new element has `need: 'logic-element-<kind>'`. And one that needs an option which `LogicElement` does not have changes the stored form.
+   | The new element | Begin from |
+   |---|---|
+   | a gate, an operation on numbers, a time delay | `and.ts`, `add.ts`, `on-delay.ts`. `families.ts` has most of it |
+   | no memory, ports of different types | `select.ts` |
+   | memory, known before the first step | `latch.ts` |
+   | memory, and the first step is special | `edge.ts` |
+   | a value that is written in it | `multiply.ts`, or `compare.ts` when the value has a type and unit |
 
-`test/blocks/logic/elements.test.ts` fails when a definition lacks a part, when a case is wrong, when this page is stale, and when another file names an element. `test/blocks/logic/cpp.test.ts` fails when the C++ gives something else than the cases and the evaluator.
+   - **The type rule** (`gives`) is built from `shapeRules.ts`. With more than one port it needs `lengthProblem`. Two ports that have to match need `pairProblem`, which also looks at the unit.
+   - **Memory** is one value for each place: a count, or a value of the type that the element gives. Without a value before the first step, `start` gives nothing and `held` is then `undefined`. Write the rule once, as a function that `evaluate` and `next` both call.
+   - **C++ with memory** may have more fields than that, such as one that says whether there was a step before. Each field needs a start: `literal(type, unwritten(type)!)` is the zero of any type. `cpp.ts` has what integers and constants need.
+   - **An option** has the name and the form of a field of `LogicElement` in `software-blocks.md`. No test says so when it has not: then the stored form changes first (`change-stored-data`).
+   - **The need**: `FIRST_NEED`. Once a version with blocks is published, it is `'logic-element-<kind>'`.
+3. **Work out its `cases` by hand** from the rule, and never copy them from `evaluate`. When `evaluate` and `cpp` have the same mistake, only a case finds it. So write a case for every row of the truth table, with memory **from each state**, the first step, the limits of an integer, infinite values and a NaN, a vector, and each choice of each option.
+4. **Add it to `ELEMENTS` in `elements/index.ts`**, at its place in the palette: one import and one name.
+5. **Run** `node scripts/writeLogicPage.mjs`, which writes this page, then `npm run typecheck` and `npx vitest run test/blocks/logic`. The tests compile the C++ too. Where there is no compiler they leave that out: `node scripts/logicCpp.mjs --require` then fails and says so.
+
+So it is one new file and one entry in the list, and the page that the script writes.
+
+| The mistake | What fails |
+|---|---|
+| a part is missing | the typecheck, and "has all its parts" in `elements.test.ts` |
+| a case is wrong, or `evaluate` is | "gives what its cases say" |
+| `cpp` gives something else than `evaluate` or a case, or does not compile | `cpp.test.ts`, with the options, the types and the row |
+| it takes vectors of different lengths, or a class of type that no case shows | "has all its parts" |
+| it is not in the list, or the page is stale | "there is one list", "the page has what the definitions say" |
+| another file names it | "no other file names an element" |
+| **not found**: the same mistake in `evaluate` and in `cpp` that no case shows, a missing rule on units, and a wrong help text | the review |
 
 ## 10. For the generator (#449)
 
