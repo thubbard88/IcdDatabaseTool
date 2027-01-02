@@ -97,7 +97,8 @@ export const finishMerge = (folder: string, choose: string[], accept: string[]):
   return done(written, next(`The two versions are put together: ${plural(written.length, 'file')} written.`));
 });
 
-const IN_ORDER = (why: string): Result => ({ data: { compared: false, why, differs: [], neither: [], answered: [], unfit: [] }, text: ['', why], counts: { differs: 0, neither: 0, unfit: 0, unjudged: 0 } });
+/** Nothing to compare, and nothing wrong. */
+const IN_ORDER = (why: string): Result => ({ data: { compared: false, why, differs: [], neither: [], answered: [], unfit: [], summary: { differs: 0, neither: 0, unfit: 0, answered: 0 } }, text: ['', why], counts: { differs: 0, neither: 0, unfit: 0, unjudged: 0 } });
 
 export const checkMerge = (folder: string, commit = 'HEAD'): Promise<Result> => said(folder, async () => {
   const at = await placeOf(folder);
@@ -122,7 +123,7 @@ export const checkMerge = (folder: string, commit = 'HEAD'): Promise<Result> => 
   const held = heldAgainst(v.base.project, v.ours.project, v.theirs.project, opened(readProject(merged.project)));
   const counts = { differs: held.differs.length, neither: held.neither.length, unfit: held.unfit.length, unjudged: 0 };
   return {
-    data: { compared: true, merge: id, ours: parents[0], theirs: parents[1], ...held },
+    data: { compared: true, merge: id, ours: parents[0], theirs: parents[1], ...held, summary: { differs: counts.differs, neither: counts.neither, unfit: counts.unfit, answered: held.answered.length } },
     text: [
       ...section('The merge is not what the rules give', held.differs.map((d) => `${d.text} (${d.key})`)),
       ...section('Both changed it, and the merge has neither version', held.neither.flatMap((q) => lines(q, '-'))),

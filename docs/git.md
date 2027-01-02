@@ -77,11 +77,40 @@ icd-workbench release check icd --policy ../base/icd/release-policy.json
 
 [`release check`](cli.md#check-whether-it-can-be-released) says what each exit code means. A [second check by an account of its own](checker.md) is only for a governed project in a database.
 
+## Finish a merge
+
+When `git merge` stops in the data folder, [`icd-workbench merge`](cli.md#finish-a-git-merge) puts the two versions together as a save would, and asks only where a person has to decide:
+
+```sh
+git merge other-branch                          # stops
+icd-workbench merge icd                         # lists the questions, or writes the files
+icd-workbench merge icd --choose 1=mine --choose 2=theirs
+git diff                                        # look at it, and open the folder in the workbench
+git add -A icd && git commit
+```
+
+Two fields of one port, or two ports side by side, need no answer. Where both branches joined a line to one in port, it names the block, the port and both signals. A message that one branch removed and the other edited is one question, and the answer brings back or removes all of it.
+
+The commits that both branches made in the workbench stay as they were made, next to each other, as after a merge that Git did alone. A save on a shared folder would put yours after theirs. Here others may have them already.
+
+To begin again, end the merge with `git merge --abort`. The sections below say how to settle the files by hand. That is needed after `git rebase`, `git cherry-pick` or `git stash pop`, which the command does not finish.
+
+**Look at a merge that did not stop, too.** One branch removes a block and makes one like it, and the other branch changes the old one. Git takes the new file for the old one under another name, puts the change into the new block, and says nothing. The same happens with LRUs, messages and receivers, which have a file each. Two things help:
+
+```sh
+git config merge.renames false        # in each clone: Git then stops here
+icd-workbench merge icd --check       # after the merge, or as a check of each pull request
+```
+
+`merge.renames` is a setting of the clone and counts for all files in it. A host that merges with a button does not read it, so the check is what counts there.
+
+**Why it is no merge driver.** Git calls a driver for one file at a time. It cannot see that a line leads to a block that is gone, or that two blocks have one name. It has to be set up in every clone, and hosts do not run it.
+
 ## One branch removed a message, and the other edited it
 
 A message is several records with a file of their own: its definition, the message with what it is sent on, and one file for each receiver. Git stops only at the file that one branch edited and the other removed (`CONFLICT (modify/delete)`). It takes all the other files away without a word. After `git add` alone the definition would be there and the message would not. The workbench says so on opening, and names what is still removed.
 
-Settle it before you commit the merge, in the folder of the project:
+Settle it before you commit the merge, with [the command](#finish-a-merge), or by hand in the folder of the project:
 
 - **Keep the edit.** Take the files of the message from the branch that edited it. That is `HEAD` when it is the branch you are on:
 

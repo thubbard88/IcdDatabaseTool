@@ -62,5 +62,14 @@ export async function saved(theirs: Record<string, string>, save: (folder: strin
   await save(dir);
   return Object.fromEntries(Object.entries(readFolder(dir)).filter(([n]) => !/(^|\/)\./.test(n)));
 }
-/** The files without who changed what, and when. */
-export const unmarked = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([n, t]) => [n, t.replace(/\{"by":[^}]*\}/g, 'null').replace(/,?\n *"changed": (?:null|\{[^}]*\})/g, '')]));
+/** The files without who changed what, and when. A file of removed/ is named by what is in it, so these are taken together. */
+export function unmarked(files: Record<string, string>): Record<string, string> {
+  const ids: Record<string, string> = {};
+  const out: Record<string, string> = {};
+  for (const [name, text] of Object.entries(files)) {
+    if (name === 'people.json') continue;
+    if (name.startsWith('removed/')) Object.assign(ids, JSON.parse(text).ids);
+    else out[name] = text.replace(/,?\n *"changed": \{[^}]*\}/g, '');
+  }
+  return { ...out, removed: JSON.stringify(Object.entries(ids).sort(([a], [b]) => (a < b ? -1 : 1))) };
+}

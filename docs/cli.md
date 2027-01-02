@@ -16,9 +16,9 @@ The commands, their options, the exit codes and the JSON are the interface for o
 
 The results are those of an evaluation tool. Verify them independently before you rely on them.
 
-## It only reads the data folder
+## It only reads the data folder, but for one command
 
-- No command writes to the data folder. It takes no lock, and brings an older folder up to date in memory only.
+- Only [`merge`](#finish-a-git-merge) writes to the data folder. No other command does: it takes no lock, and brings an older folder up to date in memory only.
 - When a save to the folder was interrupted, the tool says so and stops with exit code 30. Open the folder in the workbench, which finishes the save. A save that is under way is waited for, about two seconds.
 - `generate`, `export`, `simulation`, `connections`, `names export`, `govern`, `govern update` and `govern history` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
 - A folder that is missing, damaged, half merged or written by a newer version is refused. Nothing is guessed.
@@ -151,6 +151,41 @@ The exit code is 20 when something known to be wrong blocks, 21 when only what i
 With `--json`: `policy` (`number`, `preset`, `checksum` of the rules that were judged by, or null without a policy; the number is 0 for a preset in a project without one), `sources` (`project`: `number` and `preset` of its own policy; `given`: `from` what `--policy` named, `number` and `preset`; each null when there is none), `candidate` (`revision`, `checksum`), `base` (`label`, `checksum`, or null when there is no release to compare with), `result` (`passes` or `blocked`), `reasons`, each with `key`, `rule`, `effect`, `nature` (`failing` or `unassessed`), `item`, `text`, `mend` and, where there is one, the `place` in the workbench (`screen`, `param`, `target`, whose fields, such as `show`, `box` and `field`, depend on the screen), and `summary` with the number of reasons by effect.
 
 **A project with software blocks** gets one part more, **How the program runs**: what the last commit does to the order of the blocks, their rates and start steps, delays, rate changes, first values and the order of transitions. It is compared with the last baseline and not with the last commit, as nothing is pending after a Git merge. Without a baseline it says so. It changes no result. With `--json` it is `program`: `base` (the label of the baseline, or null), `compared` (false where there is no baseline, or it did not keep its content) and `changes`, each with `parent`, `what` (`order`, `rate`, `delay`, `rate change`, `initial value` or `transition order`), `text` and `blocks`.
+
+### Finish a Git merge
+
+```
+icd-workbench merge <folder> [--choose <number>=mine|theirs]... [--accept <key>]...
+icd-workbench merge <folder> --check [--commit <commit>]
+```
+
+For a data folder in which `git merge` has stopped. It reads your version, theirs and the common one from the clone, puts them together by the rules of a save, and writes the files. It never runs `git add`, `git commit` or a hook. [A project in Git](git.md#finish-a-merge) says how to work with it.
+
+- **mine** is the version that is checked out (`HEAD`). **theirs** is the branch that is merged into it.
+- **Questions** are numbered. Answer each with `--choose`. The numbers stay the same while the merge does, and every run needs all answers.
+- **What does not fit**, such as two blocks with one name, has a key and no two sides to choose from. So has a folder that the merge would bring to a newer format than both versions have. `--accept <key>` stores it as it is. The key is made of the text, so it stands for what you read.
+- **While anything is open, nothing is written**, and the exit code is 20, also with `--fail-on none`.
+- It writes the files as one step, like a save. When it is cut off, the folder is as Git left it, or the next opening in the workbench or the next run completes it.
+
+It needs Git 2.34 or later. It writes nothing, says why and ends with exit code 30 when:
+
+- the folder is not in a clone, or no merge has stopped there. That includes `git rebase`, `git cherry-pick`, `git revert`, `git stash pop` and `git merge --squash`;
+- more than two branches are merged at once, another strategy was asked for (`-s`), the branches have no common commit, or the clone is shallow;
+- one branch renamed, moved or removed the folder;
+- somebody edited the files after Git stopped. `git checkout --merge -- <file>` brings back a file that Git stopped at;
+- one version is damaged, was written by a newer version, or is from before LRUs had permanent IDs;
+- a commit or a release of one version would be lost or changed.
+
+**`--check` only reads.** It takes the merge that `HEAD` is, or the one that `--commit` names, puts its two parents together by the same rules, and names what differs. Git can put a change into the wrong file without a word, and then nothing stops. A merge that somebody settled by hand can differ as well, and be meant. Where blocks are drawn, the draft of a commit message and who changed what are not compared. A commit that is no merge, or a merge in which only one branch changed the folder, passes. In a build, have the whole history checked out:
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+- run: node tools/icd-workbench.js merge icd --check
+```
+
+On a pull request, GitHub checks out a merge that it made for the test. So this looks at what its merge button would give.
 
 ### Write files
 
@@ -395,7 +430,7 @@ With `--json` it gives `release` (`baseline`, `revision`, `checksum`), `project`
 | Code | `outcome` | Meaning |
 |---|---|---|
 | 0 | `ok` | Nothing that `--fail-on` names was found |
-| 20 | `failing` | Something is wrong: a check fails, something known to be wrong blocks a release, a critical path is over its limit, a header or a connection plan is not ready, a release file was changed, a commit or a release is gone, an exported audit history was changed, or it or the manifest of a release does not agree with the database |
+| 20 | `failing` | Something is wrong: a check fails, something known to be wrong blocks a release, a critical path is over its limit, a header or a connection plan is not ready, a release file was changed, a commit or a release is gone, a Git merge has an open question or is not what the rules give, an exported audit history was changed, or it or the manifest of a release does not agree with the database |
 | 21 | `not assessed` | Nothing is known to be wrong, but critical paths cannot be judged, only what is not assessed blocks a release, or whether the audit history matches a release cannot be told |
 | 30 | `invalid` | The project, release policy, baseline, release, database or exported audit history cannot be read or used |
 | 2 | `usage` | The command is not written correctly, or names a baseline, bus or configuration that is not there |
@@ -416,6 +451,7 @@ A name that the command does not know, a misspelled rule too, ends it with exit 
 | `generate` | `not-ready` | `not-ready` |
 | `export` | `skipped`: a file was not made because it is not ready. `no-audit`: the number of the audit history was asked for and is missing | `none` |
 | `records` | `error`, `warning`: an approval is gone or was changed | `error` |
+| `merge` | With `--check`. `differs`: the merge is not what the rules give. `neither`: both branches changed a value, and the merge has neither. `unfit`: what was put together does not fit. `unjudged`: it cannot be compared (exit code 21), such as a merge of three branches | all of them |
 | `release verify` | `error`, `warning`, `omitted`: a file was skipped or left out | `error` |
 | `release check` | `failing`: something known to be wrong blocks. `unassessed`: something that is not assessed blocks | `failing,unassessed` |
 | `govern verify` | `changed`, `altered`, `missing`, `different`, `untold` | `changed,altered,missing,different,untold` |
@@ -507,6 +543,18 @@ With `--since`, `validate` has `coverage` too:
 | `allowed` | Changes to earlier records that are in order: `key` and `text` |
 | `added` | `commits` and `releases` that are new, each with `id` and `label` |
 | `summary` | `errors`, `warnings`, `commitsAdded`, `releasesAdded` |
+
+### `merge`
+
+| Field | What it is |
+|---|---|
+| `ours`, `theirs` | The two commits |
+| `questions` | Each with `number`, `id`, `path`, `where`, the values `base`, `mine` and `theirs` in words, and `chosen` (`mine`, `theirs` or null) |
+| `unfit` | What does not fit: `key`, `text`, `accepted`. Empty as long as a question is open |
+| `remarks` | What was put together without a question, in words |
+| `written`, `files` | Whether files were written, and which |
+
+With `--check`: `compared` (false where there was nothing to compare, with `why`), `merge`, `ours`, `theirs`, `differs` (each with `key` and `text`), `neither` and `answered` (as `questions`, without a number; `answered` says in `has` which version the merge has), `unfit` (`key`, `text`) and `summary` with the number of each.
 
 ### `simulation`
 

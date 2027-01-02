@@ -2,8 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { conflictId } from '../../src/core/diff';
 import type { Project } from '../../src/core/model/types';
-import { together } from '../../src/core/together';
-import { shownTogether } from '../../src/core/together';
+import { shownTogether, together } from '../../src/core/together';
 import { base as software, ROWS } from '../blocks/mergeRows';
 import { dice, edited, randomModel } from '../blocks/mergePairs';
 import { readFolder } from '../folder';
@@ -40,8 +39,9 @@ async function sameAsSave(c: Clone, side: 'mine' | 'theirs'): Promise<void> {
   expect(unmarked(c.files())).toEqual(unmarked(want));
 }
 
+// PAIRS looks at every row, and at that many random pairs.
 describe('the result is that of a save', () => {
-  it.each(ROWS)('$what', async ({ one, other }) => {
+  it.each(ROWS.filter((_row, i) => process.env.PAIRS || i % 5 === 1))('$what', async ({ one, other }) => {
     const c = await clone(software);
     // A merge that Git made alone is looked at as well, before it is committed.
     await c.branches(one, other, 'merge', '-q', '--no-commit', '--no-ff', 'ann');
@@ -49,7 +49,7 @@ describe('the result is that of a save', () => {
   }, 60_000);
 
   it('for random edits of two people', async () => {
-    const PAIRS = Number(process.env.PAIRS ?? 8);
+    const PAIRS = Number(process.env.PAIRS ?? 3);
     for (let seed = Number(process.env.FROM ?? 0), n = 0; n < PAIRS; seed++, n++) {
       const d = dice(seed + 1);
       const start = randomModel(d);

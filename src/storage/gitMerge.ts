@@ -13,6 +13,7 @@ import { conversionOf, extrasOf, fixedLost, isOwn, ontoStored, readFiles, toFile
 import { unmerged } from './jsonText';
 import { LAYOUT, PROJECT_FILE } from './layout';
 import { plainText } from './recordFiles';
+import { backAgain } from './removedFiles';
 
 /**
  * The versions that a Git merge is about, read from the clone of a data folder, and the files that come of them. Nothing is
@@ -196,7 +197,10 @@ export function filesFor(v: Versions, { project }: InGit): FileSet {
   const again = readProject(readFiles(target).project);
   const { lastChanged: _a, ...a } = again;
   const { lastChanged: _b, ...b } = next;
-  if (!same(a, b)) throw new Error('The result does not read as what was put together. Nothing was written.');
+  // A save leaves out the note of a removal where the record is there.
+  const back = new Set(backAgain(b as unknown as Record<string, unknown>));
+  const noted = b.removedIds && { removedIds: Object.fromEntries(Object.entries(b.removedIds).filter(([id]) => !back.has(id))) };
+  if (!same(a, { ...b, ...noted })) throw new Error('The result does not read as what was put together. Nothing was written.');
   return target;
 }
 

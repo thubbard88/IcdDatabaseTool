@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **`icd-workbench merge <folder>` finishes a Git merge that has stopped,** by the rules of a save. It lists what is open as numbered questions, and writes nothing before each has an answer. With `--check` it looks at a merge that is done and names what Git put together in another way (#464).
 - **Two people can change one software model.** A save asks when the two do not fit together: a circle of blocks, one name for two signals, a number in the old unit, two equal orders, or two blocks that run in an order that neither person had. It says what each of the two did (#462).
 - **Changes has a part "How the program runs"** for the software blocks: order, rates, delays and first values. `release check` and the step with the assessment before a release say the same, compared with the last baseline (#462).
 - **A new screen, Blocks, shows the software blocks of a project** and the lines between them, as a diagram with zoom and pan or as a list, and says all values of a block, port or line. A line has the form of what it carries, its signal name, and small boxes for a delay, hold and sample; data types can be switched on. Blocks, ports and lines are added, changed, joined, moved and removed there, by mouse or keyboard, each as one step of Undo (#439, #440, #441).

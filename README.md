@@ -263,7 +263,7 @@ people.json merge=union
 
 ## On a build server
 
-The command line tool runs the same checks, delays, comparisons, headers and release files without an editor, with Node alone. It only reads the data folder, and its exit code tells a failing check from a critical path that nobody can judge. **[docs/cli.md](docs/cli.md)** has the commands, the JSON and examples for GitHub Actions and TeamCity.
+The command line tool runs the same checks, delays, comparisons, headers and release files without an editor, with Node alone. It only reads the data folder, except to finish a Git merge, and its exit code tells a failing check from a critical path that nobody can judge. **[docs/cli.md](docs/cli.md)** has the commands, the JSON and examples for GitHub Actions and TeamCity.
 
 ```sh
 npm run build:cli
