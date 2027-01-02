@@ -258,6 +258,20 @@ describe.skipIf(!COMPILERS.length)('a build that would give other answers', () =
   }, 120_000);
 });
 
+describe.skipIf(!COMPILERS.length)('the warnings that the file of a chart switches off', () => {
+  it('are on again after it, also when another file includes it', () => {
+    inFolder(make([{ name: 'work', chart: movingChart(1), dt: 0.1 }]).files, (folder) => {
+      for (const compiler of COMPILERS) {
+        for (const [after, right] of [['x == x', false], ['x == 1', true]] as const) {
+          writeFileSync(join(folder, 'all.cpp'), `#include "icd_blocks/work.cpp"\nbool after(int x);\nbool after(int x) { return ${after}; }\n`);
+          const ran = spawnSync(compiler, ['-std=c++17', ...WARNINGS, '-I', '.', '-fsyntax-only', 'all.cpp'], { cwd: folder, encoding: 'utf8' });
+          expect(ran.status === 0, `${compiler} ${after}: ${ran.stderr}`).toBe(right);
+        }
+      }
+    });
+  }, 120_000);
+});
+
 describe.skipIf(!COMPILERS.length)('random charts', () => {
   it('give the same states and out ports in C++ as in the interpreter', () => {
     // Also charts in which nothing reads an in port, or there is no port at all: no unused name may be left.

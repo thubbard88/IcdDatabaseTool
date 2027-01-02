@@ -6,8 +6,10 @@ export const CHART_TEMPLATE = `{{ banner }}
 {{ line }}
 {% endfor %}
 
-// A condition of the diagram can be one that is always true or always false, such as x == x for a whole number.
+// A condition of the diagram can be one that is always true or always false, such as x == x for a whole number. GCC and
+// clang warn of it. That is switched off from here to the end of this file, and for no other file.
 #if defined(__GNUC__)
+#pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wtype-limits"
 #pragma GCC diagnostic ignored "-Wtautological-compare"
 #endif
@@ -37,4 +39,8 @@ void Block::step(const In& in, const Out& out) {
 {% endfor %}
 
 }  // namespace {{ namespace }}
+
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
 `;

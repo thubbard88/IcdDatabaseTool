@@ -14,8 +14,10 @@
 #endif
 static_assert(FLT_EVAL_METHOD == 0, "float and double have to be computed in their own size");
 
-// A condition of the diagram can be one that is always true or always false, such as x == x for a whole number.
+// A condition of the diagram can be one that is always true or always false, such as x == x for a whole number. GCC and
+// clang warn of it. That is switched off from here to the end of this file, and for no other file.
 #if defined(__GNUC__)
+#pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wtype-limits"
 #pragma GCC diagnostic ignored "-Wtautological-compare"
 #endif
@@ -184,3 +186,7 @@ void Block::exitTo(std::uint32_t remain, const In& in) {
 }
 
 }  // namespace icd_blocks::inner_1
+
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
