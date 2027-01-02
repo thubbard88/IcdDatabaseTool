@@ -4,8 +4,8 @@ import { startMemory, step } from '../../../src/core/blocks/logic/evaluate';
 import { prepare } from '../../../src/core/blocks/logic/rules';
 import { stepsOf } from '../../../src/core/blocks/logic/steps';
 import type { Logic } from '../../../src/core/blocks/logic/types';
-import { arithmetic, compareNan, integer } from '../../../src/core/blocks/logic/values';
-import { build } from './build';
+import { compareNan, integer } from '../../../src/core/blocks/logic/values';
+import { arithmetic, build } from './build';
 import { faultMonitor } from './diagrams';
 
 describe('a time in whole steps', () => {

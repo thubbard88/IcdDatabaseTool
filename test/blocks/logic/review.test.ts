@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { startMemory, step, type Memory, type Values } from '../../../src/core/blocks/logic/evaluate';
 import { logicProblems } from '../../../src/core/blocks/logic/rules';
 import type { ElementOptions, IntegerType, Logic, Scalar } from '../../../src/core/blocks/logic/types';
-import { arithmetic } from '../../../src/core/blocks/logic/values';
-import { build } from './build';
+import { arithmetic, build } from './build';
 import { faultMonitor } from './diagrams';
 
 /** Added by the supervisor review (#455). What is expected comes from a second way to work it out, not from the evaluator. */

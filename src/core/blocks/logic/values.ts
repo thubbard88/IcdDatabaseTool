@@ -1,7 +1,7 @@
 import type { Choices } from './choices';
-import type { Arithmetic1, Arithmetic2, Comparison, Gate, IntegerType, NumberType, Scalar, ValueType } from './types';
+import type { Comparison, IntegerType, Scalar, ValueType } from './basics';
 
-/** What each element computes on single values. Vectors are taken apart in evaluate.ts. */
+/** What a type holds, and arithmetic on single values. What each element computes is in elements/. */
 
 const INTEGERS: Record<IntegerType, { bits: number; signed: boolean }> = {
   int8: { bits: 8, signed: true }, int16: { bits: 16, signed: true }, int32: { bits: 32, signed: true }, int64: { bits: 64, signed: true },
@@ -41,32 +41,13 @@ export function written(type: ValueType, value: unknown): Scalar | undefined {
   return holds(type, value) ? value : undefined;
 }
 
-export const GATES: Record<Gate, (values: readonly boolean[]) => boolean> = {
-  AND: (v) => v.every((x) => x),
-  OR: (v) => v.some((x) => x),
-  XOR: (v) => v.filter((x) => x).length % 2 === 1,
-};
-
-export const isGate = <E extends { kind: string }>(e: E): e is Extract<E, { kind: Gate }> => Object.hasOwn(GATES, e.kind);
-
 /** The open question about NaN: what a comparison gives when one of its values, or both, is a NaN. Only here. */
 export function compareNan(op: Comparison, answer: Choices['nan']): boolean {
   return answer === 'true' || op === '!=';
 }
 
-export const COMPARISONS: Record<Comparison, (a: Scalar, b: Scalar) => boolean> = {
-  '==': (a, b) => a === b, '!=': (a, b) => a !== b, '<': (a, b) => a < b, '<=': (a, b) => a <= b, '>': (a, b) => a > b, '>=': (a, b) => a >= b,
-};
-
-export function compare(op: Comparison, type: NumberType, a: Scalar, b: Scalar, tolerance: number | undefined, { nan }: Choices): boolean {
-  if (Number.isNaN(a) || Number.isNaN(b)) return compareNan(op, nan);
-  if (!tolerance) return COMPARISONS[op](a, b);
-  // Equal first: two values that are both infinite have no difference that is a number.
-  const near = a === b || Math.abs(float(type, (a as number) - (b as number))) <= (written(type, tolerance) as number);
-  return op === '==' ? near : !near;
-}
-
-const float = (type: NumberType, exact: number) => (type === 'float32' ? Math.fround(exact) : exact);
+/** A result in floating point, as the type holds it. */
+export const rounded = (type: ValueType, exact: number) => (type === 'float32' ? Math.fround(exact) : exact);
 
 /** The open question about overflow: an exact whole result, as the type holds it. Only here. */
 export function integer(type: IntegerType, exact: bigint, overflow: Choices['overflow']): Scalar {
@@ -76,18 +57,15 @@ export function integer(type: IntegerType, exact: bigint, overflow: Choices['ove
   return bits === 64 ? held : Number(held);
 }
 
-type Operation = Arithmetic1 | Arithmetic2 | 'multiply';
-/** Math.min and Math.max give a NaN when one of the two is a NaN. So a NaN always arrives at the comparison. */
-const FLOATS: Record<Operation, (a: number, b: number) => number> = {
-  add: (a, b) => a + b, subtract: (a, b) => a - b, multiply: (a, b) => a * b, min: Math.min, max: Math.max, negate: (a) => -a, abs: (a) => Math.abs(a),
-};
-const WHOLES: Record<Operation, (a: bigint, b: bigint) => bigint> = {
-  add: (a, b) => a + b, subtract: (a, b) => a - b, multiply: (a, b) => a * b, min: (a, b) => (a < b ? a : b), max: (a, b) => (a > b ? a : b),
-  negate: (a) => -a, abs: (a) => (a < 0n ? -a : a),
-};
+/** One operation in both forms. For an operation on one value, b is the same value again. */
+export interface Operation {
+  float(a: number, b: number): number;
+  /** The exact result. It is brought back into the type afterwards. */
+  whole(a: bigint, b: bigint): bigint;
+}
 
-/** One operation, rounded or brought back into its type at once. For an operation on one value, b is not read. */
-export function arithmetic(kind: Operation, type: NumberType, a: Scalar, b: Scalar, { overflow }: Choices): Scalar {
-  if (isInteger(type)) return integer(type, WHOLES[kind](BigInt(a), BigInt(b)), overflow);
-  return float(type, FLOATS[kind](a as number, b as number));
+/** One operation, rounded or brought back into its type at once. */
+export function arithmetic(of: Operation, type: ValueType, a: Scalar, b: Scalar, { overflow }: Choices): Scalar {
+  if (isInteger(type)) return integer(type, of.whole(BigInt(a), BigInt(b)), overflow);
+  return rounded(type, of.float(a as number, b as number));
 }

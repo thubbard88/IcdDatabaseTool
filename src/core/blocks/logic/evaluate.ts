@@ -1,8 +1,9 @@
 import { CHOICES, type Choices } from './choices';
+import type { At, Memory as Keeps } from './definition';
+import { definitionOf } from './elements';
 import { logicProblems, prepare } from './rules';
-import { stepsOf } from './steps';
-import type { Gate, Logic, LogicElement, NumberType, Scalar, Shape, Source, Value } from './types';
-import { arithmetic, compare, GATES, holds, isGate, written } from './values';
+import type { ElementOptions, Logic, LogicElement, Scalar, Shape, Source, Value, ValueType } from './types';
+import { holds } from './values';
 
 /**
  * The reference for the generated C++ (#449): what a logic diagram gives at each step.
@@ -10,8 +11,8 @@ import { arithmetic, compare, GATES, holds, isGate, written } from './values';
  */
 
 /**
- * What is kept from one step to the next, by the ID of the element: one value for each value of a vector. An edge
- * detect starts with an empty list, because there is no step before the first.
+ * What is kept from one step to the next, by the ID of the element: one value for each value of a vector. The list
+ * is empty before the first step for an element that has to know that there was no step before it.
  */
 export type Memory = Readonly<Record<string, readonly Scalar[]>>;
 export type Values = Readonly<Record<string, Value>>;
@@ -21,16 +22,10 @@ export function startMemory(logic: Logic, dt: number): Memory {
   refuse(logic, dt);
   const { shapes } = prepare(logic);
   return Object.fromEntries(logic.elements.flatMap((e): [string, Scalar[]][] => {
-    const all = (value: Scalar): [string, Scalar[]][] => [[e.id, Array.from({ length: shapes.get(e.id)!.length ?? 1 }, () => value)]];
-    switch (e.kind) {
-      case 'latch': return all(e.start ?? false);
-      case 'edge': return [[e.id, []]];
-      case 'on-delay': return all(0);
-      // As if it had been false for long: it gives false until something true has come.
-      case 'off-delay': return all(valuesFor(e.time, dt));
-      case 'unit-delay': return all(written(e.type, e.start)!);
-      default: return [];
-    }
+    const memory = definitionOf(e)!.memory;
+    if (!memory) return [];
+    const start = memory.start(e, dt);
+    return [[e.id, start === undefined ? [] : Array.from({ length: shapes.get(e.id)!.length ?? 1 }, () => start)]];
   }));
 }
 
@@ -41,9 +36,9 @@ function refuse(logic: Logic, dt: number): void {
 }
 
 /** Whether this can be the memory of the element. One of an older diagram would give wrong results without an error. */
-function fits(e: LogicElement, kept: readonly Scalar[], { type, length = 1 }: Shape): boolean {
-  if (kept.length !== length && !(e.kind === 'edge' && !kept.length)) return false;
-  return kept.every((v) => (e.kind === 'on-delay' || e.kind === 'off-delay' ? typeof v === 'number' : holds(type, v)));
+function fits(memory: Keeps<ElementOptions>, e: LogicElement, kept: readonly Scalar[], { type, length = 1 }: Shape, dt: number): boolean {
+  if (kept.length !== length && !(!kept.length && memory.start(e, dt) === undefined)) return false;
+  return kept.every((v) => (memory.holds === 'count' ? typeof v === 'number' : holds(type, v)));
 }
 
 const listOf = (v: Value): readonly Scalar[] => (Array.isArray(v) ? v : [v as Scalar]);
@@ -59,37 +54,26 @@ export function step(logic: Logic, memory: Memory, inputs: Values, dt: number, c
   const given = new Map(logic.inputs.map((p) => [p.id, take(p.name, p, Object.hasOwn(inputs, p.id) ? inputs[p.id] : undefined)]));
   const results = new Map<string, readonly Scalar[]>();
   const of = (s: Source) => ('port' in s ? given.get(s.port)! : results.get(s.element)!);
-  const before = (e: LogicElement) => {
+  const typeOf = (s: Source): ValueType => ('port' in s ? logic.inputs.find((p) => p.id === s.port)! : shapes.get(s.element)!).type;
+  const before = (e: LogicElement, keeps: Keeps<ElementOptions>) => {
     const kept = Object.hasOwn(memory, e.id) ? memory[e.id] : undefined;
-    if (!kept || !fits(e, kept, shapes.get(e.id)!)) throw new Error(`The memory has nothing for "${e.name ?? e.id}" that fits this diagram. Begin with startMemory.`);
+    if (!kept || !fits(keeps, e, kept, shapes.get(e.id)!, dt)) throw new Error(`The memory has nothing for "${e.name ?? e.id}" that fits this diagram. Begin with startMemory.`);
     return kept;
   };
 
   const after: [string, readonly Scalar[]][] = [];
+  const late: (() => void)[] = [];
   for (const e of elements) {
-    if (e.kind === 'unit-delay') { results.set(e.id, before(e)); continue; }
-    if (e.kind === 'constant') { results.set(e.id, listOf(e.value).map((v) => written(e.type, v)!)); continue; }
-    const sources = feeds.get(e.id)! as readonly Source[];
-    const fed = sources.map(of);
-    if (isGate(e)) {
-      const gate = GATES[e.kind];
-      // One port: all its values together give one. Several ports: value by value.
-      results.set(e.id, fed.length === 1 ? [gate(fed[0] as readonly boolean[])] : each(shapes.get(e.id)!, fed, (v) => gate(v as boolean[])));
-      continue;
-    }
-    const first = sources[0];
-    const type = ('port' in first ? logic.inputs.find((p) => p.id === first.port)! : shapes.get(first.element)!).type as NumberType;
-    const kept: Scalar[] = [];
-    const held = e.kind === 'latch' || e.kind === 'edge' || e.kind === 'on-delay' || e.kind === 'off-delay' ? before(e) : [];
-    results.set(e.id, each(shapes.get(e.id)!, fed, (v, i) => {
-      const [value, keep] = one(e, type, v, held[i], dt, choices);
-      if (keep !== undefined) kept.push(keep);
-      return value;
-    }));
-    if (kept.length) after.push([e.id, kept]);
+    const { memory: keeps, gathers, evaluate } = definitionOf(e)!;
+    const sources = feeds.get(e.id)! as readonly Source[], shape = shapes.get(e.id)!;
+    const held = keeps ? before(e, keeps) : [];
+    const at: At<ElementOptions> = { options: e, types: sources.map(typeOf), place: 0, dt, choices };
+    const give = (fed: readonly (readonly Scalar[])[]) => { results.set(e.id, gathers && fed.length === 1 ? [evaluate(fed[0], at, undefined)] : each(shape, fed, (v, place) => evaluate(v, { ...at, place }, held[place]))); };
+    const keep = () => { if (keeps) after.push([e.id, each(shape, sources.map(of), (v, place) => keeps.next(v, { ...at, place }, held[place]))]); };
+    // It gives only what it held, and takes what this step gives it when all is worked out.
+    if (keeps?.delayed) { give([]); late.push(keep); } else { give(sources.map(of)); keep(); }
   }
-  // A unit delay takes what this step gave it only when all is worked out.
-  for (const e of elements) if (e.kind === 'unit-delay') after.push([e.id, of(feeds.get(e.id)![0]!)]);
+  for (const keep of late) keep();
 
   return {
     memory: Object.fromEntries(after),
@@ -101,45 +85,6 @@ export function step(logic: Logic, memory: Memory, inputs: Values, dt: number, c
 function each(shape: Shape, fed: readonly (readonly Scalar[])[], f: (values: Scalar[], i: number) => Scalar): Scalar[] {
   // Every vector here has the length of the result, so a list of one is one value, or a vector of 1 beside vectors of 1.
   return Array.from({ length: shape.length ?? 1 }, (_, i) => f(fed.map((v) => (v.length === 1 ? v[0] : v[i])), i));
-}
-
-/**
- * How many equal values in a row a time takes. At the first one no time has passed, so it is one more than the steps.
- * 2 s at 0.01 s are 200 steps, and lie between value 1 and value 201.
- */
-const valuesFor = (time: number, dt: number) => stepsOf(time, dt) + 1;
-
-type Pointwise = Exclude<LogicElement, { kind: Gate | 'unit-delay' | 'constant' }>;
-
-/** What an element gives for single values, and what it keeps for the next step, if it keeps anything. */
-function one(e: Pointwise, type: NumberType, v: readonly Scalar[], held: Scalar | undefined, dt: number, choices: Choices): [Scalar, Scalar?] {
-  switch (e.kind) {
-    case 'NOT': return [!v[0]];
-    case 'compare': return [compare(e.op, type, v[0], v[1], e.tolerance, choices)];
-    case 'select': return [v[0] ? v[1] : v[2]];
-    case 'latch': {
-      const [set, reset] = v as boolean[];
-      const now = e.wins === 'set' ? set || (held as boolean && !reset) : !reset && (set || held as boolean);
-      return [now, now];
-    }
-    case 'edge': {
-      const [now] = v as boolean[];
-      const rising = held === false && now, falling = held === true && !now;
-      return [e.edge === 'rising' ? rising : e.edge === 'falling' ? falling : rising || falling, now];
-    }
-    case 'on-delay': {
-      // The true values in a row, this one too. The count stops at the time, so it never grows too large.
-      const most = valuesFor(e.time, dt), count = v[0] ? Math.min((held as number) + 1, most) : 0;
-      return [v[0] === true && count >= most, count];
-    }
-    case 'off-delay': {
-      const most = valuesFor(e.time, dt), count = v[0] ? 0 : Math.min((held as number) + 1, most);
-      return [v[0] === true || count < most, count];
-    }
-    case 'multiply': return [arithmetic(e.kind, type, v[0], written(type, e.by)!, choices)];
-    case 'add': case 'subtract': case 'min': case 'max': return [arithmetic(e.kind, type, v[0], v[1], choices)];
-    case 'negate': case 'abs': return [arithmetic(e.kind, type, v[0], v[0], choices)];
-  }
 }
 
 /** A value that comes from outside has to be just what the port says. Nothing is converted or cut. */

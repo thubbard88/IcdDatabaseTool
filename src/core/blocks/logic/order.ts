@@ -1,3 +1,4 @@
+import { definitionOf } from './elements';
 import type { LogicElement, Source } from './types';
 
 /** In the order of the IDs, compared by their characters, so that it is the same on every computer. */
@@ -14,13 +15,13 @@ export interface Order {
 
 /**
  * The order that the data flow gives: an element comes after all that it reads. Of those that are ready, the one with the
- * lowest ID goes first. The place in a list changes nothing. A unit delay reads nothing of this step.
+ * lowest ID goes first. The place in a list changes nothing. An element that gives what it held reads nothing of this step.
  * To be joined with the order of blocks (#431).
  */
 export function dataOrder(list: readonly LogicElement[], feeds: Feeds): Order {
   const all = byId(list);
   const at = new Map(all.map((e, i) => [e.id, i]));
-  const reads = all.map((e) => (e.kind === 'unit-delay' ? [] : (feeds.get(e.id) ?? [])
+  const reads = all.map((e) => (definitionOf(e)?.memory?.delayed ? [] : (feeds.get(e.id) ?? [])
     .flatMap((s) => (s && 'element' in s && at.has(s.element) ? [at.get(s.element)!] : []))));
   const done = new Set<number>();
   const elements: LogicElement[] = [];
