@@ -30,7 +30,7 @@ function randomChart({ below, of }: ReturnType<typeof random>): Chart {
     used.set(sort, (used.get(sort) ?? 0) + 1);
     return { id: `t${i}`, from, to, condition: of(CONDITIONS), order: used.get(sort)! };
   });
-  const port = (name: string, direction: 'in' | 'out', type: string) => ({ name, direction, type });
+  const port = (name: string, direction: 'in' | 'out', type: string) => ({ id: `${name}-P`, name, direction, type });
   return { ports: [port('a', 'in', 'boolean'), port('b', 'in', 'boolean'), port('x', 'in', 'float32'), port('y', 'in', 'float32'), port('n', 'out', 'int32'), port('m', 'out', 'float32')], states, transitions, start: of(states.filter((s) => !s.outer)).id };
 }
 

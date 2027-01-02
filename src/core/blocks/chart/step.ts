@@ -1,20 +1,22 @@
 import { once } from '../../once';
-import { fits } from '../../units';
+import type { Scalar, ValueType } from '../logic/basics';
+import { holds, rounded } from '../logic/values';
 import { MAX_STEPS, stepsOf, stepsPast } from '../steps';
 import { compare } from './compare';
-import { durationsIn, parts, readValue, type Condition, type Duration, type Value } from './condition';
-import { isBoolean, isNumber } from './conditionTypes';
+import { durationsIn, parts, readValue, type Condition, type Duration } from './condition';
 import { chartFaults } from './faults';
 import { parseCondition } from './parse';
 import { isInner, staysIn, stateTree, type StateTree } from './tree';
-import type { Chart, ChartAction, ChartPort } from './types';
+import type { Chart, ChartAction } from './types';
+import { firstValue, kindOf, typeName, valueIn, type Held } from './values';
 
 /**
- * The reference interpreter of a chart: what the generated code (#446) has to do, step for step. The rules R1 to R29 are in
+ * The reference interpreter of a chart: what the generated code (#446) has to do, step for step. The rules R1 to R31 are in
  * docs/design/software-blocks-charts.md, and test/blocks/chart/rules.test.ts has a test for each.
  */
 
-export type PortValue = number | boolean;
+/** An int64 and a uint64 are a bigint, every other number is a number. A value of an enumeration is its number. */
+export type PortValue = Scalar;
 export type PortValues = Record<string, PortValue>;
 
 /** All that a chart remembers from one step to the next. Plain data, never changed in place. */
@@ -34,12 +36,18 @@ export interface ChartMemory {
 
 interface ReadyTransition { id: string; to: string; inner: boolean; stays: string | undefined; condition: Condition; durations: Duration[] }
 
+/** An in port, or a value that never changes, as the type of the port beside it holds it. */
+type Given = { port: string } | { value: Scalar };
+
 interface Ready {
   tree: StateTree;
-  ports: Map<string, ChartPort>;
   /** The transitions of each state, by their order. Those that leave it and the inner ones are told apart by `inner`. */
   out: Map<string, ReadyTransition[]>;
-  values: Map<ChartAction, Value>;
+  gives: Map<ChartAction, Given>;
+  /** What a comparison reads on each side. */
+  sides: Map<Condition, Given>;
+  /** What the out ports have before the first step. */
+  first: PortValues;
   /** The longest time that a condition waits for, in seconds. */
   longest: number;
 }
@@ -54,30 +62,38 @@ const ready = once((chart: Chart): Ready => {
     const condition = must(parseCondition(t.condition, chart.ports));
     return { id: t.id, to: t.to, inner: isInner(tree, t), stays: staysIn(tree, t.from, t.to), condition, durations: durationsIn(condition) };
   })]));
+  const byName = new Map(chart.ports.map((p) => [p.name, p]));
+  const sure = (held: Held): Scalar => must<Scalar>(held);
+  const sides = new Map<Condition, Given>();
+  for (const c of [...out.values()].flat().flatMap((t) => parts(t.condition))) {
+    if (c.kind !== 'compare') continue;
+    for (const [side, other] of [[c.left, c.right], [c.right, c.left]]) {
+      if (side.kind === 'name') sides.set(side, { port: side.name });
+      else if ((side.kind === 'number' || side.kind === 'enum') && other.kind === 'name') sides.set(side, { value: sure(valueIn(side, byName.get(other.name)!)) });
+    }
+  }
   const actions = chart.states.flatMap((s) => [...(s.entry ?? []), ...(s.during ?? []), ...(s.exit ?? [])]);
   const times = [...out.values()].flat().flatMap((t) => parts(t.condition)).map((c) => (c.kind === 'duration' || c.kind === 'after' ? c.seconds : 0));
   return {
-    tree, ports: new Map(chart.ports.map((p) => [p.name, p])), out, longest: times.reduce((a, b) => Math.max(a, b), 0),
-    values: new Map(actions.map((a) => [a, must(readValue(a.value))])),
+    tree, out, sides, longest: times.reduce((a, b) => Math.max(a, b), 0),
+    gives: new Map(actions.map((a): [ChartAction, Given] => { const v = must(readValue(a.value)); return [a, v.kind === 'name' ? { port: v.name } : { value: sure(valueIn(v, byName.get(a.port)!)) }]; })),
+    first: Object.fromEntries(chart.ports.filter((p) => p.direction === 'out').map((p) => [p.name, sure(firstValue(p))])),
   };
 });
-
-/** R23: a number as the type holds it. float32 rounds, and a whole number has no -0. */
-const asType = (type: string | undefined, value: number) => (type === 'float32' ? Math.fround(value) : type?.includes('int') ? value + 0 : value);
-
-/** Whether a port of this type can hold the number. Only float32 and float64 hold NaN and infinity. */
-const canHold = (type: string, value: number) => (type.startsWith('float') && !Number.isFinite(value)) || ((type.startsWith('float') || Number.isSafeInteger(value)) && fits(type, value, value) === 'fits');
 
 /** The in ports at this step, checked: a wrong value here would show as a wrong transition much later. */
 function readInputs(chart: Chart, given: Readonly<PortValues>): PortValues {
   const values: PortValues = {};
-  for (const { name, type, direction } of chart.ports) {
-    if (direction === 'out') continue;
-    const value = Object.hasOwn(given, name) ? given[name] : undefined;
-    const good = isBoolean(type) ? typeof value === 'boolean' : typeof value === 'number' && canHold(type, value);
+  for (const port of chart.ports) {
+    const { name, type, direction } = port;
     // A port of another type is not read by any condition or action: faults.ts has refused that.
-    if (good) values[name] = typeof value === 'number' ? asType(type, value) : value!;
-    else if (isBoolean(type) || isNumber(type)) throw new Error(`The in port "${name}" is ${type} and cannot be ${String(value)}.`);
+    if (direction === 'out' || !kindOf(port)) continue;
+    const value = Object.hasOwn(given, name) ? given[name] : undefined;
+    // R23: a float32 is rounded. A whole number has no -0.
+    const held = typeof value !== 'number' ? value : type === 'float32' ? rounded(type, value) : type === 'float64' ? value : value + 0;
+    const cut = typeof held === 'number' && !Number.isFinite(held) && Number.isFinite(value);
+    if (cut || !holds(type as ValueType, held)) throw new Error(`The in port "${name}" is ${typeName(port)} and cannot be ${String(value)}.${type.endsWith('int64') && typeof value === 'number' ? ' It needs a bigint.' : ''}`);
+    values[name] = held;
   }
   return values;
 }
@@ -85,10 +101,9 @@ function readInputs(chart: Chart, given: Readonly<PortValues>): PortValues {
 /** One more step. It stops above the longest time, so that it never runs over (R21). A duration needs one more: its first true step is 1. */
 const more = (steps: number) => Math.min(steps + 1, MAX_STEPS + 2);
 
-/** What a chart remembers before its first step: no state is active, and every out port is 0 or false (R16). */
+/** What a chart remembers before its first step: no state is active, and every out port has its first value (R16). */
 export function startChart(chart: Chart): ChartMemory {
-  const out = chart.ports.filter((p) => p.direction === 'out');
-  return { active: [], since: {}, held: {}, outputs: Object.fromEntries(out.map((p) => [p.name, isBoolean(p.type) ? false : 0])) };
+  return { active: [], since: {}, held: {}, outputs: { ...ready(chart).first } };
 }
 
 /**
@@ -97,7 +112,7 @@ export function startChart(chart: Chart): ChartMemory {
  * @param dt The step time of the block in seconds. It has to be the same at every step.
  */
 export function stepChart(chart: Chart, before: ChartMemory, inputs: Readonly<PortValues>, dt: number): { memory: ChartMemory; outputs: PortValues } {
-  const { tree, ports, out, values, longest } = ready(chart);
+  const { tree, out, sides, gives, longest } = ready(chart);
   // Refuses a wrong step time and a time of too many steps now, and not when a condition is first looked at.
   if (stepsOf(longest, dt) > MAX_STEPS) throw new RangeError(`${longest} s is more than ${MAX_STEPS} steps of ${dt} s.`);
   const now = readInputs(chart, inputs);
@@ -106,11 +121,9 @@ export function stepChart(chart: Chart, before: ChartMemory, inputs: Readonly<Po
   const held = { ...before.held };
   const outputs: PortValues = { ...before.outputs };
 
+  const valueOf = (g: Given) => ('port' in g ? now[g.port] : g.value);
   const run = (actions: ChartAction[] = []) => {
-    for (const a of actions) {
-      const v = values.get(a)!;
-      outputs[a.port] = v.kind === 'name' ? now[v.name] : v.kind === 'number' ? asType(ports.get(a.port)!.type, v.value) : v.value;
-    }
+    for (const a of actions) outputs[a.port] = valueOf(gives.get(a)!);
   };
   const enter = (id: string) => {
     active.push(id);
@@ -139,11 +152,7 @@ export function stepChart(chart: Chart, before: ChartMemory, inputs: Readonly<Po
       case 'not': return !go(c.of);
       case 'and': return go(c.left) && go(c.right);
       case 'or': return go(c.left) || go(c.right);
-      case 'compare': {
-        const type = [c.left, c.right].map((x) => x.kind === 'name' && ports.get(x.name)!.type).find(Boolean) || undefined;
-        const number = (x: Condition) => (x.kind === 'name' ? now[x.name] as number : asType(type, (x as Extract<Value, { kind: 'number' }>).value));
-        return compare(c.op, number(c.left), number(c.right));
-      }
+      case 'compare': return compare(c.op, valueOf(sides.get(c.left)!), valueOf(sides.get(c.right)!));
       case 'duration': {
         // The steps after the first true one. Times are above 0 (R22), so while the condition is false no time is reached.
         const passed = Math.max(0, holds!(c) - 1);
@@ -151,7 +160,7 @@ export function stepChart(chart: Chart, before: ChartMemory, inputs: Readonly<Po
         return c.op === '>=' || c.op === '>' ? reached : !reached;
       }
       case 'after': return activeFor >= stepsOf(c.seconds, dt);
-      case 'number': throw new Error('A number is not a condition.');
+      case 'number': case 'enum': throw new Error('A number is not a condition.');
     }
   };
 

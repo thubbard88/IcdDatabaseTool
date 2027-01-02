@@ -1,5 +1,7 @@
+import type { Comparison } from '../logic/basics';
+
 /**
- * The closed language of conditions (#445): names of ports, numbers, true and false, == != < <= > >=, && || !, parentheses,
+ * The closed language of conditions (#445): names of ports, numbers, true and false, values such as Mode::Standby, == != < <= > >=, && || !, parentheses,
  * duration(condition, unit) > n and after(n, unit). No calls, no assignment, no arithmetic. This file only reads the text.
  * conditionTypes.ts says whether it makes sense for the ports of a block.
  */
@@ -7,13 +9,14 @@
 /** Where something starts. Both count from 1. */
 export interface Place { line: number; column: number }
 
-export type Comparison = '==' | '!=' | '<' | '<=' | '>' | '>=';
 export type TimeComparison = '<' | '<=' | '>' | '>=';
 
 export type Value =
-  | { kind: 'number'; value: number; at: Place }
+  /** As typed, without spaces. Its value follows from the type of the port beside it: a number here would not hold all 64 bits. */
+  | { kind: 'number'; text: string; at: Place }
   | { kind: 'boolean'; value: boolean; at: Place }
-  /** A port. Only conditionTypes.ts says what a name stands for, so that it can also be a value of an enumeration later. */
+  /** A value of an enumeration. Its type is always named, so a name alone is always a port. */
+  | { kind: 'enum'; type: string; name: string; at: Place }
   | { kind: 'name'; name: string; at: Place };
 
 export type Condition =
@@ -41,9 +44,9 @@ export type Read<T> = { value: T } | { problem: ConditionProblem };
 export const RESERVED = ['true', 'false', 'duration', 'after'];
 
 /** As in Stateflow. The value is how many of them make a second: a division is more exact than times 0.001. */
-const UNITS: Record<string, number> = { sec: 1, msec: 1_000, usec: 1_000_000 };
+export const UNITS: Record<string, number> = { sec: 1, msec: 1_000, usec: 1_000_000 };
 const UNIT_WORDS = 'the unit sec, msec or usec';
-const VALUE_WORDS = 'a port, a number, true, false, "(" or "!"';
+const VALUE_WORDS = 'a port, a number, true, false, a value such as Mode::Standby, "(" or "!"';
 
 /** Deeper than a person writes. It keeps a damaged text from ending the program. */
 const MAX_DEPTH = 100;
@@ -52,7 +55,7 @@ const MAX_JOINS = 1000;
 
 interface Token { kind: 'name' | 'number' | 'sign' | 'end' | 'wrong'; text: string; at: Place }
 
-const TOKEN = /(?<space>\s+)|(?<number>\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|(?<name>[A-Za-z_]\w*)|(?<sign>&&|\|\||[=!<>]=|[!<>(),-])|(?<wrong>[\s\S])/uy;
+const TOKEN = /(?<space>\s+)|(?<number>\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|(?<name>[A-Za-z_]\w*)|(?<sign>::|&&|\|\||[=!<>]=|[!<>(),-])|(?<wrong>[\s\S])/uy;
 
 function tokens(text: string): Token[] {
   const found: Token[] = [];
@@ -67,7 +70,7 @@ function tokens(text: string): Token[] {
 }
 
 /** Signs of other languages, or half of a sign, and what this language writes. */
-const MEANT = new Map([['=', '"=="'], ['&', '"&&"'], ['|', '"||"'], ['~', '"!"']]);
+const MEANT = new Map([['=', '"=="'], ['&', '"&&"'], ['|', '"||"'], ['~', '"!"'], [':', '"::"']]);
 
 class Problem extends Error {
   constructor(readonly token: Token, readonly expected: string) { super(expected); }
@@ -84,6 +87,8 @@ class Reader {
   private fail(expected: string): never { throw new Problem(this.token, MEANT.get(this.token.text) ?? expected); }
   private take(): Token { return this.tokens[this.next++]; }
   private is(...signs: string[]) { return this.token.kind === 'sign' && signs.includes(this.token.text); }
+  /** Whether this word of the language comes next. In front of "::" it would be the name of a type. */
+  private word(word: string) { return this.token.kind === 'name' && this.token.text === word && this.tokens[this.next + 1].text !== '::'; }
   private sign(sign: string, expected = `"${sign}"`): Token { return this.is(sign) ? this.take() : this.fail(expected); }
 
   /** Takes "&&" or "||". */
@@ -121,7 +126,7 @@ class Reader {
     if (this.is('!')) {
       this.take();
       // In C++ and in Stateflow the "!" would belong to the duration and not to the comparison.
-      if (this.token.kind === 'name' && this.token.text === 'duration') this.fail('"(" before the duration, as in !(duration(a, sec) > 2)');
+      if (this.word('duration')) this.fail('"(" before the duration, as in !(duration(a, sec) > 2)');
       if (++this.depth > MAX_DEPTH) this.fail(`no more than ${MAX_DEPTH} conditions inside each other`);
       const of = this.single();
       this.depth--;
@@ -133,28 +138,30 @@ class Reader {
       this.sign(')', '"&&", "||", a comparison or ")"');
       return inside;
     }
-    if (token.kind === 'name' && token.text === 'duration') return this.duration();
-    if (token.kind === 'name' && token.text === 'after') return this.after();
+    if (this.word('duration')) return this.duration();
+    if (this.word('after')) return this.after();
     return this.simple(VALUE_WORDS);
   }
 
   simple(expected: string): Value {
     const { token } = this;
-    if (token.kind === 'number' || this.is('-')) return { kind: 'number', value: this.number('a number'), at: token.at };
-    if (token.kind !== 'name' || token.text === 'duration' || token.text === 'after') this.fail(expected);
+    if (token.kind === 'number' || this.is('-')) return { kind: 'number', text: this.number('a number'), at: token.at };
+    if (token.kind !== 'name' || this.word('duration') || this.word('after')) this.fail(expected);
     this.take();
+    if (this.is('::')) {
+      this.take();
+      if (this.token.kind !== 'name') this.fail(`the name of a value of ${token.text}`);
+      return { kind: 'enum', type: token.text, name: this.take().text, at: token.at };
+    }
     if (token.text === 'true' || token.text === 'false') return { kind: 'boolean', value: token.text === 'true', at: token.at };
     return { kind: 'name', name: token.text, at: token.at };
   }
 
-  private number(expected: string): number {
-    const sign = this.is('-') ? -1 : 1;
-    if (sign < 0) this.take();
+  private number(expected: string): string {
+    const sign = this.is('-') ? this.take().text : '';
     if (this.token.kind !== 'number') this.fail(expected);
-    const value = Number(this.token.text);
-    if (!Number.isFinite(value)) this.fail('a number that is not so large');
-    this.take();
-    return sign * value;
+    if (!Number.isFinite(Number(this.token.text))) this.fail('a number that is not so large');
+    return sign + this.take().text;
   }
 
   private unit(): number {
@@ -167,7 +174,7 @@ class Reader {
     const { token } = this;
     // Also above 0 as seconds: the smallest numbers become 0 when they are divided.
     if (token.kind !== 'number' || !(Number(token.text) / UNITS.usec > 0)) this.fail('a time above 0');
-    return this.number('a time above 0');
+    return Number(this.number('a time above 0'));
   }
 
   private duration(): Duration {
@@ -214,10 +221,10 @@ export function readCondition(text: string): Read<Condition> {
   });
 }
 
-/** Reads what an action gives to an out port: a number, true, false or the name of an in port. */
+/** Reads what an action gives to an out port: a number, true, false, a value such as Mode::Standby or the name of an in port. */
 export function readValue(text: string): Read<Value> {
   return read(text, (r) => {
-    const value = r.simple('a number, true, false or an in port');
+    const value = r.simple('a number, true, false, a value such as Mode::Standby or an in port');
     r.end('the end');
     return value;
   });
