@@ -28,6 +28,8 @@ const edited = (p: Project, id: string, change: (b: SoftwareBlock) => SoftwareBl
 const built = (p: Project): BlockFiles => blockFiles(p, { source: SOURCE });
 const texts = (made: BlockFiles): Map<string, string> => new Map([...made.files, ...made.once].map((f) => [f.path, f.text]));
 const text = (made: BlockFiles, path: string): string => texts(made).get(path)!;
+/** The files on the disk of a team that has copied each example to its place. */
+const copied = (made: BlockFiles): Map<string, string> => new Map([...texts(made), ...made.hand.map((f) => [f.path, text(made, f.example)] as [string, string])]);
 const about = { workbench: '0.0.0', source: SOURCE };
 
 describe('the files of a harness', () => {
@@ -40,11 +42,14 @@ describe('the files of a harness', () => {
     }
     expect(made.files.some((f) => f.path === 'icd_blocks_test/harness.hpp')).toBe(true);
     // A class block, blocks that call, and a parent with Parts need something of hand code.
-    expect(made.once.map((f) => f.path)).toEqual(['exec/filter', 'exec/guidance/law', 'exec/guidance', 'exec'].map((x) => `icd_blocks_cases/${x}/make.hpp`).sort());
+    expect(made.hand.map((f) => f.path).sort()).toEqual(['exec/filter', 'exec/guidance/law', 'exec/guidance', 'exec'].map((x) => `icd_blocks_cases/${x}/make.hpp`).sort());
+    // They are never written by the workbench. What belongs in them is shown in a generated file.
+    expect(made.once).toEqual([]);
+    for (const f of made.hand) expect(text(made, f.example)).toContain(`// Copy it to ${f.path}, and write there what is shown below.`);
   });
 
   it('a project without blocks gets none', () => {
-    expect(built(sampleProject())).toMatchObject({ files: [], once: [] });
+    expect(built(sampleProject())).toMatchObject({ files: [], once: [], hand: [] });
   });
 
   it('a block that is left out has none', () => {
@@ -83,7 +88,7 @@ describe('the files of a harness', () => {
 
   it('never removes a file of cases, also when its requirement or its block is gone', () => {
     const before = built(classHarness());
-    const disk = new Map(texts(before));
+    const disk = copied(before);
     const last = readManifest(compareFiles(before, new Map(), undefined, about).manifest.text) as Manifest;
     for (const p of [
       edited(classHarness(), blockId(2), (b) => ({ ...b, lowLevel: undefined })),
@@ -92,7 +97,7 @@ describe('the files of a harness', () => {
     ]) {
       const run = compareFiles(built(p), disk, last, about);
       expect(run.remove.filter((x) => x.startsWith('icd_blocks_cases/'))).toEqual([]);
-      expect(run.write.map((f) => f.path)).not.toContain('icd_blocks_cases/exec/counter/LLR-7.hpp');
+      for (const mine of ['LLR-7.hpp', 'make.hpp']) expect(run.write.map((f) => f.path)).not.toContain(`icd_blocks_cases/exec/counter/${mine}`);
     }
   });
 
@@ -104,7 +109,7 @@ describe('the files of a harness', () => {
     const after = (next: Project, { lost = false, change = (_: Map<string, string>) => {} } = {}) => {
       const before = built(classHarness());
       const first = compareFiles(before, new Map(), undefined, about);
-      const disk = filled(LLR7, new Map(texts(before)));
+      const disk = filled(LLR7, copied(before));
       change(disk);
       const last = readManifest(first.manifest.text) as Manifest;
       if (lost) last.once = [];
@@ -174,8 +179,8 @@ describe('the files of a harness', () => {
     expect(alone[0].cases).toBe(cases.find((c) => c.id === 'LLR-1')!.cases);
   });
 
-  it('writes the files of the team as recorded', () => {
-    const said = [functionHarness(), classHarness()].flatMap((p) => built(p).once.map((f) => `=== ${f.path}\n${f.text}`)).join('');
+  it('writes the files of the team, and the examples for those that it writes itself, as recorded', () => {
+    const said = [functionHarness(), classHarness()].flatMap((p) => { const made = built(p); return [...made.once, ...made.files.filter((f) => made.hand.some((h) => h.example === f.path))]; }).map((f) => `=== ${f.path}\n${f.text}`).join('');
     const file = resolve('test/expected/blocks/harness-once.txt');
     if (process.env.RECORD) writeFileSync(file, said);
     expect(said).toBe(readFileSync(file, 'utf8').replaceAll('\r\n', '\n'));
@@ -188,8 +193,9 @@ describe('the files of a harness', () => {
     expect(build).toContain([
       'cc_test(',
       '    name = "exec/counter_test",',
-      '    srcs = ["icd_blocks_cases/exec/counter/LLR-7.hpp", "icd_blocks_cases/exec/counter/make.hpp", "icd_blocks_test/exec/counter_test.cpp", "icd_blocks_test/exec/counter_test.hpp", "icd_blocks_test/harness.hpp"],',
+      '    srcs = ["icd_blocks_cases/exec/counter/LLR-7.hpp", "icd_blocks_test/exec/counter_test.cpp", "icd_blocks_test/exec/counter_test.hpp", "icd_blocks_test/harness.hpp"] + glob(["icd_blocks_cases/exec/counter/make.hpp"], allow_empty = True),',
       '    includes = ["."],',
+      '    target_compatible_with = [] if glob(["icd_blocks_cases/exec/counter/make.hpp"], allow_empty = True) else WAITS,',
       '    deps = ["//src:counter", ":exec/counter"],',
       ')',
     ].join('\n'));
@@ -199,24 +205,28 @@ describe('the files of a harness', () => {
 
   it('tells a test that cannot be linked that it runs nothing: of a function block without a label, and of each parent around it', () => {
     const p = functionHarness();
-    const of_ = (x: Project) => [...text(built(x), 'BUILD.bazel').matchAll(/name = "([^"]+_test)",\n(?: {4}(?!name).*\n)*? {4}local_defines = \["ICD_BLOCKS_NO_HAND_CODE"\]/g)].map((m) => m[1]);
+    const of_ = (x: Project) => [...text(built(x), 'BUILD.bazel').matchAll(/name = "([^"]+_test)",\n(?: {4}(?!name).*\n)*? {4}local_defines = \["ICD_BLOCKS_NO_HAND_CODE"\],\n {4}target_compatible_with = WAITS,/g)].map((m) => m[1]);
     expect(of_(p)).toEqual(['exec/scale_test', 'exec_test']);
-    expect(text(built(p), 'BUILD.bazel')).toContain('# :exec_test runs nothing, and says so, until the hand code of exec/scale has a label.\ncc_test(');
+    expect(text(built(p), 'BUILD.bazel')).toContain('# :exec_test is skipped until the hand code of exec/scale has a label.\ncc_test(');
     expect(built(p).noLabel).toEqual([blockId(1), blockId(2)].map((block, i) => ({ block, reason: `${['exec', 'exec/scale'][i]}: the hand code of exec/scale has no Bazel label.` })));
     const labelled = edited(p, blockId(2), (b) => ({ ...b, source: { ...b.source!, target: '//src:scale' } }));
     expect([of_(labelled), built(labelled).noLabel]).toEqual([[], []]);
+    // Nothing waits there, so the file has no more than before.
+    expect(text(built(labelled), 'BUILD.bazel')).not.toMatch(/WAITS|hand-code/);
     // Without BUILD.bazel a build of the team links them, and nobody here knows how.
     expect(blockFiles(p, { source: SOURCE, bazel: false }).noLabel).toEqual([]);
   });
 
-  it('names a block as not run while its make.hpp has the line, whatever else stands in it', () => {
+  it('names a block as not run until its make.hpp is there, and then the generated files are still the same', () => {
     const made = built(classHarness());
     const path = 'icd_blocks_cases/exec/counter/make.hpp';
-    const notRun = (disk: [string, string][]) => compareFiles(made, new Map(disk), undefined, { workbench: '1', source: SOURCE }).notRun.map((x) => x.reason);
-    const first = made.once.find((f) => f.path === path)!.text;
-    const whole = `exec/counter: not written yet. Write what ${path} shows, and remove its line #define ICD_BLOCKS_NOT_WRITTEN.`;
-    expect(notRun([])).toEqual([whole, expect.stringContaining('exec: not written yet.')]);
-    for (const still of [first, first.replaceAll('\n', '\r\n'), `${first}// half done\n`, first.replace('#define', '  #  define')]) expect(notRun([[path, still]])).toContain(whole);
+    const at = (disk: [string, string][]) => compareFiles(made, new Map(disk), undefined, { workbench: '1', source: SOURCE });
+    const notRun = (disk: [string, string][]) => at(disk).notRun.map((x) => x.reason);
+    const first = `exec/counter: not written yet. Copy icd_blocks_test/exec/counter_make_example.hpp to ${path}, and write there what it shows.`;
+    const other = expect.stringMatching(/^exec: not written yet\./);
+    expect(notRun([])).toEqual([first, other]);
+    expect(notRun([[path, '// mine\n']])).toEqual([expect.stringMatching(/^exec\/counter: no case has a step yet/), other]);
+    expect(at([[path, '// mine\n']]).manifest).toEqual(at([]).manifest);
     // A parent can wait for its make.hpp and for a label: it is one block.
     const both = program([
       block(1, 'exec', 'parent', []),
@@ -226,7 +236,17 @@ describe('the files of a harness', () => {
     const waits = compareFiles(built(both), new Map(), undefined, { workbench: '1', source: SOURCE }).notRun;
     expect(waits.map((x) => x.block).sort()).toEqual([1, 2, 3].map(blockId));
     expect(waits.find((x) => x.block === blockId(1))!.reason).toMatch(/^exec: not written yet\. .* Also, the hand code of exec\/adds has no Bazel label\.$/);
-    for (const done of [first.replace(/^#define.*\n/m, ''), first.replace('#define', '// #define')]) expect(notRun([[path, done]])).not.toContain(whole);
+  });
+
+  it('names a block whose files of cases hold no step, until one of them does', () => {
+    const p = edited(functionHarness(), blockId(2), (b) => ({ ...b, source: { ...b.source!, target: '//src:scale' } }));
+    const made = built(p);
+    const notRun = (change: (x: string) => string, at = made) => compareFiles(at, new Map(made.once.map((f, i) => [f.path, i ? f.text : change(f.text)])), undefined, { workbench: '1', source: SOURCE }).notRun.map((x) => x.reason);
+    const said = ['exec/scale: no case has a step yet. Write steps into the files in icd_blocks_cases/exec/scale.'];
+    expect(notRun((x) => x)).toEqual(said);
+    expect(notRun((x) => x.replaceAll('\n', '\r\n'))).toEqual(said);
+    expect(notRun((x) => x, built(edited(p, blockId(2), (b) => ({ ...b, lowLevel: b.lowLevel!.map((r) => ({ ...r, title: 'Another title' })) }))))).toEqual(said);
+    expect(notRun((x) => x.replace('", {', '", {{Inputs{}, Expected{}}'))).toEqual([]);
   });
 
   it('leaves the test programs out when the project or the run says so, and never loses or blames the files of the team', () => {
@@ -237,7 +257,7 @@ describe('the files of a harness', () => {
       expect(none.once).toEqual([]);
       expect(text(none, 'BUILD.bazel')).not.toContain('cc_test');
       const at = (x: Parameters<typeof compareFiles>[0], disk: ReadonlyMap<string, string>, last?: Manifest) => compareFiles(x, disk, last, { workbench: '1', source: SOURCE });
-      const disk = new Map([...before.files, ...before.once].map((f) => [f.path, f.text]));
+      const disk = copied(before);
       const last = readManifest(at(before, disk).manifest.text) as Manifest;
       const after = at(none, disk, last);
       expect(after.remove).toContain('icd_blocks_test/harness.hpp');
@@ -245,7 +265,7 @@ describe('the files of a harness', () => {
       expect(after.differences.filter((d) => d.path.startsWith('icd_blocks_cases/'))).toEqual([]);
       expect(after.notRun).toEqual([]);
       // They stay in the list, so that a later run with tests knows them.
-      expect((readManifest(after.manifest.text) as Manifest).once).toEqual(before.once.map((f) => f.path).sort());
+      expect((readManifest(after.manifest.text) as Manifest).once).toEqual([...before.once, ...before.hand].map((f) => f.path).sort());
     }
   });
 
@@ -269,8 +289,8 @@ describe('the files of a harness', () => {
     const made = built(p);
     expect(made.leftOut).toEqual([]);
     expect(text(made, 'icd_blocks_test/exec/inner_test.cpp')).toContain('out port b, which only hands on an in port');
-    expect(text(made, 'icd_blocks_cases/exec/make.hpp')).toContain('//   ::icd_blocks::exec::inner::Block::Parts inner;  // of your objects');
-    expect(text(made, 'icd_blocks_cases/exec/inner/make.hpp')).toContain('//   YourClass keeps;  // derives from ::icd_blocks::exec::inner::keeps::Block');
+    expect(text(made, 'icd_blocks_test/exec_make_example.hpp')).toContain('//   ::icd_blocks::exec::inner::Block::Parts inner;  // of your objects');
+    expect(text(made, 'icd_blocks_test/exec/inner_make_example.hpp')).toContain('//   YourClass keeps;  // derives from ::icd_blocks::exec::inner::keeps::Block');
   });
 
   it('gives a test another name when a block beside has it', () => {
@@ -373,7 +393,7 @@ describe.skipIf(!there)('a compiled harness', () => {
   it('builds before any hand code is written, runs nothing, and never says passed', { timeout: 120_000 }, async () => {
     const [f, c] = [functionHarness(), classHarness()].map((p) => ({ p, made: built(p) }));
     const all = (made: BlockFiles) => [...made.files, ...made.once].map((x) => [x.path, x.text] as [string, string]);
-    const written = 'Not run: not written yet. Write what icd_blocks_cases/exec/counter/make.hpp shows';
+    const written = 'Not run: not written yet. Copy icd_blocks_test/exec/counter_make_example.hpp to icd_blocks_cases/exec/counter/make.hpp, and write there what it shows.';
     const label = 'Not run: hand code that this test needs has no Bazel label.';
     for (const [files, path, defines, said, why] of [
       [all(c.made), 'exec/counter', [], ['NOT RUN  LLR-7: Add the step while enabled'], written],

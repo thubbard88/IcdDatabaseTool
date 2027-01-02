@@ -18,7 +18,7 @@ import { producerOf } from './wiring';
  */
 
 export interface HarnessFile { path: string; text: string }
-export interface Harness { files: HarnessFile[]; /** Written when they are not there, and never again. */ once: HarnessFile[] }
+export interface Harness { files: HarnessFile[]; hand?: HandFile; /** Written when they are not there, and never again. */ once: HarnessFile[] }
 
 /** One requirement that a block is tested for, and where its cases are. */
 export interface CaseFile { id: string; title: string; path: string; /** The function of the file that gives the cases. */ cases: string }
@@ -35,13 +35,13 @@ const caseFolder = (path: readonly string[]): string => `${CASES_FOLDER}${path.j
 const blockLine = (id: string): string => commentLine(`// For block ${id}. Keep this line: by it the file is found when the block is renamed.`);
 /** The ID of the block that a file of the team is for, or undefined when it does not say so. */
 export const blockIn = (text: string): string | undefined => /^\/\/ For block (\S+)\. Keep this line/m.exec(text)?.[1];
-/** In a new make.hpp. While it stands there, the test of the block runs nothing and says so (#454). */
-const NOT_WRITTEN = 'ICD_BLOCKS_NOT_WRITTEN';
 /** BUILD.bazel gives it to a test that cannot be linked, as hand code that it needs has no label. */
 export const NO_HAND_CODE = 'ICD_BLOCKS_NO_HAND_CODE';
-/** Whether a make.hpp is still as it was made, so that the test of its block runs nothing. */
-export const isNotWritten = (text: string): boolean => new RegExp(`^[ \\t]*#[ \\t]*define[ \\t]+${NOT_WRITTEN}\\b`, 'm').test(text);
-export const REMOVE_LINE = `#define ${NOT_WRITTEN}`;
+/** What the team writes for the test of a block. Only whether it is there counts: then the test runs, and until then it says that it does not (#454). */
+export interface HandFile { block: string; path: string; /** The generated file that shows what belongs in it. */ example: string }
+const makePath = (path: readonly string[]): string => `${caseFolder(path)}/make.hpp`;
+/** What to do for a test that waits for its make.hpp. The command and the test program say the same. */
+export const notWritten = ({ path, example }: HandFile): string => `not written yet. Copy ${example} to ${path}, and write there what it shows.`;
 /** The function of a file of cases. It depends on the ID of the requirement alone. */
 export const functionIn = (text: string): string | undefined => /^[^/\n]*\b(cases_\w+)\s*\(/m.exec(text)?.[1];
 const namespaceOf = (path: readonly string[]): string => ['icd_blocks_cases', ...path, 'icd_case'].join('::');
@@ -310,12 +310,15 @@ function makeFile(p: Project, block: SoftwareBlock, made: Made): HarnessFile | u
     );
   }
   return {
-    path: `${caseFolder(path)}/make.hpp`,
+    path: `${testPath(path).slice(0, -'_test'.length)}_make_example.hpp`,
     text: renderTemplate(MAKE_TEMPLATE, {
-      comments: [`// What the test of block ${commentLine(name)} needs from hand code.`, '// Written once. It is yours.', blockLine(block.id)],
+      comments: [
+        `// An example: what the test of block ${commentLine(name)} needs from hand code. Every run writes this file again, so do not edit it here.`,
+        `// Copy it to ${makePath(path)}, and write there what is shown below. That file is yours, and is never written over.`,
+        '// While it is not there, the test runs nothing and says NOT RUN.', blockLine(block.id),
+      ],
       header: `${testPath(path)}.hpp`,
       namespace: namespaceOf(path),
-      notWritten: NOT_WRITTEN,
       lines,
     }),
   };
@@ -358,7 +361,7 @@ export function caseFileText(p: Project, blockId: string, file: CaseFile, cases?
 
 const ONE_OBJECT = '  // One object for all cases, so that an init() that does not bring back the start is found.';
 
-function runnerFile(p: Project, block: SoftwareBlock, made: Made, files: readonly CaseFile[], make: boolean, source: string): HarnessFile {
+function runnerFile(p: Project, block: SoftwareBlock, made: Made, files: readonly CaseFile[], make: HandFile | undefined, source: string): HarnessFile {
   const { path, name, ports, checked, types } = made;
   const { object, parts } = needs(p, block);
   const root = block.kind === 'parent' && block.parent === undefined;
@@ -413,11 +416,11 @@ function runnerFile(p: Project, block: SoftwareBlock, made: Made, files: readonl
 
   // A chart or a logic block is generated whole, so its test never waits for hand code.
   const notYet = !hand && block.kind !== 'parent' ? undefined : {
-    when: `#if ${make ? `defined(${NOT_WRITTEN}) || ` : ''}defined(${NO_HAND_CODE})`,
+    when: `#if defined(${NO_HAND_CODE})${make ? ` || !__has_include("${makePath(path)}")` : ''}`,
     why: [
       ...(make ? [`#if defined(${NO_HAND_CODE})`] : []),
       '  const char* why = "Not run: hand code that this test needs has no Bazel label. BUILD.bazel says of which block.";',
-      ...(make ? ['#else', `  const char* why = "Not run: not written yet. Write what ${caseFolder(path)}/make.hpp shows, and remove its line ${REMOVE_LINE}.";`, '#endif'] : []),
+      ...(make ? ['#else', `  const char* why = "Not run: ${notWritten(make)}";`, '#endif'] : []),
     ],
   };
 
@@ -425,9 +428,9 @@ function runnerFile(p: Project, block: SoftwareBlock, made: Made, files: readonl
     path: `${testPath(path)}.cpp`,
     text: renderTemplate(RUNNER_TEMPLATE, {
       banner: banner(`The test of block ${name}`, source),
-      includes: [`${testPath(path)}.hpp`, ...(make ? [`${caseFolder(path)}/make.hpp`] : []), ...(notYet ? [] : files.map((f) => f.path))],
+      includes: [`${testPath(path)}.hpp`],
       notYet,
-      cases: notYet ? files.map((f) => f.path) : [],
+      cases: [...(make ? [make.path] : []), ...files.map((f) => f.path)],
       namespace: namespaceOf(path),
       held: [...ports.ins.map((x, i) => member(x, i, 'i')), ...ports.outs.map((x, i) => member(x, i, 'o'))],
       start: ports.ins.length
@@ -458,9 +461,11 @@ export function harnessOf(p: Project, blockId: string, source: string): Harness 
   const block = blockById(p, blockId)!;
   const made = madeOf(p, blockId);
   const cases = casesOf(p, blockId);
-  const make = makeFile(p, block, made);
+  const example = makeFile(p, block, made);
+  const hand = example && { block: blockId, path: makePath(made.path), example: example.path };
   return {
-    files: [typesFile(p, made, source), runnerFile(p, block, made, cases, !!make, source)],
-    once: [...(make ? [make] : []), ...cases.map((f) => ({ path: f.path, text: caseFileText(p, blockId, f) }))],
+    files: [typesFile(p, made, source), runnerFile(p, block, made, cases, hand, source), ...(example ? [example] : [])],
+    ...(hand && { hand }),
+    once: [...cases.map((f) => ({ path: f.path, text: caseFileText(p, blockId, f) }))],
   };
 }

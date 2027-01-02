@@ -37,7 +37,7 @@ The code is **stale** when the design has changed and the files were not written
 icd-workbench blocks generate icd --out software/generated --check
 ```
 
-You should see "all as they would be written". The result is "not assessed", with exit code 21, while there are blocks that are not tested.
+You should see "all as they would be written", and the blocks that are not tested yet.
 
 With `--check` nothing is written. Each file that differs is named, and the exit code is 22. On a build server, this stops a build with old code.
 

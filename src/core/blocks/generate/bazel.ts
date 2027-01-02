@@ -1,7 +1,7 @@
 import type { Project, SoftwareBlock } from '../../model/types';
 import { blockById, blockPath, blocksOf, childrenOf } from '../find';
 import { visibilityRefusal } from '../sources';
-import { NO_HAND_CODE } from './harness';
+import { NO_HAND_CODE, type HandFile } from './harness';
 import { commentLine } from './types';
 
 /**
@@ -44,7 +44,20 @@ function visibility(p: Project): string[] {
   return [`package(default_visibility = ${list(set)})`];
 }
 
-export function buildFile(p: Project, files: readonly Text[], source: string, leftOut: readonly string[] = []): string {
+/**
+ * Bazel knows a third word beside PASSED and FAILED: SKIPPED, for a test that no platform at hand fits. A test that cannot run
+ * yet asks for something that no platform has, so nobody counts it. Where all has to be tested it is built, and fails. A block
+ * is a C++ name, so no target of a block has a "-".
+ */
+const WAITS = [
+  '# A test that waits for hand code is SKIPPED, not PASSED. With --test_env=ICD_BLOCKS_ALL_TESTED=1 it runs, and fails.',
+  'constraint_setting(name = "hand-code")', '',
+  'constraint_value(', '    name = "hand-code-is-written",', '    constraint_setting = ":hand-code",', ')', '',
+  'config_setting(', '    name = "all-tested",', '    values = {"test_env": "ICD_BLOCKS_ALL_TESTED=1"},', ')', '',
+  'WAITS = select({', '    ":all-tested": [],', '    "//conditions:default": [":hand-code-is-written"],', '})', '',
+];
+
+export function buildFile(p: Project, files: readonly Text[], source: string, leftOut: readonly string[] = [], hand: readonly HandFile[] = []): string {
   const blocks = new Map<string, SoftwareBlock>();
   for (const b of blocksOf(p)) if (blockById(p, b.id) === b) blocks.set(blockPath(p, b.id).join('/'), b);
   const libraries = new Map<string, Text[]>();
@@ -84,6 +97,7 @@ export function buildFile(p: Project, files: readonly Text[], source: string, le
 
   /** The test of each harness. Its files of cases are in `srcs`: they are those that the program includes. */
   const taken = new Set(libraries.keys());
+  let waits = false;
   const tests = files.filter((f) => f.path.startsWith('icd_blocks_test/') && f.path.endsWith('.cpp')).sort((a, b) => (a.path < b.path ? -1 : 1)).map((f) => {
     const own = f.path.slice('icd_blocks_test/'.length, -'.cpp'.length);
     const of = own.slice(0, -'_test'.length);
@@ -101,15 +115,21 @@ export function buildFile(p: Project, files: readonly Text[], source: string, le
       if (block.source?.target) deps.push(block.source.target);
       else if (block.source?.form === 'class') comments.push(`# The hand code of ${commentLine(of)} has no label. Until the block has one, :${name} can use only what its make.hpp holds itself.`);
     }
+    const wanted = hand.find((h) => h.block === block?.id);
     const missing = block ? withoutLabel(p, block) : [];
-    if (missing.length) comments.push(`# :${name} runs nothing, and says so, until the hand code of ${missing.map((b) => commentLine(blockPath(p, b.id).join('/'))).join(', ')} has a label.`);
+    if (missing.length) comments.push(`# :${name} is skipped until the hand code of ${missing.map((b) => commentLine(blockPath(p, b.id).join('/'))).join(', ')} has a label.`);
+    // The file is asked for when Bazel reads this one, so the test runs as soon as the team has written it.
+    const there = wanted && `glob([${text(wanted.path)}], allow_empty = True)`;
+    if (wanted) comments.push(`# :${name} is skipped until ${wanted.path} is there.`);
+    if (missing.length || wanted) waits = true;
     return [
       ...comments,
       'cc_test(',
       `    name = ${text(name)},`,
-      `    srcs = ${list(sorted([f.path, header, 'icd_blocks_test/harness.hpp', ...included]))},`,
+      `    srcs = ${list(sorted([f.path, header, 'icd_blocks_test/harness.hpp', ...included.filter((x) => x !== wanted?.path)]))}${there ? ` + ${there}` : ''},`,
       '    includes = ["."],',
       ...(missing.length ? [`    local_defines = [${text(NO_HAND_CODE)}],`] : []),
+      ...(missing.length ? ['    target_compatible_with = WAITS,'] : there ? [`    target_compatible_with = [] if ${there} else WAITS,`] : []),
       `    deps = ${list(labels(deps))},`,
       ')',
     ].join('\n');
@@ -123,6 +143,7 @@ export function buildFile(p: Project, files: readonly Text[], source: string, le
     '',
     ...visibility(p),
     '',
+    ...(waits ? WAITS : []),
     [...rules, ...tests].join('\n\n'),
     '',
   ].join('\n');

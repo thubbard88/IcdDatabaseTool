@@ -113,9 +113,9 @@ describe('comparing', () => {
     const now = await w.compare();
     expect(now.differences).toEqual(await w.command());
     expect(now.differences).toEqual([{ path: 'icd_blocks/exec.cpp', state: 'missing', byHand: false }, { path: 'icd_blocks/exec/scale.hpp', state: 'different', byHand: true }]);
-    // One too many: a block that is gone.
+    // Too many: a block that is gone. With it goes what the test of its parent needed from hand code.
     w.saved = { ...w.saved, project: { ...model(), blocks: model().blocks!.filter((b) => b.name !== 'filter') } };
-    expect((await w.compare()).differences.filter((d) => d.state === 'no longer generated')).toEqual(['icd_blocks/exec/filter.hpp', 'icd_blocks_test/exec/filter_test.cpp', 'icd_blocks_test/exec/filter_test.hpp'].map((path) => ({ path, state: 'no longer generated', byHand: false })));
+    expect((await w.compare()).differences.filter((d) => d.state === 'no longer generated')).toEqual(['icd_blocks/exec/filter.hpp', 'icd_blocks_test/exec/filter_make_example.hpp', 'icd_blocks_test/exec/filter_test.cpp', 'icd_blocks_test/exec/filter_test.hpp', 'icd_blocks_test/exec_make_example.hpp'].map((path) => ({ path, state: 'no longer generated', byHand: false })));
   });
 
   it('says why nothing was compared', async () => {

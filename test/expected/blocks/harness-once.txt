@@ -94,14 +94,12 @@ inline std::vector<Case> cases_LLR_7() {
 }
 
 }  // namespace icd_blocks_cases::exec::counter::icd_case
-=== icd_blocks_cases/exec/counter/make.hpp
-// What the test of block exec/counter needs from hand code.
-// Written once. It is yours.
+=== icd_blocks_test/exec/counter_make_example.hpp
+// An example: what the test of block exec/counter needs from hand code. Every run writes this file again, so do not edit it here.
+// Copy it to icd_blocks_cases/exec/counter/make.hpp, and write there what is shown below. That file is yours, and is never written over.
+// While it is not there, the test runs nothing and says NOT RUN.
 // For block ICD-BLK-200002. Keep this line: by it the file is found when the block is renamed.
 #pragma once
-
-// Without this line the test uses what you wrote below. With it, it says NOT RUN and tests nothing. Remove it when you are done.
-#define ICD_BLOCKS_NOT_WRITTEN
 
 #include "icd_blocks_test/exec/counter_test.hpp"
 
@@ -117,14 +115,12 @@ namespace icd_blocks_cases::exec::counter::icd_case {
 // };
 
 }  // namespace icd_blocks_cases::exec::counter::icd_case
-=== icd_blocks_cases/exec/make.hpp
-// What the test of block exec needs from hand code.
-// Written once. It is yours.
+=== icd_blocks_test/exec_make_example.hpp
+// An example: what the test of block exec needs from hand code. Every run writes this file again, so do not edit it here.
+// Copy it to icd_blocks_cases/exec/make.hpp, and write there what is shown below. That file is yours, and is never written over.
+// While it is not there, the test runs nothing and says NOT RUN.
 // For block ICD-BLK-200001. Keep this line: by it the file is found when the block is renamed.
 #pragma once
-
-// Without this line the test uses what you wrote below. With it, it says NOT RUN and tests nothing. Remove it when you are done.
-#define ICD_BLOCKS_NOT_WRITTEN
 
 #include "icd_blocks_test/exec_test.hpp"
 
