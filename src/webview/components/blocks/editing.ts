@@ -1,5 +1,5 @@
 import { joinPorts, moveBlock, removeBlock, removePort, setPlaces, type Gone, type Result } from '../../../core/blocks/edit';
-import { blockById, blockOfPort, childrenOf, portById, portsInOrder } from '../../../core/blocks/find';
+import { blockById, blockOfPort, blockPath, blocksOf, childrenOf, portById, portsInOrder } from '../../../core/blocks/find';
 import { disagreement, typeOfPort } from '../../../core/blocks/types';
 import type { BlockPlaces, Project } from '../../../core/model/types';
 import { draw, drawingOf } from './drawing';
@@ -59,6 +59,8 @@ export interface Removal {
   edit: (p: Project) => Result;
   /** What goes with it, to show before. */
   gone: Gone[];
+  /** The IDs of the blocks that are removed, to say what requirements lose. */
+  blocks: string[];
   /** The same for another version of the project. Undefined: nothing of it is there any more. */
   again: (p: Project) => Removal | undefined;
 }
@@ -85,7 +87,7 @@ export function removalOf(p: Project, ids: readonly string[]): Removal | undefin
   if (!edit) return undefined;
   const r = edit(p);
   const what = blocks.length > 1 ? `${blocks.length} blocks` : blocks.length ? `block ${blocks[0].name}` : `port ${portById(p, ids[0])!.name}`;
-  return { title: `Remove ${what}?`, button: 'Remove', said: `Removed ${what}`, edit, gone: 'refused' in r ? [] : r.gone ?? [], again: (q) => removalOf(q, ids) };
+  return { title: `Remove ${what}?`, button: 'Remove', said: `Removed ${what}`, edit, gone: 'refused' in r ? [] : r.gone ?? [], blocks: blocks.map((b) => b.id), again: (q) => removalOf(q, ids) };
 }
 
 /** A block out of its parent, into the one around that. Its lines go, as they join neighbours. */
@@ -99,9 +101,25 @@ export function takenOut(p: Project, id: string): Removal | { refused: string } 
   const r = edit(p);
   if ('refused' in r) return r;
   return {
-    title: `Take block ${block.name} out of ${parent.name}?`, button: 'Take out', said: `Took block ${block.name} out of ${parent.name}`, edit, gone: r.gone ?? [],
+    title: `Take block ${block.name} out of ${parent.name}?`, button: 'Take out', said: `Took block ${block.name} out of ${parent.name}`, edit, gone: r.gone ?? [], blocks: [],
     again: (q) => { const now = takenOut(q, id); return 'refused' in now ? undefined : now; },
   };
+}
+
+/* ---------- Where a block can go ---------- */
+
+/** Each place that this block can move to: the parents that are not it or inside it, and beside the root blocks. */
+export function destinations(p: Project, blockId: string): { id: string; text: string }[] {
+  const block = blockById(p, blockId);
+  if (!block) return [];
+  const inside = new Set([blockId]);
+  for (const id of inside) for (const b of childrenOf(p, id)) inside.add(b.id);
+  return [
+    ...(block.parent === undefined ? [] : [{ id: '', text: 'Root blocks: a program of its own' }]),
+    ...blocksOf(p).filter((b) => b.kind === 'parent' && !inside.has(b.id) && b.id !== block.parent)
+      .map((b) => ({ id: b.id, text: blockPath(p, b.id).join(' › ') || b.name }))
+      .sort((a, b) => a.text.localeCompare(b.text)),
+  ];
 }
 
 /* ---------- Lines ---------- */

@@ -111,6 +111,7 @@ function portRows(p: Project, block: SoftwareBlock, port: BlockPort): Rows {
   return only([
     ['Port', port.name],
     ['Direction', direction(port)],
+    port.description !== undefined && ['Description', port.description],
     ['Block', block.name],
     ['Place among the ports', port.place],
     !call && ['Type', typeWords(p, type)],

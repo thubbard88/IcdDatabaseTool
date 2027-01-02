@@ -25,6 +25,7 @@ import { analogProject } from './analogFixture';
 import { releasable } from './releaseFixture';
 import { groupOf } from '../src/webview/lib/screens';
 import { openScreen } from './bar';
+import { BLOCK, PORT, withBlocks } from './blocks/fixture';
 
 /* Leaving a form with values that are not applied asks first, whichever form and whichever way out (#262). */
 
@@ -64,7 +65,27 @@ const passedOn = () => {
   return needed({ ...p, devices, roles: { ...p.roles, 'ICD-MSG-0201': { ...p.roles['ICD-MSG-0201'], 'ADC-C': 'S' } } });
 };
 
+/** The types of Blocks, where one is chosen. Whether they are shown is kept from one test to the next. */
+const showTypes = (name?: string) => {
+  const types = main().getByRole('button', { name: 'Types' });
+  if (types.getAttribute('aria-pressed') !== 'true') fireEvent.click(types);
+  if (name) fireEvent.click(within(main().getByRole('table', { name: 'Types' })).getByRole('button', { name }));
+};
+const blocksAt = (item?: string, block = item && BLOCK.exec): At => ['blocks', undefined, { ...(block && { block }), ...(item && { item }) }];
+/** The diagram of blocks, and not their types. */
+const showBlocks = () => { const types = main().getByRole('button', { name: 'Types' }); if (types.getAttribute('aria-pressed') === 'true') fireEvent.click(types); };
+
 const FORMS: Form[] = [
+  { name: 'New block', at: ['blocks'], of: withBlocks, open: () => { showBlocks(); press('Add block'); }, box: 'Name' },
+  { name: 'New parent around blocks', at: blocksAt(BLOCK.filter), of: withBlocks, open: () => { showBlocks(); press('Put into a new parent'); }, box: 'Name of the new parent block' },
+  { name: 'Rename a block', at: blocksAt(BLOCK.filter), of: withBlocks, open: () => { showBlocks(); fireEvent.keyDown(main().getByRole('button', { name: /^nav_filter, code block/ }), { key: 'F2' }); }, box: 'Name' },
+  { name: 'Name of a block', at: blocksAt(BLOCK.filter), of: withBlocks, open: showBlocks, box: 'Name' },
+  { name: 'New port', at: blocksAt(BLOCK.filter), of: withBlocks, open: showBlocks, box: 'Port name' },
+  { name: 'New parameter', at: blocksAt(PORT.clock), of: withBlocks, open: showBlocks, box: 'Name of the new parameter' },
+  { name: 'New type', at: ['blocks'], of: withBlocks, open: () => showTypes(), box: 'Name of the new type' },
+  { name: 'The type in code', at: ['blocks'], of: withBlocks, open: () => showTypes('Queue'), box: 'Header to include' },
+  { name: 'New member', at: ['blocks'], of: withBlocks, open: () => showTypes('NavState'), box: 'Name of the new member' },
+  { name: 'New value', at: ['blocks'], of: withBlocks, open: () => showTypes('Mode'), box: 'Name of the new value' },
   { name: 'Need for sources', at: ['signals', 'ICD-SIG-0611'], of: () => needed(), open: () => press('Change the need for FCC-2'), box: 'Sources left after any one loss', value: '7' },
   { name: 'Why a source makes the value', at: ['signals', 'ICD-SIG-0611'], of: passedOn, open: () => { press('Every loss for FCC-2'); press('ADC-C makes the value itself'); }, box: 'Why ADC-C makes the value itself' },
   { name: 'Define a signal', at: ['signals'], open: () => press(QUICK_ADD), box: /^Name/ },
@@ -121,6 +142,7 @@ const FORMS: Form[] = [
 const GOES = 'its button gives way to the form';
 const STAYS = 'it is always there';
 const NOT_CLOSED: Record<string, string> = {
+  'Rename a block': 'a key or the menu opens it', 'Name of a block': STAYS, 'New port': STAYS, 'New parameter': STAYS, 'New type': STAYS, 'The type in code': STAYS, 'New member': STAYS, 'New value': STAYS,
   'Description': GOES, 'Software names': GOES, 'Validity, loss and owner': GOES, 'Fastest change': GOES, 'Edit a definition': 'its button only opens it',
   'Frame settings': STAYS, 'Frame ID': STAYS, 'New connector type': STAYS, 'Approval': STAYS, 'Change request': STAYS,
   'Why a source makes the value': GOES, 'Rename a port': 'its button only opens it', 'Edit an interface': 'its button only opens it', 'Accept a finding': GOES, 'A discrete value of a description': GOES, 'A contact of a description': GOES, 'Release': 'its button is off while it is open',
@@ -444,6 +466,42 @@ describe('the rule', () => {
     asksFor(() => press('Define a bus type'), 'Bus type name', 'Typed by hand');
     type('Bus type name', 'Typed by hand');
     asksFor(() => press('Define a bus type'), 'Bus type name', 'Typed by hand');
+  });
+  it('asks on Blocks before another form, block, type or view takes the place of what is typed, and not once it is done', () => {
+    show(withBlocks(), ...blocksAt(BLOCK.filter));
+    showBlocks();
+    const pick = (name: RegExp) => fireEvent.click(main().getByRole('button', { name }));
+    press('Put into a new parent');
+    type('Name of the new parent block', 'nav');
+    for (const go of [() => pick(/^monitor, logic block/), () => press('Move to'), () => press('Add block'), () => press('Duplicate'), () => press('Types')]) {
+      const edits = store.edits;
+      go();
+      expect(question()).toBeTruthy();
+      answer('Keep editing');
+      expect(store.edits).toBe(edits);
+      expect(main().getByLabelText<HTMLInputElement>('Name of the new parent block').value).toBe('nav');
+    }
+    pick(/^monitor, logic block/);
+    answer('Discard the edits');
+    expect(main().queryByLabelText('Name of the new parent block')).toBeNull();
+    press('Put into a new parent');
+    type('Name of the new parent block', 'watch');
+    press('OK');
+    expect(question()).toBeNull();
+    expect(store.project.blocks!.some((b) => b.name === 'watch')).toBe(true);
+    press('Move to');
+    fireEvent.change(main().getByRole('combobox', { name: 'To' }), { target: { value: '' } });
+    press('Move');
+    expect(question()).toBeNull();
+    showTypes('Mode');
+    type('Name of the new value', 'Failed');
+    asksFor(() => press('Queue'), 'Name of the new value', 'Failed');
+    showTypes('Mode');
+    // Refused, so it is only in the field.
+    type('Type name', 'class');
+    fireEvent.blur(main().getByLabelText('Type name'));
+    expect(question()).toBeNull();
+    asksFor(() => press('NavState'), 'Type name', 'class');
   });
   it('asks before another channel is chosen', () => {
     const p = analogProject();

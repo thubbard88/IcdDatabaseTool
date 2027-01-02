@@ -1,17 +1,20 @@
-import { useEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
-import { addBlock, joinPorts, removeLine, renameBlock, setOrder, setRate, type Result } from '../../../core/blocks/edit';
+import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { addBlock, joinPorts, moveBlock, pasteBlocks, removeLine, renameBlock, setOrder, setRate, wrapBlocks, type Copied, type Result } from '../../../core/blocks/edit';
 import { blockById, blockOfPort, childrenOf, portById } from '../../../core/blocks/find';
 import type { BlockItem } from '../../../core/targets';
 import type { Project } from '../../../core/model/types';
+import { applied, leaving } from '../../lib/openEdits';
 import { navigate, select } from '../../lib/router';
+import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
 import { Editing, useReadOnly } from '../readOnly/Editing';
 import type { Editor } from '../canvas/Canvas';
 import { Menu, type MenuItem } from '../canvas/Menu';
 import { draw, type Drawing } from './drawing';
-import { EditPanel, type Act } from './Edit';
-import { arranged, candidates, ends, moved, removalOf, starts, takenOut, withPlaces, type Removal } from './editing';
-import { AddBlock, Ask, ConfirmRemoval, Join } from './Forms';
+import { EditPanel } from './Edit';
+import type { Act } from './Fields';
+import { arranged, candidates, destinations, ends, moved, removalOf, starts, takenOut, withPlaces, type Removal } from './editing';
+import { AddBlock, Ask, ConfirmRemoval, FORM_KEY, Join, MoveTo } from './Forms';
 import { endName } from './words';
 
 /** The edits of the screen Blocks: what is open at the moment, and what each act of a person does. */
@@ -21,6 +24,8 @@ type Open =
   | { form: 'name' | 'rate' | 'order'; id: string }
   /** `again`: what goes with it is not what was shown before, as the project changed meanwhile. */
   | { form: 'remove'; removal: Removal; again?: boolean }
+  | { form: 'move'; id: string }
+  | { form: 'wrap'; ids: string[] }
   /** `from` or `to` is the end that is chosen. With `block`, the start is one of its out ports. */
   | { form: 'join'; from?: string; to?: string; block?: string };
 
@@ -35,7 +40,8 @@ interface Args {
 }
 
 export interface BlockEditing {
-  /** The buttons, and what was said of the last act. */
+  /** The buttons, and what was said of the last act, which is `status` too. */
+  status: ReactNode;
   bar: ReactNode;
   /** The small forms and the menu, above the views. */
   forms: ReactNode;
@@ -46,6 +52,10 @@ export interface BlockEditing {
   /** The picture while blocks are moved. */
   preview: (drawing: Drawing) => Drawing;
   onSelect: (id: string | undefined, more: boolean) => void;
+  /** Copy, paste and duplicate by Ctrl or Command with C, V and D, on the diagram and in a table. */
+  onKeyDown: (e: KeyboardEvent) => void;
+  /** An edit of what is not on the diagram, such as a type. */
+  act: Act;
 }
 
 const NONE: ReadonlySet<string> = new Set();
@@ -56,9 +66,14 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
   const open = openId === undefined ? undefined : blockById(project, openId);
   const parent = open?.kind === 'parent' ? open : undefined;
   const [form, setForm] = useState<Open>();
+  /** Another form takes the place of the open one, and the selection moves when it is done. So what is typed elsewhere is asked about first. */
+  const openForm = (next: Open) => leaving(() => setForm(next));
+  /** A button that opens a form closes it too. */
+  const toggle = (next: Open) => leaving(() => setForm(form?.form === next.form ? undefined : next));
   const [menu, setMenu] = useState<{ id: string; at: { x: number; y: number }; line: boolean }>();
   /** `of`: the project that the act made. In another one, "Undo takes it back" is no longer so. */
-  const [told, setSaid] = useState<{ text: string; refused?: boolean; of?: Project }>();
+  const [told, setSaid] = useState<{ text: string; refused?: boolean; of?: Project; also?: string[] }>();
+  const [copied, setCopied] = useView<Copied | undefined>('blocks/copied', undefined);
   const said = told?.of === undefined || told.of === project ? told : undefined;
   const [move, setMove] = useState<{ ids: string[]; dx: number; dy: number }>();
   const [several, setSeveral] = useState<{ in?: string; ids: ReadonlySet<string> }>({ ids: NONE });
@@ -107,7 +122,7 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
     const at = { ...(openId === undefined ? {} : { block: openId }), ...(id === undefined ? {} : { item: id }) };
     select(Object.keys(at).length ? at : undefined);
   };
-  const onSelect = (id: string | undefined, more: boolean) => {
+  const onSelect = (id: string | undefined, more: boolean) => leaving(() => {
     if (!more || id === undefined || !blockById(project, id)) {
       mark([]);
       selectOne(id);
@@ -117,12 +132,45 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
     if (next.has(id)) next.delete(id); else next.add(id);
     mark(next);
     selectOne(next.has(id) ? id : [...next][0]);
-  };
+  });
 
   const done = (id?: string) => { mark([]); selectOne(id); setFocus({ id }); };
 
+  const blocksWord = (ids: string[]) => (ids.length === 1 ? `block ${blockById(current(), ids[0])?.name}` : `${ids.length} blocks`);
+  const copy = (ids: string[]) => {
+    if (!ids.length) return;
+    setCopied({ from: current(), ids });
+    setSaid({ text: `Copied ${blocksWord(ids)}.` });
+  };
+  /** Pastes what was copied, or copies of these beside them. One edit. */
+  const paste = (what: Copied, said: string) => {
+    let left: string[] = [];
+    let made: string[] = [];
+    const why = act(said, (p) => {
+      const r = pasteBlocks(p, what);
+      if (!('refused' in r)) { left = r.gone?.map((g) => g.text) ?? []; made = r.ids!; }
+      return r;
+    });
+    if (why !== undefined) { tell(why); return; }
+    setSaid({ text: `${said}. Undo takes it back.`, of: current(), also: left });
+    mark(made.length > 1 ? made : []);
+    selectOne(made[0]);
+    setFocus({ id: made[0] });
+  };
+  const pasteHere = () => { if (copied) leaving(() => paste({ ...copied, parent: openId }, 'Pasted the copy')); };
+  const duplicate = (ids: string[]) => {
+    const first = blockById(current(), ids[0]);
+    if (first) leaving(() => paste({ from: current(), ids, parent: first.parent }, `Duplicated ${blocksWord(ids)}`));
+  };
+  const moveTo = (id: string, to: string) => {
+    const name = blockById(current(), id)?.name;
+    const why = act(`Moved block ${name}`, (p) => moveBlock(p, id, to || undefined));
+    if (why === undefined) { applied(FORM_KEY); done(); }
+    return why;
+  };
+
   /** `line`: what was pointed at is a line, which has the ID of the port that keeps it. */
-  const remove = (ids: string[], line = false) => {
+  const remove = (ids: string[], line = false) => leaving(() => {
     // A line goes alone, so there is nothing to show before.
     if (line) {
       tell(act('Removed the line', (p) => removeLine(p, ids[0])));
@@ -131,7 +179,7 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
     }
     const removal = removalOf(current(), ids);
     if (removal) setForm({ form: 'remove', removal });
-  };
+  });
   const confirmed = (removal: Removal) => {
     // No more goes than was shown. Somebody else may have joined a line to it since.
     const now = removal.again(current());
@@ -169,18 +217,22 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
     }
     return [
       ...(block.kind === 'parent' ? [{ label: 'Open', onDo: () => navigate('blocks', undefined, { block: id }, true) }] : []),
-      { label: 'Rename…', onDo: () => setForm({ form: 'name', id }) },
-      { label: 'Set rate…', onDo: () => setForm({ form: 'rate', id }) },
-      ...(block.parent === undefined ? [] : [{ label: 'Set order…', onDo: () => setForm({ form: 'order', id }) }]),
+      { label: 'Rename…', onDo: () => openForm({ form: 'name', id }) },
+      { label: 'Set rate…', onDo: () => openForm({ form: 'rate', id }) },
+      ...(block.parent === undefined ? [] : [{ label: 'Set order…', onDo: () => openForm({ form: 'order', id }) }]),
       ...(block.order === undefined ? [] : [{ label: 'Clear order', onDo: () => tell(act(`Cleared the order of block ${block.name}`, (p) => setOrder(p, id, undefined))) }]),
-      ...(parent ? [{ label: 'Join a line from it…', onDo: () => setForm({ form: 'join', block: id }) }] : []),
-      ...(block.parent !== undefined && blockById(project, block.parent)?.parent !== undefined ? [{ label: 'Take out of parent', onDo: () => {
+      ...(parent ? [{ label: 'Join a line from it…', onDo: () => openForm({ form: 'join', block: id }) }] : []),
+      ...(block.parent !== undefined && blockById(project, block.parent)?.parent !== undefined ? [{ label: 'Take out of parent', onDo: () => leaving(() => {
         const way = takenOut(current(), id);
         if ('refused' in way) tell(way.refused);
         // What is lost is shown first, as for a removal.
         else if (way.gone.length) setForm({ form: 'remove', removal: way });
         else confirmed(way);
-      } }] : []),
+      }) }] : []),
+      { label: 'Move to…', onDo: () => openForm({ form: 'move', id }) },
+      ...(block.parent === undefined ? [] : [{ label: 'Put into a new parent…', onDo: () => openForm({ form: 'wrap', ids: withMarked(id) }) }]),
+      { label: 'Copy', onDo: () => copy(withMarked(id)) },
+      { label: 'Duplicate', onDo: () => duplicate(withMarked(id)) },
       { label: marked.has(id) && marked.size > 1 ? `Remove ${marked.size} blocks` : 'Remove', onDo: () => remove(withMarked(id)) },
     ];
   };
@@ -188,14 +240,14 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
   /** From a port, whichever end of a line it can be. */
   const startJoin = (id: string) => {
     if (!parent) return;
-    if (blockById(current(), id)) setForm({ form: 'join', block: id });
-    else if (starts(current(), parent.id).some((x) => x.id === id)) setForm({ form: 'join', from: id });
-    else if (portById(current(), id)) setForm({ form: 'join', to: id });
+    if (blockById(current(), id)) openForm({ form: 'join', block: id });
+    else if (starts(current(), parent.id).some((x) => x.id === id)) openForm({ form: 'join', from: id });
+    else if (portById(current(), id)) openForm({ form: 'join', to: id });
   };
 
   const onKey = (key: string, id: string, thing: string): boolean => {
     if (key === 'Delete' || key === 'Backspace') remove(meant(id) === id ? withMarked(id) : [meant(id)], thing.startsWith('line '));
-    else if (key === 'F2' && blockById(project, id)) setForm({ form: 'name', id });
+    else if (key === 'F2' && blockById(project, id)) openForm({ form: 'name', id });
     else if ((key === 'j' || key === 'J') && parent) startJoin(meant(id));
     else return false;
     return true;
@@ -216,7 +268,7 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
         tell(act(`Moved ${what}`, (p) => ({ project: moved(p, parent.id, ids, dx, dy) })));
         setFocus({ id: ids[0] });
       },
-      onJoin: (a: string, b: string) => tell(join(...ends(current(), parent.id, a, b))),
+      onJoin: (a: string, b: string) => leaving(() => tell(join(...ends(current(), parent.id, a, b)))),
     } : {}),
   };
 
@@ -230,7 +282,7 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
     opened = (
       <AddBlock where={open ? `inside ${open.name}` : 'as a root block'} onClose={() => setForm(undefined)} onDo={(name, kind) => {
         const made = make(`Added block ${name}`, (p) => addBlock(p, { name, kind, ...(openId === undefined ? {} : { parent: openId }) }));
-        if (made.why === undefined) done(made.id);
+        if (made.why === undefined) { applied(FORM_KEY); done(made.id); }
         return made.why;
       }} />
     );
@@ -253,6 +305,21 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
         onDo={(other, delayed) => (from !== undefined ? join(from, other, delayed) : join(other, to!, delayed))}
       />
     );
+  } else if (form?.form === 'move' && blockById(project, form.id)) {
+    const { id } = form;
+    opened = (
+      <MoveTo key={id} name={blockById(project, id)!.name} places={destinations(project, id)} onClose={() => setForm(undefined)} onDo={(to) => moveTo(id, to)}
+        preview={(to) => { const r = moveBlock(project, id, to || undefined); return 'refused' in r ? { gone: [], why: r.refused } : { gone: r.gone ?? [] }; }} />
+    );
+  } else if (form?.form === 'wrap') {
+    const { ids } = form;
+    opened = (
+      <Ask title={`Put ${blocksWord(ids)} into a new parent`} label="Name of the new parent block" initial="" onClose={() => setForm(undefined)} onDo={(name) => {
+        const made = make(`Put ${blocksWord(ids)} into the new parent ${name}`, (p) => wrapBlocks(p, ids, name));
+        if (made.why === undefined) { applied(FORM_KEY); done(made.id); }
+        return made.why;
+      }} />
+    );
   } else if (form && (form.form === 'name' || form.form === 'rate' || form.form === 'order')) {
     const { id } = form;
     const block = blockById(project, id);
@@ -272,21 +339,36 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
     }
   }
 
+  const status = (
+    <>
+      {said && <p className={said.refused ? 'bk-why' : 'secondary'} role={said.refused ? 'alert' : 'status'}>{said.text}</p>}
+      {!!said?.also?.length && <div className="secondary">The copy does not have all:<ul>{said.also.slice(0, 8).map((text, i) => <li key={i}>{text}</li>)}{said.also.length > 8 && <li>And {said.also.length - 8} more.</li>}</ul></div>}
+    </>
+  );
   const bar = (
     <>
       <div className="row" role="group" aria-label="Change the diagram">
         <Editing>
-          {(!open || parent) && <button type="button" className="btn primary" onClick={() => setForm({ form: 'add' })}>Add block</button>}
+          {(!open || parent) && <button type="button" className="btn primary" aria-expanded={form?.form === 'add'} onClick={() => toggle({ form: 'add' })}>Add block</button>}
           {parent && childrenOf(project, parent.id).length > 0 && (
             <>
               <button type="button" className="btn" onClick={() => arrange()}>Arrange</button>
               <button type="button" className="btn" disabled={!chosen.length} onClick={() => arrange(chosen)}>Arrange selected</button>
             </>
           )}
+          {(!open || parent) && !!project.blocks?.length && (
+            <>
+              {parent && <button type="button" className="btn" disabled={!chosen.length} aria-expanded={form?.form === 'wrap'} onClick={() => toggle({ form: 'wrap', ids: chosen })}>Put into a new parent</button>}
+              <button type="button" className="btn" disabled={chosen.length !== 1} title={chosen.length > 1 ? 'Select one block to move it.' : undefined} aria-expanded={form?.form === 'move'} onClick={() => toggle({ form: 'move', id: chosen[0] })}>Move to</button>
+              <button type="button" className="btn" disabled={!chosen.length} onClick={() => copy(chosen)}>Copy</button>
+              <button type="button" className="btn" disabled={!copied} onClick={pasteHere}>Paste</button>
+              <button type="button" className="btn" disabled={!chosen.length} onClick={() => duplicate(chosen)}>Duplicate</button>
+            </>
+          )}
         </Editing>
         {marked.size > 1 && <span className="secondary">{marked.size} blocks selected</span>}
       </div>
-      {said && <p className={said.refused ? 'bk-why' : 'secondary'} role={said.refused ? 'alert' : 'status'}>{said.text}</p>}
+      {status}
     </>
   );
   const forms = (
@@ -299,5 +381,22 @@ export function useBlockEditing({ openId, item, shown, main }: Args): BlockEditi
   const isStart = parent && shown?.kind === 'port' && starts(project, parent.id).some((x) => x.id === shown.port.id);
   const panel = shown && <EditPanel found={shown} act={act} joinLabel={!parent ? undefined : isStart ? 'Join to…' : 'Join from…'} onJoin={startJoin} onRemove={(id) => remove([id])} />;
 
-  return { bar, forms, panel, marked, editor, preview, onSelect };
+  const onKeyDown = (e: KeyboardEvent) => {
+    const at = e.target as Element;
+    // In a field these keys are for the text.
+    if (readOnly || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName) || !at.closest('.cv-scroll, table')) return;
+    const key = e.key.toLowerCase();
+    // With the keyboard on a block that is not selected, that block is meant, as for Delete.
+    const on = at.closest('[data-key^="block "]')?.getAttribute('data-key')?.slice('block '.length);
+    const meant = on === undefined || chosen.includes(on) ? chosen : [on];
+    const here = !open || !!parent;
+    // Marked text is copied as always.
+    if (key === 'c' && meant.length && !String(window.getSelection() ?? '')) copy(meant);
+    else if (key === 'v' && copied && here) pasteHere();
+    else if (key === 'd' && meant.length && here) duplicate(meant);
+    else return;
+    e.preventDefault();
+  };
+
+  return { bar, status, forms, panel, marked, editor, preview, onSelect, onKeyDown, act };
 }

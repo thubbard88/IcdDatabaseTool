@@ -14,9 +14,11 @@ import type { SoftwareBlock } from '../../core/model/types';
 import type { Target } from '../../core/places';
 import { cameBack, Go, navigate } from '../lib/router';
 import { pagesOf, pageWith } from '../lib/pages';
+import { leaving } from '../lib/openEdits';
 import { useView } from '../lib/useView';
 import { sortFindings } from '../../core/dispositions';
 import { useAnalysis } from '../model/analysis';
+import { Types } from '../components/blocks/Types';
 import { useBlockEditing } from '../components/blocks/useBlockEditing';
 import { useProject } from '../model/store';
 
@@ -84,7 +86,7 @@ function BlockTable({ label, blocks, item, row, enter, numbers, marks }: { label
 
 export function Blocks({ target }: { target?: Target }) {
   const { project } = useProject();
-  const [view, setView] = useView<{ list?: boolean; types?: boolean; numbers?: boolean }>('blocks', {});
+  const [view, setView] = useView<{ list?: boolean; editTypes?: boolean; types?: boolean; numbers?: boolean }>('blocks', {});
   const { state, results } = useAnalysis(true);
   // Findings of an earlier version are not shown.
   const findings = useMemo(() => (state === 'current' && results ? sortFindings(results.report, project.dispositions).open : []), [state, results, project.dispositions]);
@@ -125,11 +127,27 @@ export function Blocks({ target }: { target?: Target }) {
   const edit = useBlockEditing({ openId: open?.id, item, shown, main });
   const pick = (id: string) => edit.onSelect(id, false);
 
+  // There in each state of the screen: a type can be made before the first block.
+  const typesButton = <button type="button" className="btn" aria-pressed={!!view.editTypes} onClick={() => leaving(() => setView({ ...view, editTypes: !view.editTypes }))}>Types</button>;
+  if (view.editTypes) {
+    return (
+      <Page>
+        <PageHead title="Blocks" lede={LEDE}>
+          <div className="row" role="group" aria-label="View">{typesButton}</div>
+        </PageHead>
+        {edit.status}
+        <Types act={edit.act} />
+      </Page>
+    );
+  }
+
   if (!project.blocks?.length) {
     return (
       <Page>
-        <PageHead title="Blocks" lede={LEDE} />
-        <div ref={main} className="bk-main">
+        <PageHead title="Blocks" lede={LEDE}>
+          <div className="row" role="group" aria-label="View">{typesButton}</div>
+        </PageHead>
+        <div ref={main} className="bk-main" onKeyDown={edit.onKeyDown}>
           {(asked !== undefined || item !== undefined) && <p className="callout warn" role="alert">What this address names is not in the project any more.</p>}
           <p>
             This project has no blocks. A block is one piece of the software: hand-written code, a chart, a logic diagram, or a
@@ -145,8 +163,8 @@ export function Blocks({ target }: { target?: Target }) {
 
   const row: Row = (id) => ({
     'data-row': id,
-    className: id === item ? 'selected' : undefined,
-    onClick: (e) => { if (!e.defaultPrevented) pick(id); },
+    className: id === item || edit.marked.has(id) ? 'selected' : undefined,
+    onClick: (e) => { if (!e.defaultPrevented) edit.onSelect(id, e.shiftKey || e.ctrlKey || e.metaKey); },
   });
   const name = open ? `inside ${open.name}` : '';
   const emptyWords = open && open.kind !== 'parent' ? `A ${KIND[open.kind]} holds no blocks. What is inside it is not shown yet.` : open ? 'No blocks yet.' : 'No root blocks.';
@@ -163,6 +181,7 @@ export function Blocks({ target }: { target?: Target }) {
         <div className="row" role="group" aria-label="View">
           <button type="button" className="btn" aria-pressed={!view.list} onClick={() => setView({ ...view, list: false })}>Diagram</button>
           <button type="button" className="btn" aria-pressed={!!view.list} onClick={() => setView({ ...view, list: true })}>List</button>
+          {typesButton}
         </div>
       </PageHead>
       {asked !== undefined && !open && <p className="callout warn" role="alert">The block that this address opens is not in the project any more. These are the root blocks.</p>}
@@ -185,7 +204,7 @@ export function Blocks({ target }: { target?: Target }) {
         {edit.bar}
       </div>
       {edit.forms}
-      <div ref={main} className="bk-main">
+      <div ref={main} className="bk-main" onKeyDown={edit.onKeyDown}>
       <Columns
         main={!view.list ? (
           <>
