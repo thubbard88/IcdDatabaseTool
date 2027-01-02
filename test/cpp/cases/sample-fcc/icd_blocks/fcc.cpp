@@ -41,4 +41,8 @@ void Block::step(const Inputs& in, Outputs& out) {
   out.feather_arm = signals_.feather_arm;
 }
 
+bool Block::stateFault() const {
+  return children_.takeoff_phase.stateFault();
+}
+
 }  // namespace icd_blocks::fcc

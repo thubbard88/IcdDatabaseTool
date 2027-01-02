@@ -217,8 +217,7 @@
       ]
     },
     "sourceRoot": "../software",
-    "generatedFolder": "../software/generated",
-    "bazel": false
+    "generatedFolder": "../software/generated"
   },
   "releases": [
     {
