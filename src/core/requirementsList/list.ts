@@ -32,11 +32,18 @@ export interface RequirementList {
   problems: Problem[];
 }
 
+// A / at the end of a folder does not count, or it would decide between two equal entries.
+const plain = (rule: LevelRule, entry: string) => (rule.by === 'id' ? entry : entry.replace(/\/+$/, ''));
+/** Whether an entry of the level rule, without a / at its end, fits the ID or the file of a requirement. An empty one fits nothing. */
+const fits = (rule: LevelRule, entry: string, id: string, file: string) => entry !== '' && (rule.by === 'id' ? id.startsWith(entry) : file === entry || file.startsWith(`${entry}/`));
+
+/** The entries of the level rule that fit no requirement of this list, each once. */
+export function idleEntries(rule: LevelRule, requirements: readonly { id: string; file: string }[]): string[] {
+  return [...new Set([...rule.high, ...rule.low])].filter((entry) => !requirements.some((r) => fits(rule, plain(rule, entry), r.id, r.file)));
+}
+
 function levelsOf(rule: LevelRule, id: string, file: string): Level[] {
-  const fits = (entry: string) => (rule.by === 'id' ? id.startsWith(entry) : file === entry || file.startsWith(`${entry}/`));
-  // A / at the end of a folder does not count, or it would decide between two equal entries.
-  const plain = (entry: string) => (rule.by === 'id' ? entry : entry.replace(/\/+$/, ''));
-  const longest = (level: Level) => Math.max(0, ...rule[level].map(plain).filter(fits).map((e) => e.length));
+  const longest = (level: Level) => Math.max(0, ...rule[level].map((e) => plain(rule, e)).filter((e) => fits(rule, e, id, file)).map((e) => e.length));
   const most = Math.max(longest('high'), longest('low'));
   // An empty entry fits nothing.
   return most === 0 ? [] : (['high', 'low'] as const).filter((level) => longest(level) === most);

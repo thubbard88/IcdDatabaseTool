@@ -18,7 +18,7 @@ export interface ListedRequirement {
 /** Something in a file that was not understood, or not read. */
 export interface Problem {
   file: string;
-  /** Counted from 1. In a CSV file it is the row that a spreadsheet shows. */
+  /** Counted from 1. In a CSV file it is the row that a spreadsheet shows. 0: about the whole file, or about the setting. */
   line: number;
   text: string;
 }
