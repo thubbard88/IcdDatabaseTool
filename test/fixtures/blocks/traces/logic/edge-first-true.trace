@@ -1,0 +1,9 @@
+# The first step gives false, also when the value is true.
+dt 0.01
+in x:boolean
+out rising:boolean falling:boolean both:boolean
+1 | 0 0 0
+1 | 0 0 0
+0 | 0 1 1
+0 | 0 0 0
+1 | 1 0 1

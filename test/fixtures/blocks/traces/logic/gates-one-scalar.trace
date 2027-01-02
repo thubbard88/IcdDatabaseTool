@@ -1,0 +1,6 @@
+# A gate with one port and one value gives that value.
+dt 0.01
+in a:boolean
+out and:boolean or:boolean xor:boolean
+0 | 0 0 0
+1 | 1 1 1

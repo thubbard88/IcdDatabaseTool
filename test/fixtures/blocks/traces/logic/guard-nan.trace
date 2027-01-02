@@ -1,0 +1,16 @@
+# abs(a - b) > 5 without a guard, and with an OR of diff != diff, which is true only for a NaN.
+dt 0.01
+in a:float64 b:float64
+out without:boolean guarded:boolean
+10 9 | 0 0
+10 4 | 1 1
+10 5 | 0 0
+# A broken sensor on either side, and on both.
+nan 9 | 0 1
+10 nan | 0 1
+nan nan | 0 1
+# One infinite value is over the limit. Infinity minus infinity is a NaN.
+inf 9 | 1 1
+inf -inf | 1 1
+inf inf | 0 1
+-inf -inf | 0 1

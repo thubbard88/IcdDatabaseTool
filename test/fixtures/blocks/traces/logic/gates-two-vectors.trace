@@ -1,0 +1,6 @@
+# Two vectors of the same length work value by value.
+dt 0.01
+in v:boolean[4] w:boolean[4]
+out and:boolean[4] or:boolean[4] xor:boolean[4]
+[0,0,1,1] [0,1,0,1] | [0,0,0,1] [0,1,1,1] [0,1,1,0]
+[1,1,0,0] [0,0,0,1] | [0,0,0,0] [1,1,0,1] [1,1,0,1]

@@ -1,0 +1,11 @@
+# The first step enters the state and counts as 0. after(2, sec) is true 4 steps later.
+dt 0.5
+in a:boolean
+out done:boolean
+0 | 0
+1 | 0
+1 | 0
+1 | 0
+1 | 1
+1 | 1
+1 | 1

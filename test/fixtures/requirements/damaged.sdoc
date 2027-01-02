@@ -1,0 +1,24 @@
+[DOCUMENT]
+TITLE: Damaged
+
+[REQUIREMENT
+UID: D-1
+
+[REQUIREMENT]
+TITLE: No identity
+
+[REQUIREMENT]
+UID: D-2
+this is noise
+RELATIONS:
+- TYPE: Parent
+- TYPE: Cousin
+  VALUE: D-9
+
+UID: D-3
+
+[LOW_ONE]
+UID: D-4
+
+[REQUIREMENT]
+UID: D-5

@@ -1,0 +1,155 @@
+{
+  "ports": [
+    {
+      "name": "n",
+      "direction": "in",
+      "type": "int32"
+    },
+    {
+      "name": "go",
+      "direction": "in",
+      "type": "boolean"
+    },
+    {
+      "name": "leave",
+      "direction": "in",
+      "type": "boolean"
+    },
+    {
+      "name": "back",
+      "direction": "in",
+      "type": "boolean"
+    },
+    {
+      "name": "mode",
+      "direction": "out",
+      "type": "int32"
+    },
+    {
+      "name": "seen",
+      "direction": "out",
+      "type": "int32"
+    },
+    {
+      "name": "inside",
+      "direction": "out",
+      "type": "int32"
+    },
+    {
+      "name": "at",
+      "direction": "out",
+      "type": "int32"
+    },
+    {
+      "name": "gone",
+      "direction": "out",
+      "type": "int32"
+    }
+  ],
+  "start": "ICD-BLK-000001-S000001",
+  "states": [
+    {
+      "id": "ICD-BLK-000001-S000001",
+      "name": "A",
+      "start": "ICD-BLK-000001-S000002",
+      "during": [
+        {
+          "id": "ICD-BLK-000001-S000001-A000001",
+          "port": "seen",
+          "value": "n"
+        }
+      ]
+    },
+    {
+      "id": "ICD-BLK-000001-S000002",
+      "name": "B",
+      "outer": "ICD-BLK-000001-S000001",
+      "entry": [
+        {
+          "id": "ICD-BLK-000001-S000002-A000001",
+          "port": "mode",
+          "value": "1"
+        }
+      ],
+      "during": [
+        {
+          "id": "ICD-BLK-000001-S000002-A000002",
+          "port": "inside",
+          "value": "n"
+        }
+      ]
+    },
+    {
+      "id": "ICD-BLK-000001-S000003",
+      "name": "C",
+      "outer": "ICD-BLK-000001-S000001",
+      "entry": [
+        {
+          "id": "ICD-BLK-000001-S000003-A000001",
+          "port": "mode",
+          "value": "2"
+        },
+        {
+          "id": "ICD-BLK-000001-S000003-A000002",
+          "port": "at",
+          "value": "n"
+        }
+      ],
+      "during": [
+        {
+          "id": "ICD-BLK-000001-S000003-A000003",
+          "port": "inside",
+          "value": "n"
+        }
+      ],
+      "exit": [
+        {
+          "id": "ICD-BLK-000001-S000003-A000004",
+          "port": "gone",
+          "value": "n"
+        }
+      ]
+    },
+    {
+      "id": "ICD-BLK-000001-S000004",
+      "name": "D",
+      "entry": [
+        {
+          "id": "ICD-BLK-000001-S000004-A000001",
+          "port": "mode",
+          "value": "3"
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "ICD-BLK-000001-T000001",
+      "from": "ICD-BLK-000001-S000001",
+      "to": "ICD-BLK-000001-S000003",
+      "condition": "go",
+      "order": 1
+    },
+    {
+      "id": "ICD-BLK-000001-T000002",
+      "from": "ICD-BLK-000001-S000001",
+      "to": "ICD-BLK-000001-S000004",
+      "condition": "leave",
+      "order": 1
+    },
+    {
+      "id": "ICD-BLK-000001-T000003",
+      "from": "ICD-BLK-000001-S000003",
+      "to": "ICD-BLK-000001-S000002",
+      "condition": "back",
+      "order": 1
+    },
+    {
+      "id": "ICD-BLK-000001-T000004",
+      "from": "ICD-BLK-000001-S000004",
+      "to": "ICD-BLK-000001-S000001",
+      "condition": "!leave",
+      "order": 1
+    }
+  ]
+}
