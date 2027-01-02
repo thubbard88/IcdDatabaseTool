@@ -158,6 +158,15 @@ icd-workbench blocks generate <folder> --out <folder> [--baseline <label>] [--ch
 
 It writes the C++ of the software blocks of a project: the types, a header for each block, the calling code of parent blocks, and the code of chart and logic blocks. [The design](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/software-blocks.md) says which files there are, and what hand code has to define. With them go `generated.json`, the list of the files with their checksums, and `BUILD.bazel`, unless `--no-bazel` is given or the project turns it off.
 
+**Tests.** Each block also gets a test program, `icd_blocks_test/<block>_test.cpp`: plain C++ with `main`, and in `BUILD.bazel` a `cc_test`. Beside it are the files that are yours, below `icd_blocks_cases/<block>/`:
+
+- `<requirement>.hpp`, one for each low-level requirement that the block owns: its cases. Each step of a case is one call of the block, with a value for every in port and what is expected of every out port. A new port makes the file stop compiling until you have written it in.
+- `make.hpp`, where the test needs objects that only your code can make: the object of a class block, and stand-ins for calls. The test does not compile until you have written it.
+
+A run writes these files when they are not there, and never again. `--check` only asks that they are there. A requirement that is added later gets a new file. When a block is renamed or moved, it gets new and empty files: move your cases over by hand, as the old files are not run any more.
+
+Run a test with `bazel test`, or compile it with the generated files and your code. `--junit <file>` writes a JUnit XML report with the requirement ID of each case; Bazel gets the report without it. The exit code is 1 when a case failed, and 2 when the report cannot be written. **A case without a step, or with no value that is looked at, is `NOT RUN`, and `skipped` in the report. It does not change the exit code, so a run that passes can have tested nothing:** read the last lines, which name the requirements that no case tested. Members of an existing struct that its record leaves out, and opaque values, are not compared, and the run says so.
+
 Write the files, and check them in with your code:
 
 ```sh

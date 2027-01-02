@@ -2,6 +2,7 @@
 
 ## Not released yet
 
+- **`blocks generate` also writes a test program for each block,** with a file of cases for each low-level requirement that is yours to fill and is never written over. Its JUnit report names the requirement of each case, and a case without values is reported as skipped, not passed (#437).
 - **`icd-workbench blocks generate` writes the C++ of the software blocks,** and with `--check` fails a build when the code in your repository is not that of the design. Checks also says when the calling code of a parent block cannot be written (#435).
 - **Requirements of blocks can be seen and changed.** In a project with blocks, **Requirements** has a second table of them, with what is missing against your requirement files, and says which files are read and how. A block shows its requirements, and you can add, take away and hand over them there (#443).
 - **Checks warns of two blocks that own IDs which differ only in upper and lower case,** such as `LLR-1` and `llr-1` (#443).
