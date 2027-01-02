@@ -15,6 +15,7 @@ type WithBlocks = Pick<Design, 'blocks'>;
 
 /** Relative, for a ratio of two rates that are typed as decimal numbers. */
 const SLACK = 1e-9;
+export const ratesDiffer = (a: number, b: number): boolean => Math.abs(a - b) > SLACK * Math.max(a, b);
 
 /** Of the numbers 0 to n - 1, the lowest comes out first. */
 class Lowest {
@@ -238,7 +239,7 @@ export function rateCrossings(p: WithBlocks, parentId: string): string[] {
     // The lines inside a logic block end at an element, which has no port and no rate of its own.
     if (line.call || !portById(p, line.from) || !into || into.rateChange) return false;
     const [from, to] = [rateOf(p, blockOfPort(line.from)!), rateOf(p, blockOfPort(line.to)!)];
-    return from !== undefined && to !== undefined && Math.abs(from - to) > SLACK * Math.max(from, to);
+    return from !== undefined && to !== undefined && ratesDiffer(from, to);
   }).map((line) => line.id);
 }
 
