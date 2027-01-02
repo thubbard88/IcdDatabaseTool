@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { compareFiles, isOfAnother, MANIFEST, pathsOf, readManifest, type About, type BlockFiles, type Comparison, type Manifest } from '../core/blocks/generate/files';
+import { GENERATED, ONLY_GENERATED } from '../core/blocks/sources';
 import type { Project } from '../core/model/types';
-import { dataNames } from './layout';
 import { patiently } from './patiently';
 
 /**
@@ -77,13 +77,19 @@ export function refusedPlace(projectFolder: string, place: string): string | und
   if (project === at) return 'it is the project folder itself, which holds the data';
   if (within(at, project)) return 'it holds the project folder, and the data in it';
   if (at.split(path.sep).includes('.git')) return 'it is in the folder of Git';
-  const top = within(project, at) ? path.relative(project, at).split(path.sep)[0] : undefined;
-  if (top !== undefined && (dataNames().has(top) || top.startsWith('.icd'))) return 'it is in the data folder, where the records of the design are';
+  if (within(project, at) && path.relative(project, at).split(path.sep)[0] !== GENERATED) return ONLY_GENERATED;
   return undefined;
 }
 
 /** Files that a file manager makes by itself, and what an interrupted run left: they are nobody's files. */
 const OF_NOBODY = /^(\.DS_Store|Thumbs\.db|desktop\.ini)$|\.icd-part$/;
+/** The names that apply() gives its new texts and copies. A run that was killed leaves them behind. */
+const OUR_PART = /^\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}-\d+\.icd-part$/;
+/**
+ * What to say of them. They are named and not removed: a second run could be writing them now, and after a run that could
+ * not put a file back, one of them holds its old text.
+ */
+export const leftLine = (left: readonly string[]): string[] => (left.length ? [`A run that was stopped left these files in the folder. Remove them: ${left.join(', ')}.`] : []);
 const gone = (e: NodeJS.ErrnoException) => { if (e.code === 'ENOENT') return undefined; throw e; };
 
 /**
@@ -136,6 +142,11 @@ export class GeneratedFolder {
   /** Whether there is anything in the folder that somebody put there. */
   async holdsFiles(): Promise<boolean> {
     return ((await fs.readdir(this.folder).catch(gone)) ?? []).some((name) => !OF_NOBODY.test(name));
+  }
+
+  /** What a stopped run left in the folder, by name. */
+  async leftParts(): Promise<string[]> {
+    return ((await fs.readdir(this.folder).catch(gone)) ?? []).filter((name) => OUR_PART.test(name)).sort();
   }
 
   /** Of these files that are there, those whose name on the disk differs in case: by the given name, the one on the disk. */
@@ -236,10 +247,10 @@ export async function lastRun(folder: GeneratedFolder, made: BlockFiles, name: s
 }
 
 /** How the folder stands against what would be written, and what is on the disk now. Writes nothing. */
-export async function compareFolder(folder: GeneratedFolder, made: BlockFiles, last: Manifest | undefined, about: About): Promise<Comparison & { disk: ReadonlyMap<string, string> }> {
+export async function compareFolder(folder: GeneratedFolder, made: BlockFiles, last: Manifest | undefined, about: About): Promise<Comparison & { disk: ReadonlyMap<string, string>; left: string[] }> {
   await folder.check(pathsOf(made, last));
   const disk = await folder.read(pathsOf(made, last));
-  return { ...compareFiles(made, disk, last, about, await folder.spelled([...disk.keys()])), disk };
+  return { ...compareFiles(made, disk, last, about, await folder.spelled([...disk.keys()])), disk, left: await folder.leftParts() };
 }
 
 /** Brings the folder to what compareFolder found. The caller has refused foreign files already. */

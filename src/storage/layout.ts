@@ -177,11 +177,3 @@ export function watchPattern(newest: Layout = LAYOUT): string {
   const folders = [...new Set(names.flatMap((n) => (n.includes('/') ? [n.slice(0, n.lastIndexOf('/'))] : [])))];
   return `{*.json,${folders.flatMap((f) => [f, `${f}/*.json`]).join(',')}}`;
 }
-
-/**
- * The files and folders at the top of a data folder that hold records, or that the workbench writes, in any form. In lower
- * case, as two systems do not tell the cases apart. Generated code is never written into one of them (#436).
- */
-export const dataNames = (): ReadonlySet<string> => new Set(['committed', ...allPlaces().flatMap((p) => (
-  isFolder(p) ? [p.folder] : isRecords(p) ? [...p.folders, ...p.files] : [p.file]
-)).map((name) => name.split('/')[0].toLowerCase())]);

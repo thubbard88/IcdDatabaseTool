@@ -104,10 +104,12 @@ export const COMMANDS: Record<string, Command> = {
     },
   },
   'blocks generate': {
-    usage: 'blocks generate <folder> [--out <folder>] [--baseline <label>] [--check] [--into-existing] [--no-bazel]', what: 'The C++ of the software blocks. With --check nothing is written, and exit code 22 says that the folder is not what would be written', options: { baseline: text, out: text, check: flag, 'into-existing': flag, 'no-bazel': flag }, classes: BLOCKS_CLASSES, failOn: ['left-out'],
+    usage: 'blocks generate <folder> --out <folder> [--baseline <label>] [--check] [--into-existing] [--no-bazel]', what: 'The C++ of the software blocks. With --check nothing is written, and exit code 22 says that the folder is not what would be written', options: { baseline: text, out: text, check: flag, 'into-existing': flag, 'no-bazel': flag }, classes: BLOCKS_CLASSES, failOn: ['left-out'],
     run: async (folder, v) => {
+      const out = one(v, 'out');
+      if (!out) throw new Refusal(EXIT.usage, 'Name the folder for the generated files with --out.');
       const opened = await open(folder);
-      const choice = { out: one(v, 'out'), baseline: one(v, 'baseline'), check: v.check === true, intoExisting: v['into-existing'] === true, bazel: v['no-bazel'] !== true };
+      const choice = { out, baseline: one(v, 'baseline'), check: v.check === true, intoExisting: v['into-existing'] === true, bazel: v['no-bazel'] !== true };
       return { result: await blocksGenerate(opened, choice, version), opened, version: madeOf(v, opened) };
     },
   },

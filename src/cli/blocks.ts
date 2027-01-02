@@ -1,8 +1,8 @@
+import * as path from 'node:path';
 import { blockById, blockPath } from '../core/blocks/find';
 import { blockFiles, MANIFEST } from '../core/blocks/generate/files';
-import { folderRefusal } from '../core/blocks/sources';
 import { plural } from '../core/routing';
-import { compareFolder, FolderRefusal, GeneratedFolder, lastRun, settingPlace, workingSource, writeFolder } from '../storage/generatedFiles';
+import { compareFolder, FolderRefusal, GeneratedFolder, lastRun, leftLine, realPlace, workingSource, writeFolder } from '../storage/generatedFiles';
 import { findBaseline, versionOf, type Opened } from './project';
 import { EXIT, Refusal, section, type Classes, type Result } from './result';
 
@@ -10,28 +10,30 @@ import { EXIT, Refusal, section, type Classes, type Result } from './result';
 
 export const BLOCKS_CLASSES: Classes = { 'left-out': 'failing' };
 
-export interface BlocksChoice { /** Absent: the folder of generated files that the project names. */ out?: string; baseline?: string; check: boolean; intoExisting: boolean; bazel: boolean }
+export interface BlocksChoice { out: string; baseline?: string; check: boolean; intoExisting: boolean; bazel: boolean }
 
-/** Where the project says that the generated files are. Refused where that leads out of what a setting may name. */
-async function storedFolder(o: Opened): Promise<string> {
+/**
+ * A line when the project names another folder than --out. The command never takes the folder from the project: a change of
+ * the project could point the check of a CI job at another folder, which looks up to date.
+ */
+async function elsewhere(o: Opened, out: string): Promise<string[]> {
   const setting = o.project.blockSettings?.generatedFolder;
-  if (!setting) throw new Refusal(EXIT.usage, 'Name the folder for the generated files with --out, or set the folder of generated files in the project.');
-  const refused = folderRefusal('generatedFolder', setting);
-  const place = refused ? { why: refused } : await settingPlace(o.folder, setting);
-  if ('why' in place) throw new Refusal(EXIT.usage, `${place.why} It is the folder of generated files that the project names. Another one can be named with --out.`);
-  return place.at;
+  if (!setting) return [];
+  const leads = async (at: string) => realPlace(at).catch(() => at);
+  const named = await leads(path.resolve(await leads(path.resolve(o.folder)), setting));
+  return named === await leads(path.resolve(out)) ? [] : [`The project names another folder for generated files, ${setting}. This run used ${out}.`];
 }
 
 export async function blocksGenerate(o: Opened, choice: BlocksChoice, workbench: string): Promise<Result> {
   try {
-    return await generate(o, { ...choice, out: choice.out ?? await storedFolder(o) }, workbench);
+    return await generate(o, choice, workbench);
   } catch (e) {
     if (e instanceof FolderRefusal) throw new Refusal(EXIT[e.kind], e.message);
     throw e;
   }
 }
 
-async function generate(o: Opened, choice: BlocksChoice & { out: string }, workbench: string): Promise<Result> {
+async function generate(o: Opened, choice: BlocksChoice, workbench: string): Promise<Result> {
   const { p } = versionOf(o, choice.baseline);
   const baseline = choice.baseline === undefined ? undefined : findBaseline(o, choice.baseline);
   // No time, no person and no path: the same baseline gives the same bytes.
@@ -45,7 +47,7 @@ async function generate(o: Opened, choice: BlocksChoice & { out: string }, workb
     throw new Refusal(EXIT.usage, `${choice.out} holds files and no ${MANIFEST}. Name an empty folder, or add --into-existing.`);
   }
   const compared = await compareFolder(folder, made, last, { workbench, source });
-  const { differences, write, remove, foreign } = compared;
+  const { differences, write, remove, foreign, left } = compared;
 
   const leftOut = made.leftOut.map((x) => ({ block: x.block, name: blockById(p, x.block) ? blockPath(p, x.block).join('/') : x.block, reason: x.reason }));
   const hand = (x: { byHand: boolean }) => (x.byHand ? ', changed by hand' : '');
@@ -68,6 +70,8 @@ async function generate(o: Opened, choice: BlocksChoice & { out: string }, workb
     data: { check: choice.check, out: choice.out, differences, ...(choice.check ? {} : { written: write.map((f) => f.path), removed: remove, kept: kept.map((d) => d.path) }), leftOut },
     text: [
       ...other,
+      ...await elsewhere(o, choice.out),
+      ...leftLine(left),
       ...(empty ? [leftOut.length ? 'No file can be generated.' : 'The project has no blocks, so there is nothing to generate.']
         : !done.length ? [`${plural(made.files.length, 'file')} in ${choice.out}, ${choice.check ? 'all as they would be written' : 'all up to date'}.`]
           : ['', ...done, ...(choice.check ? ['', `Run the command without --check to write the ${plural(differences.length, 'file')}.`] : [])]),

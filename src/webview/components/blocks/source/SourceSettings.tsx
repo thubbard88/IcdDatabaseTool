@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
-import { folderRefusal, setSourceSettings, type Folder } from '../../../../core/blocks/sources';
+import { folderOfSetting, folderRefusal, setSourceSettings, type Folder } from '../../../../core/blocks/sources';
 import { useBlockFiles } from '../../../model/blockFiles';
 import { useProject } from '../../../model/store';
 import { Editing } from '../../readOnly/Editing';
@@ -26,6 +26,8 @@ export function SourceSettings() {
   const now = { ...stored, ...typed };
   const changed = differs(typed, stored);
   const discard = () => setForm({ of: opening, typed: {} });
+  // The folder that was named before the last Apply: its files are still there.
+  const [before, setBefore] = useState<{ of: object; folder: string }>();
   useUnapplied('source-folders', 'Folders of the code', changed, discard);
 
   // Of what is typed, what its text says. Of what is saved, what the host found on disk.
@@ -39,11 +41,13 @@ export function SourceSettings() {
     // One that is stored already holds nothing else back.
     const refused = BOXES.find(({ key }) => news[key] !== undefined && folderRefusal(key, news[key]));
     if (refused) { boxes.current[refused.key]?.focus(); return; }
-    if (act((p) => setSourceSettings(p, news), 'Applied. The generated files are compared when you save.')) discard();
+    if (!act((p) => setSourceSettings(p, news), 'Applied. The generated files are compared when you save.')) return;
+    if (news.generatedFolder !== undefined && stored.generatedFolder && folderOfSetting(news.generatedFolder) !== stored.generatedFolder) setBefore({ of: opening, folder: stored.generatedFolder });
+    discard();
   };
 
   return (
-    <Panel title="Folders of the code" note="Both are named from the project folder, with / and .. where needed. Each has to be inside its Git repository (without Git, inside the project folder), or inside a folder that is open in this window.">
+    <Panel title="Folders of the code" note="Both are named from the project folder, with / and .. where needed. Inside the project folder, generated files go only into generated or a folder below it. Each has to be inside its Git repository (without Git, inside the project folder), or inside a folder that is open in this window.">
       <form className="stack" aria-label="Folders of the code" noValidate onSubmit={apply}>
         <Editing>
           {BOXES.map(({ key, label, help, example }) => {
@@ -67,6 +71,7 @@ export function SourceSettings() {
         </Editing>
       </form>
       {said}
+      {before?.of === opening && before.folder !== stored.generatedFolder && <p className="callout warn" role="status">Files that were generated into {before.folder} stay there. Remove that folder yourself.</p>}
     </Panel>
   );
 }

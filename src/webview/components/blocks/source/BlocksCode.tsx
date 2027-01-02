@@ -48,6 +48,7 @@ function OnDisk() {
               </p>
               <Names label="Files that differ" names={differences.map((d) => `${d.state}: ${d.path}${d.byHand ? ', changed by hand' : ''}`)} />
               {compared.foreign.length > 0 && <p className="callout warn">In the way, and not made by ICD Workbench: {compared.foreign.slice(0, NAMED).join(', ')}. Nothing is written while one is there.</p>}
+              {compared.left.length > 0 && <p className="callout warn">Left by a run that was stopped, and to be removed by you: {compared.left.slice(0, NAMED).join(', ')}.</p>}
             </>
           )}
       {compared?.unsaved && <p className="callout warn">Changes that are not saved are not compared. The files are written from the saved project, so save first.</p>}

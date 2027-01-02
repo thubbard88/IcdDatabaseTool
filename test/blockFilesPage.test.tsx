@@ -28,7 +28,7 @@ async function open(hash: string, project: Project = withBlocks(), readOnly?: st
 const main = () => within(screen.getByRole('main'));
 const compared = (more: Partial<BlocksCompared> = {}): ToWebview => ({
   type: 'blocksCompared',
-  compared: { session: 3, folder: '../code/generated', place: '/repo/code/generated', differences: [], foreign: [], leftOut: [], older: [], unsaved: false, ...more },
+  compared: { session: 3, folder: '../code/generated', place: '/repo/code/generated', differences: [], foreign: [], left: [], leftOut: [], older: [], unsaved: false, ...more },
 });
 const stale: Partial<BlocksCompared> = { differences: [{ path: 'icd_blocks/exec/nav_filter.hpp', state: 'different', byHand: false }], older: [BLOCK.filter] };
 const button = (name: string) => main().queryByRole('button', { name });
@@ -57,7 +57,7 @@ describe('the signs of a block', () => {
 
   it('never say up to date where it could not be compared, and not of another opening', async () => {
     await open(at);
-    say({ type: 'blocksCompared', compared: { session: 2, folder: 'x', differences: [], foreign: [], leftOut: [], older: [], unsaved: false } });
+    say({ type: 'blocksCompared', compared: { session: 2, folder: 'x', differences: [], foreign: [], left: [], leftOut: [], older: [], unsaved: false } });
     expect(box().textContent).toContain('not compared');
     say(compared({ folder: undefined, place: undefined, why: 'This project is kept in a database.' }));
     expect(box().textContent).toContain('not compared');

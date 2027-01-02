@@ -18,6 +18,8 @@ export interface BlocksCompared {
   differences: Difference[];
   /** Files in the way that the workbench did not make. Nothing is written while there is one. */
   foreign: string[];
+  /** Files that a run which was stopped left in the folder. */
+  left: string[];
   /** Blocks that are not generated. */
   leftOut: LeftOut[];
   /** IDs of code blocks whose hand-written file was changed before their header on disk. A hint from file times. */

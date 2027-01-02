@@ -21,7 +21,7 @@ The results are those of an evaluation tool. Verify them independently before yo
 - No command writes to the data folder. It takes no lock, and brings an older folder up to date in memory only.
 - When a save to the folder was interrupted, the tool says so and stops with exit code 30. Open the folder in the workbench, which finishes the save. A save that is under way is waited for, about two seconds.
 - `generate`, `export`, `simulation`, `connections`, `names export`, `govern`, `govern update` and `govern history` write only with `--out`, and refuse a place inside the data folder, also when a link leads there.
-- `blocks generate` writes into `--out`, or into the folder that the project names. It refuses the data folder itself and the folders with records in it.
+- `blocks generate` writes only with `--out`. Inside the data folder it takes `generated` or a folder below it, and no other place. It refuses a folder that holds the data folder, and a folder of Git.
 - A folder that is missing, damaged, half merged or written by a newer version is refused. Nothing is guessed.
 
 The commands that take a `<folder>` read folders only. A project in a PostgreSQL database has to be copied to a folder first, with **ICD Workbench: Copy Project**. Only [`govern history` and `govern verify`](#export-the-audit-history-of-a-governed-project) connect to a database, and they only read it.
@@ -154,7 +154,7 @@ With `--json`: `policy` (`number`, `preset`, `checksum` of the rules that were j
 ### Generate the code of software blocks
 
 ```
-icd-workbench blocks generate <folder> [--out <folder>] [--baseline <label>] [--check] [--into-existing] [--no-bazel]
+icd-workbench blocks generate <folder> --out <folder> [--baseline <label>] [--check] [--into-existing] [--no-bazel]
 ```
 
 It writes the C++ of the software blocks of a project: the types, a header for each block, the calling code of parent blocks, and the code of chart and logic blocks. [The design](https://github.com/thubbard88/IcdDatabaseTool/blob/main/docs/design/software-blocks.md) says which files there are, and what hand code has to define. With them go `generated.json`, the list of the files with their checksums, and `BUILD.bazel`, unless `--no-bazel` is given or the project turns it off.
@@ -165,15 +165,9 @@ Write the files, and check them in with your code:
 icd-workbench blocks generate icd --out gen
 ```
 
-Without `--out` the files go into the folder for generated files that the project names, which is set in the workbench on **Requirements**, **Of software blocks**. It has to be inside the Git repository of the project. The workbench writes the same folder from **Code**, and there it can also be inside a folder that is open in the editor. So a CI job checks what the editor writes:
+A run changes only the files that differ, so a build does not start again without need. Do not edit the files: the next run writes over them, and says so. In a Git merge, do not merge them: take the files of one side, `generated.json` too, and generate them again. With Bazel, `--out` is a folder below the one with `MODULE.bazel`, as Bazel refuses the include path of these libraries at the root of a workspace. Hand code is in packages of its own, outside `--out`. It writes only below `--out`:
 
-```sh
-icd-workbench blocks generate icd --check
-```
-
-The folder is never the project folder, nor a folder that holds it, nor a folder in it with records, nor a folder of Git. Any other folder can take the files, also one inside the project folder.
-
-A run changes only the files that differ, so a build does not start again without need. Do not edit the files: the next run writes over them, and says so. In a Git merge, do not merge them: take the files of one side, `generated.json` too, and generate them again. It writes only below `--out`:
+The project can name a folder for generated files, which the editor writes (**Requirements**, **Of software blocks**). The command does not take it from there: a change of the project could point a CI check at another folder. It says in one line when `--out` leads elsewhere.
 
 | In the folder | What the run does |
 |---|---|
@@ -181,6 +175,7 @@ A run changes only the files that differ, so a build does not start again withou
 | The files of another project, so none of its root blocks is in this one | Refuses. Each project has a folder of its own. A project that has no blocks any more is refused too: remove its old files yourself |
 | A file that is not in `generated.json`, where one is to be written | Refuses, and names it |
 | A file that is no longer generated | Removes it. One that was changed by hand stays, and is named |
+| Files ending in `.icd-part`, left by a run that was stopped | Names them. Remove them yourself |
 | A file that may not be written, or a link that leads out of the folder | Refuses. Nothing is changed |
 | No room for all files | Stops. Nothing is changed |
 

@@ -68,7 +68,7 @@ export async function sourceFile(projectFolder: string, p: Project, block: Softw
   }
 }
 
-interface Look { made: BlockFiles; folder: GeneratedFolder; at: string; real: string; setting: string; last: Manifest | undefined; compared: Comparison & { disk: ReadonlyMap<string, string> } }
+interface Look { made: BlockFiles; folder: GeneratedFolder; at: string; real: string; setting: string; last: Manifest | undefined; compared: Comparison & { disk: ReadonlyMap<string, string>; left: string[] } }
 
 export class BlockSources {
   private timer?: ReturnType<typeof setTimeout>;
@@ -148,7 +148,7 @@ export class BlockSources {
     const saved = this.saved();
     // A project without blocks does not change.
     if (!saved?.project.blocks?.length) return;
-    const nothing: BlocksCompared = { session: saved.session, differences: [], foreign: [], leftOut: [], older: [], unsaved: saved.unsaved };
+    const nothing: BlocksCompared = { session: saved.session, differences: [], foreign: [], left: [], leftOut: [], older: [], unsaved: saved.unsaved };
     const look = await this.lookAt(saved);
     const sourceRoot = saved.project.blockSettings?.sourceRoot;
     if (sourceRoot && saved.at?.kind === 'folder') {
@@ -161,7 +161,7 @@ export class BlockSources {
     else {
       const there = await fs.stat(look.at).then(() => true, () => false);
       compared = {
-        ...nothing, folder: look.setting, place: look.real, differences: look.compared.differences, foreign: look.compared.foreign, leftOut: look.made.leftOut,
+        ...nothing, folder: look.setting, place: look.real, differences: look.compared.differences, foreign: look.compared.foreign, left: look.compared.left, leftOut: look.made.leftOut,
         older: await this.older(saved, look),
         ...(there ? {} : { why: `The folder ${look.setting} is not there yet, so every file is missing.` }),
       };

@@ -12,6 +12,13 @@ const NOT_IN_NAMES = /[\u0000-\u001f:*?"<>|]/;
 
 export type Folder = 'sourceRoot' | 'generatedFolder';
 
+/**
+ * The one folder inside the project folder that takes generated files. One fixed name, and no list of the forbidden ones: a
+ * later version can add folders of its own. No folder of the workbench is ever called so.
+ */
+export const GENERATED = 'generated';
+export const ONLY_GENERATED = `inside the project folder only ${GENERATED}, or a folder in it, takes generated files`;
+
 /** The parts of a relative path, without "." and empty ones, or why it is not one. ".." stands only at the start. */
 function relative(text: string): { parts: string[] } | { why: string } {
   if (text.startsWith('/') || /^[A-Za-z]:/.test(text)) return { why: `${text} is a whole path. Give it from the project folder, such as ../src.` };
@@ -33,6 +40,8 @@ export function folderRefusal(which: Folder, text: string): string | undefined {
   if (which !== 'generatedFolder') return undefined;
   if (!read.parts.length) return `${typed} is the project folder itself, which holds the data. Name another folder.`;
   if (read.parts.every((part) => part === '..')) return `${typed} holds the project folder, and the data in it. Name another folder.`;
+  // One that leaves the project folder and comes back is found where it leads on disk.
+  if (read.parts[0] !== '..' && read.parts[0].toLowerCase() !== GENERATED) return `${typed} cannot be used: ${ONLY_GENERATED}.`;
   return undefined;
 }
 

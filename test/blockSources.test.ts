@@ -6,6 +6,8 @@ import { run } from '../src/cli/run';
 import type { BlocksCompared } from '../src/core/blocks/compared';
 import type { Project } from '../src/core/model/types';
 import { BlockSources, IN_DATABASE, NO_FOLDER, NOT_SET, NOT_TRUSTED, SAVE_FIRST, type Saved, type SourceSpot } from '../src/extension/blockSources';
+import { copyProject } from '../src/storage/copyProject';
+import { JsonRepository } from '../src/storage/jsonRepository';
 import type { ToWebview } from '../src/storage/messages';
 import { block, blockId, in_, of, out, portId, program } from './blocks/generate/programs';
 import { folderOf, held, link, put, scratch } from './cliFolder';
@@ -57,7 +59,7 @@ function workbench(p = model(), more: Partial<Saved> = {}) {
       return first.place ? w.ask({ ask: 'write', place: first.place }) : first;
     },
     async command() {
-      const r = await run(['blocks', 'generate', folder, '--check', '--json']);
+      const r = await run(['blocks', 'generate', folder, '--out', w.gen, '--check', '--json']);
       return JSON.parse(r.stdout).differences;
     },
   };
@@ -65,6 +67,28 @@ function workbench(p = model(), more: Partial<Saved> = {}) {
   return w;
 }
 const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
+
+describe('the folder generated inside the project folder', () => {
+  it('is left alone by opening, saving, Copy Project and the revision, also with a file that a stopped run left', async () => {
+    const w = workbench(model(undefined, { generatedFolder: 'generated' }));
+    const repository = new JsonRepository(w.folder);
+    const before = (await repository.load())!;
+    expect((await w.write()).bad).toBeUndefined();
+    const left = '.0a1b2c3d-1111-2222-3333-0123456789ab-2.icd-part';
+    put(join(w.folder, 'generated'), { [left]: 'old' });
+    const made = held(join(w.folder, 'generated'));
+    expect((await w.compare()).left).toEqual([left]);
+    const again = (await new JsonRepository(w.folder).load())!;
+    expect(again.revision).toBe(before.revision);
+    expect(again.warning).toBeUndefined();
+    const opened = (await repository.load())!;
+    await repository.save({ ...opened.project, blockSettings: { generatedFolder: 'generated', sourceRoot: 'src' } }, opened.revision, opened.unknown ?? {});
+    expect(held(join(w.folder, 'generated'))).toEqual(made);
+    const to = join(w.repo, 'copy');
+    await copyProject(repository, new JsonRepository(to));
+    expect(existsSync(join(to, 'generated'))).toBe(false);
+  });
+});
 
 describe('comparing', () => {
   it('names what the command names, also with Windows line ends, a file changed by hand, a missing one and one too many', async () => {
@@ -94,7 +118,7 @@ describe('comparing', () => {
     expect(await why({ at: { kind: 'postgres', host: 'h', port: 5432, database: 'd', user: 'u', project: 'p' } })).toBe(IN_DATABASE);
     expect(await why({}, model(undefined, {}))).toBe(NOT_SET);
     expect(await why({}, model(undefined, { generatedFolder: '../../x' }))).toContain('outside the Git repository');
-    expect(await why({}, model(undefined, { generatedFolder: 'blocks' }))).toContain('data folder');
+    expect(await why({}, model(undefined, { generatedFolder: 'blocks' }))).toContain('only generated');
     expect(await why({}, model(undefined, { generatedFolder: '.' }))).toContain('project folder itself');
     expect((await workbench(model(undefined, { sourceRoot: '../../x' })).compare()).sourceWhy).toContain('outside the Git repository');
   });
@@ -127,7 +151,7 @@ describe('comparing', () => {
     w.trusted = true;
     w.open = [w.repo];
     w.saved = { ...w.saved, project: model(undefined, { generatedFolder: 'blocks' }) };
-    expect((await w.compare()).why).toContain('data folder');
+    expect((await w.compare()).why).toContain('only generated');
   });
 
   it('follows no link out of the repository', async () => {

@@ -320,8 +320,8 @@ describe('blocks generate', () => {
     cpSync(folderOf(model()), project, { recursive: true });
     const before = held(project);
     for (const [to, why] of [
-      [project, 'the project folder itself'], [repo, 'holds the project folder'], [join(project, 'blocks'), 'data folder'], [join(project, 'History', 'gen'), 'data folder'],
-      [join(project, 'committed'), 'data folder'], [join(repo, '.git', 'gen'), 'folder of Git'],
+      [project, 'the project folder itself'], [repo, 'holds the project folder'], [join(project, 'blocks'), 'only generated'], [join(project, 'History', 'gen'), 'only generated'],
+      [join(project, 'gen'), 'only generated'], [join(project, 'generated-code'), 'only generated'], [join(repo, '.git', 'gen'), 'folder of Git'],
     ] as const) {
       const refused = await generate(project, to, '--into-existing');
       expect(refused.code, to).toBe(EXIT.usage);
@@ -329,34 +329,31 @@ describe('blocks generate', () => {
     }
     expect(held(project)).toEqual(before);
     expect(existsSync(join(repo, '.git'))).toBe(false);
-    // Another folder inside the project folder is allowed, and the project reads as before.
-    expect((await generate(project, join(project, 'gen'))).code).toBe(EXIT.ok);
-    expect((await run(['check', project, '--json'])).stdout).not.toContain('gen/');
+    // Inside the project folder one name takes them, and the project reads as before.
+    expect((await generate(project, join(project, 'Generated', 'cpp'))).code).toBe(EXIT.ok);
+    expect((await run(['check', project, '--json'])).stdout).not.toContain('enerated/');
     const file = join(put(scratch(), { out: 'x' }), 'out');
     expect((await generate(project, file)).said.error).toContain('is a file');
     const to = put(scratch(), { icd_blocks: 'x' });
     expect((await generate(project, to, '--into-existing')).said.error).toContain('is a file, where a folder is to be written');
   });
 
-  it('takes the folder that the project names without --out, inside the Git repository only', async () => {
-    const withSetting = (generatedFolder: string) => {
-      const repo = scratch();
-      mkdirSync(join(repo, '.git'));
-      cpSync(folderOf({ ...model(), blockSettings: { generatedFolder } }), join(repo, 'icd'), { recursive: true });
-      return repo;
-    };
-    const bare = await run(['blocks', 'generate', folderOf(model())]);
-    expect(bare.code).toBe(EXIT.usage);
-    const repo = withSetting('../gen');
-    expect((await run(['blocks', 'generate', join(repo, 'icd')])).code).toBe(EXIT.ok);
-    expect(files(join(repo, 'gen'))).toEqual(FILES);
-    expect((await run(['blocks', 'generate', join(repo, 'icd'), '--check'])).code).toBe(EXIT.ok);
-    const out = await run(['blocks', 'generate', join(withSetting('../../out'), 'icd'), '--json']);
-    expect(out.code).toBe(EXIT.usage);
-    expect(JSON.parse(out.stdout).error).toContain('outside the Git repository');
-    const plain = folderOf({ ...model(), blockSettings: { generatedFolder: '../gen' } });
-    expect(JSON.parse((await run(['blocks', 'generate', plain, '--json'])).stdout).error).toContain('in no Git repository');
-    expect(existsSync(join(plain, '..', 'gen', 'generated.json'))).toBe(false);
+  it('takes the folder from --out only, and says when the project names another one', async () => {
+    const repo = scratch();
+    const project = join(repo, 'icd');
+    cpSync(folderOf({ ...model(), blockSettings: { generatedFolder: '../gen' } }), project, { recursive: true });
+    expect((await run(['blocks', 'generate', project, '--check'])).code).toBe(EXIT.usage);
+    const same = await run(['blocks', 'generate', project, '--out', join(repo, 'gen')]);
+    expect(same.stdout).not.toContain('names another folder');
+    const other = await run(['blocks', 'generate', project, '--out', join(repo, 'old')]);
+    expect(other.code).toBe(EXIT.ok);
+    expect(other.stdout).toContain('The project names another folder for generated files, ../gen.');
+    // A run that was killed left a file: it is named, and stays.
+    const left = '.0a1b2c3d-1111-2222-3333-0123456789ab-2.icd-part';
+    put(join(repo, 'old'), { [left]: 'x', 'mine.icd-part': 'x' });
+    const checked = await run(['blocks', 'generate', project, '--out', join(repo, 'old'), '--check']);
+    expect(checked.stdout).toContain(`Remove them: ${left}.`);
+    expect(existsSync(join(repo, 'old', left))).toBe(true);
   });
 
   it('refuses a list that it cannot use, such as one that names a file outside the folder', async () => {

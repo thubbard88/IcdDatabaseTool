@@ -318,7 +318,9 @@ Reason: generated code must be made again from a baseline, to the byte. And a ch
 
 The setting can come from another person, and a folder that the person opened is their own choice. The command line has no workspace: there a place outside the repository is named with `--out`. `settingPlace` in `src/storage/generatedFiles.ts` is the one function that decides, and the host hands it the list of open folders. Nothing is read or written in a `.git` folder.
 
-`generatedFolder` is never the project folder, nor a folder that holds it, nor a folder in it that holds records or that the workbench writes (`dataNames` in `src/storage/layout.ts`), nor `.git` or a folder in it. Another folder inside the project folder is allowed: the reader of a project looks only at its own files and folders, and leaves every other folder as it is. `refusedPlace` is the one rule for this, for the setting and for `--out`.
+Inside the project folder, generated files go only into `generated` or a folder below it (compared without regard to case). One fixed name, and no list of the forbidden ones: a later version can add folders of its own, and no folder of the workbench is ever called `generated`. Opening, saving, **Copy Project** and the revision leave it alone. Outside the project folder the rule above counts, and `generatedFolder` never holds the project folder nor lies in a `.git` folder. `sourceRoot` is only read, so for it only the place counts. `refusedPlace` is the one rule for this, for the setting and for `--out`.
+
+When the setting is changed, the generated files at the old place stay. The editor names that folder, and the person removes it. A run that was killed can leave files ending in `.icd-part`. They are named and not removed: a second run could be writing them, and after a run that could not put a file back, one of them holds its old text.
 
 The editor writes nothing in a workspace that is not trusted, and shows the whole path of a folder before it writes there the first time. The requirement files keep their own rule, inside the project folder.
 
@@ -802,9 +804,9 @@ Lists are sorted by path, with `/`. In a Git merge nobody merges generated files
 
 ### The command
 
-`icd-workbench blocks generate <folder> [--out <folder>] [--baseline <id>] [--check] [--into-existing] [--no-bazel]`
+`icd-workbench blocks generate <folder> --out <folder> [--baseline <id>] [--check] [--into-existing] [--no-bazel]`
 
-Without `--out` the folder is the `generatedFolder` of the project, so that a CI job checks what the editor writes. A given `--out` can be anywhere, as the person typed it, but for the places that `refusedPlace` names (see [where it is stored](#4-where-it-is-stored)).
+`--out` is required, also when the project names a `generatedFolder`. The setting comes with the data, so a pull request could point the check of a CI job at another folder, which looks up to date. When `--out` leads to another place than the setting, the command says so in one line.
 
 Not `generate blocks`: `generate <folder>` exists, and would read `blocks` as a folder.
 

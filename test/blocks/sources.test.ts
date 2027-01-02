@@ -13,15 +13,18 @@ describe('the folders of the code', () => {
     expect(folderRefusal('generatedFolder', '.')).toContain('project folder itself');
     expect(folderRefusal('generatedFolder', '../..')).toContain('holds the project folder');
     expect(folderRefusal('generatedFolder', '../gen')).toBeUndefined();
+    expect(folderRefusal('generatedFolder', 'gen')).toContain('only generated');
+    for (const ok of ['generated', './Generated/cpp']) expect(folderRefusal('generatedFolder', ok), ok).toBeUndefined();
+    expect(folderRefusal('sourceRoot', 'gen')).toBeUndefined();
   });
 
   it('change only as given, and an empty one is taken away', () => {
-    const p = { ...program([]), blockSettings: { generatedFolder: 'gen', bazel: false as const } };
+    const p = { ...program([]), blockSettings: { generatedFolder: 'generated', bazel: false as const } };
     const set = setSourceSettings(p, { sourceRoot: ' ./src// ' });
-    expect('project' in set && set.project.blockSettings).toEqual({ generatedFolder: 'gen', bazel: false, sourceRoot: 'src' });
-    const same = setSourceSettings(p, { generatedFolder: 'gen/' });
+    expect('project' in set && set.project.blockSettings).toEqual({ generatedFolder: 'generated', bazel: false, sourceRoot: 'src' });
+    const same = setSourceSettings(p, { generatedFolder: 'generated/' });
     expect('project' in same && same.project).toBe(p);
-    const gone = setSourceSettings({ ...p, blockSettings: { generatedFolder: 'gen' } }, { generatedFolder: '' });
+    const gone = setSourceSettings({ ...p, blockSettings: { generatedFolder: 'generated' } }, { generatedFolder: '' });
     expect('project' in gone && 'blockSettings' in gone.project).toBe(false);
     expect(setSourceSettings(p, { sourceRoot: '/x' })).toHaveProperty('refused');
   });
