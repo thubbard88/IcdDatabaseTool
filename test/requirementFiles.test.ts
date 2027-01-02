@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,12 +11,30 @@ import type { Location } from '../src/storage/location';
 import type { ToWebview } from '../src/storage/messages';
 import { LIMITS, readRequirementFiles } from '../src/storage/requirementFiles';
 
+/** Something that happens on the disk right before a file is opened, and after it was opened and looked at. */
+const disk = vi.hoisted(() => ({ opening: undefined as ((file: string) => void) | undefined, looked: undefined as (() => void) | undefined, bytes: 0 }));
+vi.mock('node:fs/promises', async (original) => {
+  const fs = await original<typeof import('node:fs/promises')>();
+  return {
+    ...fs,
+    open: async (...args: Parameters<typeof fs.open>) => {
+      disk.opening?.(String(args[0]));
+      const handle = await fs.open(...args);
+      const [stat, read] = [handle.stat.bind(handle), handle.read.bind(handle) as (...a: unknown[]) => Promise<{ bytesRead: number }>];
+      handle.stat = (async (o: never) => { const s = await stat(o); disk.looked?.(); return s; }) as typeof handle.stat;
+      handle.read = (async (...a: unknown[]) => { const r = await read(...a); disk.bytes += r.bytesRead; return r; }) as unknown as typeof handle.read;
+      return handle;
+    },
+  };
+});
+
 /* Issue #444: which requirement files are read, and what is said of those that are not. */
 
 /** With a space, as many folders of people have one. */
 let base: string;
 let folder: string;
 beforeEach(() => {
+  Object.assign(disk, { opening: undefined, looked: undefined, bytes: 0 });
   base = mkdtempSync(join(tmpdir(), 'icd req '));
   folder = join(base, 'the project');
   mkdirSync(folder);
@@ -132,6 +150,66 @@ describe('finding the files', () => {
     execFileSync('mkfifo', [join(folder, 'other/pipe.csv')]);
     const r = await read(['other']);
     expect(texts(r)).toEqual(['other/pipe.csv is not a file or a folder. It is not read.']);
+  });
+});
+
+describe('a file that becomes another one between the search and the reading', () => {
+  beforeEach(() => { write('r/in/a.csv', csv('L-1')); write('secret/a.csv', csv('L-SECRET'), base); });
+  /** Once, right before the file is opened. */
+  const before = (change: () => void) => { disk.opening = () => { disk.opening = undefined; change(); }; };
+
+  it('does not read through a folder that became a link out of the project', async () => {
+    before(() => { renameSync(join(folder, 'r/in'), join(folder, 'was')); symlinkSync(join(base, 'secret'), join(folder, 'r/in'), 'junction'); });
+    const r = await read(['r']);
+    expect(JSON.stringify(r)).not.toContain('SECRET');
+    expect(texts(r)).toEqual(['r/in/a.csv is a link that leads out of the project folder. It is not read.']);
+    expect(r).toMatchObject({ files: [], incomplete: true });
+  });
+
+  it('does not read it either when the folder is put back at once', async () => {
+    before(() => { renameSync(join(folder, 'r/in'), join(folder, 'was')); symlinkSync(join(base, 'secret'), join(folder, 'r/in'), 'junction'); });
+    disk.looked = () => { disk.looked = undefined; rmSync(join(folder, 'r/in')); renameSync(join(folder, 'was'), join(folder, 'r/in')); };
+    const r = await read(['r']);
+    expect(JSON.stringify(r)).not.toContain('SECRET');
+    expect(texts(r)).toEqual(['r/in/a.csv was replaced while it was read. It is not read.']);
+  });
+
+  it.skipIf(process.platform === 'win32')('does not read a file that became a link, and does not wait for one that became a pipe', async () => {
+    before(() => { rmSync(join(folder, 'r/in/a.csv')); symlinkSync(join(base, 'secret/a.csv'), join(folder, 'r/in/a.csv')); });
+    expect(texts(await read(['r']))).toEqual(['r/in/a.csv cannot be read (ELOOP).']);
+    rmSync(join(folder, 'r/in/a.csv'));
+    write('r/in/a.csv', csv('L-1'));
+    before(() => { rmSync(join(folder, 'r/in/a.csv')); execFileSync('mkfifo', [join(folder, 'r/in/a.csv')]); });
+    expect(texts(await read(['r']))).toEqual(['r/in/a.csv is not a file or a folder. It is not read.']);
+  });
+
+  it('reads no more than the limit of a file that grows', async () => {
+    disk.looked = () => { disk.looked = undefined; appendFileSync(join(folder, 'r/in/a.csv'), 'L-2,more\n'.repeat(100_000)); };
+    expect(texts(await read(['r'], {}, { ...LIMITS, bytes: 100 }))).toEqual(['r/in/a.csv is larger than 100 bytes. It is not read.']);
+    expect(disk.bytes).toBe(101);
+  });
+});
+
+describe('settings and files that are made to take long', () => {
+  it('comes to an end with very many * in one name', async () => {
+    const name = `${'a'.repeat(200)}.csv`;
+    write(`r/${name}`, csv('L-1'));
+    expect((await read([`r/${'*a'.repeat(60)}*b.csv`])).files).toEqual([]);
+    expect((await read([`r/${'*a'.repeat(60)}*.csv`])).files).toEqual([`r/${name}`]);
+  });
+
+  it('takes what stands before, between and after the * for different letters', async () => {
+    for (const n of ['ab.csv', 'a.csv', 'axxb.csv', 'b.csv']) write(`r/${n}`, csv(`L-${n}`));
+    expect((await read(['r/a*b.csv'])).files).toEqual(['r/ab.csv', 'r/axxb.csv']);
+    expect((await read(['r/a*a.csv'])).files).toEqual([]);
+    expect((await read(['r/*x*x*'])).files).toEqual(['r/axxb.csv']);
+  });
+
+  it('looks at so many entries of the setting, and says so', async () => {
+    write('r/a.csv', csv('L-1'));
+    const r = await read(['r', 'gone', 'gone too'], {}, { ...LIMITS, entries: 1 });
+    expect(texts(r)).toEqual(['The setting has 3 entries, and only the first 1 are looked at. Name folders in place of files.']);
+    expect(r).toMatchObject({ files: ['r/a.csv'], incomplete: true });
   });
 });
 

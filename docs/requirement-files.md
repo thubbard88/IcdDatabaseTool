@@ -22,7 +22,8 @@ The key `blockSettings` of `project.json`:
 - A path that is absolute or has `..` is refused. A link that leads out of the folder is not followed.
 - Names that start with `.` are passed over by `*`, `**` and in a folder. Name such a folder to read it.
 - Upper and lower case of names must be as on disk.
-- At most 500 files, 5 MiB for one file, 32 MiB for all, and 100,000 files and folders looked at. A file must be UTF-8.
+- At most 1,000 entries in the setting, 500 files, 5 MiB for one file, 32 MiB for all, and 100,000 files and folders looked at. At most 200,000 requirements. A file must be UTF-8.
+- At most 1,000 problems of one file are listed, and 10,000 in all. The last entry says how many more there are.
 
 What is not read is always reported, with its name. So are: a pattern that fits nothing, a level entry that fits no requirement, and requirements without a level.
 
