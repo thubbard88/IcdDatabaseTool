@@ -8,11 +8,12 @@ import type { BlockPort, PortBinding, Project, SoftwareBlock } from '../../../co
 import { Go } from '../../lib/router';
 import { useProject } from '../../model/store';
 import { KeyValue, Panel } from '../ui';
+import { BlockRequirements } from './requirements/BlockRequirements';
 import { FindingList } from './FindingList';
 import { saysOrder, type Mark } from './findings';
 import { AGAINST, drawingOf, numbersIn } from './drawing';
 import { direction, endName, FORM, itemName, KIND, lineFacts, LINE_KIND, lineType, notSetWords, rateWords, signalName, typeWords, valueWords } from './words';
-import { BlockRequirements } from './requirements/BlockRequirements';
+import { BlockSource } from './source/BlockSource';
 
 /** All values of what is selected, in words. Only its requirements can be changed here. */
 
@@ -82,6 +83,7 @@ function Block({ block, pick, marks }: { block: SoftwareBlock; pick: (id: string
         chart && ['Transitions', chart.transitions.length],
       ])} />
       <FindingList marks={marks} />
+      <BlockSource block={block} />
       <BlockRequirements key={block.id} block={block} />
       <h3>Ports</h3>
       {block.ports.length === 0 && <p className="secondary">No ports.</p>}
