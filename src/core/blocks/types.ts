@@ -134,7 +134,10 @@ function differences(p: WithBlocks, a: DataType, b: DataType): string[] {
   return out;
 }
 
-/** What differs between the signatures of two call ports. Names of parameters do not matter, their order does. */
+/**
+ * What differs between the signatures of two call ports. Generated code hands parameters over by their order, so another name
+ * alone does not matter. The same name at another place does: two values would be exchanged, and no compiler would notice.
+ */
 function callDifferences(p: WithBlocks, a: BlockPort, b: BlockPort): string[] {
   if (!a.call || !b.call) return a.call || b.call ? ['One end is a call port and the other is not.'] : [];
   const inOrder = (port: BlockPort) => [...port.call!.parameters].sort((x, y) => x.place - y.place || (x.id < y.id ? -1 : 1));
@@ -144,13 +147,29 @@ function callDifferences(p: WithBlocks, a: BlockPort, b: BlockPort): string[] {
     ...(one.direction === y[i].direction ? [] : [`Direction: ${one.direction} and ${y[i].direction}.`]),
     ...differences(p, one.type, y[i].type),
   ].map((text) => `Parameter ${i + 1}. ${text}`));
+  x.forEach((one, i) => {
+    const place = y.findIndex((o) => o.name === one.name);
+    if (place >= 0 && y[i].name !== one.name) out.push(`Place of parameter ${one.name}: ${i + 1} and ${place + 1}.`);
+  });
+  const result = (type: DataType | undefined) => (type ? typeText(p, type) : 'nothing');
   const [back, other] = [a.call.returns, b.call.returns];
   if (back && other) out.push(...differences(p, back, other).map((text) => `Result. ${text}`));
-  else if (back || other) out.push(`Result: ${typeText(p, back)} and ${typeText(p, other)}.`);
+  else if (back || other) out.push(`Result: ${result(back)} and ${result(other)}.`);
   return out;
 }
 
 const portName = (p: WithBlocks, port: BlockPort): string => `${blockById(p, blockOfPort(port.id) ?? '')?.name ?? 'a block that is gone'}.${port.name}`;
+
+/** Why the type of a port is not known, as a sentence. Undefined when it is. */
+function unknownType(p: WithBlocks, port: BlockPort): string | undefined {
+  const type = typeOfPort(p, port);
+  if (type) return isBasic(type.base) || typeById(p, type.base) ? undefined : `${portName(p, port)} has a type that is gone.`;
+  // The type of an out port that passes on is that of its in port, so that is where one has to be set.
+  const block = blockById(p, blockOfPort(port.id) ?? '');
+  if (block?.kind !== 'code' || port.direction !== 'out' || port.passesOn === undefined) return `${portName(p, port)} has no type yet.`;
+  const source = block.ports.find((x) => x.id === port.passesOn && x.direction === 'in');
+  return `${portName(p, port)} passes on ${source ? `${portName(p, source)}, which has no type yet` : 'a port that is gone'}.`;
+}
 
 /**
  * Why the two ends of a line do not agree, in words. Undefined when they do. Also undefined for a line to or from an element of
@@ -168,12 +187,8 @@ export function disagreement(p: WithBlocks, lineId: string): string | undefined 
     if (!from.call && !to.call) return `${start}: neither end is a call port.`;
     return found.length ? `${start} has ends that differ. ${found.join(' ')}` : undefined;
   }
-  const ends = [from, to].map((port) => ({ port, type: typeOfPort(p, port) }));
-  const bad = ends.flatMap(({ port, type }) => {
-    if (!type) return [`${portName(p, port)} has no type yet.`];
-    return !isBasic(type.base) && !typeById(p, type.base) ? [`${portName(p, port)} has a type that is gone.`] : [];
-  });
+  const bad = [from, to].map((port) => unknownType(p, port)).filter((text) => text !== undefined);
   if (bad.length) return `${start} cannot be checked. ${bad.join(' ')}`;
-  const found = differences(p, ends[0].type!, ends[1].type!);
+  const found = differences(p, typeOfPort(p, from)!, typeOfPort(p, to)!);
   return found.length ? `${start} has ends that differ. ${found.join(' ')}` : undefined;
 }
