@@ -25,7 +25,7 @@ The workbench describes one system in layers, and each answers a different quest
 | **Logical Layer** | What must be true | Signals, Messages, Routing |
 | **Physical Layer** | What is true | Installed LRUs, Connections (buses, connectors and pins), Discretes, Analog I/O, Topology |
 | **Requirements** | What the software team thinks is needed. This is not the Logical Layer: it can be wrong while the Logical Layer is right | Signal bindings, Requirements |
-| **Code** | What the software team thinks a requirement is, in a formal language | Code |
+| **Code** | What the software team thinks a requirement is, in a formal language | Blocks, Code |
 
 Where two layers disagree, there is something to fix. **Checks** and **Timing** compare the Logical and the Physical Layer. Today the Requirements screen drafts its text from those two layers, and the Code screen generates headers from the Physical Layer. Neither shows what the software team understood, except for the requirement IDs entered in Signal bindings.
 
@@ -39,7 +39,7 @@ The bar has six workspaces. The one that is open shows its screens in the row be
 | **Aircraft** | Installed LRUs, Connections, Discretes, Analog I/O, Topology | What is installed and wired |
 | **Catalogue** | Signals, Messages, Routing | What the system needs |
 | **Analysis** | End to end, Health, Checks, Timing | What does not add up |
-| **Software** | Endpoints, Signal bindings, Requirements, Code | What the software teams work from |
+| **Software** | Endpoints, Signal bindings, Requirements, Blocks, Code | What the software teams work from |
 | **Release** | Changes, Baselines | Review, commit and freeze a version |
 
 At the right of the bar, on every screen, are the number of items that failed on Health and the open errors and warnings of Checks. The search box finds any record by its name or ID, as **Find Object** does in the editor, and also what you have not saved yet. **Philosophy** is beside it. **Skip to content** is the first stop of the Tab key.
