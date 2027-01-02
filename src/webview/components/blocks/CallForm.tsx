@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { setPort } from '../../../core/blocks/edit';
 import type { BlockPort, CallParameter, CallSignature, SoftwareBlock } from '../../../core/model/types';
 import { useProject } from '../../model/store';
+import { useUnapplied } from '../Unapplied';
 import { Choice, Field, TypeFields, type Act } from './Fields';
 import { inPlace, stepped } from './order';
 import { Entry } from './Parts';
@@ -11,6 +12,7 @@ export function CallForm({ block, port, act }: { block: SoftwareBlock; port: Blo
   const { project } = useProject();
   const [name, setName] = useState('');
   const [why, setWhy] = useState<string>();
+  useUnapplied('new-parameter', 'New parameter', name.trim() !== '', () => { setName(''); setWhy(undefined); });
   const call = port.call!;
   const list = inPlace(call.parameters);
   const of = `${block.name}.${port.name}`;

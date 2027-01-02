@@ -6,6 +6,8 @@ import { useView } from '../../lib/useView';
 import { useProject } from '../../model/store';
 import { Editing } from '../readOnly/Editing';
 import { Columns, Panel } from '../ui';
+import { applied, leaving } from '../../lib/openEdits';
+import { useChanged, useUnapplied } from '../Unapplied';
 import { newlyWrong } from './breaks';
 import { Choice, Field, TypeFields, type Act } from './Fields';
 import { inPlace, stepped } from './order';
@@ -28,12 +30,14 @@ function AddType({ onDo }: { onDo: (type: NewType) => string | undefined }) {
   const [first, setFirst] = useState('');
   const [cppName, setCppName] = useState('');
   const [why, setWhy] = useState<string>();
+  const clear = () => { setName(''); setKind('struct'); setFirst(''); setCppName(''); setWhy(undefined); };
+  useUnapplied('new-type', 'New type', useChanged([name, kind, first, cppName]), clear);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     const own = kind === 'enum' ? { base: 'uint8', values: [{ name: first.trim(), place: 1, number: '0' }] } : kind === 'opaque' ? { cppName: cppName.trim() } : {};
     const refused = onDo({ name: name.trim(), kind, ...own });
     setWhy(refused);
-    if (refused === undefined) { setName(''); setFirst(''); setCppName(''); }
+    if (refused === undefined) clear();
   };
   return (
     <form className="bk-edit" onSubmit={submit}>
@@ -54,6 +58,7 @@ function Existing({ type, onDo }: { type: BlockType; onDo: (change: Partial<Bloc
   // A field that was not typed in follows the project.
   const [draft, setDraft] = useState<Partial<Record<(typeof CODE)[number][0], string>>>({});
   const [why, setWhy] = useState<string>();
+  useUnapplied('type-in-code', `The type in code of ${type.name}`, CODE.some(([key]) => (draft[key] ?? type[key] ?? '').trim() !== (type[key] ?? '')), () => { setDraft({}); setWhy(undefined); });
   const fields = CODE.filter(([key]) => key !== 'initial' || type.kind !== 'enum');
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -76,6 +81,7 @@ function Existing({ type, onDo }: { type: BlockType; onDo: (change: Partial<Bloc
 /** The list of members or of values, and the name of a new one. */
 function NewEntry({ what, input, onAdd, why }: { what: string; input: RefObject<HTMLInputElement | null>; onAdd: (name: string) => boolean; why?: string }) {
   const [name, setName] = useState('');
+  useUnapplied(`new-${what}`, `New ${what}`, name.trim() !== '', () => setName(''));
   const add = () => { if (onAdd(name.trim())) setName(''); };
   return (
     <div className="bk-add">
@@ -203,7 +209,8 @@ export function Types({ act }: { act: Act }) {
   const add = (next: NewType) => {
     let id: string | undefined;
     const refused = act(`Added type ${next.name}`, (p) => { const r = addBlockType(p, next); if (!('refused' in r)) id = r.id; return r; });
-    if (refused === undefined) choose(id);
+    // What is typed at the type that was open is not lost by the way.
+    if (refused === undefined) { applied('new-type'); leaving(() => choose(id)); }
     return refused;
   };
   const remove = (x: BlockType) => {
@@ -223,7 +230,7 @@ export function Types({ act }: { act: Act }) {
                   <tbody>
                     {types.map((t) => (
                       <tr key={t.id} className={t.id === chosen ? 'selected' : undefined}>
-                        <th scope="row"><button type="button" className="sig-link" aria-current={t.id === chosen || undefined} onClick={() => choose(t.id)}>{t.name}</button></th>
+                        <th scope="row"><button type="button" className="sig-link" aria-current={t.id === chosen || undefined} onClick={() => { if (t.id !== chosen) leaving(() => choose(t.id)); }}>{t.name}</button></th>
                         <td>{KINDS[t.kind]}</td>
                         <td>{usesOfType(project, t).length || 'none'}</td>
                       </tr>

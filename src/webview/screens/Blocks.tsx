@@ -14,6 +14,7 @@ import type { SoftwareBlock } from '../../core/model/types';
 import type { Target } from '../../core/places';
 import { cameBack, Go, navigate } from '../lib/router';
 import { pagesOf, pageWith } from '../lib/pages';
+import { leaving } from '../lib/openEdits';
 import { useView } from '../lib/useView';
 import { sortFindings } from '../../core/dispositions';
 import { useAnalysis } from '../model/analysis';
@@ -127,7 +128,7 @@ export function Blocks({ target }: { target?: Target }) {
   const pick = (id: string) => edit.onSelect(id, false);
 
   // There in each state of the screen: a type can be made before the first block.
-  const typesButton = <button type="button" className="btn" aria-pressed={!!view.editTypes} onClick={() => setView({ ...view, editTypes: !view.editTypes })}>Types</button>;
+  const typesButton = <button type="button" className="btn" aria-pressed={!!view.editTypes} onClick={() => leaving(() => setView({ ...view, editTypes: !view.editTypes }))}>Types</button>;
   if (view.editTypes) {
     return (
       <Page>

@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import type { Result } from '../../../core/blocks/edit';
+import { useUnapplied } from '../Unapplied';
 import { BASIC_TYPES, type DataType, type Project } from '../../../core/model/types';
 
 /** The fields of the inspector and of the types. Each takes effect by itself, and says under it why it was refused. */
@@ -14,6 +15,9 @@ export type Act = (said: string, edit: (p: Project) => Result) => string | undef
 export function Field({ label, value, onDo }: { label: string; value: string; onDo: (text: string) => string | undefined }) {
   const [draft, setDraft] = useState<string>();
   const [why, setWhy] = useState<string>();
+  const drop = () => { setDraft(undefined); setWhy(undefined); };
+  // Leaving the field takes it over. What was refused, and what is typed while the page goes, is only here.
+  useUnapplied(`value:${label}`, label, draft !== undefined && draft !== value, drop);
   const commit = () => {
     if (draft === undefined) return;
     const refused = draft === value ? undefined : onDo(draft);
@@ -22,7 +26,7 @@ export function Field({ label, value, onDo }: { label: string; value: string; on
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Enter') commit();
-    else if (e.key === 'Escape') { setDraft(undefined); setWhy(undefined); }
+    else if (e.key === 'Escape') drop();
   };
   return (
     <div className="bk-field">
