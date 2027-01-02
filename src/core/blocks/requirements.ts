@@ -257,7 +257,8 @@ export function againstList(p: Project, list?: RequirementList): AgainstList {
   /** By the ID in lower case: what the files have. An ID that differs only in case is most likely a slip. */
   const written = new Map(rows.filter((r) => r.listed).map((r) => [r.id.toLowerCase(), r.id]));
   const slips = new Set(rows.filter((r) => !r.listed).flatMap((r) => written.get(r.id.toLowerCase()) ?? []));
-  const count = list.problems.length;
+  // One entry can stand for many that are not listed.
+  const count = list.problems.reduce((n, x) => n + (x.more ?? 1), 0);
   const findings = rows.flatMap((row): ListFinding[] => {
     const blocks = [...new Set([...row.owners, ...row.allocated])].sort(byCode);
     const names = (ids: string[]) => ids.map((id) => named(p, blockById(p, id)!)).join(', ');
@@ -282,6 +283,5 @@ export function againstList(p: Project, list?: RequirementList): AgainstList {
     const what = row.missing!.map((x) => (x === 'owner' ? 'No block owns it. Choose the block that implements it.' : 'It is allocated to no block. Allocate it to each block that serves it.')).join(' ');
     return found('uncovered', `${row.id} is ${level} level. ${what}`);
   });
-
   return { assessed: true, findings, ...(count && { unsure: `The requirement files have ${count} ${count === 1 ? 'problem' : 'problems'}. Some requirements may be missing or read wrongly.` }) };
 }
