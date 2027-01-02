@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Project, SoftwareBlock } from '../../../src/core/model/types';
 import { glueOf } from '../../../src/core/blocks/generate/glue';
+import { headerOf } from '../../../src/core/blocks/generate/header';
 import { BLOCK, PORT, withBlocks } from '../fixture';
 import { sampleProject } from '../../../src/webview/model/sample';
 import { block as change } from '../edits';
@@ -70,6 +71,25 @@ describe('the calling code', () => {
     for (const [id, path] of [[3, 'exec/guidance'], [1, 'exec']] as const) {
       expect(leftOut(broken, blockId(id))).toBe(`Block ${path} is not generated. In port limit.wanted has no line. Draw a line to it, or mark it optional.`);
     }
+  });
+
+  it('is not written with a chart or a logic diagram that has an error, also where the rules of all blocks only warn', () => {
+    // A chart without states: block-empty warns, and the rules of charts refuse it.
+    const empty = change(blockId(5), (b) => { b.chart = { states: [], transitions: [] }; })(p);
+    expect(leftOut(empty, blockId(1))).toMatch(/^Block exec is not generated\. .*state/);
+    const wrong = change(blockId(7), (b) => { b.logic!.elements[0].type = { base: 'int32' }; })(p);
+    expect(leftOut(wrong, blockId(1))).toMatch(/^Block exec is not generated\. /);
+  });
+
+  it('is not written for a block whose file Windows cannot make', () => {
+    for (const name of ['aux', 'CON', 'Nul', 'com1', 'lpt9']) {
+      const q = change(blockId(2), (b) => { b.name = name; })(p);
+      const own = headerOf(q, blockId(2), 'a test');
+      expect('leftOut' in own && own.leftOut).toContain('Windows can make no file with this name');
+      expect(leftOut(q, blockId(1))).toBe(`Block exec is not generated. It holds ${name}, which is not generated.`);
+    }
+    // Only a whole name is taken, and only that of a block.
+    expect(leftOut(change(blockId(2), (b) => { b.name = 'com10'; b.ports[0].name = 'aux'; })(p), blockId(1))).toBe('made');
   });
 
   it('is not written for a line that no block feeds', () => {
