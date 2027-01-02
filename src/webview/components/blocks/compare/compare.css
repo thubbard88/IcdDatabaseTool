@@ -1,0 +1,39 @@
+/* What differs between versions. Every mark has a word and a form, so that no colour is needed (issue 463). */
+.cm-view { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cm-versions .btn[aria-checked='true'] { border-width: 3px; border-color: var(--text); font-weight: 600; background: var(--selected); }
+.cm-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 800px) { .cm-versions .btn[aria-checked='true'] { border-width: 3px; border-color: var(--text); font-weight: 600; background: var(--selected); }
+.cm-cols { grid-template-columns: minmax(0, 1fr); } }
+.cm-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; overflow-wrap: anywhere; }
+.cm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow: auto; }
+.cm-list button { width: 100%; justify-content: flex-start; text-align: left; white-space: normal; height: auto; }
+.cm-list button[aria-current] { background: var(--selected); font-weight: 600; }
+.cm-detail { border: 1px solid var(--line-strong); border-radius: 4px; padding: 10px 12px; }
+.cm-detail h3, .cm-side h3 { margin: 0 0 6px; font-size: 14px; }
+.cm-choice { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+.cm-choice ul, .cm-detail ul, .cm-result ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
+.cm-choice button[aria-pressed='true'] { border-width: 3px; border-color: var(--text); font-weight: 600; }
+
+/* Pale, and still readable: thinner colour for the forms, the second colour for the words. */
+.cm-same .bk-frame, .cm-same .bk-inner { stroke: var(--line-strong); }
+.cm-same text { fill: var(--text-2); }
+.cm-same .bk-form path, .cm-same .bk-mark { stroke: var(--line-strong); }
+.cm-same .bk-form .bk-gap { stroke: var(--ground); }
+.cm-same .bk-head, .cm-same .bk-mark { fill: var(--line-strong); }
+.cm-same .bk-sign rect { stroke: var(--line-strong); }
+
+.cm-double { fill: none; stroke: var(--text); stroke-width: 1.5; }
+.cm-cross { fill: none; stroke: var(--text); stroke-width: 1.5; }
+.cm-thick { fill: none; stroke: var(--text); stroke-width: 5; }
+.cm-inside { stroke-dasharray: 10 5; stroke-width: 4; }
+.cm-is-removed .bk-frame { stroke-dasharray: 2 3; }
+.cm-under { fill: none; stroke: var(--text); opacity: 0.25; stroke-width: 12; }
+.cm-under.cm-new { stroke-width: 9; }
+.cm-under.cm-removed { stroke-dasharray: 2 5; }
+.cm-badge text { font-size: 11px; font-weight: 700; fill: var(--text); }
+.cm-badge .cm-plate { fill: var(--panel); stroke: var(--text); stroke-width: 1; }
+.cm-badge.cm-changed .cm-plate { stroke-width: 3; }
+.cm-badge .cm-cross { stroke-width: 1.5; }
+.cv-scroll svg.cm-drawing.far .cm-badge { display: none; }
+/* The view stands above or inside a page, so the diagram does not take the whole window. */
+.cm-view .cv-scroll { max-height: 55vh; }

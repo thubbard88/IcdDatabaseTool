@@ -2,6 +2,7 @@ import { fixPaths, openedPaths, pathsWritten } from '../../core/bindings/fixPath
 import { withWords, type ShownConflict } from '../../core/changes';
 import { mergeProjects, missingFrom } from '../../core/commits';
 import { conflictId, diff } from '../../core/diff';
+import { isSoftware } from '../../core/blocks/words';
 import { DOES_NOT_FIT, shownTogether, stillAsked, type Unfit } from '../../core/together';
 import { hardwareLost, withWiring } from '../../core/designEdits';
 import { EditRefused } from '../../core/instances/refused';
@@ -67,6 +68,11 @@ export interface State {
   /** What does not fit since others' work came in under the edits, and nobody was held up by yet. The next save asks: `askFirst`. */
   unasked?: Unfit[];
   conflict?: Disk;
+  /**
+   * How it was before conflicts about blocks were answered. One Undo from `result` goes back to it, and with it the questions.
+   * Nothing of it holds once another version is stored, as `disk` tells.
+   */
+  asked?: { result: Project; disk: Project; back: State };
   /** See `Source`. Nothing is saved, committed, released or exported meanwhile. */
   unchecked?: boolean;
 }
@@ -226,7 +232,14 @@ export function resolved(s: State, choices: Record<string, 'local' | 'disk'>): S
   const { merged, conflicts, notes, twice, asks } = shownTogether(s.saved, s.working, disk, choices);
   if (conflicts.some((c) => !choices[conflictId(c)])) return undefined;
   const { same, ...next } = together(s, disk, merged);
-  return step({ ...s, ...next, base: revision, unasked: same ? undefined : withMore(s, asks) }, { do: 'say', text: [same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.', ...notes, ...twice].join(' ') });
+  const state: State = { ...s, ...next, base: revision, unasked: same ? undefined : withMore(s, asks) };
+  // A project without blocks goes on as it always did.
+  if (conflicts.some(isSoftware)) {
+    // With the stored version kept there is no step of its own, and Undo must have one.
+    if (same) state.past = [s.working];
+    state.asked = { result: state.working, disk, back: s };
+  }
+  return step(state, { do: 'say', text: [same ? 'The stored version was kept.' : 'Combined with the stored version. Save to store the result.', ...notes, ...twice].join(' ') });
 }
 
 // Edits.
@@ -262,6 +275,8 @@ export function edit(s: State, change: (p: Project) => Project, { readOnly }: Ab
 /** Takes back the last edit. Not while nothing can be edited, as it could not be made again. */
 export function undo(s: State, about: About): Step | { refused: string } | undefined {
   if (!s.past.length || about.readOnly) return undefined;
+  const { asked } = s;
+  if (asked && s.working === asked.result && s.saved === asked.disk && !isBusy(s)) return step({ ...asked.back, version: s.version + 1 });
   const working = s.past[s.past.length - 1];
   const why = whileReleasing(s, working);
   if (why) return { refused: why };

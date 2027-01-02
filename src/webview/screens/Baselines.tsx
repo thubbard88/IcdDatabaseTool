@@ -23,6 +23,7 @@ import { HINTS } from '../lib/hints';
 import { approvalsAt, NOT_VERIFIED } from '../../core/approvals';
 import { baselineDesign, candidateOf, blockedText, checkedText, labelProblem, release, sameDesignText, type Candidate } from '../../core/baselines';
 import { checksOf, comparedOf, pendingCount } from '../../core/shared';
+import { OnDiagram } from '../components/blocks/compare/OnDiagram';
 import { isAboutCoverage, signedBy, sortFindings, tally } from '../../core/dispositions';
 import { cleanName, NOT_RECORDED } from '../../core/people';
 import { beginRelease, PREPARE_RELEASE } from '../lib/prepareReleaseSession';
@@ -112,7 +113,7 @@ function BaselinesScreen({ param, target }: ScreenProps) {
   // A link can name another baseline than the current one.
   const against = param ?? project.baseline;
   const lost = param !== undefined && !project.baselines.some((b) => b.label === param);
-  const before = baselineDesign(project, against);
+  const before = useMemo(() => baselineDesign(project, against), [project, against]);
   const compared = useMemo(() => before && comparedOf(before, project), [before, project]);
 
   return (
@@ -208,7 +209,10 @@ function BaselinesScreen({ param, target }: ScreenProps) {
             <div ref={compare} tabIndex={-1}>
             <Panel title={against ? `Compare · ${against} to working copy` : 'Compare with the working copy'} actions={param !== undefined && project.baseline && param !== project.baseline ? <Go to="baselines" target={{ show: 'compare' }}>Compare with {project.baseline}</Go> : undefined}>
               {lost ? <p className="callout warn" role="status">{param} is not a baseline in this project.</p> : !against ? <p className="muted">There is no baseline to compare with yet.</p> : !compared ? <p className="muted">The content of {against} was not recorded, so it cannot be compared.</p> : (
-                <ComparedItems items={compared} nameOf={namesFrom(before!, project)} />
+                <>
+                  <ComparedItems items={compared} nameOf={namesFrom(before!, project)} />
+                  <OnDiagram project={project} before={before!} after={project} names={[against!, 'Working copy']} />
+                </>
               )}
             </Panel>
             </div>

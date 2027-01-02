@@ -42,7 +42,7 @@ const ownerOf = (id: string): string => /^ICD-(?:BLK|BTY)-\d+/.exec(id)?.[0] ?? 
 
 const GONE = 'something that is gone';
 /** IDs in a text as names. The first version that has a part names it. */
-function naming(...versions: Software[]): (text: string) => string {
+export function naming(...versions: Software[]): (text: string) => string {
   let known: Map<string, string>[] | undefined;
   return (text) => text.replace(ANY_ID, (id) => {
     known ??= versions.map((d) => new Map([...namesOfSoftware(d)].map(([x, { full }]) => [x, full])));
@@ -116,7 +116,7 @@ const ABOUT: Record<string, readonly string[]> = {
 const small = (label: string) => (/^\p{Lu}\p{Ll}/u.test(label) ? label[0].toLowerCase() + label.slice(1) : label);
 const isPart = (v: unknown) => typeof v === 'object' && v !== null;
 /** One change as what a person did: "moved modes into monitor". IDs are still in it. */
-function deed({ path, before, after }: Change): string {
+export function deed({ path, before, after }: Change): string {
   const [collection, id, ...rest] = path;
   const field = rest.at(-1);
   const owner = [...path].reverse().find((x) => x.startsWith('ICD-')) ?? id;
