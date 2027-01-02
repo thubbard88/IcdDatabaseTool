@@ -114,7 +114,7 @@ function ofSoftware(three: Seen[], out: OneValue): void {
       for (const y of changedByBoth('parameters', calls.map((z) => z.parameters))) together(out, [...port, 'call', 'parameters', y.key], y.three, ['type']);
     }
     for (const { key: id, three: x } of changedByBoth('elements', b.map((y) => y.logic?.elements))) {
-      const own = new Set(['id', 'name', 'from']);
+      const own = new Set(['id', 'name', 'description', 'from']);
       together(out, at('logic', 'elements', id), x, [...new Set(x.flatMap((y) => Object.keys(y) as (keyof typeof y)[]))].filter((k) => !own.has(k)));
     }
     for (const { key: id, three: x } of changedByBoth('transitions', b.map((y) => y.chart?.transitions))) together(out, at('chart', 'transitions', id), x, ['from', 'to', 'condition', 'units']);

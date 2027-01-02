@@ -119,6 +119,7 @@ interface BlockPort {
   id: string;                     // <block ID>-Pnnnnnn
   name: string;                   // a C++ identifier; one in each block. Of an out port: the variable name
   place: number;                  // whole, from 1: the order on screen and in code. Equal: the lower ID first
+  description?: string;           // why it is as it is
   direction: 'in' | 'out';
   type?: DataType;                // absent: not set yet. Never set for a call port
   from?: string;                  // THE LINE that feeds this port: ID of the port, or of the logic element, it comes from
@@ -169,6 +170,7 @@ interface Chart { start?: string; states: ChartState[]; transitions: ChartTransi
 interface ChartState {
   id: string;                     // <block ID>-Snnnnnn
   name: string;
+  description?: string;           // why it is as it is
   outer?: string;                 // ID of the state around it
   start?: string;                 // the dot inside this state: ID of a substate
   entry?: ChartAction[]; during?: ChartAction[]; exit?: ChartAction[];
@@ -176,6 +178,7 @@ interface ChartState {
 interface ChartAction { id: string; port: string; value: string; unit?: string }  // <state ID>-Annnnnn; port: ID of an out port of this block; value as typed. unit: see "A number and its unit"
 interface ChartTransition {
   id: string;                     // <block ID>-Tnnnnnn
+  description?: string;           // why it is as it is
   from: string; to: string;
   condition?: string;             // as typed, without [ ]. Absent: always true
   units?: Record<string, string>; // by port ID: the unit in which the numbers of the condition were written
@@ -186,6 +189,7 @@ interface LogicDiagram { elements: LogicElement[] }
 interface LogicElement {
   id: string;                     // <block ID>-Ennnnnn
   name?: string;
+  description?: string;           // why it is as it is
   kind: string;                   // see below. Any text is stored; Checks says when it is not on the list
   from?: Record<string, string>;  // ITS LINES: port number, from '1', to the ID of an in port or element
   inputs?: number;                // gates but NOT: how many in ports, from 1
@@ -319,7 +323,7 @@ Reason: generated code must be made again from a baseline, to the byte. And a ch
 
 The files of one parent are **not** in a folder of their own: a block that moves to another parent keeps its file, so Git shows one changed line.
 
-Files of blocks and types are written with two spaces and without a number for the place of the record in its list. Each field of the block itself has a line of its own, but for [fields that are one value](#fields-that-are-one-value). Of an entry of a list, such as a port, the ID is on one line and all else on the next. Tried with `git merge-file`, 200 times for each row, lists sorted by ID:
+Files of blocks and types are written with two spaces and without a number for the place of the record in its list. Each field of the block itself has a line of its own, but for [fields that are one value](#fields-that-are-one-value). Of an entry of a list, such as a port, the ID is on one line and all else on the next. The `description` of a port, state, transition or element is on the line of the ID. Tried with `git merge-file`, 200 times for each row, lists sorted by ID:
 
 | Two branches change, in one file | 3 entries | 10 entries | 40 entries |
 |---|---|---|---|
@@ -329,7 +333,7 @@ Files of blocks and types are written with two spaces and without a number for t
 | two fields of one entry | Git stops | Git stops | Git stops |
 | one replaces an entry by a new one, one changes the old one | Git stops | Git stops | Git stops |
 
-In these trials Git merged right, or stopped. The last row is why an entry has no line for each field. With such lines Git took the new port for the old one with another ID, and gave it the type or the line that the other person had set on the old one, without a word. Next to the changed line of the ID it stops. Different blocks are different files and never meet. Where Git stops, see [Git](#git).
+In these trials Git merged right, or stopped. The last row is why an entry has no line for each field. With such lines Git took the new port for the old one with another ID, and gave it the type or the line that the other person had set on the old one, without a word. Next to the changed line of the ID it stops. A `description` on a line of its own was tried above the ID, below it and last. In each place Git joined some of 534 trials wrong without a word: it gave the text or a field to another entry, or brought back one that somebody had removed. On the line of the ID none was wrong. Different blocks are different files and never meet. Where Git stops, see [Git](#git).
 
 `block-places.json` has the form of `people.json`: the key on one line, the place on the next, a last line that never changes. As with that file, the workbench reads it with the markers of an unfinished merge in it, and takes the later entry. So places never stop a project from opening.
 
@@ -404,7 +408,7 @@ The shape of the records does most of the work. What was tried on today's `merge
 |---|---|
 | the line of a port | `from`, `delayed`, `rateChange` |
 | a type, with the value that is given in it | all of a `DataType`, and `initial` beside it |
-| what an element does | all but `name` and `from` |
+| what an element does | all but `name`, `description` and `from` |
 | a transition | `from`, `to`, `condition`, `units` (not `order`) |
 | an action | `port`, `value`, `unit` |
 | when a block runs | `rateHz`, `startStep` |

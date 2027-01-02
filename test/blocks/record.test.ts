@@ -81,7 +81,7 @@ describe('what chartOf and logicOf make of the records', () => {
   it('a logic diagram has its lines from the field from, and the units of what is written in it', () => {
     const logic = logicOf(p, BLOCK.monitor), [high, late] = [`${BLOCK.monitor}-E100001`, `${BLOCK.monitor}-E100002`];
     expect(logic.inputs).toEqual([{ id: PORT.value, name: 'value', type: { base: 'float64', unit: 'ft' } }]);
-    expect(logic.elements[0]).toEqual({ id: high, name: 'too_high', kind: 'compare', op: '>', value: ['50'], type: { base: 'float64', unit: 'ft' } });
+    expect(logic.elements[0]).toEqual({ id: high, name: 'too_high', description: 'From the flight test.', kind: 'compare', op: '>', value: ['50'], type: { base: 'float64', unit: 'ft' } });
     expect(logic.lines).toEqual([
       { id: `${high}.1`, from: { port: PORT.value }, to: { element: high, at: 1 } },
       { id: `${late}.1`, from: { element: high }, to: { element: late, at: 1 } },
