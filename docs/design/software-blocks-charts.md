@@ -58,7 +58,7 @@ This is the early part of #445. Charts are not stored, not in Checks, not drawn 
 - **R25** NaN in a comparison: an **open question to the owner**, see section 5. Until then as in C++: every comparison is false, only `!=` is true.
 - **R26** `!` goes before comparisons, comparisons before `&&`, and `&&` before `||`, as in C++. Conditions change nothing, and durations are counted before (R19). So nobody can see whether the second side of `&&` or `||` was worked out.
 - **R27** A condition reads only the in ports, as they are at this step. It cannot read an out port.
-- **R28** A value of an in port that is missing or does not fit its type stops the interpreter. It is never guessed.
+- **R28** A value of an in port that is missing or does not fit its type stops the interpreter: 300 for an int8, 1.5 for an int32, 1e39 for a float32. It is never guessed and never cut. A float port can hold NaN and infinity. A whole number beyond 2^53 is refused too, because the interpreter cannot hold it exactly.
 
 ### Two people change one chart
 
@@ -101,7 +101,7 @@ after      = "after" "(" time "," unit ")"
 unit       = "sec" | "msec" | "usec"
 ```
 
-The unit of `duration` is seconds when it is left out. The time after the comparison has the same unit. A problem names line, column, and what was expected. Both count from 1.
+The unit of `duration` is seconds when it is left out. The time after the comparison has the same unit. A condition has at most 100 levels of parentheses and `!`, and at most 1000 `&&` and `||`. A problem names line, column, and what was expected. Both count from 1.
 
 Refused on purpose, because it is easy to read it wrong:
 

@@ -46,6 +46,8 @@ const VALUE_WORDS = 'a port, a number, true, false, "(" or "!"';
 
 /** Deeper than a person writes. It keeps a damaged text from ending the program. */
 const MAX_DEPTH = 100;
+/** For the same reason: each "&&" and "||" makes the tree of the condition one deeper. */
+const MAX_JOINS = 1000;
 
 interface Token { kind: 'name' | 'number' | 'sign' | 'end' | 'wrong'; text: string; at: Place }
 
@@ -74,6 +76,7 @@ class Reader {
   private readonly tokens: Token[];
   private next = 0;
   private depth = 0;
+  private joins = 0;
   constructor(text: string) { this.tokens = tokens(text); }
 
   private get token() { return this.tokens[this.next]; }
@@ -82,19 +85,25 @@ class Reader {
   private is(...signs: string[]) { return this.token.kind === 'sign' && signs.includes(this.token.text); }
   private sign(sign: string, expected = `"${sign}"`): Token { return this.is(sign) ? this.take() : this.fail(expected); }
 
+  /** Takes "&&" or "||". */
+  private join(): Place {
+    if (++this.joins > MAX_JOINS) this.fail(`no more than ${MAX_JOINS} "&&" and "||"`);
+    return this.take().at;
+  }
+
   end(expected: string) { if (this.token.kind !== 'end') this.fail(expected); }
 
   condition(): Condition {
     if (++this.depth > MAX_DEPTH) this.fail(`no more than ${MAX_DEPTH} conditions inside each other`);
     let left = this.all();
-    while (this.is('||')) { const { at } = this.take(); left = { kind: 'or', left, right: this.all(), at }; }
+    while (this.is('||')) { const at = this.join(); left = { kind: 'or', left, right: this.all(), at }; }
     this.depth--;
     return left;
   }
 
   private all(): Condition {
     let left = this.comparison();
-    while (this.is('&&')) { const { at } = this.take(); left = { kind: 'and', left, right: this.comparison(), at }; }
+    while (this.is('&&')) { const at = this.join(); left = { kind: 'and', left, right: this.comparison(), at }; }
     return left;
   }
 

@@ -1,4 +1,5 @@
 import { once } from '../../once';
+import { fits } from '../../units';
 import { MAX_STEPS, stepsToPass, stepsToReach } from '../steps';
 import { compare, NAN_RULE, type NanRule } from './compare';
 import { durationsIn, parseCondition, parseValue, parts, type Condition, type Duration, type Value } from './condition';
@@ -59,8 +60,11 @@ const ready = once((chart: Chart): Ready => {
   };
 });
 
-/** R23: a number as the type holds it. Only float32 changes a number that fits. */
-const asType = (type: string | undefined, value: number) => (type === 'float32' ? Math.fround(value) : value);
+/** R23: a number as the type holds it. float32 rounds, and a whole number has no -0. */
+const asType = (type: string | undefined, value: number) => (type === 'float32' ? Math.fround(value) : type?.includes('int') ? value + 0 : value);
+
+/** Whether a port of this type can hold the number. Only float32 and float64 hold NaN and infinity. */
+const canHold = (type: string, value: number) => (type.startsWith('float') && !Number.isFinite(value)) || ((type.startsWith('float') || Number.isSafeInteger(value)) && fits(type, value, value) === 'fits');
 
 /** The in ports at this step, checked: a wrong value here would show as a wrong transition much later. */
 function readInputs(chart: Chart, given: Readonly<PortValues>): PortValues {
@@ -68,7 +72,7 @@ function readInputs(chart: Chart, given: Readonly<PortValues>): PortValues {
   for (const { name, type, direction } of chart.ports) {
     if (direction === 'out') continue;
     const value = Object.hasOwn(given, name) ? given[name] : undefined;
-    const good = isBoolean(type) ? typeof value === 'boolean' : typeof value === 'number' && (type.startsWith('float') || Number.isSafeInteger(value));
+    const good = isBoolean(type) ? typeof value === 'boolean' : typeof value === 'number' && canHold(type, value);
     // A port of another type is not read by any condition or action: findings.ts has refused that.
     if (good) values[name] = typeof value === 'number' ? asType(type, value) : value!;
     else if (isBoolean(type) || /^(u?int|float)\d+$/.test(type)) throw new Error(`The in port "${name}" is ${type} and cannot be ${String(value)}.`);

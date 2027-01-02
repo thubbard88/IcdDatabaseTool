@@ -249,9 +249,13 @@ describe('values', () => {
     const chart = chartOf('a:boolean n:int32 x:float32', 'A', { A: {} });
     const good = { a: t, n: 1, x: NaN };
     expect(leaves(chart, [good])).toBe('A');
-    for (const [wrong, name] of [[{ a: 1 }, 'a'], [{ n: 1.5 }, 'n'], [{ n: NaN }, 'n'], [{ n: 2 ** 60 }, 'n'], [{ x: false }, 'x'], [{ x: undefined }, 'x']] as const) {
+    for (const [wrong, name] of [[{ a: 1 }, 'a'], [{ n: 1.5 }, 'n'], [{ n: NaN }, 'n'], [{ n: 2 ** 60 }, 'n'], [{ x: false }, 'x'], [{ x: undefined }, 'x'], [{ n: 2 ** 31 }, 'n'], [{ x: 1e39 }, 'x']] as const) {
       expect(() => run(chart, [{ ...good, ...wrong } as PortValues])).toThrow(`The in port "${name}"`);
     }
+    for (const [type, x] of [['int8', 128], ['int8', -129], ['uint8', 256], ['uint8', -1], ['uint64', -1]] as const) expect(() => run(chartOf(`x:${type}`, 'A', { A: {} }), [{ x }]), `${type} ${x}`).toThrow('The in port "x"');
+    for (const [type, x] of [['int8', -128], ['uint8', 255], ['float32', Infinity], ['float64', 1e39]] as const) expect(leaves(chartOf(`x:${type}`, 'A', { A: {} }), [{ x }])).toBe('A');
+    // A whole number has no -0. C++ would give 0.
+    expect(run(chartOf('x:int8 >y:int8 >z:int8 >f:float32', 'A', { A: { entry: 'y=x z=-0 f=-0' } }), [{ x: -0 }])[0].outputs).toEqual({ y: 0, z: 0, f: -0 });
   });
 });
 

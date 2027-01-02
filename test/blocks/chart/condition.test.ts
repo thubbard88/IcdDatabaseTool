@@ -69,6 +69,11 @@ describe('reading a condition', () => {
   it('a text of very many parentheses or "!" is refused and does not end the program', () => {
     expect(read('('.repeat(100_000))).toMatch(/^Line 1, column \d+: expected no more than 100 conditions inside each other/);
     expect(read('!'.repeat(100_000))).toMatch(/expected no more than 100/);
+    for (const sign of ['&&', '||']) {
+      expect(read(`a${`${sign}a`.repeat(100_000)}`)).toMatch(/^Line 1, column 3002: expected no more than 1000 "&&" and "\|\|"/);
+      const long = parseCondition(`a${`${sign}a`.repeat(1000)}`);
+      expect('value' in long && parts(long.value).length).toBe(2001);
+    }
     expect(read(`${'('.repeat(90)}a${')'.repeat(90)}`)).toBe('a');
   });
 
