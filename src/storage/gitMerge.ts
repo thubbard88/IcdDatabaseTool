@@ -193,7 +193,8 @@ function assertKnown({ base, ours, theirs }: Versions, target: FileSet): void {
 export function filesFor(v: Versions, { project }: InGit): FileSet {
   const next = blocksInOrder(alongPolicy(withoutRules(kept(project))));
   const { files } = v.theirs;
-  const target = ontoStored(toFiles(next, LAYOUT, files), files);
+  // A commit or a release that only ours has keeps its text as well.
+  const target = withFixed(ontoStored(toFiles(next, LAYOUT, files), files), v.ours.files);
   assertKnown(v, target);
   for (const side of [v.ours, v.theirs]) {
     const lost = fixedLost(side.files, target);

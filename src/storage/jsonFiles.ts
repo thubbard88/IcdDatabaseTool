@@ -1,3 +1,4 @@
+import { same } from '../core/diff';
 import type { Project } from '../core/model/types';
 import { assertStorable, isOptional, isShared, PROJECT_KEYS, ProjectFileError, readProject, STORED_KEYS } from './checked';
 import { INTEGRATION } from './integrationFiles';
@@ -340,10 +341,10 @@ export function fixedProblem(stored: FileSet, target: FileSet, layout: Layout = 
   return undefined;
 }
 
-/** Whether a file that is never changed any more says the same in this text, where only its place or its layout differs. */
+/** Whether a file that is never changed any more says the same in this text, where only its place, its layout or the order of its fields differs. */
 function saysTheSame(name: string, stored: string, next: string, layout: Layout): boolean {
   const own = recordsOf(name, layout);
-  try { return own ? own.p.same(own.name, stored, next) : equal(content(parse(name, stored)), content(parse(name, next))); } catch { return false; }
+  try { return own ? own.p.same(own.name, stored, next) : same(content(parse(name, stored)), content(parse(name, next))); } catch { return false; }
 }
 /** These files, with the text of each that is never changed any more and says the same there. */
 export const withFixed = (target: FileSet, stored: FileSet, layout: Layout = LAYOUT): FileSet =>

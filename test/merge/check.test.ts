@@ -11,6 +11,7 @@ import type { Project } from '../../src/core/model/types';
 import { designOf } from '../../src/core/stored/migrate';
 import { named, stored } from '../../src/core/stored/names';
 import { layoutOf } from '../../src/storage/layout';
+import { sealed } from '../../src/storage/recordFiles';
 import { sampleProject } from '../../src/webview/model/sample';
 import { block } from '../blocks/edits';
 import { BLOCK } from '../blocks/fixture';
@@ -159,6 +160,19 @@ describe('a merge of data with commits', () => {
     expect([p.baseline, p.baselineLabel]).toEqual([last, `Baseline ${last} + working copy`]);
     c.git('add', '-A'); c.git('commit', '-qm', 'merged');
     expect(await merge(c.icd, '--check')).toMatchObject({ code: 0, differs: [], neither: [] });
+  });
+
+  it('keeps the file of our release as it is, whatever the order of the fields in it', async () => {
+    const c = await clone(stored(releasable()));
+    c.git('checkout', '-qb', 'ann'); await c.edit('Ann', text(1, 'description', 'Ann'));
+    c.git('checkout', '-q', 'main'); await c.edit('Ben', makes('3.2', '2026-06-02T08:00:00.000Z'));
+    const file = join(c.icd, Object.keys(c.files()).find((n) => n.startsWith('baselines/3.2'))!);
+    const { release: made } = JSON.parse(readFileSync(file, 'utf8')) as { release: object };
+    const other = sealed({ release: Object.fromEntries(Object.entries(made).reverse()) });
+    writeFileSync(file, other); c.git('commit', '-qa', '--amend', '--no-edit');
+    c.git('merge', '-q', '--no-commit', '--no-ff', 'ann');
+    expect(await merge(c.icd)).toMatchObject({ code: 0, questions: [] });
+    expect(readFileSync(file, 'utf8')).toBe(other);
   });
 
   it('keeps our commit as it was made where theirs released what it removed', async () => {
