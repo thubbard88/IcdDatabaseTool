@@ -49,7 +49,7 @@ export const portById = (p: WithBlocks, id: string): BlockPort | undefined => in
 export const portsInOrder = (block: Pick<SoftwareBlock, 'ports'>): BlockPort[] => [...block.ports].sort((a, b) => a.place - b.place || byId(a, b));
 
 /** The block and those around it, from the outermost inwards. Undefined where that leads round in a circle, or to a block that is gone. */
-function wayTo(p: WithBlocks, id: string): SoftwareBlock[] | undefined {
+export function wayTo(p: WithBlocks, id: string): SoftwareBlock[] | undefined {
   const { blocks } = indexOf(blocksOf(p));
   const way: SoftwareBlock[] = [];
   const seen = new Set<string>();

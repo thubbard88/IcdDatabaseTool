@@ -1,8 +1,8 @@
 import type { BlockPort, Design, SoftwareBlock } from '../model/types';
 import { once } from '../once';
 import { callRefusal } from './edit';
-import { blockById, blockOfPort, blocksOf, portById } from './find';
-import { groupsOf } from './order';
+import { blockById, blockOfPort, blocksOf, portById, wayTo } from './find';
+import { groupsOf, ratioOf, resolvedOrder } from './order';
 
 type WithBlocks = Pick<Design, 'blocks'>;
 
@@ -105,3 +105,62 @@ export function callCircles(p: WithBlocks): Call[][] {
   }
   return out.sort((a, b) => (a[0].caller.id < b[0].caller.id ? -1 : 1));
 }
+
+/**
+ * How a call stands to the step of its provider. Call lines do not order the blocks (section 5), so the caller can run first.
+ * `before`: in the steps in which both run, it does, and the call finds the provider as it was before that step. `apart`: both
+ * never run in one step, so the order of the two changes nothing.
+ */
+export interface CallOrder {
+  call: Call;
+  /** The innermost block that holds both. Its order decides. */
+  parent: string;
+  /** The two blocks directly inside it that are, or hold, the caller and the provider. */
+  from: SoftwareBlock;
+  to: SoftwareBlock;
+  /** The call port whose line joins these two. */
+  line: BlockPort;
+  when: 'before' | 'after' | 'apart';
+}
+
+const common = (a: number, b: number): number => { while (b) [a, b] = [b, a % b]; return a; };
+
+/** At which steps of the block around the first of these the last one runs: `first`, then every `every`. Undefined where a rate or a start step is wrong, which `block-rate` says. */
+function stepsOfInner(p: WithBlocks, way: readonly SoftwareBlock[]): { first: number; every: number } | undefined {
+  let [first, every] = [0, 1];
+  for (const b of way) {
+    // Without a rate of its own it runs whenever the block around it does, also where no rate is known.
+    const ratio = b.rateHz === undefined ? 1 : ratioOf(p, b.id);
+    const start = b.startStep ?? 1;
+    if (ratio === undefined || !Number.isInteger(start) || start < 1 || start > ratio) return undefined;
+    first += (start - 1) * every;
+    every *= ratio;
+  }
+  return Number.isSafeInteger(first) && Number.isSafeInteger(every) ? { first, every } : undefined;
+}
+
+/** Every call whose two ends are in one program, and whether the caller runs first. */
+export const callOrders = once((p: WithBlocks): CallOrder[] => {
+  const places = new Map<string, Map<string, number>>();
+  const placeIn = (parent: string, id: string) => {
+    let held = places.get(parent);
+    if (!held) places.set(parent, (held = new Map(resolvedOrder(p, parent).order.map((x, i) => [x, i]))));
+    return held.get(id);
+  };
+  return callsOf(p).flatMap((call): CallOrder[] => {
+    const [a, b] = [wayTo(p, call.caller.id), wayTo(p, call.provider.id)];
+    if (!a || !b) return [];
+    const at = a.findIndex((x, i) => x !== b[i]);
+    // A call line never leads from a block to itself, and not from one program to another.
+    if (at < 1 || !b[at]) return [];
+    const [parent, from, to] = [a[at - 1].id, a[at], b[at]];
+    const [x, y] = [placeIn(parent, from.id), placeIn(parent, to.id)];
+    const [runs, other] = [stepsOfInner(p, a.slice(at)), stepsOfInner(p, b.slice(at))];
+    if (x === undefined || y === undefined || !runs || !other) return [];
+    let line = call.from;
+    const seen = new Set<string>();
+    while (blockOfPort(line.id) !== from.id && !seen.has(line.id)) { seen.add(line.id); line = nextOf(p, line) ?? line; }
+    const together = (runs.first - other.first) % common(runs.every, other.every) === 0;
+    return [{ call, parent, from, to, line, when: !together ? 'apart' : x < y ? 'before' : 'after' }];
+  });
+});

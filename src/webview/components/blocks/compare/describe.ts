@@ -279,7 +279,7 @@ function soWith(merged: Project, side: 'local' | 'disk', q: Question, { base, mi
     if (need.length) out.push(`Requirements of ${b.name}: ${need.join(', ')}.`);
   }
   // Against the version that both began with. Order and lines are said by themselves.
-  for (const x of executionChanges(base, merged)) if ((x.what === 'initial value' || x.what === 'transition order') && x.blocks.some((id) => about.has(id))) out.push(x.text);
+  for (const x of executionChanges(base, merged)) if ((x.what === 'initial value' || x.what === 'transition order' || x.what === 'call') && x.blocks.some((id) => about.has(id))) out.push(x.text);
   return out;
 }
 

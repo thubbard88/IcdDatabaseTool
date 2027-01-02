@@ -448,7 +448,7 @@ blocksWrongTogether(mine, theirs, merged): { text: string; blocks: string[]; lin
 /** What is different in how the program runs. */
 executionChanges(before, after): ExecutionChange[]
 /** 'rate' includes the start step. */
-type ExecutionChange = { parent: string; what: 'order' | 'rate' | 'delay' | 'rate change' | 'initial value' | 'transition order'; text: string; blocks: string[] }
+type ExecutionChange = { parent: string; what: 'order' | 'rate' | 'delay' | 'rate change' | 'initial value' | 'transition order' | 'call'; text: string; blocks: string[] }
 ```
 
 `blocksWrongTogether` uses the same faults as Checks (`blockFaults`, `loops`, `resolvedOrder().against`, `chartFaults`, `logicFaults`). `together.ts` adds them to what it asks.
@@ -514,6 +514,14 @@ Later the editor can offer the same on a folder that it refuses: "Finish the mer
 4. Every line whose receiver was placed before its producer is reported: as part of a **loop** when it lies on a circle of lines without a delay, otherwise as **against the data**. Only a set order can cause the second: without set orders there is no such line, also beside a loop.
 
 So a set order is always kept among the blocks that have one, and nothing is repaired silently. The number in the corner is the **place** in the resolved order (1, 2, 3 …), not the number that was typed. The inspector shows both. Blocks inside have `<number of the parent>.<place>`. The root has no number.
+
+**A call can come before the step of its provider.** Calls give no order, and that stays: two blocks can call each other, and a call need not read what the step writes. But when the caller runs first, the call finds the provider as it was before this step. So that is a **warning** at the call line (`block-call`). It is no error, as the tool cannot see what the call reads (#454).
+
+- The two blocks that count are those directly inside the innermost block that holds both ends. So it is found through parents, and through a port that hands a call on. All calls through one line are one finding.
+- Only steps in which both run count, with the rates and the start steps of every level on the way. Two that never meet in one step give no warning.
+- It is none once **both** blocks have a set order, and not the same one: who set it has seen which runs first. Or the person accepts the warning, as any other. So no field is stored for "it is meant".
+- "How the program runs" says when a call that was there before now comes before its provider, or does not any more, also when a merge did it (`executionChanges`, `call`).
+- `callOrders` in `calls.ts` tells it, for both.
 
 ### Feedback
 
@@ -816,7 +824,7 @@ The class is in a file of its own, `calls.hpp`, in the folder of the provider. O
 
 **What the compiler does not see.** Two parameters of one type can be exchanged. In the diagram the names tell: `block-line-type` says it, and the port tag of a block changes with the order of the names. In hand code nothing tells. An override can write the parameters in another order, and a caller can pass the values in another order, and both compile. A type of its own for each parameter would stop that, but every call in hand code would then have to wrap each value. We do not do that. A case of the harness, or a review, finds it.
 
-**Findings (`block-call`).** A call port that calls without a line, but for one of a root: an error. A provider that is not a class block, and a call port on a chart or logic block: an error, and nothing is generated for the block, as the header and the calling code say. A parent inside with a provider port that no block inside answers: an error when it is called, else a warning. Blocks that call each other in a circle: a warning with the path, once for each group. The code is still generated, as each block has its own `calls.hpp`. A provider that is called by blocks of two rates: a warning, as a class block keeps state. Only the block that makes the call counts, not one that calls the caller. A call from outside has no rate and is not counted. What follows from another finding is not said: a call line that cannot be (`block-line-place`) closes no circle and has no rate. A call port cannot be optional: `optional` is for an in port with a value.
+**Findings (`block-call`).** A call port that calls without a line, but for one of a root: an error. A provider that is not a class block, and a call port on a chart or logic block: an error, and nothing is generated for the block, as the header and the calling code say. A parent inside with a provider port that no block inside answers: an error when it is called, else a warning. Blocks that call each other in a circle: a warning with the path, once for each group. The code is still generated, as each block has its own `calls.hpp`. A block that calls another one before that has run in the same step: a warning, see [Order](#order). A provider that is called by blocks of two rates: a warning, as a class block keeps state. Only the block that makes the call counts, not one that calls the caller. A call from outside has no rate and is not counted. What follows from another finding is not said: a call line that cannot be (`block-line-place`) closes no circle and has no rate. A call port cannot be optional: `optional` is for an in port with a value.
 
 ### Banner and bytes
 

@@ -19,6 +19,8 @@ You should see 1.1 on `altitude_monitor` and 1.2 on `altitude_select`.
 
 The order follows the data: a block runs after the blocks that it reads. You can set it by hand in the field **Order**.
 
+A **call**, a dashed line, gives no order. If the caller runs first, it finds the other block as it was before this step, and **Checks** warns at the line. If the other block should run first, give it a lower **Order**. If it is meant, type an **Order** for both, or accept the warning.
+
 Sometimes two blocks read each other. Then one of them must use the value of the step before. Select its in port, and tick **Delay: reads the value of the last step**. The line then carries the small box **delay**.
 
 ## Two rates
