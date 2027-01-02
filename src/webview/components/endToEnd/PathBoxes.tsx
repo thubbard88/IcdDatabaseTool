@@ -33,7 +33,7 @@ function blocksBox(p: Project, c: Choice, role: 'sender' | 'receiver', lru: stri
   const link: Link = { screen: 'blocks', ...addressOf(p, 'blocks', end.at), text: 'Open in Blocks' };
   if (!end.ports.length) return [{ title, who: 'No port is bound', lines: [`No block of ${lru} has a port for it`], link }];
   const none = role === 'sender' ? 'No block makes it' : 'No block reads it';
-  const delay = end.unassessed || end.delayMs === 'unassessed' ? ['Delay inside the software: unassessed']
+  const delay = end.unassessed || end.delayMs === 'unassessed' ? ['Delay inside the software: unassessed', ...(role === 'receiver' ? ['Not in the delay figures below'] : [])]
     : role === 'sender' ? ['Its time is part of the specified delay of the signal']
       : end.delayMs === undefined ? [] : [`Delay inside the software: at most ${plain(end.delayMs)} ms`, 'Not in the delay figures below'];
   return [{

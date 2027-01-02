@@ -2,6 +2,8 @@ import { readersOf, uidOf } from './blocks/binding';
 import { blockById, blockOfPort, blockPath, blocksOf, portById } from './blocks/find';
 import { nameOf } from './blocks/names';
 import { rateOf } from './blocks/order';
+import { plain } from './delayModel';
+import type { Choice } from './endToEndPath';
 import type { BlockPort, Project, SoftwareBlock } from './model/types';
 
 /**
@@ -56,4 +58,17 @@ export function softwareEnd(p: Project, lru: string, role: 'sender' | 'receiver'
   for (const r of readers) add(r.block);
   const delayMs = !readers.length ? undefined : readers.some((r) => r.delaySec === undefined) ? 'unassessed' as const : Math.max(...readers.map((r) => r.delaySec!)) * 1000;
   return { ports, at, blocks: [...blocks.values()].sort((a, b) => a.path.localeCompare(b.path)), ...(delayMs === undefined ? {} : { delayMs }) };
+}
+
+/**
+ * What the delay and the verdict of a path do not hold: the time in the software of the receiver, which the steps of its
+ * blocks take. Undefined where it has no software blocks. The time at the sender is part of its specified delay.
+ */
+export function softwareNote(p: Project, c: Pick<Choice, 'receiver' | 'signal' | 'message' | 'route'>): string | undefined {
+  const end = c.receiver === undefined ? undefined : softwareEnd(p, c.receiver, 'receiver', c.signal.id, c.message.id);
+  if (!end) return undefined;
+  const ms = end.delayMs;
+  if (typeof ms !== 'number') return `the time in the software of ${c.receiver}. It is unassessed.`;
+  const left = c.route?.result?.knownMarginMs;
+  return `up to ${plain(ms)} ms in the software of ${c.receiver}, until each block that reads the value has it.${left !== undefined && left >= 0 && ms > left ? ' That is more than what is left to the limit.' : ''}`;
 }

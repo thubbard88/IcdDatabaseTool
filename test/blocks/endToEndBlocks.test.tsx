@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { softwareEnd } from '../../src/core/endToEndBlocks';
-import { choicesOf } from '../../src/core/endToEndPath';
+import { softwareEnd, softwareNote } from '../../src/core/endToEndBlocks';
+import { choicesOf, targetOf, type Choice } from '../../src/core/endToEndPath';
 import type { Project, SoftwareBlock } from '../../src/core/model/types';
 import { publishersOf, subscribersOf } from '../../src/core/routing';
+import { Delay } from '../../src/webview/components/endToEnd/Delay';
 import { PathBoxes } from '../../src/webview/components/endToEnd/PathBoxes';
+import { Shell } from '../../src/webview/App';
+import { href } from '../../src/webview/lib/router';
+import { ProjectProvider } from '../../src/webview/model/store';
 import { sampleProject } from '../../src/webview/model/sample';
 
 /* Issue #452: End to end goes on into the software. */
@@ -35,6 +39,7 @@ function program(rate = 50): Project {
   };
 }
 const choice = (p: Project) => choicesOf(p, receiver.id, signal.id).find((c) => c.receiver === receiver.id)!;
+const openEndToEnd = (p: Project, c: Choice) => { window.location.hash = href('endtoend', receiver.id, targetOf(c)); render(<ProjectProvider initial={p}><Shell /></ProjectProvider>); };
 const headings = () => screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 
 describe('the software at each end', () => {
@@ -65,5 +70,38 @@ describe('the software at each end', () => {
     expect(softwareEnd(base, receiver.id, 'receiver', signal.id, message.id)).toBeUndefined();
     render(<PathBoxes project={base} choice={choice(base)} />);
     expect(headings()).toHaveLength(5);
+  });
+});
+
+describe('the time inside the software, which no total holds', () => {
+  const sender50 = (rate?: number) => { const p = program(rate); return { p, c: choice(p) }; };
+
+  it('is said beside the result and beside the total', () => {
+    const { p, c } = sender50(1);
+    render(<Delay project={p} choice={c} />);
+    const said = screen.getByText(/^Not in this figure: /);
+    expect(said.textContent).toContain(`up to 1000 ms in the software of ${receiver.id}, until each block that reads the value has it.`);
+    expect(said.closest('tr')?.textContent).toContain('End to end');
+    cleanup();
+    openEndToEnd(p, c);
+    expect(screen.getByRole('heading', { name: 'Result' }).closest('section')!.textContent).toContain('Not in this result: up to 1000 ms in the software');
+  });
+
+  it('says where it is more than what is left to the limit', () => {
+    const { p, c } = sender50(1);
+    const left = (marginMs: number) => softwareNote(p, { ...c, route: { ...c.route!, result: { ...c.route!.result!, knownMarginMs: marginMs } } } as typeof c);
+    expect(left(10)).toMatch(/That is more than what is left to the limit\.$/);
+    expect(left(1000)).not.toContain('more than');
+    expect(left(-5)).not.toContain('more than');
+  });
+
+  it('is unassessed where a rate is not known or no port is bound, and not there without blocks', () => {
+    const { p, c } = sender50(0);
+    expect(softwareNote(p, c)).toBe(`the time in the software of ${receiver.id}. It is unassessed.`);
+    const unbound = { ...p, blocks: p.blocks!.map((b) => ({ ...b, ports: b.ports.map(({ icd: _icd, ...x }) => x) })) };
+    expect(softwareNote(unbound, c)).toBe(`the time in the software of ${receiver.id}. It is unassessed.`);
+    expect(softwareNote(base, choice(base))).toBeUndefined();
+    render(<Delay project={base} choice={choice(base)} />);
+    expect(screen.queryByText(/^Not in this figure/)).toBeNull();
   });
 });
