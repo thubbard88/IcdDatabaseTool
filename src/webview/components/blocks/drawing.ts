@@ -109,7 +109,8 @@ function draw(p: Project, parentId: string | undefined): Drawing {
   const lines = parent ? linesOf(p, parent.id) : [];
   const facts = new Map(lines.map((l) => [l.id, lineFacts(p, l)]));
   const against = new Set(parent ? resolvedOrder(p, parent.id).against : []);
-  const wrongOrder = new Set(lines.filter((l) => against.has(l.id)).flatMap((l) => [blockOfPort(l.from), blockOfPort(l.to)]));
+  // Only a set order can be against the data, so a block at such a line that has none is not to blame.
+  const wrongOrder = new Set(lines.filter((l) => against.has(l.id)).flatMap((l) => [blockOfPort(l.from)!, blockOfPort(l.to)!]).filter((id) => blockById(p, id)?.order !== undefined));
   // Room for the words on lines, beside a block. Not where a person chose places: those are as near as they were put.
   const room = !stored || Object.keys(stored).length === 0;
   const names = new Map<string, number>();

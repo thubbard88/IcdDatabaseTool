@@ -228,6 +228,20 @@ describe('lines on the screen', () => {
     expect(within(main().getByRole('table', { name: 'Blocks inside exec' })).getByRole('row', { name: /monitor.*against the data/ })).toBeTruthy();
   });
 
+  it('blames no block without a set order for an order against the data', () => {
+    // last is to run before first. middle has no set order, waits for last, and feeds first.
+    const type = { base: 'double' };
+    const block = (n: number, name: string, order: number | undefined, from?: number): SoftwareBlock => ({
+      id: `ICD-BLK-30000${n}`, name, kind: 'code', parent: 'ICD-BLK-300000', ...(order ? { order } : {}),
+      ports: [
+        { id: `ICD-BLK-30000${n}-P100001`, name: 'x', place: 1, direction: 'in', type, ...(from ? { from: `ICD-BLK-30000${from}-P100002` } : { optional: true }) },
+        { id: `ICD-BLK-30000${n}-P100002`, name: `y${n}`, place: 2, direction: 'out', type },
+      ],
+    });
+    const p = { ...withBlocks(), blockPlaces: [], blocks: [{ id: 'ICD-BLK-300000', name: 'top', kind: 'parent' as const, rateHz: 100, ports: [] }, block(1, 'first', 1, 2), block(2, 'middle', undefined, 3), block(3, 'last', 2)] };
+    expect(drawingOf(p, 'ICD-BLK-300000').boxes.map((b) => [b.name, b.against])).toEqual([['first', true], ['last', false], ['middle', false]]);
+  });
+
   it('says the form, the marks and what differs in the list and the inspector', () => {
     open(at(`&item=${PORT.value}`), change(withBlocks(), PORT.value, { type: { base: 'float', unit: 'ft' } }));
     expect(signs()).toEqual(['delay, sample, ! types differ']);
