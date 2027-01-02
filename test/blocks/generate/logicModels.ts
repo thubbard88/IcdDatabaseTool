@@ -28,7 +28,8 @@ const ENUM: BlockType = { id: MODE.id, name: MODE.name, kind: 'enum', base: MODE
 export function blockOf(n: number, name: string, logic: Logic, dt: number): SoftwareBlock {
   const ports = [...logic.inputs.map((x) => ({ x, direction: 'in' as const })), ...logic.outputs.map((x) => ({ x, direction: 'out' as const }))];
   const portId = new Map(ports.map(({ x }, i) => [x.id, `${blockId(n)}-P${100000 + i}`]));
-  const elementId = new Map(logic.elements.map((e, i) => [e.id, `${blockId(n)}-E${100000 + i}`]));
+  // An ID that ends like one of a record keeps its number, and so its place in the order.
+  const elementId = new Map(logic.elements.map((e, i) => [e.id, `${blockId(n)}-${/^E\d{6}$/.test(e.id) ? e.id : `E${100000 + i}`}`]));
   const from = (s: Source) => ('port' in s ? portId.get(s.port)! : elementId.get(s.element)!);
   const end = (to: string) => logic.lines.find((l) => 'port' in l.to && l.to.port === to);
   return {
