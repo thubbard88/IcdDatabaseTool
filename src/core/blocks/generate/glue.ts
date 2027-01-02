@@ -242,6 +242,16 @@ function planFor(p: Project, blockId: string): Plan | string {
   return done.get(blockId)!;
 }
 
+/**
+ * Why the calling code of a parent cannot be written, though no block has an error: only the generator knows this. Checks
+ * asks it for a parent that is not left out. Nothing when the reason is a block inside, which says it itself.
+ */
+export function glueRefusal(p: Project, parentId: string): string | undefined {
+  const plan = planFor(p, parentId);
+  const inside = childrenOf(p, parentId).some((c) => c.kind === 'parent' && typeof planned(p).done.get(c.id) === 'string');
+  return typeof plan === 'string' && !inside ? plan : undefined;
+}
+
 const struct = (name: string, lines: string[]): string[] => [`  struct ${name} {`, ...lines, '  };'];
 
 /** The lines that the block header of a parent has beside its ports. */

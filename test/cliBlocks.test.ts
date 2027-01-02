@@ -6,6 +6,7 @@ import { run } from '../src/cli/run';
 import { EXIT } from '../src/cli/result';
 import { candidateOf, release } from '../src/core/baselines';
 import { blockFiles, compareFiles, readManifest } from '../src/core/blocks/generate/files';
+import { runChecks } from '../src/core/checks';
 import { designOf } from '../src/core/stored/migrate';
 import { stored } from '../src/core/stored/names';
 import { sha256 } from '../src/core/sha256';
@@ -176,6 +177,25 @@ describe('blocks generate', () => {
     expect(files(to)).toContain('icd_blocks/exec/scale.hpp');
     expect(JSON.parse(text(to, 'generated.json')).leftOut.map((x: { block: string }) => x.block)).toEqual([blockId(1), blockId(4)]);
     expect((await generate(broken, to, '--check', '--fail-on', 'none')).code).toBe(EXIT.ok);
+  });
+
+  it('writes no file of a program that only the generator refuses, says why, and Checks says it too', async () => {
+    const call = signature([['count', of('int32'), 'in']]);
+    const provider = (n: number, name: string, port: string) =>
+      block(n, name, 'code', [in_(port, undefined, { call: { ...call, parameters: [] } })], { parent: blockId(11), source: { form: 'class' } });
+    // A second program, whose two entries of Parts would meet. The other one is written as before.
+    const both = model((b) => [...b, block(11, 'other', 'parent', [], { rateHz: 100 }), provider(12, 'a', 'b_c'), provider(13, 'a_b', 'c')]);
+    const to = scratch();
+    const made = await generate(folderOf(both), to);
+    expect(made.code).toBe(EXIT.failing);
+    const sentence = 'Two entries of Parts would have the name a_b_c. Give a block or a call port another name.';
+    expect(made.said.leftOut[0]).toEqual({ block: blockId(11), name: 'other', reason: `Block other is not generated. ${sentence}` });
+    expect(made.said.leftOut.map((x: { name: string }) => x.name)).toEqual(['other', 'other/a', 'other/a_b']);
+    expect(made.said.leftOut[1].reason).toBe('Block other/a is not written: no file of its program is, as other cannot be generated.');
+    expect(files(to).filter((f) => f.includes('other'))).toEqual([]);
+    expect(files(to)).toContain('icd_blocks/exec.cpp');
+    expect(runChecks(both).findings.filter((f) => f.rule === 'block-code')).toMatchObject([{ item: 'other', level: 'Error', text: `Block other is not generated. ${sentence}` }]);
+    expect(runChecks(model()).findings.filter((f) => f.rule === 'block-code')).toEqual([]);
   });
 
   it('writes BUILD.bazel unless it is not wanted', async () => {

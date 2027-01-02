@@ -1,4 +1,8 @@
 import { faultsOf, type BlockRule } from '../blocks/faults';
+import { blockById, blockPath, blocksOf } from '../blocks/find';
+import { errorOf } from '../blocks/generate/errors';
+import { glueRefusal } from '../blocks/generate/glue';
+import { leftOutOf } from '../blocks/generate/header';
 import type { Project } from '../model/types';
 import { addressOf } from '../targets';
 import { finding, rule, type Rule } from './rule';
@@ -24,4 +28,20 @@ const ALL: Record<BlockRule, true> = {
   'block-loop': true, 'block-order': true, 'block-rate': true, 'block-port-unread': true, 'block-source': true, 'block-empty': true,
 };
 
-export const blockRules: readonly Rule[] = (Object.keys(ALL) as BlockRule[]).map(blockRule);
+/** What only the generator of the calling code can tell. It is asked itself, so that the rule is in one place. */
+const blockCode = rule({
+  id: 'block-code',
+  applies: ({ p }) => !!p.blocks?.some((b) => b.kind === 'parent'),
+  check: ({ p }) => {
+    // With a block whose parent is gone, which only damaged data has, lines lead to nothing. block-parent says that.
+    if (faultsOf(p).some((f) => f.rule === 'block-parent')) return { findings: [] };
+    const left = leftOutOf(p, (b) => errorOf(p, b));
+    return { findings: blocksOf(p).filter((b) => b.kind === 'parent' && blockById(p, b.id) === b && !left.has(b.id)).flatMap((b) => {
+      const text = glueRefusal(p, b.id);
+      const item = blockPath(p, b.id).join('/');
+      return text === undefined ? [] : [finding('block-code', b.id, { item, level: 'Error', text, where: 'blocks', devices: [], targets: [open(p, item, b.id)] })];
+    }) };
+  },
+});
+
+export const blockRules: readonly Rule[] = [...(Object.keys(ALL) as BlockRule[]).map(blockRule), blockCode];

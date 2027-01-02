@@ -928,6 +928,8 @@ One file for each subject, so that nobody meets in one file. Each exports a list
 | `checks/blockCalls.ts` | `block-call` (not for a root port without a line); a circle of calls is a warning | #451 |
 | `checks/blockSignals.ts` | `block-signal`; a received signal that no block reads is a warning | #452 |
 
+`checks/blocks.ts` also has `block-code`: what only the generator of the calling code can tell, such as two values of one signal or two names that meet in `Parts`. It asks the generator. A generator that refuses a block with no error means that no file of that program is written.
+
 **One cause gives one finding.** `chartFaults` and `logicFaults` give all that keeps a block from running. The rules `chart` and `logic` leave out what a rule of #432 says for every kind of block: a block with nothing in it (`block-empty`), names of ports (`block-name`, but for the words of the conditions), a port without a type, or with one that is gone or wrong, and a first value (`block-type`) an enumeration that is wrong itself, also in an element (`block-type`), a port that is there twice (`block-name`), and no rate because the one that is set is wrong, because a block around it has none for another block inside, or because the block is in no program (`block-rate`, `block-parent`).
 
 `applies` is false without blocks, so such a project shows nothing new. A name that differs only by case is an error, since Windows and macOS would write one file.

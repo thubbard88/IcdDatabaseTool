@@ -58,31 +58,40 @@ export function blockFiles(p: Project, { source, bazel }: FileOptions): BlockFil
   const out: BlockFiles = { files: [], once: [], leftOut: [], roots: all.filter((b) => b.parent === undefined).map((b) => b.id) };
   if (!all.length) return out;
   const generate = (block: SoftwareBlock) => (GENERATORS[block.kind] ?? header)(p, block, source, ['icd_blocks', ...blockPath(p, block.id)].join('/'));
-  /*
-   * The rules of all blocks, of charts and of logic diagrams are asked for every file. A generator can refuse for more than
-   * they say, and then the blocks around have to be left out too. A parent is not asked first: its refusal is its own.
-   */
-  const errors = new Map(all.map((b) => [b.id, errorOf(p, b)]));
+  // The rules of all blocks, of charts and of logic diagrams are asked for every file. A block with an error is left out.
+  const left = leftOutOf(p, (b) => errorOf(p, b));
   const made = new Map<string, Made>();
-  for (const block of all) {
-    if (block.kind === 'parent' || errors.get(block.id) !== undefined) continue;
-    const result = generate(block);
-    if ('leftOut' in result) errors.set(block.id, result.leftOut.replace(/^Block \S+ is not generated\. /, ''));
-    else made.set(block.id, result);
-  }
-  const left = leftOutOf(p, (b) => errors.get(b.id));
+  /*
+   * A generator can refuse a block that has no error: two values of one signal, or two names that meet in Parts. Then no file
+   * of that program is written, as the rest of it was never tried. By the ID of the root: the blocks that were refused.
+   */
+  const refused = new Map<string, string[]>();
   for (const block of all) {
     const reason = left.get(block.id);
-    const result = reason === undefined ? made.get(block.id) ?? generate(block) : { leftOut: reason };
-    if ('leftOut' in result) out.leftOut.push({ block: block.id, reason: result.leftOut });
+    const result = reason === undefined ? generate(block) : { leftOut: reason };
+    if (!('leftOut' in result)) made.set(block.id, result);
     else {
+      out.leftOut.push({ block: block.id, reason: result.leftOut });
+      const root = reason === undefined ? rootOf(p, block.id)?.id : undefined;
+      if (root !== undefined) refused.set(root, [...(refused.get(root) ?? []), blockPath(p, block.id).join('/')]);
+    }
+  }
+  const roots = new Set<string>();
+  for (const block of all) {
+    const result = made.get(block.id);
+    if (!result) continue;
+    const root = rootOf(p, block.id)!.id;
+    const why = refused.get(root);
+    if (why) out.leftOut.push({ block: block.id, reason: `Block ${blockPath(p, block.id).join('/')} is not written: no file of its program is, as ${why.join(' and ')} cannot be generated.` });
+    else {
+      roots.add(root);
       out.files.push(...result.files);
       out.once.push(...(result.once ?? []));
     }
   }
+  out.leftOut.sort((a, b) => (a.block < b.block ? -1 : 1));
   if (out.files.length) {
-    const roots = [...new Set(all.map((b) => rootOf(p, b.id)?.id).filter((id): id is string => id !== undefined))].sort();
-    out.files.push({ path: 'icd_blocks/types.hpp', text: typesHeader(p, roots, source).text });
+    out.files.push({ path: 'icd_blocks/types.hpp', text: typesHeader(p, [...roots].sort(), source).text });
     if (bazel !== false && p.blockSettings?.bazel !== false) out.files.push({ path: 'BUILD.bazel', text: buildFile(p, out.files, source) });
   }
   out.files.sort(byPath);
