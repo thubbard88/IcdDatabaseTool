@@ -18,7 +18,7 @@ export interface ShapeProblem {
 /** With `strict`, a field that is not known is a problem too. With `quick`, only whether there is a problem counts, and no path is put together. */
 type Found = ShapeProblem[] & { strict?: true; quick?: true };
 /** What a check asks for, as data, for the server of a governed project (postgresProtection.ts), which has to refuse what could not be read here. */
-export type Shape = 'text' | 'key' | 'number' | 'bool' | 'any' | 'path' | 'subject' | 'ownParts' | { oneOf: string[] } | { like: string } | { is: number } | { list: Shape } | { tuple: number } | { map: Shape } | { all: Shape[] }
+export type Shape = 'text' | 'key' | 'number' | 'bool' | 'any' | 'path' | 'subject' | 'ownParts' | { oneOf: string[] } | { like: string } | { is: number | boolean } | { list: Shape } | { tuple: number } | { map: Shape } | { all: Shape[] }
   | { must: Record<string, Shape>; may: Record<string, Shape> } | { revised: Shape } | { when: 'list' | { text: string } | { has: string } | { like: Record<string, string> }; then: Shape; else: Shape };
 type Check = ((value: unknown, path: string, out: Found) => void) & { shape: Shape };
 const check = (shape: Shape, of: (value: unknown, path: string, out: Found) => void): Check => Object.assign(of, { shape });
@@ -38,6 +38,8 @@ const str = check('text', (v, path, out) => { if (typeof v !== 'string') fail(ou
 const key = check('key', (v, path, out) => { if (typeof v !== 'string' || v === '') fail(out, path, 'non-empty text', v); });
 const num = check('number', (v, path, out) => { if (typeof v !== 'number' || !Number.isFinite(v)) fail(out, path, 'a number', v); });
 const bool = check('bool', (v, path, out) => { if (typeof v !== 'boolean') fail(out, path, 'true or false', v); });
+/** A field that is there or not, and says nothing else. The other value would say the same as no field, in a second way. */
+const only = (is: boolean) => check({ is }, (v, path, out) => { if (v !== is) fail(out, path, `${is}, or no such field`, v); });
 const any = check('any', () => {});
 const oneOf = (...xs: string[]) => check({ oneOf: xs }, (v, path, out) => { if (typeof v !== 'string' || !xs.includes(v)) fail(out, path, `one of ${xs.map((x) => JSON.stringify(x)).join(', ')}`, v); });
 const list = (item: Check) => check({ list: item.shape }, (v, path, out) => {
@@ -178,16 +180,16 @@ const blockAction = obj({ id: key, port: key, value: str }, { unit: str });
 const blockRequirement = obj({ id: key }, { title: str, url: str });
 const callParameter = obj({ id: key, name: str, place: num, type: dataType, direction: oneOf('in', 'out') });
 const blockPort = obj({ id: key, name: str, place: num, direction: oneOf('in', 'out') }, {
-  type: dataType, from: key, calls: key, call: obj({ parameters: list(callParameter) }, { returns: dataType }), optional: bool, delayed: bool, rateChange: bool, passesOn: key, initial: str,
+  type: dataType, from: key, calls: key, call: obj({ parameters: list(callParameter) }, { returns: dataType }), optional: only(true), delayed: only(true), rateChange: only(true), passesOn: key, initial: str, description: str,
   icd: list(obj({ id: key }, { lru: key, signal: key, message: key, discrete: key })),
 });
 const chart = obj({
-  states: list(obj({ id: key, name: str }, { outer: key, start: key, entry: list(blockAction), during: list(blockAction), exit: list(blockAction) })),
-  transitions: list(obj({ id: key, from: key, to: key, order: num }, { condition: str, units: record(str) })),
+  states: list(obj({ id: key, name: str }, { description: str, outer: key, start: key, entry: list(blockAction), during: list(blockAction), exit: list(blockAction) })),
+  transitions: list(obj({ id: key, from: key, to: key, order: num }, { description: str, condition: str, units: record(str) })),
 }, { start: key });
 /** A kind of element that is not known is a finding in Checks. */
 const logicElement = obj({ id: key, kind: str }, {
-  name: str, from: record(key), inputs: num, op: oneOf('==', '!=', '<', '<=', '>', '>='), value: list(str), tolerance: str, type: dataType, start: str, wins: oneOf('reset', 'set'),
+  name: str, description: str, from: record(key), inputs: num, op: oneOf('==', '!=', '<', '<=', '>', '>='), value: list(str), tolerance: str, type: dataType, start: str, wins: oneOf('reset', 'set'),
   edge: oneOf('rising', 'falling', 'both'), time: obj({ value: num, unit: oneOf('ms', 's') }),
 });
 
@@ -245,7 +247,7 @@ const COLLECTIONS: Record<string, Check> = {
   // Only what is damaged is refused. What makes no sense together, as after a Git merge, is a finding.
   blocks: list(softwareBlock), blockTypes: list(softwareType),
   blockPlaces: list(obj({ id: key, at: record(obj({ x: num, y: num })) })),
-  blockSettings: obj({}, { sourceRoot: str, generatedFolder: str, bazel: bool, requirementFiles: list(str), requirementBlocks: list(str), requirementLevels: obj({ by: oneOf('id', 'file'), high: list(str), low: list(str) }), retiredStatuses: list(str) }),
+  blockSettings: obj({}, { sourceRoot: str, generatedFolder: str, bazel: only(false), requirementFiles: list(str), requirementBlocks: list(str), requirementLevels: obj({ by: oneOf('id', 'file'), high: list(str), low: list(str) }), retiredStatuses: list(str) }),
   dispositions: list(disposition),
   targets: list(target),
   signalBindings: list(both(obj({ id: idOf('BND'), target: idOf('TGT'), device: idOf('DEV'), path: key }, {

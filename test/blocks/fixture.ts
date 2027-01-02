@@ -24,7 +24,7 @@ export const blocks = (): SoftwareBlock[] => [
     id: BLOCK.filter, name: 'nav_filter', kind: 'code', description: 'Makes one state of all sources.', parent: BLOCK.exec, order: 1,
     ports: [
       { id: PORT.pitch, name: 'pitch', place: 1, direction: 'in', type: { base: 'double', unit: 'deg' }, from: PORT.execPitch },
-      { id: PORT.altitude, name: 'baro_alt', place: 2, direction: 'out', type: { base: 'double', unit: 'ft' }, initial: '0' },
+      { id: PORT.altitude, name: 'baro_alt', description: 'Not corrected for temperature.', place: 2, direction: 'out', type: { base: 'double', unit: 'ft' }, initial: '0' },
       { id: PORT.navState, name: 'nav_state', place: 3, direction: 'out', type: { base: TYPE.navState } },
       { id: PORT.clock, name: 'read_clock', place: 4, direction: 'in', call: { parameters: [{ id: `${PORT.clock}-A100001`, name: 'ticks', place: 1, type: { base: 'uint64' }, direction: 'out' }], returns: { base: 'bool' } } },
       { id: PORT.handle, name: 'queue', place: 5, direction: 'in', type: { base: TYPE.queue }, optional: true },
@@ -41,7 +41,7 @@ export const blocks = (): SoftwareBlock[] => [
     ],
     logic: {
       elements: [
-        { id: `${BLOCK.monitor}-E100001`, name: 'too_high', kind: 'compare', from: { 1: PORT.value }, op: '>', value: ['50'], type: { base: 'double', unit: 'ft' } },
+        { id: `${BLOCK.monitor}-E100001`, name: 'too_high', description: 'From the flight test.', kind: 'compare', from: { 1: PORT.value }, op: '>', value: ['50'], type: { base: 'double', unit: 'ft' } },
         { id: `${BLOCK.monitor}-E100002`, kind: 'on-delay', from: { 1: `${BLOCK.monitor}-E100001` }, time: { value: 2, unit: 's' } },
       ],
     },
@@ -56,10 +56,10 @@ export const blocks = (): SoftwareBlock[] => [
       start: standby,
       states: [
         { id: standby, name: 'Standby', entry: [{ id: `${standby}-A100001`, port: PORT.mode, value: 'Mode::Standby' }] },
-        { id: active, name: 'Active', during: [{ id: `${active}-A100001`, port: PORT.mode, value: 'Mode::Active' }] },
+        { id: active, name: 'Active', description: 'The filter is in use.', during: [{ id: `${active}-A100001`, port: PORT.mode, value: 'Mode::Active' }] },
       ],
       transitions: [
-        { id: `${BLOCK.modes}-T100001`, from: standby, to: active, condition: 'duration(alarm, sec) > 2', order: 1 },
+        { id: `${BLOCK.modes}-T100001`, description: 'Two seconds are longer than any gap.', from: standby, to: active, condition: 'duration(alarm, sec) > 2', order: 1 },
         { id: `${BLOCK.modes}-T100002`, from: active, to: standby, condition: '!alarm', order: 1 },
       ],
     },

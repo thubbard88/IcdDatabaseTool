@@ -14,8 +14,9 @@ import { protectionUpdateScript } from '../../src/storage/postgresMoveOver';
 import { protectionForms, PROTECTION_FORMAT } from '../../src/storage/postgresProtection';
 import { blocksInOrder } from '../../src/core/stored/blocksInOrder';
 import { block, type Edit } from '../blocks/edits';
-import { BLOCK, blockPlaces, blocks, blockSettings, blockTypes, PORT, TYPE, withBlocks } from '../blocks/fixture';
+import { BLOCK, blockPlaces, blocks, blockSettings, blockTypes, PORT, TYPE } from '../blocks/fixture';
 import { randomSoftware } from '../blocks/random';
+import { withRatesMarked } from '../blocks/ratesMarked';
 import { hasReal } from '../postgresServer';
 import { checked, fromFiles, postgresRepository, toFiles } from '../present';
 import { releasable } from '../releaseFixture';
@@ -28,7 +29,7 @@ vi.setConfig({ testTimeout: 60_000 });
 const ENGINES = [['the embedded engine', true], ...(hasReal ? [['a real server', false] as const] : [])] as const;
 const PARTS = ['blocks', 'blockTypes', 'blockPlaces', 'blockSettings'] as const;
 const clean = fromFiles(toFiles(stored(releasable())));
-const full = fromFiles(toFiles(withBlocks(clean)));
+const full = fromFiles(toFiles(withRatesMarked(clean)));
 const NOW = '2026-05-06T07:08:09.000Z';
 const commit: Edit = (p) => commitChanges(p, pendingChanges(p).map(changeId), { author: 'Typed Name', message: 'why', date: NOW });
 const described = (id: string, text: string): Edit => block(id, (b) => { b.description = text; });
@@ -330,7 +331,7 @@ describe.each(ENGINES)('blocks in a governed project, on %s', (_engine, inside) 
   });
 
   /** Each place in a value with something odd there, or nothing. */
-  const ODD: unknown[] = [undefined, null, '', 'odd', 7, true, [], {}, [null], ['a'], { id: 'x' }, BLOCK.exec, `${BLOCK.exec}-P100001`, `${BLOCK.filter}-P100001`, `${BLOCK.modes}-S100001`, `${PORT.clock}-A100001`, `${TYPE.mode}-V100001`, `${TYPE.navState}-M1000011`, `${BLOCK.exec}-P10000`];
+  const ODD: unknown[] = [undefined, null, '', 'odd', 7, true, false, 'true', [], {}, [null], ['a'], { id: 'x' }, BLOCK.exec, `${BLOCK.exec}-P100001`, `${BLOCK.filter}-P100001`, `${BLOCK.modes}-S100001`, `${PORT.clock}-A100001`, `${TYPE.mode}-V100001`, `${TYPE.navState}-M1000011`, `${BLOCK.exec}-P10000`];
   function* oddOnes(v: any): Generator<unknown> {
     const paths: (string | number)[][] = [];
     const walk = (x: any, path: (string | number)[]) => { if (path.length) paths.push(path); if (typeof x === 'object' && x !== null) for (const k of Object.keys(x)) walk(x[k], [...path, Array.isArray(x) ? Number(k) : k]); };

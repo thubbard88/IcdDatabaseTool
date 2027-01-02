@@ -6,8 +6,8 @@ import { BLOCK, PORT, withBlocks } from './fixture';
  * lines from the slow monitor are marked as rate changes, and monitor and modes have a low-level requirement each.
  * Warnings about out ports that nothing reads are left.
  */
-export function withRatesMarked(): Project {
-  const p = withBlocks();
+export function withRatesMarked(over?: Project): Project {
+  const p = withBlocks(over);
   return {
     ...p,
     blocks: p.blocks!.map((b) => ({
