@@ -1,12 +1,13 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { setRequirementSettings } from '../../../../core/blocks/requirements';
 import type { BlockSettings } from '../../../../core/model/types';
+import { patternParts } from '../../../../core/requirementsList/pattern';
 import type { RequirementRead } from '../../../../core/requirementsList/report';
 import { pagesOf } from '../../../lib/pages';
 import { useProject } from '../../../model/store';
 import { Paged } from '../../Paged';
 import { Editing } from '../../readOnly/Editing';
-import { useUnapplied } from '../../Unapplied';
+import { differs, useUnapplied } from '../../Unapplied';
 import { Panel } from '../../ui';
 import { useRequirementEdit } from './useRequirementEdit';
 
@@ -21,40 +22,63 @@ const fieldsOf = (s: BlockSettings | undefined): Fields => ({
   blocks: (s?.requirementBlocks ?? []).join('\n'),
 });
 
+const linesOf = (text: string) => text.split('\n').map((x) => x.trim()).filter(Boolean);
+/** So many refused entries are said at the field. */
+const REFUSED = 5;
+
 /** Which requirement files are read and how, and what came of reading them. */
 export function RequirementSettings({ read }: { read: RequirementRead | undefined }) {
-  const { project } = useProject();
+  const { project, opening } = useProject();
   const { act, said } = useRequirementEdit();
+  const uid = useId();
+  const files = useRef<HTMLTextAreaElement>(null);
   const stored = fieldsOf(project.blockSettings);
-  const [typed, setTyped] = useState<Fields>();
-  const now = typed ?? stored;
-  const changed = !!typed && JSON.stringify(typed) !== JSON.stringify(stored);
-  useUnapplied('requirement-files', 'Requirement files', changed, () => setTyped(undefined));
-  const put = (change: Partial<Fields>) => setTyped({ ...now, ...change });
+  // Only the boxes that were typed in, so that Apply leaves what somebody else changed in the others.
+  const [form, setForm] = useState<{ of: object; typed: Partial<Fields> }>({ of: opening, typed: {} });
+  const typed = form.of === opening ? form.typed : {};
+  const now = { ...stored, ...typed };
+  const changed = differs(typed, stored);
+  const discard = () => setForm({ of: opening, typed: {} });
+  useUnapplied('requirement-files', 'Requirement files', changed, discard);
+  const put = (change: Partial<Fields>) => setForm({ of: opening, typed: { ...typed, ...change } });
 
+  const refused = linesOf(now.files).flatMap((entry) => { const parts = patternParts(entry); return typeof parts === 'string' ? [{ entry, why: parts }] : []; });
   const apply = (e: FormEvent) => {
     e.preventDefault();
     if (!changed) return;
-    const lines = (text: string) => text.split('\n');
-    const done = act((p) => setRequirementSettings(p, {
-      requirementFiles: lines(now.files), requirementBlocks: lines(now.blocks), requirementLevels: { by: now.by, high: lines(now.high), low: lines(now.low) },
-    }), 'Applied.');
-    if (done) setTyped(undefined);
+    // One that is stored already holds nothing else back.
+    if (refused.some((x) => !project.blockSettings?.requirementFiles?.includes(x.entry))) { files.current?.focus(); return; }
+    const done = act((p) => {
+      const all = { ...fieldsOf(p.blockSettings), ...typed };
+      return setRequirementSettings(p, {
+        requirementFiles: linesOf(all.files), requirementBlocks: linesOf(all.blocks), requirementLevels: { by: all.by, high: linesOf(all.high), low: linesOf(all.low) },
+      });
+    }, 'Applied.');
+    if (done) discard();
   };
 
-  const box = (field: 'files' | 'high' | 'low' | 'blocks', label: string, help: string, example: string) => (
-    <label className="field">
-      <span>{label}</span>
-      <textarea rows={3} spellCheck={false} placeholder={example} value={now[field]} onChange={(e) => put({ [field]: e.target.value })} />
-      <span>{help}</span>
-    </label>
+  const box = (field: 'files' | 'high' | 'low' | 'blocks', label: string, help: string, example: string, wrong: string[] = []) => (
+    <div className="field">
+      <span><label htmlFor={`${uid}-${field}`}>{label}</label></span>
+      <textarea
+        id={`${uid}-${field}`} ref={field === 'files' ? files : undefined} rows={3} spellCheck={false} placeholder={example} value={now[field]} onChange={(e) => put({ [field]: e.target.value })}
+        style={wrong.length ? { borderColor: 'var(--error)' } : undefined} aria-invalid={wrong.length > 0} aria-describedby={`${wrong.length ? `${uid}-${field}-wrong ` : ''}${uid}-${field}-help`}
+      />
+      {wrong.length > 0 && (
+        <span id={`${uid}-${field}-wrong`} className="error">
+          {wrong.slice(0, REFUSED).map((x, i) => <span key={i} style={{ display: 'block' }}>{x}</span>)}
+          {wrong.length > REFUSED && <span style={{ display: 'block' }}>And {wrong.length - REFUSED} more.</span>}
+        </span>
+      )}
+      <span id={`${uid}-${field}-help`}>{help}</span>
+    </div>
   );
 
   return (
     <Panel title="Requirement files" note="The files stay the source. Nothing of them is saved in the project.">
       <form className="stack" aria-label="Requirement files" noValidate onSubmit={apply}>
         <Editing>
-          {box('files', 'Files to read, one on each line', 'CSV or StrictDoc files, folders, or patterns with *. For now they have to be inside the project folder: nothing outside it is read.', 'requirements/*.sdoc')}
+          {box('files', 'Files to read, one on each line', 'CSV or StrictDoc files, folders, or patterns with *. For now they have to be inside the project folder: nothing outside it is read.', 'requirements/*.sdoc', refused.map((x) => x.why))}
           <label className="field">
             <span>The level of a requirement follows from</span>
             <select value={now.by} onChange={(e) => put({ by: e.target.value as Fields['by'] })}>
@@ -67,7 +91,7 @@ export function RequirementSettings({ read }: { read: RequirementRead | undefine
           {box('blocks', 'More StrictDoc blocks that are requirements, one on each line', 'Beside REQUIREMENT. Without [ ].', 'LOW_LEVEL')}
           <div className="row">
             <button type="submit" className="btn primary" aria-disabled={!changed} title={changed ? undefined : 'Nothing is changed.'}>Apply</button>
-            {changed && <button type="button" className="btn" onClick={() => setTyped(undefined)}>Discard</button>}
+            {changed && <button type="button" className="btn" onClick={discard}>Discard</button>}
           </div>
         </Editing>
       </form>

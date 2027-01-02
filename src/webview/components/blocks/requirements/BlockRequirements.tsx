@@ -14,8 +14,13 @@ import { useRequirementEdit } from './useRequirementEdit';
 
 interface Draft { id: string; title: string; url: string }
 const BLANK: Draft = { id: '', title: '', url: '' };
-/** What was typed and not added, by project and block. It is there again when the block is selected again. */
-const drafts = new Map<string, Draft>();
+/** What was typed and not added, by opening of a project and by block. It is there again when the block is selected again. */
+const drafts = new WeakMap<object, Map<string, Draft>>();
+const draftsOf = (opening: object) => {
+  const held = drafts.get(opening) ?? new Map<string, Draft>();
+  drafts.set(opening, held);
+  return held;
+};
 
 const FIELDS: [keyof Draft, string][] = [['id', 'Requirement ID'], ['title', 'Title (optional)'], ['url', 'Web address (optional)']];
 
@@ -26,16 +31,17 @@ export function BlockRequirements({ block }: { block: SoftwareBlock }) {
   const { opening } = useProject();
   const { act, said } = useRequirementEdit();
   const readOnly = useReadOnly();
-  const key = `${opening} ${block.id}`;
-  const [draft, setDraft] = useState<Draft | undefined>(() => drafts.get(key));
+  const held = draftsOf(opening);
+  const draft = held.get(block.id);
+  const [, draw] = useState({});
   const opener = useRef<HTMLButtonElement>(null);
   const first = useRef<HTMLInputElement>(null);
   const opened = useRef(false);
   useEffect(() => { if (draft && opened.current) first.current?.focus(); opened.current = false; }, [draft]);
   const typed = !!draft && Object.values(draft).some((x) => x.trim() !== '');
   const keep = (next: Draft | undefined) => {
-    setDraft(next);
-    if (next) drafts.set(key, next); else drafts.delete(key);
+    if (next) held.set(block.id, next); else held.delete(block.id);
+    draw({});
   };
   useUnapplied('block-requirement', 'Add a requirement', typed, () => keep(undefined));
 

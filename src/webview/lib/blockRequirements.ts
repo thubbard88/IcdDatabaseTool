@@ -1,6 +1,7 @@
 import { againstList, requirementRows, type AgainstList, type RequirementRow } from '../../core/blocks/requirements';
 import { blockPath, blocksOf } from '../../core/blocks/find';
 import type { Project } from '../../core/model/types';
+import type { Target } from '../../core/places';
 import type { RequirementRead } from '../../core/requirementsList/report';
 import type { Level } from '../../core/requirementsList/types';
 
@@ -43,15 +44,30 @@ const NEEDS = { owner: 'an owner', allocation: 'a block it is allocated to', blo
 
 export function missingWords(r: RequirementRow): string {
   if (r.listed === undefined) return 'not assessed';
-  if (!r.listed) return 'it is not in the files';
-  return r.missing!.length ? r.missing!.map((x) => NEEDS[x]).join(' and ') : 'nothing';
+  if (!r.listed) return 'not in the files that were read';
+  if (r.missing!.length) return r.missing!.map((x) => NEEDS[x]).join(' and ');
+  // A block has it, and nobody can say whether as what it is.
+  return r.levels.length ? 'nothing' : 'not known, as the files do not say its level';
 }
 
-export type LevelFilter = 'all' | Level | 'unknown';
-export type MissingFilter = 'all' | 'any' | 'owner' | 'allocation' | 'unlisted';
+const LEVELS = ['all', 'high', 'low', 'unknown'] as const satisfies ('all' | Level | 'unknown')[];
+const MISSING = ['all', 'any', 'owner', 'allocation', 'unlisted'] as const;
+export type LevelFilter = (typeof LEVELS)[number];
+export type MissingFilter = (typeof MISSING)[number];
 export interface Filter { level: LevelFilter; missing: MissingFilter; search: string }
+/** The filters, and the page, counted from 0. */
+export type View = Filter & { page: number };
 
-export const EVERY: Filter = { level: 'all', missing: 'all', search: '' };
+/** The view that an address names. What it says wrongly counts as not said. */
+export function viewIn(t: Target | undefined): View {
+  const page = /^\d{1,6}$/.test(t?.page ?? '') ? Number(t!.page) : 1;
+  return { level: LEVELS.find((x) => x === t?.level) ?? 'all', missing: MISSING.find((x) => x === t?.missing) ?? 'all', search: t?.search ?? '', page: Math.max(0, page - 1) };
+}
+
+/** The address of a view. What is as at the start is left out. */
+export const targetOf = ({ level, missing, search, page }: View): Target => ({
+  tab: 'blocks', ...(level !== 'all' && { level }), ...(missing !== 'all' && { missing }), ...(search && { search }), ...(page > 0 && { page: String(page + 1) }),
+});
 
 const fitsMissing = (r: RequirementRow, want: MissingFilter): boolean => {
   if (want === 'all') return true;

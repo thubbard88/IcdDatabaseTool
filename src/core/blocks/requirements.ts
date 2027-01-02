@@ -1,4 +1,5 @@
 import type { RequirementList } from '../requirementsList/list';
+import { patternParts } from '../requirementsList/pattern';
 import type { Level, ListedRequirement } from '../requirementsList/types';
 import type { BlockRequirement, BlockSettings, Project, SoftwareBlock } from '../model/types';
 import { once } from '../once';
@@ -134,10 +135,15 @@ const entriesOf = (list: readonly string[] | undefined): string[] => [...new Set
 /**
  * Sets which requirement files are read, and how. Empty entries and entries that are there twice are left out, and a
  * list without an entry is taken away. The other settings of the software stay. The same project when nothing differs.
+ * A new pattern that leads out of the project folder is refused. One that is stored already stays: nothing is read for it.
  */
 export function setRequirementSettings(p: Project, change: RequirementSettings): Result {
   const { requirementFiles, requirementLevels, requirementBlocks, ...rest } = p.blockSettings ?? {};
   const files = entriesOf(change.requirementFiles);
+  for (const file of files) {
+    const parts = requirementFiles?.includes(file) ? [] : patternParts(file);
+    if (typeof parts === 'string') return refuse(parts);
+  }
   // The reader wants the names without the brackets that StrictDoc writes round them.
   const named = entriesOf(change.requirementBlocks?.map((x) => x.trim().replace(/^\[|\]$/g, '')));
   const level = change.requirementLevels;

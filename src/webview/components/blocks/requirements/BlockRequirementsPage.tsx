@@ -1,8 +1,10 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'react';
 import { webAddress } from '../../../../core/requirementLinks';
-import { assess, blockNames, EVERY, filtered, levelWords, missingWords, type Filter, type LevelFilter, type MissingFilter } from '../../../lib/blockRequirements';
+import type { RequirementRow } from '../../../../core/blocks/requirements';
+import { assess, blockNames, filtered, levelWords, missingWords, targetOf, viewIn, type Filter, type LevelFilter, type MissingFilter, type View } from '../../../lib/blockRequirements';
 import { pagesOf } from '../../../lib/pages';
-import { cameBack, keepView, viewOf } from '../../../lib/router';
+import type { Target } from '../../../../core/places';
+import { select } from '../../../lib/router';
 import { useRequirementFiles } from '../../../model/requirementFiles';
 import { useProject } from '../../../model/store';
 import { Paged } from '../../Paged';
@@ -24,7 +26,6 @@ const MISSING: { value: MissingFilter; label: string }[] = [
 const NAMED = 5;
 /** Each finding is some lines long, and the table comes after them. */
 const FINDINGS = 10;
-const VIEW = 'block-requirements';
 
 function Turned<T>({ what, rows, page, onPage, most, searched, children }: { what: string; rows: T[]; page: number; onPage: (x: number) => void; most?: number; searched?: boolean; children: (rows: T[]) => ReactNode }) {
   const pages = pagesOf([rows.length], most);
@@ -32,23 +33,38 @@ function Turned<T>({ what, rows, page, onPage, most, searched, children }: { wha
   return <Paged what={what} searched={searched} pages={pages} page={now} onPage={onPage}>{children(pages[now].flatMap((s) => rows.slice(s.from, s.to)))}</Paged>;
 }
 
-export function BlockRequirementsPage({ tabs }: { tabs: ReactNode }) {
-  const { project } = useProject();
+export function BlockRequirementsPage({ target, tabs }: { target?: Target; tabs: ReactNode }) {
+  const { project, opening } = useProject();
   const read = useRequirementFiles();
   const { rows, against } = useMemo(() => assess(project, read), [project, read]);
   const names = useMemo(() => blockNames(project), [project]);
-  const [view, setView] = useState<Filter & { page: number }>(() => (cameBack() ? viewOf<Filter & { page: number }>(VIEW) : undefined) ?? { ...EVERY, page: 0 });
-  useEffect(() => keepView(VIEW, view), [view]);
+  // In the address, so that Back, a reload and the last session open the same rows.
+  const view = useMemo(() => viewIn(target), [target]);
+  const setView = (next: View) => select(targetOf(next));
   const narrow = (change: Partial<Filter>) => setView({ ...view, ...change, page: 0 });
   const search = useDeferredValue(view.search);
   const shown = useMemo(() => filtered(rows, { level: view.level, missing: view.missing, search }, names), [rows, view.level, view.missing, search, names]);
 
-  const [chosen, setChosen] = useState<string>();
+  const [opened, setOpened] = useState<{ id: string; of: object; time: number }>();
   const [found, setFound] = useState(0);
-  const edited = rows.find((r) => r.id === chosen);
+  const chosen = opened?.of === opening ? opened.id : undefined;
+  // An edit can take the last trace of an ID away. It stays open then, with what was done and the means to give it to another block.
+  const edited: RequirementRow | undefined = chosen === undefined ? undefined : rows.find((r) => r.id === chosen) ?? { id: chosen, title: '', levels: [], owners: [], allocated: [] };
   const opener = useRef<HTMLElement>(null);
-  const open = (id: string, from: HTMLElement) => { opener.current = from; setChosen(id); };
-  const close = () => { setChosen(undefined); setTimeout(() => opener.current?.focus()); };
+  const table = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLSpanElement>(null);
+  const open = (id: string, from: HTMLElement) => { opener.current = from; setOpened({ id, of: opening, time: (opened?.time ?? 0) + 1 }); };
+  const close = () => {
+    setOpened(undefined);
+    // What opened it is often gone by then: a finding that was mended, or a row that the filter leaves out now.
+    setTimeout(() => {
+      const row = () => [...(table.current?.querySelectorAll<HTMLElement>('[data-requirement]') ?? [])].find((x) => x.dataset.requirement === chosen);
+      (opener.current?.isConnected ? opener.current : row() ?? heading.current)?.focus();
+    });
+  };
+
+  // After a Git merge. The files say nothing of it, so it is not among what does not fit them.
+  const twice = useMemo(() => rows.filter((r) => r.owners.length > 1), [rows]);
 
   const blocks = (ids: readonly string[]) => (ids.length === 0 ? 'none' : (
     <>
@@ -63,6 +79,11 @@ export function BlockRequirementsPage({ tabs }: { tabs: ReactNode }) {
       {tabs}
 
       <Panel title="Blocks against the requirement files">
+        {twice.length > 0 && (
+          <p className="callout error" role="status">
+            {twice.length} {twice.length === 1 ? 'requirement has' : 'requirements have'} more than one owner: {twice.slice(0, NAMED).map((r) => r.id).join(', ')}{twice.length > NAMED && ` and ${twice.length - NAMED} more`}. Hand {twice.length === 1 ? 'it' : 'each'} over to the right one.
+          </p>
+        )}
         {!against.assessed ? <p className="callout warn" role="status">Not assessed: {against.missing}</p> : (
           <>
             {against.unsure && <p className="callout warn" role="status">Not sure: {against.unsure}</p>}
@@ -87,9 +108,9 @@ export function BlockRequirementsPage({ tabs }: { tabs: ReactNode }) {
         )}
       </Panel>
 
-      {edited && <RequirementEditor key={edited.id} row={edited} names={names} onClose={close} />}
+      {edited && <RequirementEditor key={opened!.time} row={edited} names={names} onClose={close} />}
 
-      <Panel title="Requirements" note={shown.length === rows.length ? `${rows.length} requirements` : `${shown.length} of ${rows.length} requirements`}>
+      <Panel title={<span ref={heading} tabIndex={-1}>Requirements</span>} note={shown.length === rows.length ? `${rows.length} requirements` : `${shown.length} of ${rows.length} requirements`}>
         <div className="row" style={{ alignItems: 'flex-end', gap: '12px 16px', marginBottom: 14 }}>
           <label className="field" style={{ flex: '1 1 220px' }}>
             <span>Search</span>
@@ -99,7 +120,7 @@ export function BlockRequirementsPage({ tabs }: { tabs: ReactNode }) {
           <ChipGroup label="Missing" options={MISSING} value={view.missing} onChange={(missing) => narrow({ missing })} />
         </div>
         <Turned searched what="requirements" rows={shown} page={view.page} onPage={(page) => setView({ ...view, page })}>{(part) => (
-          <div className="scroll-x">
+          <div className="scroll-x" ref={table}>
             <table className="t" aria-label="Requirements of blocks" style={{ minWidth: 760 }}>
               <thead><tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Level</th><th scope="col">Owner</th><th scope="col">Allocated to</th><th scope="col">Missing</th></tr></thead>
               <tbody>
@@ -108,7 +129,7 @@ export function BlockRequirementsPage({ tabs }: { tabs: ReactNode }) {
                   return (
                     <tr key={r.id} className={r.id === chosen ? 'selected' : undefined}>
                       <th scope="row">
-                        <button type="button" className="sig-link mono" aria-label={`Change who has ${r.id}`} onClick={(e) => open(r.id, e.currentTarget)}>{r.id}</button>
+                        <button type="button" className="sig-link mono" data-requirement={r.id} aria-label={`Change who has ${r.id}`} onClick={(e) => open(r.id, e.currentTarget)}>{r.id}</button>
                         {url && <div><a href={url} target="_blank" rel="noopener noreferrer" title={url} aria-label={`Open ${r.id} outside`}>Open outside</a></div>}
                       </th>
                       <td>{r.title}</td>
@@ -121,7 +142,7 @@ export function BlockRequirementsPage({ tabs }: { tabs: ReactNode }) {
                 })}
                 {shown.length === 0 && (
                   <tr><td colSpan={6} className="muted">
-                    {!rows.length ? 'No block has a requirement, and none was read from a file.' : !against.assessed && view.missing !== 'all' ? `What is missing is not assessed: ${against.missing}` : 'No requirement matches.'}
+                    {!rows.length ? 'No block has a requirement, and none was read from a file.' : !against.assessed && view.missing !== 'all' ? `What is missing is not assessed: ${against.missing}` : `No requirement matches.${against.assessed && against.unsure ? ` ${against.unsure}` : ''}`}
                   </td></tr>
                 )}
               </tbody>
